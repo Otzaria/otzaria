@@ -193,11 +193,7 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'toc',
-      {
-        'bookId': bookId,
-        'bookTitle': bookTitle,
-        'queryTokens': queryTokens,
-      },
+      {'bookId': bookId, 'bookTitle': bookTitle, 'queryTokens': queryTokens},
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -214,11 +210,7 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'altToc',
-      {
-        'bookId': bookId,
-        'bookTitle': bookTitle,
-        'queryTokens': queryTokens,
-      },
+      {'bookId': bookId, 'bookTitle': bookTitle, 'queryTokens': queryTokens},
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -335,10 +327,7 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'lineRefs',
-      {
-        'bookIds': bookIds,
-        'refKey': refKey,
-      },
+      {'bookIds': bookIds, 'refKey': refKey},
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -485,6 +474,7 @@ class FindRefDbIsolate {
       rowCount: raw['rowCount'] as int,
       quotedWordsByBookId: (raw['quotedWordsByBookId'] as Map)
           .cast<int, Set<String>>(),
+      aliasRules: raw['aliasRules'] as BookAliasRules,
     );
   }
 
@@ -1191,15 +1181,20 @@ void _workerMain(_Bootstrap bootstrap) {
           throw StateError('seforim.db unavailable for bookAcronymCache');
         }
         final db = await repo.database.database;
-        final rows = (await repo.database.capabilities).hasAcronyms
+        final capabilities = await repo.database.capabilities;
+        final rows = capabilities.hasAcronyms
             ? db.select('SELECT bookId, term FROM book_acronym ORDER BY bookId')
             : const <Map<String, Object?>>[];
+        final aliasRules = capabilities.hasAliasRules
+            ? BookAliasRules.fromSqlRows(
+                db.select(
+                  'SELECT id, kind, pattern, replacement FROM book_alias_rule',
+                ),
+              )
+            : BookAliasRules.empty;
         final data = buildAcronymCacheData(
           rows.map(
-            (row) => (
-              row['bookId'] as int,
-              (row['term'] as String?) ?? '',
-            ),
+            (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
           ),
           normalizeForFindRefMatch,
         );
@@ -1208,6 +1203,7 @@ void _workerMain(_Bootstrap bootstrap) {
           'bookIdsByBigram': data.bookIdsByBigram,
           'rowCount': data.rowCount,
           'quotedWordsByBookId': data.quotedWordsByBookId,
+          'aliasRules': aliasRules,
         };
       case 'bookToc':
         final repo = await ensureRepo();

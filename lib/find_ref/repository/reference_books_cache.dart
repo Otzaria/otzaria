@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
@@ -227,6 +228,8 @@ class ReferenceBooksCache {
       _categoryPaths.clear();
       _eraBooks = null;
 
+      await _official.prewarmDerivedAliases();
+      if (myGen != _generation) return;
       if (!await _prewarmFuzzyVocabulary(localNormalizedTitles, myGen)) return;
       if (myGen != _generation) return;
 
@@ -1064,14 +1067,13 @@ class ReferenceBooksCache {
 
 /// הספרים שמעבר לקטלוג ([ReferenceBooksCache._matchFsPdfBooks]): נסרקים אחרי
 /// ספרי הקטלוג, לתוך אותן שאילתות.
-typedef _ExtraBooksMatcher =
-    void Function(
-      List<_QueryScan> active,
-      Set<String>? visibleDbPdfTitles,
-      bool Function(int bookId, String filePath, String fileType)? allowsBook,
-      Set<String> exactTitles,
-      Set<String> foundExactTitles,
-    );
+typedef _ExtraBooksMatcher = void Function(
+  List<_QueryScan> active,
+  Set<String>? visibleDbPdfTitles,
+  bool Function(int bookId, String filePath, String fileType)? allowsBook,
+  Set<String> exactTitles,
+  Set<String> foundExactTitles,
+);
 
 typedef _AcronymForms = ({
   List<String> direct,
@@ -1088,8 +1090,10 @@ class BookTitleIndex {
     required List<BookCacheEntry> books,
     required Map<int, String> normalizedTitles,
     List<String>? Function(int bookId)? acronymsOf,
+    BookAliasRules aliasRules = BookAliasRules.empty,
   }) : _books = (() => books),
        _acronymsOf = acronymsOf ?? _noAcronyms,
+       _aliasRules = (() => aliasRules),
        _acronymCandidates = _noAcronymFilter,
        _onCatalogScan = null,
        _isMishnahTractate = null,
@@ -1106,10 +1110,12 @@ class BookTitleIndex {
     this._isMishnahTractate,
   ) : _books = (() => BooksCache.instance.books),
       _acronymsOf = AcronymsCache.instance.getAcronymsForBook,
+      _aliasRules = (() => AcronymsCache.instance.aliasRules),
       _acronymCandidates = AcronymsCache.instance.candidatesFor;
 
   final Iterable<BookCacheEntry> Function() _books;
   final List<String>? Function(int bookId) _acronymsOf;
+  final BookAliasRules Function() _aliasRules;
 
   /// `null` = אין צמצום, כל ספר נבדק מול כינוייו (ראו [AcronymsCache.candidatesFor]).
   final AcronymCandidateBooks? Function(String normalizedQuery)
@@ -1151,6 +1157,7 @@ class BookTitleIndex {
     final all = bookAliasesOf(
       literal,
       _normalizedTitles[bookId] ?? '',
+      BookAliasRules.empty,
       derived: _derivedAliasIndex.acronymsByBookId[bookId],
     );
     _aliasLists[bookId] = (literal, all);
@@ -1159,14 +1166,40 @@ class BookTitleIndex {
 
   /// כינויים נגזרים בלבד, ואינדקס הביגרמים שלהם — בעצלתיים, פעם אחת לכל טעינה.
   AcronymCacheData? _derivedAliases;
-  AcronymCacheData get _derivedAliasIndex => _derivedAliases ??= () {
-    final aliases = derivedBookAliasesOfCatalog(_normalizedTitles, _acronymsOf);
+  AcronymCacheData get _derivedAliasIndex => _derivedAliases ??=
+      _buildDerivedAliasIndex(_normalizedTitles, _acronymsOf, _aliasRules());
+
+  /// מונה [installTitles], לזיהוי כותרות שהוחלפו בזמן בנייה ב-isolate.
+  int _titlesGeneration = 0;
+
+  /// בונה את [_derivedAliasIndex] ב-isolate: בספרייה מלאה זו עבודה של מאות
+  /// מילישניות, שעל ה-isolate של ה-UI הייתה מקפיאה פריימים.
+  Future<void> prewarmDerivedAliases() async {
+    final rules = _aliasRules();
+    if (_derivedAliases != null || rules.isEmpty) return;
+    final generation = _titlesGeneration;
+    final titles = Map.of(_normalizedTitles);
+    final literals = {
+      for (final id in titles.keys) id: ?_acronymsOf(id),
+    };
+    final data = await Isolate.run(
+      () => _buildDerivedAliasIndex(titles, (id) => literals[id], rules),
+    );
+    if (generation == _titlesGeneration) _derivedAliases ??= data;
+  }
+
+  static AcronymCacheData _buildDerivedAliasIndex(
+    Map<int, String> titles,
+    List<String>? Function(int bookId) literalOf,
+    BookAliasRules rules,
+  ) {
+    final aliases = derivedBookAliasesOfCatalog(titles, literalOf, rules);
     return AcronymCacheData(
       acronymsByBookId: aliases,
       bookIdsByBigram: buildBookAliasBigrams(aliases),
       rowCount: aliases.length,
     );
-  }();
+  }
 
   /// הכותרת עצמה כשמושמטות ממנה מילות קישור ([bookNameAcronymForm],
   /// [bookNameTractateAcronymForm]) — כינוי בכללים לכל ספר, גם בלי טבלת כינויים.
@@ -1248,6 +1281,7 @@ class BookTitleIndex {
     _matchAcronyms.clear();
     _aliasLists.clear();
     _derivedAliases = null;
+    _titlesGeneration++;
     _titleAliases = null;
   }
 
@@ -1559,7 +1593,11 @@ class BookTitleIndex {
               tailIsTitleWords = tailIsTitle;
               lastWordTruncated = truncated;
             }
-          } else if (matchRank == null && queries.direct.any(direct.contains)) {
+          } else if (matchRank == null &&
+              i < literalCount &&
+              queries.direct.any(direct.contains)) {
+            // כינוי נגזר שרק מכיל את השאילתה ("X על ירו שבת") היה מסתיר את
+            // התאמת מילות הכותרת של הספר.
             matchRank = 5;
             matchedTerm = a;
           }
@@ -1722,7 +1760,7 @@ class BookTitleIndex {
 
     for (final entry in entries) {
       addWords(entry.key, entry.value);
-      final acronyms = bookAliasesOf(_acronymsOf(entry.key), entry.value);
+      final acronyms = _aliasesOf(entry.key);
       if (acronyms == null) continue;
       for (final term in acronyms) {
         addWords(entry.key, term);

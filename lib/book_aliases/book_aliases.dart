@@ -5,8 +5,8 @@
 /// שלושה מקורות, באותו סדר עדיפות:
 /// 1. **כינויים מילוליים** מטבלת `book_acronym` של המסד (רשמי או מצורף). הם נקראים
 ///    ומנורמלים ב-[collectBookAliasTerms] בלבד.
-/// 2. **כינויים שנגזרים מהכותרת** בכללים שבקוד ([derivedBookAliases]) — חלים על כל
-///    ספר שיש לו כותרת: מסד מצורף בלי טבלת כינויים, ספר אישי, קטלוג חיצוני.
+/// 2. **כינויים שנגזרים מהכותרת** בכללי `book_alias_rule` של המסד הראשי
+///    ([BookAliasRules], [derivedBookAliases]) — חלים גם על ספר אישי ומסד מצורף.
 /// 3. **צורות ההשוואה** של כינוי מול שאילתה ([bookNameAcronymForm],
 ///    [bookNameTractateAcronymForm]): מילות קישור שאינן מכריעות.
 ///
@@ -44,88 +44,249 @@ bool isTractateWord(String word) => word == 'מסכת';
 
 // ── כינויים שנגזרים מהכותרת ───────────────────────────────────────────────────
 
-/// שמות קיבוציים של סט ספרים, לפי תחילית הכותרת המשותפת לספריו: "פיה"מ ברכות"
-/// הוא "רמב"ם על משנה ברכות" (#5599, #6460), "יד החזקה" הוא "משנה תורה".
-const Map<String, List<String>> bookSetCollectiveNames = {
-  'רמבם על משנה': [
-    'פירוש המשניות',
-    'פרוש המשניות',
-    'פיהמ',
-    'פיהמש',
-    'פירוש המשניות לרמבם',
-    'פירוש המשניות להרמבם',
-    'פרוש המשניות לרמבם',
-    'פרוש המשניות להרמבם',
-  ],
-  'משנה תורה': ['יד החזקה', 'רמבם'],
-};
+/// שורה של טבלת `book_alias_rule` במסד הראשי.
+typedef BookAliasRuleRow = ({
+  int id,
+  String kind,
+  String pattern,
+  String replacement,
+});
 
-/// ראשי התיבות המקובלים למסכתות ולחלקי טור/שו"ע ששמם שתי מילים: "רמב"ן ב"מ" הוא "חידושי רמב"ן
-/// על בבא מציעא" (#6412).
-const Map<String, String> sectionAbbreviations = {
-  'בבא קמא': 'בק',
-  'בבא מציעא': 'במ',
-  'בבא בתרא': 'בב',
-  'עבודה זרה': 'עז',
-  'ראש השנה': 'רה',
-  'מועד קטן': 'מוק',
-  'אורח חיים': 'אוח',
-  'יורה דעה': 'יוד',
-  'אבן העזר': 'אהע',
-  'חושן משפט': 'חומ',
-};
+class _PhraseRule {
+  const _PhraseRule(this.words, this.replacement, {required this.afterAl});
 
-const _novellaePrefixes = ['חידושי ', 'חדושי '];
-
-/// הכינויים שנגזרים מ-[normalizedTitle] בכללי הקוד, בלי הכותרת עצמה.
-List<String> derivedBookAliases(String normalizedTitle) {
-  for (final MapEntry(key: prefix, value: names)
-      in bookSetCollectiveNames.entries) {
-    if (!normalizedTitle.startsWith('$prefix ')) continue;
-    final rest = normalizedTitle.substring(prefix.length + 1);
-    return [for (final name in names) '$name $rest'];
-  }
-  return _sectionAbbreviationAliases(normalizedTitle);
+  final List<String> words;
+  final String replacement;
+  final bool afterAl;
 }
 
-/// "X על <מסכת/חלק>" → "X <ר"ת>", ובלי "חידושי" שבראש X.
-List<String> _sectionAbbreviationAliases(String title) {
-  for (final MapEntry(key: section, value: abbreviation)
-      in sectionAbbreviations.entries) {
-    if (!title.endsWith(' $section')) continue;
-    var owner = title.substring(0, title.length - section.length - 1);
-    if (owner.endsWith(' מסכת')) owner = owner.substring(0, owner.length - 5);
-    if (!owner.endsWith(' על')) return const [];
-    owner = owner.substring(0, owner.length - 3);
-    if (owner.isEmpty) return const [];
-    return [
-      '$owner $abbreviation',
-      for (final p in _novellaePrefixes)
-        if (owner.startsWith(p) && owner.length > p.length)
-          '${owner.substring(p.length)} $abbreviation',
-    ];
+/// כללי הכינויים הכלליים של הספרייה, מטבלת `book_alias_rule` של המסד הראשי
+/// (מקורם ב-SeforimAcronymizer, `AliasRules`; ההגדרה ב-DATABASE_STRUCTURE.md שם).
+/// סוג לא מוכר נשמט; מסד בלי הטבלה — [empty], כלומר בלי כינויים נגזרים.
+class BookAliasRules {
+  BookAliasRules._(
+    this._collective,
+    this._sections,
+    this._novellaePrefixes,
+    this._phrases,
+  ) : _collectiveLetters = [
+        for (final (prefix, _) in _collective) _firstLetters(prefix),
+      ],
+      _phraseLetters = {
+        for (final rules in _phrases.values)
+          for (final rule in rules) _letters(rule.words.join()),
+      }.toList(growable: false);
+
+  factory BookAliasRules.fromRows(Iterable<BookAliasRuleRow> rows) {
+    final sorted = rows.toList()..sort((a, b) => a.id.compareTo(b.id));
+    final collective = <(String, String)>[];
+    final sections = <(String, String)>[];
+    final novellae = <String>[];
+    final phrases = <String, List<_PhraseRule>>{};
+    for (final (id: _, :kind, :pattern, :replacement) in sorted) {
+      if (pattern.isEmpty) continue;
+      switch (kind) {
+        case 'collective' when replacement.isNotEmpty:
+          collective.add((pattern, replacement));
+        case 'section' when replacement.isNotEmpty:
+          sections.add((pattern, replacement));
+        case 'novellae_prefix':
+          novellae.add(pattern);
+        case 'phrase' when replacement.isNotEmpty:
+        case 'after_al':
+          final words = pattern.split(' ');
+          (phrases[words.first] ??= []).add(
+            _PhraseRule(words, replacement, afterAl: kind == 'after_al'),
+          );
+      }
+    }
+    return BookAliasRules._(collective, sections, novellae, phrases);
   }
-  return const [];
+
+  const BookAliasRules._none()
+    : _collective = const [],
+      _sections = const [],
+      _novellaePrefixes = const [],
+      _phrases = const {},
+      _collectiveLetters = const [],
+      _phraseLetters = const [];
+
+  static const BookAliasRules empty = BookAliasRules._none();
+
+  /// שורות `SELECT id, kind, pattern, replacement FROM book_alias_rule`; שורה
+  /// פגומה נשמטת.
+  factory BookAliasRules.fromSqlRows(Iterable<Map<String, Object?>> rows) =>
+      BookAliasRules.fromRows([
+        for (final row in rows)
+          if ((row['id'], row['kind'], row['pattern'], row['replacement'] ?? '')
+              case (
+                final int id,
+                final String kind,
+                final String pattern,
+                final String replacement,
+              ))
+            (id: id, kind: kind, pattern: pattern, replacement: replacement),
+      ]);
+
+  /// גבול הווריאציות לכל מקור (כותרת או כינוי מבני) — כמו במימוש המפנה.
+  static const int maxPhraseVariants = 32;
+
+  final List<(String, String)> _collective;
+  final List<(String, String)> _sections;
+  final List<String> _novellaePrefixes;
+  final Map<String, List<_PhraseRule>> _phrases;
+  final List<String> _collectiveLetters;
+  final List<String> _phraseLetters;
+
+  bool get isEmpty =>
+      _collective.isEmpty && _sections.isEmpty && _phrases.isEmpty;
+
+  /// `collective` ואחריהם `section` (עם `novellae_prefix`).
+  List<String> _structural(String title) {
+    final out = <String>[];
+    for (final (prefix, name) in _collective) {
+      if (title.length > prefix.length && title.startsWith('$prefix ')) {
+        out.add('$name ${title.substring(prefix.length + 1)}');
+      }
+    }
+    for (final (section, abbreviation) in _sections) {
+      if (!title.endsWith(' $section')) continue;
+      var owner = title.substring(0, title.length - section.length - 1);
+      if (owner.endsWith(' מסכת')) owner = owner.substring(0, owner.length - 5);
+      if (!owner.endsWith(' על') || owner.length <= 3) continue;
+      owner = owner.substring(0, owner.length - 3);
+      out.add('$owner $abbreviation');
+      for (final p in _novellaePrefixes) {
+        if (owner.length > p.length + 1 && owner.startsWith('$p ')) {
+          out.add('${owner.substring(p.length + 1)} $abbreviation');
+        }
+      }
+    }
+    return out;
+  }
+
+  /// הצירופים (`phrase`, `after_al`) של [text]: בכל מקום הצירוף הארוך ביותר
+  /// שמתאים, וכל צירופי החלופות לפי סדר הכללים, בלי הצירוף המקורי.
+  List<String> _phraseVariants(String text) {
+    final words = text.split(' ');
+    if (!words.any(_phrases.containsKey)) return const [];
+    final slots = <List<String>>[];
+    for (var i = 0; i < words.length;) {
+      var best = 0;
+      final alternatives = <String>[];
+      for (final rule in _phrases[words[i]] ?? const <_PhraseRule>[]) {
+        final n = rule.words.length;
+        if (n < best || i + n > words.length) continue;
+        if (rule.afterAl &&
+            (i == 0 ||
+                words[i - 1] != 'על' ||
+                (rule.replacement.isEmpty && i + n == words.length))) {
+          continue;
+        }
+        var match = true;
+        for (var k = 1; k < n && match; k++) {
+          match = words[i + k] == rule.words[k];
+        }
+        if (!match) continue;
+        if (n > best) {
+          best = n;
+          alternatives.clear();
+        }
+        alternatives.add(rule.replacement);
+      }
+      if (best == 0) {
+        slots.add([words[i]]);
+        i++;
+        continue;
+      }
+      final slot = [words.sublist(i, i + best).join(' ')];
+      for (final alternative in alternatives) {
+        if (!slot.contains(alternative)) slot.add(alternative);
+      }
+      slots.add(slot);
+      i += best;
+    }
+    if (slots.every((slot) => slot.length == 1)) return const [];
+    // מכפלה קרטזית: המקום השמאלי מתחלף לאט מכולם.
+    final choice = List.filled(slots.length, 0);
+    final out = <String>[];
+    final parts = <String>[];
+    while (out.length < maxPhraseVariants) {
+      var k = slots.length - 1;
+      while (k >= 0 && ++choice[k] == slots[k].length) {
+        choice[k--] = 0;
+      }
+      if (k < 0) break;
+      parts.clear();
+      for (var s = 0; s < slots.length; s++) {
+        final part = slots[s][choice[s]];
+        if (part.isNotEmpty) parts.add(part);
+      }
+      out.add(parts.join(' '));
+    }
+    return out;
+  }
+}
+
+/// הכינויים שנגזרים מ-[normalizedTitle] בכללי [rules], בלי הכותרת עצמה:
+/// הכינויים המבניים ואחריהם הצירופים של הכותרת ושל כל אחד מהם.
+List<String> derivedBookAliases(String normalizedTitle, BookAliasRules rules) {
+  if (rules.isEmpty || normalizedTitle.isEmpty) return const [];
+  final structural = rules._structural(normalizedTitle);
+  final seen = {normalizedTitle};
+  final result = [
+    for (final alias in structural)
+      if (seen.add(alias)) alias,
+  ];
+  for (final source in [normalizedTitle, ...structural]) {
+    for (final alias in rules._phraseVariants(source)) {
+      if (seen.add(alias)) result.add(alias);
+    }
+  }
+  return result.isEmpty ? const [] : result;
 }
 
 /// בדיקה זולה לפני נרמול הכותרת: האם [rawTitle] עשויה לקבל כינויים נגזרים.
-/// הנרמול שומר את סדר האותיות, ולכן די להשוות אותיות בתחילת הכותרת ובסופה.
-bool mayHaveDerivedBookAliases(String rawTitle) =>
-    bookSetCollectiveNames.keys.any((p) => _startsWithLetters(rawTitle, p)) ||
-    sectionAbbreviations.keys.any((t) => _endsWithLetters(rawTitle, t));
+/// הנרמול שומר את סדר האותיות, ולכן די להשוות את אותיות הכותרת לאותיות הכללים.
+bool mayHaveDerivedBookAliases(String rawTitle, BookAliasRules rules) {
+  if (rules.isEmpty) return false;
+  if (rules._collectiveLetters.any((p) => _startsWithLetters(rawTitle, p)) ||
+      rules._sections.any((r) => _endsWithLetters(rawTitle, r.$1))) {
+    return true;
+  }
+  if (rules._phraseLetters.isEmpty) return false;
+  final letters = _letters(rawTitle);
+  return rules._phraseLetters.any(letters.contains);
+}
 
 bool _isHebrewLetter(int c) => c >= 0x05D0 && c <= 0x05EA;
 
-/// שלוש האותיות הראשונות של [rawTitle] הן של [prefix].
-bool _startsWithLetters(String rawTitle, String prefix) {
+/// אותיות [text] בלבד, ברצף.
+String _letters(String text) {
+  final out = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (_isHebrewLetter(c)) out.writeCharCode(c);
+  }
+  return out.toString();
+}
+
+/// עד שלוש האותיות הראשונות של [text].
+String _firstLetters(String text) {
+  final letters = _letters(text);
+  return letters.length > 3 ? letters.substring(0, 3) : letters;
+}
+
+/// האותיות הראשונות של [rawTitle] הן [letters].
+bool _startsWithLetters(String rawTitle, String letters) {
   var k = 0;
-  for (var i = 0; i < rawTitle.length && k < 3; i++) {
+  for (var i = 0; i < rawTitle.length && k < letters.length; i++) {
     final c = rawTitle.codeUnitAt(i);
     if (!_isHebrewLetter(c)) continue;
-    if (c != prefix.codeUnitAt(k)) return false;
+    if (c != letters.codeUnitAt(k)) return false;
     k++;
   }
-  return k == 3;
+  return letters.isNotEmpty && k == letters.length;
 }
 
 /// אותיות [name] (בלי רווחים) הן אותיותיה האחרונות של [rawTitle].
@@ -142,31 +303,40 @@ bool _endsWithLetters(String rawTitle, String name) {
 }
 
 /// הכינויים הנגזרים של כל הספרים ב-[normalizedTitles], בלי אלו ששווים לכותרת או
-/// לכינוי מילולי ([literalOf]) של ספר אחר — כינוי מפורש אינו נדחק בכלל.
+/// לכינוי מילולי ([literalOf]) של ספר אחר — כינוי מפורש אינו נדחק בכלל — או
+/// לכינוי שנגזר גם לספר אחר (דו-משמעי). כל כינוי נשמר פעם אחת, בצורת ההשוואה
+/// (בלי "על"/"מסכת" באמצע): כך גם מסננת הביגרמים מוצאת אותו לשאילתה בלעדיהן.
 Map<int, List<String>> derivedBookAliasesOfCatalog(
   Map<int, String> normalizedTitles,
   List<String>? Function(int bookId) literalOf,
+  BookAliasRules rules,
 ) {
+  if (rules.isEmpty) return const {};
+  String form(String text) =>
+      bookNameTractateAcronymForm(bookNameAcronymForm(text));
   final derived = <int, List<String>>{
     for (final MapEntry(key: id, value: title) in normalizedTitles.entries)
-      if (derivedBookAliases(title) case final aliases when aliases.isNotEmpty)
-        id: aliases,
+      if (derivedBookAliases(title, rules) case final aliases
+          when aliases.isNotEmpty)
+        id: aliases.map(form).toSet().toList(),
   };
-  final claimedBy = <String, Set<int>>{
-    for (final aliases in derived.values)
-      for (final alias in aliases) bookNameAcronymForm(alias): <int>{},
-  };
-  void claim(int id, String text) =>
-      claimedBy[bookNameAcronymForm(text)]?.add(id);
+  final claimedBy = <String, Set<int>>{};
+  for (final MapEntry(key: id, value: forms) in derived.entries) {
+    for (final f in forms) {
+      (claimedBy[f] ??= {}).add(id);
+    }
+  }
+  void claim(int id, String text) => claimedBy[form(text)]?.add(id);
   for (final MapEntry(key: id, value: title) in normalizedTitles.entries) {
     claim(id, title);
     literalOf(id)?.forEach((alias) => claim(id, alias));
   }
-  bool isFree(int id, String alias) =>
-      claimedBy[bookNameAcronymForm(alias)]!.every((owner) => owner == id);
   return {
-    for (final MapEntry(key: id, value: aliases) in derived.entries)
-      if (aliases.where((alias) => isFree(id, alias)).toList(growable: false)
+    for (final MapEntry(key: id, value: forms) in derived.entries)
+      if ([
+            for (final f in forms)
+              if (claimedBy[f]!.length == 1) f,
+          ]
           case final kept when kept.isNotEmpty)
         id: kept,
   };
@@ -181,10 +351,11 @@ Map<int, List<String>> derivedBookAliasesOfCatalog(
 /// ([derivedBookAliasesOfCatalog]).
 List<String>? bookAliasesOf(
   List<String>? literal,
-  String normalizedTitle, {
+  String normalizedTitle,
+  BookAliasRules rules, {
   List<String>? derived,
 }) {
-  derived ??= derivedBookAliases(normalizedTitle);
+  derived ??= derivedBookAliases(normalizedTitle, rules);
   if (derived.isEmpty) return literal;
   if (literal == null || literal.isEmpty) return derived;
   final own = literal.map(bookNameSpellingForm).toSet();
@@ -197,9 +368,13 @@ List<String>? bookAliasesOf(
 
 /// [bookAliasesOf] לפי הכותרת הגולמית [rawTitle]; היא מנורמלת רק כשהיא עשויה
 /// לקבל כינוי נגזר ([mayHaveDerivedBookAliases]).
-List<String> bookAliasesForTitle(List<String>? literal, String rawTitle) =>
-    mayHaveDerivedBookAliases(rawTitle)
-    ? bookAliasesOf(literal, normalizeForFindRefMatch(rawTitle)) ?? const []
+List<String> bookAliasesForTitle(
+  List<String>? literal,
+  String rawTitle,
+  BookAliasRules rules,
+) => mayHaveDerivedBookAliases(rawTitle, rules)
+    ? bookAliasesOf(literal, normalizeForFindRefMatch(rawTitle), rules) ??
+          const []
     : literal ?? const [];
 
 // ── קריאת הכינויים המילוליים ──────────────────────────────────────────────────
@@ -289,11 +464,15 @@ class AcronymCacheData {
   /// מוחק את הגרשיים, והאיתור מעדיף בשוויון ספר שכתוב כמו השאילתה.
   final Map<int, Set<String>> quotedWordsByBookId;
 
+  /// כללי הכינויים הנגזרים של המסד ([BookAliasRules]); רק בקטלוג הרשמי.
+  final BookAliasRules aliasRules;
+
   const AcronymCacheData({
     required this.acronymsByBookId,
     required this.bookIdsByBigram,
     required this.rowCount,
     this.quotedWordsByBookId = const {},
+    this.aliasRules = BookAliasRules.empty,
   });
 
   /// קבוצת-על של הספרים שכינוי שלהם עלול להתאים ל-[normalizedQuery] — בזהות,
@@ -327,14 +506,16 @@ class AcronymCacheData {
 /// מנרמל זוגות `(bookId, term)` ובונה מהם את [AcronymCacheData].
 AcronymCacheData buildAcronymCacheData(
   Iterable<(int, String)> rawPairs,
-  String Function(String) normalize,
-) {
+  String Function(String) normalize, {
+  BookAliasRules aliasRules = BookAliasRules.empty,
+}) {
   final terms = collectBookAliasTerms(rawPairs, normalize);
   return AcronymCacheData(
     acronymsByBookId: terms.aliasesByBookId,
     bookIdsByBigram: buildBookAliasBigrams(terms.aliasesByBookId),
     rowCount: terms.rowCount,
     quotedWordsByBookId: terms.quotedWordsByBookId,
+    aliasRules: aliasRules,
   );
 }
 

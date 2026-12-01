@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 
+import '../book_aliases/support/alias_rules_fixture.dart';
 import 'support/seeded_reference_library.dart';
 
-/// כינויי ספרים שנגזרים בכללי הקוד (book_aliases.dart) באיתור מקורות: שם קיבוצי
-/// של סט, הכותרת בלי מילות קישור, וקדימות לכינוי מילולי (#5599). הכותרות
-/// והכינויים מנתוני הספרייה (seforim.db / SeforimAcronymizer).
+/// כינויי ספרים שנגזרים מכללי `book_alias_rule` באיתור מקורות: שם קיבוצי של סט,
+/// הכותרת בלי מילות קישור, וקדימות לכינוי מילולי (#5599). הכותרות, הכינויים
+/// והכללים מנתוני הספרייה (seforim.db / SeforimAcronymizer).
 
 const _rambamSukka = (
   id: 521,
@@ -63,6 +65,7 @@ const _mishnehTorahShevuot = (
 );
 
 void main() {
+  setUp(() => seededAliasRules = fixtureAliasRules());
   tearDown(resetSeededLibrary);
 
   Future<List<String>> titlesFor(String query, List<SeedBook> books) async {
@@ -384,6 +387,52 @@ void main() {
     ]);
 
     expect(titles.first, _mishnehTorahShevuot.title);
+  });
+
+  group('צירופים בתוך הכותרת', () {
+    test('"כס"מ תעניות" — כסף משנה על משנה תורה, הלכות תעניות', () async {
+      final titles = await titlesFor('כס"מ תעניות', const [
+        _rambamTaanit,
+        (
+          id: 312,
+          title: 'משנה תורה, הלכות תעניות',
+          acronyms: ['רמב"ם הלכות תעניות', 'רמב"ם תעניות'],
+        ),
+        (
+          id: 4047,
+          title: 'לחם משנה על משנה תורה, הלכות תעניות',
+          acronyms: ['לחם משנה תעניות'],
+        ),
+        _kesefMishnehTaaniyot,
+      ]);
+      expect(titles.first, _kesefMishnehTaaniyot.title);
+    });
+
+    test('"תוס\' רעק"א ברכות" — תוספות רבי עקיבא איגר על משנה ברכות', () async {
+      final titles = await titlesFor('תוס\' רעק"א ברכות', const [
+        (
+          id: 2681,
+          title: 'חידושי רבי עקיבא איגר על מסכת ברכות',
+          acronyms: ['חידושי רבי עקיבא איגר ברכות', 'רעקא ברכות'],
+        ),
+        (
+          id: 864,
+          title: 'תוספות רבי עקיבא איגר על משנה ברכות',
+          acronyms: ['תוספות רבי עקיבא איגר ברכות'],
+        ),
+      ]);
+      expect(titles.first, 'תוספות רבי עקיבא איגר על משנה ברכות');
+    });
+  });
+
+  test('ספרייה בלי כללי כינויים — בלי כינויים נגזרים', () {
+    seededAliasRules = BookAliasRules.empty;
+    seedLibrary(const [_rambamBerakhot, _rambamSukka]);
+
+    expect(
+      hitFor('פיה"מ סוכה', _rambamSukka.id)?.namesBookExactly,
+      isNot(true),
+    );
   });
 
   test('חיפוש קבוצתי במסד מצורף עם מזהה SQLite רחב', () {

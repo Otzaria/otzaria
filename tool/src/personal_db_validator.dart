@@ -43,6 +43,7 @@ const Set<String> kValidatorKnownTables = {
   'link_suppressed_side',
   'book_has_links',
   'book_acronym',
+  'book_alias_rule',
   'alt_toc_structure',
   'alt_toc_entry',
   'line_alt_toc',
@@ -472,9 +473,7 @@ Database? _tryOpen(String path, {required bool immutable}) {
     db = immutable
         ? sqlite3.open(
             Uri.file(path)
-                .replace(
-                  queryParameters: {'mode': 'ro', 'immutable': '1'},
-                )
+                .replace(queryParameters: {'mode': 'ro', 'immutable': '1'})
                 .toString(),
             mode: OpenMode.readOnly,
             uri: true,
