@@ -33,11 +33,18 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
     return TalmudDafBloc(
       tract: tract,
       initialStem: initialStem,
-      openSource: () => opening = TalmudDafRepository.acquire(dbPath),
-      // גם כשה-bloc נסגר לפני שהפתיחה הסתיימה: מחכים לה ומשחררים, כדי
-      // שספירת המשתמשים של החיבור תרד.
+      openSource: () =>
+          opening ??= TalmudDafRepository.acquire(dbPath).onError<Object>((
+            error,
+            stackTrace,
+          ) {
+            opening = null;
+            Error.throwWithStackTrace(error, stackTrace);
+          }),
+      // סגירה בזמן פתיחה ממתינה לחיבור כדי לשחרר אותו.
       releaseSource: () async {
         final o = opening;
+        opening = null;
         if (o == null) return;
         final TalmudDafRepository repository;
         try {
@@ -61,15 +68,18 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
     TalmudDafOpened event,
     Emitter<TalmudDafState> emit,
   ) async {
+    if (state is TalmudDafReady) return;
     emit(const TalmudDafLoading());
     try {
       final source = await _openSource();
-      final fonts = await _loadFonts();
+      if (emit.isDone) return;
       final pages = source.pages(tract);
       if (pages.isEmpty) {
         emit(const TalmudDafMissing());
         return;
       }
+      final fonts = await _loadFonts();
+      if (emit.isDone) return;
       final start = pages.indexWhere((p) => p.page == initialStem);
       emit(
         TalmudDafReady(

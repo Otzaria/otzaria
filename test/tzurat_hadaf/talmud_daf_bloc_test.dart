@@ -102,6 +102,30 @@ void main() {
     expect(released, 1);
   });
 
+  test('repeated opening acquires only one database lease', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final dir = tempDir();
+    final path = p.join(dir.path, 'daf.db');
+    writeTestDb(path, {
+      'ברכות': ['ב-א'],
+    });
+    addTearDown(() async {
+      await TalmudDafRepository.debugCloseAll();
+      dir.deleteSync(recursive: true);
+    });
+    final otherReader = await TalmudDafRepository.acquire(path);
+    final bloc = TalmudDafBloc.forDatabase(dbPath: path, tract: 'ברכות');
+    final ready = bloc.stream.firstWhere((state) => state is TalmudDafReady);
+    bloc
+      ..add(const TalmudDafOpened())
+      ..add(const TalmudDafOpened());
+    await ready;
+    await bloc.close();
+    expect(otherReader.isClosed, isFalse);
+    await otherReader.release();
+    expect(otherReader.isClosed, isTrue);
+  });
+
   test(
     'closed while the db is still opening: the connection is released',
     () async {

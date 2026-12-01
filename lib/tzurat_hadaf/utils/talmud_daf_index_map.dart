@@ -6,7 +6,7 @@ import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 ///
 /// רק מסכת בבלי (טקסט או ה-PDF הנלווה) שכותרתה היא שם מסכת ב-[tracts].
 String? talmudDafTractFor(Book book, Iterable<String> tracts) {
-  if (!isTalmudBavliBook(book)) return null;
+  if (!book.isOfficialLibraryBook || !isTalmudBavliBook(book)) return null;
   final title = book.title.trim();
   return tracts.contains(title) ? title : null;
 }
@@ -25,10 +25,8 @@ class TalmudDafIndexMap {
   /// [stems] - עמודי המסכת במסד, בסדר. [toc] - שורשי תוכן העניינים של הספר.
   factory TalmudDafIndexMap.fromToc(List<String> stems, List<TocEntry> toc) {
     final pageByKey = <int, int>{};
-    final positions = <TalmudDafPosition?>[];
     for (var i = 0; i < stems.length; i++) {
       final pos = TalmudDafPosition.fromStem(stems[i]);
-      positions.add(pos);
       if (pos != null) pageByKey.putIfAbsent(pos.order, () => i);
     }
     final anchors = <({int index, int page})>[];
@@ -36,7 +34,7 @@ class TalmudDafIndexMap {
     for (final entry in flattenToc(toc)) {
       final pos = TalmudDafPosition.fromTocLabel(entry.text);
       if (pos == null) continue;
-      final page = pageByKey[pos.order] ?? _pageBefore(positions, pos);
+      final page = pageByKey[pos.order];
       if (page == null || !seenPages.add(page)) continue;
       anchors.add((index: entry.index, page: page));
     }
@@ -91,15 +89,11 @@ class TalmudDafIndexMap {
     );
   }
 
-  static int? _pageBefore(
-    List<TalmudDafPosition?> positions,
-    TalmudDafPosition pos,
-  ) {
-    int? best;
-    for (var i = 0; i < positions.length; i++) {
-      final p = positions[i];
-      if (p != null && p.order <= pos.order) best = i;
+  /// העוגן הראשון אחרי [index], או null אם זה סוף הספר.
+  int? nextTextIndexAfter(int index) {
+    for (final anchor in _anchorIndices) {
+      if (anchor > index) return anchor;
     }
-    return best;
+    return null;
   }
 }

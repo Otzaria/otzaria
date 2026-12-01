@@ -58,6 +58,7 @@ class TalmudDafView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<TalmudDafBloc>(
+      key: ValueKey((dbPath, tract)),
       create: (_) =>
           (createBloc?.call() ??
                 TalmudDafBloc.forDatabase(

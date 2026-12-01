@@ -36,7 +36,7 @@ void main() {
   // והתצוגה מגיעה למצב "חסר" בלי לטעון עמודים.
   final book = TextBook(title: 'שבת', categoryPath: 'אחר');
 
-  Widget view() => MaterialApp(
+  Widget view({TextBook? testBook}) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
         AppSeedColors.defaultLight,
@@ -47,7 +47,12 @@ void main() {
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: TalmudDafBookView(dbPath: path, book: book, textIndex: 0),
+        body: TalmudDafBookView(
+          dbPath: path,
+          book: testBook ?? book,
+          textIndex: 0,
+          lineCount: 12,
+        ),
       ),
     ),
   );
@@ -92,6 +97,22 @@ void main() {
     await expectNoUsers(tester);
   });
 
+  testWidgets('a non-Bavli book with a matching title does not open a daf', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      view(
+        testBook: TextBook(title: 'ברכות', categoryPath: 'משנה/סדר זרעים'),
+      ),
+    );
+    await wait(tester);
+    await wait(tester);
+    final unavailable = find.text('אין לספר הזה צורת דף').evaluate().length;
+    await tester.pumpWidget(const SizedBox());
+    await wait(tester);
+    expect(unavailable, 1);
+  });
+
   test('the lines of a page run from its anchor to the next one', () {
     final stems = ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'];
     // ג. has no heading: its line is the anchor of the page before it
@@ -102,11 +123,11 @@ void main() {
     ];
     final toc = [root];
     final map = TalmudDafIndexMap.fromToc(stems, toc);
-    expect(talmudDafPageLines(map, 0), [1, 2, 3, 4]);
-    expect(talmudDafPageLines(map, 1), [5]);
-    expect(talmudDafPageLines(map, 2), [5]);
-    expect(talmudDafPageLines(map, 3), [9]);
-    expect(talmudDafPageLines(map, 0, maxLines: 2), [1, 2]);
-    expect(talmudDafPageLines(map, 9), isEmpty);
+    expect(talmudDafPageLines(map, 0, lineCount: 12), [1, 2, 3, 4]);
+    expect(talmudDafPageLines(map, 1, lineCount: 12), [5, 6, 7, 8]);
+    expect(talmudDafPageLines(map, 2, lineCount: 12), [5]);
+    expect(talmudDafPageLines(map, 3, lineCount: 12), [9, 10, 11]);
+    expect(talmudDafPageLines(map, 0, lineCount: 12, maxLines: 2), [1, 2]);
+    expect(talmudDafPageLines(map, 9, lineCount: 12), isEmpty);
   });
 }
