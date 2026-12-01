@@ -926,7 +926,7 @@ class FindRefRepository {
       final list = <AltTocFlatEntry>[];
       for (final r in rows) {
         final reference = r['reference'] as String;
-        final refTokens = findRefHeadingTokens(reference);
+        final refTokens = findRefHeadingTokens(reference, wholePath: true);
         list.add(
           AltTocFlatEntry(
             bookId: r['bookId'] as int,
@@ -2271,7 +2271,7 @@ class FindRefRepository {
               ? reference.substring(title.length).trimLeft()
               : reference;
           final refTokens = _collapseSmallSeif(
-            findRefHeadingTokens(location),
+            findRefHeadingTokens(location, wholePath: true),
           ).toList();
           // מספר של רמת אב אינו יכול למלא גם את מספר הסעיף.
           return remainingTokens.every(
@@ -2285,7 +2285,9 @@ class FindRefRepository {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(findRefHeadingTokens(ref));
+      final refTokens = _collapseSmallSeif(
+        findRefHeadingTokens(ref, wholePath: true),
+      );
       if (!remainingTokens.every(
         (qt) =>
             hebrewTokenAlternatives(qt).any(refTokens.contains) ||

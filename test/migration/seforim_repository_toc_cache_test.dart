@@ -1628,5 +1628,18 @@ void main() {
       expect(await refsFor(bookId, title, ['כו']), ['$title סימן כו']);
       expect(await refsFor(bookId, title, ['יז']), ['$title סימן טו״ב']);
     });
+
+    test('מספר שנגזר ממספר סודר אינו מציף התאמה למספר ככתבו', () async {
+      const title = 'מנורת המאור';
+      final bookId = await buildFlatBook(title, [
+        'הקדמה [א]',
+        'חלק ראשון',
+        'חלק שני',
+      ]);
+      expect(await refsFor(bookId, title, ['א']), ['$title הקדמה [א]']);
+      expect(await refsFor(bookId, title, ['חלק', 'א']), [
+        '$title חלק ראשון',
+      ]);
+    });
   });
 }

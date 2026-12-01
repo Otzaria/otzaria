@@ -2883,9 +2883,7 @@ extension BookAcronymRepository on SeforimRepository {
           ? const []
           : tokensByTextId[roots.single.textId]!,
       hasBareDafHeadings: hasBareDafMark('.') && hasBareDafMark(':'),
-      titleTokenCount: normalizeForFindRefMatch(
-        bookTitle,
-      ).split(' ').where((t) => t.isNotEmpty).length,
+      titleTokenCount: findRefHeadingTokens(bookTitle, wholePath: true).length,
     );
     _putTocCache(bookId, cache);
     return cache;
@@ -2992,6 +2990,7 @@ extension BookAcronymRepository on SeforimRepository {
       }
 
       beforeStructureWord = isStructureWord(token) ? currentMatches : null;
+      found = _withoutFloodingOrdinals(found, alts);
       // שומר רק את הרמה הרדודה ביותר בין ההתאמות.
       var minLevel = found.first.level;
       for (final e in found) {
@@ -3035,6 +3034,28 @@ extension BookAcronymRepository on SeforimRepository {
     return (matches: currentMatches, complete: true);
   }
 
+  /// מספר שנגזר ממספר סודר ("פרק ראשון") אינו מציף התאמות למספר ככתבו; נשאר רק ברמה גבוהה מהן.
+  static List<_CachedTocEntry> _withoutFloodingOrdinals(
+    List<_CachedTocEntry> matches,
+    List<String> alts,
+  ) {
+    bool derivedOnly(_CachedTocEntry e) =>
+        alts.any(e.ownTokens.contains) &&
+        !alts.any((a) => findRefHasLiteralToken(e.ownTokens, a));
+    final literalLevels = [
+      for (final e in matches)
+        if (!derivedOnly(e)) e.level,
+    ];
+    if (literalLevels.isEmpty || literalLevels.length == matches.length) {
+      return matches;
+    }
+    final top = literalLevels.reduce(math.min);
+    return [
+      for (final e in matches)
+        if (e.level < top || !derivedOnly(e)) e,
+    ];
+  }
+
   /// מחזיר את כל הצאצאים (ילדים, נכדים, ...) של [entry].
   Iterable<_CachedTocEntry> _getAllDescendants(
     _TocBookCache cache,
@@ -3068,7 +3089,7 @@ extension BookAcronymRepository on SeforimRepository {
     final implicitDaf = cache.hasBareDafHeadings && tokens.contains('דף');
     final lastAlts = hebrewTokenAlternatives(tokens.last);
 
-    final matches = cache.all.where((e) {
+    final allMatches = cache.all.where((e) {
       if (requireAllTokensInOwnHeading) {
         return tokens.every(
           (token) =>
@@ -3085,7 +3106,7 @@ extension BookAcronymRepository on SeforimRepository {
         if (m != null) return m; // ערך "דף" — התאמה מיקומית מכריעה
       }
       if (!lastAlts.any((a) => e.ownTokens.contains(a))) return false;
-      final pathTokens = findRefHeadingTokens(e.reference);
+      final pathTokens = findRefHeadingTokens(e.reference, wholePath: true);
       for (final token in tokens) {
         final alts = hebrewTokenAlternatives(token);
         // אות בודדת היא מיקום, לא האות שבשם הספר ("אבני מילואים א - ב").
@@ -3104,6 +3125,7 @@ extension BookAcronymRepository on SeforimRepository {
       }
       return true;
     }).toList();
+    final matches = _withoutFloodingOrdinals(allMatches, lastAlts);
     // "תשובה ב" רק כשאין בספר "סימן ב" מילולי.
     if (matches.isNotEmpty ||
         structureAliases ||

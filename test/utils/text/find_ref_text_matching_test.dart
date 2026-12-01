@@ -36,19 +36,47 @@ void main() {
     test('מספר סודר אחרי מילת יחידה מוסיף את המספר', () {
       expect(findRefHeadingTokens('חלק ראשון'), ['חלק', 'א', 'ראשון']);
       expect(findRefHeadingTokens('שער השלישי'), ['שער', 'ג', 'השלישי']);
-      expect(findRefHeadingTokens('ספר פרק שנייה'), [
-        'ספר',
+      expect(findRefHeadingTokens('הנר השני - פרק שלישי'), [
+        'הנר',
+        'השני',
         'פרק',
-        'ב',
-        'שנייה',
+        'ג',
+        'שלישי',
+      ]);
+    });
+
+    test('מספר סודר באמצע פסוקית אינו מורחב, אך בנתיב מלא כן', () {
+      const text = 'שלא ידבר שקר חלק ראשון בדברים';
+      expect(findRefHeadingTokens(text), text.split(' '));
+      expect(findRefHeadingTokens('משפטי שבועות חלק ראשון', wholePath: true), [
+        'משפטי',
+        'שבועות',
+        'חלק',
+        'א',
+        'ראשון',
       ]);
     });
 
     test('מספר סודר שלא אחרי מילת יחידה לא מורחב', () {
-      for (final text in ['פרשת שמיני', 'מעשר שני', 'יום ראשון']) {
+      for (final text in ['ספר שני', 'פרשת שמיני', 'מעשר שני', 'יום ראשון']) {
         expect(findRefHeadingTokens(text), text.split(' '), reason: text);
       }
     });
+  });
+
+  test('findRefHasLiteralToken מבחין בין מספר כתוב למספר נגזר', () {
+    expect(
+      findRefHasLiteralToken(findRefHeadingTokens('פרק ראשון'), 'א'),
+      isFalse,
+    );
+    expect(
+      findRefHasLiteralToken(findRefHeadingTokens('הקדמה [א]'), 'א'),
+      isTrue,
+    );
+    expect(
+      findRefHasLiteralToken(findRefHeadingTokens('סימן טו"ב'), 'יז'),
+      isTrue,
+    );
   });
 
   test('findRefOrdinalsAsNumerals מחליף רק אחרי מילת יחידה', () {
