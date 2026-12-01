@@ -173,7 +173,9 @@ class PluginExtendedValidator {
       } catch (_) {
         continue;
       }
-      final scan = _scanCodeForApiUsage(text);
+      final scan = _scanCodeForApiUsage(
+        _htmlFileRe.hasMatch(relName) ? _withoutHtmlComments(text) : text,
+      );
       for (final method in scan.methods) {
         apiUsage.putIfAbsent(method, () => <String>{}).add(relName);
       }
@@ -1644,8 +1646,26 @@ class PluginExtendedValidator {
   }
 
   @visibleForTesting
-  static String stripCommentsForScan(String text) =>
-      _stripCommentsForScan(text);
+  static String stripCommentsForScan(String text, {bool html = false}) =>
+      _stripCommentsForScan(html ? _withoutHtmlComments(text) : text);
+
+  static final RegExp _htmlFileRe = RegExp(r'\.html?$', caseSensitive: false);
+
+  /// בטקסט HTML גרשיים (רמב"ם) אינם מחרוזת JS, ולכן הערות HTML מוסרות לפני
+  /// הסריקה, שאחרת הייתה רואה את ההערה כחלק ממחרוזת.
+  static String _withoutHtmlComments(String text) {
+    final out = StringBuffer();
+    var from = 0;
+    while (true) {
+      final open = text.indexOf('<!--', from);
+      final close = open < 0 ? -1 : text.indexOf('-->', open + 4);
+      if (close < 0) break;
+      out.write(text.substring(from, open));
+      from = close + 3;
+    }
+    out.write(text.substring(from));
+    return out.toString();
+  }
 
   static const int _slash = 0x2F; // /
   static const int _star = 0x2A; // *
@@ -1653,9 +1673,12 @@ class PluginExtendedValidator {
   static const int _lineFeed = 0x0A;
   static const int _carriageReturn = 0x0D;
 
-  /// `/` אחרי אחד מאלה פותח regex literal ולא חלוקה.
-  static final Set<int> _regexContextChars = r'=(,;:!?~&|+-*/%<>{}[]'.codeUnits
+  /// `/` אחרי אחד מאלה פותח regex literal ולא חלוקה. `]` לא ברשימה: `e[t]/2`.
+  static final Set<int> _regexContextChars = r'=(,;:!?~&|+-*/%<>{}['.codeUnits
       .toSet();
+
+  /// מעבר לזה ניסיון regex נכשל, כדי שהתחלות כושלות חוזרות לא יהיו ריבועיות.
+  static const int _maxRegexLiteralLength = 4096;
   static const Set<String> _regexContextKeywords = {
     'return',
     'throw',
@@ -1668,9 +1691,8 @@ class PluginExtendedValidator {
     'new',
   };
 
-  /// מסיר הערות HTML/JS ו-regex literals לפני סריקת קריאות API, ומשאיר
-  /// מחרוזות כמות שהן. סורק ליניארי ולא ריגקס: ריגקס על קובץ של מגה-בתים
-  /// לא מגיע ל-safepoint ועוצר את ה-GC של כל ה-isolates, כולל ה-UI (#6496).
+  /// מסיר הערות ו-regex literals ומשאיר מחרוזות. לולאה ולא ריגקס: ריגקס על קובץ
+  /// של מגה-בתים לא מגיע ל-safepoint ועוצר את ה-GC של כל ה-isolates, כולל ה-UI.
   static String _stripCommentsForScan(String text) {
     final n = text.length;
     final out = StringBuffer();
@@ -1754,7 +1776,12 @@ class PluginExtendedValidator {
           regexAllowed = false;
         } else {
           wordStart = -1;
-          regexAllowed = _regexContextChars.contains(c);
+          // `i++ / 2` הוא חלוקה.
+          final isIncrement =
+              (c == 0x2B || c == 0x2D) &&
+              lastSignificant == i - 1 &&
+              text.codeUnitAt(i - 1) == c;
+          regexAllowed = _regexContextChars.contains(c) && !isIncrement;
         }
         lastSignificant = i;
       }
@@ -1787,9 +1814,10 @@ class PluginExtendedValidator {
     final n = text.length;
     var i = start + 1;
     var inClass = false;
+    final limit = start + _maxRegexLiteralLength;
     while (i < n) {
       final c = text.codeUnitAt(i);
-      if (_isLineBreak(c)) return -1;
+      if (_isLineBreak(c) || i > limit) return -1;
       if (c == _backslash) {
         if (i + 1 >= n || _isLineBreak(text.codeUnitAt(i + 1))) return -1;
         i += 2;
@@ -1802,7 +1830,7 @@ class PluginExtendedValidator {
       } else if (c == _slash) {
         if (i == start + 1) return -1;
         i++;
-        while (i < n && 'gimsuyd'.contains(text[i])) {
+        while (i < n && 'dgimsuvy'.contains(text[i])) {
           i++;
         }
         return i;
