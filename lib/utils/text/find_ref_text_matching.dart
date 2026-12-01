@@ -173,8 +173,6 @@ List<String> hebrewTokenAlternatives(String token) {
       if (finalForm != null) alternatives.add('${token[1]}$finalForm');
     }
   }
-  final conventional = _conventionalNumeralSpellings[token];
-  if (conventional != null) alternatives.add(conventional);
   return alternatives;
 }
 
@@ -185,12 +183,15 @@ const Map<String, String> _structureAbbreviations = {
   'סע': 'סעיף',
 };
 
-/// כתיב מקובל של מספר שבו הדפוס נמנע מצירוף האתיות ("טו״ב" ל-17, "יו״ד" ל-10).
+/// כתיב מקובל של מספר בכותרת ("סימן טו"ב" ל-17, "סימן יו"ד" ל-10); רק אחרי מילת מספור,
+/// כי "יום טוב" ו"על יו"ד" אינם מספרים.
 const Map<String, String> _conventionalNumeralSpellings = {
-  'יז': 'טוב',
-  'שמד': 'שדמ',
-  'י': 'יוד',
+  'טוב': 'יז',
+  'שדמ': 'שמד',
+  'יוד': 'י',
 };
+
+const Set<String> _numeralSpellingUnitWords = {'סימן', 'סי', 'אות'};
 
 const Map<String, String> _finalLetterForms = {
   'כ': 'ך',
@@ -247,6 +248,9 @@ const Map<String, String> _ordinalNumerals = {
 };
 
 String? _ordinalNumeralAfter(String previous, String token) {
+  if (_numeralSpellingUnitWords.contains(previous)) {
+    return _conventionalNumeralSpellings[token];
+  }
   if (!_ordinalUnitWords.contains(previous)) return null;
   return _ordinalNumerals[token] ??
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
