@@ -1148,7 +1148,11 @@ class BookTitleIndex {
     }
     final cached = _aliasLists[bookId];
     if (cached != null && identical(cached.$1, literal)) return cached.$2;
-    final all = bookAliasesOf(literal, _normalizedTitles[bookId] ?? '');
+    final all = bookAliasesOf(
+      literal,
+      _normalizedTitles[bookId] ?? '',
+      derived: _derivedAliasIndex.acronymsByBookId[bookId],
+    );
     _aliasLists[bookId] = (literal, all);
     return all;
   }
@@ -1156,12 +1160,7 @@ class BookTitleIndex {
   /// כינויים נגזרים בלבד, ואינדקס הביגרמים שלהם — בעצלתיים, פעם אחת לכל טעינה.
   AcronymCacheData? _derivedAliases;
   AcronymCacheData get _derivedAliasIndex => _derivedAliases ??= () {
-    final aliases = <int, List<String>>{
-      for (final MapEntry(key: id, value: title) in _normalizedTitles.entries)
-        if (derivedBookAliases(title) case final derived
-            when derived.isNotEmpty)
-          id: derived,
-    };
+    final aliases = derivedBookAliasesOfCatalog(_normalizedTitles, _acronymsOf);
     return AcronymCacheData(
       acronymsByBookId: aliases,
       bookIdsByBigram: buildBookAliasBigrams(aliases),

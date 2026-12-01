@@ -45,46 +45,127 @@ bool isTractateWord(String word) => word == 'מסכת';
 // ── כינויים שנגזרים מהכותרת ───────────────────────────────────────────────────
 
 /// שמות קיבוציים של סט ספרים, לפי תחילית הכותרת המשותפת לספריו: "פיה"מ ברכות"
-/// הוא "רמב"ם על משנה ברכות" (#5599). בנתוני הכינויים השם הזה קיים רק לחלק מהסט,
-/// ובמסד מצורף — לאף ספר.
+/// הוא "רמב"ם על משנה ברכות" (#5599, #6460), "יד החזקה" הוא "משנה תורה".
 const Map<String, List<String>> bookSetCollectiveNames = {
-  'רמבם על משנה': ['פירוש המשניות', 'פרוש המשניות', 'פיהמ', 'פיהמש'],
+  'רמבם על משנה': [
+    'פירוש המשניות',
+    'פרוש המשניות',
+    'פיהמ',
+    'פיהמש',
+    'פירוש המשניות לרמבם',
+    'פירוש המשניות להרמבם',
+    'פרוש המשניות לרמבם',
+    'פרוש המשניות להרמבם',
+  ],
+  'משנה תורה': ['יד החזקה', 'רמבם'],
 };
 
-/// הכינויים שנגזרים מ-[normalizedTitle] בכללי הקוד, בלי הכותרת עצמה. לכל שם
-/// קיבוצי גם עם ייחוס למחבר ("פירוש המשניות לרמב"ם ברכות").
+/// ראשי התיבות המקובלים למסכתות ששמן שתי מילים: "רמב"ן ב"מ" הוא "חידושי רמב"ן
+/// על בבא מציעא" (#6412).
+const Map<String, String> tractateAbbreviations = {
+  'בבא קמא': 'בק',
+  'בבא מציעא': 'במ',
+  'בבא בתרא': 'בב',
+  'עבודה זרה': 'עז',
+  'ראש השנה': 'רה',
+  'מועד קטן': 'מוק',
+};
+
+const _novellaePrefixes = ['חידושי ', 'חדושי '];
+
+/// הכינויים שנגזרים מ-[normalizedTitle] בכללי הקוד, בלי הכותרת עצמה.
 List<String> derivedBookAliases(String normalizedTitle) {
   for (final MapEntry(key: prefix, value: names)
       in bookSetCollectiveNames.entries) {
     if (!normalizedTitle.startsWith('$prefix ')) continue;
     final rest = normalizedTitle.substring(prefix.length + 1);
-    final author = prefix.substring(0, prefix.indexOf(' '));
+    return [for (final name in names) '$name $rest'];
+  }
+  return _tractateAbbreviationAliases(normalizedTitle);
+}
+
+/// "X על <מסכת>" → "X <ר"ת>", ובלי "חידושי" שבראש X.
+List<String> _tractateAbbreviationAliases(String title) {
+  for (final MapEntry(key: tractate, value: abbreviation)
+      in tractateAbbreviations.entries) {
+    if (!title.endsWith(' $tractate')) continue;
+    var owner = title.substring(0, title.length - tractate.length - 1);
+    if (owner.endsWith(' מסכת')) owner = owner.substring(0, owner.length - 5);
+    if (!owner.endsWith(' על')) return const [];
+    owner = owner.substring(0, owner.length - 3);
+    if (owner.isEmpty) return const [];
     return [
-      for (final name in names) ...[
-        '$name $rest',
-        '$name ל$author $rest',
-        '$name לה$author $rest',
-      ],
+      '$owner $abbreviation',
+      for (final p in _novellaePrefixes)
+        if (owner.startsWith(p) && owner.length > p.length)
+          '${owner.substring(p.length)} $abbreviation',
     ];
   }
   return const [];
 }
 
 /// בדיקה זולה לפני נרמול הכותרת: האם [rawTitle] עשויה לקבל כינויים נגזרים.
-/// הנרמול שומר את סדר האותיות, ולכן כותרת שאותיותיה הראשונות אינן של אחת
-/// מתחיליות [bookSetCollectiveNames] — לא תקבל.
-bool mayHaveDerivedBookAliases(String rawTitle) {
-  for (final prefix in bookSetCollectiveNames.keys) {
-    var k = 0;
-    for (var i = 0; i < rawTitle.length && k < 3; i++) {
-      final c = rawTitle.codeUnitAt(i);
-      if (c < 0x05D0 || c > 0x05EA) continue;
-      if (c != prefix.codeUnitAt(k)) break;
-      k++;
-    }
-    if (k == 3) return true;
+/// הנרמול שומר את סדר האותיות, ולכן די להשוות אותיות בתחילת הכותרת ובסופה.
+bool mayHaveDerivedBookAliases(String rawTitle) =>
+    bookSetCollectiveNames.keys.any((p) => _startsWithLetters(rawTitle, p)) ||
+    tractateAbbreviations.keys.any((t) => _endsWithLetters(rawTitle, t));
+
+bool _isHebrewLetter(int c) => c >= 0x05D0 && c <= 0x05EA;
+
+/// שלוש האותיות הראשונות של [rawTitle] הן של [prefix].
+bool _startsWithLetters(String rawTitle, String prefix) {
+  var k = 0;
+  for (var i = 0; i < rawTitle.length && k < 3; i++) {
+    final c = rawTitle.codeUnitAt(i);
+    if (!_isHebrewLetter(c)) continue;
+    if (c != prefix.codeUnitAt(k)) return false;
+    k++;
   }
-  return false;
+  return k == 3;
+}
+
+/// אותיות [name] (בלי רווחים) הן אותיותיה האחרונות של [rawTitle].
+bool _endsWithLetters(String rawTitle, String name) {
+  var k = name.length - 1;
+  for (var i = rawTitle.length - 1; i >= 0 && k >= 0; i--) {
+    final c = rawTitle.codeUnitAt(i);
+    if (!_isHebrewLetter(c)) continue;
+    if (name.codeUnitAt(k) == 0x20) k--;
+    if (c != name.codeUnitAt(k)) return false;
+    k--;
+  }
+  return k < 0;
+}
+
+/// הכינויים הנגזרים של כל הספרים ב-[normalizedTitles], בלי אלו ששווים לכותרת או
+/// לכינוי מילולי ([literalOf]) של ספר אחר — כינוי מפורש אינו נדחק בכלל.
+Map<int, List<String>> derivedBookAliasesOfCatalog(
+  Map<int, String> normalizedTitles,
+  List<String>? Function(int bookId) literalOf,
+) {
+  final derived = <int, List<String>>{
+    for (final MapEntry(key: id, value: title) in normalizedTitles.entries)
+      if (derivedBookAliases(title) case final aliases when aliases.isNotEmpty)
+        id: aliases,
+  };
+  final claimedBy = <String, Set<int>>{
+    for (final aliases in derived.values)
+      for (final alias in aliases) bookNameAcronymForm(alias): <int>{},
+  };
+  void claim(int id, String text) =>
+      claimedBy[bookNameAcronymForm(text)]?.add(id);
+  for (final MapEntry(key: id, value: title) in normalizedTitles.entries) {
+    claim(id, title);
+    literalOf(id)?.forEach((alias) => claim(id, alias));
+  }
+  bool isFree(int id, String alias) =>
+      claimedBy[bookNameAcronymForm(alias)]!.every((owner) => owner == id);
+  return {
+    for (final MapEntry(key: id, value: aliases) in derived.entries)
+      if (aliases.where((alias) => isFree(id, alias)).toList(growable: false)
+          case final kept when kept.isNotEmpty)
+        id: kept,
+  };
 }
 
 /// כל הכינויים של ספר: המילוליים ([literal], מנורמלים) ואחריהם הנגזרים מהכותרת
@@ -92,9 +173,14 @@ bool mayHaveDerivedBookAliases(String rawTitle) {
 /// שמזהים שינוי לפי זהות הרשימה נשארים תקפים. `null` — אין כינויים כלל.
 ///
 /// הכינויים המילוליים הם תחילית הרשימה: מקום `i >= literal.length` הוא כינוי
-/// נגזר, שהתאמה מילולית קודמת לו.
-List<String>? bookAliasesOf(List<String>? literal, String normalizedTitle) {
-  final derived = derivedBookAliases(normalizedTitle);
+/// נגזר, שהתאמה מילולית קודמת לו. [derived] — הנגזרים כשכבר חושבו
+/// ([derivedBookAliasesOfCatalog]).
+List<String>? bookAliasesOf(
+  List<String>? literal,
+  String normalizedTitle, {
+  List<String>? derived,
+}) {
+  derived ??= derivedBookAliases(normalizedTitle);
   if (derived.isEmpty) return literal;
   if (literal == null || literal.isEmpty) return derived;
   final own = literal.map(bookNameSpellingForm).toSet();

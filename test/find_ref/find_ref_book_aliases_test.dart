@@ -209,6 +209,144 @@ void main() {
     });
   });
 
+  group('ראשי התיבות של מסכת (#6412)', () {
+    const ramban = [
+      (
+        id: 3628,
+        title: 'רמב"ן על בראשית',
+        acronyms: ['פירוש רמבן לבראשית', 'רמבן-בראשית'],
+      ),
+      (
+        id: 1963,
+        title: 'חידושי רמב"ן על שבת',
+        acronyms: ['חידושי רמבן שבת', 'רמב"ן שבת'],
+      ),
+      (id: 3626, title: 'רמב"ן על במדבר', acronyms: ['רמבן במדבר']),
+      (
+        id: 1982,
+        title: 'חידושי רמב"ן על בבא מציעא',
+        acronyms: [
+          'חידושי רמב"ן בבא מציעא',
+          'חידושי רמבן על במ',
+          'רמב"ן בבא מציעא',
+        ],
+      ),
+    ];
+    const toc = {
+      3628: [
+        {'reference': 'רמב"ן על בראשית פרק מב', 'segment': 40, 'level': 1},
+      ],
+      1963: [
+        {'reference': 'חידושי רמב"ן על שבת דף מב.', 'segment': 80, 'level': 1},
+      ],
+      1982: [
+        {
+          'reference': 'חידושי רמב"ן על בבא מציעא דף מב.',
+          'segment': 90,
+          'level': 1,
+        },
+      ],
+    };
+
+    Future<List<String>> referencesFor(String query) async {
+      seedLibrary(ramban);
+      return [
+        for (final r in await buildFindRefRepo(tocEntries: toc).findRefs(query))
+          r.reference,
+      ];
+    }
+
+    for (final query in ['רמבן במ', 'רמבן ב"מ', 'חידושי רמבן על במ']) {
+      test('"$query" — חידושי רמב"ן על בבא מציעא', () async {
+        expect((await referencesFor(query)).first, 'חידושי רמב"ן על בבא מציעא');
+      });
+    }
+
+    for (final (query, expected) in [
+      ('רמבן במ מב', 'חידושי רמב"ן על בבא מציעא דף מב.'),
+      ('רמבן בראשית מב', 'רמב"ן על בראשית פרק מב'),
+      ('רמבן במדבר', 'רמב"ן על במדבר'),
+      ('רמבן מב', 'רמב"ן על בראשית פרק מב'),
+    ]) {
+      test('"$query" — $expected', () async {
+        expect((await referencesFor(query)).first, expected);
+      });
+    }
+
+    test('"שיטה מקובצת במ" — הספר, לא "שיטה" ודף מב בספרי הסט', () async {
+      seedLibrary(const [
+        (
+          id: 2823,
+          title: 'שיטה מקובצת על ברכות',
+          acronyms: ['שיטה מקובצת ברכות'],
+        ),
+        (
+          id: 2822,
+          title: 'שיטה מקובצת על בבא מציעא',
+          acronyms: ['שיטה מקובצת בבא מציעא', 'שיטה מקובצת על במ'],
+        ),
+      ]);
+      final results = await buildFindRefRepo(
+        tocEntries: {
+          2823: [
+            {
+              'reference': 'שיטה מקובצת על ברכות דף מב.',
+              'segment': 50,
+              'level': 1,
+            },
+          ],
+        },
+      ).findRefs('שיטה מקובצת במ');
+
+      expect(results.first.reference, 'שיטה מקובצת על בבא מציעא');
+    });
+  });
+
+  group('פירוש המשניות לרמב"ם (#6460)', () {
+    const books = [
+      (
+        id: 309,
+        title: 'משנה תורה, הלכות עירובין',
+        acronyms: [
+          'יד החזקה הלכות עירובין',
+          'רמב"ם הלכות עירובין',
+          'רמב"ם עירובין',
+        ],
+      ),
+      (
+        id: 6025,
+        title: 'דבש תמר - ב (פירוש המשניות להרמב״ם)',
+        acronyms: <String>[],
+      ),
+      (
+        id: 518,
+        title: 'רמב"ם על משנה עירובין',
+        acronyms: [
+          'פרוש המשניות להרמבם עירובין',
+          'רמב"ם משנה עירובין',
+          'רמב"ם עירוב-עירובין',
+        ],
+      ),
+    ];
+    for (final query in [
+      'פירוש המשניות עירובין',
+      'פירוש המשניות לרמב"ם עירובין',
+      'פירוש המשניות לרמב"ם על עירובין',
+      'פיהמ"ש עירובין',
+    ]) {
+      test('"$query" — רמב"ם על משנה עירובין', () async {
+        expect((await titlesFor(query, books)).first, 'רמב"ם על משנה עירובין');
+      });
+    }
+
+    test('"רמב"ם עירובין" — משנה תורה, הלכות עירובין', () async {
+      expect(
+        (await titlesFor('רמב"ם עירובין', books)).first,
+        'משנה תורה, הלכות עירובין',
+      );
+    });
+  });
+
   test('כינוי מילולי של ספר קודם לכותרת בלי מילת קישור של ספר אחר', () async {
     final titles = await titlesFor('רמב"ם שבועות', const [
       (id: 540, title: 'רמב"ם על שבועות', acronyms: <String>[]),
