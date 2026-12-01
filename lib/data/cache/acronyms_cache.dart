@@ -62,7 +62,9 @@ class AcronymsCache {
   };
 
   /// כללי הכינויים הנגזרים של המסד הראשי; חלים גם על ספרים אישיים ומצורפים.
-  BookAliasRules get aliasRules => _official.aliasRules;
+  BookAliasRules get aliasRules => _official.aliasRules.isEmpty
+      ? BookAliasRules.legacy
+      : _official.aliasRules;
 
   /// כל הכינויים של ספר לחיפוש — המילוליים של המסד שלו ואחריהם הנגזרים מכותרתו
   /// ([bookAliasesOf]). כך מקבל כינויים גם ספר אישי, ספר בלי מזהה ומסד מצורף

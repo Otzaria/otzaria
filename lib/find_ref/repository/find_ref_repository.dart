@@ -3573,7 +3573,9 @@ class FindRefRepository {
   /// כינוי שמזהה רק את הספר, כמו "שוע אוח", אינו מוסיף טוקני חלק.
   static List<String> _acronymSectionTokens(ReferenceBookHit hit) {
     final term = hit.matchedTerm;
-    if (hit.matchRank != 3 || term == null) return const [];
+    if (hit.matchRank != 3 || term == null || hit.matchesDerivedAlias) {
+      return const [];
+    }
 
     final termTokens = term.split(' ').where((t) => t.isNotEmpty).toList();
     final titleTokens = hit.titleMatchTokens;

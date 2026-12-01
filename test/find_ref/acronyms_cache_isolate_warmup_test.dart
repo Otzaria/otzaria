@@ -161,13 +161,20 @@ void main() {
     },
   );
 
-  test('ספרייה בלי book_alias_rule — בלי כינויים נגזרים', () async {
-    await openLibrary(title, null);
+  for (final (description, rows) in [
+    ('בלי טבלת כללים', null),
+    ('עם טבלת כללים ריקה', <String>[]),
+  ]) {
+    test('ספרייה $description שומרת את כינויי פירוש המשניות', () async {
+      await openLibrary('רמב"ם על משנה עירובין', rows);
 
-    expect(AcronymsCache.instance.isLoaded, isTrue);
-    expect(AcronymsCache.instance.aliasRules.isEmpty, isTrue);
-    expect(AcronymsCache.instance.aliasesFor(BookSource.official, 1, title), [
-      'רמבן בבא מציעא',
-    ]);
-  });
+      final cache = AcronymsCache.instance;
+      expect(cache.isLoaded, isTrue);
+      expect(
+        cache.aliasesFor(BookSource.official, 1, 'רמב"ם על משנה עירובין'),
+        contains('פיהמ עירובין'),
+      );
+      expect(cache.aliasesFor(BookSource.user, 2, title), isEmpty);
+    });
+  }
 }
