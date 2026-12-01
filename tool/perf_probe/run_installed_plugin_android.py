@@ -36,6 +36,7 @@ DIRECTORY = "installed-plugin-android"
 TARGET = "integration_test/installed_plugin_resource_probe_test.dart"
 COMMAND_OUTPUT_LIMIT = 8 * 1024 * 1024
 BUILD_STDERR_TAIL_LIMIT = 16 * 1024
+GRADLE_NETWORK_ERROR = b"Gradle threw an error while downloading artifacts from the network"
 COMPLETION_TIMEOUT = 15
 PACKAGES = ["flutter_inappwebview" + suffix for suffix in
             ("", "_android", "_ios", "_linux", "_macos", "_platform_interface", "_web", "_windows")]
@@ -564,6 +565,22 @@ class Runner:
                 time.sleep(0.1)
         raise TimeoutError(f"Native activity acknowledgement timed out: {last}")
 
+    def build_apk(self, argv, env):
+        for attempt in range(1, 4):
+            try:
+                return self.command(argv, env=env, timeout=3600, capture=False, build_stderr_tail=True)
+            except RuntimeError:
+                record = self.commands[-1]
+                if attempt == 3 or record["argv"] != list(map(str, argv)) or not record.get("exitCode"):
+                    raise
+                # Flutter logs earlier Gradle attempts too. Check only the last failure for HTTP 429.
+                failure = (self.output / record["stderr"]).read_bytes().rpartition(b"FAILURE: Build ")[2]
+                if (not failure.startswith(b"failed with an exception.") or GRADLE_NETWORK_ERROR not in failure
+                        or b"Received status code 429 from server:" not in failure):
+                    raise
+            print(f"Gradle download was rate-limited; retrying the APK build ({attempt}/2)", file=sys.stderr, flush=True)
+            time.sleep(60 * attempt)
+
     def build(self):
         require(self.text("get-state") == "device", "Selected ADB serial is not available")
         self.result["adbVersion"] = self.text("version")
@@ -626,9 +643,8 @@ class Runner:
         defines_file.write_text(json.dumps(defines) + "\n", encoding="utf-8")
         env = dict(os.environ, ORG_GRADLE_PROJECT_otzariaInstalledProbe="true", CARGO_NET_GIT_FETCH_WITH_CLI="true")
         env.pop("ORG_GRADLE_PROJECT_otzariaStartupProbe", None)
-        self.command([self.args.flutter, "build", "apk", "--debug", "--no-pub", "--flavor", "direct", "--target", TARGET,
-                      "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)],
-                     env=env, timeout=3600, capture=False, build_stderr_tail=True)
+        self.build_apk([self.args.flutter, "build", "apk", "--debug", "--no-pub", "--flavor", "direct", "--target", TARGET,
+                        "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)], env)
         require(not self.command(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.strip()
                 and lock_before == (ROOT / "pubspec.lock").read_bytes(), "Build changed tracked source or the lockfile")
         apk = ROOT / "build/app/outputs/flutter-apk/app-direct-debug.apk"

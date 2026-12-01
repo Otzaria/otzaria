@@ -57,8 +57,18 @@ def choose_simulator(runtimes, devices):
     return max(choices, key=lambda pair: tuple(int(part) for part in pair[0]["version"].split(".")))
 
 
+def list_runtimes():
+    try:
+        return simctl("list", "-j", "runtimes")
+    except subprocess.TimeoutExpired:
+        # CoreSimulatorService sometimes hangs on a fresh runner; launchd restarts it on the next call.
+        print("simctl list runtimes timed out; restarting CoreSimulatorService", file=sys.stderr, flush=True)
+        subprocess.run(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"], check=False, timeout=30)
+        return simctl("list", "-j", "runtimes", timeout=300)
+
+
 def create_simulator(campaign):
-    runtimes = json.loads(simctl("list", "-j", "runtimes"))["runtimes"]
+    runtimes = json.loads(list_runtimes())["runtimes"]
     devices = json.loads(simctl("list", "-j", "devices"))["devices"]
     runtime, prototype = choose_simulator(runtimes, devices)
     name = "otzaria-pdf-" + campaign
