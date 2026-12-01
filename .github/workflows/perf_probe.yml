@@ -3,6 +3,14 @@ name: Performance probe tools
 on:
   pull_request:
     paths:
+      - 'lib/indexing/**'
+      - 'lib/migration/services/external_book_import.dart'
+      - 'lib/utils/file/docx_cache.dart'
+      - 'lib/utils/file/document_converter.dart'
+      - 'test/tool/perf_probe/indexing_native_probe_test.dart'
+      - 'tool/perf_probe/run_indexing_pair.py'
+      - 'tool/perf_probe/test_indexing_pair.py'
+      - 'tool/perf_probe/verify_indexing_recovery_regression.py'
       - 'tool/perf_probe/**'
       - 'tool/ci/prepare_native_build_dependencies.py'
       - 'tool/release/download_release_asset.sh'
@@ -91,6 +99,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  indexing_pair:
+    name: Native indexing pair (debug harness, same Windows host)
+    needs: gate
+    if: github.event_name == 'pull_request' && needs.gate.outputs.run == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.47.9
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Validate comparison contracts
+        run: python -B -m unittest tool.perf_probe.test_indexing_pair -v
+      - name: Compare immutable sources with alternating launches
+        shell: pwsh
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha }}
+          INDEX_CANDIDATE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tool/perf_probe/verify_indexing_recovery_regression.py --baseline $env:INDEX_BASELINE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/regression')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub --concurrency=1 --dart-define=OTZARIA_IMPORT_CACHE_BENCH=true test/migration/sync/external_book_conversion_benchmark_test.dart 2>&1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'indexing-pair/import-conversion.log')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair') --warmups 1 --repetitions 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve raw timings, completeness and partial failures
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: indexing-native-pair
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/indexing-pair/**
+
   gate:
     uses: ./.github/workflows/ci_gate.yml
     permissions:

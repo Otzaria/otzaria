@@ -42,6 +42,36 @@ void main() {
   _FakeIndexingRepository repositoryOf(IndexingBloc bloc) =>
       (bloc as _FakeIndexingBloc).repository;
 
+  test('חיווי עמודי PDF נשמר בהשהיה ומתעלם מאירוע אחרי ביטול', () async {
+    final repository = _FakeIndexingRepository()..pdfGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(libraryWithBooks(), onSettled: settled.complete));
+    await repository.pdfReady.future;
+    await pumpEventQueue();
+    final report = repository.reportPdfProgress!;
+    final progress = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfPagesProcessed == 23,
+    );
+    report(23, 120);
+    final displayed = await progress as IndexingInProgress;
+    expect(displayed.pdfTotalPages, 120);
+    final paused = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.isPaused,
+    );
+    bloc.add(PauseIndexing());
+    expect((await paused as IndexingInProgress).pdfPagesProcessed, 23);
+    final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
+    bloc.add(CancelIndexing());
+    await stopped;
+    report(99, 120);
+    await pumpEventQueue();
+    expect(bloc.state, isA<IndexingStopped>());
+    repository.pdfGate!.complete();
+    await settled.future;
+    await bloc.close();
+  });
+
   group('מקום פנוי בכונן האינדקס', () {
     const mb = 1024 * 1024;
 
@@ -1341,6 +1371,9 @@ class _FakeIndexingRepository extends IndexingRepository {
 
   /// כשהוא מסופק — כל ריצה ממתינה לו לפני שהיא מתחילה.
   Completer<void>? runGate;
+  Completer<void>? pdfGate;
+  final pdfReady = Completer<void>();
+  void Function(int, int)? reportPdfProgress;
   int dropOrphanedCalls = 0;
   final compactionRequests = <bool>[];
   int dropHiddenCalls = 0;
@@ -1386,6 +1419,7 @@ class _FakeIndexingRepository extends IndexingRepository {
     bool includePdfBooks = true,
     void Function(int processed, int total)? onScanProgress,
     void Function(int total)? onWorkListReady,
+    void Function(int processed, int total)? onPdfProgress,
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
@@ -1400,6 +1434,10 @@ class _FakeIndexingRepository extends IndexingRepository {
         ? 0
         : (books ?? library.getIndexableBooks()).length + changedBooks.length;
     if (total > 0) onWorkListReady?.call(total);
+    reportPdfProgress = onPdfProgress;
+    if (!pdfReady.isCompleted) pdfReady.complete();
+    final pdfWait = pdfGate;
+    if (pdfWait != null) await pdfWait.future;
     final gate = finalizeGate;
     final IndexingRunResult runResult;
     if (gate != null) {

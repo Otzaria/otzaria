@@ -14,7 +14,9 @@ class IndexingCrashedBefore implements Exception {
 
 /// מוני קריסות של ספרים שבאינדוקס וחסימות שטרם נחתמו באינדקס.
 class IndexingCrashCanary {
-  IndexingCrashCanary._(this._file) : _attempts = _read(_file);
+  IndexingCrashCanary._(this._file) : _attempts = _read(_file) {
+    _recoveryKeys.addAll(_attempts.keys);
+  }
 
   /// הריצה הפעילה; סגירה מסודרת של התוכנה מסיימת אותה ([finish]).
   static IndexingCrashCanary? current;
@@ -43,6 +45,7 @@ class IndexingCrashCanary {
 
   final File _file;
   final Map<String, int> _attempts;
+  final Set<String> _recoveryKeys = {};
   final Set<String> _inFlight = {};
   final Set<String> _skipped = {};
   RandomAccessFile? _raf;
@@ -50,7 +53,7 @@ class IndexingCrashCanary {
   bool _dirty = false;
 
   /// ריצה קודמת מתה באמצע: מאנדקסים ספר-ספר, כדי שרק האשם ייספר.
-  bool get recovering => _attempts.isNotEmpty;
+  bool get recovering => _attempts.keys.any(_recoveryKeys.contains);
 
   static Map<String, int> _read(File file) {
     try {

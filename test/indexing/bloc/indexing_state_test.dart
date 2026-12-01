@@ -4,6 +4,11 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 
 void main() {
+  test('התקדמות בתוך PDF משתתפת בשוויון המצב', () {
+    const before = IndexingInProgress(pdfPagesProcessed: 1, pdfTotalPages: 100);
+    const after = IndexingInProgress(pdfPagesProcessed: 2, pdfTotalPages: 100);
+    expect(before, isNot(after));
+  });
   const failure = IndexingFailure(
     bookTitle: 'ספר',
     bookPath: 'ext:42',
