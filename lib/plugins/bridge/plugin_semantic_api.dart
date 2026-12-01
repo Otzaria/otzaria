@@ -31,6 +31,8 @@ class PluginSemanticApi {
   static const int hitsPerChunk = 500;
   static const int maxExcludeSpans = 1000;
   static const int maxPointTextLength = 20000;
+  static const int maxEmbedTexts = 64;
+  static const int maxEmbedTextLength = maxPointTextLength;
   static const int maxTokenTextsLength = 2000000;
   static const int maxScopeEntries = 128;
 
@@ -43,6 +45,8 @@ class PluginSemanticApi {
     'maxHits': maxHits,
     'maxExcludeSpans': maxExcludeSpans,
     'maxPointTextLength': maxPointTextLength,
+    'maxEmbedTexts': maxEmbedTexts,
+    'maxEmbedTextLength': maxEmbedTextLength,
     'maxTokenTexts': maxTokenTexts,
     'maxTokenTextsLength': maxTokenTextsLength,
     'maxScopeEntries': maxScopeEntries,
@@ -114,6 +118,73 @@ class PluginSemanticApi {
         'queryMaxTokens': tokens.queryMaxTokens,
         'overheadTokens': tokens.overheadTokens,
       };
+
+  /// שומר את הטקסטים כפי שנשלחו; trim משמש רק לפסילת טקסט ריק.
+  static ({List<String> texts, bool asPassage}) parseEmbed(
+    Map<String, dynamic> args,
+  ) {
+    _rejectUnknownKeys(args, const {'texts', 'as'});
+    final raw = args['texts'];
+    if (raw is! List || raw.any((text) => text is! String)) {
+      _invalid('texts must be an array of strings');
+    }
+    if (raw.isEmpty || raw.length > maxEmbedTexts) {
+      _invalid('texts must hold 1 to $maxEmbedTexts strings');
+    }
+    final texts = List<String>.unmodifiable(raw.cast<String>());
+    if (texts.any(
+      (text) => text.trim().isEmpty || text.length > maxEmbedTextLength,
+    )) {
+      _invalid(
+        'each text must be non-blank and at most $maxEmbedTextLength UTF-16 units',
+      );
+    }
+    final role = args.containsKey('as') ? args['as'] : 'query';
+    if (role != 'query' && role != 'passage') {
+      _invalid('as must be "query" or "passage"');
+    }
+    return (texts: texts, asPassage: role == 'passage');
+  }
+
+  /// float32 little-endian מפורש, בלי שינוי נרמול ובלי תשובה חלקית.
+  static Map<String, dynamic> embeddingsToJson(
+    engine.SemanticEmbeddingBatch batch, {
+    required int expectedCount,
+    required bool asPassage,
+  }) {
+    if (batch.vectors.length != expectedCount ||
+        batch.asPassage != asPassage ||
+        batch.embeddingDim <= 0 ||
+        batch.maxTokens <= 0 ||
+        batch.modelFamilyId.isEmpty) {
+      throw Exception('error.internal: invalid semantic embedding batch');
+    }
+    final encoded = <String>[];
+    for (final vector in batch.vectors) {
+      if (vector.length != batch.embeddingDim ||
+          vector.any((value) => !value.isFinite)) {
+        throw Exception('error.internal: invalid semantic embedding vector');
+      }
+      final bytes = ByteData(vector.length * Float32List.bytesPerElement);
+      for (var i = 0; i < vector.length; i++) {
+        bytes.setFloat32(
+          i * Float32List.bytesPerElement,
+          vector[i],
+          Endian.little,
+        );
+      }
+      encoded.add(base64.encode(bytes.buffer.asUint8List()));
+    }
+    return {
+      'vectors': encoded,
+      'as': asPassage ? 'passage' : 'query',
+      'modelFamilyId': batch.modelFamilyId,
+      'dim': batch.embeddingDim,
+      'maxTokens': batch.maxTokens,
+      'generation': batch.generation.toInt(),
+      'vectorsLibraryVersion': batch.vectorsLibraryVersion,
+    };
+  }
 
   /// מחזיר רק ספרים רשמיים שעדיין קיימים בקטלוג.
   static Map<String, dynamic> coveredBooksToJson(

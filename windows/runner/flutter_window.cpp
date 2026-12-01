@@ -922,8 +922,7 @@ bool FlutterWindow::OnCreate() {
                            LongArgument(call.arguments(), "right"),
                            LongArgument(call.arguments(), "bottom")};
         const int64_t key = reinterpret_cast<intptr_t>(dart_window);
-        // false רק כשאין Snap Layouts: כשל של חלון אחד לא מכבה את כולם.
-        snap_layouts::SetMaximizeButton(
+        const bool registered = snap_layouts::SetMaximizeButton(
             root, view, key, rect, [this](const snap_layouts::ButtonEvent& e) {
               if (!snap_layouts_channel_) return;
               flutter::EncodableMap event;
@@ -939,7 +938,12 @@ bool FlutterWindow::OnCreate() {
                   "maximizeButton",
                   std::make_unique<flutter::EncodableValue>(event));
             });
-        result->Success(flutter::EncodableValue(snap_layouts::IsSupported()));
+        // null מאפשר ניסיון חוזר בחלון; false מכבה רק מערכת שאינה תומכת.
+        if (registered || !snap_layouts::IsSupported()) {
+          result->Success(flutter::EncodableValue(registered));
+        } else {
+          result->Success();
+        }
       });
 
   // Channel for closing the native floating-icon splash window (created in

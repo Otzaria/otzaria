@@ -54,7 +54,7 @@ $(BUILD)/app/%.o: %.c $(HEADERS) $(BUILD)/build_info.h
 ART := $(BUILD)/art
 PIN := ../../../installer/assistant_art.pin.json
 
-$(ART)/.pinned-sha256: $(PIN) fetch_art.sh
+$(ART)/.pinned-sha256: $(PIN) fetch_art.sh ../../release/download_release_asset.sh
 	sh fetch_art.sh $(ART)
 	@touch $@
 

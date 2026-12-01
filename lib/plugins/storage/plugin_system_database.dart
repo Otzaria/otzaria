@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
@@ -6,6 +7,7 @@ import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -55,6 +57,7 @@ class PluginSystemDatabase {
 
   Database? _database;
   Future<Database>? _opening;
+  Future<void>? _closingInBackground;
   String? _storageMoveRequestId;
   Completer<void>? _storageMoveReleased;
   Completer<void>? _storageMoveWritesReleased;
@@ -73,7 +76,15 @@ class PluginSystemDatabase {
   Future<Database> _connection() async {
     while (true) {
       final released = _storageMoveReleased;
-      if (released != null) await released.future;
+      if (released != null) {
+        await released.future;
+        continue;
+      }
+      // פתיחה בזמן המיזוג ברקע הייתה מחזיקה את הקובץ אחרי שהסגירה הסתיימה.
+      if (_closingInBackground case final closing?) {
+        await closing;
+        continue;
+      }
       if (_database != null) return _database!;
 
       final opening = _opening ??= _initDatabase();
@@ -84,13 +95,7 @@ class PluginSystemDatabase {
         if (identical(_opening, opening)) _opening = null;
         rethrow;
       }
-      if (_storageMoveReleased != null) {
-        if (identical(_opening, opening)) {
-          _opening = null;
-          opened.close();
-        }
-        continue;
-      }
+      if (_storageMoveReleased != null) continue;
       _database = opened;
       if (identical(_opening, opening)) _opening = null;
       return opened;
@@ -119,6 +124,92 @@ class PluginSystemDatabase {
           rethrow;
         }
       });
+
+  /// מופעל במיגרציית השורש לפני טעינת רשימת התוספים. רק נתיבי ההתקנה
+  /// והפיתוח משוכתבים; הרשאות, נתוני משתמש ושאר מטא־הנתונים נשמרים.
+  ///
+  /// [roots] כוללים את השורש הנוכחי ומסודרים מהארוך לקצר.
+  Future<void> relocatePortablePaths(
+    List<String> roots,
+    String newRoot, {
+    Future<void>? startAfter,
+  }) {
+    if (_storageMoveWritesReleased case final released?) {
+      return released.future.then(
+        (_) => relocatePortablePaths(roots, newRoot, startAfter: startAfter),
+      );
+    }
+    _openWriteBatch = null;
+    final tail = _writeTail = _runPortablePathWrite(
+      _writeTail,
+      List.unmodifiable(roots),
+      newRoot,
+      startAfter,
+    );
+    _settled(tail).then((_) {
+      if (identical(_writeTail, tail)) _writeTail = null;
+    });
+    return tail;
+  }
+
+  Future<void> _runPortablePathWrite(
+    Future<void>? previous,
+    List<String> roots,
+    String newRoot,
+    Future<void>? startAfter,
+  ) async {
+    if (previous != null) await _settled(previous);
+    if (startAfter != null) await startAfter;
+    if (_closingInBackground case final closing?) await closing;
+    final path = await AppPaths.resolvePluginsDbPath();
+    if (await File(path).exists()) {
+      await _rewritePortablePathsInIsolate(path, roots, newRoot);
+    }
+  }
+
+  static Future<void> _rewritePortablePathsInIsolate(
+    String path,
+    List<String> roots,
+    String newRoot,
+  ) => Isolate.run(() {
+    final db = openSecondaryWritableConnection(
+      path,
+      'PluginPortablePaths',
+      mode: OpenMode.readWrite,
+    );
+    try {
+      // ה-marker מתקדם רק אחרי שהנתיבים נשמרו גם ב-WAL של מסד פתוח.
+      db.execute('PRAGMA synchronous=FULL');
+      withTransaction(db, () {
+        final columns = db.select('PRAGMA table_info(plugin_installation)');
+        if (columns.isEmpty) return;
+        final hasDevRoot = columns.any(
+          (column) => column['name'] == 'dev_root_path',
+        );
+        final devRootColumn = hasDevRoot ? ', dev_root_path' : '';
+        final devRootUpdate = hasDevRoot ? ', dev_root_path = ?' : '';
+        final rows = db.select(
+          'SELECT plugin_id, install_path$devRootColumn FROM plugin_installation',
+        );
+        for (final row in rows) {
+          final installPath = row['install_path'] as String;
+          final devRootPath = row['dev_root_path'] as String?;
+          final movedInstall = rewritePortablePath(installPath, roots, newRoot);
+          final movedDev = devRootPath == null
+              ? null
+              : rewritePortablePath(devRootPath, roots, newRoot);
+          if (movedInstall == installPath && movedDev == devRootPath) continue;
+          db.execute(
+            'UPDATE plugin_installation SET install_path = ?$devRootUpdate '
+            'WHERE plugin_id = ?',
+            [movedInstall, if (hasDevRoot) movedDev, row['plugin_id']],
+          );
+        }
+      }, immediate: true);
+    } finally {
+      db.close();
+    }
+  }, debugName: 'PluginPortablePaths');
 
   /// מבצע מיגרציות סכמה אידמפוטנטיות ל-DB קיים. חשוף לבדיקות.
   @visibleForTesting
@@ -1544,6 +1635,7 @@ class PluginSystemDatabase {
 
   /// סוגר ומאפס את חיבור ה-DB כדי לאפשר החלפת תיקיית נתונים בזמן ריצה.
   Future<void> close() async {
+    if (_closingInBackground case final closing?) return closing;
     // נעילת החיבור מוקמת רק אחרי שהכתיבות שקדמו לבקשת ההעברה נוקזו.
     while (_storageMoveReleased == null) {
       await _drainWrites();
@@ -1555,10 +1647,34 @@ class PluginSystemDatabase {
         break;
       }
     }
+    // בזמן העברה הקוראים ממתינים לשחרור, ולכן הסגירה אוספת את החיבור שנפתח.
+    if (_opening case final opening?) {
+      try {
+        final opened = await opening;
+        if (identical(_opening, opening)) _database = opened;
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Plugin database open failed during storage move: $error\n$stackTrace',
+        );
+      }
+      if (identical(_opening, opening)) _opening = null;
+    }
     final db = _database;
-    if (db != null) closeWithCheckpoint(db);
     _database = null;
     _installedPlugins = null;
+    if (db == null) {
+      // קריאה שנייה מחכה לסגירה שכבר רצה, כדי שהקובץ ישוחרר כשהיא חוזרת.
+      if (_closingInBackground case final closing?) await closing;
+      return;
+    }
+    final closing = _closingInBackground = db.closeInIsolate(
+      beforeClose: checkpointWalBestEffort,
+    );
+    try {
+      await closing;
+    } finally {
+      if (identical(_closingInBackground, closing)) _closingInBackground = null;
+    }
   }
 
   Future<void> lockForStorageMove(String requestId) async {
@@ -1570,16 +1686,6 @@ class PluginSystemDatabase {
     _storageMoveWritesReleased ??= Completer<void>();
     await _drainWrites();
     _storageMoveReleased ??= Completer<void>();
-    final opening = _opening;
-    if (opening != null) {
-      try {
-        await opening;
-      } catch (error, stackTrace) {
-        debugPrint(
-          'Plugin database open failed during storage move: $error\n$stackTrace',
-        );
-      }
-    }
     await Future<void>.delayed(Duration.zero);
     await close();
   }
@@ -1605,6 +1711,7 @@ class PluginSystemDatabase {
     _database = null;
     _installedPlugins = null;
     _opening = null;
+    _closingInBackground = null;
     _storageMoveRequestId = null;
     _storageMoveReleased = null;
     _storageMoveWritesReleased = null;

@@ -43,6 +43,7 @@ import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
+        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
         SemanticNearestInput,
         SemanticNearestResponse,
@@ -62,16 +63,15 @@ const String kSemanticWarmUpFacet = '/תנ״ך';
 
 /// הורדת קובץ עם resume ואימות SHA-256, כמו
 /// [CompanionAssetsService.downloadVerifiedFile].
-typedef SemanticFileDownloader =
-    Future<void> Function({
-      required String url,
-      required String destPath,
-      required String resumeIdentity,
-      int? expectedSize,
-      String? expectedSha256,
-      void Function(int received, int? total)? onProgress,
-      bool Function()? isCancelled,
-    });
+typedef SemanticFileDownloader = Future<void> Function({
+  required String url,
+  required String destPath,
+  required String resumeIdentity,
+  int? expectedSize,
+  String? expectedSha256,
+  void Function(int received, int? total)? onProgress,
+  bool Function()? isCancelled,
+});
 
 /// מחזור החיים של החיפוש הסמנטי: זמינות, הורדה והתקנה, פתיחה עצלה וחיפוש.
 ///
@@ -440,15 +440,21 @@ class SemanticSearchRepository {
     _repairModel = false;
     try {
       final paths = await _paths();
+      final vectorDirectories = [
+        paths.vectorsDirectory,
+        paths.vectorsDownloadDirectory,
+      ];
       // רק תיקיות שלנו: תיקיית vectors של המשתמש באותו שם לא נמחקת.
       for (final dir in [
         for (final choice in SemanticModelChoice.values)
           paths.forModel(choice).modelDirectory,
-        paths.vectorsDirectory,
-        paths.vectorsDownloadDirectory,
+        ...vectorDirectories,
         ...paths.legacyModelDirectories,
       ]) {
-        await deleteSemanticOwnedDirectory(dir);
+        await deleteSemanticOwnedDirectory(
+          dir,
+          allowVectorMarkers: vectorDirectories.contains(dir),
+        );
       }
     } on FileSystemException catch (error) {
       _lastFailure = SemanticFailure(SemanticFailureKind.internal, '$error');
@@ -544,18 +550,53 @@ class SemanticSearchRepository {
     checkBackgroundCall(call);
     await ensureOpen();
     checkBackgroundCall(call);
-    final passageGraph = _modelReleases[_openQuantization]?.passageGraph;
-    if (passageGraph != null && input.points.any((point) => point.asPassage)) {
-      final path = (await _paths()).modelFile(SemanticQuantization.fp32);
-      checkBackgroundCall(call);
-      if (!await _verifyPassageModelFile(path, passageGraph)) {
-        throw const SemanticFailure(SemanticFailureKind.notReady);
-      }
+    if (input.points.any((point) => point.asPassage)) {
+      await _requireBackgroundPassageModel(call);
     }
     checkBackgroundCall(call);
     await onSearching();
     checkBackgroundCall(call);
     return _backend.nearest(input, cancel: call);
+  }
+
+  /// תוסף יכול להשתמש רק במודל קטעים שכבר מותקן; אין כאן הורדה אוטומטית.
+  Future<void> _requireBackgroundPassageModel(
+    SemanticBackgroundCall call,
+  ) async {
+    final graph = _modelReleases[_openQuantization]?.passageGraph;
+    if (graph == null) return;
+    final path = (await _paths()).modelFile(SemanticQuantization.fp32);
+    checkBackgroundCall(call);
+    if (!await _verifyPassageModelFile(path, graph)) {
+      throw const SemanticFailure(SemanticFailureKind.notReady);
+    }
+    checkBackgroundCall(call);
+  }
+
+  /// אצווה אחת בתפקיד אחד. תוצאת המנוע נמסרת רק אם הבקשה עדיין פעילה.
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticBackgroundCall call,
+  }) async {
+    checkBackgroundCall(call);
+    final epoch = _lifecycleEpoch;
+    await ensureOpen();
+    void check() {
+      if (epoch != _lifecycleEpoch) call.cancel();
+      checkBackgroundCall(call);
+    }
+
+    check();
+    if (asPassage) await _requireBackgroundPassageModel(call);
+    check();
+    final result = await _backend.embed(
+      texts,
+      asPassage: asPassage,
+      cancel: call,
+    );
+    check();
+    return result;
   }
 
   /// אורך כל אחד מ-[texts] כשאילתה, בטוקנים.
@@ -884,6 +925,9 @@ class SemanticSearchRepository {
     // חיפוש נופל למילולי עד הפעלה מחדש של התוכנה.
     if (_openQuantization == quantization &&
         (await _safeStatus()).state != SemanticBackendState.notConfigured) {
+      if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
+        throw const SemanticFailure(SemanticFailureKind.cancelled);
+      }
       return;
     }
     await _closeSession(waitForOpening: false, invalidateOpening: false);
@@ -956,6 +1000,9 @@ class SemanticSearchRepository {
     // הסגירה שבתוך פתיחה אינה משנה את הסט; סגירה מבחוץ (מחיקה, העברה) כן.
     if (invalidateOpening) {
       _lifecycleEpoch++;
+      for (final call in List.of(_backgroundCalls)) {
+        call.cancel();
+      }
       _invalidateCoveredBooks();
     }
     final wasOpen = _openQuantization != null;
@@ -1077,7 +1124,10 @@ class SemanticSearchRepository {
 
     try {
       check();
-      await _ensureOwnedOrAbsent(paths.modelDirectory);
+      await _ensureOwnedOrAbsent(
+        paths.modelDirectory,
+        allowVectorMarkers: false,
+      );
       if (!await _passageModelSourceIsPresent(paths, release)) {
         throw const SemanticFailure(SemanticFailureKind.cancelled);
       }
@@ -1369,12 +1419,15 @@ class SemanticSearchRepository {
     }
     if (routineUpdateBlocked && release == null) {
       // הווקטורים ממתינים לתדירות, אבל רכיב החיפוש שנבחר (למשל דיוק אחר) יורד.
-      final model = await _missingModelFiles(paths, quantization);
-      if (model.missing.isEmpty) return;
-      _jobModelBytes = model.missing.fold(0, (sum, t) => sum + t.file.size);
-      _jobTotalBytes = _jobModelBytes;
-      _jobSteps = const [SemanticDownloadItem.model];
-      await _ensureModel(paths, modelIdentity, quantization, model);
+      final selected = quantization;
+      final model = await _missingModelFiles(paths, selected);
+      if (model.missing.isNotEmpty) {
+        _jobModelBytes = model.missing.fold(0, (sum, t) => sum + t.file.size);
+        _jobTotalBytes = _jobModelBytes;
+        _jobSteps = const [SemanticDownloadItem.model];
+        await _ensureModel(paths, modelIdentity, model);
+      }
+      await _removeLegacyModels(paths, selected, model.release, modelIdentity);
       return;
     }
 
@@ -1437,7 +1490,8 @@ class SemanticSearchRepository {
             installedVersion: installed.libraryVersion,
           )
         : null;
-    final model = await _missingModelFiles(paths, quantization);
+    final selected = quantization;
+    final model = await _missingModelFiles(paths, selected);
     _jobModelBytes = model.missing.fold(0, (sum, t) => sum + t.file.size);
     _jobTotalBytes = _jobModelBytes + _downloadSizeOf(chain ?? [?release]);
     _jobSteps = [
@@ -1447,8 +1501,8 @@ class SemanticSearchRepository {
         SemanticDownloadItem.install,
       ],
     ];
-    await _ensureModel(paths, modelIdentity, quantization, model);
-    await _removeLegacyModels(paths);
+    await _ensureModel(paths, modelIdentity, model);
+    await _removeLegacyModels(paths, selected, model.release, modelIdentity);
     if (_jobCancel.isCancelled) return;
     if (release != null) {
       await _installRelease(
@@ -1670,9 +1724,14 @@ class SemanticSearchRepository {
   static Future<void> _ensureOwnedOrAbsent(
     String dir, {
     bool allowEmpty = false,
+    bool allowVectorMarkers = true,
   }) async {
     final directory = Directory(dir);
-    if (!await directory.exists() || await isSemanticOwnedDirectory(dir)) {
+    if (!await directory.exists() ||
+        await isSemanticOwnedDirectory(
+          dir,
+          allowVectorMarkers: allowVectorMarkers,
+        )) {
       return;
     }
     if (allowEmpty && await directory.list().isEmpty) return;
@@ -1721,12 +1780,15 @@ class SemanticSearchRepository {
   Future<void> _ensureModel(
     SemanticPaths paths,
     SemanticModelIdentity identity,
-    SemanticQuantization quantization,
     _ModelPlan model,
   ) async {
     final release = model.release;
     final missing = model.missing;
-    await _ensureOwnedOrAbsent(paths.modelDirectory, allowEmpty: true);
+    await _ensureOwnedOrAbsent(
+      paths.modelDirectory,
+      allowEmpty: true,
+      allowVectorMarkers: false,
+    );
     await markSemanticDirectory(paths.modelDirectory);
     final identityFile = File(paths.identityFile);
     var done = 0;
@@ -1753,15 +1815,82 @@ class SemanticSearchRepository {
     }
   }
 
-  /// הסשן פותח רק את [SemanticPaths.modelDirectory], ולכן אין מרוץ עם המחיקה.
-  Future<void> _removeLegacyModels(SemanticPaths paths) async {
-    for (final dir in paths.legacyModelDirectories) {
+  Future<void> _removeLegacyModels(
+    SemanticPaths paths,
+    SemanticQuantization selected,
+    SemanticModelRelease release,
+    SemanticModelIdentity identity,
+  ) async {
+    bool cancelled() =>
+        _jobCancel.isCancelled ||
+        _moveInProgress ||
+        _removingData ||
+        selected != quantization ||
+        !_isConsentGranted();
+
+    final List<String> owned;
+    try {
+      if (cancelled()) return;
+      owned = [
+        for (final dir in paths.legacyModelDirectories)
+          if (await isSemanticOwnedDirectory(dir, allowVectorMarkers: false))
+            dir,
+      ];
+      if (owned.isEmpty ||
+          !await isSemanticOwnedDirectory(
+            paths.modelDirectory,
+            allowVectorMarkers: false,
+          ) ||
+          await File(paths.identityFile).readAsString() != identity.rawJson ||
+          await _hasLinkedModelFiles(paths) ||
+          cancelled()) {
+        return;
+      }
+      // קובץ שכבר קיים לא בהכרח אומת בעבודת ההורדה הזאת.
+      if (!await _verifyModelFile(
+            paths.modelFile(selected),
+            release.graph.size,
+            release.graph.sha256,
+          ) ||
+          cancelled() ||
+          !await _verifyModelFile(
+            paths.tokenizerFile,
+            release.tokenizer.size,
+            release.tokenizer.sha256,
+          )) {
+        return;
+      }
+    } on FileSystemException catch (error, stackTrace) {
+      _log('cleanup', error, stackTrace);
+      return;
+    }
+    for (final dir in owned) {
+      if (cancelled()) return;
       try {
-        await deleteSemanticOwnedDirectory(dir);
+        await deleteSemanticOwnedDirectory(
+          dir,
+          allowVectorMarkers: false,
+          isCancelled: cancelled,
+        );
       } on FileSystemException catch (error, stackTrace) {
         _log('cleanup', error, stackTrace);
       }
     }
+  }
+
+  // קישורים בתיקיית מודל נוכחית יכולים להפנות לקבצים בתיקייה הישנה.
+  static Future<bool> _hasLinkedModelFiles(SemanticPaths paths) async {
+    for (final choice in SemanticModelChoice.values) {
+      final directory = Directory(paths.forModel(choice).modelDirectory);
+      if (await FileSystemEntity.isLink(directory.path) ||
+          (await directory.exists() &&
+              await directory
+                  .list(followLinks: false)
+                  .any((entry) => entry is Link))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// [file] אל [partial]; אם הורדתו נכשלה (לא בביטול) ויש לו zip — ממנו.

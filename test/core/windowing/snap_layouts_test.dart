@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show FlutterView;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -341,6 +344,289 @@ void main() {
     expect(sent.last['right'], 0);
   });
 
+  testWidgets('retries a failed registration without changing the rectangle', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          sent.add((call.arguments as Map).cast<String, Object?>());
+          return sent.length == 1 ? null : true;
+        });
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+    expect(sent, hasLength(1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent, hasLength(2));
+  });
+
+  testWidgets(
+    'bounds failed registration to three attempts including the first',
+    (
+      tester,
+    ) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+            sent.add((call.arguments as Map).cast<String, Object?>());
+            return null;
+          });
+
+      await tester.pumpWidget(app());
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(sent, hasLength(3));
+      expect(
+        sent.every((request) => request['right'] == sent.first['right']),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('a failed registration does not disable another window', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          final args = (call.arguments as Map).cast<String, Object?>();
+          sent.add(args);
+          return args['hwnd'] == 0 && args['right'] != 0 ? null : true;
+        });
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pumpWidget(app(window: 77));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent.where((request) => request['hwnd'] == 77), hasLength(1));
+    expect(sent.last['right'], isNot(0));
+    expect(
+      sent.where((request) => request['hwnd'] == 0 && request['right'] != 0),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('a delayed registration failure cannot disable a newer window', (
+    tester,
+  ) async {
+    final first = Completer<bool?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          final args = (call.arguments as Map).cast<String, Object?>();
+          sent.add(args);
+          return sent.length == 1 ? await first.future : true;
+        });
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pumpWidget(app(window: 77));
+    await tester.pump();
+    first.complete(null);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(app(window: 88));
+    await tester.pump();
+    expect(sent.where((request) => request['hwnd'] == 88), hasLength(1));
+    expect(sent.last['right'], isNot(0));
+  });
+
+  testWidgets(
+    'an old registration cannot affect a replacement with the same key',
+    (
+      tester,
+    ) async {
+      final first = Completer<bool?>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+            sent.add((call.arguments as Map).cast<String, Object?>());
+            return sent.length == 1 ? await first.future : true;
+          });
+
+      Widget replacement(String id, {double offset = 0}) => KeyedSubtree(
+        key: ValueKey(id),
+        child: Padding(
+          padding: EdgeInsets.only(left: offset),
+          child: app(),
+        ),
+      );
+      await tester.pumpWidget(replacement('first'));
+      await tester.pump();
+      await tester.pumpWidget(replacement('second'));
+      await tester.pump();
+      first.complete(null);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(sent.where((request) => request['right'] != 0), hasLength(2));
+      await tester.pumpWidget(replacement('second', offset: 20));
+      await tester.pump();
+      expect(sent.where((request) => request['right'] != 0), hasLength(3));
+    },
+  );
+
+  testWidgets('a covered replacement clears the old native rectangle', (
+    tester,
+  ) async {
+    await tester.pumpWidget(KeyedSubtree(key: const ValueKey(1), child: app()));
+    expect(sent.single['right'], isNot(0));
+
+    await tester.pumpWidget(
+      KeyedSubtree(
+        key: const ValueKey(2),
+        child: app(
+          overlay: const Positioned(
+            left: 100,
+            top: 0,
+            width: 46,
+            height: 32,
+            child: AbsorbPointer(child: SizedBox.expand()),
+          ),
+        ),
+      ),
+    );
+
+    expect(sent, hasLength(2));
+    expect(sent.last['right'], 0);
+  });
+
+  testWidgets('a failed cleanup cannot reset another window', (tester) async {
+    final cleanup = Completer<bool?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          final args = (call.arguments as Map).cast<String, Object?>();
+          sent.add(args);
+          return args['hwnd'] == 0 && args['right'] == 0
+              ? await cleanup.future
+              : true;
+        });
+
+    var hovered = false;
+    await tester.pumpWidget(app());
+    await tester.pumpWidget(app(window: 77, onBuild: (h, _) => hovered = h));
+    await nativeEvent(tester, {'hwnd': 77, 'hovered': true});
+    expect(hovered, isTrue);
+
+    cleanup.completeError(PlatformException(code: 'window-closed'));
+    await tester.pump();
+    await tester.pump();
+    expect(hovered, isTrue);
+    await tester.pumpWidget(app(window: 88));
+    expect(sent.where((request) => request['hwnd'] == 88), hasLength(1));
+  });
+
+  testWidgets('a removed view cannot retry before its widgets unmount', (
+    tester,
+  ) async {
+    final dispatcher = _CloseableViewDispatcher(
+      platformDispatcher: tester.platformDispatcher,
+    );
+    final view = TestFlutterView(
+      view: tester.view,
+      platformDispatcher: dispatcher,
+      display: tester.view.display,
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          sent.add((call.arguments as Map).cast<String, Object?>());
+          return sent.length == 1 ? null : true;
+        });
+
+    await tester.pumpWidget(
+      View(view: view, child: app(window: 77)),
+      wrapWithView: false,
+    );
+    await tester.pump();
+    expect(sent.single['right'], isNot(0));
+
+    dispatcher.closed = true;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(SnapLayoutsMaximizeButton), findsOneWidget);
+    expect(sent.where((request) => request['right'] != 0), hasLength(1));
+  });
+
+  testWidgets('an old registration cannot affect restored geometry', (
+    tester,
+  ) async {
+    final first = Completer<bool?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          sent.add((call.arguments as Map).cast<String, Object?>());
+          return sent.length == 1 ? await first.future : true;
+        });
+
+    Widget position(double offset) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        children: [
+          Positioned(left: offset, top: 0, right: 0, bottom: 0, child: app()),
+        ],
+      ),
+    );
+    await tester.pumpWidget(position(0));
+    await tester.pump();
+    await tester.pumpWidget(position(20));
+    await tester.pump();
+    await tester.pumpWidget(position(0));
+    await tester.pump();
+    expect(sent, hasLength(3));
+    expect(sent.last, sent.first);
+    first.complete(null);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent, hasLength(3));
+    await tester.pumpWidget(position(30));
+    await tester.pump();
+    expect(sent, hasLength(4));
+  });
+
+  testWidgets('a covered button cancels its scheduled registration retry', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          final args = (call.arguments as Map).cast<String, Object?>();
+          sent.add(args);
+          return args['right'] == 0 ? true : null;
+        });
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pumpWidget(
+      app(
+        overlay: Positioned(
+          left: 140,
+          top: 28,
+          width: 200,
+          height: 200,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent.where((request) => request['right'] != 0), hasLength(1));
+    expect(sent.last['right'], 0);
+  });
+
+  testWidgets('removing a button cancels its scheduled registration retry', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SnapLayoutsBridge.channel, (call) async {
+          final args = (call.arguments as Map).cast<String, Object?>();
+          sent.add(args);
+          return args['right'] == 0 ? true : null;
+        });
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sent.where((request) => request['right'] != 0), hasLength(1));
+    expect(sent.last['right'], 0);
+  });
+
   testWidgets('a runner without Snap Layouts stops the checks', (
     tester,
   ) async {
@@ -360,6 +646,15 @@ void main() {
     await tester.pump();
     expect(sent, isEmpty);
   });
+}
+
+class _CloseableViewDispatcher extends TestPlatformDispatcher {
+  _CloseableViewDispatcher({required super.platformDispatcher});
+
+  bool closed = false;
+
+  @override
+  FlutterView? view({required int id}) => closed ? null : super.view(id: id);
 }
 
 class _ResizeWindow extends Fake

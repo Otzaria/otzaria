@@ -2912,11 +2912,23 @@ class PluginBridgeAdapter {
       (byTitle[book.title] ??= []).add(book);
       byUid[PluginBookIdentity.uidOf(book)] = book;
     }
+    for (final book in library.offTreeBooks) {
+      byUid.putIfAbsent(PluginBookIdentity.uidOf(book), () => book);
+    }
     _bookIndexLibrary = library;
     _booksById = byId;
     _booksByTitle = byTitle;
     _booksByUid = byUid;
     _booksByIndexedPath = PluginSearchApi.booksByIndexedFilePath(library);
+  }
+
+  Future<Book?> _catalogBookByUid(String uid) async {
+    final library = await DataRepository.instance.librarySnapshotForRefresh();
+    if (library == null) return null;
+    if (identical(_bookIndexLibrary, library)) return _booksByUid[uid];
+    bool matches(Book book) => PluginBookIdentity.uidOf(book) == uid;
+    return library.getAllBooks().reversed.where(matches).firstOrNull ??
+        library.offTreeBooks.where(matches).firstOrNull;
   }
 
   // ----------------------------------------------------------------
@@ -3734,16 +3746,22 @@ class PluginBridgeAdapter {
         }
       case 'getCurrentState':
         final tabsState = _windowDependencies.tabsBloc.state;
-        final tabs = tabsState.tabs;
-        final panes = tabs.map(_paneForPlugins).toList();
-        // Use the same resolver as getCurrentRef for consistent currentRef values
-        final snapshots = await Future.wait(panes.map(resolveReaderLocation));
-        final openTabs = List.generate(tabs.length, (i) {
+        final panes = tabsState.tabs.map(_paneForPlugins).toList();
+        final currentPane = tabsState.readingPane;
+        final currentPaneIndex = panes.indexWhere(
+          (pane) => identical(pane, currentPane),
+        );
+        final currentIndex = _readerPaneIndex(currentPane);
+        final indices = panes.map(_readerPaneIndex).toList();
+        final snapshots = await Future.wait([
+          ...panes.map(resolveReaderLocation),
+          if (currentPane != null && currentPaneIndex < 0)
+            resolveReaderLocation(currentPane),
+        ]);
+        final openTabs = List.generate(panes.length, (i) {
           final t = panes[i];
-          // טאב שאינו ספר (חיפוש, כלי, תוסף) — id/type = null
-          final tabBook = t is TextBookTab
-              ? t.book
-              : (t is PdfBookTab ? t.book : null);
+          final snapshot = snapshots[i];
+          final title = snapshot?.currentBook ?? t.title;
           return {
             'toolId': t is ToolTab ? t.toolId : null,
             'tabId': t is TextBookTab
@@ -3759,23 +3777,16 @@ class PluginBridgeAdapter {
                 t is ToolTab &&
                 t.toolId == plugin.pluginId &&
                 t.instanceId == instanceId,
-            'id': tabBook?.id,
-            'type': tabBook != null ? PluginBookIdentity.typeOf(tabBook) : null,
-            'source': tabBook != null
-                ? PluginBookIdentity.sourceOf(tabBook)
-                : null,
-            'bookId': t.title,
-            'bookUid': tabBook != null
-                ? PluginBookIdentity.uidOf(tabBook)
-                : null,
-            'book': t.title,
-            'index': t is TextBookTab
-                ? t.index
-                : (t is PdfBookTab ? t.pageNumber : 0),
-            'currentRef': snapshots[i]?.currentRef,
+            'id': snapshot?.currentId,
+            'type': snapshot?.currentType,
+            'source': snapshot?.currentSource,
+            'bookId': title,
+            'bookUid': snapshot?.bookUid,
+            'book': title,
+            'index': indices[i],
+            'currentRef': snapshot?.currentRef,
           };
         });
-        final currentPane = tabsState.readingPane;
         if (currentPane == null) {
           return {
             'currentBook': null,
@@ -3791,12 +3802,11 @@ class PluginBridgeAdapter {
             'openTabs': openTabs,
           };
         }
-        final currentSnapshot = await resolveReaderLocation(currentPane);
-        final currentPaneBook = currentPane is TextBookTab
-            ? currentPane.book
-            : (currentPane is PdfBookTab ? currentPane.book : null);
+        final currentSnapshot =
+            snapshots[currentPaneIndex < 0 ? panes.length : currentPaneIndex];
+        final title = currentSnapshot?.currentBook ?? currentPane.title;
         return {
-          'currentBook': currentPane.title,
+          'currentBook': title,
           'currentTabId': currentPane is TextBookTab
               ? PluginCorrectionSessionService.tabIdFor(currentPane)
               : null,
@@ -3806,20 +3816,12 @@ class PluginBridgeAdapter {
                   PluginCorrectionSessionService.tabIdFor(currentPane),
                 )
               : null,
-          'currentBookId': currentPane.title,
-          'bookUid': currentPaneBook != null
-              ? PluginBookIdentity.uidOf(currentPaneBook)
-              : null,
-          'currentId': currentPaneBook?.id,
-          'currentType': currentPaneBook != null
-              ? PluginBookIdentity.typeOf(currentPaneBook)
-              : null,
-          'currentSource': currentPaneBook != null
-              ? PluginBookIdentity.sourceOf(currentPaneBook)
-              : null,
-          'currentIndex': currentPane is TextBookTab
-              ? currentPane.index
-              : (currentPane is PdfBookTab ? currentPane.pageNumber : 0),
+          'currentBookId': title,
+          'bookUid': currentSnapshot?.bookUid,
+          'currentId': currentSnapshot?.currentId,
+          'currentType': currentSnapshot?.currentType,
+          'currentSource': currentSnapshot?.currentSource,
+          'currentIndex': currentIndex,
           'currentRef': currentSnapshot?.currentRef,
           'openTabs': openTabs,
         };
@@ -3911,10 +3913,12 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
-        final snapshot = await resolveReaderLocation(currentPane);
+        final ref = currentPane is TextBookTab
+            ? await resolveTextReaderRef(currentPane)
+            : null;
         return _buildCurrentSelection(
           currentPane,
-          snapshot?.currentRef,
+          ref,
           rawNames: rawNames,
         );
       case 'findTextOccurrences':
@@ -4335,10 +4339,8 @@ class PluginBridgeAdapter {
       );
     }
     final uid = bookUid?.trim();
-    // `bookUid` מזהה מדויק; בהיעדרו הזיהוי לפי כותרת.
-    bool matchesBook(Book b) => uid != null && uid.isNotEmpty
-        ? PluginBookIdentity.uidOf(b) == uid
-        : b.title == bookId;
+    final hasUid = uid != null && uid.isNotEmpty;
+    late final catalogBook = _catalogBookByUid(uid!);
     // סריקת חלוניות ולא טאבים: ספר שיושב רק בחלונית של טאב מפוצל לא נמצא,
     // והקריאה נפלה למסלול ה-DB שמאבד את מצב הניקוד החי. החלונית הפעילה
     // ראשונה, כי אותו ספר בשתי חלוניות יכול להיות בהגדרות ניקוד שונות.
@@ -4348,7 +4350,15 @@ class PluginBridgeAdapter {
       ..._windowDependencies.tabsBloc.state.tabs.expand(leafPanes),
     ];
     for (final tab in panes) {
-      if (tab is! TextBookTab || !matchesBook(tab.book)) continue;
+      if (tab is! TextBookTab) continue;
+      final matches = hasUid
+          ? await matchesReaderBookUid(
+              tab.book,
+              uid,
+              findCatalogBook: () => catalogBook,
+            )
+          : tab.book.title == bookId;
+      if (!matches) continue;
       final state = tab.bloc.state;
       if (state is! TextBookLoaded || sectionIndex >= state.content.length) {
         continue;
@@ -4359,10 +4369,10 @@ class PluginBridgeAdapter {
           _restrictedTextMessage,
         );
       }
-      final snapshot =
+      final currentRef =
           identical(tab, _windowDependencies.tabsBloc.state.readingPane) &&
               tab.index == sectionIndex
-          ? await resolveReaderLocation(tab)
+          ? await resolveTextReaderRef(tab)
           : null;
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
@@ -4374,14 +4384,17 @@ class PluginBridgeAdapter {
         settings: RenderSettings.fromProfile(
           rawNames ? PluginDivineNamesDisplay.raw.applyTo(profile) : profile,
         ),
-        currentRef: snapshot?.currentRef,
+        currentRef: currentRef,
       );
     }
 
     final library = await DataRepository.instance.library;
+    final books = hasUid ? library.getIndexableBooks() : library.getAllBooks();
     TextBook? book;
-    for (final candidate in library.getAllBooks().whereType<TextBook>()) {
-      if (matchesBook(candidate)) {
+    for (final candidate in books.whereType<TextBook>()) {
+      if (hasUid
+          ? PluginBookIdentity.uidOf(candidate) == uid
+          : candidate.title == bookId) {
         book = candidate;
         break;
       }
@@ -4991,6 +5004,7 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'getStatus':
       case 'countTokens':
+      case 'embed':
       case 'nearest':
       case 'getCoveredBooks':
         return _semantic.handle(action, args, eventSink: eventSink);
@@ -8432,6 +8446,12 @@ class PluginBridgeAdapter {
     if (identical(tab, state.currentTab)) return state.activePane ?? tab;
     return leafPanes(tab).first;
   }
+
+  static int _readerPaneIndex(OpenedTab? pane) => switch (pane) {
+    TextBookTab(:final index) => index,
+    PdfBookTab(:final pageNumber) => pageNumber,
+    _ => 0,
+  };
 
   /// העוגנים נבנים מול התצוגה שעל המסך; הטקסט המוצג נמסר לפי הגדרת השמות
   /// העדכנית או, עם [rawNames], בלי החלפתם. טקסט המקור נשאר כפי שנשמר.

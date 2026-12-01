@@ -216,6 +216,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
   ),
   'semantic.getStatus': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.countTokens': PluginApiMethod('search.semantic.read', '0.9.99'),
+  'semantic.embed': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.nearest': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.getCoveredBooks': PluginApiMethod('search.semantic.read', '0.9.99'),
   'reader.openBook': PluginApiMethod('reader.open', '0.9.89'),

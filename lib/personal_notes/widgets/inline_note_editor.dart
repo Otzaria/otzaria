@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -27,6 +27,7 @@ class InlineNoteEditor extends StatefulWidget {
   final int? categoryId;
   final String initialContent;
   final PersonalNoteContentFormat initialFormat;
+  final List<String>? initialTags;
   final int? draftLineNumber;
   final PdfNoteAnchor? pdfAnchor;
   final String? draftNoteId;
@@ -46,6 +47,7 @@ class InlineNoteEditor extends StatefulWidget {
     this.categoryId,
     this.initialContent = '',
     this.initialFormat = PersonalNoteContentFormat.plain,
+    this.initialTags,
     this.draftLineNumber,
     this.pdfAnchor,
     this.draftNoteId,
@@ -69,10 +71,12 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   final FocusNode _focusNode = FocusNode(debugLabel: 'InlineNoteEditor');
   final ScrollController _scrollController = ScrollController();
   final PersonalNoteDraftService _draftService = PersonalNoteDraftService();
+  late final PersonalNoteSaveCallback _saveExistingNote;
   Object? _draftVersion;
   Timer? _draftSaveTimer;
   Timer? _draftMaxWaitTimer;
   Timer? _focusRetryTimer;
+  String _lastTagInputText = '';
   bool _isDone = false; // מונע שמירת טיוטה אחרי שמירה/ביטול
   bool _isSaving = false;
   bool _isClosing = false;
@@ -80,6 +84,8 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   @override
   void initState() {
     super.initState();
+    // שומרים את נקודת ההשוואה של העורך גם אם הכרטיס מתרענן בזמן עריכה.
+    _saveExistingNote = widget.onSave;
     _draftVersion = _currentDraftVersion();
     final initialContent = widget.initialContent.isNotEmpty
         ? widget.initialContent
@@ -91,6 +97,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     _controller = buildPersonalNoteEditorController(
       initialContent: initialContent,
       initialFormat: initialFormat,
+      initialTags: widget.initialTags ?? originalNote?.tags ?? const [],
       initialContentPlain:
           originalNote != null &&
               initialContent == originalNote.content &&
@@ -106,6 +113,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
       initialFormat:
           widget.note?.contentFormat ?? PersonalNoteContentFormat.plain,
       initialContentPlain: widget.note?.contentPlain,
+      initialTags: widget.note?.tags ?? const [],
     );
     try {
       _initialResult = originalController.buildResult();
@@ -115,19 +123,28 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     _documentChanges = _controller.quillController.changes.listen(
       (_) => _scheduleDraftSave(),
     );
+    _controller.tags.addListener(_scheduleDraftSave);
+    _controller.tagInputController.addListener(_handleTagInputChanged);
     widget.cancelRequest?.addListener(_handleCancelRequest);
     // autoFocus לא תמיד תופס בפאנל שנפתח דינמית: ה-post-frame עלול לקדום לסוף
     // אנימציית הפתיחה, ולכן ניסיון נוסף אחרי שהיא מסתיימת.
     _scheduleFocusAfterLayout();
     _focusRetryTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
-      if (!_focusNode.hasFocus) _scheduleFocusAfterLayout();
+      if (!_focusNode.hasFocus && !_controller.tagFocusNode.hasFocus) {
+        _scheduleFocusAfterLayout();
+      }
     });
   }
 
   void _scheduleFocusAfterLayout({bool retry = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _isSaving || _isDone) return;
+      if (!mounted ||
+          _isSaving ||
+          _isDone ||
+          _controller.tagFocusNode.hasFocus) {
+        return;
+      }
       final editor = _editorKey.currentState?.renderEditor;
       if (editor != null && editor.attached && editor.hasSize) {
         _focusNode.requestFocus();
@@ -154,6 +171,8 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
     _draftMaxWaitTimer?.cancel();
     _focusRetryTimer?.cancel();
     unawaited(_documentChanges.cancel());
+    _controller.tags.removeListener(_scheduleDraftSave);
+    _controller.tagInputController.removeListener(_handleTagInputChanged);
     widget.cancelRequest?.removeListener(_handleCancelRequest);
     // _persistDraft אוסף את התוכן לפני ה-await הראשון, גם לפני ה-debounce.
     _persistDraftInBackground();
@@ -166,7 +185,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   Future<void> _handleSave() async {
     if (_isDone || _isSaving || _isClosing) return;
     final result = _controller.buildResult();
-    final onSave = widget.onSave;
+    final onSave = widget.note == null ? widget.onSave : _saveExistingNote;
     final onSaved = widget.onSaved;
     if (result.contentPlain.trim().isEmpty) {
       UiSnack.showError(NotesMessages.emptyNoteNotSaved);
@@ -211,6 +230,13 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
         _scheduleFocusAfterLayout();
       }
     }
+  }
+
+  void _handleTagInputChanged() {
+    final text = _controller.tagInputController.text;
+    if (text == _lastTagInputText) return;
+    _lastTagInputText = text;
+    _scheduleDraftSave();
   }
 
   void _scheduleDraftSave() {
@@ -269,6 +295,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
         content: result.content,
         contentPlain: result.contentPlain,
         contentFormat: result.contentFormat,
+        tags: result.tags,
         updatedAt: DateTime.now(),
         lineNumber: widget.draftLineNumber,
         noteId: widget.draftNoteId,
@@ -291,7 +318,8 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   ) {
     return first.content.trimRight() == second.content.trimRight() &&
         first.contentPlain.trim() == second.contentPlain.trim() &&
-        first.contentFormat == second.contentFormat;
+        first.contentFormat == second.contentFormat &&
+        listEquals(first.tags, second.tags);
   }
 
   Future<void> _clearDraft() {

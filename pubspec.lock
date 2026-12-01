@@ -1249,10 +1249,11 @@ packages:
   otzaria_search_engine:
     dependency: "direct main"
     description:
-      name: otzaria_search_engine
-      sha256: "9b844f1a396132bd7d8f91d64ecea35be7d0db867ce8974e256b605ea3b34606"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "7820cd2e7fc83c52d86a788118b0b3fab8d1c56f"
+      resolved-ref: "7820cd2e7fc83c52d86a788118b0b3fab8d1c56f"
+      url: "https://github.com/Otzaria/otzaria_search_engine"
+    source: git
     version: "7.5.3"
   package_config:
     dependency: transitive
@@ -1940,6 +1941,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  tzurat_hadaf:
+    dependency: "direct main"
+    description:
+      name: tzurat_hadaf
+      sha256: "0f17798ec6fd4e52a254b2b7638ba4ffeed2cc8a6d0337a966ddbc080efd8a17"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   url_launcher:
     dependency: "direct main"
     description:

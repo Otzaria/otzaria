@@ -1482,6 +1482,11 @@ class BackupService {
                   preservePdfAnchor: missingPdfAnchor,
                 );
               }
+              if (!json.containsKey('tags')) {
+                final existing =
+                    toWrite[note.id] ?? await database.getNote(note.id);
+                if (existing != null) note = note.copyWith(tags: existing.tags);
+              }
               if (missingWordAnchor &&
                   !note.isWordAnchored &&
                   note.pdfAnchor == null) {
