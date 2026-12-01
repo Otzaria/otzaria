@@ -3,7 +3,7 @@ import 'package:otzaria/utils/text/find_ref_text_matching.dart';
 
 void main() {
   group('hebrewTokenAlternatives', () {
-    test('"סעי" v"סע" הם קיצורי "סעיף"', () {
+    test('"סעי" ו"סע" הם קיצורי "סעיף"', () {
       expect(hebrewTokenAlternatives('סעי'), ['סעי', 'סעיף']);
       expect(hebrewTokenAlternatives('סע'), ['סע', 'סעיף']);
       expect(isStructureWord('סעי'), isTrue);
@@ -14,9 +14,10 @@ void main() {
       expect(hebrewTokenAlternatives('סק'), ['סק']);
     });
 
-    test('הסדר ההפוך כולל אות סופית ("כז" ← "זך")', () {
-      expect(hebrewTokenAlternatives('כז'), ['כז', 'זכ', 'זך']);
-      expect(hebrewTokenAlternatives('כו'), isNot(contains('זך')));
+    test('הסדר ההפוך בשאילתה אינו הופך למילה באות סופית', () {
+      expect(hebrewTokenAlternatives('כז'), ['כז', 'זכ']);
+      expect(hebrewTokenAlternatives('מי'), ['מי', 'ימ']);
+      expect(hebrewTokenAlternatives('מב'), ['מב', 'במ']);
       expect(hebrewTokenAlternatives('טל'), ['טל', 'לט']);
     });
   });
@@ -26,7 +27,15 @@ void main() {
       expect(findRefHeadingTokens('סימן טו"ב'), ['סימן', 'יז', 'טוב']);
       expect(findRefHeadingTokens('סימן יוד'), ['סימן', 'י', 'יוד']);
       expect(findRefHeadingTokens('סימן שדמ'), ['סימן', 'שמד', 'שדמ']);
-      for (final text in ['הלכות יום טוב', 'על יוד סימן י', 'יוד']) {
+      expect(findRefHeadingTokens('סימן ז״ך'), ['סימן', 'כז', 'זך']);
+      expect(findRefHeadingTokens('אות בם'), ['אות', 'מב', 'בם']);
+      for (final text in [
+        'הלכות יום טוב',
+        'על יוד סימן י',
+        'יוד',
+        'דרך ים',
+        'ודברת בם',
+      ]) {
         expect(findRefHeadingTokens(text), text.split(' '), reason: text);
       }
       expect(hebrewTokenAlternatives('יז'), isNot(contains('טוב')));
@@ -84,5 +93,7 @@ void main() {
     expect(findRefOrdinalsAsNumerals(['פרק', 'השלישית']), ['פרק', 'ג']);
     expect(findRefOrdinalsAsNumerals(['פרשת', 'שמיני']), ['פרשת', 'שמיני']);
     expect(findRefOrdinalsAsNumerals(['ראשון']), ['ראשון']);
+    final conventional = ['סימן', 'יוד'];
+    expect(findRefOrdinalsAsNumerals(conventional), same(conventional));
   });
 }

@@ -2279,6 +2279,10 @@ class FindRefRepository {
           );
         });
 
+    final altTocNumeralTokens = toc.altToc.isEmpty
+        ? remainingTokens
+        : findRefOrdinalsAsNumerals(remainingTokens);
+
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
     for (final entry in toc.altToc) {
@@ -2288,11 +2292,12 @@ class FindRefRepository {
       final refTokens = _collapseSmallSeif(
         findRefHeadingTokens(ref, wholePath: true),
       );
-      if (!remainingTokens.every(
-        (qt) =>
-            hebrewTokenAlternatives(qt).any(refTokens.contains) ||
-            (!hasLiteralTocMatch && matchesOtherStructureWord(qt, refTokens)),
-      )) {
+      bool matchesToken(String token) =>
+          hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens));
+      if (!remainingTokens.every(matchesToken) &&
+          (identical(altTocNumeralTokens, remainingTokens) ||
+              !altTocNumeralTokens.every(matchesToken))) {
         continue;
       }
 
@@ -3844,7 +3849,7 @@ class FindRefRepository {
       }
     }
 
-    return findRefOrdinalsAsNumerals(remaining);
+    return remaining;
   }
 
   List<DbReferenceResult> _dedupeRefs(
