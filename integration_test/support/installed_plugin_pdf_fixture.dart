@@ -12,15 +12,19 @@ const installedPdfQuery = 'bundleruntime';
 String installedPdfPageToken(int pageNumber) => 'bundlepage$pageNumber';
 
 /// מסמך קבוע עם טקסט ומלבן שחור; ללא גופני מערכת, תאריכים או רשת.
-Uint8List createInstalledPdfFixture() {
+Uint8List createInstalledPdfFixture({int? pageCount}) {
+  final count = pageCount ?? installedPdfPageSizes.length;
+  if (count <= 0) {
+    throw ArgumentError.value(pageCount, 'pageCount');
+  }
   final objects = <String>[
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Count ${installedPdfPageSizes.length} /Kids [ '
-        '${List.generate(installedPdfPageSizes.length, (i) => '${4 + i * 2} 0 R').join(' ')} ] >>',
+    '<< /Type /Pages /Count $count /Kids [ '
+        '${List.generate(count, (i) => '${4 + i * 2} 0 R').join(' ')} ] >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
-  for (var i = 0; i < installedPdfPageSizes.length; i++) {
-    final size = installedPdfPageSizes[i];
+  for (var i = 0; i < count; i++) {
+    final size = installedPdfPageSizes[i % installedPdfPageSizes.length];
     final content =
         '1 g 0 0 ${size.width} ${size.height} re f 0 g\n'
         'BT /F1 12 Tf 20 ${size.height - 30} Td '
