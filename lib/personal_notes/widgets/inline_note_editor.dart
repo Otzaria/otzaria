@@ -71,6 +71,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   final FocusNode _focusNode = FocusNode(debugLabel: 'InlineNoteEditor');
   final ScrollController _scrollController = ScrollController();
   final PersonalNoteDraftService _draftService = PersonalNoteDraftService();
+  late final PersonalNoteSaveCallback _saveExistingNote;
   Object? _draftVersion;
   Timer? _draftSaveTimer;
   Timer? _draftMaxWaitTimer;
@@ -83,6 +84,8 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   @override
   void initState() {
     super.initState();
+    // שומרים את נקודת ההשוואה של העורך גם אם הכרטיס מתרענן בזמן עריכה.
+    _saveExistingNote = widget.onSave;
     _draftVersion = _currentDraftVersion();
     final initialContent = widget.initialContent.isNotEmpty
         ? widget.initialContent
@@ -182,7 +185,7 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
   Future<void> _handleSave() async {
     if (_isDone || _isSaving || _isClosing) return;
     final result = _controller.buildResult();
-    final onSave = widget.onSave;
+    final onSave = widget.note == null ? widget.onSave : _saveExistingNote;
     final onSaved = widget.onSaved;
     if (result.contentPlain.trim().isEmpty) {
       UiSnack.showError(NotesMessages.emptyNoteNotSaved);

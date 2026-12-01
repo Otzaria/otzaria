@@ -393,7 +393,7 @@ class PersonalNotesImportExportService {
             }
             // גיבוי שנוצר לפני תמיכת תגיות אינו מבקש להסיר תגיות מקומיות.
             // רשימה ריקה מפורשת בגרסה החדשה כן מחליפה אותן.
-            if (!hasTags && note.bookId == existing.bookId) {
+            if (!hasTags) {
               updatedNote = updatedNote.copyWith(tags: existing.tags);
             }
             await batch.updateNote(updatedNote);

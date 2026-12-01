@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:otzaria/data/book_locator.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
@@ -168,6 +168,7 @@ class PersonalNotesRepository {
     );
   }
 
+  /// בהינתן [originalNote], מוסרים תגיות שנערכו מאז פתיחת העורך.
   Future<PersonalNote> persistNote({
     required String bookId,
     required String noteId,
@@ -175,17 +176,30 @@ class PersonalNotesRepository {
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
     List<String>? tags,
+    PersonalNote? originalNote,
     int? categoryId,
   }) async {
-    final bookContent = await _loadBookContent(bookId, categoryId: categoryId);
+    final changedTags =
+        originalNote != null && listEquals(tags, originalNote.tags)
+        ? null
+        : tags;
+    final tagsOnly =
+        changedTags != null &&
+        originalNote != null &&
+        content == originalNote.content &&
+        contentPlain == originalNote.contentPlain &&
+        contentFormat == originalNote.contentFormat;
+    final bookContent = tagsOnly
+        ? ''
+        : await _loadBookContent(bookId, categoryId: categoryId);
     return _service.persistNote(
       bookId: bookId,
       bookContent: bookContent,
       noteId: noteId,
-      content: content,
-      contentPlain: contentPlain,
-      contentFormat: contentFormat,
-      tags: tags,
+      content: tagsOnly ? null : content,
+      contentPlain: tagsOnly ? null : contentPlain,
+      contentFormat: tagsOnly ? null : contentFormat,
+      tags: changedTags,
     );
   }
 
