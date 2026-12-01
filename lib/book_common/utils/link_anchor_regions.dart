@@ -1,97 +1,201 @@
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/utils/personal_note_source_selection.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show stripHtmlIfNeeded;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
-/// עוגנים שהמרחק ביניהם קטן מזה שייכים לאותו סמן (למשל "סעיפים א, ב").
-const _sameMarkerGap = 3;
+typedef LinkAnchorSelection = ({int line, String text, int column});
+typedef SectionLinkPriorities = ({Set<Link> sections, Set<Link> preferred});
 
-/// הקישורים שעוגן-הטווח שלהם בשורה [lineIndex] (0-based) "מכסה" את
-/// [start]..[end] (תווים גלויים). אזור העוגן נמשך עד עוגן-הטווח הבא לאותו
-/// ספר יעד בשורה, או עד סוף השורה — כך בחירה בגוף סעיף מוצאת את סמן הסעיף.
-Set<Link> linksAnchoredAt(
-  Iterable<Link> links, {
-  required int? lineIndex,
-  required int? start,
-  int? end,
-}) {
-  if (lineIndex == null || start == null) return const {};
-  final byTarget = <String, List<(LinkAnchorSpan, Link)>>{};
-  for (final link in links) {
-    if (link.index1 != lineIndex + 1 || link.anchorOffsetsAreRaw) continue;
-    for (final span in rangeAnchorSpans(link)) {
-      byTarget.putIfAbsent(link.targetIdentityKey, () => []).add((span, link));
-    }
+/// בחירת טקסט עם עמודה ידועה בשורת מקור אחת.
+LinkAnchorSelection? linkAnchorSelection(int? line, String? text, int? column) {
+  if (line == null || text == null || column == null || text.contains('\n')) {
+    return null;
   }
-  final selectionEnd = end != null && end > start ? end : start + 1;
-  final result = <Link>{};
-  for (final spans in byTarget.values) {
-    spans.sort((a, b) => a.$1.start.compareTo(b.$1.start));
-    var group = 0;
-    while (group < spans.length) {
-      var next = group + 1;
-      while (next < spans.length &&
-          spans[next].$1.start - spans[next - 1].$1.end! < _sameMarkerGap) {
-        next++;
-      }
-      final regionStart = spans[group].$1.start;
-      final regionEnd = next < spans.length ? spans[next].$1.start : null;
-      if (regionStart < selectionEnd &&
-          (regionEnd == null || start < regionEnd)) {
-        for (var i = group; i < next; i++) {
-          result.add(spans[i].$2);
+  final afterLeading = text.trimLeft();
+  final trimmed = afterLeading.trimRight();
+  return trimmed.isEmpty
+      ? null
+      : (
+          line: line,
+          text: trimmed,
+          column: column + text.length - afterLeading.length,
+        );
+}
+
+final _sectionMarker = RegExp(
+  r'<b data-otzaria-tur-seif="true">\[[^\]]+\]</b>',
+);
+const _sectionMarkerAttribute = 'data-otzaria-tur-seif="true"';
+
+/// האם השורה נושאת תג סעיף של גנרטור הספרייה.
+bool hasSectionMarkerAt(List<String> content, int? line) =>
+    line != null &&
+    line >= 0 &&
+    line < content.length &&
+    content[line].contains(_sectionMarkerAttribute);
+
+/// קדימות לסעיפים שסומנו בגנרטור הספרייה, ובפרט לסעיפים שבבחירה.
+SectionLinkPriorities sectionLinkPriorities(
+  List<Link> links,
+  TextBookLoaded state, {
+  LinkAnchorSelection? selection,
+}) {
+  final linksByLine = <int, List<Link>>{};
+  for (final link in links) {
+    final line = link.index1 - 1;
+    if (line < 0 ||
+        line >= state.content.length ||
+        link.anchorOffsetsAreRaw ||
+        (link.anchorEnd == null && link.anchorSpans.isEmpty) ||
+        link.index2End != null ||
+        LinkTypes.normalize(link.connectionType) != LinkTypes.linker) {
+      continue;
+    }
+    linksByLine.putIfAbsent(line, () => []).add(link);
+  }
+
+  final sections = <Link>{};
+  final preferred = <Link>{};
+  for (final MapEntry(key: line, value: lineLinks) in linksByLine.entries) {
+    if (!hasSectionMarkerAt(state.content, line)) continue;
+    final rawLine = state.content[line];
+    final markers = _sectionMarkers(rawLine);
+    final notes = state.bookNotes.notesAt(line);
+    final anchored = <(Link, List<LinkAnchorSpan>)>[
+      for (final link in lineLinks)
+        (link, projectAnchorSpans(linkAnchorSpans(link), notes)),
+    ];
+    final source = selection?.line == line
+        ? mapPersonalNoteSourceSelection(
+            bookId: state.book.title,
+            lineIndex: line,
+            rawLine: rawLine,
+            settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
+            selectedText: selection!.text,
+            startHint: selection.column,
+          )
+        : null;
+    for (var index = 0; index < markers.length; index++) {
+      final marker = markers[index];
+      final isSelected =
+          source != null &&
+          marker.sourceStart < source.offset + source.text.length &&
+          (index + 1 == markers.length ||
+              source.offset < markers[index + 1].sourceStart);
+      for (final (link, spans) in anchored) {
+        if (spans.any(
+          (span) =>
+              span.start >= marker.start &&
+              span.end != null &&
+              span.end! > span.start &&
+              span.end! <= marker.end,
+        )) {
+          sections.add(link);
+          if (isSelected) preferred.add(link);
         }
       }
-      group = next;
     }
   }
-  return result;
+  return (
+    sections: sections.isEmpty ? const {} : sections,
+    preferred: preferred.isEmpty ? const {} : preferred,
+  );
 }
 
-/// [linksAnchoredAt] לבחירה שב-[state]. עמודת הבחירה נמדדת בטקסט המוצג
-/// (רווחים מכווצים, ניקוד מוסתר), ולכן מומרת לתווים הגלויים כמו בהערות אישיות.
-Set<Link> linksAnchoredAtSelection(List<Link> links, TextBookLoaded state) {
-  final line = state.selectedTextSectionIndex;
-  final text = state.selectedTextForNote?.trim();
-  if (line == null ||
-      line >= state.content.length ||
-      text == null ||
-      text.isEmpty ||
-      state.selectedTextStart == null ||
-      !links.any(
-        (l) => l.index1 == line + 1 && rangeAnchorSpans(l).isNotEmpty,
-      )) {
-    return const {};
+List<({int start, int end, int sourceStart})> _sectionMarkers(String rawLine) {
+  final markers = <({int start, int end, int sourceStart})>[];
+  var rawEnd = 0;
+  var visible = 0;
+  var source = 0;
+  for (final match in _sectionMarker.allMatches(rawLine)) {
+    final gap = rawLine.substring(rawEnd, match.start);
+    final markup = match.group(0)!;
+    final markerLength = visibleCharCount(markup);
+    visible += visibleCharCount(gap);
+    // טקסט המקור של הבחירה סופר תגי שבירה כרווח; המסד מדלג עליהם.
+    source += stripHtmlIfNeeded(gap).length;
+    markers.add((
+      start: visible,
+      end: visible + markerLength,
+      sourceStart: source,
+    ));
+    visible += markerLength;
+    source += stripHtmlIfNeeded(markup).length;
+    rawEnd = match.end;
   }
-  final source = mapPersonalNoteSourceSelection(
-    bookId: state.book.title,
-    lineIndex: line,
-    rawLine: state.content[line],
-    settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
-    selectedText: text,
-    startHint: state.selectedTextStart,
-  );
-  if (source == null) return const {};
-  return linksAnchoredAt(
-    links,
-    lineIndex: line,
-    start: source.offset,
-    end: source.offset + source.text.length,
+  return markers;
+}
+
+/// קובע אחרי איזה סעיף לדחות הפניה כללית שמכסה אותו באותו ספר ובאותו קטע.
+Map<Link, Link> lastSectionsByCoveringRange(
+  List<Link> links,
+  Set<Link> sections,
+) {
+  if (sections.isEmpty) return const {};
+  final byTarget = <String, List<Link>>{};
+  for (final link in links) {
+    if (sections.contains(link)) {
+      byTarget.putIfAbsent(link.targetIdentityKey, () => []).add(link);
+    }
+  }
+  final lastSections = <Link, Link>{};
+  for (final general in links) {
+    final end = general.index2End;
+    if (end == null ||
+        LinkTypes.normalize(general.connectionType) != LinkTypes.related) {
+      continue;
+    }
+    final sameTarget = byTarget[general.targetIdentityKey];
+    if (sameTarget == null || linkAnchorSpans(general).isNotEmpty) continue;
+    for (final section in sameTarget.reversed) {
+      if (section.index2 >= general.index2 &&
+          section.index2 <= end &&
+          general.overlapsSourceLines(section.index1, section.index1)) {
+        lastSections[general] = section;
+        break;
+      }
+    }
+  }
+  return lastSections;
+}
+
+/// מסדר קישורי פסקה בתפריט אחרי המיון הרגיל לפי דורות ויעד.
+List<Link> prioritizeParagraphSectionLinks(
+  List<Link> sorted,
+  TextBookLoaded state,
+  LinkAnchorSelection? selection,
+) {
+  final priorities = sectionLinkPriorities(sorted, state, selection: selection);
+  return withPreferredFirst(
+    withSectionLinksFirst(sorted, priorities.sections),
+    priorities.preferred,
   );
 }
 
-/// עוגני-הטווח של [link] בשורת המקור (לא סמני-נקודה של מפרשים).
-Iterable<LinkAnchorSpan> rangeAnchorSpans(Link link) =>
-    (link.anchorSpans.isNotEmpty
-            ? link.anchorSpans
-            : [
-                if (link.anchorStart != null)
-                  LinkAnchorSpan(
-                    start: link.anchorStart!,
-                    end: link.anchorEnd,
-                  ),
-              ])
-        .where((span) => span.end != null && span.end! > span.start);
+/// דוחה הפניה כללית עד אחרי קישור הסעיף האחרון שהיא מכסה.
+List<Link> withSectionLinksFirst(List<Link> sorted, Set<Link> sections) {
+  final lastSections = lastSectionsByCoveringRange(sorted, sections);
+  if (lastSections.isEmpty) return sorted;
+  final visited = <Link>{};
+  final delayed = <Link>{};
+  final afterSection = <Link, List<Link>>{};
+  for (final link in sorted) {
+    final section = lastSections[link];
+    if (section != null && !visited.contains(section)) {
+      delayed.add(link);
+      afterSection.putIfAbsent(section, () => []).add(link);
+    }
+    visited.add(link);
+  }
+  return [
+    for (final link in sorted)
+      if (!delayed.contains(link)) ...[link, ...?afterSection[link]],
+  ];
+}
 
 /// [sorted] כשהקישורים שב-[preferred] קודמים, כל קבוצה בסדרה המקורי.
 List<Link> withPreferredFirst(List<Link> sorted, Set<Link> preferred) {
