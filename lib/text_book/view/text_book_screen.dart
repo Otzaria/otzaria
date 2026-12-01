@@ -2238,10 +2238,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   Future<void> _openTurShulchanAruchPair() async {
+    final tab = widget.tab;
     final target = await resolveTurShulchanAruchTarget(
-      widget.tab.book,
-      widget.tab.index,
+      tab.book,
+      tab.index,
       _turShulchanAruchPairs,
+      lineContent: (line) => switch (tab.blocState) {
+        final TextBookLoaded s
+            when line < s.content.length && s.isContentLineLoaded(line) =>
+          s.content[line],
+        _ => null,
+      },
+      anchor: tab.readingAnchor,
     );
     if (!mounted) return;
     if (target == null) {
@@ -2257,6 +2265,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       requiresStableLayout: true,
       insertAdjacent: true,
       navigateToPositionIfReused: true,
+      markerReference: target.markerReference,
     );
   }
 
