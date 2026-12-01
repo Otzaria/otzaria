@@ -1,5 +1,3 @@
-import 'package:otzaria/utils/file/docx_cache.dart';
-
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -295,27 +293,6 @@ void _tryCreateBookFilePathIndex(sqlite3.Database reader, String dbPath) {
 }
 
 /// מסננת קבצים ללא שינוי ומכינה כותרות טקסטואליות מחוץ ל-UI isolate.
-Future<List<_DiscoveredBook>> _scanExternalFolderWithCache(
-  ({
-    String folderPath,
-    String folderName,
-    String dbPath,
-    String? cachePath,
-    Map<String, Map<String, String>> queries,
-  })
-  input,
-) async {
-  QueryLoader.seedCache(input.queries);
-  return withImportConversionCache(
-    input.cachePath,
-    () => _scanExternalFolderInIsolate((
-      input.folderPath,
-      input.folderName,
-      input.dbPath,
-    )),
-  );
-}
-
 Future<List<_DiscoveredBook>> _scanExternalFolderInIsolate(
   (String folderPath, String folderName, String dbPath) args,
 ) async {
@@ -442,27 +419,13 @@ Future<void> _collectBookFilesRecursive(
 Future<List<Map<String, Object?>>> scanExternalFolderForTest(
   String folderPath,
   String folderName,
-  String dbPath, {
-  String? conversionCachePath,
-}) async {
-  final List<_DiscoveredBook> result;
-  if (conversionCachePath == null) {
-    result = await _scanExternalFolderInIsolate((
-      folderPath,
-      folderName,
-      dbPath,
-    ));
-  } else {
-    await QueryLoader.initialize();
-    final input = (
-      folderPath: folderPath,
-      folderName: folderName,
-      dbPath: dbPath,
-      cachePath: conversionCachePath,
-      queries: QueryLoader.cacheSnapshot,
-    );
-    result = await Isolate.run(() => _scanExternalFolderWithCache(input));
-  }
+  String dbPath,
+) async {
+  final result = await _scanExternalFolderInIsolate((
+    folderPath,
+    folderName,
+    dbPath,
+  ));
   return result
       .map((b) => {'path': b.book.filePath, 'existingBookId': b.existingBookId})
       .toList();
@@ -2510,16 +2473,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ? trustedDbTarget(_sqliteProvider.dbPath)
           : null,
     UserBookSource() => null,
-    AttachedBookSource(:final slug)
-        when !AttachedLibraryRegistry.pathsPending =>
+    AttachedBookSource(:final slug) when !AttachedLibraryRegistry.pathsPending =>
       switch (AttachedLibraryRegistry.instance.libraryFor(slug)) {
-        final library? => (
-          path: library.path,
-          untrusted: true,
-          immutable: library.immutable,
-        ),
-        null => null,
-      },
+      final library? => (
+        path: library.path,
+        untrusted: true,
+        immutable: library.immutable,
+      ),
+      null => null,
+    },
     AttachedBookSource() => null,
   };
 
@@ -5841,17 +5803,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
       // הוספת תיקייה משווה רק ל-user_books.db; האוסף כולו רץ ברקע.
       final dbPath = await UserBooksDatabaseHolder.resolveDbPath();
-      final cachePath = await resolveImportConversionCachePath();
-      await QueryLoader.initialize();
-      final scanInput = (
-        folderPath: folderPath,
-        folderName: folderName,
-        dbPath: dbPath,
-        cachePath: cachePath,
-        queries: QueryLoader.cacheSnapshot,
-      );
       final discovered = await Isolate.run(
-        () => _scanExternalFolderWithCache(scanInput),
+        () => _scanExternalFolderInIsolate((folderPath, folderName, dbPath)),
       );
       debugPrint(
         '📁 Isolate found ${discovered.length} books to process in $folderPath',
