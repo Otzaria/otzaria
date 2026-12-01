@@ -724,6 +724,7 @@ class FindRefRepository {
 
   /// רושם בהעדפות האישיות ספר שנפתח מדיאלוג האיתור. כשל נבלע.
   /// [openedFrom] — שורת התוצאה שמתפריט המפרשים שלה נפתח הספר; נרשמת איתו.
+  /// [query] — השאילתה שהובילה לפתיחה; חזרה עליה מזכה פחות משאילתה חדשה.
   Future<void> recordFindRefOpen({
     required BookSource source,
     required int? bookId,
@@ -731,6 +732,7 @@ class FindRefRepository {
     bool isPdf = false,
     String filePath = '',
     DbReferenceResult? openedFrom,
+    String? query,
   }) async {
     try {
       if (!FindRefPreferenceStore.isEnabled) return;
@@ -774,10 +776,16 @@ class FindRefRepository {
           configuration != FindRefPreferenceStore.configurationRevision) {
         return;
       }
+      final normalizedQuery = query == null
+          ? ''
+          : _normalizeForMatch(query).trim();
       await FindRefPreferenceStore.recordOpen(
         opened.first,
         baseBooks: bases,
         companions: opened.skip(1),
+        queryHash: normalizedQuery.isEmpty
+            ? null
+            : FindRefPreferences.queryHash(normalizedQuery),
       );
     } catch (e) {
       debugPrint('[FindRef] recording opened book failed: $e');
@@ -4126,6 +4134,7 @@ class FindRefRepository {
               ),
       );
     }
+    personal.addTitleProximity(decorated, kept, cutoff, query, affinities);
     final order = personalizeFindRefOrder(
       decorated,
       kept,
@@ -4427,4 +4436,41 @@ class _PersonalRanking {
         ? baseBooks[r.bookId] ?? const []
         : const [],
   );
+
+  /// משלים ב-[affinities] זיקה לפי שם לשורות בלי זיקה ישירה או של בסיס — רק
+  /// לשורות שבחיתוך ולמעטות שאחריו שעשויות להתווסף, לא לכל הרשימה.
+  void addTitleProximity(
+    List<FindRefRankKey<DbReferenceResult>> decorated,
+    List<int> kept,
+    int cutoff,
+    FindRefRankQuery query,
+    List<double> affinities,
+  ) {
+    final proximity = FindRefTitleProximity.of(preferences);
+    if (proximity.isEmpty) return;
+    final byTitle = <String, double>{};
+    double fill(int i) {
+      if (affinities[i] > 0) return 0;
+      final key = decorated[i];
+      if (keyOf(key.item) == null) return 0;
+      return affinities[i] = byTitle.putIfAbsent(
+        key.normTitle,
+        () => proximity.affinity(key.normTitle),
+      );
+    }
+
+    kept.forEach(fill);
+    if (cutoff <= 0 || cutoff >= decorated.length) return;
+    final boundary = decorated[cutoff - 1];
+    final scanEnd = min(decorated.length, cutoff + _proximityScanLimit);
+    var found = 0;
+    for (var i = cutoff; i < scanEnd; i++) {
+      // המיון לפי מחלקה קודם: מכאן והלאה אף שורה אינה יכולה להתווסף.
+      if (compareFindRefMatchClass(decorated[i], boundary, query) > 0) break;
+      if (fill(i) > 0 && ++found >= findRefPersonalMaxAdditions) break;
+    }
+  }
+
+  /// כמה שורות שמעבר לחיתוך נבדקות לכל היותר לזיקה לפי שם.
+  static const int _proximityScanLimit = 64;
 }
