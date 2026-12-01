@@ -15,6 +15,7 @@ import tarfile
 import tempfile
 from urllib.parse import urlparse
 from urllib.request import url2pathname
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 # Windows hashes match the producer's release-asset digests. All five archives
@@ -86,6 +87,20 @@ def assets_for(project, platform, architecture):
     return assets
 
 
+def sentry_asset(project):
+    metadata = package_root(project, "sentry_flutter") / "sentry-native/CMakeCache.txt"
+    contents = metadata.read_text(encoding="utf-8")
+    pin = re.search(r"^repo=https://github\.com/getsentry/sentry-native\n"
+                    r"version=([0-9]+\.[0-9]+\.[0-9]+)\nsha256=([a-f0-9]{64})$", contents, re.M)
+    if not pin:
+        raise ValueError("Sentry Native release version or SHA-256 is missing from the locked package")
+    version, digest = pin.groups()
+    return Asset(
+        f"https://github.com/getsentry/sentry-native/releases/download/{version}/sentry-native.zip",
+        digest, "", ("CMakeLists.txt", "include/sentry.h"),
+    )
+
+
 def file_digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -103,6 +118,36 @@ def bash_executable():
     if executable:
         return executable
     raise RuntimeError("Bash is required to run the release-asset downloader")
+
+
+def validate_archive_path(name):
+    path = PurePosixPath(name)
+    if path.is_absolute() or ".." in path.parts or any(character in name for character in ("\\", ":", "\0")):
+        raise ValueError(f"Unsafe archive entry: {name}")
+
+
+def extract_archive(archive, source):
+    if archive.suffix == ".zip":
+        with ZipFile(archive) as package:
+            for member in package.infolist():
+                validate_archive_path(member.orig_filename)
+            package.extractall(source)
+        return
+
+    with tarfile.open(archive) as package:
+        members = package.getmembers()
+        for member in members:
+            validate_archive_path(member.name)
+            if not (member.isdir() or member.isfile()):
+                raise ValueError(f"Unsafe archive entry: {member.name}")
+        for member in members:
+            target = source.joinpath(*PurePosixPath(member.name).parts)
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with package.extractfile(member) as incoming, target.open("wb") as outgoing:
+                    shutil.copyfileobj(incoming, outgoing)
 
 
 def prepare_asset(project, asset):
@@ -131,22 +176,7 @@ def prepare_asset(project, asset):
     # the archive hash check. CMake keeps this directory for the rest of the job.
     source = Path(tempfile.mkdtemp(prefix=f"{asset.sha256[:12]}-source-", dir=cache))
     try:
-        with tarfile.open(archive) as package:
-            members = package.getmembers()
-            for member in members:
-                path = PurePosixPath(member.name)
-                if (path.is_absolute() or ".." in path.parts
-                        or "\\" in member.name or ":" in member.name
-                        or not (member.isdir() or member.isfile())):
-                    raise ValueError(f"Unsafe archive entry: {member.name}")
-            for member in members:
-                target = source.joinpath(*PurePosixPath(member.name).parts)
-                if member.isdir():
-                    target.mkdir(parents=True, exist_ok=True)
-                else:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with package.extractfile(member) as incoming, target.open("wb") as outgoing:
-                        shutil.copyfileobj(incoming, outgoing)
+        extract_archive(archive, source)
         selected = source / asset.subdirectory
         if not all((selected / path).is_file() for path in asset.required_files):
             raise ValueError(f"Incomplete archive for {name}")
@@ -184,10 +214,15 @@ def main(argv=None):
     parser.add_argument("--platform", choices=("linux", "windows"), required=True)
     parser.add_argument("--arch", choices=("x64", "arm64"), required=True)
     parser.add_argument("--mode", choices=("debug", "profile", "release"), default="debug")
+    parser.add_argument("--with-sentry", action="store_true", help="also verify the Sentry Native release for Windows")
     args = parser.parse_args(argv)
+    if args.with_sentry and args.platform != "windows":
+        parser.error("--with-sentry requires Windows")
     project = args.project_root.resolve()
     # Resolve every pin before making any cache change.
     assets = assets_for(project, args.platform, args.arch)
+    if args.with_sentry:
+        assets["FETCHCONTENT_SOURCE_DIR_SN"] = sentry_asset(project)
     values = {key: prepare_asset(project, asset) for key, asset in assets.items()}
     build_directory = project / "build" / args.platform / args.arch
     if args.platform == "linux":

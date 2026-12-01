@@ -473,8 +473,7 @@ jobs:
       UseMultiToolTask: 'true'
       EnforceProcessCountAcrossBuilds: 'true'
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
-      # sentry_flutter 10.6.0 מוחק sn-src אחרי כשל ZIP אך משאיר את חותמות FetchContent.
-      # השתמש באותו מסלול fetch גם בבנייה וגם ב-configure של בדיקות האינטגרציה.
+      # דלג על הורדת ה-ZIP הפנימית. FetchContent משתמש במקור המאומת שהוכן למטה.
       SENTRY_NATIVE_FETCH_METHOD: git
     # מדידה מקומית: בנייה קרה 6 דקות. ראנר CI איטי יותר ומוסיף checkout,
     # setup ו-pub get, ועוד בדיקת ריבוי התצוגות. 40 נותן מרווח בלי לתת ל-job תקוע לשרוף שעה שלמה.
@@ -550,7 +549,7 @@ jobs:
         run: |
           python -m unittest tool.ci.test_prepare_native_build_dependencies -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64
+          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64 --with-sentry
           exit $LASTEXITCODE
 
       # זה הצעד שבגללו ה-job קיים: MSBuild, רישום התוספים הנייטיביים
@@ -809,7 +808,7 @@ jobs:
           python3 tool/ci/prepare_native_build_dependencies.py --platform linux --arch x64
 
       - name: Build Linux (debug)
-        run: flutter build linux --debug
+        run: flutter build linux --debug --verbose
 
       # ראו את הצעד המקביל ב-build_windows. ה-runner של GTK צריך תצוגה.
       - name: Engine SQLite integration test (Linux)

@@ -444,8 +444,7 @@ void main() {
         ),
         files: {
           'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
+          'app.js': "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
         },
       );
       expect(
@@ -736,21 +735,23 @@ void main() {
       },
     );
 
-    test('reserved shorthand fields (.call/.on/.off) are NOT treated as API', () {
-      final report = _runOn(
-        tempDir,
-        files: {
-          'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
-        },
-      );
-      // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
-      expect(
-        report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
-        isFalse,
-      );
-    });
+    test(
+      'reserved shorthand fields (.call/.on/.off) are NOT treated as API',
+      () {
+        final report = _runOn(
+          tempDir,
+          files: {
+            'index.html': '<html lang="he" dir="rtl"></html>',
+            'app.js': "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
+          },
+        );
+        // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
+        expect(
+          report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
+          isFalse,
+        );
+      },
+    );
 
     test('comments are stripped before scanning', () {
       final report = _runOn(
@@ -844,6 +845,34 @@ void main() {
         );
       },
     );
+
+    test('a long regex does not cause a minimum-version error', () {
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'app.js':
+              "const re = /${'a' * 4096}Otzaria.call('library.getBookProtections')/;",
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
+
+    test('HTML comments in Vue and Svelte do not cause version errors', () {
+      const page =
+          '<p>רמב"ם</p><!-- Otzaria.call(\'library.getBookProtections\') --><p>"</p>';
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'App.vue': '<template>$page</template>',
+          'App.svelte': page,
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
 
     test('regex with character class containing `/` is handled', () {
       // `/[a-z\/]+/g` — class פנימי עם `/` ברוח. אסור לסיים את ה-regex

@@ -63,7 +63,8 @@ if (args[0] === 'api') {
   const route = args.find(arg => arg.startsWith('repos/') || arg.startsWith('users/'));
   if (route.startsWith('users/')) value = { id: 1 };
   else if (route.endsWith('/pulls/42')) value = data.originalPr;
-  else if (/\\/pulls\\/\\d+$/.test(route)) value = data.pr;
+  else if (/\\/pulls\\/\\d+$/.test(route)) value = data.prs?.[route.split('/').pop()] ?? data.pr;
+  else if (route.endsWith('/events')) value = [{ event: 'labeled', label: { name: 'automerge' }, actor: { login: 'maintainer' } }];
   else if (route.includes('/permission')) value = { permission: 'write' };
   else if (route.includes('/git/ref/heads/')) {
     value = { object: { sha: data.devHeads.shift() ?? data.devHead } };
@@ -83,6 +84,7 @@ if (args[0] === 'api') {
   else throw new Error('Unexpected API route: ' + route);
 } else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
+else if (args[0] === 'pr' && args[1] === 'list') value = data.queue ?? [];
 else throw new Error('Unexpected gh command: ' + args.join(' '));
 const queryIndex = args.indexOf('--jq');
 if (queryIndex >= 0) {
@@ -104,6 +106,7 @@ console.log(JSON.stringify(value));
     },
     calls: () => existsSync(callsFile) ? readFileSync(callsFile, 'utf8').trim().split('\n').map(JSON.parse) : [],
     merged() { return this.calls().some(args => args[0] === 'pr' && args[1] === 'merge'); },
+    mergedPrs() { return this.calls().filter(args => args[0] === 'pr' && args[1] === 'merge').map(args => args[2]); },
   };
 }
 
@@ -421,6 +424,41 @@ test('an older retry does not block a newer successful dev CI', t => {
 test('a dev update during the PR checks prevents a stale-base merge', t => {
   const s = fixture(t, { devHeads: ['dev-head', 'new-dev'] });
   s.execute(); assert.equal(s.merged(), false);
+});
+
+const queued = (...numbers) => numbers.map(number => ({ number, isDraft: false }));
+
+test('after a merge the same run merges the other ready labelled PRs', t => {
+  const s = fixture(t, { queue: queued(18, 17, 19) });
+  s.execute();
+  assert.deepEqual(s.mergedPrs(), ['17', '18', '19']);
+});
+
+test('the queued PRs are checked as their own PRs, not as the triggering label event', t => {
+  const unlabelled = { state: 'open', draft: false, labels: [{ name: 'run-ci' }], head: { sha: 'pr-head' }, base: { ref: 'dev' } };
+  const s = fixture(t, { queue: queued(18, 19), prs: { 18: unlabelled } });
+  s.execute();
+  assert.deepEqual(s.mergedPrs(), ['17', '19']);
+  assert.ok(s.calls().some(args => args[0] === 'api' && args.includes('repos/Otzaria/otzaria/issues/19/events')));
+});
+
+test('no other PR is attempted when the triggering PR is not merged', t => {
+  const s = fixture(t, { queue: queued(18), checks: [check('CI result', 10, null)] });
+  s.execute();
+  assert.deepEqual(s.mergedPrs(), []);
+  assert.equal(s.calls().some(args => args[0] === 'pr' && args[1] === 'list'), false);
+});
+
+test('a failing queued PR fails the run without stopping the PRs after it', t => {
+  const s = fixture(t, { queue: queued(18, 19) });
+  const result = spawnSync('bash', ['-c', `gh() {
+  if [ "$1" = api ] && [ "$2" = repos/Otzaria/otzaria/pulls/18 ]; then return 7; fi
+  command gh "$@"
+}
+${mergeScript}`], { env: s.env, encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /Automerge #18 failed \(exit 7\)/);
+  assert.deepEqual(s.mergedPrs(), ['17', '19']);
 });
 
 function jobConcurrency(file, job) {
