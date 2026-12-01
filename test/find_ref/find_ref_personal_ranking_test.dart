@@ -478,6 +478,28 @@ void main() {
         preferredBooks: {for (final b in manyBooks.skip(25)) b.id},
       );
     });
+
+    test('זיקה לפי שם אינה דוחקת ספר שנלמד ישירות מהתוספות', () async {
+      final manyBooks = <_Book>[
+        for (var i = 1; i <= 31; i++)
+          (
+            id: i,
+            title: 'אוצר ${i > 25 ? 'הספרים הגדול' : 'חלק'} $i',
+            path: null,
+          ),
+        (id: 32, title: 'אוצר זהב 32', path: null),
+      ];
+      const _Book learned = (id: 99, title: 'אוצר הספרים', path: null);
+      final prefs = _opened(
+        manyBooks.last,
+        4,
+        from: _opened(learned, 20),
+      );
+      final personal = await _repo(
+        manyBooks,
+      ).findRefs('אוצר', preferences: prefs);
+      expect(_titles(personal), contains(manyBooks.last.title));
+    });
   });
 
   group('רישום פתיחות ברפוזיטורי', () {
