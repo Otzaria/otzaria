@@ -1,25 +1,22 @@
 import 'package:path/path.dart' as p;
 
-/// בוחר את השורש הארוך ביותר שמתאים לנתיב, כולל השורש הנוכחי.
-///
-/// [roots] מסודרים מהארוך לקצר וכוללים את [newRoot], כדי שמעבר לתיקייה
-/// פנימית לא ישכתב שוב נתיב שכבר הועבר אליה.
+/// משכתב נתיב מוחלט לפי שורש מוכר, החל בשורש הארוך ביותר.
+/// [roots] כוללים גם את [newRoot] כדי שמעבר לתת-תיקייה יהיה אידמפוטנטי.
 String rewritePortablePath(
   String value,
   List<String> roots,
-  String newRoot,
-) {
-  // מקור של מסד מצורף נשמר כ-"folder:<נתיב>".
-  final start = value.startsWith('folder:') ? 'folder:'.length : 0;
+  String newRoot, {
+  p.Context? context,
+}) {
+  final paths = context ?? p.context;
+  if (!paths.isAbsolute(value) || paths.isRootRelative(value)) return value;
   for (final root in roots) {
-    final end = start + root.length;
-    if (value.length < end ||
-        !p.equals(value.substring(start, end), root) ||
-        (value.length > end && value[end] != r'\' && value[end] != '/')) {
-      continue;
-    }
-    if (p.equals(root, newRoot)) return value;
-    return value.substring(0, start) + newRoot + value.substring(end);
+    final atRoot = paths.equals(root, value);
+    if (!atRoot && !paths.isWithin(root, value)) continue;
+    if (paths.equals(root, newRoot)) return value;
+    return atRoot
+        ? newRoot
+        : paths.join(newRoot, paths.relative(value, from: root));
   }
   return value;
 }

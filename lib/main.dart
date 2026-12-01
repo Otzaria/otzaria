@@ -1712,7 +1712,14 @@ Future<void> initHive() async {
   await deleteStaleWindowRoots();
   Hive.init(await AppPaths.getDataRootPath());
   // נתיב מסד מצב המשתמש נגזר ממיקום הספרייה או המסדים שבהגדרות.
-  await _timedPhase('portablePaths', PortablePaths.migrateIfMoved);
+  await _timedPhase(
+    'portablePaths',
+    () => PortablePaths.migrateIfMoved(
+      // נעילת ה-VFS של SQLite ב-Windows משותפת גם ל-isolates.
+      // פתיחה ברקע לפני החשיפה עלולה לחסום את קריאות המסך הראשון.
+      pluginPathsGate: _mainWindowRevealedCompleter.future,
+    ),
+  );
   // המסד נפתח כאן ולא בעצלות: `TabsRepository.loadTabs` קורא אותו
   // סינכרונית מבנאי של bloc.
   await UserStateDatabase.instance.database;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
@@ -15,7 +16,6 @@ import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_published_record.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
 import 'package:otzaria/plugins/storage/plugin_correction_draft_store.dart';
-import 'package:otzaria/plugins/storage/plugin_portable_path_recovery.dart';
 
 /// מזהה שכבר משויך להתקנה או לנתונים שמורים של תוסף.
 class PluginInstallIdentityInUse implements Exception {
@@ -107,45 +107,44 @@ class PluginSystemDatabase {
 
   Future<Database> _initDatabase() async {
     final dbPath = _dbPath = await AppPaths.resolvePluginsDbPath();
-    final portableRoot = AppPaths.isPortable
-        ? await AppPaths.getDataRootPath()
-        : null;
-    return _openInBackground(dbPath, portableRoot);
+    return _openInBackground(dbPath);
   }
 
   // הפתיחה הראשונה יוצרת את קובץ ה-shm תחת נעילה גלובלית של SQLite, ובמחשב
   // עמוס זה נמשך שניות (#5763). סטטית כדי לא ללכוד את this.
-  static Future<Database> _openInBackground(
-    String dbPath,
-    String? portableRoot,
-  ) => openSqliteInBackground(() {
-    final db = openWritableDatabase(dbPath, 'PluginSystemDatabase');
-    try {
-      _createSchema(db);
-      ensureSchemaUpgrades(db);
-      if (portableRoot != null) {
-        recoverPortablePackagedPluginPaths(db, portableRoot);
-      }
-      return db;
-    } catch (_) {
-      db.close();
-      rethrow;
-    }
-  });
+  static Future<Database> _openInBackground(String dbPath) =>
+      openSqliteInBackground(() {
+        final db = openWritableDatabase(dbPath, 'PluginSystemDatabase');
+        try {
+          _createSchema(db);
+          ensureSchemaUpgrades(db);
+          return db;
+        } catch (_) {
+          db.close();
+          rethrow;
+        }
+      });
 
   /// מופעל במיגרציית השורש לפני טעינת רשימת התוספים. רק נתיבי ההתקנה
   /// והפיתוח משוכתבים; הרשאות, נתוני משתמש ושאר מטא־הנתונים נשמרים.
   ///
   /// [roots] כוללים את השורש הנוכחי ומסודרים מהארוך לקצר.
-  Future<void> relocatePortablePaths(List<String> roots, String newRoot) {
+  Future<void> relocatePortablePaths(
+    List<String> roots,
+    String newRoot, {
+    Future<void>? startAfter,
+  }) {
     if (_storageMoveWritesReleased case final released?) {
-      return released.future.then((_) => relocatePortablePaths(roots, newRoot));
+      return released.future.then(
+        (_) => relocatePortablePaths(roots, newRoot, startAfter: startAfter),
+      );
     }
     _openWriteBatch = null;
     final tail = _writeTail = _runPortablePathWrite(
       _writeTail,
       List.unmodifiable(roots),
       newRoot,
+      startAfter,
     );
     _settled(tail).then((_) {
       if (identical(_writeTail, tail)) _writeTail = null;
@@ -157,10 +156,15 @@ class PluginSystemDatabase {
     Future<void>? previous,
     List<String> roots,
     String newRoot,
+    Future<void>? startAfter,
   ) async {
     if (previous != null) await _settled(previous);
-    await _connection();
-    await _rewritePortablePathsInIsolate(_dbPath!, roots, newRoot);
+    if (startAfter != null) await startAfter;
+    if (_closingInBackground case final closing?) await closing;
+    final path = await AppPaths.resolvePluginsDbPath();
+    if (await File(path).exists()) {
+      await _rewritePortablePathsInIsolate(path, roots, newRoot);
+    }
   }
 
   static Future<void> _rewritePortablePathsInIsolate(
@@ -168,31 +172,33 @@ class PluginSystemDatabase {
     List<String> roots,
     String newRoot,
   ) => Isolate.run(() {
-    final db = openSecondaryWritableConnection(path, 'PluginPortablePaths');
+    final db = openSecondaryWritableConnection(
+      path,
+      'PluginPortablePaths',
+      mode: OpenMode.readWrite,
+    );
     try {
-      // נעילת הכתיבה קודמת לצילום הנתיבים, גם כשחלון אחר מחזיק חיבור.
-      db.execute('BEGIN IMMEDIATE');
-      final rows = db.select(
-        'SELECT plugin_id, install_path, dev_root_path FROM plugin_installation',
-      );
-      for (final row in rows) {
-        final installPath = row['install_path'] as String;
-        final devRootPath = row['dev_root_path'] as String?;
-        final movedInstall = rewritePortablePath(installPath, roots, newRoot);
-        final movedDev = devRootPath == null
-            ? null
-            : rewritePortablePath(devRootPath, roots, newRoot);
-        if (movedInstall == installPath && movedDev == devRootPath) continue;
-        db.execute(
-          'UPDATE plugin_installation SET install_path = ?, dev_root_path = ? '
-          'WHERE plugin_id = ?',
-          [movedInstall, movedDev, row['plugin_id']],
+      // ה-marker מתקדם רק אחרי שהנתיבים נשמרו גם ב-WAL של מסד פתוח.
+      db.execute('PRAGMA synchronous=FULL');
+      withTransaction(db, () {
+        final rows = db.select(
+          'SELECT plugin_id, install_path, dev_root_path FROM plugin_installation',
         );
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      if (!db.autocommit) db.execute('ROLLBACK');
-      rethrow;
+        for (final row in rows) {
+          final installPath = row['install_path'] as String;
+          final devRootPath = row['dev_root_path'] as String?;
+          final movedInstall = rewritePortablePath(installPath, roots, newRoot);
+          final movedDev = devRootPath == null
+              ? null
+              : rewritePortablePath(devRootPath, roots, newRoot);
+          if (movedInstall == installPath && movedDev == devRootPath) continue;
+          db.execute(
+            'UPDATE plugin_installation SET install_path = ?, dev_root_path = ? '
+            'WHERE plugin_id = ?',
+            [movedInstall, movedDev, row['plugin_id']],
+          );
+        }
+      }, immediate: true);
     } finally {
       db.close();
     }
