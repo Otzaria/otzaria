@@ -423,14 +423,31 @@ test('a dev update during the PR checks prevents a stale-base merge', t => {
   s.execute(); assert.equal(s.merged(), false);
 });
 
+function jobConcurrency(file, job) {
+  const yaml = readFileSync(path.join(workflows, file), 'utf8');
+  const body = yaml.split(/^  (?=[\w-]+:$)/m).find(part => part.startsWith(`${job}:\n`));
+  assert.ok(body, `${file} has job ${job}`);
+  return body.match(/^    concurrency:\n((?:^      .*\n)+)/m)?.[1];
+}
+
 test('different PRs share the merge lock and retain queued requests', () => {
-  const yaml = readFileSync(path.join(workflows, 'automerge.yml'), 'utf8');
-  const concurrency = yaml.match(/^    concurrency:\n((?:^      .*\n)+)/m)?.[1];
+  const concurrency = jobConcurrency('automerge.yml', 'merge');
   assert.ok(concurrency);
   assert.doesNotMatch(concurrency, /matrix\./);
   assert.match(concurrency, /group: automerge-\$\{\{ github\.repository \}\}/);
   assert.match(concurrency, /queue: max/);
   assert.match(concurrency, /cancel-in-progress: false/);
+});
+
+test('PR searches coalesce per head and never share the merge lock', () => {
+  const concurrency = jobConcurrency('automerge.yml', 'find');
+  assert.match(concurrency, /group: automerge-find-\$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.run_id \}\}/);
+  assert.match(concurrency, /cancel-in-progress: true/);
+  assert.doesNotMatch(concurrency, /queue:/);
+});
+
+test('flaky records are separate comments and are not serialized behind busy runners', () => {
+  assert.equal(jobConcurrency('ci_failure.yml', 'flaky'), undefined);
 });
 
 function git(cwd, ...args) {
