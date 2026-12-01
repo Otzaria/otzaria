@@ -1333,13 +1333,26 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     );
     if (bookId == null) return (markers: const {}, headings: const {});
 
+    // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
+    // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
+    final ownNumbering =
+        !capabilities.has('book_base_text') ||
+        db.select('SELECT 1 FROM book_base_text WHERE bookId = ? LIMIT 1', [
+          bookId,
+        ]).isEmpty;
+    final seifLine = !ownNumbering
+        ? 'NULL'
+        : capabilities.hasSplitLineContent
+        ? '(SELECT c.content FROM line_content c WHERE c.id = l.id)'
+        : 'l.content';
     // hasChildren = 0 — רק העלים. רשומות הביניים של המבנה משכפלות
     // כותרות פרשה/פרק/סימן שכבר גלויות בטקסט (ובקוהלת רבה המבנה
     // תלת-רמתי: פרשה → פרק → סימן).
     final markerRows = db
         .select(
           '''
-      SELECT l.lineIndex AS lineIndex, t.text AS label
+      SELECT l.lineIndex AS lineIndex, t.text AS label,
+        CASE WHEN s.key = 'Seifim' THEN $seifLine END AS line
       FROM alt_toc_structure s
       JOIN alt_toc_entry e ON e.structureId = s.id
       JOIN tocText t ON t.id = e.textId
@@ -1351,11 +1364,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
         )
         .toMapList();
 
+    final codec = LineContentCodec.of(db);
     final markers = <int, String>{};
     for (final row in markerRows) {
       final lineIndex = row['lineIndex'];
       final label = row['label'];
       if (lineIndex is int && label is String && label.isNotEmpty) {
+        if (lineOpensWithSeifLetter(codec.text(row['line']), label)) continue;
         markers[lineIndex] = label;
       }
     }
@@ -1417,7 +1432,6 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       rawByIndex[lineIndex - 2] ??= row['line2'];
       rows.add((lineIndex: lineIndex, label: label));
     }
-    final codec = LineContentCodec.of(db);
     final linesByIndex = <int, String?>{};
     final headings = buildSectionHeadings(
       rows,
