@@ -82,12 +82,14 @@ jobs:
             "$apksigner" verify --print-certs "build/renderer-ab/otzaria-5565-$label.apk" > "build/renderer-ab/$label-signature.txt"
             "$apkanalyzer" manifest print "build/renderer-ab/otzaria-5565-$label.apk" > "build/renderer-ab/${label:0:1}-manifest.xml"
           done
+          python3 tool/signing/cli.py verify-android --apksigner "$apksigner" --apk build/renderer-ab/*.apk
           diff <(grep 'certificate SHA-256 digest:' build/renderer-ab/A-impeller-signature.txt) \
                <(grep 'certificate SHA-256 digest:' build/renderer-ab/B-skia-signature.txt)
           python3 tool/perf_probe/renderer_ab.py verify build/renderer-ab --commit "$(git rev-parse HEAD)"
           flutter --version --machine > build/renderer-ab/flutter.json
           cp pubspec.lock build/renderer-ab/
           cp tool/perf_probe/renderer_ab.py build/renderer-ab/
+          cp tool/perf_probe/renderer_ab_instructions.txt build/renderer-ab/
       - name: Remove signing material
         if: always()
         run: rm -f "$ANDROID_KEYSTORE_PATH"
