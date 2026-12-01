@@ -1,9 +1,16 @@
 import copy
 import hashlib
 import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from tool.perf_probe.run_indexing_pair import CASES, compare, measurement_command, validate
+from tool.perf_probe.run_indexing_pair import (
+    CASES, compare, measurement_command, prepare_profile_application,
+    profile_artifact_hashes, profile_build_command, validate, validate_profile_pair,
+    verify_profile_artifacts,
+)
 
 
 def fixture(pdf_pages=4):
@@ -26,7 +33,15 @@ def fixture(pdf_pages=4):
 
 class IndexingPairTests(unittest.TestCase):
     def test_profile_uses_native_drive_and_debug_uses_test(self):
-        profile = measurement_command('flutter', 'profile')
+        with tempfile.TemporaryDirectory() as temporary:
+            executable = Path(temporary) / 'otzaria.exe'
+            executable.write_bytes(b'launcher')
+            profile = measurement_command('flutter', 'profile', executable)
+            self.assertIn('--use-application-binary=' + str(executable), profile)
+            with self.assertRaises(ValueError):
+                measurement_command('flutter', 'profile', executable.with_name('missing.exe'))
+            with self.assertRaises(ValueError):
+                measurement_command('flutter', 'profile', executable.parent)
         debug = measurement_command('flutter', 'debug')
         self.assertEqual(profile[:5], ['flutter', 'drive', '--profile', '-d', 'windows'])
         self.assertIn('--target=integration_test/indexing_native_probe_test.dart', profile)
@@ -34,9 +49,58 @@ class IndexingPairTests(unittest.TestCase):
         self.assertEqual(debug[:2], ['flutter', 'test'])
         with self.assertRaises(ValueError):
             measurement_command('flutter', 'release')
+        with self.assertRaises(ValueError):
+            measurement_command('flutter', 'profile')
+        self.assertEqual(profile_build_command('flutter'), [
+            'flutter', 'build', 'windows', '--profile', '--no-pub',
+            '--target=integration_test/indexing_native_probe_test.dart'])
+
+    def test_profile_build_creates_portable_bundle_after_build_before_launch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            checkout = Path(temporary)
+            executable = checkout / 'build/windows/x64/runner/Profile/otzaria.exe'
+
+            def build(args, cwd, log):
+                self.assertEqual(args, profile_build_command('flutter'))
+                self.assertEqual(cwd, checkout)
+                self.assertFalse((executable.parent / 'portable.marker').exists())
+                executable.write_bytes(b'launcher')
+                (executable.parent / 'data').mkdir()
+                (executable.parent / 'data/app.so').write_bytes(b'aot')
+                (executable.parent / 'flutter_windows.dll').write_bytes(b'engine')
+
+            with patch('tool.perf_probe.run_indexing_pair.command', side_effect=build) as mocked:
+                actual, hashes = prepare_profile_application('flutter', checkout, checkout / 'build.log')
+            mocked.assert_called_once()
+            self.assertEqual(actual, executable)
+            self.assertTrue((executable.parent / 'portable.marker').is_file())
+            self.assertEqual(set(hashes), {'otzaria.exe', 'data/app.so', 'flutter_windows.dll'})
+            verify_profile_artifacts(executable, hashes)
+            for name in hashes:
+                path = executable.parent / name
+                original = path.read_bytes()
+                path.write_bytes(original + b'changed')
+                with self.assertRaisesRegex(ValueError, 'artifacts changed'):
+                    verify_profile_artifacts(executable, hashes)
+                path.unlink()
+                with self.assertRaises(ValueError):
+                    profile_artifact_hashes(executable)
+                path.write_bytes(original)
+            (executable.parent / 'portable.marker').unlink()
+            with self.assertRaisesRegex(ValueError, 'portable.marker'):
+                profile_artifact_hashes(executable)
+
+    def test_profile_pair_requires_identical_flutter_engine(self):
+        baseline = {'otzaria.exe': 'a', 'data/app.so': 'b', 'flutter_windows.dll': 'c'}
+        candidate = {'otzaria.exe': 'd', 'data/app.so': 'e', 'flutter_windows.dll': 'c'}
+        validate_profile_pair({'baseline': baseline, 'candidate': candidate})
+        candidate['flutter_windows.dll'] = 'changed'
+        with self.assertRaisesRegex(ValueError, 'different Flutter engine'):
+            validate_profile_pair({'baseline': baseline, 'candidate': candidate})
 
     def samples(self, pdf_pages=4):
-        return [{"role": role, "warmup": iteration == 0, "report": fixture(pdf_pages)}
+        return [{"role": role, "iteration": iteration,
+                 "warmup": iteration == 0, "report": fixture(pdf_pages)}
                 for iteration in range(6) for role in ("baseline", "candidate")]
 
     def test_pdf_page_count_requires_exact_per_book_results(self):
@@ -65,6 +129,38 @@ class IndexingPairTests(unittest.TestCase):
         self.assertEqual(len(result), 8)
         self.assertTrue(all(row["durationRatio"] == 1 for row in result))
         self.assertTrue(all(row["baseline"]["samples"] == 5 for row in result))
+        self.assertTrue(all(row['paired']['pairs'] == 5 for row in result))
+        self.assertTrue(all(row['paired']['candidateSlowerPairs'] == 0 for row in result))
+
+    def test_pairing_by_iteration_preserves_majority_when_group_medians_reverse(self):
+        samples = self.samples()
+        durations = {'baseline': [10000, 20000, 30000, 100000, 200000],
+                     'candidate': [40000, 15000, 25000, 90000, 150000]}
+        for sample in samples:
+            if sample['warmup']:
+                continue
+            for row in sample['report']['rows']:
+                row['elapsedUs'] = durations[sample['role']][sample['iteration'] - 1]
+        for result in compare(list(reversed(samples))):
+            self.assertGreater(result['durationRatio'], 1)
+            paired = result['paired']
+            self.assertAlmostEqual(paired['medianDurationRatio'], 5 / 6)
+            self.assertEqual(paired['medianDurationDeltaMs'], -5)
+            self.assertEqual(paired['candidateSlowerPairs'], 1)
+            self.assertEqual(paired['pairs'], 5)
+            self.assertEqual([row['iteration'] for row in paired['rows']], [1, 2, 3, 4, 5])
+            self.assertEqual(paired['rows'][0], {'iteration': 1, 'baselineMs': 10,
+                             'candidateMs': 40, 'durationRatio': 4, 'durationDeltaMs': 30})
+
+    def test_duplicate_missing_or_invalid_pair_iterations_are_rejected(self):
+        for mutate in [lambda samples: samples.append(copy.deepcopy(samples[-1])),
+                       lambda samples: samples[-1].update(iteration=99),
+                       lambda samples: samples[-1].update(iteration=True),
+                       lambda samples: samples[-1].pop('iteration')]:
+            samples = self.samples()
+            mutate(samples)
+            with self.assertRaises(ValueError):
+                compare(samples)
 
     def test_partial_duplicate_or_zero_time_is_rejected(self):
         for mutate in [lambda r: r["rows"].pop(),
