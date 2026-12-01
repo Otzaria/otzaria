@@ -2181,7 +2181,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       widget: BarButton.icon(
         tooltip: tooltip,
         icon: FluentIcons.split_vertical_24_regular,
-        label: title,
+        label: companionLabelOf(title),
         selected: open != null,
         compact: AppDensity.of(context).isCompact,
         onPressed: toggle,
