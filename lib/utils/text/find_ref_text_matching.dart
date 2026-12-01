@@ -157,7 +157,6 @@ List<String> hebrewTokenAlternatives(String token) {
   if (fullName != null) return [token, fullName];
   // "סק" הפוך הוא "קס" (160) — מילת מבנה אינה מספר.
   if (isStructureWord(token)) return [token];
-  final alternatives = [token];
   if (token.length == 2) {
     final c0 = token.codeUnitAt(0);
     final c1 = token.codeUnitAt(1);
@@ -167,13 +166,10 @@ List<String> hebrewTokenAlternatives(String token) {
         c1 >= 0x05D0 &&
         c1 <= 0x05EA &&
         c0 != c1) {
-      alternatives.add('${token[1]}${token[0]}');
-      // "ז״ך" ל-27: בסדר ההפוך האות הסופית נכתבת בצורתה הסופית.
-      final finalForm = _finalLetterForms[token[0]];
-      if (finalForm != null) alternatives.add('${token[1]}$finalForm');
+      return [token, '${token[1]}${token[0]}'];
     }
   }
-  return alternatives;
+  return [token];
 }
 
 /// קיצור של מילת מבנה ושמה המלא ("סעי'" ← "סעיף").
@@ -193,13 +189,25 @@ const Map<String, String> _conventionalNumeralSpellings = {
 
 const Set<String> _numeralSpellingUnitWords = {'סימן', 'סי', 'אות'};
 
-const Map<String, String> _finalLetterForms = {
-  'כ': 'ך',
-  'מ': 'ם',
-  'נ': 'ן',
-  'פ': 'ף',
-  'צ': 'ץ',
+const Map<String, String> _medialLetterForms = {
+  'ך': 'כ',
+  'ם': 'מ',
+  'ן': 'נ',
+  'ף': 'פ',
+  'ץ': 'צ',
 };
+
+String? _conventionalNumeral(String token) {
+  final spelling = _conventionalNumeralSpellings[token];
+  if (spelling != null) return spelling;
+  if (token.length != 2 ||
+      token.codeUnitAt(0) < 0x05D0 ||
+      token.codeUnitAt(0) > 0x05D8) {
+    return null;
+  }
+  final tens = _medialLetterForms[token[1]];
+  return tens == null ? null : '$tens${token[0]}';
+}
 
 /// מילות יחידה שמספר סודר אחריהן ("חלק ראשון") שקול לאות-מספר ("חלק א").
 const Set<String> _ordinalUnitWords = {
@@ -252,7 +260,7 @@ String? _ordinalNumeralAfter(
   bool ordinals = true,
 }) {
   if (_numeralSpellingUnitWords.contains(previous)) {
-    return _conventionalNumeralSpellings[token];
+    return _conventionalNumeral(token);
   }
   return ordinals ? _ordinalNumeral(previous, token) : null;
 }
@@ -263,7 +271,7 @@ String? _ordinalNumeral(String previous, String token) {
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
 }
 
-/// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאהריו ("פרק ראשון" ל-"א").
+/// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
 bool findRefHasLiteralToken(List<String> tokens, String token) {
   for (var i = 0; i < tokens.length; i++) {
     if (tokens[i] == token &&
@@ -301,13 +309,16 @@ final RegExp _headingClauseBreak = RegExp(
   r'(?<=[,;()\[\]–—]|\s-\s)',
 );
 
-/// בזנב השאילתה, אחרי זיהוי הספר: מספר סודר אחרי מילת יחידה הופך לאות-מספר
-/// ("פרק שלישי" → "פרק ג"); "פרשת שמיני" ו"מעשר שני" נשארים כמות שהם.
-List<String> findRefOrdinalsAsNumerals(List<String> tokens) => [
-  for (var i = 0; i < tokens.length; i++)
-    (i > 0 ? _ordinalNumeralAfter(tokens[i - 1], tokens[i]) : null) ??
-        tokens[i],
-];
+/// חלופה לשאילתת תוכן עניינים עם מספר סודר ("פרק שלישי" → "פרק ג").
+/// כשאין מה להמיר מוחזרת הרשימה המקורית.
+List<String> findRefOrdinalsAsNumerals(List<String> tokens) {
+  List<String>? numerals;
+  for (var i = 1; i < tokens.length; i++) {
+    final number = _ordinalNumeral(tokens[i - 1], tokens[i]);
+    if (number != null) (numerals ??= tokens.toList())[i] = number;
+  }
+  return numerals ?? tokens;
+}
 
 /// האם [token] הוא ראשי-תיבות של [words] — כל מילה תורמת תחילית רצופה
 /// והצירוף שווה בדיוק לטוקן ("יוד" ← "יורה דעה", "אהע" ← "אבן העזר").

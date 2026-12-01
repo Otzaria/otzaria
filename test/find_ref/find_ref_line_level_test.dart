@@ -323,7 +323,7 @@ void main() {
     expect(results.every((r) => !r.isSourceLine), isTrue);
   });
 
-  test('קיצורי סעיף אהרי סימן מגיעים לאותה שורה', () async {
+  test('קיצורי סעיף אחרי סימן מגיעים לאותה שורה', () async {
     const book = 'שולחן ערוך אורח חיים';
     for (final query in [
       '$book שח יח',
@@ -338,20 +338,17 @@ void main() {
   });
 
   test('סי וס"ק מגיעים לאותה שורה כמו "שח יח"', () async {
-    for (final query in ['טורי זהב שח יח', "טורי זהב סי' שח ס'ק יח"]) {
+    for (final query in ['טורי זהב שח יח', "טורי זהב סי' שח ס\"ק יח"]) {
       final results = await buildRepo().findRefs(query);
       expect(results.first.isSourceLine, isTrue, reason: query);
       expect(results.first.segment, 710, reason: query);
     }
   });
 
-  test('מספר סודר אחרי מילת יחידה נשלח לתוכן העניינים כאות-מספר', () async {
+  test('הצורה המילולית של המספר הסודר מגיעה לתוכן העניינים', () async {
     await buildRepo().findRefs('ישעיהו פרק שלישי');
-    final sent = tocQueries.expand((q) => q ?? const <String>[]);
-    expect(sent, contains('ג'));
-    expect(sent, isNot(contains('שלישי')));
-
-    await buildRepo().findRefs('ישעיהו פרשת שמיני');
-    expect(tocQueries.expand((q) => q ?? const <String>[]), contains('שמיני'));
+    expect(tocQueries, [
+      ['פרק', 'שלישי'],
+    ]);
   });
 }
