@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
 import 'package:otzaria/migration/models/docx_text_cache_entry.dart';
+import 'package:otzaria/migration/database/daos/database.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/utils/file/docx_to_otzaria.dart';
 import 'package:otzaria/utils/text/html_escape.dart';
 import 'package:otzaria/utils/file/document_format.dart';
@@ -34,7 +36,80 @@ bool _shouldOpportunisticPrune() => _pruneSampler.nextInt(20) == 0;
 
 /// המרות פעילות לפי קובץ, גרסת ממיר ווריאנט פלט; מונע עבודה כפולה מקבילה
 /// לפני שהמטמון נכתב.
-final Map<String, Future<String>> _inFlight = {};
+final Map<Object, Future<String>> _inFlight = {};
+
+final Object _importCacheKey = Object();
+
+bool get hasImportConversionCache => Zone.current[_importCacheKey] != null;
+
+bool canCacheImportedDocument(int sourceBytes) {
+  final scope = Zone.current[_importCacheKey] as _ImportConversionCache?;
+  return scope != null && sourceBytes >= scope.minimumSourceBytes;
+}
+
+Future<String?> resolveImportConversionCachePath() async {
+  try {
+    return await CacheDatabaseHolder.resolveDbPath();
+  } catch (error) {
+    debugPrint('Document import cache unavailable: $error');
+    return null;
+  }
+}
+
+/// משתפת את מטמון ההמרה עם worker של ייבוא בנתיב שנפתר מראש.
+Future<T> withImportConversionCache<T>(
+  String? databasePath,
+  Future<T> Function() body, {
+  // במסמך זעיר פתיחת המטמון יקרה יותר מהמרה חוזרת באינדוקס.
+  int minimumSourceBytes = 8 * 1024,
+}) async {
+  if (databasePath == null) return body();
+  final scope = _ImportConversionCache(databasePath, minimumSourceBytes);
+  try {
+    return await runZoned(body, zoneValues: {_importCacheKey: scope});
+  } finally {
+    await scope.close();
+  }
+}
+
+class _ImportConversionCache {
+  _ImportConversionCache(this.path, this.minimumSourceBytes);
+
+  final String path;
+  final int minimumSourceBytes;
+  MyDatabase? database;
+  Future<SeforimRepository>? _repository;
+
+  Future<SeforimRepository> get repository => _repository ??= _open();
+
+  Future<SeforimRepository> _open() async {
+    final db = database = MyDatabase.withPath(path);
+    final repository = SeforimRepository(db);
+    await repository.ensureInitialized();
+    return repository;
+  }
+
+  Future<void> close() async {
+    try {
+      await database?.backgroundWritesDone;
+      await database?.closeInBackground();
+    } catch (error) {
+      debugPrint('Document import cache close failed: $error');
+    }
+  }
+}
+
+Future<void> _finishCacheMaintenance(Future<void> operation) async {
+  if (hasImportConversionCache) {
+    await operation;
+  } else {
+    unawaited(operation);
+  }
+}
+
+Future<SeforimRepository> _conversionCacheRepository() =>
+    (Zone.current[_importCacheKey] as _ImportConversionCache?)?.repository ??
+    CacheDatabaseHolder.instance.repository;
 
 /// ממיר מסמך Word מבוסס OOXML (DOCX/DOCM/DOTX/DOTM) לטקסט של אוצריא, עם
 /// מטמון מתמשך ב-`cache.db`.
@@ -209,18 +284,18 @@ Future<String> _convertWithCache(
 
   // ── נתיב cache-hit ──────────────────────────────────────────────────────
   try {
-    final repo = await CacheDatabaseHolder.instance.repository;
+    final repo = await _conversionCacheRepository();
     final entry = await repo.getDocxTextCacheEntry(cachePath);
     if (entry != null && entry.isValidFor(size, mtime, converterVersion)) {
       final now = DateTime.now().millisecondsSinceEpoch;
       // throttle: touch לכל היותר פעם ביום (מונע כתיבת WAL בכל פתיחה).
       if (now - entry.accessedAt > _touchThrottleMs) {
-        unawaited(
+        await _finishCacheMaintenance(
           repo.touchDocxTextCacheEntry(cachePath, now).catchError((_) {}),
         );
       }
       if (_shouldOpportunisticPrune()) {
-        unawaited(
+        await _finishCacheMaintenance(
           repo
               .pruneDocxTextCacheAccessedBefore(
                 now - _conversionCacheTtl.inMilliseconds,
@@ -236,7 +311,13 @@ Future<String> _convertWithCache(
 
   // ── נתיב המרה ──────────────────────────────────────────────────────────
   // דה-דופ המרות מקבילות: אם כבר רצה המרה לאותו קובץ, נצרף אליה.
-  final key = '$cachePath|$size|$mtime|$converterVersion';
+  final key = (
+    Zone.current[_importCacheKey],
+    cachePath,
+    size,
+    mtime,
+    converterVersion,
+  );
   final pending = _inFlight[key];
   if (pending != null) {
     return _withFreshTitle(await pending, title);
@@ -253,15 +334,18 @@ Future<String> _convertWithCache(
   }
 
   // השמירה ב-isolate נמשכת שניות; עד סופה פתיחה נוספת מקבלת את הטקסט מכאן.
-  unawaited(
-    _persist(
-      cachePath,
-      size,
-      mtime,
-      converterVersion,
-      text,
-    ).whenComplete(() => _inFlight.remove(key)),
-  );
+  final persistence = _persist(
+    cachePath,
+    size,
+    mtime,
+    converterVersion,
+    text,
+  ).whenComplete(() => _inFlight.remove(key));
+  if (hasImportConversionCache) {
+    await persistence;
+  } else {
+    unawaited(persistence);
+  }
   return text;
 }
 
@@ -288,7 +372,7 @@ Future<void> _persist(
   String text,
 ) async {
   try {
-    final repo = await CacheDatabaseHolder.instance.repository;
+    final repo = await _conversionCacheRepository();
     final now = DateTime.now().millisecondsSinceEpoch;
     await repo.upsertDocxTextCacheEntry(
       DocxTextCacheEntry(
