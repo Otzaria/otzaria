@@ -569,6 +569,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הכתובת אינה תקינה': 'The address is invalid',
     'המילה שהוקלדה נמצאת בתוך מילה ארוכה יותר, עם עד 2-3 אותיות עבריות מכל צד: ספר ימצא גם מספרים. נמצא גם כשמספר הערה צמוד לפני המילה (448ברכות).': 'The typed word appears inside a longer word, with up to 2-3 Hebrew letters on each side: ספר also finds מספרים. Also found when a footnote number is attached before the word (448ברכות).',
     'המילים מופיעות עם מגבלת מילים ביניהן, לפי הסדר — אלא אם בוטל "שמור על סדר המילים המקורי".': 'The words appear with a limit on the words between them, in order — unless "Keep the original word order" is cleared.',
+    'המיקום המדויק לא נמצא – מוצג הקרוב ביותר': 'Exact location not found – showing the closest match',
     'המסד "{name}" יוסר מהספרייה, והעותק שלו בתוכנה יימחק.': 'The database "{name}" will be removed from the library, and its copy in Otzaria will be deleted.',
     'המסד "{name}" יוסר מהספרייה. הקובץ עצמו לא יימחק.': 'The database "{name}" will be removed from the library. The file itself will not be deleted.',
     'המסד "{name}" צורף לספרייה.': 'The database "{name}" was attached to the library.',
