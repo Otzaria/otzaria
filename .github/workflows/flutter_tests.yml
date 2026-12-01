@@ -695,15 +695,18 @@ jobs:
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
 
+      # The GitHub reporter can exit 1 without naming a failure; the JSON events show which suite ended early.
       - name: Run golden tests
-        run: flutter test test/goldens/
+        run: flutter test --file-reporter json:golden-results.json test/goldens/
 
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: golden-failures
-          path: test/goldens/**/failures/
+          path: |
+            test/goldens/**/failures/
+            golden-results.json
           if-no-files-found: ignore
           retention-days: 7
 
