@@ -1,5 +1,6 @@
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -87,6 +88,7 @@ class _PersonalNotesManagerScreenState
 
   List<BookNotesInfo> _books = [];
   String? _selectedFilter; // null = all notes
+  String? _selectedTag;
   bool _isLoadingBooks = true;
   String? _booksError;
   final Map<String, PersonalNotesState> _bookStates = {};
@@ -103,6 +105,7 @@ class _PersonalNotesManagerScreenState
   final FocusNode _searchFocusNode = FocusNode();
   final FocusNode _windowFocusNode = FocusNode(skipTraversal: true);
   final ScrollController _contentScrollController = ScrollController();
+  final GlobalKey _moreMenuKey = GlobalKey();
   // רק רשימת ההערות תלויה בשאילתה, כך שהקלדה אינה בונה מחדש את עץ הספרייה.
   final ValueNotifier<String> _searchQuery = ValueNotifier('');
   double _navigationWidth = 250.0;
@@ -417,6 +420,7 @@ class _PersonalNotesManagerScreenState
                   mainContent: Column(
                     children: [
                       if (_dateRange != null) _buildDateFilterBanner(),
+                      if (_selectedTag != null) _buildTagFilterBanner(),
                       Expanded(
                         child: ValueListenableBuilder<String>(
                           valueListenable: _searchQuery,
@@ -449,9 +453,10 @@ class _PersonalNotesManagerScreenState
     return Builder(
       builder: (context) {
         final isCompact = AppDensity.of(context).isCompact;
-        // בחלון צר (טלפון) הערה חדשה, רענון ופעולות הקבצים עוברים ל"עוד":
-        // שמונה כפתורים של 48 במגע לא נכנסים ליד שדה החיפוש.
+        // בחלון צר סינון תגיות ופעולות הקבצים עוברים ל"עוד",
+        // כדי ששדה החיפוש יישאר רחב גם עם כפתורי המגע.
         final narrow = WindowClass.of(context).isCompact;
+        final tagEntries = _tagFilterEntries();
         final fileActions =
             <({String tooltip, IconData icon, VoidCallback? onPressed})>[
               (
@@ -506,6 +511,7 @@ class _PersonalNotesManagerScreenState
             onClear: () => _searchQuery.value = '',
           ),
           trailingItems: [
+            if (!narrow) AppTopBarItem(widget: _buildTagFilter(tagEntries)),
             AppTopBarItem(
               widget: AppPopupMenuButton<PersonalNotesSortOrder>(
                 iconData: FluentIcons.arrow_sort_24_regular,
@@ -540,9 +546,16 @@ class _PersonalNotesManagerScreenState
             if (narrow)
               AppTopBarItem(
                 widget: AppPopupMenuButton<VoidCallback>(
+                  key: _moreMenuKey,
                   iconData: FluentIcons.more_horizontal_24_regular,
                   tooltip: context.settingsText('עוד פעולות'),
                   entries: [
+                    AppMenuEntry(
+                      value: _showTagFilter,
+                      label: context.settingsText('סנן לפי תגית'),
+                      icon: FluentIcons.tag_24_regular,
+                      enabled: tagEntries.length > 1,
+                    ),
                     for (final action in fileActions)
                       AppMenuEntry(
                         value: action.onPressed ?? () {},
@@ -567,6 +580,100 @@ class _PersonalNotesManagerScreenState
           ],
         );
       },
+    );
+  }
+
+  void _setTagFilter(String? tag) {
+    setState(() => _selectedTag = tag);
+    if (_contentScrollController.hasClients) {
+      _contentScrollController.jumpTo(0);
+    }
+  }
+
+  List<AppMenuEntry<String>> _tagFilterEntries() {
+    final tags =
+        normalizePersonalNoteTags([
+          // גם אם ההערה האחרונה בתגית נערכה/נמחקה, אפשר לנקות את הסינון הפעיל.
+          ?_selectedTag,
+          for (final note in _collectAllNotes()) ...note.tags,
+        ]).toList()..sort(
+          (a, b) => personalNoteTagKey(a).compareTo(personalNoteTagKey(b)),
+        );
+    return [
+      AppMenuEntry(value: '', label: context.settingsText('כל התגיות')),
+      for (final tag in tags) AppMenuEntry(value: tag, label: tag),
+    ];
+  }
+
+  Future<void> _showTagFilter() async {
+    final anchor = _moreMenuKey.currentContext;
+    if (anchor == null) return;
+    final tag = await showAnchoredAppMenu<String>(
+      context: context,
+      anchorContext: anchor,
+      initialValue: _selectedTag ?? '',
+      itemsBuilder: (metrics) => [
+        for (final entry in _tagFilterEntries())
+          buildAppPopupMenuItem(context, entry, metrics, _selectedTag ?? ''),
+      ],
+    );
+    if (mounted && tag != null) _setTagFilter(tag.isEmpty ? null : tag);
+  }
+
+  Widget _buildTagFilter(List<AppMenuEntry<String>> entries) =>
+      AppPopupMenuButton<String>(
+        iconData: FluentIcons.tag_24_regular,
+        tooltip: context.settingsText('סנן לפי תגית'),
+        highlighted: _selectedTag != null,
+        initialValue: _selectedTag ?? '',
+        enabled: entries.length > 1,
+        entries: entries,
+        onSelected: (tag) => _setTagFilter(tag.isEmpty ? null : tag),
+      );
+
+  Widget _buildTagFilterBanner() {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsetsDirectional.fromSTEB(
+        AppTokens.spaceLG,
+        AppTokens.spaceSM,
+        AppTokens.spaceLG,
+        0,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: AppTokens.borderRadiusAll,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            FluentIcons.tag_24_regular,
+            size: AppTokens.iconSM,
+            color: colors.onSecondaryContainer,
+          ),
+          const SizedBox(width: AppTokens.spaceSM),
+          Expanded(
+            child: Tooltip(
+              message: _selectedTag!,
+              child: Text(
+                context.settingsText(
+                  'תגית: {tag}',
+                  args: {'tag': _selectedTag!},
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSecondaryContainer),
+              ),
+            ),
+          ),
+          AppIconButton(
+            icon: const Icon(FluentIcons.dismiss_24_regular),
+            tooltip: context.settingsText('נקה סינון תגית'),
+            onPressed: () => _setTagFilter(null),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1175,6 +1282,14 @@ class _PersonalNotesManagerScreenState
       );
     }
 
+    if (_selectedTag case final tag?) {
+      final key = personalNoteTagKey(tag);
+      allNotes.removeWhere(
+        (entry) =>
+            !entry.note.tags.any((value) => personalNoteTagKey(value) == key),
+      );
+    }
+
     // Filter by selected filter
     List<_NoteWithBook> filteredNotes;
 
@@ -1309,10 +1424,21 @@ class _PersonalNotesManagerScreenState
                 padding: EdgeInsets.only(top: start == 0 ? 0 : spacing),
                 child: SizedBox(
                   height:
-                      Theme.of(context).materialTapTargetSize ==
-                          MaterialTapTargetSize.padded
-                      ? _noteCardHeightTouch
-                      : _noteCardHeight,
+                      (Theme.of(context).materialTapTargetSize ==
+                              MaterialTapTargetSize.padded
+                          ? _noteCardHeightTouch
+                          : _noteCardHeight) +
+                      (group.notes
+                              .skip(start)
+                              .take(crossAxisCount)
+                              .any(
+                                (entry) => entry.note.tags.isNotEmpty,
+                              )
+                          ? MediaQuery.textScalerOf(context).scale(
+                                  AppTokens.iconSM + AppTokens.spaceSM,
+                                ) +
+                                AppTokens.spaceXS
+                          : 0),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1472,6 +1598,15 @@ class _PersonalNotesManagerScreenState
                 const SizedBox(height: 8),
                 // הכפתורים בטור משלהם, ולכן התאריך מקבל את מלוא רוחב התוכן
                 // ולא נחתך במסכים צרים.
+                if (note.tags.isNotEmpty) ...[
+                  MetaChip(
+                    label: note.tags.join(' · '),
+                    tooltip: note.tags.join(' · '),
+                    icon: FluentIcons.tag_24_regular,
+                    size: MetaChipSize.small,
+                  ),
+                  const SizedBox(height: AppTokens.spaceXS),
+                ],
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -1561,6 +1696,7 @@ class _PersonalNotesManagerScreenState
         initialContent: draft?.content ?? note.content,
         initialContentPlain: draft?.contentPlain ?? note.contentPlain,
         initialContentFormat: draft?.contentFormat ?? note.contentFormat,
+        initialTags: draft?.tags ?? note.tags,
         referenceText: note.displayTitle,
         icon: FluentIcons.edit_24_regular,
         bookId: note.bookId,
@@ -1571,9 +1707,11 @@ class _PersonalNotesManagerScreenState
           bookId: note.bookId,
           categoryId: categoryId,
           noteId: note.id,
+          originalNote: note,
           content: result.content,
           contentPlain: result.contentPlain,
           contentFormat: result.contentFormat,
+          tags: result.tags,
         ),
       ),
     );
@@ -1611,6 +1749,7 @@ class _PersonalNotesManagerScreenState
         initialContentPlain: draft?.contentPlain,
         initialContentFormat:
             draft?.contentFormat ?? PersonalNoteContentFormat.plain,
+        initialTags: draft?.tags ?? const [],
         icon: FluentIcons.note_add_24_regular,
         bookId: bookId,
         linkableNotes: _collectAllNotes(),
@@ -1620,6 +1759,7 @@ class _PersonalNotesManagerScreenState
           content: result.content,
           contentPlain: result.contentPlain,
           contentFormat: result.contentFormat,
+          tags: result.tags,
         ),
       ),
     );
@@ -1708,14 +1848,12 @@ class _PersonalNotesManagerScreenState
 
     if (book is PdfBook) {
       final coordinator = bookOpenCoordinatorOf(context);
-      final tab =
-          coordinator.buildTab(
-                book,
-                linkedLine ?? note.pdfAnchor?.pageNumber ?? note.lineNumber!,
-                '',
-                ignoreHistory: true,
-              )
-              as PdfBookTab;
+      final tab = coordinator.buildTab(
+        book,
+        linkedLine ?? note.pdfAnchor?.pageNumber ?? note.lineNumber!,
+        '',
+        ignoreHistory: true,
+      ) as PdfBookTab;
       if (note.pdfAnchor case final anchor? when linkedLine == null) {
         tab.requestPersonalNoteNavigation(anchor);
       }

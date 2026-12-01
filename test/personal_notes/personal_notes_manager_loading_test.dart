@@ -152,6 +152,8 @@ class _Repository extends PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String>? tags,
+    PersonalNote? originalNote,
     int? categoryId,
   }) async {
     updateTargets.add((bookId: bookId, noteId: noteId, categoryId: categoryId));
@@ -167,6 +169,7 @@ class _Repository extends PersonalNotesRepository {
             content: content,
             contentPlain: contentPlain,
             contentFormat: contentFormat,
+            tags: tags,
           )
         else
           note,

@@ -155,6 +155,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
         content: event.content,
         contentPlain: event.contentPlain,
         contentFormat: event.contentFormat,
+        tags: event.tags,
         selectedText: event.selectedText,
         selectionColumn: event.selectionColumn,
         sourceSelectedText: event.sourceSelectedText,
@@ -185,6 +186,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
         content: event.content,
         contentPlain: event.contentPlain,
         contentFormat: event.contentFormat,
+        tags: event.tags,
         categoryId: state.categoryId,
       );
       _emitNotes(event.bookId, notes, emit);
@@ -277,6 +279,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
         newNotePdfAnchor: event.pdfAnchor,
         newNoteInitialContent: event.initialContent,
         newNoteInitialFormat: event.initialFormat,
+        newNoteInitialTags: event.initialTags,
       ),
     );
   }

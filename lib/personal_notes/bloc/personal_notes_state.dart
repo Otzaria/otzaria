@@ -41,6 +41,7 @@ class PersonalNotesState extends Equatable {
   final PdfNoteAnchor? newNotePdfAnchor;
   final String? newNoteInitialContent;
   final PersonalNoteContentFormat? newNoteInitialFormat;
+  final List<String> newNoteInitialTags;
 
   const PersonalNotesState({
     required this.isLoading,
@@ -71,6 +72,7 @@ class PersonalNotesState extends Equatable {
     this.newNotePdfAnchor,
     this.newNoteInitialContent,
     this.newNoteInitialFormat,
+    this.newNoteInitialTags = const [],
   });
 
   const PersonalNotesState.initial()
@@ -101,7 +103,8 @@ class PersonalNotesState extends Equatable {
       newNotePunctuationHidden = false,
       newNotePdfAnchor = null,
       newNoteInitialContent = null,
-      newNoteInitialFormat = null;
+      newNoteInitialFormat = null,
+      newNoteInitialTags = const [];
 
   PersonalNotesState copyWith({
     bool? isLoading,
@@ -132,6 +135,7 @@ class PersonalNotesState extends Equatable {
     PdfNoteAnchor? newNotePdfAnchor,
     String? newNoteInitialContent,
     PersonalNoteContentFormat? newNoteInitialFormat,
+    List<String>? newNoteInitialTags,
     bool clearNewNoteData = false,
     bool clearNewNoteSourceSelection = false,
     bool clearNewNotePdfAnchor = false,
@@ -202,6 +206,9 @@ class PersonalNotesState extends Equatable {
       newNoteInitialFormat: clearNewNoteData
           ? null
           : (newNoteInitialFormat ?? this.newNoteInitialFormat),
+      newNoteInitialTags: clearNewNoteData
+          ? const []
+          : (newNoteInitialTags ?? this.newNoteInitialTags),
     );
   }
 
@@ -235,5 +242,6 @@ class PersonalNotesState extends Equatable {
     newNotePdfAnchor,
     newNoteInitialContent,
     newNoteInitialFormat,
+    newNoteInitialTags,
   ];
 }
