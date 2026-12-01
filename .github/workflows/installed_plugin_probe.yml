@@ -31,6 +31,8 @@ on:
       - 'windows/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/installed_plugin_probe.yml'
   workflow_dispatch:
 
@@ -129,6 +131,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter analyze --no-pub 2>&1 | Tee-Object '${{ runner.temp }}/installed-plugin-probe/analyze.log'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare verified SQLite native asset
+        shell: bash
+        run: |
+          export OTZARIA_SQLITE_BASH="$(cygpath -w "$BASH")"
+          python tool/ci/prepare_sqlite.py 2>&1 | tee "$(cygpath -u "$RUNNER_TEMP")/installed-plugin-probe/sqlite-cache.log"
       - name: Validate fixture and negative evidence contracts
         run: |
           node --test tool/perf_probe/test_installed_plugin_fixture.mjs tool/perf_probe/test_installed_plugin_store.mjs 2>&1 | Tee-Object '${{ runner.temp }}/installed-plugin-probe/fixture-tests.log'
