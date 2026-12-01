@@ -214,7 +214,7 @@ jobs:
           mapfile -d '' changed < build/reporting_qa/changed-dart-files.nul
           format_status=0
           if [ "${#changed[@]}" -gt 0 ]; then
-            dart format "${changed[@]}" 2>&1 | tee build/reporting_qa/format.log || format_status=$?
+            dart format -- "${changed[@]}" 2>&1 | tee build/reporting_qa/format.log || format_status=$?
           fi
           git diff --binary > build/reporting_qa/format.patch
           git diff --exit-code
