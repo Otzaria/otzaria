@@ -5,6 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 
 void main() {
+  test('חיווי עמודים כולל התחלה וסיום בלי אירוע לכל עמוד', () async {
+    final progress = <(int, int)>[];
+    final result = await IndexingRepository.extractPageTextsWithRetry(
+      pageCount: 100,
+      loadPageText: (index) async => 'עמוד $index',
+      beforeEachPage: () async => true,
+      onProgress: (processed, total) => progress.add((processed, total)),
+    );
+    expect(result!.texts.length, 100);
+    expect(progress.first, (0, 100));
+    expect(progress.last, (100, 100));
+    expect(progress.length, lessThan(100));
+  });
+
   test('timeout ממתין לאותה עבודת עמוד ומקבל את התוצאה המאוחרת', () {
     fakeAsync((clock) {
       final first = Completer<String?>();

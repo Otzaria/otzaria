@@ -7,6 +7,7 @@ import 'package:otzaria/migration/models/category.dart';
 import 'package:otzaria/migration/models/topic.dart';
 import 'package:otzaria/models/books.dart' as reader;
 import 'package:otzaria/utils/file/document_converter.dart';
+import 'package:otzaria/utils/file/docx_cache.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/toc_parser.dart';
 import 'package:path/path.dart' as path;
@@ -46,7 +47,14 @@ class PreparedExternalBook {
       tocEntries: format.isTextual
           ? externalBookTocEntries(
               TocParser.parseEntriesFromContent(
-                await convertDocumentFile(filePath, embedImages: false),
+                canCacheImportedDocument(stat.size) &&
+                        format.supportsImageFreeConversion
+                    ? await convertDocumentForIndex(
+                        File(filePath),
+                        path.basenameWithoutExtension(filePath),
+                        format,
+                      )
+                    : await convertDocumentFile(filePath, embedImages: false),
               ),
             )
           : null,
@@ -114,7 +122,7 @@ Future<PreparedExternalBook> prepareExternalBookInIsolate(
   FileStat stat,
   DocumentFormat format,
 ) async {
-  if (!format.isTextual) {
+  if (!format.isTextual || hasImportConversionCache) {
     return PreparedExternalBook.prepare(filePath, stat, format);
   }
   return Isolate.run(

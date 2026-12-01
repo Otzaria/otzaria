@@ -29,6 +29,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   int? _activeWorkId;
   bool _isPaused = false;
   bool _isFinalizing = false;
+  int? _pdfPagesProcessed;
+  int? _pdfTotalPages;
 
   // ביטול מנקז את ריצות האינדוקס שכבר בתור: הן נשלחו לפני שהמשתמש עצר.
   final _enqueuedAtCancelCount = Expando<int>();
@@ -66,6 +68,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     on<ActualIndexingStarted>(_onActualIndexingStarted);
     on<IndexingFinalizing>(_onFinalizing);
     on<UpdateIndexingProgress>(_onUpdateProgress);
+    on<UpdatePdfIndexingProgress>(_onPdfProgress);
   }
 
   /// Factory constructor that creates an IndexingBloc with a default repository
@@ -98,6 +101,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     isPaused: _isPaused,
     isEconomy: _repository.isEconomyIndexing,
     isFinalizing: _isFinalizing,
+    pdfPagesProcessed: _pdfPagesProcessed,
+    pdfTotalPages: _pdfTotalPages,
   );
 
   Future<void> _onIndexingWork(
@@ -268,6 +273,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     Emitter<IndexingState> emit,
   ) async {
     final workId = ++_nextWorkId;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
     final runClock = Stopwatch()..start();
     _activeWorkId = workId;
 
@@ -300,6 +307,11 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         },
         onActualIndexingStarted: () => add(ActualIndexingStarted(workId)),
         onProgress: _progressOf(workId),
+        onPdfProgress: (processed, total) {
+          if (!isClosed && _activeWorkId == workId) {
+            add(UpdatePdfIndexingProgress(workId, processed, total));
+          }
+        },
         onFinalizing: () => add(IndexingFinalizing(workId)),
       ),
     );
@@ -370,6 +382,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     final currentState = state;
     if (currentState is! IndexingInProgress) return;
     _isFinalizing = true;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
     emit(
       _inProgress(
         booksProcessed: currentState.booksProcessed,
@@ -459,6 +473,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
 
   void _cancelWork() {
     _activeWorkId = null;
+    _pdfPagesProcessed = null;
+    _pdfTotalPages = null;
     _isPaused = false;
     _cancelCount++;
     _repository.cancelIndexing();
@@ -539,5 +555,21 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         ),
       );
     }
+  }
+
+  void _onPdfProgress(
+    UpdatePdfIndexingProgress event,
+    Emitter<IndexingState> emit,
+  ) {
+    if (_activeWorkId != event.workId ||
+        state is! IndexingInProgress ||
+        _isFinalizing) {
+      return;
+    }
+    _pdfTotalPages = event.total > 0 ? event.total : null;
+    _pdfPagesProcessed = event.total > 0
+        ? event.processed.clamp(0, event.total)
+        : null;
+    _reemitProgressFlags(emit);
   }
 }

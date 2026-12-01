@@ -27,6 +27,8 @@ class IndexingInProgress extends IndexingState {
     this.isPaused = false,
     this.isEconomy = false,
     this.isFinalizing = false,
+    this.pdfPagesProcessed,
+    this.pdfTotalPages,
   });
 
   /// שלב הבדיקה של ריצת אינדוקס — אילו ספרים מאונדקסים התיישנו.
@@ -43,6 +45,9 @@ class IndexingInProgress extends IndexingState {
   /// אין לשלב זה התקדמות מדידה, ולכן המונה מוחלף בהודעה נפרדת.
   final bool isFinalizing;
 
+  final int? pdfPagesProcessed;
+  final int? pdfTotalPages;
+
   @override
   List<Object?> get props => [
     ...super.props,
@@ -50,6 +55,8 @@ class IndexingInProgress extends IndexingState {
     isPaused,
     isEconomy,
     isFinalizing,
+    pdfPagesProcessed,
+    pdfTotalPages,
   ];
 }
 

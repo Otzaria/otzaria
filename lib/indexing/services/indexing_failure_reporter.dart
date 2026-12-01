@@ -5,10 +5,6 @@ import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 
 /// רושם ל-errors.txt סיכום של ריצת אינדוקס שכשלה בחלקה, או שנמשכה זמן רב.
-///
-/// ריצה נקייה וקצרה אינה נרשמת. ריצה נקייה שחרגה מסף העלייה האיטית כן —
-/// אינדוקס מלא אחרי עדכון ספרייה מקפיא את התוכנה לדקות ומדווח כ"לא נפתחת"
-/// (issue #1192), ובלי הרשומה אין דרך להבדיל בינו לעלייה איטית באמת.
 class IndexingFailureReporter {
   const IndexingFailureReporter._();
 
@@ -74,6 +70,24 @@ class IndexingFailureReporter {
       ..writeln('Warnings: ${result.warningCount}');
     final memoryLine = formatMemoryLine(memory ?? memoryInfo());
     if (memoryLine.isNotEmpty) buffer.writeln('Memory: $memoryLine');
+    final diagnostics = result.diagnostics;
+    if (diagnostics != null) {
+      buffer.writeln('Recovery at start: ${diagnostics.recoveryStarted}');
+      buffer.writeln('Work times (overlapping stages; not additive):');
+      for (final entry in diagnostics.stageTimes.entries) {
+        buffer.writeln('  ${entry.key.name}: ${entry.value.inMicroseconds}us');
+      }
+      for (final entry in diagnostics.counters.entries) {
+        buffer.writeln('${entry.key.name}: ${entry.value}');
+      }
+      for (final decision in diagnostics.resourceDecisions) {
+        buffer.writeln(
+          'Resources: mode=${decision.mode.name} reason=${decision.reason.name} '
+          'cpu=${decision.cpuCount} totalRamMb=${decision.totalRamMb} '
+          'availableRamMb=${decision.availableRamMb}',
+        );
+      }
+    }
 
     for (var i = 0; i < result.failures.length; i++) {
       final failure = result.failures[i];

@@ -1,3 +1,5 @@
+import '../../utils/file/docx_cache.dart';
+
 import 'dart:async';
 import 'dart:isolate';
 
@@ -54,7 +56,9 @@ Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
   // (קריאות dedup בלבד), ולכן החיבור הראשי אינו נסגר.
   return DatabaseLibraryProvider.operationQueue.enqueue(() async {
     await QueryLoader.initialize();
-    final resultMap = await _runWorkerIsolate(buildPayload(), isDelete: false);
+    final payload = buildPayload()
+      ..['cachePath'] = await resolveImportConversionCachePath();
+    final resultMap = await _runWorkerIsolate(payload, isDelete: false);
     return _resultFromMap(resultMap);
   });
 }
@@ -292,7 +296,10 @@ Future<T> _withWorkerSyncService<T>(
   );
 
   try {
-    return await body(service);
+    final cachePath = payload['cachePath'] as String?;
+    return cachePath == null
+        ? await body(service)
+        : await withImportConversionCache(cachePath, () => body(service));
   } finally {
     lineWriter.dispose();
     database.close();

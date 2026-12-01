@@ -4,6 +4,20 @@ import 'package:otzaria/indexing/indexing_work_status.dart';
 
 void main() {
   group('indexingWorkStatusItem', () {
+    test('חיווי PDF מציג עמודים בלי להחליף את התקדמות הספרים', () {
+      final item = indexingWorkStatusItem(
+        const IndexingInProgress(
+          booksProcessed: 7,
+          totalBooks: 12,
+          pdfPagesProcessed: 23,
+          pdfTotalPages: 120,
+        ),
+        onTogglePause: () {},
+        onToggleEconomy: () {},
+      );
+      expect(item.detail, 'התקדמות: 7/12 · חילוץ PDF ברקע: 23/120 עמודים');
+      expect(item.progress, closeTo(7 / 12, 0.001));
+    });
     const running = IndexingInProgress(
       booksProcessed: 25,
       totalBooks: 100,

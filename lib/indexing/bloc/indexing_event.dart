@@ -207,3 +207,14 @@ class UpdateIndexingProgress extends IndexingEvent {
     total,
   ];
 }
+
+class UpdatePdfIndexingProgress extends IndexingEvent {
+  const UpdatePdfIndexingProgress(this.workId, this.processed, this.total);
+
+  final int workId;
+  final int processed;
+  final int total;
+
+  @override
+  List<Object?> get props => [workId, processed, total];
+}

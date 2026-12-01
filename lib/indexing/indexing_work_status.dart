@@ -39,7 +39,10 @@ WorkStatusItem indexingWorkStatusItem(
     id: kIndexingWorkStatusId,
     title: 'אינדוקס ספרים',
     message: message,
-    detail: 'התקדמות: $processed/$total',
+    detail: state.pdfTotalPages != null && !state.isScanning
+        ? 'התקדמות: $processed/$total · חילוץ PDF ברקע: '
+              '${state.pdfPagesProcessed}/${state.pdfTotalPages} עמודים'
+        : 'התקדמות: $processed/$total',
     progress: total > 0 ? (processed / total).clamp(0.0, 1.0) : null,
     onTap: onTap,
     actions: [
