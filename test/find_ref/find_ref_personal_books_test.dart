@@ -697,9 +697,10 @@ void main() {
     });
 
     test('קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים', () async {
+      const catalogDeadline = Duration(seconds: 37);
       final previous = FindRefRepository.userBooksCatalogTimeout;
       addTearDown(() => FindRefRepository.userBooksCatalogTimeout = previous);
-      FindRefRepository.userBooksCatalogTimeout = Duration.zero;
+      FindRefRepository.userBooksCatalogTimeout = catalogDeadline;
       final repo = _repo(
         books: const [],
         openUserBooksRepository: () async => SeforimRepository(userDb),
@@ -711,10 +712,9 @@ void main() {
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) {
             final timer = parent.createTimer(zone, duration, callback);
-            if (duration == Duration.zero) {
-              // _Started arms the deadline, but the worker's result may already
-              // be queued. Expire this clock before the next port event while
-              // retaining the production callback and normal cancellation.
+            if (duration == catalogDeadline) {
+              // Run the catalog's real timeout callback before the next
+              // worker reply, even when that reply is already queued.
               zone.scheduleMicrotask(() {
                 if (!timer.isActive) return;
                 timer.cancel();
