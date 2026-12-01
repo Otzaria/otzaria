@@ -21,6 +21,8 @@ on:
       - 'tool/perf_probe/installed_pdf_*.py'
       - 'tool/perf_probe/test_installed_pdf_desktop.py'
       - 'tool/perf_probe/test_installed_pdf_architecture.py'
+      - 'tool/ci/prepare_native_build_dependencies.py'
+      - 'tool/ci/test_prepare_native_build_dependencies.py'
       - 'lib/pdf_book/**'
       - 'lib/indexing/**'
       - 'lib/printing/**'
@@ -157,6 +159,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run installed plugin and PDF runtime in the actual bundle
         run: |
+          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch '${{ matrix.arch }}' --mode profile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./tool/perf_probe/run_installed_plugin_windows.ps1 -Commit '${{ github.sha }}' -FlutterVersion '3.47.9' -Architecture '${{ matrix.arch }}'
           exit $LASTEXITCODE
       - name: Validate native PDF desktop recovery and repeated closes
