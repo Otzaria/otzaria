@@ -2006,6 +2006,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         builder: (context, _, _) => PdfViewer(
                           _pdfDocumentRef,
                           controller: widget.tab.pdfViewerController,
+                          fontManager: PdfFontFallback.manager,
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
                               : widget.tab.pageNumber,

@@ -20,19 +20,26 @@ class PdfFontFallback {
     ],
   );
 
+  /// מנהל משותף גם לגופנים שמתגלים לאחר פתיחת המסמך.
+  static PdfFontManager get manager => _manager;
+
   /// פותח את [filePath]. גופן שחסר נקבע בזמן הטעינה, ולכן אחרי רישום
   /// גופנים חדשים המסמך נפתח מחדש. הרישום גלובלי — פתיחה חוזרת קורית פעם אחת.
   static Future<PdfDocument> openFile(
     String filePath, {
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = false,
-  }) async {
-    Future<PdfDocument> open() => PdfDocument.openFile(
+  }) => _openWithFallback(
+    _fileOpener(
       filePath,
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
-    );
+    ),
+  );
 
+  static Future<PdfDocument> _openWithFallback(
+    Future<PdfDocument> Function() open,
+  ) async {
     final document = await open();
     final missing = await _reportedMissingFonts(document);
     if (missing.isEmpty) return document;
@@ -56,17 +63,43 @@ class PdfFontFallback {
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = true,
   }) {
+    final open = _fileOpener(
+      filePath,
+      passwordProvider: passwordProvider,
+      useProgressiveLoading: useProgressiveLoading,
+    );
     return PdfDocumentRefByLoader(
       (_) async {
         await pdfrxFlutterInitialize();
-        return openFile(
-          filePath,
-          passwordProvider: passwordProvider,
-          useProgressiveLoading: useProgressiveLoading,
-        );
+        return _openWithFallback(open);
       },
       key: PdfDocumentRefKey(filePath),
     );
+  }
+
+  static Future<PdfDocument> Function() _fileOpener(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    required bool useProgressiveLoading,
+  }) {
+    String? acceptedPassword;
+    return () async {
+      var candidate = acceptedPassword;
+      String? attemptedPassword;
+      final document = await PdfDocument.openFile(
+        filePath,
+        useProgressiveLoading: useProgressiveLoading,
+        passwordProvider: passwordProvider == null
+            ? null
+            : () async {
+                attemptedPassword = candidate ?? await passwordProvider();
+                candidate = null;
+                return attemptedPassword;
+              },
+      );
+      acceptedPassword = attemptedPassword;
+      return document;
+    };
   }
 
   static Future<List<PdfFontQuery>> _reportedMissingFonts(
