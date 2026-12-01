@@ -2452,6 +2452,9 @@ jobs:
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
           flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
+          bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/directRelease \
+            build/app/outputs/flutter-apk/app-direct-release.apk build/dart-symbols otzaria-dart-symbols-android \
+            || echo "::warning::Android Dart symbols are incomplete; the release goes out without them"
           # ניקוי מיידי של קבצים מיותרים מהבנייה (לא ה-APK הסופי)
           rm -rf build/app/intermediates || true
           rm -rf build/app/.transforms || true
@@ -2485,6 +2488,14 @@ jobs:
           path: build/android-release/
           if-no-files-found: error
 
+      - name: Upload Dart symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: otzaria-dart-symbols-android
+          path: build/dart-symbols/otzaria-dart-symbols-android-*.debug
+          if-no-files-found: warn
+
       # לטיוטת השחרור, לפני שהניקוי מוחק את build.
       - name: Upload release assets
         if: needs.prepare_release.outputs.release_id != ''
@@ -2494,6 +2505,7 @@ jobs:
         run: >-
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record
           build/android-release/otzaria-android.apk build/android-release/otzaria-android.json
+          --best-effort build/dart-symbols/otzaria-dart-symbols-android-*.debug
 
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
