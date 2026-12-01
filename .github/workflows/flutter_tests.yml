@@ -662,6 +662,11 @@ jobs:
       - name: Run Windows-relevant tests
         run: flutter test -j 4 test/core/ test/tabs/ test/navigation/ test/workspaces/ test/personal_notes/ test/utils/file/native_sha256_test.dart test/utils/file/zip_extractor_service_test.dart test/external_catalog/external_catalog_repository_test.dart
 
+      # נעילת קובץ אמיתי בזמן החלפת התקנה נבדקת רק ב-Windows. הרצה נפרדת
+      # מבודדת את קובצי ההורדה הזמניים של השירות משאר סוויטות ה-Windows.
+      - name: Test companion asset installation safety (Windows)
+        run: flutter test --no-pub --concurrency=1 --reporter=expanded test/library_update/companion_assets_service_test.dart
+
       - name: Test plugin ZIP extraction paths (Windows)
         run: flutter test test/plugins/services/plugin_archive_extractor_test.dart
 
