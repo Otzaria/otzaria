@@ -983,6 +983,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         bookId: entry.bookId,
         title: entry.title,
         openedFrom: ref,
+        query: _shownQuery,
       ),
     );
   }
@@ -1077,6 +1078,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// הדיאלוג נסגר בפתיחה, ולכן לחיצה כפולה מהירה לא תירשם פעמיים.
   bool _openRecorded = false;
 
+  /// השאילתה שהניבה את התוצאות המוצגות, לרישום הפתיחה.
+  String? get _shownQuery {
+    final state = _findRefBloc.state;
+    return state is FindRefSuccess ? state.query : null;
+  }
+
   /// רושם בהעדפות האישיות את ספר התוצאה שנפתחה, בלי לעכב את הפתיחה.
   void _recordOpenedRef(DbReferenceResult ref, {bool batch = false}) {
     if (_openRecorded && !batch) return;
@@ -1088,6 +1095,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         title: ref.title,
         isPdf: ref.isPdf,
         filePath: ref.filePath,
+        query: _shownQuery,
       ),
     );
   }
