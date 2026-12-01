@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -138,6 +139,22 @@ void main() {
     );
   });
 
+  test('rejects a page payload with a different identity', () async {
+    final path = p.join(dir.path, 'wrong-page.db');
+    writeTestDb(path, {
+      'ברכות': ['ב-א'],
+    });
+    final repo = await TalmudDafRepository.open(
+      path,
+      decompressor: _decodeOtherPage,
+    );
+    addTearDown(repo.close);
+    await expectLater(
+      repo.load(repo.pages('ברכות').single),
+      throwsA(isA<DafFormatException>()),
+    );
+  });
+
   test('acquire shares one connection until the last release', () async {
     final path = p.join(dir.path, 'shared.db');
     writeTestDb(path, {
@@ -174,4 +191,10 @@ class _EmptyBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) =>
       Future.error(StateError('no asset $key'));
+}
+
+Future<Uint8List> _decodeOtherPage(Uint8List frame) async {
+  final page = jsonDecode(utf8.decode(frame)) as Map<String, Object?>;
+  page['page'] = 'ג-א';
+  return Uint8List.fromList(utf8.encode(jsonEncode(page)));
 }

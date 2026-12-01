@@ -8,6 +8,7 @@ import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 /// מצב תצוגה של ספר טקסט: מסכת בבלי בצורת הדף.
@@ -22,12 +23,12 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
   @override
   Widget buildView(BuildContext context, TextBookViewConfig config) {
     return TalmudDafBookView(
-      key: ValueKey(('talmud-daf', config.tab.book.title)),
+      key: ValueKey((dbPath, config.tab.book)),
       dbPath: dbPath,
       book: config.tab.book,
       textIndex: config.tab.index,
-      // כמו בצורת הדף הקיימת: השורות שבעמוד מעדכנות את הכותרת ואת מקום
-      // הקריאה של הלשונית.
+      lineCount: config.content.length,
+      // השורות שבעמוד קובעות את כותרת הלשונית ואת הקישורים הגלויים.
       onVisibleLinesChanged: (lines) =>
           config.tab.bloc.add(UpdateVisibleIndecies(lines)),
     );
@@ -42,12 +43,14 @@ class TalmudDafBookView extends StatefulWidget {
     required this.dbPath,
     required this.book,
     required this.textIndex,
+    required this.lineCount,
     this.onVisibleLinesChanged,
   });
 
   final String dbPath;
   final TextBook book;
   final int textIndex;
+  final int lineCount;
   final ValueChanged<List<int>>? onVisibleLinesChanged;
 
   @override
@@ -63,13 +66,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   bool _disposed = false;
 
   Future<TalmudDafLocation?> _locate() async {
-    final TalmudDafRepository repository;
-    try {
-      repository = await TalmudDafRepository.acquire(widget.dbPath);
-    } on Object {
-      // מצבי "חסר" ו"פגום" מוצגים בתוך TalmudDafView.
-      return null;
-    }
+    final repository = await TalmudDafRepository.acquire(widget.dbPath);
     if (_disposed) {
       await repository.release();
       return null;
@@ -94,8 +91,21 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const LoadingIndicator();
         }
+        final error = snapshot.error;
+        if (error is TalmudDafMissingDataException) {
+          return const OtzariaEmptyState(
+            icon: FluentIcons.book_question_mark_24_regular,
+            title: 'נתוני צורת הדף אינם מותקנים',
+          );
+        }
+        if (error is TalmudDafInvalidDataException) {
+          return OtzariaErrorState(
+            title: 'לא ניתן לפתוח את נתוני צורת הדף',
+            details: error,
+          );
+        }
         final location = snapshot.data;
-        if (snapshot.hasError) {
+        if (location == null) {
           return const OtzariaEmptyState(
             icon: FluentIcons.book_question_mark_24_regular,
             title: 'אין לספר הזה צורת דף',
@@ -103,40 +113,38 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         }
         return TalmudDafView(
           dbPath: widget.dbPath,
-          tract: location?.tract ?? widget.book.title,
-          initialStem: location?.ref.stem,
-          onPageChanged: location == null
-              ? null
-              : (ref) {
-                  final lines = talmudDafPageLines(
-                    location.map,
-                    location.map.stems.indexOf(ref.stem),
-                  );
-                  if (lines.isNotEmpty) {
-                    widget.onVisibleLinesChanged?.call(lines);
-                  }
-                },
+          tract: location.tract,
+          initialStem: location.ref.stem,
+          onPageChanged: (ref) {
+            final lines = talmudDafPageLines(
+              location.map,
+              location.map.stems.indexOf(ref.stem),
+              lineCount: widget.lineCount,
+            );
+            if (lines.isNotEmpty) widget.onVisibleLinesChanged?.call(lines);
+          },
         );
       },
     );
   }
 }
 
-/// שורות הטקסט של העמוד [page]: מהעוגן שלו עד העוגן של העמוד הבא, לכל היותר
-/// [maxLines]. לעמוד בלי כותרת משלו, שורת העוגן שלפניו בלבד.
+/// שורות הטקסט של העמוד [page], עד העוגן הבא או סוף הספר (עד [maxLines]).
+/// לעמוד בלי כותרת משלו מוחזרת שורת העוגן הקודם בלבד.
 @visibleForTesting
 List<int> talmudDafPageLines(
   TalmudDafIndexMap map,
   int page, {
+  required int lineCount,
   int maxLines = 200,
 }) {
   final start = map.textIndexOf(page);
-  if (start == null) return const [];
+  if (start == null || start.index < 0 || start.index >= lineCount) {
+    return const [];
+  }
   if (!start.exact) return [start.index];
-  final next = map.textIndexOf(page + 1);
-  final end = next != null && next.exact && next.index > start.index
-      ? next.index
-      : start.index + 1;
+  final next = map.nextTextIndexAfter(start.index);
+  final end = (next ?? lineCount).clamp(start.index, lineCount);
   return [
     for (var i = start.index; i < end && i < start.index + maxLines; i++) i,
   ];

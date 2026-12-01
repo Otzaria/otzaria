@@ -34,7 +34,7 @@ abstract interface class TalmudDafPageSource {
   /// עמודי [tract] בסדר; רשימה ריקה למסכת שאינה במסד.
   List<DafPageRef> pages(String tract);
 
-  /// טוען ומפענח עמוד (הפענוח מחוץ ל-UI isolate).
+  /// טוען ומפענח עמוד. קריאת ה-JSON נעשית מחוץ ל-UI isolate.
   Future<DafPage> load(DafPageRef ref);
 }
 
@@ -47,7 +47,7 @@ typedef _DafIndex = ({
 ///
 /// הפתיחה מאמתת את המסד וקוראת את רשימת העמודים ב-isolate נפרד. אחר כך נפתח
 /// חיבור RO ב-isolate של ה-UI לקריאת עמוד בודד (שאילתה אחת, פחות ממילישנייה);
-/// הפענוח (zstd ו-JSON) רץ מחוצה לו.
+/// פירוק ה-JSON רץ מחוץ ל-UI isolate.
 /// חיבור אחד לכל נתיב, משותף לכל התצוגות: [acquire] / [release].
 class TalmudDafRepository implements TalmudDafPageSource {
   TalmudDafRepository._(this.path, this._db, _DafIndex index)
@@ -146,9 +146,13 @@ class TalmudDafRepository implements TalmudDafPageSource {
   List<DafPageRef> pages(String tract) => _pages[tract] ?? const [];
 
   @override
-  Future<DafPage> load(DafPageRef ref) {
-    if (_closed) return Future.error(StateError('tzurat hadaf db is closed'));
-    return _db.load(ref);
+  Future<DafPage> load(DafPageRef ref) async {
+    if (_closed) throw StateError('tzurat hadaf db is closed');
+    final page = await _db.load(ref);
+    if (page.tract != ref.tract || page.page != ref.page) {
+      throw DafFormatException('page data does not match tract and page key');
+    }
+    return page;
   }
 
   /// משחרר שימוש של [acquire]; החיבור נסגר עם המשתמש האחרון.
