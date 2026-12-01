@@ -158,18 +158,32 @@ void main() {
         expect(File(path.join(target.path, 'seforim.db')).existsSync(), false);
       });
 
-      test('בכונן נפרד, קבצי ההורדה הזמניים נבדקים מול כונן ה-temp', () async {
+      test('ספרייה בכונן אחר מ-temp מורדת לכונן שלה, גם כש-temp קטן', () async {
         final target = await Directory.systemTemp.createTemp('split-volume-');
+        final archives = <String>[];
         final state = await download(
           target: target,
           diskSpaceProvider: (dirPath) async =>
               dirPath == Directory.systemTemp.path
               ? const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20)
               : const DiskSpaceInfo(volumeId: 'D:\\', freeBytes: 1 << 40),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
         );
-        final message = (state as EmptyLibraryError).errorMessage!;
-        expect(message, contains('קבצי ההורדה הזמניים'));
-        expect(message, isNot(contains('תיקיית הספרייה')));
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), '${target.path}.download');
+        }
       });
 
       test('יצירת ה-bloc אינה בודקת מקום פנוי בכונן', () async {

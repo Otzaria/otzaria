@@ -301,16 +301,28 @@ String? comparableVolumeId(
   return _androidInternalPath.hasMatch(path) ? 'android-internal' : volumeId;
 }
 
-/// תיקיית קבצי ההורדה של התקנת ספרייה אל [libraryPath]. באנדרואיד, ספרייה
-/// על כרטיס SD מורדת לכרטיס עצמו (תיקייה אחות ליעד): ארכיון הספרייה גדול
-/// מהמקום הפנוי באחסון הפנימי של רוב המכשירים שבוחרים בכרטיס.
-String libraryDownloadDir(
+/// תיקיית קבצי ההורדה של התקנת ספרייה אל [libraryPath]. ספרייה על כרך אחר
+/// מ-temp (כרטיס SD, כונן D) מורדת לכרך שלה, בתיקייה אחות ליעד: ארכיון
+/// הספרייה גדול מהמקום הפנוי בכרך ה-temp אצל רוב מי שבוחר כרך אחר.
+/// במחשב, כרך לא ידוע ([volumeOf] מחזיר null) נשאר ב-temp.
+Future<String> libraryDownloadDir(
   String libraryPath, {
   required String systemTemp,
   required bool isAndroid,
-}) => isAndroid && !_androidInternalPath.hasMatch(libraryPath)
-    ? '$libraryPath.download'
-    : systemTemp;
+  required Future<String?> Function(String path) volumeOf,
+}) async {
+  final sibling = '$libraryPath.download';
+  if (isAndroid) {
+    return _androidInternalPath.hasMatch(libraryPath) ? systemTemp : sibling;
+  }
+  final libraryVolume = await volumeOf(libraryPath);
+  final tempVolume = await volumeOf(systemTemp);
+  return libraryVolume != null &&
+          tempVolume != null &&
+          libraryVolume != tempVolume
+      ? sibling
+      : systemTemp;
+}
 
 /// בוחר מקום לכל ההורדה, תוך שימוש בשריד תקף מהאחסון הישן אם אפשר.
 Future<({String directory, String? spaceError})> selectLibraryDownloadDir({
