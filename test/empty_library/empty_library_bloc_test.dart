@@ -184,6 +184,38 @@ void main() {
         for (final archive in archives) {
           expect(path.dirname(archive), '${target.path}.download');
         }
+        expect(Directory('${target.path}.download').existsSync(), isFalse);
+      });
+
+      test('כשאי אפשר ליצור תיקייה ליד הספרייה, ההורדה נשארת ב-temp', () async {
+        final target = await Directory.systemTemp.createTemp(
+          'blocked-sibling-',
+        );
+        await File('${target.path}.download').writeAsString('not a folder');
+        final archives = <String>[];
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async => DiskSpaceInfo(
+            volumeId: dirPath == Directory.systemTemp.path ? 'C:\\' : 'D:\\',
+            freeBytes: 1 << 40,
+          ),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), Directory.systemTemp.path);
+        }
       });
 
       test('יצירת ה-bloc אינה בודקת מקום פנוי בכונן', () async {
