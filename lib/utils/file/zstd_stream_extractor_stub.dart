@@ -13,6 +13,7 @@ Future<FileExtractionResult> extractVerifiedToFile(
   String archivePath,
   String outputPath, {
   required int maxOutputBytes,
+  int? maxWindowLog,
   bool Function()? isCancelled,
   void Function(int bytesWritten)? onProgress,
 }) => throw UnsupportedError('חילוץ zst אינו נתמך בפלטפורמה זו');

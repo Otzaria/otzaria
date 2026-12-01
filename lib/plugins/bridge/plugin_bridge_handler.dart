@@ -209,15 +209,28 @@ class PluginBridgeHandler {
     final method = first['method'];
     final parts = method is String ? method.split('.') : const <String>[];
     final semantic = parts.firstOrNull == 'semantic';
-    final page = semantic ? adapter.pageToken : null;
+    final extractZstd = method == 'fs.extractZstd';
+    final page = semantic || extractZstd ? adapter.pageToken : null;
+    final fileAuthorization = extractZstd
+        ? PluginRegistryRepository.fileAccessGenerationForPlugin(
+            plugin.pluginId,
+          )
+        : null;
     final authorization = semantic
         ? PluginRegistryRepository.semanticAccessGeneration(
             plugin.pluginId,
           )
         : null;
-    void checkSemanticAccess() {
+    void checkScopedAccess() {
       if (page != null && !adapter.isCurrentPage(page)) {
         throw Exception('error.unavailable: the plugin page was closed');
+      }
+      if (fileAuthorization != null &&
+          fileAuthorization !=
+              PluginRegistryRepository.fileAccessGenerationForPlugin(
+                plugin.pluginId,
+              )) {
+        throw Exception('error.unavailable: file access revoked');
       }
       if (authorization != null &&
           authorization !=
@@ -234,7 +247,7 @@ class PluginBridgeHandler {
         () => _dispatchRpc(
           args,
           eventSink: eventSink,
-          checkSemanticAccess: semantic ? checkSemanticAccess : null,
+          checkScopedAccess: page == null ? null : checkScopedAccess,
         ),
         domain: parts.firstOrNull,
         rpcAction: parts.skip(1).join('.'),
@@ -249,7 +262,7 @@ class PluginBridgeHandler {
   Future<dynamic> _dispatchRpc(
     List<dynamic> args, {
     PluginRpcEventSink? eventSink,
-    VoidCallback? checkSemanticAccess,
+    VoidCallback? checkScopedAccess,
   }) async {
     late final PluginRpcRequest request;
     try {
@@ -344,7 +357,7 @@ class PluginBridgeHandler {
         }
       }
 
-      checkSemanticAccess?.call();
+      checkScopedAccess?.call();
 
       // פעולות ארוכות מנהלות בעצמן חסם זמן; היתר נחתכות אחרי 30 שניות.
       final execution = adapter.execute(
@@ -356,7 +369,7 @@ class PluginBridgeHandler {
       final result = hasOwnTimeout(request.method)
           ? await execution
           : await execution.timeout(kPluginDefaultRpcTimeout);
-      checkSemanticAccess?.call();
+      checkScopedAccess?.call();
       return _successResp(result);
     } on PluginDatabaseException catch (e) {
       return _errorResp(e.code, e.message);

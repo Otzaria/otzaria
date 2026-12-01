@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,6 +20,8 @@ class _CannotDeleteFile implements File {
   String get path => file.path;
   @override
   File get absolute => _CannotDeleteFile(file.absolute);
+  @override
+  Directory get parent => file.parent;
   @override
   Future<String> resolveSymbolicLinks() => file.resolveSymbolicLinks();
   @override
@@ -368,6 +371,46 @@ void main() {
     await noStaging();
   });
 
+  test('גישה ליעד נבדקת גם בגבול ה-rename', () async {
+    var decoded = false;
+    var targetChecksAfterDecoding = 0;
+    final service = fakeService((
+      a,
+      b, {
+      required maxOutputBytes,
+      isCancelled,
+    }) async {
+      final result = await writeOutput(
+        a,
+        b,
+        maxOutputBytes: maxOutputBytes,
+        isCancelled: isCancelled,
+      );
+      decoded = true;
+      return result;
+    });
+    await destination.writeAsString('keep');
+    await expectLater(
+      service.extractZstd(
+        source.path,
+        destination.path,
+        overwrite: true,
+        deleteSource: true,
+        checkPath: (path) async {
+          if (decoded &&
+              path == destination.path &&
+              ++targetChecksAfterDecoding == 2) {
+            throw Exception('error.forbidden');
+          }
+        },
+      ),
+      code('error.forbidden'),
+    );
+    expect(await destination.readAsString(), 'keep');
+    expect(await source.exists(), isTrue);
+    await noStaging();
+  });
+
   test('פעולה שבוטלה בתור אינה מתחילה I/O או פענוח', () async {
     final entered = Completer<void>();
     final finish = Completer<void>();
@@ -416,6 +459,17 @@ void main() {
     expect(await source.readAsString(), 'fixture');
     await noStaging();
   });
+
+  test('ב-POSIX נקודתיים בשם קובץ מותרות', () async {
+    final input = await source.rename(
+      p.join(directory.path, 'source:copy.zst'),
+    );
+    final output = File(p.join(directory.path, 'database:copy.db'));
+    final result = await fakeService().extractZstd(input.path, output.path);
+    expect(result['path'], output.path);
+    expect(await output.readAsBytes(), bytes);
+    await noStaging();
+  }, skip: Platform.isWindows);
 
   test('נתיבי קובצי הרצה וחבילות יישום נדחים', () async {
     for (final name in [
@@ -466,6 +520,7 @@ void main() {
                 isCancelled: isCancelled,
                 onBytesWritten: onBytesWritten,
                 hashOutput: true,
+                maxWindowLog: PluginFsService.maxZstdWindowLog,
               ),
         );
 
@@ -498,6 +553,29 @@ void main() {
           deleteSource: true,
         ),
         code('error.too_large'),
+      );
+      expect(await destination.readAsString(), 'old');
+      expect(await source.exists(), isTrue);
+      await noStaging();
+    });
+
+    test('חלון פענוח גדול נדחה גם כשהפלט קטן מהתקציב', () async {
+      // מסגרת של שורת טקסט קצרה שנדחסה מ-stdin עם zstd --long=28.
+      await source.writeAsBytes(
+        base64Decode(
+          'KLUv/QSQ4QAAT3R6YXJpYSB6c3RkIHdpbmRvdyBmaXh0dXJlCiyLOwg=',
+        ),
+      );
+      await destination.writeAsString('old');
+      await expectLater(
+        nativeService().extractZstd(
+          source.path,
+          destination.path,
+          maxOutputBytes: 1024,
+          overwrite: true,
+          deleteSource: true,
+        ),
+        code('error.invalid_archive'),
       );
       expect(await destination.readAsString(), 'old');
       expect(await source.exists(), isTrue);

@@ -20,6 +20,7 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -44,11 +45,16 @@ class _Database extends Mock implements PluginSystemDatabase {}
 class _Registry extends PluginRegistryRepository {
   _Registry() : super(database: _Database());
   bool granted = true;
+  Completer<void>? checkingPermission;
+  Completer<void>? resumePermission;
   final values = <String, String>{};
 
   @override
-  Future<bool?> getPermission(String pluginId, String permission) async =>
-      granted;
+  Future<bool?> getPermission(String pluginId, String permission) async {
+    checkingPermission?.complete();
+    await resumePermission?.future;
+    return granted;
+  }
 
   @override
   Future<String?> getKV(String pluginId, String namespace, String key) async =>
@@ -81,6 +87,7 @@ class _RecordingFs extends PluginFsService {
     int? maxOutputBytes,
     void Function()? checkAccess,
     Future<void> Function(String path)? checkPath,
+    Future<bool> Function(String path)? canDeleteSourceFrom,
   }) async {
     calls++;
     received = {
@@ -147,6 +154,31 @@ void main() {
   late PluginBridgeAdapter adapter;
   late InstalledPlugin plugin;
 
+  PluginBridgeAdapter createAdapter(PluginFsService service) =>
+      PluginBridgeAdapter(
+        plugin,
+        dependencies: PluginBridgeDependencies(
+          historyBloc: _History(),
+          tabsBloc: _Tabs(),
+          navigationBloc: _Navigation(),
+          calendarCubit: _Calendar(),
+          workspaceBloc: _Workspace(),
+          searchRepository: _Search(),
+          personalNotesRepository: _Notes(),
+          bookOpenCoordinator: _BookOpen(),
+          themePayloadBuilder: () => <String, dynamic>{},
+          showConfirmDialog: ({required title, required content}) async => true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
+          pickFolder: ({title}) async => directory.path,
+        ),
+        pluginRepository: registry,
+        fsService: service,
+      );
+
   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('plugin-zstd-bridge-');
@@ -154,29 +186,7 @@ void main() {
     registry = _Registry();
     fs = _RecordingFs();
     plugin = _plugin();
-    adapter = PluginBridgeAdapter(
-      plugin,
-      dependencies: PluginBridgeDependencies(
-        historyBloc: _History(),
-        tabsBloc: _Tabs(),
-        navigationBloc: _Navigation(),
-        calendarCubit: _Calendar(),
-        workspaceBloc: _Workspace(),
-        searchRepository: _Search(),
-        personalNotesRepository: _Notes(),
-        bookOpenCoordinator: _BookOpen(),
-        themePayloadBuilder: () => <String, dynamic>{},
-        showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog: ({
-          required title,
-          required content,
-          required subtitle,
-        }) async => true,
-        pickFolder: ({title}) async => directory.path,
-      ),
-      pluginRepository: registry,
-      fsService: fs,
-    );
+    adapter = createAdapter(fs);
   });
   tearDown(() async {
     adapter.dispose();
@@ -267,11 +277,46 @@ void main() {
     });
   }
 
+  test('חילוץ שומר קישור שנמצא מחוץ לתיקייה המאושרת', () async {
+    final outside = await directory.parent.createTemp('plugin-zstd-outside-');
+    addTearDown(() => outside.delete(recursive: true));
+    final args = arguments();
+    final source = await File(args['srcPath'] as String)
+        .writeAsString('archive');
+    final alias = await Link(p.join(outside.path, 'source.zst'))
+        .create(source.path);
+    adapter.dispose();
+    adapter = createAdapter(
+      PluginFsService(
+        zstdExtractor:
+            (source, output, {required maxOutputBytes, isCancelled}) async {
+              await File(output).writeAsString('output');
+              return FileExtractionResult(bytesWritten: 6, sha256: 'a' * 64);
+            },
+      ),
+    );
+    await adapter.execute('ui', 'pickFolder', {});
+    final result = await adapter.execute('fs', 'extractZstd', {
+      ...args,
+      'srcPath': alias.path,
+      'deleteSource': true,
+    }) as Map;
+    expect(result['sourceDeleted'], isFalse);
+    expect(await alias.exists(), isTrue);
+    expect(await source.readAsString(), 'archive');
+    expect(await File(args['destPath'] as String).readAsString(), 'output');
+  }, skip: Platform.isWindows);
+
   test('פרמטרים לא תקינים נדחים לפני קריאת השירות', () async {
     await adapter.execute('ui', 'pickFolder', {});
     final invalid = <Map<String, dynamic>>[
       {'srcPath': 1},
       {'destPath': ''},
+      {'srcPath': 'bad\x00path'},
+      if (Platform.isWindows) ...[
+        {'srcPath': 'C:drive-relative.zst'},
+        {'destPath': p.join(directory.path, 'database.db:stream')},
+      ],
       {'expectedSha256': 42},
       {'expectedSha256': 'bad'},
       {'overwrite': 'true'},
@@ -307,6 +352,27 @@ void main() {
       expect(fs.calls, 0);
     });
   }
+
+  test('בקשת חילוץ ממתינה להרשאה רק בדור שממנו הגיעה', () async {
+    await adapter.execute('ui', 'pickFolder', {});
+    registry.checkingPermission = Completer<void>();
+    registry.resumePermission = Completer<void>();
+    final handler = PluginBridgeHandler(
+      plugin,
+      adapter: adapter,
+      registry: registry,
+    );
+    final pending = handler.handleRpcForTesting([
+      {'method': 'fs.extractZstd', 'payload': arguments()},
+    ]);
+    await registry.checkingPermission!.future;
+    adapter.releaseRuntime();
+    registry.resumePermission!.complete();
+    final response = await pending as Map;
+    expect(response['success'], isFalse);
+    expect(response['error']['code'], 'error.unavailable');
+    expect(fs.calls, 0);
+  });
 
   for (final action in ['reload', 'dispose', 'revoke']) {
     test('$action מבטל בקשת חילוץ פעילה בדור הישן', () async {

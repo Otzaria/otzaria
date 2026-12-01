@@ -65,8 +65,15 @@ class PluginFsService {
   static Future<void> _extractionQueue = Future.value();
 
   static const maxZstdOutputBytes = 2 * 1024 * 1024 * 1024;
+  static const maxZstdWindowLog = 27;
   static bool get supportsZstdExtraction =>
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+  static bool isZstdPathValid(String path) =>
+      path.trim().isNotEmpty &&
+      !path.contains('\x00') &&
+      (!Platform.isWindows ||
+          !path.substring(p.rootPrefix(path).length).contains(':'));
   final PluginZstdExtractor _zstdExtractor;
 
   /// תקרת הגודל הכולל (לא דחוס) שמותר לחלץ. חילוץ שחורג ממנה נקטע
@@ -99,8 +106,20 @@ class PluginFsService {
     this.maxWorkspaceEntries = 10000,
     this.maxWorkspaceDepth = 32,
     PluginZstdExtractor? zstdExtractor,
-  }) : _zstdExtractor =
-           zstdExtractor ?? ZstdStreamExtractor.extractVerifiedToFile;
+  }) : _zstdExtractor = zstdExtractor ?? _extractPluginZstd;
+
+  static Future<FileExtractionResult> _extractPluginZstd(
+    String source,
+    String output, {
+    required int maxOutputBytes,
+    bool Function()? isCancelled,
+  }) => ZstdStreamExtractor.extractVerifiedToFile(
+    source,
+    output,
+    maxOutputBytes: maxOutputBytes,
+    maxWindowLog: maxZstdWindowLog,
+    isCancelled: isCancelled,
+  );
 
   /// מחלץ מסגרת zstd רגילה לקובץ זמני ומפרסם רק אחרי אימות הגודל וה-hash.
   /// אין תמיכה במילון מותאם. הפרסום האטומי הקיים נתמך בדסקטופ בלבד.
@@ -119,6 +138,7 @@ class PluginFsService {
     int? maxOutputBytes,
     void Function()? checkAccess,
     Future<void> Function(String path)? checkPath,
+    Future<bool> Function(String path)? canDeleteSourceFrom,
   }) async {
     if (!supportsZstdExtraction) {
       throw Exception(
@@ -126,8 +146,8 @@ class PluginFsService {
       );
     }
     final limit = maxOutputBytes ?? maxZstdOutputBytes;
-    if (srcPath.trim().isEmpty ||
-        destPath.trim().isEmpty ||
+    if (!isZstdPathValid(srcPath) ||
+        !isZstdPathValid(destPath) ||
         limit <= 0 ||
         limit > maxZstdOutputBytes ||
         (expectedSha256 != null &&
@@ -145,7 +165,11 @@ class PluginFsService {
       await checkPath?.call(srcPath);
       await checkPath?.call(destPath);
       checkAccess?.call();
-      final source = File(await File(srcPath).resolveSymbolicLinks());
+      final requestedSource = File(srcPath).absolute;
+      final source = File(await requestedSource.resolveSymbolicLinks());
+      final sourceParent = deleteSource
+          ? await requestedSource.parent.resolveSymbolicLinks()
+          : null;
       final requested = File(destPath).absolute;
       final parent = await requested.parent.resolveSymbolicLinks();
       final destination = File(p.join(parent, p.basename(requested.path)));
@@ -198,6 +222,7 @@ class PluginFsService {
           overwriteApproved: overwrite,
         ),
         isCancelled: cancelled,
+        checkTarget: checkPath,
         producer: (stagingPath) async {
           await verifyPaths();
           try {
@@ -221,27 +246,32 @@ class PluginFsService {
       );
 
       var sourceDeleted = false;
-      if (deleteSource) {
-        await verifyPaths();
-        // קוראים מהנתיב הקנוני, אבל מנקים רק את הרשומה שהמשתמש בחר.
-        // File.delete מסיר קישור סמלי עצמו, בלי למחוק את הארכיון המקושר.
-        final selectedSource = File(srcPath).absolute;
-        await checkPath?.call(selectedSource.path);
-        checkAccess?.call();
+      if (sourceParent != null) {
         try {
-          final resolved = await selectedSource.resolveSymbolicLinks();
-          final current = await selectedSource.stat();
-          checkAccess?.call();
-          if (p.equals(resolved, source.path) &&
-              current.type == FileSystemEntityType.file &&
-              current.size == sourceStat.size &&
-              current.modified == sourceStat.modified &&
-              current.changed == sourceStat.changed) {
-            await selectedSource.delete();
-            sourceDeleted = true;
+          final allowed = await canDeleteSourceFrom?.call(sourceParent) ?? true;
+          if (allowed &&
+              p.equals(
+                await requestedSource.parent.resolveSymbolicLinks(),
+                sourceParent,
+              )) {
+            // מאשרים את רשומת המקור בנפרד מיעד הקישור שממנו קראנו.
+            final selectedSource = File(
+              p.join(sourceParent, p.basename(requestedSource.path)),
+            );
+            final resolved = await selectedSource.resolveSymbolicLinks();
+            final current = await selectedSource.stat();
+            checkAccess?.call();
+            if (p.equals(resolved, source.path) &&
+                current.type == FileSystemEntityType.file &&
+                current.size == sourceStat.size &&
+                current.modified == sourceStat.modified &&
+                current.changed == sourceStat.changed) {
+              await selectedSource.delete();
+              sourceDeleted = true;
+            }
           }
         } on FileSystemException {
-          // הפרסום כבר הצליח; כשל ניקוי אינו הופך קובץ שלם לפלט חלקי.
+          // כשל בניקוי אינו מבטל פרסום שהושלם.
         }
       }
       checkAccess?.call();

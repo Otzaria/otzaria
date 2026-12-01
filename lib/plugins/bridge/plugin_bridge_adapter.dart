@@ -6051,9 +6051,9 @@ class PluginBridgeAdapter {
         final digest = args['expectedSha256'];
         final limit = args['maxOutputBytes'];
         if (source is! String ||
-            source.trim().isEmpty ||
+            !PluginFsService.isZstdPathValid(source) ||
             destination is! String ||
-            destination.trim().isEmpty ||
+            !PluginFsService.isZstdPathValid(destination) ||
             (digest != null &&
                 (digest is! String ||
                     !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(digest))) ||
@@ -6083,6 +6083,7 @@ class PluginBridgeAdapter {
           overwrite: args['overwrite'] == true,
           checkAccess: _checkFileAccess,
           checkPath: (path) => _requireInGrantedFolder(path, allowRoot: false),
+          canDeleteSourceFrom: _isPathInGrantedFolder,
         );
       case 'extractZip':
         final zipPath = args['zipPath'] as String?;
