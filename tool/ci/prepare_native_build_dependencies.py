@@ -195,8 +195,19 @@ def write_cmake_cache(build_directory, values):
         value = directory.as_posix()
         if any(character in value for character in ("\r", "\n", ";")):
             raise ValueError("Dependency path cannot contain a CMake list or line separator")
-        lines = [line for line in lines if not re.match(rf"^{key}:[^=]*=", line)]
-        lines.append(f"{key}:PATH={value}")
+        positions = [index for index, line in enumerate(lines)
+                     if re.match(rf"^{re.escape(key)}:[^=]*=", line)]
+        entry = f"{key}:PATH={value}"
+        if positions:
+            lines[positions[0]] = entry
+            for index in reversed(positions[1:]):
+                start = index
+                # CMake requires each help block to be followed by an entry.
+                while start > 0 and lines[start - 1].startswith("//"):
+                    start -= 1
+                del lines[start:index + 1]
+        else:
+            lines.append(entry)
     descriptor, temporary_name = tempfile.mkstemp(prefix="cache-", dir=build_directory)
     os.close(descriptor)
     temporary = Path(temporary_name)

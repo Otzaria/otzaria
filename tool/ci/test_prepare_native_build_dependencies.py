@@ -251,6 +251,33 @@ class NativeDependencyCacheTest(unittest.TestCase):
                 native.write_cmake_cache(build, {"PRINTING_PDFIUM_DIR": self.root / suffix})
             self.assertEqual(cache.read_text(), "KEEP:BOOL=ON\n")
 
+    def test_cache_replacement_preserves_help_and_entry_position(self):
+        build = self.root / "build"
+        build.mkdir()
+        cache = build / "CMakeCache.txt"
+        original = ("// Existing dependency path\n// and its second help line\n"
+                    "PRINTING_PDFIUM_DIR:PATH=old\n\n"
+                    "// Unrelated setting\nKEEP:STRING=hello\n")
+        cache.write_text(original)
+        native.write_cmake_cache(build, {"PRINTING_PDFIUM_DIR": self.printing})
+        self.assertEqual(cache.read_text(), original.replace(
+            "PRINTING_PDFIUM_DIR:PATH=old", f"PRINTING_PDFIUM_DIR:PATH={self.printing.as_posix()}"))
+
+    def test_cache_duplicate_entries_remove_their_help_without_orphaning_it(self):
+        build = self.root / "build"
+        build.mkdir()
+        cache = build / "CMakeCache.txt"
+        cache.write_text("// First help\nPRINTING_PDFIUM_DIR:PATH=first\n\n"
+                         "// Duplicate help\n// second line\nPRINTING_PDFIUM_DIR:PATH=second\n\n"
+                         "// Unrelated help\nKEEP:BOOL=ON\n")
+        native.write_cmake_cache(build, {"PRINTING_PDFIUM_DIR": self.printing})
+        result = cache.read_text()
+        self.assertTrue(result.startswith(f"// First help\nPRINTING_PDFIUM_DIR:PATH={self.printing.as_posix()}\n"))
+        self.assertEqual(result.count("PRINTING_PDFIUM_DIR:"), 1)
+        self.assertNotIn("// Duplicate help", result)
+        self.assertNotIn("// second line", result)
+        self.assertIn("// Unrelated help\nKEEP:BOOL=ON\n", result)
+
     @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the real configuration control")
     def test_real_cmake_consumes_prepared_sources_twice_without_network(self):
         source = self.root / "cmake project"
@@ -279,12 +306,12 @@ endif()
         sentry_source = self.root / "sentry source"
         sentry_source.mkdir()
         (sentry_source / "CMakeLists.txt").write_text("add_library(sentry INTERFACE)\n")
-        native.write_cmake_cache(build, {
-            "PRINTING_PDFIUM_DIR": self.printing,
-            "FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON": json_source,
-            "FETCHCONTENT_SOURCE_DIR_SN": sentry_source,
-        })
         for _ in range(2):
+            native.write_cmake_cache(build, {
+                "PRINTING_PDFIUM_DIR": self.printing,
+                "FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON": json_source,
+                "FETCHCONTENT_SOURCE_DIR_SN": sentry_source,
+            })
             result = subprocess.run(["cmake", "-S", str(source), "-B", str(build)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
