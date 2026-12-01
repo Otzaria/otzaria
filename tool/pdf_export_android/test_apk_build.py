@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,7 @@ class ApkBuildContracts(unittest.TestCase):
                 import json
                 import os
                 from pathlib import Path
+                import signal
                 import sys
 
                 calls = Path(os.environ["APK_TEST_CALLS"])
@@ -93,6 +95,8 @@ class ApkBuildContracts(unittest.TestCase):
                 sys.stdout.buffer.flush()
                 sys.stderr.buffer.write(base64.b64decode(result["stderr"]))
                 sys.stderr.buffer.flush()
+                if result["exit"] < 0:
+                    os.kill(os.getpid(), -result["exit"])
                 sys.exit(result["exit"])
             """))
             flutter.chmod(0o755)
@@ -158,6 +162,22 @@ class ApkBuildContracts(unittest.TestCase):
             (1, b"", RATE_LIMIT + last_failure),
         ])
         self.assertEqual((result.returncode, count, delays), (1, 1, []))
+
+    def test_internal_retry_that_fails_before_gradle_reports_a_failure(self):
+        failure, _, _ = RATE_LIMIT.rpartition(b"Gradle task assembleDirectDebug failed")
+        result, count, delays, _ = self.run_build([
+            (7, b"", failure + b"Retrying Gradle Build: #1, wait time: 100ms\n"
+             b"Exception in thread \"main\" java.lang.RuntimeException: Could not load wrapper properties\n"),
+        ])
+        self.assertEqual((result.returncode, count, delays), (7, 1, []))
+
+    def test_quoted_failure_is_not_a_gradle_header(self):
+        result, count, delays, _ = self.run_build([(7, b"Quoted example: " + RATE_LIMIT, b"")])
+        self.assertEqual((result.returncode, count, delays), (7, 1, []))
+
+    def test_signal_exit_preserves_shell_status_without_retrying(self):
+        result, count, delays, _ = self.run_build([(-signal.SIGTERM, b"", RATE_LIMIT)])
+        self.assertEqual((result.returncode, count, delays), (143, 1, []))
 
     def test_unclassified_429_is_not_retried(self):
         result, count, delays, _ = self.run_build([

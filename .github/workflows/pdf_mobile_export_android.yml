@@ -77,7 +77,7 @@ jobs:
             --flutter-json build/pdf-mobile-export-android/flutter.json --output build/pdf-mobile-export-android
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub integration_test/pdf_android_file_export_probe.dart
-          python3 tool/pdf_export_android/run_apk_build.py \
+          exec python3 tool/pdf_export_android/run_apk_build.py \
             --log build/pdf-mobile-export-android/build.log -- \
             flutter build apk --debug --no-pub --flavor direct \
               --target integration_test/pdf_android_file_export_probe.dart --target-platform android-x64
