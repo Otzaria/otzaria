@@ -149,7 +149,8 @@ class LibraryProviderManager {
 
   void _mapLegacyOfficialKey(BookCompositeKey key, int bookId) {
     if (!key.source.isOfficial || key.fileType != 'txt') return;
-    for (final oldTitle in officialBookOldTitlesById[bookId] ?? const <String>[]) {
+    for (final oldTitle
+        in officialBookOldTitlesById[bookId] ?? const <String>[]) {
       if (isOfficialBookTitleRename(
         oldTitle: oldTitle,
         bookId: bookId,
