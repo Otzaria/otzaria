@@ -437,6 +437,10 @@ Future<void> main() async {
     }, skip: !engineReady);
 
     testWidgets('Enter בשדה החיפוש עובר לתוצאה הבאה', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final tab = _tab(index2: 2);
       addTearDown(tab.dispose);
 
@@ -481,6 +485,23 @@ Future<void> main() async {
       );
 
       await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      tester
+          .state<PdfCommentaryPanelState>(find.byType(PdfCommentaryPanel))
+          .navigateSearchNext();
+      await tester.pump();
+      expect(find.textContaining('2/$_groupCount'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(FluentIcons.chevron_down_24_regular),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
       expect(find.text('אין תוצאות'), findsOneWidget);

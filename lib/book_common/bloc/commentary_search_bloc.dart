@@ -39,6 +39,7 @@ class CommentarySearchBloc
     on<CommentarySearchRequested>(_onRequested);
     on<CommentarySearchReported>(_onReported);
     on<_SearchFlush>(_onFlush);
+    on<_SearchCompleted>(_onCompleted);
   }
 
   /// מזהה הבקשה שאליה שייך דיווח מפריט מרונדר.
@@ -92,10 +93,19 @@ class CommentarySearchBloc
     _pendingCounts.clear();
     _pendingSnippets.clear();
     _snippets.clear();
-    emit(CommentarySearchState.empty());
+    final isSearching = event.query.isNotEmpty && entries.isNotEmpty;
+    emit(
+      CommentarySearchState.empty(isSearching: isSearching, query: event.query),
+    );
     if (event.query.isEmpty || entries.isEmpty) return;
     _computeTimer = Timer(const Duration(milliseconds: 250), () {
-      unawaited(_compute(event, entries, generation));
+      unawaited(
+        _compute(event, entries, generation).whenComplete(() {
+          if (!isClosed && generation == _generation) {
+            add(_SearchCompleted(generation));
+          }
+        }),
+      );
     });
   }
 
@@ -197,6 +207,31 @@ class CommentarySearchBloc
         counts: counts,
         snippetsByKey: _snippets,
         notesPartialWordMatch: _request!.notesPartialWordMatch,
+        isSearching: state.isSearching,
+        query: _request!.query,
+      ),
+    );
+  }
+
+  void _onCompleted(
+    _SearchCompleted event,
+    Emitter<CommentarySearchState> emit,
+  ) {
+    if (event.generation != _generation) return;
+    _flushTimer?.cancel();
+    final counts = {...state.counts, ..._pendingCounts};
+    _snippets.addAll(_pendingSnippets);
+    _pendingCounts.clear();
+    _pendingSnippets.clear();
+    emit(
+      CommentarySearchState._(
+        entries: _entries,
+        pathsByKey: _pathsByKey,
+        counts: counts,
+        snippetsByKey: _snippets,
+        notesPartialWordMatch: _request!.notesPartialWordMatch,
+        isSearching: false,
+        query: _request!.query,
       ),
     );
   }

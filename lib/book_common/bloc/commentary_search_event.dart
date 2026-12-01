@@ -43,3 +43,8 @@ class _SearchFlush extends CommentarySearchEvent {
   final int generation;
   _SearchFlush(this.generation);
 }
+
+class _SearchCompleted extends CommentarySearchEvent {
+  final int generation;
+  _SearchCompleted(this.generation);
+}
