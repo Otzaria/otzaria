@@ -4448,15 +4448,11 @@ class _PersonalRanking {
   ) {
     final proximity = FindRefTitleProximity.of(preferences);
     if (proximity.isEmpty) return;
-    final byTitle = <String, double>{};
     double fill(int i) {
       if (affinities[i] > 0) return 0;
       final key = decorated[i];
       if (keyOf(key.item) == null) return 0;
-      return affinities[i] = byTitle.putIfAbsent(
-        key.normTitle,
-        () => proximity.affinity(key.normTitle),
-      );
+      return affinities[i] = proximity.affinity(key.normTitle);
     }
 
     kept.forEach(fill);
