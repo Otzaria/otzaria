@@ -328,7 +328,7 @@ void main() {
   }
 
   test(
-    'catalogue migration runs once and a later explicit choice is respected',
+    'catalogue policy overrides saved and later local choices',
     () async {
       final settings = FakeSettingsStore()
         ..modelChoice = SemanticModelChoice.pardesQa491;
@@ -343,7 +343,10 @@ void main() {
       expect(settings.modelChoice, SemanticModelChoice.meivin);
       settings.modelChoice = SemanticModelChoice.pardesQa491;
       await repo.enableAndDownload();
-      expect(settings.modelChoice, SemanticModelChoice.pardesQa491);
+      expect(repo.modelChoice, SemanticModelChoice.meivin);
+      await repo.setModelChoice(SemanticModelChoice.pardesQa491);
+      expect(repo.modelChoice, SemanticModelChoice.meivin);
+      expect(repo.preferredCatalogLabel, 'דעת');
     },
   );
   test('offline and disabled refresh never fetch a catalogue', () async {

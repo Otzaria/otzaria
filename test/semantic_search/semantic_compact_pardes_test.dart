@@ -190,7 +190,7 @@ void main() {
     );
 
     testWidgets(
-      'ההגדרות מציעות פרדס ומציגות שמייבין נשאר בשימוש עד לפרסום תואם',
+      'ההגדרות מציגות מודל ללא בורר משפחות',
       (tester) async {
         final backend = FakeBackend()
           ..supportsLongLineWindows = true
@@ -219,22 +219,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('semantic-data-model-choice')),
-          findsOneWidget,
+          findsNothing,
         );
-        await tester.ensureVisible(find.text('פרדס (ניסיוני)'));
-        await tester.tap(find.text('פרדס (ניסיוני)'));
-        await tester.runAsync(() async {
-          await waitFor(
-            () => settings.modelChoice == SemanticModelChoice.pardesQa491,
-          );
-          await repo.pendingJob;
-        });
-        await tester.pumpAndSettle();
-        expect(settings.modelChoice, SemanticModelChoice.pardesQa491);
         expect(
-          find.text('ממתין לנתוני המודל שנבחר; החיפוש ממשיך במודל הקודם.'),
+          find.byKey(const ValueKey('semantic-data-model')),
           findsOneWidget,
         );
+        expect(find.text('פרדס (ניסיוני)'), findsNothing);
         expect(backend.installRequests, isEmpty);
         await tester.runAsync(repo.releaseForLibraryMove);
       },

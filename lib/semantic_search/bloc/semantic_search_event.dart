@@ -60,15 +60,6 @@ class SemanticAvailabilityUpdated extends SemanticSearchEvent {
   List<Object?> get props => [availability];
 }
 
-/// המשתמש בחר משפחת מודל אחרת; ההחלפה בפועל ממתינה לוקטורים תואמים.
-class SemanticModelChoiceChanged extends SemanticSearchEvent {
-  final SemanticModelChoice modelChoice;
-  const SemanticModelChoiceChanged(this.modelChoice);
-
-  @override
-  List<Object?> get props => [modelChoice];
-}
-
 /// הממשק צריך את הספרים שיש להם וקטורים; נטענים כשהחיפוש החכם שמיש.
 class SemanticCoveredBooksRequested extends SemanticSearchEvent {
   const SemanticCoveredBooksRequested();

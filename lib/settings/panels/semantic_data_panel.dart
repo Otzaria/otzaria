@@ -80,35 +80,14 @@ class _SemanticDataCard extends StatelessWidget {
                 isRequesting: state.isRequestingDownload,
               ),
             ),
-            if (bloc.repository.availableModels.length > 1)
-              SettingsSegmentedTile<SemanticModelChoice>(
-                key: const ValueKey('semantic-data-model-choice'),
-                icon: FluentIcons.brain_circuit_24_regular,
-                title: context.settingsText('מודל החיפוש'),
-                options: [
-                  SegmentOption(
-                    value: SemanticModelChoice.meivin,
-                    label:
-                        bloc.repository.preferredCatalogLabel ??
-                        context.settingsText('מייבין'),
-                    subtitle: context.settingsText(
-                      bloc.repository.preferredCatalogLabel == null
-                          ? 'קל יותר, ברירת המחדל'
-                          : 'המודל המומלץ; דורש נתוני חיפוש תואמים',
-                    ),
-                  ),
-                  SegmentOption(
-                    value: SemanticModelChoice.pardesQa491,
-                    label: context.settingsText('פרדס (ניסיוני)'),
-                    subtitle: context.settingsText(
-                      'כ-167MB; דורש נתוני חיפוש תואמים',
-                    ),
-                  ),
-                ],
-                currentValue: state.modelChoice,
-                onChanged: (value) =>
-                    bloc.add(SemanticModelChoiceChanged(value)),
-              ),
+            SettingsActionTile.text(
+              key: const ValueKey('semantic-data-model'),
+              icon: FluentIcons.brain_circuit_24_regular,
+              title: context.settingsText('מודל החיפוש'),
+              subtitle:
+                  bloc.repository.preferredCatalogLabel ??
+                  context.settingsText('מייבין'),
+            ),
             if (bloc.repository.availableQuantizations.length > 1)
               SettingsSegmentedTile<SemanticQuantization>(
                 key: const ValueKey('semantic-data-quantization'),
