@@ -1536,9 +1536,11 @@ class FindRefRepository {
       ];
     }
     var detection = _detectBooks(books, queryTokens);
-    // רוב ספרי השו"ת אינם נושאים "שו"ת" בשמם ("שות בית" תפס את "שות בית דוד"):
-    // הזיהוי בלי הקידומת גובר כשהוא מכסה יותר טוקנים.
-    if (queryTokens.length > 1 && _genrePrefixes.contains(queryTokens.first)) {
+    // קידומת סוגה אינה נגרעת משם מדויק ("שו"ת חתם סופר").
+    // בשאר המקרים הזיהוי בלעדיה גובר רק כשהוא מכסה יותר טוקנים.
+    if (queryTokens.length > 1 &&
+        _genrePrefixes.contains(queryTokens.first) &&
+        !_namesBookExactly(detection)) {
       final stripped = queryTokens.sublist(1);
       final retryBooks = _BookSearch(
         injected: searchReferenceBooks,
@@ -1830,7 +1832,8 @@ class FindRefRepository {
         joinablePrefixHits.removeWhere((h) => h.acronymLastWordTruncated);
       }
 
-      if (primaryHits.isNotEmpty) {
+      if (primaryHits.isNotEmpty &&
+          !_shorterPhraseNamesSameBooks(books, phraseTokens, primaryHits)) {
         bookHits = [...primaryHits, ...joinablePrefixHits];
         bookQueryTokenCount = n;
         break;
@@ -1879,6 +1882,36 @@ class FindRefRepository {
       phraseTokenCount: bookQueryTokenCount,
       secondaryPhraseTokenCount: secondaryPhraseTokenCount,
     );
+  }
+
+  static bool _namesBookExactly(_BookDetection detection) =>
+      detection.phraseTokenCount > 1 &&
+      detection.hits.any(
+        (hit) =>
+            hit.namesBookExactly &&
+            !detection.secondaryPhraseTokenCount.containsKey(hit),
+      );
+
+  /// האם הצירוף בלי המספר שבסופו נוקב בשמם של [primaryHits] בדיוק. אז המספר
+  /// אינו מזהה דבר ונשאר מיקום ("כסף משנה שבת א" — כינוי "שבת." הוא "שבת א").
+  static bool _shorterPhraseNamesSameBooks(
+    _BookSearch books,
+    List<String> phraseTokens,
+    List<ReferenceBookHit> primaryHits,
+  ) {
+    if (phraseTokens.length < 2 || !isHebrewNumeral(phraseTokens.last)) {
+      return false;
+    }
+    final named = {
+      for (final hit in books.search(
+        phraseTokens.take(phraseTokens.length - 1).join(' '),
+        limit: books.bookSearchLimit,
+      ))
+        if (hit.namesBookExactly && (hit.matchRank <= 1 || hit.matchRank == 3))
+          (hit.bookId, hit.filePath),
+    };
+    final primary = {for (final hit in primaryHits) (hit.bookId, hit.filePath)};
+    return named.length == primary.length && named.containsAll(primary);
   }
 
   /// דרגת ההתאמה של שם הספר חייבת לשרוד עד למיון הסופי: תוצאה מקורבת
