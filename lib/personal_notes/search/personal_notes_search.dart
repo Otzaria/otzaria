@@ -63,6 +63,8 @@ class PersonalNotesSearch {
           text: text,
           normalizedText: normalized,
           snippetPattern: snippetPattern,
+          normalizerLibraryPath:
+              PersonalNotesSearchNormalizer.workerLibraryPath,
           options: options,
           bookFilter: bookFilter?.toList(),
           offset: offset,

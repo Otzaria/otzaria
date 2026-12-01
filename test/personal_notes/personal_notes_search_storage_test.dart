@@ -79,6 +79,7 @@ void main() {
       if (db
           .select('PRAGMA table_info(personal_notes)')
           .any((row) => row['name'] == 'content_search')) {
+        db.execute('DROP TRIGGER IF EXISTS notes_invalidate_cached_search');
         db.execute('ALTER TABLE personal_notes DROP COLUMN content_search');
       }
       db.execute(
@@ -117,6 +118,28 @@ void main() {
       expect((await database.getNote(second.id))!.content, second.content);
     },
   );
+
+  test('opening a version-one database rebuilds stale search text', () async {
+    final old = _note('stale', text: 'תורה ישנה');
+    await database.insertNote(old);
+    final db = await database.database;
+    db.execute('DROP TRIGGER IF EXISTS notes_invalidate_cached_search');
+    db.execute(
+      "UPDATE personal_notes_meta SET value = '1' WHERE key = 'content_search_version'",
+    );
+    const pointed = 'הֲלָכָה חֲדָשָׁה';
+    db.execute(
+      'UPDATE personal_notes SET content = ?, content_plain = ? WHERE id = ?',
+      [pointed, pointed, old.id],
+    );
+    await database.close();
+
+    expect(await derived(old.id), 'הלכה חדשה');
+    expect(
+      await database.getNote(old.id),
+      old.copyWith(content: pointed, contentPlain: pointed),
+    );
+  });
 
   test(
     'a tags-only save preserves rich content and its derived search field',
@@ -187,6 +210,7 @@ void main() {
             .map((row) => row['name']),
         contains('content_search'),
       );
+      db.execute('DROP TRIGGER IF EXISTS notes_invalidate_cached_search');
       db.execute('ALTER TABLE personal_notes DROP COLUMN content_search');
       db.execute(
         "DELETE FROM personal_notes_meta WHERE key = 'content_search_version'",

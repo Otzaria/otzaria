@@ -94,6 +94,7 @@ void main() {
     await database.insertNote(legacy);
     final db = await database.database;
     db.execute('ALTER TABLE personal_notes DROP COLUMN tags');
+    db.execute('DROP TRIGGER IF EXISTS notes_invalidate_cached_search');
     db.execute('ALTER TABLE personal_notes DROP COLUMN content_search');
     await database.close();
 
