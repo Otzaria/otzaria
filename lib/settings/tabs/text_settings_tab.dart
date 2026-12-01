@@ -441,6 +441,25 @@ class TextSettingsTab extends StatelessWidget {
             );
           },
         ),
+        SettingsSegmentedTile<bool>(
+          icon: FluentIcons.book_open_24_regular,
+          title: context.settingsText('תצוגת המקרא ברצף'),
+          subtitle: context.settingsText(
+            state.mikraTraditionalLayout
+                ? 'בלי חלוקת פרקים בגוף הטקסט; פרקים ופסוקים בגליון'
+                : 'כותרות פרקים ומספרי פסוקים בגוף הטקסט',
+          ),
+          options: [
+            SegmentOption(value: true, label: context.settingsText('כמסורה')),
+            SegmentOption(value: false, label: context.settingsText('כנדפס')),
+          ],
+          currentValue: state.mikraTraditionalLayout,
+          onChanged: (value) {
+            context.read<SettingsBloc>().add(
+              UpdateMikraTraditionalLayout(value),
+            );
+          },
+        ),
       ],
     );
   }

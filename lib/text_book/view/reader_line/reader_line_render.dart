@@ -2,12 +2,14 @@
 /// שמוצגת כבלוק בתוך פריט, וסמן הבחירה שבשוליים.
 library;
 
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 
@@ -41,6 +43,9 @@ class ReaderParagraphLineData {
     required this.range,
     this.background,
     this.selected = false,
+    this.gutter,
+    this.qere,
+    this.nekudot,
   });
 
   final int lineIndex;
@@ -50,16 +55,37 @@ class ReaderParagraphLineData {
   final Color? background;
   final bool selected;
 
+  /// ציון פרק/פסוק שמצויר בגליון הצדדי של הפסקה (ספרי מקרא); null — אין.
+  final MikraGutterLabel? gutter;
+
+  /// הקרי של הכתיבים שבשורה, לגליון שמנגד (ספרי מקרא); null — אין.
+  final List<MikraQere>? qere;
+
+  /// נקוד על שבשורה (ספרי מקרא); null — אין.
+  final List<MikraNekuda>? nekudot;
+
   @override
   bool operator ==(Object other) =>
       other is ReaderParagraphLineData &&
       other.lineIndex == lineIndex &&
       other.range == range &&
       other.background == background &&
-      other.selected == selected;
+      other.selected == selected &&
+      other.gutter == gutter &&
+      listEquals(other.qere, qere) &&
+      listEquals(other.nekudot, nekudot);
 
   @override
-  int get hashCode => Object.hash(lineIndex, range, background, selected);
+  int get hashCode =>
+      Object.hash(
+        lineIndex,
+        range,
+        background,
+        selected,
+        gutter,
+        qere == null ? null : Object.hashAll(qere!),
+        nekudot == null ? null : Object.hashAll(nekudot!),
+      );
 }
 
 /// נושא את מפת השורות של פסקה ממוזגת ומצייר את רקע השורות המודגשות.
@@ -67,26 +93,61 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
   const ReaderParagraphLines({
     super.key,
     required this.lines,
+    this.gutterStyle,
+    this.qereStyle,
     required super.child,
   });
 
   final List<ReaderParagraphLineData> lines;
 
+  /// סגנון ציוני הגליון; הציור רק כשיש לשורה [ReaderParagraphLineData.gutter].
+  final TextStyle? gutterStyle;
+
+  /// סגנון הקרי בגליון שמנגד; הציור רק כשיש לשורה [ReaderParagraphLineData.qere].
+  final TextStyle? qereStyle;
+
   @override
   RenderReaderParagraphLines createRenderObject(BuildContext context) =>
-      RenderReaderParagraphLines(lines);
+      RenderReaderParagraphLines(lines, gutterStyle, qereStyle);
 
   @override
   void updateRenderObject(
     BuildContext context,
     RenderReaderParagraphLines renderObject,
   ) {
-    renderObject.lines = lines;
+    renderObject
+      ..lines = lines
+      ..gutterStyle = gutterStyle
+      ..qereStyle = qereStyle;
   }
 }
 
+/// מרחק ציוני הגליון מקצה הפסקה (בצד ההתחלה, ימין בעברית).
+const double kMikraGutterGap = 10;
+
+/// רוחב הגליון שמנגד לפרק ולפסוק (ימין): הקרי של הכתיבים.
+const double kMikraQereWidth = 72;
+
 class RenderReaderParagraphLines extends RenderProxyBox {
-  RenderReaderParagraphLines(this._lines);
+  RenderReaderParagraphLines(
+    this._lines, [
+    this._gutterStyle,
+    this._qereStyle,
+  ]);
+
+  TextStyle? _qereStyle;
+  set qereStyle(TextStyle? value) {
+    if (value == _qereStyle) return;
+    _qereStyle = value;
+    markNeedsPaint();
+  }
+
+  TextStyle? _gutterStyle;
+  set gutterStyle(TextStyle? value) {
+    if (value == _gutterStyle) return;
+    _gutterStyle = value;
+    markNeedsPaint();
+  }
 
   List<ReaderParagraphLineData> _lines;
   List<ReaderParagraphLineData> get lines => _lines;
@@ -278,6 +339,232 @@ class RenderReaderParagraphLines extends RenderProxyBox {
       }
     }
     super.paint(context, offset);
+    _paintGutterLabels(canvas, offset);
+    _paintQere(canvas, offset);
+    _paintNekudot(canvas, offset);
+  }
+
+  /// מקום האות ה-[letterOffset] (א–ת) בטווח [range] של [text]; סוף הטווח אם
+  /// אין בו כל כך הרבה אותיות.
+  static int _offsetOfLetter(String text, TextRange range, int letterOffset) {
+    final end = math.min(range.end, text.length);
+    var letters = 0;
+    for (var pos = range.start; pos < end; pos++) {
+      final c = text.codeUnitAt(pos);
+      if (c >= 0x05D0 && c <= 0x05EA) {
+        if (letters == letterOffset) return pos;
+        letters++;
+      }
+    }
+    return end;
+  }
+
+  /// נקוד על: מרכז כל נקודה במרחב הפסקה, ורדיוסה.
+  @visibleForTesting
+  List<({Offset center, double radius})> nekudotEntries() {
+    final entries = <({Offset center, double radius})>[];
+    final paragraph = this.paragraph;
+    if (paragraph == null || !paragraph.hasSize) return entries;
+    String? text;
+    Matrix4? transform;
+    for (final line in _lines) {
+      final dots = line.nekudot;
+      if (dots == null || dots.isEmpty) continue;
+      text ??= paragraph.text.toPlainText(includeSemanticsLabels: false);
+      transform ??= paragraph.getTransformTo(this);
+      for (final dot in dots) {
+        final pos = _offsetOfLetter(text, line.range, dot.letterOffset);
+        if (pos >= text.length) continue;
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: pos, extentOffset: pos + 1),
+        );
+        if (boxes.isEmpty) continue;
+        final box = MatrixUtils.transformRect(transform, boxes.first.toRect());
+        // גובה אחיד לכל השורה: יחסית לתיבת הגופן ולא לדיו של האות.
+        final radius = box.height * 0.055;
+        final y = dot.above
+            ? box.top + box.height * 0.1
+            : box.bottom - box.height * 0.04;
+        entries.add((center: Offset(box.center.dx, y), radius: radius));
+      }
+    }
+    return entries;
+  }
+
+  void _paintNekudot(Canvas canvas, Offset offset) {
+    final entries = nekudotEntries();
+    if (entries.isEmpty) return;
+    final color = _textColor(paragraph?.text) ?? const Color(0xFF000000);
+    final paint = Paint()..color = color;
+    for (final entry in entries) {
+      canvas.drawCircle(entry.center + offset, entry.radius, paint);
+    }
+  }
+
+  /// צבע הטקסט הראשון שיש לו צבע בפסקה — לנקודות.
+  static Color? _textColor(InlineSpan? span) {
+    if (span == null) return null;
+    final own = span.style?.color;
+    if (own != null) return own;
+    if (span is TextSpan) {
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        final color = _textColor(child);
+        if (color != null) return color;
+      }
+    }
+    return null;
+  }
+
+  /// הקרי בגליון שמנגד (ימין): לכל כתיב — שורת התצוגה שבה הוא, לפי מספר
+  /// האותיות שלפניו בשורה (שאינו תלוי בהסרת ניקוד, טעמים ופיסוק).
+  @visibleForTesting
+  List<({double top, double bottom, MikraQere qere})> qereEntries() {
+    final entries = <({double top, double bottom, MikraQere qere})>[];
+    final paragraph = this.paragraph;
+    if (paragraph == null || !paragraph.hasSize) return entries;
+    String? text;
+    Matrix4? transform;
+    for (final line in _lines) {
+      final list = line.qere;
+      if (list == null || list.isEmpty) continue;
+      text ??= paragraph.text.toPlainText(includeSemanticsLabels: false);
+      transform ??= paragraph.getTransformTo(this);
+      for (final qere in list) {
+        final pos = _offsetOfLetter(text, line.range, qere.letterOffset);
+        final position = TextPosition(offset: pos);
+        final caret = paragraph.getOffsetForCaret(position, Rect.zero);
+        final height = paragraph.getFullHeightForCaret(position);
+        final rect = MatrixUtils.transformRect(
+          transform,
+          Rect.fromLTWH(caret.dx, caret.dy, 1, height),
+        );
+        entries.add((top: rect.top, bottom: rect.bottom, qere: qere));
+      }
+    }
+    return entries;
+  }
+
+  /// הקרי במקביל לשורה שבה הכתיב: כמה קריים באותה שורה — ערימה מאוזנת סביב
+  /// מרכז השורה (הראשון מעט מעליה והאחרון מעט מתחתיה), בלי מספרים.
+  void _paintQere(Canvas canvas, Offset offset) {
+    final style = _qereStyle;
+    if (style == null || !hasSize) return;
+    final entries = qereEntries();
+    if (entries.isEmpty) return;
+    final noteStyle = style.copyWith(
+      fontSize: (style.fontSize ?? 12) * 0.8,
+      color: style.color?.withValues(alpha: (style.color!.a * 0.75)),
+    );
+    const maxWidth = kMikraQereWidth - kMikraGutterGap;
+    var lastBottom = double.negativeInfinity;
+    var i = 0;
+    while (i < entries.length) {
+      var j = i + 1;
+      while (j < entries.length &&
+          (entries[j].top - entries[i].top).abs() < 1) {
+        j++;
+      }
+      final painters = [
+        for (final entry in entries.sublist(i, j))
+          TextPainter(
+            text: TextSpan(
+              style: style,
+              children: [
+                if (entry.qere.qere != null) TextSpan(text: entry.qere.qere),
+                if (entry.qere.qere != null && entry.qere.note != null)
+                  const TextSpan(text: '\n'),
+                if (entry.qere.note != null)
+                  TextSpan(text: entry.qere.note, style: noteStyle),
+              ],
+            ),
+            textDirection: TextDirection.rtl,
+          )..layout(maxWidth: maxWidth),
+      ];
+      final total = painters.fold<double>(0, (sum, p) => sum + p.height);
+      final center = (entries[i].top + entries[i].bottom) / 2;
+      var top = math.max(center - total / 2, lastBottom);
+      for (final painter in painters) {
+        painter.paint(
+          canvas,
+          offset + Offset(size.width + kMikraGutterGap, top),
+        );
+        top += painter.height;
+        painter.dispose();
+      }
+      lastBottom = top;
+      i = j;
+    }
+  }
+
+  /// ציוני פרק ופסוק בגליון: ציון אחד לכל שורת תצוגה — כשכמה פסוקים מתחילים
+  /// בשורה אחת, מוצג הטווח שלהם (הפרק מודגש, הפסוק דק).
+  @visibleForTesting
+  List<({double top, MikraGutterLabel first, MikraGutterLabel last})>
+  gutterEntries() {
+    final entries =
+        <({double top, MikraGutterLabel first, MikraGutterLabel last})>[];
+    for (final line in _lines) {
+      final label = line.gutter;
+      if (label == null) continue;
+      final extent = lineExtent(line.lineIndex);
+      if (extent == null) continue;
+      final last = entries.isEmpty ? null : entries.last;
+      if (last != null && (last.top - extent.top).abs() < 1) {
+        entries[entries.length - 1] = (
+          top: last.top,
+          first: last.first,
+          last: label,
+        );
+      } else {
+        entries.add((top: extent.top, first: label, last: label));
+      }
+    }
+    return entries;
+  }
+
+  void _paintGutterLabels(Canvas canvas, Offset offset) {
+    final style = _gutterStyle;
+    if (style == null || !hasSize) return;
+    for (final entry in gutterEntries()) {
+      final spans = <InlineSpan>[];
+      final chapter = entry.first.chapter;
+      if (chapter != null) {
+        spans.add(
+          TextSpan(
+            text: chapter,
+            style: style.copyWith(fontWeight: FontWeight.w800),
+          ),
+        );
+        spans.add(TextSpan(text: ':', style: style));
+      }
+      spans.add(
+        TextSpan(
+          text: entry.first.verse,
+          style: style.copyWith(fontWeight: FontWeight.w300),
+        ),
+      );
+      if (entry.first != entry.last) {
+        final lastChapter = entry.last.chapter;
+        spans.add(
+          TextSpan(
+            text: lastChapter == null
+                ? '־${entry.last.verse}'
+                : '־$lastChapter:${entry.last.verse}',
+            style: style.copyWith(fontWeight: FontWeight.w300),
+          ),
+        );
+      }
+      final painter = TextPainter(
+        text: TextSpan(children: spans, style: style),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      // פרק ופסוק בשמאל הפסקה, בצד שלא של הפרשות והעליות.
+      painter.paint(
+        canvas,
+        offset + Offset(-kMikraGutterGap - painter.width, entry.top),
+      );
+      painter.dispose();
+    }
   }
 }
 
