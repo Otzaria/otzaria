@@ -39,6 +39,9 @@ enum InlineColorRole {
 
   /// ברירת המחדל של fwfh ל-`<a href>` (`colorScheme.primary`).
   primary,
+
+  /// כותרת מקור מוטמעת (`colorScheme.onSurfaceVariant`).
+  sourceHeading,
 }
 
 /// רצף טקסט בסגנון אחד. [style] הוא ההפרש מסגנון השורה; צבע שתלוי בערכת
@@ -890,7 +893,7 @@ class _InlineBuilder {
     props.decoration = TextDecoration.combine(list);
   }
 
-  /// `tryParseColor` של fwfh, ושני הסימנים של צבעי ערכת הנושא.
+  /// `tryParseColor` של fwfh וסימני הצבעים של ערכת הנושא.
   static _CssColor? _parseColor(css.Expression? expression) {
     if (expression == null) return null;
     if (expression is css.FunctionTerm) {
@@ -948,8 +951,9 @@ class _InlineBuilder {
         'currentcolor' => const _CssColor.current(),
         'transparent' => const _CssColor.value(Color(0x00000000)),
         _kLinkColorToken => const _CssColor.role(InlineColorRole.readerLink),
-        // צבע כותרת הקטע שייך ל-h3 בלבד, שאינו נתמך כאן.
-        _kHeadingColorToken => throw const _Unsupported(),
+        _kHeadingColorToken => const _CssColor.role(
+          InlineColorRole.sourceHeading,
+        ),
         _ => null,
       };
     }

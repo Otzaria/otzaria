@@ -1,0 +1,306 @@
+{
+  "captured_at": "2026-12-01T14:42:16.058353+00:00",
+  "baseline": "a3eb8f33de67e84bbc4487f9617ca4979e922d35",
+  "source_hashes": {
+    "lib/text_book/view/widgets/continuous_reading_paragraph.dart": "71c819a8ae10f37279f446ec83d696fe057bb547b1ff911c0c534c27d53801e5",
+    "lib/widgets/smart_text/inline_html_document.dart": "4885a9c14d0f0ef05102ee0b8454297ae278a21d2900dac744ed9ed081ad6ad8",
+    "lib/widgets/smart_text/inline_html_text.dart": "38007dbfbc31eedd116fb1083c51f40b89cebf02e2a3244de632e9057e00ca03",
+    "lib/widgets/smart_text/smart_text_css.dart": "06c9904b1c21edb660d3f1796cf491359e849b28748ac8494e24968c2f5d5467",
+    "test/support/source_heading_capture_test.dart": "ce93ea373c2827e33a70856a8d960a6f367cea5207e3ea362c67bdedd432877a",
+    "test/support/source_heading_fixture.dart": "97038f6d074508d8599e44465c815a5f342eb7f25d359334288e1c3165973cfc"
+  },
+  "images": {
+    "after-dark-1200.png": "c6215b87615413918b93dcd82d3a62e7c8e327402b6a0bc1e8231c120d556bcf",
+    "after-dark-360.png": "99158801dc5f50bd60e27caebd3b6dfe02f9ae80510187df8e38b79729d127f2",
+    "after-light-1200.png": "e4abc85d0e40c2987c1c7f4dfa0f4d1c63d78a9ae7193f7009e4643e722af360",
+    "after-light-360.png": "e89f75772a2c35036be97924ffc1c75160765ce7ba283d19c0c28e588f431836",
+    "after-white-1200.png": "a6bbc65a29fd0f3668111c1f643cf7530389976fb93c059f1b70313f950eb50b",
+    "after-white-360.png": "8d0d29f5a2a1446b0104d39192868a04fb4b33a9f3d83687b296d4d8c56533c0",
+    "before-dark-1200.png": "786f04dc4f5af474ba2ba1fd77ed8ed694744421d5635bc304410e0ec5f969bd",
+    "before-dark-360.png": "12a29af5c8a23b0eeb4380ecc3ec86e15a8865c8e001652fdaed5bea82ae1dc8",
+    "before-light-1200.png": "b25a8fa4488c6be55306275f2eac1b962419253e1f1b446b0d9b75c49df557f7",
+    "before-light-360.png": "5c647ee1d5a4eb5051fe81036e3021f1d6f6605694e016d9f6c2fa451d90c4ad",
+    "before-white-1200.png": "7f832ff489a83f2b8c102bb1c6c123ee44d5f463700540728b03932d184a0ef7",
+    "before-white-360.png": "c6843eb9dba99452198751f74a50def80e03f6acf21c0d4bf91d12d8a418ecba"
+  },
+  "metadata": {
+    "after-dark-360.json": {
+      "phase": "after",
+      "theme": "dark",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-white-1200.json": {
+      "phase": "before",
+      "theme": "white",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-dark-360.json": {
+      "phase": "before",
+      "theme": "dark",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-white-360.json": {
+      "phase": "before",
+      "theme": "white",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "after-white-360.json": {
+      "phase": "after",
+      "theme": "white",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "after-dark-1200.json": {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-light-1200.json": {
+      "phase": "before",
+      "theme": "light",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-dark-1200.json": {
+      "phase": "before",
+      "theme": "dark",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "after-light-360.json": {
+      "phase": "after",
+      "theme": "light",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "before-light-360.json": {
+      "phase": "before",
+      "theme": "light",
+      "width": 360.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "after-light-1200.json": {
+      "phase": "after",
+      "theme": "light",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    },
+    "after-white-1200.json": {
+      "phase": "after",
+      "theme": "white",
+      "width": 1200.0,
+      "height": 800,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "renderers": [
+        "SmartText fast path",
+        "ContinuousReadingParagraph"
+      ],
+      "scope": "Isolated real render components with neutral source markup.",
+      "sourceHtml": "<span class=\"mediumGrey extra\">כותרת משנה</span><br><sup>53</sup> גוף הספר <span class=\"mediumGrey\" style=\"color:#7b1fa2\">מפורש</span> <a class=\"mediumGrey link-anchor-range\" href=\"otzaria://anchor?ref=3_1&amp;range=1\">קישור</a> <span class=\"mediumGrey\" style=\"background-color:#ffee00;color:#123456\">מודגש</span>.",
+      "plainText": "כותרת משנה\n⁦53⁩ גוף הספר מפורש קישור מודגש.",
+      "fonts": {
+        "family": "FrankRuhlCLM",
+        "regularWidth": 122.48500061035156,
+        "boldWidth": 122.83334350585938,
+        "ahemWidth": 286.0
+      },
+      "transparentPixels": 0,
+      "temporary_profile_isolation_verified": true
+    }
+  },
+  "visual_review": "All12 PNGs reviewed as six before/after pairs; no blocking visual finding.",
+  "limits": "Real isolated components. HtmlWidget fallback has functional coverage but is not a captured component. Temporary profile paths are omitted; verification remains explicit."
+}

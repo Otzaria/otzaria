@@ -80,6 +80,9 @@ Map<String, String>? smartTextElementCss(
     };
   }
   if (tag == 'a' && hasHref) return {'color': linkColorCss};
+  if (tag == 'span' && classes.contains('mediumGrey')) {
+    return {'color': headingColorCss};
+  }
   return null;
 }
 

@@ -19,13 +19,16 @@ import 'package:otzaria/widgets/smart_text/inline_html_document.dart'
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/selection_fill_text.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 
 /// תגובה ללחיצה על קישור inline בתוך פסקה של מצב טקסט רציף.
 typedef ContinuousReadingUrlTap = Future<bool> Function(String url);
 
 /// ריחוף מעל עוגן-מילה (`otzaria://anchor`) — מקבל את מיקום הסמן הגלובלי.
-typedef ContinuousReadingAnchorHover =
-    void Function(String url, Offset globalPosition);
+typedef ContinuousReadingAnchorHover = void Function(
+  String url,
+  Offset globalPosition,
+);
 
 /// יציאת הסמן מעוגן-מילה.
 typedef ContinuousReadingAnchorExit = void Function(String url);
@@ -107,6 +110,7 @@ List<InlineSpan> buildInlineHtmlSpans(
   ContinuousReadingAnchorHover? onAnchorHover,
   ContinuousReadingAnchorExit? onAnchorExit,
   TextStyle? linkStyle,
+  Color? headingColor,
   Color? anchorActiveBackground,
   List<TapGestureRecognizer>? recognizerSink,
   void Function(String url)? onMiddleClickUrl,
@@ -120,6 +124,7 @@ List<InlineSpan> buildInlineHtmlSpans(
     onAnchorHover: onAnchorHover,
     onAnchorExit: onAnchorExit,
     linkStyle: linkStyle,
+    headingColor: headingColor,
     anchorActiveBackground: anchorActiveBackground,
     recognizerSink: recognizerSink,
     onMiddleClickUrl: onMiddleClickUrl,
@@ -184,8 +189,11 @@ class _ContinuousReadingParagraphState
 
   @override
   Widget build(BuildContext context) {
+    final headingColor =
+        widget.headingColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
     final linkKey = (
       widget.linkStyle,
+      headingColor,
       widget.anchorActiveBackground,
       widget.onTapUrl != null,
       widget.onAnchorHover != null,
@@ -213,7 +221,7 @@ class _ContinuousReadingParagraphState
         offset += text.length;
         markerSources.add(_htmlEscape.convert(text));
       }
-      final built = _buildLine(line, builtLines);
+      final built = _buildLine(line, builtLines, headingColor);
       spans.addAll(built.spans);
       lineData.add(
         ReaderParagraphLineData(
@@ -290,6 +298,7 @@ class _ContinuousReadingParagraphState
   _BuiltLine _buildLine(
     ContinuousReadingParagraphLine line,
     Map<(String, TextStyle), _BuiltLine> builtLines,
+    Color headingColor,
   ) {
     var htmlText = line.htmlText;
     if (htmlText == null) {
@@ -322,6 +331,7 @@ class _ContinuousReadingParagraphState
           ? null
           : (url) => widget.onAnchorExit?.call(url),
       linkStyle: widget.linkStyle,
+      headingColor: headingColor,
       anchorActiveBackground: widget.anchorActiveBackground,
       recognizerSink: recognizers,
       onMiddleClickUrl: widget.onMiddleClickUrl == null
@@ -435,6 +445,7 @@ List<InlineSpan> _nodesToSpans(
   ContinuousReadingAnchorHover? onAnchorHover,
   ContinuousReadingAnchorExit? onAnchorExit,
   TextStyle? linkStyle,
+  Color? headingColor,
   Color? anchorActiveBackground,
   List<TapGestureRecognizer>? recognizerSink,
   void Function(String url)? onMiddleClickUrl,
@@ -450,6 +461,7 @@ List<InlineSpan> _nodesToSpans(
         onAnchorHover: onAnchorHover,
         onAnchorExit: onAnchorExit,
         linkStyle: linkStyle,
+        headingColor: headingColor,
         anchorActiveBackground: anchorActiveBackground,
         recognizerSink: recognizerSink,
         onMiddleClickUrl: onMiddleClickUrl,
@@ -467,6 +479,7 @@ List<InlineSpan> _nodeToSpans(
   ContinuousReadingAnchorHover? onAnchorHover,
   ContinuousReadingAnchorExit? onAnchorExit,
   TextStyle? linkStyle,
+  Color? headingColor,
   Color? anchorActiveBackground,
   List<TapGestureRecognizer>? recognizerSink,
   void Function(String url)? onMiddleClickUrl,
@@ -492,6 +505,7 @@ List<InlineSpan> _nodeToSpans(
       final childStyle = _styleForElement(
         node,
         style,
+        headingColor: headingColor,
         hideRaisedMarkers: hideRaisedMarkers,
       );
       // עוגן-מילה וטווח-ציטוט — צבע ה-primary של הנושא בלי קו תחתון; active
@@ -530,6 +544,7 @@ List<InlineSpan> _nodeToSpans(
         onAnchorHover: onAnchorHover,
         onAnchorExit: onAnchorExit,
         linkStyle: linkStyle,
+        headingColor: headingColor,
         anchorActiveBackground: anchorActiveBackground,
         recognizerSink: recognizerSink,
         onMiddleClickUrl: onMiddleClickUrl,
@@ -593,6 +608,7 @@ List<InlineSpan> _nodeToSpans(
   final childStyle = _styleForElement(
     node,
     style,
+    headingColor: headingColor,
     hideRaisedMarkers: hideRaisedMarkers,
   );
   return _nodesToSpans(
@@ -602,6 +618,7 @@ List<InlineSpan> _nodeToSpans(
     onAnchorHover: onAnchorHover,
     onAnchorExit: onAnchorExit,
     linkStyle: linkStyle,
+    headingColor: headingColor,
     anchorActiveBackground: anchorActiveBackground,
     recognizerSink: recognizerSink,
     onMiddleClickUrl: onMiddleClickUrl,
@@ -612,6 +629,7 @@ List<InlineSpan> _nodeToSpans(
 TextStyle _styleForElement(
   dom.Element element,
   TextStyle parentStyle, {
+  Color? headingColor,
   bool hideRaisedMarkers = true,
 }) {
   var style = parentStyle;
@@ -619,6 +637,22 @@ TextStyle _styleForElement(
   // נקראים פעם אחת: `classes` מפרק את המחרוזת מחדש בכל גישה.
   final classes = element.classes.toSet();
   final inlineStyle = element.attributes['style'] ?? '';
+
+  if (headingColor != null &&
+      localName == 'span' &&
+      classes.contains('mediumGrey')) {
+    final css = smartTextElementCss(
+      localName,
+      classes,
+      hasHref: false,
+      fontFamily: style.fontFamily,
+      linkColorCss: 'otzaria-reader-link',
+      headingColorCss: 'otzaria-source-heading',
+    );
+    if (css?['color'] == 'otzaria-source-heading') {
+      style = style.copyWith(color: headingColor);
+    }
+  }
 
   if (localName == 'small') {
     style = style.copyWith(
