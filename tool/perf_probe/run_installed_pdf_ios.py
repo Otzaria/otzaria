@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import uuid
@@ -132,6 +133,23 @@ def print_timeout_log_tail(path):
         return
 
 
+def run_logged_command(arguments, *, timeout, **options):
+    """Stop this command's process group before collecting logs or cleanup."""
+    child = subprocess.Popen(arguments, start_new_session=True, **options)
+    try:
+        return subprocess.CompletedProcess(arguments, child.wait(timeout=timeout))
+    except BaseException as error:
+        try:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError) as cleanup_error:
+            raise error from cleanup_error
+        raise
+
+
 def failure_diagnostic_command(root, name, arguments):
     """Keep full native output and a bounded summary, even on command failure."""
     path = root / (name + ".log")
@@ -139,8 +157,8 @@ def failure_diagnostic_command(root, name, arguments):
               "timeoutSeconds": FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS}
     try:
         with path.open("wb") as log:
-            result = subprocess.run(arguments, stdout=log, stderr=subprocess.STDOUT,
-                                    timeout=FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS, check=False)
+            result = run_logged_command(arguments, stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS)
         record["exitCode"] = result.returncode
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         record["error"] = str(error)[:2048]
@@ -223,8 +241,8 @@ def run_driver(root, receipt, commit):
     print("Running actual iOS PDF app on", receipt["udid"], flush=True)
     try:
         with (root / "run.log").open("w", encoding="utf-8") as log:
-            result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
-                                    text=True, timeout=35 * 60, check=False)
+            result = run_logged_command(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
+                                        timeout=35 * 60)
     except subprocess.TimeoutExpired:
         print_timeout_log_tail(root / "run.log")
         raise
@@ -316,6 +334,10 @@ def run(root, commit):
 
 
 if __name__ == "__main__":
+    def terminate(signum, _frame):
+        raise KeyboardInterrupt(f"iOS PDF runner received signal {signum}")
+
+    signal.signal(signal.SIGTERM, terminate)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--commit")

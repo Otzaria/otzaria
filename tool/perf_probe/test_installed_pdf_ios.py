@@ -1,17 +1,20 @@
 """Negative evidence contracts; synthetic reports here are not native iOS runs."""
 
 import contextlib
+import fcntl
 import copy
 import io
 import json
 import os
 from pathlib import Path
 import plistlib
+import signal
 import re
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -484,7 +487,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = runner.subprocess.CompletedProcess([], 0)
-            with patch.object(runner.subprocess, "run", return_value=result) as process:
+            with patch.object(runner, "run_logged_command", return_value=result) as process:
                 self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), 0)
             arguments = process.call_args.args[0]
             self.assertEqual(arguments[arguments.index("-d") + 1], UDID)
@@ -516,7 +519,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
                 original_diagnostic(path)
 
             stderr = io.StringIO()
-            with patch.object(runner.subprocess, "run", side_effect=timed_out), \
+            with patch.object(runner, "run_logged_command", side_effect=timed_out), \
                     patch.object(runner, "print_timeout_log_tail", side_effect=diagnostic_after_close), \
                     contextlib.redirect_stderr(stderr):
                 with self.assertRaises(subprocess.TimeoutExpired) as caught:
@@ -551,7 +554,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
                     raise OSError("diagnostic read unavailable")
                 return original_open(path, mode, *args, **kwargs)
 
-            with patch.object(runner.subprocess, "run", side_effect=timeout), \
+            with patch.object(runner, "run_logged_command", side_effect=timeout), \
                     patch.object(Path, "open", fail_diagnostic_read):
                 with self.assertRaises(subprocess.TimeoutExpired) as caught:
                     runner.run_driver(root, self.receipt(), COMMIT)
@@ -567,7 +570,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
-            with patch.object(runner.subprocess, "run", side_effect=timeout), \
+            with patch.object(runner, "run_logged_command", side_effect=timeout), \
                     contextlib.redirect_stderr(UnwritableOutput()):
                 with self.assertRaises(subprocess.TimeoutExpired) as caught:
                     runner.run_driver(root, self.receipt(), COMMIT)
@@ -579,7 +582,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
             with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 result = subprocess.CompletedProcess(["flutter", "drive"], exit_code)
-                with patch.object(runner.subprocess, "run", return_value=result), \
+                with patch.object(runner, "run_logged_command", return_value=result), \
                         patch.object(runner, "print_timeout_log_tail") as diagnostic:
                     self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), exit_code)
                 diagnostic.assert_not_called()
@@ -744,6 +747,35 @@ class DriverFailureDiagnostics(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), payload)
                 path.rename(root / "closed.log")
 
+    def test_native_command_timeout_stops_a_child_that_inherited_the_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            lock = root / "child.lock"
+            child_script = (
+                "import fcntl,os,sys,time; "
+                "lock=open(sys.argv[1],'w'); "
+                "fcntl.flock(lock,fcntl.LOCK_EX); "
+                "print(os.getpid(),flush=True); time.sleep(30)"
+            )
+            parent_script = "import subprocess,sys; subprocess.Popen(sys.argv[1:]).wait()"
+            arguments = [sys.executable, "-c", parent_script, sys.executable, "-c", child_script, str(lock)]
+            with patch.object(runner, "FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS", 1):
+                result = runner.failure_diagnostic_command(root, "native", arguments)
+
+            self.assertIs(result["timedOut"], True)
+            pid = int(result["tail"].strip())
+            with lock.open() as handle:
+                until = time.monotonic() + 0.5
+                while True:
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= until:
+                            os.kill(pid, signal.SIGKILL)
+                            self.fail("Timed-out command left its child running")
+                        time.sleep(0.01)
+
     def test_native_command_timeout_preserves_partial_log_and_closes_handle(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -756,7 +788,7 @@ class DriverFailureDiagnostics(unittest.TestCase):
                 os.write(kwargs["stdout"].fileno(), b"partial native output")
                 raise subprocess.TimeoutExpired(arguments, 15)
 
-            with patch.object(runner.subprocess, "run", side_effect=timeout):
+            with patch.object(runner, "run_logged_command", side_effect=timeout):
                 result = runner.failure_diagnostic_command(root, "native", ["native-fixture"])
             self.assertIs(result["timedOut"], True)
             self.assertEqual(result["tail"], "partial native output")
@@ -807,14 +839,13 @@ class DriverFailureDiagnostics(unittest.TestCase):
             def native(arguments, **kwargs):
                 self.assertEqual(kwargs["timeout"], 15)
                 self.assertIs(kwargs["stderr"], subprocess.STDOUT)
-                self.assertFalse(kwargs["check"])
                 calls.append(arguments)
                 os.write(kwargs["stdout"].fileno(), outputs[len(calls) - 1])
                 return subprocess.CompletedProcess(arguments, 0)
 
             with patch.object(runner, "simctl", return_value=self.devices(receipt)) as simctl, \
                     patch.object(Path, "glob", return_value=iter([])), \
-                    patch.object(runner.subprocess, "run", side_effect=native), \
+                    patch.object(runner, "run_logged_command", side_effect=native), \
                     contextlib.redirect_stderr(io.StringIO()):
                 runner.preserve_driver_failure(root, receipt)
             simctl.assert_called_once_with("list", "-j", "devices", timeout=15)
@@ -857,7 +888,7 @@ class DriverFailureDiagnostics(unittest.TestCase):
                     patch.object(runner, "run_driver", return_value=1) as driver, \
                     patch.object(runner, "simctl", return_value=self.devices(receipt)), \
                     patch.object(Path, "glob", return_value=iter([])), \
-                    patch.object(runner.subprocess, "run", side_effect=unavailable), \
+                    patch.object(runner, "run_logged_command", side_effect=unavailable), \
                     patch.object(runner, "collect_and_validate") as collect, \
                     patch.object(runner, "preserve_partial_output") as preserve, \
                     patch.object(runner, "cleanup_simulator") as cleanup, \
