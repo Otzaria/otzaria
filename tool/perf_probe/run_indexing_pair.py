@@ -24,10 +24,55 @@ CASES = {(kind, economy) for kind in ("txt", "docx", "pdf", "pdf-recovery")
 BOOK_TITLES = {f"book{index}" for index in range(8)}
 
 
-def measurement_command(flutter, mode):
+def profile_build_command(flutter):
+    return [flutter, 'build', 'windows', '--profile', '--no-pub',
+            '--target=' + PROFILE_TARGET]
+
+
+def profile_artifact_hashes(executable):
+    executable = Path(executable)
+    if executable.suffix.lower() != '.exe' or not executable.is_file():
+        raise ValueError('A built Windows profile executable is required')
+    if not (executable.parent / 'portable.marker').is_file():
+        raise ValueError('Profile bundle must have its own portable.marker')
+    files = {'otzaria.exe': executable,
+             'data/app.so': executable.parent / 'data/app.so',
+             'flutter_windows.dll': executable.parent / 'flutter_windows.dll'}
+    for relative, path in files.items():
+        if not path.is_file():
+            raise ValueError(f'Missing profile application artifact: {relative}')
+    return {relative: hashlib.sha256(path.read_bytes()).hexdigest()
+            for relative, path in files.items()}
+
+
+def prepare_profile_application(flutter, checkout, log):
+    executable = checkout / 'build/windows/x64/runner/Profile/otzaria.exe'
+    executable.parent.mkdir(parents=True, exist_ok=True)
+    command(profile_build_command(flutter), checkout, log)
+    (executable.parent / 'portable.marker').touch()
+    return executable, profile_artifact_hashes(executable)
+
+
+def verify_profile_artifacts(executable, expected):
+    if profile_artifact_hashes(executable) != expected:
+        raise ValueError('Profile application artifacts changed after their build')
+
+
+def validate_profile_pair(artifacts):
+    if artifacts['baseline']['flutter_windows.dll'] != artifacts['candidate']['flutter_windows.dll']:
+        raise ValueError('Profile builds use different Flutter engine binaries')
+
+
+def measurement_command(flutter, mode, application_binary=None):
     if mode == 'profile':
+        if application_binary is None:
+            raise ValueError('Profile measurements require a prebuilt application')
+        application_binary = Path(application_binary)
+        if application_binary.suffix.lower() != '.exe' or not application_binary.is_file():
+            raise ValueError('Profile application executable is missing')
         return [flutter, 'drive', '--profile', '-d', 'windows', '--no-pub',
-                '--target=' + PROFILE_TARGET, '--driver=' + PROFILE_DRIVER]
+                '--target=' + PROFILE_TARGET, '--driver=' + PROFILE_DRIVER,
+                '--use-application-binary=' + str(application_binary)]
     if mode != 'debug':
         raise ValueError('Unsupported measurement mode')
     return [flutter, 'test', '--no-pub', HARNESS, '--concurrency=1']
@@ -95,12 +140,23 @@ def compare(samples):
     results = []
     for kind, economy in sorted(CASES):
         by_role = {}
+        iterations_by_role = {}
         fingerprints = set()
         hit_contents = set()
         for role in ("baseline", "candidate"):
-            rows = [row for sample in measured if sample["role"] == role
-                    for row in sample["report"]["rows"]
-                    if row["case"] == kind and row["economy"] == economy]
+            iterations = {}
+            for sample in measured:
+                if sample['role'] != role:
+                    continue
+                iteration = sample.get('iteration')
+                if type(iteration) is not int or iteration < 0:
+                    raise ValueError('Measured samples require a non-negative integer iteration')
+                if iteration in iterations:
+                    raise ValueError(f'Duplicate measured iteration: {role}, {iteration}')
+                iterations[iteration] = next(row for row in sample['report']['rows']
+                                             if row['case'] == kind and row['economy'] == economy)
+            iterations_by_role[role] = iterations
+            rows = list(iterations.values())
             if len(rows) < 5:
                 raise ValueError("At least five measured repetitions per source required")
             fingerprints.update(row["textFingerprintSha256"] for row in rows)
@@ -116,8 +172,23 @@ def compare(samples):
             raise ValueError(f"Indexed contents changed: {kind}, economy={economy}")
         if len(hit_contents) != 1:
             raise ValueError(f"Result contents changed: {kind}, economy={economy}")
+        if iterations_by_role['baseline'].keys() != iterations_by_role['candidate'].keys():
+            raise ValueError('Baseline and candidate measured iterations do not match')
+        pairs = []
+        for iteration in sorted(iterations_by_role['baseline']):
+            baseline = iterations_by_role['baseline'][iteration]['elapsedUs']
+            candidate = iterations_by_role['candidate'][iteration]['elapsedUs']
+            pairs.append({'iteration': iteration, 'baselineMs': baseline / 1000,
+                          'candidateMs': candidate / 1000,
+                          'durationRatio': candidate / baseline,
+                          'durationDeltaMs': (candidate - baseline) / 1000})
         results.append({"case": kind, "economy": economy, **by_role,
-                        "durationRatio": by_role["candidate"]["medianMs"] / by_role["baseline"]["medianMs"]})
+                        "durationRatio": by_role["candidate"]["medianMs"] / by_role["baseline"]["medianMs"],
+                        "durationRatioBasis": "ratio of group medians",
+                        "paired": {'medianDurationRatio': statistics.median(pair['durationRatio'] for pair in pairs),
+                                   'medianDurationDeltaMs': statistics.median(pair['durationDeltaMs'] for pair in pairs),
+                                   'candidateSlowerPairs': sum(pair['durationDeltaMs'] > 0 for pair in pairs),
+                                   'pairs': len(pairs), 'rows': pairs}})
     return results
 
 
@@ -147,6 +218,8 @@ def main():
     snapshots = {}
     samples = []
     shared_engine = None
+    profile_applications = {}
+    profile_artifacts = {}
     with tempfile.TemporaryDirectory(prefix="otz-idx-", dir=os.environ.get('RUNNER_TEMP')) as temporary:
         scratch = Path(temporary)
         try:
@@ -165,6 +238,13 @@ def main():
                      for path in snapshots.values()]
             if locks[0] != locks[1]:
                 raise ValueError("Lockfiles differ; this experiment isolates app-code changes")
+            if args.mode == 'profile':
+                for role, checkout in snapshots.items():
+                    executable, artifacts = prepare_profile_application(
+                        flutter, checkout, output / f'{role}-profile-build.log')
+                    profile_applications[role] = executable
+                    profile_artifacts[role] = artifacts
+                validate_profile_pair(profile_artifacts)
             for iteration in range(args.warmups + args.repetitions):
                 order = ("baseline", "candidate") if iteration % 2 == 0 else ("candidate", "baseline")
                 for role in order:
@@ -176,8 +256,15 @@ def main():
                     if shared_engine:
                         env.update(OTZARIA_SEARCH_ENGINE_LIBRARY_PATH=shared_engine[0],
                                    OTZARIA_EXPECTED_SEARCH_ENGINE_SHA256=shared_engine[1])
-                    command(measurement_command(flutter, args.mode),
-                            snapshots[role], output / f"{name}.log", env)
+                    executable = profile_applications.get(role)
+                    if executable is not None:
+                        verify_profile_artifacts(executable, profile_artifacts[role])
+                    try:
+                        command(measurement_command(flutter, args.mode, executable),
+                                snapshots[role], output / f"{name}.log", env)
+                    finally:
+                        if executable is not None:
+                            verify_profile_artifacts(executable, profile_artifacts[role])
                     report = json.loads(raw.read_text(encoding="utf-8"))
                     validate(report)
                     if report['pdfPageCount'] != args.pdf_pages:
@@ -191,11 +278,15 @@ def main():
                         shutil.copy2(loaded, shared)
                         shared_engine = (str(shared), report["loadedEngineSha256"])
                     samples.append({"role": role, "iteration": iteration,
-                                    "warmup": iteration < args.warmups, "report": report})
+                                    "warmup": iteration < args.warmups, "report": report,
+                                    "applicationArtifactsSha256": profile_artifacts.get(role)})
                     (output / "raw.json").write_text(json.dumps(samples, ensure_ascii=False, indent=2), encoding="utf-8")
             result = {"baseline": args.baseline, "candidate": args.candidate,
                       "measurementMode": args.mode,
                       "pdfPageCount": args.pdf_pages,
+                      "profileApplications": {role: {'executable': str(executable),
+                                                      'sha256': profile_artifacts[role]}
+                                              for role, executable in profile_applications.items()},
                       "lockSha256": locks[0],
                       "harnessSha256": hashlib.sha256((root / HARNESS).read_bytes()).hexdigest(),
                       "limitations": ["Flutter test debug harness; not release app performance" if args.mode == 'debug'
