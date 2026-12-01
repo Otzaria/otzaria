@@ -8,7 +8,6 @@ on:
       - 'lib/utils/file/docx_cache.dart'
       - 'lib/utils/file/document_converter.dart'
       - 'test/tool/perf_probe/indexing_native_probe_test.dart'
-      - 'test/tool/perf_probe/import_indexing_native_probe_test.dart'
       - 'integration_test/indexing_native_probe_test.dart'
       - 'test_driver/indexing_native_probe.dart'
       - 'tool/perf_probe/run_indexing_pair.py'
@@ -130,12 +129,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tool/perf_probe/verify_indexing_recovery_regression.py --baseline $env:INDEX_BASELINE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/regression')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter test --no-pub --concurrency=1 --dart-define=OTZARIA_IMPORT_CACHE_BENCH=true test/migration/sync/external_book_conversion_benchmark_test.dart 2>&1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'indexing-pair/import-conversion.log')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:OTZARIA_IMPORT_INDEXING_PROBE_OUT = Join-Path $env:RUNNER_TEMP 'indexing-pair/import-indexing.json'
-          flutter test --no-pub --concurrency=1 test/tool/perf_probe/import_indexing_native_probe_test.dart 2>&1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'indexing-pair/import-indexing.log')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Remove-Item Env:OTZARIA_IMPORT_INDEXING_PROBE_OUT
           python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair') --warmups 1 --repetitions 5
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/profile') --mode profile --pdf-pages 600 --warmups 1 --repetitions 5

@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../test/tool/perf_probe/indexing_native_probe_test.dart'
     as native_probe;
@@ -17,6 +19,16 @@ void main() {
   final output = Platform.environment['OTZARIA_INDEXING_PROBE_OUT'];
   final existedAtStart = output != null && File(output).existsSync();
   runApp(const SizedBox.shrink());
+  setUpAll(() async {
+    const timeout = Duration(seconds: 10);
+    await windowManager.ensureInitialized().timeout(timeout);
+    await windowManager.setSize(const Size(640, 480)).timeout(timeout);
+    await windowManager.show().timeout(timeout);
+    await const MethodChannel('otzaria/splash')
+        .invokeMethod<void>('close')
+        .timeout(timeout);
+    expect(await windowManager.isVisible(), isTrue);
+  });
   native_probe.main();
 
   // בדיקת test רגילה אינה נרשמת ב-results של מנהל בדיקות האינטגרציה.
