@@ -45,8 +45,8 @@ class _PageState extends State<_Page> with AutomaticKeepAliveClientMixin {
   Widget build(BuildContext context) {
     super.build(context);
     widget.onBuild();
-    return RepaintBoundary(
-      key: TabContentBoundaries.instance.keyFor(widget.tab),
+    return TabContentBoundary(
+      key: AppWindowKeys.of(context).tabContentBoundaries.keyFor(widget.tab),
       child: ColoredBox(color: widget.color),
     );
   }
@@ -225,7 +225,7 @@ Future<Color> _centerColor(WidgetTester tester, ui.Image image) async {
 }
 
 void main() {
-  setUp(TabContentBoundaries.instance.debugClear);
+  setUp(AppWindowKeys.current.tabContentBoundaries.debugClear);
 
   Future<GlobalKey<_HostState>> mount(
     WidgetTester tester,
@@ -241,7 +241,7 @@ void main() {
     final key = GlobalKey<_HostState>();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
-      TabContentBoundaries.instance.debugClear();
+      AppWindowKeys.current.tabContentBoundaries.debugClear();
       for (final tab in tabs) {
         tab.dispose();
       }
@@ -314,6 +314,22 @@ void main() {
     },
   );
 
+  testWidgets('a visited tab has a thumbnail after leaving without hovering', (
+    tester,
+  ) async {
+    final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
+    final host = await mount(tester, tabs, {});
+    await tester.tap(_tab(tabs[1]));
+    await tester.pumpAndSettle();
+    await tester.tap(_tab(tabs[0]));
+    await tester.pumpAndSettle();
+
+    await _hover(tester, tabs[1]);
+    expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
+    expect(host.currentState!.selected, 0);
+    expect(host.currentState!.activations, 2);
+  });
+
   testWidgets('a never opened tab shows its title without creating its page', (
     tester,
   ) async {
@@ -321,14 +337,20 @@ void main() {
     final builds = <OpenedTab, int>{};
     final host = await mount(tester, tabs, builds);
     expect(builds[tabs[2]], isNull);
-    expect(TabContentBoundaries.instance.maybeKeyFor(tabs[2]), isNull);
+    expect(
+      AppWindowKeys.current.tabContentBoundaries.maybeKeyFor(tabs[2]),
+      isNull,
+    );
     await _hover(tester, tabs[2]);
     await tester.pumpAndSettle();
 
     expect(find.text('הספר ג'), findsOneWidget);
     expect(find.byType(RawImage), findsNothing);
     expect(builds[tabs[2]], isNull);
-    expect(TabContentBoundaries.instance.maybeKeyFor(tabs[2]), isNull);
+    expect(
+      AppWindowKeys.current.tabContentBoundaries.maybeKeyFor(tabs[2]),
+      isNull,
+    );
     expect(host.currentState!.selected, 0);
     expect(host.currentState!.activations, 0);
   });

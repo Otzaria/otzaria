@@ -41,7 +41,7 @@ class _TabPageState extends State<_TabPage> with AutomaticKeepAliveClientMixin {
   Widget build(BuildContext context) {
     super.build(context);
     return RepaintBoundary(
-      key: TabContentBoundaries.instance.keyFor(widget.tab),
+      key: AppWindowKeys.of(context).tabContentBoundaries.keyFor(widget.tab),
       child: ColoredBox(color: widget.color),
     );
   }
@@ -52,7 +52,7 @@ void main() {
   const stripColor = Color(0xFFF2EBE0);
   const colors = [Color(0xFFFF0000), Color(0xFF00FF00), Color(0xFF0000FF)];
 
-  setUp(TabContentBoundaries.instance.debugClear);
+  setUp(AppWindowKeys.current.tabContentBoundaries.debugClear);
 
   /// רצועה מעל `PageView` של כרטיסיות — אותו מבנה שיש ב-`reading_screen`.
   Widget host({
@@ -226,7 +226,9 @@ void main() {
 
       // 'ג' לא הוצגה מעולם, ולכן אין לה תת-עץ בכלל — אין מה לצלם.
       expect(
-        TabContentBoundaries.instance.maybeKeyFor(tabs[2])?.currentContext,
+        AppWindowKeys.current.tabContentBoundaries
+            .maybeKeyFor(tabs[2])
+            ?.currentContext,
         isNull,
       );
 

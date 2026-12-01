@@ -6,6 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -114,6 +117,89 @@ void main() {
     bloc.add(SetCurrentTab(backTo));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('עדכון חלון קריאה אחר שומר את גבול הציור של הטאב', (
+    tester,
+  ) async {
+    final first = _tab('ראשון');
+    final second = _tab('שני');
+    final replacement = _tab('חלופי');
+    final firstBloc = TabsBloc(repository: _FakeTabsRepository());
+    final secondBloc = TabsBloc(repository: _FakeTabsRepository());
+    final window = _Window();
+    final firstKeys = AppWindowKeys();
+    final secondKeys = AppWindowKeys();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await firstBloc.close();
+      await secondBloc.close();
+      first.dispose();
+      second.dispose();
+      replacement.dispose();
+    });
+
+    firstBloc.emit(TabsState(tabs: [first], currentTabIndex: 0));
+    secondBloc.emit(TabsState(tabs: [second], currentTabIndex: 0));
+
+    Widget reader(TabsBloc bloc, AppWindowKeys keys) => AppWindowScope(
+      controller: window,
+      geometry: window,
+      keys: keys,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<NavigationBloc>(create: (_) => StubNavigationBloc()),
+          BlocProvider<SettingsBloc>(create: (_) => StubSettingsBloc()),
+          BlocProvider<HistoryBloc>(create: (_) => _FakeHistoryBloc()),
+          BlocProvider<TabsBloc>.value(value: bloc),
+          Provider<FocusRepository>.value(
+            value: FocusRepository.forWindow(keys),
+          ),
+        ],
+        child: const ReadingScreen(),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Row(
+          children: [
+            Expanded(child: reader(firstBloc, firstKeys)),
+            Expanded(child: reader(secondBloc, secondKeys)),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    GlobalKey boundaryKey(OpenedTab tab) {
+      final page = tester.widget<ExcludeFocus>(
+        find.byWidgetPredicate(
+          (widget) => widget is ExcludeFocus && widget.key == ObjectKey(tab),
+        ),
+      );
+      return ((page.child as TickerMode).child as RepaintBoundary).key!
+          as GlobalKey;
+    }
+
+    final firstKey = boundaryKey(first);
+    firstBloc.emit(firstBloc.state.copyWith(forceUpdate: true));
+    await tester.pumpAndSettle();
+
+    expect(boundaryKey(first), same(firstKey));
+    expect(firstKeys.tabContentBoundaries.maybeKeyFor(first), same(firstKey));
+    expect(secondKeys.tabContentBoundaries.maybeKeyFor(first), isNull);
+
+    firstBloc.emit(TabsState(tabs: [replacement], currentTabIndex: 0));
+    await tester.pumpAndSettle();
+    expect(firstKeys.tabContentBoundaries.maybeKeyFor(first), isNull);
+    expect(firstKey.currentContext, isNull);
+
+    secondBloc.emit(TabsState(tabs: [second, first], currentTabIndex: 1));
+    await tester.pumpAndSettle();
+    final movedKey = boundaryKey(first);
+    expect(movedKey, isNot(same(firstKey)));
+    expect(secondKeys.tabContentBoundaries.maybeKeyFor(first), same(movedKey));
+  });
 
   testWidgets('מחוות מעבר טאבים בדסקטופ: trackpad, ומגע במזהה נפרד', (
     tester,
@@ -1289,3 +1375,5 @@ class _FakePersonalNotesBloc
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+class _Window extends Fake implements AppWindowController, AppWindowGeometry {}

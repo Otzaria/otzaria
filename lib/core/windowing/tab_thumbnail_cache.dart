@@ -10,6 +10,8 @@ class TabThumbnailCache {
   }) : assert(maxEntries > 0),
        assert(maxBytes > 0);
 
+  static const _maxConcurrentCaptures = 2;
+
   final Future<ui.Image?> Function(Object tab) capture;
   final int maxEntries;
   final int maxBytes;
@@ -18,6 +20,7 @@ class TabThumbnailCache {
   final _requests = Map<Object, Object>.identity();
   Set<Object> _live = Set<Object>.identity();
   int _bytes = 0;
+  int _capturesInFlight = 0;
   bool _disposed = false;
 
   int get length => _images.length;
@@ -45,6 +48,10 @@ class TabThumbnailCache {
     if (_disposed || !_live.contains(tab)) return Future<void>.value();
     final pending = _pending[tab];
     if (pending != null) return pending;
+    if (_capturesInFlight >= _maxConcurrentCaptures) {
+      return Future<void>.value();
+    }
+    _capturesInFlight++;
     final request = Object();
     _requests[tab] = request;
     final future = _capture(tab, request);
@@ -74,6 +81,7 @@ class TabThumbnailCache {
         _remove(_images.keys.first);
       }
     } finally {
+      _capturesInFlight--;
       if (identical(_requests[tab], request)) {
         _pending.remove(tab);
         _requests.remove(tab);

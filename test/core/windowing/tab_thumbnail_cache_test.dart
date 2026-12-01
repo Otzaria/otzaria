@@ -193,6 +193,43 @@ void main() {
   });
 
   test(
+    'removed requests remain within the capture limit until drained',
+    () async {
+      final first = Object();
+      final second = Object();
+      final third = Object();
+      final firstGate = Completer<ui.Image?>();
+      final secondGate = Completer<ui.Image?>();
+      final requests = <Object>[];
+      final cache = TabThumbnailCache(
+        capture: (tab) {
+          requests.add(tab);
+          return identical(tab, first)
+              ? firstGate.future
+              : identical(tab, second)
+              ? secondGate.future
+              : Future<ui.Image?>.value();
+        },
+      );
+      _caches.add(cache);
+      cache.retainOnly([first, second, third]);
+      final firstRequest = cache.refresh(first);
+      final secondRequest = cache.refresh(second);
+
+      cache.retainOnly([third]);
+      await cache.refresh(third);
+      expect(requests, [first, second]);
+
+      firstGate.complete(null);
+      await firstRequest;
+      await cache.refresh(third);
+      expect(requests, [first, second, third]);
+      secondGate.complete(null);
+      await secondRequest;
+    },
+  );
+
+  test(
     'a removed tab releases a late image without retaining its key',
     () async {
       final tab = Object();
