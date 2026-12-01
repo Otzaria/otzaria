@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Mapping
@@ -23,8 +24,27 @@ from ..common.provider import (
 )
 
 
-def _gpg_path(path: str | Path) -> str:
-    return Path(path).absolute().as_posix()
+def _gpg_path(path: str | Path, executable: str) -> str:
+    absolute = Path(path).absolute()
+    if sys.platform != "win32":
+        return absolute.as_posix()
+    # Native Python does not translate Windows arguments for MSYS/Cygwin GnuPG.
+    # Use the converter belonging to that installation, never one from PATH for
+    # a native Windows GnuPG binary.
+    bindir = Path(executable).parent
+    if not any((bindir / name).is_file() for name in ("msys-2.0.dll", "cygwin1.dll")):
+        return absolute.as_posix()
+    cygpath = bindir / "cygpath.exe"
+    if not cygpath.is_file():
+        raise SigningError("MSYS/Cygwin GnuPG requires cygpath beside its executable")
+    converted = subprocess.run(
+        [str(cygpath), "--unix", "--", str(absolute)],
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    unix_path = converted.stdout.rstrip("\r\n")
+    if converted.returncode != 0 or not unix_path.startswith("/"):
+        raise SigningError("could not convert a path for MSYS/Cygwin GnuPG")
+    return unix_path
 
 
 class OpenPgpProvider(SigningProvider):
@@ -39,15 +59,21 @@ class OpenPgpProvider(SigningProvider):
     def __init__(self, config: Mapping[str, object]):
         super().__init__(config)
         self._home: str | None = None
+        self._gpg_executable: str | None = None
         self._primary = ""
         self._signing_subkey = ""
 
     # --- helpers -------------------------------------------------------------
     def _gpg(self) -> str:
-        found = shutil.which(str(self.config.get("gpg") or "gpg"))
-        if not found:
-            raise SigningError("gpg is not installed")
-        return found
+        if self._gpg_executable is None:
+            found = shutil.which(str(self.config.get("gpg") or "gpg"))
+            if not found:
+                raise SigningError("gpg is not installed")
+            self._gpg_executable = str(Path(found).absolute())
+        return self._gpg_executable
+
+    def _path(self, path: str | Path) -> str:
+        return _gpg_path(path, self._gpg())
 
     def _authorized(self) -> set[str]:
         return {normalize_fingerprint(str(f)) for f in (self.config.get("authorizedFingerprints") or [])}  # type: ignore[union-attr]
@@ -55,7 +81,7 @@ class OpenPgpProvider(SigningProvider):
     def _run(self, args: list[str], stdin: bytes | None = None, check: bool = True):
         assert self._home, "initialize() was not called"
         result = subprocess.run(
-            [self._gpg(), "--no-options", "--homedir", _gpg_path(self._home), "--batch", "--no-tty", *args],
+            [self._gpg(), "--no-options", "--homedir", self._path(self._home), "--batch", "--no-tty", *args],
             input=stdin, capture_output=True, check=False,
         )
         if check and result.returncode != 0:
@@ -79,7 +105,7 @@ class OpenPgpProvider(SigningProvider):
             self._signing_subkey = self._first_fpr(listing, "ssb")
         public = self.config.get("publicKeyFile")
         if public:
-            self._run(["--quiet", "--import", _gpg_path(str(public))])
+            self._run(["--quiet", "--import", self._path(str(public))])
             if not self._primary:
                 listing = self._run(["--list-keys", "--with-colons"]).stdout.decode()
                 self._primary = self._first_fpr(listing, "pub")
@@ -114,7 +140,7 @@ class OpenPgpProvider(SigningProvider):
             self._run(
                 ["--pinentry-mode", "loopback", "--passphrase-fd", "0", "--armor", "--detach-sign",
                  "--digest-algo", "SHA256", "-u", self._signing_subkey + "!",
-                 "--output", _gpg_path(signature), _gpg_path(path)],
+                 "--output", self._path(signature), self._path(path)],
                 stdin=(passphrase + "\n").encode(),
             )
             self.verify(path)
@@ -129,7 +155,7 @@ class OpenPgpProvider(SigningProvider):
         if not signature.is_file():
             raise SigningError(f"signature file missing: {signature.name}")
         result = self._run(
-            ["--status-fd", "1", "--verify", _gpg_path(signature), _gpg_path(path)], check=False
+            ["--status-fd", "1", "--verify", self._path(signature), self._path(path)], check=False
         )
         status = result.stdout.decode("utf-8", "replace")
         if result.returncode != 0 or "[GNUPG:] GOODSIG" not in status or "[GNUPG:] VALIDSIG" not in status:
@@ -157,12 +183,29 @@ class OpenPgpProvider(SigningProvider):
         if not home:
             return
         self._primary = self._signing_subkey = ""
+        original_error = sys.exc_info()[1]
         try:
-            gpgconf = shutil.which("gpgconf")
-            if gpgconf:
-                subprocess.run([gpgconf, "--homedir", _gpg_path(home), "--kill", "all"], capture_output=True, check=False)
-        finally:
-            shutil.rmtree(home)
+            try:
+                companion = Path(self._gpg()).with_name(
+                    "gpgconf.exe" if sys.platform == "win32" else "gpgconf"
+                )
+                if companion.is_file() and os.access(companion, os.X_OK):
+                    gpgconf = str(companion)
+                else:
+                    gpgconf = shutil.which("gpgconf")
+                if gpgconf:
+                    gpgconf = str(Path(gpgconf).absolute())
+                    subprocess.run(
+                        [gpgconf, "--homedir", _gpg_path(home, gpgconf), "--kill", "all"],
+                        capture_output=True, check=False,
+                    )
+            finally:
+                shutil.rmtree(home)
+        except (SigningError, OSError) as error:
+            if original_error is not None:
+                raise original_error from error
+            raise
+
 
 
 register_provider("openpgp", OpenPgpProvider)
