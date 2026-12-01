@@ -218,6 +218,81 @@ void main() {
     }
   });
 
+  testWidgets('ריחוף בתחילת טאב נשמר בהתרחבות העמודה', (tester) async {
+    final tab = PdfBookTab(
+      book: PdfBook(title: 'ספר במעבר', path: '/tmp/hover-fixture.pdf'),
+      pageNumber: 1,
+    );
+    addTearDown(tab.dispose);
+    await pumpPanel(tester, collapsed: true, withTabs: [tab]);
+
+    final title = find.text(tab.title);
+    final popupText = find.byWidgetPredicate(
+      (widget) =>
+          widget is Text && widget.data == tab.title && widget.maxLines == null,
+    );
+    final popup = find
+        .ancestor(of: popupText, matching: find.byType(FadeTransition))
+        .first;
+    void expectAnchor(Offset target) {
+      final box = tester.getRect(popup);
+      final expected = positionDependentBox(
+        size: tester.view.physicalSize / tester.view.devicePixelRatio,
+        childSize: box.size,
+        target: target,
+        verticalOffset: AppTokens.spaceLG,
+        preferBelow: true,
+      );
+      expect((box.topLeft - expected).distance, lessThan(0.01));
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    try {
+      expect(title, findsNothing);
+      final collapsedTarget = tester.getRect(find.byTooltip(tab.title));
+      await mouse.moveTo(
+        Offset(collapsedTarget.right - 2, collapsedTarget.center.dy),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(popupText, findsOneWidget);
+      expectAnchor(collapsedTarget.center);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(VerticalReadingTabStrip)).width,
+        greaterThan(kCollapsedTabsColumnWidth),
+      );
+      expect(title, findsNWidgets(2));
+      final rowText = find.byWidgetPredicate(
+        (widget) =>
+            widget is Text && widget.data == tab.title && widget.maxLines == 1,
+      );
+      final titleArea = find
+          .ancestor(of: rowText, matching: find.byType(Expanded))
+          .first;
+      expectAnchor(tester.getCenter(titleArea));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+
+      final close = tester.getCenter(find.byTooltip('סגור כרטיסייה'));
+      await mouse.moveTo(close);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('סגור כרטיסייה'), findsOneWidget);
+      expect(popupText, findsNothing);
+      await mouse.down(close);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(tabsBloc.addedEvents.whereType<RemoveTab>().single.tab, same(tab));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+    } finally {
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('tooltip של טאב טקסט שטרם נבנה כולל את המיקום מה-DB', (
     tester,
   ) async {

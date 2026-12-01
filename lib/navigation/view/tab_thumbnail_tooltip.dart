@@ -32,18 +32,36 @@ class TabThumbnailTooltip extends StatelessWidget {
     required this.source,
     required this.message,
     required this.triggerMode,
+    this.anchorContext,
     required this.child,
   });
 
   final TabThumbnailScope source;
   final String message;
   final TooltipTriggerMode triggerMode;
+  final BuildContext? Function()? anchorContext;
   final Widget child;
+
+  Offset? _anchorTarget(BuildContext context) {
+    final anchor = anchorContext?.call();
+    final render = anchor != null && anchor.mounted
+        ? anchor.findRenderObject()
+        : null;
+    if (render is! RenderBox || !render.hasSize) return null;
+
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (overlay is! RenderBox) return null;
+    return render.localToGlobal(
+      render.size.center(Offset.zero),
+      ancestor: overlay,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = TooltipTheme.of(context);
     if (!TooltipVisibility.of(context)) return child;
+    Offset? overlayAnchor;
     return RawTooltip(
       semanticsTooltip: theme.excludeFromSemantics == true ? null : message,
       triggerMode: triggerMode,
@@ -55,20 +73,24 @@ class TabThumbnailTooltip extends StatelessWidget {
       positionDelegate: (position) => positionDependentBox(
         size: position.overlaySize,
         childSize: position.tooltipSize,
-        target: position.target,
+        target: overlayAnchor ?? position.target,
         verticalOffset: theme.verticalOffset ?? AppTokens.spaceLG,
         preferBelow: theme.preferBelow ?? true,
       ),
-      tooltipBuilder: (context, animation) => FadeTransition(
-        opacity: animation,
-        child: ExcludeSemantics(
-          child: _TabThumbnailBody(
-            tab: source.tab,
-            cache: source.cache,
-            message: message,
+      tooltipBuilder: (_, animation) {
+        // RawTooltip בונה את התוכן ב־OverlayChildLayoutBuilder, אחרי פריסת העוגן.
+        overlayAnchor = _anchorTarget(context);
+        return FadeTransition(
+          opacity: animation,
+          child: ExcludeSemantics(
+            child: _TabThumbnailBody(
+              tab: source.tab,
+              cache: source.cache,
+              message: message,
+            ),
           ),
-        ),
-      ),
+        );
+      },
       child: child,
     );
   }
