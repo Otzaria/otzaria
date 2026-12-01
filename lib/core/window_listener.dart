@@ -289,8 +289,13 @@ class AppWindowListener extends WindowListener {
         const Duration(seconds: 2),
       );
       if (info != null) return info.count <= 1;
-    } catch (e) {
-      debugPrint('windowCount failed during close: $e');
+    } catch (e, st) {
+      // append ולא appendInBackground: התהליך עשוי להסתיים מיד אחרי זה.
+      ErrorLogFile.append(
+        title: 'windowCount failed during close',
+        error: e,
+        stackTrace: st,
+      );
     }
     return ViewWindowRegistry.instance.windows.isEmpty;
   }
