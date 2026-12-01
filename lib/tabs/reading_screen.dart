@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, visibleForTesting;
@@ -100,6 +101,9 @@ class _ReadingScreenState extends State<ReadingScreen>
 
   /// הפניה חלשה כדי לא להחזיק בעץ של חלונית שנסגרה.
   final _contentFocusOnLeave = Expando<_ContentFocus>();
+  ({OpenedTab tab, OpenedTab? pane})? _pendingTabFocus;
+  bool _tabFocusScheduled = false;
+  bool _viewBlurred = false;
 
   /// מדכא את [_syncPageController] בזמן החלקה והתיישבות, כדי
   /// ש-jumpToPage של הסנכרון לא יקפיץ את התצוגה באמצע.
@@ -129,10 +133,11 @@ class _ReadingScreenState extends State<ReadingScreen>
     }
 
     final pane = inputContext.findAncestorWidgetOfExactType<ActivePaneMarker>();
-    final selectionOwner = [
-      node,
-      ...node.ancestors,
-    ].whereType<KeepSelectionOnWindowBlurFocusNode>().firstOrNull;
+    final selectionOwner = node is KeepSelectionOnWindowBlurFocusNode
+        ? node
+        : node.ancestors
+              .whereType<KeepSelectionOnWindowBlurFocusNode>()
+              .firstOrNull;
     _lastContentFocus =
         pane != null && (isTextInputFocusNode(node) || selectionOwner != null)
         ? (
@@ -197,29 +202,19 @@ class _ReadingScreenState extends State<ReadingScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
-    final activePane = context.read<TabsBloc>().state.activePane;
+    final state = context.read<TabsBloc>().state;
+    final activePane = state.activePane;
     if (_routeWasCurrent && !routeIsCurrent) {
       _paneBeforeModal = activePane;
     } else if (!_routeWasCurrent && routeIsCurrent) {
       // היעד שהיה ממוקד לפני החלונית עשוי להיסגר או להפוך לטאב רקע.
-      if (activePane != null &&
-          (!identical(activePane, _paneBeforeModal) ||
-              _contentFocusOnLeave[activePane] != null)) {
-        _requestTabContentFocus(activePane);
-      } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              ModalRoute.isCurrentOf(context) == false ||
-              !identical(
-                context.read<TabsBloc>().state.activePane,
-                activePane,
-              )) {
-            return;
-          }
-          FocusManager.instance.applyFocusChangesIfNeeded();
-          _releaseVisibleSelectionHolds();
-        });
-      }
+      _requestTabContentFocus(
+        state,
+        restore:
+            activePane != null &&
+            (!identical(activePane, _paneBeforeModal) ||
+                _contentFocusOnLeave[activePane] != null),
+      );
       _paneBeforeModal = null;
     }
     _routeWasCurrent = routeIsCurrent;
@@ -228,44 +223,96 @@ class _ReadingScreenState extends State<ReadingScreen>
     if (_viewResolved && viewId == _viewId) return;
     _viewResolved = true;
     _viewId = viewId;
+    _viewBlurred = false;
     // זריעה מיידית ולא רק מה-listener: בעלייה עם טאב תוסף משוחזר, קבוצה ריקה
     // הייתה גורמת ל-onForegroundInstanceReady להשהות מיד את התוסף שעל המסך.
     _syncVisiblePluginTabs(context.read<TabsBloc>().state);
   }
 
-  void _requestTabContentFocus(OpenedTab pane) {
-    final focusRepository = context.read<FocusRepository>();
+  void _requestTabContentFocus(TabsState state, {bool restore = true}) {
+    final tab = state.currentTab;
+    _pendingTabFocus = tab == null
+        ? null
+        : (tab: tab, pane: restore ? state.activePane : null);
+    _scheduleTabContentFocus();
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId != _viewId) return;
+    _viewBlurred = event.state == ViewFocusState.unfocused;
+    if (!_viewBlurred) _scheduleTabContentFocus();
+  }
+
+  void _scheduleTabContentFocus() {
+    if (_pendingTabFocus == null || _tabFocusScheduled) return;
+    _tabFocusScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tabFocusScheduled = false;
       if (!mounted ||
           ModalRoute.isCurrentOf(context) == false ||
-          !identical(context.read<TabsBloc>().state.activePane, pane)) {
+          _viewBlurred ||
+          !AppWindowKeys.isActiveWindow(context)) {
         return;
       }
-      final target = _contentFocusOnLeave[pane]?.target.target;
-      if (target != null && target.canRequestFocus && _isShowing(target)) {
-        // השדה בוחר את כל הטקסט כשהוא מקבל פוקוס (EditableText בדסקטופ,
-        // ו-OtzariaSearchField בפריים הבא); הסמן חוזר למקומו אחרי שניהם.
-        final controller = target.context!
-            .findAncestorWidgetOfExactType<EditableText>()
-            ?.controller;
-        final value = controller?.value;
-        target.requestFocus();
-        FocusManager.instance.applyFocusChangesIfNeeded();
-        if (controller != null && value != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (target.hasPrimaryFocus && controller.text == value.text) {
-              controller.selection = value.selection;
-            }
-          });
-          WidgetsBinding.instance.ensureVisualUpdate();
+      final request = _pendingTabFocus;
+      _pendingTabFocus = null;
+      final state = context.read<TabsBloc>().state;
+      if (request == null || !identical(state.currentTab, request.tab)) return;
+
+      final manager = FocusManager.instance;
+      manager.applyFocusChangesIfNeeded();
+      final pane = identical(state.activePane, request.pane)
+          ? request.pane
+          : null;
+      if (pane != null) {
+        final screen = context.read<NavigationBloc?>()?.state.currentScreen;
+        if (screen == null || screen == Screen.reading) {
+          _restoreTabContentFocus(pane, manager);
         }
-      } else {
-        focusRepository.requestTabContentFocus(pane);
-        FocusManager.instance.applyFocusChangesIfNeeded();
       }
       _releaseVisibleSelectionHolds();
-      _contentFocusOnLeave[pane] = null;
+      if (pane != null) _contentFocusOnLeave[pane] = null;
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _restoreTabContentFocus(OpenedTab pane, FocusManager manager) {
+    final remembered = _contentFocusOnLeave[pane];
+    final primary = manager.primaryFocus;
+    if (remembered?.selectionOwner != null && primary != null) {
+      final focusedPane = primary.context
+          ?.findAncestorWidgetOfExactType<ActivePaneMarker>()
+          ?.pane;
+      if (isTextInputFocusNode(primary) ||
+          (focusedPane != null && !identical(focusedPane, pane))) {
+        return;
+      }
+    }
+    final target = remembered?.target.target;
+    final repository = context.read<FocusRepository>();
+    if (target == null || !target.canRequestFocus || !_isShowing(target)) {
+      repository.requestTabContentFocus(pane);
+      manager.applyFocusChangesIfNeeded();
+      return;
+    }
+
+    // שדה בדסקטופ בוחר את כל הטקסט עם המיקוד; מחזירים את הסמן בפריים הבא.
+    final controller = target.context!
+        .findAncestorWidgetOfExactType<EditableText>()
+        ?.controller;
+    final value = controller?.value;
+    repository.cancelPendingTabContentFocus();
+    target.requestFocus();
+    manager.applyFocusChangesIfNeeded();
+    if (controller != null && value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (target.hasPrimaryFocus && controller.text == value.text) {
+          controller.selection = value.selection;
+        }
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
   }
 
   void _onTextReaderChanged() {
@@ -435,9 +482,8 @@ class _ReadingScreenState extends State<ReadingScreen>
           listenWhen: (previous, current) =>
               !identical(previous.currentTab, current.currentTab),
           listener: (context, state) {
-            final pane = state.activePane;
             _rememberContentFocusOnTabChange(state);
-            if (pane != null) _requestTabContentFocus(pane);
+            _requestTabContentFocus(state);
           },
         ),
         BlocListener<TabsBloc, TabsState>(
