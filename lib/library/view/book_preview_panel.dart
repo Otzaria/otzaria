@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max, min;
+
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_colors.dart';
+
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -866,6 +868,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
         key: ValueKey('pdf_${widget.book!.title}'),
         initialPageNumber: widget.initialPdfPage ?? 1,
         controller: controller,
+        fontManager: PdfFontFallback.manager,
         params: PdfViewerParams(
           backgroundColor: Theme.of(context).colorScheme.surface,
           maxImageBytesCachedOnMemory: kPdfPreviewImageBudgetBytes,
