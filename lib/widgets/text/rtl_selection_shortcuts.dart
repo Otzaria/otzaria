@@ -95,6 +95,13 @@ void _resetRtlTrackerIfRegionChanged(Object region) {
   }
 }
 
+/// A reader that updates selection through a public selection delegate still
+/// belongs to the same SelectableRegion as the existing keyboard actions.
+void trackRtlSelectionInRegion(Object region, String? text) {
+  _resetRtlTrackerIfRegionChanged(region);
+  trackRtlSelection(text);
+}
+
 /// Intent ביניים: בקשת הרחבת בחירה לפי הכיוון ה*פיזי* של מקש החץ
 /// (שמאל/ימין), לפני הכרעת הכיוון הלוגי (`forward`).
 @immutable

@@ -247,6 +247,15 @@ class UpdateDefaultSidebarOpen extends SettingsEvent {
   List<Object?> get props => [defaultSidebarOpen];
 }
 
+class UpdateReadingCaretEnabled extends SettingsEvent {
+  const UpdateReadingCaretEnabled(this.enabled);
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateDefaultCommentaryOpen extends SettingsEvent {
   final bool defaultCommentaryOpen;
 

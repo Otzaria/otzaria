@@ -1919,5 +1919,11 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "סמן קריאה": "Reading caret",
+  "סמן": "Caret",
+  "מקלדת": "Keyboard",
+  "חצים": "Arrow keys",
+  "מעקב אחר מקום הקריאה באמצעות סמן ומקשי החצים": "Track the reading position with a caret and arrow keys",
+  "סמן מהבהב בטקסט. החצים מזיזים את הסמן, ו־Shift עם חץ מסמן טקסט.": "Show a blinking caret in the text. Arrow keys move it; Shift with an arrow selects text."
 }

@@ -1,5 +1,6 @@
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
@@ -25,6 +26,8 @@ import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/configured_shortcut_scope.dart';
+import 'package:otzaria/text_book/view/reading_caret/reader_shortcut_navigation.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
@@ -113,6 +116,7 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reading_extent_estimation.dart';
+import 'package:otzaria/text_book/view/reading_caret/reading_caret.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -609,6 +613,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   final Object _selectionOwner = Object();
   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
   late final FocusNode _selectionFocusNode;
+  final _readingCaret = ReadingCaretController();
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
     if (!identical(_anchorStyleSourceLinks, state.links)) {
@@ -1209,7 +1214,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     });
   }
 
-  bool _handleCommentaryKeyEvent(KeyEvent event) {
+  bool _handleCommentaryKeyEvent(KeyEvent event, {bool claimOnly = false}) {
     if (!AppWindowKeys.isActiveWindow(context)) return false;
     // קיצור דינמי על אותו צירוף גובר, ו-KeyboardShortcuts מפעיל אותו.
     if (DynamicShortcutRegistry.instance.match(event) != null) return false;
@@ -1238,6 +1243,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         reportErrorShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, reportErrorShortcut)) {
       return true;
+    }
+
+    if (claimOnly) {
+      // The existing HardwareKeyboard handler performs the action once. Keep
+      // the caret and the parent book handler from consuming that same key.
+      return action == CommentaryKeyAction.addNote ||
+          action == CommentaryKeyAction.reportError;
     }
 
     switch (action) {
@@ -1307,6 +1319,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       _notesChangesSubscription?.cancel();
     }
     _navigationKeys.clear();
+    _readingCaret.dispose();
     _selectionFocusNode.dispose();
     _keyboardFocusNode?.dispose();
     _siblingController?.dispose();
@@ -2983,6 +2996,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final caretEnabled = context.select(
+      (SettingsBloc bloc) => bloc.state.readingCaretEnabled,
+    );
     return Column(
       children: [
         // כותרת אופציונלית
@@ -3059,7 +3075,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                         // ביטול תפריט ברירת המחדל של Flutter - נשתמש רק ב-ContextMenuRegion
                         contextMenuBuilder: (context, selectableRegionState) =>
                             const SizedBox.shrink(),
-                        onSelectionChanged: (selection) {
+                        onSelectionChanged: _readingCaret.bindSelectionChanged((
+                          selection,
+                        ) {
                           // לחיצה ימנית משמרת-בחירה פולטת אירוע בחירה ריקה רגעי;
                           // עיבודו היה מוחק את הטקסט השמור ושובר את Ctrl+C (issue #937).
                           if (selection != null &&
@@ -3089,100 +3107,167 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                               _lastActiveCommentary = null;
                             }
                           }
-                        },
-                        child: Actions(
-                          actions: {
-                            _CopyTextIntent: CallbackAction<_CopyTextIntent>(
-                              onInvoke: (_) {
-                                _copyFormattedText();
-                                return null;
-                              },
-                            ),
-                            CopySelectionTextIntent: FormattedCopyAction(
-                              _copyFormattedText,
-                            ),
-                          },
-                          child: Shortcuts(
-                            shortcuts: {
-                              LogicalKeySet(
-                                LogicalKeyboardKey.control,
-                                LogicalKeyboardKey.keyC,
-                              ): const _CopyTextIntent(),
-                              LogicalKeySet(
-                                LogicalKeyboardKey.meta,
-                                LogicalKeyboardKey.keyC,
-                              ): const _CopyTextIntent(),
-                            },
-                            child: Focus(
-                              focusNode: _resolvedKeyboardFocusNode,
-                              autofocus:
-                                  widget.isMainText && _isTabInForeground(),
-                              onFocusChange: (hasFocus) {
-                                if (!hasFocus) {
-                                  _ensureKeyboardFocusAfterLoss(
-                                    'focus-widget-lost',
-                                  );
-                                }
-                              },
-                              onKeyEvent: (_, event) {
-                                _navigationKeys.release(event);
-                                if (!shouldHandlePageShapeNavigationKeyEvent(
+                        }),
+                        child: ReadingCaretRegion(
+                          controller: _readingCaret,
+                          enabled: caretEnabled && _isTabInForeground(),
+                          owner: (
+                            widget.tab,
+                            context.read<TextBookBloc>(),
+                            BookIdentity.keyOf(state.book),
+                            state.book.versionTitle,
+                            widget.bookTitle,
+                            widget.reportBook == null
+                                ? null
+                                : BookIdentity.keyOf(widget.reportBook!),
+                          ),
+                          selectionFocusNode: _selectionFocusNode,
+                          navigationFocusNode: _resolvedKeyboardFocusNode,
+                          claimConfiguredShortcut: (event) {
+                            if (widget.isMainText) {
+                              final tab = widget.tab;
+                              return tab is TextBookTab
+                                  ? claimCustomizedReaderShortcut(
+                                      event,
+                                      tab: tab,
+                                      keys: _navigationKeys,
+                                      hasSelection: _savedSelectedText != null,
+                                    )
+                                  : null;
+                            }
+                            return _handleCommentaryKeyEvent(
                                   event,
-                                  isShiftPressed:
-                                      HardwareKeyboard.instance.isShiftPressed,
-                                )) {
-                                  return KeyEventResult.ignored;
-                                }
-
-                                final handled = widget.isMainText
-                                    ? _handleNavigationLogicalKey(
-                                        event,
-                                        isAltPressed:
-                                            ShortcutHelper.isAltModifierPressed,
-                                        isShiftPressed: HardwareKeyboard
-                                            .instance
-                                            .isShiftPressed,
-                                        source: 'content-focus',
-                                      )
-                                    : _scrollCommentaryByKey(event.logicalKey);
-                                return handled
-                                    ? KeyEventResult.handled
-                                    : KeyEventResult.ignored;
+                                  claimOnly: true,
+                                )
+                                ? const ConfiguredShortcutClaim()
+                                : null;
+                          },
+                          initialSourceLine: widget.isMainText
+                              ? state.selectedIndex
+                              : null,
+                          itemCount: itemCount,
+                          revealTarget: !widget.useInternalScroll
+                              ? null
+                              : (target) async {
+                                  if (widget.isMainText && _lines != null) {
+                                    await _lines!.scrollToLine(
+                                      target.sourceLine ??
+                                          segments!.layout.firstLineOf(
+                                            target.item,
+                                          ),
+                                      duration: Duration.zero,
+                                      rememberPosition: false,
+                                    );
+                                  } else if (_scrollController.isAttached) {
+                                    _scrollController.jumpTo(
+                                      index: target.item,
+                                    );
+                                  }
+                                },
+                          child: Actions(
+                            actions: {
+                              _CopyTextIntent: CallbackAction<_CopyTextIntent>(
+                                onInvoke: (_) {
+                                  _copyFormattedText();
+                                  return null;
+                                },
+                              ),
+                              CopySelectionTextIntent: FormattedCopyAction(
+                                _copyFormattedText,
+                              ),
+                            },
+                            child: Shortcuts(
+                              shortcuts: {
+                                LogicalKeySet(
+                                  LogicalKeyboardKey.control,
+                                  LogicalKeyboardKey.keyC,
+                                ): const _CopyTextIntent(),
+                                LogicalKeySet(
+                                  LogicalKeyboardKey.meta,
+                                  LogicalKeyboardKey.keyC,
+                                ): const _CopyTextIntent(),
                               },
-                              child: widget.useInternalScroll
-                                  ? ScrollablePositionedListScrollbar(
-                                      scrollController: _scrollController,
-                                      onNavigationStart:
-                                          _lines?.beginUserNavigation,
-                                      itemCount: itemCount,
-                                      labelForIndex: widget.labelForIndex,
-                                      child: SmoothWheelScroll(
-                                        child: _trackUserScroll(
-                                          _buildInternalList(
-                                            state,
-                                            noteMap,
-                                            segments,
-                                            continuous,
+                              child: Focus(
+                                focusNode: _resolvedKeyboardFocusNode,
+                                autofocus:
+                                    widget.isMainText && _isTabInForeground(),
+                                onFocusChange: (hasFocus) {
+                                  if (!hasFocus) {
+                                    _ensureKeyboardFocusAfterLoss(
+                                      'focus-widget-lost',
+                                    );
+                                  }
+                                },
+                                onKeyEvent: (node, event) {
+                                  final caretResult = _readingCaret.onKeyEvent(
+                                    node,
+                                    event,
+                                  );
+                                  if (caretResult != KeyEventResult.ignored) {
+                                    return caretResult;
+                                  }
+                                  _navigationKeys.release(event);
+                                  if (!shouldHandlePageShapeNavigationKeyEvent(
+                                    event,
+                                    isShiftPressed: HardwareKeyboard
+                                        .instance
+                                        .isShiftPressed,
+                                  )) {
+                                    return KeyEventResult.ignored;
+                                  }
+
+                                  final handled = widget.isMainText
+                                      ? _handleNavigationLogicalKey(
+                                          event,
+                                          isAltPressed: ShortcutHelper
+                                              .isAltModifierPressed,
+                                          isShiftPressed: HardwareKeyboard
+                                              .instance
+                                              .isShiftPressed,
+                                          source: 'content-focus',
+                                        )
+                                      : _scrollCommentaryByKey(
+                                          event.logicalKey,
+                                        );
+                                  return handled
+                                      ? KeyEventResult.handled
+                                      : KeyEventResult.ignored;
+                                },
+                                child: widget.useInternalScroll
+                                    ? ScrollablePositionedListScrollbar(
+                                        scrollController: _scrollController,
+                                        onNavigationStart:
+                                            _lines?.beginUserNavigation,
+                                        itemCount: itemCount,
+                                        labelForIndex: widget.labelForIndex,
+                                        child: SmoothWheelScroll(
+                                          child: _trackUserScroll(
+                                            _buildInternalList(
+                                              state,
+                                              noteMap,
+                                              segments,
+                                              continuous,
+                                            ),
                                           ),
                                         ),
+                                      )
+                                    : ListView.builder(
+                                        shrinkWrap: true,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        itemCount: itemCount,
+                                        padding: const EdgeInsets.all(4),
+                                        itemBuilder: (context, index) =>
+                                            _buildLineItem(
+                                              context,
+                                              index,
+                                              state,
+                                              noteMap,
+                                              segments,
+                                              continuous,
+                                            ),
                                       ),
-                                    )
-                                  : ListView.builder(
-                                      shrinkWrap: true,
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      itemCount: itemCount,
-                                      padding: const EdgeInsets.all(4),
-                                      itemBuilder: (context, index) =>
-                                          _buildLineItem(
-                                            context,
-                                            index,
-                                            state,
-                                            noteMap,
-                                            segments,
-                                            continuous,
-                                          ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),
@@ -3311,15 +3396,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     );
     final bannerText = state.protection.bannerText;
     if (index == 0 && widget.isMainText && state.protection.hasBanner) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          BookSourceBanner(text: bannerText!, fontSize: widget.fontSize),
-          line,
-        ],
+      return ReadingCaretItem(
+        index: index,
+        identity: index,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BookSourceBanner(text: bannerText!, fontSize: widget.fontSize),
+            line,
+          ],
+        ),
       );
     }
-    return line;
+    return ReadingCaretItem(index: index, identity: index, child: line);
   }
 
   Widget _buildLine(

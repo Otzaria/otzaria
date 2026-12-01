@@ -45,6 +45,9 @@ class ProgressiveScroll extends StatefulWidget {
   // קיצורי התוכן מקבלים קדימות על פני גלילת החיצים.
   final FocusOnKeyEventCallback? onKeyEvent;
 
+  /// Reading-caret mode owns unmodified arrows; PageUp/PageDown stay here.
+  final bool arrowScrollingEnabled;
+
   const ProgressiveScroll({
     super.key,
     required this.child,
@@ -58,6 +61,7 @@ class ProgressiveScroll extends StatefulWidget {
     this.autofocus = false,
     this.onNavigationStart,
     this.onKeyEvent,
+    this.arrowScrollingEnabled = true,
   }) : assert(maxSpeed >= 0 && maxSpeed < double.infinity),
        assert(accelerationFactor >= 0 && accelerationFactor < double.infinity),
        assert(curve > -double.infinity && curve < double.infinity);
@@ -75,6 +79,7 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
   Duration? _lastFrameTime;
   FocusNode? _ownFocusNode;
   ({ScrollPosition position, double offset, Future<void> done})? _pendingStep;
+  final _blockedArrowKeys = <LogicalKeyboardKey>{};
 
   FocusNode get _focusNode =>
       widget.focusNode ?? (_ownFocusNode ??= FocusNode());
@@ -114,6 +119,21 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
   @override
   void didUpdateWidget(ProgressiveScroll oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.arrowScrollingEnabled != widget.arrowScrollingEnabled) {
+      _blockedArrowKeys.addAll(
+        HardwareKeyboard.instance.logicalKeysPressed.where(
+          (key) =>
+              key == LogicalKeyboardKey.arrowUp ||
+              key == LogicalKeyboardKey.arrowDown,
+        ),
+      );
+      final position = _position;
+      if (_pendingStep != null && position != null) {
+        position.jumpTo(position.pixels);
+      }
+      _stopScrolling();
+      _navigationKeys.clear();
+    }
     if (oldWidget.focusNode != widget.focusNode ||
         oldWidget.scrollController != widget.scrollController ||
         widget.maxSpeed == 0 ||
@@ -300,10 +320,18 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
     final keyboard = HardwareKeyboard.instance;
     final released =
         event is KeyUpEvent && !keyboard.isLogicalKeyPressed(event.logicalKey);
+    final wasBlocked = _blockedArrowKeys.contains(event.logicalKey);
+    if (released || event is KeyDownEvent) {
+      _blockedArrowKeys.remove(event.logicalKey);
+    }
     final result =
         widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
     if (result != KeyEventResult.ignored) {
-      if (released) _stopScrolling();
+      if (released ||
+          event.logicalKey == LogicalKeyboardKey.arrowUp ||
+          event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _stopScrolling();
+      }
       return result;
     }
 
@@ -322,6 +350,11 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
     final isArrowDown = event.logicalKey == LogicalKeyboardKey.arrowDown;
     final isArrowUp = event.logicalKey == LogicalKeyboardKey.arrowUp;
     if (!isArrowDown && !isArrowUp) return KeyEventResult.ignored;
+    if (_blockedArrowKeys.contains(event.logicalKey) ||
+        (wasBlocked && released)) {
+      return KeyEventResult.handled;
+    }
+    if (!widget.arrowScrollingEnabled) return KeyEventResult.ignored;
     // קיצורי העריכה יושבים בשורש האפליקציה, ולכן החץ מגיע לכאן לפני שדה טקסט מקונן.
     if (_isEditingText) {
       _stopScrolling();

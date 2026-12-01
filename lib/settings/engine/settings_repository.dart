@@ -54,6 +54,7 @@ class SettingsRepository {
   /// (ניקוד/תנ"ך/פיסוק/טעמים/שם הוי"ה) משוקפים ממנה לתאימות.
   static const String keyTextDisplayPolicy = 'key-text-display-policy';
   static const String keyContinuousReadingMode = 'key-continuous-reading-mode';
+  static const String keyReadingCaretEnabled = 'key-reading-caret-enabled';
   static const String keyDefaultSidebarOpen = 'key-default-sidebar-open';
   static const String keyDefaultCommentaryOpen = 'key-default-commentary-open';
 
@@ -342,6 +343,7 @@ class SettingsRepository {
     keyDefaultRemovePunctuation,
     keyTextDisplayPolicy,
     keyContinuousReadingMode,
+    keyReadingCaretEnabled,
     keyDefaultSidebarOpen,
     keyDefaultCommentaryOpen,
     keySelectedLinkTypes,
@@ -558,6 +560,10 @@ class SettingsRepository {
       'textDisplayPolicy': loadTextDisplayPolicy(),
       'defaultContinuousReadingMode': _settings.getValue<bool>(
         keyContinuousReadingMode,
+        defaultValue: false,
+      ),
+      'readingCaretEnabled': _settings.getValue<bool>(
+        keyReadingCaretEnabled,
         defaultValue: false,
       ),
       'defaultSidebarOpen': _settings.getValue<bool>(
@@ -956,6 +962,10 @@ class SettingsRepository {
 
   Future<void> updateDefaultContinuousReadingMode(bool value) async {
     await _settings.setValue(keyContinuousReadingMode, value);
+  }
+
+  Future<void> updateReadingCaretEnabled(bool value) async {
+    await _settings.setValue(keyReadingCaretEnabled, value);
   }
 
   Future<void> updateDefaultSidebarOpen(bool value) async {
@@ -1481,6 +1491,7 @@ class SettingsRepository {
     await updateIndexingResourceMode(IndexingResourceMode.automatic);
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
+    await _settings.setValue(keyReadingCaretEnabled, false);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);

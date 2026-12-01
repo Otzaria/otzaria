@@ -71,6 +71,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateDefaultContinuousReadingMode>(
       _onUpdateDefaultContinuousReadingMode,
     );
+    on<UpdateReadingCaretEnabled>(_onUpdateReadingCaretEnabled);
     on<UpdateDefaultSidebarOpen>(_onUpdateDefaultSidebarOpen);
     on<UpdateDefaultCommentaryOpen>(_onUpdateDefaultCommentaryOpen);
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
@@ -210,6 +211,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       textDisplayPolicy: settings['textDisplayPolicy'] as TextDisplayPolicy?,
       defaultContinuousReadingMode:
           settings['defaultContinuousReadingMode'] ?? false,
+      readingCaretEnabled: settings['readingCaretEnabled'] ?? false,
       defaultSidebarOpen: settings['defaultSidebarOpen'],
       defaultCommentaryOpen: settings['defaultCommentaryOpen'],
       sidebarWidth: settings['sidebarWidth'],
@@ -765,6 +767,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateDefaultSidebarOpen(event.defaultSidebarOpen);
     emit(state.copyWith(defaultSidebarOpen: event.defaultSidebarOpen));
+  }
+
+  Future<void> _onUpdateReadingCaretEnabled(
+    UpdateReadingCaretEnabled event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateReadingCaretEnabled(event.enabled);
+    emit(state.copyWith(readingCaretEnabled: event.enabled));
   }
 
   Future<void> _onUpdateDefaultCommentaryOpen(

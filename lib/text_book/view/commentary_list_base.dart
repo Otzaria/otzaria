@@ -1,4 +1,5 @@
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
+import 'package:otzaria/text_book/view/reading_caret/reading_caret.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/configured_shortcut_scope.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart'
@@ -377,6 +379,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   final Object _selectionOwner = Object(); // מזהה ייחודי לבעלות על הבחירה
   final GlobalKey<SelectionAreaState> _selectionAreaKey = GlobalKey();
   final _selectionAreaFocusNode = KeepSelectionOnWindowBlurFocusNode();
+  final _readingCaret = ReadingCaretController();
   bool _showCommentatorsFilter = false; // האם להציג את מסך בחירת המפרשים
   bool _filterWasAutoOpened = false; // האם מסך הסינון נפתח אוטומטית (לא ידנית)
   // הבקשה אינה בונה מחדש, ולכן זוכרים שנשלחה עד שנבחרו מפרשים,
@@ -1447,6 +1450,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   @override
   void dispose() {
+    _readingCaret.dispose();
     _selectionAreaFocusNode.dispose();
     unawaited(_searchSubscription?.cancel());
     unawaited(_searchBloc.close());
@@ -1921,6 +1925,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final caretEnabled = context.select(
+      (SettingsBloc bloc) => bloc.state.readingCaretEnabled,
+    );
     return TextBookStateBuilder(
       buildWhen: (previous, current) {
         // מבטיח בניה מחדש רק כשיש שינוי בנתונים שמשפיעים על תצוגת המפרשים
@@ -2313,15 +2320,19 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                                         );
                                   return KeyedSubtree(
                                     key: _flatItemKey(item),
-                                    child: item.showDivider
-                                        ? Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              child,
-                                              const Divider(height: 1),
-                                            ],
-                                          )
-                                        : child,
+                                    child: ReadingCaretItem(
+                                      index: index,
+                                      identity: _flatItemKey(item),
+                                      child: item.showDivider
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                child,
+                                                const Divider(height: 1),
+                                              ],
+                                            )
+                                          : child,
+                                    ),
                                   );
                                 },
                               );
@@ -2336,37 +2347,100 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                           // ה-primaryFocus — האירוע מתפשט כלפי מעלה דרכו.
                           return ProgressiveScroll(
                             focusNode: _focusNode,
+                            arrowScrollingEnabled: !caretEnabled,
                             autofocus: widget.autofocus,
                             scrollController: _itemScrollController,
                             onNavigationStart: _cancelPendingNavigation,
-                            onKeyEvent: (_, event) =>
-                                ContextMenuUtils.reportCommentaryErrorShortcut(
-                                  context,
-                                  event,
-                                  link:
-                                      _lastSelectedLink.value ??
-                                      _singleSelectedLink(),
-                                  selectedText: _savedSelectedText.value,
-                                  fontSize: widget.fontSize,
-                                ),
+                            onKeyEvent: (node, event) {
+                              final caretResult = _readingCaret.onKeyEvent(
+                                node,
+                                event,
+                              );
+                              if (caretResult != KeyEventResult.ignored) {
+                                return caretResult;
+                              }
+                              return ContextMenuUtils.reportCommentaryErrorShortcut(
+                                context,
+                                event,
+                                link:
+                                    _lastSelectedLink.value ??
+                                    _singleSelectedLink(),
+                                selectedText: _savedSelectedText.value,
+                                fontSize: widget.fontSize,
+                              );
+                            },
                             child: RtlSelectionShortcuts(
                               child: SelectionArea(
                                 key: _selectionAreaKey,
                                 focusNode: _selectionAreaFocusNode,
                                 contextMenuBuilder: (context, _) =>
                                     const SizedBox.shrink(),
-                                onSelectionChanged: (selection) =>
-                                    _onListSelectionChanged(
-                                      selection?.plainText,
+                                onSelectionChanged: _readingCaret
+                                    .bindSelectionChanged(
+                                      (selection) => _onListSelectionChanged(
+                                        selection?.plainText,
+                                      ),
                                     ),
-                                child: ScrollablePositionedListScrollbar(
-                                  scrollController: _itemScrollController,
+                                child: ReadingCaretRegion(
+                                  controller: _readingCaret,
+                                  enabled: caretEnabled && widget.isPaneOpen,
+                                  owner: (
+                                    bookScope,
+                                    currentIndexes.join(','),
+                                    selectedCommentators.join('\u001f'),
+                                  ),
+                                  selectionFocusNode: _selectionAreaFocusNode,
+                                  navigationFocusNode: _focusNode,
+                                  claimConfiguredShortcut: (event) {
+                                    final result =
+                                        ContextMenuUtils.reportCommentaryErrorShortcut(
+                                          context,
+                                          event,
+                                          link:
+                                              _lastSelectedLink.value ??
+                                              _singleSelectedLink(),
+                                          selectedText:
+                                              _savedSelectedText.value,
+                                          fontSize: widget.fontSize,
+                                        );
+                                    return result == KeyEventResult.handled
+                                        ? const ConfiguredShortcutClaim()
+                                        : null;
+                                  },
                                   itemCount: flatItems.length,
-                                  onNavigationStart: _cancelPendingNavigation,
-                                  child: SmoothWheelScroll(
-                                    child: constrainToContentWidth(
-                                      _trackHeaderScroll(listView),
-                                      widget.contentMaxWidth,
+                                  adjacentItem: (item, forward) {
+                                    final step = forward ? 1 : -1;
+                                    for (
+                                      var index = item + step;
+                                      index >= 0 && index < flatItems.length;
+                                      index += step
+                                    ) {
+                                      final link = flatItems[index].link;
+                                      if (link != null &&
+                                          _itemKeys.containsKey(
+                                            _getLinkKey(link),
+                                          )) {
+                                        return index;
+                                      }
+                                    }
+                                    return null;
+                                  },
+                                  revealTarget: (target) async {
+                                    if (_itemScrollController.isAttached) {
+                                      _itemScrollController.jumpTo(
+                                        index: target.item,
+                                      );
+                                    }
+                                  },
+                                  child: ScrollablePositionedListScrollbar(
+                                    scrollController: _itemScrollController,
+                                    itemCount: flatItems.length,
+                                    onNavigationStart: _cancelPendingNavigation,
+                                    child: SmoothWheelScroll(
+                                      child: constrainToContentWidth(
+                                        _trackHeaderScroll(listView),
+                                        widget.contentMaxWidth,
+                                      ),
                                     ),
                                   ),
                                 ),

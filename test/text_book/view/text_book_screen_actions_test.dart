@@ -38,8 +38,11 @@ import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -80,6 +83,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/text_book/view/reading_caret/reading_caret.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart'
     show isTextInputFocusNode;
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
@@ -92,11 +96,15 @@ import 'package:provider/provider.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+import 'package:path/path.dart' as p;
 
 import '../../test_helpers/capture_file_saves.dart';
+import '../../support/golden_fonts.dart';
+import '../../support/reading_caret_fonts.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadReadingCaretFonts);
 
   late FocusRepository focusRepository;
   late _FakeShamorZachorDataProvider shamorZachorDataProvider;
@@ -106,7 +114,17 @@ void main() {
   late TourCubit tourCubit;
 
   setUp(() async {
+    final root = AppPaths.debugProfileDataRootPath;
+    expect(root, isNotNull, reason: 'Run under test/flutter_test_config.dart.');
+    expect(p.basename(root!), startsWith('otzaria_test_data_'));
+    expect(p.equals(await AppPaths.getDataRootPath(), root), isTrue);
     await Settings.init(cacheProvider: _MemoryCacheProvider());
+    await Settings.setValue(
+      SettingsRepository.keyLibraryPath,
+      p.join(root, 'screen-actions-library'),
+    );
+    expect(p.isWithin(root, DatabaseConstants.getDatabasePath()), isTrue);
+    expect(p.isWithin(root, await AppPaths.getPerBookSettingsPath()), isTrue);
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
@@ -124,6 +142,375 @@ void main() {
     await tourCubit.close();
     focusRepository.resetForTesting();
   });
+
+  Future<_CaretScreen> pumpCaretScreen(
+    WidgetTester tester, {
+    AppWindowKeys? windowKeys,
+  }) async {
+    final oldLifecycle = tester.binding.lifecycleState;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final book = TextBook(title: 'ספר קיצורי סמן');
+    final bloc = _CaretTextBookBloc(_loadedState(book));
+    final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+    final tabs = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settings = _TestSettingsBloc(
+      SettingsState.initial().copyWith(readingCaretEnabled: true),
+    );
+    await Settings.setValue(SettingsRepository.keyReadingCaretEnabled, true);
+    addTearDown(() async {
+      UiSnack.hide();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await tabs.close();
+      await settings.close();
+      tab.dispose();
+      tester.binding.handleAppLifecycleStateChanged(
+        oldLifecycle ?? AppLifecycleState.resumed,
+      );
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabs,
+      settingsBloc: settings,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: personalNotesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+      textDirection: TextDirection.rtl,
+      theme: ThemeData(
+        platform: goldenPlatform,
+        fontFamily: goldenUiFontFamily,
+      ),
+      windowKeys: windowKeys,
+      withGlobalShortcuts: true,
+    );
+    await _caretUntil(
+      tester,
+      () => find.byType(ReadingCaretRegion).evaluate().isNotEmpty,
+    );
+    return _CaretScreen(tester, tab, bloc);
+  }
+
+  for (final selectionOwner in [false, true]) {
+    testWidgets('caret configured reader action keeps its held mapping '
+        '(${selectionOwner ? 'selection' : 'navigation'} focus)', (
+      tester,
+    ) async {
+      await Settings.setValue(
+        ShortcutValidator.nextSegmentReaderKey,
+        'arrowdown',
+      );
+      final harness = await pumpCaretScreen(tester);
+      await harness.focus(selectionOwner: selectionOwner);
+      final before = harness.caret!;
+      final initial = harness.tab.navNextSegmentNotifier.value;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(harness.tab.navNextSegmentNotifier.value, initial + 1);
+      await _caretUntil(
+        tester,
+        () => (harness.bloc.state as TextBookLoaded).selectedIndex == 1,
+      );
+      await Settings.setValue(
+        ShortcutValidator.nextSegmentReaderKey,
+        'arrowup',
+      );
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(harness.tab.navNextSegmentNotifier.value, initial + 3);
+      await _caretUntil(tester, () => harness.caret != null);
+      expect(harness.caret!.top, closeTo(before.top, 0.5));
+      await harness.key(LogicalKeyboardKey.arrowDown);
+      expect(harness.tab.navNextSegmentNotifier.value, initial + 3);
+      expect(harness.caret!.top, greaterThan(before.top));
+    });
+  }
+
+  testWidgets(
+    'caret configured book actions keep guards and command ownership',
+    (
+      tester,
+    ) async {
+      await Settings.setValue(ShortcutValidator.zoomInKey, 'arrowup');
+      await Settings.setValue(ShortcutValidator.refreshBookKey, 'arrowdown');
+      final harness = await pumpCaretScreen(tester);
+      try {
+        await harness.focus(selectionOwner: true);
+        await harness.key(LogicalKeyboardKey.arrowLeft, shift: true);
+        expect(harness.selectedText, 'ש');
+        final font = (harness.bloc.state as TextBookLoaded).fontSize;
+        final fontEvents = harness.bloc.receivedEvents
+            .whereType<UpdateFontSize>()
+            .length;
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+        await _caretUntil(
+          tester,
+          () => (harness.bloc.state as TextBookLoaded).fontSize == font + 3,
+        );
+        expect(
+          harness.bloc.receivedEvents.whereType<UpdateFontSize>(),
+          hasLength(fontEvents + 1),
+        );
+        expect(harness.selectedText, 'ש');
+        expect((harness.bloc.state as TextBookLoaded).selectedTextForNote, 'ש');
+        await harness.key(LogicalKeyboardKey.arrowDown);
+        // Refresh is unavailable for this official book. Its configured arrow
+        // remains claimed. There is no CustomFoldersBloc in this fixture, so
+        // entering the rescan path would also fail its required provider lookup.
+        expect(tester.takeException(), isNull);
+        expect(harness.selectedText, 'ש');
+        expect((harness.bloc.state as TextBookLoaded).fontSize, font + 3);
+        await Settings.setValue<String?>(
+          ShortcutValidator.refreshBookKey,
+          null,
+        );
+        await harness.clear();
+        await _caretUntil(tester, () => harness.caret != null);
+        final before = harness.caret!;
+        await harness.key(LogicalKeyboardKey.arrowDown);
+        expect(harness.caret!.top, greaterThan(before.top));
+      } finally {
+        UiSnack.hide();
+        await tester.pump();
+      }
+    },
+  );
+
+  for (final contextMenu in [false, true]) {
+    testWidgets(
+      'caret configured plugin ${contextMenu ? 'context' : 'command'} '
+      'dispatches once with its original selection guard',
+      (tester) async {
+        const pluginId = 'caret.shortcut.window';
+        final dispatcher = PluginRuntimeDispatcher.instance;
+        final controllerA = _PluginController();
+        final controllerB = _PluginController();
+        final keysA = AppWindowKeys(id: const AppWindowId('caret-shortcut-a'));
+        final keysB = AppWindowKeys(id: const AppWindowId('caret-shortcut-b'));
+        AppWindowKeys.register(keysA);
+        AppWindowKeys.register(keysB);
+        AppWindowKeys.activateWindow(keysB.id);
+        dispatcher.repositoryForTesting = _PluginRepository();
+        dispatcher.registerController(
+          pluginId,
+          controllerA,
+          instanceId: 'a',
+          viewId: -1,
+        );
+        dispatcher.registerController(
+          pluginId,
+          controllerB,
+          instanceId: 'b',
+          viewId: tester.view.viewId,
+        );
+        dispatcher.setVisiblePluginInstances({
+          (pluginId: pluginId, instanceId: 'a'),
+        }, viewId: -1);
+        dispatcher.setVisiblePluginInstances({
+          (pluginId: pluginId, instanceId: 'b'),
+        }, viewId: tester.view.viewId);
+        if (contextMenu) {
+          for (final instance in ['a', 'b']) {
+            ContextMenuRegistry.instance.registerPayload(pluginId, {
+              'id': 'caret-item',
+              'title': 'פעולת סמן בחלון',
+            }, instanceId: instance);
+          }
+        }
+        ShortcutValidator.registerPluginShortcuts({
+          'key-shortcut-plugin-caret-command': (
+            pluginId: pluginId,
+            shortcutId: 'caret-command',
+            label: 'פקודת סמן',
+            defaultKey: 'arrowdown',
+            command: contextMenu ? null : 'caret-command',
+            contextMenuItemId: contextMenu ? 'caret-item' : null,
+          ),
+        });
+        addTearDown(() {
+          ShortcutValidator.registerPluginShortcuts({});
+          ContextMenuRegistry.instance.removeAll(pluginId);
+          dispatcher.unregisterController(pluginId, instanceId: 'a');
+          dispatcher.unregisterController(pluginId, instanceId: 'b');
+          dispatcher.resetVisibilityForTesting();
+          dispatcher.repositoryForTesting = PluginRegistryRepository();
+          dispatcher.invalidatePlugin(pluginId);
+          AppWindowKeys.resetForTest();
+        });
+        final harness = await pumpCaretScreen(tester, windowKeys: keysB);
+        try {
+          await harness.focus(selectionOwner: true);
+          await harness.key(LogicalKeyboardKey.arrowLeft, shift: true);
+          expect(harness.selectedText, 'ש');
+          expect(
+            (harness.bloc.state as TextBookLoaded).selectedTextForNote,
+            'ש',
+          );
+          final topic = contextMenu ? 'contextMenu.itemClicked' : 'app.command';
+          Iterable<String> events(_PluginController controller) =>
+              controller.events.where((event) => event.contains(topic));
+          void trace(String phase) {
+            if (Platform.environment['ISSUE1636_CARET_TRACE'] != '1') return;
+            final current = harness.bloc.state as TextBookLoaded;
+            final item = ContextMenuRegistry.instance.findVisibleItem(
+              pluginId,
+              'caret-item',
+            );
+            debugPrint(
+              'CARET_PLUGIN ${jsonEncode(<String, Object?>{
+                'phase': phase,
+                'contextMenu': contextMenu,
+                'selection': current.selectedTextForNote,
+                'section': current.selectedTextSectionIndex,
+                'start': current.selectedTextStart,
+                'end': current.selectedTextEnd,
+                'itemFound': item != null,
+                'contexts': item?.item.contexts,
+                'bookTypes': item?.root.bookTypes,
+                'bookSources': item?.root.bookSources,
+                'sourceWindowEvents': events(controllerB).length,
+                'otherWindowEvents': events(controllerA).length,
+                'selectTextMessage': find.text(PluginMessages.selectTextForContextMenuAction).evaluate().length,
+                'unavailableHereMessage': find.text(PluginMessages.contextMenuActionUnavailableHere).evaluate().length,
+                'unavailableSelectionMessage': find.text(PluginMessages.contextMenuActionUnavailableForSelection).evaluate().length,
+              })}',
+            );
+          }
+
+          if (contextMenu) {
+            // All three fixture lines contain this letter. The existing
+            // selection resolver deliberately refuses to invent a source row.
+            expect(
+              (harness.bloc.state as TextBookLoaded).selectedTextSectionIndex,
+              isNull,
+            );
+            final ambiguousCaret = harness.caret!;
+            await harness.key(LogicalKeyboardKey.arrowDown);
+            expect(events(controllerA), isEmpty);
+            expect(events(controllerB), isEmpty);
+            expect(harness.selectedText, 'ש');
+            expect(harness.caret!.left, closeTo(ambiguousCaret.left, 0.5));
+            expect(harness.caret!.top, closeTo(ambiguousCaret.top, 0.5));
+            trace('ambiguous-selection-rejected');
+            // Extend through the real reader, without invoking its callback or
+            // replacing the context-action guard. This text identifies row 0.
+            await harness.key(LogicalKeyboardKey.end, shift: true);
+            expect(harness.selectedText, 'שורה א');
+            await _caretUntil(
+              tester,
+              () =>
+                  (harness.bloc.state as TextBookLoaded)
+                      .selectedTextSectionIndex ==
+                  0,
+            );
+          }
+          trace('before-down');
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+          trace('after-down');
+          try {
+            await _caretUntil(tester, () => events(controllerB).length == 1);
+          } finally {
+            trace('after-dispatch-wait');
+          }
+          expect(events(controllerA), isEmpty);
+          expect(harness.selectedText, contextMenu ? 'שורה א' : 'ש');
+          if (contextMenu) {
+            expect(
+              events(controllerB).single,
+              contains('"itemId":"caret-item"'),
+            );
+            expect(
+              events(controllerB).single,
+              contains('"selectedText":"שורה א"'),
+            );
+            expect(events(controllerB).single, contains('"currentIndex":0'));
+            int parentClears() => harness.bloc.receivedEvents
+                .whereType<UpdateSelectedTextForNote>()
+                .where((event) => event.text == null)
+                .length;
+            final clearsBeforeNative = parentClears();
+            await harness.clear();
+            await _caretUntil(
+              tester,
+              () =>
+                  (harness.bloc.state as TextBookLoaded).selectedTextForNote ==
+                  null,
+            );
+            expect(parentClears(), clearsBeforeNative + 1);
+            await harness.clear();
+            expect(parentClears(), clearsBeforeNative + 1);
+            trace('after-native-clear');
+            await _caretUntil(tester, () => harness.caret != null);
+            final before = harness.caret!;
+            await harness.key(LogicalKeyboardKey.arrowDown);
+            expect(
+              events(controllerB),
+              hasLength(1),
+              reason:
+                  'The existing context action still requires selected text.',
+            );
+            await _caretUntil(tester, () => harness.caret != null);
+            expect(harness.caret!.top, closeTo(before.top, 0.5));
+            // The same native clear is deferred while the real reader has a
+            // primary pointer down. Cancellation releases that transaction
+            // without scheduling an unrelated delayed single-tap action.
+            await harness.key(LogicalKeyboardKey.home);
+            await harness.key(LogicalKeyboardKey.end, shift: true);
+            expect(harness.selectedText, 'שורה א');
+            await _caretUntil(
+              tester,
+              () =>
+                  (harness.bloc.state as TextBookLoaded).selectedTextForNote ==
+                  'שורה א',
+            );
+            final clearsBeforePointer = parentClears();
+            final pointer = await tester.startGesture(
+              harness.caret!.center,
+              kind: PointerDeviceKind.mouse,
+            );
+            await harness.clear();
+            expect(parentClears(), clearsBeforePointer);
+            expect(
+              (harness.bloc.state as TextBookLoaded).selectedTextForNote,
+              'שורה א',
+            );
+            await pointer.cancel();
+            await tester.pump();
+            await _caretUntil(
+              tester,
+              () =>
+                  (harness.bloc.state as TextBookLoaded).selectedTextForNote ==
+                  null,
+            );
+            expect(parentClears(), clearsBeforePointer + 1);
+            trace('after-deferred-native-clear');
+          } else {
+            await harness.key(LogicalKeyboardKey.arrowDown);
+            await _caretUntil(tester, () => events(controllerB).length == 2);
+          }
+        } finally {
+          UiSnack.hide();
+          // Real selection broadcasts use a trailing 150 ms throttle. Drain
+          // both the current tick and a possible queued trailing selection.
+          await tester.pump(PluginRuntimeDispatcher.selectionThrottle * 2);
+        }
+      },
+    );
+  }
 
   for (final (size, seed, brightness) in [
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),
@@ -3164,6 +3551,109 @@ TextBookLoaded _loadedState(
     currentTitle: 'סימן א',
     searchMode: SearchMode.exact,
   );
+}
+
+Future<void> _caretUntil(WidgetTester tester, bool Function() condition) async {
+  final watch = Stopwatch()..start();
+  while (!condition() && watch.elapsed < const Duration(seconds: 15)) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  expect(condition(), isTrue);
+  expect(tester.takeException(), isNull);
+}
+
+class _CaretScreen {
+  _CaretScreen(this.tester, this.tab, this.bloc);
+
+  final WidgetTester tester;
+  final TextBookTab tab;
+  final _CaretTextBookBloc bloc;
+
+  ReadingCaretRegion get region =>
+      tester.widget<ReadingCaretRegion>(find.byType(ReadingCaretRegion).first);
+
+  Rect? get caret {
+    final finder = find.byKey(const ValueKey('reading-caret')).first;
+    final painter =
+        tester.widget<CustomPaint>(finder).painter! as ReadingCaretPainter;
+    return painter.caretRect?.shift(tester.getTopLeft(finder));
+  }
+
+  String? get selectedText {
+    final delegate = SelectionContainer.maybeOf(
+      tester.element(find.byType(ReadingCaretRegion).first),
+    );
+    expect(delegate, isA<SelectionContainerDelegate>());
+    return (delegate! as SelectionContainerDelegate)
+        .getSelectedContent()
+        ?.plainText;
+  }
+
+  Future<void> focus({required bool selectionOwner}) async {
+    expect(region.selectionFocusNode, isNot(same(region.navigationFocusNode)));
+    final node = selectionOwner
+        ? region.selectionFocusNode
+        : region.navigationFocusNode;
+    node.requestFocus();
+    await _caretUntil(tester, () => node.hasPrimaryFocus && caret != null);
+  }
+
+  Future<void> key(LogicalKeyboardKey key, {bool shift = false}) async {
+    if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(key);
+    if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump();
+  }
+
+  Future<void> clear() async {
+    final selection = find
+        .ancestor(
+          of: find.byType(ReadingCaretRegion).first,
+          matching: find.byType(SelectionArea),
+        )
+        .first;
+    tester
+        .state<SelectionAreaState>(selection)
+        .selectableRegion
+        .clearSelection();
+    await tester.pump();
+    await _caretUntil(tester, () => selectedText == null);
+  }
+}
+
+class _CaretRepository extends Fake implements TextBookRepository {
+  @override
+  bool get isLibraryConnectionOpen => true;
+
+  @override
+  Future<List<Link>> getBookLinksInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+    Iterable<String>? targetBookTitles,
+  }) async => const [];
+}
+
+class _CaretTextBookBloc extends TextBookBloc {
+  _CaretTextBookBloc(TextBookLoaded initial)
+    : super(
+        repository: _CaretRepository(),
+        initialState: TextBookInitial.named(initial.book, 0, false, const []),
+      ) {
+    emit(initial);
+  }
+
+  final receivedEvents = <TextBookEvent>[];
+
+  @override
+  void onEvent(TextBookEvent event) {
+    receivedEvents.add(event);
+    super.onEvent(event);
+  }
 }
 
 class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>

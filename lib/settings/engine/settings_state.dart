@@ -60,6 +60,7 @@ class SettingsState extends Equatable {
   /// ברירת מחדל להצגת הטקסט ברצף (מצב "קריאה רציפה"). חלה בפתיחת ספר על
   /// ספרים שתומכים בכך בלבד (תנ"ך ותלמוד); בשאר הספרים אין לה השפעה.
   final bool defaultContinuousReadingMode;
+  final bool readingCaretEnabled;
   final bool defaultSidebarOpen;
   final bool defaultCommentaryOpen;
   final double sidebarWidth;
@@ -176,6 +177,7 @@ class SettingsState extends Equatable {
     this.indexingResourceMode = IndexingResourceMode.automatic,
     this.indexPdfBooks = true,
     this.defaultContinuousReadingMode = false,
+    this.readingCaretEnabled = false,
     required this.defaultSidebarOpen,
     required this.defaultCommentaryOpen,
     required this.sidebarWidth,
@@ -303,6 +305,7 @@ class SettingsState extends Equatable {
     bool? removeNikudFromTanach,
     bool? defaultRemovePunctuation,
     bool? defaultContinuousReadingMode,
+    bool? readingCaretEnabled,
     bool? defaultSidebarOpen,
     bool? defaultCommentaryOpen,
     double? sidebarWidth,
@@ -395,6 +398,7 @@ class SettingsState extends Equatable {
       indexPdfBooks: indexPdfBooks ?? this.indexPdfBooks,
       defaultContinuousReadingMode:
           defaultContinuousReadingMode ?? this.defaultContinuousReadingMode,
+      readingCaretEnabled: readingCaretEnabled ?? this.readingCaretEnabled,
       defaultSidebarOpen: defaultSidebarOpen ?? this.defaultSidebarOpen,
       defaultCommentaryOpen:
           defaultCommentaryOpen ?? this.defaultCommentaryOpen,
@@ -502,6 +506,7 @@ class SettingsState extends Equatable {
     indexingResourceMode,
     indexPdfBooks,
     defaultContinuousReadingMode,
+    readingCaretEnabled,
     defaultSidebarOpen,
     defaultCommentaryOpen,
     sidebarWidth,

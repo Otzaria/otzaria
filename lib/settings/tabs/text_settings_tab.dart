@@ -141,10 +141,17 @@ class TextSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
+      id: 'text.font.reading_caret',
+      title: 'סמן קריאה',
+      subtitle: 'מעקב אחר מקום הקריאה באמצעות סמן ומקשי החצים',
+      tab: SettingsTab.text,
+      cardId: 'text.font',
+      keywords: ['סמן', 'מקלדת', 'חצים', 'בחירה'],
+    ),
+    SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [
@@ -441,6 +448,17 @@ class TextSettingsTab extends StatelessWidget {
             );
           },
         ),
+        if (scope != TextSettingsScope.searchResults)
+          SettingsSwitchTile(
+            title: context.settingsText('סמן קריאה'),
+            subtitle: context.settingsText(
+              'סמן מהבהב בטקסט. החצים מזיזים את הסמן, ו־Shift עם חץ מסמן טקסט.',
+            ),
+            value: state.readingCaretEnabled,
+            onChanged: (value) => context.read<SettingsBloc>().add(
+              UpdateReadingCaretEnabled(value),
+            ),
+          ),
       ],
     );
   }

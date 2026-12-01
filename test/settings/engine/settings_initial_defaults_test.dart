@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
@@ -36,6 +37,46 @@ void main() {
       (e) => e.id == 'design.pdf.book_view',
     );
     expect(entry.title, 'תצוגת ספר ב-PDF');
+  });
+
+  test('סמן הקריאה כבוי בתחילה ונשמר בטעינה חוזרת עד ניקוי ההגדרות', () async {
+    final repository = SettingsRepository();
+    final initialSettings = await repository.loadSettings();
+    expect(SettingsState.initial().readingCaretEnabled, isFalse);
+    expect(initialSettings['readingCaretEnabled'], isFalse);
+    final bloc = SettingsBloc(
+      repository: repository,
+      initialSettings: initialSettings,
+      ensureFontLoaded: (_) async {},
+    );
+    addTearDown(bloc.close);
+
+    final enabled = bloc.stream.firstWhere(
+      (state) => state.readingCaretEnabled,
+    );
+    bloc.add(const UpdateReadingCaretEnabled(true));
+    await enabled;
+    final reloaded = SettingsBloc(
+      repository: SettingsRepository(),
+      initialSettings: await SettingsRepository().loadSettings(),
+      ensureFontLoaded: (_) async {},
+    );
+    addTearDown(reloaded.close);
+    expect(reloaded.state.readingCaretEnabled, isTrue);
+    expect(
+      SettingsRepository.allKeys,
+      contains(SettingsRepository.keyReadingCaretEnabled),
+    );
+
+    final disabled = reloaded.stream.firstWhere(
+      (state) => !state.readingCaretEnabled,
+    );
+    reloaded.add(const UpdateReadingCaretEnabled(false));
+    await disabled;
+    expect(SettingsRepository().readSettings()['readingCaretEnabled'], isFalse);
+    await repository.updateReadingCaretEnabled(true);
+    await Settings.clearCache();
+    expect((await repository.loadSettings())['readingCaretEnabled'], isFalse);
   });
 
   test('הגדרת תצוגת ספר נמצאת גם בחיפוש הכותרת בלי המקף', () {

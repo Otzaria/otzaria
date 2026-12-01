@@ -85,6 +85,7 @@ import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/personal_notes/utils/personal_note_source_selection.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
+import 'package:otzaria/shortcuts/configured_shortcut_scope.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 
@@ -1061,42 +1062,53 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 }
               });
 
-              return Focus(
-                focusNode: _bookContentFocusNode,
-                onKeyEvent: (_, event) {
-                  final handled = _handleGlobalKeyEvent(
-                    event,
-                    context,
-                    state,
-                    widget.tab,
-                    openSearchFromToolbar: _openSearchFromToolbar,
-                    moveBetweenSearchResults: (offset) =>
-                        _searchViewKey.currentState?.moveBetweenResults(offset),
-                    onPrint: () => handlePrintPress(state),
-                    openNotesForCurrentView: () =>
-                        _openPersonalNotesForCurrentView(state),
-                    isNotesPanelOpen: _isPersonalNotesPanelOpen(state),
-                    selectedTextForNote: _selectedTextForSearch,
-                    selectedLineForNote: _selectedLineForNote,
-                    selectedColumnForNote: _selectedColumnForNote,
-                  );
-                  // מקש שהספר טיפל בו לא ממשיך לקיצורים הקבועים.
-                  return handled
-                      ? KeyEventResult.handled
-                      : KeyEventResult.ignored;
-                },
-                child: Scaffold(
-                  body: AppTopBarLayout(
-                    children: [
-                      // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
-                      // או בהקשה (ChromeAutoHideScope בחלון הראשי).
-                      ChromeAutoHide(child: _buildAppBar(context, state)),
-                      Expanded(
-                        child: ChromeAutoHideScrollListener(
-                          child: _buildBody(context, state),
+              bool handleBookKey(
+                KeyEvent event, {
+                bool configuredOnly = false,
+              }) => _handleGlobalKeyEvent(
+                event,
+                context,
+                state,
+                widget.tab,
+                openSearchFromToolbar: _openSearchFromToolbar,
+                moveBetweenSearchResults: (offset) =>
+                    _searchViewKey.currentState?.moveBetweenResults(offset),
+                onPrint: () => handlePrintPress(state),
+                openNotesForCurrentView: () =>
+                    _openPersonalNotesForCurrentView(state),
+                isNotesPanelOpen: _isPersonalNotesPanelOpen(state),
+                selectedTextForNote: _selectedTextForSearch,
+                selectedLineForNote: _selectedLineForNote,
+                selectedColumnForNote: _selectedColumnForNote,
+                configuredOnly: configuredOnly,
+              );
+
+              return ConfiguredShortcutScope(
+                onKeyDown: (event) => handleBookKey(event, configuredOnly: true)
+                    ? const ConfiguredShortcutClaim()
+                    : null,
+                child: Focus(
+                  focusNode: _bookContentFocusNode,
+                  onKeyEvent: (_, event) {
+                    final handled = handleBookKey(event);
+                    // מקש שהספר טיפל בו לא ממשיך לקיצורים הקבועים.
+                    return handled
+                        ? KeyEventResult.handled
+                        : KeyEventResult.ignored;
+                  },
+                  child: Scaffold(
+                    body: AppTopBarLayout(
+                      children: [
+                        // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
+                        // או בהקשה (ChromeAutoHideScope בחלון הראשי).
+                        ChromeAutoHide(child: _buildAppBar(context, state)),
+                        Expanded(
+                          child: ChromeAutoHideScrollListener(
+                            child: _buildBody(context, state),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -2749,6 +2761,7 @@ bool _handleGlobalKeyEvent(
   String? selectedTextForNote,
   int? selectedLineForNote,
   int? selectedColumnForNote,
+  bool configuredOnly = false,
 }) {
   if (event is! KeyDownEvent) return false;
   final keyboard = HardwareKeyboard.instance;
@@ -2759,6 +2772,13 @@ bool _handleGlobalKeyEvent(
   )) {
     return false;
   }
+  var matchedConfiguredShortcut = false;
+  bool matchesConfigured(String shortcut) {
+    final matches = ShortcutHelper.matchesShortcut(event, shortcut);
+    matchedConfiguredShortcut = matchedConfiguredShortcut || matches;
+    return matches;
+  }
+
   // קריאת קיצורים מההגדרות
   final searchInBookShortcut =
       ShortcutValidator.getShortcutValue(
@@ -2806,15 +2826,14 @@ bool _handleGlobalKeyEvent(
       '';
 
   // חיפוש בספר
-  if (ShortcutHelper.matchesShortcut(event, searchInBookShortcut)) {
+  if (matchesConfigured(searchInBookShortcut)) {
     openSearchFromToolbar();
     return true;
   }
 
-  final searchResultStep =
-      ShortcutHelper.matchesShortcut(event, findNextShortcut)
+  final searchResultStep = matchesConfigured(findNextShortcut)
       ? 1
-      : ShortcutHelper.matchesShortcut(event, findPreviousShortcut)
+      : matchesConfigured(findPreviousShortcut)
       ? -1
       : 0;
   if (searchResultStep != 0 &&
@@ -2825,20 +2844,20 @@ bool _handleGlobalKeyEvent(
   }
 
   // הדפסה
-  if (ShortcutHelper.matchesShortcut(event, printShortcut)) {
+  if (matchesConfigured(printShortcut)) {
     // דרך מדיניות ההדפסה של צורת הדף, כמו "הדפסה" בתפריט.
     onPrint();
     return true;
   }
 
   // הוספת סימניה
-  if (ShortcutHelper.matchesShortcut(event, addBookmarkShortcut)) {
+  if (matchesConfigured(addBookmarkShortcut)) {
     _addBookmarkFromKeyboard(context, state, tab.index);
     return true;
   }
 
   // הוספת הערה
-  if (ShortcutHelper.matchesShortcut(event, addNoteShortcut)) {
+  if (matchesConfigured(addNoteShortcut)) {
     // בצורת הדף, כשהבחירה במפרש, חלונית המפרש כבר פתחה הערה תחת ספר המפרש.
     // האירוע ממשיך להתבעבע לכאן, ולכן נמנעים מפתיחת הערה כפולה על גוף הספר.
     if (SimpleTextViewer.commentaryNoteHandledRecently) {
@@ -2860,8 +2879,8 @@ bool _handleGlobalKeyEvent(
   // דיווח על טעות בספר — רק כשיש טקסט מסומן או קטע נבחר, בדיוק כמו הפריט
   // בתפריט ההקשר (שאינו מוצג בספרי המשתמש).
   if (reportErrorShortcut.isNotEmpty &&
-      state.book.isOfficialLibraryBook &&
-      ShortcutHelper.matchesShortcut(event, reportErrorShortcut)) {
+      matchesConfigured(reportErrorShortcut) &&
+      state.book.isOfficialLibraryBook) {
     // בצורת הדף, כשהבחירה במפרש, חלונית המפרש כבר פתחה דיווח על ספר המפרש.
     if (SimpleTextViewer.commentaryReportHandledRecently) {
       return true;
@@ -2886,8 +2905,8 @@ bool _handleGlobalKeyEvent(
   // רענון ספר אישי: הסריקה מעדכנת אותו, ו-_libraryReloadSub טוען את הטאב מחדש.
   // משתמש שכבר הקצה F5 לפעולה אחרת שומר על הקיצור הקיים שלו.
   if (refreshBookShortcut.isNotEmpty &&
+      matchesConfigured(refreshBookShortcut) &&
       state.book.isUserBook &&
-      ShortcutHelper.matchesShortcut(event, refreshBookShortcut) &&
       !ShortcutValidator.hasConflict(ShortcutValidator.refreshBookKey)) {
     unawaited(
       _rescanPersonalBook(
@@ -2900,7 +2919,7 @@ bool _handleGlobalKeyEvent(
   }
 
   // מעבר ל-PDF
-  if (ShortcutHelper.matchesShortcut(event, togglePdfShortcut)) {
+  if (matchesConfigured(togglePdfShortcut)) {
     _togglePdfView(context, state, tab);
     return true;
   }
@@ -2914,7 +2933,7 @@ bool _handleGlobalKeyEvent(
     final bookId = state.book.id;
     final index = selectedLineForNote ?? state.selectedIndex ?? tab.index;
 
-    if (ShortcutHelper.matchesShortcut(event, copyBookLinkShortcut)) {
+    if (matchesConfigured(copyBookLinkShortcut)) {
       if (bookId == null) {
         UiSnack.showError(TextBookMessages.directLinkUnavailable);
       } else {
@@ -2922,7 +2941,7 @@ bool _handleGlobalKeyEvent(
       }
       return true;
     }
-    if (ShortcutHelper.matchesShortcut(event, copySectionLinkShortcut)) {
+    if (matchesConfigured(copySectionLinkShortcut)) {
       if (bookId == null) {
         UiSnack.showError(TextBookMessages.directLinkUnavailable);
       } else {
@@ -2932,7 +2951,7 @@ bool _handleGlobalKeyEvent(
       }
       return true;
     }
-    if (ShortcutHelper.matchesShortcut(event, copySectionMarkLinkShortcut)) {
+    if (matchesConfigured(copySectionMarkLinkShortcut)) {
       if (bookId == null) {
         UiSnack.showError(TextBookMessages.directLinkUnavailable);
       } else {
@@ -2942,7 +2961,7 @@ bool _handleGlobalKeyEvent(
       }
       return true;
     }
-    if (ShortcutHelper.matchesShortcut(event, copyTextMarkLinkShortcut)) {
+    if (matchesConfigured(copyTextMarkLinkShortcut)) {
       final link = bookId == null
           ? null
           : buildTextMarkLink(
@@ -2977,8 +2996,7 @@ bool _handleGlobalKeyEvent(
   if (ShortcutValidator.declaredPluginShortcutKeys.isNotEmpty) {
     for (final entry in ShortcutValidator.pluginShortcuts.entries) {
       final shortcut = ShortcutValidator.getShortcutValue(entry.key) ?? '';
-      if (shortcut.isNotEmpty &&
-          ShortcutHelper.matchesShortcut(event, shortcut)) {
+      if (shortcut.isNotEmpty && matchesConfigured(shortcut)) {
         unawaited(
           _dispatchPluginShortcut(
             context: context,
@@ -2998,8 +3016,7 @@ bool _handleGlobalKeyEvent(
   final zoomInShortcut = ShortcutValidator.getShortcutValue(
     ShortcutValidator.zoomInKey,
   );
-  if (zoomInShortcut != null &&
-      ShortcutHelper.matchesShortcut(event, zoomInShortcut)) {
+  if (zoomInShortcut != null && matchesConfigured(zoomInShortcut)) {
     _stepFontSize(context, state, larger: true);
     return true;
   }
@@ -3007,8 +3024,7 @@ bool _handleGlobalKeyEvent(
   final zoomOutShortcut = ShortcutValidator.getShortcutValue(
     ShortcutValidator.zoomOutKey,
   );
-  if (zoomOutShortcut != null &&
-      ShortcutHelper.matchesShortcut(event, zoomOutShortcut)) {
+  if (zoomOutShortcut != null && matchesConfigured(zoomOutShortcut)) {
     _stepFontSize(context, state, larger: false);
     return true;
   }
@@ -3016,11 +3032,14 @@ bool _handleGlobalKeyEvent(
   final zoomResetShortcut = ShortcutValidator.getShortcutValue(
     ShortcutValidator.zoomResetKey,
   );
-  if (zoomResetShortcut != null &&
-      ShortcutHelper.matchesShortcut(event, zoomResetShortcut)) {
+  if (zoomResetShortcut != null && matchesConfigured(zoomResetShortcut)) {
     _setFontSize(context, state, AppFonts.defaultReadingSize);
     return true;
   }
+
+  // A matched but unavailable command still owns its configured key.
+  // The caret must not reinterpret it as movement or bubble it a second time.
+  if (configuredOnly) return matchedConfiguredShortcut;
 
   // קיצורים קבועים (לא ניתנים להתאמה אישית).
   // ב-Mac מקבלים גם את Cmd (Meta) כי זו המוסכמה בפלטפורמה.
