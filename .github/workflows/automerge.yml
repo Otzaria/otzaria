@@ -30,6 +30,10 @@ jobs:
         (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'dev' &&
          github.event.workflow_run.name == 'Flutter Tests')))
     runs-on: ubuntu-latest
+    # כל workflow שמסתיים על אותו head מפעיל חיפוש; רק האחרון רלוונטי, ושאר החיפושים תופסים runner לשווא.
+    concurrency:
+      group: automerge-find-${{ github.event.workflow_run.head_sha || github.run_id }}
+      cancel-in-progress: true
     permissions:
       actions: read
       pull-requests: read
