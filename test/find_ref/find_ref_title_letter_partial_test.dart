@@ -148,6 +148,22 @@ void main() {
       expect(rows.first.isPartialTocMatch, isFalse);
     });
 
+    test('אות שבשם הספר אינה ממלאת את מספר הסימן בכותרת שם הספר', () async {
+      final headed = <({int id, int? parent, int level, String text})>[
+        (id: 1, parent: null, level: 1, text: title),
+        (id: 2, parent: 1, level: 2, text: 'סימן א'),
+        (id: 3, parent: 2, level: 3, text: 'סעיף ז'),
+        (id: 4, parent: 3, level: 4, text: 'ס"ק ב'),
+        (id: 5, parent: 1, level: 2, text: 'סימן ג'),
+        (id: 6, parent: 5, level: 3, text: 'סעיף ב'),
+      ];
+      final repo = buildRepo(await seedDb({1: (title, headed)}), {1: title});
+      final rows = await repo.findRefs('$title סימן א סעיף ב');
+      expect(rows.map((r) => r.reference), [
+        '$title סימן א סעיף ז ס"ק ב',
+      ]);
+    });
+
     test('כרך שבשם הספר אינו בולע את מספר הסימן', () async {
       final simanim = <({int id, int? parent, int level, String text})>[
         (id: 1, parent: null, level: 1, text: 'סימן א'),
