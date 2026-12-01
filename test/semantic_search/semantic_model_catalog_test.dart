@@ -333,6 +333,7 @@ void main() {
     FakeDownloads downloads, {
     String? databaseDirectory,
     FakeConsentStore? consent,
+    Future<int?> Function()? libraryVersion,
   }) => SemanticSearchRepository(
     backend: backend,
     settings: settings,
@@ -342,7 +343,7 @@ void main() {
     identityLoader: (family) async => bundledModelJson(family),
     locator: locator,
     download: downloads.call,
-    libraryVersion: () async => 30,
+    libraryVersion: libraryVersion ?? (() async => 30),
     onnxRuntimePath: () => '/app/runtime',
     isPlatformSupported: () => true,
     diskSpace: (_) async =>
@@ -641,6 +642,38 @@ void main() {
       },
     );
   }
+
+  test(
+    'switching offline during the DB version read prevents a catalogue request',
+    () async {
+      installModelFiles(root);
+      final versionReadStarted = Completer<void>();
+      final version = Completer<int>();
+      final client = CatalogClient();
+      final locator = FakeLocator();
+      final settings = FakeSettingsStore()..dataEnabled = true;
+      final repo = repository(
+        FakeBackend()..vectors = installedV30,
+        settings,
+        client,
+        locator,
+        FakeDownloads(),
+        libraryVersion: () {
+          versionReadStarted.complete();
+          return version.future;
+        },
+      );
+
+      final job = repo.enableAndDownload();
+      await versionReadStarted.future;
+      settings.isOfflineMode = true;
+      version.complete(30);
+      await job;
+
+      expect(client.calls, 0);
+      expect(locator.lookups, isEmpty);
+    },
+  );
 
   test('offline and disabled refresh never fetch a catalogue', () async {
     final source = CatalogClient();
