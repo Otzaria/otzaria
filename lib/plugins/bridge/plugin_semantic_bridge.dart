@@ -17,11 +17,10 @@ typedef PluginSemanticBookLookup = ({
   bool Function() isCurrent,
 });
 
-typedef PluginSemanticEventSink =
-    Future<void> Function(
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef PluginSemanticEventSink = Future<void> Function(
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 /// ממשק החיפוש החכם עבור דף תוסף אחד.
 class PluginSemanticBridge {
@@ -53,6 +52,7 @@ class PluginSemanticBridge {
   final _calls = <SemanticBackgroundCall>{};
   ({String id, SemanticBackgroundCall call})? _nearest;
   bool _countingTokens = false;
+  SemanticBackgroundCall? _embedding;
 
   Future<dynamic> handle(
     String action,
@@ -93,6 +93,30 @@ class PluginSemanticBridge {
             _countingTokens = false;
           }
         });
+      case 'embed':
+        final input = PluginSemanticApi.parseEmbed(args);
+        return _run((repository, call) async {
+          if (_embedding != null || _nearest != null) {
+            throw Exception(
+              'error.preempted: semantic encoding or search is still active',
+            );
+          }
+          _embedding = call;
+          try {
+            final batch = await repository.embed(
+              input.texts,
+              asPassage: input.asPassage,
+              call: call,
+            );
+            return PluginSemanticApi.embeddingsToJson(
+              batch,
+              expectedCount: input.texts.length,
+              asPassage: input.asPassage,
+            );
+          } finally {
+            if (identical(_embedding, call)) _embedding = null;
+          }
+        });
       case 'getCoveredBooks':
         _requireEmpty(args);
         return _run((repository, call) async {
@@ -128,6 +152,7 @@ class PluginSemanticBridge {
       call.cancel();
     }
     _nearest = null;
+    _embedding = null;
     _pendingCancellations.clear();
   }
 
@@ -170,6 +195,9 @@ class PluginSemanticBridge {
     }
     if (_pendingCancellations.remove(id)) {
       return {'completed': false, 'cancelled': true};
+    }
+    if (_embedding != null) {
+      throw Exception('error.preempted: semantic encoding is still active');
     }
     final call = SemanticBackgroundCall();
     _nearest?.call.cancel();

@@ -29,5 +29,11 @@ extension DatabaseReleaseMemory on Database {
 }
 
 extension DatabaseCloseInIsolate on Database {
-  Future<void> closeInIsolate() async => close();
+  Future<void> closeInIsolate({void Function(Database)? beforeClose}) async {
+    try {
+      beforeClose?.call(this);
+    } finally {
+      close();
+    }
+  }
 }

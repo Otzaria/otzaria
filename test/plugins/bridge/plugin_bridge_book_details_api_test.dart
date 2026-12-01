@@ -1,4 +1,5 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ class _BiographiesRepository extends BiographiesRepository {
     Biography(
       id: 'Q127398',
       name: 'רבי משה',
+      knownAs: ['הרמב"ם'],
       honorific: 'זצ״ל',
       summary: 'יהוה אחד',
     ),
@@ -140,9 +142,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
       ),
       pluginRepository: _StubPluginRegistryRepository(),
     );
@@ -165,11 +169,9 @@ void main() {
       )..filePath = 'אוצריא/הלכה/שולחן ערוך אורח חיים.txt';
       installLibrary([book]);
 
-      final result =
-          await adapter.execute('library', 'getBookDetails', {
-                'bookId': 'שולחן ערוך אורח חיים',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getBookDetails', {
+        'bookId': 'שולחן ערוך אורח חיים',
+      }) as Map<String, dynamic>;
 
       expect(result['title'], 'שולחן ערוך אורח חיים');
       expect(result['bookUid'], isNotNull);
@@ -212,20 +214,16 @@ void main() {
         ),
       ]);
 
-      final result =
-          await adapter.execute('library', 'getBookDetails', {
-                'bookId': 'ספר השם',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getBookDetails', {
+        'bookId': 'ספר השם',
+      }) as Map<String, dynamic>;
       expect(result['shortDescription'], "על שם ה'");
       expect(result['fullDescription'], "ה' אחד");
 
-      final raw =
-          await adapter.execute('library', 'getBookDetails', {
-                'bookId': 'ספר השם',
-                'rawDivineNames': true,
-              })
-              as Map<String, dynamic>;
+      final raw = await adapter.execute('library', 'getBookDetails', {
+        'bookId': 'ספר השם',
+        'rawDivineNames': true,
+      }) as Map<String, dynamic>;
       expect(raw['shortDescription'], 'על שם יהוה');
     });
 
@@ -234,11 +232,9 @@ void main() {
         ..filePath = r'C:\Users\Someone\books\ספר אישי.txt';
       installLibrary([book]);
 
-      final result =
-          await adapter.execute('library', 'getBookDetails', {
-                'bookId': 'ספר אישי',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getBookDetails', {
+        'bookId': 'ספר אישי',
+      }) as Map<String, dynamic>;
 
       expect(result['libraryPath'], isNull);
     });
@@ -260,10 +256,30 @@ void main() {
   });
 
   group('tools.biographies', () {
+    test('שאילתה ללא גרשיים עוברת דרך API בשתי גרסאות הפלט', () async {
+      for (final version in [1, 2]) {
+        final result = await adapter.execute('tools', 'biographies', {
+          'query': 'רמבם',
+          'formatVersion': version,
+          'limit': 1,
+        }) as Map<String, dynamic>;
+        expect(result['total'], 1);
+        final bio = (result['results'] as List).single as Map<String, dynamic>;
+        if (version == 1) {
+          expect(bio['id'], isA<int>());
+          expect(bio['id'], isNegative);
+          expect(bio['name'], 'רבי משה זצ״ל');
+        } else {
+          expect(bio['id'], 'Q127398');
+          expect(bio['name'], 'רבי משה');
+        }
+      }
+    });
+
     test('ברירת המחדל שומרת מזהה מספרי ושדות של תוספים קיימים', () async {
-      final result =
-          await adapter.execute('tools', 'biographies', {'limit': 1})
-              as Map<String, dynamic>;
+      final result = await adapter.execute('tools', 'biographies', {
+        'limit': 1,
+      }) as Map<String, dynamic>;
       expect(result['total'], 2);
       final bio = (result['results'] as List).single as Map<String, dynamic>;
       expect(bio['id'], isA<int>());
@@ -273,34 +289,28 @@ void main() {
       expect(bio['biographyShort'], bio['summary']);
       expect(bio['sources'], isA<List>());
       expect(bio['attribution'], isNotEmpty);
-      final repeated =
-          await adapter.execute('tools', 'biographies', {
-                'id': bio['id'],
-                'query': 'לא קיים',
-              })
-              as Map<String, dynamic>;
+      final repeated = await adapter.execute('tools', 'biographies', {
+        'id': bio['id'],
+        'query': 'לא קיים',
+      }) as Map<String, dynamic>;
       expect((repeated['results'] as List).single, bio);
     });
 
     test('מבנה חדש נבחר במפורש ומזהים ישנים אינם משויכים לאדם אחר', () async {
-      final result =
-          await adapter.execute('tools', 'biographies', {
-                'formatVersion': 2,
-                'id': 'Q127398',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('tools', 'biographies', {
+        'formatVersion': 2,
+        'id': 'Q127398',
+      }) as Map<String, dynamic>;
       final bio = (result['results'] as List).single as Map<String, dynamic>;
       expect(bio['id'], 'Q127398');
       expect(bio['name'], 'רבי משה');
       expect(bio.containsKey('communities'), isFalse);
       expect(bio.containsKey('biographyShort'), isFalse);
       for (final id in [123, 0, 'לא קיים', -1]) {
-        final missing =
-            await adapter.execute('tools', 'biographies', {
-                  'id': id,
-                  'query': 'רבי',
-                })
-                as Map<String, dynamic>;
+        final missing = await adapter.execute('tools', 'biographies', {
+          'id': id,
+          'query': 'רבי',
+        }) as Map<String, dynamic>;
         expect(missing, {'total': 0, 'results': []});
       }
     });
@@ -326,12 +336,10 @@ void main() {
         ),
       );
       for (final raw in [false, true]) {
-        final result =
-            await adapter.execute('tools', 'biographies', {
-                  'id': 'Q127398',
-                  'rawDivineNames': raw,
-                })
-                as Map<String, dynamic>;
+        final result = await adapter.execute('tools', 'biographies', {
+          'id': 'Q127398',
+          'rawDivineNames': raw,
+        }) as Map<String, dynamic>;
         final bio = (result['results'] as List).single as Map<String, dynamic>;
         expect(bio['summary'], raw ? 'יהוה אחד' : "ה' אחד");
         expect(bio['biographyShort'], bio['summary']);

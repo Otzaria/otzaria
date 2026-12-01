@@ -46,7 +46,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
           df -h
-      - uses: actions/setup-java@v6.1.0
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -66,7 +66,9 @@ jobs:
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358' \
             emulator 'system-images;android-34;google_apis;x86_64'
       - name: Validate host evidence contracts
-        run: python3 -m unittest -v tool.pdf_export_android.test_android_pdf_export
+        run: >-
+          python3 -m unittest -v tool.pdf_export_android.test_android_pdf_export
+          tool.pdf_export_android.test_apk_build
       - name: Build the real Dart service and isolated native fixture
         run: |
           mkdir -p build/pdf-mobile-export-android
@@ -75,8 +77,10 @@ jobs:
             --flutter-json build/pdf-mobile-export-android/flutter.json --output build/pdf-mobile-export-android
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub integration_test/pdf_android_file_export_probe.dart
-          flutter build apk --debug --no-pub --flavor direct \
-            --target integration_test/pdf_android_file_export_probe.dart --target-platform android-x64
+          exec python3 tool/pdf_export_android/run_apk_build.py \
+            --log build/pdf-mobile-export-android/build.log -- \
+            flutter build apk --debug --no-pub --flavor direct \
+              --target integration_test/pdf_android_file_export_probe.dart --target-platform android-x64
       - name: Build instrumentation APK and run JVM contracts
         working-directory: android
         run: |

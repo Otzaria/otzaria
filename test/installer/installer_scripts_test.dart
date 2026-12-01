@@ -18,6 +18,14 @@ import '../../tool/release/download_assistant_selection.dart'
 /// היחידה עליהם היא קריאת הטקסט ואימות האינוריאנטות שמקשרות ביניהם לבין
 /// [AppPaths] — שם האפליקציה קוראת את אותם מסמנים ומפתחות.
 
+const _innoSigningArgs =
+    r"@(& ./tool/signing/windows/inno_args.ps1 "
+    r"-Required:($env:SIGN_WINDOWS -eq 'true'))";
+
+String _signedInnoCommand(String arguments) =>
+    r'& "$env:ISCC" '
+    '$_innoSigningArgs $arguments';
+
 const _regular = 'otzaria.iss';
 const _full = 'otzaria_full.iss';
 const _scripts = [_regular, _full];
@@ -973,10 +981,18 @@ void main() {
       expect(
         extract,
         contains(
-          'IndexBackedUp := (not WithIndex) or (not DirExists(TargetIndex)) or',
+          'IndexBackedUp := WithIndex and DirExists(TargetIndex);',
         ),
       );
-      expect(extract, contains('if WithIndex and DirExists(TargetIndex) then'));
+      expect(
+        extract,
+        matches(
+          RegExp(
+            r'if IndexBackedUp then\s+RestoreLibraryBackup\(IndexBackup, TargetIndex\)',
+          ),
+        ),
+      );
+      expect(extract, isNot(contains('DelTree(TargetIndex,')));
       expect(
         extract,
         isNot(contains('Abort')),
@@ -1078,11 +1094,11 @@ void main() {
       );
       expect(
         _workflowStep('Build regular installer'),
-        contains(r'& "$env:ISCC" installer\otzaria.iss'),
+        contains(_signedInnoCommand(r'installer\otzaria.iss')),
       );
       expect(
         _workflowStep('Build regular installer (ARM64)'),
-        contains(r'& "$env:ISCC" /DAppArch=arm64 installer\otzaria.iss'),
+        contains(_signedInnoCommand(r'/DAppArch=arm64 installer\otzaria.iss')),
       );
       expect(
         workflow.split(r'/DAppArch=arm64 installer\otzaria.iss').length - 1,
@@ -1822,7 +1838,9 @@ void main() {
       expect(step, contains(r'.\installer\download_full_installer_assets.ps1'));
       expect(
         step,
-        contains(r'& "$env:ISCC" /DAppArch=arm64 installer\otzaria_full.iss'),
+        contains(
+          _signedInnoCommand(r'/DAppArch=arm64 installer\otzaria_full.iss'),
+        ),
       );
       expect(
         step,
@@ -2158,15 +2176,35 @@ void main() {
       }
 
       final step = _workflowStep('Re-sign and verify the app bundle');
-      expect(step, contains('codesign --force --sign -'));
+      const sign =
+          r'bash tool/signing/macos/sign_app.sh "$APP_PATH" '
+          r'"${MACOS_SIGNING_IDENTITY:--}" macos/Runner/Release.entitlements';
+      const verify =
+          r'bash tool/signing/macos/verify_app.sh "$APP_PATH" '
+          r'${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}';
+      expect(step, contains(sign));
+      expect(step, contains(verify));
+      expect(step.indexOf(verify), greaterThan(step.indexOf(sign)));
       expect(
         step,
-        contains('--entitlements macos/Runner/Release.entitlements'),
+        contains('VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements'),
+        reason: 'האימות משווה להרשאות המקוריות אחרי החתימה מחדש',
+      );
+      final signer = File('tool/signing/macos/sign_app.sh').readAsStringSync();
+      expect(
+        signer,
+        contains(r'sign_args=(--force --sign "$identity" --timestamp=none)'),
+      );
+      expect(
+        signer,
+        contains(
+          r'codesign "${sign_args[@]}" --entitlements "$entitlements" "$app"',
+        ),
         reason: 'חתימה מחדש בלי ההרשאות מוחקת אותן מהבינארי',
       );
       expect(
-        step,
-        contains('codesign --verify --deep --strict'),
+        File('tool/signing/macos/verify_app.sh').readAsStringSync(),
+        contains(r'codesign --verify --deep --strict --verbose=2 "$target"'),
         reason: 'בלי שער האימות bundle פגום עובר בשקט אל המשתמשים',
       );
 
@@ -4635,14 +4673,17 @@ void main() {
         'Build Download Assistant (non-fatal helper tool)',
       );
       expect(step, contains(r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag'));
-      expect(step, contains(r'& "$env:ISCC" installer\download_assistant.iss'));
+      expect(
+        step,
+        contains(_signedInnoCommand(r'installer\download_assistant.iss')),
+      );
       expect(step, isNot(contains('/DAssistantReleaseTag=')));
       // אותו כלל תג שבו prepare_release משתמש.
       expect(
         step,
         contains(
-          r"$tag = & ./tool/version/release_tag.ps1 $version "
-          r"'${{ github.ref }}' '${{ github.run_number }}'",
+          r'$tag = & ./tool/version/release_tag.ps1 $version '
+          r'$env:GITHUB_REF $env:GITHUB_RUN_NUMBER',
         ),
       );
     });
@@ -5348,7 +5389,9 @@ void main() {
       // הדגל מורם מיד אחרי שהספרייה הקודמת הוזזה לגיבוי.
       for (final signature in ['procedure ExtractEmbeddedLibraryArchives(']) {
         final body = _routine(script, signature);
-        final backup = body.indexOf('if not BooksBackedUp then');
+        final backup = body.indexOf(
+          'or not RenameFile(SelectedBooksPath, BooksBackup) then',
+        );
         final flag = body.indexOf('LibrarySwapStarted := True;');
         expect(backup, greaterThan(0), reason: signature);
         expect(flag, greaterThan(backup), reason: signature);
@@ -5585,17 +5628,58 @@ void main() {
             file.path,
       ];
       expect(compiling, isNotEmpty);
+      final compileCommand = RegExp(
+        r'^[ \t]*&[ \t]+(?:"\$env:ISCC"|\$iscc)'
+        r'[^#\r\n]*[ \t]installer\\download_assistant\.iss(?=\s|$)',
+        multiLine: true,
+        caseSensitive: false,
+      );
+      final fetchCommand = RegExp(
+        r'^[ \t]*(?:&[ \t]+)?\./tool/release/fetch_assistant_art\.ps1'
+        r'(?=\s|$)',
+        multiLine: true,
+      );
+      List<int> missingArtwork(String script) {
+        final fetches = fetchCommand.allMatches(script).toList();
+        return [
+          for (final compile in compileCommand.allMatches(script))
+            if (!fetches.any((fetch) => fetch.start < compile.start))
+              compile.start,
+        ];
+      }
+
       for (final path in compiling) {
-        final text = File(path).readAsStringSync();
-        final fetch = text.indexOf('& ./tool/release/fetch_assistant_art.ps1');
-        expect(fetch, greaterThanOrEqualTo(0), reason: path);
-        expect(
-          fetch,
-          lessThan(
-            text.indexOf(r'& "$env:ISCC" installer\download_assistant.iss'),
-          ),
-          reason: path,
-        );
+        final document = loadYaml(File(path).readAsStringSync()) as YamlMap;
+        final jobs = document['jobs'] as YamlMap;
+        var totalCompilations = 0;
+        for (final entry in jobs.entries) {
+          final name = entry.key;
+          final job = entry.value as YamlMap;
+          // שלבים באותה עבודה חולקים קבצים; עבודה אחרת אינה מספקת לה נכסים.
+          final script = [
+            for (final step in (job['steps'] as YamlList? ?? const []))
+              if (step['run'] is String) step['run'] as String,
+          ].join('\n');
+          final count = compileCommand.allMatches(script).length;
+          if (count == 0) continue;
+          totalCompilations += count;
+          expect(missingArtwork(script), isEmpty, reason: '$path / $name');
+
+          // הסיווג בלתי תלוי במשיכה: מחיקתה חייבת להכשיל כל קומפילציה,
+          // גם בפרסום וגם ב-smoke שמשתמש ב-$iscc ובקריאה ישירה לסקריפט.
+          final withoutFetch = script.replaceAll(fetchCommand, '');
+          expect(
+            compileCommand.allMatches(withoutFetch),
+            hasLength(count),
+            reason: '$path / $name',
+          );
+          expect(
+            missingArtwork(withoutFetch),
+            hasLength(count),
+            reason: '$path / $name: missing fetch must be detected',
+          );
+        }
+        expect(totalCompilations, greaterThan(0), reason: path);
       }
       expect(
         _workflowStep('Build Download Assistant (non-fatal helper tool)'),
@@ -5653,32 +5737,38 @@ void main() {
   });
   group('קיצור דרך לגרסה ניידת', () {
     for (final name in _scripts) {
-      test('$name: הקיצור נוצר רק אחרי portable.marker, ומסומן כברירת מחדל', () {
-        final script = _script(name);
-        // בלי ה-marker המפעיל אינו מזהה את התיקייה כעותק נייד ומסרב.
-        final marker = script.indexOf(
-          r"SaveStringToFile(ExpandConstant('{app}\portable.marker'), '', False);",
-        );
-        final shortcut = script.indexOf(
-          RegExp(r'\n\s+InstallPortableShortcut\(\);'),
-          marker,
-        );
-        expect(marker, greaterThanOrEqualTo(0));
-        expect(shortcut, greaterThan(marker));
+      test(
+        '$name: הקיצור נוצר רק אחרי portable.marker, ומסומן כברירת מחדל',
+        () {
+          final script = _script(name);
+          // בלי ה-marker המפעיל אינו מזהה את התיקייה כעותק נייד ומסרב.
+          final marker = script.indexOf(
+            r"SaveStringToFile(ExpandConstant('{app}\portable.marker'), '', False);",
+          );
+          final shortcut = script.indexOf(
+            RegExp(r'\n\s+InstallPortableShortcut\(\);'),
+            marker,
+          );
+          expect(marker, greaterThanOrEqualTo(0));
+          expect(shortcut, greaterThan(marker));
 
-        final install = _routine(script, 'procedure InstallPortableShortcut()');
-        expect(install, contains("WizardIsTaskSelected('desktopicon')"));
-        expect(install, contains("'--install-shortcut'"));
-        expect(
-          _routine(script, 'function ShouldSkipPage('),
-          isNot(contains('wpSelectTasks')),
-          reason: 'בנייד עמוד האפשרויות מציג את כרטיס הקיצור',
-        );
-        expect(
-          _routine(script, 'procedure UiBuildTasksPage()'),
-          contains("WizardSelectTasks('desktopicon')"),
-        );
-      });
+          final install = _routine(
+            script,
+            'procedure InstallPortableShortcut()',
+          );
+          expect(install, contains("WizardIsTaskSelected('desktopicon')"));
+          expect(install, contains("'--install-shortcut'"));
+          expect(
+            _routine(script, 'function ShouldSkipPage('),
+            isNot(contains('wpSelectTasks')),
+            reason: 'בנייד עמוד האפשרויות מציג את כרטיס הקיצור',
+          );
+          expect(
+            _routine(script, 'procedure UiBuildTasksPage()'),
+            contains("WizardSelectTasks('desktopicon')"),
+          );
+        },
+      );
     }
   });
 }

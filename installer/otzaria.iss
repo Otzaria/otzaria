@@ -1807,6 +1807,7 @@ begin
 end;
 
 #include "preserve_semantic_model.iss"
+#include "library_staging_cleanup.iss"
 
 // מחליף את books (ואת index הצמודה, כשהוכן אינדקס) רק אחרי חילוץ מלא ל-staging;
 // כשל משאיר את הקיימים. בלי אינדקס — index הקיימת אינה נוגעת, כמו במתקין ה-FULL.
@@ -1818,115 +1819,121 @@ var
 begin
   WithIndex := PreparedIndexArchive <> '';
   LibraryRoot := ExtractFileDir(BooksPath);
-  StagingRoot := LibraryRoot + '\.otzaria-library-install';
-  SourceBooks := StagingRoot + '\books';
-  TargetIndex := GetLibraryIndexPath(BooksPath);
-  IndexStagingRoot := ExtractFileDir(TargetIndex) + '\.otzaria-index-install';
-  SourceIndex := IndexStagingRoot + '\index';
-  BooksBackup := LibraryRoot + '\.otzaria-books-backup';
-  IndexBackup := TargetIndex + '.otzaria-install-backup';
+  if LibraryRoot = '' then
+  begin
+    LibraryInstallFailed(CustomMessage('UnsafeLibraryRoot'), BooksPath);
+    exit;
+  end;
+  if WithIndex then
+  begin
+    TargetIndex := GetLibraryIndexPath(BooksPath);
+    if LibraryPathsOverlap(BooksPath, TargetIndex) then
+    begin
+      LibraryInstallFailed(CustomMessage('UnsafeLibraryRoot'), TargetIndex);
+      exit;
+    end;
+  end;
   ExtractTemporaryFile('zstd.exe');
   ExtractTemporaryFile('7za.exe');
 
-  ForceDirectories(LibraryRoot);
-  DelTree(StagingRoot, True, True, True);
-  ForceDirectories(StagingRoot);
-  // גם כשספרים ואינדקס בכוננים שונים, ההחלפה נעשית ב-rename באותו כונן.
-  if WithIndex then
-  begin
-    DelTree(IndexStagingRoot, True, True, True);
-    ForceDirectories(IndexStagingRoot);
-  end;
+  try
+    StagingRoot := CreateLibraryStaging(LibraryRoot + '\.otzaria-library-install',
+      BooksPath, TargetIndex);
+    if StagingRoot = '' then
+    begin
+      LibraryInstallFailed(CustomMessage('LibraryExtractFailed'), LibraryRoot);
+      exit;
+    end;
+    SourceBooks := StagingRoot + '\books';
+    // גם כשהאינדקס בכונן נפרד, החילוץ וההחלפה נעשים בכונן של היעד שלו.
+    if WithIndex then
+    begin
+      IndexStagingRoot := CreateLibraryStaging(
+        ExtractFileDir(TargetIndex) + '\.otzaria-index-install', BooksPath, TargetIndex);
+      if IndexStagingRoot = '' then
+      begin
+        LibraryInstallFailed(CustomMessage('IndexExtractFailed'), TargetIndex);
+        exit;
+      end;
+      SourceIndex := IndexStagingRoot + '\index';
+    end;
 
-  if not UnpackArchive(PreparedLibraryArchive, StagingRoot, ErrOutput) then
-  begin
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('LibraryExtractFailed'), ErrOutput);
-    exit;
-  end;
-  if WithIndex and not UnpackArchive(PreparedIndexArchive, IndexStagingRoot,
-    ErrOutput) then
-  begin
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('IndexExtractFailed'), ErrOutput);
-    exit;
-  end;
+    if not UnpackArchive(PreparedLibraryArchive, StagingRoot, ErrOutput) then
+    begin
+      LibraryInstallFailed(CustomMessage('LibraryExtractFailed'), ErrOutput);
+      exit;
+    end;
+    if WithIndex and not UnpackArchive(PreparedIndexArchive, IndexStagingRoot,
+      ErrOutput) then
+    begin
+      LibraryInstallFailed(CustomMessage('IndexExtractFailed'), ErrOutput);
+      exit;
+    end;
 
-  if (not FileExists(SourceBooks + '\seforim.db')) or (WithIndex and
-    not FileExists(SourceIndex + '\.otzaria_prebuilt_index')) then
-  begin
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('LibraryPackageInvalid'), '');
-    exit;
-  end;
+    if (not FileExists(SourceBooks + '\seforim.db')) or (WithIndex and
+      not FileExists(SourceIndex + '\.otzaria_prebuilt_index')) then
+    begin
+      LibraryInstallFailed(CustomMessage('LibraryPackageInvalid'), '');
+      exit;
+    end;
 
-  if not CopySemanticModelDirectory(
-    BooksPath + '\' + SemanticModelFolderName,
-    SourceBooks + '\' + SemanticModelFolderName) then
-  begin
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('BooksSwapFailed'),
-      BooksPath + '\' + SemanticModelFolderName);
-    exit;
-  end;
+    if not CopySemanticModelDirectory(
+      BooksPath + '\' + SemanticModelFolderName,
+      SourceBooks + '\' + SemanticModelFolderName) then
+    begin
+      LibraryInstallFailed(CustomMessage('BooksSwapFailed'),
+        BooksPath + '\' + SemanticModelFolderName);
+      exit;
+    end;
 
-  DelTree(BooksBackup, True, True, True);
-  DelTree(IndexBackup, True, True, True);
-  BooksBackedUp := (not DirExists(BooksPath)) or
-    RenameFile(BooksPath, BooksBackup);
-  if not BooksBackedUp then
-  begin
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('BooksSwapFailed'), '');
-    exit;
-  end;
-  IndexBackedUp := (not WithIndex) or (not DirExists(TargetIndex)) or
-    RenameFile(TargetIndex, IndexBackup);
-  if not IndexBackedUp then
-  begin
-    if DirExists(BooksBackup) then
-      RenameFile(BooksBackup, BooksPath);
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('IndexSwapFailed'), '');
-    exit;
-  end;
+    BooksBackedUp := DirExists(BooksPath);
+    if BooksBackedUp then
+    begin
+      BooksBackup := AvailableLibraryPath(LibraryRoot + '\.otzaria-books-backup',
+        BooksPath, TargetIndex);
+      if (BooksBackup = '') or not RenameFile(BooksPath, BooksBackup) then
+      begin
+        LibraryInstallFailed(CustomMessage('BooksSwapFailed'), BooksPath);
+        exit;
+      end;
+    end;
+    IndexBackedUp := WithIndex and DirExists(TargetIndex);
+    if IndexBackedUp then
+    begin
+      IndexBackup := AvailableLibraryPath(TargetIndex + '.otzaria-install-backup',
+        BooksPath, TargetIndex);
+      if (IndexBackup = '') or not RenameFile(TargetIndex, IndexBackup) then
+      begin
+        if BooksBackedUp then
+          RestoreLibraryBackup(BooksBackup, BooksPath);
+        LibraryInstallFailed(CustomMessage('IndexSwapFailed'), TargetIndex);
+        exit;
+      end;
+    end;
 
-  NewBooksMoved := RenameFile(SourceBooks, BooksPath);
-  if (not NewBooksMoved) or
-    (WithIndex and not RenameFile(SourceIndex, TargetIndex)) then
-  begin
-    if NewBooksMoved then
-      DelTree(BooksPath, True, True, True);
-    if WithIndex and DirExists(TargetIndex) then
-      DelTree(TargetIndex, True, True, True);
-    if DirExists(BooksBackup) then
-      RenameFile(BooksBackup, BooksPath);
-    if DirExists(IndexBackup) then
-      RenameFile(IndexBackup, TargetIndex);
-    DelTree(StagingRoot, True, True, True);
-    if WithIndex then
-      DelTree(IndexStagingRoot, True, True, True);
-    LibraryInstallFailed(CustomMessage('LibraryMoveFailed'), '');
-    exit;
-  end;
+    NewBooksMoved := RenameFile(SourceBooks, BooksPath);
+    if (not NewBooksMoved) or
+      (WithIndex and not RenameFile(SourceIndex, TargetIndex)) then
+    begin
+      if NewBooksMoved and not RenameFile(BooksPath, SourceBooks) then
+        Log('Could not move back the staged library: ' + BooksPath);
+      if BooksBackedUp then
+        RestoreLibraryBackup(BooksBackup, BooksPath);
+      if IndexBackedUp then
+        RestoreLibraryBackup(IndexBackup, TargetIndex);
+      LibraryInstallFailed(CustomMessage('LibraryMoveFailed'), '');
+      exit;
+    end;
 
-  DelTree(BooksBackup, True, True, True);
-  DelTree(IndexBackup, True, True, True);
-  DelTree(StagingRoot, True, True, True);
-  if WithIndex then
-    DelTree(IndexStagingRoot, True, True, True);
+    if BooksBackedUp then
+      CleanupLibraryStaging(BooksBackup);
+    if IndexBackedUp then
+      CleanupLibraryStaging(IndexBackup);
+  finally
+    CleanupLibraryStaging(StagingRoot);
+    if WithIndex then
+      CleanupLibraryStaging(IndexStagingRoot);
+  end;
 end;
 
 // ב-ssPostInstall, אחרי ש-[Dirs] נתנה למשתמשים הרשאה על תיקיית הנתונים.

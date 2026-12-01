@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -8,16 +9,14 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/plugins/utils/reader_location_resolver.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 
-typedef ReaderLocationResolver =
-    Future<ReaderLocationSnapshot?> Function(
-      OpenedTab? currentTab,
-    );
+typedef ReaderLocationResolver = Future<ReaderLocationSnapshot?> Function(
+  OpenedTab? currentTab,
+);
 
-typedef ReaderLocationEventDispatcher =
-    Future<void> Function(
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef ReaderLocationEventDispatcher = Future<void> Function(
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 /// עוקב אחרי שינויי מיקום בקורא ומפיץ אירועים לתוספים
 ///
@@ -67,7 +66,6 @@ class ReaderLocationTracker {
     if (currentTab != _lastTab) {
       _disconnectFromTab();
       _lastTab = currentTab;
-      _generation++; // הגדלת generation למניעת race
       _connectToTab(currentTab);
 
       // שינוי טאב = שינוי מיקום, לכן נבדוק מיד
@@ -121,15 +119,15 @@ class ReaderLocationTracker {
 
   /// מתזמן בדיקת מיקום עם debounce קטן
   void _scheduleLocationCheck() {
+    final generation = ++_generation;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_debounceDuration, () {
-      _checkAndDispatchLocationChange();
+      _checkAndDispatchLocationChange(generation);
     });
   }
 
-  Future<void> _checkAndDispatchLocationChange() async {
+  Future<void> _checkAndDispatchLocationChange(int generation) async {
     final currentTab = _tabsBloc.state.activePane;
-    final generationAtStart = _generation; // שמירת generation לפני async
 
     // אם אין טאב פעיל, מאפסים את ה-signature כדי שפתיחה מחדש תשלח event
     if (currentTab == null) {
@@ -139,10 +137,7 @@ class ReaderLocationTracker {
 
     final snapshot = await _resolveLocation(currentTab);
 
-    // בדיקה שהטאב לא השתנה בזמן ה-async
-    if (generationAtStart != _generation) {
-      return; // הטאב השתנה, מתעלמים מ-snapshot הישן
-    }
+    if (generation != _generation) return;
 
     if (snapshot == null) {
       // לא הצלחנו לפתור את המיקום
@@ -166,6 +161,7 @@ class ReaderLocationTracker {
   }
 
   void dispose() {
+    _generation++;
     _tabsSubscription?.cancel();
     _disconnectFromTab();
     _debounceTimer?.cancel();

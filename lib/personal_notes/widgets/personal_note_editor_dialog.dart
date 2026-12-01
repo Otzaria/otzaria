@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/focus_repository.dart';
@@ -20,6 +21,7 @@ class PersonalNoteEditorDialog extends StatefulWidget {
   final String initialContent;
   final String? initialContentPlain;
   final PersonalNoteContentFormat initialContentFormat;
+  final List<String> initialTags;
   final String title;
   final String? referenceText;
   final IconData? icon;
@@ -36,6 +38,7 @@ class PersonalNoteEditorDialog extends StatefulWidget {
     this.initialContent = '',
     this.initialContentPlain,
     this.initialContentFormat = PersonalNoteContentFormat.plain,
+    this.initialTags = const [],
     this.title = 'הערה חדשה',
     this.referenceText,
     this.icon,
@@ -75,6 +78,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       initialContent: widget.initialContent,
       initialFormat: widget.initialContentFormat,
       initialContentPlain: widget.initialContentPlain,
+      initialTags: widget.initialTags,
     );
     _initialResult = _editorController.buildResult();
     registerDialogFocusRestorer(_textFieldFocusNode);
@@ -95,7 +99,8 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
 
   Future<bool> _confirmClose() async {
     final current = _editorController.buildResult();
-    if (current.content == _initialResult.content ||
+    if ((current.content == _initialResult.content &&
+            listEquals(current.tags, _initialResult.tags)) ||
         current.contentPlain.trim().isEmpty) {
       return true;
     }
@@ -189,6 +194,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
         content: result.content,
         contentPlain: result.contentPlain,
         contentFormat: result.contentFormat,
+        tags: result.tags,
         updatedAt: DateTime.now(),
         referenceText: widget.referenceText,
         pdfAnchor: widget.pdfAnchor,

@@ -7,6 +7,7 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
+        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
         SemanticNearestInput,
         SemanticNearestResponse,
@@ -91,6 +92,13 @@ abstract interface class SemanticEngineBackend {
 
   /// אורך כל טקסט כשאילתה, בטוקנים, עם התקרה שבה שאילתה נחתכת.
   Future<SemanticQueryTokens> queryTokens(List<String> texts);
+
+  /// מקודד אצווה אטומית של טקסטים במודל הפתוח, לפי תפקיד שאילתה או קטע.
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticCancelHandle cancel,
+  });
 }
 
 /// מימוש למנוע שאינו תומך בזרימת הוקטורים המותקנים: הכול מדווח כלא זמין.
@@ -177,6 +185,13 @@ class UnavailableSemanticEngineBackend implements SemanticEngineBackend {
   @override
   Future<SemanticQueryTokens> queryTokens(List<String> texts) =>
       Future.error(_unavailable);
+
+  @override
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticCancelHandle cancel,
+  }) => Future.error(_unavailable);
 }
 
 /// בוחר את מתאם ONNX רק בפלטפורמות הנתמכות.

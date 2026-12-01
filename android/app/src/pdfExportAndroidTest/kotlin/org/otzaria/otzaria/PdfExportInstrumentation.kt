@@ -318,48 +318,77 @@ class PdfExportInstrumentation : Instrumentation() {
     }
 
     private fun selectActualDocumentsUi(): String {
-        waitFor("DocumentsUI window") {
-            uiAutomation.rootInActiveWindow?.packageName?.toString()?.endsWith(".documentsui") == true
-        }
-        var root = requireNotNull(uiAutomation.rootInActiveWindow)
+        val root = awaitPickerAction(
+            description = "DocumentsUI fixture navigation",
+            acquire = { documentsUiRoot() },
+            act = { current ->
+                if (clickableNode(current) { it.text?.toString() == "PDF export fixture" } != null) {
+                    true // The roots drawer is already open.
+                } else {
+                    clickableNode(current) {
+                        it.contentDescription?.toString() in setOf("Show roots", "Open navigation drawer")
+                    }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                }
+            },
+            nowMillis = SystemClock::uptimeMillis,
+            pauseMillis = SystemClock::sleep,
+        )
         val pickerPackage = root.packageName.toString()
-        if (nodes(root).none { it.text?.toString() == "PDF export fixture" }) {
-            val menu = nodes(root).firstOrNull { it.contentDescription?.toString() in setOf("Show roots", "Open navigation drawer") }
-                ?: error("DocumentsUI roots button not found")
-            click(menu)
+        clickWhenReady("fixture root in real picker", pickerPackage) {
+            it.text?.toString() == "PDF export fixture"
         }
-        waitFor("fixture root in real picker") {
-            uiAutomation.rootInActiveWindow?.let { nodes(it).any { node -> node.text?.toString() == "PDF export fixture" } } == true
-        }
-        root = requireNotNull(uiAutomation.rootInActiveWindow)
-        click(nodes(root).first { it.text?.toString() == "PDF export fixture" })
         waitFor("Use this folder button") {
-            uiAutomation.rootInActiveWindow?.let { nodes(it).any { node -> node.text?.toString()?.equals("Use this folder", true) == true && node.isEnabled } } == true
+            documentsUiRoot(pickerPackage)?.let { current ->
+                clickableNode(current) { it.text?.toString()?.equals("Use this folder", true) == true }
+            } != null
         }
-        root = requireNotNull(uiAutomation.rootInActiveWindow)
         val screenshot = requireNotNull(uiAutomation.takeScreenshot())
         try {
             File(targetContext.filesDir, "pdf-export-picker.png").outputStream().use { output ->
                 check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output))
             }
         } finally { screenshot.recycle() }
-        click(nodes(root).first { it.text?.toString()?.equals("Use this folder", true) == true })
-        waitFor("folder permission confirmation") {
-            uiAutomation.rootInActiveWindow?.let { nodes(it).any { node -> node.text?.toString()?.equals("Allow", true) == true } } == true
+        // Taking a screenshot can outlive the observed tree. Reacquire before
+        // every click, including retrying a rejected accessibility action.
+        clickWhenReady("Use this folder button", pickerPackage) {
+            it.text?.toString()?.equals("Use this folder", true) == true
         }
-        click(nodes(requireNotNull(uiAutomation.rootInActiveWindow)).first { it.text?.toString()?.equals("Allow", true) == true })
+        clickWhenReady("folder permission confirmation", pickerPackage) {
+            it.text?.toString()?.equals("Allow", true) == true
+        }
         return pickerPackage
     }
+
+    private fun documentsUiRoot(expectedPackage: String? = null): AccessibilityNodeInfo? =
+        uiAutomation.rootInActiveWindow?.takeIf {
+            val name = it.packageName?.toString()
+            name?.endsWith(".documentsui") == true && (expectedPackage == null || name == expectedPackage)
+        }
+
+    private fun clickWhenReady(description: String, pickerPackage: String, matches: (AccessibilityNodeInfo) -> Boolean) {
+        awaitPickerAction(
+            description = description,
+            acquire = { documentsUiRoot(pickerPackage)?.let { clickableNode(it, matches) } },
+            act = { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) },
+            nowMillis = SystemClock::uptimeMillis,
+            pauseMillis = SystemClock::sleep,
+        )
+    }
+
+    private fun clickableNode(root: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+        nodes(root).firstNotNullOfOrNull { node ->
+            if (!matches(node)) return@firstNotNullOfOrNull null
+            var target: AccessibilityNodeInfo? = node
+            while (target != null && target.isVisibleToUser && target.isEnabled) {
+                if (target.isClickable) return@firstNotNullOfOrNull target
+                target = target.parent
+            }
+            null
+        }
 
     private fun nodes(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = buildList {
         add(root)
         for (index in 0 until root.childCount) root.getChild(index)?.let { addAll(nodes(it)) }
-    }
-
-    private fun click(node: AccessibilityNodeInfo) {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "Accessible click failed" }
     }
 
     private class NativeMessenger : BinaryMessenger {

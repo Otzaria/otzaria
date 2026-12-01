@@ -147,10 +147,17 @@ void main() {
         extract,
         contains('TargetIndex := GetLibraryIndexPath(BooksPath)'),
       );
-      expect(extract, contains('IndexBackup := TargetIndex'));
       expect(
         extract,
-        contains('IndexStagingRoot := ExtractFileDir(TargetIndex)'),
+        contains('IndexBackup := AvailableLibraryPath(TargetIndex'),
+      );
+      expect(
+        extract,
+        matches(
+          RegExp(
+            r'IndexStagingRoot := CreateLibraryStaging\(\s*ExtractFileDir\(TargetIndex\)',
+          ),
+        ),
       );
       expect(
         extract,

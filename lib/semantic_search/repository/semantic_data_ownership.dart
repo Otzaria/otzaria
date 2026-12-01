@@ -20,8 +20,18 @@ const List<String> _ownershipSigns = [
 
 /// האם [dir] שייכת לחיפוש הסמנטי: נושאת את הסימון, או שהמנוע מזהה אותה
 /// כסט וקטורים (`CURRENT`/`PREVIOUS`). תיקייה זרה באותו שם אינה נמחקת.
-Future<bool> isSemanticOwnedDirectory(String dir) async {
+Future<bool> isSemanticOwnedDirectory(
+  String dir, {
+  bool allowVectorMarkers = true,
+}) async {
   if (!await Directory(dir).exists()) return false;
+  if (!allowVectorMarkers) {
+    return await FileSystemEntity.type(
+          p.join(dir, kSemanticOwnerMarker),
+          followLinks: false,
+        ) ==
+        FileSystemEntityType.file;
+  }
   for (final name in _ownershipSigns) {
     if (await File(p.join(dir, name)).exists()) return true;
   }
@@ -29,10 +39,21 @@ Future<bool> isSemanticOwnedDirectory(String dir) async {
 }
 
 /// מוחק את [dir] רק כשהיא שלנו. מחזיר האם נמחקה.
-Future<bool> deleteSemanticOwnedDirectory(String dir) async {
-  if (!await isSemanticOwnedDirectory(dir)) return false;
+Future<bool> deleteSemanticOwnedDirectory(
+  String dir, {
+  bool allowVectorMarkers = true,
+  bool Function()? isCancelled,
+}) async {
+  if (!await isSemanticOwnedDirectory(
+    dir,
+    allowVectorMarkers: allowVectorMarkers,
+  )) {
+    return false;
+  }
   // followLinks של list מגן רק על הילדים, לא על קישור השורש.
-  if (await FileSystemEntity.isLink(dir)) {
+  final isLink = await FileSystemEntity.isLink(dir);
+  if (isCancelled?.call() ?? false) return false;
+  if (isLink) {
     await Link(dir).delete();
     return true;
   }

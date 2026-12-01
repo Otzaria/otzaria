@@ -10,6 +10,7 @@ import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
@@ -64,7 +66,11 @@ void main() {
   late _Controller controller;
   FindRefDbIsolate? findRefWorker;
 
-  Future<void> writeLibrary(String path, String author) async {
+  Future<void> writeLibrary(
+    String path,
+    String author, {
+    List<String> contents = const [],
+  }) async {
     final database = MyDatabase.withPath(path);
     await SeforimRepository(database).ensureInitialized();
     final db = await database.database;
@@ -75,6 +81,12 @@ void main() {
     );
     db.execute('INSERT INTO author (id, name) VALUES (1, ?)', [author]);
     db.execute('INSERT INTO book_author (bookId, authorId) VALUES (5, 1)');
+    for (var i = 0; i < contents.length; i++) {
+      db.execute(
+        'INSERT INTO line (id, bookId, lineIndex, content) VALUES (?, 5, ?, ?)',
+        [i + 1, i, contents[i]],
+      );
+    }
     database.close();
   }
 
@@ -218,6 +230,69 @@ void main() {
       }
     },
   );
+
+  for (final reader in ['text', 'lines', 'link']) {
+    test('תוכן קישור זמין אחרי רענון ולפני טעינת הקטלוג ($reader)', () async {
+      final manager = LibraryProviderManager.instance;
+      await manager.initialize();
+      final link = Link(
+        heRef: 'ספר א',
+        index1: 1,
+        path2: 'ספר',
+        index2: 1,
+        index2End: 2,
+        connectionType: 'commentary',
+        targetCategoryId: 1,
+        targetBookId: 5,
+      );
+
+      Future<Object> read() => switch (reader) {
+        'text' => manager.getLinkContent(link),
+        'lines' => manager.getLinkContentLines(link),
+        _ => link.content,
+      };
+      Object expected(String version) => reader == 'lines'
+          ? [
+              (lineIndex: 0, content: '$version<br>פסקה א'),
+              (lineIndex: 1, content: '$version פסקה ב'),
+            ]
+          : '$version<br>פסקה א<br>$version פסקה ב';
+
+      final writer = sqlite3.open(dbPath);
+      try {
+        writer.execute(
+          'INSERT INTO line (id, bookId, lineIndex, content) VALUES '
+          '(1, 5, 0, ?), (2, 5, 1, ?)',
+          ['ישן<br>פסקה א', 'ישן פסקה ב'],
+        );
+      } finally {
+        writer.close();
+      }
+      expect(await read(), expected('ישן'));
+
+      final nextPath = '$dbPath.new';
+      await writeLibrary(
+        nextPath,
+        'מחבר ב',
+        contents: ['חדש<br>פסקה א', 'חדש פסקה ב'],
+      );
+      await LibraryAccessGate(renameProbe: true).runExclusive(
+        dbPath: dbPath,
+        body: (scope) async {
+          await File(dbPath).delete();
+          await File(nextPath).rename(dbPath);
+          scope.markDbReplaced();
+        },
+      );
+      await refresh.refreshAfterDbUpdate();
+
+      expect(SqliteDataProvider.instance.isInitialized, isTrue);
+      expect(manager.providers, isEmpty);
+      expect(DataRepository.instance.cachedLibraryFutureForTesting, isNull);
+      expect(await read(), expected('חדש'));
+      expect(DataRepository.instance.cachedLibraryFutureForTesting, isNull);
+    });
+  }
 
   test('תור בקרה מלא מכשיל רענון עם הודעת ניסיון חוזר', () async {
     final writer = sqlite3.open(dbPath);

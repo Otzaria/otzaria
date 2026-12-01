@@ -1,16 +1,20 @@
 """Negative evidence contracts; synthetic reports here are not native iOS runs."""
 
 import contextlib
+import fcntl
 import copy
 import io
 import json
 import os
 from pathlib import Path
 import plistlib
+import signal
 import re
 import struct
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -483,7 +487,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = runner.subprocess.CompletedProcess([], 0)
-            with patch.object(runner.subprocess, "run", return_value=result) as process:
+            with patch.object(runner, "run_logged_command", return_value=result) as process:
                 self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), 0)
             arguments = process.call_args.args[0]
             self.assertEqual(arguments[arguments.index("-d") + 1], UDID)
@@ -491,6 +495,97 @@ class OwnedSimulatorContracts(unittest.TestCase):
             self.assertIn("--keep-app-running", arguments)
             self.assertNotIn("--use-existing-app", arguments)
             self.assertEqual(json.loads((root / "driver-command.json").read_text()), arguments)
+
+    def test_driver_timeout_prints_bounded_partial_output_after_log_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = (b"old-output\n" + b"x" * (runner.DRIVER_TIMEOUT_LOG_BYTES * 2)
+                       + b"\xff\n::error::not a workflow command\n"
+                       + "שלב אחרון\n".encode("utf-8"))
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            handles = []
+            original_diagnostic = runner.print_timeout_log_tail
+
+            def timed_out(arguments, **kwargs):
+                self.assertEqual(arguments[:2], ["flutter", "drive"])
+                self.assertEqual(kwargs["timeout"], 35 * 60)
+                self.assertIs(kwargs["stderr"], subprocess.STDOUT)
+                handles.append(kwargs["stdout"])
+                os.write(kwargs["stdout"].fileno(), payload)
+                raise timeout
+
+            def diagnostic_after_close(path):
+                self.assertTrue(handles[0].closed)
+                original_diagnostic(path)
+
+            stderr = io.StringIO()
+            with patch.object(runner, "run_logged_command", side_effect=timed_out), \
+                    patch.object(runner, "print_timeout_log_tail", side_effect=diagnostic_after_close), \
+                    contextlib.redirect_stderr(stderr):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertEqual((root / "run.log").read_bytes(), payload)
+            output = stderr.getvalue()
+            prefix = "IOS PDF DRIVER TIMEOUT LOG: "
+            self.assertTrue(output.startswith(prefix))
+            self.assertEqual(len(output.splitlines()), 1)
+            diagnostic = json.loads(output[len(prefix):])
+            self.assertEqual(diagnostic["path"], "run.log")
+            self.assertIs(diagnostic["truncated"], True)
+            self.assertEqual(
+                diagnostic["tail"],
+                payload[-runner.DRIVER_TIMEOUT_LOG_BYTES:].decode("utf-8", errors="replace"),
+            )
+            self.assertNotIn("\n::error::", output)
+            self.assertEqual(
+                json.loads((root / "driver-command.json").read_text())[:2],
+                ["flutter", "drive"],
+            )
+
+    def test_driver_timeout_keeps_original_error_when_diagnostic_read_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            original_open = Path.open
+
+            def fail_diagnostic_read(path, mode="r", *args, **kwargs):
+                if path.name == "run.log" and mode == "rb":
+                    raise OSError("diagnostic read unavailable")
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(runner, "run_logged_command", side_effect=timeout), \
+                    patch.object(Path, "open", fail_diagnostic_read):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertTrue((root / "run.log").is_file())
+            self.assertTrue((root / "driver-command.json").is_file())
+
+    def test_driver_timeout_keeps_original_error_when_diagnostic_output_fails(self):
+        class UnwritableOutput(io.StringIO):
+            def write(self, text):
+                raise OSError("diagnostic output unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            with patch.object(runner, "run_logged_command", side_effect=timeout), \
+                    contextlib.redirect_stderr(UnwritableOutput()):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertTrue((root / "run.log").is_file())
+
+    def test_completed_driver_preserves_exit_status_without_timeout_diagnostic(self):
+        for exit_code in (0, 7):
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = subprocess.CompletedProcess(["flutter", "drive"], exit_code)
+                with patch.object(runner, "run_logged_command", return_value=result), \
+                        patch.object(runner, "print_timeout_log_tail") as diagnostic:
+                    self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), exit_code)
+                diagnostic.assert_not_called()
 
     def test_failed_driver_keeps_its_error_when_no_app_bundle_was_built(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -622,6 +717,284 @@ class OwnedSimulatorContracts(unittest.TestCase):
         for devices in ({}, {runtimes[0]["identifier"]: [{**device, "isAvailable": False}]}):
             with self.assertRaisesRegex(ValueError, "No available"):
                 runner.choose_simulator(runtimes, devices)
+
+
+class DriverFailureDiagnostics(unittest.TestCase):
+    def receipt(self):
+        return OwnedSimulatorContracts().receipt()
+
+    def devices(self, receipt, *, state="Booted", name=None):
+        device = OwnedSimulatorContracts().device(receipt)
+        device["state"] = state
+        if name is not None:
+            device["name"] = name
+        return json.dumps({"devices": {receipt["runtimeIdentifier"]: [device]}})
+
+    def test_native_command_retains_full_output_and_bounded_utf8_tail(self):
+        payload = b"x" * (runner.DRIVER_TIMEOUT_LOG_BYTES * 2) + b"\xff\n::error::native output\n"
+        for exit_code in (0, 37):
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                script = ("import os,sys; os.write(1,b'x'*32768+b'\\xff\\n::error::native output\\n'); "
+                          f"sys.exit({exit_code})")
+                result = runner.failure_diagnostic_command(root, "native", [sys.executable, "-c", script])
+                self.assertEqual(result["exitCode"], exit_code)
+                self.assertEqual(result["timeoutSeconds"], 15)
+                self.assertIs(result["truncated"], True)
+                self.assertEqual(result["tail"], payload[-runner.DRIVER_TIMEOUT_LOG_BYTES:].decode(
+                    "utf-8", errors="replace"))
+                path = root / "native.log"
+                self.assertEqual(path.read_bytes(), payload)
+                path.rename(root / "closed.log")
+
+    def test_native_command_timeout_stops_a_child_that_inherited_the_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            lock = root / "child.lock"
+            child_script = (
+                "import fcntl,os,sys,time; "
+                "lock=open(sys.argv[1],'w'); "
+                "fcntl.flock(lock,fcntl.LOCK_EX); "
+                "print(os.getpid(),flush=True); time.sleep(30)"
+            )
+            parent_script = "import subprocess,sys; subprocess.Popen(sys.argv[1:]).wait()"
+            arguments = [sys.executable, "-c", parent_script, sys.executable, "-c", child_script, str(lock)]
+            with patch.object(runner, "FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS", 1):
+                result = runner.failure_diagnostic_command(root, "native", arguments)
+
+            self.assertIs(result["timedOut"], True)
+            pid = int(result["tail"].strip())
+            with lock.open() as handle:
+                until = time.monotonic() + 0.5
+                while True:
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= until:
+                            os.kill(pid, signal.SIGKILL)
+                            self.fail("Timed-out command left its child running")
+                        time.sleep(0.01)
+
+    def test_native_command_timeout_preserves_partial_log_and_closes_handle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            handles = []
+
+            def timeout(arguments, **kwargs):
+                self.assertEqual(kwargs["timeout"], 15)
+                self.assertIs(kwargs["stderr"], subprocess.STDOUT)
+                handles.append(kwargs["stdout"])
+                os.write(kwargs["stdout"].fileno(), b"partial native output")
+                raise subprocess.TimeoutExpired(arguments, 15)
+
+            with patch.object(runner, "run_logged_command", side_effect=timeout):
+                result = runner.failure_diagnostic_command(root, "native", ["native-fixture"])
+            self.assertIs(result["timedOut"], True)
+            self.assertEqual(result["tail"], "partial native output")
+            self.assertTrue(handles[0].closed)
+            self.assertNotIn("exitCode", result)
+
+    def test_collection_observes_owned_device_and_runs_both_read_only_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / "Runner.app"
+            bundle.mkdir()
+            with (bundle / "Info.plist").open("wb") as output:
+                plistlib.dump({"CFBundleExecutable": "Runner", "CFBundleIdentifier": "org.sefaria.otzaria",
+                              "CFBundleSupportedPlatforms": ["iPhoneSimulator"],
+                              "DTPlatformName": "iphonesimulator"}, output)
+            receipt = self.receipt()
+            stderr = io.StringIO()
+            with patch.object(runner, "simctl", return_value=self.devices(receipt)) as simctl, \
+                    patch.object(Path, "glob", return_value=iter([bundle])), \
+                    patch.object(runner, "failure_diagnostic_command", side_effect=[
+                        {"exitCode": 127, "tail": "launchctl unavailable\n::error::data only"},
+                        {"exitCode": 0, "tail": "Runner launch failed"},
+                    ]) as commands, contextlib.redirect_stderr(stderr):
+                runner.preserve_driver_failure(root, receipt)
+            simctl.assert_called_once_with("list", "-j", "devices", timeout=15)
+            arguments = [call.args[2] for call in commands.call_args_list]
+            self.assertEqual(arguments[0], ["xcrun", "simctl", "spawn", UDID, "launchctl", "list"])
+            self.assertEqual(arguments[1], ["xcrun", "simctl", "spawn", UDID, "log", "show",
+                                           "--last", "45m", "--style", "json", "--info", "--debug",
+                                           "--predicate", 'process == "Runner" OR eventMessage CONTAINS "org.sefaria.otzaria"'])
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["state"], "Booted")
+            self.assertEqual(result["bundleIdentifier"], "org.sefaria.otzaria")
+            self.assertEqual([record["exitCode"] for record in result["commands"]], [127, 0])
+            prefix = "IOS PDF DRIVER NATIVE FAILURE: "
+            self.assertEqual(len(stderr.getvalue().splitlines()), 1)
+            self.assertEqual(json.loads(stderr.getvalue()[len(prefix):]), result)
+            self.assertNotIn("\n::error::", stderr.getvalue())
+
+    def test_missing_bundle_preserves_xcode_views_of_the_booted_owned_simulator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            outputs = [b"[]\n", b'Available destinations for the "Runner" scheme:\n'
+                       b'{ platform:iOS Simulator, id:placeholder, name:Any iOS Simulator Device }\n']
+            calls = []
+
+            def native(arguments, **kwargs):
+                self.assertEqual(kwargs["timeout"], 15)
+                self.assertIs(kwargs["stderr"], subprocess.STDOUT)
+                calls.append(arguments)
+                os.write(kwargs["stdout"].fileno(), outputs[len(calls) - 1])
+                return subprocess.CompletedProcess(arguments, 0)
+
+            with patch.object(runner, "simctl", return_value=self.devices(receipt)) as simctl, \
+                    patch.object(Path, "glob", return_value=iter([])), \
+                    patch.object(runner, "run_logged_command", side_effect=native), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            simctl.assert_called_once_with("list", "-j", "devices", timeout=15)
+            self.assertEqual(calls, [
+                ["xcrun", "xcdevice", "list", "--timeout", "5"],
+                ["xcrun", "xcodebuild", "-workspace", "ios/Runner.xcworkspace", "-scheme", "Runner",
+                 "-configuration", "Debug", "-sdk", "iphonesimulator", "-showdestinations",
+                 "-clonedSourcePackagesDirPath", "build/ios/SourcePackages",
+                 "-disableAutomaticPackageResolution", "-skipPackageUpdates"],
+            ])
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["udid"], UDID)
+            self.assertEqual(result["state"], "Booted")
+            self.assertEqual(result["builtBundleCount"], 0)
+            self.assertNotIn("collectionError", result)
+            self.assertNotIn("bundleIdentifier", result)
+            self.assertEqual([record["path"] for record in result["commands"]],
+                             ["xcode-devices.log", "xcode-destinations.log"])
+            for record, expected in zip(result["commands"], outputs):
+                self.assertEqual((root / record["path"]).read_bytes(), expected)
+                self.assertEqual(record["tail"], expected.decode())
+                self.assertEqual(record["exitCode"], 0)
+
+    def test_missing_bundle_diagnostic_timeout_keeps_driver_failure_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            receipt = self.receipt()
+            calls = []
+
+            def unavailable(arguments, **kwargs):
+                calls.append(arguments)
+                os.write(kwargs["stdout"].fileno(), b"partial destination output")
+                if arguments[1] == "xcdevice":
+                    return subprocess.CompletedProcess(arguments, 37)
+                raise subprocess.TimeoutExpired(arguments, 15)
+
+            with patch.object(runner, "command", return_value=COMMIT), \
+                    patch.object(runner, "create_simulator", return_value=receipt), \
+                    patch.object(runner, "boot_simulator"), \
+                    patch.object(runner, "run_driver", return_value=1) as driver, \
+                    patch.object(runner, "simctl", return_value=self.devices(receipt)), \
+                    patch.object(Path, "glob", return_value=iter([])), \
+                    patch.object(runner, "run_logged_command", side_effect=unavailable), \
+                    patch.object(runner, "collect_and_validate") as collect, \
+                    patch.object(runner, "preserve_partial_output") as preserve, \
+                    patch.object(runner, "cleanup_simulator") as cleanup, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, r"driver failed.*exit=1.*run.log"):
+                    runner.run(root, COMMIT)
+            driver.assert_called_once()
+            collect.assert_not_called()
+            preserve.assert_called_once()
+            cleanup.assert_called_once_with(receipt)
+            self.assertEqual(len(calls), 2)
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["commands"][0]["exitCode"], 37)
+            self.assertIs(result["commands"][1]["timedOut"], True)
+            self.assertEqual(result["commands"][1]["tail"], "partial destination output")
+            self.assertFalse((root / "verified-result.json").exists())
+
+    def test_ambiguous_built_bundles_still_prevent_native_collection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            with patch.object(runner, "simctl", return_value=self.devices(receipt)), \
+                    patch.object(Path, "glob", return_value=iter([root / "A.app", root / "B.app"])), \
+                    patch.object(runner, "failure_diagnostic_command") as commands, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            commands.assert_not_called()
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertIn("Expected one built iOS Simulator app", result["collectionError"])
+
+    def test_changed_device_identity_prevents_native_collection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            with patch.object(runner, "simctl", return_value=self.devices(receipt, name="another campaign")), \
+                    patch.object(runner, "failure_diagnostic_command") as commands, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            commands.assert_not_called()
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertIn("identity changed", result["collectionError"])
+
+    def test_shutdown_device_is_reported_without_spawning_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            with patch.object(runner, "simctl", return_value=self.devices(receipt, state="Shutdown")), \
+                    patch.object(runner, "failure_diagnostic_command") as commands, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            commands.assert_not_called()
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["state"], "Shutdown")
+            self.assertNotIn("collectionError", result)
+
+    def test_original_driver_timeout_survives_diagnostic_failure_before_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            order = []
+
+            def unavailable(*arguments, **kwargs):
+                order.append("diagnostic")
+                raise OSError("Simulator log unavailable")
+
+            with patch.object(runner, "command", return_value=COMMIT), \
+                    patch.object(runner, "create_simulator", return_value=self.receipt()), \
+                    patch.object(runner, "boot_simulator"), \
+                    patch.object(runner, "run_driver", side_effect=timeout), \
+                    patch.object(runner, "simctl", side_effect=unavailable), \
+                    patch.object(runner, "preserve_partial_output", side_effect=lambda *_: order.append("partial")), \
+                    patch.object(runner, "cleanup_simulator", side_effect=lambda *_: order.append("cleanup")), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run(root, COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertEqual(order, ["diagnostic", "partial", "cleanup"])
+            self.assertIn("Simulator log unavailable", json.loads(
+                (root / "driver-native-failure.json").read_text())["collectionError"])
+
+    def test_successful_driver_does_not_collect_failure_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            with patch.object(runner, "command", return_value=COMMIT), \
+                    patch.object(runner, "create_simulator", return_value=self.receipt()), \
+                    patch.object(runner, "boot_simulator"), \
+                    patch.object(runner, "run_driver", return_value=0), \
+                    patch.object(runner, "collect_and_validate", return_value={"status": "passed"}), \
+                    patch.object(runner, "preserve_driver_failure") as diagnostic, \
+                    patch.object(runner, "preserve_partial_output"), \
+                    patch.object(runner, "cleanup_simulator"), contextlib.redirect_stdout(io.StringIO()):
+                runner.run(root, COMMIT)
+            diagnostic.assert_not_called()
+            self.assertFalse((root / "driver-native-failure.json").exists())
+            self.assertEqual(json.loads((root / "verified-result.json").read_text()), {"status": "passed"})
+
+    def test_diagnostic_write_and_console_errors_are_non_fatal(self):
+        class UnwritableOutput(io.StringIO):
+            def write(self, text):
+                raise OSError("diagnostic output unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(runner, "simctl", side_effect=OSError("native unavailable")), \
+                    patch.object(runner, "save", side_effect=OSError("archive unavailable")), \
+                    contextlib.redirect_stderr(UnwritableOutput()):
+                runner.preserve_driver_failure(Path(directory), self.receipt())
 
 
 if __name__ == "__main__":

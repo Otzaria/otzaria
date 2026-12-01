@@ -398,6 +398,33 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(release_cli.main(["verify", "--dir", str(self.release), "--fingerprint", self.primary]), 1)
 
+    def test_signing_and_public_key_import_support_unicode_paths_with_spaces(self):
+        directory = self.work / "ספר עם רווחים"
+        directory.mkdir()
+        payload = directory / "נתוני שחרור.txt"
+        payload.write_bytes("release fixture\n".encode("utf-8"))
+        public = directory / "מפתח ציבורי.asc"
+        shutil.copy(self.keys / A.SIGNING_KEY_NAME, public)
+        signer = OpenPgpProvider({
+            "authorizedFingerprints": [self.primary],
+            "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(),
+        })
+        verifier = OpenPgpProvider({
+            "authorizedFingerprints": [self.primary],
+            "publicKeyFile": str(public),
+        })
+        try:
+            signer.sign(payload)
+            self.assertEqual(verifier.verify(payload).fingerprint, self.primary)
+            payload.write_bytes(b"tampered")
+            with self.assertRaisesRegex(SigningError, "does not verify"):
+                verifier.verify(payload)
+        finally:
+            try:
+                signer.cleanup()
+            finally:
+                verifier.cleanup()
+
     def test_cleanup_removes_the_temporary_key_home(self):
         provider = OpenPgpProvider({"authorizedFingerprints": [self.primary],
                                     "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text()})

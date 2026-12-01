@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -263,6 +264,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         pdfAnchor: draft.pdfAnchor,
         initialContent: draft.content,
         initialFormat: draft.contentFormat,
+        initialTags: draft.tags ?? const [],
       ),
     );
   }
@@ -287,6 +289,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       content: result.content,
       contentPlain: result.contentPlain,
       contentFormat: result.contentFormat,
+      tags: result.tags,
       selectedText: request.newNoteSelectedText?.trim(),
       selectionColumn: request.newNoteSelectionColumn,
       sourceSelectedText: request.newNoteSourceSelectedText,
@@ -806,6 +809,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         initialContent: state.newNoteInitialContent ?? '',
         initialFormat:
             state.newNoteInitialFormat ?? PersonalNoteContentFormat.plain,
+        initialTags: state.newNoteInitialTags,
         draftLineNumber: state.newNoteLineNumber,
         pdfAnchor: state.newNotePdfAnchor,
         linkableNotes: [...state.locatedNotes, ...state.missingNotes],
@@ -848,9 +852,11 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     await _notesRepository.persistNote(
       bookId: widget.bookId,
       noteId: note.id,
+      originalNote: note,
       content: result.content,
       contentPlain: result.contentPlain,
       contentFormat: result.contentFormat,
+      tags: result.tags,
       categoryId: widget.categoryId,
     );
   }
@@ -958,6 +964,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
         initialContentPlain: draft?.contentPlain,
         initialContentFormat:
             draft?.contentFormat ?? PersonalNoteContentFormat.plain,
+        initialTags: draft?.tags ?? const [],
         icon: FluentIcons.book_open_24_regular,
         bookId: bookId,
         categoryId: categoryId,
@@ -970,6 +977,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
           content: result.content,
           contentPlain: result.contentPlain,
           contentFormat: result.contentFormat,
+          tags: result.tags,
           categoryId: categoryId,
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/last_active_window.dart';
+import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 
 /// ה-GlobalKey-ים שיש מהם אחד בכל חלון, כדי שחלונות ב-isolate משותף לא יתנגשו.
@@ -22,6 +23,8 @@ class AppWindowKeys {
   /// גבול הציור של אזור התוכן. ⚠️ ה-[RepaintBoundary] שלו אינו רק לצילום:
   /// הוא מבודד את הצטיירות התוכן הכבד מסרגל הכרטיסיות שמעליו.
   final GlobalKey windowContentBoundary = GlobalKey();
+
+  final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
 
   /// יעדי הסיור המודרך.
   final TourTargetKeys tour = TourTargetKeys();

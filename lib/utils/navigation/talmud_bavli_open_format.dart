@@ -169,6 +169,7 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
   TextBookTab buildTextTab(String? dedupeKey) => TextBookTab(
     book: textBook,
     index: textIndex,
+    linkSelectedLine: textIndex,
     dedupeKey: dedupeKey,
     openLeftPane:
         (Settings.getValue<bool>('key-default-sidebar-open') ?? false),

@@ -303,11 +303,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   }
 
   /// גודל הקובץ, או null כשהוא חסר/ריק — ה-planner מתעלם מגודל לא ידוע.
-  static int? _fileSizeOrNull(String path) {
+  /// אסינכרוני: stat סינכרוני כאן תוקע את הממשק לשניות בדיסק עמוס (#6396).
+  static Future<int?> _fileSizeOrNull(String path) async {
     try {
-      final file = File(path);
-      if (!file.existsSync()) return null;
-      final size = file.lengthSync();
+      final size = await File(path).length();
       return size > 0 ? size : null;
     } catch (_) {
       return null;
@@ -353,7 +352,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         : await _readLocalVersion(versionReader, dbPath);
     final result = await discovery.discover(allowPrerelease: allowPrerelease);
     return planner.plan(
-      localDbSizeBytes: _fileSizeOrNull(dbPath),
+      localDbSizeBytes: await _fileSizeOrNull(dbPath),
       localVersion: local.dbVersion,
       localSchemaVersion: local.schemaVersion,
       hasLocalVersionMeta: local.hasVersionMeta,

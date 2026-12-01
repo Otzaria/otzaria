@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
@@ -63,6 +64,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:window_manager/window_manager.dart' show WindowCaptionButton;
+
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/fake_view_window.dart';
 import '../test_helpers/second_test_view.dart';
@@ -580,7 +582,7 @@ void main() {
     },
   );
 
-  testWidgets('כרטיסיה שכותרתה נכנסת במלואה אינה מקבלת tooltip', (
+  testWidgets('ריחוף מציג שם מלא גם לכותרת קצרה בלי להחליף כרטיסיה', (
     tester,
   ) async {
     final tab = _makeTextTab('ספר א');
@@ -607,7 +609,25 @@ void main() {
       settingsBloc: settingsBloc,
     );
 
-    expect(find.byTooltip('ספר א'), findsNothing);
+    expect(find.byTooltip('ספר א'), findsOneWidget);
+    expect(find.text('ספר א'), findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    try {
+      await mouse.moveTo(tester.getCenter(find.byTooltip('ספר א')));
+      await tester.pumpAndSettle();
+      expect(find.text('ספר א'), findsNWidgets(2));
+      expect(tabsBloc.state.currentTabIndex, 0);
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+      await mouse.moveTo(const Offset(5, 700));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('ספר א'), findsOneWidget);
+    } finally {
+      await mouse.removePointer();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('כרטיסיית תוסף מציגה את הכותרת והטולטיפ שהתוסף קבע', (

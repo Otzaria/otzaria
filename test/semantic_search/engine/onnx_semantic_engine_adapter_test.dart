@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
@@ -123,6 +124,7 @@ class _FakeEngine implements SearchEngine {
     SemanticGroupingMode? grouping,
     required bool matchNikud,
     required bool matchTaamim,
+    bool? boldOnly,
     SemanticRankingOptions? ranking,
     List<SemanticVote>? votes,
     String? paginationSessionId,
@@ -198,6 +200,36 @@ class _FakeEngine implements SearchEngine {
       scanMs: BigInt.zero,
       resolveMs: BigInt.zero,
       rescoreMs: BigInt.zero,
+    );
+  }
+
+  List<String>? embedTexts;
+  bool? embedAsPassage;
+  SemanticCancellationToken? embedToken;
+  Completer<void>? embedPause;
+
+  @override
+  Future<SemanticEmbeddingBatch> semanticEmbed({
+    required List<String> texts,
+    required bool asPassage,
+    required SemanticCancellationToken cancellation,
+  }) async {
+    embedTexts = texts;
+    embedAsPassage = asPassage;
+    embedToken = cancellation;
+    await embedPause?.future;
+    final error = failure;
+    if (error != null) throw error;
+    return SemanticEmbeddingBatch(
+      vectors: [
+        for (final _ in texts) Float32List.fromList([1, 0]),
+      ],
+      asPassage: asPassage,
+      modelFamilyId: 'model-family',
+      embeddingDim: 2,
+      maxTokens: asPassage ? 512 : 256,
+      generation: BigInt.two,
+      vectorsLibraryVersion: 30,
     );
   }
 
@@ -476,6 +508,52 @@ void main() {
         ),
       ),
     );
+  });
+
+  for (final asPassage in [false, true]) {
+    test('embed מעביר טקסטים, תפקיד $asPassage ו-token ומשחרר בסיום', () async {
+      final texts = ['  אמר רבא  ', 'אמר אביי'];
+      final batch = await adapter.embed(
+        texts,
+        asPassage: asPassage,
+        cancel: SemanticCancelHandle(),
+      );
+      expect(engine.embedTexts, texts);
+      expect(engine.embedAsPassage, asPassage);
+      expect(identical(engine.embedToken, tokens.single), isTrue);
+      expect(tokens.single.isDisposed, isTrue);
+      expect(batch.vectors, hasLength(texts.length));
+      expect(batch.asPassage, asPassage);
+      expect(batch.maxTokens, asPassage ? 512 : 256);
+      expect(batch.generation, BigInt.two);
+    });
+  }
+
+  test('embed מבטל את ה-token החי וממפה כשל בלי להחזיר prefix', () async {
+    engine.embedPause = Completer<void>();
+    engine.failure = const SemanticError(
+      kind: SemanticErrorKind.cancelled,
+      message: 'cancelled',
+    );
+    final cancel = SemanticCancelHandle();
+    final pending = expectLater(
+      adapter.embed(['א', 'ב'], asPassage: false, cancel: cancel),
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.cancelled,
+        ),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.embedTexts, ['א', 'ב']);
+    cancel.cancel();
+    expect(engine.embedToken?.isCancelled, isTrue);
+    expect(tokens.single.isDisposed, isFalse);
+    engine.embedPause!.complete();
+    await pending;
+    expect(tokens.single.isDisposed, isTrue);
   });
 
   test('ביטול בזמן חיפוש נשלח למנוע ומשחרר את ה-token בסיום', () async {

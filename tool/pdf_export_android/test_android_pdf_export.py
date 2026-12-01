@@ -214,9 +214,12 @@ class SourceContracts(unittest.TestCase):
         self.service = self.root / "lib/utils/file/mobile_pdf_export_service.dart"
         self.service.parent.mkdir(parents=True)
         self.service.write_text("service fixture\n")
+        self.picker_support = self.root / "android/app/src/pdfExportTestSupport/kotlin/PickerActionWaiter.kt"
+        self.picker_support.parent.mkdir(parents=True)
+        self.picker_support.write_text("picker action fixture\n")
         (self.root / "pubspec.yaml").write_text("name: fixture\n")
         (self.root / "pubspec.lock").write_text("locked fixture\n")
-        self.git("add", "lib", "pubspec.yaml", "pubspec.lock")
+        self.git("add", "lib", "android", "pubspec.yaml", "pubspec.lock")
         self.git("commit", "-qm", "source fixture")
         self.sdk = self.root / "sdk.json"
         self.sdk.write_text(json.dumps({"frameworkVersion": "3.47.9", "dartSdkVersion": "3.13.7",
@@ -232,6 +235,12 @@ class SourceContracts(unittest.TestCase):
                          self.git("rev-parse", "HEAD:lib/utils/file/mobile_pdf_export_service.dart"))
         self.assertIn("pubspec.yaml", receipt["files"])
         self.assertIn("pubspec.lock", receipt["files"])
+        self.assertIn("android/app/src/pdfExportTestSupport/kotlin/PickerActionWaiter.kt", receipt["files"])
+
+    def test_uncommitted_picker_support_cannot_be_attributed_to_head(self):
+        self.picker_support.write_text("changed picker acquisition\n")
+        with self.assertRaisesRegex(ValueError, "source is dirty"):
+            source_receipt(self.root, self.sdk)
 
     def test_uncommitted_source_or_lock_cannot_be_attributed_to_head(self):
         self.service.write_text("different implementation\n")

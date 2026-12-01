@@ -24,6 +24,7 @@ class AddPersonalNote extends PersonalNotesEvent {
   final String content;
   final String contentPlain;
   final PersonalNoteContentFormat contentFormat;
+  final List<String> tags;
   final String? selectedText;
 
   /// עמודת ההתחלה המשוערת של הבחירה (לזיהוי המופע הנכון כשהטקסט חוזר בשורה).
@@ -40,6 +41,7 @@ class AddPersonalNote extends PersonalNotesEvent {
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
+    this.tags = const [],
     this.selectedText,
     this.selectionColumn,
     this.sourceSelectedText,
@@ -56,6 +58,7 @@ class AddPersonalNote extends PersonalNotesEvent {
     content,
     contentPlain,
     contentFormat,
+    tags,
     selectedText,
     selectionColumn,
     sourceSelectedText,
@@ -71,6 +74,7 @@ class UpdatePersonalNote extends PersonalNotesEvent {
   final String content;
   final String contentPlain;
   final PersonalNoteContentFormat contentFormat;
+  final List<String>? tags;
 
   const UpdatePersonalNote({
     required this.bookId,
@@ -78,6 +82,7 @@ class UpdatePersonalNote extends PersonalNotesEvent {
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
+    this.tags,
   });
 
   @override
@@ -87,6 +92,7 @@ class UpdatePersonalNote extends PersonalNotesEvent {
     content,
     contentPlain,
     contentFormat,
+    tags,
   ];
 }
 
@@ -149,6 +155,7 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
   final PdfNoteAnchor? pdfAnchor;
   final String? initialContent;
   final PersonalNoteContentFormat? initialFormat;
+  final List<String> initialTags;
 
   const StartCreatingPersonalNote({
     required this.bookId,
@@ -162,6 +169,7 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
     this.pdfAnchor,
     this.initialContent,
     this.initialFormat,
+    this.initialTags = const [],
   });
 
   @override
@@ -177,6 +185,7 @@ class StartCreatingPersonalNote extends PersonalNotesEvent {
     pdfAnchor,
     initialContent,
     initialFormat,
+    initialTags,
   ];
 }
 

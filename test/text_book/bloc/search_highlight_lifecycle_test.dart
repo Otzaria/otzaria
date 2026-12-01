@@ -53,6 +53,7 @@ class _DelayedEngine implements SearchEngine {
     required Map<int, List<String>> alternativeWords,
     required Map<String, Map<String, bool>> searchOptions,
     bool? anyOrder,
+    bool? boldOnly,
     int? cancelRequestId,
   }) {
     patternRequests++;

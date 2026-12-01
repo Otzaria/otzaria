@@ -37,18 +37,27 @@ class RenderCtrlWheelZoom extends RenderProxyBox {
 
   double _pending = 0;
 
+  /// The last hit test went through a [CtrlWheelZoomOptOut].
+  bool _optedOut = false;
+
   /// Added before the children, so this claims the wheel before a nested
   /// scrollable scrolls with it.
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!size.contains(position)) return false;
+    final start = result.path.length;
     result.add(BoxHitTestEntry(this, position));
-    return hitTestChildren(result, position: position);
+    final hit = hitTestChildren(result, position: position);
+    _optedOut = result.path
+        .skip(start + 1)
+        .any((e) => e.target is _RenderCtrlWheelZoomOptOut);
+    return hit;
   }
 
   @override
   void handleEvent(PointerEvent event, HitTestEntry entry) {
-    if (event is! PointerScrollEvent ||
+    if (_optedOut ||
+        event is! PointerScrollEvent ||
         event.device == kAutoScrollSyntheticDevice ||
         event.scrollDelta.dy == 0) {
       return;
@@ -73,3 +82,15 @@ class RenderCtrlWheelZoom extends RenderProxyBox {
     _pending = 0;
   }
 }
+
+/// A subtree that handles Ctrl + wheel itself. A [CtrlWheelZoom] above it
+/// leaves the wheel to it.
+class CtrlWheelZoomOptOut extends SingleChildRenderObjectWidget {
+  const CtrlWheelZoomOptOut({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCtrlWheelZoomOptOut();
+}
+
+class _RenderCtrlWheelZoomOptOut extends RenderProxyBox {}

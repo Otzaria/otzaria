@@ -133,6 +133,73 @@ void main() {
     });
   });
 
+  test('סגירה אינה חוסמת כשכותב אחר מחזיק את המסד (#6395)', () async {
+    await db.database;
+    final observer = sqlite3.open(dbPath)
+      ..select('SELECT * FROM plugin_installation');
+    addTearDown(observer.close);
+    final wal = File('$dbPath-wal');
+    expect(wal.lengthSync(), greaterThan(0));
+    late Future<void> reopened;
+    await whileLocked(() async {
+      final closing = db.close();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(db.openDatabase, isNull);
+      // בקשה בזמן המיזוג ממתינה לסופו ולא פותחת את הקובץ מחדש באמצע.
+      reopened = db.getInstalledPlugin('p1').then((p) {
+        expect(p, isNotNull);
+      });
+      await closing;
+      expect(db.openDatabase, isNull);
+    });
+
+    expect(!wal.existsSync() || wal.lengthSync() == 0, isTrue);
+    await reopened;
+    expect(db.openDatabase, isNotNull);
+  });
+
+  test('סגירה חוזרת אינה סוגרת חיבור שנפתח אחרי המיזוג', () async {
+    await db.database;
+    late Future<void> write;
+    await whileLocked(() async {
+      final closing = db.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(db.openDatabase, isNull);
+      write = db.setPluginKV('p1', 'default', 'after', '2');
+      final repeatedClose = db.close();
+      await Future.wait([closing, repeatedClose]);
+    });
+
+    await write;
+    expect(db.openDatabase, isNotNull);
+    expect(await db.getPluginKV('p1', 'default', 'after'), '2');
+  });
+
+  test('סגירה בזמן העברת אחסון ממתינה לפתיחה שכבר החלה', () async {
+    await db.close();
+    final locker = sqlite3.open(dbPath)
+      ..execute('PRAGMA journal_mode=DELETE')
+      ..execute('BEGIN EXCLUSIVE');
+    final reading = db.getInstalledPlugin('p1');
+    try {
+      await Future<void>.delayed(Duration.zero);
+      final locking = db.lockForStorageMove('move');
+      await Future<void>.delayed(Duration.zero);
+      var closeDone = false;
+      final closing = db.close().whenComplete(() => closeDone = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(closeDone, isFalse);
+
+      locker.execute('ROLLBACK');
+      await Future.wait([locking, closing]).timeout(const Duration(seconds: 5));
+      expect(db.openDatabase, isNull);
+    } finally {
+      locker.close();
+      db.releaseStorageMove('move');
+      expect(await reading, isNotNull);
+    }
+  });
+
   test('קריאה אחרי כתיבה שבתור רואה אותה, וכתיבה אחרי מחיקה נשמרת', () async {
     unawaited(
       db.publishRecord('p1', 'calendar.event', 'global', 'e2', '{}', null),

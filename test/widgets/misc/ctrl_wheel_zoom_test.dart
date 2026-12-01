@@ -13,6 +13,7 @@ void main() {
   Future<void> pumpZoom(
     WidgetTester tester, {
     bool autoScroll = false,
+    bool optOut = false,
   }) async {
     zooms = [];
     scroll = ScrollController(initialScrollOffset: 500);
@@ -23,6 +24,7 @@ void main() {
       itemBuilder: (_, i) => SizedBox(height: 50, child: Text('שורה $i')),
     );
     if (autoScroll) list = SmoothWheelScroll(child: list);
+    if (optOut) list = CtrlWheelZoomOptOut(child: list);
     Widget viewer = CtrlWheelZoom(onZoom: zooms.add, child: list);
     if (autoScroll) viewer = MiddleClickAutoScroll(child: viewer);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: viewer)));
@@ -130,4 +132,14 @@ void main() {
       expect(scroll.offset, afterCtrl);
     },
   );
+
+  testWidgets('a subtree that opts out keeps Ctrl + wheel', (tester) async {
+    await pumpZoom(tester, optOut: true);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+
+    await wheel(tester, -100);
+
+    expect(zooms, isEmpty);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  });
 }

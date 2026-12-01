@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 
@@ -36,7 +35,7 @@ class _TabPageState extends State<_TabPage> with AutomaticKeepAliveClientMixin {
   Widget build(BuildContext context) {
     super.build(context);
     return RepaintBoundary(
-      key: TabContentBoundaries.instance.keyFor(widget.tab),
+      key: AppWindowKeys.of(context).tabContentBoundaries.keyFor(widget.tab),
       child: ColoredBox(color: widget.color),
     );
   }
@@ -47,7 +46,7 @@ void main() {
   const stripColor = Color(0xFFF2EBE0);
   const colors = [Color(0xFFFF0000), Color(0xFF00FF00), Color(0xFF0000FF)];
 
-  setUp(TabContentBoundaries.instance.debugClear);
+  setUp(AppWindowKeys.current.tabContentBoundaries.debugClear);
 
   Widget host({
     required List<OpenedTab> tabs,
@@ -162,7 +161,9 @@ void main() {
     await tester.pumpWidget(host(tabs: tabs, controller: controller));
 
     expect(
-      TabContentBoundaries.instance.maybeKeyFor(tabs[2])?.currentContext,
+      AppWindowKeys.current.tabContentBoundaries
+          .maybeKeyFor(tabs[2])
+          ?.currentContext,
       isNull,
     );
 

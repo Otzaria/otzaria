@@ -328,17 +328,18 @@ class PersonalNotesImportExportService {
               PersonalNote.fromJson(json as Map<String, dynamic>),
               json.containsKey('anchorText'),
               json.containsKey('pdfAnchor'),
+              json.containsKey('tags'),
             ),
     ];
     if (strategy == NotesImportConflictStrategy.keepBoth) {
-      return _importKeepingBoth([for (final (note, _, _) in notes) note]);
+      return _importKeepingBoth([for (final (note, _, _, _) in notes) note]);
     }
     return _database.batchNotifications((batch) async {
       int inserted = 0;
       int updated = 0;
       int skipped = 0;
 
-      for (final (note, hasAnchorText, hasPdfAnchor) in notes) {
+      for (final (note, hasAnchorText, hasPdfAnchor, hasTags) in notes) {
         final existing = await _database.getNote(note.id);
 
         if (existing == null) {
@@ -389,6 +390,11 @@ class PersonalNotesImportExportService {
                 (note.hasLocation ||
                     note.lastKnownLineNumber == existing.lastKnownLineNumber)) {
               updatedNote = updatedNote.copyWith(pdfAnchor: existing.pdfAnchor);
+            }
+            // גיבוי שנוצר לפני תמיכת תגיות אינו מבקש להסיר תגיות מקומיות.
+            // רשימה ריקה מפורשת בגרסה החדשה כן מחליפה אותן.
+            if (!hasTags) {
+              updatedNote = updatedNote.copyWith(tags: existing.tags);
             }
             await batch.updateNote(updatedNote);
             updated++;

@@ -249,72 +249,84 @@ class _VerticalTabRow extends StatelessWidget {
                 )
               : null,
         ),
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: collapsed ? 0 : 8,
-            end: collapsed ? 0 : 4,
+        child: DefaultTextStyle(
+          style: TextStyle(
+            color: cs.onSurface,
+            fontSize: 14,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
           ),
-          child: DefaultTextStyle(
-            style: TextStyle(
-              color: cs.onSurface,
-              fontSize: 14,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            ),
-            child: LiveTabTitleBuilder(
-              tab: tab,
-              showLocationInTitle: showLocationInTitle,
-              builder: (context, displayTitle, tooltipMessage, titleLocation) =>
-                  collapsed
-                  // במצב מכווץ מוצג אייקון בלבד, ולכן ה-tooltip הוא המקור היחיד לשם.
-                  ? Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Tooltip(
-                            message: tooltipMessage,
-                            child: Center(
-                              child: leading ?? buildTabFallbackIcon(context),
+          child: LiveTabTitleBuilder(
+            tab: tab,
+            showLocationInTitle: showLocationInTitle,
+            builder: (context, displayTitle, tooltipMessage, titleLocation) {
+              final title = tabTitleBesideContentIcon(tab, displayTitle);
+              BuildContext? titleContext;
+              return TabTitleTooltip(
+                message: tooltipMessage,
+                title: collapsed ? displayTitle : title,
+                alwaysShow: collapsed,
+                triggerMode: collapsed
+                    ? TooltipTheme.of(context).triggerMode ??
+                          TooltipTriggerMode.longPress
+                    : TooltipTriggerMode.manual,
+                anchorContext: collapsed ? null : () => titleContext,
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: collapsed ? 0 : 8,
+                    end: collapsed ? 0 : 4,
+                  ),
+                  child: collapsed
+                      // במצב מכווץ מוצג אייקון בלבד, ולכן ה-tooltip הוא המקור היחיד לשם.
+                      ? Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Center(
+                                child: leading ?? buildTabFallbackIcon(context),
+                              ),
                             ),
-                          ),
+                            if (showClose)
+                              PositionedDirectional(
+                                top: 0,
+                                end: 0,
+                                child: _buildCloseButton(context, extent: 16),
+                              ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            // הנעץ בתחילת השורה ולחיץ, כמו ברצועה העליונה (q10 Q14 C).
+                            if (tab.isPinned) ...[
+                              TabPinButton(
+                                tooltip: context.settingsText('בטל הצמדה'),
+                                onPressed: () => context.read<TabsBloc>().add(
+                                  TogglePinTab(tab),
+                                ),
+                              ),
+                              const SizedBox(width: AppTokens.spaceSM),
+                            ],
+                            if (leading != null) ...[
+                              leading,
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: Builder(
+                                builder: (context) {
+                                  titleContext = context;
+                                  return buildFadedTabTitle(
+                                    context,
+                                    title,
+                                    location: titleLocation,
+                                  );
+                                },
+                              ),
+                            ),
+                            if (showClose)
+                              _buildCloseButton(context, extent: 24),
+                          ],
                         ),
-                        if (showClose)
-                          PositionedDirectional(
-                            top: 0,
-                            end: 0,
-                            child: _buildCloseButton(context, extent: 16),
-                          ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        // הנעץ בתחילת השורה ולחיץ, כמו ברצועה העליונה (q10 Q14 C).
-                        if (tab.isPinned) ...[
-                          TabPinButton(
-                            tooltip: context.settingsText('בטל הצמדה'),
-                            onPressed: () => context.read<TabsBloc>().add(
-                              TogglePinTab(tab),
-                            ),
-                          ),
-                          const SizedBox(width: AppTokens.spaceSM),
-                        ],
-                        if (leading != null) ...[
-                          leading,
-                          const SizedBox(width: 6),
-                        ],
-                        Expanded(
-                          child: TabTitleTooltip(
-                            message: tooltipMessage,
-                            title: tabTitleBesideContentIcon(tab, displayTitle),
-                            child: buildFadedTabTitle(
-                              context,
-                              tabTitleBesideContentIcon(tab, displayTitle),
-                              location: titleLocation,
-                            ),
-                          ),
-                        ),
-                        if (showClose) _buildCloseButton(context, extent: 24),
-                      ],
-                    ),
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),

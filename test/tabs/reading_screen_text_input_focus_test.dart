@@ -1,5 +1,16 @@
 // ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+import 'dart:ui'
+    show
+        Scene,
+        SemanticsUpdate,
+        ViewFocusDirection,
+        ViewFocusEvent,
+        ViewFocusState;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -7,11 +18,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -34,9 +50,11 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provide
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:provider/provider.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/stub_navigation_bloc.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 /// issue #5127: חזרה לטאב שבו הקלידו בשדה החיפוש בספר מיקדה את אזור הקריאה,
@@ -53,7 +71,12 @@ void main() {
     WidgetTester tester, {
     int tabCount = 3,
     bool splitFirstTab = false,
+    bool openSearch = true,
+    bool pageShape = false,
+    Set<int> pageShapeTabs = const {},
     TextDirection direction = TextDirection.rtl,
+    Widget Function(Widget)? wrap,
+    bool sameBook = false,
   }) async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     DataRepository.instance.library = Future.value(
@@ -64,20 +87,29 @@ void main() {
     final personalNotesBloc = PersonalNotesBloc();
     final tourCubit = TourCubit();
     final historyBloc = _FakeHistoryBloc();
+    final navigationBloc = StubNavigationBloc();
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final sharedBook = sameBook ? TextBook(title: 'ספר משותף') : null;
     tabs = [
       for (var i = 0; i < tabCount; i++)
         () {
-          final book = TextBook(title: 'ספר $i');
+          final book = sharedBook ?? TextBook(title: 'ספר $i');
           return TextBookTab(
             book: book,
             index: 0,
             // טקסט חיפוש פותח את הטאב על לשונית החיפוש בספר.
-            searchText: 'שלום',
-            blocOverride: TextBookBloc(
-              repository: _FakeTextBookRepository(),
-              initialState: TextBookInitial.named(book, 0, true, const []),
-            )..emit(_loadedState(book)),
+            searchText: openSearch ? 'שלום' : '',
+            blocOverride:
+                TextBookBloc(
+                  repository: _FakeTextBookRepository(),
+                  initialState: TextBookInitial.named(book, 0, true, const []),
+                )..emit(
+                  _loadedState(
+                    book,
+                    showSearch: openSearch,
+                    pageShape: pageShape || pageShapeTabs.contains(i),
+                  ),
+                ),
           );
         }(),
     ];
@@ -100,47 +132,48 @@ void main() {
       await tabsBloc.close();
       await settingsBloc.close();
       await historyBloc.close();
+      await navigationBloc.close();
       await bookmarkBloc.close();
       await personalNotesBloc.close();
       await tourCubit.close();
       focusRepository.resetForTesting();
     });
 
-    await tester.pumpWidget(
-      MultiProvider(
+    final screen = MultiProvider(
+      providers: [
+        Provider<FocusRepository>.value(value: focusRepository),
+        ChangeNotifierProvider<ShamorZachorDataProvider>.value(
+          value: _FakeShamorZachorDataProvider(),
+        ),
+        ChangeNotifierProvider<ShamorZachorProgressProvider>.value(
+          value: _FakeShamorZachorProgressProvider(),
+        ),
+      ],
+      child: MultiBlocProvider(
         providers: [
-          Provider<FocusRepository>.value(value: focusRepository),
-          ChangeNotifierProvider<ShamorZachorDataProvider>.value(
-            value: _FakeShamorZachorDataProvider(),
-          ),
-          ChangeNotifierProvider<ShamorZachorProgressProvider>.value(
-            value: _FakeShamorZachorProgressProvider(),
-          ),
+          BlocProvider<TabsBloc>.value(value: tabsBloc),
+          BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
+          BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+          BlocProvider<TourCubit>.value(value: tourCubit),
+          BlocProvider<HistoryBloc>.value(value: historyBloc),
+          BlocProvider<NavigationBloc>.value(value: navigationBloc),
         ],
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider<TabsBloc>.value(value: tabsBloc),
-            BlocProvider<SettingsBloc>.value(value: settingsBloc),
-            BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
-            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
-            BlocProvider<TourCubit>.value(value: tourCubit),
-            BlocProvider<HistoryBloc>.value(value: historyBloc),
-          ],
-          child: ValueListenableBuilder<ThemeMode>(
-            valueListenable: themeMode,
-            builder: (context, mode, _) => MaterialApp(
-              theme: ThemeData(),
-              darkTheme: ThemeData.dark(),
-              themeMode: mode,
-              home: Directionality(
-                textDirection: direction,
-                child: const ReadingScreen(),
-              ),
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: themeMode,
+          builder: (context, mode, _) => MaterialApp(
+            theme: ThemeData(),
+            darkTheme: ThemeData.dark(),
+            themeMode: mode,
+            home: Directionality(
+              textDirection: direction,
+              child: const ReadingScreen(),
             ),
           ),
         ),
       ),
     );
+    await tester.pumpWidget(wrap?.call(screen) ?? screen);
     await tester.pump(const Duration(milliseconds: 500));
     // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע.
     for (final tab in tabs) {
@@ -159,6 +192,405 @@ void main() {
       await showTab(tester, i);
     }
   }
+
+  group('שמירת בחירת טקסט במעבר כרטיסייה (issue #6160)', () {
+    Finder bookOf(TextBookTab tab) => find.byWidgetPredicate(
+      (widget) => widget is TextBookViewerBloc && identical(widget.tab, tab),
+      skipOffstage: false,
+    );
+
+    Finder lineOf(TextBookTab tab) => find
+        .descendant(
+          of: bookOf(tab),
+          matching: find.textContaining(
+            'שורה 0',
+            findRichText: true,
+            skipOffstage: false,
+          ),
+          skipOffstage: false,
+        )
+        .first;
+
+    Finder regionOf(TextBookTab tab) => find
+        .ancestor(
+          of: lineOf(tab),
+          matching: find.byType(SelectableRegion, skipOffstage: false),
+        )
+        .first;
+
+    String selectedIn(WidgetTester tester, TextBookTab tab) => [
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: regionOf(tab),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is RichText,
+            skipOffstage: false,
+          ),
+          skipOffstage: false,
+        ),
+      ))
+        for (final selection in paragraph.selections)
+          selection.textInside(
+            paragraph.text.toPlainText(includeSemanticsLabels: false),
+          ),
+    ].join();
+
+    Future<void> select(
+      WidgetTester tester,
+      TextBookTab tab, {
+      bool all = true,
+    }) async {
+      final rect = tester.getRect(lineOf(tab));
+      final gesture = await tester.startGesture(
+        Offset(rect.right - 20, rect.center.dy),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var i = 0; i < 4; i++) {
+        await gesture.moveBy(const Offset(-15, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pump(kDoubleTapTimeout);
+      if (all) {
+        tester
+            .state<SelectableRegionState>(regionOf(tab))
+            .selectAll(SelectionChangedCause.keyboard);
+      }
+      await tester.pump();
+      expect(selectedIn(tester, tab), isNotEmpty);
+    }
+
+    void resume(WidgetTester tester) {
+      final previous = tester.binding.lifecycleState;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          previous ?? AppLifecycleState.detached,
+        );
+      });
+    }
+
+    Future<void> copy(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    FocusNode searchFieldOf(WidgetTester tester, TextBookTab tab) => tester
+        .widget<TextBookSearchView>(
+          find.descendant(
+            of: bookOf(tab),
+            matching: find.byType(TextBookSearchView),
+          ),
+        )
+        .focusNode;
+
+    for (final pageShape in [false, true]) {
+      testWidgets(
+        'הבחירה וההעתקה נשמרות בכרטיסיית רקע ובחזרה: צורת הדף=$pageShape',
+        (tester) async {
+          resume(tester);
+          final copied = <({String plainText, String htmlText})>[];
+          debugSelectedTextCopyHandler = copied.add;
+          addTearDown(() => debugSelectedTextCopyHandler = null);
+          await pumpReadingScreen(
+            tester,
+            tabCount: 2,
+            openSearch: false,
+            pageShape: pageShape,
+          );
+          await select(tester, tabs[0]);
+          final selected = selectedIn(tester, tabs[0]);
+          final keyboardTarget = FocusManager.instance.primaryFocus!;
+          await copy(tester);
+          expect(copied, hasLength(1));
+          expect(copied.single.plainText, contains('שורה 0'));
+
+          await showTab(tester, 1);
+
+          expect(keyboardTarget.hasFocus, isFalse);
+          expect(keyboardTarget.canRequestFocus, isFalse);
+          expect(selectedIn(tester, tabs[0]), selected);
+          await showTab(tester, 0);
+
+          expect(selectedIn(tester, tabs[0]), selected);
+          expect(FocusManager.instance.primaryFocus, same(keyboardTarget));
+          await copy(tester);
+          expect(copied, hasLength(2));
+          expect(copied.last, copied.first);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
+    testWidgets('פוקוס לשדה באותה כרטיסייה עדיין מבטל בחירה', (tester) async {
+      resume(tester);
+      await pumpReadingScreen(tester, tabCount: 2);
+      await select(tester, tabs[0]);
+      final field = searchFieldOf(tester, tabs[0]);
+
+      field.requestFocus();
+      await tester.pump();
+
+      expect(field.hasFocus, isTrue);
+      expect(selectedIn(tester, tabs[0]), isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets(
+      'בחירות בשתי כרטיסיות של אותו ספר נשמרות בנפרד ומשתחררות בחזרה',
+      (
+        tester,
+      ) async {
+        resume(tester);
+        await pumpReadingScreen(
+          tester,
+          tabCount: 2,
+          sameBook: true,
+          pageShapeTabs: const {1},
+        );
+        await select(tester, tabs[0]);
+        final firstSelection = selectedIn(tester, tabs[0]);
+        await showTab(tester, 1);
+        await select(tester, tabs[1]);
+        final secondSelection = selectedIn(tester, tabs[1]);
+        final secondFocus = FocusManager.instance.primaryFocus;
+
+        await showTab(tester, 0);
+        expect(selectedIn(tester, tabs[0]), firstSelection);
+        expect(selectedIn(tester, tabs[1]), secondSelection);
+        searchFieldOf(tester, tabs[0]).requestFocus();
+        await tester.pump();
+        expect(selectedIn(tester, tabs[0]), isEmpty);
+        expect(selectedIn(tester, tabs[1]), secondSelection);
+
+        await showTab(tester, 1);
+        expect(FocusManager.instance.primaryFocus, same(secondFocus));
+        expect(selectedIn(tester, tabs[1]), secondSelection);
+        searchFieldOf(tester, tabs[1]).requestFocus();
+        await tester.pump();
+        expect(selectedIn(tester, tabs[1]), isEmpty);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets('חזרה לחלונית אחות משחררת בחירה שהייתה ברקע', (tester) async {
+      resume(tester);
+      await pumpReadingScreen(tester, splitFirstTab: true, openSearch: false);
+      await showTab(tester, 0, pane: tabs[1]);
+      await select(tester, tabs[1]);
+      final selected = selectedIn(tester, tabs[1]);
+      await showTab(tester, 1);
+      expect(selectedIn(tester, tabs[1]), selected);
+
+      await showTab(tester, 0, pane: tabs[0]);
+
+      expect(selectedIn(tester, tabs[1]), isEmpty);
+      expect(tabsBloc.state.activePane, same(tabs[0]));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    for (final (changeActivePane, focusInput) in [
+      (true, true),
+      (false, true),
+      (true, false),
+    ]) {
+      testWidgets(
+        'פוקוס לאחות בזמן חזרה לטאב משחרר את הבחירה (החלפת חלונית=$changeActivePane, שדה קלט=$focusInput)',
+        (tester) async {
+          resume(tester);
+          await pumpReadingScreen(tester, splitFirstTab: true);
+          await showTab(tester, 0, pane: tabs[1]);
+          await select(tester, tabs[1]);
+          final selected = selectedIn(tester, tabs[1]);
+          final siblingTarget = focusInput
+              ? searchFieldOf(tester, tabs[0])
+              : tester.widget<SelectableRegion>(regionOf(tabs[0])).focusNode!;
+          await showTab(tester, 1);
+          expect(selectedIn(tester, tabs[1]), selected);
+
+          tabsBloc.emit(
+            tabsBloc.state.copyWith(
+              currentTabIndex: 0,
+              activePane: ActivePaneUpdate.set(tabs[1]),
+            ),
+          );
+          if (changeActivePane) {
+            tabsBloc.emit(
+              tabsBloc.state.copyWith(
+                activePane: ActivePaneUpdate.set(tabs[0]),
+              ),
+            );
+          }
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => siblingTarget.requestFocus(),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(
+            focusInput ? siblingTarget.hasPrimaryFocus : siblingTarget.hasFocus,
+            isTrue,
+          );
+          expect(selectedIn(tester, tabs[1]), isEmpty);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
+    testWidgets('החזרת בחירה ממתינה להפעלה של החלון שלה', (tester) async {
+      resume(tester);
+      final readerWindow = AppWindowKeys();
+      final otherWindow = AppWindowKeys(id: const AppWindowId('other-view'));
+      final otherView = _OtherView(tester.view);
+      final otherInput = FocusNode();
+      final dispatcher = tester.binding.platformDispatcher;
+      addTearDown(AppWindowKeys.resetForTest);
+      addTearDown(otherInput.dispose);
+      addTearDown(dispatcher.resetFocusedViewTestValues);
+      AppWindowKeys.activate(readerWindow);
+      final window = _Window();
+      await pumpReadingScreen(
+        tester,
+        tabCount: 2,
+        openSearch: false,
+        wrap: (screen) => ViewAnchor(
+          view: View(
+            view: otherView,
+            child: AppWindowScope(
+              controller: window,
+              geometry: window,
+              keys: otherWindow,
+              child: MaterialApp(
+                home: Scaffold(body: TextField(focusNode: otherInput)),
+              ),
+            ),
+          ),
+          child: AppWindowScope(
+            controller: window,
+            geometry: window,
+            keys: readerWindow,
+            child: screen,
+          ),
+        ),
+      );
+      await select(tester, tabs[0]);
+      final selected = selectedIn(tester, tabs[0]);
+      final keyboardTarget = FocusManager.instance.primaryFocus!;
+      await showTab(tester, 1);
+
+      void reportViewFocus(int viewId, ViewFocusState state) {
+        tester.binding.handleViewFocusChanged(
+          ViewFocusEvent(
+            viewId: viewId,
+            state: state,
+            direction: ViewFocusDirection.undefined,
+          ),
+        );
+      }
+
+      reportViewFocus(tester.view.viewId, ViewFocusState.unfocused);
+      AppWindowKeys.activate(otherWindow);
+      reportViewFocus(otherView.viewId, ViewFocusState.focused);
+      otherInput.requestFocus();
+      await tester.pump();
+      expect(otherInput.hasPrimaryFocus, isTrue);
+      dispatcher.resetFocusedViewTestValues();
+
+      await showTab(tester, 0);
+
+      expect(otherInput.hasPrimaryFocus, isTrue);
+      expect(dispatcher.testFocusEvents, isEmpty);
+      expect(selectedIn(tester, tabs[0]), selected);
+
+      AppWindowKeys.activate(readerWindow);
+      reportViewFocus(tester.view.viewId, ViewFocusState.focused);
+      await tester.pump();
+      expect(keyboardTarget.hasPrimaryFocus, isTrue);
+      expect(selectedIn(tester, tabs[0]), selected);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('מעבר הלוך וחזור באותו פריים ממשיך לשמור בחירה', (
+      tester,
+    ) async {
+      resume(tester);
+      await pumpReadingScreen(tester, tabCount: 2, openSearch: false);
+      await select(tester, tabs[0]);
+      final selected = selectedIn(tester, tabs[0]);
+      final keyboardTarget = FocusManager.instance.primaryFocus;
+
+      tabsBloc.emit(tabsBloc.state.copyWith(currentTabIndex: 1));
+      tabsBloc.emit(tabsBloc.state.copyWith(currentTabIndex: 0));
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, same(keyboardTarget));
+      expect(selectedIn(tester, tabs[0]), selected);
+
+      await showTab(tester, 1);
+      expect(selectedIn(tester, tabs[0]), selected);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('סגירת דיאלוג משחררת גם בחירת חלונית שהצטרפה לצידו', (
+      tester,
+    ) async {
+      resume(tester);
+      await pumpReadingScreen(tester, tabCount: 2);
+      await select(tester, tabs[0], all: false);
+      final selected = selectedIn(tester, tabs[0]);
+      final owner = tester
+          .widget<SelectableRegion>(regionOf(tabs[0]))
+          .focusNode;
+      await showTab(tester, 1);
+      final field = searchFieldOf(tester, tabs[1]);
+      field.requestFocus();
+      await tester.pump();
+      final readingContext = tester.element(find.byType(ReadingScreen));
+      final dialog = showDialog<void>(
+        context: readingContext,
+        builder: (_) => const AlertDialog(content: Text('חלונית בדיקה')),
+      );
+      await tester.pumpAndSettle();
+
+      final combined = CombinedTab(rightTab: tabs[1], leftTab: tabs[0]);
+      tabsBloc.emit(
+        TabsState(tabs: [combined], currentTabIndex: 0, rawActivePane: tabs[1]),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        tester.widget<SelectableRegion>(regionOf(tabs[0])).focusNode,
+        same(owner),
+      );
+      expect(selectedIn(tester, tabs[0]), selected);
+      Navigator.of(readingContext).pop();
+      await tester.pumpAndSettle();
+      await dialog;
+
+      expect(tabsBloc.state.activePane, same(tabs[1]));
+      expect(field.hasFocus, isTrue);
+      expect(selectedIn(tester, tabs[0]), isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('החלפת תצוגת כרטיסיית רקע אינה משחזרת צומת שפורק', (
+      tester,
+    ) async {
+      resume(tester);
+      await pumpReadingScreen(tester, tabCount: 2);
+      await select(tester, tabs[0]);
+      final previousTarget = FocusManager.instance.primaryFocus!;
+      await showTab(tester, 1);
+      final state = tabs[0].bloc.state as TextBookLoaded;
+      tabs[0].bloc.emit(state.copyWith(showPageShapeView: true));
+      await tester.pump();
+
+      await showTab(tester, 0);
+
+      expect(previousTarget.parent, isNull);
+      expect(FocusManager.instance.primaryFocus, isNot(same(previousTarget)));
+      await select(tester, tabs[0]);
+      searchFieldOf(tester, tabs[0]).requestFocus();
+      await tester.pump();
+      expect(selectedIn(tester, tabs[0]), isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  });
 
   group('החזרת הפוקוס לשדה קלט בחזרה לטאב (issue #5127)', () {
     FocusNode searchFieldOf(WidgetTester tester, TextBookTab tab) => tester
@@ -335,13 +767,18 @@ class _FakeHistoryBloc extends Bloc<HistoryEvent, HistoryState>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-TextBookLoaded _loadedState(TextBook book) {
+TextBookLoaded _loadedState(
+  TextBook book, {
+  bool showSearch = true,
+  bool pageShape = false,
+}) {
   return TextBookLoaded(
     book: book,
-    showLeftPane: true,
+    showLeftPane: showSearch,
     content: [for (var i = 0; i < _lineCount; i++) _line(i)],
     fontSize: 18,
     showSplitView: false,
+    showPageShapeView: pageShape,
     activeCommentators: const [],
     commentatorGroups: const [],
     availableCommentators: const [],
@@ -422,4 +859,24 @@ class _FakeShamorZachorDataProvider extends ShamorZachorDataProvider {
 class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   @override
   Future<void> ensureLoaded() async {}
+}
+
+class _Window extends Fake implements AppWindowController, AppWindowGeometry {}
+
+class _OtherView extends TestFlutterView {
+  _OtherView(TestFlutterView view)
+    : super(
+        view: view,
+        platformDispatcher: view.platformDispatcher,
+        display: view.display,
+      );
+
+  @override
+  int get viewId => 100;
+
+  @override
+  void render(Scene scene, {Size? size}) {}
+
+  @override
+  void updateSemantics(SemanticsUpdate update) {}
 }

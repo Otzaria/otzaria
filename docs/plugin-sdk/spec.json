@@ -236,6 +236,7 @@
     "search.setFieldActionState",
     "search.setFieldText",
     "semantic.countTokens",
+    "semantic.embed",
     "semantic.getCoveredBooks",
     "semantic.getStatus",
     "semantic.nearest",
@@ -414,6 +415,7 @@
     "search.setFieldActionState": "search.field_actions",
     "search.setFieldText": "search.field_actions",
     "semantic.countTokens": "search.semantic.read",
+    "semantic.embed": "search.semantic.read",
     "semantic.getCoveredBooks": "search.semantic.read",
     "semantic.getStatus": "search.semantic.read",
     "semantic.nearest": "search.semantic.read",
@@ -597,6 +599,7 @@
     "search.setFieldActionState": "0.9.98.1",
     "search.setFieldText": "0.9.98.1",
     "semantic.countTokens": "0.9.99",
+    "semantic.embed": "0.9.99",
     "semantic.getCoveredBooks": "0.9.99",
     "semantic.getStatus": "0.9.99",
     "semantic.nearest": "0.9.99",
@@ -695,6 +698,7 @@
       "sz:"
     ],
     "blockedKeys": [
+      "attached-libraries-portable-migration",
       "key-attached-libraries",
       "key-attached-library-folders",
       "key-attached-library-pending-updates",

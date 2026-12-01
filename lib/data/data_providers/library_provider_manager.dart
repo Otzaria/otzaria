@@ -575,6 +575,8 @@ class LibraryProviderManager {
     bool Function(T) isError,
     T missing,
   ) async {
+    if (!_isInitialized) await initialize();
+
     // הודעת הספק מסבירה את הכשל (למשל מסד פגום); "לא נמצא" רק כשאין כזו.
     T? failure;
     bool valid(T content) {

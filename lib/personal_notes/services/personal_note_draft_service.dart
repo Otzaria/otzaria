@@ -9,6 +9,10 @@ class PersonalNoteDraft {
   final String content;
   final String contentPlain;
   final PersonalNoteContentFormat contentFormat;
+
+  /// null בטיוטה ישנה: משמרים את תגיות ההערה הקיימת בעת השחזור.
+  /// רשימה ריקה מציינת הסרה מפורשת של כל התגיות.
+  final List<String>? tags;
   final DateTime updatedAt;
   final int? lineNumber;
   final String? noteId;
@@ -19,6 +23,7 @@ class PersonalNoteDraft {
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
+    this.tags,
     required this.updatedAt,
     this.lineNumber,
     this.noteId,
@@ -30,6 +35,7 @@ class PersonalNoteDraft {
     'content': content,
     'contentPlain': contentPlain,
     'contentFormat': contentFormat.name,
+    if (tags != null) 'tags': normalizePersonalNoteTags(tags!),
     'updatedAt': updatedAt.toIso8601String(),
     'lineNumber': lineNumber,
     'noteId': noteId,
@@ -46,6 +52,9 @@ class PersonalNoteDraft {
         json['contentFormat'] as String? ??
             PersonalNoteContentFormat.plain.name,
       ),
+      tags: json['tags'] == null
+          ? null
+          : normalizePersonalNoteTags((json['tags'] as List).cast<String>()),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       lineNumber: json['lineNumber'] as int?,
       noteId: json['noteId'] as String?,
@@ -165,6 +174,7 @@ class PersonalNoteDraftService {
       content: draft.content,
       contentPlain: draft.contentPlain,
       contentFormat: draft.contentFormat,
+      tags: draft.tags,
       updatedAt: draft.updatedAt,
       lineNumber: lineNumber ?? draft.lineNumber,
       noteId: noteId ?? draft.noteId,

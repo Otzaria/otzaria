@@ -52,6 +52,7 @@ enum ToolbarActionId {
   noteNumberList,
   noteQuote,
   noteLink,
+  noteTags,
 }
 
 /// סדר ההעברה לתפריט overflow.
@@ -90,8 +91,7 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.navigateHome,
   ToolbarActionId.sync,
   ToolbarActionId.refresh,
-  // עורך ההערות — מהנדיר לנפוץ. ברוחב הדיאלוג (560) עוברים לתפריט רק
-  // "ציטוט" ו"כותרת" (q12 Q6).
+  // עורך ההערות — מהנדיר לנפוץ.
   ToolbarActionId.noteQuote,
   ToolbarActionId.noteHeader,
   ToolbarActionId.noteStrikethrough,
@@ -103,6 +103,7 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.noteBulletList,
   ToolbarActionId.noteLink,
   ToolbarActionId.noteHighlight,
+  ToolbarActionId.noteTags,
   ToolbarActionId.noteBold,
 ];
 

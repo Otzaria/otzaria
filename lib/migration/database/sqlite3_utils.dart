@@ -21,8 +21,12 @@ String escapeLike(String text) =>
 
 /// Runs [fn] inside an explicit SQLite transaction.
 /// Commits on success, rolls back on error.
-void withTransaction(Database db, void Function() fn) {
-  db.execute('BEGIN');
+void withTransaction(
+  Database db,
+  void Function() fn, {
+  bool immediate = false,
+}) {
+  db.execute(immediate ? 'BEGIN IMMEDIATE' : 'BEGIN');
   try {
     fn();
     db.execute('COMMIT');
@@ -36,10 +40,15 @@ void withTransaction(Database db, void Function() fn) {
 /// סוגר חיבור כתיבה אחרי מיזוג ה-WAL לקובץ הראשי. בלי המיזוג, חיבור פתוח
 /// של חלון מוסתר הופך את הסגירה ללא-אחרונה, והשינויים נשארים בקובץ ה-WAL.
 void closeWithCheckpoint(Database db) {
+  checkpointWalBestEffort(db);
+  db.close();
+}
+
+/// מנסה למזג את ה-WAL לקובץ הראשי גם כשחיבורים אחרים נשארים פתוחים.
+void checkpointWalBestEffort(Database db) {
   try {
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
   } catch (_) {}
-  db.close();
 }
 
 const _sqliteDbConfigNoCheckpointOnClose = 1006;
@@ -129,8 +138,9 @@ Database openSecondaryWritableConnection(
   String path,
   String label, {
   int busyTimeoutMs = 5000,
+  OpenMode mode = OpenMode.readWriteCreate,
 }) {
-  final db = sqlite3.open(path);
+  final db = sqlite3.open(path, mode: mode);
   _setBusyTimeout(db, label, busyTimeoutMs);
   _relaxSyncIfWal(db, label);
   return db;

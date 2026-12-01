@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_api.dart';
+import 'package:otzaria/plugins/models/plugin_rpc_response.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
@@ -70,6 +72,228 @@ engine.SemanticNearestResponse _response({
 );
 
 void main() {
+  group('parseEmbed', () {
+    test('ברירת המחדל query שומרת את הטקסטים המקוריים והסדר בעותק קפוא', () {
+      final texts = ['  אמר רבא  ', 'אמר אביי\n'];
+      final input = PluginSemanticApi.parseEmbed({'texts': texts});
+      expect(input.asPassage, isFalse);
+      expect(input.texts, ['  אמר רבא  ', 'אמר אביי\n']);
+      texts[0] = 'changed';
+      expect(input.texts.first, '  אמר רבא  ');
+      expect(() => input.texts.add('ג'), throwsUnsupportedError);
+      expect(
+        PluginSemanticApi.parseEmbed({
+          'texts': ['א'],
+          'as': 'passage',
+        }).asPassage,
+        isTrue,
+      );
+    });
+
+    test('הגבולות חלים על כל האצווה וביחידות UTF-16', () {
+      final boundary = '${'😀' * 9999}אא';
+      expect(boundary.length, 20000);
+      expect(
+        PluginSemanticApi.parseEmbed({'texts': List.filled(64, boundary)})
+            .texts,
+        hasLength(64),
+      );
+      for (final args in <Map<String, dynamic>>[
+        {},
+        {'texts': 'א'},
+        {'texts': []},
+        {
+          'texts': ['א', 1],
+        },
+        {'texts': List.filled(65, 'א')},
+        {
+          'texts': ['א', ' \n\t '],
+        },
+        {
+          'texts': ['א', '$boundaryב'],
+        },
+      ]) {
+        expect(() => PluginSemanticApi.parseEmbed(args), _invalid('text'));
+      }
+    });
+
+    test('תפקיד לא מוכר ושדות לא נתמכים נדחים', () {
+      for (final role in [null, 'unknown', true, 1]) {
+        expect(
+          () => PluginSemanticApi.parseEmbed({
+            'texts': ['א'],
+            'as': role,
+          }),
+          _invalid('as'),
+        );
+      }
+      expect(
+        () => PluginSemanticApi.parseEmbed({
+          'texts': ['א'],
+          'bookId': 7,
+        }),
+        _invalid('unknown parameter'),
+      );
+    });
+  });
+
+  group('embeddingsToJson', () {
+    engine.SemanticEmbeddingBatch batch({
+      List<Float32List>? vectors,
+      int dim = 2,
+      bool asPassage = false,
+      String modelFamilyId = 'model-family',
+      int maxTokens = 128,
+    }) => engine.SemanticEmbeddingBatch(
+      vectors:
+          vectors ??
+          [
+            Float32List.fromList([1, -0.5]),
+            Float32List.fromList([0, 1]),
+          ],
+      asPassage: asPassage,
+      modelFamilyId: modelFamilyId,
+      embeddingDim: dim,
+      maxTokens: maxTokens,
+      generation: BigInt.from(7),
+      vectorsLibraryVersion: 41,
+    );
+
+    test('base64 הוא float32 little-endian ללא שינוי ערכים או סדר', () {
+      final backing = Float32List.fromList([99, 1, -0.5, 88]);
+      final view = Float32List.view(
+        backing.buffer,
+        Float32List.bytesPerElement,
+        2,
+      );
+      expect(view.offsetInBytes, greaterThan(0));
+      final output = PluginSemanticApi.embeddingsToJson(
+        batch(
+          vectors: [
+            view,
+            Float32List.fromList([0, 1]),
+          ],
+          asPassage: true,
+          maxTokens: 512,
+        ),
+        expectedCount: 2,
+        asPassage: true,
+      );
+      expect(output, {
+        'vectors': [
+          _vector([1, -0.5]),
+          _vector([0, 1]),
+        ],
+        'as': 'passage',
+        'modelFamilyId': 'model-family',
+        'dim': 2,
+        'maxTokens': 512,
+        'generation': 7,
+        'vectorsLibraryVersion': 41,
+      });
+      expect(base64.decode((output['vectors'] as List).first as String), [
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        191,
+      ]);
+    });
+
+    test('תגובה לא תקינה נדחית כאצווה שלמה, כולל וקטור שני פגום', () {
+      final internal = throwsA(
+        predicate((Object? error) => '$error'.contains('error.internal')),
+      );
+      for (final invalid in [
+        batch(
+          vectors: [
+            Float32List.fromList([1, 0]),
+          ],
+        ),
+        batch(
+          vectors: [
+            Float32List.fromList([1, 0]),
+            Float32List(1),
+          ],
+        ),
+        batch(
+          vectors: [
+            Float32List.fromList([1, 0]),
+            Float32List.fromList([double.nan, 0]),
+          ],
+        ),
+        batch(
+          vectors: [
+            Float32List.fromList([1, 0]),
+            Float32List.fromList([double.infinity, 0]),
+          ],
+        ),
+        batch(asPassage: true),
+        batch(dim: 0),
+        batch(modelFamilyId: ''),
+        batch(maxTokens: 0),
+      ]) {
+        expect(
+          () => PluginSemanticApi.embeddingsToJson(
+            invalid,
+            expectedCount: 2,
+            asPassage: false,
+          ),
+          internal,
+        );
+      }
+    });
+
+    test('אצווה מרבית בממדי המודלים המצורפים נשמרת ב-JSON מלא וקומפקטי', () {
+      final identities = Directory('assets/semantic')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('/model.json'))
+          .map((file) => jsonDecode(file.readAsStringSync()) as Map)
+          .toList();
+      expect(identities, isNotEmpty);
+      expect(
+        identities.map((identity) => identity['embedding_dim']),
+        contains(384),
+      );
+      for (final identity in identities) {
+        final dim = identity['embedding_dim'] as int;
+        final vectors = [
+          for (var i = 0; i < PluginSemanticApi.maxEmbedTexts; i++)
+            Float32List(dim)..[i % dim] = 1,
+        ];
+        final payload = PluginSemanticApi.embeddingsToJson(
+          batch(
+            vectors: vectors,
+            dim: dim,
+            modelFamilyId: identity['family_id'] as String,
+          ),
+          expectedCount: vectors.length,
+          asPassage: false,
+        );
+        final encoded = jsonEncode(PluginRpcResponse.success(payload).toJson());
+        final response = jsonDecode(encoded) as Map;
+        final roundTripped = (response['data'] as Map)['vectors'] as List;
+        expect(roundTripped, hasLength(64));
+        for (var i = 0; i < roundTripped.length; i++) {
+          final bytes = base64.decode(roundTripped[i] as String);
+          expect(bytes, hasLength(dim * Float32List.bytesPerElement));
+          expect(
+            ByteData.sublistView(bytes)
+                .getFloat32((i % dim) * 4, Endian.little),
+            1,
+          );
+        }
+        // 384 dimensions (the largest bundled model): < 132 KiB including
+        // the actual RPC envelope, regardless of each float's decimal form.
+        expect(utf8.encode(encoded).length, lessThan(132 * 1024));
+      }
+    });
+  });
+
   group('parseNearest', () {
     test('ברירות המחדל: רשימה אחת, 50 לכל נקודה, כל הספרייה', () {
       final input = _parse({

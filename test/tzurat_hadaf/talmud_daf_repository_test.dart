@@ -1,0 +1,200 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:path/path.dart' as p;
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+import 'talmud_daf_test_support.dart';
+
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = tempDir());
+  tearDown(() async {
+    await TalmudDafRepository.debugCloseAll();
+    try {
+      dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // קובץ מסד שעוד פתוח ב-Windows; תיקייה זמנית.
+    }
+  });
+
+  test('font metrics: none for a missing or unreadable file', () {
+    expect(TalmudDafFontLoader.metricsOf(null), isNull);
+    expect(TalmudDafFontLoader.metricsOf(Uint8List(4)), isNull);
+    expect(
+      TalmudDafFontLoader.metricsOf(Uint8List.fromList(List.filled(64, 7))),
+      isNull,
+    );
+  });
+
+  group('bundled fonts', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setUp(TalmudDafFontLoader.debugReset);
+    tearDown(TalmudDafFontLoader.debugReset);
+
+    test('OT Vilna and Mekorot load from the app assets', () async {
+      final set = await TalmudDafFontLoader.load();
+      expect(set.isComplete, isTrue);
+      final f = set.fonts;
+      expect(f.square, TalmudDafFontLoader.squareFamily);
+      expect(f.title, TalmudDafFontLoader.squareFamily);
+      expect(f.rashi, TalmudDafFontLoader.rashiFamily);
+      // OT Vilna: the default square font of the package
+      const d = DafFonts();
+      expect(f.squareBaseline, closeTo(d.squareBaseline, 1e-4));
+      expect(f.titleBaseline, f.squareBaseline);
+      expect(f.titleSizeAdjust, f.squareSizeAdjust);
+      // Mekorot: the baseline comes from the file that was loaded
+      expect(f.rashiBaseline, inInclusiveRange(0.6, 1.0));
+      expect(identical(await TalmudDafFontLoader.load(), set), isTrue);
+    });
+
+    test('missing assets fall back to the app fonts', () async {
+      final set = await TalmudDafFontLoader.load(bundle: _EmptyBundle());
+      expect(set.isComplete, isFalse);
+      expect(set.fallbackRoles, {
+        DafFontRole.square,
+        DafFontRole.title,
+        DafFontRole.rashi,
+      });
+      expect(set.fonts.square, TalmudDafFontLoader.appSquareFamily);
+      expect(set.fonts.rashi, TalmudDafFontLoader.appRashiFamily);
+      // a fallback is not kept: the next call tries the assets again
+      expect(identical(await TalmudDafFontLoader.load(), set), isFalse);
+      expect((await TalmudDafFontLoader.load()).isComplete, isTrue);
+    });
+  });
+
+  test('missing file: missing data', () async {
+    await expectLater(
+      TalmudDafRepository.open(p.join(dir.path, 'none.db')),
+      throwsA(isA<TalmudDafMissingDataException>()),
+    );
+  });
+
+  test('a file that is not a database: invalid data', () async {
+    final path = p.join(dir.path, 'junk.db');
+    File(path).writeAsStringSync('not sqlite at all, just text' * 40);
+    await expectLater(
+      TalmudDafRepository.open(path),
+      throwsA(isA<TalmudDafInvalidDataException>()),
+    );
+  });
+
+  test('another format version: invalid data', () async {
+    final path = p.join(dir.path, 'v2.db');
+    writeTestDb(
+      path,
+      {
+        'ברכות': ['ב-א'],
+      },
+      meta: const {
+        'format': 'tzurat-hadaf-page',
+        'version': '2',
+        'compression': 'zstd',
+      },
+    );
+    await expectLater(
+      TalmudDafRepository.open(path),
+      throwsA(isA<TalmudDafInvalidDataException>()),
+    );
+  });
+
+  test('lists tracts and pages in order, loads a page, closes', () async {
+    final path = p.join(dir.path, 'ok.db');
+    writeTestDb(path, {
+      'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+      'שבת': ['ב-א'],
+    });
+    final repo = await TalmudDafRepository.open(
+      path,
+      decompressor: identityDecompressor,
+    );
+    expect([for (final t in repo.tracts) t.name], ['ברכות', 'שבת']);
+    expect(repo.pageCount, 4);
+    expect(
+      [for (final r in repo.pages('ברכות')) r.page],
+      [
+        'ב-א',
+        'ב-ב',
+        'ג-א',
+      ],
+    );
+    expect(repo.pages('חולין'), isEmpty);
+
+    final page = await repo.load(repo.pages('ברכות')[1]);
+    expect(page.page, 'ב-ב');
+    expect(page.elements, hasLength(1));
+
+    repo.close();
+    expect(repo.isClosed, isTrue);
+    await expectLater(
+      repo.load(repo.pages('שבת').first),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('rejects a page payload with a different identity', () async {
+    final path = p.join(dir.path, 'wrong-page.db');
+    writeTestDb(path, {
+      'ברכות': ['ב-א'],
+    });
+    final repo = await TalmudDafRepository.open(
+      path,
+      decompressor: _decodeOtherPage,
+    );
+    addTearDown(repo.close);
+    await expectLater(
+      repo.load(repo.pages('ברכות').single),
+      throwsA(isA<DafFormatException>()),
+    );
+  });
+
+  test('acquire shares one connection until the last release', () async {
+    final path = p.join(dir.path, 'shared.db');
+    writeTestDb(path, {
+      'ברכות': ['ב-א'],
+    });
+    final a = await TalmudDafRepository.acquire(path);
+    final b = await TalmudDafRepository.acquire(path);
+    expect(identical(a, b), isTrue);
+    await a.release();
+    expect(a.isClosed, isFalse);
+    await b.release();
+    expect(a.isClosed, isTrue);
+    final c = await TalmudDafRepository.acquire(path);
+    expect(identical(a, c), isFalse);
+    await c.release();
+  });
+
+  test('a failed acquire can be retried', () async {
+    final path = p.join(dir.path, 'later.db');
+    await expectLater(
+      TalmudDafRepository.acquire(path),
+      throwsA(isA<TalmudDafMissingDataException>()),
+    );
+    writeTestDb(path, {
+      'ברכות': ['ב-א'],
+    });
+    final repo = await TalmudDafRepository.acquire(path);
+    expect(repo.pageCount, 1);
+    await repo.release();
+  });
+}
+
+class _EmptyBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) =>
+      Future.error(StateError('no asset $key'));
+}
+
+Future<Uint8List> _decodeOtherPage(Uint8List frame) async {
+  final page = jsonDecode(utf8.decode(frame)) as Map<String, Object?>;
+  page['page'] = 'ג-א';
+  return Uint8List.fromList(utf8.encode(jsonEncode(page)));
+}

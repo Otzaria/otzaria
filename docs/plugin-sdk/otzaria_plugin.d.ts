@@ -601,6 +601,9 @@ export interface SemanticLimits {
   maxHits: number;
   maxExcludeSpans: number;
   maxPointTextLength: number;
+  maxEmbedTexts: number;
+  /** Per text, measured in UTF-16 code units (`String.length`). */
+  maxEmbedTextLength: number;
   maxTokenTexts: number;
   maxTokenTextsLength: number;
   maxScopeEntries: number;
@@ -696,6 +699,31 @@ export interface SemanticTokenCounts {
   queryMaxTokens: number;
   /** What an empty query counts. */
   overheadTokens: number;
+}
+
+export interface SemanticEmbedParams {
+  /** 1–64 non-blank texts, at most 20,000 UTF-16 code units each. The original
+   *  strings reach the encoder's normal recipe unchanged. */
+  texts: string[];
+  /** Default `query`: query prefix/cache/cap. `passage`: the stored-passage
+   *  recipe, requiring its model graph to be installed already. */
+  as?: 'query' | 'passage';
+}
+
+/** One atomic batch, in input order, from one model and vector-set generation.
+ *  These are newly encoded text vectors, not vectors read from library lines. */
+export interface SemanticEmbeddingBatch {
+  /** Each string decodes to exactly `dim * 4` bytes: finite, L2-normalized
+   *  float32 values in little-endian order. */
+  vectors: string[];
+  as: 'query' | 'passage';
+  modelFamilyId: string;
+  dim: number;
+  /** Role's sequence cap, including its prefix and special tokens. Longer
+   *  sequences are truncated by the encoder, not split into windows. */
+  maxTokens: number;
+  generation: number;
+  vectorsLibraryVersion: number;
 }
 
 export interface SemanticCoveredBooks {
@@ -2818,6 +2846,7 @@ export type OtzariaMethod =
   | 'search.endFieldSession'
   | 'semantic.getStatus'
   | 'semantic.countTokens'
+  | 'semantic.embed'
   | 'semantic.nearest'
   | 'semantic.getCoveredBooks'
   | 'reader.openBook'
@@ -3028,6 +3057,13 @@ export interface OtzariaGlobal {
     method: 'semantic.countTokens',
     payload: { texts: string[] }
   ): Promise<OtzariaResponse<SemanticTokenCounts>>;
+
+  /** Encode texts under search.semantic.read, with a 120-second deadline (from 0.9.99).
+   *  One active batch per page; conflicts are preempted, failures are atomic. */
+  call(
+    method: 'semantic.embed',
+    payload: SemanticEmbedParams
+  ): Promise<OtzariaResponse<SemanticEmbeddingBatch>>;
 
   /**
    * The lines nearest up to 64 points, in one pass (from 0.9.99). A new call from
