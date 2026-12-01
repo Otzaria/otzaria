@@ -731,10 +731,8 @@ class _MemorialCardsGrid extends StatelessWidget {
           description: context.settingsText('סכום משמעותי לפיתוח התוכנה'),
         ),
         _MemorialCard.donor(
-          title:
-              "לע\"נ ר' משה ב\"ר פרץ ובנו ר' יצחק ב\"ר משה, והאשה הכשרה מרת רחל יהודית בת אליעזר",
-          description:
-              "ולהצלחת דוד ב\"ר יחזקאל ומשפחתו בתורה וביראת שמים\nתרומה גדולה ורבה לפיתוח התוכנה",
+          title: "לע\"נ ר' משה ב\"ר פרץ ובנו ר' יצחק ב\"ר משה, והאשה הכשרה מרת רחל יהודית בת אליעזר",
+          description: "ולהצלחת דוד ב\"ר יחזקאל ומשפחתו בתורה וביראת שמים\nתרומה גדולה ורבה לפיתוח התוכנה",
         ),
         const _MemorialCard.donation(),
       ],
@@ -816,6 +814,12 @@ class _MemorialCard extends StatelessWidget {
             if (showDonateButton) ...[
               const SizedBox(height: 8),
               const _DonationButton(),
+              const SizedBox(height: AppTokens.spaceSM),
+              ActionButton.neutral(
+                icon: FluentIcons.info_24_regular,
+                text: context.settingsText('פרטי תרומה'),
+                onPressed: () => showOfflineDonationDialog(context),
+              ),
             ],
           ],
         ),
