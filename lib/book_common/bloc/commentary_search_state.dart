@@ -6,13 +6,15 @@ class CommentarySearchState {
   final List<CommentarySearchSnippet> snippets;
   final int total;
   final bool isSearching;
-  final String query;
+  final int generation;
 
-  const CommentarySearchState.empty({this.isSearching = false, this.query = ''})
-    : counts = const {},
-      countsByPath = const {},
-      snippets = const [],
-      total = 0;
+  const CommentarySearchState.empty({
+    this.isSearching = false,
+    this.generation = 0,
+  }) : counts = const {},
+       countsByPath = const {},
+       snippets = const [],
+       total = 0;
 
   CommentarySearchState._({
     required List<_SearchEntry> entries,
@@ -21,7 +23,7 @@ class CommentarySearchState {
     required Map<String, List<String>> snippetsByKey,
     required bool notesPartialWordMatch,
     required this.isSearching,
-    required this.query,
+    required this.generation,
   }) : counts = Map.unmodifiable(counts),
        countsByPath = Map.unmodifiable(
          commentarySearchCountsByPath(counts, pathsByKey),

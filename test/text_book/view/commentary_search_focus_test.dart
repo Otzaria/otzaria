@@ -112,9 +112,12 @@ Future<void> main() async {
   });
 
   group('מונה בשדה החיפוש של חלונית המפרשים (issue #6152)', () {
-    Future<void> search(WidgetTester tester, String query) async {
-      await tester.enterText(find.byType(TextField), query);
-      await _pumpSearchCounts(tester);
+    Future<void> waitForCount(WidgetTester tester, String label) async {
+      final counter = find.text(label);
+      for (var i = 0; i < 20 && counter.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(counter, findsOneWidget);
     }
 
     Future<void> next(WidgetTester tester) async {
@@ -127,6 +130,7 @@ Future<void> main() async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      Link.clearContentCache();
       textBookBloc.replaceState(_loadedState(linkCount: 3));
       await _pumpWidget(
         tester,
@@ -135,8 +139,8 @@ Future<void> main() async {
       );
       await _openInlineSearch(tester);
 
-      await search(tester, 'מילהשאינהקיימת');
-      expect(find.text('אין תוצאות'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      await waitForCount(tester, 'אין תוצאות');
 
       await tester.enterText(find.byType(TextField), 'פירוש');
       final list = tester.state<CommentaryListBaseState>(
@@ -158,21 +162,24 @@ Future<void> main() async {
             .onPressed,
         isNull,
       );
-      await _pumpSearchCounts(tester);
-      expect(find.text('נמצאו 3 תוצאות'), findsOneWidget);
+      await waitForCount(tester, 'נמצאו 3 תוצאות');
       await next(tester);
       expect(find.text('1/3'), findsOneWidget);
       await next(tester);
       expect(find.text('2/3'), findsOneWidget);
 
       textBookBloc.replaceState(_loadedState());
-      await tester.enterText(find.byType(TextField), 'פירו');
-      list.navigateSearchNext();
+      await tester.idle();
       await tester.pump();
+      list.navigateToGlobalIndex(2);
+      expect(list.currentSearchIndexNotifier.value, 1);
       expect(find.text('2/3'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
       expect(find.text('נמצאו 1 תוצאות'), findsNothing);
-      await _pumpSearchCounts(tester);
-      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+      await waitForCount(tester, '1/1');
+
+      await tester.enterText(find.byType(TextField), 'פירו');
+      await waitForCount(tester, 'נמצאו 1 תוצאות');
       await next(tester);
       expect(find.text('1/1'), findsOneWidget);
     }, skip: !engineReady);
