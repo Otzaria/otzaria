@@ -85,7 +85,7 @@ import 'package:otzaria/main.dart'
 import 'package:otzaria/core/splash_screen.dart' show SplashIcon;
 import 'package:otzaria/navigation/view/bottom_nav_labels.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
-import 'package:otzaria/navigation/view/reading_tabs_side_panel.dart';
+import 'package:otzaria/navigation/view/reading_tabs_layout.dart';
 import 'package:otzaria/migration/sync/background_sync_initializer.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
@@ -1443,8 +1443,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -2263,6 +2262,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// [buildTransitionPages]).
   List<Widget> _buildPagesList({
     required bool showSideTabs,
+    required bool showBottomTabs,
     required Widget? toolsLauncher,
   }) {
     final pages = [
@@ -2273,8 +2273,18 @@ class MainWindowScreenState extends State<MainWindowScreen>
         // העמודה בתוך עמוד העיון ולפי הכרטיסיות בלבד: סביב כל ה-PageView
         // היא מצרה גם את הספרייה בזמן המעבר (issue #4173).
         child: ChromeDirectionality(
-          child: ReadingTabsSidePanel(
-            show: showSideTabs,
+          child: ReadingTabsLayout(
+            showSideTabs: showSideTabs,
+            bottomBar: showBottomTabs
+                ? Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (_) => _closeToolsLauncher(),
+                    child: CustomTitleBar.readingTabs(
+                      onReadingSettingsPressed: _toggleReadingSettingsPanel,
+                      isReadingSettingsPanelOpen: _isReadingSettingsPanelOpen,
+                    ),
+                  )
+                : null,
             // מוק הגרירה נמדד מכאן: אזור התוכן שליד העמודה.
             child: RepaintBoundary(
               key: _windowKeys.windowContentBoundary,
@@ -3881,6 +3891,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
               readingTabsOnSide: context.select(
                 (SettingsBloc bloc) => bloc.state.readingTabsOnSide,
               ),
+              readingTabsOnBottom: context.select(
+                (SettingsBloc bloc) => bloc.state.readingTabsOnBottom,
+              ),
             );
             final isImmersive = FullscreenHelper.shouldUseImmersiveLayout(
               platform: defaultTargetPlatform,
@@ -3956,8 +3969,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                         state.currentScreen == Screen.reading ||
                                         state.currentScreen == Screen.search;
                                     final toolsLauncher = _buildToolsLauncher();
+                                    final showBottomTabs =
+                                        !isImmersive &&
+                                        hasOpenTabs &&
+                                        useBottomReadingTabs(
+                                          context,
+                                          enabled: context
+                                              .select<SettingsBloc, bool>(
+                                                (b) =>
+                                                    b.state.readingTabsOnBottom,
+                                              ),
+                                        );
                                     _pages = _buildPagesList(
                                       showSideTabs: showSideTabs,
+                                      showBottomTabs: showBottomTabs,
                                       toolsLauncher: toolsInReadingPage
                                           ? toolsLauncher
                                           : null,

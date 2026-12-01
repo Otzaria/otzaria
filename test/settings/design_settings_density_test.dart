@@ -133,8 +133,8 @@ void main() {
     expect(tile, findsOneWidget);
     expect(control(tester).currentValue, isNull);
     expect(find.text(_autoCompact), findsOneWidget);
-    // "מיקום הכרטיסיות" נשאר רק במחשב.
-    expect(find.text('מיקום הכרטיסיות'), findsNothing);
+    // המיקום זמין גם בטלפון, כדי לאפשר את הרצועה התחתונה (#2858).
+    expect(find.text('מיקום הכרטיסיות'), findsOneWidget);
 
     await tester.tap(await segment(tester, 'רגיל'));
     await tester.pump();
