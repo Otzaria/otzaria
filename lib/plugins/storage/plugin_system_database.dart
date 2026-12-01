@@ -55,6 +55,7 @@ class PluginSystemDatabase {
 
   Database? _database;
   Future<Database>? _opening;
+  Future<void>? _closingInBackground;
   String? _storageMoveRequestId;
   Completer<void>? _storageMoveReleased;
   Completer<void>? _storageMoveWritesReleased;
@@ -73,7 +74,15 @@ class PluginSystemDatabase {
   Future<Database> _connection() async {
     while (true) {
       final released = _storageMoveReleased;
-      if (released != null) await released.future;
+      if (released != null) {
+        await released.future;
+        continue;
+      }
+      // פתיחה בזמן המיזוג ברקע הייתה מחזיקה את הקובץ אחרי שהסגירה הסתיימה.
+      if (_closingInBackground case final closing?) {
+        await closing;
+        continue;
+      }
       if (_database != null) return _database!;
 
       final opening = _opening ??= _initDatabase();
@@ -84,13 +93,7 @@ class PluginSystemDatabase {
         if (identical(_opening, opening)) _opening = null;
         rethrow;
       }
-      if (_storageMoveReleased != null) {
-        if (identical(_opening, opening)) {
-          _opening = null;
-          opened.close();
-        }
-        continue;
-      }
+      if (_storageMoveReleased != null) continue;
       _database = opened;
       if (identical(_opening, opening)) _opening = null;
       return opened;
@@ -1544,6 +1547,7 @@ class PluginSystemDatabase {
 
   /// סוגר ומאפס את חיבור ה-DB כדי לאפשר החלפת תיקיית נתונים בזמן ריצה.
   Future<void> close() async {
+    if (_closingInBackground case final closing?) return closing;
     // נעילת החיבור מוקמת רק אחרי שהכתיבות שקדמו לבקשת ההעברה נוקזו.
     while (_storageMoveReleased == null) {
       await _drainWrites();
@@ -1555,10 +1559,34 @@ class PluginSystemDatabase {
         break;
       }
     }
+    // בזמן העברה הקוראים ממתינים לשחרור, ולכן הסגירה אוספת את החיבור שנפתח.
+    if (_opening case final opening?) {
+      try {
+        final opened = await opening;
+        if (identical(_opening, opening)) _database = opened;
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Plugin database open failed during storage move: $error\n$stackTrace',
+        );
+      }
+      if (identical(_opening, opening)) _opening = null;
+    }
     final db = _database;
-    if (db != null) closeWithCheckpoint(db);
     _database = null;
     _installedPlugins = null;
+    if (db == null) {
+      // קריאה שנייה מחכה לסגירה שכבר רצה, כדי שהקובץ ישוחרר כשהיא חוזרת.
+      if (_closingInBackground case final closing?) await closing;
+      return;
+    }
+    final closing = _closingInBackground = db.closeInIsolate(
+      beforeClose: checkpointWalBestEffort,
+    );
+    try {
+      await closing;
+    } finally {
+      if (identical(_closingInBackground, closing)) _closingInBackground = null;
+    }
   }
 
   Future<void> lockForStorageMove(String requestId) async {
@@ -1570,16 +1598,6 @@ class PluginSystemDatabase {
     _storageMoveWritesReleased ??= Completer<void>();
     await _drainWrites();
     _storageMoveReleased ??= Completer<void>();
-    final opening = _opening;
-    if (opening != null) {
-      try {
-        await opening;
-      } catch (error, stackTrace) {
-        debugPrint(
-          'Plugin database open failed during storage move: $error\n$stackTrace',
-        );
-      }
-    }
     await Future<void>.delayed(Duration.zero);
     await close();
   }
@@ -1605,6 +1623,7 @@ class PluginSystemDatabase {
     _database = null;
     _installedPlugins = null;
     _opening = null;
+    _closingInBackground = null;
     _storageMoveRequestId = null;
     _storageMoveReleased = null;
     _storageMoveWritesReleased = null;
