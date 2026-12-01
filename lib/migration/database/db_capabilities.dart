@@ -211,7 +211,7 @@ class DbCapabilities {
       hasBooks && has('generation') && has('book_generation');
   bool get hasAcronyms => hasBooks && has('book_acronym');
 
-  /// כללי הכינויים הנגזרים מכותרת; בספרייה ישנה אין, ואז אין כינויים נגזרים.
+  /// טבלת כללי הכינויים קיימת עם כל העמודות הדרושות לקריאה.
   bool get hasAliasRules => const [
     'id',
     'kind',

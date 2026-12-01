@@ -335,6 +335,30 @@ void main() {
     });
   });
 
+  test('קיצור של שם כרך אינו מוסיף סימן לציטוט', () async {
+    const title = 'ברכי יוסף על יורה דעה';
+    const id = 8460;
+    seedLibrary(const [(id: id, title: title, acronyms: <String>[])]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(tocQueryTokensSeen: seen)
+        .findRefs('ברכי יוסף יו"ד א');
+
+    expect(seen, [
+      ['א'],
+    ]);
+  });
+
+  test('כינוי מפורש עדיין יכול להצביע על חלק פנימי בספר', () async {
+    seedLibrary(const [
+      (id: 380, title: 'טור', acronyms: ['טור חושן משפט']),
+    ]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(tocQueryTokensSeen: seen)
+        .findRefs('טור חושן משפט א');
+
+    expect(seen.first, ['חושן', 'משפט', 'א']);
+  });
+
   group('פירוש המשניות לרמב"ם (#6460)', () {
     const books = [
       (
@@ -452,14 +476,30 @@ void main() {
     expect(results.first.reference, 'כסף משנה על משנה תורה, הלכות שבת פרק א');
   });
 
-  test('ספרייה בלי כללי כינויים — בלי כינויים נגזרים', () {
+  test('ספרייה ישנה שומרת את כינויי פירוש המשניות', () async {
     seededAliasRules = BookAliasRules.empty;
-    seedLibrary(const [_rambamBerakhot, _rambamSukka]);
+    const query = 'פיה"מ להרמב"ם סוכה';
+    final titles = await titlesFor(query, const [
+      _rambamBerakhot,
+      _rambamSukka,
+    ]);
 
-    expect(
-      hitFor('פיה"מ סוכה', _rambamSukka.id)?.namesBookExactly,
-      isNot(true),
+    expect(hitFor(query, _rambamSukka.id)?.namesBookExactly, isTrue);
+    expect(titles.first, _rambamSukka.title);
+  });
+
+  test('חיפוש קבוצתי שומר כינוי נגזר מלא אחרי תת-מחרוזת', () {
+    const book = (
+      id: 1,
+      title: 'כסף משנה על בבא מציעא',
+      acronyms: <String>[],
     );
+    seedLibrary(const [book]);
+    final cache = ReferenceBooksCache.instance;
+    const query = 'כסמ במ';
+    expect(cache.search(query).single.bookId, book.id);
+    final batch = cache.searchBatch(['במ', query], limit: 20);
+    expect(batch.hitsFor(query, limit: 20)!.single.bookId, book.id);
   });
 
   test('חיפוש קבוצתי במסד מצורף עם מזהה SQLite רחב', () {

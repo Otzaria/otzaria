@@ -1658,7 +1658,10 @@ void main() {
     // דלתא שמשנה רק את book_alias_rule אינה מסמנת ספרים שהשתנו.
     expect(result.appliedSteps, 1);
     expect(AcronymsCache.instance.isLoaded, isFalse);
-    expect(AcronymsCache.instance.aliasRules.isEmpty, isTrue);
+    expect(
+      derivedBookAliases('תוספות על ברכות', AcronymsCache.instance.aliasRules),
+      isEmpty,
+    );
   });
 
   test('הורדה מלאה מחליפה קובץ קריאה בלבד בתיקייה ניתנת לכתיבה', () async {

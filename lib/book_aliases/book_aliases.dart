@@ -62,7 +62,7 @@ class _PhraseRule {
 
 /// כללי הכינויים הכלליים של הספרייה, מטבלת `book_alias_rule` של המסד הראשי
 /// (מקורם ב-SeforimAcronymizer, `AliasRules`; ההגדרה ב-DATABASE_STRUCTURE.md שם).
-/// סוג לא מוכר נשמט; מסד בלי הטבלה — [empty], כלומר בלי כינויים נגזרים.
+/// סוג לא מוכר נשמט. [legacy] משמר את כינויי פירוש המשניות בספרייה ישנה.
 class BookAliasRules {
   BookAliasRules._(
     this._collective,
@@ -112,6 +112,22 @@ class BookAliasRules {
       _phraseLetters = const [];
 
   static const BookAliasRules empty = BookAliasRules._none();
+
+  static final legacy = BookAliasRules._(
+    [
+      for (final name in const [
+        'פירוש המשניות',
+        'פרוש המשניות',
+        'פיהמ',
+        'פיהמש',
+      ])
+        for (final variant in [name, '$name לרמבם', '$name להרמבם'])
+          ('רמבם על משנה', variant),
+    ],
+    const [],
+    const [],
+    const {},
+  );
 
   /// שורות `SELECT id, kind, pattern, replacement FROM book_alias_rule`; שורה
   /// פגומה נשמטת.

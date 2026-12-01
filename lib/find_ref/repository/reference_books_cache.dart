@@ -1500,8 +1500,8 @@ class BookTitleIndex {
     var tailIsTitleWords = false;
     var lastWordTruncated = false;
     var exactAlias = false;
-    String? connectorAliasTerm;
-    String? tractateAliasTerm;
+    ({String term, bool derived})? connectorAlias;
+    ({String term, bool derived})? tractateAlias;
     _ExactAcronymMatch? titleAliasMatch;
     var mask = 0;
 
@@ -1540,26 +1540,31 @@ class BookTitleIndex {
             // כינוי נגזר שווה לשאילתה — גיבוי כמו השמטת מילת קישור: כינוי
             // מילולי או כותרת מדויקת של ספר אחר קודמים לו.
             if (i >= literalCount) {
-              connectorAliasTerm ??= a;
+              connectorAlias ??= (term: a, derived: true);
+              mask = _acronymMay;
               continue;
             }
             matchRank = 3;
             matchedTerm = a;
-            connectorAliasTerm = null;
-            tractateAliasTerm = null;
+            connectorAlias = null;
+            tractateAlias = null;
             break;
           }
           if (relaxed != direct ||
               !identical(queries.direct, queries.relaxed)) {
             // בן יכול להתאים בדיוק אחרי השמטת מילה גם כשהאב הוא רק תחילית.
             if (queries.relaxed.any(relaxed.contains)) mask = _acronymMay;
-            if (queries.relaxed.contains(relaxed)) connectorAliasTerm ??= a;
+            if (queries.relaxed.contains(relaxed)) {
+              connectorAlias ??= (term: a, derived: i >= literalCount);
+            }
           }
-          if (connectorAliasTerm == null &&
+          if (connectorAlias == null &&
               (tractate != relaxed ||
                   !identical(queries.relaxed, queries.tractate))) {
             if (queries.tractate.any(tractate.contains)) mask = _acronymMay;
-            if (queries.tractate.contains(tractate)) tractateAliasTerm ??= a;
+            if (queries.tractate.contains(tractate)) {
+              tractateAlias ??= (term: a, derived: i >= literalCount);
+            }
           }
           final aq = queries.direct.firstWhereOrNull(direct.startsWith);
           if (aq != null) {
@@ -1593,13 +1598,13 @@ class BookTitleIndex {
               tailIsTitleWords = tailIsTitle;
               lastWordTruncated = truncated;
             }
-          } else if (matchRank == null &&
-              i < literalCount &&
-              queries.direct.any(direct.contains)) {
-            // כינוי נגזר שרק מכיל את השאילתה ("X על ירו שבת") היה מסתיר את
-            // התאמת מילות הכותרת של הספר.
-            matchRank = 5;
-            matchedTerm = a;
+          } else if (queries.direct.any(direct.contains)) {
+            // הכלה בכינוי נגזר מספיקה לצמצום החיפוש, אבל לא להחזרת הספר.
+            mask = _acronymMay;
+            if (matchRank == null && i < literalCount) {
+              matchRank = 5;
+              matchedTerm = a;
+            }
           }
         }
       }
@@ -1649,25 +1654,28 @@ class BookTitleIndex {
       }
     }
 
-    ReferenceBookHit hit(int rank, String? term, {bool hasAlias = false}) =>
-        ReferenceBookHit(
-          bookId: book.id,
-          title: book.title,
-          normalizedTitle: t,
-          filePath: book.filePath ?? '',
-          fileType: book.fileType,
-          matchRank: rank,
-          matchedTerm: term,
-          orderIndex: book.orderIndex,
-          acronymTailIsTitleWords: rank == 4 && tailIsTitleWords,
-          acronymLastWordTruncated: rank == 4 && lastWordTruncated,
-          isExactAlias: hasAlias,
-          isWholeTitlePrefix: rank == 1 && mt.startsWith('$q '),
-          spellingVariantTitleIndex: rank == 3
-              ? null
-              : spellingVariantTitleIndex,
-          titleTokens: _titleTokens[book.id],
-        );
+    ReferenceBookHit hit(
+      int rank,
+      String? term, {
+      bool hasAlias = false,
+      bool matchesDerivedAlias = false,
+    }) => ReferenceBookHit(
+      bookId: book.id,
+      title: book.title,
+      normalizedTitle: t,
+      filePath: book.filePath ?? '',
+      fileType: book.fileType,
+      matchRank: rank,
+      matchedTerm: term,
+      orderIndex: book.orderIndex,
+      acronymTailIsTitleWords: rank == 4 && tailIsTitleWords,
+      acronymLastWordTruncated: rank == 4 && lastWordTruncated,
+      isExactAlias: hasAlias,
+      matchesDerivedAlias: matchesDerivedAlias,
+      isWholeTitlePrefix: rank == 1 && mt.startsWith('$q '),
+      spellingVariantTitleIndex: rank == 3 ? null : spellingVariantTitleIndex,
+      titleTokens: _titleTokens[book.id],
+    );
     final rank = matchRank;
     // התאמה מקורבת לא מורידה את הכותרת המדויקת בלי מילת הקישור (#5710).
     ReferenceBookHit titleAsAlias() =>
@@ -1679,14 +1687,18 @@ class BookTitleIndex {
     }
     if (titleAliasMatch == _ExactAcronymMatch.relaxed) {
       scan.addConnectorAlias(hit(matchRank!, matchedTerm, hasAlias: true));
-    } else if (connectorAliasTerm != null) {
-      scan.addConnectorAlias(hit(3, connectorAliasTerm));
+    } else if (connectorAlias case final alias?) {
+      scan.addConnectorAlias(
+        hit(3, alias.term, matchesDerivedAlias: alias.derived),
+      );
     } else if (titleConnectorAlias) {
       scan.addConnectorAlias(titleAsAlias());
     } else if (titleAliasMatch == _ExactAcronymMatch.tractate) {
       scan.addTractateAlias(hit(matchRank!, matchedTerm, hasAlias: true));
-    } else if (tractateAliasTerm != null) {
-      scan.addTractateAlias(hit(3, tractateAliasTerm));
+    } else if (tractateAlias case final alias?) {
+      scan.addTractateAlias(
+        hit(3, alias.term, matchesDerivedAlias: alias.derived),
+      );
     } else if (titleTractateAlias) {
       scan.addTractateAlias(titleAsAlias());
     } else if (scan.tractateName case final name? when mt.startsWith('משנה ')) {
@@ -1923,6 +1935,9 @@ class ReferenceBookHit {
   final String fileType;
   final int matchRank;
   final String? matchedTerm;
+
+  /// הכינוי המלא נגזר מכותרת הספר, וכל מילותיו שייכות לשם.
+  final bool matchesDerivedAlias;
   final double orderIndex;
 
   /// עבור [matchRank] == 4 (השאילתה היא תחילית-טוקנים של [matchedTerm]): האם
@@ -1969,6 +1984,7 @@ class ReferenceBookHit {
     required this.matchRank,
     required this.orderIndex,
     this.matchedTerm,
+    this.matchesDerivedAlias = false,
     this.acronymTailIsTitleWords = false,
     this.acronymLastWordTruncated = false,
     this.isExactAlias = false,
