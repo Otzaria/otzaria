@@ -32,10 +32,30 @@ void main() {
   );
 
   group('companion pairs', () {
-    test('only Mishnah Berurah has a companion', () {
+    test('only the listed primaries have a companion', () {
       expect(companionTitleOf(TextBook(title: 'משנה ברורה')), 'ביאור הלכה');
       expect(companionTitleOf(TextBook(title: 'ביאור הלכה')), isNull);
       expect(companionTitleOf(TextBook(title: 'שער הציון')), isNull);
+      expect(
+        companionTitleOf(TextBook(title: 'חוות דעת חדושים')),
+        'חוות דעת ביאורים',
+      );
+      expect(companionTitleOf(TextBook(title: 'חוות דעת ביאורים')), isNull);
+      expect(
+        companionTitleOf(
+          TextBook(title: 'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט'),
+        ),
+        'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+      );
+    });
+
+    test('long companion titles get a short toolbar label', () {
+      expect(companionLabelOf('ביאור הלכה'), 'ביאור הלכה');
+      expect(companionLabelOf('חוות דעת ביאורים'), 'ביאורים');
+      expect(
+        companionLabelOf('נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט'),
+        'ביאורים',
+      );
     });
 
     test('a personal book with the same title has no companion', () {
