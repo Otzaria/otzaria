@@ -38,6 +38,11 @@ class TourCubit extends Cubit<TourState> {
       delay: Duration(minutes: 2, seconds: 30),
     ),
     DelayedTipSchedule(
+      id: LiveTipId.offlineReportsHint,
+      minimumLaunchCount: 4,
+      delay: Duration(minutes: 2),
+    ),
+    DelayedTipSchedule(
       id: LiveTipId.shortcutsHint,
       minimumLaunchCount: 5,
       delay: Duration(minutes: 2),
@@ -190,13 +195,22 @@ class TourCubit extends Cubit<TourState> {
   void dismissAllLiveTips() {
     final allTips = LiveTipId.values.toSet();
     emit(state.copyWith(resolvedTips: allTips, clearLiveTip: true));
-    _persistResolvedTips(allTips);
+    _persistResolvedTips(allTips, allDisabled: true);
   }
 
-  void _persistResolvedTips(Set<LiveTipId> resolvedTips) {
+  void _persistResolvedTips(
+    Set<LiveTipId> resolvedTips, {
+    bool allDisabled = false,
+  }) {
+    final preserveAllDisabled = LiveTipStorage.isAllDisabled(
+      Settings.getValue<String>(LiveTipStorage.resolvedTipsKey),
+    );
     Settings.setValue<String>(
       LiveTipStorage.resolvedTipsKey,
-      LiveTipStorage.encode(resolvedTips),
+      LiveTipStorage.encode(
+        resolvedTips,
+        allDisabled: allDisabled || preserveAllDisabled,
+      ),
     );
   }
 
