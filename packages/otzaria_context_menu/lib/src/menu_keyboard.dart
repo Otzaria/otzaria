@@ -379,7 +379,9 @@ class _KbHighlightState extends State<_KbHighlight> {
               child: DecoratedBox(
                 key: ValueKey('menu-keyboard-highlight:${widget.id}'),
                 decoration: BoxDecoration(
-                  color: _active ? _highlightColor(context) : Colors.transparent,
+                  color: _active
+                      ? _highlightColor(context)
+                      : Colors.transparent,
                   borderRadius: widget.borderRadius,
                 ),
               ),
