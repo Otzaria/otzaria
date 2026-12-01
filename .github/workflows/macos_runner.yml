@@ -11,6 +11,10 @@ on:
     paths:
       - 'macos/**'
       - 'lib/core/windowing/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/macos_runner.yml'
 
 concurrency:
@@ -48,6 +52,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Prepare verified SQLite native assets
+        run: python3 tool/ci/prepare_sqlite.py --target macos-arm64 --target macos-x64
 
       - name: Build macOS app (debug, with retry)
         env:

@@ -11,6 +11,8 @@ on:
       - 'tool/pdf_export_android/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
   workflow_dispatch:
 
 permissions:
@@ -76,6 +78,7 @@ jobs:
           python3 tool/pdf_export_android/run_android_pdf_export.py --record-source \
             --flutter-json build/pdf-mobile-export-android/flutter.json --output build/pdf-mobile-export-android
           flutter pub get --enforce-lockfile
+          python3 tool/ci/prepare_sqlite.py --target android-x64
           flutter analyze --no-pub integration_test/pdf_android_file_export_probe.dart
           exec python3 tool/pdf_export_android/run_apk_build.py \
             --log build/pdf-mobile-export-android/build.log -- \

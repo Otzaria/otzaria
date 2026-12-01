@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - '.github/workflows/reporting_qa.yml'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - 'lib/app_report/**'
       - 'lib/core/messages/report_messages.dart'
       - 'lib/core/pre_close_registry.dart'
@@ -198,6 +201,7 @@ jobs:
           cp test/reports/fixtures/legacy_backup_gate.dart "$legacy_root/test/reports/qa_legacy_backup_gate_test.dart"
           cd "$legacy_root"
           flutter pub get --enforce-lockfile 2>&1 | tee "$GITHUB_WORKSPACE/build/reporting_qa/legacy-dependencies.log"
+          python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$legacy_root"
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/reports/qa_legacy_backup_gate_test.dart \
             2>&1 | tee "$GITHUB_WORKSPACE/build/reporting_qa/legacy-backup-gate.log"

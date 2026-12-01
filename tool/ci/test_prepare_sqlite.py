@@ -1,8 +1,12 @@
 import contextlib
 import hashlib
 import io
+import os
 from pathlib import Path
+import re
+import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -96,11 +100,13 @@ class SqliteCacheTest(unittest.TestCase):
 
     def test_cli_warms_host_and_matching_simulator_architecture(self):
         for runner_arch, architecture in [("ARM64", "arm64"), ("X64", "x64")]:
+            hashes = {f"libsqlite3.{architecture}.{system}.dylib": self.digest
+                      for system in ["macos", "ios_sim"]}
             with self.subTest(architecture=architecture), \
                  patch.object(sqlite.platform, "system", return_value="Darwin"), \
                  patch.object(sqlite.platform, "machine", return_value="x86_64"), \
                  patch.dict(sqlite.os.environ, {"RUNNER_ARCH": runner_arch}), \
-                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", {})), \
+                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", hashes)), \
                  patch.object(sqlite, "prepare", return_value=self.root) as prepare, \
                  contextlib.redirect_stdout(io.StringIO()):
                 sqlite.main(["--ios-simulator"])
@@ -109,14 +115,15 @@ class SqliteCacheTest(unittest.TestCase):
 
     def test_cli_default_still_warms_only_the_host(self):
         for system in ("linux", "windows", "macos"):
+            hashes = self.hashes(system)
             with self.subTest(system=system), \
                  patch.object(sqlite, "host_target", return_value=(system, "x64")), \
                  patch.dict(sqlite.os.environ, {"PUB_CACHE": str(self.root)}), \
-                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", {})), \
+                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", hashes)), \
                  patch.object(sqlite, "prepare", return_value=self.root) as prepare, \
                  contextlib.redirect_stdout(io.StringIO()):
                 sqlite.main([])
-                prepare.assert_called_once_with(sqlite.ROOT, "sqlite3-3.9.2", {}, system, "x64")
+                prepare.assert_called_once_with(sqlite.ROOT, "sqlite3-3.9.2", hashes, system, "x64")
 
     def test_cli_rejects_simulator_on_non_macos_before_downloading(self):
         with patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
@@ -132,7 +139,7 @@ class SqliteCacheTest(unittest.TestCase):
         def download(command, **kwargs):
             self.assertEqual(command[0], shell)
             self.assertEqual(command[1], "tool/release/download_release_asset.sh")
-            self.assertEqual(kwargs["cwd"], self.root)
+            self.assertEqual(kwargs["cwd"], sqlite.ROOT)
             Path(command[-1]).write_bytes(self.binary)
         with patch.dict(sqlite.os.environ, {"OTZARIA_SQLITE_BASH": shell}), \
              patch.object(sqlite.subprocess, "run", download):
@@ -160,25 +167,132 @@ class SqliteCacheTest(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b"existing")
         self.assertEqual(list(target.parent.iterdir()), [target])
 
-    def metadata_fixture(self):
+    def metadata_fixture(self, root=None, version="3.9.2", hashes=None, package_hash=None):
+        root = root or self.root
+        root.mkdir(parents=True, exist_ok=True)
+        hashes = hashes or self.hashes("linux")
+        package_hash = package_hash or "a" * 64
         pub_cache = self.root / "pub-cache"
-        package = pub_cache / "hosted/pub.dev/sqlite3-3.9.2"
+        package = pub_cache / "hosted/pub.dev" / f"sqlite3-{version}"
         metadata = package / "lib/src/hook/asset_hashes.dart"
-        metadata.parent.mkdir(parents=True)
+        metadata.parent.mkdir(parents=True, exist_ok=True)
         metadata.write_text(
-            "const String? releaseTag = 'sqlite3-3.9.2';\n"
-            f"const hashes = {{'libsqlite3.x64.linux.so': '{self.digest}'}};\n"
+            f"const String? releaseTag = 'sqlite3-{version}';\n"
+            f"const hashes = {hashes!r};\n"
         )
-        digest = pub_cache / "hosted-hashes/pub.dev/sqlite3-3.9.2.sha256"
-        digest.parent.mkdir(parents=True)
-        digest.write_text("a" * 64)
-        (self.root / "pubspec.lock").write_text(
+        digest = pub_cache / "hosted-hashes/pub.dev" / f"sqlite3-{version}.sha256"
+        digest.parent.mkdir(parents=True, exist_ok=True)
+        digest.write_text(package_hash)
+        (root / "pubspec.lock").write_text(
             'packages:\n  sqlite3:\n    dependency: "direct main"\n    description:\n'
-            '      name: sqlite3\n      sha256: "' + "a" * 64 + '"\n'
-            '      url: "https://pub.dev"\n    source: hosted\n    version: "3.9.2"\n'
+            f'      name: sqlite3\n      sha256: "{package_hash}"\n'
+            f'      url: "https://pub.dev"\n    source: hosted\n    version: "{version}"\n'
             '  other:\n    version: "1.0.0"\n'
         )
         return pub_cache, metadata, digest
+
+    def test_other_project_uses_its_legacy_lock_and_the_current_downloader(self):
+        cache, _, _ = self.metadata_fixture()
+        legacy = self.root / "legacy"
+        binary = b"locked legacy SQLite binary"
+        digest = hashlib.sha256(binary).hexdigest()
+        self.metadata_fixture(legacy, "3.8.0", {"libsqlite3.x64.linux.so": digest}, "b" * 64)
+        old_downloader = legacy / "tool/release/download_release_asset.sh"
+        old_downloader.parent.mkdir(parents=True)
+        old_downloader.write_text("must not execute the legacy downloader\n")
+        before = {p.relative_to(legacy): p.read_bytes() for p in legacy.rglob("*") if p.is_file()}
+        def download(command, **kwargs):
+            self.assertEqual(Path(kwargs["cwd"]) / command[1],
+                             self.root / "tool/release/download_release_asset.sh")
+            self.assertEqual(kwargs["cwd"], self.root)
+            self.assertEqual(command[-2], "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.8.0/libsqlite3.x64.linux.so")
+            Path(command[-1]).write_bytes(binary)
+        with patch.object(sqlite, "ROOT", self.root), \
+             patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
+             patch.dict(sqlite.os.environ, {"PUB_CACHE": str(cache)}), \
+             patch.object(sqlite.subprocess, "run", download), \
+             contextlib.redirect_stdout(io.StringIO()):
+            sqlite.main(["--project-root", str(legacy)])
+        target = legacy / f".dart_tool/hooks_runner/shared/sqlite3/build/download-{digest[:8]}/libsqlite3.so"
+        self.assertEqual(target.read_bytes(), binary)
+        self.assertFalse((self.root / ".dart_tool").exists())
+        after = {p.relative_to(legacy): p.read_bytes() for p in legacy.rglob("*")
+                 if p.is_file() and p.relative_to(legacy).parts[0] != ".dart_tool"}
+        self.assertEqual(after, before)
+
+    def test_cli_targets_use_their_own_locked_hashes_and_download_once(self):
+        binaries = {
+            "libsqlite3.x64.linux.so": b"Linux host",
+            "libsqlite3.x64.android.so": b"Android x64",
+            "libsqlite3.x64.macos.dylib": b"Mac x64",
+            "libsqlite3.arm64.macos.dylib": b"Mac arm64",
+        }
+        hashes = {name: hashlib.sha256(data).hexdigest() for name, data in binaries.items()}
+        cache, _, _ = self.metadata_fixture(hashes=hashes)
+        downloaded = []
+        def download(command, **kwargs):
+            name = command[-2].rsplit("/", 1)[-1]
+            downloaded.append(name)
+            Path(command[-1]).write_bytes(binaries[name])
+        with patch.object(sqlite, "ROOT", self.root), \
+             patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
+             patch.dict(sqlite.os.environ, {"PUB_CACHE": str(cache)}), \
+             patch.object(sqlite.subprocess, "run", download), \
+             contextlib.redirect_stdout(io.StringIO()):
+            sqlite.main(["--target", "android-x64", "--target", "macos-x64",
+                         "--target", "macos-arm64", "--target", "android-x64",
+                         "--target", "linux-x64"])
+        self.assertEqual(downloaded, list(binaries))
+        for name, binary in binaries.items():
+            filename = "libsqlite3.dylib" if name.endswith(".dylib") else "libsqlite3.so"
+            target = self.root / f".dart_tool/hooks_runner/shared/sqlite3/build/download-{hashes[name][:8]}" / filename
+            self.assertEqual(target.read_bytes(), binary)
+
+    def test_explicit_targets_deduplicate_the_simulator_and_host(self):
+        binaries = {
+            "libsqlite3.arm64.macos.dylib": b"Mac host",
+            "libsqlite3.arm64.ios_sim.dylib": b"iOS simulator",
+        }
+        hashes = {name: hashlib.sha256(data).hexdigest() for name, data in binaries.items()}
+        cache, _, _ = self.metadata_fixture(hashes=hashes)
+        with patch.object(sqlite, "ROOT", self.root), \
+             patch.object(sqlite, "host_target", return_value=("macos", "arm64")), \
+             patch.dict(sqlite.os.environ, {"PUB_CACHE": str(cache)}), \
+             patch.object(sqlite, "prepare", return_value=self.root) as prepare, \
+             contextlib.redirect_stdout(io.StringIO()):
+            sqlite.main(["--ios-simulator", "--target", "ios_sim-arm64", "--target", "macos-arm64"])
+        self.assertEqual([call.args[-2:] for call in prepare.call_args_list],
+                         [("macos", "arm64"), ("ios_sim", "arm64")])
+
+    def test_target_missing_from_locked_metadata_is_rejected_before_download(self):
+        cache, _, _ = self.metadata_fixture()
+        errors = io.StringIO()
+        with patch.object(sqlite, "ROOT", self.root), \
+             patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
+             patch.dict(sqlite.os.environ, {"PUB_CACHE": str(cache)}), \
+             patch.object(sqlite, "prepare") as prepare, \
+             contextlib.redirect_stderr(errors), \
+             self.assertRaises(SystemExit) as error:
+            sqlite.main(["--target", "macos-riscv64"])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("libsqlite3.riscv64.macos.dylib", errors.getvalue())
+        self.assertIn("sqlite3-3.9.2", errors.getvalue())
+        prepare.assert_not_called()
+        self.assertFalse((self.root / ".dart_tool").exists())
+
+    def test_target_cannot_accept_the_host_binary_with_a_different_hash(self):
+        hashes = {**self.hashes("linux"),
+                  "libsqlite3.x64.android.so": hashlib.sha256(b"Android target").hexdigest()}
+        cache, _, _ = self.metadata_fixture(hashes=hashes)
+        with patch.object(sqlite, "ROOT", self.root), \
+             patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
+             patch.dict(sqlite.os.environ, {"PUB_CACHE": str(cache)}), \
+             patch.object(sqlite.subprocess, "run", self.download), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            sqlite.main(["--target", "android-x64"])
+        target = self.root / ".dart_tool/hooks_runner/shared/sqlite3/build" / f"download-{hashes['libsqlite3.x64.android.so'][:8]}"
+        self.assertEqual(list(target.iterdir()), [])
 
     def test_reads_binary_hash_from_locked_package_without_resolving_dependencies(self):
         cache, _, _ = self.metadata_fixture()
@@ -209,6 +323,42 @@ class SqliteCacheTest(unittest.TestCase):
         metadata.write_text(metadata.read_text().replace("sqlite3-3.9.2", "sqlite3-3.9.1"))
         with self.assertRaisesRegex(ValueError, "release tag differs"):
             sqlite.package_metadata(self.root, cache)
+
+
+class SqliteWorkflowTest(unittest.TestCase):
+    def test_shared_setup_finds_its_helper_from_an_unrelated_working_directory(self):
+        action = (sqlite.ROOT / ".github/actions/setup-flutter/action.yml").read_text()
+        variable = re.search(r"(?m)^\s+SQLITE_HELPER: (.+)$", action)
+        self.assertIsNotNone(variable)
+        self.assertIn("${{ github.action_path }}", variable[1])
+        script = textwrap.dedent(action.rsplit("      run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            action_path = root / "revised/.github/actions/setup-flutter"
+            action_path.mkdir(parents=True)
+            helper = root / "revised/tool/ci/prepare_sqlite.py"
+            helper.parent.mkdir(parents=True)
+            helper.write_text("from pathlib import Path\nimport os\nPath(os.environ['CAPTURE']).write_text(str(Path(__file__).resolve()))\n")
+            capture = root / "called-helper"
+            environment = {**os.environ, "RUNNER_OS": "Linux", "CAPTURE": str(capture),
+                           "SQLITE_HELPER": variable[1].replace("${{ github.action_path }}", str(action_path))}
+            subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment, check=True)
+            self.assertEqual(capture.read_text(), str(helper))
+
+    def test_reporting_warms_the_legacy_project_before_its_first_native_hook(self):
+        workflow = (sqlite.ROOT / ".github/workflows/reporting_qa.yml").read_text()
+        step = workflow.split("- name: Verify backup protection with the actual legacy client", 1)[1].split("- name:", 1)[0]
+        call = 'python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$legacy_root"'
+        self.assertIn(call, step)
+        self.assertLess(step.index("flutter pub get --enforce-lockfile"), step.index(call))
+        self.assertLess(step.index(call), step.index("flutter test --no-pub"))
+
+    def test_db_admission_warms_both_independent_project_caches_before_measurement(self):
+        workflow = (sqlite.ROOT / ".github/workflows/db_read_admission.yml").read_text()
+        for project in ["baseline", "revised"]:
+            call = f"python3 revised/tool/ci/prepare_sqlite.py --project-root {project}"
+            self.assertIn(call, workflow)
+            self.assertLess(workflow.index(call), workflow.index("python3 revised/tool/ci/measure_db_read_admission.py"))
 
 
 if __name__ == "__main__":

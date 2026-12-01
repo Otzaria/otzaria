@@ -9,6 +9,8 @@ on:
       - 'tool/pdf_file_export/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/pdf_file_export_ios.yml'
   workflow_dispatch:
 
@@ -58,6 +60,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios-sim,x86_64-apple-ios
+      - name: Prepare verified host and iOS Simulator SQLite assets
+        run: python3 tool/ci/prepare_sqlite.py --ios-simulator
       - name: Build Runner and execute all native and real Files tests
         timeout-minutes: 80
         run: >-

@@ -11,6 +11,9 @@ on:
     branches: [main, dev]
     paths:
       - .github/workflows/db_read_admission.yml
+      - .github/actions/setup-flutter/**
+      - tool/ci/prepare_sqlite.py
+      - tool/release/download_release_asset.sh
       - lib/data/data_providers/db_read_worker.dart
       - test/data_providers/db_read_admission_benchmark_test.dart
       - tool/ci/measure_db_read_admission.py
@@ -62,6 +65,11 @@ jobs:
             baseline/.dart_tool/hooks_runner/shared
             revised/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-db-admission-hooks-v1-${{ hashFiles('baseline/pubspec.yaml', 'baseline/pubspec.lock', 'revised/pubspec.yaml', 'revised/pubspec.lock') }}
+
+      - name: Prepare verified SQLite for both measured checkouts
+        run: |
+          python3 revised/tool/ci/prepare_sqlite.py --project-root baseline
+          python3 revised/tool/ci/prepare_sqlite.py --project-root revised
 
       - name: Compare real-isolate admission and recovery
         run: python3 revised/tool/ci/measure_db_read_admission.py --base baseline --head revised --out admission-results
