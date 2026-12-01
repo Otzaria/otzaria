@@ -238,11 +238,16 @@ void main() {
         FindRefPreferenceStore.scoresKey,
         '{"books":{"f|/library/private.pdf":[3,"ספר אישי"]}}',
       );
+      await Settings.setValue<String>(
+        FindRefPreferenceStore.queriesKey,
+        '{"f|/library/private.pdf":[7]}',
+      );
 
       final settings = await backupSettingsSection();
 
       expect(settings[FindRefPreferenceStore.enabledKey], isFalse);
       expect(settings, isNot(contains(FindRefPreferenceStore.scoresKey)));
+      expect(settings, isNot(contains(FindRefPreferenceStore.queriesKey)));
     });
 
     test('מגבה את שאר הגדרות יומן Google למרות חסימת האסימון', () async {
