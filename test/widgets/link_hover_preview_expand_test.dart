@@ -17,13 +17,14 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
-import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -360,6 +361,82 @@ void main() {
     expect(panel.color, Theme.of(host).colorScheme.surfaceContainerHigh);
     expect(find.byType(Scrollable), findsOneWidget);
   });
+
+  testWidgets('לחיצת גלגל מתאפשרת רק כשיש תוכן לגלול בחלונית', (
+    tester,
+  ) async {
+    addTearDown(LinkPreviewOverlay.dismiss);
+    final settings = StubSettingsBloc(SettingsState.initial());
+    addTearDown(settings.close);
+    late BuildContext host;
+    await tester.pumpWidget(
+      BlocProvider<SettingsBloc>.value(
+        value: settings,
+        child: MaterialApp(
+          scrollBehavior: const EdgeScrollbarBehavior.right(),
+          builder: (_, child) => MiddleClickAutoScroll(child: child!),
+          home: Builder(
+            builder: (context) {
+              host = context;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      ),
+    );
+
+    for (final (content, canScroll) in [
+      ('תוכן קצר', false),
+      (List.filled(18, 'שורת תוכן נגללת').join('<br>'), true),
+    ]) {
+      LibraryProviderManager.instance.seedMappingsForTesting(
+        mapping: const {},
+        providers: [_FakeContentProvider(content)],
+      );
+      LinkPreviewOverlay.show(
+        host,
+        link: Link(
+          heRef: 'תצוגה, א',
+          index1: 1,
+          path2: 'תצוגת גלילת גלגל $canScroll',
+          index2: 1,
+          connectionType: 'LINKER',
+        ),
+        globalPosition: const Offset(720, 230),
+        hoverMode: true,
+        displayProfile: TextDisplayProfile.defaults,
+      );
+      await pumpFrames(tester);
+
+      final body = find.byType(Scrollable);
+      final center = tester.getCenter(body);
+      final position = tester.state<ScrollableState>(body).position;
+      expect(position.maxScrollExtent > 0, canScroll);
+      final middle = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton,
+      );
+      await middle.addPointer(location: center);
+      await middle.down(center);
+      await tester.pump();
+      final autoScrollCursor = find.byWidgetPredicate(
+        (widget) =>
+            widget is MouseRegion &&
+            widget.cursor == SystemMouseCursors.allScroll,
+      );
+      expect(autoScrollCursor, canScroll ? findsOneWidget : findsNothing);
+      if (canScroll) {
+        await middle.moveBy(const Offset(0, 55));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(position.pixels, greaterThan(0));
+      }
+      await middle.up();
+      await middle.removePointer();
+      LinkPreviewOverlay.dismiss();
+      await tester.pump();
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   group('גלילה מיידית שומרת על מידות ארבע השורות (issue #6185)', () {
     for (final (name, seed, brightness) in [
