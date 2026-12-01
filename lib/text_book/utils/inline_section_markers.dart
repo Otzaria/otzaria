@@ -17,6 +17,16 @@ String prependSectionMarker(String html, String? label) {
   return '<b class="section-marker">[$label]</b> $html';
 }
 
+final RegExp _openingLetter = RegExp(r'^(?:\s|<[^>]*>)*\(([^()\s]+)\)');
+
+/// האם [html] כבר נפתח באות הסעיף של [label] ("סעיף ג" מול "(ג) ..."),
+/// כך שהסמן המוזרק רק היה משכפל אותה.
+bool lineOpensWithSeifLetter(String? html, String label) {
+  if (html == null || !label.startsWith('סעיף ')) return false;
+  final letter = _openingLetter.firstMatch(html)?.group(1);
+  return letter != null && letter == label.substring('סעיף '.length).trim();
+}
+
 /// מחלקת ה-CSS של כותרת נושא מוזרקת (מבנה `Topic`), לעיצובה ברנדרר.
 const String kSectionHeadingClass = 'section-heading';
 
