@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
+import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
@@ -153,6 +155,7 @@ class ReadingTabStrip extends StatefulWidget {
 
 class _ReadingTabStripState extends State<ReadingTabStrip> {
   late _TabStripGeometry _geometry;
+  late final _thumbnails = TabThumbnailCache(capture: _captureThumbnail);
 
   /// מיקום ההכנסה הנוכחי בטווח `0..tabs.length`, או `null` כשאין גרירה מעל.
   final ValueNotifier<int?> _insertIndex = ValueNotifier(null);
@@ -175,6 +178,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   void initState() {
     super.initState();
     _geometry = _TabStripGeometry.fromWidths(widget.widths);
+    _thumbnails.retainOnly(widget.tabs);
     _revealSelected(animate: false);
   }
 
@@ -265,15 +269,55 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         : null;
   }
 
+  Future<ui.Image?> _captureThumbnail(Object tab) async {
+    final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
+    final key = boundaries.maybeKeyFor(tab);
+    final boundary = key?.currentContext?.findRenderObject();
+    if (key == null ||
+        boundary is! RenderTabContentBoundary ||
+        !boundary.canCapture ||
+        !boundary.hasSize ||
+        boundary.size.isEmpty) {
+      return null;
+    }
+    final ratio =
+        math.min(
+          kMiniPreviewWidth / boundary.size.width,
+          kMiniPreviewMaxHeight / boundary.size.height,
+        ) *
+        math.min(MediaQuery.devicePixelRatioOf(context), 2);
+    final image = await boundary.toImage(pixelRatio: ratio);
+    if (!mounted ||
+        !identical(
+          AppWindowKeys.of(context).tabContentBoundaries,
+          boundaries,
+        ) ||
+        !identical(boundaries.maybeKeyFor(tab), key) ||
+        !identical(key.currentContext?.findRenderObject(), boundary)) {
+      image.dispose();
+      return null;
+    }
+    return image;
+  }
+
+  void _refreshThumbnail(Object tab) {
+    // צילום חסר אינו פוגע בכותרת או בניווט.
+    unawaited(_thumbnails.refresh(tab).catchError((Object _) {}));
+  }
+
   @override
   void didUpdateWidget(covariant ReadingTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.tabs, oldWidget.tabs)) {
+      _thumbnails.retainOnly(widget.tabs);
+    }
     if (!listEquals(_geometry.widths, widget.widths)) {
       _geometry = _TabStripGeometry.fromWidths(widget.widths);
     }
-    // סגירת הפעילה יכולה להשאיר את האינדקס ולהחליף את הכרטיסיה שבו.
-    if (widget.selectedIndex != oldWidget.selectedIndex ||
-        _selectedTab(widget) != _selectedTab(oldWidget)) {
+    final previous = _selectedTab(oldWidget);
+    final selectionChanged = !identical(previous, _selectedTab(widget));
+    if (selectionChanged && previous != null) _refreshThumbnail(previous);
+    if (selectionChanged || widget.selectedIndex != oldWidget.selectedIndex) {
       _revealSelected(animate: true);
     }
   }
@@ -285,6 +329,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
+    _thumbnails.dispose();
     super.dispose();
   }
 
@@ -552,10 +597,14 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                       if (mounted) _insertIndex.value = null;
                       widget.onDragFinishedAnywhere?.call();
                     },
-                    child: widget.tabBuilder(
-                      widget.tabs[i],
-                      i,
-                      widget.widths[i],
+                    child: TabThumbnailScope(
+                      tab: widget.tabs[i],
+                      cache: _thumbnails,
+                      child: widget.tabBuilder(
+                        widget.tabs[i],
+                        i,
+                        widget.widths[i],
+                      ),
                     ),
                   ),
               ],
@@ -794,7 +843,8 @@ class _DraggableTabState extends State<_DraggableTab> {
   /// מצלם את הכרטיסיה הנגררת, או מצייר מוק אם אין לה גבול ציור זמין.
   /// אזור התוכן אינו מקור צילום: הוא מציג תמיד את הכרטיסיה הפעילה.
   Future<ui.Image?> _captureContent(double ratio) async {
-    final key = TabContentBoundaries.instance.maybeKeyFor(widget.tab);
+    final key = AppWindowKeys.of(context).tabContentBoundaries
+        .maybeKeyFor(widget.tab);
     final captured = key == null ? null : await captureBoundary(key, ratio);
     if (captured != null) return captured;
     if (!mounted) return null;

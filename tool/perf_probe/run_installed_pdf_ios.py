@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import uuid
@@ -109,6 +110,124 @@ def cleanup_simulator(receipt):
     receipt["cleanup"] = "deletedOwnedSimulator"
 
 
+DRIVER_TIMEOUT_LOG_BYTES = 16 * 1024
+FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS = 15
+
+
+def print_timeout_log_tail(path):
+    """Expose partial driver output without replacing its timeout failure."""
+    try:
+        with path.open("rb") as log:
+            log.seek(0, os.SEEK_END)
+            size = log.tell()
+            log.seek(max(0, size - DRIVER_TIMEOUT_LOG_BYTES))
+            tail = log.read(DRIVER_TIMEOUT_LOG_BYTES).decode("utf-8", errors="replace")
+        # JSON keeps untrusted driver output on one line, including CI commands.
+        print("IOS PDF DRIVER TIMEOUT LOG: " + json.dumps({
+            "path": path.name,
+            "truncated": size > DRIVER_TIMEOUT_LOG_BYTES,
+            "tail": tail,
+        }, ensure_ascii=True), file=sys.stderr, flush=True)
+    except (OSError, UnicodeError, ValueError):
+        # Diagnostics are best effort; the caller re-raises the original timeout.
+        return
+
+
+def run_logged_command(arguments, *, timeout, **options):
+    """Stop this command's process group before collecting logs or cleanup."""
+    child = subprocess.Popen(arguments, start_new_session=True, **options)
+    try:
+        return subprocess.CompletedProcess(arguments, child.wait(timeout=timeout))
+    except BaseException as error:
+        try:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError) as cleanup_error:
+            raise error from cleanup_error
+        raise
+
+
+def failure_diagnostic_command(root, name, arguments):
+    """Keep full native output and a bounded summary, even on command failure."""
+    path = root / (name + ".log")
+    record = {"command": arguments, "path": path.name,
+              "timeoutSeconds": FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS}
+    try:
+        with path.open("wb") as log:
+            result = run_logged_command(arguments, stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS)
+        record["exitCode"] = result.returncode
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        record["error"] = str(error)[:2048]
+        record["timedOut"] = isinstance(error, subprocess.TimeoutExpired)
+    try:
+        with path.open("rb") as log:
+            log.seek(0, os.SEEK_END)
+            size = log.tell()
+            log.seek(max(0, size - DRIVER_TIMEOUT_LOG_BYTES))
+            record["tail"] = log.read(DRIVER_TIMEOUT_LOG_BYTES).decode("utf-8", errors="replace")
+        record["truncated"] = size > DRIVER_TIMEOUT_LOG_BYTES
+    except (OSError, UnicodeError, ValueError) as error:
+        record["readError"] = str(error)[:2048]
+    return record
+
+
+def preserve_driver_failure(root, receipt):
+    """Observe only this campaign's Simulator before the existing cleanup."""
+    diagnostic = {"schemaVersion": 1, "udid": receipt.get("udid"), "commands": []}
+    try:
+        require(isinstance(receipt.get("udid"), str) and UUID.fullmatch(receipt["udid"])
+                and receipt.get("name") == "otzaria-pdf-" + receipt.get("campaign", ""),
+                "Invalid owned Simulator receipt")
+        devices = json.loads(simctl("list", "-j", "devices", timeout=FAILURE_DIAGNOSTIC_TIMEOUT_SECONDS))["devices"]
+        runtime, device = simulator_entry(receipt, devices)
+        diagnostic.update(runtime=runtime, state=device.get("state"))
+        if device.get("state") == "Booted":
+            bundles = list(Path("build/ios/iphonesimulator").glob("*.app"))
+            diagnostic["builtBundleCount"] = len(bundles)
+            if not bundles:
+                # A booted simctl device need not be an available Xcode target.
+                # Preserve both views after a build failure without retrying it.
+                commands = [
+                    ("xcode-devices", ["xcrun", "xcdevice", "list", "--timeout", "5"]),
+                    ("xcode-destinations", ["xcrun", "xcodebuild", "-workspace", "ios/Runner.xcworkspace",
+                                           "-scheme", "Runner", "-configuration", "Debug", "-sdk", "iphonesimulator",
+                                           "-showdestinations", "-clonedSourcePackagesDirPath", "build/ios/SourcePackages",
+                                           "-disableAutomaticPackageResolution", "-skipPackageUpdates"]),
+                ]
+            else:
+                require(len(bundles) == 1, "Expected one built iOS Simulator app for diagnostics")
+                _built, executable, identifier = app_identity(bundles[0])
+                diagnostic.update(executable=executable, bundleIdentifier=identifier)
+                # Flutter's live reader filters some native messages. The persisted
+                # log also exposes app launch/crash messages from other processes.
+                predicate = ("process == " + json.dumps(executable)
+                             + " OR eventMessage CONTAINS " + json.dumps(identifier))
+                commands = [
+                    ("simulator-processes", ["xcrun", "simctl", "spawn", receipt["udid"], "launchctl", "list"]),
+                    ("simulator-unified", ["xcrun", "simctl", "spawn", receipt["udid"], "log", "show",
+                                           "--last", "45m", "--style", "json", "--info", "--debug",
+                                           "--predicate", predicate]),
+                ]
+            for name, arguments in commands:
+                diagnostic["commands"].append(failure_diagnostic_command(root, name, arguments))
+    except (ValueError, OSError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+        diagnostic["collectionError"] = str(error)[:2048]
+    try:
+        save(root / "driver-native-failure.json", diagnostic)
+    except (OSError, UnicodeError, ValueError) as error:
+        diagnostic["writeError"] = str(error)[:2048]
+    try:
+        # One JSON line prevents native output from becoming a workflow command.
+        print("IOS PDF DRIVER NATIVE FAILURE: " + json.dumps(diagnostic, ensure_ascii=True),
+              file=sys.stderr, flush=True)
+    except (OSError, UnicodeError, ValueError):
+        pass
+
+
 def run_driver(root, receipt, commit):
     environment = {**os.environ, "INSTALLED_PROBE_REPORTS": str(root / "host")}
     args = ["flutter", "drive", "--verbose", "--debug", "-d", receipt["udid"], "--no-dds", "--no-pub",
@@ -120,9 +239,13 @@ def run_driver(root, receipt, commit):
             "--dart-define=INSTALLED_PDF_IOS_CAMPAIGN=" + receipt["campaign"]]
     save(root / "driver-command.json", args)
     print("Running actual iOS PDF app on", receipt["udid"], flush=True)
-    with (root / "run.log").open("w", encoding="utf-8") as log:
-        result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
-                                text=True, timeout=35 * 60, check=False)
+    try:
+        with (root / "run.log").open("w", encoding="utf-8") as log:
+            result = run_logged_command(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
+                                        timeout=35 * 60)
+    except subprocess.TimeoutExpired:
+        print_timeout_log_tail(root / "run.log")
+        raise
     print("\n".join((root / "run.log").read_text(encoding="utf-8").splitlines()[-100:]), flush=True)
     return result.returncode
 
@@ -186,9 +309,13 @@ def run(root, commit):
         save(root / "simulator.json", receipt)
         boot_simulator(receipt)
         save(root / "simulator.json", receipt)
-        exit_code = run_driver(root, receipt, commit)
-        require(exit_code == 0,
-                f"Native iOS integration driver failed (exit={exit_code}); see run.log")
+        try:
+            exit_code = run_driver(root, receipt, commit)
+            require(exit_code == 0,
+                    f"Native iOS integration driver failed (exit={exit_code}); see run.log")
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
+            preserve_driver_failure(root, receipt)
+            raise
         result = collect_and_validate(root, receipt, commit, exit_code)
     finally:
         if receipt is not None:
@@ -207,6 +334,10 @@ def run(root, commit):
 
 
 if __name__ == "__main__":
+    def terminate(signum, _frame):
+        raise KeyboardInterrupt(f"iOS PDF runner received signal {signum}")
+
+    signal.signal(signal.SIGTERM, terminate)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--commit")
