@@ -55,6 +55,29 @@ void main() {
     }, skip: path.isEmpty ? 'BIO_FILE not provided' : false);
   }
 
+  test('issue #6432: ראשי תיבות דומים נשארים נפרדים בקובץ הרשמי', () {
+    final bundle = BiographiesCodec.decode(File(path).readAsBytesSync());
+    for (final (queries, expected, excluded) in [
+      (['הרב״ש', 'הרבש'], ['Q809632'], ['Q460650', 'Q22665870']),
+      (
+        ['מהר״ח', 'מהרח'],
+        ['Q6565880', 'Q5067818'],
+        ['Q99758302', 'Q118378347'],
+      ),
+    ]) {
+      for (final query in queries) {
+        final ids = BiographiesRepository.filter(
+          bundle.entries,
+          query,
+        ).map((bio) => bio.id);
+        expect(ids, containsAll(expected), reason: query);
+        for (final id in excluded) {
+          expect(ids, isNot(contains(id)), reason: query);
+        }
+      }
+    }
+  }, skip: path.isEmpty ? 'BIO_FILE not provided' : false);
+
   testWidgets('הנצי״ב: כל פרטי המשפחה והתלמידים נכנסים במסך טלפון', (
     tester,
   ) async {

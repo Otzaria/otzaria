@@ -217,6 +217,21 @@ void main() {
       }
     });
 
+    test('גרשיים בטוקן מונעים הרחבת כתיב לראשי תיבות של חכם אחר', () {
+      final entries = [
+        _bio('הרב"ש'),
+        _bio('הריב"ש'),
+        _bio('מהר"ח אור זרוע'),
+        _bio('מהרי"ח'),
+      ];
+      for (final query in ['הרב״ש', 'הרבש']) {
+        expect(BiographiesRepository.filter(entries, query), [entries[0]]);
+      }
+      for (final query in ['מהרי״ח', 'מהריח']) {
+        expect(BiographiesRepository.filter(entries, query), [entries[3]]);
+      }
+    });
+
     test('כתיב חלופי אינו משנה סדר או מדלג על מילים', () {
       final entries = [_bio('רבי משה רבינו')];
       for (final query in ['רבנו משה', 'משה משה רבנו', 'רבי רבנו']) {
@@ -237,6 +252,13 @@ void main() {
         ('רבי דיינים', 'רבי דיינין'),
       ]) {
         expect(BiographiesRepository.filter([_bio(pair.$1)], pair.$2), isEmpty);
+      }
+    });
+
+    test('מקפים מפרידים טוקנים גם בשאילתות קצרות', () {
+      final entries = [_bio('אב')];
+      for (final query in ['-אב', 'אב־']) {
+        expect(BiographiesRepository.filter(entries, query), entries);
       }
     });
 
