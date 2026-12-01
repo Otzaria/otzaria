@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/text_book/view/commentators_list_screen.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 
+import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
 void main() {
@@ -69,13 +71,18 @@ Future<void> _pump(
 }) async {
   final bloc = StubTextBookBloc(_state());
   addTearDown(() async => bloc.close());
+  final settings = StubSettingsBloc();
+  addTearDown(settings.close);
 
   await tester.pumpWidget(
     MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: BlocProvider<TextBookBloc>.value(
-          value: bloc,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: bloc),
+            BlocProvider<SettingsBloc>.value(value: settings),
+          ],
           child: Scaffold(
             body: CommentatorsListView(
               typeChipKeys: typeChipKeys,

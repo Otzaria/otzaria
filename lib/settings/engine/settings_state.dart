@@ -1,4 +1,5 @@
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
@@ -72,6 +73,7 @@ class SettingsState extends Equatable {
   final String copyWithHeaders;
   final String copyHeaderFormat;
   final String libraryViewMode;
+  final BookSortOrder bookSortOrder;
   final bool libraryShowPreview;
 
   /// "תצוגה מקדימה" בספרייה בחלון נמוך (טלפון לרוחב), כשהמשתמש פתח או סגר
@@ -185,6 +187,7 @@ class SettingsState extends Equatable {
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
     required this.libraryViewMode,
+    this.bookSortOrder = BookSortOrder.catalog,
     required this.libraryShowPreview,
     this.libraryShowPreviewShortWindow,
     required this.searchShowPreview,
@@ -312,6 +315,7 @@ class SettingsState extends Equatable {
     String? copyWithHeaders,
     String? copyHeaderFormat,
     String? libraryViewMode,
+    BookSortOrder? bookSortOrder,
     bool? libraryShowPreview,
     bool? libraryShowPreviewShortWindow,
     bool? searchShowPreview,
@@ -405,6 +409,7 @@ class SettingsState extends Equatable {
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
+      bookSortOrder: bookSortOrder ?? this.bookSortOrder,
       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
       libraryShowPreviewShortWindow:
           libraryShowPreviewShortWindow ?? this.libraryShowPreviewShortWindow,
@@ -511,6 +516,7 @@ class SettingsState extends Equatable {
     copyWithHeaders,
     copyHeaderFormat,
     libraryViewMode,
+    bookSortOrder,
     libraryShowPreview,
     libraryShowPreviewShortWindow,
     searchShowPreview,

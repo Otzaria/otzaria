@@ -168,7 +168,11 @@ void main() {
       await tester.pumpWidget(_wrap(settingsBloc));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('הצג הכל'));
+      final sources = find.text('הצג הכל');
+      await tester.ensureVisible(sources);
+      await tester.pumpAndSettle();
+      expect(sources.hitTestable(), findsOneWidget);
+      await tester.tap(sources);
       await tester.pumpAndSettle();
       await tester.tap(find.text('אל תציג').last);
       await tester.pumpAndSettle();
@@ -240,7 +244,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // מתגי כרטיס התצוגה קודמים; זה של הספרים המקומיים אחרון.
-    await tester.tap(find.byType(Switch).last);
+    final localBooks = find.byType(Switch).last;
+    await tester.ensureVisible(localBooks);
+    await tester.pumpAndSettle();
+    expect(localBooks.hitTestable(), findsOneWidget);
+    await tester.tap(localBooks);
     await tester.pumpAndSettle();
 
     expect(settingsBloc.state.showLocalHebrewBooks, isFalse);
@@ -256,24 +264,21 @@ void main() {
       catalog: false,
       path: r'C:\HebrewBooks',
       included: false,
-      explanation:
-          'כדי להציג ספרי היברובוקס מקומיים, יש להוריד את הקטלוג באמצעות "הורד קטלוג".',
+      explanation: 'כדי להציג ספרי היברובוקס מקומיים, יש להוריד את הקטלוג באמצעות "הורד קטלוג".',
     ),
     (
       name: 'תיקייה חסרה',
       catalog: true,
       path: '',
       included: false,
-      explanation:
-          'כדי להציג ספרי היברובוקס שברשותך, יש לבחור תיקייה ב"מיקום ספרי היברובוקס".',
+      explanation: 'כדי להציג ספרי היברובוקס שברשותך, יש לבחור תיקייה ב"מיקום ספרי היברובוקס".',
     ),
     (
       name: 'כלול במקורות',
       catalog: true,
       path: r'C:\HebrewBooks',
       included: true,
-      explanation:
-          'ספרי היברובוקס שברשותך כבר כלולים במקור היברובוקס שנבחר ב"מקורות אחרים לספרים".',
+      explanation: 'ספרי היברובוקס שברשותך כבר כלולים במקור היברובוקס שנבחר ב"מקורות אחרים לספרים".',
     ),
   ];
   for (final item in unavailableCases) {

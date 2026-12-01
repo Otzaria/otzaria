@@ -176,6 +176,7 @@ jobs:
             "$legacy_updater/error_reports_manager/test/compat_legacy_collector_test.dart"
           cd "$legacy_updater/error_reports_manager"
           dart pub get --enforce-lockfile 2>&1 | tee "$REPORT_QA_COMPAT_FIXTURES/legacy-updater-dependencies.log"
+          python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$PWD"
           dart format --output=none --set-exit-if-changed test/compat_legacy_collector_test.dart
           dart analyze test/compat_legacy_collector_test.dart
           dart test --reporter expanded test/compat_legacy_collector_test.dart \

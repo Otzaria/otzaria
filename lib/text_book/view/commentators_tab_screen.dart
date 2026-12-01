@@ -1,3 +1,4 @@
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
@@ -1193,6 +1194,11 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
           availableKeys: chipKeys,
         );
         return CommentatorsSelectionPanel(
+          sortOrder: context.select(
+            (SettingsBloc bloc) => bloc.state.bookSortOrder,
+          ),
+          onSortOrderChanged: (order) =>
+              context.read<SettingsBloc>().add(UpdateBookSortOrder(order)),
           groups: groups,
           selectedCommentators: selected,
           bookTitle: state.book.title,

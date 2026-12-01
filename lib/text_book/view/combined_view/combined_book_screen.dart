@@ -1457,6 +1457,7 @@ class _CombinedViewState extends State<CombinedView> {
         paragraphIndex,
       );
       return buildCommentatorsContextMenuChildren(
+        sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         getActiveCommentators: () => state.activeCommentators,
         availableCommentators: paragraphCommentators(
           availableCommentators: state.availableCommentators,

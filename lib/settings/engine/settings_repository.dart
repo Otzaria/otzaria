@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
@@ -76,6 +77,7 @@ class SettingsRepository {
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
+  static const String keyBookSortOrder = 'key-book-sort-order';
   static const String keyLibraryShowPreview = 'key-library-show-preview';
 
   /// "תצוגה מקדימה" בספרייה בחלון נמוך. בלי ערך: לא נבחר, וסגורה (ss5).
@@ -359,6 +361,7 @@ class SettingsRepository {
     keyIsFullscreen,
     keyRestoreAllWindows,
     keyLibraryViewMode,
+    keyBookSortOrder,
     keyLibraryShowPreview,
     keyLibraryShowPreviewShortWindow,
     keySearchShowPreview,
@@ -611,6 +614,9 @@ class SettingsRepository {
       'copyHeaderFormat': _settings.getValue<String>(
         keyCopyHeaderFormat,
         defaultValue: 'same_line_after_brackets',
+      ),
+      'bookSortOrder': BookSortOrder.fromName(
+        _settings.getValue<String>(keyBookSortOrder, defaultValue: 'catalog'),
       ),
       'libraryViewMode': _settings.getValue<String>(
         keyLibraryViewMode,
@@ -1012,6 +1018,10 @@ class SettingsRepository {
 
   Future<void> updateIsFullscreen(bool value) async {
     await _settings.setValue(keyIsFullscreen, value);
+  }
+
+  Future<void> updateBookSortOrder(BookSortOrder value) async {
+    await _settings.setValue(keyBookSortOrder, value.name);
   }
 
   Future<void> updateLibraryViewMode(String value) async {
@@ -1496,6 +1506,7 @@ class SettingsRepository {
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
     await _settings.setValue(keyLibraryViewMode, 'grid');
+    await _settings.setValue(keyBookSortOrder, BookSortOrder.catalog.name);
     await _settings.setValue(keyLibraryShowPreview, true);
     await _settings.setValue(keySearchShowPreview, true);
     await _settings.setValue(keyEnablePerBookSettings, false);
