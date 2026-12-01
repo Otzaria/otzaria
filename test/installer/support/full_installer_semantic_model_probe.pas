@@ -23,9 +23,11 @@ const
 var
   Root, Scenario, SelectedBooksPath, Failure, LogMessages: String;
   OriginalException, BooksRoot, IndexPath, IndexStaging: String;
+  BooksBackupPath, IndexBackupPath, PreservedBooksPath: String;
   PreparedLibraryArchive, PreparedIndexArchive: String;
   WizardForm: TWizard;
   LibrarySwapStarted, CleanupAttempted: Boolean;
+  CreateAttempts: Integer;
 
 function NativePath(const Value: String): String;
 begin Result := StringReplace(Value, '\', PathDelim, [rfReplaceAll]); end;
@@ -35,6 +37,12 @@ function FileExists(const Path: String): Boolean;
 begin Result := SysUtils.FileExists(NativePath(Path)); end;
 function ExtractFileDir(const Path: String): String;
 begin Result := SysUtils.ExtractFileDir(NativePath(Path)); end;
+function FileOrDirExists(const Path: String): Boolean;
+begin Result := DirExists(Path) or FileExists(Path); end;
+function AddBackslash(const Path: String): String;
+begin Result := IncludeTrailingPathDelimiter(NativePath(Path)); end;
+function ExpandFileName(const Path: String): String;
+begin Result := SysUtils.ExpandFileName(NativePath(Path)); end;
 function IsStagingPath(const Path: String): Boolean;
 begin
   Result := (Pos('.otzaria-books-staging', Path) > 0) or
@@ -78,8 +86,20 @@ begin
 end;
 function RenameFile(const Source, Dest: String): Boolean;
 begin
-  if (Scenario = 'swap-fails') and IsStagingPath(Source) then exit(False);
-  if (Scenario = 'index-swap-fails') and (Pos('.otzaria-index-install', Source) > 0) then exit(False);
+  if ((Scenario = 'swap-fails') or (Scenario = 'rollback-fails') or
+      (Scenario = 'retry-swap-fails')) and IsStagingPath(Source) then exit(False);
+  if (Scenario = 'rollback-fails') and (NativePath(Source) = BooksBackupPath) then exit(False);
+  if Pos('.otzaria-index-install', Source) > 0 then
+  begin
+    if Scenario = 'index-target-reappears' then
+      SysUtils.ForceDirectories(NativePath(Dest));
+    if (Scenario = 'index-swap-fails') or (Scenario = 'index-target-reappears') then
+      exit(False);
+  end;
+  if (Scenario = 'custom-path-success') and
+    ((Pos('search volume', Source) > 0) <> (Pos('search volume', Dest) > 0)) then
+    raise Exception.Create('rename crossed the fixture volume boundary');
+  if DirExists(Dest) or FileExists(Dest) then exit(False);
   if (Scenario = 'books-backup-fails') and (NativePath(Source) = SelectedBooksPath) then exit(False);
   if (Scenario = 'index-backup-fails') and (NativePath(Source) = IndexPath) then exit(False);
   Result := SysUtils.RenameFile(NativePath(Source), NativePath(Dest));
@@ -120,6 +140,17 @@ begin
     if Value <> '' then Stream.WriteBuffer(Value[1], Length(Value));
     Result := True;
   finally Stream.Free; end;
+end;
+function CreateDir(const Path: String): Boolean;
+begin
+  Inc(CreateAttempts);
+  if Scenario = 'staging-create-fails' then exit(False);
+  Result := SysUtils.CreateDir(NativePath(Path));
+  if (Scenario = 'staging-create-raced') and Result then
+  begin
+    SaveStringToFile(Path + '/untouched', 'foreign-staging', False);
+    Result := False;
+  end;
 end;
 function ReadFile(const Path: String): String;
 var Stream: TFileStream;
@@ -173,7 +204,10 @@ procedure ExtractTemporaryFile(const Name: String);
 begin end;
 function GetLibraryIndexPath(const BooksPath: String): String;
 begin
-  if Scenario = 'custom-path-extract-raises' then Result := Root + '/search volume/index'
+  if (Scenario = 'custom-path-extract-raises') or (Scenario = 'custom-path-success') then
+    Result := Root + '/search volume/index'
+  else if Scenario = 'index-contains-library' then
+    Result := Root + '/index'
   else Result := ExtractFileDir(BooksPath) + '/index';
 end;
 function UnpackArchive(const Archive, Dest: String; var ErrOutput: String): Boolean;
@@ -208,20 +242,37 @@ begin
   Scenario := ParamStr(1);
   Root := ParamStr(2) + '/' + Scenario;
   SelectedBooksPath := Root + '/books';
-  if Scenario = 'custom-path-extract-raises' then
+  if (Scenario = 'custom-path-extract-raises') or (Scenario = 'custom-path-success') then
     SelectedBooksPath := Root + '/custom ספרים/books';
+  if Scenario = 'index-contains-library' then SelectedBooksPath := Root + '/index/books';
+  if PartsVariant then Staging := Root + '/.otzaria-library-install'
+  else Staging := Root + '/.otzaria-books-staging';
+  if Scenario = 'staging-is-library' then SelectedBooksPath := Staging;
   BooksRoot := ExtractFileDir(SelectedBooksPath);
+  BooksBackupPath := BooksRoot + '/.otzaria-books-backup';
   IndexPath := GetLibraryIndexPath(SelectedBooksPath);
   IndexStaging := ExtractFileDir(IndexPath) + '/.otzaria-index-install';
-  if PartsVariant then Staging := BooksRoot + '/.otzaria-library-install'
-  else Staging := BooksRoot + '/.otzaria-books-staging';
+  IndexBackupPath := IndexPath + '.otzaria-install-backup';
+  PreservedBooksPath := SelectedBooksPath;
+  Staging := BooksRoot + '/' + ExtractFileName(Staging);
+  if Scenario = 'occupied-staging' then
+  begin
+    ForceDirectories(Staging);
+    SaveStringToFile(Staging + '/untouched', 'foreign-staging', False);
+  end;
   ForceDirectories(SelectedBooksPath);
   SaveStringToFile(SelectedBooksPath + '/seforim.db', 'old-library', False);
   ForceDirectories(IndexPath);
   SaveStringToFile(IndexPath + '/.otzaria_prebuilt_index', 'old-index', False);
+  if Scenario = 'occupied-staging' then
+  begin
+    SaveStringToFile(BooksBackupPath, 'foreign-books-backup', False);
+    SaveStringToFile(IndexBackupPath, 'foreign-index-backup', False);
+  end;
+  SaveStringToFile(Root + '/personal notes.txt', 'user-data', False);
   PreparedLibraryArchive := 'library.tar.zst';
   if Scenario <> 'no-index' then PreparedIndexArchive := 'index.tar.zst';
-  if (not PartsVariant) or (Scenario = 'no-index') then
+  if (not PartsVariant) or (Scenario = 'no-index') or (Scenario = 'occupied-staging') then
   begin
     ForceDirectories(IndexStaging);
     SaveStringToFile(IndexStaging + '/untouched', 'unrequested-index', False);
@@ -244,11 +295,30 @@ begin
     SaveStringToFile(Model + '/LICENSE', 'license', False);
     SaveStringToFile(Model + '/cache/entry', 'nested-data', False);
   end;
+  if Scenario = 'no-index' then
+  begin
+    ForceDirectories(IndexBackupPath);
+    SaveStringToFile(IndexBackupPath + '/untouched', 'unrequested-index-backup', False);
+  end;
+  if Scenario = 'retry-swap-fails' then
+  begin
+    if not RenameFile(SelectedBooksPath, BooksBackupPath) then
+      raise Exception.Create('fixture could not stage previous books backup');
+    if PartsVariant and not RenameFile(IndexPath, IndexBackupPath) then
+      raise Exception.Create('fixture could not stage previous index backup');
+  end;
+  if (Scenario = 'retry-swap-fails') or (Scenario = 'rollback-fails') then
+  begin
+    PreservedBooksPath := BooksBackupPath;
+    Model := BooksBackupPath + '/' + SemanticModelFolderName;
+  end;
   WizardForm := TWizard.Create;
   WizardForm.StatusLabel := TStatusLabel.Create;
   Failed := False;
   FailureExpected := (Pos('fails', Scenario) > 0) or (Pos('aborts', Scenario) > 0) or
-    (Pos('raises', Scenario) > 0) or (Scenario = 'missing-database');
+    (Pos('raises', Scenario) > 0) or (Scenario = 'missing-database') or
+    (Scenario = 'index-target-reappears') or (Scenario = 'index-contains-library') or
+    (Scenario = 'staging-create-raced');
   CleanupFailureExpected := (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises');
   try
     try
@@ -266,8 +336,12 @@ begin
     if FailureExpected then
     begin
       Check(Failed and ((Failure <> '') or (OriginalException <> '')), 'failed installation must preserve its failure');
-      Check(ReadFile(SelectedBooksPath + '/seforim.db') = 'old-library', 'failed installation changed original database');
-      Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'old-index', 'failed installation changed original index');
+      Check(FileExists(PreservedBooksPath + '/seforim.db'), 'failed installation lost original database');
+      Check(ReadFile(PreservedBooksPath + '/seforim.db') = 'old-library', 'failed installation changed original database');
+      if PartsVariant and ((Scenario = 'retry-swap-fails') or (Scenario = 'index-target-reappears')) then
+        Check(ReadFile(IndexBackupPath + '/.otzaria_prebuilt_index') = 'old-index', 'failed installation lost index backup')
+      else
+        Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'old-index', 'failed installation changed original index');
     end
     else
     begin
@@ -288,10 +362,31 @@ begin
       if Scenario = 'cleanup-raises' then
         Check(Pos('cleanup fixture failure', LogMessages) > 0, 'cleanup exception was not logged');
     end
-    else Check(not DirExists(Staging), 'installation retained staging');
-    if PartsVariant and (Scenario <> 'no-index') then
+    else if (Scenario = 'occupied-staging') or (Scenario = 'staging-create-raced') then
+      Check(ReadFile(Staging + '/untouched') = 'foreign-staging', 'installation changed preexisting staging')
+    else if Scenario <> 'staging-is-library' then
+      Check(not DirExists(Staging), 'installation retained staging');
+    if Scenario = 'occupied-staging' then
+    begin
+      Check(ReadFile(BooksBackupPath) = 'foreign-books-backup', 'preexisting books backup changed');
+      Check(ReadFile(IndexBackupPath) = 'foreign-index-backup', 'preexisting index backup changed');
+      Check(not DirExists(Staging + '-1'), 'owned staging was not cleaned');
+      Check(not DirExists(IndexStaging + '-1'), 'owned index staging was not cleaned');
+    end;
+    if (Scenario = 'staging-create-fails') or (Scenario = 'staging-create-raced') then
+      Check(CreateAttempts = 1, 'staging creation retried after a filesystem failure');
+    if Scenario = 'index-contains-library' then
+      Check(CreateAttempts = 0, 'overlapping targets were not rejected before extraction');
+    if Scenario = 'rollback-fails' then
+      Check(Pos(NativePath(BooksBackupPath), NativePath(LogMessages)) > 0, 'rollback failure did not log backup path');
+    if Scenario = 'index-target-reappears' then
+      Check(DirExists(IndexPath), 'rollback removed the newly occupied index directory');
+    if Scenario = 'no-index' then
+      Check(ReadFile(IndexBackupPath + '/untouched') = 'unrequested-index-backup', 'unrequested index backup changed');
+    if PartsVariant and (Scenario <> 'no-index') and (Scenario <> 'occupied-staging') then
       Check(not DirExists(IndexStaging), 'installation retained index staging')
     else Check(ReadFile(IndexStaging + '/untouched') = 'unrequested-index', 'unrequested index staging changed');
+    Check(ReadFile(Root + '/personal notes.txt') = 'user-data', 'installation changed unrelated user data');
     Check(ReadFile(Root + '/.otzaria-indexed-install/untouched') = 'legacy-data', 'unowned legacy staging changed');
     Check(ReadFile(Root + '/DownloadAssistant/cache/untouched') = 'download-cache', 'download cache changed');
     if Scenario = 'no-model' then Check(not DirExists(Model), 'fresh install manufactured a model')

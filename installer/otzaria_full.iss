@@ -1374,13 +1374,19 @@ var
   BooksBackedUp: Boolean;
 begin
   LibraryRoot := ExtractFileDir(SelectedBooksPath);
-  StagingBooks := LibraryRoot + '\.otzaria-books-staging';
-  BooksBackup := LibraryRoot + '\.otzaria-books-backup';
-
-  ForceDirectories(LibraryRoot);
-  DelTree(StagingBooks, True, True, True);
+  if LibraryRoot = '' then
+  begin
+    InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+    Abort;
+  end;
   try
-    ForceDirectories(StagingBooks);
+    StagingBooks := CreateLibraryStaging(LibraryRoot + '\.otzaria-books-staging',
+      SelectedBooksPath, '');
+    if StagingBooks = '' then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'), LibraryRoot, False);
+      Abort;
+    end;
 
     WizardForm.StatusLabel.Caption := CustomMessage('StatusSeforim');
     WizardForm.StatusLabel.Update;
@@ -1431,23 +1437,27 @@ begin
 
     WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
     WizardForm.StatusLabel.Update;
-    DelTree(BooksBackup, True, True, True);
-    BooksBackedUp := (not DirExists(SelectedBooksPath)) or
-      RenameFile(SelectedBooksPath, BooksBackup);
-    if not BooksBackedUp then
+    BooksBackedUp := DirExists(SelectedBooksPath);
+    if BooksBackedUp then
     begin
-      InstReportFailure(CustomMessage('BooksSwapFailed'), '', False);
-      Abort;
+      BooksBackup := AvailableLibraryPath(LibraryRoot + '\.otzaria-books-backup',
+        SelectedBooksPath, '');
+      if (BooksBackup = '') or not RenameFile(SelectedBooksPath, BooksBackup) then
+      begin
+        InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+        Abort;
+      end;
     end;
     LibrarySwapStarted := True;
     if not RenameFile(StagingBooks, SelectedBooksPath) then
     begin
-      if DirExists(BooksBackup) then
-        RenameFile(BooksBackup, SelectedBooksPath);
+      if BooksBackedUp then
+        RestoreLibraryBackup(BooksBackup, SelectedBooksPath);
       InstReportFailure(CustomMessage('BooksMoveFailed'), '', False);
       Abort;
     end;
-    DelTree(BooksBackup, True, True, True);
+    StagingBooks := '';
+    CleanupLibraryStaging(BooksBackup);
   finally
     CleanupLibraryStaging(StagingBooks);
   end;

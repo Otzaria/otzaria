@@ -102,7 +102,7 @@ void main() {
               '{EXTRACTED_ROUTINES}',
               [
                 _routine(helper, 'function CopySemanticModelDirectory('),
-                _routine(cleanupHelper, 'procedure CleanupLibraryStaging('),
+                cleanupHelper,
                 swap,
               ].join('\n\n'),
             );
@@ -130,6 +130,13 @@ void main() {
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
+        'occupied-staging': 'תיקיות חילוץ וקובצי גיבוי קיימים נשמרים',
+        'staging-create-fails': 'כשל ביצירת תיקיית חילוץ עוצר לאחר ניסיון אחד',
+        'staging-create-raced':
+            'התנגשות ביצירה משאירה את התיקייה של המתקין השני',
+        'staging-is-library': 'שם של תיקיית חילוץ יכול לשמש ספרייה מותאמת',
+        'retry-swap-fails': 'התקנה חוזרת שומרת את עותקי הגיבוי היחידים',
+        'rollback-fails': 'כשל בשחזור משאיר את הגיבוי ומתעד את נתיבו',
         'books-backup-fails':
             'כשל בגיבוי הספרייה שומר את המקור ומנקה את החילוץ',
         'extract-aborts': 'ביטול אחרי חילוץ חלקי מנקה את התיקיות הזמניות',
@@ -137,6 +144,7 @@ void main() {
         'missing-database': 'חבילה ללא מסד ספרים אינה נשארת בתיקיית החילוץ',
         'cleanup-fails': 'כשל מחיקה מתועד בלי להסתיר את כשל החילוץ',
         'cleanup-raises': 'חריגה בניקוי מתועדת בלי להחליף את חריגת החילוץ',
+        'custom-path-success': 'ספרים ואינדקס מותקנים לצד היעדים שנבחרו',
         'custom-path-extract-raises':
             'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
         if (!variant.parts)
@@ -144,7 +152,11 @@ void main() {
               'כשל בחילוץ ארכיון ספרים מנקה גם קבצים שחולצו קודם',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
-          'no-index': 'עדכון ללא אינדקס משמר את האינדקס והמודל הקיימים',
+          'index-contains-library':
+              'יעדי ספרים ואינדקס חופפים נעצרים לפני חילוץ',
+          'index-target-reappears':
+              'כשל בהחלפת אינדקס שומר גיבוי ויעד שנוצר בזמן ההחלפה',
+          'no-index': 'עדכון ללא אינדקס משמר את האינדקס, הגיבוי והמודל הקיימים',
           'library-unpack-fails': 'כשל חילוץ מדווח מנקה את תיקיות ההכנה',
           'index-unpack-fails': 'כשל חילוץ אינדקס מנקה גם את הספרייה המוכנה',
           'index-extract-raises': 'חריגה בחילוץ אינדקס מנקה את שתי התיקיות',
