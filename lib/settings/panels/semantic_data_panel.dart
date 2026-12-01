@@ -65,28 +65,13 @@ class _SemanticDataCard extends StatelessWidget {
               key: const ValueKey('semantic-data-status'),
               icon: FluentIcons.arrow_download_24_regular,
               title: context.settingsText('מצב הנתונים'),
-              subtitle:
-                  (state.modelChoice != state.activeModelChoice ||
-                          bloc.repository.isCatalogSwitchPending) &&
-                      availability.phase == SemanticAvailabilityPhase.ready
-                  ? context.settingsText(
-                      'ממתין לנתוני המודל שנבחר; החיפוש ממשיך במודל הקודם.',
-                    )
-                  : _statusText(context, availability),
+              subtitle: _statusText(context, availability),
               actions: _statusActions(
                 context,
                 bloc,
                 availability,
                 isRequesting: state.isRequestingDownload,
               ),
-            ),
-            SettingsActionTile.text(
-              key: const ValueKey('semantic-data-model'),
-              icon: FluentIcons.brain_circuit_24_regular,
-              title: context.settingsText('מודל החיפוש'),
-              subtitle:
-                  bloc.repository.preferredCatalogLabel ??
-                  context.settingsText('מייבין'),
             ),
             if (bloc.repository.availableQuantizations.length > 1)
               SettingsSegmentedTile<SemanticQuantization>(

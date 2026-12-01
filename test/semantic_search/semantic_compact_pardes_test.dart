@@ -190,7 +190,7 @@ void main() {
     );
 
     testWidgets(
-      'ההגדרות מציגות מודל ללא בורר משפחות',
+      'ההגדרות אינן מציגות בחירת מודל או שורת מודל',
       (tester) async {
         final backend = FakeBackend()
           ..supportsLongLineWindows = true
@@ -223,7 +223,7 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('semantic-data-model')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.text('פרדס (ניסיוני)'), findsNothing);
         expect(backend.installRequests, isEmpty);

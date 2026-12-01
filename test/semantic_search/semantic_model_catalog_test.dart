@@ -349,6 +349,40 @@ void main() {
       expect(repo.preferredCatalogLabel, 'דעת');
     },
   );
+  test(
+    'existing updater replaces model and vectors with the library unchanged',
+    () async {
+      installModelFiles(root);
+      final profile = SemanticModelCatalog.parse(catalogue()).preferred!;
+      final backend = FakeBackend()
+        ..vectors = installedV30
+        ..supportsLongLineWindows = true
+        ..installedIdentityDigest = '22' * 32;
+      final client = CatalogClient();
+      final downloads = FakeDownloads();
+      final locator = FakeLocator(
+        releaseV30(
+          family: profile.family,
+          identityDigest: '22' * 32,
+          chunkingIdentity: profile.identity.chunkingIdentity,
+        ),
+      );
+      final repo = repository(
+        backend,
+        FakeSettingsStore()..dataEnabled = true,
+        client,
+        locator,
+        downloads,
+      );
+      repo.scheduleVectorsUpdate();
+      await repo.pendingJob;
+      expect(locator.lookups, [30]);
+      expect(downloads.urls.any((url) => url.endsWith('/model.onnx')), isTrue);
+      expect(backend.installRequests, hasLength(1));
+      expect(backend.vectors.modelFamilyId, profile.identity.familyId);
+    },
+  );
+
   test('offline and disabled refresh never fetch a catalogue', () async {
     final source = CatalogClient();
     final settings = FakeSettingsStore()..isOfflineMode = true;
