@@ -1204,6 +1204,114 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('לוח שנה'), findsOneWidget);
     });
+    // #6409: כפתור ⋮ מוצג רק כשהעכבר מעל הקובייה (או כשהיא מסומנת במקלדת,
+    // או כשהתפריט שלה פתוח). בלי עכבר — מגע — הכפתור מוצג תמיד.
+    group('כפתור הפעולות בריחוף (issue #6409)', () {
+      final actionTile = buildTile(
+        actions: [
+          ToolTileAction(
+            icon: FluentIcons.eye_off_24_regular,
+            label: 'הסתר מהממשק',
+            onTap: () {},
+          ),
+        ],
+      );
+
+      double menuOpacity(WidgetTester tester) => tester
+          .widgetList<AnimatedOpacity>(
+            find.ancestor(
+              of: find.byIcon(FluentIcons.more_vertical_24_regular),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .fold(1.0, (value, w) => value * w.opacity);
+
+      Future<TestGesture> connectMouse(WidgetTester tester) async {
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await tester.pumpAndSettle();
+        return mouse;
+      }
+
+      testWidgets('עם עכבר: מוסתר, מופיע בריחוף ונעלם ביציאה', (tester) async {
+        await tester.pumpWidget(_tileHost(actionTile));
+        final mouse = await connectMouse(tester);
+        expect(menuOpacity(tester), 0);
+
+        await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1);
+
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 0);
+      });
+
+      testWidgets('בלי עכבר (מגע) הכפתור מוצג תמיד', (tester) async {
+        await tester.pumpWidget(_tileHost(actionTile));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1);
+      });
+
+      testWidgets('קובייה מסומנת במקלדת מציגה את הכפתור גם בלי ריחוף', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _tileHost(
+            buildTile(
+              isHighlighted: true,
+              actions: [
+                ToolTileAction(
+                  icon: FluentIcons.eye_off_24_regular,
+                  label: 'הסתר מהממשק',
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+        await connectMouse(tester);
+        expect(menuOpacity(tester), 1);
+      });
+
+      testWidgets('הכפתור נשאר גלוי כשהתפריט פתוח, והבחירה עובדת', (
+        tester,
+      ) async {
+        var hidden = 0;
+        await tester.pumpWidget(
+          _tileHost(
+            buildTile(
+              actions: [
+                ToolTileAction(
+                  icon: FluentIcons.eye_off_24_regular,
+                  label: 'הסתר מהממשק',
+                  onTap: () => hidden++,
+                ),
+              ],
+            ),
+          ),
+        );
+        final mouse = await connectMouse(tester);
+        final button = find.byIcon(FluentIcons.more_vertical_24_regular);
+        await mouse.moveTo(tester.getCenter(button));
+        await tester.pumpAndSettle();
+        await mouse.down(tester.getCenter(button));
+        await mouse.up();
+        await tester.pumpAndSettle();
+
+        final item = find.text('הסתר מהממשק');
+        expect(item, findsOneWidget);
+        await mouse.moveTo(tester.getCenter(item));
+        await tester.pumpAndSettle();
+        expect(menuOpacity(tester), 1, reason: 'הכפתור לא נעלם מתחת לתפריט');
+
+        await mouse.down(tester.getCenter(item));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(hidden, 1);
+      });
+    });
   });
 
   group('פאנל הכלים — סימון, גלילה, פעולות וסידור', () {
