@@ -1,16 +1,22 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// צומת פוקוס לאזור בחירה בקורא: שומר את הבחירה כשהחלון מאבד פוקוס.
-///
-/// ב-Windows אובדן פוקוס החלון מעביר את הפוקוס ל-rootScope כשה-lifecycle עדיין
-/// resumed; בלי זה SelectableRegion מנקה את הבחירה. מעבר פוקוס לרכיב אחר
-/// בתוך האפליקציה ממשיך לנקות כרגיל.
+/// שומר בחירה כשהחלון מאבד פוקוס או כשהכרטיסייה אינה מוצגת.
 class KeepSelectionOnWindowBlurFocusNode extends FocusNode {
   KeepSelectionOnWindowBlurFocusNode({super.debugLabel});
 
+  bool _preserveSelectionWhileInactive = false;
+
+  /// יש לשחרר רק אחרי החלת הפוקוס בכרטיסייה שחזרה לתצוגה.
+  set preserveSelectionWhileInactive(bool value) {
+    if (_preserveSelectionWhileInactive == value) return;
+    _preserveSelectionWhileInactive = value;
+    if (!value && parent != null) notifyListeners();
+  }
+
   @override
   void notifyListeners() {
+    if (_preserveSelectionWhileInactive && !hasFocus) return;
     if (SchedulerBinding.instance.lifecycleState == AppLifecycleState.resumed &&
         FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
       return;
