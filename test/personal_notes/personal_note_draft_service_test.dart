@@ -12,7 +12,6 @@ import 'package:hive_ce/hive.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
-import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
