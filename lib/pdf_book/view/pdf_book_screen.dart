@@ -5853,7 +5853,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
-  /// אזור המרכז של הסרגל העליון — כותרת + כפתורי ניווט (בתצוגה רגילה).
+  /// אזור המרכז של הסרגל העליון — כותרת + כפתורי ניווט.
   /// גם בתצוגה משולבת: החיצים בסרגל כשיש להם מקום, אחרת בתפריט (#2444).
   Widget _buildPdfCenter(BuildContext context) {
     final title = ValueListenableBuilder<String>(
