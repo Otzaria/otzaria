@@ -19,16 +19,20 @@ void main() {
       expect(hebrewTokenAlternatives('כו'), isNot(contains('זך')));
       expect(hebrewTokenAlternatives('טל'), ['טל', 'לט']);
     });
-
-    test('כתיב מקובל של מספרים', () {
-      expect(hebrewTokenAlternatives('יז'), contains('טוב'));
-      expect(hebrewTokenAlternatives('שמד'), contains('שדמ'));
-      expect(hebrewTokenAlternatives('י'), ['י', 'יוד']);
-      expect(hebrewTokenAlternatives('יוד'), ['יוד']);
-    });
   });
 
   group('findRefHeadingTokens', () {
+    test('כתיב מקובל של מספר אחרי סימן מוסיף את המספר', () {
+      expect(findRefHeadingTokens('סימן טו"ב'), ['סימן', 'יז', 'טוב']);
+      expect(findRefHeadingTokens('סימן יוד'), ['סימן', 'י', 'יוד']);
+      expect(findRefHeadingTokens('סימן שדמ'), ['סימן', 'שמד', 'שדמ']);
+      for (final text in ['הלכות יום טוב', 'על יוד סימן י', 'יוד']) {
+        expect(findRefHeadingTokens(text), text.split(' '), reason: text);
+      }
+      expect(hebrewTokenAlternatives('יז'), isNot(contains('טוב')));
+      expect(hebrewTokenAlternatives('י'), ['י']);
+    });
+
     test('מספר סודר אחרי מילת יחידה מוסיף את המספר', () {
       expect(findRefHeadingTokens('חלק ראשון'), ['חלק', 'א', 'ראשון']);
       expect(findRefHeadingTokens('שער השלישי'), ['שער', 'ג', 'השלישי']);
