@@ -2209,7 +2209,6 @@ class ToolTile extends StatelessWidget {
   }
 }
 
-/// פעימת הדגשה קצרה על קובייה שזזה — מראה למשתמש לאן היא נחתה.
 /// מציג את כפתור הפעולות של קובייה רק כשיש בו צורך (#6409): כשהעכבר מעל
 /// הקובייה, כשהפוקוס בתוכה, כשהתפריט שלה פתוח או כשהיא מסומנת במקלדת. בלי
 /// עכבר מחובר (מגע) אין ריחוף, ולכן הכפתור מוצג תמיד.
@@ -2275,6 +2274,7 @@ class _MenuRevealScopeState extends State<_MenuRevealScope> {
   }
 }
 
+/// פעימת הדגשה קצרה על קובייה שזזה — מראה למשתמש לאן היא נחתה.
 class _MovePulse extends StatefulWidget {
   final int nonce;
   final Widget child;
