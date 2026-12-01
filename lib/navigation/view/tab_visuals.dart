@@ -406,6 +406,9 @@ class TabTitleTooltip extends StatelessWidget {
 
   final TooltipTriggerMode triggerMode;
 
+  /// מאפשר להפריד את מלבן הריחוף מנקודת העיגון של החלונית.
+  final BuildContext? Function()? anchorContext;
+
   final Widget child;
 
   const TabTitleTooltip({
@@ -417,6 +420,7 @@ class TabTitleTooltip extends StatelessWidget {
     this.titleWidth,
     this.titleStyle,
     this.triggerMode = TooltipTriggerMode.manual,
+    this.anchorContext,
   });
 
   Widget _wrapIfNeeded(
@@ -449,6 +453,7 @@ class TabTitleTooltip extends StatelessWidget {
         source: thumbnail,
         message: message,
         triggerMode: triggerMode,
+        anchorContext: anchorContext,
         child: child,
       );
     }
