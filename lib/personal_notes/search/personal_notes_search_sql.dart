@@ -7,6 +7,7 @@ import 'package:otzaria/personal_notes/models/personal_notes_sort_order.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 
 import 'personal_notes_search_models.dart';
+import 'personal_notes_search_normalizer.dart';
 import 'personal_notes_sql_read.dart';
 
 enum PersonalNotesReadKind { page, catalog, snapshot }
@@ -18,6 +19,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
     this.text = '',
     this.normalizedText = '',
     this.snippetPattern,
+    this.normalizerLibraryPath,
     this.options = const PersonalNotesSearchOptions(),
     this.bookFilter,
     this.offset = 0,
@@ -28,14 +30,35 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
   final String text;
   final String normalizedText;
   final String? snippetPattern;
+  final String? normalizerLibraryPath;
   final PersonalNotesSearchOptions options;
   final List<String>? bookFilter;
   final int offset;
   final int limit;
 
   @override
-  Future<Object> run(Database db, Future<void> Function() checkpoint) =>
-      readPersonalNotesSql(db, this, checkpoint);
+  Future<Object> run(Database db, Future<void> Function() checkpoint) async {
+    if (normalizedText.isEmpty) {
+      return readPersonalNotesSql(db, this, checkpoint);
+    }
+    final ownsNormalizer =
+        await PersonalNotesSearchNormalizer.initializeInWorker(
+          normalizerLibraryPath,
+        );
+    try {
+      db.createFunction(
+        functionName: 'personal_notes_normalize',
+        argumentCount: const AllowedArgumentCount(1),
+        deterministic: true,
+        directOnly: true,
+        function: (args) =>
+            normalizePersonalNotesSearchText(args.single as String),
+      );
+      return await readPersonalNotesSql(db, this, checkpoint);
+    } finally {
+      if (ownsNormalizer) PersonalNotesSearchNormalizer.disposeInWorker();
+    }
+  }
 }
 
 typedef PersonalNotesSqlPage = ({List<PersonalNotesSearchHit> hits, int total});
@@ -173,10 +196,13 @@ Future<PersonalNotesSqlPage> _readPage(
   final args = <Object?>[];
   final options = request.options;
   final rawQuery = request.text.trim().toLowerCase();
+  final hasNormalizedQuery = request.normalizedText.isNotEmpty;
   if (rawQuery.isNotEmpty) {
     final textClauses = <String>[];
-    if (request.normalizedText.isNotEmpty) {
-      textClauses.add('instr(content_search, ?) > 0');
+    if (hasNormalizedQuery) {
+      textClauses.add(
+        "instr(COALESCE(NULLIF(content_search, ''), personal_notes_normalize(content_plain)), ?) > 0",
+      );
       args.add(request.normalizedText);
     }
     // החיפוש הליטרלי משמר גם פיסוק או כתיב שנעלמו בנרמול.
@@ -250,12 +276,16 @@ Future<PersonalNotesSqlPage> _readPage(
   for (final row in rows) {
     if (hits.length % 8 == 0) await checkpoint();
     final note = PersonalNotesDatabase.decodeNote(row);
+    final storedNormalized = row['content_search'] as String;
+    final normalized = hasNormalizedQuery && storedNormalized.isEmpty
+        ? normalizePersonalNotesSearchText(note.contentPlain)
+        : storedNormalized;
     hits.add(
       PersonalNotesSearchHit(
         note: note,
         snippet: _snippet(
           note.contentPlain,
-          row['content_search'] as String,
+          normalized,
           rawQuery,
           request.normalizedText,
           pattern,

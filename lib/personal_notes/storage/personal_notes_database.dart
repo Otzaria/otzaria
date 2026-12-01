@@ -49,6 +49,7 @@ class PersonalNotesDatabase {
   static const _tableUserBookKeys = 'personal_notes_user_book_keys';
   static const _tableKeyMoves = 'personal_notes_key_moves';
   static const _tableMeta = 'personal_notes_meta';
+  static const _searchContentVersion = '2';
   static const _searchRevisionKey = 'notes_search_revision';
 
   PersonalNotesDatabase._();
@@ -130,7 +131,7 @@ class PersonalNotesDatabase {
           if (migrateSearch && !ownsNormalizer) return;
           _createSchema(db);
           _migrateSchema(db);
-          if (migrateSearch) _backfillSearchText(db);
+          if (migrateSearch) _migrateSearchText(db);
           _ensureSearchRevisionSchema(db);
         }, immediate: true);
         if (!migrateSearch || ownsNormalizer) return db;
@@ -154,13 +155,12 @@ class PersonalNotesDatabase {
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         [_tableMeta],
       ).isEmpty ||
-      db
-          .select(
-            "SELECT 1 FROM $_tableMeta WHERE key = 'content_search_version' AND value = '1'",
-          )
-          .isEmpty;
+      db.select(
+        "SELECT 1 FROM $_tableMeta WHERE key = 'content_search_version' AND value = ?",
+        [_searchContentVersion],
+      ).isEmpty;
 
-  static void _backfillSearchText(Database db) {
+  static void _migrateSearchText(Database db) {
     final update = db.prepare(
       'UPDATE $_tableNotes SET $_columnContentSearch = ? WHERE $_columnId = ?',
     );
@@ -176,12 +176,24 @@ class PersonalNotesDatabase {
           row[_columnId],
         ]);
       }
-      db.execute(
-        "INSERT OR REPLACE INTO $_tableMeta VALUES ('content_search_version', '1')",
-      );
     } finally {
       update.close();
     }
+    // כותב ישן אינו מעדכן את העמודה הנגזרת. ערך ריק מחושב מחדש בקריאה.
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS notes_invalidate_cached_search
+      AFTER UPDATE OF $_columnContentPlain ON $_tableNotes
+      WHEN OLD.$_columnContentPlain IS NOT NEW.$_columnContentPlain
+        AND OLD.$_columnContentSearch IS NEW.$_columnContentSearch
+        AND NEW.$_columnContentSearch != ''
+      BEGIN
+        UPDATE $_tableNotes SET $_columnContentSearch = '' WHERE $_columnId = NEW.$_columnId;
+      END
+    ''');
+    db.execute(
+      "INSERT OR REPLACE INTO $_tableMeta VALUES ('content_search_version', ?)",
+      [_searchContentVersion],
+    );
   }
 
   static int? _searchDataVersion(Database db) => firstIntValue(

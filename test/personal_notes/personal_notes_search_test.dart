@@ -411,6 +411,89 @@ void main() {
     }
   });
 
+  test(
+    'legacy writers can change note content without stale matches',
+    () async {
+      final original = _note('changed', text: 'תורה ישנה');
+      await database.insertNote(original);
+      final first = await search.query('תורה');
+      expect(_ids(first), [original.id]);
+      final legacy = sqlite3.open(
+        await AppPaths.resolveNotesDbPath('personal_notes.db'),
+      );
+      addTearDown(legacy.close);
+      const pointed = 'הֲלָכָה חֲדָשָׁה';
+      void updateFromLegacy() => legacy.execute(
+        'UPDATE personal_notes SET content = ?, content_plain = ? WHERE id = ?',
+        [pointed, pointed, original.id],
+      );
+
+      legacy.execute('BEGIN');
+      updateFromLegacy();
+      legacy.execute('ROLLBACK');
+      expect((await search.query('תורה')).revision, first.revision);
+
+      updateFromLegacy();
+      await expectLater(
+        search.query('תורה', expectedRevision: first.revision),
+        throwsA(isA<PersonalNotesSearchStale>()),
+      );
+      final outdated = await search.query('תורה');
+      final updated = await search.query('הלכה חדשה');
+      expect(_ids(outdated), isEmpty);
+      expect(_ids(updated), [original.id]);
+      expect(updated.hits.single.note.contentPlain, pointed);
+
+      await database.updateNote(
+        original.copyWith(content: pointed, contentPlain: pointed),
+      );
+      const changedPointing = 'הַלָכָה חֲדָשָׁה';
+      await database.updateNote(
+        original.copyWith(
+          content: changedPointing,
+          contentPlain: changedPointing,
+        ),
+      );
+      final sameNormalized = await search.query('הלכה חדשה');
+      expect(sameNormalized.hits.single.note.contentPlain, changedPointing);
+    },
+  );
+
+  test(
+    'legacy inserts match normalized text before counting and paging',
+    () async {
+      await database.insertNote(_note('decoy'));
+      final legacy = sqlite3.open(
+        await AppPaths.resolveNotesDbPath('personal_notes.db'),
+      );
+      addTearDown(legacy.close);
+      const pointed = 'הֲלָכָה חֲדָשָׁה';
+      for (final line in [2, 3]) {
+        legacy.execute(
+          '''
+        INSERT INTO personal_notes
+          (id, book_id, line_number, status, content, content_plain, created_at, updated_at)
+        VALUES (?, 'ספר א', ?, 'located', ?, ?, '2025-01-01', '2025-01-01')
+        ''',
+          ['legacy-$line', line, pointed, pointed],
+        );
+      }
+
+      final first = await search.query('הלכה חדשה', limit: 1);
+      expect(first.total, 2);
+      expect(_ids(first), ['legacy-2']);
+      final second = await search.query(
+        'הלכה חדשה',
+        limit: 1,
+        offset: first.nextOffset,
+        expectedRevision: first.revision,
+      );
+      expect(_ids(second), ['legacy-3']);
+      expect(second.hasMore, isFalse);
+      expect(second.hits.single.snippet, contains(pointed));
+    },
+  );
+
   for (final mutation in [
     'update',
     'silent-reanchor',
