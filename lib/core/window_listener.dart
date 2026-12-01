@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -240,11 +241,11 @@ class AppWindowListener extends WindowListener {
 
   Future<void> _closeWritableDatabases() async {
     await PersonalNotesDatabase.instance.close();
-    UserStateDatabase.instance.close();
-    // אחרונים ובמקביל: שניהם ממתינים לעבודה ברקע, ו-timeout לא ידלג על השאר.
+    // מתחילים לנקז כתיבות לפני הסגירה הסינכרונית של user_state.
     await Future.wait([
       PluginSystemDatabase.instance.close(),
       CacheDatabaseHolder.instance.close(),
+      Future<void>(UserStateDatabase.instance.close),
     ]);
   }
 
