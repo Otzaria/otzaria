@@ -81,7 +81,9 @@ class _SnapLayoutsMaximizeButtonState extends State<SnapLayoutsMaximizeButton> {
     final box = _probeKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final view = View.maybeOf(context);
-    if (view == null) return null;
+    if (view == null || view.platformDispatcher.view(id: view.viewId) == null) {
+      return null;
+    }
     var rect = MatrixUtils.transformRect(
       box.getTransformTo(null),
       Offset.zero & box.size,
@@ -162,8 +164,8 @@ class SnapLayoutsBridge {
   void _attach(_SnapLayoutsMaximizeButtonState button) {
     final window = button.widget.window;
     if (window == null || !_platformMaySupport || !_supported) return;
-    _sent.remove(window);
-    _requests.remove(window);
+    final previous = _buttons[window];
+    if (previous != null) _detach(previous, window);
     _buttons[window] = button;
     if (!_handlerInstalled) {
       _handlerInstalled = true;
@@ -218,7 +220,7 @@ class SnapLayoutsBridge {
 
     try {
       for (var attempt = 0; attempt < 3; attempt++) {
-        if (!isCurrent()) return;
+        if (attempt > 0 && !isCurrent()) return;
         final ok = await channel.invokeMethod<bool>('setMaximizeButton', {
           'hwnd': window,
           'left': rect?.left.toInt() ?? 0,
@@ -226,10 +228,10 @@ class SnapLayoutsBridge {
           'right': rect?.right.toInt() ?? 0,
           'bottom': rect?.bottom.toInt() ?? 0,
         });
-        if (!isCurrent()) return;
+        if (rect == null || ok == true || !isCurrent()) return;
         // null הוא כשל רישום בחלון; false אומר שהמערכת אינה תומכת.
-        if (ok != null || rect == null) {
-          if (ok == false && rect != null) _disable();
+        if (ok == false) {
+          _disable();
           return;
         }
         if (attempt < 2) {
@@ -237,9 +239,9 @@ class SnapLayoutsBridge {
         }
       }
     } on MissingPluginException {
-      if (isCurrent()) _disable();
+      if (rect != null && isCurrent()) _disable();
     } on PlatformException {
-      if (isCurrent()) _disable();
+      if (rect != null && isCurrent()) _disable();
     } finally {
       if (identical(_requests[window], request)) _requests.remove(window);
     }
