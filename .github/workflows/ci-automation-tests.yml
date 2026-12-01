@@ -7,6 +7,9 @@ on:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
       - '.github/actions/patched-flutter-engine/**'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/**'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
       - '.github/workflows/dev_health.yml'
@@ -18,6 +21,9 @@ on:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
       - '.github/actions/patched-flutter-engine/**'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/**'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
       - '.github/workflows/dev_health.yml'
@@ -42,3 +48,5 @@ jobs:
           persist-credentials: false
       - name: Test CI decisions, notifications and safe reverts
         run: node --test .github/scripts/*.test.cjs
+      - name: Test verified SQLite native cache
+        run: python3 -m unittest tool.ci.test_prepare_sqlite -v
