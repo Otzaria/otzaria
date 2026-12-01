@@ -973,12 +973,13 @@ class AppPaths {
     return p.join(await _writableDatabasesDirectory(), fileName);
   }
 
+  // נפילה שכבר נרשמה ל-errors.txt; כל פתיחת מסד עוברת בנתיב הזה.
+  static final Set<String> _loggedUnwritableDatabases = {};
+
   /// תיקיית המסדים הפעילה: המועדפת כשהיא כתיבה, ואחרת זו שבאחסון הפנימי.
   ///
   /// הנפילה דביקה מעצמה — מרגע ש-`<dataRoot>/databases` נוצרה,
   /// [getDatabasesPath] מעדיף אותה, וכל המסדים נשארים יחד.
-  static final Set<String> _loggedUnwritableDatabases = {};
-
   static Future<String> _writableDatabasesDirectory() async {
     final preferred = await getDatabasesPath();
     if (await isDirectoryWritable(preferred)) return preferred;
@@ -986,7 +987,6 @@ class AppPaths {
     final internal = p.join(await getDataRootPath(), 'databases');
     if (p.equals(internal, preferred)) return preferred;
 
-    // כל פתיחת מסד עוברת כאן; רשומה אחת לתיקייה מספיקה לדיווח.
     if (_loggedUnwritableDatabases.add(preferred)) {
       ErrorLogFile.appendInBackground(
         title: '[AppPaths] תיקיית המסדים אינה כתיבה',
