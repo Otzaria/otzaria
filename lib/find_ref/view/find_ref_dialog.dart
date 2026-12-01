@@ -685,7 +685,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         coordinator.tabsBloc.add(AddTab(tab));
         transferred++;
         if (recorded.add(bookIdentity(book))) {
-          _recordOpenedRef(ref, batch: true);
+          _recordOpenedRef(ref, query: state.query, batch: true);
         }
       }
       coordinator.showReadingScreen();
@@ -785,7 +785,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         navigateToPositionIfReused:
             target.tab is! ResolvingTab && ref.reference != ref.title,
       );
-      _recordOpenedRef(ref);
+      _recordOpenedRef(ref, query: state.query);
     } finally {
       _openingResults = false;
     }
@@ -907,13 +907,13 @@ class _FindRefDialogState extends State<FindRefDialog> {
     if (_openingResults || !_dialogIsCurrent) return;
     final target = _openTabShowing(ref);
     if (target == null) return;
-    _rememberCurrentQuery();
+    final query = _rememberCurrentQuery();
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
     Navigator.of(context).pop();
     tabsBloc.add(SetCurrentTab(target.index, pane: target.pane));
     navigationBloc.add(const NavigateToScreen(Screen.reading));
-    _recordOpenedRef(ref);
+    _recordOpenedRef(ref, query: query);
   }
 
   /// פותח תפריט עם רשימת המפרשים הזמינים (כבר preloaded — כולל `Book` לכל
@@ -924,6 +924,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     DbReferenceResult ref,
   ) async {
     if (_openingResults || !_dialogIsCurrent || commentators.isEmpty) return;
+    final query = _shownQuery;
     final visibilityRevision = _visibilityRevision;
 
     final buttonContext = buttonKey.currentContext;
@@ -953,7 +954,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         !_bookIndexes.allowsCommentator(selected.title, selected.bookId)) {
       return;
     }
-    _openCommentator(selected, ref);
+    _openCommentator(selected, ref, query);
   }
 
   /// פותח את ספר המפרש מתוך רשומה שהוכנה מראש: ה-`book` כבר ידוע, וה-
@@ -961,8 +962,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// (row חריג) נפתח בתחילת ספר המפרש — לא ב-`ref.segment`, שהוא אינדקס בספר
   /// המקור וחסר משמעות בספר המפרש. הקליק סינכרוני לחלוטין — אין `await`, אין
   /// שאילתות DB ואין מעבר על עץ הספרייה בזמן הקליק.
-  void _openCommentator(_CommentatorEntry entry, DbReferenceResult ref) {
-    _rememberCurrentQuery();
+  void _openCommentator(
+    _CommentatorEntry entry,
+    DbReferenceResult ref,
+    String? query,
+  ) {
+    if (query != null) FindRefRecentStore.remember(query);
     final segment = entry.targetSegment ?? 0;
     Navigator.of(context).pop();
     openBook(
@@ -983,7 +988,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         bookId: entry.bookId,
         title: entry.title,
         openedFrom: ref,
-        query: _shownQuery,
+        query: query,
       ),
     );
   }
@@ -1069,10 +1074,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   /// שומר כאיתור אחרון את השאילתה שהניבה את התוצאות שנפתחו — ולא את מה
   /// שמוקלד בשדה, שעשוי כבר להיות טקסט חדש שטרם רץ.
-  void _rememberCurrentQuery() {
-    final state = context.read<FindRefBloc>().state;
-    if (state is! FindRefSuccess) return;
-    FindRefRecentStore.remember(state.query);
+  String? _rememberCurrentQuery() {
+    final query = _shownQuery;
+    if (query != null) FindRefRecentStore.remember(query);
+    return query;
   }
 
   /// הדיאלוג נסגר בפתיחה, ולכן לחיצה כפולה מהירה לא תירשם פעמיים.
@@ -1085,7 +1090,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
   }
 
   /// רושם בהעדפות האישיות את ספר התוצאה שנפתחה, בלי לעכב את הפתיחה.
-  void _recordOpenedRef(DbReferenceResult ref, {bool batch = false}) {
+  void _recordOpenedRef(
+    DbReferenceResult ref, {
+    required String? query,
+    bool batch = false,
+  }) {
     if (_openRecorded && !batch) return;
     _openRecorded = true;
     unawaited(
@@ -1095,7 +1104,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         title: ref.title,
         isPdf: ref.isPdf,
         filePath: ref.filePath,
-        query: _shownQuery,
+        query: query,
       ),
     );
   }

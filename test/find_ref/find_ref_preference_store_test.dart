@@ -283,7 +283,7 @@ void main() {
         closeTo(0.95 + FindRefPreferences.repeatQueryIncrement, 1e-9),
       );
       p = p.recordOpen(_choshen, queryHash: b);
-      expect(p.queries['o|4'], [a, b]);
+      expect(p.queries[_choshen], [a, b]);
       expect(
         p.directScore('o|4', 'חושן משפט'),
         closeTo((0.95 + 0.25) * 0.95 + 1, 1e-9),
@@ -316,8 +316,11 @@ void main() {
       for (var i = 0; i <= FindRefPreferences.maxQueriesPerBook; i++) {
         p = p.recordOpen(_choshen, queryHash: i);
       }
-      expect(p.queries['o|4'], hasLength(FindRefPreferences.maxQueriesPerBook));
-      expect(p.queries['o|4'], isNot(contains(0)));
+      expect(
+        p.queries[_choshen],
+        hasLength(FindRefPreferences.maxQueriesPerBook),
+      );
+      expect(p.queries[_choshen], isNot(contains(0)));
       final before = p.directScore('o|4', 'חושן משפט');
       p = p.recordOpen(_choshen, queryHash: 0);
       expect(
@@ -336,9 +339,41 @@ void main() {
     test('כותרת אחרת לאותו מזהה מתחילה בלי היסטוריית שאילתות', () {
       var p = FindRefPreferences.empty.recordOpen(_choshen, queryHash: a);
       p = p.recordOpen((key: 'o|4', title: 'ספר אחר'), queryHash: b);
-      expect(p.queries['o|4'], [b]);
+      expect(p.queries, {
+        (key: 'o|4', title: 'ספר אחר'): [b],
+      });
       p = p.recordOpen((key: 'o|4', title: 'ספר אחר'), queryHash: a);
       expect(p.directScore('o|4', 'ספר אחר'), closeTo(0.95 + 1, 1e-9));
+    });
+
+    test('כותרת בסיס אחרת לאותו מזהה אינה מקבלת היסטוריה של ספר אחר', () {
+      const replacement = (key: 'o|4', title: 'ספר אחר');
+      final opened = FindRefPreferences.empty
+          .recordOpen(_choshen, queryHash: a)
+          .recordOpen(_rashba, baseBooks: [replacement], queryHash: b);
+      final restored = FindRefPreferences.fromJson(
+        opened.toJson(),
+      ).withQueriesFromJson(opened.queriesToJson());
+      final again = restored.recordOpen(_choshen, queryHash: b);
+
+      expect(
+        again.directScore('o|4', 'חושן משפט'),
+        closeTo(0.95 * 0.95 + 1, 1e-9),
+      );
+      expect(again.baseScore('o|4', 'חושן משפט'), 1);
+      expect(again.queries[_choshen], [a, b]);
+      expect(again.queries, isNot(contains(replacement)));
+    });
+
+    test('פתיחה ראשונה של ספר שכבר נלמד כבסיס מכבדת חזרת שאילתה', () {
+      final p = FindRefPreferences.empty
+          .recordOpen(_rashba, baseBooks: [_eruvin], queryHash: a)
+          .recordOpen(_eruvin, queryHash: a);
+      expect(p.directScore(_eruvin.key, _eruvin.title), 0.25);
+      expect(
+        p.baseScore(_eruvin.key, _eruvin.title),
+        closeTo(0.95 + 0.25, 1e-9),
+      );
     });
 
     test('גיבוב השאילתה יציב (FNV-1a) ותלוי בטקסט', () {
@@ -360,13 +395,26 @@ void main() {
       expect(restored.queries, p.queries);
       expect(jsonEncode(p.toJson()), isNot(contains('$a')));
 
-      final partial = restored.withQueriesFromJson({
-        'o|4': [a, 'x', -1, 1 << 40],
-        'o|999': [a],
-        'o|1': 'לא רשימה',
-      });
+      final partial = restored.withQueriesFromJson([
+        [
+          'o|4',
+          _choshen.title,
+          [a, 'x', -1, 1 << 40],
+        ],
+        [
+          'o|4',
+          'כותרת שגויה',
+          [a],
+        ],
+        [
+          'o|999',
+          'ספר שהוסר',
+          [a],
+        ],
+        ['o|1', _orach.title, 'לא רשימה'],
+      ]);
       expect(partial.queries, {
-        'o|4': [a],
+        _choshen: [a],
       });
     });
   });
@@ -399,15 +447,20 @@ void main() {
     );
 
     test('השאילתה נשמרת כגיבוב בלבד, וחזרה עליה נספרת כחזרה', () async {
-      final hash = FindRefPreferences.queryHash('חושן משפט סימן ל');
+      const query = 'שו ע סימן ל';
+      final hash = FindRefPreferences.queryHash(query);
       await FindRefPreferenceStore.recordOpen(_choshen, queryHash: hash);
       await FindRefPreferenceStore.recordOpen(_choshen, queryHash: hash);
 
       final raw = Settings.getValue<String>(FindRefPreferenceStore.queriesKey)!;
-      expect(raw, isNot(contains('חושן')));
-      expect(jsonDecode(raw), {
-        'o|4': [hash],
-      });
+      expect(raw, isNot(contains(query)));
+      expect(jsonDecode(raw), [
+        [
+          'o|4',
+          _choshen.title,
+          [hash],
+        ],
+      ]);
       expect(
         FindRefPreferenceStore.load().directScore('o|4', 'חושן משפט'),
         closeTo(0.95 + 0.25, 1e-9),
@@ -430,6 +483,8 @@ void main() {
       FindRefPreferenceStore.recordOpen(_choshen);
       final first = FindRefPreferenceStore.load();
       expect(identical(FindRefPreferenceStore.load(), first), isTrue);
+      expect(first.books.clear, throwsUnsupportedError);
+      expect(first.bases.clear, throwsUnsupportedError);
       FindRefPreferenceStore.recordOpen(_choshen);
       expect(identical(FindRefPreferenceStore.load(), first), isFalse);
     });

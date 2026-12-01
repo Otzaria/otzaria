@@ -240,7 +240,7 @@ void main() {
       );
       await Settings.setValue<String>(
         FindRefPreferenceStore.queriesKey,
-        '{"f|/library/private.pdf":[7]}',
+        '[["f|/library/private.pdf","ספר אישי",[7]]]',
       );
 
       final settings = await backupSettingsSection();
@@ -448,9 +448,14 @@ void main() {
         FindRefPreferenceStore.scoresKey,
         'local',
       );
+      await Settings.setValue<String>(
+        FindRefPreferenceStore.queriesKey,
+        'local-queries',
+      );
       final backup = await writeBackup({
         FindRefPreferenceStore.enabledKey: false,
         FindRefPreferenceStore.scoresKey: 'from-backup',
+        FindRefPreferenceStore.queriesKey: 'queries-from-backup',
       });
 
       await BackupService.restoreFromBackup(backup.path);
@@ -462,6 +467,10 @@ void main() {
       expect(
         Settings.getValue<String>(FindRefPreferenceStore.scoresKey),
         'local',
+      );
+      expect(
+        Settings.getValue<String>(FindRefPreferenceStore.queriesKey),
+        'local-queries',
       );
     });
 
