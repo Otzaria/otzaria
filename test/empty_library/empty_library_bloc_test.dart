@@ -19,6 +19,7 @@ import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:path/path.dart' as path;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
@@ -114,6 +115,88 @@ void main() {
         expect(SettingsRepository().readSettings()['isOfflineMode'], isTrue);
       },
     );
+
+    group('מקום פנוי בהורדה ראשונית (#6443)', () {
+      Future<EmptyLibraryState> download({
+        Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
+        Future<String?> Function(int?)? downloadSpaceChecker,
+        LibraryDownloadExtractor extract = copyAsExtracted,
+        required Directory target,
+      }) async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: fakeLibraryReleaseClient(() => 'new db'),
+          defaultLibraryPathOverride: target.path,
+          diskSpaceProvider: diskSpaceProvider,
+          downloadSpaceChecker: downloadSpaceChecker,
+          extractCompressedDatabase: extract,
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final done = bloc.stream.firstWhere(
+          (state) =>
+              state is EmptyLibraryError && state.errorMessage != null ||
+              state is EmptyLibraryDirectorySelected,
+        );
+        bloc.add(DownloadLibraryRequested());
+        return done.timeout(const Duration(seconds: 30));
+      }
+
+      test('אין די מקום בכונן → נחסם לפני ההורדה עם הודעה ברורה', () async {
+        final target = await Directory.systemTemp.createTemp('no-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async =>
+              const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20),
+        );
+        expect(state, isA<EmptyLibraryError>());
+        expect(
+          (state as EmptyLibraryError).errorMessage,
+          startsWith('אין מספיק מקום פנוי.'),
+        );
+        expect(File(path.join(target.path, 'seforim.db')).existsSync(), false);
+      });
+
+      test('מקום פנוי לא ידוע אינו חוסם את ההורדה', () async {
+        final target = await Directory.systemTemp.createTemp('unknown-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+      });
+
+      test(
+        'הכונן התמלא בחיבור/חילוץ → הודעת חוסר מקום ולא שגיאה גולמית',
+        () async {
+          final target = await Directory.systemTemp.createTemp('disk-full-');
+          final state = await download(
+            target: target,
+            downloadSpaceChecker: (_) async => null,
+            extract:
+                (
+                  archivePath,
+                  outputPath,
+                  onProgress, {
+                  required maxOutputBytes,
+                  isCancelled,
+                }) async => throw FileSystemException(
+                  'writeFrom failed',
+                  outputPath,
+                  OSError(
+                    'There is not enough space on the disk',
+                    Platform.isWindows ? 112 : 28,
+                  ),
+                ),
+          );
+          expect(
+            (state as EmptyLibraryError).errorMessage,
+            LibraryMessages.libraryDownloadDiskFull,
+          );
+        },
+      );
+    });
 
     for (final backupState in ['none', 'orphaned', 'committed']) {
       test(
