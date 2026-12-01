@@ -70,7 +70,11 @@ void main() {
         .lineStartOverride;
 
     await tester.tap(find.byType(NavPanelToggleButton).first);
-    await tester.pumpAndSettle();
+    // בבדיקה המפרשים נשארים בטעינה (ספינר מסתובב), ולכן pumpAndSettle לא
+    // מסתיים; ממתינים לסיום אנימציית הפתיחה בלבד.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.tap(find.widgetWithText(NavTreeTile, 'משנה ז'));
     await tester.pump();
     expect(shownLine(), 10);
