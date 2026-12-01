@@ -1196,7 +1196,7 @@ void _workerMain(_Bootstrap bootstrap) {
         final rows = capabilities.hasAcronyms
             ? db.select('SELECT bookId, term FROM book_acronym ORDER BY bookId')
             : const <Map<String, Object?>>[];
-        final aliasRules = capabilities.hasAliasRules
+        var aliasRules = capabilities.hasAliasRules
             ? BookAliasRules.fromSqlRows(
                 db.select(
                   'SELECT id, kind, pattern, replacement FROM book_alias_rule',
@@ -1205,13 +1205,20 @@ void _workerMain(_Bootstrap bootstrap) {
             : BookAliasRules.empty;
         final data = buildAcronymCacheData(
           rows.map(
-            (row) => (
-              row['bookId'] as int,
-              (row['term'] as String?) ?? '',
-            ),
+            (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
           ),
           normalizeForFindRefMatch,
         );
+        if (!aliasRules.isEmpty && capabilities.hasColumn('book', 'title')) {
+          aliasRules = aliasRules.withCatalogBooks([
+            for (final row in db.select('SELECT id, title FROM book'))
+              if ((row['id'], row['title']) case (
+                final int id,
+                final String title,
+              ))
+                (title, data.acronymsByBookId[id]),
+          ]);
+        }
         return {
           'acronymsByBookId': data.acronymsByBookId,
           'bookIdsByBigram': data.bookIdsByBigram,

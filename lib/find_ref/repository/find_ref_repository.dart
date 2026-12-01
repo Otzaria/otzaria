@@ -152,8 +152,9 @@ class _SecondaryIndex {
     if (books.length < FindRefRepository.secondaryIndexIsolateThreshold) {
       return _SecondaryIndex(books, acronyms: acronyms, aliasRules: aliasRules);
     }
+    final rules = aliasRules.withoutCatalogTitles;
     return (await Isolate.run(
-      () => _SecondaryIndex(books, acronyms: acronyms, aliasRules: aliasRules),
+      () => _SecondaryIndex(books, acronyms: acronyms, aliasRules: rules),
     ))..aliasRules = aliasRules;
   }
 

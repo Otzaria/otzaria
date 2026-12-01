@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
@@ -146,13 +147,25 @@ void main() {
         "3, 'kind_from_the_future', 'רמבן', 'רמבנ'",
       ]);
 
-      expect(AcronymsCache.instance.aliasRules.isEmpty, isFalse);
+      final rules = AcronymsCache.instance.aliasRules;
+      const normalizedTitle = 'חידושי רמבן על בבא מציעא';
+      final prepared = derivedBookAliases(normalizedTitle, rules);
+      expect(prepared, ['חידושי רמבן במ', 'רמבן במ']);
+      expect(derivedBookAliases(normalizedTitle, rules), same(prepared));
       final aliases = AcronymsCache.instance.aliasesFor(
         BookSource.official,
         1,
         title,
       );
       expect(aliases, ['רמבן בבא מציעא', 'חידושי רמבן במ', 'רמבן במ']);
+      expect(
+        AcronymsCache.instance.aliasesFor(BookSource.official, 1, title),
+        same(aliases),
+      );
+      expect(
+        bookAliasesOf(const ['כינוי מצורף'], normalizedTitle, rules),
+        ['כינוי מצורף', ...prepared],
+      );
       // אותם כללים חלים גם על ספר אישי, שאין לו כינויים מילוליים.
       expect(AcronymsCache.instance.aliasesFor(BookSource.user, 9, title), [
         'חידושי רמבן במ',
