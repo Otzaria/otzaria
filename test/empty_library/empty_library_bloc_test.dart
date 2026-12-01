@@ -158,6 +158,34 @@ void main() {
         expect(File(path.join(target.path, 'seforim.db')).existsSync(), false);
       });
 
+      test('בכונן נפרד, קבצי ההורדה הזמניים נבדקים מול כונן ה-temp', () async {
+        final target = await Directory.systemTemp.createTemp('split-volume-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async =>
+              dirPath == Directory.systemTemp.path
+              ? const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20)
+              : const DiskSpaceInfo(volumeId: 'D:\\', freeBytes: 1 << 40),
+        );
+        final message = (state as EmptyLibraryError).errorMessage!;
+        expect(message, contains('קבצי ההורדה הזמניים'));
+        expect(message, isNot(contains('תיקיית הספרייה')));
+      });
+
+      test('יצירת ה-bloc אינה בודקת מקום פנוי בכונן', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        var probes = 0;
+        final bloc = EmptyLibraryBloc(
+          diskSpaceProvider: (_) async {
+            probes++;
+            return DiskSpaceInfo.unknown;
+          },
+        );
+        addTearDown(bloc.close);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(probes, 0);
+      });
+
       test('מקום פנוי לא ידוע אינו חוסם את ההורדה', () async {
         final target = await Directory.systemTemp.createTemp('unknown-space-');
         final state = await download(
