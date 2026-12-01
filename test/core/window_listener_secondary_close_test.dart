@@ -719,6 +719,7 @@ void main() {
     AppPaths.debugOverrideDataRootPath(tmp.path);
     addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
     WindowOpener.debugOverride = _FailingCountOpener();
+    addTearDown(() => WindowOpener.debugOverride = null);
 
     await AppWindowListener().handleWindowClose();
     await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
@@ -726,6 +727,22 @@ void main() {
     final log = ErrorLogFile.resolveFile().readAsStringSync();
     expect(log, contains('windowCount failed during close'));
     expect(log, contains('runner did not answer'));
+  });
+
+  test('כשל בכתיבת errors.txt אינו עוצר את הסגירה (issue #5245)', () async {
+    // קובץ במקום תיקיית הנתונים: יצירת תיקיית הלוג נכשלת גם כ-root.
+    final blocker = File('${tmp.path}/blocker')..writeAsStringSync('');
+    AppPaths.debugOverrideDataRootPath('${blocker.path}/data');
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    WindowOpener.debugOverride = _FailingCountOpener();
+    addTearDown(() => WindowOpener.debugOverride = null);
+
+    await expectLater(
+      AppWindowListener().handleWindowClose().timeout(
+        const Duration(seconds: 6),
+      ),
+      completes,
+    );
   });
 
   test('macOS, החלון האחרון: מוסתר, הסשן נשמר, והתהליך אינו מסתיים', () async {
