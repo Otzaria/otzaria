@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/book_name_match.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/data/biographies_codec.dart';
@@ -152,9 +153,8 @@ class BiographiesRepository {
     }
   }
 
-  /// Filters and ranks entries by name or by another name they are known by,
-  /// and after those by the title of one of their works.
-  /// Shared by the screen and the plugin API, so both return the same order.
+  /// מסנן שמות, כינויים וחיבורים בדירוג הרגיל, ואחריהם בכתיב חלופי.
+  /// משותף למסך ולתוספים כדי לשמור על אותו סדר.
   static List<Biography> filter(List<Biography> entries, String query) {
     query = _normalize(query.trim());
     if (query.isEmpty) return entries;
@@ -162,21 +162,43 @@ class BiographiesRepository {
     // Built once per call, not in every comparison of the sort.
     final wholeWordPattern = RegExp('(^|\\s)${RegExp.escape(query)}(\$|\\s)');
     final titleVariant = _cohenVariantPhrase(query);
+    final spellingQuery = _SearchText(query);
+    final spellingPattern = spellingQuery.unquoted == query
+        ? wholeWordPattern
+        : RegExp('(^|\\s)${RegExp.escape(spellingQuery.unquoted)}(\$|\\s)');
+    final spellingWords = spellingQuery.words;
+    final trySpelling = switch (spellingWords) {
+      [] => false,
+      [final word] =>
+        word.text.length >= 3 || word.text != spellingQuery.unquoted,
+      _ => true,
+    };
+
+    final spellingAnchor = trySpelling ? spellingQuery.spellingAnchor() : null;
+
+    int nameRank(_SearchText name) =>
+        _matchRank(name.literal, query, wholeWordPattern, titleVariant);
+
+    int spellingMatchRank(_SearchText name) => _spellingMatchRank(
+      name,
+      spellingQuery,
+      spellingPattern,
+      spellingAnchor,
+    );
 
     final ranked = <_RankedBiography>[];
     final variants = <_RankedBiography>[];
+    final spellingVariants = <_RankedBiography>[];
     for (final bio in entries) {
-      final names = _normalizedNames[bio] ??= [
-        _normalize(bio.name),
-        for (final alias in bio.knownAs) _normalize(alias),
+      final names = _searchNames[bio] ??= [
+        _SearchText(_normalize(bio.name)),
+        for (final alias in bio.knownAs) _SearchText(_normalize(alias)),
       ];
       // A match on the name ranks before an equal match on another name, but
       // an exact other name ("הרמב"ם") ranks before a partial match on a name.
-      var rank =
-          _matchRank(names.first, query, wholeWordPattern, titleVariant) * 2;
+      var rank = nameRank(names.first) * 2;
       for (var i = 1; i < names.length; i++) {
-        final aliasRank =
-            _matchRank(names[i], query, wholeWordPattern, titleVariant) * 2 + 1;
+        final aliasRank = nameRank(names[i]) * 2 + 1;
         if (aliasRank < rank) rank = aliasRank;
       }
       if (rank < _titleVariantRank * 2) {
@@ -185,16 +207,35 @@ class BiographiesRepository {
         variants.add(_RankedBiography(bio, rank));
       } else {
         // Only without a name match: a work title ranks after every name.
-        final works = _normalizedWorks[bio] ??= [
-          for (final work in bio.works) _normalize(work.title),
+        final works = _searchWorks[bio] ??= [
+          for (final work in bio.works) _SearchText(_normalize(work.title)),
         ];
         var workRank = _noMatch;
         for (final work in works) {
-          final r = _matchRank(work, query, wholeWordPattern, null);
+          final r = _matchRank(work.literal, query, wholeWordPattern, null);
           if (r < workRank) workRank = r;
         }
         if (workRank < _noMatch) {
           variants.add(_RankedBiography(bio, _noMatch * 2 + workRank));
+        } else if (spellingWords.isNotEmpty) {
+          var spellingRank = _noMatch * 3;
+          for (var i = 0; i < names.length; i++) {
+            final match = spellingMatchRank(names[i]);
+            if (match == _noMatch) continue;
+            final rank = match * 2 + (i == 0 ? 0 : 1);
+            if (rank < spellingRank) spellingRank = rank;
+          }
+          if (spellingRank == _noMatch * 3) {
+            for (final work in works) {
+              final match = spellingMatchRank(work);
+              if (match == _noMatch) continue;
+              final rank = _noMatch * 2 + match;
+              if (rank < spellingRank) spellingRank = rank;
+            }
+          }
+          if (spellingRank < _noMatch * 3) {
+            spellingVariants.add(_RankedBiography(bio, spellingRank));
+          }
         }
       }
     }
@@ -208,15 +249,20 @@ class BiographiesRepository {
     // List.sort is unstable for ties. Keep the original matches sorted alone.
     ranked.sort(compare);
     variants.sort(compare);
-    return [for (final r in ranked) r.bio, for (final r in variants) r.bio];
+    spellingVariants.sort(compare);
+    return [
+      for (final r in ranked) r.bio,
+      for (final r in variants) r.bio,
+      for (final r in spellingVariants) r.bio,
+    ];
   }
 
   static const int _titleVariantRank = 4;
   static const int _noMatch = 5;
 
-  /// The name and other names after [_normalize], kept between keystrokes.
-  static final _normalizedNames = Expando<List<String>>();
-  static final _normalizedWorks = Expando<List<String>>();
+  // מטמון לפי מופע ערך, כדי ששדות של חבילה ישנה ייאספו יחד איתה.
+  static final _searchNames = Expando<List<_SearchText>>();
+  static final _searchWorks = Expando<List<_SearchText>>();
 
   static const _wordSeparator = r'''[^\p{L}\p{M}\p{N}"']''';
   static final _wordSeparators = RegExp('$_wordSeparator+', unicode: true);
@@ -256,9 +302,96 @@ class BiographiesRepository {
     return wholeWordPattern.hasMatch(name) ? 2 : 3;
   }
 
+  static int _spellingMatchRank(
+    _SearchText name,
+    _SearchText query,
+    RegExp wholeWordPattern,
+    RegExp? spellingAnchor,
+  ) {
+    if (name.unquoted != name.literal || query.unquoted != query.literal) {
+      final rank = _matchRank(
+        name.unquoted,
+        query.unquoted,
+        wholeWordPattern,
+        null,
+      );
+      if (rank < _noMatch) return rank;
+    }
+    if (spellingAnchor == null || !spellingAnchor.hasMatch(name.unquoted)) {
+      return _noMatch;
+    }
+    final words = name.words;
+    final queryWords = query.words;
+    for (var start = 0; start <= words.length - queryWords.length; start++) {
+      var matches = true;
+      for (var i = 0; i < queryWords.length; i++) {
+        final word = words[start + i];
+        final queryWord = queryWords[i];
+        if (word.text == queryWord.text) continue;
+        // ראשי תיבות מצוטטים יכולים לזהות חכמים שונים, כמו הרב״ש והריב״ש.
+        if (word.hasInnerQuote ||
+            queryWord.hasInnerQuote ||
+            (word.text.length - queryWord.text.length).abs() != 1 ||
+            !isBookTitleSpellingVariant(word.text, queryWord.text)) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return _titleVariantRank;
+    }
+    return _noMatch;
+  }
+
   /// Hebrew geresh and gershayim match their ASCII look-alikes.
   static String _normalize(String text) =>
       text.replaceAll('״', '"').replaceAll('׳', "'");
+}
+
+class _SearchText {
+  static final _quotes = RegExp(r"""["']""");
+  static const _separator = r'[\s־-]';
+  static final _wordSeparators = RegExp('$_separator+');
+
+  final String literal;
+  late final String unquoted = literal.replaceAll(_quotes, '');
+  late final List<({String text, bool hasInnerQuote})> words = _splitWords(
+    literal,
+  );
+
+  _SearchText(this.literal);
+
+  RegExp spellingAnchor() {
+    // גם בכתיב חלופי, האותיות בקצוות של הטוקן הארוך נשארות זהות.
+    final word = words.reduce((a, b) => a.text.length >= b.text.length ? a : b);
+    final length = word.text.length;
+    final String token;
+    if (length < 3 || word.hasInnerQuote) {
+      token = RegExp.escape(word.text);
+    } else {
+      final minMiddle = length == 3 ? 1 : length - 3;
+      final maxMiddle = length - 1;
+      token =
+          '${RegExp.escape(word.text[0])}'
+          '[^\\s־-]{$minMiddle,$maxMiddle}'
+          '${RegExp.escape(word.text[length - 1])}';
+    }
+    return RegExp('(?:^|$_separator)$token(?:\$|$_separator)');
+  }
+
+  static List<({String text, bool hasInnerQuote})> _splitWords(String text) {
+    final words = <({String text, bool hasInnerQuote})>[];
+    for (final word in text.split(_wordSeparators)) {
+      if (word.isEmpty) continue;
+      final unquoted = word.replaceAll(_quotes, '');
+      if (unquoted.isEmpty) continue;
+      final quote = unquoted == word ? -1 : word.indexOf(_quotes, 1);
+      words.add((
+        text: unquoted,
+        hasInnerQuote: quote >= 0 && quote < word.length - 1,
+      ));
+    }
+    return words;
+  }
 }
 
 /// An entry with its match rank, computed once before sorting.
