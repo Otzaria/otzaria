@@ -271,7 +271,13 @@ class SemanticSearchRepository {
   Future<void> _refreshCatalog() async {
     await _loadCatalog();
     final store = _catalog;
-    if (store == null) return;
+    if (store == null ||
+        _jobCancel.isCancelled ||
+        _moveInProgress ||
+        !_isConsentGranted() ||
+        _settings.isOfflineMode) {
+      return;
+    }
     try {
       await store.refresh();
       if (store.preferred != null &&
