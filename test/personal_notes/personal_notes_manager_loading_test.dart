@@ -133,12 +133,14 @@ class _ManagerSearch extends MemoryPersonalNotesSearch {
   Future<PersonalNotesSearchPage> query(
     String text, {
     PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
+    PersonalNotesTextQuery? textQuery,
     Set<String>? bookFilter,
     int offset = 0,
     int limit = 50,
     PersonalNotesSearchRevision? expectedRevision,
     PersonalNotesSearchCancellation? cancellation,
   }) {
+    if (textQuery != null) return super.query(text, textQuery: textQuery);
     repository.queryReads++;
     if (repository.delayQueries) {
       final request = Completer<PersonalNotesSearchPage>();
@@ -150,6 +152,7 @@ class _ManagerSearch extends MemoryPersonalNotesSearch {
     return super.query(
       text,
       options: options,
+      textQuery: textQuery,
       bookFilter: bookFilter,
       offset: offset,
       limit: limit,

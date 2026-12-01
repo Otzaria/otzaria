@@ -76,6 +76,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
     on<UpdateExternalResultsFirst>(_onUpdateExternalResultsFirst);
+    on<UpdateShowPersonalNotesInSearch>(_onUpdateShowPersonalNotesInSearch);
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
@@ -215,6 +216,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       sidebarWidth: settings['sidebarWidth'],
       facetFilteringWidth: settings['facetFilteringWidth'],
       externalResultsFirst: settings['externalResultsFirst'] ?? false,
+      showPersonalNotesInSearch: settings['showPersonalNotesInSearch'] ?? true,
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
@@ -797,6 +799,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateExternalResultsFirst(event.externalResultsFirst);
     emit(state.copyWith(externalResultsFirst: event.externalResultsFirst));
+  }
+
+  Future<void> _onUpdateShowPersonalNotesInSearch(
+    UpdateShowPersonalNotesInSearch event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateShowPersonalNotesInSearch(event.visible);
+    emit(state.copyWith(showPersonalNotesInSearch: event.visible));
   }
 
   Future<void> _onUpdateCommentaryPaneWidth(
