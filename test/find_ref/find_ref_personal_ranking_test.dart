@@ -479,6 +479,34 @@ void main() {
       );
     });
 
+    test('ריבוי שורות מספר אחד אינו חוסם זיקה לפי שם לספר הבא', () async {
+      final manyBooks = <_Book>[
+        for (var i = 1; i <= 20; i++) (id: i, title: 'אוצר חלק $i', path: null),
+        (id: 21, title: 'אוצר הספרים הגדול', path: null),
+        (id: 22, title: 'אוצר הספרים החדש', path: null),
+      ];
+      const _Book learned = (id: 99, title: 'אוצר הספרים', path: null);
+      FindRefRepository repo() => _repo(
+        manyBooks,
+        toc: (book, tokens) => [
+          for (var i = 0; i < (book.id == 21 ? 8 : 1); i++)
+            {
+              'reference': '${book.title} פרק ב, סעיף ${i + 1}',
+              'segment': i + 1,
+              'level': 2,
+              'dbLineId': 0,
+            },
+        ],
+      );
+      final plain = await repo().findRefs('אוצר ב');
+      final personal = await repo().findRefs(
+        'אוצר ב',
+        preferences: _opened(learned, 20),
+      );
+      expect(plain.map((row) => row.bookId), isNot(contains(22)));
+      expect(personal.map((row) => row.bookId), contains(22));
+    });
+
     test('זיקה לפי שם אינה דוחקת ספר שנלמד ישירות מהתוספות', () async {
       final manyBooks = <_Book>[
         for (var i = 1; i <= 31; i++)

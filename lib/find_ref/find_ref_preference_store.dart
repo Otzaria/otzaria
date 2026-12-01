@@ -52,7 +52,7 @@ class FindRefPreferences {
 
   /// גיבובי השאילתות האחרונות שהובילו לכל מפתח, החדשה בסוף. נשמרים בנפרד
   /// מהניקוד, ולכן אינם מפוענחים בדירוג של כל הקלדה.
-  final Map<String, List<int>> queries;
+  final Map<FindRefPreferenceBook, List<int>> queries;
 
   bool get isEmpty => books.isEmpty && bases.isEmpty;
 
@@ -129,36 +129,32 @@ class FindRefPreferences {
     for (final base in baseBooks) {
       baseTargets.putIfAbsent(base.key, () => base.title);
     }
-    bool isKnown(String key, String title) =>
-        books[key]?.title == title || bases[key]?.title == title;
-    double increment(String key) =>
-        queryHash != null && (queries[key]?.contains(queryHash) ?? false)
+    double increment(FindRefPreferenceBook book) =>
+        queryHash != null && (queries[book]?.contains(queryHash) ?? false)
         ? repeatQueryIncrement
         : 1;
     final nextBooks = _bumped(books, opened, increment);
     final nextBases = _bumped(bases, baseTargets, increment);
-    final nextQueries = <String, List<int>>{
+    bool remains(FindRefPreferenceBook book) =>
+        nextBooks[book.key]?.title == book.title ||
+        nextBases[book.key]?.title == book.title;
+    final nextQueries = <FindRefPreferenceBook, List<int>>{
       for (final MapEntry(:key, :value) in queries.entries)
-        if (nextBooks.containsKey(key) || nextBases.containsKey(key))
-          key: value,
+        if (remains(key)) key: value,
     };
-    for (final MapEntry(key: key, value: title) in baseTargets.entries) {
-      // רשימה של כותרת אחרת לאותו מזהה שייכת לספר אחר.
-      final previous = isKnown(key, title)
-          ? nextQueries[key] ?? const <int>[]
-          : const <int>[];
-      final recent = [
-        for (final hash in previous)
-          if (hash != queryHash) hash,
-        ?queryHash,
-      ];
-      if (recent.isEmpty) {
-        nextQueries.remove(key);
-        continue;
+    if (queryHash != null) {
+      for (final MapEntry(:key, value: title) in baseTargets.entries) {
+        final target = (key: key, title: title);
+        if (!remains(target)) continue;
+        final recent = [
+          for (final hash in nextQueries[target] ?? const <int>[])
+            if (hash != queryHash) hash,
+          queryHash,
+        ];
+        nextQueries[target] = recent.length <= maxQueriesPerBook
+            ? recent
+            : recent.sublist(recent.length - maxQueriesPerBook);
       }
-      nextQueries[key] = recent.length <= maxQueriesPerBook
-          ? recent
-          : recent.sublist(recent.length - maxQueriesPerBook);
     }
     return FindRefPreferences(
       books: nextBooks,
@@ -170,7 +166,7 @@ class FindRefPreferences {
   static Map<String, FindRefPreferenceEntry> _bumped(
     Map<String, FindRefPreferenceEntry> current,
     Map<String, String> targets,
-    double Function(String key) increment,
+    double Function(FindRefPreferenceBook book) increment,
   ) {
     final next = <String, FindRefPreferenceEntry>{};
     for (final MapEntry(:key, :value) in current.entries) {
@@ -181,13 +177,16 @@ class FindRefPreferences {
     for (final MapEntry(key: key, value: title) in targets.entries) {
       final previous = next[key];
       // כותרת שהתחלפה לאותו מזהה היא ספר אחר, והניקוד מתחיל מחדש.
-      final known = previous != null && previous.title == title;
-      next[key] = known
-          ? (
-              score: math.min(previous.score + increment(key), maxScore),
-              title: title,
-            )
-          : (score: 1, title: title);
+      final carried = previous != null && previous.title == title
+          ? previous.score
+          : 0.0;
+      next[key] = (
+        score: math.min(
+          carried + increment((key: key, title: title)),
+          maxScore,
+        ),
+        title: title,
+      );
     }
     if (next.length <= maxEntries) return next;
     final ordered = next.entries.toList()..sort(_byScoreThenKey);
@@ -209,26 +208,32 @@ class FindRefPreferences {
   };
 
   /// [queries] לשמירה בנפרד מהניקוד.
-  Map<String, Object?> queriesToJson() => {
-    for (final MapEntry(:key, :value) in queries.entries)
-      if (books.containsKey(key) || bases.containsKey(key)) key: value,
-  };
+  List<Object?> queriesToJson() => [
+    for (final MapEntry(key: book, value: hashes) in queries.entries)
+      [book.key, book.title, hashes],
+  ];
 
   /// ההעדפות עם [queries] מערך שמור; ערך פגום או חסר = בלי היסטוריה.
   FindRefPreferences withQueriesFromJson(Object? decoded) {
-    if (decoded is! Map) return this;
-    final out = <String, List<int>>{};
-    for (final MapEntry(:key, :value) in decoded.entries) {
-      if (key is! String || value is! List) continue;
-      if (!books.containsKey(key) && !bases.containsKey(key)) continue;
-      final hashes = [
-        for (final hash in value)
-          if (hash is int && hash >= 0 && hash <= 0xFFFFFFFF) hash,
-      ];
-      if (hashes.isEmpty) continue;
-      out[key] = hashes.length <= maxQueriesPerBook
-          ? hashes
-          : hashes.sublist(hashes.length - maxQueriesPerBook);
+    if (decoded is! List) return this;
+    final out = <FindRefPreferenceBook, List<int>>{};
+    for (final entry in decoded) {
+      if (entry case [
+        final String key,
+        final String title,
+        final List values,
+      ]) {
+        if (books[key]?.title != title && bases[key]?.title != title) continue;
+        final hashes = <int>{};
+        for (final hash in values.reversed) {
+          if (hash is! int || hash < 0 || hash > 0xFFFFFFFF) continue;
+          hashes.add(hash);
+          if (hashes.length == maxQueriesPerBook) break;
+        }
+        if (hashes.isNotEmpty) {
+          out[(key: key, title: title)] = hashes.toList().reversed.toList();
+        }
+      }
     }
     return FindRefPreferences(books: books, bases: bases, queries: out);
   }
@@ -262,9 +267,11 @@ class FindRefPreferences {
       if (!asDouble.isFinite || asDouble < negligibleScore) continue;
       out[key] = (score: math.min(asDouble, maxScore), title: title);
     }
-    if (out.length <= maxEntries) return out;
+    if (out.length <= maxEntries) return Map.unmodifiable(out);
     final ordered = out.entries.toList()..sort(_byScoreThenKey);
-    return {for (final e in ordered.take(maxEntries)) e.key: e.value};
+    return Map.unmodifiable({
+      for (final e in ordered.take(maxEntries)) e.key: e.value,
+    });
   }
 }
 

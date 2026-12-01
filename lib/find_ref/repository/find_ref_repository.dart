@@ -4544,22 +4544,21 @@ class _PersonalRanking {
   ) {
     final proximity = FindRefTitleProximity.of(preferences);
     if (proximity.isEmpty) return;
-    double fill(int i) {
-      if (affinities[i] > 0) return 0;
+    void fill(int i) {
+      if (affinities[i] > 0) return;
       final key = decorated[i];
-      if (keyOf(key.item) == null) return 0;
-      return affinities[i] = proximity.affinity(key.normTitle);
+      if (keyOf(key.item) == null) return;
+      affinities[i] = proximity.affinity(key.normTitle);
     }
 
     kept.forEach(fill);
     if (cutoff <= 0 || cutoff >= decorated.length) return;
     final boundary = decorated[cutoff - 1];
     final scanEnd = min(decorated.length, cutoff + _proximityScanLimit);
-    var found = 0;
     for (var i = cutoff; i < scanEnd; i++) {
       // המיון לפי מחלקה קודם: מכאן והלאה אף שורה אינה יכולה להתווסף.
       if (compareFindRefMatchClass(decorated[i], boundary, query) > 0) break;
-      if (fill(i) > 0 && ++found >= findRefPersonalMaxAdditions) break;
+      fill(i);
     }
   }
 
