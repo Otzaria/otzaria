@@ -189,7 +189,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     _selectedCategory =
         activeCategory ??
         (_availableCategories.isNotEmpty ? _availableCategories.first : null);
-    final tabOverride = widget.tabLayout?.override;
+    final tabOverride = widget.tabLayout?.localLayout;
     if (tabOverride != null) {
       _commentatorSaveScope = CommentatorSaveScope.tab;
     } else if (PageShapeSettingsManager.hasWorkspaceCommentatorConfig(
@@ -197,7 +197,8 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       widget.bookTitle,
     )) {
       _commentatorSaveScope = CommentatorSaveScope.workspace;
-    } else if (activeCategory != null) {
+    } else if (activeCategory != null &&
+        PageShapeSettingsManager.loadConfiguration(widget.bookTitle) == null) {
       _commentatorSaveScope = CommentatorSaveScope.category;
     } else {
       _commentatorSaveScope = CommentatorSaveScope.book;
@@ -226,12 +227,15 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
             widget.bookTitle,
             workspaceId: widget.currentWorkspaceId,
           );
-      _columnVisibility = PageShapeSettingsManager.loadReaderConfiguration(
-        widget.bookTitle,
-        heCategories: widget.heCategories,
-        workspaceId: widget.currentWorkspaceId,
-        tabLayout: tabOverride,
-      ).visibility;
+      _columnVisibility = Map.of(
+        widget.tabLayout?.shown?.visibility ??
+            tabOverride?.visibility ??
+            PageShapeSettingsManager.getColumnVisibility(
+              widget.bookTitle,
+              heCategories: widget.heCategories,
+              workspaceId: widget.currentWorkspaceId,
+            ),
+      );
     });
   }
 
@@ -251,8 +255,12 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     }
   }
 
-  Future<void> _saveSettings() async {
-    // שמירת הגדרות מפרשים - לספר או לקטגוריה לפי הבחירה
+  Future<void> _saveCommentatorSettings() async {
+    await _writeCommentatorSettings();
+    if (mounted) widget.onSettingsChanged?.call();
+  }
+
+  Future<void> _writeCommentatorSettings() async {
     final config = {
       'left': _leftCommentator,
       'right': _rightCommentatorSelection,
@@ -299,23 +307,22 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         columnVisibility: _columnVisibility,
       );
     }
+  }
 
-    // שמירת הגופן של המפרשים התחתונים בלבד (תמיד גלובלי)
-    await Settings.setValue<String>(
-      SettingsRepository.keyPageShapeBottomFont,
-      _bottomFontFamily,
-    );
-
-    // שמירת הגדרת הדגשה - גלובלי או פר-ספר לפי הבחירה
+  Future<void> _saveHighlightSetting() async {
+    final highlight = _highlightRelatedCommentators;
+    final scope = _displaySettingsScope;
+    if (_commentatorSaveScope != CommentatorSaveScope.tab) {
+      await _writeCommentatorSettings();
+    }
     await PageShapeSettingsManager.saveHighlightSetting(
       widget.bookTitle,
-      _highlightRelatedCommentators,
-      scope: _displaySettingsScope,
+      highlight,
+      scope: scope,
       workspaceId: widget.currentWorkspaceId,
     );
 
-    // עדכון חי: מודיעים למסך לטעון מחדש את ההגדרות
-    widget.onSettingsChanged?.call();
+    if (mounted) widget.onSettingsChanged?.call();
   }
 
   void _onCommentatorChanged(
@@ -337,32 +344,41 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         _columnVisibility[visibilityKey] = true;
       }
     });
-    _saveSettings();
+    _saveCommentatorSettings();
   }
 
-  void _onFontChanged(String value) {
+  Future<void> _onFontChanged(String value) async {
     setState(() {
       _bottomFontFamily = value;
     });
     // גופן מערכת (שאינו מוטמע באפליקציה) חייב להיטען לפני השמירה,
     // אחרת העדכון החי יציג fallback במקום הגופן שנבחר.
-    AppFonts.ensureFontLoaded(value).then((_) => _saveSettings());
+    await AppFonts.ensureFontLoaded(value);
+    if (_bottomFontFamily != value) return;
+    if (_commentatorSaveScope != CommentatorSaveScope.tab) {
+      await _writeCommentatorSettings();
+    }
+    if (_bottomFontFamily != value) return;
+    await Settings.setValue<String>(
+      SettingsRepository.keyPageShapeBottomFont,
+      value,
+    );
+    if (mounted) widget.onSettingsChanged?.call();
   }
 
-  void _onApplyTextMaxWidthChanged(bool value) {
+  Future<void> _onApplyTextMaxWidthChanged(bool value) async {
     setState(() {
       _applyTextMaxWidth = value;
     });
-    PageShapeSettingsManager.saveApplyTextMaxWidth(
-      value,
-    ).then((_) => widget.onSettingsChanged?.call());
+    await PageShapeSettingsManager.saveApplyTextMaxWidth(value);
+    if (mounted) widget.onSettingsChanged?.call();
   }
 
   void _toggleColumnVisibility(String column, bool visible) {
     setState(() {
       _columnVisibility[column] = visible;
     });
-    _saveSettings();
+    _saveCommentatorSettings();
   }
 
   Future<void> _onDisplayScopeChanged(
@@ -377,7 +393,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         content: 'האם לאפס את הגדרות התצוגה המקומיות ולחזור להגדרות הגלובליות?',
         confirmText: 'אפס',
       );
-      if (confirm == true) {
+      if (mounted && confirm == true) {
         await _resetDisplaySettingsToGlobal();
       }
       return;
@@ -389,10 +405,11 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       );
     }
 
+    if (!mounted) return;
     setState(() {
       _displaySettingsScope = scope;
     });
-    await _saveSettings();
+    await _saveHighlightSetting();
   }
 
   /// איפוס הגדרות תצוגה מקומיות וחזרה לגלובלי (לא משפיע על בחירת מפרשים)
@@ -476,7 +493,9 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
 
   String get _commentatorSaveScopeSubtitle {
     if (_commentatorSaveScope == CommentatorSaveScope.tab) {
-      return 'המפרשים והטורים המוסתרים יחולו על לשונית זו בלבד';
+      return context.settingsText(
+        'המפרשים והטורים המוסתרים יחולו על לשונית זו בלבד',
+      );
     }
     if (_commentatorSaveScope == CommentatorSaveScope.workspace) {
       return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בשולחן העבודה הנוכחי בלבד';
@@ -490,27 +509,31 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
 
   Future<void> _onCommentatorScopeChanged(CommentatorSaveScope scope) async {
     if (scope == _commentatorSaveScope) return;
-    final leavingTab = _commentatorSaveScope == CommentatorSaveScope.tab;
-
-    // מעבר לספר או לקטגוריה מחייב מחיקת הגדרת שולחן העבודה, אחרת היא ממשיכה
-    // לגבור על מה שנשמר עכשיו.
-    if ((_commentatorSaveScope == CommentatorSaveScope.workspace ||
+    final tabLayout = widget.tabLayout;
+    final leavingTab =
+        tabLayout?.isSet == true && scope != CommentatorSaveScope.tab;
+    final clearWorkspace =
+        (_commentatorSaveScope == CommentatorSaveScope.workspace ||
             leavingTab) &&
-        scope != CommentatorSaveScope.tab &&
-        scope != CommentatorSaveScope.workspace) {
-      await PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
-        widget.currentWorkspaceId,
-        widget.bookTitle,
-      );
-    }
+        (scope == CommentatorSaveScope.book ||
+            scope == CommentatorSaveScope.category);
 
-    if (!mounted) return;
     setState(() {
       _commentatorSaveScope = scope;
     });
-    await _saveSettings();
-    // הבחירה המשותפת נשמרת לפני שהלשונית חוזרת אליה, כדי שלא תוצג בינתיים.
-    if (leavingTab) widget.tabLayout?.setOverride(null);
+    final saved = Future.wait<void>([
+      _saveCommentatorSettings(),
+      if (clearWorkspace)
+        PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
+          widget.currentWorkspaceId,
+          widget.bookTitle,
+        ),
+    ]);
+    if (leavingTab) {
+      await tabLayout!.inheritAfter(saved);
+    } else {
+      await saved;
+    }
   }
 
   Future<void> _resetCommentators() async {
@@ -524,7 +547,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       confirmText: 'אפס',
     );
 
-    if (confirm != true) return;
+    if (!mounted || confirm != true) return;
 
     if (_commentatorSaveScope == CommentatorSaveScope.tab) {
       widget.tabLayout?.setOverride(null);
@@ -537,11 +560,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         widget.bookTitle,
       );
     }
-    if (mounted) {
-      setState(() {
-        _commentatorSaveScope = CommentatorSaveScope.book;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _commentatorSaveScope = CommentatorSaveScope.book;
+    });
     widget.onReset?.call();
   }
 
@@ -603,7 +625,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
             setState(() {
               _highlightRelatedCommentators = value;
             });
-            _saveSettings();
+            _saveHighlightSetting();
           },
         ),
         SettingsSwitchTile(
@@ -656,7 +678,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
                 setState(() {
                   _selectedCategory = value;
                 });
-                _saveSettings();
+                _saveCommentatorSettings();
               }
             },
           ),

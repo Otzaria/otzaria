@@ -443,7 +443,7 @@ class TextReadingSnapshot {
     _isPinned = tab.isPinned;
     _dedupeKey = tab.dedupeKey;
     _historySlot = tab.historySlot;
-    _pageShapeLayout = tab.pageShapeLayout.override;
+    _pageShapeLayout = tab.pageShapeLayout.localLayout;
     _pageShapeShown = tab.pageShapeLayout.shown;
     _showLeftPane = state.showLeftPane;
     _commentators = tab.commentators;

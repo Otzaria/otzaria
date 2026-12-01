@@ -577,6 +577,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'המסד מעודכן': 'Up to date',
     'המסד צורף': 'Database attached',
     'המסדים שבתיקייה "{name}" יוסרו מהספרייה. הקבצים עצמם לא יימחקו.': 'The databases in the folder "{name}" will be removed from the library. The files themselves will not be deleted.',
+    'המפרשים והטורים המוסתרים יחולו על לשונית זו בלבד': 'Commentaries and hidden columns apply to this tab only',
     'המפרשים יוצגו בחלונית מפוצלת': 'The meforshim will show in a split panel',
     'המפרשים יוצגו בתוך הטקסט': 'The meforshim will show inside the text',
     'המקור אינו זמין': 'Source unavailable',
