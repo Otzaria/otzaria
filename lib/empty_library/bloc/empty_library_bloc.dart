@@ -1638,10 +1638,11 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         etaTicker.cancel();
       }
       _checkDownloadCancelled();
-      // הארכיונים נמחקו בחילוץ; תיקיית ההורדה שעל הכרטיס נמחקת כשהיא ריקה.
+      // נשארים בה רק קובצי ה-.lock של המוריד; נעילת ה-acquisition הגלובלית
+      // מבטיחה שאין הורדה אחרת אליה, ולכן מותר למחוק אותם.
       if (_downloadDir != Directory.systemTemp.path) {
         try {
-          await Directory(_downloadDir).delete();
+          await Directory(_downloadDir).delete(recursive: true);
         } on FileSystemException catch (_) {}
       }
 
