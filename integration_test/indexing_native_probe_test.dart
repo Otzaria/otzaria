@@ -2,47 +2,34 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../test/tool/perf_probe/indexing_native_probe_test.dart'
     as native_probe;
 
+import 'support/webview_probe_window.dart';
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
-  final root = Platform.environment['OTZARIA_INDEXING_PROBE_ROOT'];
-  if (root != null) Directory.current = root;
-  final output = Platform.environment['OTZARIA_INDEXING_PROBE_OUT'];
-  final existedAtStart = output != null && File(output).existsSync();
-  runApp(const SizedBox.shrink());
-  setUpAll(() async {
-    const timeout = Duration(seconds: 10);
-    await windowManager.ensureInitialized().timeout(timeout);
-    await windowManager.setSize(const Size(640, 480)).timeout(timeout);
-    await windowManager.show().timeout(timeout);
-    await const MethodChannel('otzaria/splash')
-        .invokeMethod<void>('close')
-        .timeout(timeout);
-    expect(await windowManager.isVisible(), isTrue);
-  });
-  native_probe.main();
-
-  // בדיקת test רגילה אינה נרשמת ב-results של מנהל בדיקות האינטגרציה.
   testWidgets('native indexing report completed and verified', (tester) async {
+    final root = Platform.environment['OTZARIA_INDEXING_PROBE_ROOT'];
+    if (root != null) {
+      Directory.current = root;
+    }
+    final output = Platform.environment['OTZARIA_INDEXING_PROBE_OUT'];
     expect(output, isNotNull, reason: 'Set OTZARIA_INDEXING_PROBE_OUT');
-    expect(existedAtStart, isFalse, reason: 'Use a fresh output path');
     final file = File(output!);
-    expect(
-      await file.exists(),
-      isTrue,
-      reason: 'Native probe did not complete',
+    expect(await file.exists(), isFalse, reason: 'Use a fresh output path');
+    await tester.pumpWidget(const SizedBox.shrink());
+    final window = await prepareWebViewProbeWindow(
+      platform: Platform.operatingSystem,
+      pumpFrame: () => tester.pump(const Duration(milliseconds: 16)),
     );
-    final report =
-        jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    expect(window['ready'], isTrue);
+    final report = await native_probe.runNativeIndexingMeasurement(file.path);
     expect(report['schemaVersion'], 2);
     final pdfPageCount = report['pdfPageCount'] as int;
     expect(pdfPageCount, greaterThan(0));
@@ -82,10 +69,11 @@ void main() {
         : kReleaseMode
         ? 'integration-test-release-aot/native-build-hook'
         : 'integration-test-debug/native-build-hook';
+    report['window'] = window;
     report['executionHarness'] =
         'minimal native window; no UI responsiveness measurement';
     await file.writeAsString(jsonEncode(report));
     binding.reportData = report;
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }, timeout: const Timeout(Duration(minutes: 15)));
 }
