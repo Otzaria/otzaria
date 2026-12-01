@@ -418,13 +418,14 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
   int _currentSearchIndex = 0;
-  int _totalSearchResults = 0;
+  int get _totalSearchResults => _searchBloc.currentSearch?.total ?? 0;
   bool _allExpanded = true;
   // האם להציג את שדה החיפוש (true) או את שורת ארבעת הלחצנים (false)
   bool _showSearchField = false;
   final Map<String, bool> _expansionStates = {};
 
-  Map<String, int> get _searchResultsPerLink => _searchBloc.state.counts;
+  Map<String, int> get _searchResultsPerLink =>
+      _searchBloc.currentSearch?.counts ?? const {};
 
   /// הטקסט המרונדר של כל מפרש מוצג — לשחזור מעברי שורה בהעתקה רב-שורתית,
   /// ש-Flutter מחזיר שטוחה.
@@ -450,6 +451,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   final FocusNode _commentaryFocusNode = FocusNode();
   final Map<String, GlobalKey> _itemKeys = {};
   List<Link> _orderedLinks = [];
+  Future<List<CommentaryGroup>>? _searchGroupsFuture;
+  List<Link>? _searchLinks;
   List<CommentaryGroup> _orderedGroups = [];
 
   /// One item per group header and one per commentary of an expanded group,
@@ -552,7 +555,6 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     setState(() {
       _searchQuery = '';
       _currentSearchIndex = 0;
-      _totalSearchResults = 0;
 
       _showSearchField = false;
     });
@@ -592,19 +594,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   void _onExternalSearchChanged() {
-    _cancelSearchScroll();
     final text = widget.externalSearchController!.text;
-    if (!mounted) return;
+    if (!mounted || text == _searchQuery) return;
+    _cancelSearchScroll();
     setState(() {
       _searchQuery = text;
       _currentSearchIndex = -1;
-      if (text.isEmpty) {
-        _totalSearchResults = 0;
-      }
     });
-    widget.externalTotalResultsNotifier?.value = _totalSearchResults;
-    widget.externalCurrentIndexNotifier?.value = _currentSearchIndex;
-    if (text.isEmpty) _publishSearchSnippets();
     _scheduleSearchCompute();
   }
 
@@ -779,6 +775,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       _lastResolvedGroups = null;
       _orderedLinks = [];
       _orderedGroups = [];
+      _searchGroupsFuture = null;
+      _searchLinks = null;
+      _scheduleSearchCompute();
       _cancelSearchScroll();
       _itemKeys.clear();
       _commentatorGroups = [];
@@ -853,8 +852,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
     _orderedLinks = [];
     _orderedGroups = [];
+    _searchGroupsFuture = null;
+    _searchLinks = null;
     _cancelSearchScroll();
-    _totalSearchResults = 0;
     _currentSearchIndex = -1;
     _scheduleSearchCompute();
     final generation = _searchScrollGeneration;
@@ -873,8 +873,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט אל היקרות לפי אינדקס גלובלי — נקרא מלחיצה על קטע תוצאה בפאנל הצד.
   void navigateToGlobalIndex(int index) {
-    final search = _searchBloc.state;
-    if (search.query != _searchQuery || index < 0 || index >= search.total) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || index < 0 || index >= search.total) {
       return;
     }
     setState(() => _currentSearchIndex = index);
@@ -884,8 +884,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט לתוצאת חיפוש קודמת (להפעלה מ-PdfCommentatorsTabScreen)
   void navigateSearchPrev() {
-    final search = _searchBloc.state;
-    if (search.query != _searchQuery || search.total == 0) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || search.total == 0) {
       return;
     }
     if (_currentSearchIndex > 0 && _currentSearchIndex < search.total) {
@@ -897,8 +897,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט לתוצאת חיפוש הבאה (להפעלה מ-PdfCommentatorsTabScreen)
   void navigateSearchNext() {
-    final search = _searchBloc.state;
-    if (search.query != _searchQuery || search.total == 0) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || search.total == 0) {
       return;
     }
     if (_currentSearchIndex < search.total - 1) {
@@ -962,21 +962,19 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   StreamSubscription<CommentarySearchState>? _searchSubscription;
 
   void _scheduleSearchCompute() {
-    _searchBloc.add(
-      CommentarySearchRequested(
-        links: _orderedLinks,
-        query: _searchQuery,
-        displayProfile: widget.displayProfile,
-        includeSnippets: widget.externalSearchSnippetsNotifier != null,
-      ),
+    _searchBloc.requestSearch(
+      links: _searchLinks,
+      query: _searchQuery,
+      displayProfile: widget.displayProfile,
+      includeSnippets: widget.externalSearchSnippetsNotifier != null,
     );
   }
 
   void _applySearchState(CommentarySearchState state) {
-    if (!mounted) return;
+    if (!mounted || !identical(state, _searchBloc.currentSearch)) return;
     setState(() {
       _searchResultOffsets = null;
-      _totalSearchResults = state.total;
+      if (state.counts.isEmpty) _cancelSearchScroll();
       if (_currentSearchIndex >= state.total && state.total > 0) {
         _currentSearchIndex = 0;
       }
@@ -988,9 +986,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   void _publishSearchSnippets() {
     widget.externalSearchSnippetsNotifier?.value =
-        _searchQuery.isEmpty || _orderedLinks.isEmpty
-        ? []
-        : _searchBloc.state.snippets;
+        _searchBloc.currentSearch?.snippets ?? const [];
   }
 
   void _updateSearchResultsCount(Link link, int count, int generation) {
@@ -1363,11 +1359,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Widget _buildSearchFieldRow() {
-    final search = _searchBloc.state;
-    final queryMatches = search.query == _searchQuery;
-    final total = queryMatches ? search.total : 0;
-    final hasResults = total > 0;
-    final isPending = search.isSearching || !queryMatches;
+    final search = _searchBloc.currentSearch;
+    final total = search?.total ?? 0;
+    final hasCurrent = _currentSearchIndex >= 0 && _currentSearchIndex < total;
     return OtzariaSearchField(
       focusNode: _searchFocusNode,
       controller: _searchController,
@@ -1380,23 +1374,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         // issue #6152: גם 0/1 תוצאות, ומונה לפני ניווט.
         if (_searchQuery.isNotEmpty)
           SearchResultNavigator(
-            current: hasResults && _currentSearchIndex >= 0
-                ? _currentSearchIndex + 1
-                : null,
+            current: hasCurrent ? _currentSearchIndex + 1 : null,
             total: total,
-            label:
-                !queryMatches ||
-                    (isPending && total == 0) ||
-                    (_currentSearchIndex >= 0 && _currentSearchIndex < total)
+            label: hasCurrent || (total == 0 && search?.isSearching != false)
                 ? null
                 : commentarySearchCountText(total, -1),
-            onPrevious:
-                hasResults &&
-                    _currentSearchIndex > 0 &&
-                    _currentSearchIndex < total
+            onPrevious: hasCurrent && _currentSearchIndex > 0
                 ? navigateSearchPrev
                 : null,
-            onNext: hasResults && _currentSearchIndex < total - 1
+            onNext: total > 0 && _currentSearchIndex < total - 1
                 ? navigateSearchNext
                 : null,
           ),
@@ -1412,9 +1398,6 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           _searchQuery = value;
           // No current match until the first Enter, so it lands on the first.
           _currentSearchIndex = -1;
-          if (value.isEmpty) {
-            _totalSearchResults = 0;
-          }
         });
         _scheduleSearchCompute();
       },
@@ -1431,13 +1414,25 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       return _buildCommentatorsFilter();
     }
 
+    final visibleContent = _getVisibleContent();
+    final groupsFuture = visibleContent?.sortedGroupsFuture;
+    if (!identical(_searchGroupsFuture, groupsFuture) ||
+        visibleContent == null ||
+        visibleContent.commentaryLinks.isEmpty) {
+      _searchGroupsFuture = groupsFuture;
+      _searchLinks =
+          visibleContent != null && visibleContent.commentaryLinks.isEmpty
+          ? const []
+          : null;
+    }
+    _scheduleSearchCompute();
     return Column(
       children: [
         // במצב fullscreen עם חיפוש חיצוני, מסתיר שורת חיפוש פנימית
         // מונה התוצאות (LTR) בתוך אזור הבחירה תופס גרירה שמתחתיו (issue #2198).
         if (widget.externalSearchController == null)
           SelectionContainer.disabled(child: _buildSearchBar()),
-        Expanded(child: _buildCommentariesListContent()),
+        Expanded(child: _buildCommentariesListContent(visibleContent)),
       ],
     );
   }
@@ -1519,8 +1514,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     }).toList();
   }
 
-  Widget _buildCommentariesListContent() {
-    final visibleContent = _getVisibleContent();
+  Widget _buildCommentariesListContent(
+    _PdfVisibleContentCache? visibleContent,
+  ) {
     if (visibleContent == null) {
       _invalidateFullSelection();
       _cancelSearchScroll();
@@ -1542,7 +1538,6 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
     if (visibleContent.commentaryLinks.isEmpty) {
       _orderedLinks = [];
-      _scheduleSearchCompute();
       _invalidateFullSelection();
       _cancelSearchScroll();
       if (widget.linksLoading) {
@@ -1642,7 +1637,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           }
         }
 
-        _scheduleSearchCompute();
+        if (currentGroups != null) {
+          _searchLinks = _orderedLinks;
+          _scheduleSearchCompute();
+        }
         _syncItemKeys();
 
         return SelectionContainer(

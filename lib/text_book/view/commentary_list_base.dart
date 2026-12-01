@@ -314,8 +314,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   final Map<String, GlobalKey> _shortenedTitleKeys = {};
   final ValueNotifier<int> _currentSearchIndexNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> _totalSearchResultsNotifier = ValueNotifier<int>(0);
-  final ValueNotifier<bool> _searchPendingNotifier = ValueNotifier<bool>(false);
-  Map<String, int> get _searchResultsPerLink => _searchBloc.state.counts;
+  final _searchStateNotifier = ValueNotifier<CommentarySearchState?>(null);
+  Map<String, int> get _searchResultsPerLink =>
+      _searchBloc.currentSearch?.counts ?? const {};
   int _lastScrollIndex = 0; // שומר את מיקום הגלילה האחרון
   // שורות המקור שהרשימה מציגה כרגע — לזיהוי מעבר לקטע אחר.
   List<int>? _sectionIndexes;
@@ -431,6 +432,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   // סדר הקישורים המוצגים, שעליו מבוססים היסטי החיפוש.
   List<Link> _orderedLinks = [];
+  Future<List<Link>>? _searchLinksFuture;
+  List<Link>? _searchLinks = const [];
 
   /// ההערות המוצגות מעל המפרשים — תוצאות החיפוש שלהן קודמות למפרשים.
   List<String> _searchNotes = const [];
@@ -742,8 +745,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   // מתודות ציבוריות לניווט בחיפוש (למשל מ-CommentatorsTabScreen)
   void navigateSearchPrev() {
-    final search = _searchBloc.state;
-    if (search.query != _activeSearchQuery || search.total == 0) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || search.total == 0) {
       return;
     }
     if (_currentSearchIndexNotifier.value > 0 &&
@@ -754,8 +757,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   }
 
   void navigateSearchNext() {
-    final search = _searchBloc.state;
-    if (search.query != _activeSearchQuery || search.total == 0) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || search.total == 0) {
       return;
     }
     if (_currentSearchIndexNotifier.value < search.total - 1) {
@@ -794,10 +797,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   /// ניווט לתוצאת חיפוש לפי אינדקס גלובלי (לשימוש חיצוני)
   void navigateToGlobalIndex(int index) {
-    final search = _searchBloc.state;
-    if (search.query != _activeSearchQuery ||
-        index < 0 ||
-        index >= search.total) {
+    final search = _searchBloc.currentSearch;
+    if (search == null || index < 0 || index >= search.total) {
       return;
     }
     _currentSearchIndexNotifier.value = index;
@@ -941,87 +942,58 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     return Row(
       children: [
         Expanded(
-          child: ValueListenableBuilder<String>(
-            valueListenable: _searchQueryNotifier,
-            builder: (context, query, _) {
-              return ValueListenableBuilder<int>(
-                valueListenable: _totalSearchResultsNotifier,
-                builder: (context, _, _) {
-                  return ValueListenableBuilder<int>(
-                    valueListenable: _currentSearchIndexNotifier,
-                    builder: (context, currentIndex, _) {
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: _searchPendingNotifier,
-                        builder: (context, isPending, _) {
-                          final search = _searchBloc.state;
-                          final queryMatches = search.query == query;
-                          final total = queryMatches ? search.total : 0;
-                          final hasResults = queryMatches && total > 0;
-                          final hasCurrent =
-                              hasResults &&
-                              currentIndex >= 0 &&
-                              currentIndex < total;
-                          return OtzariaSearchField(
-                            focusNode: _searchFocusNode,
-                            controller: _searchController,
-                            hintText: 'חפש בתוך המפרשים המוצגים...',
-                            icon: OtzariaIcons.search_in_library_24_regular,
-                            // Enter מנווט לתוצאה הבאה ומחזיר את הפוקוס לשדה; בחירת
-                            // הכל בקבלת פוקוס הייתה מוחקת את השאילתה בתו הבא.
-                            selectAllOnFocus: false,
-                            trailingActions: [
-                              // issue #6152: גם 0/1 תוצאות, ומונה לפני ניווט.
-                              if (query.isNotEmpty)
-                                SearchResultNavigator(
-                                  current: hasCurrent ? currentIndex + 1 : null,
-                                  total: total,
-                                  label:
-                                      !queryMatches ||
-                                          (isPending && total == 0) ||
-                                          hasCurrent
-                                      ? null
-                                      : commentarySearchCountText(total, -1),
-                                  onPrevious:
-                                      hasResults &&
-                                          currentIndex > 0 &&
-                                          currentIndex < total
-                                      ? () {
-                                          _currentSearchIndexNotifier.value =
-                                              currentIndex - 1;
-                                          _scrollToSearchResult();
-                                        }
-                                      : null,
-                                  onNext: hasResults && currentIndex < total - 1
-                                      ? () {
-                                          _currentSearchIndexNotifier.value =
-                                              currentIndex + 1;
-                                          _scrollToSearchResult();
-                                        }
-                                      : null,
-                                ),
-                              OtzariaSearchAction.icon(
-                                iconData: FluentIcons.dismiss_24_regular,
-                                tooltip: 'סגור חיפוש',
-                                onPressed: _clearSearchAndCloseField,
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (_searchQueryNotifier.value != value) {
-                                _searchQueryNotifier.value = value;
-                                _currentSearchIndexNotifier.value = -1;
-                                _searchResultOffsets = null;
-                                _scheduleSearchCompute();
-                              }
-                            },
-                            onSubmitted: (_) {
-                              navigateSearchNext();
-                              _searchFocusNode.requestFocus();
-                            },
-                          );
-                        },
-                      );
-                    },
-                  );
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              _searchQueryNotifier,
+              _currentSearchIndexNotifier,
+              _searchStateNotifier,
+            ]),
+            builder: (context, _) {
+              final query = _searchQueryNotifier.value;
+              final search = _searchBloc.currentSearch;
+              final total = search?.total ?? 0;
+              final currentIndex = _currentSearchIndexNotifier.value;
+              final hasCurrent = currentIndex >= 0 && currentIndex < total;
+              return OtzariaSearchField(
+                focusNode: _searchFocusNode,
+                controller: _searchController,
+                hintText: 'חפש בתוך המפרשים המוצגים...',
+                icon: OtzariaIcons.search_in_library_24_regular,
+                selectAllOnFocus: false,
+                trailingActions: [
+                  if (query.isNotEmpty)
+                    SearchResultNavigator(
+                      current: hasCurrent ? currentIndex + 1 : null,
+                      total: total,
+                      label:
+                          hasCurrent ||
+                              (total == 0 && search?.isSearching != false)
+                          ? null
+                          : commentarySearchCountText(total, -1),
+                      onPrevious: hasCurrent && currentIndex > 0
+                          ? navigateSearchPrev
+                          : null,
+                      onNext: total > 0 && currentIndex < total - 1
+                          ? navigateSearchNext
+                          : null,
+                    ),
+                  OtzariaSearchAction.icon(
+                    iconData: FluentIcons.dismiss_24_regular,
+                    tooltip: 'סגור חיפוש',
+                    onPressed: _clearSearchAndCloseField,
+                  ),
+                ],
+                onChanged: (value) {
+                  if (_searchQueryNotifier.value != value) {
+                    _searchQueryNotifier.value = value;
+                    _currentSearchIndexNotifier.value = -1;
+                    _searchResultOffsets = null;
+                    _scheduleSearchCompute();
+                  }
+                },
+                onSubmitted: (_) {
+                  navigateSearchNext();
+                  _searchFocusNode.requestFocus();
                 },
               );
             },
@@ -1079,13 +1051,17 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     final expanded = widget.externalAllExpandedNotifier;
     final byPath = widget.externalSearchResultsByPathNotifier;
     final snippets = widget.externalSearchSnippetsNotifier;
-    final search = _searchBloc.state;
-    if ((total == null || total.value == _totalSearchResultsNotifier.value) &&
+    final search = _searchBloc.currentSearch;
+    final displayTotal = search?.total ?? 0;
+    final displayByPath = search?.countsByPath ?? const <String, int>{};
+    final displaySnippets =
+        search?.snippets ?? const <CommentarySearchSnippet>[];
+    if ((total == null || total.value == displayTotal) &&
         (current == null ||
             current.value == _currentSearchIndexNotifier.value) &&
         (expanded == null || expanded.value == _allExpanded) &&
-        (byPath == null || identical(byPath.value, search.countsByPath)) &&
-        (snippets == null || identical(snippets.value, search.snippets))) {
+        (byPath == null || identical(byPath.value, displayByPath)) &&
+        (snippets == null || identical(snippets.value, displaySnippets))) {
       return;
     }
     if (SchedulerBinding.instance.schedulerPhase ==
@@ -1095,11 +1071,11 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       });
       return;
     }
-    total?.value = _totalSearchResultsNotifier.value;
+    total?.value = displayTotal;
     current?.value = _currentSearchIndexNotifier.value;
     expanded?.value = _allExpanded;
-    byPath?.value = search.countsByPath;
-    snippets?.value = search.snippets;
+    byPath?.value = displayByPath;
+    snippets?.value = displaySnippets;
   }
 
   void _updateInlineStorage() {
@@ -1512,7 +1488,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     _searchQueryNotifier.dispose();
     _currentSearchIndexNotifier.dispose();
     _totalSearchResultsNotifier.dispose();
-    _searchPendingNotifier.dispose();
+    _searchStateNotifier.dispose();
     _allExpandedNotifier.dispose();
     _focusNode.dispose();
     _searchFocusNode.dispose();
@@ -1680,30 +1656,29 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   void _scheduleSearchCompute() {
     final blocState = context.read<TextBookBloc>().state;
-    _searchBloc.add(
-      CommentarySearchRequested(
-        links: _orderedLinks,
-        query: _activeSearchQuery,
-        displayProfile: blocState is TextBookLoaded
-            ? blocState.commentaryDisplayProfile
-            : TextDisplayProfile.defaults,
-        includeSnippets: widget.externalSearchSnippetsNotifier != null,
-        notes: _searchNotes,
-        notesPartialWordMatch: _notesPartialWordMatch(),
-      ),
+    _searchBloc.requestSearch(
+      links: _searchLinks,
+      query: _activeSearchQuery,
+      displayProfile: blocState is TextBookLoaded
+          ? blocState.commentaryDisplayProfile
+          : TextDisplayProfile.defaults,
+      includeSnippets: widget.externalSearchSnippetsNotifier != null,
+      notes: _searchNotes,
+      notesPartialWordMatch: _notesPartialWordMatch(),
     );
   }
 
   void _applySearchState(CommentarySearchState state) {
-    if (!mounted) return;
+    if (!mounted || !identical(state, _searchBloc.currentSearch)) return;
     if (state.counts.isEmpty) setState(() {});
+    final previous = _searchStateNotifier.value;
+    _searchStateNotifier.value = state;
     _searchResultOffsets = null;
-    _totalSearchResultsNotifier.value = state.total;
-    _searchPendingNotifier.value =
-        state.isSearching || state.query != _searchQueryNotifier.value;
+    if (previous?.generation != state.generation) _cancelSearchNavigation();
     if (_currentSearchIndexNotifier.value >= state.total && state.total > 0) {
       _currentSearchIndexNotifier.value = 0;
     }
+    _totalSearchResultsNotifier.value = state.total;
     _publishExternalState();
   }
 
@@ -2064,10 +2039,42 @@ class CommentaryListBaseState extends State<CommentaryListBase>
           effectiveTypes: effectiveTypes,
         );
 
+        final currentIndexes = _currentIndexes(state);
+        final hasRelevantLinks = currentIndexes.any((idx) {
+          final lineLinks = state.linksByLine[idx + 1];
+          return lineLinks != null &&
+              lineLinks.any(
+                (link) => selectedCommentators.contains(
+                  utils.getTitleFromPath(link.path2),
+                ),
+              );
+        });
+        final linksFuture = hasRelevantLinks
+            ? _getCachedLinks(
+                currentIndexes,
+                state,
+                selectedCommentators,
+                effectiveTypes,
+              )
+            : null;
+        if (!identical(linksFuture, _searchLinksFuture)) {
+          _searchLinksFuture = linksFuture;
+          _searchLinks = linksFuture == null ? const [] : null;
+        }
+        _searchNotes = notesIsActive
+            ? inline_notes.notesForLines(
+                state.content,
+                currentIndexes,
+                dbNotes: state.bookNotes,
+                decorateBody: (line, note, body) =>
+                    noteBodyWithAnchors(state, line, note, body),
+              )
+            : const [];
+        _scheduleSearchCompute();
+
         Widget buildList() {
           return Builder(
             builder: (context) {
-              // כשמשתמשים ב-availableCommentators, ממתינים שהם ייטענו
               final noCommentatorsAtAll =
                   widget.useAvailableCommentators &&
                   state.commentatorsLoaded &&
@@ -2078,20 +2085,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                 return const Center(child: CircularProgressIndicator());
               }
 
-              // ריבוי-בחירה: כל הקטעים שנבחרו (Ctrl+לחיצה), לא רק העוגן.
-              final currentIndexes = _currentIndexes(state);
-
               Widget? notesWidget;
-              _searchNotes = const [];
               if (notesIsActive) {
-                final relevantNotes = inline_notes.notesForLines(
-                  state.content,
-                  currentIndexes,
-                  dbNotes: state.bookNotes,
-                  decorateBody: (line, note, body) =>
-                      noteBodyWithAnchors(state, line, note, body),
-                );
-                _searchNotes = relevantNotes;
+                final relevantNotes = _searchNotes;
                 while (_noteKeys.length < relevantNotes.length) {
                   _noteKeys.add(GlobalKey());
                 }
@@ -2138,21 +2134,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                 );
               });
 
-              // סינון מהיר של קישורים רלוונטיים
-              final hasRelevantLinks = currentIndexes.any((idx) {
-                final lineLinks = state.linksByLine[idx + 1];
-                if (lineLinks == null) return false;
-                return lineLinks.any(
-                  (link) => selectedCommentators.contains(
-                    utils.getTitleFromPath(link.path2),
-                  ),
-                );
-              });
-
               // אם אין קישורים רלוונטיים
               if (!hasRelevantLinks) {
                 _orderedLinks = [];
-                _scheduleSearchCompute();
                 if (state.linksLoading && !noCommentatorsAtAll) {
                   return Center(
                     child: Padding(
@@ -2204,23 +2188,21 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               }
 
               final commentaryWidget = FutureBuilder<List<Link>>(
-                future: _getCachedLinks(
-                  currentIndexes,
-                  state,
-                  selectedCommentators,
-                  effectiveTypes,
-                ),
+                future: linksFuture,
                 builder: (context, thisLinksSnapshot) {
                   final linksReady =
                       thisLinksSnapshot.connectionState == ConnectionState.done;
                   if (!linksReady) _groupsReady = false;
+                  if (linksReady) {
+                    _searchLinks = thisLinksSnapshot.data ?? const [];
+                    _scheduleSearchCompute();
+                  }
                   if (!thisLinksSnapshot.hasData) {
                     // רק אם יש קישורים רלוונטיים, מציג אנימציית טעינה
                     return _buildSkeletonLoading();
                   }
                   if (thisLinksSnapshot.data!.isEmpty) {
                     _orderedLinks = [];
-                    _scheduleSearchCompute();
                     if (linksReady) _pendingScrollTarget = null;
                     // רשימה ריקה כאן נובעת מסינון הסוגים בלבד (יש קישורים
                     // רלוונטיים), ולכן מסבירים במקום להציג ריק בלי הסבר.
@@ -2240,7 +2222,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                     _schedulePendingCommentatorScroll();
                   }
 
-                  _scheduleSearchCompute();
                   _syncItemKeys(data);
                   pruneCommentaryExpansionStates(_expansionStates, data);
 
