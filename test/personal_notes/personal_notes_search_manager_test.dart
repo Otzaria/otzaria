@@ -340,6 +340,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'viewing a result preserves the loaded page and scroll position',
+    (
+      tester,
+    ) async {
+      await database.batchInsertNotes([
+        for (var i = 0; i < 75; i++)
+          _note('note-${i.toString().padLeft(3, '0')}', 'הערה $i'),
+      ]);
+      await mount(tester, _Repository());
+      final list = find.byWidgetPredicate(
+        (widget) => widget is ListView && widget.controller != null,
+      );
+      final controller = tester.widget<ListView>(list).controller!;
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pump();
+      await _until(
+        tester,
+        () => find.byType(LinearProgressIndicator).evaluate().isEmpty,
+      );
+      final lateNote = find.descendant(
+        of: list,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is PersonalNoteContentView && widget.note.id == 'note-074',
+        ),
+      );
+      await tester.scrollUntilVisible(
+        lateNote,
+        450,
+        scrollable: find.descendant(
+          of: list,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final card = find.ancestor(of: lateNote, matching: find.byType(InkWell));
+      expect(card.hitTestable(), findsOneWidget);
+      final offset = controller.offset;
+      await tester.tap(card, warnIfMissed: true);
+      final dialog = find.byType(PersonalNoteViewDialog);
+      await _until(tester, () => dialog.evaluate().isNotEmpty);
+      expect(tester.widget<PersonalNoteViewDialog>(dialog).note.id, 'note-074');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('סגור'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await _until(
+        tester,
+        () =>
+            dialog.evaluate().isEmpty &&
+            find.byType(LinearProgressIndicator).evaluate().isEmpty,
+      );
+      expect(lateNote, findsOneWidget);
+      expect(controller.offset, offset);
+    },
+  );
+
   for (final palette in ['light', 'dark', 'white']) {
     for (final width in [360.0, 1200.0]) {
       testWidgets('notes search visual $palette ${width.toInt()} RTL 1.3', (

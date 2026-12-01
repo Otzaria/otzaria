@@ -7,7 +7,6 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_notes_sort_order.dart';
-import 'package:otzaria/personal_notes/search/personal_notes_read_worker.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search_normalizer.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_sql_read.dart';
@@ -125,6 +124,40 @@ void main() {
       ]);
       expect(_ids(await search.query('Book_100%')), ['literal']);
       expect(_ids(await search.query('417')), ['literal']);
+    },
+  );
+
+  test(
+    'manager keeps literal matches removed from punctuation-only queries',
+    () async {
+      await database.batchInsertNotes([
+        _note('punctuation', text: 'דברי פתיחה!'),
+        _note('symbols', text: '100%_verified'),
+        _note('other', text: '100XaVerified'),
+      ]);
+      expect(_ids(await search.query('!')), ['punctuation']);
+      expect(_ids(await search.query('%_')), ['symbols']);
+    },
+  );
+
+  test(
+    'manager keeps literal matches removed from a ketiv-qere pair',
+    () async {
+      await database.insertNote(_note('paired-reading', text: '(כתיב) [קרי]'));
+      expect(_ids(await search.query('כתיב')), ['paired-reading']);
+      expect(_ids(await search.query('קרי')), ['paired-reading']);
+    },
+  );
+
+  test(
+    'literal search accepts a query above SQLite LIKE pattern limits',
+    () async {
+      final query = 'א' * 26000;
+      await database.batchInsertNotes([
+        _note('long', text: 'תחילית $query סוף'),
+        _note('short', text: 'א'),
+      ]);
+      expect(_ids(await search.query(query)), ['long']);
     },
   );
 
@@ -340,6 +373,44 @@ void main() {
     },
   );
 
+  test('an exclusive database lock does not block the UI isolate', () async {
+    final note = _note('changed');
+    await database.insertNote(note);
+    final writer = await database.database;
+    expect(
+      writer.select('PRAGMA journal_mode=DELETE').single.values.single,
+      'delete',
+    );
+    final first = await search.query('');
+    final external = sqlite3.open(
+      await AppPaths.resolveNotesDbPath('personal_notes.db'),
+    );
+    addTearDown(external.close);
+    external.execute('BEGIN');
+    external.execute('UPDATE personal_notes SET line_number = 12');
+    external.execute('ROLLBACK');
+    expect((await search.query('')).revision, first.revision);
+
+    var uiTriedToWait = false;
+    writer.busyHandler = (_) {
+      uiTriedToWait = true;
+      return false;
+    };
+    external.execute('BEGIN EXCLUSIVE');
+    external.execute('UPDATE personal_notes SET line_number = 12');
+    final pending = search.query('12');
+    final tick = Future<void>(() => external.execute('COMMIT'));
+    try {
+      final page = await pending;
+      expect(_ids(page), [note.id]);
+      expect(page.revision, isNot(first.revision));
+      expect(uiTriedToWait, isFalse);
+    } finally {
+      await tick;
+      writer.busyHandler = null;
+    }
+  });
+
   for (final mutation in [
     'update',
     'silent-reanchor',
@@ -424,11 +495,7 @@ void main() {
         final cancellation = PersonalNotesSearchCancellation();
         final pending = database.readForSearch(
           cancellation,
-          (path) => readPersonalNotesInWorker(
-            path,
-            _SlowRead(started.sendPort),
-            cancellation,
-          ),
+          _SlowRead(started.sendPort),
         );
         final rejected = expectLater(
           pending,

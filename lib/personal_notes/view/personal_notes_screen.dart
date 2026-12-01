@@ -1638,6 +1638,7 @@ class _PersonalNotesManagerScreenState
 
   Future<PersonalNote?> _resolveNote(PersonalNote note) async {
     final generation = _notesLoadGeneration;
+    final revision = _repository.localSearchRevision;
     try {
       final library = context.read<LibraryBloc>().state.library;
       final notes = await _repository.loadNotes(
@@ -1647,10 +1648,11 @@ class _PersonalNotesManagerScreenState
             : personalNoteSourceBook(library, note)?.categoryId,
       );
       if (!mounted || generation != _notesLoadGeneration) return null;
-      // יישוב העוגן נשאר במסלול השירות הקיים, רק לספר שנפתח בפעולה זו.
-      // הוא עשוי לכתוב מיקום חדש בלי התראה ולכן גם הרשימה נקראת מחדש.
       final current = notes.where((value) => value.id == note.id).firstOrNull;
-      _scheduleSearch(refreshCatalog: true);
+      // יישוב מיקום של הערה בספר עשוי להיכתב בלי התראה.
+      if (current != note || revision != _repository.localSearchRevision) {
+        _scheduleSearch(refreshCatalog: true);
+      }
       return current;
     } catch (error) {
       if (mounted) UiSnack.showError(NotesMessages.notesListLoadError(error));

@@ -6,7 +6,6 @@ import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
-import 'personal_notes_read_worker.dart';
 import 'personal_notes_search_cancellation.dart';
 import 'personal_notes_search_models.dart';
 import 'personal_notes_search_normalizer.dart';
@@ -128,7 +127,7 @@ class PersonalNotesSearch {
       token.throwIfCancelled();
       return _database.readForSearch(
         token,
-        (path) => readPersonalNotesInWorker(path, request, token),
+        request,
         expectedRevision: expectedRevision,
       );
     }();
