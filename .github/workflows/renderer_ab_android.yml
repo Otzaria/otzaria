@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 80
     env:
       CARGO_BUILD_JOBS: '2'
-      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/renderer-ab.jks
+      ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/renderer-ab.jks
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
