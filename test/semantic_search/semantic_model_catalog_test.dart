@@ -2,17 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
+import 'package:otzaria/semantic_search/models/semantic_update_frequency.dart';
+import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
+import 'package:otzaria/settings/dialogs/change_location_dialog.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
+import 'package:otzaria/utils/move_directory.dart';
+import 'package:path/path.dart' as p;
 
 import 'semantic_test_support.dart';
 
@@ -90,6 +96,34 @@ void main() {
       expect(() => SemanticCatalogProfile.parse(p), throwsFormatException);
     }
   });
+  test('graph hash must match the runtime model package identity', () {
+    final raw = profile();
+    (raw['graph'] as Map)['sha256'] = '1f' * 32;
+    expect(() => SemanticCatalogProfile.parse(raw), throwsFormatException);
+  });
+
+  test('catalogue profiles cannot claim a bundled model family', () {
+    for (final family in [
+      kTestModelFamilyId,
+      kCompactPardesModelFamilyId,
+      'ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68888bcea774ae9f735b2fe7cd9dc7f3ca',
+    ]) {
+      final raw = profile();
+      final model = jsonDecode(raw['identityJson'] as String) as Map;
+      model['family_id'] = family;
+      final identity = jsonEncode(model);
+      final bytes = utf8.encode(identity);
+      raw['identityJson'] = identity;
+      (raw['identity'] as Map)
+        ..['size'] = bytes.length
+        ..['sha256'] = sha256.convert(bytes).toString();
+      expect(
+        () => SemanticCatalogProfile.parse(raw),
+        throwsFormatException,
+        reason: family,
+      );
+    }
+  });
   test('bad or duplicate recommendation is refused', () {
     final raw = jsonDecode(catalogue()) as Map<String, dynamic>;
     raw['recommended'] = 'missing';
@@ -142,6 +176,26 @@ void main() {
       expect(restarted.migrationRevision, 1);
     },
   );
+  test('unchanged cache reuses parsed metadata across loads', () async {
+    final file = File('${root.path}/catalog.json');
+    final source = CatalogClient();
+    final writer = SemanticCatalogStore(file, source);
+    final reader = SemanticCatalogStore(file, source);
+    await writer.refresh();
+    await reader.load();
+    final previous = reader.current;
+    final previousProfile = reader.preferred;
+    await reader.load();
+    expect(reader.current, same(previous));
+    expect(reader.preferred, same(previousProfile));
+
+    source.value = catalogue(revision: 2, empty: true);
+    await writer.refresh();
+    await reader.load();
+    expect(reader.current!.revision, 2);
+    expect(reader.preferred, isNull);
+    expect(reader.forFamily(previousProfile!.identity.familyId), isNotNull);
+  });
   test('stale concurrent client cannot roll back another writer', () async {
     final file = File('${root.path}/catalog.json');
     final first = SemanticCatalogStore(
@@ -196,12 +250,14 @@ void main() {
     FakeSettingsStore settings,
     CatalogClient catalog,
     FakeLocator locator,
-    FakeDownloads downloads,
-  ) => SemanticSearchRepository(
+    FakeDownloads downloads, {
+    String? databaseDirectory,
+  }) => SemanticSearchRepository(
     backend: backend,
     settings: settings,
     consent: () => FakeConsentStore(),
-    paths: () async => SemanticPaths('${root.path}/otzaria'),
+    paths: () async =>
+        SemanticPaths(databaseDirectory ?? '${root.path}/otzaria'),
     identityLoader: (family) async => bundledModelJson(family),
     locator: locator,
     download: downloads.call,
@@ -383,6 +439,58 @@ void main() {
     },
   );
 
+  for (final frequency in [
+    SemanticUpdateFrequency.manual,
+    SemanticUpdateFrequency.monthly,
+  ]) {
+    test(
+      'catalogue honours background frequency with the same library: $frequency',
+      () async {
+        installModelFiles(root);
+        final entry = SemanticModelCatalog.parse(catalogue()).preferred!;
+        final backend = FakeBackend()
+          ..vectors = installedV30
+          ..supportsLongLineWindows = true
+          ..installedIdentityDigest = '22' * 32;
+        final settings = FakeSettingsStore()
+          ..dataEnabled = true
+          ..updateFrequency = frequency
+          ..lastVectorsUpdate = DateTime.now();
+        final source = CatalogClient();
+        final repo = repository(
+          backend,
+          settings,
+          source,
+          FakeLocator(
+            releaseV30(
+              family: entry.family,
+              chunkingIdentity: entry.identity.chunkingIdentity,
+              identityDigest: '22' * 32,
+            ),
+          ),
+          FakeDownloads(),
+        );
+
+        repo.scheduleVectorsUpdate();
+        await repo.pendingJob;
+        expect(source.calls, 0);
+        expect(backend.installRequests, isEmpty);
+
+        final cache = File('${root.path}/otzaria/semantic-model-catalog.json');
+        await SemanticCatalogStore(cache, CatalogClient()).refresh();
+        await repo.refresh();
+        repo.scheduleVectorsUpdate();
+        await repo.pendingJob;
+        expect(source.calls, 0);
+        expect(backend.installRequests, isEmpty);
+
+        await repo.enableAndDownload();
+        expect(source.calls, 1);
+        expect(backend.vectors.modelFamilyId, entry.identity.familyId);
+      },
+    );
+  }
+
   test('offline and disabled refresh never fetch a catalogue', () async {
     final source = CatalogClient();
     final settings = FakeSettingsStore()..isOfflineMode = true;
@@ -420,6 +528,79 @@ void main() {
       expect(revisions, containsAllInOrder([1, 2]));
       expect(repo.preferredCatalogLabel, isNull);
       await subscription.cancel();
+    },
+  );
+
+  test(
+    'moving an offline library keeps its catalogue model and ownership',
+    () async {
+      final source = p.join(root.path, 'otzaria');
+      final cataloguePath = p.join(source, kSemanticCatalogCacheFileName);
+      final store = SemanticCatalogStore(File(cataloguePath), CatalogClient());
+      await store.refresh();
+      final profile = store.preferred!;
+      final owned = p.join(source, profile.folder);
+      await markSemanticDirectory(owned);
+      await File(p.join(owned, profile.release.graph.name)).create();
+      await File(p.join(owned, profile.release.tokenizer.name)).create();
+      final userFolder = p.join(source, '${kSemanticCatalogFolderPrefix}user');
+      await Directory(userFolder).create();
+      await File(p.join(userFolder, 'CURRENT')).create();
+
+      final include = await semanticCatalogStorageEntries(source);
+      expect(include, {kSemanticCatalogCacheFileName, profile.folder});
+
+      final stage = p.join(root.path, 'staging');
+      final target = p.join(root.path, 'moved', 'otzaria');
+      await copyDirectoryEntries(source, stage, includeOnly: include);
+      await Directory(p.dirname(target)).create();
+      await Directory(stage).rename(target);
+      await cleanupCreatedMoveTargetsForTesting(
+        newLibrary: target,
+        newIndex: p.join(root.path, 'index'),
+        newDatabases: p.join(root.path, 'databases'),
+        finalLibraryCreated: true,
+        finalIndexCreated: false,
+        finalDatabasesCreated: false,
+      );
+      expect(await Directory(target).exists(), isFalse);
+      expect(await File(cataloguePath).exists(), isTrue);
+      expect(await Directory(owned).exists(), isTrue);
+
+      await copyDirectoryEntries(source, stage, includeOnly: include);
+      await Directory(stage).rename(target);
+      expect(await deleteMovedEntries(source, includeOnly: include), isNull);
+      final backend = FakeBackend()
+        ..vectors = SemanticVectorsSummary(
+          present: true,
+          libraryVersion: 30,
+          modelFamilyId: profile.identity.familyId,
+          identityDigest: '22' * 32,
+        );
+      final catalog = CatalogClient()..fail = true;
+      final repo = repository(
+        backend,
+        FakeSettingsStore()..isOfflineMode = true,
+        catalog,
+        FakeLocator(),
+        FakeDownloads(),
+        databaseDirectory: target,
+      );
+      await repo.ensureOpen();
+      expect(
+        backend.openRequests.single.modelPath,
+        p.join(
+          target,
+          profile.folder,
+          profile.release.graph.name,
+        ),
+      );
+      expect(catalog.calls, 0);
+      expect(await Directory(userFolder).exists(), isTrue);
+      expect(
+        await Directory(p.join(target, p.basename(userFolder))).exists(),
+        isFalse,
+      );
     },
   );
 

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import 'semantic_model_identity.dart';
 import 'semantic_model_release.dart';
+import 'semantic_paths.dart';
 import 'semantic_vectors_family.dart';
 
 /// Metadata from Otzaria's reviewed catalogue. It never supplies executable code.
@@ -19,7 +20,7 @@ class SemanticCatalogProfile {
   final String label;
   final SemanticModelIdentity identity;
   final SemanticModelRelease release;
-  String get folder => 'semantic-catalog-$id';
+  String get folder => '$kSemanticCatalogFolderPrefix$id';
   SemanticVectorsFamily get family => release.family!;
 
   factory SemanticCatalogProfile.parse(Map<String, dynamic> json) {
@@ -34,6 +35,16 @@ class SemanticCatalogProfile {
       throw const FormatException('Invalid catalogue profile');
     }
     final identity = SemanticModelIdentity.parse(raw);
+    const bundledFamilies = {
+      'otzaria/Meivin-Embed-QA491-native256',
+      kCompactPardesModelFamilyId,
+      'ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68888bcea774ae9f735b2fe7cd9dc7f3ca',
+    };
+    if (bundledFamilies.contains(identity.familyId)) {
+      throw const FormatException(
+        'Catalogue profile must use a new model family',
+      );
+    }
     final parsedIdentity = jsonDecode(raw) as Map<String, dynamic>;
     // A new text algorithm still needs a software update. Never reinterpret it.
     const knownRecipes = {
@@ -44,6 +55,7 @@ class SemanticCatalogProfile {
       5649720201833056504: (4, 3),
     };
     final recipe = knownRecipes[identity.chunkingIdentity];
+    final queryPackage = identity.packageFor(SemanticQuantization.int8);
     if (recipe == null ||
         parsedIdentity['normalization_version'] != recipe.$1 ||
         parsedIdentity['embedding_text_version'] != recipe.$2 ||
@@ -52,7 +64,7 @@ class SemanticCatalogProfile {
         parsedIdentity['max_tokens'] != 512 ||
         parsedIdentity['query_max_tokens'] != 128 ||
         parsedIdentity['pooling'] != 'in-graph' ||
-        identity.packageFor(SemanticQuantization.int8) == null) {
+        queryPackage == null) {
       throw const FormatException('Unsupported catalogue model contract');
     }
     final prefix = json['vectorReleasePrefix'];
@@ -102,7 +114,16 @@ class SemanticCatalogProfile {
     final identityFile = file(json['identity']);
     final license = file(json['license']);
     final notice = json['notice'] == null ? null : file(json['notice']);
+    final modelFiles = [graph, tokenizer]
+      ..sort((a, b) => a.name.compareTo(b.name));
+    final packageManifest = [
+      'otzaria-onnx-package-v1\n',
+      for (final file in modelFiles)
+        '${file.name}\t${file.size}\t${file.sha256}\n',
+    ].join();
     if (!graph.name.endsWith('.onnx') ||
+        sha256.convert(utf8.encode(packageManifest)).toString() !=
+            queryPackage.checksum ||
         tokenizer.name != 'tokenizer.json' ||
         identityFile.name != 'model.json' ||
         identityFile.size != utf8.encode(raw).length ||
