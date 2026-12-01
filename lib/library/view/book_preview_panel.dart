@@ -1122,7 +1122,7 @@ class _PreviewCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SquareIconButton.toolbar(
-    tooltip: 'סגור תצוגה מקדימה',
+    tooltip: context.settingsText('סגור תצוגה מקדימה'),
     icon: FluentIcons.dismiss_24_regular,
     onPressed: onClose,
   );
