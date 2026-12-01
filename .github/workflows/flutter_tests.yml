@@ -473,6 +473,9 @@ jobs:
       UseMultiToolTask: 'true'
       EnforceProcessCountAcrossBuilds: 'true'
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      # sentry_flutter 10.6.0 מוחק sn-src אחרי כשל ZIP אך משאיר את חותמות FetchContent.
+      # השתמש באותו מסלול fetch גם בבנייה וגם ב-configure של בדיקות האינטגרציה.
+      SENTRY_NATIVE_FETCH_METHOD: git
     # מדידה מקומית: בנייה קרה 6 דקות. ראנר CI איטי יותר ומוסיף checkout,
     # setup ו-pub get, ועוד בדיקת ריבוי התצוגות. 40 נותן מרווח בלי לתת ל-job תקוע לשרוף שעה שלמה.
     # לכווץ אחרי הריצה הראשונה לפי הזמן שנמדד בפועל.
