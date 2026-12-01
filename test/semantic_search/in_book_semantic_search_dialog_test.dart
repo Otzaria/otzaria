@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
@@ -27,6 +28,7 @@ import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
@@ -147,6 +149,7 @@ void main() {
     bool inBook = true,
     Completer<void>? answerGate,
     Book? openBook,
+    List<Bookmark> historyEntries = const [],
   }) async {
     final history = _MockHistoryBloc();
     final indexing = _MockIndexingBloc();
@@ -156,7 +159,7 @@ void main() {
     whenListen(
       history,
       const Stream<HistoryState>.empty(),
-      initialState: HistoryLoaded([]),
+      initialState: HistoryLoaded(historyEntries),
     );
     whenListen(
       indexing,
@@ -252,6 +255,58 @@ void main() {
       results: results,
     );
   }
+
+  testWidgets('semantic history: in-book menu retains its book owner', (
+    tester,
+  ) async {
+    Bookmark entry(String query, String? lockedBook) => Bookmark.fromJson({
+      'ref': 'חיפוש חכם: $query',
+      'book': TextBook(title: query).toJson(),
+      'index': 0,
+      'isSearch': true,
+      'semanticSearch': {
+        'query': query,
+        'facets': [lockedBook ?? '/', '/era/ראשונים'],
+        'includeLexical': false,
+        'groupIdenticalText': false,
+        'lockedBookFacet': ?lockedBook,
+      },
+    });
+    final matching = entry('בריאת העולם', bookFacet);
+    final other = entry('ספר אחר', '/תנ״ך/id:2');
+    final global = entry('כל הספרייה', null);
+    final harness = await pumpInBookDialog(
+      tester,
+      coveredBook,
+      historyEntries: [matching, other, global],
+    );
+    await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(searchHistoryMenuKey), findsOneWidget);
+    expect(
+      find.text(other.ref),
+      findsNothing,
+      reason: 'In-book history must not switch to a different book.',
+    );
+    expect(find.text(global.ref), findsNothing);
+    await tester.tap(find.text(matching.ref));
+    await tester.pumpAndSettle();
+    expect(_queryField, findsOneWidget);
+    verifyNever(() => harness.tabs.add(any()));
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final added = verify(() => harness.tabs.add(captureAny())).captured
+        .whereType<AddTab>()
+        .single;
+    final tab = added.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.lockedBookFacet, bookFacet);
+    expect(tab.options.facets, [bookFacet, '/era/ראשונים']..sort());
+    expect(tab.options.query, 'בריאת העולם');
+    expect(tab.options.includeLexical, isFalse);
+    expect(tab.options.groupIdenticalText, isFalse);
+    expect(harness.results, [null]);
+  });
 
   testWidgets('ספר עם וקטורים: המצב החכם מוצע, אבל לא נבחר מעצמו', (
     tester,
@@ -391,6 +446,48 @@ void main() {
         BookIdentity.indexedFilePath(book),
       }, openBook: pdf);
       expect(_semanticSegment, findsNothing);
+    });
+
+    testWidgets('היסטוריה של ספר הטקסט אינה זמינה ב־PDF ששאל את המזהה', (
+      tester,
+    ) async {
+      final pdf = PdfBook(
+        id: book.id,
+        title: book.title,
+        path: '/pdf/a.pdf',
+        category: book.category,
+      );
+      expect(
+        FacetHelper.buildBookFacet(FacetHelper.resolveCategoryPath(pdf), pdf),
+        bookFacet,
+      );
+      const title = 'חיפוש חכם: בריאת העולם';
+      await pumpInBookDialog(
+        tester,
+        {
+          BookIdentity.indexedFilePath(pdf),
+          ...coveredBook,
+        },
+        openBook: pdf,
+        historyEntries: [
+          Bookmark.fromJson({
+            'ref': title,
+            'book': TextBook(title: 'בריאת העולם').toJson(),
+            'index': 0,
+            'isSearch': true,
+            'semanticSearch': {
+              'query': 'בריאת העולם',
+              'facets': [bookFacet],
+              'lockedBookFacet': bookFacet,
+            },
+          }),
+        ],
+      );
+      await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(searchHistoryMenuKey), findsOneWidget);
+      expect(find.text(title), findsNothing);
     });
 
     testWidgets('PDF בלי id: ההיקף הוא ה-PDF עצמו', (tester) async {
