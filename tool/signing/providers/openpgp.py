@@ -186,7 +186,13 @@ class OpenPgpProvider(SigningProvider):
         original_error = sys.exc_info()[1]
         try:
             try:
-                gpgconf = shutil.which(str(Path(self._gpg()).with_name("gpgconf"))) or shutil.which("gpgconf")
+                companion = Path(self._gpg()).with_name(
+                    "gpgconf.exe" if sys.platform == "win32" else "gpgconf"
+                )
+                if companion.is_file() and os.access(companion, os.X_OK):
+                    gpgconf = str(companion)
+                else:
+                    gpgconf = shutil.which("gpgconf")
                 if gpgconf:
                     gpgconf = str(Path(gpgconf).absolute())
                     subprocess.run(

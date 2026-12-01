@@ -89,25 +89,42 @@ class GpgPathTest(unittest.TestCase):
 
     def test_cleanup_prefers_gpgconf_from_the_selected_installation(self):
         provider, home = self._provider()
-        companion = str(self.root / "gpgconf.exe")
-        with patch("signing.providers.openpgp.shutil.which", return_value=companion) as which, \
+        companion = self.root / "gpgconf"
+        companion.touch(mode=0o755)
+        with patch("signing.providers.openpgp.sys.platform", "linux"), \
+                patch("signing.providers.openpgp.shutil.which") as which, \
                 patch("signing.providers.openpgp._gpg_path", return_value="/converted/home") as convert, \
                 patch("signing.providers.openpgp.subprocess.run") as run:
             provider.cleanup()
-        which.assert_called_once_with(str(self.binary.absolute().with_name("gpgconf")))
-        convert.assert_called_once_with(str(home), companion)
+        which.assert_not_called()
+        convert.assert_called_once_with(str(home), str(companion))
         self.assertEqual(run.call_args.args[0],
-                         [companion, "--homedir", "/converted/home", "--kill", "all"])
+                         [str(companion), "--homedir", "/converted/home", "--kill", "all"])
+        self.assertFalse(home.exists())
+
+    def test_windows_cleanup_finds_the_companion_without_pathext(self):
+        provider, home = self._provider()
+        companion = self.root / "gpgconf.exe"
+        companion.touch(mode=0o755)
+        fallback = str(self.root / "another installation" / "gpgconf.exe")
+        # Python 3.11 only applies PATHEXT to commands searched on PATH.
+        with patch("signing.providers.openpgp.sys.platform", "win32"), \
+                patch("signing.providers.openpgp.shutil.which", side_effect={"gpgconf": fallback}.get) as which, \
+                patch("signing.providers.openpgp.subprocess.run") as run:
+            provider.cleanup()
+        self.assertEqual(run.call_args.args[0],
+                         [str(companion), "--homedir", home.as_posix(), "--kill", "all"])
+        which.assert_not_called()
         self.assertFalse(home.exists())
 
     def test_cleanup_fallback_converts_for_the_gpgconf_it_actually_uses(self):
         provider, home = self._provider()
         fallback = str(self.root / "another installation" / "gpgconf.exe")
-        with patch("signing.providers.openpgp.shutil.which", side_effect=[None, fallback]) as which, \
+        with patch("signing.providers.openpgp.shutil.which", return_value=fallback) as which, \
                 patch("signing.providers.openpgp._gpg_path", return_value="native-home") as convert, \
                 patch("signing.providers.openpgp.subprocess.run") as run:
             provider.cleanup()
-        self.assertEqual(which.call_count, 2)
+        which.assert_called_once_with("gpgconf")
         convert.assert_called_once_with(str(home), fallback)
         self.assertEqual(run.call_args.args[0][0], fallback)
         self.assertFalse(home.exists())
