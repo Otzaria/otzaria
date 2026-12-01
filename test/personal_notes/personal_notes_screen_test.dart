@@ -37,7 +37,9 @@ import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/memory_personal_notes_search.dart';
 
 final class _ImportFile extends PlatformFile {
   _ImportFile(this.path);
@@ -96,6 +98,11 @@ class FakePersonalNotesRepository extends PersonalNotesRepository {
   final Map<String, List<PersonalNote>> notesByBookId;
 
   @override
+  MemoryPersonalNotesSearch createSearch() => MemoryPersonalNotesSearch(
+    () => notesByBookId.values.expand((notes) => notes),
+  );
+
+  @override
   Future<List<BookNotesInfo>> listBooksWithNotes() async => books;
 
   @override
@@ -136,6 +143,13 @@ class DelayedPersonalNotesRepository extends PersonalNotesRepository {
   final Map<String, Completer<List<PersonalNote>>> requests = {};
 
   @override
+  DelayedMemoryPersonalNotesSearch createSearch() =>
+      DelayedMemoryPersonalNotesSearch(
+        listBooks: listBooksWithNotes,
+        loadBook: (bookId) => loadNotes(bookId),
+      );
+
+  @override
   Future<List<BookNotesInfo>> listBooksWithNotes() async => books;
 
   @override
@@ -153,6 +167,13 @@ class RefreshingDelayedPersonalNotesRepository extends PersonalNotesRepository {
   final List<List<BookNotesInfo>> bookLists;
   final Map<String, List<Completer<List<PersonalNote>>>> requests = {};
   int _listCall = 0;
+
+  @override
+  DelayedMemoryPersonalNotesSearch createSearch() =>
+      DelayedMemoryPersonalNotesSearch(
+        listBooks: listBooksWithNotes,
+        loadBook: (bookId) => loadNotes(bookId),
+      );
 
   @override
   Future<List<BookNotesInfo>> listBooksWithNotes() async {
@@ -1041,16 +1062,19 @@ void main() {
 
     final field = find.byType(EditableText).first;
     await tester.enterText(field, 'מספר 1');
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.pump();
     expect(cards, findsNWidgets(3));
     expect(identical(tester.widget(find.byType(NavTreeHeader)), tree), isTrue);
 
     await tester.enterText(field, 'אין כזה');
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.pump();
     expect(cards, findsNothing);
     expect(find.text('אין הערות להצגה'), findsOneWidget);
 
     await tester.enterText(field, '');
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.pump();
     expect(cards, findsNWidgets(6));
   });
