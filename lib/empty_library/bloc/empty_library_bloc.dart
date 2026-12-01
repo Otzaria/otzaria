@@ -73,6 +73,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     this._defaultLibraryPathOverride,
     this.downloadConnectTimeout = _defaultDownloadConnectTimeout,
     this.downloadSpaceChecker,
+    Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
     LibraryAccessGate? accessGate,
     LibraryPackageImporter? packageImporter,
     ForegroundWork? foregroundWork,
@@ -80,6 +81,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) : _httpClient = httpClient ?? http.Client(),
        _logError = logError ?? _appendToErrorLog,
        _foregroundWork = foregroundWork ?? ForegroundWork.instance,
+       _diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        _accessGate = accessGate ?? LibraryAccessGate.instance,
        _packageImporter =
            packageImporter ??
@@ -116,6 +118,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   final http.Client _httpClient;
   final Duration downloadConnectTimeout;
   final Future<String?> Function(int? downloadSize)? downloadSpaceChecker;
+  final Future<DiskSpaceInfo> Function(String dirPath) _diskSpaceProvider;
   final int maxExtractedBytes;
 
   /// מוודא שהמסד שוחרר לפני הזזתו לגיבוי: מסד פתוח אינו זז ב-Windows.
@@ -1178,13 +1181,12 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) async {
     final checker = downloadSpaceChecker;
     if (checker != null) return checker(downloadSpace?.peak);
-    if (!Platform.isAndroid) return null;
 
     // הספרייה שמורה על כרטיס SD שאינו זמין כרגע — הורדה חדשה תיצור ספרייה
     // כפולה באחסון הפנימי, לכן חוסמים ומסבירים.
-    final sdRoot = Settings.getValue<String>(
-      SettingsRepository.keyAndroidLibraryRoot,
-    );
+    final sdRoot = Platform.isAndroid
+        ? Settings.getValue<String>(SettingsRepository.keyAndroidLibraryRoot)
+        : null;
     if (sdRoot != null &&
         sdRoot.isNotEmpty &&
         !await Directory(sdRoot).exists()) {
@@ -1228,7 +1230,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         _defaultLibraryPathOverride ??
         await AppPaths.getDefaultLibraryPath();
 
-    if (exceedsFat32FileLimit(largestFile) &&
+    if (Platform.isAndroid &&
+        exceedsFat32FileLimit(largestFile) &&
         !await AndroidStorageService.volumeSupportsLargeFiles(target)) {
       return 'כרטיס ה-SD מפורמט ב-FAT32, שאינו תומך בקבצים מעל 4GB — '
           'וקובץ הספרייה (${formatMegabytesLtr(largestFile!, fractionDigits: 0)}) '
@@ -1237,14 +1240,14 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     }
 
     final tempPath = downloadDir ?? _downloadDirFor(target);
-    final temp = await getDiskSpaceInfo(tempPath);
-    final library = await getDiskSpaceInfo(target);
+    final temp = await _diskSpaceProvider(tempPath);
+    final library = await _diskSpaceProvider(target);
     final sameVolume = isSameVolume(
       tempPath,
       temp,
       target,
       library,
-      isAndroid: true,
+      isAndroid: Platform.isAndroid,
     );
     // שיא החיבור מסתיים לפני החילוץ; רק הארכיונים המחוברים נשארים לחילוץ.
     return insufficientSpaceMessage([
@@ -1409,6 +1412,13 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       source: final String source,
     ) when source.trimLeft().startsWith('<')) {
       return LibraryMessages.invalidLibraryReleaseResponse;
+    }
+    final osCode = error is FileSystemException
+        ? error.osError?.errorCode
+        : null;
+    // קודי Win32 ו-errno חופפים, אבל משמעותם שונה.
+    if (Platform.isWindows ? osCode == 112 || osCode == 39 : osCode == 28) {
+      return LibraryMessages.libraryDownloadDiskFull;
     }
     final cause = error is PatchDownloadCancelled && _foregroundTimedOut
         ? LibraryMessages.backgroundTimeLimitReached
