@@ -38,6 +38,8 @@ class ChangedDartFilesTest(unittest.TestCase):
         self.git(self.source, "config", "commit.gpgSign", "false")
         for name in ["base_only.dart", "pr.dart", "deleted.dart", "rename_me.dart"]:
             self.write(name, f"// {name}\n")
+        self.root_commit = self.commit("initial commit")
+        self.write("common.dart", "// already present in both branches\n")
         self.ancestor = self.commit("common ancestor")
         self.git(self.source, "branch", "feature")
         self.write("base_only.dart", "// changed only on dev\n")
@@ -62,8 +64,11 @@ class ChangedDartFilesTest(unittest.TestCase):
         self.git(self.source, "commit", "-q", "-m", message)
         return self.git(self.source, "rev-parse", "HEAD")
 
-    def clone(self, *, depth=None, branch="feature"):
-        self.git(self.root, "clone", "-q", "--bare", str(self.source), str(self.remote))
+    def clone(self, *, depth=None, branch="feature", remote_depth=None):
+        remote_args = ["clone", "-q", "--bare"]
+        if remote_depth is not None:
+            remote_args.extend([f"--depth={remote_depth}", "--no-single-branch"])
+        self.git(self.root, *remote_args, self.source.as_uri(), str(self.remote))
         repo = self.root / "checkout"
         args = ["clone", "-q", "--branch", branch]
         if depth is not None:
@@ -98,6 +103,18 @@ class ChangedDartFilesTest(unittest.TestCase):
         self.git(self.source, "rm", "-q", "-rf", ".")
         self.write("other.dart", "// unrelated history\n")
         return self.commit("unrelated root")
+
+    def merge_branches(self):
+        for branch in ("dev", "feature"):
+            self.git(self.source, "checkout", "-q", branch)
+            self.write(f"{branch}-long.dart", "// extends the main parent\n")
+            self.commit(f"extend {branch}")
+            self.git(self.source, "checkout", "-qb", f"{branch}-side", self.root_commit)
+            self.write(f"{branch}-short.dart", "// independent side branch\n")
+            self.commit(f"side branch for {branch}")
+            self.git(self.source, "checkout", "-q", branch)
+            self.git(self.source, "merge", "-q", "--no-edit", f"{branch}-side")
+        self.base = self.git(self.source, "rev-parse", "dev")
 
     def run_format_step(self, repo, base):
         helper = repo / "tool/reporting_qa_changed_dart_files.sh"
@@ -143,6 +160,24 @@ class ChangedDartFilesTest(unittest.TestCase):
         self.assertEqual(self.git(repo, "rev-parse", "--is-shallow-repository"), "true")
         self.git(repo, "remote", "set-url", "origin", str(self.root / "missing"))
         self.assert_paths(self.select(repo), ["pr.dart"])
+
+    def test_shallow_merges_do_not_use_an_older_visible_ancestor(self):
+        self.merge_branches()
+        repo = self.clone(depth=3)
+        self.git(repo, "fetch", "--no-tags", "--depth=3", "origin", self.base)
+        self.assertEqual(self.git(repo, "merge-base", self.base, "HEAD"), self.root_commit)
+        self.assert_paths(
+            self.select(repo), ["pr.dart", "feature-long.dart", "feature-short.dart"]
+        )
+
+    def test_incomplete_remote_history_fails_without_emitting_paths(self):
+        self.merge_branches()
+        repo = self.clone(depth=2, remote_depth=3)
+        self.git(repo, "fetch", "--no-tags", "--depth=2", "origin", self.base)
+        result = self.select(repo)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"Cannot complete shallow history", result.stderr)
 
     def test_ancestor_base_includes_every_pr_commit(self):
         self.write("second.dart", "// second feature commit\n")
@@ -196,11 +231,16 @@ class ChangedDartFilesTest(unittest.TestCase):
         self.assertEqual(result.stdout, b"")
 
     def test_workflow_passes_only_pr_files_to_formatter(self):
+        self.write("-edge.dart", "// a path that starts like an option\n")
+        special_path = "lib/with space\nשורה.dart"
+        self.write(special_path, "// a path with whitespace\n")
+        self.commit("add paths requiring special handling")
         repo = self.clone(depth=1)
         result = self.run_format_step(repo, self.base)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         self.assertEqual(
-            (repo / "formatter-args.nul").read_bytes(), b"format\0pr.dart\0"
+            (repo / "formatter-args.nul").read_bytes(),
+            f"format\0--\0-edge.dart\0{special_path}\0pr.dart\0".encode(),
         )
 
     def test_workflow_stops_before_formatter_without_common_ancestor(self):
