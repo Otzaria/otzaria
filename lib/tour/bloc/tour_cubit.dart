@@ -202,9 +202,15 @@ class TourCubit extends Cubit<TourState> {
     Set<LiveTipId> resolvedTips, {
     bool allDisabled = false,
   }) {
+    final preserveAllDisabled = LiveTipStorage.isAllDisabled(
+      Settings.getValue<String>(LiveTipStorage.resolvedTipsKey),
+    );
     Settings.setValue<String>(
       LiveTipStorage.resolvedTipsKey,
-      LiveTipStorage.encode(resolvedTips, allDisabled: allDisabled),
+      LiveTipStorage.encode(
+        resolvedTips,
+        allDisabled: allDisabled || preserveAllDisabled,
+      ),
     );
   }
 
