@@ -119,6 +119,8 @@ dependencies:
   characters: ^1.4.1
   collection: ^1.19.1
   # semantic.embed מעל #107 (כולל #104); בינאריים חתומים לפי hash ה-crate.
+  # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
+  flutter_rust_bridge: "2.13.0"
   # TODO: לחזור לגרסה רשמית הכוללת Otzaria/otzaria_search_engine#110.
   otzaria_search_engine:
     git:

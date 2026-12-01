@@ -105,6 +105,11 @@ void main() {
           await tester.runAsync(() => repository.refresh());
           await tester.pumpAndSettle();
           expect(find.text(remote ? 'דעת' : 'מייבין'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('semantic-data-model-choice')),
+            findsNothing,
+          );
+          expect(find.text('פרדס (ניסיוני)'), findsNothing);
           expect(tester.takeException(), isNull);
           const output = String.fromEnvironment('CATALOG_SCREENSHOTS');
           if (output.isNotEmpty && width == 820 && themeName == 'light') {

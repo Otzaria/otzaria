@@ -151,9 +151,10 @@ class SemanticSearchRepository {
   final Map<SemanticQuantization, SemanticModelRelease?>?
   _modelReleaseOverrides;
 
-  SemanticModelChoice get modelChoice =>
-      _modelReleaseOverrides?[SemanticQuantization.int8]?.family ==
-          SemanticVectorsFamily.pardesWindows
+  SemanticModelChoice get modelChoice => _catalogClient != null
+      ? SemanticModelChoice.meivin
+      : _modelReleaseOverrides?[SemanticQuantization.int8]?.family ==
+            SemanticVectorsFamily.pardesWindows
       ? SemanticModelChoice.pardesQa491
       : _settings.modelChoice;
 
@@ -205,9 +206,9 @@ class SemanticSearchRepository {
     );
   }
 
-  /// הבקשה נשמרת, אך המודל הקיים ממשיך לעבוד עד התקנת וקטורים תואמים.
+  /// תאימות להגדרות ישנות; קטלוג פעיל אינו מאפשר בחירה מקומית.
   Future<void> setModelChoice(SemanticModelChoice value) async {
-    if (value == modelChoice) return;
+    if (_catalogClient != null || value == modelChoice) return;
     _jobCancel.cancel();
     await _job;
     await _settings.setModelChoice(value);
@@ -363,10 +364,12 @@ class SemanticSearchRepository {
   /// משדר כל שינוי במצב.
   Stream<SemanticAvailability> get availabilityChanges => _changes.stream;
 
-  List<SemanticModelChoice> get availableModels => [
-    SemanticModelChoice.meivin,
-    if (_backend.supportsLongLineWindows) SemanticModelChoice.pardesQa491,
-  ];
+  List<SemanticModelChoice> get availableModels => _catalogClient != null
+      ? [modelChoice]
+      : [
+          SemanticModelChoice.meivin,
+          if (_backend.supportsLongLineWindows) SemanticModelChoice.pardesQa491,
+        ];
 
   /// הדיוקים שיש להם release להורדה; הממשק מציע רק אותם.
   List<SemanticQuantization> get availableQuantizations => [
