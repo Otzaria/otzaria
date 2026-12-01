@@ -1295,6 +1295,53 @@ class SeforimRepository {
     );
   }
 
+  /// שורת יעד של נתיב מלא בן שלוש כותרות במבנה AltToc מסוים.
+  Future<int?> getAltTocLineAtPath(
+    int bookId,
+    String structureKey,
+    String rootTitle,
+    String branchTitle,
+    String leafTitle,
+  ) async {
+    if (!(await _capabilities).hasAltToc) return null;
+    final db = await _database.database;
+    final rows = db.select(
+      '''
+      SELECT l.lineIndex FROM alt_toc_structure st
+      JOIN alt_toc_entry r ON r.structureId = st.id AND r.parentId IS NULL
+      JOIN alt_toc_entry b ON b.structureId = st.id AND b.parentId = r.id
+      JOIN alt_toc_entry e ON e.structureId = st.id AND e.parentId = b.id
+      JOIN line l ON l.id = e.lineId AND l.bookId = st.bookId
+      WHERE st.bookId = ? AND st.key = ?
+      AND r.textId = (SELECT id FROM tocText WHERE text = ?)
+      AND b.textId = (SELECT id FROM tocText WHERE text = ?)
+      AND e.textId = (SELECT id FROM tocText WHERE text = ?)
+      ORDER BY l.lineIndex LIMIT 1
+      ''',
+      [bookId, structureKey, rootTitle, branchTitle, leafTitle],
+    );
+    return rows.firstOrNull?['lineIndex'] as int?;
+  }
+
+  /// קורא שורות עוקבות שיש להן אותה קידומת heRef, עד הרכיב האחרון.
+  Future<List<Line>> getRefSectionLines(int bookId, int firstLine) async {
+    final firstRef = await getLineHeRef(bookId, firstLine);
+    final separator = firstRef?.lastIndexOf(',') ?? -1;
+    if (separator < 0) return const [];
+    final prefix = firstRef!.substring(0, separator + 1);
+    final db = await _database.database;
+    final next = db.select(
+      'SELECT lineIndex FROM line WHERE bookId = ? AND lineIndex > ? '
+      'AND (heRef IS NULL OR substr(ltrim(heRef), 1, ?) <> ?) '
+      'ORDER BY lineIndex LIMIT 1',
+      [bookId, firstLine, prefix.length, prefix],
+    );
+    final end = next.isEmpty
+        ? 0x7fffffffffffffff
+        : (next.first['lineIndex'] as int) - 1;
+    return getLines(bookId, firstLine, end);
+  }
+
   /// תוכן כל שורות הספר בסדר השורות — מסלול קריאה רזה לאינדוקס
   /// (ראה [LineDao.selectContentByBookId]).
   Future<List<String>> getLineContents(int bookId) async {

@@ -15,6 +15,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/companion/tur_shulchan_aruch.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,8 @@ void main() {
     final tur = TextBook(id: 1, title: 'טור');
     final yorehDeah = TextBook(id: 2, title: 'שולחן ערוך, יורה דעה');
     final choshenMishpat = TextBook(id: 3, title: 'שולחן ערוך, חושן משפט');
+
+    const sharedMarkerLine = 'טקסט לפני <b>[סעיפים ד, ה]</b> טקסט אחרי';
 
     setUp(() async {
       await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -40,20 +43,24 @@ void main() {
           [book.id, book.title],
         );
       }
-      for (final (id, bookId, index, heRef) in [
-        (1, 1, 20, 'טור, יורה דעה, קסט, א'),
-        (2, 1, 30, 'טור, יורה דעה, כה, א'),
-        (3, 1, 40, 'טור, יורה דעה, הקדמה, ב'),
-        (4, 2, 10, 'שולחן ערוך, יורה דעה, כה, ב'),
-        (5, 2, 30, 'שולחן ערוך, יורה דעה, כה, א'),
-        (6, 3, 10, 'שולחן ערוך, חושן משפט, תכז, א'),
-        (7, 1, 31, 'טור, יורה דעה, כה, ב'),
-        (8, 2, 11, 'שולחן ערוך, יורה דעה, כה, ג'),
+      for (final (id, bookId, index, heRef, content) in [
+        (1, 1, 20, 'טור, יורה דעה, קסט, א', 'תוכן'),
+        (2, 1, 30, 'טור, יורה דעה, כה, א', 'תוכן'),
+        (3, 1, 40, 'טור, יורה דעה, הקדמה, ב', 'תוכן'),
+        (4, 2, 10, 'שולחן ערוך, יורה דעה, כה, ב', 'תוכן'),
+        (5, 2, 30, 'שולחן ערוך, יורה דעה, כה, א', 'תוכן'),
+        (6, 3, 10, 'שולחן ערוך, חושן משפט, תכז, א', 'תוכן'),
+        (7, 1, 31, 'טור, יורה דעה, כה, ב', 'תוכן'),
+        (8, 2, 11, 'שולחן ערוך, יורה דעה, כה, ג', 'תוכן'),
+        (9, 1, 32, 'טור, יורה דעה, כה, ג', sharedMarkerLine),
+        (10, 2, 12, 'שולחן ערוך, יורה דעה, כה, ד', 'תוכן'),
+        (11, 2, 13, 'שולחן ערוך, יורה דעה, כה, ה', 'תוכן'),
+        (12, 1, 33, 'טור, יורה דעה, כו, א', 'טקסט [סעיפים ג, ד]'),
       ]) {
         db.execute(
           'INSERT INTO line (id, bookId, lineIndex, content, heRef) '
           'VALUES (?, ?, ?, ?, ?)',
-          [id, bookId, index, 'תוכן', heRef],
+          [id, bookId, index, content, heRef],
         );
       }
       // סעיפי השולחן ערוך שבטור: סעיפים א-ב של סימן כה, בלי סמן לסעיף ג.
@@ -75,6 +82,16 @@ void main() {
           [id, parentId, level, lineId, text],
         );
       }
+      db.execute(
+        "INSERT INTO alt_toc_structure (id, bookId, key, title) VALUES (2, 1, 'Topic', 'נושאים')",
+      );
+      db.execute(
+        'INSERT INTO alt_toc_entry '
+        '(id, structureId, parentId, textId, level, lineId) '
+        'SELECT id + 10, 2, CASE WHEN parentId IS NOT NULL THEN parentId + 10 END, '
+        'textId, level, CASE WHEN id = 4 THEN 2 ELSE lineId END '
+        'FROM alt_toc_entry WHERE structureId = 1',
+      );
       for (final book in [tur, yorehDeah, choshenMishpat]) {
         await repository.rebuildLineRefIndex(book.id!);
       }
@@ -146,6 +163,29 @@ void main() {
       },
     );
 
+    test(
+      'both seifim can open a shared marker outside the first Tur line',
+      () async {
+        for (final index in [12, 13]) {
+          final target = await resolveTurShulchanAruchTarget(yorehDeah, index, [
+            tur,
+          ]);
+          expect(target, (
+            book: tur,
+            index: 32,
+            markerReference: 'סעיפים ד, ה',
+          ));
+          expect(
+            bracketMarkerFractionForReference(
+              sharedMarkerLine,
+              target!.markerReference!,
+            ),
+            greaterThan(0),
+          );
+        }
+      },
+    );
+
     group('Tur → the seif read in the paragraph', () {
       const paragraph = '[סעיף א] אלף בית גימל דלת [סעיף ב] הא וו זין';
       Future<({TextBook book, int index, String? markerReference})?> open(
@@ -193,7 +233,7 @@ void main() {
       });
 
       test('a seif missing in the Shulchan Arukh opens the siman', () async {
-        expect(await open('[סעיף ה] אלף בית'), (
+        expect(await open('[סעיף ו] אלף בית'), (
           book: yorehDeah,
           index: 30,
           markerReference: null,
@@ -201,13 +241,20 @@ void main() {
       });
     });
 
-    test('a heading looks ahead to the following siman', () async {
-      expect(await resolveTurShulchanAruchTarget(tur, 28, [yorehDeah]), (
-        book: yorehDeah,
-        index: 30,
-        markerReference: null,
-      ));
-    });
+    test(
+      'a heading opens the siman before its first rendered marker',
+      () async {
+        expect(
+          await resolveTurShulchanAruchTarget(
+            tur,
+            28,
+            [yorehDeah],
+            lineContent: (line) => line == 30 ? '[סעיף ב] טקסט [סעיף א]' : null,
+          ),
+          (book: yorehDeah, index: 30, markerReference: null),
+        );
+      },
+    );
 
     test(
       'an introduction still opens the paired book at its beginning',
@@ -355,6 +402,22 @@ void main() {
 
     test('the first marker when none precedes the fraction', () {
       expect(turSeifAt('אלף בית [סעיף ג] גימל', 0), 'ג');
+    });
+
+    test('a shared marker applies from that point in the paragraph', () {
+      const line = '<b>[סעיף ח]</b> אלף <b>[סעיפים ט, י]</b> בית';
+      expect(turSeifAt(line, 0), 'ח');
+      expect(turSeifAt(line, 0.8), 'ט');
+    });
+
+    test('landing tolerance does not skip to a nearby future marker', () {
+      const line = '[סעיף א] אלף בית [סעיף ב][סעיף ג] גימל דלת';
+      final b = bracketMarkerFractionForReference(line, 'סעיף ב');
+      final c = bracketMarkerFractionForReference(line, 'סעיף ג');
+      final distance = c - b;
+      expect(turSeifAt(line, b, tolerance: distance * 1.01), 'ב');
+      expect(turSeifAt(line, b - distance / 4, tolerance: distance * 1.5), 'ב');
+      expect(turSeifAt(line, c - distance / 4, tolerance: distance * 1.5), 'ג');
     });
 
     test('no seif without markers', () {

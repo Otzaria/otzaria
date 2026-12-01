@@ -2,14 +2,13 @@
 /// toolbar button opens the other book at the siman and seif being read.
 library;
 
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/services/plugin_ref_line_resolver.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
-import 'package:otzaria/utils/text/find_ref_text_matching.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/utils/text/ref_key.dart';
 
@@ -20,7 +19,9 @@ const List<String> _parts = ['אורח חיים', 'יורה דעה', 'אבן ה�
 // "הקדמה" and other words are not simanim; the longest siman (תקפח) has four letters.
 final RegExp _siman = RegExp(r'^[א-ת]{1,4}$');
 
-final RegExp _seifMarker = RegExp(r'\[סעיף ([א-ת]{1,4})[\] ]');
+final RegExp _seifMarker = RegExp(
+  r'\[סעיף ([א-ת]{1,4})[\] ]|\[(סעיפים ([א-ת]{1,4}(?:, ?[א-ת]{1,4})+))\]',
+);
 
 String _shulchanAruchPart(String part) => '$_shulchanAruch, $part';
 
@@ -49,16 +50,25 @@ Future<List<TextBook>> findTurShulchanAruchPairs(TextBook book) async {
       .toList();
 }
 
-/// The seif of the last `[סעיף X]` marker in Tur line [rawLine] at or before
-/// [fraction] (0..1), else of its first marker; `null` without markers.
-String? turSeifAt(String rawLine, double fraction) {
+/// סעיף מהסמן האחרון שהופיע עד [fraction] בשורה [rawLine], או מהסמן הראשון.
+/// בסמן משותף מוחזר הסעיף הראשון שמופיע בו.
+String? turSeifAt(String rawLine, double fraction, {double tolerance = 0}) {
   final clean = cleanLineForSearch(rawLine);
-  String? seif;
-  for (final match in _seifMarker.allMatches(clean)) {
-    if (seif != null && match.start / clean.length > fraction) break;
-    seif = match.group(1);
+  RegExpMatch? selected;
+  for (final marker in _seifMarker.allMatches(clean)) {
+    final distance = marker.start / clean.length - fraction;
+    if (selected != null && distance > 0) {
+      // ליד גבול, נצמדים רק לסמן הבא ורק אם הוא קרוב מהסמן שכבר עברנו.
+      if (distance <= tolerance &&
+          distance < fraction - selected.start / clean.length) {
+        selected = marker;
+      }
+      break;
+    }
+    selected = marker;
+    if (distance > 0) break;
   }
-  return seif;
+  return selected?[1] ?? selected?[3]?.split(',').first;
 }
 
 /// The book and siman that line [heRef] of [title] points to in the other
@@ -111,13 +121,42 @@ Future<int?> _turSeifLine(TextBook tur, String reference) async {
   final id = tur.id;
   final repository = SqliteDataProvider.instance.repository;
   if (id == null || repository == null) return null;
-  final rows = await repository.getAltTocEntriesForReference(
+  final siman = reference.indexOf(' סימן ');
+  final seif = reference.indexOf(' סעיף ', siman + 1);
+  return repository.getAltTocLineAtPath(
     id,
-    tur.title,
-    queryTokens: normalizeForFindRefMatch(reference).split(' '),
+    'ShulchanArukhSeifim',
+    reference.substring(0, siman),
+    reference.substring(siman + 1, seif),
+    reference.substring(seif + 1),
   );
-  final row = rows.where((r) => r['reference'] == reference).firstOrNull;
-  return row?['segment'] as int?;
+}
+
+// המסד מאנדקס סמנים יחידים בלבד. לסמן משותף קוראים רק את שורות הסימן.
+Future<({int index, String markerReference})?> _sharedTurMarker(
+  TextBook tur,
+  int simanStart,
+  String reference,
+) async {
+  final id = tur.id;
+  final dbPath = SqliteDataProvider.instance.dbPath;
+  if (id == null || dbPath.isEmpty) return null;
+  final seif = reference.split(' ').last;
+  final lines = await DbReadWorker.refSectionLines(dbPath, id, simanStart)
+      .onError<DbReadWorkerBusy>((_, _) => const [])
+      .onError<DbReadWorkerSuspended>((_, _) => const []);
+  for (final line in lines) {
+    if (!line.content.contains('סעיפים')) continue;
+    for (final marker in _seifMarker.allMatches(
+      cleanLineForSearch(line.content),
+    )) {
+      final list = marker[3];
+      if (list != null && list.split(',').any((part) => part.trim() == seif)) {
+        return (index: line.lineIndex, markerReference: marker[2]!);
+      }
+    }
+  }
+  return null;
 }
 
 /// Where [book] at line [index] switches to among [targets] (the books from
@@ -132,17 +171,28 @@ resolveTurShulchanAruchTarget(
   List<TextBook> targets, {
   String? Function(int line)? lineContent,
   ReadingAnchor? anchor,
+  double anchorTolerance = 0,
 }) async {
   ({String title, String? refKey, String? seifRef})? target;
+  var atSourceLine = false;
   for (var i = index; i <= index + _headingLinesToSkip && target == null; i++) {
     final heRef = await heRefFromDbLine(book, i);
     if (heRef == null) continue;
-    final content = lineContent?.call(i);
-    final fraction = anchor?.line == i ? anchor!.intraLineFraction : 0.0;
+    atSourceLine = i == index;
+    final content = atSourceLine && book.title == _tur
+        ? lineContent?.call(i)
+        : null;
+    final currentAnchor = anchor?.line == i ? anchor : null;
     target = turShulchanAruchTarget(
       book.title,
       heRef,
-      turSeif: content == null ? null : turSeifAt(content, fraction),
+      turSeif: content == null
+          ? null
+          : turSeifAt(
+              content,
+              currentAnchor?.intraLineFraction ?? 0,
+              tolerance: currentAnchor == null ? 0 : anchorTolerance,
+            ),
     );
   }
   if (target == null) {
@@ -155,7 +205,7 @@ resolveTurShulchanAruchTarget(
   final targetBook = targets.where((b) => b.title == title).firstOrNull;
   if (targetBook == null) return null;
   final resolver = PluginRefLineResolver();
-  final seifRef = target.seifRef;
+  final seifRef = atSourceLine ? target.seifRef : null;
   if (seifRef != null) {
     final toTur = title == _tur;
     final line = toTur
@@ -174,5 +224,15 @@ resolveTurShulchanAruchTarget(
       ? null
       : await resolver.resolve(book: targetBook, ref: refKey);
   if (refKey != null && line == null) return null;
+  if (title == _tur && line != null && seifRef != null) {
+    final marker = await _sharedTurMarker(targetBook, line, seifRef);
+    if (marker != null) {
+      return (
+        book: targetBook,
+        index: marker.index,
+        markerReference: marker.markerReference,
+      );
+    }
+  }
   return (book: targetBook, index: line ?? 0, markerReference: null);
 }

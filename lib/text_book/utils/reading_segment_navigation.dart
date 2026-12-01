@@ -22,7 +22,7 @@ const double kSearchResultAnchorAlignment = 0.35;
 
 /// סבילות סיווג סביב קו העוגן. חייבת להיות גדולה מ-[kAnchorLandingEpsilon]
 /// (שגיאת נחיתה מותרת) וקטנה מגובה שורת טקסט (~0.025) - אחרת הסיווג מתהפך.
-const double _anchorRemnantTolerance = 0.008;
+const double kReadingAnchorRemnantTolerance = 0.008;
 
 /// סבילות הנחיתה כחלק מהתצוגה; קטנה מסבילות הסיווג של שייר פסקה.
 const double kAnchorLandingEpsilon = 0.003;
@@ -40,8 +40,9 @@ double _readingZonePresence(double leadingEdge, double trailingEdge) {
 /// האם קטע ([leadingEdge]..[trailingEdge]) הוא שייר של הסעיף הקודם: מתחיל
 /// משמעותית מעל קו העוגן ונגמר בו. קטע שמתחיל בעוגן עצמו הוא יעד הניווט.
 bool isRemnantAbovePositionAnchor(double leadingEdge, double trailingEdge) =>
-    kReadingAnchorAlignment - leadingEdge > _anchorRemnantTolerance &&
-    _readingZonePresence(leadingEdge, trailingEdge) <= _anchorRemnantTolerance;
+    kReadingAnchorAlignment - leadingEdge > kReadingAnchorRemnantTolerance &&
+    _readingZonePresence(leadingEdge, trailingEdge) <=
+        kReadingAnchorRemnantTolerance;
 
 /// סוגר את חלונית הצד רק אחרי שגלילת [navigation] הסתיימה: סגירה תוך כדי
 /// הגלילה מפעילה עיגון-מחדש של הטקסט שמבטל את האנימציה והניווט לא מתבצע.
