@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 from tool.ci import prepare_native_build_dependencies as native
 
@@ -97,6 +98,47 @@ class NativeDependencyCacheTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "nlohmann/json version"):
                 native.main(["--project-root", str(self.root), "--platform", "linux", "--arch", "x64"])
             download.assert_not_called()
+
+    def test_windows_build_can_use_the_locked_sentry_release_archive(self):
+        sentry = self.root / "sentry package"
+        metadata = sentry / "sentry-native/CMakeCache.txt"
+        metadata.parent.mkdir(parents=True)
+        config = self.root / ".dart_tool/package_config.json"
+        packages = json.loads(config.read_text())["packages"]
+        packages.append({"name": "sentry_flutter", "rootUri": sentry.as_uri()})
+        config.write_text(json.dumps({"packages": packages}))
+        release = self.root / "sentry-native.zip"
+        with zipfile.ZipFile(release, "w") as archive:
+            archive.writestr("CMakeLists.txt", "add_library(sentry INTERFACE)")
+            archive.writestr("include/sentry.h", "verified header")
+        data = release.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        metadata.write_text(
+            "repo=https://github.com/getsentry/sentry-native\n"
+            f"version=0.17.6\nsha256={digest}\n"
+        )
+        self.assertNotIn("FETCHCONTENT_SOURCE_DIR_SN", native.assets_for(self.root, "windows", "x64"))
+        asset = native.sentry_asset(self.root)
+        self.assertEqual(asset.url, "https://github.com/getsentry/sentry-native/releases/download/0.17.6/sentry-native.zip")
+        self.assertEqual(asset.sha256, digest)
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            self.prepare(asset, data + b"altered")
+        with patch.object(native, "assets_for", return_value={}), \
+             patch.object(native.subprocess, "run", self.download(data)), \
+             contextlib.redirect_stdout(io.StringIO()):
+            native.main(["--project-root", str(self.root), "--platform", "windows", "--arch", "x64", "--with-sentry"])
+        cache = self.root / "build/windows/x64/CMakeCache.txt"
+        source = Path(cache.read_text().strip().removeprefix("FETCHCONTENT_SOURCE_DIR_SN:PATH="))
+        self.assertEqual((source / "include/sentry.h").read_text(), "verified header")
+
+    def test_zip_with_unsafe_entry_is_rejected(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr("../outside", "unexpected")
+        data = stream.getvalue()
+        asset = native.Asset("https://example.invalid/dependency.zip", hashlib.sha256(data).hexdigest(), "", ())
+        with self.assertRaisesRegex(ValueError, "Unsafe archive entry"):
+            self.prepare(asset, data)
 
     def test_relative_package_uri_is_resolved_against_config(self):
         config = self.root / ".dart_tool/package_config.json"
@@ -210,7 +252,7 @@ class NativeDependencyCacheTest(unittest.TestCase):
             self.assertEqual(cache.read_text(), "KEEP:BOOL=ON\n")
 
     @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the real configuration control")
-    def test_real_cmake_consumes_both_existing_injection_points_without_network(self):
+    def test_real_cmake_consumes_prepared_sources_twice_without_network(self):
         source = self.root / "cmake project"
         source.mkdir()
         json_source = self.root / "json source"
@@ -227,15 +269,20 @@ if(NOT EXISTS "${PRINTING_PDFIUM_DIR}/include/fpdfview.h")
 endif()
 include(FetchContent)
 FetchContent_Declare(nlohmann_json URL http://127.0.0.1:9/must-not-download.tar.gz)
-FetchContent_MakeAvailable(nlohmann_json)
-if(NOT TARGET nlohmann_json)
-  message(FATAL_ERROR "The supplied JSON source was not configured")
+FetchContent_Declare(sn GIT_REPOSITORY http://127.0.0.1:9/must-not-clone.git GIT_TAG 0.17.6)
+FetchContent_MakeAvailable(nlohmann_json sn)
+if(NOT TARGET nlohmann_json OR NOT TARGET sentry)
+  message(FATAL_ERROR "The supplied sources were not configured")
 endif()
 """)
         build = self.root / "cmake build"
+        sentry_source = self.root / "sentry source"
+        sentry_source.mkdir()
+        (sentry_source / "CMakeLists.txt").write_text("add_library(sentry INTERFACE)\n")
         native.write_cmake_cache(build, {
             "PRINTING_PDFIUM_DIR": self.printing,
             "FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON": json_source,
+            "FETCHCONTENT_SOURCE_DIR_SN": sentry_source,
         })
         for _ in range(2):
             result = subprocess.run(["cmake", "-S", str(source), "-B", str(build)],
