@@ -164,10 +164,11 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   /// תיקיית קבצי ההורדה של ההורדה האחרונה (ראה [libraryDownloadDir]).
   String _downloadDir = '';
 
-  static String _downloadDirFor(String libraryPath) => libraryDownloadDir(
+  Future<String> _downloadDirFor(String libraryPath) => libraryDownloadDir(
     libraryPath,
     systemTemp: Directory.systemTemp.path,
     isAndroid: Platform.isAndroid,
+    volumeOf: (dirPath) async => (await _diskSpaceProvider(dirPath)).volumeId,
   );
 
   String _downloadPathOf(_DownloadAsset asset) =>
@@ -1239,7 +1240,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           'יש לבחור באחסון הפנימי, או לפרמט את הכרטיס ל-exFAT.';
     }
 
-    final tempPath = downloadDir ?? _downloadDirFor(target);
+    final tempPath = downloadDir ?? await _downloadDirFor(target);
     final temp = await _diskSpaceProvider(tempPath);
     final library = await _diskSpaceProvider(target);
     final sameVolume = isSameVolume(
@@ -1444,7 +1445,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     _downloadCancelled = false;
     _checkDownloadCancelled();
     _downloadAssets = const [];
-    _downloadDir = _downloadDirFor(libraryPath);
+    _downloadDir = await _downloadDirFor(libraryPath);
     _foregroundWork.acquire(
       this,
       notice: (
