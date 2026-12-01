@@ -2804,6 +2804,9 @@ extension BookAcronymRepository on SeforimRepository {
           ? const []
           : tokensByTextId[roots.single.textId]!,
       hasBareDafHeadings: hasBareDafMark('.') && hasBareDafMark(':'),
+      titleTokenCount: normalizeForFindRefMatch(
+        bookTitle,
+      ).split(' ').where((t) => t.isNotEmpty).length,
     );
     _putTocCache(bookId, cache);
     return cache;
@@ -2995,10 +2998,15 @@ extension BookAcronymRepository on SeforimRepository {
       ).split(' ').where((t) => t.isNotEmpty).toList(growable: false);
       for (final token in tokens) {
         final alts = hebrewTokenAlternatives(token);
+        // אות בודדת היא מיקום, לא האות שבשם הספר ("אבני מילואים א - ב").
+        final isLetter = token.length == 1;
+        final path = isLetter
+            ? pathTokens.skip(cache.titleTokenCount)
+            : pathTokens;
         if (!alts.any(
               (a) =>
-                  pathTokens.contains(a) ||
-                  cache.titleHeadingTokens.contains(a),
+                  path.contains(a) ||
+                  (!isLetter && cache.titleHeadingTokens.contains(a)),
             ) &&
             !isAlias(token, e)) {
           return false;
@@ -3466,6 +3474,9 @@ class _TocBookCache {
   /// מילות השורש שקוצר בתצוגה; משותפות רק לספר שכל ערכיו תחת אותו שורש.
   final List<String> titleHeadingTokens;
 
+  /// מספר הטוקנים של שם הספר שבראש כל `reference`.
+  final int titleTokenCount;
+
   /// כותרות דף בלי "דף" בשני העמודים ("ב." וגם "ב:") — ספר שבנוי מדפים, ולא
   /// סעיפים ממוספרים ("א.", "ב.").
   final bool hasBareDafHeadings;
@@ -3483,6 +3494,7 @@ class _TocBookCache {
     this.titleHeadingChildren = const [],
     this.hasBareDafHeadings = false,
     this.titleHeadingTokens = const [],
+    this.titleTokenCount = 0,
   });
 }
 
