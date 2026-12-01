@@ -73,20 +73,35 @@ class ApplyDisplayPatch extends TextBookEvent {
   final TextDisplayPatch patch;
   final bool persistToBook;
 
+  /// לפקד שיש בו חזרה מפורשת לירושה: גם ערך ששווה למקור נשאר בחירה עצמאית.
+  final bool preserveExplicitValues;
+
   const ApplyDisplayPatch({
     required this.target,
     required this.patch,
     this.persistToBook = false,
+    this.preserveExplicitValues = false,
   });
 
   @override
-  List<Object?> get props => [target, patch, persistToBook];
+  List<Object?> get props => [
+    target,
+    patch,
+    persistToBook,
+    preserveExplicitValues,
+  ];
 }
 
 /// מנקה את כל העקיפות הזמניות של הכרטיסייה (גוף ומפרשים, כל התצוגות),
 /// וכשההתאמות פר-ספר פעילות — גם את טלאי התצוגה של הספר.
+/// [slot] מצמצם את האיפוס לחריץ אחד, בלי לשנות את שאר ההעדפות.
 class ClearDisplayOverrides extends TextBookEvent {
-  const ClearDisplayOverrides();
+  final TextDisplaySlot? slot;
+
+  const ClearDisplayOverrides({this.slot});
+
+  @override
+  List<Object?> get props => [slot];
 }
 
 class ToggleContinuousReadingMode extends TextBookEvent {

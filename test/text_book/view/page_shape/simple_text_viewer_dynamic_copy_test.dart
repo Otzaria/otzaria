@@ -75,9 +75,13 @@ void main() {
   tearDown(UiSnack.hide);
 
   for (final syncMode in ['shared', 'separate', 'none']) {
-    for (final target in <TextTarget?>[null, TextTarget.commentary]) {
+    for (final (target, isTargum) in <(TextTarget?, bool)>[
+      (null, false),
+      (TextTarget.commentary, false),
+      (TextTarget.commentary, true),
+    ]) {
       if (syncMode != 'shared' && target == null) continue;
-      testWidgets('Ctrl+C ממפרש: $target, $syncMode', (
+      testWidgets('Ctrl+C ממפרש: $target, $syncMode, תרגום=$isTargum', (
         tester,
       ) async {
         final textBookBloc = StubTextBookBloc(_loadedState());
@@ -181,6 +185,7 @@ void main() {
                           openBookCallback: (_) {},
                           isMainText: false,
                           bookTitle: 'מפרש בדיקה',
+                          isTargum: isTargum,
                           selectionSyncController: sync,
                           notesRepository: _FakeNotesRepository(),
                         ),

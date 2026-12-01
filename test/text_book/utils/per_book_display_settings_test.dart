@@ -8,9 +8,12 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
+import 'package:otzaria/text_display/text_display_exports.dart';
+
 import '../../helpers/memory_settings_cache.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
@@ -101,6 +104,139 @@ void main() {
     enablePerBookSettings: true,
     defaultRemoveNikud: true,
     removeNikudFromTanach: false,
+  );
+
+  test(
+    'ניקוד התרגום נשמר לספר, נטען מחדש ומתאפס בלי למחוק העדפות אחרות',
+    () async {
+      await Settings.setValue<bool>(
+        SettingsRepository.keyEnablePerBookSettings,
+        true,
+      );
+      addTearDown(
+        () => Settings.setValue<bool>(
+          SettingsRepository.keyEnablePerBookSettings,
+          false,
+        ),
+      );
+      const commentary = TextDisplaySlot(
+        target: TextTarget.commentary,
+        view: TextView.pageShape,
+        channel: TextChannel.display,
+      );
+      const copy = TextDisplaySlot(
+        target: TextTarget.commentary,
+        view: TextView.pageShape,
+        channel: TextChannel.copy,
+      );
+      final original = TextDisplayLayer({
+        TextDisplaySlot.root: const TextDisplayPatch(
+          nikud: MarkVisibility.show,
+        ),
+        commentary: const TextDisplayPatch(
+          nikud: MarkVisibility.hide,
+          punctuation: MarkVisibility.hide,
+        ),
+        copy: const TextDisplayPatch(nikud: MarkVisibility.hide),
+      });
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(
+          displayLayer: original,
+          fontSize: 29,
+          activeCommentators: const ['אונקלוס', 'רש"י'],
+        ),
+      );
+      final other = TextBook(title: 'שמות', categoryId: 1);
+      await TextBookPerBookSettings.mutate(
+        other,
+        (_) => TextBookPerBookSettings(fontSize: 31),
+      );
+      final otherBefore = (await TextBookPerBookSettings.load(other))!.toJson();
+
+      await persistPerBookDisplayPatch(
+        book: book,
+        isTanach: true,
+        policy: tanachOnly.textDisplayPolicy,
+        slot: TextDisplaySlot.targumPageShapeDisplay,
+        patch: const TextDisplayPatch(nikud: MarkVisibility.show),
+      );
+      final saved = (await TextBookPerBookSettings.load(book))!;
+      expect(
+        saved.toJson()['display']['targum.pageShape.display'],
+        {'nikud': 'show'},
+      );
+      final reopened = loaded(isTanach: true).copyWith(
+        showPageShapeView: true,
+        bookDisplayLayer: saved.effectiveDisplayLayer,
+      );
+      expect(
+        reopened.displayProfile(target: TextTarget.targum).removeNikud,
+        isFalse,
+      );
+      expect(reopened.commentaryDisplayProfile.removeNikud, isTrue);
+      expect(reopened.bodyDisplayProfile.removeNikud, isFalse);
+      expect(
+        reopened.displayProfile(target: TextTarget.targum).removePunctuation,
+        isTrue,
+      );
+      expect(
+        reopened
+            .displayProfile(
+              target: TextTarget.targum,
+              channel: TextChannel.copy,
+            )
+            .removeNikud,
+        isTrue,
+        reason: 'ערוץ ההעתקה המפורש אינו משתנה בגלל עקיפת התצוגה',
+      );
+
+      await clearPerBookDisplayLayer(
+        book,
+        slot: TextDisplaySlot.targumPageShapeDisplay,
+      );
+      final reset = (await TextBookPerBookSettings.load(book))!;
+      expect(reset.effectiveDisplayLayer, original);
+      expect(reset.fontSize, 29);
+      expect(reset.activeCommentators, ['אונקלוס', 'רש"י']);
+      expect(
+        reopened
+            .copyWith(bookDisplayLayer: reset.effectiveDisplayLayer)
+            .displayProfile(target: TextTarget.targum)
+            .removeNikud,
+        isTrue,
+        reason: 'בפתיחה הבאה התרגום חוזר לרשת את המפרשים',
+      );
+      expect(
+        (await TextBookPerBookSettings.load(other))!.toJson(),
+        otherBefore,
+      );
+      // "הסתר" מפורש שווה כעת למפרשים; הוא חייב להישאר עצמאי גם אחרי reload.
+      await persistPerBookDisplayPatch(
+        book: book,
+        isTanach: true,
+        policy: tanachOnly.textDisplayPolicy,
+        slot: TextDisplaySlot.targumPageShapeDisplay,
+        patch: const TextDisplayPatch(nikud: MarkVisibility.hide),
+        preserveExplicitValues: true,
+      );
+      await persistPerBookDisplayPatch(
+        book: book,
+        isTanach: true,
+        policy: tanachOnly.textDisplayPolicy,
+        slot: commentary,
+        patch: const TextDisplayPatch(nikud: MarkVisibility.show),
+      );
+      final pinned = (await TextBookPerBookSettings.load(book))!;
+      final afterChange = reopened.copyWith(
+        bookDisplayLayer: pinned.effectiveDisplayLayer,
+      );
+      expect(afterChange.commentaryDisplayProfile.removeNikud, isFalse);
+      expect(
+        afterChange.displayProfile(target: TextTarget.targum).removeNikud,
+        isTrue,
+      );
+    },
   );
 
   testWidgets('הסתרת ניקוד בתנ"ך במצב "הצג ניקוד בתנ"ך" נשמרת', (tester) async {

@@ -45,12 +45,11 @@ const _generalRoot = (
   slot: TextDisplaySlot.root,
 );
 
-typedef _Text =
-    String Function(
-      String hebrew, {
-      String? context,
-      Map<String, Object?>? args,
-    });
+typedef _Text = String Function(
+  String hebrew, {
+  String? context,
+  Map<String, Object?>? args,
+});
 
 String _caseKey(_Case c) => '${c.bookClass.name}:${c.slot.key}';
 
@@ -430,6 +429,7 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
     final parts = [
       if (c.bookClass == TextDisplayBookClass.tanach) t('תנ"ך'),
       if (slot.target == TextTarget.commentary) t('מפרשים'),
+      if (slot.target == TextTarget.targum) t('תרגום'),
       if (slot.view == TextView.pageShape) t('צורת הדף'),
       if (slot.channel == TextChannel.copy) t('העתקה'),
       if (slot.channel == TextChannel.export) t('ייצוא והדפסה'),

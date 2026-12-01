@@ -26,6 +26,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.d
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_targum_metadata.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/super_commentary_links.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_settings_panel.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
@@ -118,6 +119,8 @@ class PageShapeScreen extends StatefulWidget {
   final TextBookTab? tab;
   @visibleForTesting
   final PageShapeDefaultsLoader? defaultsLoader;
+  @visibleForTesting
+  final PageShapeLinkSummaryLoader? linkSummaryLoader;
 
   const PageShapeScreen({
     super.key,
@@ -127,6 +130,7 @@ class PageShapeScreen extends StatefulWidget {
     this.onOpenSearch,
     this.tab,
     this.defaultsLoader,
+    this.linkSummaryLoader,
   });
 
   @override
@@ -143,6 +147,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   int _loadConfigurationGeneration = 0;
   int _appliedConfigurationGeneration = 0;
   PageShapeConfiguration? _lastConfiguration;
+  late final _targumMetadata = PageShapeTargumMetadata(
+    loadSummary: widget.linkSummaryLoader,
+  );
 
   // סיכומי הקישורים משמשים לגילוי מפרשי-על וגם לשחזור האב של בחירה שמורה.
   final Map<String, List<LinkTargetSummary>> _superTargetsByTitle = {};
@@ -382,6 +389,13 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     unawaited(_loadConfiguration(onlyIfChanged: true));
   }
 
+  Future<void> _loadTargumMetadata(TextBookLoaded state) async {
+    final pending = _targumMetadata.load(state.book);
+    final remembered = _targumMetadata.rememberLinks(state.book, state.links);
+    final loaded = await pending;
+    if (mounted && (loaded || remembered)) setState(() {});
+  }
+
   Future<void> _loadConfiguration({bool onlyIfChanged = false}) async {
     final applyTextMaxWidth = PageShapeSettingsManager.getApplyTextMaxWidth();
     if (_applyTextMaxWidth != applyTextMaxWidth) {
@@ -393,6 +407,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       return;
     }
 
+    unawaited(_loadTargumMetadata(state));
     final workspaceId = _activeWorkspaceId;
     final configuration = PageShapeSettingsManager.loadReaderConfiguration(
       state.book.title,
@@ -799,8 +814,17 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           return const LoadingIndicator();
         }
         return _CommentaryPane(
+          key: ValueKey((
+            'right',
+            state.book.source,
+            state.book.id,
+            state.book.categoryId,
+            state.book.title,
+            state.book.filePath,
+          )),
           column: 'right',
           commentatorName: resolvedSingle,
+          targumSources: _targumMetadata.sourcesFor(state.book, resolvedSingle),
           openBookCallback: widget.openBookCallback,
           workspaceId: _activeWorkspaceId,
           selectionSyncController: _selectionSyncController,
@@ -1280,17 +1304,26 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   }) {
     final superParent = _superCommentatorParents[commentatorName];
     final state = context.read<TextBookBloc>().state;
+    if (state is! TextBookLoaded) return const LoadingIndicator();
     if (superParent == null &&
         !_superDiscoveryDone &&
         commentatorName != kNotesCommentatorTitle &&
-        state is TextBookLoaded &&
         state.commentatorsLoaded &&
         !state.availableCommentators.contains(commentatorName)) {
       return const LoadingIndicator();
     }
     return _CommentaryPane(
+      key: ValueKey((
+        column,
+        state.book.source,
+        state.book.id,
+        state.book.categoryId,
+        state.book.title,
+        state.book.filePath,
+      )),
       column: column,
       commentatorName: commentatorName,
+      targumSources: _targumMetadata.sourcesFor(state.book, commentatorName),
       openBookCallback: widget.openBookCallback,
       workspaceId: _activeWorkspaceId,
       isBottom: isBottom,
@@ -1741,6 +1774,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
                   ) ||
                   previous.commentatorsLoaded != current.commentatorsLoaded ||
                   previous.book.title != current.book.title ||
+                  previous.book.source != current.book.source ||
+                  previous.book.id != current.book.id ||
+                  previous.book.categoryId != current.book.categoryId ||
+                  previous.book.filePath != current.book.filePath ||
                   previous.book.heCategories != current.book.heCategories;
             }
             return previous is! TextBookLoaded && current is TextBookLoaded;
@@ -1748,6 +1785,18 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           listener: (context, state) {
             if (state is TextBookLoaded) {
               _loadConfiguration();
+            }
+          },
+        ),
+        BlocListener<TextBookBloc, TextBookState>(
+          listenWhen: (previous, current) =>
+              current is TextBookLoaded &&
+              (previous is! TextBookLoaded ||
+                  !identical(previous.links, current.links)),
+          listener: (context, state) {
+            if (state is TextBookLoaded &&
+                _targumMetadata.rememberLinks(state.book, state.links)) {
+              setState(() {});
             }
           },
         ),
@@ -1878,6 +1927,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
 class _CommentaryPane extends StatefulWidget {
   final String column;
   final String commentatorName;
+  final Set<BookSource> targumSources;
   final Function(OpenedTab) openBookCallback;
   final String? workspaceId;
   final bool isBottom; // האם זה מפרש תחתון (גופן ייעודי מדיאלוג ההגדרות)
@@ -1891,8 +1941,10 @@ class _CommentaryPane extends StatefulWidget {
   final String? superCommentatorParent;
 
   const _CommentaryPane({
+    super.key,
     required this.column,
     required this.commentatorName,
+    this.targumSources = const {},
     required this.openBookCallback,
     this.workspaceId,
     this.isBottom = false,
@@ -3044,6 +3096,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
                 scrollOffsetController: _scrollOffsetController,
                 isMainText: false,
                 bookTitle: widget.commentatorName, // לפתיחה בטאב נפרד
+                isTargum: widget.targumSources.contains(_reportBook?.source),
                 labelForIndex: _commentaryToc == null
                     ? null
                     : _commentaryLabelForIndex,

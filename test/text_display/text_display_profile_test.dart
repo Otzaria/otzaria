@@ -127,10 +127,10 @@ void main() {
   });
 
   group('TextDisplaySlot', () {
-    test('12 חריצים, מפתחות ייחודיים והלוך ושוב', () {
+    test('18 חריצים, מפתחות ייחודיים והלוך ושוב', () {
       final all = TextDisplaySlot.all;
-      expect(all.length, 12);
-      expect(all.map((s) => s.key).toSet().length, 12);
+      expect(all.length, 18);
+      expect(all.map((s) => s.key).toSet().length, 18);
       for (final slot in all) {
         expect(TextDisplaySlot.fromKey(slot.key), slot);
       }

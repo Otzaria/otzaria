@@ -21,6 +21,113 @@ TextDisplayLayer _layer(Map<TextDisplaySlot, TextDisplayPatch> patches) =>
     TextDisplayLayer(patches);
 
 void main() {
+  group('תרגום בצורת הדף', () {
+    TextDisplaySlot targumSlot() {
+      final slot = TextDisplaySlot.fromKey('targum.pageShape.display');
+      expect(slot, isNotNull);
+      return slot!;
+    }
+
+    final commentary = TextDisplayLayer({
+      TextDisplaySlot.commentaryDisplay: const TextDisplayPatch(
+        nikud: MarkVisibility.hide,
+        punctuation: MarkVisibility.hide,
+        holyName: HolyNameDisplay.hehApostrophe,
+        anchorMarkers: MarkVisibility.hide,
+        divineNames: DivineNamesDisplay.substitute,
+      ),
+    });
+
+    test('בלי עקיפה התרגום יורש את כל שדות המפרשים', () {
+      final profile = TextDisplayResolver.resolve(
+        slot: targumSlot(),
+        layers: [commentary],
+      );
+      expect(
+        profile,
+        TextDisplayResolver.resolve(
+          slot: TextDisplaySlot.commentaryDisplay,
+          layers: [commentary],
+        ),
+      );
+    });
+
+    test('עקיפת הניקוד משאירה את שאר השדות בירושה ואת המפרשים בלי ניקוד', () {
+      final slot = targumSlot();
+      final local = TextDisplayLayer({
+        slot: const TextDisplayPatch(nikud: MarkVisibility.show),
+      });
+      final base = TextDisplayResolver.resolve(
+        slot: TextDisplaySlot.commentaryDisplay,
+        layers: [local, commentary],
+      );
+      final profile = TextDisplayResolver.resolve(
+        slot: slot,
+        layers: [local, commentary],
+      );
+      expect(base.nikud, MarkVisibility.hide);
+      expect(profile, base.copyWith(nikud: MarkVisibility.show));
+      expect(
+        TextDisplayResolver.resolve(
+          slot: slot.copyWith(view: TextView.regular),
+          layers: [local, commentary],
+        ),
+        base,
+      );
+      expect(
+        TextDisplayResolver.resolve(
+          slot: TextDisplaySlot.root,
+          layers: [local, commentary],
+        ),
+        TextDisplayProfile.defaults,
+      );
+      expect(TextDisplayLayer.fromJson(local.toJson()), local);
+    });
+
+    for (final channel in [TextChannel.copy, TextChannel.export]) {
+      test('$channel יורש תצוגה, אבל הגדרת הערוץ גוברת על ניקוד התרגום', () {
+        final slot = targumSlot();
+        final local = TextDisplayLayer({
+          slot: const TextDisplayPatch(nikud: MarkVisibility.show),
+        });
+        final channelSlot = slot.copyWith(channel: channel);
+        expect(
+          TextDisplayResolver.resolve(
+            slot: channelSlot,
+            layers: [local, commentary],
+          ).nikud,
+          MarkVisibility.show,
+        );
+        for (final target in [TextTarget.body, TextTarget.commentary]) {
+          final channelPolicy = TextDisplayLayer({
+            TextDisplaySlot(
+              target: target,
+              view: TextView.regular,
+              channel: channel,
+            ): const TextDisplayPatch(
+              nikud: MarkVisibility.hide,
+            ),
+          });
+          expect(
+            TextDisplayResolver.resolve(
+              slot: channelSlot,
+              layers: [local, channelPolicy, commentary],
+            ).nikud,
+            MarkVisibility.hide,
+            reason: target.name,
+          );
+          expect(
+            TextDisplayResolver.resolve(
+              slot: slot,
+              layers: [local, channelPolicy, commentary],
+            ).nikud,
+            MarkVisibility.show,
+          );
+        }
+      });
+    }
+  });
+
   group('TextDisplayResolver — ירושה בתוך שכבה', () {
     test('בלי שכבות מתקבלת ברירת המחדל', () {
       final p = TextDisplayResolver.resolve(
