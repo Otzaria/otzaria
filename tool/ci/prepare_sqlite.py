@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Warm the documented SQLite hook cache using the locked package's hashes."""
 
+import argparse
 import hashlib
 import os
 import platform
@@ -53,7 +54,9 @@ def host_target():
 
 
 def prepare(root, tag, hashes, operating_system, architecture):
-    extension = {"windows": "dll", "macos": "dylib", "linux": "so"}[operating_system]
+    extension = {
+        "windows": "dll", "macos": "dylib", "linux": "so", "ios_sim": "dylib"
+    }[operating_system]
     prefix = "" if operating_system == "windows" else "lib"
     filename = f"{prefix}sqlite3.{architecture}.{operating_system}.{extension}"
     expected = hashes[filename]
@@ -89,7 +92,20 @@ def prepare(root, tag, hashes, operating_system, architecture):
     return target
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--ios-simulator", action="store_true",
+        help="also warm the iOS Simulator binary matching this macOS host",
+    )
+    args = parser.parse_args(argv)
+    operating_system, architecture = host_target()
+    if args.ios_simulator and operating_system != "macos":
+        parser.error("--ios-simulator requires a macOS host")
+    targets = [(operating_system, architecture)]
+    if args.ios_simulator:
+        targets.append(("ios_sim", architecture))
+
     if "PUB_CACHE" in os.environ:
         pub_cache = Path(os.environ["PUB_CACHE"])
     elif platform.system() == "Windows":
@@ -97,8 +113,9 @@ def main():
     else:
         pub_cache = Path.home() / ".pub-cache"
     tag, hashes = package_metadata(ROOT, pub_cache)
-    target = prepare(ROOT, tag, hashes, *host_target())
-    print(f"SQLite hook cache verified: {target}")
+    for target_platform in targets:
+        target = prepare(ROOT, tag, hashes, *target_platform)
+        print(f"SQLite hook cache verified: {target}")
 
 
 if __name__ == "__main__":

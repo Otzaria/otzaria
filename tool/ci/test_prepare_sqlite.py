@@ -1,4 +1,6 @@
+import contextlib
 import hashlib
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -65,6 +67,65 @@ class SqliteCacheTest(unittest.TestCase):
              patch.object(sqlite.platform, "machine", return_value="AMD64"), \
              patch.dict(sqlite.os.environ, {"RUNNER_ARCH": "ARM64"}):
             self.assertEqual(sqlite.host_target(), ("windows", "arm64"))
+
+    def test_ios_simulator_cache_keeps_the_host_binary_separate(self):
+        binaries = {
+            "libsqlite3.arm64.macos.dylib": b"macOS host",
+            "libsqlite3.arm64.ios_sim.dylib": b"iOS Simulator",
+        }
+        hashes = {name: hashlib.sha256(data).hexdigest()
+                  for name, data in binaries.items()}
+        downloaded = []
+        def download(command, **kwargs):
+            name = command[-2].rsplit("/", 1)[-1]
+            downloaded.append(name)
+            Path(command[-1]).write_bytes(binaries[name])
+        with patch.object(sqlite.subprocess, "run", download):
+            host = sqlite.prepare(self.root, "sqlite3-3.9.2", hashes, "macos", "arm64")
+            simulator = sqlite.prepare(self.root, "sqlite3-3.9.2", hashes, "ios_sim", "arm64")
+        self.assertEqual(downloaded, list(binaries))
+        self.assertEqual(host.read_bytes(), b"macOS host")
+        self.assertEqual(simulator.read_bytes(), b"iOS Simulator")
+        self.assertNotEqual(host.parent, simulator.parent)
+        self.assertEqual(simulator.name, "libsqlite3.dylib")
+        self.assertEqual(simulator.parent.name,
+                         f"download-{hashes['libsqlite3.arm64.ios_sim.dylib'][:8]}")
+        with patch.object(sqlite.subprocess, "run") as request:
+            sqlite.prepare(self.root, "sqlite3-3.9.2", hashes, "ios_sim", "arm64")
+            request.assert_not_called()
+
+    def test_cli_warms_host_and_matching_simulator_architecture(self):
+        for runner_arch, architecture in [("ARM64", "arm64"), ("X64", "x64")]:
+            with self.subTest(architecture=architecture), \
+                 patch.object(sqlite.platform, "system", return_value="Darwin"), \
+                 patch.object(sqlite.platform, "machine", return_value="x86_64"), \
+                 patch.dict(sqlite.os.environ, {"RUNNER_ARCH": runner_arch}), \
+                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", {})), \
+                 patch.object(sqlite, "prepare", return_value=self.root) as prepare, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                sqlite.main(["--ios-simulator"])
+                self.assertEqual([call.args[-2:] for call in prepare.call_args_list],
+                                 [("macos", architecture), ("ios_sim", architecture)])
+
+    def test_cli_default_still_warms_only_the_host(self):
+        for system in ("linux", "windows", "macos"):
+            with self.subTest(system=system), \
+                 patch.object(sqlite, "host_target", return_value=(system, "x64")), \
+                 patch.dict(sqlite.os.environ, {"PUB_CACHE": str(self.root)}), \
+                 patch.object(sqlite, "package_metadata", return_value=("sqlite3-3.9.2", {})), \
+                 patch.object(sqlite, "prepare", return_value=self.root) as prepare, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                sqlite.main([])
+                prepare.assert_called_once_with(sqlite.ROOT, "sqlite3-3.9.2", {}, system, "x64")
+
+    def test_cli_rejects_simulator_on_non_macos_before_downloading(self):
+        with patch.object(sqlite, "host_target", return_value=("linux", "x64")), \
+             patch.object(sqlite, "package_metadata") as metadata, \
+             contextlib.redirect_stderr(io.StringIO()), \
+             self.assertRaises(SystemExit) as error:
+            sqlite.main(["--ios-simulator"])
+        self.assertEqual(error.exception.code, 2)
+        metadata.assert_not_called()
 
     def test_windows_uses_explicit_git_bash_path_with_spaces(self):
         shell = r"C:\Program Files\Git\bin\bash.exe"
