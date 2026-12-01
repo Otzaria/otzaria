@@ -153,7 +153,9 @@ class _AppContextMenuColorRow extends StatelessWidget {
                   _KbHighlight(
                     keyboard: keyboard,
                     id: '$rowId#$i',
-                    borderRadius: BorderRadius.circular(AppMenuVisuals.swatchTapRadius),
+                    borderRadius: BorderRadius.circular(
+                      AppMenuVisuals.swatchTapRadius,
+                    ),
                     child: Tooltip(
                       message: action.label,
                       child: Semantics(
@@ -168,7 +170,9 @@ class _AppContextMenuColorRow extends StatelessWidget {
                                   closeMenu();
                                   action.onTap!.call();
                                 },
-                          borderRadius: BorderRadius.circular(AppMenuVisuals.swatchTapRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppMenuVisuals.swatchTapRadius,
+                          ),
                           child: SizedBox.square(
                             dimension: 32,
                             child: Center(
@@ -180,7 +184,9 @@ class _AppContextMenuColorRow extends StatelessWidget {
                                   color: action.icon == null
                                       ? action.color
                                       : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(AppMenuVisuals.swatchRadius),
+                                  borderRadius: BorderRadius.circular(
+                                    AppMenuVisuals.swatchRadius,
+                                  ),
                                   border: Border.all(
                                     color: action.selected
                                         ? colorScheme.primary
