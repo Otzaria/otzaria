@@ -60,15 +60,19 @@ const Map<String, List<String>> bookSetCollectiveNames = {
   'משנה תורה': ['יד החזקה', 'רמבם'],
 };
 
-/// ראשי התיבות המקובלים למסכתות ששמן שתי מילים: "רמב"ן ב"מ" הוא "חידושי רמב"ן
+/// ראשי התיבות המקובלים למסכתות ולחלקי טור/שו"ע ששמם שתי מילים: "רמב"ן ב"מ" הוא "חידושי רמב"ן
 /// על בבא מציעא" (#6412).
-const Map<String, String> tractateAbbreviations = {
+const Map<String, String> sectionAbbreviations = {
   'בבא קמא': 'בק',
   'בבא מציעא': 'במ',
   'בבא בתרא': 'בב',
   'עבודה זרה': 'עז',
   'ראש השנה': 'רה',
   'מועד קטן': 'מוק',
+  'אורח חיים': 'אוח',
+  'יורה דעה': 'יוד',
+  'אבן העזר': 'אהע',
+  'חושן משפט': 'חומ',
 };
 
 const _novellaePrefixes = ['חידושי ', 'חדושי '];
@@ -81,15 +85,15 @@ List<String> derivedBookAliases(String normalizedTitle) {
     final rest = normalizedTitle.substring(prefix.length + 1);
     return [for (final name in names) '$name $rest'];
   }
-  return _tractateAbbreviationAliases(normalizedTitle);
+  return _sectionAbbreviationAliases(normalizedTitle);
 }
 
-/// "X על <מסכת>" → "X <ר"ת>", ובלי "חידושי" שבראש X.
-List<String> _tractateAbbreviationAliases(String title) {
-  for (final MapEntry(key: tractate, value: abbreviation)
-      in tractateAbbreviations.entries) {
-    if (!title.endsWith(' $tractate')) continue;
-    var owner = title.substring(0, title.length - tractate.length - 1);
+/// "X על <מסכת/חלק>" → "X <ר"ת>", ובלי "חידושי" שבראש X.
+List<String> _sectionAbbreviationAliases(String title) {
+  for (final MapEntry(key: section, value: abbreviation)
+      in sectionAbbreviations.entries) {
+    if (!title.endsWith(' $section')) continue;
+    var owner = title.substring(0, title.length - section.length - 1);
     if (owner.endsWith(' מסכת')) owner = owner.substring(0, owner.length - 5);
     if (!owner.endsWith(' על')) return const [];
     owner = owner.substring(0, owner.length - 3);
@@ -108,7 +112,7 @@ List<String> _tractateAbbreviationAliases(String title) {
 /// הנרמול שומר את סדר האותיות, ולכן די להשוות אותיות בתחילת הכותרת ובסופה.
 bool mayHaveDerivedBookAliases(String rawTitle) =>
     bookSetCollectiveNames.keys.any((p) => _startsWithLetters(rawTitle, p)) ||
-    tractateAbbreviations.keys.any((t) => _endsWithLetters(rawTitle, t));
+    sectionAbbreviations.keys.any((t) => _endsWithLetters(rawTitle, t));
 
 bool _isHebrewLetter(int c) => c >= 0x05D0 && c <= 0x05EA;
 
