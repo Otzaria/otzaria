@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -32,6 +35,11 @@ class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
 
 class _TabsBloc extends MockBloc<TabsEvent, TabsState> implements TabsBloc {}
 
+const _paintBoundary = ValueKey('search-layout-paint-boundary');
+const _paintResults = ValueKey('search-layout-paint-results');
+const _resultsColor = Color(0xff00ff00);
+const _facetColor = Color(0xffff0000);
+
 void main() {
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
@@ -45,6 +53,7 @@ void main() {
     required bool semantic,
     required double width,
     bool initiallyOpen = false,
+    bool paintProbe = false,
     SearchingTab? activePane,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -113,29 +122,45 @@ void main() {
             child: Scaffold(
               body: ValueListenableBuilder<int>(
                 valueListenable: revision,
-                builder: (context, value, _) => SearchResultsLayout(
-                  tab: tab,
-                  hasQuery: false,
-                  onEditSearch: () {},
-                  countsBuilder: (_, _) => const SizedBox.shrink(),
-                  resultsBuilder: (_) => Focus(
-                    focusNode: resultsFocus,
-                    autofocus: true,
-                    child: Center(child: Text('תוצאות $value')),
-                  ),
-                  facetPane: semantic
-                      ? SemanticFacetFiltering(
-                          facetCounts: {'/': value + 1, '/קבוצה': value + 1},
-                          selectedFacets: const ['/'],
-                          isLoading: false,
-                          hasResults: true,
-                          onSetFacet: (_) {},
-                          onToggleFacet: (_) {},
-                          onClearAll: () {},
-                          onToggleDimension: (_) {},
-                        )
-                      : SearchFacetFiltering(tab: tab),
-                ),
+                builder: (context, value, _) {
+                  final layout = SearchResultsLayout(
+                    tab: tab,
+                    hasQuery: false,
+                    onEditSearch: () {},
+                    countsBuilder: (_, _) => const SizedBox.shrink(),
+                    resultsBuilder: (_) => paintProbe
+                        ? const ColoredBox(
+                            key: _paintResults,
+                            color: _resultsColor,
+                            child: SizedBox.expand(),
+                          )
+                        : Focus(
+                            focusNode: resultsFocus,
+                            autofocus: true,
+                            child: Center(child: Text('תוצאות $value')),
+                          ),
+                    facetPane: paintProbe
+                        ? const ColoredBox(
+                            color: _facetColor,
+                            child: SizedBox.expand(),
+                          )
+                        : semantic
+                        ? SemanticFacetFiltering(
+                            facetCounts: {'/': value + 1, '/קבוצה': value + 1},
+                            selectedFacets: const ['/'],
+                            isLoading: false,
+                            hasResults: true,
+                            onSetFacet: (_) {},
+                            onToggleFacet: (_) {},
+                            onClearAll: () {},
+                            onToggleDimension: (_) {},
+                          )
+                        : SearchFacetFiltering(tab: tab),
+                  );
+                  return paintProbe
+                      ? RepaintBoundary(key: _paintBoundary, child: layout)
+                      : layout;
+                },
               ),
             ),
           ),
@@ -145,6 +170,67 @@ void main() {
     await tester.pumpAndSettle();
     return (tab: tab, resultsFocus: resultsFocus, revision: revision);
   }
+
+  testWidgets('חלונית הסינון מצוירת רק כשהיא פתוחה במסך צר RTL', (
+    tester,
+  ) async {
+    final harness = await pumpLayout(
+      tester,
+      semantic: false,
+      width: 360,
+      paintProbe: true,
+    );
+    expect(
+      Directionality.of(tester.element(find.byType(SearchResultsLayout))),
+      TextDirection.rtl,
+    );
+
+    Future<List<int>> pixel() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(_paintBoundary),
+      );
+      final point = boundary.globalToLocal(
+        tester.getRect(find.byKey(_paintResults)).center,
+      );
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          final offset =
+              (point.dy.floor() * image.width + point.dx.floor()) * 4;
+          return [
+            for (var channel = 0; channel < 4; channel++)
+              data!.getUint8(offset + channel),
+          ];
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    expect(harness.tab.isLeftPaneOpen.value, isFalse);
+    final initiallyClosed = await pixel();
+    await tester.tap(find.byType(NavPanelToggleButton));
+    await tester.pumpAndSettle();
+    expect(harness.tab.isLeftPaneOpen.value, isTrue);
+    final opened = await pixel();
+    await tester.tap(find.byType(NavPanelToggleButton));
+    await tester.pumpAndSettle();
+    expect(harness.tab.isLeftPaneOpen.value, isFalse);
+    final closedAgain = await pixel();
+
+    expect(opened, [255, 0, 0, 255]);
+    expect(
+      initiallyClosed,
+      [0, 255, 0, 255],
+      reason:
+          'חלונית סגורה מציירת מעל התוצאות; פתוח=$opened, לאחר סגירה=$closedAgain',
+    );
+    expect(closedAgain, [0, 255, 0, 255]);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final semantic in [false, true]) {
     for (final width in [1100.0, 700.0, 360.0]) {

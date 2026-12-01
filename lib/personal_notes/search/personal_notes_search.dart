@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
@@ -10,9 +11,12 @@ import 'personal_notes_search_cancellation.dart';
 import 'personal_notes_search_models.dart';
 import 'personal_notes_search_normalizer.dart';
 import 'personal_notes_search_sql.dart';
+import 'personal_notes_sql_read.dart';
+import 'personal_notes_text_query.dart';
 
 export 'personal_notes_search_cancellation.dart';
 export 'personal_notes_search_models.dart';
+export 'personal_notes_text_query.dart';
 
 /// לקוח אחד לכל תצוגה: בקשה חדשה מבטלת את הקודמת וממתינה לשחרור הקורא שלה.
 /// החיפוש מתבצע ישירות במסד ההערות, בלי אינדקס ספרים ובלי טעינת תוכנם.
@@ -33,6 +37,7 @@ class PersonalNotesSearch {
   Future<PersonalNotesSearchPage> query(
     String text, {
     PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
+    PersonalNotesTextQuery? textQuery,
     Set<String>? bookFilter,
     int offset = 0,
     int limit = 50,
@@ -44,7 +49,7 @@ class PersonalNotesSearch {
     final result = await _read(
       () async {
         if (text.trim().isNotEmpty) await _initializeNormalizer();
-        final normalized = text.trim().isEmpty
+        final normalized = textQuery != null || text.trim().isEmpty
             ? ''
             : normalizePersonalNotesSearchText(text).trim();
         String? snippetPattern;
@@ -63,6 +68,7 @@ class PersonalNotesSearch {
           text: text,
           normalizedText: normalized,
           snippetPattern: snippetPattern,
+          textQuery: textQuery,
           normalizerLibraryPath:
               PersonalNotesSearchNormalizer.workerLibraryPath,
           options: options,
@@ -112,8 +118,20 @@ class PersonalNotesSearch {
     return List.unmodifiable(result.value as List<PersonalNote>);
   }
 
+  /// בודק אם מותר להמשיך להציג עמודים קיימים, ללא סריקת הערות.
+  Future<void> checkRevision(
+    PersonalNotesSearchRevision revision, {
+    PersonalNotesSearchCancellation? cancellation,
+  }) async {
+    await _read(
+      () => const _RevisionCheck(),
+      cancellation: cancellation,
+      expectedRevision: revision,
+    );
+  }
+
   Future<({Object value, PersonalNotesSearchRevision revision})> _read(
-    FutureOr<PersonalNotesReadRequest> Function() prepare, {
+    FutureOr<PersonalNotesSqlRead<Object>> Function() prepare, {
     PersonalNotesSearchCancellation? cancellation,
     PersonalNotesSearchRevision? expectedRevision,
   }) {
@@ -142,4 +160,12 @@ class PersonalNotesSearch {
     _active?.cancel();
     return _tail;
   }
+}
+
+class _RevisionCheck implements PersonalNotesSqlRead<Object> {
+  const _RevisionCheck();
+
+  @override
+  Future<Object> run(Database db, Future<void> Function() checkpoint) async =>
+      true;
 }

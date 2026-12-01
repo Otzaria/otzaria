@@ -35,6 +35,7 @@ import 'package:otzaria/search/utils/search_result_opener.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/utils/title_break_opportunities.dart';
 import 'package:otzaria/search/view/external_search_results_section.dart';
+import 'package:otzaria/search/view/personal_notes_results_section.dart';
 import 'package:otzaria/search/view/search_result_source_tag.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -813,6 +814,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                 previous.totalResults != current.totalResults ||
                 previous.totalGroups != current.totalGroups ||
                 previous.errorMessage != current.errorMessage ||
+                !identical(previous.executedQuery, current.executedQuery) ||
                 previous.resultsTruncated != current.resultsTruncated,
             builder: (context, state) {
               return _buildResultsContent(state, constrains);
@@ -831,7 +833,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       valueListenable: widget.tab.externalSearchStatus,
       builder: (context, externalStatus, _) {
         return BlocBuilder<SettingsBloc, SettingsState>(
-          buildWhen: (p, c) => p.externalResultsFirst != c.externalResultsFirst,
+          buildWhen: (p, c) =>
+              p.externalResultsFirst != c.externalResultsFirst ||
+              p.showPersonalNotesInSearch != c.showPersonalNotesInSearch,
           builder: (context, settings) {
             // ה-key שומר את ה-State כשהמדור נודד בין ראש הרשימה לסופה
             // ("קודמות/מאוחרות"): בלעדיו המדור נבנה מחדש ויורה חיפוש חיצוני.
@@ -840,10 +844,20 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               tab: widget.tab,
               showPreviewPane: widget.showPreviewPane,
             );
+            final showNotes =
+                settings.showPersonalNotesInSearch &&
+                (state.executedQuery?.query.trim().isNotEmpty ?? false);
             final engineSlivers = _buildEngineSlivers(
               state,
-              hasExternal: externalStatus != null,
+              hasExternal: externalStatus != null || showNotes,
             );
+            final notesSlivers = [
+              if (showNotes)
+                PersonalNotesResultsSection(
+                  key: const ValueKey('personal-notes-results-sliver'),
+                  snapshot: state.executedQuery,
+                ),
+            ];
             final scrollView = CustomScrollView(
               key: PageStorageKey(widget.tab),
               controller: _scrollController,
@@ -851,8 +865,8 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               // (ExternalResultsPositionControl): כברירת מחדל אחרי תוצאות
               // המנוע — כמו הקטגוריה "עוד מ<מקור>" בסוף עץ הקטגוריות.
               slivers: settings.externalResultsFirst
-                  ? [externalSliver, ...engineSlivers]
-                  : [...engineSlivers, externalSliver],
+                  ? [externalSliver, ...notesSlivers, ...engineSlivers]
+                  : [...notesSlivers, ...engineSlivers, externalSliver],
             );
             if (!state.resultsTruncated || state.results.isEmpty) {
               return scrollView;
@@ -882,10 +896,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     required bool hasExternal,
   }) {
     if (state.isLoading && state.results.isEmpty) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(child: CircularProgressIndicator()),
+      return [
+        _engineStateSliver(
+          const Padding(
+            padding: EdgeInsets.all(AppTokens.spaceLG),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          hasExternal: hasExternal,
         ),
       ];
     }
@@ -956,8 +973,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           _buildInformativeEmptyState(
             icon: OtzariaIcons.search_not_found_24_regular,
             title: 'אין תוצאות',
-            message:
-                'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
+            message: 'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
             showEditButton: true,
             showPluginActions: true,
           ),

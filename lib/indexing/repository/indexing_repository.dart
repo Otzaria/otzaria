@@ -12,12 +12,14 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/models/pdf_index_setting.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
@@ -342,7 +344,7 @@ class IndexingRepository {
     return base + eraOrder.clamp(0, 31);
   }
 
-  @visibleForTesting
+  /// אותו סיווג משמש לאינדוקס ולסינון הערות לפי ממד ספרי היסוד.
   static int? foundationalTierForBook(Book book) {
     final categoryPath = book.categoryPath?.isNotEmpty == true
         ? book.categoryPath

@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -9,6 +10,7 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_completion.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -156,6 +158,23 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<LoadMoreResults>(_onLoadMoreResults);
   }
 
+  SearchQuerySnapshot? _snapshotFor(
+    UpdateSearchQuery event,
+    SearchConfiguration configuration,
+  ) => event.query.trim().isEmpty
+      ? null
+      : SearchQuerySnapshot(
+          query: event.query,
+          negativeQuery: event.negativeQuery ?? state.negativeQuery,
+          configuration: configuration,
+          customSpacing: event.customSpacing ?? const {},
+          alternativeWords: event.alternativeWords ?? const {},
+          searchOptions: event.searchOptions ?? const {},
+          negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
+          negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
+          negativeSearchOptions: event.negativeSearchOptions ?? const {},
+        );
+
   Future<void> _onUpdateSearchQuery(
     UpdateSearchQuery event,
     Emitter<SearchState> emit,
@@ -166,6 +185,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _searchSnapshot = null;
     final query = event.query;
     final negativeQuery = event.negativeQuery ?? state.negativeQuery;
+    final executedQuery = _snapshotFor(event, state.configuration);
     // גם חיפוש שנעצר כאן מייצג את כוונת המשתמש העדכנית — שמירתו מונעת
     // הרצה חוזרת עם אפשרויות של שאילתה קודמת.
     _lastUserSearch = event.query.isEmpty ? null : event;
@@ -174,6 +194,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.copyWith(
           searchQuery: event.query,
           negativeQuery: negativeQuery,
+          executedQuery: executedQuery,
           results: [],
           totalResults: 0,
           totalGroups: null,
@@ -190,6 +211,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.copyWith(
           searchQuery: event.query,
           negativeQuery: negativeQuery,
+          executedQuery: executedQuery,
           results: [],
           totalResults: 0,
           totalGroups: null,
@@ -222,6 +244,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       state.copyWith(
         searchQuery: query,
         negativeQuery: negativeQuery,
+        executedQuery: executedQuery,
         results: [],
         totalResults: 0,
         totalGroups: null,
@@ -1107,6 +1130,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     emit(
       state.copyWith(
         configuration: newConfig,
+        executedQuery: _snapshotFor(searchEvent, newConfig),
         results: filtered,
         totalResults: filtered.length,
         isLoading: false,

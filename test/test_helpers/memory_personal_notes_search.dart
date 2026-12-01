@@ -58,12 +58,18 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
   Future<PersonalNotesSearchPage> query(
     String text, {
     PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
+    PersonalNotesTextQuery? textQuery,
     Set<String>? bookFilter,
     int offset = 0,
     int limit = 50,
     PersonalNotesSearchRevision? expectedRevision,
     PersonalNotesSearchCancellation? cancellation,
   }) async {
+    if (textQuery != null) {
+      throw UnsupportedError(
+        'Structured note queries require a real database fixture',
+      );
+    }
     final all = await readNotes(cancellation);
     final revision = revisionOf(all);
     if (expectedRevision != null && expectedRevision != revision) {

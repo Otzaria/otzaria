@@ -71,6 +71,9 @@ class PersonalNotesRepository {
   Future<List<PersonalNote>> loadStoredNotes(String bookId) =>
       _database.loadNotes(bookId);
 
+  Future<PersonalNote?> loadStoredNote(String noteId) =>
+      _database.getNote(noteId);
+
   Future<List<PersonalNote>> addNote({
     required String bookId,
     required int? lineNumber,
