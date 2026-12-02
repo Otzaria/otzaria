@@ -885,9 +885,6 @@
       "lib/widgets/misc/app_popup_menu.dart": [
         {"scope":"_AnchoredSearchMenuContentState.build","fp":"4252f066","n":1}
       ],
-      "lib/widgets/misc/link_context_menu_entry.dart": [
-        {"scope":"_LinkHoverPreviewContentState.build","fp":"85fd910e","n":1}
-      ],
       "lib/widgets/misc/link_preview_overlay.dart": [
         {"scope":"_LinkPreviewPanelState.build","fp":"715e0791","n":1}
       ],
