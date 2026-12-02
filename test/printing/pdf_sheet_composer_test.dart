@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/pdf_book/utils/pdfium_preload.dart';
 import 'package:otzaria/printing/pdf_sheet_composer.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -103,9 +104,13 @@ void main() {
       expect(output.pages, hasLength(33));
       for (var i = 0; i < output.pages.length; i++) {
         final text = (await output.pages[i].loadStructuredText()).fullText;
-        for (var page = i * 4 + 1; page <= 131 && page <= i * 4 + 4; page++) {
-          expect(text, contains('page$page'));
-        }
+        expect(
+          RegExp(r'page\d+').allMatches(text).map((match) => match[0]),
+          unorderedEquals([
+            for (var page = i * 4 + 1; page <= 131 && page <= i * 4 + 4; page++)
+              'page$page',
+          ]),
+        );
       }
     });
 
@@ -120,7 +125,7 @@ void main() {
               .allMatches(latin1.decode(bytes))
               .map((match) => match[1]!)
               .toSet();
-      final input = await _numberedPdf(96, font: font);
+      final input = await _numberedPdf(97, font: font);
       final expectedFonts = fontFiles(input).length;
       expect(expectedFonts, greaterThan(0));
       final source = await PdfDocument.openData(input);
@@ -129,7 +134,7 @@ void main() {
         final bytes = await composePdfSheets(
           source,
           firstIndex: 0,
-          lastIndex: 95,
+          lastIndex: 96,
           rows: cells,
           cols: cells,
           sheetWidth: 842,
@@ -139,7 +144,10 @@ void main() {
       }
     });
 
-    test('a visible render can finish before a long composition', () async {
+    test('a render overtakes a gated composition', () async {
+      final backend = PdfrxEntryFunctions.instance;
+      PdfrxEntryFunctions.instance = PdfiumPreloadGate(backend, () async {});
+      addTearDown(() => PdfrxEntryFunctions.instance = backend);
       final source = await PdfDocument.openData(await _numberedPdf(1000));
       final visible = await PdfDocument.openData(await _numberedPdf(1));
       addTearDown(source.dispose);
@@ -158,6 +166,7 @@ void main() {
             exportFinished = true;
             return bytes;
           });
+      addTearDown(() async => await exporting);
       await BackgroundWorker.compute((_) => true, null);
       await Future<void>.delayed(const Duration(milliseconds: 5));
       final image = await visible.pages.first.render(
