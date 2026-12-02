@@ -697,7 +697,8 @@ class _CombinedViewState extends State<CombinedView> {
             _injectAnchorMarkersForLine(body, line, state, note: note),
       );
       if (note == null) return;
-      final reportTarget = bookNotePreviewReportTarget(
+      final reportFontSize = widget.textSize;
+      late final reportTarget = bookNotePreviewReportTarget(
         state.content,
         url,
         bookNotes: state.bookNotes,
@@ -706,13 +707,13 @@ class _CombinedViewState extends State<CombinedView> {
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        additionalSelectionActions: (selectedText) =>
+        additionalSelectionActions: (previewContext, selectedText) =>
             ContextMenuUtils.bookNotePreviewReportActions(
-              context: context,
+              context: previewContext,
               book: state.book,
               target: reportTarget,
               selectedText: selectedText,
-              fontSize: widget.textSize,
+              fontSize: reportFontSize,
             ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,

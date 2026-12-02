@@ -1,8 +1,7 @@
-import 'package:otzaria/core/windowing/app_window_keys.dart';
-
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
@@ -106,6 +105,23 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
 
   Timer? _anchorHoverTimer;
 
+  bool isPanelBookNotePreviewUrl(String url) =>
+      url.startsWith('otzaria://book-note') ||
+      url.startsWith('otzaria://note-marker');
+
+  /// במגע, הקשה על סמן הערת שוליים פותחת את החלונית מיד.
+  void handleBookNoteTouchPreview(
+    String url,
+    Offset globalPosition, {
+    TextDisplayProfile? displayProfile,
+  }) => handleAnchorPreview(
+    url,
+    globalPosition,
+    onOpen: openPanelAnchor,
+    displayProfile: displayProfile,
+    hoverMode: false,
+  );
+
   // Flutter קורא ל-onExit של ספאן גם אחרי שהחלונית הוסרה מהעץ, וכבר אין context.
   AppWindowKeys? _anchorHoverWindow;
 
@@ -114,13 +130,13 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
     _anchorHoverGeneration++;
   }
 
-  /// ריחוף על ציטוט — תצוגה מקדימה אחרי השהיה, כמו בגוף הספר (ההשהיה מונעת
-  /// הבהובים כשהסמן רק חולף). [onOpen] — לחיצה על כותרת החלונית.
-  void handleAnchorHover(
+  /// תצוגה מקדימה. בריחוף מחכים מעט לפני הפתיחה כדי למנוע הבהוב.
+  void handleAnchorPreview(
     String url,
     Offset globalPosition, {
     required void Function(Link link) onOpen,
     TextDisplayProfile? displayProfile,
+    bool hoverMode = true,
   }) {
     _anchorHoverWindow = AppWindowKeys.of(context);
     LinkPreviewOverlay.cancelScheduledHide(_anchorHoverWindow);
@@ -133,26 +149,32 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
         : anchorLinkFromUrl(url);
     if (!isNoteMarker && !isBookNote && anchorLink == null) return;
     if (anchorLink != null) prefetchLinkPreview(anchorLink);
-    _anchorHoverTimer = Timer(AppTokens.hoverPreviewDelay, () async {
-      final lineIndex = int.tryParse(
-        Uri.tryParse(url)?.queryParameters['line'] ?? '',
-      );
+    final delay = hoverMode ? AppTokens.hoverPreviewDelay : Duration.zero;
+    _anchorHoverTimer = Timer(delay, () async {
+      final line = isNoteMarker ? noteMarkerLineFromUrl(url) : null;
       final link =
           anchorLink ??
-          await numberedNoteLinkFromUrl(url, [
-            for (final candidate in _noteLinks)
-              if (candidate.index1 == (lineIndex ?? -1) + 1) candidate,
-          ]);
+          (line == null
+              ? null
+              : await numberedNoteLinkFromUrl(url, [
+                  for (final candidate in _noteLinks)
+                    if (candidate.index1 == line + 1) candidate,
+                ]));
       if (!mounted || generation != _anchorHoverGeneration) return;
       if (link == null) {
-        _showBookNotePreview(url, globalPosition, displayProfile);
+        _showBookNotePreview(
+          url,
+          globalPosition,
+          displayProfile,
+          hoverMode: hoverMode,
+        );
         return;
       }
       LinkPreviewOverlay.show(
         context,
         link: link,
         globalPosition: globalPosition,
-        hoverMode: true,
+        hoverMode: hoverMode,
         displayProfile: displayProfile,
         onOpen: () {
           LinkPreviewOverlay.dismiss(window: _anchorHoverWindow);
@@ -165,8 +187,9 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
   void _showBookNotePreview(
     String url,
     Offset globalPosition,
-    TextDisplayProfile? displayProfile,
-  ) {
+    TextDisplayProfile? displayProfile, {
+    required bool hoverMode,
+  }) {
     final lineIndex = int.tryParse(
       Uri.tryParse(url)?.queryParameters['line'] ?? '',
     );
@@ -204,22 +227,21 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
             );
     }
     if (note == null) return;
-    final reportTarget = bookNotePreviewReportTarget(
+    final bookNotes = _targetNotes;
+    final link = anchorSourceLink;
+    late final reportTarget = bookNotePreviewReportTarget(
       const [],
       reportUrl,
-      bookNotes: _targetNotes,
+      bookNotes: bookNotes,
     );
-    final reportBook = ContextMenuUtils.commentaryReportArgs(
-      link: anchorSourceLink,
-      rawContent: note,
-    ).book;
+    late final reportBook = ContextMenuUtils.bookNoteReportBookForLink(link);
     LinkPreviewOverlay.showContent(
       context,
       globalPosition: globalPosition,
-      hoverMode: true,
-      additionalSelectionActions: (selectedText) =>
+      hoverMode: hoverMode,
+      additionalSelectionActions: (previewContext, selectedText) =>
           ContextMenuUtils.bookNotePreviewReportActions(
-            context: context,
+            context: previewContext,
             book: reportBook,
             target: reportTarget,
             selectedText: selectedText,
@@ -548,8 +570,10 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
       onAnchorHover: !hasPanelLinks
           ? null
           : (url, position) =>
-                handleAnchorHover(url, position, onOpen: _navigateTo),
+                handleAnchorPreview(url, position, onOpen: _navigateTo),
       onAnchorHoverExit: !hasPanelLinks ? null : handleAnchorHoverExit,
+      onTouchPreview: !hasPanelLinks ? null : handleBookNoteTouchPreview,
+      touchPreviewFilter: isPanelBookNotePreviewUrl,
     );
   }
 }

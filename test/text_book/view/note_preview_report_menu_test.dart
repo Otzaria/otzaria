@@ -105,12 +105,13 @@ Future<void> _openMenu(
     globalPosition: Offset(width / 2, 130),
     contentBuilder: (_) => const InlineBookNotePreviewContent(content: _note),
     additionalSelectionActions: includeReport
-        ? (selection) => ContextMenuUtils.bookNotePreviewReportActions(
-            context: host,
-            book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
-            target: target,
-            selectedText: selection,
-          )
+        ? (previewContext, selection) =>
+              ContextMenuUtils.bookNotePreviewReportActions(
+                context: previewContext,
+                book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
+                target: target,
+                selectedText: selection,
+              )
         : null,
   );
   await tester.pumpAndSettle();

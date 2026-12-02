@@ -20,6 +20,7 @@ typedef AppSelectionAction = ({
 });
 
 typedef AppSelectionActionsBuilder = List<AppSelectionAction> Function(
+  BuildContext context,
   String? selectedText,
 );
 
@@ -114,7 +115,8 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     SelectableRegionState state,
   ) {
     final additionalActions =
-        widget.additionalActionsBuilder?.call(_selectedText) ?? const [];
+        widget.additionalActionsBuilder?.call(this.context, _selectedText) ??
+        const [];
     if (!_isGuarded && additionalActions.isEmpty) {
       return AdaptiveTextSelectionToolbar.selectableRegion(
         selectableRegionState: state,
@@ -200,7 +202,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                   onTap: () => _copy(text!),
                 ),
                 for (final action
-                    in widget.additionalActionsBuilder?.call(text) ??
+                    in widget.additionalActionsBuilder?.call(context, text) ??
                         const <AppSelectionAction>[])
                   AppContextMenuEntry(
                     label: action.label,
