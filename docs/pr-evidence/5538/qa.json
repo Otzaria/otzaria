@@ -629,6 +629,14 @@
         "sheet composition",
         "preview and print output/progress/cancellation"
       ]
+    },
+    "combined6568": {
+      "fullAnalyzePassed": true,
+      "initialCombinedPassed": 117,
+      "initialCombinedFailed": 1,
+      "resolution": "The late-font regression now places the font on hidden page 9, asserts that it has not been measured, and explicitly measures it before expecting recovery. The 17-case font suite then passed. Other reader/restored-font cases passed in the combined run.",
+      "focusedFontPassedAfterResolution": 17,
+      "physicalPrintSent": false
     }
   }
 }

@@ -51,7 +51,7 @@ void main() {
       await pdfrxFlutterInitialize();
       await PdfFontFallback.fontManager.prepare();
       await File('${tempDir.path}/late-font.pdf').writeAsBytes(
-        nonEmbeddedHebrewPdf('OtzariaLateHebrewFace', blankLeadingPages: 1),
+        nonEmbeddedHebrewPdf('OtzariaLateHebrewFace', blankLeadingPages: 8),
       );
     });
     final controller = PdfViewerController();
@@ -77,7 +77,8 @@ void main() {
     }
     expect(controller.isReady, isTrue);
     final original = controller.document;
-    await tester.runAsync(() => original.pages[1].loadStructuredText());
+    expect(original.pages[8].isLoaded, isFalse);
+    await tester.runAsync(() => original.loadPageMetadata(pageNumbers: [9]));
     for (var i = 0; i < 100; i++) {
       await tester.pump(const Duration(milliseconds: 20));
       await tester.runAsync(
@@ -90,10 +91,10 @@ void main() {
     expect(controller.isReady, isTrue);
     expect(controller.document, isNot(same(original)));
     await tester.runAsync(
-      () => controller.document.loadPageMetadata(pageNumbers: [2]),
+      () => controller.document.loadPageMetadata(pageNumbers: [9]),
     );
     final text = await tester.runAsync(
-      () => controller.document.pages[1].loadStructuredText(),
+      () => controller.document.pages[8].loadStructuredText(),
     );
     expect(text!.fullText, contains('שלום'));
     await tester.pumpWidget(const SizedBox.shrink());
