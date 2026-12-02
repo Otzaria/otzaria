@@ -2392,26 +2392,36 @@ final RegExp _holyNamePlaceholderWord = RegExp(
   r'\u05D9(\p{Mn}*)([\u05E7\u05D3])(\p{Mn}*)\u05D5(\p{Mn}*)\3(\p{Mn}*)$',
   unicode: true,
 );
+final RegExp _tzevaotPlaceholderWord = RegExp(
+  r'^((?:[\u05D5\u05D1\u05DB\u05DC\u05DE\u05E9\u05D4]\p{Mn}*){0,2})'
+  r'(\u05E6\p{Mn}*\u05D1\p{Mn}*)\u05E7(\p{Mn}*\u05D5\p{Mn}*\u05EA\p{Mn}*)$',
+  unicode: true,
+);
 const String holyNamePlaceholder = '\u05D9\u05E7\u05D5\u05E7';
 
 /// "ידוד" — צורת התצוגה החלופית של שם הוי"ה ([HolyNameStyle.daletDalet]).
 const String holyNameDaletPlaceholder = '\u05D9\u05D3\u05D5\u05D3';
 
-/// כל צורות התצוגה של שם הוי"ה שמשתמש עשוי להקליד בחיפוש.
+/// הכינויים שהחיפוש מרחיב לכתיב שבמקור.
 const List<String> holyNamePlaceholders = [
   holyNamePlaceholder,
   holyNameDaletPlaceholder,
+  '\u05E6\u05D1\u05E7\u05D5\u05EA',
 ];
 
-/// [token] — מילה אחת של [splitQueryWords] — עם שם הוי"ה במקום "יקוק" ועם
-/// הניקוד שהוקלד, או `null` כשאינה מילת "יקוק".
+/// מחזיר את הכתיב המקורי של כינוי שלם, עם הניקוד ואותיות השימוש שהוקלדו.
 String? holyNameForPlaceholderWord(String token) {
   final m = _holyNamePlaceholderWord.firstMatch(token);
-  if (m == null) return null;
-  return '${m[1]}\u05D9${m[2]}\u05D4${m[4]}\u05D5${m[5]}\u05D4${m[6]}';
+  if (m != null) {
+    return '${m[1]}\u05D9${m[2]}\u05D4${m[4]}\u05D5${m[5]}\u05D4${m[6]}';
+  }
+  final tzevaot = _tzevaotPlaceholderWord.firstMatch(token);
+  return tzevaot == null
+      ? null
+      : '${tzevaot[1]}${tzevaot[2]}\u05D0${tzevaot[3]}';
 }
 
-/// מוסיף לכל מילת "יקוק" ב-[query] את שם הוי"ה כמילה חלופית: החיפוש וההדגשה
+/// מוסיף לכל כינוי נתמך ב-[query] את הכתיב המקורי כחלופה: החיפוש וההדגשה
 /// רצים על הטקסט המקורי, לא על התצוגה. קריאה חוזרת אינה משנה דבר.
 Map<int, List<String>> withHolyNameAlternatives(
   String query,
