@@ -9,6 +9,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+// Flutter 3.50 מצייר מקף רך גם כשהשורה נשברת ברווח שאחריו (#195210).
+const _readerHyphens = ui.Hyphens.hidden;
+
 /// `RichText` שתיבות הבחירה בו נמדדות בגובה שורת התצוגה המלאה.
 class SelectionFillRichText extends RichText {
   SelectionFillRichText({
@@ -24,6 +27,7 @@ class SelectionFillRichText extends RichText {
     super.strutStyle,
     super.textWidthBasis,
     super.textHeightBehavior,
+    super.hyphens,
     super.selectionRegistrar,
     super.selectionColor,
   });
@@ -65,7 +69,7 @@ class SelectionFillText extends Text {
     super.style,
     super.strutStyle,
     super.textAlign,
-  }) : super.rich();
+  }) : super.rich(hyphens: _readerHyphens);
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +113,7 @@ class SelectionFillText extends Text {
         textHeightBehavior:
             defaultTextStyle.textHeightBehavior ??
             DefaultTextHeightBehavior.maybeOf(context),
+        hyphens: _readerHyphens,
         selectionRegistrar: registrar,
         selectionColor:
             selectionStyle.selectionColor ?? DefaultSelectionStyle.defaultColor,
@@ -173,11 +178,12 @@ Widget withSelectionFillRichText(Widget built, {StrutStyle? strutStyle}) {
   return built;
 }
 
-/// בלי `selectionRegistrar` הטקסט אינו בר-בחירה ואין מה למלא — נשאר
-/// `RichText` רגיל, ולא נבנה מחדש אלא אם ה-strut באמת משתנה.
+/// בלי `selectionRegistrar` נשאר `RichText` רגיל, עם אותן הגדרות ציור.
 RichText _rebuild(RichText source, StrutStyle? strutStyle) {
   final selectable = source.selectionRegistrar != null;
-  if (!selectable && (strutStyle == null || strutStyle == source.strutStyle)) {
+  if (!selectable &&
+      source.hyphens == _readerHyphens &&
+      (strutStyle == null || strutStyle == source.strutStyle)) {
     return source;
   }
   final construct = selectable ? SelectionFillRichText.new : RichText.new;
@@ -194,6 +200,7 @@ RichText _rebuild(RichText source, StrutStyle? strutStyle) {
     strutStyle: strutStyle ?? source.strutStyle,
     textWidthBasis: source.textWidthBasis,
     textHeightBehavior: source.textHeightBehavior,
+    hyphens: _readerHyphens,
     selectionRegistrar: source.selectionRegistrar,
     selectionColor: source.selectionColor,
   );
