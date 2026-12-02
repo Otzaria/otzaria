@@ -127,12 +127,44 @@ test('a branch behind the base is rebased and merged in the same run', t => {
 }
 ${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
   const log = readFileSync(path.join(s.dir, 'git.log'), 'utf8');
+  assert.match(log, /clone -q --no-tags --single-branch --branch feature/);
+  assert.doesNotMatch(log, /--filter/);
   assert.match(log, /rebase -q FETCH_HEAD/);
   assert.match(log, /push -q --force-with-lease=feature:pr-head origin HEAD:feature/);
   const merge = s.calls().find(args => args[0] === 'pr' && args[1] === 'merge');
   assert.ok(merge);
   assert.equal(merge[merge.indexOf('--match-head-commit') + 1], 'rebased-head');
 });
+
+for (const conflict of [true, false]) {
+  test(`a rebase failure ${conflict ? 'with' : 'without'} conflicts is reported accurately`, t => {
+    const s = fixture(t, { behind: 2, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }],
+      head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } } });
+    s.execute(`git() {
+  case "$1" in
+    clone) mkdir -p "\${@: -1}" ;;
+    rev-parse) echo pr-head ;;
+    fetch|config) return 0 ;;
+    rebase) [ "$2" = --abort ] && return ${conflict ? '0' : '1'}; return 1 ;;
+    ls-files) [ "$2" = -u ] || return 99; ${conflict ? 'echo unmerged.txt' : ':'} ;;
+    *) return 99 ;;
+  esac
+}
+gh() {
+  if [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = DELETE ]; then
+    touch "$RUNNER_TEMP/label-removed"
+    return 0
+  fi
+  command gh "$@"
+}
+${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
+    const comment = readFileSync(path.join(s.dir, 'comment.md'), 'utf8');
+    assert.equal(comment.includes('יש קונפליקט'), conflict);
+    assert.equal(comment.includes('actions/runs/123456'), !conflict);
+    assert.equal(existsSync(path.join(s.dir, 'label-removed')), true);
+    assert.equal(s.merged(), false);
+  });
+}
 
 test('a rejected rebase push logs scoped diagnostics and never merges', t => {
   const s = fixture(t, { behind: 791, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
@@ -475,6 +507,17 @@ test('different PRs share the merge lock and retain queued requests', () => {
   assert.match(concurrency, /group: automerge-\$\{\{ github\.repository \}\}/);
   assert.match(concurrency, /queue: max/);
   assert.match(concurrency, /cancel-in-progress: false/);
+});
+
+test('label-sensitive guards keep runs queued for the same PR', () => {
+  for (const guard of ['lockfile_guard.yml', 'goldens_guard.yml', 'ui_baseline_guard.yml']) {
+    const yaml = readFileSync(path.join(workflows, guard), 'utf8');
+    const concurrency = yaml.match(/^concurrency:\n((?:^  .+\n)+)/m)?.[1];
+    assert.ok(concurrency, guard);
+    assert.match(concurrency, /github\.event\.pull_request\.number/);
+    assert.match(concurrency, /cancel-in-progress: false/);
+    assert.match(concurrency, /queue: max/);
+  }
 });
 
 test('PR searches coalesce per head and never share the merge lock', () => {
