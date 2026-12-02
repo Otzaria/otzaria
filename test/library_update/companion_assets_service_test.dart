@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -57,6 +59,14 @@ void main() {
     });
   }
 
+  Future<void> createValidExtractedTalmud(String outputDir) async {
+    final extracted = Directory(
+      p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
+    );
+    await extracted.create(recursive: true);
+    await File(p.join(extracted.path, 'new.pdf')).writeAsString('new');
+  }
+
   CompanionAssetsService service({
     http.Client? client,
     _FakeCatalogRepository? catalog,
@@ -90,9 +100,7 @@ void main() {
             extractions?.add((archive: archive, outputDir: outputDir));
             onProgress?.call(0.5);
             onProgress?.call(1.0);
-            Directory(
-              p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-            ).createSync(recursive: true);
+            await createValidExtractedTalmud(outputDir);
           },
       talmudDirsProvider: () =>
           talmudDirs ??
@@ -133,6 +141,153 @@ void main() {
       if (sidecar.existsSync()) sidecar.deleteSync();
     }
   }
+
+  Future<void> withIsolatedTransfers(Future<void> Function() action) async {
+    final profileRoot = AppPaths.cachedDataRootPath;
+    expect(profileRoot, isNotNull);
+    expect(p.basename(profileRoot!), startsWith('otzaria_test_data_'));
+    expect(p.isWithin(profileRoot, ErrorLogFile.resolvePath()), isTrue);
+    final transfers = Directory(p.join(tmp.path, 'isolated-transfers'));
+    await transfers.create();
+    try {
+      await IOOverrides.runZoned(
+        action,
+        getSystemTempDirectory: () => transfers,
+      );
+    } finally {
+      await ErrorLogFile.flushPending();
+    }
+  }
+
+  group('Talmud archive installability', () {
+    for (final layout in ['empty', 'non-PDF', 'nested-PDF']) {
+      test(
+        '$layout extraction preserves the previous valid installation',
+        () async {
+          await withIsolatedTransfers(() async {
+            createTalmudDir(markerTag: 'v1.0.0');
+            final original = File(p.join(talmudDir(), 'ברכות.pdf'));
+            final originalBytes = await original.readAsBytes();
+            final userFile = File(p.join(talmudDir(), 'הערות', 'user.pdf'));
+            await userFile.parent.create();
+            await userFile.writeAsString('original user content');
+            final requests = <Uri>[];
+            final phases = <CompanionAssetPhase>[];
+            var extractionCount = 0;
+            var invalidations = 0;
+            String? stagePath;
+            String? archivePath;
+            final changed = await service(
+              client: releaseClient(requested: requests),
+              invalidateLibrary: () => invalidations++,
+              extractor:
+                  (
+                    archive,
+                    stage,
+                    progress, {
+                    required maxOutputBytes,
+                    isCancelled,
+                  }) async {
+                    extractionCount++;
+                    archivePath = archive;
+                    stagePath = stage;
+                    expect(p.dirname(archive), Directory.systemTemp.path);
+                    final extracted = Directory(
+                      p.join(stage, DatabaseConstants.talmudBavliFolderName),
+                    );
+                    await extracted.create();
+                    if (layout == 'non-PDF') {
+                      await File(p.join(extracted.path, 'README.txt'))
+                          .writeAsString('no PDFs');
+                      await Directory(p.join(extracted.path, 'looks-like.pdf'))
+                          .create();
+                    } else if (layout == 'nested-PDF') {
+                      final nested = File(
+                        p.join(extracted.path, 'nested', 'new.pdf'),
+                      );
+                      await nested.parent.create();
+                      await nested.writeAsString('nested PDF');
+                    }
+                    progress?.call(1.0);
+                  },
+            ).verifyAndUpdate(onStatus: (_, phase) => phases.add(phase));
+
+            expect(extractionCount, 1);
+            expect(
+              requests.where((uri) => uri.toString() == assetUrl),
+              hasLength(1),
+            );
+            expect(
+              changed,
+              isFalse,
+              reason: 'An archive without a direct PDF must retain the installed library.',
+            );
+            expect(await original.readAsBytes(), originalBytes);
+            expect(readMarker(), 'v1.0.0');
+            expect(await userFile.readAsString(), 'original user content');
+            expect(invalidations, 0);
+            expect(phases, isNot(contains(CompanionAssetPhase.applying)));
+            expect(Directory(stagePath!).existsSync(), isFalse);
+            expect(
+              Directory('${talmudDir()}.update-old').existsSync(),
+              isFalse,
+            );
+            for (final suffix in ['', '.meta', '.resume']) {
+              expect(File('$archivePath$suffix').existsSync(), isFalse);
+            }
+          });
+        },
+      );
+    }
+
+    test(
+      'a direct uppercase PDF installs while preserving user subdirectories',
+      () async {
+        await withIsolatedTransfers(() async {
+          createTalmudDir(markerTag: 'v1.0.0');
+          final userFile = File(p.join(talmudDir(), 'הערות', 'user.pdf'));
+          await userFile.parent.create();
+          await userFile.writeAsString('original user content');
+          var invalidations = 0;
+          String? stagePath;
+          final changed = await service(
+            invalidateLibrary: () => invalidations++,
+            extractor:
+                (
+                  _,
+                  stage,
+                  progress, {
+                  required maxOutputBytes,
+                  isCancelled,
+                }) async {
+                  stagePath = stage;
+                  final extracted = Directory(
+                    p.join(stage, DatabaseConstants.talmudBavliFolderName),
+                  );
+                  await extracted.create();
+                  await File(p.join(extracted.path, 'new.PDF'))
+                      .writeAsString('new PDF bytes');
+                  await File(p.join(extracted.path, 'README.txt'))
+                      .writeAsString('release metadata');
+                  progress?.call(1.0);
+                },
+          ).verifyAndUpdate();
+
+          expect(changed, isTrue);
+          expect(readMarker(), tag);
+          expect(
+            await File(p.join(talmudDir(), 'new.PDF')).readAsString(),
+            'new PDF bytes',
+          );
+          expect(File(p.join(talmudDir(), 'ברכות.pdf')).existsSync(), isFalse);
+          expect(await userFile.readAsString(), 'original user content');
+          expect(invalidations, 1);
+          expect(Directory(stagePath!).existsSync(), isFalse);
+          expect(Directory('${talmudDir()}.update-old').existsSync(), isFalse);
+        });
+      },
+    );
+  });
 
   for (final asset in ['dictionary', 'biographies']) {
     test('ביטול עדכון בזמן המתנת $asset ל־WiFi מסיים בלי בקשת קובץ', () async {
@@ -635,9 +790,7 @@ void main() {
                 isCancelled,
               }) async {
                 archiveBytes = File(archive).readAsBytesSync();
-                Directory(
-                  p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-                ).createSync(recursive: true);
+                await createValidExtractedTalmud(outputDir);
               },
           talmudDirsProvider: () => [
             p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
@@ -720,9 +873,7 @@ void main() {
                 isCancelled,
               }) async {
                 archiveBytes = File(archive).readAsBytesSync();
-                Directory(
-                  p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-                ).createSync(recursive: true);
+                await createValidExtractedTalmud(outputDir);
               },
           talmudDirsProvider: () => [
             p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
@@ -806,9 +957,7 @@ void main() {
                 isCancelled,
               }) async {
                 archiveBytes = File(archive).readAsBytesSync();
-                Directory(
-                  p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-                ).createSync(recursive: true);
+                await createValidExtractedTalmud(outputDir);
               },
           talmudDirsProvider: () => [
             p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
@@ -896,9 +1045,7 @@ void main() {
               isCancelled,
             }) async {
               archiveBytes = File(archive).readAsBytesSync();
-              Directory(
-                p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-              ).createSync(recursive: true);
+              await createValidExtractedTalmud(outputDir);
             },
         talmudDirsProvider: () => [
           p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
@@ -973,9 +1120,7 @@ void main() {
                 isCancelled,
               }) async {
                 archiveBytes = File(archive).readAsBytesSync();
-                Directory(
-                  p.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-                ).createSync(recursive: true);
+                await createValidExtractedTalmud(outputDir);
               },
           talmudDirsProvider: () => [
             p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
@@ -1067,9 +1212,7 @@ void main() {
             extractor:
                 (_, stage, _, {required maxOutputBytes, isCancelled}) async {
                   stagedPath = stage;
-                  await Directory(
-                    p.join(stage, DatabaseConstants.talmudBavliFolderName),
-                  ).create();
+                  await createValidExtractedTalmud(stage);
                 },
           ).verifyAndUpdate(
             isCancelled: () => cancelled,
