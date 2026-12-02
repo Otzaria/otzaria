@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/diagnostics/memory_trend.dart';
 
@@ -45,18 +46,24 @@ void main() {
       expect(json['recent'], isEmpty);
     });
 
-    test('start is idempotent and stop cancels the timer', () {
-      var calls = 0;
-      final trend = MemoryTrend(
-        sample: () {
-          calls++;
-          return {};
-        },
-      );
-      trend.start();
-      trend.start();
-      trend.stop();
-      expect(calls, 1);
+    test('start samples only after the first interval, once per process', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final trend = MemoryTrend(
+          sample: () {
+            calls++;
+            return {};
+          },
+        );
+        addTearDown(trend.stop);
+        trend.start();
+        trend.start();
+        expect(calls, 0);
+        async.elapse(const Duration(minutes: 15));
+        expect(calls, 1);
+        async.elapse(const Duration(minutes: 30));
+        expect(calls, 3);
+      });
     });
   });
 

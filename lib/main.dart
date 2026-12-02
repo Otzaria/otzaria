@@ -794,6 +794,10 @@ Future<void> _runDeferredSessionContextSnapshot() async {
   }
   try {
     MemoryTrend.instance.start();
+  } catch (error, stackTrace) {
+    _logNonFatalInitializationError('Memory trend', error, stackTrace);
+  }
+  try {
     await SessionContextSnapshot.instance.start();
   } catch (error, stackTrace) {
     _logNonFatalInitializationError('Session context', error, stackTrace);

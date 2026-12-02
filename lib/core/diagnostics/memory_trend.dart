@@ -76,11 +76,11 @@ class MemoryTrend {
   Map<String, Object?>? _first;
   Timer? _timer;
 
-  /// פעם אחת לתהליך, אחרי חשיפת החלון.
+  /// פעם אחת לתהליך, אחרי חשיפת החלון. הדגימה הראשונה רק אחרי [interval]:
+  /// בחשיפה הספרייה והתוספים עוד נטענים, ובסיס מוקדם נראה כמו דליפה.
   void start() {
     if (_timer != null) return;
     _uptime.start();
-    record();
     _timer = Timer.periodic(interval, (_) => record());
   }
 
