@@ -546,6 +546,10 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
   final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  final inverseFilters =
+      '''WHERE ct.name IN ($typePlaceholders)
+          $inverseBookFilter
+          $suppressedFilter''';
   final anchorSource = filterBeforeAnchors ? 'window_anchors' : 'anchors';
   final filteredAnchors = filterBeforeAnchors
       ? ''',
@@ -553,9 +557,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
         SELECT a.linkId, a.anchorLineId FROM window_anchors a
         CROSS JOIN link l ON l.id = a.linkId
         JOIN connection_type ct ON l.connectionTypeId = ct.id
-        WHERE ct.name IN (${types.map((type) => "'$type'").join(', ')})
-          $inverseBookFilter
-          $suppressedFilter
+        $inverseFilters
       )'''
       : '';
   return db.select('''
@@ -584,9 +586,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       JOIN connection_type ct ON l.connectionTypeId = ct.id
       $rangeEndJoin
       $anchorJoin
-      WHERE ct.name IN ($typePlaceholders)
-        $inverseBookFilter
-        $suppressedFilter
+      ${filterBeforeAnchors ? '' : inverseFilters}
       ORDER BY tl.lineIndex
     ''', params).toMapList();
 }

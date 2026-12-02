@@ -40,14 +40,18 @@ class SlowBookLinkReadLog {
       'RecordedAt': DateTime.now().toUtc().toIso8601String(),
     };
     final report = reportForTesting;
-    if (report != null) {
-      report(details);
-    } else {
-      ErrorLogFile.appendInBackground(
-        title: 'Slow book links read',
-        error: 'Book links read exceeded 2 seconds',
-        details: details,
-      );
+    try {
+      if (report != null) {
+        report(details);
+      } else {
+        ErrorLogFile.appendInBackground(
+          title: 'Slow book links read',
+          error: 'Book links read exceeded 2 seconds',
+          details: details,
+        );
+      }
+    } catch (_) {
+      // כשל בהכנסת הרשומה לתור אינו משנה את תוצאת הקריאה.
     }
   }
 }
