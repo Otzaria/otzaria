@@ -240,7 +240,9 @@ void main() {
     expect(find.byTooltip('חיפוש חכם'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(at(600));
+    // ב-600 (מקטע 150) "חיפוש חכם" עם אייקון (126 ועוד 52) נחתך, ולכן הקצרה;
+    // ב-800 (מקטע 200) המלאה נכנסת.
+    await tester.pumpWidget(at(800));
     expect(find.byIcon(FluentIcons.search_24_regular), findsOneWidget);
     expect(find.text('חיפוש חכם'), findsOneWidget);
     expect(find.text('חכם'), findsNothing);
