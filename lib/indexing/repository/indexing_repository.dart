@@ -273,8 +273,9 @@ class IndexingRepository {
       final RangeError rangeError
           when rangeError.invalidValue == -1 && rangeError.end == 3 =>
         IndexingFailureKind.pdfUnsupported,
-      // מ-PDF חורגת רק פתיחת המסמך (timeout של עמוד בודד מחזיר null), וקובץ
-      // ש-pdfium לא פותח תוך דקה לא ייפתח גם בניסיון הבא.
+      PdfIndexingWorkerTimeout _ => IndexingFailureKind.timeout,
+      PdfIndexingDocumentCloseFailure _ => IndexingFailureKind.unknown,
+      // קובץ ש-pdfium לא פותח תוך דקה מסווג כמסמך שאינו קריא.
       final TimeoutException _ when error is _PdfExtractionFailure =>
         IndexingFailureKind.unreadableDocument,
       final TimeoutException _ => IndexingFailureKind.timeout,
@@ -1932,6 +1933,20 @@ class IndexingRepository {
       isCancelled: isCancelled,
     );
     if (document == null) return empty;
+    final textTokens = <PdfPageRenderCancellationToken>{};
+    final indexing = _tantivyDataProvider.isIndexing;
+    void cancelTextJobs() {
+      for (final token in textTokens) {
+        token.cancel();
+      }
+    }
+
+    void onIndexingChanged() {
+      if (isCancelled()) cancelTextJobs();
+    }
+
+    indexing.addListener(onIndexingChanged);
+    var extractionFailed = false;
     try {
       if (isCancelled()) return empty;
       final outline = await document.loadOutline().timeout(
@@ -1943,8 +1958,15 @@ class IndexingRepository {
         pageCount: document.pages.length,
         onProgress: onProgress,
         loadPageText: (i) async {
-          final text = await document.pages[i].loadText();
-          return text?.fullText;
+          if (isCancelled()) return null;
+          final page = document.pages[i];
+          final token = page.createCancellationToken();
+          textTokens.add(token);
+          try {
+            return (await page.loadTextCancellable(token))?.fullText;
+          } finally {
+            textTokens.remove(token);
+          }
         },
         beforeEachPage: () async {
           if (isCancelled()) return false;
@@ -1952,7 +1974,7 @@ class IndexingRepository {
           return !isCancelled();
         },
       );
-      if (extracted == null) return empty;
+      if (extracted == null || isCancelled()) return empty;
 
       final references = PdfPageReferenceLookup(outline, book.title);
       final pages = <({String reference, String text, int pageIndex})>[];
@@ -1977,10 +1999,21 @@ class IndexingRepository {
         outline: outline,
         droppedPages: extracted.droppedPages,
       );
+    } catch (_) {
+      extractionFailed = true;
+      rethrow;
     } finally {
-      // בלי סגירה מפורשת המסמך נשאר פתוח ב-pdfium עד סוף התהליך: אין
-      // Finalizer על העטיפה, ו-FPDF_CloseDocument נקרא רק מ-dispose.
-      await document.dispose();
+      indexing.removeListener(onIndexingChanged);
+      try {
+        cancelTextJobs();
+      } finally {
+        try {
+          await closeIndexingPdf(document);
+        } catch (error) {
+          if (!extractionFailed) rethrow;
+          debugPrint('⚠️ סגירת PDF אחרי כשל חילוץ נכשלה: $error');
+        }
+      }
     }
   }
 
@@ -1993,9 +2026,13 @@ class IndexingRepository {
     required Future<String?> Function(int pageIndex) loadPageText,
     required Future<bool> Function() beforeEachPage,
     Duration pageTimeout = const Duration(seconds: 5),
+    int maxPendingPages = 4,
     Duration Function()? progressElapsed,
     void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
+    if (maxPendingPages < 1) {
+      throw ArgumentError.value(maxPendingPages, 'maxPendingPages');
+    }
     final progressClock = onProgress == null || progressElapsed != null
         ? null
         : (Stopwatch()..start());
@@ -2040,9 +2077,27 @@ class IndexingRepository {
     }
 
     final texts = SplayTreeMap<int, String>();
+    Future<bool> beforeLoad(int index) async {
+      if (!await beforeEachPage()) return false;
+      if (pending.containsKey(index) || pending.length < maxPendingPages) {
+        return true;
+      }
+      final oldest = pending.keys.first;
+      final text = await load(oldest);
+      if (!await beforeEachPage()) return false;
+      if (pending.containsKey(oldest)) {
+        throw PdfIndexingWorkerTimeout(
+          'PDF indexing: page queue stalled',
+          pageTimeout,
+        );
+      }
+      if (text != null) texts[oldest] = text;
+      return true;
+    }
+
     final retryPages = <int>[];
     for (int i = 0; i < pageCount; i++) {
-      if (!await beforeEachPage()) return null;
+      if (!await beforeLoad(i)) return null;
       final text = await load(i);
       if (text == null) {
         retryPages.add(i);
@@ -2053,7 +2108,7 @@ class IndexingRepository {
     }
 
     report(pageCount, force: true);
-    var droppedPages = 0;
+    retryPages.removeWhere(texts.containsKey);
     if (retryPages.isNotEmpty) {
       phase = PdfIndexingPhase.retry;
       phaseTotal = retryPages.length;
@@ -2061,22 +2116,23 @@ class IndexingRepository {
     }
     var retried = 0;
     for (final i in retryPages) {
-      if (!await beforeEachPage()) return null;
-      final reusingPending = pending.containsKey(i);
-      var text = await load(i);
-      if (reusingPending && text == null && !pending.containsKey(i)) {
-        if (!await beforeEachPage()) return null;
-        text = await load(i);
-      }
-      if (text == null) {
-        droppedPages++;
-      } else {
-        texts[i] = text;
+      if (!texts.containsKey(i)) {
+        if (!await beforeLoad(i)) return null;
+        final reusingPending = pending.containsKey(i);
+        var text = await load(i);
+        if (reusingPending && text == null && !pending.containsKey(i)) {
+          if (!await beforeLoad(i)) return null;
+          text = await load(i);
+        }
+        if (text != null) texts[i] = text;
       }
       retried++;
       if (retried < phaseTotal) report(retried);
     }
     if (retryPages.isNotEmpty) report(retried, force: true);
+    final droppedPages = retryPages
+        .where((index) => !texts.containsKey(index))
+        .length;
     return (texts: texts, droppedPages: droppedPages);
   }
 
