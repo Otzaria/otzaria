@@ -2847,6 +2847,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   state: state,
                   settingsState: context.read<SettingsBloc>().state,
                 ),
+                blockHeadings: _selectionBlockHeadings(noteRow, state),
               ).text,
               selectedText,
               _selectionStartColumn,
