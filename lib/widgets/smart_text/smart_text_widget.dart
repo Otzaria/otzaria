@@ -73,6 +73,9 @@ class SmartTextWidget extends StatelessWidget {
   /// ([isTouchPreviewUrl]) — מקבל את ה-URL ואת מיקום ההקשה.
   final void Function(String url, Offset globalPosition)? onTouchPreview;
 
+  /// מסנן את הקישורים שייפתחו בחלונית במגע.
+  final bool Function(String url)? touchPreviewFilter;
+
   /// מפתח ייחודי לווידג'ט (לאופטימיזציה)
   final Key? widgetKey;
 
@@ -105,6 +108,7 @@ class SmartTextWidget extends StatelessWidget {
     this.onAnchorHover,
     this.onAnchorHoverExit,
     this.onTouchPreview,
+    this.touchPreviewFilter,
     this.widgetKey,
     this.renderMode = RenderMode.column,
     this.highlightBookId,
@@ -381,7 +385,8 @@ class SmartTextWidget extends StatelessWidget {
       final touchPosition = touchLinkTapPosition();
       if (touchPosition != null &&
           onTouchPreview != null &&
-          isTouchPreviewUrl(url)) {
+          isTouchPreviewUrl(url) &&
+          (touchPreviewFilter?.call(url) ?? true)) {
         onTouchPreview!(url, touchPosition);
         return true;
       }
