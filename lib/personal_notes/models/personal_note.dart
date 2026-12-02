@@ -28,6 +28,9 @@ enum PersonalNoteContentFormat {
   quillDelta,
 }
 
+/// תקרה זמנית לאורך הערה: טקסט ענק תוקע את הפריסה והשמירה של Quill (#5131).
+const int personalNoteMaxLength = 50000;
+
 final _tagWhitespace = RegExp(r'\s+');
 
 /// מפתח להשוואה וסינון; הכתיב המקורי נשמר בנפרד לתצוגה.
