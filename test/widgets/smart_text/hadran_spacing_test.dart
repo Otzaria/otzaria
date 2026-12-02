@@ -156,6 +156,25 @@ void main() {
         );
       }
     }
+    for (final (source, html) in const [
+      (
+        'פסחים כא ע״א',
+        '<br><br><big><strong>הַדְרָן עֲלָךְ אוֹר לְאַרְבָּעָה עָשָׂר'
+            '<br><br></strong></big>',
+      ),
+      (
+        'בבא קמא נה ע״א',
+        '<br><big><strong>הֲדַרַן עֲלָךְ שׁוֹר שֶׁנָּגַח אֶת הַפָּרָה'
+            '</big></strong>',
+      ),
+    ]) {
+      testWidgets('ריווח הדרן מתוך הספרייה: $source html=$forceHtml', (
+        tester,
+      ) async {
+        final gap = await _spacing(tester, html: html, forceHtml: forceHtml);
+        expect(gap.after, greaterThan(gap.before + 22), reason: '$gap');
+      });
+    }
   }
 
   testWidgets('מעברי שורה רגילים וציטוט הדרן בפירוש אינם משתנים', (
