@@ -272,6 +272,7 @@ class _LibrarySetupDialogContentState
         linuxOptions: kModalLinuxOptions,
         dialogTitle: context.settingsText('בחר את תיקיית היעד לספרייה'),
       ),
+      directoryPurpose: 'library.setup-target',
     );
     if (path != null && mounted) setState(() => _targetRoot = path);
   }
@@ -291,6 +292,7 @@ class _LibrarySetupDialogContentState
             'בחר תיקייה המכילה את קבצי הספרייה',
           ),
         ),
+        directoryPurpose: 'library.setup-import',
       );
       folder = path == null ? null : DirectoryPackageFolder(path);
     }
@@ -323,6 +325,7 @@ class _LibrarySetupDialogContentState
         linuxOptions: kModalLinuxOptions,
         dialogTitle: context.settingsText('בחר את תיקיית הספרייה הקיימת'),
       ),
+      directoryPurpose: 'library.setup-existing',
     );
     if (folder == null || !mounted) return;
     final hasDb = await File(

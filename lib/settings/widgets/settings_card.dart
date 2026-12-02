@@ -1052,6 +1052,7 @@ class SettingsPathTile extends StatelessWidget {
   final List<PathTarget>? pathTargets;
   final void Function(String path)? onOpenPath;
   final String changeLocationLabel;
+  final String? directoryPurpose;
 
   const SettingsPathTile({
     super.key,
@@ -1069,6 +1070,7 @@ class SettingsPathTile extends StatelessWidget {
     this.pathTargets,
     this.onOpenPath,
     this.changeLocationLabel = 'שינוי מיקום...',
+    this.directoryPurpose,
   });
 
   @override
@@ -1091,6 +1093,7 @@ class SettingsPathTile extends StatelessWidget {
           pathTargets: pathTargets,
           onOpenPath: onOpenPath,
           changeLocationLabel: changeLocationLabel,
+          directoryPurpose: directoryPurpose,
         ),
       ],
     );
@@ -1110,6 +1113,7 @@ class _PathMenuButton extends StatefulWidget {
   final List<PathTarget>? pathTargets;
   final void Function(String path)? onOpenPath;
   final String changeLocationLabel;
+  final String? directoryPurpose;
 
   const _PathMenuButton({
     required this.currentPath,
@@ -1122,6 +1126,7 @@ class _PathMenuButton extends StatefulWidget {
     this.pathTargets,
     this.onOpenPath,
     this.changeLocationLabel = 'שינוי מיקום...',
+    this.directoryPurpose,
   });
 
   @override
@@ -1138,6 +1143,7 @@ class _PathMenuButtonState extends State<_PathMenuButton> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: widget.directoryPurpose,
     );
     if (path == null || !mounted) return;
     setState(() => _isLoading = true);

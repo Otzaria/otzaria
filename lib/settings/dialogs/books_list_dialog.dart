@@ -111,6 +111,7 @@ class _BooksListDialogState extends State<_BooksListDialog> {
       initialDirectory: downloadsDirectory?.path,
       extension: 'csv',
       bytes: bytes,
+      directoryPurpose: 'books-list.export',
     );
     if (path == null || !mounted) return;
 

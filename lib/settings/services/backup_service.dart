@@ -49,6 +49,7 @@ import 'package:otzaria/settings/services/backup/backup_report_queue.dart';
 import 'package:otzaria/settings/services/backup/backup_store.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_steps.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
 
 /// תוצאת [BackupService.restoreFromBackup].
 typedef BackupRestoreResult = ({
@@ -488,6 +489,7 @@ class BackupService {
   static final List<String> _nonSettingKeyPrefixes = [
     'sz:',
     PersonalNoteDraftService.keyPrefix,
+    FilePickerDirectoryHistory.keyPrefix,
   ];
 
   /// האם המפתח אינו הגדרה כלל, לפי [_nonSettingKeyPrefixes].

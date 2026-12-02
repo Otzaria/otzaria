@@ -975,6 +975,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         fileName: p.basename(file.path),
         extension: 'json',
         bytes: bytes,
+        directoryPurpose: 'backup.export',
       );
       if (path == null || !mounted) return;
       UiSnack.showSuccess(SettingsMessages.backupExported);
@@ -995,6 +996,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.restore',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1025,6 +1027,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.merge',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1428,6 +1431,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
               SettingsPathTile(
                 icon: FluentIcons.folder_24_regular,
                 title: context.settingsText('תיקיית גיבוי'),
+                directoryPurpose: 'backup.location',
                 currentPath: _resolvedBackupPath,
                 placeholder: context.settingsText(
                   'שימוש בתיקיית ברירת המחדל',
@@ -1436,6 +1440,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                 clearPathEnabled: state.backupPath.isNotEmpty,
                 onFolderChanged: _setBackupPath,
                 requestChangeLocation: makeChangeLocationCallback(
+                  directoryPurpose: 'backup.location',
                   currentPath: _resolvedBackupPath,
                   folderName: _backupFolderName,
                   onPathChanged: _setBackupPath,

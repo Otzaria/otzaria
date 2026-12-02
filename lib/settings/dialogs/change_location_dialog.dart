@@ -63,6 +63,7 @@ Future<void> Function(BuildContext) makeChangeLocationCallback({
   onMoveContents,
   String? moveContentsWarning,
   String? defaultPath,
+  String? directoryPurpose,
 }) {
   final canMoveContents =
       (onAfterMove != null || onMoveContents != null) && currentPath.isNotEmpty;
@@ -76,6 +77,7 @@ Future<void> Function(BuildContext) makeChangeLocationCallback({
       canMoveContents: canMoveContents,
       defaultPath: defaultPath,
       moveContentsWarning: moveContentsWarning,
+      directoryPurpose: directoryPurpose,
     );
     if (result == null) return;
 
@@ -706,6 +708,7 @@ Future<ChangeLocationResult?> showChangeLocationDialog({
   bool canMoveContents = true,
   String? defaultPath,
   String? moveContentsWarning,
+  String? directoryPurpose,
 }) => showDialogUntilTornDown<ChangeLocationResult>(
   context: context,
   builder: settingsDialogBuilder(
@@ -716,6 +719,7 @@ Future<ChangeLocationResult?> showChangeLocationDialog({
       canMoveContents: canMoveContents,
       defaultPath: defaultPath,
       moveContentsWarning: moveContentsWarning,
+      directoryPurpose: directoryPurpose,
     ),
   ),
 );
@@ -726,6 +730,7 @@ class _ChangeLocationDialogContent extends StatefulWidget {
   final bool canMoveContents;
   final String? defaultPath;
   final String? moveContentsWarning;
+  final String? directoryPurpose;
 
   const _ChangeLocationDialogContent({
     required this.currentPath,
@@ -733,6 +738,7 @@ class _ChangeLocationDialogContent extends StatefulWidget {
     required this.canMoveContents,
     this.defaultPath,
     this.moveContentsWarning,
+    this.directoryPurpose,
   });
 
   @override
@@ -762,6 +768,7 @@ class _ChangeLocationDialogContentState
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: widget.directoryPurpose,
     );
     if (path != null && mounted) setState(() => _selectedPath = path);
   }

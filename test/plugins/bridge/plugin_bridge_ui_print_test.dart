@@ -30,6 +30,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
+import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:path/path.dart' as p;
@@ -224,9 +225,9 @@ void main() {
   });
 
   test('ui.exportPdf שומר את הקובץ ומחזיר את שמו בלבד', () async {
-    final result =
-        await adapter.execute('ui', 'exportPdf', {'fileName': 'שני טורים'})
-            as Map<String, dynamic>;
+    final result = await adapter.execute('ui', 'exportPdf', {
+      'fileName': 'שני טורים',
+    }) as Map<String, dynamic>;
 
     expect(result['saved'], isTrue);
     expect(result['name'], 'דף.pdf');
@@ -276,8 +277,41 @@ void main() {
     expect(tempDir.listSync().map((entry) => entry.path), [target.path]);
   });
 
+  test(
+    'injected PDF selection remembers its folder only after overwrite approval',
+    () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final previous = Directory(p.join(tempDir.path, 'previous'))
+        ..createSync();
+      final purpose = pluginFilePickerPurpose('test.plugin', 'save-file');
+      await FilePickerDirectoryHistory.remember(purpose, previous.path);
+      final target = File(saveLocation!)
+        ..writeAsStringSync('previous document');
+
+      overwriteApproved = false;
+      expect(await adapter.execute('ui', 'exportPdf', {}), {
+        'saved': false,
+        'name': null,
+      });
+      expect(await FilePickerDirectoryHistory.read(purpose), previous.path);
+      expect(target.readAsStringSync(), 'previous document');
+
+      overwriteApproved = true;
+      expect(await adapter.execute('ui', 'exportPdf', {}), {
+        'saved': true,
+        'name': 'דף.pdf',
+      });
+      expect(await FilePickerDirectoryHistory.read(purpose), tempDir.path);
+      expect(target.readAsBytesSync(), [37, 80, 68, 70]);
+      expect(overwritePrompts, hasLength(2));
+    },
+  );
+
   for (final failurePoint in ['write', 'flush', 'rename']) {
     test('כשל $failurePoint משאיר יעד קיים שלם ומנקה staging', () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final purpose = pluginFilePickerPurpose('test.plugin', 'save-file');
+      await FilePickerDirectoryHistory.remember(purpose, tempDir.parent.path);
       final target = File(saveLocation!);
       await target.writeAsString('previous document');
       final failure = FileSystemException(
@@ -294,6 +328,10 @@ void main() {
       );
       expect(await target.readAsString(), 'previous document');
       expect(tempDir.listSync().map((entry) => entry.path), [target.path]);
+      expect(
+        await FilePickerDirectoryHistory.read(purpose),
+        tempDir.parent.path,
+      );
       if (failurePoint == 'flush') expect(io.flushHandleClosed, isTrue);
     });
   }
@@ -578,9 +616,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         hasUserActivation: (pluginId, instanceId) async => true,
         printPluginPage:
             (pluginId, instanceId, {required jobName, layout}) async {
