@@ -18,6 +18,7 @@ import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/shortcuts/view/shortcut_dropdown_tile.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
+
 import '../helpers/memory_settings_cache.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -198,9 +199,13 @@ void main() {
       final field = tester.widget<AppDropdownField<String>>(
         find.byType(AppDropdownField<String>),
       );
+      expect(field.pinnedEntries.map((e) => e.value), [
+        '__custom__',
+        '__clear__',
+      ]);
       expect(
-        field.entries.map((e) => e.label),
-        contains('ללא קיצור'),
+        field.entries.map((e) => e.value),
+        isNot(anyElement(isIn(['__custom__', '__clear__']))),
       );
 
       field.onSelected?.call('__clear__');
@@ -214,6 +219,49 @@ void main() {
       expect(captured.key, 'key-shortcut-open-library-browser');
       expect(captured.value, '');
     });
+
+    testWidgets(
+      'ברשימה ארוכה שהנבחר בסופה, "התאמה אישית" ו"ללא קיצור" גלויים בפתיחה',
+      (tester) async {
+        const settingKey = 'key-shortcut-open-library-browser';
+        final allShortcuts = {
+          for (final prefix in ['alt+shift+', 'ctrl+alt+shift+'])
+            for (final letter in 'abcdefghijklmnopqrstuvwxyz'.split(''))
+              '$prefix$letter': '$prefix$letter'.toUpperCase(),
+        };
+        final selected = allShortcuts.keys.last;
+        await cache.setString(settingKey, selected);
+
+        await tester.pumpWidget(
+          _buildTile(
+            bloc: settingsBloc,
+            settingKey: settingKey,
+            selectedShortcut: selected,
+            allShortcuts: allShortcuts,
+          ),
+        );
+        await tester.pump();
+        expect(allShortcuts.length, greaterThan(50));
+
+        await tester.tap(find.byType(AppDropdownField<String>));
+        await tester.pumpAndSettle();
+
+        expect(find.text('התאמה אישית...').hitTestable(), findsOneWidget);
+        expect(find.text('ללא קיצור').hitTestable(), findsOneWidget);
+
+        await tester.tap(find.text('ללא קיצור'));
+        await tester.pumpAndSettle();
+
+        final captured =
+            verify(
+                  () =>
+                      settingsBloc.add(captureAny(that: isA<UpdateShortcut>())),
+                ).captured.single
+                as UpdateShortcut;
+        expect(captured.key, settingKey);
+        expect(captured.value, '');
+      },
+    );
 
     testWidgets(
       'אינו שומר קיצור מותאם אישית שנשמר ב-cache ותפוס על ידי הגדרה אחרת',
