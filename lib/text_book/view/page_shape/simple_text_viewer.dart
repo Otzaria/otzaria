@@ -2534,6 +2534,18 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             : _paragraphCommentatorsCache.value(state.book, index),
       ),
       commentatorGroups: state.commentatorGroups,
+      previewLinksByCommentator: isLoading
+          ? const {}
+          : paragraphCommentatorLinks(
+              paragraphIndex: index,
+              linksByLine: state.linksByLine,
+              queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                state.book,
+                index,
+              ),
+            ),
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,
       onOpenPane: showOpenPane && widget.onOpenCommentatorsPane != null
           ? () {

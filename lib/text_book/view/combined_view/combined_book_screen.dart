@@ -1536,6 +1536,18 @@ class _CombinedViewState extends State<CombinedView> {
               : _paragraphCommentatorsCache.value(state.book, paragraphIndex),
         ),
         commentatorGroups: state.commentatorGroups,
+        previewLinksByCommentator: isLoading
+            ? const {}
+            : paragraphCommentatorLinks(
+                paragraphIndex: paragraphIndex,
+                linksByLine: state.linksByLine,
+                queriedLinks: _paragraphCommentatorsCache.commentaryLinks(
+                  state.book,
+                  paragraphIndex,
+                ),
+              ),
+        displayProfile: state.commentaryDisplayProfile,
+        maxFontSize: widget.textSize,
         linksLoading: state.linksLoading || isLoading,
         onOpenPane: shouldShowOpenPaneEntry
             ? () {

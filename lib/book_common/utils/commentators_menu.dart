@@ -1,7 +1,13 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
+import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 
 /// מציג פתיחת חלונית כשיש בחירה, בלי מפרשים inline או טאב מפרשים פעיל.
 bool shouldShowOpenCommentatorsPaneEntry({
@@ -23,8 +29,10 @@ bool shouldShowSelectCommentatorsEntry({
 }
 
 /// מוסר את הבחירה המלאה; [isAdding] מציין שכדאי לפתוח את חלונית המפרשים.
-typedef CommentatorsSelectionChanged =
-    void Function(List<String> commentators, {required bool isAdding});
+typedef CommentatorsSelectionChanged = void Function(
+  List<String> commentators, {
+  required bool isAdding,
+});
 
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
@@ -37,6 +45,9 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   VoidCallback? onOpenPane,
   VoidCallback? onSelectMultiple,
   ValueChanged<String>? onCommentatorPicked,
+  Map<String, List<Link>> previewLinksByCommentator = const {},
+  TextDisplayProfile? displayProfile,
+  double? maxFontSize,
   bool linksLoading = false,
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
@@ -47,15 +58,49 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
 
   AppContextMenuEntry buildItem(String title) {
     final isActive = activeSet.contains(title);
+    final previewLinks = previewLinksByCommentator[title] ?? const <Link>[];
+    void pickCommentator() {
+      // לחיצה על מפרש פעיל רק פותחת את החלונית; הסרה נעשית בחלונית הסינון.
+      final updated = getActiveCommentators().toSet()..add(title);
+      onCommentatorsChanged(updated.toList(), isAdding: true);
+      onCommentatorPicked?.call(title);
+    }
+
     return AppContextMenuEntry(
       label: title,
       isSelected: isActive,
-      onTap: () {
-        // לחיצה על מפרש פעיל רק פותחת את החלונית; הסרה נעשית בחלונית הסינון.
-        final updated = getActiveCommentators().toSet()..add(title);
-        onCommentatorsChanged(updated.toList(), isAdding: true);
-        onCommentatorPicked?.call(title);
-      },
+      onTap: pickCommentator,
+      hoverPreviewBuilder: previewLinks.isEmpty
+          ? null
+          : (context) {
+              Widget preview(Link link) => LinkHoverPreviewContent(
+                key: ObjectKey(link),
+                link: link,
+                displayProfile: displayProfile,
+                maxFontSize: maxFontSize,
+                onOpen: () {
+                  LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+                  pickCommentator();
+                },
+              );
+
+              if (previewLinks.length == 1) return preview(previewLinks.single);
+              // קטעים נפרדים אינם טווח רציף. כל קטע שומר את הכותרת, התוכן
+              // והגנת ההעתקה שלו, והגלילה המשותפת מאפשרת להגיע לכולם.
+              return SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, link) in previewLinks.indexed) ...[
+                      if (index > 0) const SizedBox(height: AppTokens.spaceLG),
+                      preview(link),
+                    ],
+                  ],
+                ),
+              );
+            },
     );
   }
 

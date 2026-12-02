@@ -21,6 +21,7 @@ const String kParagraphCommentatorsMenuLabel = 'מפרשים על פסקה זו'
 /// [changes] מאפשר לתת־התפריט הפתוח להתעדכן כשהשאילתה מסתיימת.
 class ParagraphCommentatorsCache {
   final Map<(Object, int), List<String>> _values = {};
+  final Map<(Object, int), List<Link>> _commentaryLinks = {};
   final Map<(Object, int), List<Link>> _referenceLinks = {};
   final Map<(Object, int), Completer<List<Link>?>> _pending = {};
   final StreamController<Object?> _changes = StreamController.broadcast();
@@ -29,6 +30,10 @@ class ParagraphCommentatorsCache {
 
   List<String>? value(TextBook book, int paragraphIndex) =>
       _values[_key(book, paragraphIndex)];
+
+  /// כל קטעי המפרשים מהשאילתה, לרבות כמה קטעים של אותו מפרש.
+  List<Link>? commentaryLinks(TextBook book, int paragraphIndex) =>
+      _commentaryLinks[_key(book, paragraphIndex)];
 
   /// קישורי הפסקה שאינם מפרשים — לתת-התפריט "קישורים".
   List<Link>? referenceLinks(TextBook book, int paragraphIndex) =>
@@ -63,16 +68,19 @@ class ParagraphCommentatorsCache {
         for (final link in links)
           if (!LinkTypes.isDependentTextLink(link.connectionType)) link,
       ];
+      final commentaryLinks = [
+        for (final link in links)
+          if (LinkTypes.isDependentTextLink(link.connectionType)) link,
+      ];
       pending.complete(referenceLinks);
       // המיון בתפריט סינכרוני — הדורות חייבים להיות במטמון לפני ההודעה.
       await CommentaryService.preloadErasForLinks(
         referenceLinks,
       ).catchError((_) {});
       _values[key] = {
-        for (final link in links)
-          if (LinkTypes.isDependentTextLink(link.connectionType))
-            getTitleFromPath(link.path2),
+        for (final link in commentaryLinks) getTitleFromPath(link.path2),
       }.toList();
+      _commentaryLinks[key] = commentaryLinks;
       _referenceLinks[key] = referenceLinks;
     } finally {
       if (!pending.isCompleted) pending.complete(null);
@@ -118,6 +126,45 @@ List<String> paragraphCommentators({
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();
+}
+
+/// קטעי התצוגה המקדימה של כל מפרש בפסקה, לפי סדרם בספר היעד.
+/// מאחד את חלון הטעינה עם השאילתה בלי להכפיל אותו יעד, ובלי לחבר קטעים
+/// שאינם רציפים או יעדים ממקורות שונים לטווח אחד.
+Map<String, List<Link>> paragraphCommentatorLinks({
+  required Map<int, List<Link>> linksByLine,
+  required int paragraphIndex,
+  List<Link>? queriedLinks,
+}) {
+  final seen = <(String, int, int, BookSource, int?, int?, String?)>{};
+  final result = <String, List<Link>>{};
+  for (final link in [
+    ...?linksByLine[paragraphIndex + 1],
+    ...?queriedLinks,
+  ]) {
+    if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+        !seen.add((
+          link.path2,
+          link.index2,
+          link.index2End ?? link.index2,
+          link.targetSource,
+          link.targetBookId,
+          link.targetCategoryId,
+          link.targetFileType,
+        ))) {
+      continue;
+    }
+    result.putIfAbsent(getTitleFromPath(link.path2), () => []).add(link);
+  }
+  for (final links in result.values) {
+    links.sort((a, b) {
+      final byIndex = a.index2.compareTo(b.index2);
+      return byIndex != 0
+          ? byIndex
+          : (a.index2End ?? a.index2).compareTo(b.index2End ?? b.index2);
+    });
+  }
+  return result;
 }
 
 /// קישורי תת-התפריט "קישורים": [linksByLine] (חלון הטעינה) מאוחד עם
