@@ -19,24 +19,34 @@ Future<HiddenLibrarySelection?> showHiddenBooksListDialog({
   required BuildContext context,
   required HiddenLibrarySelection hidden,
   required Map<String, String> titles,
+  bool searchOnly = false,
 }) {
   return showDialog<HiddenLibrarySelection>(
     context: context,
     builder: settingsDialogBuilder(
       context,
-      (_) => _HiddenBooksListDialog(hidden: hidden, titles: titles),
+      (_) => _HiddenBooksListDialog(
+        hidden: hidden,
+        titles: titles,
+        searchOnly: searchOnly,
+      ),
     ),
   );
 }
 
 class _HiddenBooksListDialog extends StatefulWidget {
   final HiddenLibrarySelection hidden;
+  final bool searchOnly;
 
   /// מפתח ספר → כותרת. ספר שאינו בספרייה יוצג לפי המפתח הגולמי, כדי שאפשר
   /// יהיה להסיר גם הסתרה של ספר שנעלם.
   final Map<String, String> titles;
 
-  const _HiddenBooksListDialog({required this.hidden, required this.titles});
+  const _HiddenBooksListDialog({
+    required this.hidden,
+    required this.titles,
+    required this.searchOnly,
+  });
 
   @override
   State<_HiddenBooksListDialog> createState() => _HiddenBooksListDialogState();
@@ -58,10 +68,16 @@ class _HiddenBooksListDialogState extends State<_HiddenBooksListDialog> {
   Future<void> _clearAll() async {
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('לבטל את כל ההסתרות?'),
-      content: context.settingsText(
-        'כל הספרים והקטגוריות המוסתרים יחזרו להיראות בממשק.',
-      ),
+      title: widget.searchOnly
+          ? context.settingsText('לבטל את כל ההחרגות מחיפוש?')
+          : context.settingsText('לבטל את כל ההסתרות?'),
+      content: widget.searchOnly
+          ? context.settingsText(
+              'הספרים יחזרו לחיפוש לאחר עדכון האינדקס. ספרים שהוסתרו גם בנפרד יישארו מחוץ לחיפוש.',
+            )
+          : context.settingsText(
+              'כל הספרים והקטגוריות המוסתרים יחזרו להיראות בממשק.',
+            ),
       confirmText: context.settingsText('בטל הכול'),
     );
     if (confirmed != true) return;
@@ -106,19 +122,25 @@ class _HiddenBooksListDialogState extends State<_HiddenBooksListDialog> {
           // ברוחב טלפון הכפתור עם הטקסט היה מצמצם את שם הספר לכמה אותיות.
           trailing: WindowClass.of(context).isCompact
               ? IconButton(
-                  tooltip: context.settingsText('בטל הסתרה'),
+                  tooltip: widget.searchOnly
+                      ? context.settingsText('בטל החרגה מחיפוש')
+                      : context.settingsText('בטל הסתרה'),
                   icon: const Icon(FluentIcons.eye_24_regular),
                   onPressed: entry.remove,
                 )
               : ActionButton.ghost(
-                  text: context.settingsText('בטל הסתרה'),
+                  text: widget.searchOnly
+                      ? context.settingsText('בטל החרגה מחיפוש')
+                      : context.settingsText('בטל הסתרה'),
                   onPressed: entry.remove,
                 ),
         );
 
     return AppDialogFrame(
       icon: FluentIcons.eye_off_24_regular,
-      title: context.settingsText('בחירות הסתרה ישירות'),
+      title: widget.searchOnly
+          ? context.settingsText('בחירות החרגה מחיפוש')
+          : context.settingsText('בחירות הסתרה ישירות'),
       trailing: ListDialogCounter('${entries.length}'),
       size: AppDialogSize.large,
       padding: AppTokens.dialogPadding.copyWith(top: 0),
@@ -128,9 +150,13 @@ class _HiddenBooksListDialogState extends State<_HiddenBooksListDialog> {
         children: [
           const SizedBox(height: AppTokens.spaceSM),
           Text(
-            context.settingsText(
-              'הרשימה מציגה בחירות ישירות. להסרת הסתרה בירושה, בטלו את הסתרת קטגוריית האב.',
-            ),
+            widget.searchOnly
+                ? context.settingsText(
+                    'הרשימה מציגה בחירות ישירות. להסרת החרגה בירושה, בטלו את החרגת קטגוריית האב.',
+                  )
+                : context.settingsText(
+                    'הרשימה מציגה בחירות ישירות. להסרת הסתרה בירושה, בטלו את הסתרת קטגוריית האב.',
+                  ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
             ),
@@ -143,7 +169,9 @@ class _HiddenBooksListDialogState extends State<_HiddenBooksListDialog> {
                     child: OtzariaEmptyState(
                       isCompact: true,
                       icon: FluentIcons.eye_24_regular,
-                      title: context.settingsText('אין בחירות הסתרה'),
+                      title: widget.searchOnly
+                          ? context.settingsText('אין בחירות החרגה מחיפוש')
+                          : context.settingsText('אין בחירות הסתרה'),
                     ),
                   )
                 : AppCard(

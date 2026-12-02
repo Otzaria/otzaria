@@ -1,7 +1,11 @@
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'dart:io';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -584,6 +588,15 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                         'הסתרת ספרים וקטגוריות מהממשק — מסך הספרייה, האיתור והחיפוש. מסד הספרים אינו משתנה, וספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
                       ),
                       children: const [HiddenBooksPanel()],
+                    ),
+
+                    SettingsCard(
+                      cardId: 'library.search_exclusions',
+                      title: context.settingsText('החרגה מחיפוש טקסט בלבד'),
+                      subtitle: context.settingsText(
+                        'ספרים וקטגוריות ברשימה זו לא ייכללו בחיפוש הטקסט. הם יישארו בספרייה ובאיתור, אלא אם הוסתרו גם בנפרד',
+                      ),
+                      children: const [HiddenBooksPanel.searchOnly()],
                     ),
 
                     // בחירת מיקום אחסון (Android בלבד) — מוצג רק כשקיים

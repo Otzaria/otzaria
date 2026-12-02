@@ -224,6 +224,134 @@ void main() {
     );
   });
 
+  Future<String> createVisibilityBackup() async {
+    final result = await BackupService.createBackup(
+      includeSettings: true,
+      includeBookmarks: false,
+      includeHistory: false,
+      includeNotes: false,
+      includeWorkspaces: false,
+      includeShamorZachor: false,
+      includePlugins: false,
+    );
+    return result.path;
+  }
+
+  test('גיבוי משחזר החרגות חיפוש בנפרד מהסתרה כללית', () async {
+    const general = HiddenLibraryStore();
+    const search = HiddenLibraryStore.searchOnly();
+    await general.save(const HiddenLibrarySelection(bookKeys: {'general'}));
+    await search.save(
+      const HiddenLibrarySelection(
+        bookKeys: {'search'},
+        categoryPaths: {'/קטגוריה'},
+      ),
+    );
+    final path = await createVisibilityBackup();
+    await general.save(const HiddenLibrarySelection());
+    await search.save(const HiddenLibrarySelection());
+    await BackupService.restoreFromBackup(path);
+
+    expect(general.load().bookKeys, {'general'});
+    expect(general.load().categoryPaths, isEmpty);
+    expect(search.load().bookKeys, {'search'});
+    expect(search.load().categoryPaths, {'/קטגוריה'});
+    expect(general.loadForIndex().bookKeys, {'general', 'search'});
+    expect(general.hasPendingIndexReconciliation, isTrue);
+  });
+
+  test(
+    'שחזור שמחליף בין הרשימות ללא שינוי באיחוד אינו מתזמן אינדוקס נוסף',
+    () async {
+      const general = HiddenLibraryStore();
+      const search = HiddenLibraryStore.searchOnly();
+      await general.save(const HiddenLibrarySelection(bookKeys: {'first'}));
+      await search.save(
+        const HiddenLibrarySelection(
+          bookKeys: {'second', 'shared'},
+          categoryPaths: {'/קבועה'},
+        ),
+      );
+      final before = general.loadForIndex();
+      final path = await createVisibilityBackup();
+      await general.save(
+        const HiddenLibrarySelection(
+          bookKeys: {'second', 'shared'},
+          categoryPaths: {'/קבועה'},
+        ),
+      );
+      await search.save(const HiddenLibrarySelection(bookKeys: {'first'}));
+      expect(general.loadForIndex(), before);
+      expect(general.hasPendingIndexReconciliation, isFalse);
+
+      await BackupService.restoreFromBackup(path);
+      expect(general.loadForIndex(), before);
+      expect(general.load().bookKeys, {'first'});
+      expect(search.load().bookKeys, {'second', 'shared'});
+      expect(general.hasPendingIndexReconciliation, isFalse);
+      await BackupService.restoreFromBackup(path);
+      expect(general.hasPendingIndexReconciliation, isFalse);
+
+      // שחזור זהה אינו מוחק חוב התאוששות שנוצר קודם לכן.
+      await general.markIndexReconciliationPending();
+      await BackupService.restoreFromBackup(path);
+      expect(general.hasPendingIndexReconciliation, isTrue);
+    },
+  );
+
+  for (final pendingKey in [
+    HiddenLibraryStore.pendingIndexReconciliationSetting,
+    HiddenLibraryStore.pendingVisibilityIndexSetting,
+  ]) {
+    test(
+      'שחזור איחוד זהה אינו מוחק חוב קודם מגיבוי ישן: $pendingKey',
+      () async {
+        const store = HiddenLibraryStore();
+        await const HiddenLibraryStore.searchOnly().save(
+          const HiddenLibrarySelection(bookKeys: {'excluded'}),
+        );
+        final before = store.loadForIndex();
+        final path = await createVisibilityBackup();
+        final backup =
+            jsonDecode(await File(path).readAsString()) as Map<String, dynamic>;
+        final settings = backup['settings'] as Map<String, dynamic>;
+        settings[HiddenLibraryStore.pendingIndexReconciliationSetting] = false;
+        settings[HiddenLibraryStore.pendingVisibilityIndexSetting] = false;
+        await File(path).writeAsString(jsonEncode(backup));
+        await Settings.setValue<bool>(pendingKey, true);
+
+        await BackupService.restoreFromBackup(path);
+
+        expect(store.loadForIndex(), before);
+        expect(store.hasPendingIndexReconciliation, isTrue);
+      },
+    );
+  }
+
+  test(
+    'גיבוי ישן בלי מפתחות החרגה אינו ממיר הסתרות או מוחק החרגה קיימת',
+    () async {
+      const general = HiddenLibraryStore();
+      const search = HiddenLibraryStore.searchOnly();
+      await general.save(const HiddenLibrarySelection(bookKeys: {'old'}));
+      final path = await createVisibilityBackup();
+      final backup =
+          jsonDecode(await File(path).readAsString()) as Map<String, dynamic>;
+      final settings = backup['settings'] as Map<String, dynamic>;
+      settings.remove(SettingsRepository.keySearchExcludedBookKeys);
+      settings.remove(SettingsRepository.keySearchExcludedCategoryPaths);
+      await File(path).writeAsString(jsonEncode(backup));
+      await general.save(const HiddenLibrarySelection());
+      await search.save(const HiddenLibrarySelection(bookKeys: {'new'}));
+      await BackupService.restoreFromBackup(path);
+
+      expect(general.load().bookKeys, {'old'});
+      expect(search.load().bookKeys, {'new'});
+      expect(general.loadForIndex().bookKeys, {'old', 'new'});
+      expect(general.hasPendingIndexReconciliation, isTrue);
+    },
+  );
+
   test(
     'user_books.db נכנס לגיבוי כתמונת מצב ומשוחזר ממנו (issue #2189)',
     () async {
@@ -401,6 +529,8 @@ void main() {
       containsAll([
         SettingsRepository.keyHiddenBookKeys,
         SettingsRepository.keyHiddenCategoryPaths,
+        SettingsRepository.keySearchExcludedBookKeys,
+        SettingsRepository.keySearchExcludedCategoryPaths,
       ]),
     );
     expect(

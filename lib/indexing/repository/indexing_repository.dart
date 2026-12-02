@@ -474,7 +474,7 @@ class IndexingRepository {
     return booksForIndexing(
       library.getIndexableBooks(),
       includePdfBooks: indexPdfBooks(),
-      hidden: hiddenStore.load(),
+      hidden: hiddenStore.loadForIndex(),
       library: library,
       mode: indexUpdateMode(),
     ).any(
@@ -491,7 +491,7 @@ class IndexingRepository {
   }) => booksForIndexing(
     books ?? library.getIndexableBooks(),
     includePdfBooks: includePdfBooks && indexPdfBooks(),
-    hidden: hiddenStore.load(),
+    hidden: hiddenStore.loadForIndex(),
     library: library,
     mode: indexUpdateMode(),
   ).length;
@@ -585,7 +585,7 @@ class IndexingRepository {
     void Function()? onFinalizing,
   }) async {
     final mode = indexUpdateMode();
-    final hidden = hiddenStore.load();
+    final hidden = hiddenStore.loadForIndex();
     final includePdfs = includePdfBooks && indexPdfBooks();
     List<Book> eligible(List<Book> source, {bool? pdf}) => booksForIndexing(
       source,
@@ -2609,7 +2609,7 @@ class IndexingRepository {
   }
 
   Future<bool> dropHiddenIndexEntries(Library library) async {
-    final hidden = hiddenStore.load();
+    final hidden = hiddenStore.loadForIndex();
     if (hidden.isEmpty) return true;
     await _tantivyDataProvider.engine;
     final categoryHiddenBooks = hidden.booksHiddenByCategory(library);

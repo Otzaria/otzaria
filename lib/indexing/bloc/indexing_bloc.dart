@@ -137,7 +137,15 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       return;
     }
     if (schemaBlocked) {
-      if (event is ApplyHiddenIndexDelta) event.onCompleted?.call(false);
+      if (event is ApplyHiddenIndexDelta) {
+        if (event.visibilityRevision != null) {
+          await const HiddenLibraryStore().completeVisibilityIndexUpdate(
+            event.visibilityRevision!,
+            false,
+          );
+        }
+        event.onCompleted?.call(false);
+      }
       return;
     }
 
@@ -203,7 +211,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       if (!success &&
           state is! IndexingComplete &&
           (event.indexVisible ||
-              !const HiddenLibraryStore().load().isEmpty ||
+              !const HiddenLibraryStore().loadForIndex().isEmpty ||
               const HiddenLibraryStore().hasPendingIndexReconciliation ||
               const HiddenLibraryStore().hasPendingVisibilityIndex)) {
         _showHiddenReconciliationError(
@@ -238,7 +246,9 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
             success,
           );
         } else if (!success) {
-          await const HiddenLibraryStore().beginVisibilityIndexUpdate();
+          const store = HiddenLibraryStore();
+          final revision = await store.beginVisibilityIndexUpdate();
+          await store.completeVisibilityIndexUpdate(revision, false);
         }
       } catch (error) {
         success = false;

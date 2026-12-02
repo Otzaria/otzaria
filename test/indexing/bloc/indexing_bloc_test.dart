@@ -738,6 +738,7 @@ void main() {
         expect: () => [isA<IndexingError>()],
         verify: (_) {
           expect(completions, [false]);
+          expect(const HiddenLibraryStore().isIndexUpdateRunning, isFalse);
           expect(
             const HiddenLibraryStore().hasPendingVisibilityIndex,
             isTrue,

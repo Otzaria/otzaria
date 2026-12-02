@@ -74,6 +74,9 @@ void main() {
 
   setUp(() async {
     await store.save(const HiddenLibrarySelection());
+    await const HiddenLibraryStore.searchOnly().save(
+      const HiddenLibrarySelection(),
+    );
     library = Library(categories: []);
     category = Category(
       title: 'תורה',
@@ -161,6 +164,34 @@ void main() {
     addTearDown(repository.dispose);
     expect((await repository.findRefs('שמות')).map((r) => r.bookId), [4]);
   });
+
+  for (final categoryExclusion in [false, true]) {
+    test('ספר מוחרג מחיפוש נשאר באיתור: קטגוריה=$categoryExclusion', () async {
+      await store.save(
+        HiddenLibrarySelection(
+          bookKeys: {PerBookSettings.bookKey(hidden)},
+        ),
+      );
+      await const HiddenLibraryStore.searchOnly().save(
+        HiddenLibrarySelection(
+          bookKeys: categoryExclusion ? {} : {PerBookSettings.bookKey(visible)},
+          categoryPaths: categoryExclusion ? {category.path} : {},
+        ),
+      );
+      final repository = FindRefRepository(
+        dataRepository: data,
+        respectHiddenLibrary: true,
+        isReferenceBooksCacheLoaded: () => true,
+        searchReferenceBooks: (_, {limit = 50}) => [
+          _hit(1, 'בראשית'),
+          _hit(2, 'בראשית'),
+        ],
+        getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      );
+      addTearDown(repository.dispose);
+      expect((await repository.findRefs('בראשית')).map((r) => r.bookId), [2]);
+    });
+  }
 
   test('בחירת ההסתרה נקראת מההגדרות פעם אחת לשאילתה', () async {
     await store.save(

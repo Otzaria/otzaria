@@ -154,6 +154,40 @@ void main() {
     expect(index.clearCalls, 1);
   });
 
+  test('חסימת סכמה מסיימת עדכון החרגה ומשאירה רק חוב התאוששות', () async {
+    await writeOfficialSchema(readable + 1);
+    await catalog();
+    const search = HiddenLibraryStore.searchOnly();
+    final progress = <(bool, bool)>[];
+    final subscription = search.indexChanges.listen((_) {
+      progress.add((
+        search.isIndexUpdateRunning,
+        search.hasPendingVisibilityIndex,
+      ));
+    });
+    addTearDown(subscription.cancel);
+    final revision = await search.beginVisibilityIndexUpdate();
+    final engine = _RecordingEngine();
+    final bloc = IndexingBloc(IndexingRepository(_RecordingProvider(engine)));
+    addTearDown(bloc.close);
+    final completed = Completer<bool>();
+    bloc.add(
+      ApplyHiddenIndexDelta(
+        Library(categories: []),
+        newlyHidden: const [],
+        newlyVisible: const [],
+        visibilityRevision: revision,
+        onCompleted: completed.complete,
+      ),
+    );
+
+    expect(await completed.future.timeout(const Duration(seconds: 5)), isFalse);
+    expect(search.isIndexUpdateRunning, isFalse);
+    expect(search.hasPendingVisibilityIndex, isTrue);
+    expect(progress, [(true, true), (false, true)]);
+    expect(engine.deleted, isEmpty);
+  });
+
   test('חסימה משמרת סימוני שחזור ומסיימת callbacks ללא הצלחה כוזבת', () async {
     await writeOfficialSchema(readable + 1);
     await catalog();
