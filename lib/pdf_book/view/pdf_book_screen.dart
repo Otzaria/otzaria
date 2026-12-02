@@ -225,6 +225,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   String? _resolvedPdfPath;
   // שומרים הפניה קבועה לאותו ניסיון פתיחה, כי pdfrx משווה זהות אחרי await.
   late PdfDocumentRef _pdfDocumentRef;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   PdfDocumentListenable? _failedPdfDocument;
   PdfTextSearchSession? textSearcher;
   TabController? _leftPaneTabController;
@@ -1377,6 +1378,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     return PdfViewerParams(
       isVisible: _isPdfVisible,
+      calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
@@ -1543,7 +1545,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _abortInteractivePageTurn();
         _pendingPageTurns.clear();
         _disposeAllSpreadCache();
+        _thumbnailCache.clear();
         if (document == null) {
+          _pdfFontReloadViewport.detach();
           widget.tab.documentRef.value = null;
           widget.tab.outline.value = null;
         } else {
@@ -1563,9 +1567,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.isReady &&
             identical(controller.document, document);
         _personalNoteViewerReady = false;
-        // Only grab focus if neither of the pane text-fields is focused.
-        // Unconditional requestFocus() here stole focus from open search/nav fields.
-        if (!_searchFieldFocusNode.hasFocus &&
+        final replacementPage = _pdfFontReloadViewport.initialPage(
+          document,
+          controller,
+        );
+        if (replacementPage == null &&
+            !_searchFieldFocusNode.hasFocus &&
             !_navigationFieldFocusNode.hasFocus) {
           _pdfViewFocusNode.requestFocus();
         }
@@ -1586,12 +1593,17 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage = widget.tab.pageNumber.clamp(1, totalPages);
+        final initialTargetPage = (replacementPage ?? widget.tab.pageNumber)
+            .clamp(1, totalPages);
+        final restoredViewport = _pdfFontReloadViewport.restore(
+          document,
+          controller,
+        );
 
         // pdfrx כבר הציב את עמוד הפתיחה. מתקנים את עוגן השוליים לפני
         // פרסום המסמך, כדי ששחזור זום וניווט נוסף יתחילו מהמיקום המעודכן.
         final pageLayouts = controller.layout.pageLayouts;
-        if (initialTargetPage <= pageLayouts.length) {
+        if (!restoredViewport && initialTargetPage <= pageLayouts.length) {
           if (!layoutMode.isBookView && initialTargetPage > 1) {
             controller.value = controller.calcMatrixFor(
               pdfTopAnchoredCenter(
@@ -1657,16 +1669,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
 
         if (!currentSession()) return;
-        // בחירת המפרשים נטענת תמיד (לא תלוי ב-enablePerBookSettings); את הזום
-        // מחיל LoadPerBookSettings בבלוק.
-        final settings = await _loadPerBookSettings();
-        if (!currentSession()) return;
-        if (settings?.activeCommentators != null) {
-          widget.tab.activeCommentators.clear();
-          widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
-        }
+        if (replacementPage == null) {
+          // בחירת המפרשים בפר-ספר חלה בפתיחה, גם כששחזור הזום כבוי.
+          final settings = await _loadPerBookSettings();
+          if (!currentSession()) return;
+          if (settings?.activeCommentators != null) {
+            widget.tab.activeCommentators.clear();
+            widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
+          }
 
-        if (currentSession()) {
           if (widget.tab.showLeftPane.value) {
             _setLeftPaneVisibility(true);
           } else {
@@ -1676,9 +1687,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               }
             });
           }
-          _personalNoteViewerReady = true;
-          _onPersonalNoteNavigationRequested();
         }
+        _personalNoteViewerReady = true;
+        _onPersonalNoteNavigationRequested();
       },
     );
   }
@@ -1746,9 +1757,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
       passwordProvider: () async {
+        if (!mounted || _resolvedPdfPath != path) return null;
         _bloc.add(const pdf_events.LoadWatchdogPaused());
         final password = await passwordDialog(context);
-        _bloc.add(const pdf_events.LoadProgressed());
+        if (mounted) _bloc.add(const pdf_events.LoadProgressed());
         return password;
       },
     );
@@ -3970,6 +3982,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   @override
   void dispose() {
+    _pdfFontReloadViewport.detach();
     _navPeek.dispose();
     _pdfNotesLoadGeneration++;
     _pdfNoteNavigationGeneration++;
