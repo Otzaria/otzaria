@@ -1567,9 +1567,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.isReady &&
             identical(controller.document, document);
         _personalNoteViewerReady = false;
-        // Only grab focus if neither of the pane text-fields is focused.
-        // Unconditional requestFocus() here stole focus from open search/nav fields.
-        if (!_searchFieldFocusNode.hasFocus &&
+        final replacementPage = _pdfFontReloadViewport.initialPage(
+          document,
+          controller,
+        );
+        if (replacementPage == null &&
+            !_searchFieldFocusNode.hasFocus &&
             !_navigationFieldFocusNode.hasFocus) {
           _pdfViewFocusNode.requestFocus();
         }
@@ -1590,10 +1593,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage =
-            (_pdfFontReloadViewport.initialPage(document, controller) ??
-                    widget.tab.pageNumber)
-                .clamp(1, totalPages);
+        final initialTargetPage = (replacementPage ?? widget.tab.pageNumber)
+            .clamp(1, totalPages);
         final restoredViewport = _pdfFontReloadViewport.restore(
           document,
           controller,
@@ -1668,16 +1669,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
 
         if (!currentSession()) return;
-        // בחירת המפרשים נטענת תמיד (לא תלוי ב-enablePerBookSettings); את הזום
-        // מחיל LoadPerBookSettings בבלוק.
-        final settings = await _loadPerBookSettings();
-        if (!currentSession()) return;
-        if (settings?.activeCommentators != null) {
-          widget.tab.activeCommentators.clear();
-          widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
-        }
+        if (replacementPage == null) {
+          // בחירת המפרשים בפר-ספר חלה בפתיחה, גם כששחזור הזום כבוי.
+          final settings = await _loadPerBookSettings();
+          if (!currentSession()) return;
+          if (settings?.activeCommentators != null) {
+            widget.tab.activeCommentators.clear();
+            widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
+          }
 
-        if (currentSession()) {
           if (widget.tab.showLeftPane.value) {
             _setLeftPaneVisibility(true);
           } else {
@@ -1687,9 +1687,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               }
             });
           }
-          _personalNoteViewerReady = true;
-          _onPersonalNoteNavigationRequested();
         }
+        _personalNoteViewerReady = true;
+        _onPersonalNoteNavigationRequested();
       },
     );
   }
