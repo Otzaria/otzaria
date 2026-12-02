@@ -1309,7 +1309,7 @@ Future<T> _runBookLoadInIsolate<T>(
 
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
-/// (סעיפים בנושאי-כלים, "סעיף ג"; מגרסת ספרייה 24).
+/// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
 /// [headings] — רשומות `Topic` ("הלכות ציצית"), שמות פרשה (`Parasha` ברמה 0,
 /// בלי העליות) וימי החודש בתהלים ("יום ד׳ לחודש"), רק כשאינם כבר גלויים
 /// בטקסט.
@@ -1333,13 +1333,26 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     );
     if (bookId == null) return (markers: const {}, headings: const {});
 
+    // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
+    // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
+    final ownNumbering =
+        capabilities.hasBookBaseTexts &&
+        db.select('SELECT 1 FROM book_base_text WHERE bookId = ? LIMIT 1', [
+          bookId,
+        ]).isEmpty;
+    final seifLine = !ownNumbering
+        ? 'NULL'
+        : capabilities.hasSplitLineContent
+        ? '(SELECT c.content FROM line_content c WHERE c.id = l.id)'
+        : 'l.content';
     // hasChildren = 0 — רק העלים. רשומות הביניים של המבנה משכפלות
     // כותרות פרשה/פרק/סימן שכבר גלויות בטקסט (ובקוהלת רבה המבנה
     // תלת-רמתי: פרשה → פרק → סימן).
     final markerRows = db
         .select(
           '''
-      SELECT l.lineIndex AS lineIndex, t.text AS label
+      SELECT l.lineIndex AS lineIndex, t.text AS label,
+        CASE WHEN s.key = 'Seifim' THEN $seifLine END AS line
       FROM alt_toc_structure s
       JOIN alt_toc_entry e ON e.structureId = s.id
       JOIN tocText t ON t.id = e.textId
@@ -1351,11 +1364,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
         )
         .toMapList();
 
+    final codec = LineContentCodec.of(db);
     final markers = <int, String>{};
     for (final row in markerRows) {
       final lineIndex = row['lineIndex'];
       final label = row['label'];
       if (lineIndex is int && label is String && label.isNotEmpty) {
+        if (lineOpensWithSeifLetter(codec.text(row['line']), label)) continue;
         markers[lineIndex] = label;
       }
     }
@@ -1417,7 +1432,6 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       rawByIndex[lineIndex - 2] ??= row['line2'];
       rows.add((lineIndex: lineIndex, label: label));
     }
-    final codec = LineContentCodec.of(db);
     final linesByIndex = <int, String?>{};
     final headings = buildSectionHeadings(
       rows,
@@ -2473,15 +2487,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ? trustedDbTarget(_sqliteProvider.dbPath)
           : null,
     UserBookSource() => null,
-    AttachedBookSource(:final slug) when !AttachedLibraryRegistry.pathsPending =>
+    AttachedBookSource(:final slug)
+        when !AttachedLibraryRegistry.pathsPending =>
       switch (AttachedLibraryRegistry.instance.libraryFor(slug)) {
-      final library? => (
-        path: library.path,
-        untrusted: true,
-        immutable: library.immutable,
-      ),
-      null => null,
-    },
+        final library? => (
+          path: library.path,
+          untrusted: true,
+          immutable: library.immutable,
+        ),
+        null => null,
+      },
     AttachedBookSource() => null,
   };
 
