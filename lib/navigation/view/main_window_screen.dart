@@ -1012,10 +1012,27 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// התצוגה (החלון) של המסך; הנראות של התוספים נשמרת לפיה.
   int? _viewId;
 
+  /// בהירות המערכת האחרונה שנראתה; null לפני הראשונה.
+  Brightness? _platformBrightness;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _viewId = View.maybeOf(context)?.viewId;
+
+    // במצב "לפי המערכת" הצבעים מתהפכים עם המערכת בלי שינוי בהגדרות, ולכן
+    // ה-listener של ההגדרות לא ידווח לתוספים.
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final settings = context.read<SettingsBloc>().state;
+    if (_platformBrightness != null &&
+        _platformBrightness != platformBrightness &&
+        settings.followSystemTheme) {
+      _dispatchThemeChanged(
+        settings,
+        _pluginThemeDensity ?? AppDensity.of(context),
+      );
+    }
+    _platformBrightness = platformBrightness;
 
     // אתחול PageController פעם אחת עם initialPage הנכון
     if (!_hasInitializedPageController) {
