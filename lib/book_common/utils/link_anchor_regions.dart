@@ -1,10 +1,9 @@
+import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/personal_notes/utils/personal_note_source_selection.dart';
+import 'package:otzaria/plugins/services/reader_selection_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart'
-    show stripHtmlIfNeeded;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 typedef LinkAnchorSelection = ({int line, String text, int column});
@@ -27,9 +26,10 @@ LinkAnchorSelection? linkAnchorSelection(int? line, String? text, int? column) {
 }
 
 final _sectionMarker = RegExp(
-  r'<b data-otzaria-tur-seif="true">\[[^\]]+\]</b>',
+  r'(<b data-otzaria-tur-seif="true">)(\[[^\]]+\])(</b>)',
 );
 const _sectionMarkerAttribute = 'data-otzaria-tur-seif="true"';
+final _whitespace = RegExp(r'\s+');
 
 /// האם השורה נושאת תג סעיף של גנרטור הספרייה.
 bool hasSectionMarkerAt(List<String> content, int? line) =>
@@ -51,7 +51,6 @@ SectionLinkPriorities sectionLinkPriorities(
         line >= state.content.length ||
         link.anchorOffsetsAreRaw ||
         (link.anchorEnd == null && link.anchorSpans.isEmpty) ||
-        link.index2End != null ||
         LinkTypes.normalize(link.connectionType) != LinkTypes.linker) {
       continue;
     }
@@ -69,23 +68,29 @@ SectionLinkPriorities sectionLinkPriorities(
       for (final link in lineLinks)
         (link, projectAnchorSpans(linkAnchorSpans(link), notes)),
     ];
-    final source = selection?.line == line
-        ? mapPersonalNoteSourceSelection(
-            bookId: state.book.title,
-            lineIndex: line,
-            rawLine: rawLine,
+    late final rendered = selection?.line == line
+        ? renderSelectionLineWithMarkers(
+            rawText: rawLine,
             settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
-            selectedText: selection!.text,
+            structuralMarkerPattern: _sectionMarker,
+          )
+        : null;
+    late final selected =
+        // אותו דפוס קושר בין סדר הסמנים בשורת המסד לבין סדרם בתצוגה.
+        rendered != null && rendered.structural.length == markers.length
+        ? const ReaderSelectionService().locateRenderedRange(
+            renderedText: rendered.text,
+            selectedText: selection!.text.replaceAll(_whitespace, ' ').trim(),
             startHint: selection.column,
           )
         : null;
     for (var index = 0; index < markers.length; index++) {
       final marker = markers[index];
-      final isSelected =
-          source != null &&
-          marker.sourceStart < source.offset + source.text.length &&
+      late final isSelected =
+          selected != null &&
+          rendered!.structural[index].$1 < selected.end &&
           (index + 1 == markers.length ||
-              source.offset < markers[index + 1].sourceStart);
+              selected.start < rendered.structural[index + 1].$1);
       for (final (link, spans) in anchored) {
         if (spans.any(
           (span) =>
@@ -106,25 +111,17 @@ SectionLinkPriorities sectionLinkPriorities(
   );
 }
 
-List<({int start, int end, int sourceStart})> _sectionMarkers(String rawLine) {
-  final markers = <({int start, int end, int sourceStart})>[];
+List<({int start, int end})> _sectionMarkers(String rawLine) {
+  final markers = <({int start, int end})>[];
   var rawEnd = 0;
   var visible = 0;
-  var source = 0;
   for (final match in _sectionMarker.allMatches(rawLine)) {
     final gap = rawLine.substring(rawEnd, match.start);
     final markup = match.group(0)!;
     final markerLength = visibleCharCount(markup);
     visible += visibleCharCount(gap);
-    // טקסט המקור של הבחירה סופר תגי שבירה כרווח; המסד מדלג עליהם.
-    source += stripHtmlIfNeeded(gap).length;
-    markers.add((
-      start: visible,
-      end: visible + markerLength,
-      sourceStart: source,
-    ));
+    markers.add((start: visible, end: visible + markerLength));
     visible += markerLength;
-    source += stripHtmlIfNeeded(markup).length;
     rawEnd = match.end;
   }
   return markers;
