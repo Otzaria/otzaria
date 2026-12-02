@@ -761,6 +761,7 @@ Future<void> _initializeProcessSingletons() async {
   unawaited(_runDeferredWebViewPrewarm());
   unawaited(_runDeferredInputFocusHistory());
   unawaited(_runDeferredSessionContextSnapshot());
+  unawaited(_runDeferredMemoryTrend());
   unawaited(_runDeferredOsVersion());
 }
 
@@ -793,14 +794,19 @@ Future<void> _runDeferredSessionContextSnapshot() async {
     // ממשיכים בכל זאת — אחרת ההקשר לא יישמר כלל.
   }
   try {
-    MemoryTrend.instance.start();
-  } catch (error, stackTrace) {
-    _logNonFatalInitializationError('Memory trend', error, stackTrace);
-  }
-  try {
     await SessionContextSnapshot.instance.start();
   } catch (error, stackTrace) {
     _logNonFatalInitializationError('Session context', error, stackTrace);
+  }
+}
+
+// דגימות המגמה כוללות קריאות FFI, ולכן ממתינים לחשיפה גם בעלייה איטית.
+Future<void> _runDeferredMemoryTrend() async {
+  await _mainWindowRevealedCompleter.future;
+  try {
+    MemoryTrend.instance.start();
+  } catch (error, stackTrace) {
+    _logNonFatalInitializationError('Memory trend', error, stackTrace);
   }
 }
 

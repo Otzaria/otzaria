@@ -6,9 +6,13 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/diagnostics/memory_info.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:win32/win32.dart'
+    show ERROR_SUCCESS, GetCurrentProcess, GetLastError, SetLastError;
 
 /// משאבי התהליך שמעבר ל-commit: מטמון התמונות, ב-Windows גם handles
 /// ואובייקטי GDI/USER. שדה שלא ניתן לקרוא חסר; לעולם לא זורק.
@@ -28,10 +32,10 @@ Map<String, int> processResources() {
   return info;
 }
 
-typedef _HandleCountNative = Int32 Function(IntPtr, Pointer<Uint32>);
-typedef _HandleCount = int Function(int, Pointer<Uint32>);
-typedef _GuiResourcesNative = Uint32 Function(IntPtr, Uint32);
-typedef _GuiResources = int Function(int, int);
+typedef _HandleCountNative = Int32 Function(Pointer, Pointer<Uint32>);
+typedef _HandleCount = int Function(Pointer, Pointer<Uint32>);
+typedef _GuiResourcesNative = Uint32 Function(Pointer, Uint32);
+typedef _GuiResources = int Function(Pointer, int);
 
 final _handleCount = DynamicLibrary.open(
   'kernel32.dll',
@@ -41,7 +45,7 @@ final _guiResources = DynamicLibrary.open(
 ).lookupFunction<_GuiResourcesNative, _GuiResources>('GetGuiResources');
 
 Map<String, int> _windowsHandles() {
-  const currentProcess = -1; // ה-pseudo-handle של GetCurrentProcess.
+  final currentProcess = GetCurrentProcess();
   const gdiObjects = 0;
   const userObjects = 1;
   final out = <String, int>{};
@@ -51,13 +55,22 @@ Map<String, int> _windowsHandles() {
   } finally {
     calloc.free(count);
   }
-  out['gdiObjects'] = _guiResources(currentProcess, gdiObjects);
-  out['userObjects'] = _guiResources(currentProcess, userObjects);
+  // אפס יכול להיות מונה תקין או כשל. פותרים את הסמלים לפני איפוס השגיאה.
+  final readGuiResources = _guiResources;
+  GetLastError();
+  for (final (key, flag) in [
+    ('gdiObjects', gdiObjects),
+    ('userObjects', userObjects),
+  ]) {
+    SetLastError(ERROR_SUCCESS);
+    final value = readGuiResources(currentProcess, flag);
+    if (value != 0 || GetLastError() == ERROR_SUCCESS) out[key] = value;
+  }
   return out;
 }
 
 /// זיכרון התהליך לאורך ההפעלה, לצד מספר הלשוניות והתוספים החיים: commit
-/// שעולה כשהם קבועים מצביע על דליפה, ולא על עומס.
+/// שעולה כשהם קבועים מצדיק בדיקה של דליפה, מטמונים או שינוי בעומס.
 class MemoryTrend {
   MemoryTrend({
     Map<String, Object?> Function()? sample,
@@ -77,7 +90,7 @@ class MemoryTrend {
   Timer? _timer;
 
   /// פעם אחת לתהליך, אחרי חשיפת החלון. הדגימה הראשונה רק אחרי [interval]:
-  /// בחשיפה הספרייה והתוספים עוד נטענים, ובסיס מוקדם נראה כמו דליפה.
+  /// בחשיפה הספרייה והתוספים עוד נטענים.
   void start() {
     if (_timer != null) return;
     _uptime.start();
@@ -88,6 +101,7 @@ class MemoryTrend {
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _uptime.stop();
   }
 
   /// הדגימה הראשונה נשמרת תמיד, כבסיס להשוואה כשהחלון המתגלגל מלא.
@@ -121,16 +135,25 @@ class MemoryTrend {
 
   static Map<String, Object?> _defaultSample() {
     final memory = memoryInfo();
-    final context =
-        DeveloperDiagnostics.instance.contextProvider?.call() ?? const {};
+    int? tabs;
+    for (final window in AppWindowKeys.registered) {
+      final context = window.navigator.currentContext;
+      if (context == null || !context.mounted) continue;
+      final bloc = context.read<TabsBloc?>();
+      if (bloc != null && !bloc.isClosed) {
+        tabs = (tabs ?? 0) + bloc.state.tabs.length;
+      }
+    }
     final plugins = PluginRuntimeDispatcher.instance
         .describeForegroundResources();
     return {
       'commitMb': ?memory['processCommitMb'],
       'rssMb': ?memory['processRssMb'],
       'availableRamMb': ?memory['availableRamMb'],
-      'tabs': ?context['tabs'],
-      'livePlugins': ?plugins['live'],
+      'tabs': ?tabs,
+      'livePlugins':
+          (plugins['live'] as int) + (plugins['backgroundLive'] as int),
+      'backgroundLivePlugins': plugins['backgroundLive'],
       ...processResources(),
     };
   }
