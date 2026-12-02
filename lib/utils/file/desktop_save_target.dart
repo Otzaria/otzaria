@@ -15,6 +15,7 @@ Future<DesktopSaveTarget?> chooseDesktopSaveTarget({
   required String fileName,
   String? extension,
   String? dialogTitle,
+  String? directoryPurpose,
   Future<bool> Function(String fileName)? confirmOverwrite,
   bool Function()? isCancelled,
 }) async {
@@ -22,43 +23,46 @@ Future<DesktopSaveTarget?> chooseDesktopSaveTarget({
   if (!context.mounted || cancelled()) return null;
   final windowsOptions = modalWindowsOptions(context);
   final suggested = saveTargetFileName(fileName, extension);
-  final folder = await withFilePickerOwner(
+  return withFilePickerOwner(
     context,
-    (picker) => picker.getDirectoryPath(
-      dialogTitle: saveTargetFolderDialogTitle(dialogTitle),
-      windowsOptions: windowsOptions,
-      linuxOptions: kModalLinuxOptions,
-    ),
+    (picker) async {
+      final folder = await picker.getDirectoryPath(
+        dialogTitle: saveTargetFolderDialogTitle(dialogTitle),
+        windowsOptions: windowsOptions,
+        linuxOptions: kModalLinuxOptions,
+      );
+      if (folder == null || folder.isEmpty || !context.mounted || cancelled()) {
+        return null;
+      }
+      final typed = await showInputDialog(
+        context: context,
+        title: dialogTitle ?? 'שמירת קובץ',
+        labelText: 'שם הקובץ',
+        initialValue: suggested,
+        confirmText: 'שמור',
+      );
+      if (typed == null || !context.mounted || cancelled()) return null;
+      final name = saveTargetFileName(typed, extension);
+      final path = saveTargetPath(folder: folder, fileName: name);
+      if (path == null || !context.mounted || cancelled()) return null;
+      final exists =
+          await FileSystemEntity.type(path, followLinks: false) !=
+          FileSystemEntityType.notFound;
+      if (!context.mounted || cancelled()) return null;
+      if (exists) {
+        final approved = confirmOverwrite != null
+            ? await confirmOverwrite(name)
+            : await showWarningDialog(
+                context: context,
+                title: 'הקובץ כבר קיים',
+                content: 'הקובץ „$name” כבר קיים בתיקייה שנבחרה.',
+                subtitle: 'התוכן הקיים יוחלף.',
+                confirmText: 'החלפה',
+              );
+        if (approved != true || !context.mounted || cancelled()) return null;
+      }
+      return DesktopSaveTarget(path: path, overwriteApproved: exists);
+    },
+    directoryPurpose: directoryPurpose,
   );
-  if (folder == null || folder.isEmpty || !context.mounted || cancelled()) {
-    return null;
-  }
-  final typed = await showInputDialog(
-    context: context,
-    title: dialogTitle ?? 'שמירת קובץ',
-    labelText: 'שם הקובץ',
-    initialValue: suggested,
-    confirmText: 'שמור',
-  );
-  if (typed == null || !context.mounted || cancelled()) return null;
-  final name = saveTargetFileName(typed, extension);
-  final path = saveTargetPath(folder: folder, fileName: name);
-  if (path == null || !context.mounted || cancelled()) return null;
-  final exists =
-      await FileSystemEntity.type(path, followLinks: false) !=
-      FileSystemEntityType.notFound;
-  if (!context.mounted || cancelled()) return null;
-  if (exists) {
-    final approved = confirmOverwrite != null
-        ? await confirmOverwrite(name)
-        : await showWarningDialog(
-            context: context,
-            title: 'הקובץ כבר קיים',
-            content: 'הקובץ „$name” כבר קיים בתיקייה שנבחרה.',
-            subtitle: 'התוכן הקיים יוחלף.',
-            confirmText: 'החלפה',
-          );
-    if (approved != true || !context.mounted || cancelled()) return null;
-  }
-  return DesktopSaveTarget(path: path, overwriteApproved: exists);
 }

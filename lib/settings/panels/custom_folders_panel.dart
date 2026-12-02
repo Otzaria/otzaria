@@ -140,6 +140,7 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'custom-folders.add-folder',
     );
     if (path == null) return;
 
@@ -795,6 +796,7 @@ class _UserContentImportTileState extends State<UserContentImportTile> {
             windowsOptions: modalWindowsOptions(context),
             linuxOptions: kModalLinuxOptions,
           ),
+          directoryPurpose: 'custom-folders.import',
         )) ??
         [];
     final paths = files.map((f) => f.path).whereType<String>().toList();
