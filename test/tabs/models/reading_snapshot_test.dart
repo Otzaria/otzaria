@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -857,11 +858,15 @@ class _DelayedCommentatorRepository extends _Repository {
   final ready = Completer<void>();
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
+  Future<CommentatorsWithRarity> getCommentatorsWithRarity(
     TextBook book,
   ) async {
     await ready.future;
-    return (all: commentators, rare: const <String>{});
+    return (
+      all: commentators,
+      rare: const <String>{},
+      identities: const <String, CommentatorIdentity>{},
+    );
   }
 
   @override
