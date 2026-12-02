@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -209,12 +210,11 @@ class UpdateIndexingProgress extends IndexingEvent {
 }
 
 class UpdatePdfIndexingProgress extends IndexingEvent {
-  const UpdatePdfIndexingProgress(this.workId, this.processed, this.total);
+  const UpdatePdfIndexingProgress(this.workId, this.progress);
 
   final int workId;
-  final int processed;
-  final int total;
+  final PdfIndexingProgress? progress;
 
   @override
-  List<Object?> get props => [workId, processed, total];
+  List<Object?> get props => [workId, progress];
 }

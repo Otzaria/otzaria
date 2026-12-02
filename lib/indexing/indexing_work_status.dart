@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
@@ -38,12 +39,15 @@ WorkStatusItem indexingWorkStatusItem(
   } else {
     message = state.isPaused ? 'האינדוקס מושהה' : 'התוכנה בתהליך אינדוקס';
   }
+  final pdfLabel = state.pdfPhase == PdfIndexingPhase.retry
+      ? 'ניסיון חוזר לחילוץ PDF'
+      : 'חילוץ PDF ברקע';
   return WorkStatusItem(
     id: kIndexingWorkStatusId,
     title: 'אינדוקס ספרים',
     message: message,
     detail: state.pdfTotalPages != null && !state.isScanning
-        ? 'התקדמות: $processed/$total · חילוץ PDF ברקע: '
+        ? 'התקדמות: $processed/$total · $pdfLabel: '
               '${state.pdfPagesProcessed}/${state.pdfTotalPages} עמודים'
         : 'התקדמות: $processed/$total',
     progress: total > 0 ? (processed / total).clamp(0.0, 1.0) : null,

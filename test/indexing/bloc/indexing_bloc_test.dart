@@ -1,3 +1,5 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -71,7 +73,7 @@ void main() {
     final progress = bloc.stream.firstWhere(
       (state) => state is IndexingInProgress && state.pdfPagesProcessed == 23,
     );
-    report(23, 120);
+    report(const PdfIndexingProgress(processed: 23, total: 120));
     final displayed = await progress as IndexingInProgress;
     expect(displayed.pdfTotalPages, 120);
     expect(displayed.isCreatingIndex, isFalse);
@@ -84,14 +86,100 @@ void main() {
     );
     bloc.add(PauseIndexing());
     expect((await paused as IndexingInProgress).pdfPagesProcessed, 23);
+    final retryState = bloc.stream.firstWhere(
+      (state) =>
+          state is IndexingInProgress &&
+          state.pdfPhase == PdfIndexingPhase.retry,
+    );
+    report(
+      const PdfIndexingProgress(
+        processed: 2,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    expect((await retryState as IndexingInProgress).pdfPagesProcessed, 2);
+    expect(
+      status.state.items[kIndexingWorkStatusId]?.detail,
+      contains('ניסיון חוזר לחילוץ PDF: 2/5'),
+    );
+    bloc.add(
+      const UpdatePdfIndexingProgress(
+        -1,
+        PdfIndexingProgress(
+          processed: 4,
+          total: 5,
+          phase: PdfIndexingPhase.retry,
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfPagesProcessed, 2);
     final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
     bloc.add(CancelIndexing());
     await stopped;
     expect(status.state.items, isEmpty);
-    report(99, 120);
+    report(
+      const PdfIndexingProgress(
+        processed: 99,
+        total: 120,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
     await pumpEventQueue();
     expect(bloc.state, isA<IndexingStopped>());
     repository.pdfGate!.complete();
+    await settled.future;
+    await bloc.close();
+  });
+
+  test('null מנקה חיווי retry ואירוע מאוחר אינו חוזר בשלב האיחוד', () async {
+    final repository = _FakeIndexingRepository()
+      ..pdfGate = Completer<void>()
+      ..finalizeGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(libraryWithBooks(), onSettled: settled.complete));
+    await repository.pdfReady.future;
+    await pumpEventQueue();
+    final report = repository.reportPdfProgress!;
+    final retry = bloc.stream.firstWhere(
+      (state) =>
+          state is IndexingInProgress &&
+          state.pdfPhase == PdfIndexingPhase.retry,
+    );
+    report(
+      const PdfIndexingProgress(
+        processed: 1,
+        total: 3,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await retry;
+    final cleared = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfTotalPages == null,
+    );
+    report(null);
+    expect(
+      (await cleared as IndexingInProgress).pdfPhase,
+      PdfIndexingPhase.extraction,
+    );
+    final finalizing = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.isFinalizing,
+    );
+    repository.pdfGate!.complete();
+    final finalizingState = await finalizing;
+    report(
+      const PdfIndexingProgress(
+        processed: 2,
+        total: 3,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect(bloc.state, finalizingState);
+    expect((bloc.state as IndexingInProgress).pdfTotalPages, isNull);
+    repository.finalizeGate!.complete();
     await settled.future;
     await bloc.close();
   });
@@ -1397,7 +1485,7 @@ class _FakeIndexingRepository extends IndexingRepository {
   Completer<void>? runGate;
   Completer<void>? pdfGate;
   final pdfReady = Completer<void>();
-  void Function(int, int)? reportPdfProgress;
+  void Function(PdfIndexingProgress? progress)? reportPdfProgress;
   int dropOrphanedCalls = 0;
   final compactionRequests = <bool>[];
   int dropHiddenCalls = 0;
@@ -1443,7 +1531,7 @@ class _FakeIndexingRepository extends IndexingRepository {
     bool includePdfBooks = true,
     void Function(int processed, int total)? onScanProgress,
     void Function(int total)? onWorkListReady,
-    void Function(int processed, int total)? onPdfProgress,
+    void Function(PdfIndexingProgress? progress)? onPdfProgress,
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
