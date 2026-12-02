@@ -76,6 +76,7 @@ void main() {
         child: FrameStatsOverlay(
           contextProvider: () => {'title': title},
           searchResultsProvider: () => {'window': title},
+          readingSyncProvider: () => {'window': title},
           child: const SizedBox(),
         ),
       );
@@ -101,6 +102,10 @@ void main() {
         DeveloperDiagnostics.instance.searchResultsProvider!()?['window'],
         'שני',
       );
+      expect(
+        DeveloperDiagnostics.instance.readingSyncProvider!()?['window'],
+        'שני',
+      );
       AppWindowKeys.unregister(second);
       await tester.pumpWidget(host(showSecond: false));
       expect(
@@ -110,6 +115,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(DeveloperDiagnostics.instance.contextProvider!(), isEmpty);
       expect(DeveloperDiagnostics.instance.searchResultsProvider!(), isNull);
+      expect(DeveloperDiagnostics.instance.readingSyncProvider!(), isNull);
     },
   );
 
@@ -124,6 +130,34 @@ void main() {
     await pressShortcut(tester);
     expect(find.byType(FrameStatsPanel), findsNothing);
     expect(DeveloperDiagnostics.instance.isCollecting, isFalse);
+  });
+
+  testWidgets('periodic diagnostics never collect reading sync', (
+    tester,
+  ) async {
+    var captures = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FrameStatsOverlay(
+          readingSyncProvider: () {
+            captures++;
+            return {'captured': true};
+          },
+          child: const _Probe(),
+        ),
+      ),
+    );
+    await pressShortcut(tester);
+    for (var frame = 0; frame < 150; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(DeveloperDiagnostics.instance.isCollecting, isTrue);
+    expect(captures, 0);
+    expect(DeveloperDiagnostics.instance.readingSyncProvider!(), {
+      'captured': true,
+    });
+    expect(captures, 1);
+    await pressShortcut(tester);
   });
 
   testWidgets('Cmd+Shift+I works too', (tester) async {
