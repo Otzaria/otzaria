@@ -109,12 +109,15 @@ class _DesktopThemeWhenMouse extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mouse = InputModality.lastPointerIsMouseOf(context) ?? false;
-    if (!mouse || !_isMobile) return child;
+    if (!_isMobile) return child;
+    final theme = Theme.of(context);
     return Theme(
-      data: Theme.of(context).copyWith(
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-      ),
+      data: mouse
+          ? theme.copyWith(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            )
+          : theme,
       child: child,
     );
   }

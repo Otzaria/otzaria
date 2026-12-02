@@ -3114,7 +3114,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// theme.changed לתוספים. ה-MaterialApp מתעדכן רק ב-frame הבא, כך
   /// ש-Theme.of(context) עדיין מחזיר את הצבעים הישנים. לכן ה-payload נבנה
   /// דטרמיניסטית מתוך [settings] (שכבר עדכני) ולא מ-Theme.
-  void _dispatchThemeChanged(SettingsState settings, AppDensity density) {
+  void _dispatchThemeChanged(
+    SettingsState settings,
+    AppDensity density, {
+    int? viewId,
+  }) {
     _pluginThemeDensity = density;
     final brightness = settings.followSystemTheme
         ? WidgetsBinding.instance.platformDispatcher.platformBrightness
@@ -3128,6 +3132,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         brightness: brightness,
         density: density,
       ),
+      viewId: viewId,
     );
   }
 
@@ -3141,12 +3146,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// המערכת החליפה בהיר/כהה. רק ב"עקוב אחר המערכת" ה-MaterialApp מתחלף בלי
   /// שההגדרות השתנו, ולכן theme.changed לא נשלח מ-[BlocListener] של ההגדרות.
-  void _onPlatformBrightnessChanged(Brightness _) {
+  void _onPlatformBrightnessChanged(Brightness _, int viewId) {
     final settings = context.read<SettingsBloc>().state;
     if (!settings.followSystemTheme) return;
     _dispatchThemeChanged(
       settings,
       _pluginThemeDensity ?? AppDensity.of(context),
+      viewId: viewId,
     );
   }
 

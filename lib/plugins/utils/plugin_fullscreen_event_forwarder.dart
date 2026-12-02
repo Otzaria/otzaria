@@ -32,7 +32,7 @@ class PluginFullscreenEventForwarder extends StatelessWidget {
       listener: (context, isFullscreen) => dispatch(
         topic,
         {'fullscreen': isFullscreen},
-        viewId: View.maybeOf(context)?.viewId,
+        viewId: View.of(context).viewId,
       ),
       child: child,
     );

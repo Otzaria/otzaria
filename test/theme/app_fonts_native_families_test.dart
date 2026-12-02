@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/services/installed_fonts.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/utils/file/native_font_families.dart';
 
@@ -23,11 +24,12 @@ class _FakeSource implements NativeFontFamilySource {
 Uint8List _font(String name) => File('fonts/$name').readAsBytesSync();
 
 /// סריקה שבה משפחה אחת שיובאה מקובץ בתיקיית המשתמש.
-SystemFontScanResult _scanWith(String family) {
+SystemFontScanResult _scanWith(String family, {String? path}) {
   final faces = SystemFontFamilyFaces(
     family: family,
-    regularPath: '/user/$family.ttf',
+    regularPath: path ?? '/user/$family.ttf',
     regularWeight: 400,
+    hasWeightAxis: path != null,
   );
   return SystemFontScanResult(
     fonts: [FontInfo(value: family, label: family)],
@@ -178,6 +180,39 @@ void main() {
     ) async {
       await AppFonts.ensureFontLoaded('Arial Hebrew');
       expect(AppFonts.isDisplayOnly('Arial Hebrew'), isTrue);
+    }, variant: onIos);
+
+    testWidgets('ייבוא משפחה שכבר הוצגה טוען את הקובץ וחושף אותו לתוספים', (
+      tester,
+    ) async {
+      const family = 'Arial Hebrew';
+      await AppFonts.warmUpSystemFontsCache();
+      await AppFonts.ensureFontLoaded(family);
+      expect(AppFonts.isDisplayOnly(family), isTrue);
+      expect(
+        InstalledFonts.list(platformForTesting: 'ios')['families'],
+        isEmpty,
+      );
+
+      AppFonts.debugScanAll = () async => _scanWith(
+        family,
+        path: 'fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf',
+      );
+      await AppFonts.refreshSystemFonts();
+      await AppFonts.ensureFontLoaded(family);
+
+      expect(AppFonts.isDisplayOnly(family), isFalse);
+      expect(AppFonts.boldFontVariations(family), isNotNull);
+      final families =
+          InstalledFonts.list(platformForTesting: 'ios')['families'] as List;
+      expect(families.map((font) => font['name']), [family]);
+
+      AppFonts.debugScanAll = () async => const SystemFontScanResult.empty();
+      await AppFonts.refreshSystemFonts();
+      expect(
+        InstalledFonts.list(platformForTesting: 'ios')['families'],
+        isEmpty,
+      );
     }, variant: onIos);
 
     testWidgets('כשל בערוץ: הרשימה נשארת מובנית ומוכנה, בלי זריקה', (

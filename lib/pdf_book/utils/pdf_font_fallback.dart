@@ -290,8 +290,8 @@ class _SystemFamilyResolver implements PdfFontResolver {
         query.weight >= 600 || query.face.toLowerCase().contains('bold');
     return PdfFontResolution.localFontFile(
       fontFilePath: isBold
-          ? faces.boldPath ?? faces.regularPath
-          : faces.regularPath,
+          ? await faces.boldPath ?? await faces.regularPath
+          : await faces.regularPath,
       targetFace: query.face,
       resolvedFace: faces.family,
     );

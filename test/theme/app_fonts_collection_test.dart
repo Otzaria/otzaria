@@ -56,12 +56,13 @@ void main() {
       });
     });
 
-    test('נתיב ה-face הוא קובץ גופן עצמאי של אותו face ולא האוסף', () {
+    test('נתיב ה-face הוא קובץ גופן עצמאי של אותו face ולא האוסף', () async {
       for (final font in [tinos, shofar]) {
         final family = AppFonts.debugFontFamilyName(font);
         final faces = scan.families[family]!;
-        expect(faces.regularPath, isNot(path));
-        final bytes = File(faces.regularPath).readAsBytesSync();
+        final facePath = await faces.regularPath;
+        expect(facePath, isNot(path));
+        final bytes = File(facePath).readAsBytesSync();
         expect(AppFonts.debugFontFamilyName(bytes), family);
         expect(AppFonts.debugSfntSupportsHebrew(bytes), isTrue);
         expect(
@@ -72,28 +73,53 @@ void main() {
       }
     });
 
-    test('הפקת הנתיב חוזרת על עצמה: אותו קובץ, בלי כתיבה מחדש', () {
+    test('בקשות מקבילות חולקות חילוץ ומטמון', () async {
       final family = AppFonts.debugFontFamilyName(shofar);
-      final first = scan.families[family]!.regularPath;
-      final stamp = File(first).lastModifiedSync();
-      expect(scan.families[family]!.regularPath, first);
-      expect(File(first).lastModifiedSync(), stamp);
+      final faces = scan.families[family]!;
+      final extraction = faces.regularPath;
+      expect(faces.regularPath, same(extraction));
+      final first = await extraction;
+      final stamp = await File(first).lastModified();
+      expect(await faces.regularPath, first);
+      expect(await File(first).lastModified(), stamp);
     });
 
-    test('גם משפחות התוספים מקבלות נתיב לקובץ עצמאי', () {
+    test('גם משפחות התוספים מקבלות נתיב לקובץ עצמאי', () async {
       final family = AppFonts.debugFontFamilyName(tinos);
       final faces = scan.allFamilies[family]!;
       expect(
-        AppFonts.debugFontFamilyName(File(faces.regularPath).readAsBytesSync()),
+        AppFonts.debugFontFamilyName(
+          File(await faces.regularPath).readAsBytesSync(),
+        ),
         family,
       );
     });
   });
 
-  test('נתיב קובץ רגיל לא משתנה: בלי חילוץ ובלי כתיבה', () {
+  test('נתיב קובץ רגיל לא משתנה: בלי חילוץ ובלי כתיבה', () async {
     final tinos = _font('Tinos-Regular.ttf');
     final scan = AppFonts.debugBuildScan([MapEntry('plain.ttf', tinos)]);
-    expect(scan.families.values.single.regularPath, 'plain.ttf');
+    expect(await scan.families.values.single.regularPath, 'plain.ttf');
+  });
+
+  test('אפשר לנסות חילוץ מחדש אחרי שגיאה ולהחליף אוסף שמור', () async {
+    final path = '${directory.path}/retry.ttc';
+    final source = File(path)..writeAsBytesSync([0]);
+    expect(await faceFilePath(path, 0), path);
+
+    final tinos = _font('Tinos-Regular.ttf');
+    final shofar = _font('ShofarRegular.ttf');
+    source.writeAsBytesSync(buildCollection([tinos]));
+    final first = await faceFilePath(path, 0);
+    expect(first, isNot(path));
+
+    source.writeAsBytesSync(buildCollection([shofar, tinos]));
+    final second = await faceFilePath(path, 0);
+    expect(second, isNot(first));
+    expect(
+      AppFonts.debugFontFamilyName(File(second).readAsBytesSync()),
+      AppFonts.debugFontFamilyName(shofar),
+    );
   });
 
   test('אוסף ללא face עברי לא מוסיף משפחות, וקובץ פגום לא זורק', () {

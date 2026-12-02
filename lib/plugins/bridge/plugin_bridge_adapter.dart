@@ -1408,9 +1408,7 @@ class PluginBridgeAdapter {
         }
         return await resolvePluginFontFamilies(families);
       case 'listInstalled':
-        // ב-macOS ובלינוקס הרשימה באה מהסריקה; מחכים לה (אם היא כבר חמה, מיידי).
-        await AppFonts.warmUpSystemFontsCache();
-        return InstalledFonts.list();
+        return InstalledFonts.listForPlugin();
       default:
         throw Exception('error.not_supported: fonts.$action');
     }

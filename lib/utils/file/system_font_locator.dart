@@ -19,7 +19,7 @@ class SystemFontLocator {
 
   /// נתיב לקובץ גופן עצמאי של face מספר [index] באוסף [path] (מחולץ למטמון
   /// בפעם הראשונה). [index] ריק: [path] עצמו, בלי קריאה לדיסק.
-  static String faceFilePath(String path, int? index) =>
+  static Future<String> faceFilePath(String path, int? index) =>
       impl.faceFilePath(path, index);
 
   /// תיקיית הגופנים שהמשתמש מייבא (iOS בלבד), או null בפלטפורמה אחרת.
