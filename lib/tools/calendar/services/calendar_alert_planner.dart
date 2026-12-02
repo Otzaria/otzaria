@@ -132,6 +132,27 @@ abstract final class CalendarAlertPlanner {
     return plan;
   }
 
+  /// [planEventReminders] ב-isolate נפרד: כל אירוע חוזר בונה עשרות תאריכים
+  /// מקומיים, וכל אחד קורא לאזור הזמן של מערכת ההפעלה (#6543).
+  static Future<List<PlannedAlert>> planEventRemindersInBackground({
+    required List<CustomEvent> events,
+    required bool enabled,
+    required int defaultMinutes,
+    required bool soundEnabled,
+    required DateTime now,
+  }) async {
+    if (!enabled || events.isEmpty) return const [];
+    return Isolate.run(
+      () => planEventReminders(
+        events: events,
+        enabled: enabled,
+        defaultMinutes: defaultMinutes,
+        soundEnabled: soundEnabled,
+        now: now,
+      ),
+    );
+  }
+
   /// [planZmanAlerts] ב-isolate נפרד: החישוב קורא לאזור הזמן של מערכת ההפעלה
   /// בכל תאריך, ובמחשב עמוס זה תקע את ה-UI לעשרות שניות (#5157).
   static Future<List<PlannedAlert>> planZmanAlertsInBackground({

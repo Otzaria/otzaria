@@ -65,6 +65,7 @@ void main() {
     bool dedupe = false,
     bool crashes = false,
     ZmanAlertPlanner? zmanPlanner,
+    EventReminderPlanner? eventPlanner,
   }) {
     final created = CalendarAlertsOwner(
       store: store,
@@ -73,6 +74,7 @@ void main() {
       pluginEvents: () async => pluginEvents,
       now: () => now,
       zmanPlanner: zmanPlanner,
+      eventPlanner: eventPlanner,
       dedupeDuplicates: dedupe,
       pluginEventsDelay: const Duration(milliseconds: 200),
     );
@@ -92,11 +94,9 @@ void main() {
   /// מה שהתוכנית דורשת לפי המצב השמור עכשיו.
   Set<int> expectedPlan() {
     final events = [
-      for (final item
-          in jsonDecode(
-                store.values[CalendarAlertsKeys.events] as String,
-              )
-              as List)
+      for (final item in jsonDecode(
+        store.values[CalendarAlertsKeys.events] as String,
+      ) as List)
         CustomEvent.fromJson(item as Map<String, dynamic>),
       ...pluginEvents,
     ];
@@ -275,6 +275,21 @@ void main() {
         notifications: notifications,
         pluginEvents: () async => [],
         now: () => now,
+        // isolate אמיתי אינו מסתיים בזמן המדומה.
+        eventPlanner:
+            ({
+              required events,
+              required enabled,
+              required defaultMinutes,
+              required soundEnabled,
+              required now,
+            }) async => CalendarAlertPlanner.planEventReminders(
+              events: events,
+              enabled: enabled,
+              defaultMinutes: defaultMinutes,
+              soundEnabled: soundEnabled,
+              now: now,
+            ),
         dedupeDuplicates: false,
       );
       unawaited(o.restoreIfNeeded());
@@ -667,6 +682,46 @@ void main() {
     await o.idle;
 
     expect(notifications.initCalls, 0);
+  });
+
+  test('כיבוי בזמן תכנון אינו מאתחל את שירות ההתראות', () async {
+    final planning = Completer<void>();
+    final finishPlanning = Completer<void>();
+    final o = owner(
+      eventPlanner:
+          ({
+            required events,
+            required enabled,
+            required defaultMinutes,
+            required soundEnabled,
+            required now,
+          }) async {
+            if (enabled && events.isNotEmpty) {
+              planning.complete();
+              await finishPlanning.future;
+            }
+            return CalendarAlertPlanner.planEventReminders(
+              events: events,
+              enabled: enabled,
+              defaultMinutes: defaultMinutes,
+              soundEnabled: soundEnabled,
+              now: now,
+            );
+          },
+    );
+
+    await o.execute('upsertEvent', eventArgs(futureEvent('a')));
+    try {
+      await planning.future.timeout(const Duration(seconds: 2));
+      final ack = await o.execute('setNotificationPrefs', {'enabled': false});
+      expect(ack['ok'], isTrue);
+    } finally {
+      finishPlanning.complete();
+    }
+    await o.idle;
+
+    expect(notifications.initCalls, 0);
+    expect(notifications.scheduled, isEmpty);
   });
 
   test('שער עלייה תקוע: האישור חוזר מיד, והתזמון קורה פעם אחת אחריו', () async {
