@@ -284,7 +284,11 @@ void main() {
           r'D:\otzaria\books',
           systemTemp: r'C:\Temp',
           isAndroid: false,
-          volumeOf: volumes({r'D:\otzaria\books': r'D:\', r'C:\Temp': r'C:\'}),
+          volumeOf: volumes({
+            r'D:\otzaria\books': r'D:\',
+            r'D:\otzaria\books.download': r'D:\',
+            r'C:\Temp': r'C:\',
+          }),
         ),
         r'D:\otzaria\books.download',
       );

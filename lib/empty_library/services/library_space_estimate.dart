@@ -301,27 +301,36 @@ String? comparableVolumeId(
   return _androidInternalPath.hasMatch(path) ? 'android-internal' : volumeId;
 }
 
-/// תיקיית קבצי ההורדה של התקנת ספרייה אל [libraryPath]. ספרייה על כרך אחר
-/// מ-temp (כרטיס SD, כונן D) מורדת לכרך שלה, בתיקייה אחות ליעד: ארכיון
-/// הספרייה גדול מהמקום הפנוי בכרך ה-temp אצל רוב מי שבוחר כרך אחר.
-/// במחשב, כרך לא ידוע ([volumeOf] מחזיר null) נשאר ב-temp.
+/// תיקיית ההורדה בכרך הספרייה כשהוא שונה מ-temp. אם הכרך אינו ידוע,
+/// משתמשים ב-temp.
 Future<String> libraryDownloadDir(
   String libraryPath, {
   required String systemTemp,
   required bool isAndroid,
   required Future<String?> Function(String path) volumeOf,
 }) async {
-  final sibling = '$libraryPath.download';
   if (isAndroid) {
-    return _androidInternalPath.hasMatch(libraryPath) ? systemTemp : sibling;
+    return _androidInternalPath.hasMatch(libraryPath)
+        ? systemTemp
+        : '$libraryPath.download';
   }
-  final libraryVolume = await volumeOf(libraryPath);
-  final tempVolume = await volumeOf(systemTemp);
-  return libraryVolume != null &&
-          tempVolume != null &&
-          libraryVolume != tempVolume
-      ? sibling
-      : systemTemp;
+  final [libraryVolume, tempVolume] = await Future.wait([
+    volumeOf(libraryPath),
+    volumeOf(systemTemp),
+  ]);
+  if (libraryVolume == null ||
+      tempVolume == null ||
+      libraryVolume == tempVolume) {
+    return systemTemp;
+  }
+  final target = p.normalize(libraryPath);
+  final sibling = '$target.download';
+  if (p.dirname(target) != target && await volumeOf(sibling) == libraryVolume) {
+    return sibling;
+  }
+  // לתיקייה שהיא נקודת עגינה או קישור ייתכן שתיקיית האב בכרך אחר.
+  final child = p.join(target, '.otzaria-download');
+  return await volumeOf(child) == libraryVolume ? child : systemTemp;
 }
 
 /// בוחר מקום לכל ההורדה, תוך שימוש בשריד תקף מהאחסון הישן אם אפשר.
