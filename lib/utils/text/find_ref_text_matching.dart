@@ -132,6 +132,22 @@ const List<Set<String>> _structureWordGroups = [
   {'הלכה', 'דין', 'אות', 'פסקה'},
 ];
 
+/// שם היחידה בציטוטים של ספר שתוכן העניינים שלו קורא לה אחרת: הש"ך מצטט
+/// "משפטי שבועות שער א" לכותרת "חלק ראשון". המפתח הוא שם הספר המנורמל.
+const Map<String, Map<String, String>> _bookHeadingUnitAliases = {
+  'משפטי שבועות': {'חלק': 'שער'},
+  'משפטי שבועות נוסח כתב היד': {'חלק': 'שער'},
+};
+
+/// טוקני כותרת בספר [bookTitleKey], עם שם היחידה המצוטט כשיש לספר כינוי כזה.
+List<String> withBookHeadingUnitAlias(
+  String bookTitleKey,
+  List<String> tokens,
+) {
+  final alias = _bookHeadingUnitAliases[bookTitleKey]?[tokens.firstOrNull];
+  return alias == null ? tokens : [...tokens, alias];
+}
+
 bool _isSiman(String token) => token == 'סימן' || token == 'סי';
 
 /// מילת מבנה שיש לה שם חלופי בתוכן העניינים — ראו [matchesOtherStructureWord].

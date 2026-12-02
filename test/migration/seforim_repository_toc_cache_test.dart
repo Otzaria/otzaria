@@ -1601,6 +1601,32 @@ void main() {
       expect(await refsFor(bookId, title, ['חלק', 'ב']), ['$title חלק שני']);
     });
 
+    test('"שער א" במשפטי שבועות מגיע ל"חלק ראשון" (#5697)', () async {
+      for (final title in ['משפטי שבועות', 'משפטי שבועות (נוסח כתב היד)']) {
+        final bookId = await buildFlatBook(title, [
+          'פתח דבר',
+          'חלק ראשון',
+          'חלק שני',
+        ]);
+        expect(await refsFor(bookId, title, ['שער', 'א']), [
+          '$title חלק ראשון',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['שער', 'ב']), [
+          '$title חלק שני',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['חלק', 'א']), [
+          '$title חלק ראשון',
+        ], reason: title);
+        expect(await refsFor(bookId, title, ['שער', 'ג']), isEmpty);
+      }
+    });
+
+    test('"שער" אינו מתאים ל"חלק" בספר בלי כינוי', () async {
+      const title = 'ספר אחר';
+      final bookId = await buildFlatBook(title, ['חלק ראשון', 'חלק שני']);
+      expect(await refsFor(bookId, title, ['שער', 'א']), isEmpty);
+    });
+
     test('אות בשם ספר עם מספר סודר אינה מספקת מיקום', () async {
       const title = 'ספר חלק ראשון ב';
       final bookId = await createBook(await createCategory(), title);

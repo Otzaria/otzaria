@@ -2872,7 +2872,7 @@ extension BookAcronymRepository on SeforimRepository {
           ? normalizeForFindRefMatch(text).split(' ')
           : tokensByTextId.putIfAbsent(
               e.textId,
-              () => findRefHeadingTokens(text),
+              () => withBookHeadingUnitAlias(title, findRefHeadingTokens(text)),
             );
 
       final entry = _CachedTocEntry(
