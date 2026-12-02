@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/indexing/services/indexing_resource_sampler.dart';
 import 'package:otzaria/indexing/utils/indexing_yield.dart';
@@ -545,7 +546,7 @@ class IndexingRepository {
     bool includePdfBooks = true,
     void Function(int processed, int total)? onScanProgress,
     void Function(int total)? onWorkListReady,
-    void Function(int processed, int total)? onPdfProgress,
+    void Function(PdfIndexingProgress? progress)? onPdfProgress,
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
@@ -606,7 +607,7 @@ class IndexingRepository {
     bool includePdfBooks = true,
     void Function(int processed, int total)? onScanProgress,
     void Function(int total)? onWorkListReady,
-    void Function(int processed, int total)? onPdfProgress,
+    void Function(PdfIndexingProgress? progress)? onPdfProgress,
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
@@ -1542,7 +1543,7 @@ class IndexingRepository {
     required BookSourceHashes sourceHashes,
     void Function()? onActualIndexingStarted,
     Future<PdfExtraction>? preExtracted,
-    void Function(int processed, int total)? onPdfProgress,
+    void Function(PdfIndexingProgress? progress)? onPdfProgress,
   }) async {
     // חילוץ מוקדם וישיר שומרים שגיאות בתוצאה; חסימת קריסה חלה גם על OCR.
     final extracted =
@@ -1868,7 +1869,7 @@ class IndexingRepository {
   @visibleForTesting
   Future<PdfExtraction> extractPdfPagesGuarded(
     PdfBook book, {
-    void Function(int processed, int total)? onProgress,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
     final stopwatch = Stopwatch()..start();
     try {
@@ -1895,7 +1896,7 @@ class IndexingRepository {
         droppedPages: 0,
       );
     } finally {
-      onProgress?.call(0, 0);
+      onProgress?.call(null);
     }
   }
 
@@ -1910,7 +1911,7 @@ class IndexingRepository {
   >
   _extractPdfPages(
     PdfBook book, {
-    void Function(int processed, int total)? onProgress,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
     const empty = (
       pages: <({String reference, String text, int pageIndex})>[],
@@ -1992,14 +1993,27 @@ class IndexingRepository {
     required Future<String?> Function(int pageIndex) loadPageText,
     required Future<bool> Function() beforeEachPage,
     Duration pageTimeout = const Duration(seconds: 5),
-    void Function(int processed, int total)? onProgress,
+    Duration Function()? progressElapsed,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
-    final progressClock = onProgress == null ? null : (Stopwatch()..start());
+    final progressClock = onProgress == null || progressElapsed != null
+        ? null
+        : (Stopwatch()..start());
+    var lastReport = Duration.zero;
+    var phase = PdfIndexingPhase.extraction;
+    var phaseTotal = pageCount;
     void report(int processed, {bool force = false}) {
-      if (progressClock != null &&
-          (force || progressClock.elapsedMilliseconds >= 250)) {
-        onProgress!(processed, pageCount);
-        progressClock.reset();
+      if (onProgress == null) return;
+      final elapsed = progressElapsed?.call() ?? progressClock!.elapsed;
+      if (force || elapsed - lastReport >= const Duration(milliseconds: 250)) {
+        onProgress(
+          PdfIndexingProgress(
+            processed: processed,
+            total: phaseTotal,
+            phase: phase,
+          ),
+        );
+        lastReport = elapsed;
       }
     }
 
@@ -2035,7 +2049,14 @@ class IndexingRepository {
       if (i + 1 < pageCount) report(i + 1);
     }
 
+    report(pageCount, force: true);
     var droppedPages = 0;
+    if (retryPages.isNotEmpty) {
+      phase = PdfIndexingPhase.retry;
+      phaseTotal = retryPages.length;
+      report(0, force: true);
+    }
+    var retried = 0;
     for (final i in retryPages) {
       if (!await beforeEachPage()) return null;
       final reusingPending = pending.containsKey(i);
@@ -2049,8 +2070,10 @@ class IndexingRepository {
       } else {
         texts[i] = text;
       }
+      retried++;
+      if (retried < phaseTotal) report(retried);
     }
-    report(pageCount, force: true);
+    if (retryPages.isNotEmpty) report(retried, force: true);
     return (texts: texts, droppedPages: droppedPages);
   }
 

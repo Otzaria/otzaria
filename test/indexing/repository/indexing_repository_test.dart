@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/data/book_identity.dart';
 
 import 'dart:async';
@@ -5403,7 +5404,7 @@ class _FakeExtractionRepository extends IndexingRepository {
   @override
   Future<PdfExtraction> extractPdfPagesGuarded(
     PdfBook book, {
-    void Function(int processed, int total)? onProgress,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
     extractedTitles.add(book.title);
     _activeExtractions++;
@@ -5454,7 +5455,7 @@ class _CanaryExtractionRepository extends _FakeExtractionRepository {
   @override
   Future<PdfExtraction> extractPdfPagesGuarded(
     PdfBook book, {
-    void Function(int processed, int total)? onProgress,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) {
     if (IndexingCrashCanary.current?.begin(book.path) == false) {
       throw const IndexingCrashedBefore();
@@ -5471,7 +5472,7 @@ class _GatedPdfExtractionRepository extends _FakeExtractionRepository {
   @override
   Future<PdfExtraction> extractPdfPagesGuarded(
     PdfBook book, {
-    void Function(int processed, int total)? onProgress,
+    void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
     await extractionGate;
     return super.extractPdfPagesGuarded(book, onProgress: onProgress);

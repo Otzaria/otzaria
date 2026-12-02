@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 
@@ -29,6 +30,7 @@ class IndexingInProgress extends IndexingState {
     this.isFinalizing = false,
     this.pdfPagesProcessed,
     this.pdfTotalPages,
+    this.pdfPhase = PdfIndexingPhase.extraction,
   });
 
   /// שלב הבדיקה של ריצת אינדוקס — אילו ספרים מאונדקסים התיישנו.
@@ -47,6 +49,7 @@ class IndexingInProgress extends IndexingState {
 
   final int? pdfPagesProcessed;
   final int? pdfTotalPages;
+  final PdfIndexingPhase pdfPhase;
 
   /// מסנן עדכוני עמודים אצל צרכנים שמציגים רק התקדמות של ספרים.
   static bool bookProgressChanged(
@@ -74,6 +77,7 @@ class IndexingInProgress extends IndexingState {
     isFinalizing,
     pdfPagesProcessed,
     pdfTotalPages,
+    pdfPhase,
   ];
 }
 

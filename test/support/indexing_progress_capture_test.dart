@@ -1,3 +1,5 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -44,14 +46,27 @@ void main() {
               ? AppThemeData.light(scheme, compactMenuMode: compact)
               : AppThemeData.dark(scheme, compactMenuMode: compact);
 
-          for (final after in [false, true]) {
+          for (final capture in ['before', 'after', 'retry']) {
+            final after = capture != 'before';
+            final retry = capture == 'retry';
             cubit.upsert(
               indexingWorkStatusItem(
                 IndexingInProgress(
                   booksProcessed: 7,
                   totalBooks: 12,
-                  pdfPagesProcessed: after ? 23 : null,
-                  pdfTotalPages: after ? 120 : null,
+                  pdfPagesProcessed: retry
+                      ? 2
+                      : after
+                      ? 23
+                      : null,
+                  pdfTotalPages: retry
+                      ? 5
+                      : after
+                      ? 120
+                      : null,
+                  pdfPhase: retry
+                      ? PdfIndexingPhase.retry
+                      : PdfIndexingPhase.extraction,
                 ),
                 onTogglePause: () {},
                 onToggleEconomy: () {},
@@ -80,7 +95,9 @@ void main() {
             expect(find.text('אינדוקס ספרים'), findsOneWidget);
             expect(find.text('השהה'), findsOneWidget);
             expect(
-              find.textContaining('חילוץ PDF ברקע'),
+              find.textContaining(
+                retry ? 'ניסיון חוזר לחילוץ PDF' : 'חילוץ PDF ברקע',
+              ),
               after ? findsOneWidget : findsNothing,
             );
             expect(
@@ -91,7 +108,7 @@ void main() {
                 boundaryKey.currentContext!.findRenderObject()!
                     as RenderRepaintBoundary;
             final name =
-                '${after ? 'after' : 'before'}-${compact ? 'compact' : 'desktop'}-${brightness.name}.png';
+                '$capture-${compact ? 'compact' : 'desktop'}-${brightness.name}.png';
             await tester.runAsync(() async {
               final image = await boundary.toImage();
               try {
