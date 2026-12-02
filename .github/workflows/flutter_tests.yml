@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ref": "2392d5f3a44e2be02ff023140fe6cdfcbb95d876", "os": "ubuntu-latest", "case": "6568"}, {"ref": "2392d5f3a44e2be02ff023140fe6cdfcbb95d876", "os": "windows-2025", "case": "6568"}, {"ref": "5e5c587e5e9134cfacac8af6e2a1eb53bc1cf327", "os": "ubuntu-latest", "case": "5538-series"}, {"ref": "5e5c587e5e9134cfacac8af6e2a1eb53bc1cf327", "os": "windows-2025", "case": "5538-series"}]
+        include: [{"ref": "be63a231801e8b9acaccdca8bb59bac979659eea", "os": "ubuntu-latest", "case": "6568"}, {"ref": "be63a231801e8b9acaccdca8bb59bac979659eea", "os": "windows-2025", "case": "6568"}, {"ref": "83b62cd7d7791a31fb54c939ab8e79d3898b939b", "os": "ubuntu-latest", "case": "5538-series"}, {"ref": "83b62cd7d7791a31fb54c939ab8e79d3898b939b", "os": "windows-2025", "case": "5538-series"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -22,11 +22,15 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: 3.47.9
+      - name: Enable Windows Git long paths
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - name: Native PDF, preview, print, navigation and backpressure regressions
         run: >-
           flutter test --no-pub --concurrency=1 --file-reporter json:focused.json
+          test/tool/perf_probe/pdf_book_reader_probe_native_test.dart
           test/pdf_book/pdf_cache_extent_follows_page_test.dart
           test/pdf_book/pdf_font_fallback_test.dart
           test/pdf_book/pdf_restored_fonts_test.dart
