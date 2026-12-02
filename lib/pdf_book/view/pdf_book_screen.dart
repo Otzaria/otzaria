@@ -1632,15 +1632,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     context.size?.width == readerWidth,
               );
             }
-          } else if (controller.pageNumber != initialTargetPage) {
-            unawaited(
-              controller.goToPage(
-                pageNumber: initialTargetPage,
-                duration: Duration.zero,
-              ),
+          } else if (layoutMode.isBookView ||
+              controller.pageNumber != initialTargetPage) {
+            await _goToPageWithSpreadLock(
+              initialTargetPage,
+              duration: Duration.zero,
             );
           }
         }
+        if (!currentSession()) return;
         _initialPageNumber = null;
         widget.tab.pageNumber = initialTargetPage;
 
