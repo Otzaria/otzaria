@@ -40,6 +40,7 @@ SystemFontScanResult _scanWith(String family, {String? path}) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late _FakeSource source;
   const arial = NativeFontFamily('Arial Hebrew', supportsTaamim: false);
   const times = NativeFontFamily('Times New Roman');
@@ -182,9 +183,9 @@ void main() {
       expect(AppFonts.isDisplayOnly('Arial Hebrew'), isTrue);
     }, variant: onIos);
 
-    testWidgets('ייבוא משפחה שכבר הוצגה טוען את הקובץ וחושף אותו לתוספים', (
-      tester,
-    ) async {
+    test('ייבוא משפחה שכבר הוצגה טוען את הקובץ וחושף אותו לתוספים', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       const family = 'Arial Hebrew';
       await AppFonts.warmUpSystemFontsCache();
       await AppFonts.ensureFontLoaded(family);
@@ -213,7 +214,7 @@ void main() {
         InstalledFonts.list(platformForTesting: 'ios')['families'],
         isEmpty,
       );
-    }, variant: onIos);
+    });
 
     testWidgets('כשל בערוץ: הרשימה נשארת מובנית ומוכנה, בלי זריקה', (
       tester,
