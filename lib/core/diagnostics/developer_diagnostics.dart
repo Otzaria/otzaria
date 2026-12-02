@@ -250,6 +250,9 @@ class DeveloperDiagnostics {
   /// The current search tab's results, for app reports only.
   Map<String, Object?>? Function()? searchResultsProvider;
 
+  /// תמונת הסנכרון של הקורא, להכנת דוח בלבד.
+  Map<String, Object?>? Function()? readingSyncProvider;
+
   late String outputPath = _defaultOutputPath();
 
   /// Lists the WebView processes; registered by the plugin layer.
@@ -768,6 +771,7 @@ class DeveloperDiagnostics {
     _lastEstimates = Expando();
     contextProvider = null;
     searchResultsProvider = null;
+    readingSyncProvider = null;
     osVersionForTesting = displayOsVersion;
     _lastOsVersion = null;
     errorLogWriter = ErrorLogFile.appendText;

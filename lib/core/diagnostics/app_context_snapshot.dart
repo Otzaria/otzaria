@@ -61,6 +61,20 @@ Map<String, Object?> describeAppContext({
   };
 }
 
+/// תמונת סנכרון מהלשונית הנוכחית בלבד; אינה חלק מהדגימות התקופתיות.
+Map<String, Object?>? describeReadingSync(TabsState tabs) {
+  final current = tabs.currentTab;
+  if (current == null) return null;
+  final readers = <Map<String, Object?>>[];
+  for (final (index, pane) in leafPanes(current).indexed) {
+    if (pane is! TextBookTab) continue;
+    final sync = pane.pageShapeSyncDiagnostics.collect();
+    if (sync['paneCount'] == 0) continue;
+    readers.add({'pane': index, 'bookId': pane.book.id, ...sync});
+  }
+  return readers.isEmpty ? null : {'readers': readers};
+}
+
 /// כשל כאן לא יפיל את שאר ההקשר; הודעת השגיאה עלולה להכיל טקסט, ולכן רק הסוג.
 List<Map<String, Object?>> _readersContextOrError(OpenedTab current) {
   try {

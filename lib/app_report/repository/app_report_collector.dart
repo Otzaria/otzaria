@@ -113,6 +113,7 @@ class AppReportCollector {
     final searchResults = _includeCurrentContext
         ? _searchResultsOrError()
         : null;
+    final readingSync = _includeCurrentContext ? _readingSyncOrError() : null;
     final diagnostics = <String, dynamic>{
       'collectedAt': _clock().toUtc().toIso8601String(),
       'appInfo': await _guard('appInfo', _loadAppInfo),
@@ -163,6 +164,7 @@ class AppReportCollector {
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
+      'readingSync': ?readingSync,
     };
     return _redact(diagnostics);
   }
@@ -333,6 +335,14 @@ class AppReportCollector {
     } catch (error) {
       debugPrint('AppReportCollector: searchResults failed: $error');
       // ההודעה עלולה להכיל טקסט תוצאה, ולכן רק הסוג.
+      return {'error': error.runtimeType.toString()};
+    }
+  }
+
+  Map<String, Object?>? _readingSyncOrError() {
+    try {
+      return DeveloperDiagnostics.instance.readingSyncProvider?.call();
+    } catch (error) {
       return {'error': error.runtimeType.toString()};
     }
   }

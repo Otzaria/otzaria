@@ -62,6 +62,61 @@ void main() {
   String entry(String title, DateTime at, [String body = '']) =>
       '=== $title ${at.toIso8601String()} ===\nVersion: 1\n$body\n';
 
+  test('reading sync is report-only and omitted for previous runs', () async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    final previous = DeveloperDiagnostics.instance.readingSyncProvider;
+    addTearDown(
+      () => DeveloperDiagnostics.instance.readingSyncProvider = previous,
+    );
+    var captures = 0;
+    DeveloperDiagnostics.instance.readingSyncProvider = () {
+      captures++;
+      return {
+        'readers': [
+          {'pane': 0, 'lastRequestedTarget': 42},
+        ],
+      };
+    };
+    expect(captures, 0);
+    final diagnostics = await AppReportCollector(
+      redactor: redactor,
+      appInfoLoader: () async => {},
+    ).collectDiagnostics();
+    expect(captures, 1);
+    expect(diagnostics['readingSync'], {
+      'readers': [
+        {'pane': 0, 'lastRequestedTarget': 42},
+      ],
+    });
+    final previousRun = await AppReportCollector(
+      redactor: redactor,
+      includeCurrentContext: false,
+      appInfoLoader: () async => {},
+    ).collectDiagnostics();
+    expect(captures, 1);
+    expect(previousRun, isNot(contains('readingSync')));
+  });
+
+  test(
+    'reading sync failure is nonfatal and does not expose its message',
+    () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final previous = DeveloperDiagnostics.instance.readingSyncProvider;
+      addTearDown(
+        () => DeveloperDiagnostics.instance.readingSyncProvider = previous,
+      );
+      DeveloperDiagnostics.instance.readingSyncProvider = () =>
+          throw StateError('private book text');
+      final diagnostics = await AppReportCollector(
+        redactor: redactor,
+        appInfoLoader: () async => {},
+      ).collectDiagnostics();
+      expect(diagnostics['readingSync'], {'error': 'StateError'});
+      expect(diagnostics, contains('system'));
+      expect(jsonEncode(diagnostics), isNot(contains('private book text')));
+    },
+  );
+
   test('אבחון: מקטע שנכשל נרשם כשגיאה ושאר המקטעים נאספים ומוסתרים', () async {
     final collector = AppReportCollector(
       redactor: redactor,

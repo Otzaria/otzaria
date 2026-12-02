@@ -19,6 +19,7 @@ class FrameStatsOverlay extends StatefulWidget {
     required this.child,
     this.contextProvider,
     this.searchResultsProvider,
+    this.readingSyncProvider,
   });
 
   final Widget child;
@@ -28,6 +29,9 @@ class FrameStatsOverlay extends StatefulWidget {
 
   /// The current search tab's results, for an app report only.
   final Map<String, Object?>? Function()? searchResultsProvider;
+
+  /// מצב סנכרון הקורא, להכנת דוח בלבד.
+  final Map<String, Object?>? Function()? readingSyncProvider;
 
   @override
   State<FrameStatsOverlay> createState() => _FrameStatsOverlayState();
@@ -41,6 +45,9 @@ class _FrameStatsOverlayState extends State<FrameStatsOverlay> {
 
   static Map<String, Object?>? _activeSearchResults() =>
       _activeWindow()?.widget.searchResultsProvider?.call();
+
+  static Map<String, Object?>? _activeReadingSync() =>
+      _activeWindow()?.widget.readingSyncProvider?.call();
 
   static _FrameStatsOverlayState? _activeWindow() {
     for (final window in _windows.entries) {
@@ -56,6 +63,7 @@ class _FrameStatsOverlayState extends State<FrameStatsOverlay> {
     super.initState();
     _diagnostics.contextProvider = _activeContext;
     _diagnostics.searchResultsProvider = _activeSearchResults;
+    _diagnostics.readingSyncProvider = _activeReadingSync;
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
@@ -70,6 +78,7 @@ class _FrameStatsOverlayState extends State<FrameStatsOverlay> {
     super.didUpdateWidget(oldWidget);
     _diagnostics.contextProvider = _activeContext;
     _diagnostics.searchResultsProvider = _activeSearchResults;
+    _diagnostics.readingSyncProvider = _activeReadingSync;
   }
 
   @override
