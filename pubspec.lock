@@ -1225,8 +1225,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "252787989c3aa68684a4997af34c8c8c1d0ff7a3"
-      resolved-ref: "252787989c3aa68684a4997af34c8c8c1d0ff7a3"
+      ref: "cf8e2ef14e928e2fa65aeee940a626c7e82082e8"
+      resolved-ref: "cf8e2ef14e928e2fa65aeee940a626c7e82082e8"
       url: "https://github.com/Otzaria/otzaria_icons"
     source: git
     version: "0.8.0"

@@ -1197,9 +1197,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
         // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
         final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
-        final authorStyle = AppTopBar.subtitleStyle(
-          context,
-        ).copyWith(height: 1.1);
+        final authorStyle = AppTopBar.subtitleStyle(context)
+            .copyWith(height: 1.1);
         final painter = TextPainter(
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -2266,7 +2265,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   ) => buildParallelEditionsAction(
     editions: _parallelEditions,
     compact: AppDensity.of(context).isCompact,
-    companionIcon: FluentIcons.document_pdf_24_regular,
+    companionIcon: OtzariaIcons.document_pdf_24_regular,
     companionTooltip: 'פתח בתצוגת PDF',
     companionMenuSuffix: 'מהדורה מודפסת (אוצריא)',
     onOpen: (edition) => _openParallelEdition(context, state, edition),
@@ -2529,10 +2528,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           child: TabBarView(
             controller: tabController,
             children: [
-              NavPanelSearchSlot(
-                index: 0,
-                child: _buildTocViewer(),
-              ),
+              NavPanelSearchSlot(index: 0, child: _buildTocViewer()),
               if (_hasAltTitles)
                 NavPanelSearchSlot(
                   index: 1,
