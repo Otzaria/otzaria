@@ -169,7 +169,7 @@ Future<Map<String, Object?>> runNativeIndexingMeasurement(String output) async {
       final hits = await engine.searchExact(
         query: pdf ? installedPdfQuery : 'benchmarktoken',
         facets: const [],
-        limit: expected,
+        limit: expected + 1,
         offset: 0,
         order: ResultsOrder.catalogue,
         matchNikud: false,

@@ -2368,6 +2368,7 @@ class _IndexMissingGate extends StatelessWidget {
       valueListenable: TantivyDataProvider.instance.isInitialized,
       builder: (context, providerInitialized, _) =>
           BlocBuilder<IndexingBloc, IndexingState>(
+            buildWhen: IndexingInProgress.bookProgressChanged,
             builder: (context, state) =>
                 isSearchBlockedByMissingIndex(
                   providerInitialized: providerInitialized,

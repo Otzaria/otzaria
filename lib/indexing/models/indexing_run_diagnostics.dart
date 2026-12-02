@@ -73,6 +73,7 @@ class IndexingRunDiagnosticsCollector {
   final _stageTimes = <IndexingStage, Duration>{};
   final _counters = <IndexingCounter, int>{};
   final _resourceDecisions = <IndexingResourceDecision>[];
+  IndexingResourcePolicy? _lastPolicy;
   bool recoveryStarted = false;
 
   void addTime(IndexingStage stage, Duration elapsed) {
@@ -104,6 +105,11 @@ class IndexingRunDiagnosticsCollector {
     IndexingResourcePolicy policy,
     IndexingResourceMode mode,
   ) {
+    if (identical(_lastPolicy, policy) &&
+        _resourceDecisions.last.mode == mode) {
+      return;
+    }
+    _lastPolicy = policy;
     final decision = IndexingResourceDecision(policy, mode);
     if (_resourceDecisions.isEmpty || _resourceDecisions.last != decision) {
       _resourceDecisions.add(decision);
