@@ -89,12 +89,29 @@ abstract class LibraryMessages {
       'תוכן הספר השתנה מאז עדכון האינדקס — מומלץ לעדכן את אינדקס החיפוש.';
 
   static String indexingCompleted(List<IndexingFailure> failures) {
-    final blocking = failures.where((failure) => failure.preventedIndexing);
-    return blocking.isEmpty
-        ? 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
-              'בודדים מהחיפוש. לחץ לפרטים.'
-        : 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
-              '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
+    if (failures.isEmpty) return 'האינדוקס הושלם.';
+    final blocking = failures
+        .where((failure) => failure.preventedIndexing)
+        .toList();
+    if (blocking.isEmpty) {
+      return 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
+          'בודדים מהחיפוש. לחץ לפרטים.';
+    }
+    final onlyLocalFileErrors = blocking.every(
+      (failure) =>
+          !failure.isRetryable &&
+          failure.kind != IndexingFailureKind.crashedApp,
+    );
+    if (onlyLocalFileErrors) {
+      return blocking.length == 1
+          ? 'האינדוקס הושלם, מלבד הספר "${blocking.first.bookTitle}" שלא '
+                'אונדקס (קובץ לא קריא או מוגן). לחץ לפרטים.'
+          : 'האינדוקס הושלם, מלבד ${blocking.length} ספרים שלא אונדקסו '
+                '(כגון "${blocking.first.bookTitle}" — קובץ לא קריא או מוגן). '
+                'לחץ לפרטים.';
+    }
+    return 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
+        '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
   }
 
   static const String emptySearchQuery = 'נא להזין טקסט לחיפוש';
