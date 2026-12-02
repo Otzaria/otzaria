@@ -287,6 +287,60 @@ void main() {
     expect(find.byType(SearchResultNavigator), findsNothing);
   });
 
+  // issue #6550: כמו בחלונית המפרשים (#6152) — מונה גם ל-0/1 תוצאות,
+  // "נמצאו N תוצאות" לפני ניווט, ו-Enter הראשון מגיע לתוצאה הראשונה.
+  String? navigatorText(WidgetTester tester) {
+    final navigator = find.byType(SearchResultNavigator);
+    if (navigator.evaluate().isEmpty) return null;
+    return tester
+        .widgetList<Text>(
+          find.descendant(of: navigator, matching: find.byType(Text)),
+        )
+        .map((text) => text.data)
+        .join();
+  }
+
+  testWidgets('חיפוש בלי תוצאות מציג "אין תוצאות" בשדה (#6550)', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, _links());
+    await tester.enterText(find.byType(RtlTextField), 'אין כזה');
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), 'אין תוצאות');
+  });
+
+  testWidgets('תוצאה אחת: מונה, ו-Enter פותח אותה (#6550)', (tester) async {
+    await _pumpLinks(tester, _links());
+    await tester.enterText(find.byType(RtlTextField), 'ספר1');
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), 'נמצאו 1 תוצאות');
+    expect(_openLinks(tester), isEmpty);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(_openLinks(tester), [1]);
+    expect(navigatorText(tester), '1/1');
+  });
+
+  testWidgets('התאמות בכותרת בלבד: Enter הראשון פותח את הראשונה (#6550)', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, _links());
+    await tester.enterText(find.byType(RtlTextField), 'ספר');
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), 'נמצאו 3 תוצאות');
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(_openLinks(tester), [0]);
+    expect(navigatorText(tester), '1/3');
+  });
+
   testWidgets('ניווט גלוי מתאפס כשהקישורים מתרוקנים', (tester) async {
     await _pump(tester);
     expect(find.byType(SearchResultNavigator), findsOneWidget);
