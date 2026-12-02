@@ -1372,36 +1372,36 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfium_dart"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
   pdfium_flutter:
     dependency: "direct overridden"
     description:
       path: "packages/pdfium_flutter"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
   pdfrx:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "3.2.0"
   pdfrx_engine:
-    dependency: "direct overridden"
+    dependency: "direct main"
     description:
       path: "packages/pdfrx_engine"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.10.0"
   petitparser:
