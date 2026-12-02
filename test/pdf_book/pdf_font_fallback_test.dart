@@ -44,6 +44,62 @@ void main() {
     );
   });
 
+  testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      await PdfFontFallback.fontManager.prepare();
+      await File('${tempDir.path}/late-font.pdf').writeAsBytes(
+        nonEmbeddedHebrewPdf('OtzariaLateHebrewFace', blankLeadingPages: 1),
+      );
+    });
+    final controller = PdfViewerController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfViewer(
+          PdfFontFallback.documentRef('${tempDir.path}/late-font.pdf'),
+          controller: controller,
+          fontManager: PdfFontFallback.fontManager,
+          params: const PdfViewerParams(
+            behaviorControlParams: PdfViewerBehaviorControlParams(
+              trailingPageLoadingDelay: Duration(hours: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 100 && !controller.isReady; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    expect(controller.isReady, isTrue);
+    final original = controller.document;
+    await tester.runAsync(() => original.pages[1].loadStructuredText());
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      if (controller.isReady && !identical(controller.document, original)) {
+        break;
+      }
+    }
+    expect(controller.isReady, isTrue);
+    expect(controller.document, isNot(same(original)));
+    await tester.runAsync(
+      () => controller.document.loadPageMetadata(pageNumbers: [2]),
+    );
+    final text = await tester.runAsync(
+      () => controller.document.pages[1].loadStructuredText(),
+    );
+    expect(text!.fullText, contains('שלום'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(hours: 1));
+  });
+
   testWidgets(
     'גופן עברי שאינו מוטמע: בלי גופן חלופי האותיות נעלמות, ואיתו הן נחלצות',
     (tester) async {
