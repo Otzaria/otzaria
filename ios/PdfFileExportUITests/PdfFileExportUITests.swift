@@ -40,14 +40,14 @@ final class PdfFileExportUITests: XCTestCase {
     launch(caseName: "files-cancel")
     app.buttons["Export files-cancel fixture"].tap()
     waitForPicker()
-    let cancel = app.buttons["Cancel"].firstMatch
-    if cancel.exists && cancel.isHittable {
-      cancel.tap()
-    } else {
-      let navigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
-      XCTAssertTrue(navigation.exists && navigation.isHittable, app.debugDescription)
-      navigation.swipeDown()
-    }
+    // Files can expose Cancel as an Other accessibility element.
+    let cancel = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+    let ready = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == true AND hittable == true"), object: cancel
+    )
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
+    cancel.tap()
     waitForState("cancelled")
     XCTAssertEqual(evidence.label, "validated=true;stagingAbsent=true;status=cancelled")
   }
