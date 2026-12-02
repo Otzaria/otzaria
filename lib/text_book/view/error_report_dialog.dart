@@ -541,7 +541,12 @@ class ErrorReportHelper {
         preferredLineNumber >= 0 &&
         preferredLineNumber < content.length;
 
-    final int? lineNumber = hasValidPreferredLine ? preferredLineNumber : null;
+    // מפרש מחלונית מגיע כשורה יחידה, ו-[preferredLineNumber] הוא מספרה בספר המפרש.
+    final int? lineNumber = hasValidPreferredLine
+        ? preferredLineNumber
+        : content.length == 1
+        ? 0
+        : null;
     final lineStart = lineNumber != null
         ? _lineStartOffset(content, lineNumber)
         : 0;

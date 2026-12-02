@@ -741,6 +741,16 @@ void main() {
         expect(result.usedLineFallback, isTrue);
       });
 
+      test('מפרש מחלונית (שורה יחידה, מספר שורה מהספר) — עמימות מזוהה', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const [raw],
+          selectedText: 'במקום',
+          preferredLineNumber: 41,
+        );
+
+        expect(result.ambiguousOccurrences, 2);
+      });
+
       testWidgets('בלי מופע ידוע הטופס לא נפתח, ומוצגת הנחיה לסמן עוד', (
         tester,
       ) async {
