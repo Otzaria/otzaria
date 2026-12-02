@@ -6,10 +6,10 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-/// פתיחת PDF כשלגופנים שאינם מוטמעים בקובץ נרשם גופן אמיתי.
-///
-/// pdfrx אינו פונה לגופני המערכת בעצמו: גופן לא מוטמע שלא נרשם מוחלף בגופן
-/// פנימי בלי עברית, והאותיות נעלמות גם מהתצוגה וגם מהטקסט (חיפוש, אינדוקס).
+typedef _FontQueryKey = (String, int, bool, PdfFontCharset, int);
+
+/// פתיחת PDF עם גופנים אמיתיים עבור גופנים שאינם מוטמעים.
+/// כך נשמרות האותיות העבריות בתצוגה, בחיפוש ובאינדוקס.
 class PdfFontFallback {
   PdfFontFallback._();
 
@@ -22,8 +22,8 @@ class PdfFontFallback {
     ],
   );
 
-  /// פותח את [filePath]. גופן שחסר נקבע בזמן הטעינה, ולכן אחרי רישום
-  /// גופנים חדשים המסמך נפתח מחדש. הרישום גלובלי — פתיחה חוזרת קורית פעם אחת.
+  /// פותח את [filePath] ורושם גופנים חסרים לפני פרסום המסמך.
+  /// הרישום גלובלי; המסמך נפתח מחדש כשנטענו גופנים חדשים.
   static Future<PdfDocument> openFile(
     String filePath, {
     PdfPasswordProvider? passwordProvider,
@@ -39,34 +39,64 @@ class PdfFontFallback {
   static Future<PdfDocument> _openWithFallback(
     Future<PdfDocument> Function() open,
   ) async {
-    final document = await open();
-    final missing = await _reportedMissingFonts(document);
-    if (missing.isEmpty) return document;
+    final attempted = <_FontQueryKey>{};
+    while (true) {
+      final document = await open();
+      final missing = <_FontQueryKey, PdfFontQuery>{};
+      await _collectMissingFonts(document, missing);
+      if (missing.isEmpty) return document;
 
-    final PdfFontLoadResult result;
-    try {
-      result = await _manager.loadMissingFonts(missing);
-    } catch (_) {
-      return document;
+      final previousRequirements = attempted.length;
+      attempted.addAll(missing.keys);
+      final PdfFontLoadResult result;
+      try {
+        result = await _manager.loadMissingFonts(missing.values);
+      } catch (_) {
+        return document;
+      }
+      // גם גופן שכבר רשום יכול להגיע ממסמך שנפתח לפני רישומו.
+      if (!result.hasLoadedFonts && attempted.length == previousRequirements) {
+        return document;
+      }
+
+      // ה-worker של pdfrx חייב להשתחרר מהמסמך לפני פתיחתו מחדש.
+      await document.dispose();
     }
-    if (!result.hasLoadedFonts) return document;
-
-    // ה-worker של pdfrx חייב להשתחרר מהמסמך לפני פתיחתו מחדש.
-    await document.dispose();
-    return open();
   }
 
   /// הפניה למסמך עבור [PdfViewer], עם אותו מפתח שמשמש [PdfDocumentRefFile].
+  /// מכין את עמוד הפתיחה ושכניו לפני ההצגה כדי למנוע רענון גופן גלוי.
   static PdfDocumentRef documentRef(
     String filePath, {
+    int initialPageNumber = 1,
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = true,
   }) {
-    final open = _fileOpener(
+    final openFile = _fileOpener(
       filePath,
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
     );
+    Future<PdfDocument> open() async {
+      final document = await openFile();
+      try {
+        final count = document.pages.length;
+        if (count > 0) {
+          final page = initialPageNumber.clamp(1, count);
+          await document.loadPageMetadata(
+            pageNumbers: [
+              for (var number = page - 1; number <= page + 1; number++)
+                if (number >= 1 && number <= count) number,
+            ],
+          );
+        }
+        return document;
+      } catch (_) {
+        await document.dispose();
+        rethrow;
+      }
+    }
+
     late final PdfDocumentRef ref;
     Future<PdfDocument> load(PdfDocumentListenable listenable) async {
       final document = await _openWithFallback(open);
@@ -143,19 +173,37 @@ class PdfFontFallback {
     };
   }
 
-  static Future<List<PdfFontQuery>> _reportedMissingFonts(
+  static Future<void> _collectMissingFonts(
     PdfDocument document,
+    Map<_FontQueryKey, PdfFontQuery> missing,
   ) async {
-    final missing = <PdfFontQuery>[];
     final subscription = document.events.listen((event) {
       if (event is PdfDocumentMissingFontsEvent) {
-        missing.addAll(event.missingFonts);
+        for (final query in event.missingFonts) {
+          missing[(
+                query.face,
+                query.weight,
+                query.isItalic,
+                query.charset,
+                query.pitchFamily,
+              )] =
+              query;
+        }
       }
     });
-    // האירוע נשמר ב-replay של המסמך ונמסר למאזין חדש באסינכרוניות.
-    await Future<void>.delayed(Duration.zero);
-    await subscription.cancel();
-    return missing;
+    try {
+      // גופן חסר מחייב פתיחה מחדש; אוספים גם גופנים מהעמודים הנסתרים לפני ההצגה.
+      await Future<void>.delayed(Duration.zero);
+      if (missing.isNotEmpty && document.pages.any((page) => !page.isLoaded)) {
+        await document.loadPagesProgressively();
+        await Future<void>.delayed(Duration.zero);
+      }
+    } catch (_) {
+      await document.dispose();
+      rethrow;
+    } finally {
+      await subscription.cancel();
+    }
   }
 
   /// שם המשפחה ששמור בשם גופן של PDF: בלי קידומת subset ובלי סיומת סגנון.

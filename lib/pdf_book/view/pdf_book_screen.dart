@@ -1632,15 +1632,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     context.size?.width == readerWidth,
               );
             }
-          } else if (controller.pageNumber != initialTargetPage) {
-            unawaited(
-              controller.goToPage(
-                pageNumber: initialTargetPage,
-                duration: Duration.zero,
-              ),
+          } else if (layoutMode.isBookView ||
+              controller.pageNumber != initialTargetPage) {
+            await _positionPageWithSpreadLock(
+              controller,
+              initialTargetPage,
+              duration: Duration.zero,
             );
           }
         }
+        if (!currentSession()) return;
         _initialPageNumber = null;
         widget.tab.pageNumber = initialTargetPage;
 
@@ -1753,6 +1754,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   PdfDocumentRef _createDocumentRef(String path) {
     return PdfFontFallback.documentRef(
       path,
+      initialPageNumber: widget.tab.pageNumber,
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
@@ -2619,6 +2621,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }) async {
     final controller = widget.tab.pdfViewerController;
     if (!controller.isReady) return;
+    await _positionPageWithSpreadLock(
+      controller,
+      pageNumber,
+      duration: duration,
+    );
+    if (mounted && !_pdfViewFocusNode.hasFocus) {
+      _pdfViewFocusNode.requestFocus();
+    }
+  }
+
+  Future<void> _positionPageWithSpreadLock(
+    PdfViewerController controller,
+    int pageNumber, {
+    required Duration duration,
+  }) async {
     final totalPages = controller.pageCount;
     final safePage = pageNumber.clamp(1, totalPages);
 
@@ -2668,9 +2685,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               duration: duration,
             )
             .timeout(const Duration(seconds: 3), onTimeout: () {});
-        if (!_pdfViewFocusNode.hasFocus) {
-          _pdfViewFocusNode.requestFocus();
-        }
         return;
       }
     }
@@ -2685,7 +2699,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // (גם ריק) — אז נופלים ל-goToPage הבטוח, אחרת אינדוקס מחוץ-לטווח יקרוס.
     if (controller.layout.pageLayouts.length < safePage) {
       await controller
-          .goToPage(pageNumber: safePage)
+          .goToPage(pageNumber: safePage, duration: duration)
           .timeout(const Duration(seconds: 3), onTimeout: () {});
     } else {
       final page = controller.layout.pageLayouts[safePage - 1];
@@ -2696,12 +2710,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.calcMatrixFor(
               page.topCenter.translate(0, halfViewHeight),
             ),
+            duration: duration,
           )
           .timeout(const Duration(seconds: 3), onTimeout: () {});
-    }
-
-    if (!_pdfViewFocusNode.hasFocus) {
-      _pdfViewFocusNode.requestFocus();
     }
   }
 

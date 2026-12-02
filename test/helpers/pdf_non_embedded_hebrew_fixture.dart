@@ -5,6 +5,8 @@ import 'dart:convert';
 List<int> nonEmbeddedHebrewPdf(
   String fontName, {
   int blankLeadingPages = 0,
+  int blankTrailingPages = 0,
+  String? trailingFontName,
   bool fixedPitch = true,
 }) {
   final letters = [for (var i = 0; i < 27; i++) 0x05D0 + i];
@@ -38,20 +40,37 @@ List<int> nonEmbeddedHebrewPdf(
         '/Descent -250 /CapHeight 700 /StemV 80 >>',
   ];
 
-  if (blankLeadingPages > 0) {
-    final blanks = <int>[];
-    for (var i = 0; i < blankLeadingPages; i++) {
-      blanks.add(objects.length + 1);
+  final pageNumbers = <int>[];
+  void addBlankPages(int count) {
+    for (var i = 0; i < count; i++) {
+      pageNumbers.add(objects.length + 1);
       objects.add(
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
         '/Resources << >> >>',
       );
     }
-    objects[1] =
-        '<< /Type /Pages /Kids ['
-        '${blanks.map((n) => '$n 0 R').join(' ')} 3 0 R] '
-        '/Count ${blankLeadingPages + 1} >>';
   }
+
+  addBlankPages(blankLeadingPages);
+  pageNumbers.add(3);
+  addBlankPages(blankTrailingPages);
+  if (trailingFontName != null) {
+    final fontNumber = objects.length + 1;
+    objects.add(
+      objects[4]
+          .replaceAll('/$fontName', '/$trailingFontName')
+          .replaceFirst(
+            '/FontDescriptor 6 0 R',
+            '/FontDescriptor ${fontNumber + 1} 0 R',
+          ),
+    );
+    objects.add(objects[5].replaceAll('/$fontName', '/$trailingFontName'));
+    pageNumbers.add(objects.length + 1);
+    objects.add(objects[2].replaceFirst('/F1 5 0 R', '/F1 $fontNumber 0 R'));
+  }
+  objects[1] =
+      '<< /Type /Pages /Kids [${pageNumbers.map((n) => '$n 0 R').join(' ')}] '
+      '/Count ${pageNumbers.length} >>';
 
   final out = StringBuffer('%PDF-1.4\n');
   final offsets = <int>[];
