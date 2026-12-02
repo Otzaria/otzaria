@@ -26,6 +26,7 @@ import 'package:otzaria/attached_libraries/repository/update/official_offline_pa
 import 'package:otzaria/empty_library/services/library_package/package_folder.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_signature.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/update_check_frequency.dart';
 import 'package:otzaria/empty_library/services/library_space_estimate.dart'
     show isSameVolume;
@@ -228,7 +229,11 @@ class AttachedLibraryUpdateService {
         AttachedUpdateAvailable(await _planned(offer, library.path, installed)),
       );
     } catch (e, st) {
-      _log('check ${library.slug}', e, st);
+      _log(
+        'check ${library.slug} (${Uri.tryParse(source.manifestUrl)?.host})',
+        e,
+        st,
+      );
       return _set(library.path, AttachedUpdateFailed(errorOf(e)));
     }
   }
@@ -1429,6 +1434,10 @@ class AttachedLibraryUpdateService {
 
   static void _log(String what, Object error, StackTrace stackTrace) {
     if (error is AttachedUpdateCancelled) return;
-    debugPrint('[AttachedUpdates] $what failed: $error');
+    ErrorLogFile.appendInBackground(
+      title: '[AttachedUpdates] $what failed',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 }
