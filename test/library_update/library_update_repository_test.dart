@@ -17,6 +17,7 @@ import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
+import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
@@ -1614,32 +1615,44 @@ void main() {
     );
   }
 
-  test('דלתא שהוחלה מאפסת את כינויי הספרים ואת כללי הכינויים', () async {
+  test('עדכון דלתא טוען מחדש כללי כינויים גם בלי ספרים שהשתנו', () async {
     final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
     final expectedPath = p.join(tmp.path, 'expected.db');
     final patchPath = p.join(tmp.path, 'patch-1-2.db');
-    _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
-    _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'new');
+    _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'library');
+    _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'library');
     _writeSourcePatch(
       patchPath,
       fromVersion: 1,
       toVersion: 2,
-      sourceName: 'new',
+      sourceName: 'library',
     );
-    AcronymsCache.instance.setAcronymsForTesting(
-      const {
-        1: ['רמב"ם'],
-      },
-      aliasRules: BookAliasRules.fromRows(const [
-        (id: 1, kind: 'phrase', pattern: 'תוספות', replacement: 'תוס'),
-      ]),
+    final patch = sqlite3.sqlite3.open(patchPath);
+    try {
+      patch.execute('INSERT INTO migrations VALUES (1, ?), (2, ?)', [
+        'CREATE TABLE book_alias_rule (id INTEGER PRIMARY KEY, kind TEXT, '
+            'pattern TEXT, replacement TEXT)',
+        "INSERT INTO book_alias_rule VALUES (1, 'phrase', 'תוספות', 'תוס')",
+      ]);
+    } finally {
+      patch.close();
+    }
+    final cache = AcronymsCache.instance;
+    cache.clear();
+    addTearDown(cache.clear);
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      dbPath,
     );
-    addTearDown(AcronymsCache.instance.clear);
+    await SqliteDataProvider.instance.initialize();
+    await LibraryProviderManager.instance.initialize();
+    await cache.warmUp();
+    expect(cache.isLoaded, isTrue);
+    expect(derivedBookAliases('תוספות על ברכות', cache.aliasRules), isEmpty);
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
       discovery: _unusedDiscovery(),
       downloader: _LocalPatchDownloader(patchPath),
-      refreshService: _NoopRefreshService(),
       dbPathProvider: () => dbPath,
       dataRootProvider: () async => tmp.path,
     );
@@ -1655,13 +1668,12 @@ void main() {
       ]),
     );
 
-    // דלתא שמשנה רק את book_alias_rule אינה מסמנת ספרים שהשתנו.
     expect(result.appliedSteps, 1);
-    expect(AcronymsCache.instance.isLoaded, isFalse);
-    expect(
-      derivedBookAliases('תוספות על ברכות', AcronymsCache.instance.aliasRules),
-      isEmpty,
-    );
+    expect(result.changedBookIds, isEmpty);
+    await cache.warmUp();
+    expect(derivedBookAliases('תוספות על ברכות', cache.aliasRules), [
+      'תוס על ברכות',
+    ]);
   });
 
   test('הורדה מלאה מחליפה קובץ קריאה בלבד בתיקייה ניתנת לכתיבה', () async {

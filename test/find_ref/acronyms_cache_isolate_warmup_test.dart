@@ -8,6 +8,8 @@ import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
@@ -24,10 +26,14 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('otzaria_acronym_worker');
     await Settings.init(cacheProvider: MemoryCacheProvider());
     AcronymsCache.instance.clear();
+    BooksCache.instance.clear();
+    ReferenceBooksCache.instance.clear();
   });
 
   tearDown(() async {
     AcronymsCache.instance.clear();
+    BooksCache.instance.clear();
+    ReferenceBooksCache.instance.clear();
     worker?.disposeForTesting();
     await SqliteDataProvider.instance.dispose();
     await tempDir.delete(recursive: true);
@@ -134,6 +140,41 @@ void main() {
     await SqliteDataProvider.instance.initialize();
     worker = await FindRefDbIsolate.instance();
     await AcronymsCache.instance.warmUp();
+  }
+
+  for (final retryByAnotherConsumer in [false, true]) {
+    test(
+      'איתור מקורות קולט כללים אחרי כשל זמני (טעינה חיצונית: $retryByAnotherConsumer)',
+      () async {
+        await openLibrary('חידושי רמב"ן על בבא מציעא', [
+          "1, 'section', 'בבא מציעא', 'במ'",
+          "2, 'novellae_prefix', 'חידושי', ''",
+        ]);
+        final cache = ReferenceBooksCache.instance;
+        await BooksCache.instance.warmUp();
+        expect(BooksCache.instance.isLoaded, isTrue);
+        AcronymsCache.instance.clear();
+        expect(await FindRefDbIsolate.suspendForExternalWrite(), isTrue);
+        try {
+          await cache.warmUp();
+          expect(AcronymsCache.instance.isLoaded, isFalse);
+        } finally {
+          await FindRefDbIsolate.resumeAfterExternalWrite();
+        }
+        if (retryByAnotherConsumer) await AcronymsCache.instance.warmUp();
+        expect(cache.needsWarmUp, isTrue);
+        await cache.warmUp();
+        expect(AcronymsCache.instance.isLoaded, isTrue);
+        expect(cache.needsWarmUp, isFalse);
+        expect(
+          cache
+              .search('רמבן במ')
+              .where((hit) => hit.matchesDerivedAlias)
+              .map((hit) => hit.bookId),
+          [1],
+        );
+      },
+    );
   }
 
   const title = 'חידושי רמב"ן על בבא מציעא';
