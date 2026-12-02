@@ -212,7 +212,7 @@ jobs:
               echo "$behind commits behind $base; rebasing"
               bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
               dir="$RUNNER_TEMP/repo-$PR"
-              git clone -q --no-tags --filter=blob:none --branch "$head_ref" \
+              git clone -q --no-tags --single-branch --branch "$head_ref" \
                 "https://x-access-token:$GH_TOKEN@github.com/$head_repo.git" "$dir" \
                 || give_up "לא ניתן היה לשכפל את הענף \`$head_ref\` לצורך ריבייס."
               cd "$dir"
@@ -221,8 +221,10 @@ jobs:
               git config user.name "${BOT_SLUG}[bot]"
               git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
               if ! git rebase -q FETCH_HEAD; then
-                git rebase --abort
-                give_up "יש קונפליקט מול \`$base\`, ולכן הריבייס האוטומטי נכשל."
+                if [ -n "$(git ls-files -u)" ]; then
+                  give_up "יש קונפליקט מול \`$base\`, ולכן הריבייס האוטומטי נכשל."
+                fi
+                give_up "הריבייס האוטומטי מול \`$base\` נכשל. [לוג האבחון](https://github.com/$R/actions/runs/$GITHUB_RUN_ID)."
               fi
               rebased_head=$(git rev-parse HEAD)
               printf 'Rebase result: old=%s new=%s checked-base=%s\n' "$head" "$rebased_head" "$base_head"
