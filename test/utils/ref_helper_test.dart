@@ -295,6 +295,58 @@ void main() {
     });
   });
 
+  group('deduplicateDisplayHeadings', () {
+    test('collapses only consecutive identical headings', () {
+      expect(
+        deduplicateDisplayHeadings([
+          'איזהו מקומן על עירובין',
+          'איזהו מקומן על עירובין',
+          'פרק שלישי',
+          'פרק שלישי',
+          'דף ל',
+        ]),
+        ['איזהו מקומן על עירובין', 'פרק שלישי', 'דף ל'],
+      );
+    });
+
+    test('keeps commas inside one heading intact', () {
+      expect(
+        deduplicateDisplayHeadings(['מבוא, מבוא', 'מבוא, מבוא', 'סעיף א']),
+        ['מבוא, מבוא', 'סעיף א'],
+      );
+    });
+
+    test('preserves repeated short coordinates', () {
+      expect(
+        deduplicateDisplayHeadings(['א', 'א', 'יב', 'יב', '123', '123']),
+        ['א', 'א', 'יב', 'יב', '123', '123'],
+      );
+    });
+
+    test('preserves repeated nonadjacent headings', () {
+      expect(
+        deduplicateDisplayHeadings(['פרק ראשון', 'סעיף א', 'פרק ראשון']),
+        ['פרק ראשון', 'סעיף א', 'פרק ראשון'],
+      );
+    });
+
+    test('does not merge similar but distinct headings', () {
+      expect(
+        deduplicateDisplayHeadings(['פרק ראשון', 'פֶּרֶק ראשון', 'פרק שני']),
+        ['פרק ראשון', 'פֶּרֶק ראשון', 'פרק שני'],
+      );
+    });
+
+    test('leaves the source ancestry intact', () {
+      final source = ['פרק ראשון', 'פרק ראשון', 'סעיף א'];
+      final displayed = deduplicateDisplayHeadings(source);
+      expect(source, ['פרק ראשון', 'פרק ראשון', 'סעיף א']);
+      expect(displayed, ['פרק ראשון', 'סעיף א']);
+      expect(identical(source, displayed), isFalse);
+      expect(deduplicateDisplayHeadings(const []), isEmpty);
+    });
+  });
+
   group('formatDisplayReference', () {
     test('adds the book title when resolved reference omits it', () {
       expect(

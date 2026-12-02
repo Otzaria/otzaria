@@ -1,0 +1,582 @@
+{
+  "issue": 6447,
+  "baselineHead": "d6242412f6a639487015a7f4c1db763584dc60a0",
+  "capturedAt": "2026-12-01T12:04:25.865927+00:00",
+  "captureType": "Real TextBookScreen widget; reference Windows theme on the test host, not an installed Windows screenshot.",
+  "guardedSources": {
+    ".dart_tool/package_config.json": "def7948bca3736ac3f05f5a7dddec1f48841c70d0f145d056280ba34a8f26ebd",
+    ".dart_tool/package_graph.json": "3cefc03b23550509738112fbf8199cd4f83af553af3ffc51e2ee4800599cf07d",
+    "lib/text_book/view/text_book_screen.dart": "beea67553a582956d853834468788745be5bc3614b25bb4d02d873ee1d258fe9",
+    "lib/utils/text/ref_helper.dart": "8f116f54a4f20074bcc6240c87aa79c4fabcb6194640dc3df7d98d4128cd4cb9",
+    "pubspec.lock": "8668d78173456f42c56142bdd6a9cd47310bc315589e0d6de028f3f886eecd32",
+    "pubspec.yaml": "67fc7cea5c226de0b19cfce251c95a560ad53adebd9184485b939cb92130b821",
+    "test/design_system/ui_lint_test.dart": "741b7fd3b719f64715dec9ba8057575d76394959cc861e69620bd2e29d1b92e5",
+    "test/flutter_test_config.dart": "c54077c742f83636282d6095b4193cd0167c8e66ba0a2217937417c6ae6774d9",
+    "test/models/link_display_heref_test.dart": "3ad610bb66ae2526486eac6b627f99feb1ad5a711ac27a88432f938abbedddd3",
+    "test/support/golden_fonts.dart": "894652924ac91870c434923777c95cd96b159bc832ec624dd91ebaee362a3030",
+    "test/support/reader_title_capture.dart": "330d1f3c256c76b05f747e38ae88dad66f90ca5e1be2dcec6decbd4aa8c9df0c",
+    "test/support/search_engine_test_init.dart": "c9cc9674648c9c747e523c1654c585d297c297c635a3499e647bb2be2d2ff189",
+    "test/test_helpers/memory_cache_provider.dart": "decf8760da2bd6ea53833a50cb218cb435c6b2dab892fc1e23d65e195518f750",
+    "test/test_helpers/stub_settings_bloc.dart": "02d4f38bb4b8a6076a2050727a247305b62bb85b474c6acf4dd403b0bbff1228",
+    "test/test_helpers/stub_text_book_bloc.dart": "1bf5f95c596ee4650f04052cf99a4581fb534f2349a4175066b9cff164810ed4",
+    "test/text_book/view/text_book_title_overflow_test.dart": "c0cc3e3433e6c9da04b75b182c185c1e2da70a49e49bc78662bcf0d69b56ba96",
+    "test/utils/ref_from_toc_list_equivalence_test.dart": "a7639ccebf4e21d692f3bec4a7142ab35af703b0891413a461173270928be0cc",
+    "test/utils/ref_helper_test.dart": "6388e1df6543b584a6c1e8306c3169c9c43df0ad5cae48b5c4cb08b4c4ea0c60"
+  },
+  "baselineProductSha256": {
+    "lib/utils/text/ref_helper.dart": "60580529ff7a228364e6189498d784ec94bf57a4cc793a511e4c4e8bff985c39",
+    "lib/text_book/view/text_book_screen.dart": "c8841a42a2339eeb08c1cab7a4498c25d993e45ac1708da374fd49b872eb4d51"
+  },
+  "functionalRed": {
+    "failed": 5,
+    "controlsPassed": 4,
+    "names": [
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: deduplicates the Eizehu Mekoman report",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: deduplicates the Shaarei Yosher report",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: keeps a comma inside a repeated heading",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: deduplicates a deeper heading without a book-title prefix",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: preserves short repeated coordinates",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: preserves nonadjacent repeated headings",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: preserves an unmatched title with empty TOC",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: preserves an unmatched title with stale TOC",
+      "כותרת צרה שומרת את הכותרת העמוקה (issue #5712) issue6447: elides at heading boundaries and copies the unique title"
+    ]
+  },
+  "green": {
+    "passed": 249,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      "test/utils/ref_helper_test.dart",
+      "test/utils/ref_from_toc_list_equivalence_test.dart",
+      "test/models/link_display_heref_test.dart",
+      "test/text_book/view/text_book_title_overflow_test.dart",
+      "test/design_system/ui_lint_test.dart"
+    ]
+  },
+  "captureCases": {
+    "before": 6,
+    "after": 6
+  },
+  "sourceRestored": true,
+  "coreManifestSha256": "5bfbdc6f2b325d9149a74c59b54ae824ad582d44be68db9f1ccfa856faf0de8a",
+  "captureManifestSha256": "a853bcc4fd475f5aa6b228163a979b17ec85f4b1ff048679dc7edc75647f2dd2",
+  "captures": [
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "08a8d8fb722cb0489e9bea0206f3e1d9953af9593b75b2619916f2f37f83d283"
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "04e2e719815db6e253c3e3b427dde2e1a868ec1fda64cc593b3c03dc5fefa58b"
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "cea2e833be98891925e62533fbc08b166d1bf54fc6d383c437d0c4d59ee69a75"
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "36ef3ebf7d08984b47f5c4c8cac9c1f6ef0b8b0621c2513f6ec1d9ac73ee9045"
+    },
+    {
+      "phase": "after",
+      "theme": "white",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "2182d399cdc0118c8bb6d6bf1d8d8da1654bebcdba4994197929142c12008cf6"
+    },
+    {
+      "phase": "after",
+      "theme": "white",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "ca598fa16a314791bf4df535dd5942bbfc8ca6d4c52ff972648b7eef9f952675"
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "e02de619a8185736786e01760096f38452584e012746a724bb8ead3fdcc0bee2"
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "d74efe7d60115e74cdc52f1423b8dd4d7b31462c8a2465070e1f620fa6da7819"
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "7ad2d10a05b0f80f0ebc525df2573aaed225d7c82d99fb2f6fb6436f613896b1"
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "58eb53366f6b8a5f9edba2f441a6e1ac384fda3fcd09f235c43c79fc90870278"
+    },
+    {
+      "phase": "before",
+      "theme": "white",
+      "width": 1200.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "669659e5e5f2c19dfd994d8499ee3d953b610eebf30816a5b2ef74a74e6829b1"
+    },
+    {
+      "phase": "before",
+      "theme": "white",
+      "width": 360.0,
+      "height": 620,
+      "textScale": 1.3,
+      "direction": "rtl",
+      "referencePlatform": "windows",
+      "rawReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "displayReference": "שערי ישר חלק א - ב, שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה",
+      "tooltipShown": true,
+      "transparentPixels": 0,
+      "fonts": [
+        {
+          "family": "Segoe UI",
+          "weight": 400,
+          "width": 151.33961486816406,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "Segoe UI",
+          "weight": 700,
+          "width": 159.40652465820312,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 400,
+          "width": 140.1217041015625,
+          "fallbackWidth": 330.0
+        },
+        {
+          "family": "FrankRuhlCLM",
+          "weight": 700,
+          "width": 143.64169311523438,
+          "fallbackWidth": 330.0
+        }
+      ],
+      "databasePathRelativeToIsolatedRoot": "fixture-library/seforim.db",
+      "perBookSettingsPathRelativeToIsolatedRoot": "per_book_settings",
+      "isolatedProfile": true,
+      "pngSha256": "75178e54c7fd0b52943b789a00cefcdd2a098dd02e46160b6ba6231e3f3966c0"
+    }
+  ]
+}
