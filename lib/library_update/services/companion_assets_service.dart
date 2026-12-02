@@ -1,6 +1,7 @@
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,17 +36,18 @@ typedef TalmudRelease = ({
 
 enum CompanionAssetPhase { checking, downloading, extracting, applying }
 
-typedef CompanionTarExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputDir,
-      void Function(double progress)? onProgress, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-    });
+typedef CompanionTarExtractor = Future<void> Function(
+  String archivePath,
+  String outputDir,
+  void Function(double progress)? onProgress, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+});
 
-typedef CompanionAssetStatusCallback =
-    void Function(String message, CompanionAssetPhase phase);
+typedef CompanionAssetStatusCallback = void Function(
+  String message,
+  CompanionAssetPhase phase,
+);
 
 /// נזרק כשסריקת ה-releases הושלמה בלי למצוא את נכס התלמוד באף אחד מהם —
 /// להבדיל מכשל רשת/API, שבו ייתכן שהנכס קיים אך לא ניתן היה לאתרו.
@@ -316,8 +318,7 @@ class CompanionAssetsService {
         final dir = Directory(d);
         if (await dir.exists() &&
             await dir.list().any(
-              (e) =>
-                  e is File && p.extension(e.path).toLowerCase() == '.pdf',
+              (e) => e is File && p.extension(e.path).toLowerCase() == '.pdf',
             )) {
           existingDir = d;
           break;
@@ -410,6 +411,12 @@ class CompanionAssetsService {
           throw const FormatException(
             'Talmud archive is missing its directory',
           );
+        }
+        if (!await extracted.list().any(
+          (entry) =>
+              entry is File && p.extension(entry.path).toLowerCase() == '.pdf',
+        )) {
+          throw const FormatException('Talmud archive contains no PDF files');
         }
         final previous = Directory(targetDir);
         if (await previous.exists()) {
