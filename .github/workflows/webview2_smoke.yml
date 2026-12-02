@@ -9,6 +9,10 @@ on:
       - ".github/workflows/webview2_smoke.yml"
       - "integration_test/webview_render_check_test.dart"
       - "lib/core/window_listener.dart"
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
       # תשתית החלון: כל מה שנוגע בבקר, ב-scope או במחזור החיים של החלון
       # משפיע ישירות על מחזור החיים של ה-WebView שמתארח בו.
       - "lib/core/windowing/**"
@@ -54,7 +58,7 @@ jobs:
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       - name: Install dependencies
         shell: pwsh

@@ -57,12 +57,34 @@ jobs:
       - name: Prepare What's New from the changelog
         run: python3 tool/version/app_store_whats_new.py "$RUNNER_TEMP/whats_new.txt"
 
-      - name: Set up Flutter
+      - name: Resolve release Flutter SDK
+        id: release-sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "$GITHUB_WORKFLOW_SHA^{commit}" 2>/dev/null ||
+            git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          selector="$(mktemp -d "$RUNNER_TEMP/release-sdk.XXXXXX")"
+          trap 'rm -rf "$selector"' EXIT
+          for file in checkout_flutter_sdk.py flutter_sdk_identity.py; do
+            git show "$GITHUB_WORKFLOW_SHA:tool/ci/$file" > "$selector/$file"
+          done
+          python3 "$selector/checkout_flutter_sdk.py" --checkout . \
+            --legacy-workflow .github/workflows/flutter_tests.yml --github-output "$GITHUB_OUTPUT"
+
+      - name: Set up pinned Flutter SDK
+        if: steps.release-sdk.outputs.source == 'manifest'
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
+          cache: false
+
+      - name: Set up legacy Flutter SDK
+        if: steps.release-sdk.outputs.source == 'legacy-workflow'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.9
-          # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
           cache: false
 
       - name: Install Rust (stable)
