@@ -1177,12 +1177,21 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final currentTitle = state.currentTitle;
     if (currentTitle == null) return const SizedBox.shrink();
 
+    final firstVisible = state.visibleIndices.firstOrNull;
+    final headings = firstVisible == null
+        ? const <String>[]
+        : headingPathFromTocList(firstVisible, state.tableOfContents);
+    final displayHeadings = headings.join(', ') == currentTitle
+        ? deduplicateDisplayHeadings(headings)
+        : null;
+    final displayReference = displayHeadings?.join(', ') ?? currentTitle;
+
     final holyNameStyle = state.bodyDisplayProfile.holyName.style;
     String hideHolyNames(String text) => holyNameStyle == null
         ? text
         : replaceHolyNames(text, style: holyNameStyle);
 
-    final fullTitle = addBookTitleToRef(currentTitle, state.book.title);
+    final fullTitle = addBookTitleToRef(displayReference, state.book.title);
     final displayText = hideHolyNames(fullTitle);
 
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
@@ -1227,23 +1236,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             hasSeparateLocation =
                 locationWidth + painter.width <= constraints.maxWidth;
           }
-          final firstVisible = state.visibleIndices.firstOrNull;
-          if (!hasSeparateLocation && titleOverflows && firstVisible != null) {
-            final headings = headingPathFromTocList(
-              firstVisible,
-              state.tableOfContents,
-            );
-            if (headings.join(', ') == currentTitle) {
-              final titleHeadings = [
-                if (fullTitle != currentTitle) state.book.title,
-                ...headings,
-              ].map(hideHolyNames).toList();
-              if (titleHeadings.join(', ') == displayText) {
-                elided = startTruncatedTitle(titleHeadings, (text) {
-                  measure(text);
-                  return !painter.didExceedMaxLines;
-                });
-              }
+          if (!hasSeparateLocation &&
+              titleOverflows &&
+              displayHeadings != null) {
+            final titleHeadings = [
+              if (fullTitle != displayReference) state.book.title,
+              ...displayHeadings,
+            ].map(hideHolyNames).toList();
+            if (titleHeadings.join(', ') == displayText) {
+              elided = startTruncatedTitle(titleHeadings, (text) {
+                measure(text);
+                return !painter.didExceedMaxLines;
+              });
             }
           }
         } finally {
