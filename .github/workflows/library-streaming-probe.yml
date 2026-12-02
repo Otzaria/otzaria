@@ -22,6 +22,10 @@ on:
       - 'test/utils/file/tar_stream_extractor_limits_test.dart'
       - 'test/attached_libraries/update/**'
       - 'tool/perf_probe/zstd_streaming_probe.dart'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
 
 permissions:
   contents: read
@@ -54,7 +58,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang libzstd-dev zstd
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
       - uses: dtolnay/rust-toolchain@stable
       - name: Resolve pinned dependencies
         run: flutter pub get --enforce-lockfile

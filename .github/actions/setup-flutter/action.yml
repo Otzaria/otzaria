@@ -1,63 +1,29 @@
 name: Setup Flutter
 description: >
-  subosito/flutter-action with its SDK and pub caches, except that a pull request
-  only restores them. A PR cache is scoped to that PR, and each one (up to 2.8 GB)
-  pushes dev's warm caches (warm_flutter_cache.yml) out of the repository quota.
+  Installs the permanent combined Windows SDK or pinned framework checkout for other runners.
+  SDK caches are isolated by revision and purpose; pull requests only restore caches.
 
 inputs:
   flutter-version:
-    description: Flutter version on the stable channel.
+    description: Exact official base version required by the custom SDK manifest.
     required: true
+  cache:
+    description: Restore and save SDK/pub caches; pull requests never save them.
+    required: false
+    default: 'true'
+  cache-suffix:
+    description: Separate SDK cache purpose, such as framework or patched-engine.
+    required: false
+    default: framework
 
 runs:
   using: composite
   steps:
-    - name: Setup Flutter (cached)
-      if: github.event_name != 'pull_request'
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ inputs.flutter-version }}
-        cache: true
-
-    - name: Resolve Flutter cache keys
-      id: keys
-      if: github.event_name == 'pull_request'
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ inputs.flutter-version }}
-        dry-run: true
-
-    # Same paths and keys as subosito/flutter-action, so dev's caches match.
-    - name: Restore Flutter SDK
-      if: github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
-      with:
-        path: ${{ steps.keys.outputs.CACHE-PATH }}
-        key: ${{ steps.keys.outputs.CACHE-KEY }}
-
-    - name: Restore pub cache
-      if: github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
-      with:
-        path: ${{ steps.keys.outputs.PUB-CACHE-PATH }}
-        key: ${{ steps.keys.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
-        restore-keys: ${{ steps.keys.outputs.PUB-CACHE-KEY }}-
-
-    # Downloads the SDK only when the restore missed.
-    - name: Setup Flutter (restored)
-      if: github.event_name == 'pull_request'
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ inputs.flutter-version }}
-
-    - name: Install Linux native asset dependencies
+    - name: Install Linux setup and native asset dependencies
       if: runner.os == 'Linux'
       shell: bash
       run: |
-        if pkg-config --exists gtk+-3.0 && command -v python3 >/dev/null; then
+        if pkg-config --exists gtk+-3.0 && command -v python3 >/dev/null && command -v git >/dev/null; then
           exit 0
         fi
         apt_command=(apt-get)
@@ -65,7 +31,66 @@ runs:
           apt_command=(sudo apt-get)
         fi
         "${apt_command[@]}" update
-        "${apt_command[@]}" install -y libgtk-3-dev pkg-config python3
+        "${apt_command[@]}" install -y libgtk-3-dev pkg-config python3 git curl unzip xz-utils
+
+    - name: Resolve the pinned SDK and cache paths
+      id: sdk
+      shell: bash
+      env:
+        FLUTTER_SETUP_HELPER: ${{ github.action_path }}/../../../tool/ci/setup_flutter_sdk.py
+        OTZARIA_REQUESTED_FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        OTZARIA_FLUTTER_CACHE: ${{ inputs.cache }}
+        OTZARIA_FLUTTER_CACHE_SUFFIX: ${{ inputs.cache-suffix }}
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          python "$FLUTTER_SETUP_HELPER" plan
+        else
+          python3 "$FLUTTER_SETUP_HELPER" plan
+        fi
+
+    - name: Cache the dedicated SDK
+      if: inputs.cache == 'true' && github.event_name != 'pull_request'
+      uses: actions/cache@v5
+      with:
+        path: ${{ steps.sdk.outputs.cache_path }}
+        key: ${{ steps.sdk.outputs.sdk_cache_key }}
+
+    - name: Restore the dedicated SDK for a pull request
+      if: inputs.cache == 'true' && github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.sdk.outputs.cache_path }}
+        key: ${{ steps.sdk.outputs.sdk_cache_key }}
+
+    - name: Cache pub packages
+      if: inputs.cache == 'true' && github.event_name != 'pull_request'
+      uses: actions/cache@v5
+      with:
+        path: ${{ steps.sdk.outputs.pub_cache_path }}
+        key: ${{ steps.sdk.outputs.pub_cache_key }}-${{ hashFiles('**/pubspec.lock') }}
+        restore-keys: ${{ steps.sdk.outputs.pub_cache_key }}-
+
+    - name: Restore pub packages for a pull request
+      if: inputs.cache == 'true' && github.event_name == 'pull_request'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.sdk.outputs.pub_cache_path }}
+        key: ${{ steps.sdk.outputs.pub_cache_key }}-${{ hashFiles('**/pubspec.lock') }}
+        restore-keys: ${{ steps.sdk.outputs.pub_cache_key }}-
+
+    - name: Verify and bootstrap the exact native Flutter SDK
+      shell: bash
+      env:
+        FLUTTER_SETUP_HELPER: ${{ github.action_path }}/../../../tool/ci/setup_flutter_sdk.py
+        OTZARIA_REQUESTED_FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        OTZARIA_FLUTTER_CACHE: ${{ inputs.cache }}
+        OTZARIA_FLUTTER_CACHE_SUFFIX: ${{ inputs.cache-suffix }}
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          python "$FLUTTER_SETUP_HELPER" install
+        else
+          python3 "$FLUTTER_SETUP_HELPER" install
+        fi
 
     # The package hook verifies this cache again before bundling the same binary.
     - name: Prepare verified SQLite native asset

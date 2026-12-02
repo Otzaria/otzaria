@@ -30,7 +30,7 @@ class SelectionFillRichText extends RichText {
 
   @override
   RenderParagraph createRenderObject(BuildContext context) {
-    return _RenderSelectionFillParagraph(
+    final renderObject = _RenderSelectionFillParagraph(
       text,
       textAlign: textAlign,
       textDirection: textDirection ?? Directionality.of(context),
@@ -42,13 +42,15 @@ class SelectionFillRichText extends RichText {
       textWidthBasis: textWidthBasis,
       textHeightBehavior: textHeightBehavior,
       locale: locale ?? Localizations.maybeLocaleOf(context),
-      registrar: selectionRegistrar,
       selectionColor: selectionColor,
       devicePixelRatio:
           MediaQuery.maybeDevicePixelRatioOf(context) ??
           View.maybeOf(context)?.devicePixelRatio ??
           1.0,
     );
+    // RichText קובע את רשם הפסקה מתוך ההקשר, גם כשיש WidgetSpan.
+    super.updateRenderObject(context, renderObject);
+    return renderObject;
   }
 }
 
@@ -211,7 +213,6 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     super.textWidthBasis,
     super.textHeightBehavior,
     super.selectionColor,
-    super.registrar,
     super.devicePixelRatio,
   });
 
@@ -362,11 +363,10 @@ List<ui.TextBox> glyphBoxesForSelection(
 
 typedef _LineShift = ({double top, double bottom, double left, double dx});
 
-typedef _RawBoxes =
-    List<ui.TextBox> Function(
-      TextSelection selection, {
-      ui.BoxHeightStyle boxHeightStyle,
-    });
+typedef _RawBoxes = List<ui.TextBox> Function(
+  TextSelection selection, {
+  ui.BoxHeightStyle boxHeightStyle,
+});
 
 // לפסקה רגילה אין performLayout משלנו, ולכן המטמון נבדק מול הטקסט, הגודל והיישור.
 final Expando<

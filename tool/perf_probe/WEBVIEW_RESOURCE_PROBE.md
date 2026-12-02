@@ -19,7 +19,7 @@
 
 ## הרצה
 
-השתמש ב־Flutter הנעול ב־CI ובתלויות הבנייה הרגילות של הפלטפורמה. הרץ
+השתמש ב־SDK המוצמד ב־`.github/otzaria-sdk.json` ובתלויות הבנייה הרגילות של הפלטפורמה. הרץ
 `flutter pub get --enforce-lockfile` קודם. המסלול האוטומטי הוא profile;
 במכשירים ניידים השתמש במכשיר פיזי ולא בסימולטור לצורך השוואת ביצועים.
 ראו [הנחיות Flutter למדידות אינטגרציה](https://docs.flutter.dev/cookbook/testing/integration/profiling)
@@ -27,10 +27,11 @@
 
 ```bash
 # macOS; החלף את macos ב-linux כשמריצים על Linux.
+probeFlutterVersion=$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')
 flutter drive --profile -d macos \
   --driver=test_driver/webview_resource_probe.dart \
   --target=integration_test/webview_resource_probe_test.dart \
-  --dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=3.47.9 \
+  --dart-define="WEBVIEW_PROBE_FLUTTER_VERSION=$probeFlutterVersion" \
   --dart-define=WEBVIEW_PROBE_COMMIT="$(git rev-parse HEAD)" \
   --dart-define=WEBVIEW_PROBE_TABS=3 \
   --dart-define=WEBVIEW_PROBE_IDLE_MS=3000
@@ -39,10 +40,11 @@ flutter drive --profile -d macos \
 ```powershell
 # Windows
 $probeCommit = git rev-parse HEAD
+$probeFlutterVersion = (flutter --version --machine | ConvertFrom-Json).frameworkVersion
 flutter drive --profile -d windows `
   --driver=test_driver/webview_resource_probe.dart `
   --target=integration_test/webview_resource_probe_test.dart `
-  --dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=3.47.9 `
+  --dart-define="WEBVIEW_PROBE_FLUTTER_VERSION=$probeFlutterVersion" `
   --dart-define="WEBVIEW_PROBE_COMMIT=$probeCommit" `
   --dart-define=WEBVIEW_PROBE_TABS=3 `
   --dart-define=WEBVIEW_PROBE_IDLE_MS=3000
@@ -398,6 +400,7 @@ loopback מקומי. הנתונים הם 36 רשומות בדיקה קבועות
 ```powershell
 # Windows; ב־macOS החלף windows ב־macos. נדרש PowerShell לפקודות דוגמה אלה.
 $installedProbeRun = Join-Path ([IO.Path]::GetTempPath()) ('installed-plugin-' + [guid]::NewGuid())
+$installedProbeFlutterVersion = (flutter --version --machine | ConvertFrom-Json).frameworkVersion
 $env:INSTALLED_PROBE_DATA = Join-Path $installedProbeRun 'data'
 $env:INSTALLED_PROBE_OUTPUT = Join-Path $installedProbeRun 'device'
 $env:INSTALLED_PROBE_REPORTS = Join-Path $installedProbeRun 'host'
@@ -408,7 +411,7 @@ flutter pub get --enforce-lockfile
 flutter drive --profile -d windows --no-pub `
   --driver=test_driver/installed_plugin_resource_probe.dart `
   --target=integration_test/installed_plugin_resource_probe_test.dart `
-  --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 `
+  --dart-define="INSTALLED_PROBE_FLUTTER_VERSION=$installedProbeFlutterVersion" `
   --dart-define="INSTALLED_PROBE_COMMIT=$(git rev-parse HEAD)" `
   --dart-define=INSTALLED_PROBE_IDLE_MS=3000
 ```
@@ -439,7 +442,7 @@ system frameworks. ייתכן שהם ממופים מה־dyld shared cache, ול�
 ועל [תיעוד מעבר ספריות המערכת למטמון dyld](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-release-notes/).
 
 `validate_installed_plugin_macos.py` דורש דוח יחיד של macOS/profile וה־commit
-הנבדק, את כל ששת שלבי ה־PDF, ראיות תוכן ואפס מסמכים וטאבים בבעלות הבדיקה.
+הנבדק, קובץ `flutter --version --machine` של אותה הרצה דרך `--flutter-json`, את כל ששת שלבי ה־PDF, ראיות תוכן ואפס מסמכים וטאבים בבעלות הבדיקה.
 הוא מחשב שוב את hashes של הקבצים בחבילה שנבנתה, מאמת את קובצי ה־PDF ואת
 מידות ה־PNG, ומשווה את artifact של התמונות הטעונות לדוח. כשל בבנייה, ב־driver,
 בסמל, בנתיב, בפלט או בשלב חסר מכשיל את העבודה; `notRun` אינו הצלחה.
@@ -492,6 +495,7 @@ python3 tool/perf_probe/run_installed_pdf_ios.py \
 
 ```bash
 installedProbeHost=$(python3 -c 'import pathlib,tempfile; print(pathlib.Path(tempfile.mkdtemp(prefix="installed-probe-")).resolve())')
+installedProbeFlutterVersion=$(flutter --version --machine | python3 -c 'import json,sys; print(json.load(sys.stdin)["frameworkVersion"])')
 python3 tool/perf_probe/prepare_installed_plugin_source.py \
   --output "$installedProbeHost/source" \
   --defines-output "$installedProbeHost/store-defines.json"
@@ -503,7 +507,7 @@ flutter drive --profile -d "$installedProbeDevice" --no-dds --no-pub \
   --driver=test_driver/installed_plugin_resource_probe.dart \
   --target=integration_test/installed_plugin_resource_probe_test.dart \
   --dart-define-from-file="$installedProbeHost/store-defines.json" \
-  --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 \
+  --dart-define="INSTALLED_PROBE_FLUTTER_VERSION=$installedProbeFlutterVersion" \
   --dart-define="INSTALLED_PROBE_COMMIT=$(git rev-parse HEAD)" \
   --dart-define=INSTALLED_PROBE_IDLE_MS=3000
 ```

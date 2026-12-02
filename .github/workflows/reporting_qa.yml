@@ -31,6 +31,9 @@ on:
       - 'test/reports/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - '.github/otzaria-sdk.json'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
 
 permissions:
   contents: read
@@ -71,7 +74,7 @@ jobs:
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       - name: Cache native build hook output
         uses: actions/cache@v6.1.0
