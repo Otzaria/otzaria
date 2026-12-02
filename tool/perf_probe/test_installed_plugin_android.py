@@ -33,6 +33,11 @@ BOOTSTRAP = {"protocol": 1, "campaignId": CAMPAIGN, "runId": "123-456", "pid": 1
 DOCUMENT = {"pluginId": "controlled", "instanceId": "same-instance", "controllerObjectId": 7,
             "nativeViewId": "9", "documentToken": "same-document"}
 LAUNCHER = "com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher"
+from tool.ci.test_flutter_sdk_identity import copy_sdk_inputs, measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 COMMIT = "c" * 40
 NATIVE_TEST_PIN = "f" * 40
 
@@ -474,6 +479,7 @@ class RunnerTests(unittest.TestCase):
         root = self.directory / "source"
         (root / ".dart_tool").mkdir(parents=True)
         write_native_pin_files(root)
+        copy_sdk_inputs(root)
         (root / ".dart_tool/package_config.json").write_text(json.dumps({"packages": [
             {"name": name, "rootUri": (root / "native" / name).as_uri()} for name in probe.PACKAGES
         ]}))
@@ -500,7 +506,7 @@ class RunnerTests(unittest.TestCase):
             calls.append(argv)
             out = b""
             if argv == [flutter, "--version", "--machine"]:
-                out = json.dumps({"frameworkVersion": "3.47.9", "frameworkRevision": COMMIT}).encode()
+                out = json.dumps(SDK).encode()
             elif argv[:3] == [flutter, "build", "apk"]:
                 self.assertIn("--flavor", argv)
                 self.assertEqual(argv[argv.index("--flavor") + 1], "direct")
@@ -513,12 +519,14 @@ class RunnerTests(unittest.TestCase):
             elif argv == ["git", "rev-parse", "HEAD^{tree}"]:
                 out = b"d" * 40
             elif argv[:2] == ["git", "-C"] and argv[3:] == ["rev-parse", "HEAD"]:
-                out = (COMMIT if argv[2] == str(sdk) else NATIVE_TEST_PIN).encode()
+                out = (SDK["frameworkRevision"] if argv[2] == str(sdk) else NATIVE_TEST_PIN).encode()
             elif argv[:3] == ["aapt2", "dump", "badging"]:
                 self.assertEqual(argv[3], str(apk))
                 self.assertEqual(apk.read_bytes(), payload)
                 out = badging
             elif argv == [flutter, "pub", "get", "--enforce-lockfile"]:
+                pass
+            elif argv == ["git", "ls-files", "--error-unmatch", "--", *probe.SDK_INPUTS]:
                 pass
             elif argv[:1] == ["git"] and argv[-3:] == ["status", "--porcelain", "--untracked-files=no"]:
                 pass
@@ -539,6 +547,9 @@ class RunnerTests(unittest.TestCase):
             self.runner.build()
 
         self.assertIn(["aapt2", "dump", "badging", str(apk)], calls)
+        self.assertEqual(self.runner.result["sdkInputs"], probe.input_hashes(root))
+        defines = json.loads((self.runner.output / "defines.json").read_text())
+        self.assertEqual(defines["INSTALLED_PROBE_FLUTTER_VERSION"], SDK["frameworkVersion"])
         self.assertEqual(self.runner.result["apk"], {
             "package": probe.PACKAGE, "activity": probe.ACTIVITY, "debuggable": True,
             "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload),

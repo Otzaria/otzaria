@@ -58,10 +58,9 @@ jobs:
         run: python3 tool/version/app_store_whats_new.py "$RUNNER_TEMP/whats_new.txt"
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
           cache: false
 

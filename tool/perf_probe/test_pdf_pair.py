@@ -18,6 +18,11 @@ from unittest.mock import patch
 from tool.perf_probe import run_pdf_pair as pair
 
 
+from tool.ci.test_flutter_sdk_identity import copy_sdk_inputs, measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 class SourceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -34,6 +39,7 @@ class SourceTests(unittest.TestCase):
                 path = path / "fixture.txt"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("same harness or dependency\n", encoding="utf-8")
+        copy_sdk_inputs(self.repo)
         self.application = self.repo / "lib/application.txt"
         self.application.write_text("baseline\n", encoding="utf-8")
         self.baseline = self.commit("baseline fixture")
@@ -74,6 +80,28 @@ class SourceTests(unittest.TestCase):
         self.candidate = self.commit("changed harness")
         with self.assertRaisesRegex(ValueError, "harnessObjects"):
             pair.verify_sources(self.repo, self.commits())
+
+    def test_paired_measurements_require_the_same_sdk_pin_and_verifier(self):
+        original = self.candidate
+        for name in pair.SDK_INPUTS:
+            with self.subTest(name=name):
+                path = self.repo / name
+                path.write_bytes(path.read_bytes() + b"\n")
+                self.candidate = self.commit("changed SDK identity input")
+                try:
+                    with self.assertRaisesRegex(ValueError, "harnessObjects"):
+                        pair.verify_sources(self.repo, self.commits())
+                finally:
+                    self.git("reset", "--hard", original)
+                    self.candidate = original
+
+    def test_measured_custom_sdk_requires_its_exact_framework_revision(self):
+        with patch.object(pair, "capture", return_value=json.dumps(SDK)):
+            self.assertEqual(pair.sdk_identity("flutter", self.repo), SDK)
+        changed = {**SDK, "frameworkRevision": "0" * 40}
+        with patch.object(pair, "capture", return_value=json.dumps(changed)):
+            with self.assertRaisesRegex(ValueError, "frameworkRevision"):
+                pair.sdk_identity("flutter", self.repo)
 
     def test_changed_dependency_lock_is_rejected(self):
         (self.repo / "pubspec.lock").write_text("different engine\n", encoding="utf-8")

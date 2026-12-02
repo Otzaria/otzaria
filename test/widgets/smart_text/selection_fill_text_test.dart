@@ -80,6 +80,62 @@ void _expectNoVerticalGaps(RenderParagraph paragraph, {double tolerance = 0}) {
 void main() {
   setUpAll(_loadFont);
 
+  for (final fillSelection in [false, true]) {
+    testWidgets(
+      'בחירת WidgetSpan נשמרת לפני ואחרי עדכון RichText: '
+      'מילוי שורה=$fillSelection',
+      (tester) async {
+        final selectionColor = ValueNotifier(Colors.blue);
+        addTearDown(selectionColor.dispose);
+        String? selected;
+        final construct = fillSelection
+            ? SelectionFillRichText.new
+            : RichText.new;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Scaffold(
+                body: SelectionArea(
+                  onSelectionChanged: (content) =>
+                      selected = content?.plainText,
+                  child: ValueListenableBuilder(
+                    valueListenable: selectionColor,
+                    builder: (context, color, _) => construct(
+                      text: const TextSpan(
+                        text: 'before ',
+                        style: _baseStyle,
+                        children: [
+                          WidgetSpan(child: Text('middle', style: _baseStyle)),
+                          TextSpan(text: ' after'),
+                        ],
+                      ),
+                      selectionRegistrar: SelectionContainer.maybeOf(context),
+                      selectionColor: color,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final region = tester.state<SelectableRegionState>(
+          find.byType(SelectableRegion),
+        );
+        region.selectAll();
+        await tester.pump();
+        expect(selected, 'before middle after');
+
+        selectionColor.value = Colors.green;
+        await tester.pump();
+        region.selectAll();
+        await tester.pump();
+        expect(selected, 'before middle after');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final selectable in [false, true]) {
     for (final boldText in [false, true]) {
       testWidgets('טיפוגרפיית Text.rich נשמרת: '
