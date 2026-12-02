@@ -3,6 +3,7 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperListView;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/utils/shelf_entries.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -46,7 +47,12 @@ class CategoryPreviewPanel extends StatelessWidget {
       books: books.length,
     );
 
-    final itemCount = subCategories.length + books.length;
+    final entries = orderShelfEntries(
+      parent: category,
+      subCategories: subCategories,
+      books: books,
+    );
+    final itemCount = entries.length;
     const headerInset = EdgeInsets.symmetric(
       horizontal: kNavTreeSideInset,
     );
@@ -94,7 +100,7 @@ class CategoryPreviewPanel extends StatelessWidget {
                 itemBuilder: (context, index) => NavTreeGroupCard(
                   isGroupStart: index == 0,
                   isGroupEnd: index == itemCount - 1,
-                  child: _contentRow(index),
+                  child: _contentRow(entries[index]),
                 ),
               ),
             ),
@@ -104,22 +110,23 @@ class CategoryPreviewPanel extends StatelessWidget {
     );
   }
 
-  Widget _contentRow(int index) {
-    if (index < subCategories.length) {
-      void open() => onOpenSubCategory(subCategories[index]);
+  Widget _contentRow(ShelfEntry entry) {
+    if (entry is ShelfFolder) {
+      final subCategory = entry.category;
+      void open() => onOpenSubCategory(subCategory);
       // בלי לחיצה כפולה כאן, הלחיצה השנייה פותחת את התיקייה שבכותרת
       // או נוחתת על השורה שמופיעה במקום זו אחרי הכניסה.
       return GestureDetector(
         onDoubleTap: open,
         child: NavTreeTile(
-          title: subCategories[index].title,
+          title: subCategory.title,
           level: 0,
           fontWeight: FontWeight.w600,
           onTap: open,
         ),
       );
     }
-    final book = books[index - subCategories.length];
+    final book = (entry as ShelfBook).book;
     return NavTreeTile(
       title: book.title,
       subtitle: book.author?.trim(),
