@@ -1041,6 +1041,28 @@ Future<void> main() async {
     });
   });
 
+  group(
+    'bracketMarkerFractionInLine — ערכי "סעיפי שולחן ערוך" בטור (#5748)',
+    () {
+      const line =
+          'אלף <b data-otzaria-tur-seif="true">[סעיף ב]</b> בית '
+          '<b data-otzaria-tur-seif="true">[סעיף ו]</b> גימל [סעיפים ז, ח] דלת';
+
+      test('ערך הניווט נוחת על הסמן שבתוך הפסקה', () {
+        final clean = cleanLineForSearch(line);
+        expect(
+          bracketMarkerFractionInLine(line, 'סעיף ו'),
+          closeTo(clean.indexOf('[סעיף ו]') / clean.length, 0.001),
+        );
+      });
+
+      test('סעיף בלי סמן בפסקה נשאר בתחילתה', () {
+        expect(bracketMarkerFractionInLine(line, 'סעיף ה'), 0);
+        expect(bracketMarkerFractionInLine(line, 'סעיף ז'), 0);
+      });
+    },
+  );
+
   group('bracketMarkerFractionForReference (issue #5748)', () {
     const line =
         '[סעיף א] אלף בית [סעיף ב] גימל [ו] דלת [סעיף ו] הא [סעיף וא] וו';

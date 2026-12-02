@@ -104,6 +104,9 @@ class Bookmark {
   final DateTime? createdAt;
   final ReadingAnchor? readingAnchor;
 
+  /// הפניית סמן בשורה (סעיף בטור) מטאב שטרם הוצג; רק כשאין [readingAnchor].
+  final String? markerReference;
+
   /// [OpenedTab.historySlot] של הטאב שממנו נלכדה רשומת ההיסטוריה.
   final String? historySlot;
 
@@ -182,6 +185,7 @@ class Bookmark {
     this.label,
     this.createdAt,
     this.readingAnchor,
+    this.markerReference,
     this.historySlot,
     this.navigationHistory,
   }) : searchConfiguration = searchConfiguration == null
@@ -227,6 +231,7 @@ class Bookmark {
       label: clearLabel ? null : (label ?? this.label),
       createdAt: createdAt,
       readingAnchor: readingAnchor,
+      markerReference: markerReference,
       historySlot: historySlot ?? this.historySlot,
       navigationHistory: navigationHistory ?? this.navigationHistory,
     );
@@ -238,6 +243,9 @@ class Bookmark {
       ref: json['ref'] as String,
       index: json['index'] as int,
       readingAnchor: ReadingAnchor.tryFromJson(json['readingAnchor']),
+      markerReference: json['markerReference'] is String
+          ? json['markerReference'] as String
+          : null,
       book: Book.fromJson(castMap(json['book'])),
       commentatorsToShow: (rawCommentators ?? [])
           .map((e) => e.toString())
@@ -352,6 +360,7 @@ class Bookmark {
       'book': book.toJson(),
       'index': index,
       if (readingAnchor != null) 'readingAnchor': readingAnchor!.toJson(),
+      'markerReference': ?markerReference,
       'commentatorsToShow': commentatorsToShow,
       if (hasExplicitCommentators) 'hasExplicitCommentators': true,
       'isSearch': isSearch,
