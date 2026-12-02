@@ -505,6 +505,35 @@ void main() {
     expect(backend.documents.last.disposed.isCompleted, isFalse);
   });
 
+  test('הפתיחה הנקייה אחרי רישום גופנים נשארת הדרגתית', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/progressive-after-fonts.pdf';
+    await File(path).writeAsBytes(
+      nonEmbeddedHebrewPdf(
+        'OtzariaProgressiveInitialFace6568',
+        blankLeadingPages: 8,
+        blankTrailingPages: 30,
+        trailingFontName: 'OtzariaProgressiveHiddenFace6568',
+        fixedPitch: false,
+      ),
+    );
+    final listenable = PdfFontFallback.documentRef(
+      path,
+      initialPageNumber: 9,
+    ).resolveListenable();
+    addTearDown(listenable.addListener(() {}));
+
+    await listenable.load();
+    expect(listenable.error, isNull);
+    final document = listenable.document!;
+    expect(document.pages[8].isLoaded, isTrue);
+    expect(document.pages.last.isLoaded, isFalse);
+    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
+    final text = await document.pages.last.loadStructuredText();
+    expect(text.fullText, contains('שלום'));
+    expect(listenable.revision, 1);
+  });
+
   test('גופן שנרשם במסמך אחר מרענן גם מסמך שדיווח עליו באיחור', () async {
     await pdfrxFlutterInitialize();
     final originalBackend = PdfrxEntryFunctions.instance;

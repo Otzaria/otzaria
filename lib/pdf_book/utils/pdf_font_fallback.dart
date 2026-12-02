@@ -39,13 +39,15 @@ class PdfFontFallback {
   static Future<PdfDocument> _openWithFallback(
     Future<PdfDocument> Function() open,
   ) async {
-    final missing = <_FontQueryKey, PdfFontQuery>{};
+    final attempted = <_FontQueryKey>{};
     while (true) {
       final document = await open();
-      final previousRequirements = missing.length;
+      final missing = <_FontQueryKey, PdfFontQuery>{};
       await _collectMissingFonts(document, missing);
       if (missing.isEmpty) return document;
 
+      final previousRequirements = attempted.length;
+      attempted.addAll(missing.keys);
       final PdfFontLoadResult result;
       try {
         result = await _manager.loadMissingFonts(missing.values);
@@ -53,7 +55,7 @@ class PdfFontFallback {
         return document;
       }
       // גם גופן שכבר רשום יכול להגיע ממסמך שנפתח לפני רישומו.
-      if (!result.hasLoadedFonts && missing.length == previousRequirements) {
+      if (!result.hasLoadedFonts && attempted.length == previousRequirements) {
         return document;
       }
 
