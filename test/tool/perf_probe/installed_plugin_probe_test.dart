@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../integration_test/support/installed_plugin_asset_fixture.dart';
 import '../../../integration_test/support/installed_plugin_catalog.dart';
 import '../../../integration_test/support/installed_plugin_fixture.dart';
 import '../../../tool/perf_probe/src/installed_plugin_contract.dart';
@@ -415,6 +417,34 @@ void main() {
         network = PluginNetworkFetchService();
         await fixture.prepare();
         await Settings.init(cacheProvider: HiveCache());
+        for (final id in [installedProbeId, installedBackgroundId]) {
+          await fixture.installControlled(
+            id,
+            background: id == installedBackgroundId,
+          );
+          final directory = Directory(p.join(fixture.root.path, id));
+          final page = html_parser.parse(
+            await File(p.join(directory.path, 'index.html')).readAsString(),
+          );
+          final modules = page.querySelectorAll('script[type="module"]');
+          if (Platform.isLinux) {
+            expect(modules, hasLength(1));
+            expect(modules.single.attributes['src'], 'assets/probe.mjs');
+            expect(modules.single.parent, same(page.body));
+            for (final entry in installedPluginAssetFiles(id).entries) {
+              expect(
+                await File(p.join(directory.path, entry.key)).readAsBytes(),
+                orderedEquals(entry.value),
+              );
+            }
+          } else {
+            expect(modules, isEmpty);
+            expect(
+              await Directory(p.join(directory.path, 'assets')).exists(),
+              isFalse,
+            );
+          }
+        }
         await fixture.installStore();
         final registry = PluginRegistryRepository();
         final store = (await registry.getPlugin(installedStoreId))!;

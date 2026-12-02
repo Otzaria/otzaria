@@ -116,7 +116,13 @@ Map<String, Uint8List> installedPluginAssetFiles(String pluginId) => {
   'assets/empty.bin': Uint8List(0),
 };
 
-String withInstalledPluginAssets(String html) => html.replaceFirst(
-  '</body>',
-  '<script type="module" src="assets/probe.mjs"></script>\n</body>',
-);
+String withInstalledPluginAssets(String html) {
+  final closingTag = html.contains('</body>') ? '</body>' : '</html>';
+  if (!html.contains(closingTag)) {
+    throw StateError('Installed asset probe requires a closing HTML tag.');
+  }
+  return html.replaceFirst(
+    closingTag,
+    '<script type="module" src="assets/probe.mjs"></script>\n$closingTag',
+  );
+}

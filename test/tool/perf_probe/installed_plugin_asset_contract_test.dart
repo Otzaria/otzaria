@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 
+import '../../../integration_test/support/installed_plugin_asset_fixture.dart';
+import '../../../integration_test/support/installed_plugin_fixture.dart';
 import '../../../tool/perf_probe/src/installed_plugin_asset_contract.dart';
 import '../../../tool/perf_probe/src/installed_plugin_contract.dart';
 
@@ -12,6 +15,56 @@ Map<String, dynamic> fixture() => jsonDecode(
 ) as Map<String, dynamic>;
 
 void main() {
+  test(
+    'actual installed probe page includes its module without a body end tag',
+    () {
+      expect(installedPluginProbeHtml, isNot(contains('</body>')));
+      final original = html_parser.parse(installedPluginProbeHtml);
+      final document = html_parser.parse(
+        withInstalledPluginAssets(installedPluginProbeHtml),
+      );
+      final modules = document.querySelectorAll('script[type="module"]');
+      expect(
+        modules,
+        hasLength(1),
+        reason: 'ASSET_MODULE_COMPOSITION_ACTUAL_PAGE',
+      );
+      expect(modules.single.attributes['src'], 'assets/probe.mjs');
+      expect(modules.single.parent, same(document.body));
+      expect(document.body!.children.last, same(modules.single));
+      expect(
+        document.querySelector('script:not([src])')!.text,
+        original.querySelector('script:not([src])')!.text,
+      );
+      expect(
+        document.querySelectorAll('[id]').map((node) => node.id),
+        original.querySelectorAll('[id]').map((node) => node.id),
+      );
+    },
+  );
+  test(
+    'asset composition preserves an explicit body and its existing script',
+    () {
+      const source =
+          '<html><body><p id="content">fixture</p>'
+          '<script>window.existing = true;</script></body></html>';
+      final document = html_parser.parse(withInstalledPluginAssets(source));
+      final scripts = document.body!.querySelectorAll('script');
+      expect(scripts, hasLength(2));
+      expect(scripts.first.text, 'window.existing = true;');
+      expect(scripts.last.attributes['type'], 'module');
+      expect(scripts.last.attributes['src'], 'assets/probe.mjs');
+      expect(document.body!.children.last, same(scripts.last));
+      expect(document.querySelector('#content')!.text, 'fixture');
+    },
+  );
+  test('asset composition rejects a page without an insertion anchor', () {
+    expect(
+      () => withInstalledPluginAssets('<html><body>incomplete fixture'),
+      throwsStateError,
+      reason: 'ASSET_MODULE_COMPOSITION_ANCHOR_REQUIRED',
+    );
+  });
   test('asset contract accepts four complete synthetic app observations', () {
     expect(installedAssetOriginErrors(fixture()), isEmpty);
   });
