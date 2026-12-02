@@ -20,6 +20,103 @@ class _RecordingPersonalNotesBloc
 }
 
 void main() {
+  test('יעד באותו קורא שומר סינון לפי שורותיו ומנקה חיפוש', () async {
+    final bloc = _RecordingPersonalNotesBloc(
+      const PersonalNotesState.initial().copyWith(
+        bookId: 'ספר בדיקה',
+        categoryId: 9,
+        searchQuery: 'חיפוש קודם',
+      ),
+    );
+    addTearDown(bloc.close);
+    expect(bloc.state.visibleLineIndices, isEmpty);
+
+    openPersonalNotesTarget(
+      bloc,
+      bookId: 'ספר בדיקה',
+      categoryId: 9,
+      lineNumber: 7,
+      visibleLineIndices: const [6],
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(bloc.events, [
+      const UpdateSearchQuery(''),
+      const LoadPersonalNotes('ספר בדיקה', categoryId: 9),
+      const RequestExpandNotesForLine(7),
+    ]);
+  });
+
+  for (final target in [
+    (
+      name: 'שורה מחוץ לתצוגה',
+      bookId: 'ספר בדיקה',
+      categoryId: 9,
+      visibleLines: const [7],
+      pdfAnchor: null,
+    ),
+    (
+      name: 'ספר אחר באותה שורה',
+      bookId: 'ספר אחר',
+      categoryId: 9,
+      visibleLines: const [6],
+      pdfAnchor: null,
+    ),
+    (
+      name: 'אותו שם בקטגוריה אחרת',
+      bookId: 'ספר בדיקה',
+      categoryId: 10,
+      visibleLines: const [6],
+      pdfAnchor: null,
+    ),
+    (
+      name: 'תצוגה לא ידועה למרות מצב גלובלי ישן',
+      bookId: 'ספר בדיקה',
+      categoryId: 9,
+      visibleLines: const <int>[],
+      pdfAnchor: null,
+    ),
+    (
+      name: 'נקודת PDF',
+      bookId: 'ספר בדיקה',
+      categoryId: 9,
+      visibleLines: const [6],
+      pdfAnchor: const PdfNoteAnchor(
+        pageNumber: 7,
+        x: .2,
+        y: .8,
+        documentId: 'user|document.pdf',
+      ),
+    ),
+  ]) {
+    test('חשיפת יעד עדיין מבטלת סינון: ${target.name}', () async {
+      final bloc = _RecordingPersonalNotesBloc(
+        const PersonalNotesState.initial().copyWith(
+          bookId: 'ספר בדיקה',
+          categoryId: 9,
+          visibleLineIndices: const [6],
+        ),
+      );
+      addTearDown(bloc.close);
+
+      openPersonalNotesTarget(
+        bloc,
+        bookId: target.bookId,
+        categoryId: target.categoryId,
+        lineNumber: 7,
+        visibleLineIndices: target.visibleLines,
+        pdfAnchor: target.pdfAnchor,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(bloc.events, [
+        const ToggleShowOnlyVisible(),
+        LoadPersonalNotes(target.bookId, categoryId: target.categoryId),
+        RequestExpandNotesForLine(7, pdfAnchor: target.pdfAnchor),
+      ]);
+    });
+  }
+
   test('פתיחת יעד מנקה סינון, טוענת את ספר המפרש ומרחיבה את השורה', () async {
     final bloc = _RecordingPersonalNotesBloc(
       const PersonalNotesState.initial().copyWith(

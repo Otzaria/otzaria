@@ -2744,6 +2744,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       bookId: personalNotesBookKey(state.book),
       categoryId: state.book.categoryId,
       lineNumber: lineIndex + 1,
+      visibleLineIndices: state.visibleIndices,
     );
     if (widget.onOpenSidebarTab != null) {
       widget.onOpenSidebarTab!(kNotesTabIndex);
