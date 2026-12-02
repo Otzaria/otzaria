@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 
@@ -70,6 +72,8 @@ class IndexingRunDiagnostics extends Equatable {
 
 /// אוסף מקומי לריצה; תמונת מצב אינה משתנה כשעבודת רקע מסתיימת מאוחר.
 class IndexingRunDiagnosticsCollector {
+  final bool _measureEnabled =
+      Platform.environment['OTZARIA_DIAGNOSTICS_MEASURE'] != 'off';
   final _stageTimes = <IndexingStage, Duration>{};
   final _counters = <IndexingCounter, int>{};
   final _resourceDecisions = <IndexingResourceDecision>[];
@@ -84,7 +88,13 @@ class IndexingRunDiagnosticsCollector {
     );
   }
 
-  Future<T> measure<T>(IndexingStage stage, Future<T> Function() action) async {
+  Future<T> measure<T>(IndexingStage stage, Future<T> Function() action) =>
+      _measureEnabled ? _measureTimed(stage, action) : action();
+
+  Future<T> _measureTimed<T>(
+    IndexingStage stage,
+    Future<T> Function() action,
+  ) async {
     final watch = Stopwatch()..start();
     try {
       return await action();

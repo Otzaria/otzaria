@@ -1,3 +1,5 @@
+import 'package:otzaria/indexing/utils/indexing_yield.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -144,6 +146,7 @@ Future<Map<String, Object?>> runNativeIndexingMeasurement(String output) async {
         );
       }
       final library = Library(categories: [])..books.addAll(books);
+      IndexingYieldAblation.reset();
       final watch = Stopwatch()..start();
       if (!pdf) {
         for (final book in books) {
@@ -218,6 +221,9 @@ Future<Map<String, Object?>> runNativeIndexingMeasurement(String output) async {
         'case': kind,
         'economy': economy,
         'elapsedUs': watch.elapsedMicroseconds,
+        'yieldAblation': IndexingYieldAblation.snapshot(),
+        'diagnosticsMeasure':
+            Platform.environment['OTZARIA_DIAGNOSTICS_MEASURE'],
         'documentsMatched': hits.length,
         'books': result.indexedBooks,
         'segmentCount': segmentCount,
