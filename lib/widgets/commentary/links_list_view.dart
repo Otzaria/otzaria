@@ -22,6 +22,7 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/widgets/feedback/app_future_builder.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -82,11 +83,27 @@ String buildSelectedLinkTargetKey(Link link) {
 
 /// מסיר קישורים כפולים לאותו קטע-יעד. הקטע המוצג פורש כמה שורות מקור, ואותו
 /// קטע-יעד מקושר לעיתים מכמה מהן — בלי המיזוג הוא מופיע ברשימה כמה פעמים.
-List<Link> dedupeLinksByTarget(List<Link> links) {
-  final seen = <String>{};
-  return links
-      .where((link) => seen.add(buildSelectedLinkTargetKey(link)))
-      .toList();
+List<Link> dedupeLinksByTarget(
+  List<Link> links, {
+  Set<Link> sectionLinks = const {},
+  Set<Link> preferredLinks = const {},
+}) {
+  final byTarget = <String, Link>{};
+  final coveringRanges = lastSectionsByCoveringRange(links, sectionLinks);
+  int priority(Link link) => preferredLinks.contains(link)
+      ? 2
+      : (sectionLinks.contains(link) || coveringRanges.containsKey(link)
+            ? 1
+            : 0);
+
+  for (final link in links) {
+    final key = buildSelectedLinkTargetKey(link);
+    final previous = byTarget[key];
+    if (previous == null || priority(link) > priority(previous)) {
+      byTarget[key] = link;
+    }
+  }
+  return byTarget.values.toList();
 }
 
 @visibleForTesting
@@ -95,6 +112,8 @@ String buildSelectedLinksSearchKey({
   required bool searchInContent,
   required List<Link> links,
   Set<String> selectedLinkTypes = const {},
+  Set<Link> sectionLinks = const {},
+  Set<Link> preferredLinks = const {},
 }) {
   // רשימה אינה משתנה אחרי שנבנתה, ולכן הקלדה אינה גוזרת שוב את מפתחות כולה.
   final linksSignature = _linksSignatures[links] ??= links
@@ -102,7 +121,11 @@ String buildSelectedLinksSearchKey({
       .join('|');
   // סדר יציב — Set.toString() אינו מבטיח סדר, ומפתח מתחלף היה מרענן לשווא.
   final typesSignature = (selectedLinkTypes.toList()..sort()).join(',');
-  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature';
+  String prioritySignature(Set<Link> group) => group.isEmpty
+      ? ''
+      : links.where(group.contains).map(buildSelectedLinkInstanceKey).join('|');
+  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature'
+      '|${prioritySignature(sectionLinks)}|${prioritySignature(preferredLinks)}';
 }
 
 final _linksSignatures = Expando<String>('linksSignature');
@@ -261,6 +284,11 @@ class LinksListView extends StatefulWidget {
   /// ההודעה כשאין קישורים כלל.
   final String emptyMessage;
 
+  final Set<Link> sectionLinks;
+
+  /// קישורי הסעיפים שבבחירה בטקסט, שמוצגים בראש הרשימה.
+  final Set<Link> preferredLinks;
+
   const LinksListView({
     super.key,
     required this.links,
@@ -276,6 +304,8 @@ class LinksListView extends StatefulWidget {
     this.selectionSyncController,
     this.contentScopeKey,
     this.emptyMessage = 'לא נמצאו קישורים לקטע הנבחר',
+    this.sectionLinks = const {},
+    this.preferredLinks = const {},
   });
 
   @override
@@ -298,7 +328,7 @@ class _LinksListViewState extends State<LinksListView> {
   String _lastSearchKey = '';
   int _searchGeneration = 0;
   Object? _lastSearchInputs;
-  List<Link>? _dedupedSource;
+  (List<Link>, Set<Link>, Set<Link>)? _dedupedInputs;
   List<Link> _dedupedLinks = const [];
   List<Link>? _sortedSource;
   int _sortedEraVersion = -1;
@@ -575,9 +605,14 @@ class _LinksListViewState extends State<LinksListView> {
   /// הרשימה מתחלפת עם הקטע בלבד; הרחבת פריט או הקלדה אינן גוזרות מחדש את
   /// מפתחות היעד של כל הקישורים.
   List<Link> _dedupedFor(List<Link> links) {
-    if (!identical(_dedupedSource, links)) {
-      _dedupedSource = links;
-      _dedupedLinks = dedupeLinksByTarget(links);
+    final inputs = (links, widget.sectionLinks, widget.preferredLinks);
+    if (_dedupedInputs != inputs) {
+      _dedupedInputs = inputs;
+      _dedupedLinks = dedupeLinksByTarget(
+        links,
+        sectionLinks: widget.sectionLinks,
+        preferredLinks: widget.preferredLinks,
+      );
     }
     return _dedupedLinks;
   }
@@ -666,6 +701,8 @@ class _LinksListViewState extends State<LinksListView> {
       _searchInContent,
       typeFilteredLinks,
       selectedTypes,
+      widget.sectionLinks,
+      widget.preferredLinks,
     );
     if (searchInputs != _lastSearchInputs) {
       _lastSearchInputs = searchInputs;
@@ -674,6 +711,8 @@ class _LinksListViewState extends State<LinksListView> {
         searchInContent: _searchInContent,
         links: typeFilteredLinks,
         selectedLinkTypes: selectedTypes,
+        sectionLinks: widget.sectionLinks,
+        preferredLinks: widget.preferredLinks,
       );
       // Future חדש רק כשהחיפוש השתנה, גם כשהרשימה עצמה הוחלפה.
       if (_lastSearchKey != searchKey) {
@@ -768,8 +807,14 @@ class _LinksListViewState extends State<LinksListView> {
     _linksWithSearchResults.clear(); // איפוס רשימת הקישורים עם תוצאות
 
     // מיון הקישורים לפי סדר הדורות (כמו במפרשים)
-    final sortedLinks = await _sortedByEra(links);
+    final sectionLinks = widget.sectionLinks;
+    final preferredLinks = widget.preferredLinks;
+    final sorted = await _sortedByEra(links);
     if (!mounted || generation != _searchGeneration) return const [];
+    final sortedLinks = withPreferredFirst(
+      withSectionLinksFirst(sorted, sectionLinks),
+      preferredLinks,
+    );
 
     if (_searchQuery.isEmpty) {
       return sortedLinks;

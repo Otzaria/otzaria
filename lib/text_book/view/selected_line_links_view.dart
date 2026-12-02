@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -44,8 +45,7 @@ class SelectedLineLinksView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextBookStateBuilder(
-      // רשימת הקישורים תלויה ב-visibleLinks בלבד (ובהצגת הטקסט), לא בתוכן
-      // הספר. דילוג על emit-ים של warming/הרחבת-טווח שלא נוגעים לקישורים.
+      // דילוג על טעינה מוקדמת שאינה משפיעה על הקישורים או על הבחירה.
       buildWhen: (previous, current) {
         if (!isPaneOpen) return false;
         if (previous is! TextBookLoaded || current is! TextBookLoaded) {
@@ -54,19 +54,33 @@ class SelectedLineLinksView extends StatelessWidget {
         return previous.visibleLinks != current.visibleLinks ||
             !identical(previous.links, current.links) ||
             previous.selectedLinkTypes != current.selectedLinkTypes ||
+            _sectionSelectionChanged(previous, current) ||
             previous.fontSize != current.fontSize ||
             previous.commentaryDisplayProfile !=
                 current.commentaryDisplayProfile ||
-            previous.bodyDisplayProfile.showAnchorMarkers !=
-                current.bodyDisplayProfile.showAnchorMarkers ||
+            previous.bodyDisplayProfile != current.bodyDisplayProfile ||
+            previous.bookNotes != current.bookNotes ||
+            _visibleAnchorContentChanged(previous, current) ||
             _copyProfile(previous) != _copyProfile(current);
       },
       builder: (context, built) {
         // בפתיחה ה-builder רץ עם המצב האחרון שעבר את buildWhen, שאולי התיישן.
         final latest = context.read<TextBookBloc>().state;
         final state = latest is TextBookLoaded ? latest : built;
+        final links = referenceLinksOf(state);
+        final priorities = sectionLinkPriorities(
+          links,
+          state,
+          selection: linkAnchorSelection(
+            state.selectedTextSectionIndex,
+            state.selectedTextForNote,
+            state.selectedTextStart,
+          ),
+        );
         return LinksListView(
-          links: referenceLinksOf(state),
+          links: links,
+          sectionLinks: priorities.sections,
+          preferredLinks: priorities.preferred,
           chipSourceLinks: state.links,
           openBookTitle: state.book.title,
           selectedLinkTypes: state.selectedLinkTypes,
@@ -81,6 +95,37 @@ class SelectedLineLinksView extends StatelessWidget {
         );
       },
     );
+  }
+
+  static bool _sectionSelectionChanged(
+    TextBookLoaded previous,
+    TextBookLoaded current,
+  ) =>
+      (previous.selectedTextSectionIndex != current.selectedTextSectionIndex ||
+          previous.selectedTextStart != current.selectedTextStart ||
+          previous.selectedTextForNote != current.selectedTextForNote) &&
+      (hasSectionMarkerAt(
+            previous.content,
+            previous.selectedTextSectionIndex,
+          ) ||
+          hasSectionMarkerAt(
+            current.content,
+            current.selectedTextSectionIndex,
+          ));
+
+  static bool _visibleAnchorContentChanged(
+    TextBookLoaded previous,
+    TextBookLoaded current,
+  ) {
+    if (previous.contentVersion == current.contentVersion) return false;
+    return current.visibleLinks.any((link) {
+      if (link.anchorEnd == null && link.anchorSpans.isEmpty) return false;
+      final line = link.index1 - 1;
+      return line >= 0 &&
+          line < current.content.length &&
+          (line >= previous.content.length ||
+              previous.content[line] != current.content[line]);
+    });
   }
 
   static TextDisplayProfile _copyProfile(TextBookLoaded state) =>

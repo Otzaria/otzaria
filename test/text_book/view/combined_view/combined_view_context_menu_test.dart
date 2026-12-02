@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -36,12 +40,16 @@ void main() {
     TextBook? book,
     List<String> availableCommentators = const [],
     bool isPreviewMode = false,
+    List<String> content = const ['שורה א'],
+    List<Link> referenceLinks = const [],
+    String? selection,
   }) async {
     final bloc = _TextBookBloc(
       _loadedState(
         book: book ?? TextBook(title: 'ספר בדיקה'),
         availableCommentators: availableCommentators,
-      ),
+      ).copyWith(content: content),
+      referenceLinks,
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
     final notesBloc = StubPersonalNotesBloc(const PersonalNotesState.initial());
@@ -65,7 +73,7 @@ void main() {
           ],
           child: Scaffold(
             body: CombinedView(
-              data: const ['שורה א'],
+              data: content,
               openBookCallback: (_) {},
               openLeftPaneTab: (_, {searchText}) {},
               textSize: 18,
@@ -81,6 +89,14 @@ void main() {
       ),
     );
     await tester.pump();
+
+    if (selection != null) {
+      final area = tester.widget<SelectionArea>(
+        find.byType(SelectionArea).first,
+      );
+      area.onSelectionChanged!(SelectedContent(plainText: selection));
+      await tester.pump();
+    }
 
     final regionFinder = find.byType(AppContextMenuRegion).first;
     List<String> build() {
@@ -162,6 +178,57 @@ void main() {
     );
   });
 
+  testWidgets('קישורי סעיפים שנטענו אחרי בחירה בתפריט הקורא', (
+    tester,
+  ) async {
+    const title = 'שולחן ערוך, חושן משפט';
+    CommentaryService.seedEraCache({title: CommentaryEra.acharonim});
+    addTearDown(CommentaryService.clearEraCache);
+    const raw =
+        '<b data-otzaria-tur-seif="true">[סעיף א]</b> טקסט ראשון '
+        '<b data-otzaria-tur-seif="true">[סעיף ב]</b> טקסט שני';
+    Link section(String label, int index) {
+      final start = visibleCharCount(
+        raw.substring(0, raw.indexOf('סעיף $label')),
+      );
+      return Link(
+        heRef: '$title ע, $label',
+        path2: title,
+        index1: 1,
+        index2: index,
+        connectionType: LinkTypes.linker,
+        anchorStart: start,
+        anchorEnd: start + 6,
+      );
+    }
+
+    final first = section('א', 100);
+    final second = section('ב', 101);
+    final chapter = Link(
+      heRef: first.heRef,
+      heRefEnd: second.heRef,
+      path2: title,
+      index1: 1,
+      index2: 100,
+      index2End: 101,
+      connectionType: LinkTypes.related,
+    );
+    final menu = await menuFor(
+      tester,
+      content: const [raw],
+      referenceLinks: [chapter, first, second],
+      selection: 'טקסט שני',
+    );
+    expect(
+      menu.where((item) => item.startsWith('  $title')),
+      [
+        second,
+        first,
+        chapter,
+      ].map((link) => '  ${link.fallbackDisplayReference}'),
+    );
+  });
+
   testWidgets('in preview mode', (tester) async {
     expect(await menuFor(tester, isPreviewMode: true), [
       'העתק (disabled)',
@@ -218,13 +285,16 @@ Link _commentaryLink(String title) => Link(
 
 class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
-  _TextBookBloc(super.initialState) {
+  _TextBookBloc(super.initialState, this.referenceLinks) {
     on<TextBookEvent>((event, emit) {});
   }
+
+  final List<Link> referenceLinks;
 
   @override
   late final TextBookRepository repository = _TextBookRepository(
     (state as TextBookLoaded).availableCommentators,
+    referenceLinks,
   );
 
   @override
@@ -232,9 +302,10 @@ class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
 }
 
 class _TextBookRepository implements TextBookRepository {
-  _TextBookRepository(this.commentators);
+  _TextBookRepository(this.commentators, this.referenceLinks);
 
   final List<String> commentators;
+  final List<Link> referenceLinks;
 
   @override
   Future<List<Link>> getBookLinksInRange(
@@ -242,7 +313,10 @@ class _TextBookRepository implements TextBookRepository {
     required int startIndex,
     required int endIndex,
     Iterable<String>? targetBookTitles,
-  }) async => [for (final title in commentators) _commentaryLink(title)];
+  }) async => [
+    for (final title in commentators) _commentaryLink(title),
+    ...referenceLinks,
+  ];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
