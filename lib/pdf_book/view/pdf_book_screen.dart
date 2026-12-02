@@ -1753,6 +1753,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   PdfDocumentRef _createDocumentRef(String path) {
     return PdfFontFallback.documentRef(
       path,
+      initialPageNumber: widget.tab.pageNumber,
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
