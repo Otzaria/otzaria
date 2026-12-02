@@ -1,3 +1,34 @@
+/// שמות קבוצות המפרשים כפי שיוצגו בחלונית המפרשים של [commentedBookTitle].
+///
+/// בספרייה השם נושא בדרך כלל את הספר שהוא מפרש ("מגיד משנה על משנה תורה,
+/// הלכות שבת"), כדי להבדיל בין כרכים וספרים בשם אחד. בחלונית שכל קבוצותיה
+/// על ספר אחד התוספת מיותרת, ושמות שבלעדיה ושמות שאינם נושאים אותה נראים
+/// שונים זה מזה. כאן מוסרת רק הסיומת " על [commentedBookTitle]" המדויקת.
+///
+/// שם שהסרת הסיומת הייתה הופכת לשם של קבוצה אחרת, או לריק, נשאר כמות שהוא.
+/// המפתחות במפה שמוחזרת הם השמות המלאים.
+Map<String, String> commentaryGroupDisplayTitles(
+  Iterable<String> titles, {
+  required String commentedBookTitle,
+}) {
+  final suffix = ' על $commentedBookTitle';
+  final distinct = titles.toSet();
+  String stripped(String title) {
+    if (commentedBookTitle.isEmpty || !title.endsWith(suffix)) return title;
+    final base = title.substring(0, title.length - suffix.length).trim();
+    return base.isEmpty ? title : base;
+  }
+
+  final candidateCounts = <String, int>{};
+  for (final title in distinct) {
+    candidateCounts.update(stripped(title), (n) => n + 1, ifAbsent: () => 1);
+  }
+  return {
+    for (final title in distinct)
+      title: candidateCounts[stripped(title)] == 1 ? stripped(title) : title,
+  };
+}
+
 /// מחזיר את שם המפרש בלי שם הספר שהוא מפרש.
 /// "רמב"ן על ברכות" → "רמב"ן"; "יכין מקואות" עם [commentedBookTitle]
 /// "משנה מקואות" → "יכין". יש משפחות מפרשים שאינן כוללות "על" בשם.

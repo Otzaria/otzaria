@@ -4,6 +4,9 @@ part of 'commentary_list_base.dart';
 /// בלי להפריע לבחירת טקסט והעתקה (במקום ExpansionTile).
 class _CommentaryGroupHeader extends StatelessWidget {
   final String bookTitle;
+
+  /// הכותרת שמוצגת בפועל; ברירת המחדל היא [bookTitle].
+  final String? displayTitle;
   final double fontSize;
   final bool isExpanded;
   final VoidCallback onTap;
@@ -11,6 +14,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
   const _CommentaryGroupHeader({
     super.key,
     required this.bookTitle,
+    this.displayTitle,
     required this.fontSize,
     required this.isExpanded,
     required this.onTap,
@@ -45,15 +49,15 @@ class _CommentaryGroupHeader extends StatelessWidget {
               Expanded(
                 child: BlocBuilder<SettingsBloc, SettingsState>(
                   builder: (context, settingsState) {
-                    String displayTitle = bookTitle;
+                    String shownTitle = displayTitle ?? bookTitle;
                     if (settingsState.replaceHolyNames) {
-                      displayTitle = utils.replaceHolyNames(
-                        displayTitle,
+                      shownTitle = utils.replaceHolyNames(
+                        shownTitle,
                         style: settingsState.holyNameStyle,
                       );
                     }
                     return Text(
-                      displayTitle,
+                      shownTitle,
                       style: TextStyle(
                         fontSize: fontSize * 0.85,
                         fontWeight: FontWeight.bold,
