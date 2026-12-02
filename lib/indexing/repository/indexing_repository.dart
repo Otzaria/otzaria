@@ -1932,6 +1932,7 @@ class IndexingRepository {
       isCancelled: isCancelled,
     );
     if (document == null) return empty;
+    final textTokens = <PdfPageRenderCancellationToken>{};
     try {
       if (isCancelled()) return empty;
       final outline = await document.loadOutline().timeout(
@@ -1943,8 +1944,14 @@ class IndexingRepository {
         pageCount: document.pages.length,
         onProgress: onProgress,
         loadPageText: (i) async {
-          final text = await document.pages[i].loadText();
-          return text?.fullText;
+          final page = document.pages[i];
+          final token = page.createCancellationToken();
+          textTokens.add(token);
+          try {
+            return (await page.loadTextCancellable(token))?.fullText;
+          } finally {
+            textTokens.remove(token);
+          }
         },
         beforeEachPage: () async {
           if (isCancelled()) return false;
@@ -1980,6 +1987,9 @@ class IndexingRepository {
     } finally {
       // בלי סגירה מפורשת המסמך נשאר פתוח ב-pdfium עד סוף התהליך: אין
       // Finalizer על העטיפה, ו-FPDF_CloseDocument נקרא רק מ-dispose.
+      for (final token in textTokens.toList()) {
+        token.cancel();
+      }
       await document.dispose();
     }
   }
@@ -1993,6 +2003,7 @@ class IndexingRepository {
     required Future<String?> Function(int pageIndex) loadPageText,
     required Future<bool> Function() beforeEachPage,
     Duration pageTimeout = const Duration(seconds: 5),
+    int maxPendingPages = 4,
     Duration Function()? progressElapsed,
     void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
@@ -2021,6 +2032,9 @@ class IndexingRepository {
     }
 
     report(0, force: true);
+    if (maxPendingPages < 1) {
+      throw ArgumentError.value(maxPendingPages, 'maxPendingPages');
+    }
     final pending = <int, Future<String?>>{};
     // Future<String> דוחה null ב-timeout גם כשהמשתנה הוא Future<String?>.
     final deadline = Object();
@@ -2043,6 +2057,15 @@ class IndexingRepository {
     final retryPages = <int>[];
     for (int i = 0; i < pageCount; i++) {
       if (!await beforeEachPage()) return null;
+      while (pending.length >= maxPendingPages) {
+        if (!await beforeEachPage()) return null;
+        final pendingIndex = pending.keys.first;
+        final text = await load(pendingIndex);
+        if (text != null) {
+          texts[pendingIndex] = text;
+          retryPages.remove(pendingIndex);
+        }
+      }
       final text = await load(i);
       if (text == null) {
         retryPages.add(i);
