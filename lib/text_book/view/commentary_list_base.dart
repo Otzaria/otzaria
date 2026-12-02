@@ -355,6 +355,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   @visibleForTesting
   int get debugFlatItemsRevision => _flatItemsRevision;
   int _searchScrollGeneration = 0;
+  int? _activeSearchScrollGeneration;
   // הערות אישיות פר ספר-מפרש, מאונדקסות פעם אחת לפי שורה ומשותפות לכל
   // הקטעים של אותו מפרש.
   final Map<String, Future<CommentaryNotesByLine>> _personalNotesByGroup = {};
@@ -1557,28 +1558,35 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     if (!(_expansionStates[groupTitle] ?? _allExpanded)) {
       setState(() => _expansionStates[groupTitle] = true);
     }
-    WidgetsBinding.instance.ensureVisualUpdate();
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || generation != _searchScrollGeneration) return;
-    while (mounted && generation == _searchScrollGeneration) {
-      final index = _linkFlatIndex[linkKey];
-      if (index == null || !_itemScrollController.isAttached) return;
-      await _itemScrollController.jumpToAsync(
-        index: index,
-        alignment: 0.1,
-        targetRectResolver: matchTarget,
-      );
-      if (_linkFlatIndex[linkKey] != index) continue;
-      final pixels = _itemScrollController.scrollController;
-      if (pixels != null &&
-          await longLinesBuilt(
-            scrollController: pixels,
-            isCurrent: () => mounted && generation == _searchScrollGeneration,
-          )) {
-        if (!mounted || generation != _searchScrollGeneration) return;
-        continue;
+    _activeSearchScrollGeneration = generation;
+    try {
+      WidgetsBinding.instance.ensureVisualUpdate();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || generation != _searchScrollGeneration) return;
+      while (mounted && generation == _searchScrollGeneration) {
+        final index = _linkFlatIndex[linkKey];
+        if (index == null || !_itemScrollController.isAttached) return;
+        await _itemScrollController.jumpToAsync(
+          index: index,
+          alignment: 0.1,
+          targetRectResolver: matchTarget,
+        );
+        if (_linkFlatIndex[linkKey] != index) continue;
+        final pixels = _itemScrollController.scrollController;
+        if (pixels != null &&
+            await longLinesBuilt(
+              scrollController: pixels,
+              isCurrent: () => mounted && generation == _searchScrollGeneration,
+            )) {
+          if (!mounted || generation != _searchScrollGeneration) return;
+          continue;
+        }
+        return;
       }
-      return;
+    } finally {
+      if (_activeSearchScrollGeneration == generation) {
+        _activeSearchScrollGeneration = null;
+      }
     }
   }
 
@@ -1656,6 +1664,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   void _scheduleSearchCompute() {
     final blocState = context.read<TextBookBloc>().state;
+    final previousGeneration = _searchBloc.generation;
     _searchBloc.requestSearch(
       links: _searchLinks,
       query: _activeSearchQuery,
@@ -1666,15 +1675,18 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       notes: _searchNotes,
       notesPartialWordMatch: _notesPartialWordMatch(),
     );
+    // הבקר משותף לניווט בחיפוש וללחיצה על עוגן.
+    if (previousGeneration != _searchBloc.generation &&
+        _activeSearchScrollGeneration == _searchScrollGeneration) {
+      _cancelSearchNavigation();
+    }
   }
 
   void _applySearchState(CommentarySearchState state) {
     if (!mounted || !identical(state, _searchBloc.currentSearch)) return;
     if (state.counts.isEmpty) setState(() {});
-    final previous = _searchStateNotifier.value;
     _searchStateNotifier.value = state;
     _searchResultOffsets = null;
-    if (previous?.generation != state.generation) _cancelSearchNavigation();
     if (_currentSearchIndexNotifier.value >= state.total && state.total > 0) {
       _currentSearchIndexNotifier.value = 0;
     }
