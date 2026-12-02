@@ -85,8 +85,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// ([SegmentOption.shortLabel]); ורק כשגם זו נחתכת — שתי שורות (בארבעה:
   /// 2×2), ובהן אותו סדר בחירה ברוחב הכפול של המקטע. המדידה ב-[TextPainter]
   /// בסגנון התווית ובהגדלת הטקסט, מול רוחב המקטע פחות הריווח שלו
-  /// ([segmentPadding]) והאייקון. בלי ההגדרה המקטעים צרים לפי
-  /// [narrowBelowSegmentWidth] בלבד, ותווית ארוכה נחתכת ב-ellipsis.
+  /// ([segmentPadding]) והאייקון. בלי ההגדרה, או בשתי אפשרויות, המקטעים צרים
+  /// מתחת ל-[narrowBelowSegmentWidth], וכשיש תוויות קצרות גם כשהמלאות לא
+  /// נכנסות במדידה; תווית ארוכה בלי קצרה נחתכת ב-ellipsis.
   final bool twoRowsWhenClipped;
 
   const AppSegmentedControl({
