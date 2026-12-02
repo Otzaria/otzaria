@@ -1009,6 +1009,11 @@ class PluginBridgeAdapter {
   }
 
   int _fileAccessGeneration = 0;
+  int _downloadPageGeneration = 0;
+
+  /// מזהה מסמך להצמדת אירועי הורדה לדף שיזם את הפעולה.
+  int get downloadPageGeneration => _downloadPageGeneration;
+
   bool _disposed = false;
   final _fileAccessScopeKey = Object();
 
@@ -1046,10 +1051,6 @@ class PluginBridgeAdapter {
     }
     _activeNetworkFetchStreams.clear();
     _pendingNetworkFetchCancellations.clear();
-    for (final download in _activeDownloads.values) {
-      download.cancel();
-    }
-    _activeDownloads.clear();
     releaseBookContentPage();
   }
 
@@ -1058,8 +1059,13 @@ class PluginBridgeAdapter {
 
   Object get pageToken => _bookContentPage;
 
-  /// מבטל טעינות ספר ופעולות חיפוש חכם של הדף היוצא.
+  /// מבטל פעולות ששייכות לדף היוצא.
   void releaseBookContentPage() {
+    _downloadPageGeneration++;
+    for (final download in _activeDownloads.values) {
+      download.cancel();
+    }
+    _activeDownloads.clear();
     _semantic.release();
     final page = _bookContentPage;
     _bookContentPage = Object();
@@ -7025,22 +7031,31 @@ class PluginBridgeAdapter {
       throw Exception('error.invalid_params: duplicate active downloadId');
     }
     final cancellation = PluginDownloadCancellation();
-    final generation = _fileAccessGeneration;
+    final page = pageToken;
     _activeDownloads[key] = cancellation;
+    final stopRevocationListener =
+        PluginRegistryRepository.onPendingFileAccessRevoked(
+          plugin.pluginId,
+          cancellation.cancel,
+        );
     final watch = Stopwatch()..start();
     var lastProgressMs = -100;
     var receivedBytes = 0;
     int? totalBytes;
 
-    void check() {
-      cancellation.throwIfCancelled();
+    void checkOwner() {
       _checkFileAccess();
-      if (generation != _fileAccessGeneration ||
+      if (!isCurrentPage(page) ||
           !identical(_activeDownloads[key], cancellation)) {
         throw Exception(
           'error.unavailable: download owner is no longer active',
         );
       }
+    }
+
+    void check() {
+      checkOwner();
+      cancellation.throwIfCancelled();
     }
 
     Future<void> sendProgress(String state) async {
@@ -7075,6 +7090,7 @@ class PluginBridgeAdapter {
     try {
       final uri = await cancellation.wait(_requireAllowedNetworkUri(args));
       check();
+      final progress = id == null || eventSink == null ? null : onProgress;
       final destPath = args['destPath'] as String?;
       final PluginFileDownloadResult result;
       if (destPath != null && destPath.isNotEmpty) {
@@ -7094,7 +7110,7 @@ class PluginBridgeAdapter {
           isRedirectAllowed: isGithubReleaseRedirectAllowed,
           resume: args['resume'] == true,
           cancellation: cancellation,
-          onProgress: onProgress,
+          onProgress: progress,
         );
       } else {
         result = await _downloadService.downloadToDownloads(
@@ -7103,7 +7119,7 @@ class PluginBridgeAdapter {
           isAllowed: isAllowed,
           isRedirectAllowed: isGithubReleaseRedirectAllowed,
           cancellation: cancellation,
-          onProgress: onProgress,
+          onProgress: progress,
         );
       }
       check();
@@ -7118,12 +7134,13 @@ class PluginBridgeAdapter {
     } on http.RequestAbortedException {
       // שלילת גישה או סגירת הדף שומרות את error.unavailable של ה-API הקיים;
       // error.cancelled מיועד לביטול מפורש של פעולה במופע שעדיין זמין.
-      _checkFileAccess();
+      checkOwner();
       if (cancellation.isCancelled) {
         throw Exception('error.cancelled: download cancelled');
       }
       rethrow;
     } finally {
+      stopRevocationListener();
       cancellation.dispose();
       if (identical(_activeDownloads[key], cancellation)) {
         _activeDownloads.remove(key);

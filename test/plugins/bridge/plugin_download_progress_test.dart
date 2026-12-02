@@ -115,9 +115,12 @@ InstalledPlugin _plugin() => InstalledPlugin(
     entrypoint: 'index.html',
     minAppVersion: '0.9.99',
     sdkVersion: '1.x',
-    permissions: const ['ui.feedback', 'network.access'],
+    permissions: const ['ui.feedback', 'network.access', 'network.localhost'],
     networkEnabled: true,
-    networkAllowlist: const ['https://example.org/books'],
+    networkAllowlist: const [
+      'https://example.org/books',
+      '127.0.0.1',
+    ],
     toolTabTitle: 'download-progress',
     toolTabOrder: 1,
     defaultPinned: true,
@@ -189,9 +192,10 @@ void main() {
     PluginBridgeAdapter adapter, {
     String? id = 'book',
     String filename = 'book.db',
+    String downloadUrl = url,
     PluginRpcEventSink? eventSink,
   }) => adapter.execute('network', 'download', {
-    'url': url,
+    'url': downloadUrl,
     'destPath': p.join(temp.path, filename),
     'downloadId': ?id,
   }, eventSink: eventSink);
@@ -378,6 +382,84 @@ void main() {
     expect(await temp.list().isEmpty, isTrue);
   });
 
+  test('שלילת גישה עוצרת הורדה שממתינה להרשאה', () async {
+    final client = _RecordingClient();
+    final adapter = adapterFor(client);
+    await adapter.execute('ui', 'pickFolder', {});
+    final gate = registry.permissionGate = Completer<void>();
+    registry.permissionChecked = Completer<void>();
+    final pending = download(adapter);
+    final stopped = expectLater(
+      pending.timeout(const Duration(seconds: 2)),
+      throwsA(predicate((error) => '$error'.contains('error.unavailable'))),
+    );
+    await registry.permissionChecked.future;
+    PluginRegistryRepository.revokePendingFileAccess(_plugin().pluginId);
+    try {
+      await stopped;
+      expect(client.requests, 0);
+    } finally {
+      gate.complete();
+    }
+  });
+
+  for (final sendHeaders in [false, true]) {
+    test(
+      'שלילת גישה מבטלת בקשת HTTP שממתינה ל-${sendHeaders ? 'גוף' : 'כותרות'}',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final requested = Completer<void>();
+        server.listen((request) async {
+          if (sendHeaders) {
+            request.response
+              ..contentLength = 10
+              ..bufferOutput = false
+              ..add([1]);
+            await request.response.flush();
+          }
+          requested.complete();
+        });
+        final adapter = adapterFor(http.Client());
+        await adapter.execute('ui', 'pickFolder', {});
+        final started = Completer<void>();
+        final pending = download(
+          adapter,
+          downloadUrl: 'http://127.0.0.1:${server.port}/books/data.db',
+          eventSink: (_, _) async {
+            if (!started.isCompleted) started.complete();
+          },
+        );
+        final stopped = expectLater(
+          pending.timeout(const Duration(seconds: 3)),
+          throwsA(predicate((error) => '$error'.contains('error.unavailable'))),
+        );
+        await requested.future.timeout(const Duration(seconds: 2));
+        if (sendHeaders) {
+          await started.future.timeout(const Duration(seconds: 2));
+        }
+        PluginRegistryRepository.revokePendingFileAccess(_plugin().pluginId);
+        await stopped;
+        expect(await temp.list().isEmpty, isTrue);
+      },
+    );
+  }
+
+  test('גשר ה-RPC דוחה ביטול ישן אחרי טעינה מחדש', () async {
+    final adapter = adapterFor(_RecordingClient());
+    final handler = PluginBridgeHandler(_plugin(), adapter: adapter);
+    final oldPage = adapter.downloadPageGeneration;
+    adapter.releaseBookContentPage();
+    final response = await handler.handleRpcForTesting([
+      {
+        'method': 'network.cancelDownload',
+        'payload': {'downloadId': 'book'},
+        'downloadPage': oldPage,
+      },
+    ]) as Map;
+    expect((response['error'] as Map)['code'], 'error.unavailable');
+  });
+
   test('reload ומזהה ממוחזר אינם נדרסים ב-finally של הדף הקודם', () async {
     final adapter = adapterFor(_RecordingClient());
     await adapter.execute('ui', 'pickFolder', {});
@@ -402,7 +484,7 @@ void main() {
       ),
     );
     await oldStarted.future;
-    adapter.releaseRuntime();
+    adapter.releaseBookContentPage();
     final nextGate = Completer<void>();
     final nextStarted = Completer<void>();
     final next = download(
