@@ -179,7 +179,7 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
   }
 }
 
-/// העמוד הנוכחי: בתצוגה רציפה העמוד הדומיננטי, ובתצוגת ספר הכפולה שבמרכז.
+/// העמוד הנוכחי: בתצוגה רציפה עמוד הקריאה, ובתצוגת ספר הכפולה שבמרכז.
 PdfViewerCalculateCurrentPageNumberFunction pdfCurrentPageCalculatorFor(
   PdfLayoutMode layoutMode,
 ) => layoutMode.isBookView
@@ -192,8 +192,5 @@ PdfViewerCalculateCurrentPageNumberFunction pdfCurrentPageCalculatorFor(
         ),
         pageRects,
       )
-    : (visibleRect, pageRects, controller) => pdfDominantVisiblePage(
-        visibleRect,
-        pageRects,
-        currentPage: controller.pageNumber,
-      );
+    : (visibleRect, pageRects, controller) =>
+          pdfContinuousReadingPage(visibleRect, pageRects);

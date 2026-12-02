@@ -32,32 +32,18 @@ int? pdfTopmostVisiblePage(Rect visibleRect, List<Rect> pageRects) {
   return low < pageRects.length ? low + 1 : pageRects.length;
 }
 
-/// העמוד בעל השטח הנראה הגדול ביותר; בשוויון נשארים בעמוד הנוכחי.
-/// עיגון לראש דף נשמר גם כשהדף קצר מהחלון.
-int? pdfDominantVisiblePage(
-  Rect visibleRect,
-  List<Rect> pageRects, {
-  int? currentPage,
-}) {
+/// עמוד הקריאה העליון; עוברים רק כשנותר ממנו פס צר והבא כבר נראה.
+/// פס צר הוא עד 10% מהגובה הקטן מבין החלון והעמוד, כדי לא לדלג על עמוד קצר.
+int? pdfContinuousReadingPage(Rect visibleRect, List<Rect> pageRects) {
   final first = pdfTopmostVisiblePage(visibleRect, pageRects);
-  if (first == null) return null;
-  if (pageRects[first - 1].top >= visibleRect.top - 0.5) return first;
-  var best = first;
-  var bestArea = 0.0;
-  for (
-    var i = first - 1;
-    i < pageRects.length && pageRects[i].top < visibleRect.bottom;
-    i++
-  ) {
-    final visible = pageRects[i].intersect(visibleRect);
-    if (visible.isEmpty) continue;
-    final area = visible.width * visible.height;
-    if (area > bestArea || (area == bestArea && i + 1 == currentPage)) {
-      best = i + 1;
-      bestArea = area;
-    }
-  }
-  return best;
+  if (first == null || first == pageRects.length) return first;
+  final page = pageRects[first - 1];
+  final remainingHeight = page.bottom - visibleRect.top;
+  final narrowStripHeight = min(page.height, visibleRect.height) * 0.1;
+  return remainingHeight <= narrowStripHeight &&
+          pageRects[first].overlaps(visibleRect)
+      ? first + 1
+      : first;
 }
 
 /// מחזיר את עמוד ההתחלה של הספירייד שמכיל את [pageNumber].
