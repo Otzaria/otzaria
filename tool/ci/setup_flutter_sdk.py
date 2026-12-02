@@ -87,7 +87,8 @@ def run(arguments, cwd=None, environment=None, check=True):
 
 
 def git(directory, *arguments, check=True):
-    return run(["git", "-c", f"safe.directory={directory}", "-C", str(directory), *arguments], check=check)
+    return run(["git", "-c", f"safe.directory={directory}", "-c", "core.longpaths=true",
+                "-C", str(directory), *arguments], check=check)
 
 
 def require_clean_source(sdk, manifest, require_head):
@@ -171,7 +172,8 @@ def bootstrap_sdk(plan, environment):
 def install(plan, environment, bootstrap=bootstrap_sdk):
     native = windows_native() if plan["os"] == "windows" else None
     marker, record = native.prepare(plan) if native else prepare_sources(plan)
-    child_env = {**environment, "CI": "true", "FLUTTER_ROOT": plan["sdk_path"], "PUB_CACHE": plan["pub_cache_path"]}
+    git_config = native.sdk_git_config(plan["sdk_path"], environment) if native else {}
+    child_env = {**environment, **git_config, "CI": "true", "FLUTTER_ROOT": plan["sdk_path"], "PUB_CACHE": plan["pub_cache_path"]}
     if plan["os"] == "windows":
         child_env["FLUTTER_HOST_ARCH"] = plan["arch"]
         child_env.update(FLUTTER_WINDOWS="true", FLUTTER_WINDOWING="false")
@@ -192,6 +194,7 @@ def install(plan, environment, bootstrap=bootstrap_sdk):
     record["state"] = "ready"
     marker.write_text(json.dumps(record) + "\n", encoding="utf-8")
     values = {
+        **git_config,
         "FLUTTER_ROOT": plan["sdk_path"],
         "PUB_CACHE": plan["pub_cache_path"],
         "OTZARIA_FLUTTER_VERSION": actual_version,

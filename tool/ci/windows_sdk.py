@@ -74,11 +74,16 @@ def load_contract(sdk_pin=None):
     return contract
 
 
+def sdk_git_config(sdk, environment):
+    count = int(environment.get("GIT_CONFIG_COUNT", "0"))
+    return {"GIT_CONFIG_COUNT": str(count + 2), f"GIT_CONFIG_KEY_{count}": "safe.directory",
+            f"GIT_CONFIG_VALUE_{count}": str(sdk), f"GIT_CONFIG_KEY_{count + 1}": "core.longpaths",
+            f"GIT_CONFIG_VALUE_{count + 1}": "true"}
+
+
 @contextmanager
 def sdk_git_environment(sdk):
-    count = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
-    updates = {"GIT_CONFIG_COUNT": str(count + 1), f"GIT_CONFIG_KEY_{count}": "safe.directory",
-               f"GIT_CONFIG_VALUE_{count}": str(sdk)}
+    updates = sdk_git_config(sdk, os.environ)
     previous = {key: os.environ.get(key) for key in updates}
     os.environ.update(updates)
     try:

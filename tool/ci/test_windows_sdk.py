@@ -1,9 +1,11 @@
 import copy
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -79,6 +81,26 @@ class PermanentWindowsSdkTests(unittest.TestCase):
         self.assertEqual((target / "flutter/.git/config").read_bytes(), b"[core]\n\tsymlinks = false\n")
         self.assertEqual((target / "flutter/packages/fixture/.dart_tool/package_config.json").read_bytes(), b'{"configVersion":2}\n')
         self.assertEqual((target / "flutter/bin/cache/otzaria-native-candidate/x64/stock/flutter_windows.dll").read_bytes(), b"stock")
+
+    def test_git_context_enables_long_paths_and_restores_environment_without_changing_config(self):
+        checkout = self.root / "flutter"
+        subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
+        config = checkout / ".git/config"
+        original = config.read_bytes()
+        inherited = {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.longpaths", "GIT_CONFIG_VALUE_0": "false",
+                     "GIT_CONFIG_KEY_1": "otzaria.fixture", "GIT_CONFIG_VALUE_1": "preserved"}
+        with mock.patch.dict(os.environ, inherited):
+            before = dict(os.environ)
+            with self.assertRaisesRegex(RuntimeError, "verification failed"):
+                with sdk.sdk_git_environment(checkout):
+                    def value(key):
+                        return subprocess.check_output(["git", "-C", str(checkout), "config", "--get", key], text=True).strip()
+                    self.assertEqual(value("core.longpaths"), "true")
+                    self.assertEqual(value("otzaria.fixture"), "preserved")
+                    self.assertEqual(value("safe.directory"), str(checkout))
+                    raise RuntimeError("verification failed")
+            self.assertEqual(dict(os.environ), before)
+        self.assertEqual(config.read_bytes(), original)
 
     def test_unsafe_zip_paths_and_link_entries_fail_before_any_extraction(self):
         link = zipfile.ZipInfo("flutter/link")
