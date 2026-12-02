@@ -26,6 +26,8 @@ def validate_ablation(report, mode):
                 raise ValueError('Missing or invalid yield counter: ' + key)
         if yields['frameTimeouts'] > yields['frameWaits']:
             raise ValueError('More frame timeouts than frame waits')
+        if yields['frameWaits'] + yields['eventLoopYields'] <= 0:
+            raise ValueError('Yield instrumentation did not observe indexing work')
 
 
 def launch(root, output, executable, artifacts, flutter, iteration, role):

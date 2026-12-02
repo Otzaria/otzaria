@@ -23,6 +23,11 @@ class AblationContracts(unittest.TestCase):
         report['rows'][0]['yieldAblation']['frameTimeouts'] = 2
         with self.assertRaises(ValueError):
             ablation.validate_ablation(report, 'off')
+        report = self.report()
+        report['rows'][0]['yieldAblation'] = dict.fromkeys(
+            report['rows'][0]['yieldAblation'], 0)
+        with self.assertRaises(ValueError):
+            ablation.validate_ablation(report, 'off')
 
     @patch.object(ablation.pair, 'validate')
     def test_pdf_fixture_is_fixed(self, _):
