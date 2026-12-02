@@ -49,9 +49,10 @@ class NoteDeltaPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final styles = personalNoteStyles(context);
     final direction = Directionality.of(context);
+    final surface = personalNoteSurface(context);
     final children = [
       for (final line in document.root.children.whereType<quill.Line>())
-        _rootLine(context, styles, line, direction),
+        _rootLine(context, styles, line, direction, surface),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -65,11 +66,12 @@ class NoteDeltaPreview extends StatelessWidget {
     quill.DefaultStyles styles,
     quill.Line line,
     TextDirection direction,
+    Color surface,
   ) {
     final paragraph = styles.paragraph!;
     final horizontal = paragraph.horizontalSpacing;
     final vertical = paragraph.verticalSpacing;
-    final body = _lineText(context, styles, line, direction);
+    final body = _lineText(context, styles, line, direction, surface);
     final decoration = paragraph.decoration;
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -89,6 +91,7 @@ class NoteDeltaPreview extends StatelessWidget {
     quill.DefaultStyles styles,
     quill.Line line,
     TextDirection direction,
+    Color surface,
   ) {
     final lineStyle = styles.paragraph!.style;
     final children = <InlineSpan>[
@@ -96,7 +99,7 @@ class NoteDeltaPreview extends StatelessWidget {
         if (leaf is quill.QuillText)
           TextSpan(
             text: leaf.value,
-            style: _inlineStyle(styles, leaf.style.attributes),
+            style: _inlineStyle(styles, leaf.style.attributes, surface),
           ),
     ];
     return RichText(
@@ -111,9 +114,10 @@ class NoteDeltaPreview extends StatelessWidget {
   static TextStyle _inlineStyle(
     quill.DefaultStyles styles,
     Map<String, quill.Attribute> attrs,
+    Color surface,
   ) {
     var res = const TextStyle();
-    final color = _parseColor(attrs[quill.Attribute.color.key]?.value);
+    final color = parseNoteColor(attrs[quill.Attribute.color.key]?.value);
     void add(String key, TextStyle? style) {
       if (style == null || !attrs.containsKey(key)) return;
       if (key == quill.Attribute.link.key && attrs[key]!.value == null) {
@@ -145,11 +149,18 @@ class NoteDeltaPreview extends StatelessWidget {
     if (size != null) res = res.merge(TextStyle(fontSize: size));
     if (color != null) res = res.merge(TextStyle(color: color));
 
-    final background = _parseColor(
+    final background = parseNoteColor(
       attrs[quill.Attribute.background.key]?.value,
     );
     if (background != null) {
-      res = res.merge(TextStyle(backgroundColor: background));
+      res = res.merge(
+        TextStyle(
+          backgroundColor: background,
+          color: color == null
+              ? personalNoteHighlightInk(background, surface)
+              : null,
+        ),
+      );
     }
     return res;
   }
@@ -168,13 +179,5 @@ class NoteDeltaPreview extends StatelessWidget {
       String() => double.tryParse(value),
       _ => null,
     };
-  }
-
-  static Color? _parseColor(Object? value) {
-    if (value is! String || !value.startsWith('#')) return null;
-    var hex = value.substring(1);
-    if (hex.length == 6) hex = 'ff$hex';
-    final parsed = int.tryParse(hex, radix: 16);
-    return parsed == null ? null : Color(parsed);
   }
 }

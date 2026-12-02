@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:win32/win32.dart';
 
 /// שורה גולמית אחת כפי ש-GDI מוסר אותה — קריאת callback אחת.
@@ -45,6 +46,17 @@ const int _rasterFontType = 0x0001;
 class InstalledFonts {
   static Map<String, dynamic>? _cache;
 
+  static bool _usesAppScan(String platform) =>
+      platform == 'macos' || platform == 'linux' || platform == 'ios';
+
+  /// ממתין לסריקה רק בפלטפורמות שבהן תוצאתה משמשת את התוסף.
+  static Future<Map<String, dynamic>> listForPlugin() async {
+    if (_usesAppScan(Platform.operatingSystem)) {
+      await AppFonts.warmUpSystemFontsCache();
+    }
+    return list();
+  }
+
   /// override לבדיקות בלבד. העבר `null` לאיפוס.
   @visibleForTesting
   static void debugOverrideResult(Map<String, dynamic>? value) {
@@ -55,20 +67,51 @@ class InstalledFonts {
   ///
   /// פלטפורמה שאין בה מימוש מחזירה `families: []` — היעדר רשימה אינו שגיאה,
   /// והקורא נופל בחזרה למדיניות התחליפים שלו.
-  static Map<String, dynamic> list() {
+  static Map<String, dynamic> list({String? platformForTesting}) {
+    final platform = platformForTesting ?? Platform.operatingSystem;
     final cached = _cache;
-    if (cached != null) return cached;
+    if (cached != null && platform != 'ios') return cached;
 
-    final result = Platform.isWindows
+    // ב־iOS הסורק קורא רק קובצי גופן שיובאו לתיקיית האפליקציה.
+    final scanned = _usesAppScan(platform);
+    final windows = platform == 'windows';
+    final result = windows
         ? _enumerateWindows()
-        : buildResult(const [], platform: Platform.operatingSystem);
+        : scanned
+        ? fromScan(AppFonts.installedFamilies() ?? const [], platform: platform)
+        : buildResult(const [], platform: platform);
 
-    // כשל חולף — מיצוי GDI handles, תחנת חלונות לא-אינטראקטיבית — מחזיר
-    // רשימה ריקה. שמירתה הייתה נועלת כל תוסף על "אין גופנים" עד סוף הריצה.
-    if (!Platform.isWindows || (result['families'] as List).isNotEmpty) {
+    // ב־iOS הייבוא מרענן את הסריקה. רשימה ריקה ב־GDI או בסריקה היא מצב חולף.
+    if (platform != 'ios' &&
+        (!(windows || scanned) || (result['families'] as List).isNotEmpty)) {
       _cache = result;
     }
     return result;
+  }
+
+  /// בונה את התשובה ממשפחות שהסורק של האפליקציה מצא (macOS, לינוקס).
+  @visibleForTesting
+  static Map<String, dynamic> fromScan(
+    Iterable<SystemFontFamilyFaces> families, {
+    required String platform,
+  }) {
+    final usable =
+        families
+            .where((f) => f.family.isNotEmpty && !f.family.startsWith('@'))
+            .toList()
+          ..sort((a, b) => a.family.compareTo(b.family));
+    return {
+      'families': [
+        for (final f in usable)
+          {
+            'name': f.family,
+            // משפחה בלי אף סקריפט מזוהה נחשבת לטינית, כמו ב-GDI.
+            'scripts': f.scripts.isEmpty ? ['latin'] : f.scripts,
+            'monospace': f.monospace,
+          },
+      ],
+      'platform': platform,
+    };
   }
 
   /// בונה את התשובה משורות גולמיות. הלוגיקה כולה כאן ולא ב-callback, כדי

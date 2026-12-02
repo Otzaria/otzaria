@@ -117,6 +117,7 @@ import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/widgets/navigation/book_view_actions.dart';
@@ -185,7 +186,8 @@ class PdfBookScreen extends StatefulWidget {
 
 /// המקום המינימלי לקורא כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
 /// נפתחת כ-overlay.
-const double _kNavMinMainContentWidth = 200;
+final double _kNavMinMainContentWidth =
+    SidePaneSpecs.pdfReaderNav.minMainContentWidth;
 
 class _PdfBookScreenState extends State<PdfBookScreen>
     with
@@ -390,7 +392,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// כפולות רחוקות מהנוכחית מעבר לטווח הזה לא מרונדרות ומפונות מהמטמון.
   /// בעמודים: ±כפולה אחת — בדיוק מה ש-[_schedulePrerenderForAdjacentSpreads] מרנדר.
   static const int _kSpreadKeepRange = 2;
-  static const Duration _kPageTurnDuration = Duration(milliseconds: 500);
 
   /// כיוון הדפדוף האחרון — קובע איזו כפולה שכנה תרונדר ראשונה.
   _BookPageTurnDirection _lastTurnDirection = _BookPageTurnDirection.next;
@@ -605,7 +606,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
     _pageTurnController = AnimationController(
       vsync: this,
-      duration: _kPageTurnDuration,
+      duration: AppMotion.controller(AppMotion.pageTurn),
     );
     if (widget.tab.pageNumber < 1) {
       widget.tab.pageNumber = 1;
@@ -1479,7 +1480,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           final globalPosition = renderBox is RenderBox
               ? renderBox.localToGlobal(details.localPosition)
               : details.localPosition;
-          _pdfContextMenuKey.currentState?.openMenuAt(globalPosition);
+          // לחיצה ארוכה של ה-PDF מגיעה ממגע: התפריט נפתח לצד האצבע.
+          _pdfContextMenuKey.currentState?.openMenuAt(
+            globalPosition,
+            kind: PointerDeviceKind.touch,
+          );
           return true;
         }
         return false;
@@ -3007,8 +3012,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     try {
       if (!commit) {
-        final duration = Duration(
-          milliseconds: max(80, (250 * progress).round()),
+        final duration = AppMotion.duration(
+          context,
+          Duration(milliseconds: max(80, (250 * progress).round())),
         );
         await _pageTurnController.animateBack(
           0.0,
@@ -3020,10 +3026,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
       _lastInitiatedTargetPage = targetPage;
       final flingBoost = (velocity / 3000).clamp(0.0, 1.0);
-      final duration = Duration(
-        milliseconds: max(
-          100,
-          (420 * (1.0 - progress) * (1.0 - 0.5 * flingBoost)).round(),
+      final duration = AppMotion.duration(
+        context,
+        Duration(
+          milliseconds: max(
+            100,
+            (420 * (1.0 - progress) * (1.0 - 0.5 * flingBoost)).round(),
+          ),
         ),
       );
 
@@ -3688,8 +3697,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
         // הקלט יכול לשנות את התור בזמן הכנת התמונה וההמתנה לפריים.
         _pageTurnController.duration = pdfQueuedPageTurnDuration(
-          _kPageTurnDuration,
+          AppMotion.pageTurn,
           _pendingPageTurns.length,
+          reduced: mounted && AppMotion.reduced(context),
         );
         await _pageTurnController.forward(from: 0);
         await navigationFuture;
@@ -3698,8 +3708,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         if (!await _goToPageAndCaptureTarget(targetPage)) return;
 
         _pageTurnController.duration = pdfQueuedPageTurnDuration(
-          _kPageTurnDuration,
+          AppMotion.pageTurn,
           _pendingPageTurns.length,
+          reduced: mounted && AppMotion.reduced(context),
         );
         await _pageTurnController.forward(from: 0);
       }
@@ -4493,8 +4504,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     minMainContentWidth: _kNavMinMainContentWidth,
                     onClose: () => _setLeftPaneVisibility(false),
                     isResizable: true,
-                    minPaneWidth: 200,
-                    maxPaneWidth: 600,
+                    minPaneWidth: SidePaneSpecs.pdfReaderNav.minPaneWidth,
+                    maxPaneWidth: SidePaneSpecs.pdfReaderNav.maxPaneWidth,
                     autoHandleResponsiveVisibility: false,
                     onLayoutModeChanged: (usesPushLayout) {
                       if (_isChoosingPersonalNotePoint &&
@@ -4547,11 +4558,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                               _rightPaneUsesPushLayout),
                       alignment: AlignmentDirectional.centerStart,
                       paneWidth: rightPaneWidth,
-                      minMainContentWidth: 200,
+                      minMainContentWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minMainContentWidth,
                       onClose: () => _setRightPaneVisibility(false),
                       isResizable: true,
-                      minPaneWidth: 250,
-                      maxPaneWidth: 600,
+                      minPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minPaneWidth,
+                      maxPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.maxPaneWidth,
                       autoHandleResponsiveVisibility: false,
                       onLayoutModeChanged: (usesPushLayout) {
                         if (_isChoosingPersonalNotePoint &&
@@ -5891,11 +5905,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           displayTitle = '${widget.tab.book.title}, $value';
         }
         return AppSelectionArea(
-          child: Text(
-            displayTitle,
-            style: AppTopBar.titleStyle(context),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
+          child: AppTopBarTitle(
+            child: Text(
+              displayTitle,
+              style: AppTopBar.titleStyle(context),
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         );
       },
@@ -6393,7 +6409,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // pdfrx מנהל worker יחיד: PdfViewer פעיל ורסטור התצוגה המקדימה תוקעים
     // זה את זה, ולכן המציג מנותק כל עוד מסך ההדפסה פתוח.
     setState(() => _pdfViewerSuspended = true);
-    await showDialog(
+    await showDialogUntilTornDown(
       context: context,
       barrierDismissible: false,
       builder: (_) => PrintingScreen(
