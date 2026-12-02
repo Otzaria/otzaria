@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -108,7 +107,7 @@ class PluginHostShortcuts {
   static bool? isMacForTesting;
 
   static bool get _treatCtrlAsMeta =>
-      isMacForTesting ?? (!kIsWeb && Platform.isMacOS);
+      isMacForTesting ?? ShortcutHelper.usesMacModifiers;
 
   /// בונה את הרשימה שתוזרק לתוסף מהגדרות המשתמש [shortcutSettings];
   /// ערך חסר נופל לברירת המחדל, וערך ריק או לא-מוכר מושמט.
@@ -128,6 +127,9 @@ class PluginHostShortcuts {
     for (final shortcut in [
       ...fixedShortcuts,
       if (includeFullscreenToolbarShortcut) 'f9',
+      // Cmd+1..9 מעבר לטאב ב-Mac, בנוסף ל-Ctrl+1..9 (ראו KeyboardShortcuts).
+      if (_treatCtrlAsMeta)
+        for (var digit = 1; digit <= 9; digit++) 'meta+$digit',
     ]) {
       final parsed = _parse('fixed:$shortcut', shortcut, ctrlIsMeta: false);
       if (parsed != null) result.add(parsed);
@@ -140,7 +142,10 @@ class PluginHostShortcuts {
     String shortcut, {
     required bool ctrlIsMeta,
   }) {
-    final normalized = ShortcutHelper.normalizeShortcut(shortcut);
+    final normalized = ShortcutHelper.normalizeShortcut(
+      shortcut,
+      mapMetaToCtrl: ctrlIsMeta,
+    );
     if (normalized == null || normalized.isEmpty) return null;
     final parts = normalized.split('+');
     final mainKey = parts

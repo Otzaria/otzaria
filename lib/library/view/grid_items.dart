@@ -165,7 +165,7 @@ Widget _libraryInfoButton(
   return Tooltip(
     message: tooltip,
     waitDuration: const Duration(milliseconds: 400),
-    textAlign: TextAlign.right,
+    textAlign: TextAlign.start,
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     margin: const EdgeInsets.all(12),
     constraints: const BoxConstraints(maxWidth: 320),
@@ -184,7 +184,7 @@ class LibraryOverflowTooltipText extends StatelessWidget {
     required this.text,
     this.style,
     this.maxLines = 2,
-    this.textAlign = TextAlign.right,
+    this.textAlign = TextAlign.start,
   });
 
   @override
@@ -197,7 +197,7 @@ class LibraryOverflowTooltipText extends StatelessWidget {
     tooltipTheme: TooltipTheme.of(context).copyWith(
       preferBelow: false,
       verticalOffset: 18,
-      textAlign: TextAlign.right,
+      textAlign: TextAlign.start,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       margin: const EdgeInsets.all(12),
       constraints: const BoxConstraints(maxWidth: 260),
@@ -231,7 +231,7 @@ class LibraryItemTitle extends StatelessWidget {
     return LibraryOverflowTooltipText(
       text: text,
       maxLines: maxLines,
-      textAlign: TextAlign.right,
+      textAlign: TextAlign.start,
       style: styleOf(context, isFolder),
     );
   }
@@ -315,7 +315,7 @@ class CategoryGridItem extends StatelessWidget {
                     LibraryOverflowTooltipText(
                       text: parentPath!,
                       maxLines: 1,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.start,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: cs.secondary,
                       ),
@@ -376,7 +376,7 @@ class CategoryGridItem extends StatelessWidget {
               child: LibraryOverflowTooltipText(
                 text: category.title,
                 maxLines: 1,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.start,
                 style: _compactTitleStyle(context),
               ),
             ),
@@ -386,7 +386,7 @@ class CategoryGridItem extends StatelessWidget {
                 child: LibraryOverflowTooltipText(
                   text: path,
                   maxLines: 1,
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.start,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.secondary,
                   ),
@@ -646,7 +646,7 @@ class _BookGridTextColumn extends StatelessWidget {
               style: titleStyle,
               maxLines: 2,
               maxWidth: constraints.maxWidth,
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.start,
               cache: _libraryOverflowCache,
             );
 
@@ -685,7 +685,7 @@ class _BookGridTextColumn extends StatelessWidget {
             LibraryOverflowTooltipText(
               text: book.title,
               maxLines: 2,
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.start,
               style: titleStyle,
             ),
             if (hasAuthor) ...[
@@ -693,7 +693,7 @@ class _BookGridTextColumn extends StatelessWidget {
               LibraryOverflowTooltipText(
                 text: book.author!,
                 maxLines: authorMaxLines,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.start,
                 style: authorStyle,
               ),
             ],
@@ -704,7 +704,7 @@ class _BookGridTextColumn extends StatelessWidget {
             //       shortDescription,
             //       maxLines: descriptionMaxLines,
             //       overflow: TextOverflow.ellipsis,
-            //       textAlign: TextAlign.right,
+            //       textAlign: TextAlign.start,
             //       style: descriptionStyle,
             //     ),
             //   ),
@@ -714,7 +714,7 @@ class _BookGridTextColumn extends StatelessWidget {
               LibraryOverflowTooltipText(
                 text: pathText,
                 maxLines: topicsMaxLines,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.start,
                 style: topicsStyle,
               ),
             ],

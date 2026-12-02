@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +47,7 @@ Future<bool> showLibrarySetupDialog({
   String? currentLibraryPath,
   String folderName = 'ספריית אוצריא',
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showDialogUntilTornDown<bool>(
     context: context,
     barrierDismissible: false,
     builder: settingsDialogBuilder(
@@ -427,9 +428,7 @@ class _LibrarySetupDialogContentState
     final packages = scan.packages;
     if (packages != null) {
       return context.settingsText(
-        packages.index == null
-            ? 'נמצאה ספרייה מקבצים שהורדו (גרסה {version})'
-            : 'נמצאה ספרייה מקבצים שהורדו (גרסה {version}), כולל אינדקס חיפוש מוכן',
+        packages.index == null ? 'נמצאה ספרייה מקבצים שהורדו (גרסה {version})' : 'נמצאה ספרייה מקבצים שהורדו (גרסה {version}), כולל אינדקס חיפוש מוכן',
         args: {'version': packages.version},
       );
     }
@@ -691,7 +690,7 @@ class _LibrarySetupDialogContentState
             handleEnterKey: true,
             actions: [
               // הפוקוס נשאר בדיאלוג כשהגוף שלו מתחלף, כדי ש-Escape יגיע אליו.
-              ActionButton.recommended(
+              ActionButton.neutral(
                 autofocus: true,
                 text: context.settingsText('סגור'),
                 onPressed: close,
@@ -850,9 +849,7 @@ class _LibrarySetupDialogContentState
         SettingsCard(
           title: context.settingsText('פעולה'),
           subtitle: context.settingsText(
-            _hasLibrary
-                ? 'בחר כיצד לעדכן או להעביר את הספרייה, ולאחר מכן אשר'
-                : 'בחר להוריד את הספרייה מהאינטרנט, להצביע על ספרייה קיימת או לייבא אותה',
+            _hasLibrary ? 'בחר כיצד לעדכן או להעביר את הספרייה, ולאחר מכן אשר' : 'בחר להוריד את הספרייה מהאינטרנט, להצביע על ספרייה קיימת או לייבא אותה',
           ),
           children: _hasLibrary
               ? [

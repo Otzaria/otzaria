@@ -1,7 +1,11 @@
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'dart:io';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -383,7 +387,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     final size = OrphanLibraryService.formatBytes(orphan.sizeBytes);
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('מחיקת עותק ספרייה ישן'),
+      title: context.settingsText('למחוק את עותק הספרייה הישן?'),
       content: context.settingsText(
         'העותק הישן בנתיב {path} יימחק לצמיתות ויתפנו {size}. הספרייה הפעילה לא תושפע.',
         args: {'path': orphan.path, 'size': size},

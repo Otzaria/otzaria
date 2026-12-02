@@ -629,5 +629,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected, 'custom');
     });
+
+    testWidgets('רוחב התפריט מכבד פריט קבוע ארוך והגדלת טקסט', (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const label = 'פריט קבוע בעל כותרת ארוכה';
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                child: AppDropdownField<String>(
+                  value: 'a',
+                  entries: shortEntries,
+                  pinnedEntries: const [
+                    AppMenuEntry(value: 'custom', label: label),
+                  ],
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openMenu(tester);
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(text.didExceedMaxLines, isFalse);
+    });
   });
 }

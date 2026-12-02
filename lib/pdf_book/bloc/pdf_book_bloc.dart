@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Offset, Rect;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +15,7 @@ import 'package:otzaria/pdf_book/utils/pdf_scroll_physics_provider.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewer_activity.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/utils/file/file_book_path_resolver.dart';
@@ -344,6 +346,11 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
       'key-sidebar-width',
       defaultValue: 300,
     )!;
+    // הרוחב השמור של חלונית המפרשים: נכתב בגרירה, וקודם לא נטען בפתיחה.
+    final rightPaneWidth = Settings.getValue<double>(
+      SettingsRepository.keyCommentaryPaneWidth,
+      defaultValue: LayoutConstraints.commentaryPaneDefaultWidth,
+    )!;
 
     emit(
       PdfBookLoaded(
@@ -354,6 +361,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
         totalPages: event.totalPages,
         showLeftPane: showLeftPane,
         sidebarWidth: sidebarWidth,
+        rightPaneWidth: rightPaneWidth,
         searchText: searchText,
         searchOptions: searchOptions,
         alternativeWords: alternativeWords,
