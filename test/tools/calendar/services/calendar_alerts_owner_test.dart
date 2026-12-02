@@ -275,6 +275,21 @@ void main() {
         notifications: notifications,
         pluginEvents: () async => [],
         now: () => now,
+        // isolate אמיתי אינו מסתיים בזמן המדומה.
+        eventPlanner:
+            ({
+              required events,
+              required enabled,
+              required defaultMinutes,
+              required soundEnabled,
+              required now,
+            }) async => CalendarAlertPlanner.planEventReminders(
+              events: events,
+              enabled: enabled,
+              defaultMinutes: defaultMinutes,
+              soundEnabled: soundEnabled,
+              now: now,
+            ),
         dedupeDuplicates: false,
       );
       unawaited(o.restoreIfNeeded());
