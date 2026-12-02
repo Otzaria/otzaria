@@ -17,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -83,8 +84,9 @@ void main() {
     double topOf(String title) =>
         tester.getTopLeft(find.textContaining(title).first).dy;
 
-    expect(topOf(_rashi), lessThan(topOf(_tosafot)));
-    expect(topOf(_tosafot), lessThan(topOf(_chavruta)));
+    // הכותרות מוצגות בלי " על ברכות", כי כל הקבוצות על הספר הפתוח.
+    expect(topOf('רש"י'), lessThan(topOf('תוספות')));
+    expect(topOf('תוספות'), lessThan(topOf('חברותא')));
   });
 }
 
