@@ -17,7 +17,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
@@ -800,6 +801,9 @@ class _CombinedViewState extends State<CombinedView> {
   final Object _selectionOwner = Object();
   ReaderSelectionCopyRegistration? _copyRegistration;
   int _copySelectionRevision = 0;
+  int _copyMatchingLineCount = 0;
+  int? _copyPointerId;
+  ReaderSelectionCopyDrag? _copyDrag;
 
   void _registerSelectionCopy() {
     _copyRegistration?.dispose();
@@ -836,6 +840,15 @@ class _CombinedViewState extends State<CombinedView> {
       source: _sourceSelection,
       fontFamily: settings.fontFamily,
       fontSize: state.fontSize,
+      maxMatchingLineCount: readerCopyMatchingLineCount(
+        maxMatchingLineCount: _copyMatchingLineCount,
+        revision: revision,
+        line: _selectionLineStart,
+        endLine: _selectionLineEnd,
+        startColumn: _selectionStartColumn,
+        length: text.length,
+        drag: _copyDrag,
+      ),
       isCurrent: () =>
           mounted &&
           !_disposed &&
@@ -2275,6 +2288,8 @@ class _CombinedViewState extends State<CombinedView> {
                                     : previousIndex - baseIndex,
                                 paragraphs: paragraphs,
                               );
+                          _copyMatchingLineCount =
+                              restored.maxMatchingLineCount;
                           fixedPlain = restored.text;
 
                           final location = resolveSelectionLocation(
@@ -2917,6 +2932,12 @@ class _CombinedViewState extends State<CombinedView> {
             child: Listener(
               onPointerDown: (event) {
                 if (event.buttons != kPrimaryMouseButton) return;
+                _copyDrag = null;
+                _copyPointerId =
+                    event.kind == PointerDeviceKind.mouse &&
+                        !HardwareKeyboard.instance.isShiftPressed
+                    ? event.pointer
+                    : null;
                 _cancelCommentaryReveal();
                 final hit = hitAt(itemContext, event.position);
                 final root = context.findRenderObject();
@@ -2936,6 +2957,33 @@ class _CombinedViewState extends State<CombinedView> {
                       _selectionPointerColumn! +
                       _selectionBlockPrefixLength(primaryLineIndex, state);
                 }
+              },
+              onPointerUp: (event) {
+                if (_copyPointerId != event.pointer) return;
+                _copyPointerId = null;
+                if (state.protection.allowsCopyOf(_copyMatchingLineCount)) {
+                  return;
+                }
+                final root = itemContext.findRenderObject();
+                final hit = root == null
+                    ? null
+                    : readerLineAt(root, event.position);
+                if (hit == null ||
+                    hit.lineIndex != _selectionPointerLineIndex) {
+                  return;
+                }
+                _copyDrag = (
+                  revision: _copySelectionRevision,
+                  line: hit.lineIndex,
+                  fromColumn: _selectionPointerColumn,
+                  toColumn: hit.column == null
+                      ? null
+                      : hit.column! +
+                            _selectionBlockPrefixLength(
+                              primaryLineIndex,
+                              state,
+                            ),
+                );
               },
               child: EnhancedGestureDetector(
                 coordinationGroup: _commentaryStorage,

@@ -337,12 +337,14 @@ SelectionWindow buildSelectionWindow({
 
 /// הטקסט המשוחזר, ומיקומו ב-visibleLines כשההתאמה המדויקת הצליחה.
 /// [ambiguous] — כמה מופעים תואמים; אסור אז ליפול לאינדקס ישן או לברירת מחדל.
+/// [maxMatchingLineCount] — הטווח הרחב ביותר בין ההתאמות המדויקות.
 typedef RestoredSelection = ({
   String text,
   int? startLine,
   int? endLine,
   int? startColumn,
   bool ambiguous,
+  int maxMatchingLineCount,
 });
 
 /// מיקום ידוע → יחסית ל-[baseIndex]; עמימות → null (אינדקס ישן היה משייך
@@ -411,6 +413,7 @@ RestoredSelection restoreSelectedTextLineBreaksDetailed({
     endLine: null,
     startColumn: null,
     ambiguous: false,
+    maxMatchingLineCount: 0,
   );
 
   if (selectedText.isEmpty || visibleLines.isEmpty) {
@@ -572,6 +575,7 @@ RestoredSelection? _restoreExact(
       endLine: null,
       startColumn: null,
       ambiguous: false,
+      maxMatchingLineCount: 0,
     );
   }
 
@@ -691,6 +695,7 @@ RestoredSelection? _restoreExact(
   }
 
   final candidateStarts = <int>[];
+  var maxMatchingLineCount = 0;
   var found = -1;
   for (
     var from = 0;
@@ -699,6 +704,11 @@ RestoredSelection? _restoreExact(
   ) {
     if (isConsistentAt(found)) {
       candidateStarts.add(found);
+      final lineCount =
+          lineOfChar[found + selectedCompact.length - 1] -
+          lineOfChar[found] +
+          1;
+      if (lineCount > maxMatchingLineCount) maxMatchingLineCount = lineCount;
     }
   }
   if (candidateStarts.isEmpty) {
@@ -721,6 +731,7 @@ RestoredSelection? _restoreExact(
       endLine: inText ? lineOfChar[last] : null,
       startColumn: inText ? columnOfChar[first] : null,
       ambiguous: false,
+      maxMatchingLineCount: maxMatchingLineCount,
     );
   }
 
@@ -756,6 +767,7 @@ RestoredSelection? _restoreExact(
     endLine: null,
     startColumn: null,
     ambiguous: true,
+    maxMatchingLineCount: maxMatchingLineCount,
   );
 }
 

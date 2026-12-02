@@ -11,7 +11,8 @@ import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/cupertino.dart'
     show cupertinoTextSelectionHandleControls;
 import 'package:flutter/foundation.dart'
@@ -610,6 +611,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   final Object _selectionOwner = Object();
   ReaderSelectionCopyRegistration? _copyRegistration;
   int _copySelectionRevision = 0;
+  int _copyMatchingLineCount = 0;
+  int? _copyPointerId;
+  ReaderSelectionCopyDrag? _copyDrag;
 
   void _registerSelectionCopy() {
     _copyRegistration?.dispose();
@@ -646,6 +650,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       source: _sourceSelection,
       fontFamily: widget.fontFamily ?? settings.fontFamily,
       fontSize: widget.fontSize,
+      maxMatchingLineCount: readerCopyMatchingLineCount(
+        maxMatchingLineCount: _copyMatchingLineCount,
+        revision: revision,
+        line: _selectionLineStart,
+        endLine: _selectionLineEnd,
+        startColumn: _selectionStartColumn,
+        length: text.length,
+        drag: _copyDrag,
+      ),
       isCurrent: () =>
           mounted &&
           !_disposed &&
@@ -1727,6 +1740,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           : null,
     );
     final restoredText = restored.text;
+    _copyMatchingLineCount = restored.maxMatchingLineCount;
 
     final location = resolveSelectionLocation(
       restored: restored,
@@ -3548,6 +3562,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         child: Listener(
           onPointerDown: (event) {
             if (event.buttons != kPrimaryMouseButton) return;
+            _copyDrag = null;
+            _copyPointerId =
+                event.kind == PointerDeviceKind.mouse &&
+                    !HardwareKeyboard.instance.isShiftPressed
+                ? event.pointer
+                : null;
             _focusKeyboardAfterPointerDown();
             final hit = hitAt(itemContext, event.position);
             final root = context.findRenderObject();
@@ -3567,6 +3587,30 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   _selectionPointerColumn! +
                   _selectionBlockPrefixLength(primaryLineIndex, state);
             }
+          },
+          onPointerUp: (event) {
+            if (_copyPointerId != event.pointer) return;
+            _copyPointerId = null;
+            if (!widget.isMainText ||
+                state.protection.allowsCopyOf(_copyMatchingLineCount)) {
+              return;
+            }
+            final root = itemContext.findRenderObject();
+            final hit = root == null
+                ? null
+                : readerLineAt(root, event.position);
+            if (hit == null || hit.lineIndex != _selectionPointerLineIndex) {
+              return;
+            }
+            _copyDrag = (
+              revision: _copySelectionRevision,
+              line: hit.lineIndex,
+              fromColumn: _selectionPointerColumn,
+              toColumn: hit.column == null
+                  ? null
+                  : hit.column! +
+                        _selectionBlockPrefixLength(primaryLineIndex, state),
+            );
           },
           child: AppContextMenuRegion(
             // שמירת האינדקס דרך ה-Listener של AppContextMenuRegion (מחוסן מהזירה),
