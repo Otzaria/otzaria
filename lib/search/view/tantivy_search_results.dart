@@ -123,6 +123,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// מפתחות לכרטיסי התוצאות — לגלילת התוצאה שנבחרה בחיצים אל תחום הנראה.
   final Map<int, GlobalKey> _resultCardKeys = {};
 
+  /// מוקדי כרטיסי התוצאות — לניווט חיצים בפוקוס כשאין תצוגה מקדימה: בלעדיהם
+  /// המעבר הכיווני של Flutter עוצר גם בכפתור ההעתקה שבכל כרטיס (issue #6559).
+  final Map<int, FocusNode> _resultCardFocusNodes = {};
+
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
     SearchResult result, {
@@ -277,6 +281,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
+    for (final node in _resultCardFocusNodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -354,8 +361,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return KeyEventResult.handled;
   }
 
-  /// חיצים מעלה/מטה כשהתצוגה המקדימה פתוחה — מעבר לתוצאה השכנה ברשימה. Enter
-  /// כשהפוקוס ברשימה עצמה (אחרי שתוצאה הוצגה) פותח את הספר שלה.
+  /// חיצים מעלה/מטה — מעבר לתוצאה השכנה ברשימה: כשהתצוגה המקדימה פתוחה
+  /// היא עוברת אליה, ואחרת הפוקוס עובר מכרטיס לכרטיס. Enter כשהפוקוס ברשימה
+  /// עצמה (אחרי שתוצאה הוצגה) פותח את הספר שלה.
   KeyEventResult _handleArrowNavKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (_isPlainEnter(event)) {
@@ -370,25 +378,40 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       return KeyEventResult.ignored;
     }
     final target = widget.tab.previewTarget.value;
-    if (target == null ||
-        !widget.showPreviewPane ||
-        !context.read<SettingsBloc>().state.searchShowPreview) {
-      return KeyEventResult.ignored;
-    }
+    final isPreviewing =
+        target != null &&
+        widget.showPreviewPane &&
+        context.read<SettingsBloc>().state.searchShowPreview;
     final results = widget.tab.searchBloc.state.results;
     // תוצאה חיצונית (או sibling מאוחד) אינה ברשימה הראשית — אין ממנה ניווט.
-    final currentIndex = results.indexWhere(
-      (r) => target.matchesResult(
-        filePath: r.filePath,
-        segment: r.segment.toInt(),
-        isPdf: r.isPdf,
-      ),
-    );
+    final currentIndex = isPreviewing
+        ? results.indexWhere(
+            (r) => target.matchesResult(
+              filePath: r.filePath,
+              segment: r.segment.toInt(),
+              isPdf: r.isPdf,
+            ),
+          )
+        : _resultCardFocusNodes.entries
+                  .where((e) => e.value.hasFocus)
+                  .firstOrNull
+                  ?.key ??
+              -1;
     if (currentIndex < 0) return KeyEventResult.ignored;
     final nextIndex = currentIndex + (isDown ? 1 : -1);
-    if (nextIndex < 0) return KeyEventResult.handled;
+    // בלי תצוגה מקדימה חץ מעלה מהתוצאה הראשונה יוצא מהרשימה כמו קודם.
+    if (nextIndex < 0) {
+      return isPreviewing ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
     if (nextIndex >= results.length) {
       _maybeLoadMore();
+      return KeyEventResult.handled;
+    }
+    if (!isPreviewing) {
+      _resultCardFocusNodes
+          .putIfAbsent(nextIndex, FocusNode.new)
+          .requestFocus();
+      _ensureResultVisible(nextIndex, forward: isDown);
       return KeyEventResult.handled;
     }
     final next = results[nextIndex];
@@ -1262,6 +1285,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                     onKeyEvent: (node, event) =>
                         _handleCardEnter(node, event, result),
                     child: InkWell(
+                      focusNode: _resultCardFocusNodes.putIfAbsent(
+                        index,
+                        FocusNode.new,
+                      ),
                       onTap: () => _handleResultTap(
                         previewEnabled: previewEnabled,
                         title: result.title,
