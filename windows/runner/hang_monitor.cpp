@@ -479,15 +479,19 @@ std::vector<ULONG_PTR> CaptureFrames() {
   return frames;
 }
 
-// מספר גבוה = ה-thread המתין לדפים שהוצאו לדיסק (כולל גם page faults רכים).
+// כלל ה-page faults של התהליך (כל ה-threads, רכים וקשים) מתחילת התקיעה;
+// רמז לדפדוף בלבד, לקרוא יחד עם שורת ה-Memory. 0 = לא נמדד.
 void ReportRecovered(ULONGLONG duration_ms, DWORD page_faults) {
-  char text[128];
-  snprintf(text, sizeof(text),
-           "Duration: %llums\nPage faults since detection: %lu\n", duration_ms,
-           page_faults);
-  startup_watchdog::AppendReport("\n=== App hang recovered " +
-                                 startup_watchdog::UtcTimestamp() + " ===\n" +
-                                 text);
+  char text[96];
+  snprintf(text, sizeof(text), "Duration: %llums\n", duration_ms);
+  std::string report = "\n=== App hang recovered " +
+                       startup_watchdog::UtcTimestamp() + " ===\n" + text;
+  if (page_faults != 0) {
+    snprintf(text, sizeof(text), "Process page faults during hang: %lu\n",
+             page_faults);
+    report += text;
+  }
+  startup_watchdog::AppendReport(report);
 }
 
 enum class PollGap { kNone, kSleep, kProcessStall };
@@ -523,7 +527,7 @@ void WatcherLoop() {
   size_t thread_bytes_left = kProcessThreadBytes;
   int stalls = 0;
   int samples = 0;
-  DWORD faults_at_detection = 0;
+  DWORD faults_at_first_hung = 0;
   bool in_hang = false;
 
   while (::WaitForSingleObject(g_stop_event, kPollIntervalMs) == WAIT_TIMEOUT) {
@@ -555,7 +559,10 @@ void WatcherLoop() {
       }
       in_hang = false;
       const ULONGLONG duration = awake - hang_started_at;
-      ReportRecovered(duration, PageFaultCount() - faults_at_detection);
+      const DWORD faults = PageFaultCount();
+      ReportRecovered(duration, faults_at_first_hung == 0 || faults == 0
+                                    ? 0
+                                    : faults - faults_at_first_hung);
       ::PostMessageW(g_window, kMsgAppHangRecovered, 0,
                      static_cast<LPARAM>(duration));
       continue;
@@ -565,7 +572,10 @@ void WatcherLoop() {
       hung_polls = 0;
       continue;
     }
-    if (++hung_polls == 1) first_hung_at = awake;
+    if (++hung_polls == 1) {
+      first_hung_at = awake;
+      faults_at_first_hung = PageFaultCount();
+    }
     if (hung_polls < kRequiredHungPolls || reports >= kMaxReports) continue;
 
     hung_polls = 0;
@@ -574,7 +584,6 @@ void WatcherLoop() {
     hang_started_at = first_hung_at - kHungThresholdMs;
     last_sample_at = awake;
     samples = 0;
-    faults_at_detection = PageFaultCount();
     ReportHang(CaptureFrames(), reports == 1, hang_started_at, awake,
                &thread_bytes_left);
   }
