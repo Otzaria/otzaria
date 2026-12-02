@@ -153,6 +153,45 @@ void main() {
     );
   });
 
+  test('ייבואים מקבילים באותו שם שומרים כל קובץ פעם אחת', () async {
+    final sources = [
+      for (var index = 0; index < 6; index++)
+        File(
+          p.join(
+            (Directory(p.join(picked.path, '$index'))..createSync()).path,
+            'Font.ttf',
+          ),
+        ),
+    ];
+    for (final (index, file) in sources.indexed) {
+      file.writeAsBytesSync([0, 1, 0, 0, ...List.filled(128, index)]);
+    }
+
+    final results = await Future.wait([
+      for (final file in sources) importer().importFile(file.path),
+      importer().importFile(sources.first.path),
+    ]);
+
+    expect(
+      results.map((result) => result.status),
+      unorderedEquals([
+        ...List.filled(sources.length, UserFontImportStatus.imported),
+        UserFontImportStatus.alreadyImported,
+      ]),
+    );
+    expect(stored(), [
+      'Font.ttf',
+      for (var index = 2; index <= 6; index++) 'Font_$index.ttf',
+    ]);
+    expect(
+      target.listSync().whereType<File>().map(
+        (file) => file.readAsBytesSync().last,
+      ),
+      unorderedEquals([0, 1, 2, 3, 4, 5]),
+    );
+    expect(changes, sources.length);
+  });
+
   test('שם הקובץ מנוקה מתווים שאינם בטוחים בנתיב', () async {
     final source = pick('גופן יפה (1).ttf', _font('Tinos-Regular.ttf'));
     final result = await importer().importFile(source);
