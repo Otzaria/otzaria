@@ -2699,7 +2699,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // (גם ריק) — אז נופלים ל-goToPage הבטוח, אחרת אינדוקס מחוץ-לטווח יקרוס.
     if (controller.layout.pageLayouts.length < safePage) {
       await controller
-          .goToPage(pageNumber: safePage)
+          .goToPage(pageNumber: safePage, duration: duration)
           .timeout(const Duration(seconds: 3), onTimeout: () {});
     } else {
       final page = controller.layout.pageLayouts[safePage - 1];
@@ -2710,6 +2710,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.calcMatrixFor(
               page.topCenter.translate(0, halfViewHeight),
             ),
+            duration: duration,
           )
           .timeout(const Duration(seconds: 3), onTimeout: () {});
     }
