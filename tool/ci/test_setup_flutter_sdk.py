@@ -19,7 +19,7 @@ class FlutterSdkTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         self.origin = self.root / "origin"
         self.origin.mkdir()
         self.git("init", "--quiet")
