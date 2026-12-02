@@ -38,6 +38,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/view/personal_notes_screen.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
@@ -71,6 +72,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../test_helpers/memory_personal_notes_search.dart';
 import '../../app_report/app_report_test_fakes.dart';
 import '../../support/golden_fonts.dart' show goldenPlatform;
 import '../../tools/calendar/support/calendar_cubit_fakes.dart';
@@ -567,6 +569,11 @@ class _FakeNotesRepository extends PersonalNotesRepository {
   _FakeNotesRepository(this.notesByBook);
 
   final Map<String, List<PersonalNote>> notesByBook;
+
+  @override
+  PersonalNotesSearch createSearch() => MemoryPersonalNotesSearch(
+    () => notesByBook.values.expand((notes) => notes),
+  );
 
   @override
   Future<List<BookNotesInfo>> listBooksWithNotes() async => [

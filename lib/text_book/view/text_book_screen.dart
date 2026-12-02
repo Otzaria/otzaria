@@ -1182,7 +1182,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-
   /// כפתור הגדרות צורת הדף.
   /// הדיאלוג נפתח ע"י PageShapeScreen עצמו (דרך ה-notifier), כדי שכל שינוי
   /// בדיאלוג יוחל על המסך בעדכון חי בלי להמתין לסגירתו.

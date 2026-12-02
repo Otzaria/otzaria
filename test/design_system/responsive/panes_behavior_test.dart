@@ -32,6 +32,7 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
+import 'package:otzaria/widgets/misc/app_context_menu.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -793,11 +794,11 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpColumn(tester, area: 1126, saved: 220, collapsed: true);
 
-      // שורת כרטיסיה בעמודה, לא כפתורי הכותרת שלה (גם להם tooltip).
+      // אזור התפריט של הכרטיסייה נשאר יציב גם כשה-tooltip הוא תצוגה מקדימה.
       final row = find
           .descendant(
             of: find.byType(VerticalReadingTabStrip),
-            matching: find.byType(Tooltip),
+            matching: find.byType(AppContextMenuRegion),
           )
           .first;
       final gesture = await tester.startGesture(

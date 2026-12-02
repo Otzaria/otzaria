@@ -14,11 +14,10 @@ import '../../support/golden_fonts.dart';
 
 /// פותח דיאלוג מתוך לשונית קריאה (עטיפות Theme מתחת ל-Navigator) באמצעות
 /// [open], ומחזיר את ההקשר שבתוך הדיאלוג דרך [dialogContext].
-typedef _Opener =
-    void Function(
-      BuildContext context,
-      void Function(BuildContext inner) onDialogBuilt,
-    );
+typedef _Opener = void Function(
+  BuildContext context,
+  void Function(BuildContext inner) onDialogBuilt,
+);
 
 void main() {
   setUpAll(loadGoldenFonts);

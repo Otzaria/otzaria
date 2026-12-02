@@ -45,7 +45,6 @@ void main() {
           );
         },
       );
-
     });
   }
 
@@ -57,5 +56,4 @@ void main() {
     expect(chip.tone, MetaChipTone.tertiary);
     expect(chip.size, MetaChipSize.small);
   });
-
 }

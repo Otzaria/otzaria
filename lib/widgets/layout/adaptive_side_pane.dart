@@ -163,7 +163,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
       child: Focus(
         focusNode: _paneFocusNode,
         includeSemantics: false,
-        child: widget.paneContent,
+        child: FocusTraversalGroup(child: widget.paneContent),
       ),
     ),
   );
@@ -501,8 +501,11 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     );
   }
 
-  Widget get _mainContent =>
-      KeyedSubtree(key: _mainContentKey, child: widget.mainContent);
+  Widget get _mainContent => KeyedSubtree(
+    key: _mainContentKey,
+    // הידית הגבוהה אינה משתתפת בסידור שורות וקישורים בתוך התוכן.
+    child: FocusTraversalGroup(child: widget.mainContent),
+  );
 
   Widget _buildWideLayout(BuildContext context, {required bool paneOnRight}) {
     // הידית יושבת מעל השורה כולה ולא בתוך משבצת החלונית: מה שגולש מחוץ

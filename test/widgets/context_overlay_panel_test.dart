@@ -158,8 +158,7 @@ void main() {
         expect(
           contentRect.left - scrollbarRect.left,
           closeTo(16.0, 0.5),
-          reason:
-              'המרחק מקצה ה-Scrollbar לתוכן הוא 16px — הScrollbar לא חופף לתוכן',
+          reason: 'המרחק מקצה ה-Scrollbar לתוכן הוא 16px — הScrollbar לא חופף לתוכן',
         );
       },
     );

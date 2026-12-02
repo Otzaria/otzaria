@@ -5,6 +5,7 @@
 // משטח המגע וקבועה ב-kPaneHandleInnerReach.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -30,6 +31,53 @@ Widget _wrap(Widget child, {bool? compactMenuMode}) {
 }
 
 void main() {
+  testWidgets('Tab reaches the handle and arrows resize without a pointer', (
+    tester,
+  ) async {
+    final before = FocusNode();
+    final after = FocusNode();
+    final deltas = <double>[];
+    var starts = 0;
+    var ends = 0;
+    await tester.pumpWidget(
+      _wrap(
+        Row(
+          children: [
+            Focus(
+              focusNode: before,
+              child: const SizedBox(width: 20, height: 20),
+            ),
+            ResizableDragHandle(
+              isVertical: true,
+              onDragStart: () => starts++,
+              onDragDelta: deltas.add,
+              onDragEnd: () => ends++,
+            ),
+            Focus(
+              focusNode: after,
+              child: const SizedBox(width: 20, height: 20),
+            ),
+          ],
+        ),
+      ),
+    );
+    before.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(deltas, [kResizeHandleKeyboardStep, -kResizeHandleKeyboardStep]);
+    expect(starts, 2);
+    expect(ends, 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(after.hasPrimaryFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    before.dispose();
+    after.dispose();
+  });
+
   test('טוקני שטח הלחיצה של ידית הגרירה קטנים מהערכים הישנים שגרמו לחפיפה', () {
     // הערכים הישנים (48/36) יצרו overhang של 24/18 פנימה לתוך הפאנל, שכיסה
     // את פס הגלילה. אם הערכים יגדלו בחזרה, הבאג יחזור.

@@ -12,8 +12,10 @@ import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 
 /// מבקש חיפוש של [text] בכיוון הנתון.
-typedef AramaicSearchRequest =
-    void Function(String text, {required bool hebrewToAramaic});
+typedef AramaicSearchRequest = void Function(
+  String text, {
+  required bool hebrewToAramaic,
+});
 
 class AramaicResultCard extends StatefulWidget {
   /// [query] הוא טקסט החיפוש המנורמל, להדגשה: בכותרת כשהחיפוש ארמי,

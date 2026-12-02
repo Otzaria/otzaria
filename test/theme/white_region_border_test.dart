@@ -289,9 +289,10 @@ void main() {
     }
 
     for (final floatingPanel in [false, true]) {
-      final white =
-          await paneShape(_white, floatingPanel: floatingPanel)
-              as RoundedRectangleBorder;
+      final white = await paneShape(
+        _white,
+        floatingPanel: floatingPanel,
+      ) as RoundedRectangleBorder;
       expect(white.side.color, _line(_white), reason: '$floatingPanel');
       expect(white.side.width, AppTokens.borderThin);
       expect(white.borderRadius, AppTokens.borderRadiusAll);
@@ -301,9 +302,10 @@ void main() {
       await paneShape(_regular, floatingPanel: false),
       AppTokens.roundedShape,
     );
-    final regularFp =
-        await paneShape(_regular, floatingPanel: true)
-            as RoundedRectangleBorder;
+    final regularFp = await paneShape(
+      _regular,
+      floatingPanel: true,
+    ) as RoundedRectangleBorder;
     expect(regularFp.side.color, _regular.colorScheme.outlineVariant);
   });
 }

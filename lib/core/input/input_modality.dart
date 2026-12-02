@@ -4,36 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-/// המצביע האחרון שהמשתמש השתמש בו: עכבר (או משטח מגע) לעומת אצבע או עט.
-///
-/// באנדרואיד ובאייפון/אייפד ברירת המחדל היא מגע, ועכבר שהופיע אחרון מחזיר
-/// את הממשק למידות מחשב (כפתורים צפופים) עד שמגיע אירוע מגע או עט. ב-Windows,
-/// Linux ו-macOS אין שינוי: הממשק נשאר "מחשב" גם עם מסך מגע.
-///
-/// המעקב הוא [InputModalityScope] אחד מעל האפליקציה. מחוצה לו, ובבדיקות,
-/// אין מצביע אחרון והמערכת נשארת בברירת המחדל לפי הפלטפורמה.
+/// המצביע האחרון: עכבר או משטח מגע לעומת אצבע או עט.
+/// באנדרואיד ו-iOS הוא קובע את צפיפות הממשק; במחשב הצפיפות קבועה.
 abstract final class InputModality {
   /// עכבר ומשטח מגע: מצביע עם ריחוף. אצבע, עט ושאר ההתקנים: בלי ריחוף.
   static bool isMouseKind(PointerDeviceKind kind) =>
       kind == PointerDeviceKind.mouse || kind == PointerDeviceKind.trackpad;
 
-  /// `true` כשהמצביע האחרון עכבר, `false` כשהוא אצבע או עט, `null` כשעוד לא
-  /// הגיע אירוע, או שאין [InputModalityScope] מעל [context]. קורא מהקשר
-  /// ונבנה מחדש רק כשהערך מתהפך.
+  /// true לעכבר, false לאצבע או עט, ו-null לפני אירוע או בלי scope.
+  /// הרכיב הקורא נבנה מחדש כשהערך משתנה.
   static bool? lastPointerIsMouseOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<_InputModalityInherited>()
       ?.notifier
       ?.value;
 }
 
-/// מקשיב לכל אירועי המצביע של החלון ומפרסם את סוג המצביע האחרון ל-
-/// [InputModality.lastPointerIsMouseOf]. אם כבר יש [InputModalityScope] מעליו,
-/// הוא עובר דרך (בלי מעקב שני).
-///
-/// [adaptTheme]: באנדרואיד/iOS, כשהמצביע האחרון עכבר, מחליף את שטח המגע
-/// ואת צפיפות הערכה לאלה של מחשב. זו נקודת ההחלטה היחידה: כל רכיב שקורא
-/// `materialTapTargetSize` מהערכה ([BarButton.isTouch], שדה החיפוש, מתגים)
-/// מתעדכן בלי שינוי בו. רק האפליקציה מפעילה אותו.
+/// מפרסם את המצביע האחרון פעם אחת לחלון, בלי מעקב נוסף ב-scope מקונן.
+/// [adaptTheme] מתאים את צפיפות הערכה במובייל לשימוש בעכבר.
 class InputModalityScope extends StatefulWidget {
   const InputModalityScope({
     super.key,
@@ -67,10 +54,11 @@ class _InputModalityScopeState extends State<InputModalityScope> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final nested =
-        context.getInheritedWidgetOfExactType<_InputModalityInherited>() !=
+        context.dependOnInheritedWidgetOfExactType<_InputModalityInherited>() !=
         null;
     if (nested == _tracking) {
       if (nested) {
+        GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
         _tracking = false;
       } else {
         GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);

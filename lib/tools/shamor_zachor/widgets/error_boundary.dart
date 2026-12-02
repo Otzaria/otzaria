@@ -7,6 +7,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:logging/logging.dart';
 
 import '../models/error_model.dart';
+
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 
 /// Error boundary widget that catches and displays errors gracefully

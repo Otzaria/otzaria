@@ -37,50 +37,51 @@ class ZipExtractionProgressDialog {
     );
 
     try {
-      final extractionResult = await ZipExtractorService.checkAndExtractZipIfNeeded(
-        path,
-        onProgress: (p, m) {
-          progressNotifier.value = p;
-          messageNotifier.value = m;
-          isExtractingNotifier.value = true;
-        },
-        onAskDeleteZip: () async {
-          // סגירת דיאלוג ההתקדמות
-          if (context.mounted) {
-            Navigator.of(context).pop();
-          }
+      final extractionResult =
+          await ZipExtractorService.checkAndExtractZipIfNeeded(
+            path,
+            onProgress: (p, m) {
+              progressNotifier.value = p;
+              messageNotifier.value = m;
+              isExtractingNotifier.value = true;
+            },
+            onAskDeleteZip: () async {
+              // סגירת דיאלוג ההתקדמות
+              if (context.mounted) {
+                Navigator.of(context).pop();
+              }
 
-          // שאלת המשתמש
-          final shouldDelete = await showDialogUntilTornDown<bool>(
-            context: context,
-            builder: (dialogContext) => const AppDialog.twoActions(
-              title: 'למחוק את הקובץ הדחוס?',
-              content:
-                  'האם למחוק את קובץ ה-ZIP המקורי?\n\n'
-                  'הקובץ הדחוס אינו נצרך עבור פעילות התוכנה והוא רק תופס מקום.\n'
-                  'מומלץ למחוק אותו.',
-              cancelText: 'השאר את הקובץ',
-              confirmText: 'מחק את הקובץ',
-            ),
+              // שאלת המשתמש
+              final shouldDelete = await showDialogUntilTornDown<bool>(
+                context: context,
+                builder: (dialogContext) => const AppDialog.twoActions(
+                  title: 'למחוק את הקובץ הדחוס?',
+                  content:
+                      'האם למחוק את קובץ ה-ZIP המקורי?\n\n'
+                      'הקובץ הדחוס אינו נצרך עבור פעילות התוכנה והוא רק תופס מקום.\n'
+                      'מומלץ למחוק אותו.',
+                  cancelText: 'השאר את הקובץ',
+                  confirmText: 'מחק את הקובץ',
+                ),
+              );
+
+              // פתיחה מחדש של דיאלוג ההתקדמות
+              if (context.mounted) {
+                showDialogUntilTornDown(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (dialogContext) => _ZipProgressDialog(
+                    title: 'משלים...',
+                    isExtracting: ValueNotifier(false),
+                    progress: progressNotifier,
+                    message: ValueNotifier('משלים חילוץ...'),
+                  ),
+                );
+              }
+
+              return shouldDelete ?? false;
+            },
           );
-
-          // פתיחה מחדש של דיאלוג ההתקדמות
-          if (context.mounted) {
-            showDialogUntilTornDown(
-              context: context,
-              barrierDismissible: false,
-              builder: (dialogContext) => _ZipProgressDialog(
-                title: 'משלים...',
-                isExtracting: ValueNotifier(false),
-                progress: progressNotifier,
-                message: ValueNotifier('משלים חילוץ...'),
-              ),
-            );
-          }
-
-          return shouldDelete ?? false;
-        },
-      );
 
       if (context.mounted) {
         Navigator.of(context).pop();

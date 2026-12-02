@@ -101,12 +101,13 @@ void main() {
       expect(
         pathWidth,
         greaterThan(200),
-        reason:
-            'במסך צר ל-subtitle (הנתיב) צריך להיות רוחב סביר ולא להתקפל לתו-לשורה',
+        reason: 'במסך צר ל-subtitle (הנתיב) צריך להיות רוחב סביר ולא להתקפל לתו-לשורה',
       );
     });
 
-    testWidgets('title מוגבל לשורה אחת בחלון רחב, ולשתי שורות בחלון צר (א11)', (tester) async {
+    testWidgets('title מוגבל לשורה אחת בחלון רחב, ולשתי שורות בחלון צר (א11)', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -222,8 +223,7 @@ void main() {
         expect(
           tapped,
           isTrue,
-          reason:
-              'לפני התיקון, onTap לא היה מחובר כלל ב-layout האנכי (_buildColumnLayout)',
+          reason: 'לפני התיקון, onTap לא היה מחובר כלל ב-layout האנכי (_buildColumnLayout)',
         );
       },
     );

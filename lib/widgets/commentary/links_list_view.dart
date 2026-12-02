@@ -884,11 +884,9 @@ class _LinksListViewState extends State<LinksListView> {
   Widget _buildExpansionTile(Link link) {
     final instanceKey = buildSelectedLinkInstanceKey(link);
     final contentKey = buildSelectedLinkContentKey(link);
-    final restoredExpanded =
-        PageStorage.maybeOf(
-              context,
-            )?.readState(context, identifier: instanceKey)
-            as bool?;
+    final restoredExpanded = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: instanceKey) as bool?;
     final isExpanded = _expanded[instanceKey] ?? restoredExpanded ?? false;
     final density = AppDensity.of(context);
     return ExpansionTile(

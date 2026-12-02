@@ -58,7 +58,10 @@ class _AppColorSwatchState extends State<AppColorSwatch> {
     final border = _focused
         ? Border.all(color: cs.primary, width: AppTokens.borderThick)
         : widget.selected
-        ? Border.all(color: cs.onSurface, width: AppColorSwatch._selectedBorderWidth)
+        ? Border.all(
+            color: cs.onSurface,
+            width: AppColorSwatch._selectedBorderWidth,
+          )
         : Border.all(color: cs.outline);
     const padding = (AppColorSwatch.hitSize - AppColorSwatch.diameter) / 2;
     return Semantics(

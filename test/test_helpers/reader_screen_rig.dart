@@ -1,5 +1,6 @@
 // מסך הקורא בבדיקה: בלוקים מזויפים, ספק הגדרות בזיכרון וספריית ספרים ריקה.
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provide
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:provider/provider.dart';
+
 import 'stub_navigation_bloc.dart';
 import 'stub_settings_bloc.dart';
 import 'stub_tabs_bloc.dart';
