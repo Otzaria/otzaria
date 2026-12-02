@@ -208,8 +208,11 @@ void main() {
               .total,
           3,
         );
-        await tester.testTextInput.receiveAction(TextInputAction.search);
-        await tester.pumpAndSettle();
+        // התאמות בכותרת בלבד: Enter הראשון פותח את הראשון, השני את הבא.
+        for (var i = 0; i < 2; i++) {
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pumpAndSettle();
+        }
         expect(
           find.byWidgetPredicate(
             (widget) =>
