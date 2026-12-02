@@ -702,7 +702,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
       isSearchResultLine:
           book?.lineParticipatesInSearchHighlight(widget.reportLineIndex) ??
           false,
-      fontSize: widget.fontSize * 0.85,
+      fontSize: widget.fontSize,
       fontFamily: settingsState.commentatorsFontFamily,
       fontWeight: settingsState.commentatorsFontBold ? FontWeight.bold : null,
       lineHeight: settingsState.lineHeightForBook(widget.state.lineHeight),
