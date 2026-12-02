@@ -29,6 +29,7 @@ class SystemFontFilePicker implements FontFilePicker {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'fonts.import',
     );
     return file?.path;
   }

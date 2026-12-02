@@ -269,6 +269,16 @@ void main() {
       );
     });
 
+    test('היסטוריית בוררי הקבצים נשארת בהתקנה המקומית', () async {
+      const key = 'filePickerDirectory:plugin%3Aword.converter%3Aopen-file';
+      await Settings.setValue(key, tempDir.path);
+
+      final settings = await backupSettingsSection();
+
+      expect(settings, isNot(contains(key)));
+      expect(BackupService.isNonSettingKey(key), isTrue);
+    });
+
     test('כל מפתח שנשמר ב-box ואינו חסום מופיע בגיבוי', () async {
       for (final key in SettingsRepository.allKeys) {
         // נתיב הגיבוי נשאר על תיקיית הבדיקה — דריסתו הייתה מפנה את הכתיבה

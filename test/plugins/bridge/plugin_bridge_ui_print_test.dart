@@ -309,6 +309,9 @@ void main() {
 
   for (final failurePoint in ['write', 'flush', 'rename']) {
     test('כשל $failurePoint משאיר יעד קיים שלם ומנקה staging', () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final purpose = pluginFilePickerPurpose('test.plugin', 'save-file');
+      await FilePickerDirectoryHistory.remember(purpose, tempDir.parent.path);
       final target = File(saveLocation!);
       await target.writeAsString('previous document');
       final failure = FileSystemException(
@@ -325,6 +328,10 @@ void main() {
       );
       expect(await target.readAsString(), 'previous document');
       expect(tempDir.listSync().map((entry) => entry.path), [target.path]);
+      expect(
+        await FilePickerDirectoryHistory.read(purpose),
+        tempDir.parent.path,
+      );
       if (failurePoint == 'flush') expect(io.flushHandleClosed, isTrue);
     });
   }

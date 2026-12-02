@@ -53,6 +53,8 @@ import 'package:otzaria/printing/view/slow_preview_hint.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/utils/file/desktop_save_target.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
@@ -2084,6 +2086,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     try {
       final selectedExtension = selectedFormat.extension;
       final fileName = '${_sanitizeFileName(widget.bookId)}.$selectedExtension';
+      final directoryPurpose = 'printing.export.$selectedExtension';
       if (selectedFormat == _ExportFormat.pdf) {
         await _divineNamesReady;
         if (!mounted || cancellation.isCancelled) return false;
@@ -2099,7 +2102,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             fileName: fileName,
             extension: selectedExtension,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
-            directoryPurpose: 'printing.export.$selectedExtension',
+            directoryPurpose: directoryPurpose,
           );
           if (target == null || _fileExportCancelled(plan, cancellation)) {
             return false;
@@ -2109,7 +2112,13 @@ class _PrintingScreenState extends State<PrintingScreen> {
             isCancelled: () => _fileExportCancelled(plan, cancellation),
             producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
           );
-          if (saved && mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          if (saved) {
+            await FilePickerDirectoryHistory.remember(
+              directoryPurpose,
+              p.dirname(target.path),
+            );
+            if (mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          }
           return saved;
         }
       }
@@ -2140,7 +2149,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         fileName: fileName,
         extension: selectedExtension,
         bytes: bytes,
-        directoryPurpose: 'printing.export.$selectedExtension',
+        directoryPurpose: directoryPurpose,
       );
       if (path == null) return false;
       if (mounted) UiSnack.showSuccess(successMessage);

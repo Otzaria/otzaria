@@ -29,6 +29,7 @@ Future<T?> withFilePickerOwner<T>(
   Future<T?> Function(FilePickerPlatform picker) action, {
   String? directoryPurpose,
   bool rememberDirectoryOnSuccess = true,
+  VoidCallback? checkAccess,
 }) async {
   if (context != null && !context.mounted) return null;
   final purpose = Platform.isWindows || Platform.isLinux || Platform.isMacOS
@@ -44,6 +45,7 @@ Future<T?> withFilePickerOwner<T>(
       DialogOwner.hwnd(context: context) == null) {
     return null;
   }
+  checkAccess?.call();
   final viewId = context == null ? null : View.maybeOf(context)?.viewId;
   Future<T?> invoke(FilePickerPlatform delegate) async {
     if (purpose == null) return action(delegate);

@@ -24,6 +24,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:path/path.dart' as p;
@@ -116,7 +117,12 @@ void main() {
     return owner;
   }
 
-  PluginBridgeAdapter adapter(BuildContext owner, String id, String instance) {
+  PluginBridgeAdapter adapter(
+    BuildContext owner,
+    String id,
+    String instance, {
+    bool approveFolder = true,
+  }) {
     final plugin = InstalledPlugin(
       pluginId: id,
       name: id,
@@ -154,7 +160,7 @@ void main() {
           required title,
           required content,
           required subtitle,
-        }) async => true,
+        }) async => approveFolder,
       ),
       pluginRepository: _Registry(),
     );
@@ -229,6 +235,58 @@ void main() {
     },
   );
 
+  testWidgets('declining permanent access keeps the last approved folder', (
+    tester,
+  ) async {
+    final owner = await build(tester);
+    final plugin = adapter(
+      owner,
+      'word.converter',
+      'word',
+      approveFolder: false,
+    );
+    picker.folder = word.path;
+    await tester.runAsync(() => plugin.execute('ui', 'pickFolder', {}));
+    picker.folder = wiki.path;
+    expect(
+      await tester.runAsync(() => plugin.execute('fs', 'pickUserFolder', {})),
+      {'cancelled': true},
+    );
+    picker.folder = null;
+    await tester.runAsync(() => plugin.execute('ui', 'pickFolder', {}));
+    expect(picker.folderCalls.last['initialDirectory'], word.path);
+  });
+
+  testWidgets(
+    'a plugin request revoked during directory validation opens no picker',
+    (
+      tester,
+    ) async {
+      final owner = await build(tester);
+      final plugin = adapter(owner, 'word.converter', 'word');
+      final cache = _ReadCache(plugin.releaseRuntime);
+      await Settings.init(cacheProvider: cache);
+      await tester.runAsync(
+        () => FilePickerDirectoryHistory.remember(
+          pluginFilePickerPurpose('word.converter', 'open-folder'),
+          word.path,
+        ),
+      );
+      await tester.runAsync(
+        () => expectLater(
+          plugin.execute('ui', 'pickFolder', {}),
+          throwsA(
+            predicate(
+              (error) => error.toString().contains('file access revoked'),
+            ),
+          ),
+        ),
+      );
+      expect(owner.mounted, isTrue);
+      expect(picker.folderCalls, isEmpty);
+    },
+  );
+
   testWidgets(
     'cancelled plugin folder selection returns null without disposing its owner',
     (tester) async {
@@ -247,6 +305,18 @@ void main() {
       }
     },
   );
+}
+
+class _ReadCache extends MemorySettingsCache {
+  _ReadCache(this.onRead);
+
+  final void Function() onRead;
+
+  @override
+  T? getValue<T>(String key, {T? defaultValue}) {
+    if (key.startsWith('filePickerDirectory:')) onRead();
+    return super.getValue<T>(key, defaultValue: defaultValue);
+  }
 }
 
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -270,7 +340,11 @@ class _Notes extends Mock implements PersonalNotesRepository {}
 
 class _BookOpen extends Mock implements BookOpenCoordinator {}
 
-class _Registry extends Mock implements PluginRegistryRepository {}
+class _Registry extends Mock implements PluginRegistryRepository {
+  @override
+  Future<String?> getKV(String pluginId, String namespace, String key) async =>
+      null;
+}
 
 final class _ImageFile extends PlatformFile {
   _ImageFile(this.uri);

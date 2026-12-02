@@ -374,7 +374,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             !PluginRuntimeDispatcher.instance.isInstanceShown(key)) {
           return false;
         }
-        return pickAndInstallPluginArchive(ctx, requestedByPlugin: true);
+        return pickAndInstallPluginArchive(
+          ctx,
+          requestedByPlugin: true,
+          checkRequestAccess: adapter.checkFileRequestActive,
+        );
       },
       pickFolder: ({String? title}) async {
         final ctx = await _verifiedDialogContext();
@@ -390,6 +394,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             plugin.pluginId,
             'open-folder',
           ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
       },
       onBackgroundInstanceDone: onBackgroundInstanceDone,
@@ -411,6 +417,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             plugin.pluginId,
             'open-file',
           ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
         return result?.path;
       },
@@ -431,6 +439,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                   linuxOptions: kModalLinuxOptions,
                 );
                 if (folder == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
                 final typed = await showInputDialog(
                   context: ctx,
                   title: title ?? 'שמירת קובץ',
@@ -438,7 +447,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                   initialValue: suggestedName,
                   confirmText: 'שמור',
                 );
-                if (typed == null) return null;
+                if (typed == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
                 final fileName = pluginSaveFileName(
                   typed,
                   allowedExtensions?.firstOrNull,
@@ -449,8 +459,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                 plugin.pluginId,
                 'save-file',
               ),
-              // הגשר מבקש אישור החלפה לאחר קבלת המיקום; הוא ישמור את התיקייה.
               rememberDirectoryOnSuccess: false,
+              checkAccess: adapter.checkFileRequestActive,
             );
           },
     );
