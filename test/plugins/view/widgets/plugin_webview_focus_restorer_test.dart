@@ -279,6 +279,51 @@ void main() {
       expect(secondReclaims, 1);
     });
 
+    testWidgets('בחלון אחד רק בקשה אחת לכל מעבר פוקוס', (tester) async {
+      final input = FocusNode();
+      final plugin = FocusNode();
+      addTearDown(input.dispose);
+      addTearDown(plugin.dispose);
+      var reclaims = 0;
+
+      Widget window(int first) => MaterialApp(
+        home: Material(
+          child: Column(
+            children: [
+              TextField(focusNode: input),
+              Focus(focusNode: plugin, child: const SizedBox(height: 40)),
+              for (var index = first; index < 3; index++)
+                PluginWebViewFocusRestorer(
+                  key: ValueKey(index),
+                  onRestore: () {},
+                  onReclaim: () => reclaims++,
+                  child: const SizedBox(height: 40),
+                ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(window(0));
+      input.requestFocus();
+      await tester.pump();
+      expect(reclaims, 1);
+
+      await tester.pumpWidget(window(1));
+      plugin.requestFocus();
+      await tester.pump();
+      input.requestFocus();
+      await tester.pump();
+      expect(reclaims, 2);
+
+      await tester.pumpWidget(window(3));
+      plugin.requestFocus();
+      await tester.pump();
+      input.requestFocus();
+      await tester.pump();
+      expect(reclaims, 2);
+    });
+
     testWidgets('פתיחה כשהאפליקציה אינה פעילה אינה מעבירה מקלדת', (
       tester,
     ) async {
