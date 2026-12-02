@@ -199,6 +199,30 @@ void main() {
           now: now,
         );
 
+    test('the background plan equals the main-isolate plan', () async {
+      final events = [
+        _event('a', date: DateTime(2026, 10, 25), minutes: 10),
+        _event(
+          'w',
+          date: DateTime(2026, 10, 1),
+          recurrence: RecurrenceType.weekly,
+          time: const TimeOfDay(hour: 20, minute: 0),
+        ),
+      ];
+
+      final background =
+          await CalendarAlertPlanner.planEventRemindersInBackground(
+            events: events,
+            enabled: true,
+            defaultMinutes: 60,
+            soundEnabled: false,
+            now: now,
+          );
+
+      expect(background, hasLength(greaterThan(1)));
+      expect(background, plan(events));
+    });
+
     test('a single event keeps the id derived from its event id', () {
       final result = plan([
         _event('a', date: DateTime(2026, 10, 25), minutes: 10),
