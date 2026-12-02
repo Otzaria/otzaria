@@ -24,6 +24,29 @@ void main() {
     expect(cron.split(' ')[4], isNot('*'), reason: 'weekly, not daily');
   });
 
+  test('UI workflows use the minimum Flutter version required by the app', () {
+    final pubspec =
+        loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+    final requiredVersion = (pubspec['environment']['flutter'] as String)
+        .replaceFirst('>=', '');
+    for (final name in [
+      'apple_platforms_weekly',
+      'responsive_nightly',
+      'flutter_tests',
+    ]) {
+      final config = loadYaml(
+        File('.github/workflows/$name.yml').readAsStringSync(),
+      ) as YamlMap;
+      for (final job in (config['jobs'] as YamlMap).values.cast<YamlMap>()) {
+        for (final step in (job['steps'] as YamlList? ?? []).cast<YamlMap>()) {
+          final withValues = step['with'] as YamlMap?;
+          if (withValues?.containsKey('flutter-version') != true) continue;
+          expect(withValues!['flutter-version'], requiredVersion, reason: name);
+        }
+      }
+    }
+  });
+
   test('both jobs run on a real Mac', () {
     for (final job in ['macos_tests', 'ios_build']) {
       expect(jobs[job]['runs-on'], 'macos-latest', reason: job);

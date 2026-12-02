@@ -11,6 +11,27 @@ Future<ResponsiveRun> _pump(WidgetTester tester, Widget child) =>
     pumpResponsive(tester, _narrow, (_) => child);
 
 void main() {
+  testWidgets('failed setup restores FlutterError.onError before propagating', (
+    tester,
+  ) async {
+    final original = FlutterError.onError;
+    Object? error;
+    try {
+      await pumpResponsive(
+        tester,
+        _narrow,
+        (_) => const SizedBox(),
+        wrapApp: (_) => throw StateError('fixture setup failed'),
+      );
+    } on Object catch (caught) {
+      error = caught;
+    }
+    final restored = FlutterError.onError;
+    FlutterError.onError = original;
+    expect(error, isA<StateError>());
+    expect(restored, same(original));
+  });
+
   testWidgets('overflow של Row נתפס, וגם מסווג כ-overflow', (tester) async {
     final run = await _pump(
       tester,

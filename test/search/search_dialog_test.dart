@@ -554,11 +554,9 @@ Future<void> main() async {
         await tester.pump();
 
         final sessions = PluginSearchFieldSessionService.instance;
-        final binding =
-            tester.state(
-                  find.byType(PluginSearchFieldActions),
-                )
-                as PluginSearchFieldBinding;
+        final binding = tester.state(
+          find.byType(PluginSearchFieldActions),
+        ) as PluginSearchFieldBinding;
         final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
         sessions.setFieldText('voice', session.id, 'אהבת חסד');
         expect(controller.text, 'אהבת חסד');

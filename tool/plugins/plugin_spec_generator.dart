@@ -205,8 +205,7 @@ Map<String, Object?> buildPluginSpec(Directory root) {
   return {
     'schemaVersion': specSchemaVersion,
     'generatedBy': 'tool/plugins/generate_plugin_spec.dart',
-    'source':
-        'Otzaria app constants (lib/plugins/**). Do not edit by hand — see docs/plugin-sdk/SPEC.md.',
+    'source': 'Otzaria app constants (lib/plugins/**). Do not edit by hand — see docs/plugin-sdk/SPEC.md.',
     'permissions': sorted(env.stringCollection('pluginValidPermissions')),
     'baselinePermissions': sorted(
       env.stringCollection('pluginBaselinePermissions'),

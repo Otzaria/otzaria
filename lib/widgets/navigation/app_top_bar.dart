@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerDownEvent;
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
@@ -91,8 +92,10 @@ class AppTopBarField extends StatelessWidget {
 
 /// בונה פריטים ל-[AppTopBar]. נקרא מתוך build של הסרגל עם ה-context שלו,
 /// כך שתלות שנרשמת בו (InheritedWidget, `context.select`) בונה אותו מחדש.
-typedef AppTopBarItemsBuilder =
-    List<AppTopBarItem> Function(BuildContext context, bool compact);
+typedef AppTopBarItemsBuilder = List<AppTopBarItem> Function(
+  BuildContext context,
+  bool compact,
+);
 
 /// פריטים שהסביבה מוסיפה לכל [AppTopBar] שמתחתיה, בלי שהסרגל יכיר את
 /// מקורם — למשל ידית גרירה בחלונית מפוצלת, או יציאה ממסך מלא.

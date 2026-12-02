@@ -305,15 +305,20 @@ Future<ResponsiveRun> pumpResponsive(
     DeviceChrome.debugMobileOverride = null;
   });
 
-  await tester.pumpWidget(
-    buildResponsiveApp(viewport, build, wrapApp: wrapApp, scaffold: scaffold),
-  );
-  if (settle) {
-    await tester.pumpAndSettle();
-  } else {
-    await tester.pump();
+  try {
+    await tester.pumpWidget(
+      buildResponsiveApp(viewport, build, wrapApp: wrapApp, scaffold: scaffold),
+    );
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+    return run;
+  } on Object {
+    run.release();
+    rethrow;
   }
-  return run;
 }
 
 Rect _rectOf(WidgetTester tester, Finder finder) =>
@@ -510,8 +515,10 @@ String _fmt(Rect r) =>
 String _short(String s) => s.length <= 40 ? s : '${s.substring(0, 40)}…';
 
 /// פעולה בתוך תרחיש: מחכה לדיאלוג, מקליד, פותח תפריט, וכד'.
-typedef ResponsiveAct =
-    Future<void> Function(WidgetTester tester, ResponsiveRun run);
+typedef ResponsiveAct = Future<void> Function(
+  WidgetTester tester,
+  ResponsiveRun run,
+);
 
 /// רושם בדיקה אחת לכל חלון במטריצה של השכבה הפעילה.
 ///

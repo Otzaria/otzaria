@@ -134,8 +134,10 @@ otzarBooksForOtzariaId = (id) =>
 
 /// נקודת הזרקה לבדיקות: פתיחת ספר באוצר החכמה (בתוכנה או באתר).
 @visibleForTesting
-Future<bool> Function(int? bookId, String link) openOtzarBook =
-    (bookId, link) => OtzarUtils.openBook(bookId, link);
+Future<bool> Function(int? bookId, String link) openOtzarBook = (
+  bookId,
+  link,
+) => OtzarUtils.openBook(bookId, link);
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(

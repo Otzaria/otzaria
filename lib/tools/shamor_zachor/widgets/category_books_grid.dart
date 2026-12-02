@@ -8,10 +8,12 @@ import 'package:logging/logging.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
+
 import '../providers/shamor_zachor_data_provider.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
 import '../models/book_model.dart';
 import 'book_card_widget.dart'; // Using the rich card
+
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
 class CategoryBooksGrid extends StatefulWidget {

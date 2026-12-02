@@ -34,9 +34,9 @@ void main(List<String> args) {
   final report = DesignReport(
     lint: json(flag('lint-json')) as Map<String, dynamic>?,
     baseBaseline: json(flag('base-baseline')) as Map<String, dynamic>?,
-    headBaseline:
-        json(flag('head-baseline') ?? 'tool/ui_lint/baseline.json')
-            as Map<String, dynamic>?,
+    headBaseline: json(
+      flag('head-baseline') ?? 'tool/ui_lint/baseline.json',
+    ) as Map<String, dynamic>?,
     responsive: _readResponsive(flag('responsive')),
     goldenFiles: _listFiles(flag('goldens-dir')),
     needs: json(flag('needs-json')) as Map<String, dynamic>?,
@@ -260,9 +260,7 @@ class DesignReport {
     out
       ..writeln('## 1. ui_lint לפי כלל\n')
       ..writeln(
-        base == null
-            ? '_baseline של הבסיס לא זמין: עמודת ההפרש ריקה._\n'
-            : '_הפרש = baseline ב-head פחות baseline בבסיס. חיובי = חוב גדל._\n',
+        base == null ? '_baseline של הבסיס לא זמין: עמודת ההפרש ריקה._\n' : '_הפרש = baseline ב-head פחות baseline בבסיס. חיובי = חוב גדל._\n',
       )
       ..writeln(
         '| כלל | תיאור | סה"כ | baseline בבסיס | baseline ב-head | הפרש | '

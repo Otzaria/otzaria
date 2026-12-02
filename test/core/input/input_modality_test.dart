@@ -172,4 +172,26 @@ void main() {
     expect(inner, isTrue);
     await g.removePointer();
   });
+
+  testWidgets('מעבר לתוך scope אחר מסיר את המאזין הישן', (tester) async {
+    final router = GestureBinding.instance.pointerRouter;
+    final initialRoutes = router.debugGlobalRouteCount;
+    final key = GlobalKey();
+    final scope = InputModalityScope(
+      key: key,
+      child: const SizedBox.expand(),
+    );
+    await tester.pumpWidget(MaterialApp(home: scope));
+    expect(router.debugGlobalRouteCount, initialRoutes + 1);
+
+    await tester.pumpWidget(
+      MaterialApp(home: InputModalityScope(child: scope)),
+    );
+    expect(router.debugGlobalRouteCount, initialRoutes + 1);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(router.debugGlobalRouteCount, initialRoutes);
+    await mouseMove(tester);
+    expect(tester.takeException(), isNull);
+  });
 }

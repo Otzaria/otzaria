@@ -177,7 +177,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     GlobalKey boundaryKey(OpenedTab tab) {
       final page = tester.widget<ExcludeFocus>(
@@ -191,19 +191,19 @@ void main() {
 
     final firstKey = boundaryKey(first);
     firstBloc.emit(firstBloc.state.copyWith(forceUpdate: true));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(boundaryKey(first), same(firstKey));
     expect(firstKeys.tabContentBoundaries.maybeKeyFor(first), same(firstKey));
     expect(secondKeys.tabContentBoundaries.maybeKeyFor(first), isNull);
 
     firstBloc.emit(TabsState(tabs: [replacement], currentTabIndex: 0));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(firstKeys.tabContentBoundaries.maybeKeyFor(first), isNull);
     expect(firstKey.currentContext, isNull);
 
     secondBloc.emit(TabsState(tabs: [second, first], currentTabIndex: 1));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final movedKey = boundaryKey(first);
     expect(movedKey, isNot(same(firstKey)));
     expect(secondKeys.tabContentBoundaries.maybeKeyFor(first), same(movedKey));

@@ -270,11 +270,10 @@ class ShortcutHelper {
   static bool isRecognized(String shortcut) =>
       normalizeShortcut(shortcut) != null;
 
-  /// מנרמל קיצור לפורמט הקנוני או מחזיר `null` כשהתחביר אינו חד-משמעי.
-  ///
-  /// בדיוק מקש ראשי אחד מותר, וכל modifier מופיע לכל היותר פעם אחת. כך
-  /// קיצור שמאוחסן/מושווה תמיד מתאר בדיוק את אותו אירוע מקלדת שהוא תופס.
-  static String? normalizeShortcut(String shortcut) {
+  /// מנרמל קיצור או מחזיר null כשהתחביר אינו חד־משמעי.
+  /// [mapMetaToCtrl] כבוי בקיצורים פיזיים, שבהם Control ו־Meta נפרדים גם ב־Mac.
+  static String? normalizeShortcut(String shortcut, {bool? mapMetaToCtrl}) {
+    final canonicalizeMeta = mapMetaToCtrl ?? _treatCtrlAsMeta;
     final value = _plusKeyToToken(shortcut.trim());
     if (value.isEmpty) return '';
 
@@ -290,12 +289,12 @@ class ShortcutHelper {
     String? mainKey;
     final modifiers = <String>{};
     for (final part in parts) {
-      final modifier = part == 'control' || (_treatCtrlAsMeta && part == 'meta')
+      final modifier = part == 'control' || (canonicalizeMeta && part == 'meta')
           ? 'ctrl'
           : part;
       if (_modifiers.contains(part)) {
         if (!modifiers.add(modifier) &&
-            !(_treatCtrlAsMeta &&
+            !(canonicalizeMeta &&
                 modifier == 'ctrl' &&
                 ctrlLikeCount == 1 &&
                 metaCount == 1)) {

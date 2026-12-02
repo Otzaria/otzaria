@@ -36,9 +36,9 @@ void main() {
   });
 
   test('baseline לא מחזיק רשומות של החבילה (הוא לא יכול לגדול)', () {
-    final baseline =
-        jsonDecode(File('tool/ui_lint/baseline.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final baseline = jsonDecode(
+      File('tool/ui_lint/baseline.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final rules = baseline['rules'] as Map<String, dynamic>;
     final packageFiles = [
       for (final files in rules.values)

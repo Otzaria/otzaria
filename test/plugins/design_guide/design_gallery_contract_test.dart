@@ -168,9 +168,9 @@ void main() {
   late Map<String, dynamic> spec;
 
   setUp(() {
-    manifestJson =
-        jsonDecode(File('$kGalleryDir/manifest.json').readAsStringSync())
-            as Map<String, dynamic>;
+    manifestJson = jsonDecode(
+      File('$kGalleryDir/manifest.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     manifest = PluginManifest.fromJson(manifestJson);
     spec = loadSpec();
   });

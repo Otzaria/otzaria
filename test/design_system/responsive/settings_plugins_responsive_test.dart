@@ -839,12 +839,9 @@ void main() {
       wrapApp: _settingsWrap(
         plugins: const [],
         state: SettingsState.initial().copyWith(
-          libraryPath:
-              r'C:\Users\משתמש\Documents\Otzaria Library With A Very Long Folder Name\ספרים וקבצים\Sub Folder',
-          hebrewBooksPath:
-              r'D:\HebrewBooks\הספרים שלי\VeryLongEnglishFolderNameWithoutAnySpacesAtAll',
-          backupPath:
-              r'E:\Backups\גיבויים של אוצריא\Otzaria Backups 2026\VeryLongEnglishFolderName',
+          libraryPath: r'C:\Users\משתמש\Documents\Otzaria Library With A Very Long Folder Name\ספרים וקבצים\Sub Folder',
+          hebrewBooksPath: r'D:\HebrewBooks\הספרים שלי\VeryLongEnglishFolderNameWithoutAnySpacesAtAll',
+          backupPath: r'E:\Backups\גיבויים של אוצריא\Otzaria Backups 2026\VeryLongEnglishFolderName',
         ),
       ),
       build: (_) => MySettingsScreen(

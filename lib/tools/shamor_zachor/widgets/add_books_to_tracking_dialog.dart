@@ -22,7 +22,9 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+
 import '../providers/shamor_zachor_data_provider.dart';
+
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 

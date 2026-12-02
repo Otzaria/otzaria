@@ -158,13 +158,11 @@ $_colorUse
   });
 
   group('designRules ב-spec.json', () {
-    final spec =
-        jsonDecode(
-              File(
-                '${Directory.current.path}/docs/plugin-sdk/spec.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final spec = jsonDecode(
+      File(
+        '${Directory.current.path}/docs/plugin-sdk/spec.json',
+      ).readAsStringSync(),
+    ) as Map<String, dynamic>;
 
     test('קיים ושווה לכללים שהבודק באפליקציה משתמש בהם', () {
       final rules = spec['designRules'] as Map<String, dynamic>;
