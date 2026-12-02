@@ -27,6 +27,7 @@ import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/official_catalog_rows.dart';
 import 'package:otzaria/data/data_providers/pending_attached_catalog.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/data_providers/slow_book_link_read_log.dart';
 import 'package:otzaria/data/data_providers/user_books_catalog_reader.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
@@ -544,11 +545,25 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
         : '';
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
+  final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  final anchorSource = filterBeforeAnchors ? 'window_anchors' : 'anchors';
+  final filteredAnchors = filterBeforeAnchors
+      ? ''',
+      anchors(linkId, anchorLineId) AS MATERIALIZED (
+        SELECT a.linkId, a.anchorLineId FROM window_anchors a
+        CROSS JOIN link l ON l.id = a.linkId
+        JOIN connection_type ct ON l.connectionTypeId = ct.id
+        WHERE ct.name IN (${types.map((type) => "'$type'").join(', ')})
+          $inverseBookFilter
+          $suppressedFilter
+      )'''
+      : '';
   return db.select('''
-      WITH anchors(linkId, anchorLineId) AS (
+      WITH $anchorSource(linkId, anchorLineId) AS (
         $windowLinksArm
         $coverageArm
       )
+      $filteredAnchors
       SELECT
         tl.lineIndex as sourceLineIndex,
         sl.lineIndex as targetLineIndex,
@@ -1927,16 +1942,33 @@ Future<T> _loadOnReadWorker<T>(
   Future<T> Function() isolateRun,
 ) async {
   if (target.untrusted) return isolateRun();
+  final watch = method == 'linksRange' ? (Stopwatch()..start()) : null;
+  Duration? fallbackAfter;
+  var completed = false;
   try {
-    return await DbReadWorker.request(method, {
+    final result = await DbReadWorker.request(method, {
       ...args,
       'dbPath': target.path,
     }) as T;
+    completed = true;
+    return result;
   } on DbReadWorkerUnavailable {
-    return DbReadWorker.trackFallbackRead(
+    fallbackAfter = watch?.elapsed;
+    final result = await DbReadWorker.trackFallbackRead(
       isolateRun,
       requestArguments: {...args, 'dbPath': target.path},
     );
+    completed = true;
+    return result;
+  } finally {
+    if (watch != null) {
+      SlowBookLinkReadLog.record(
+        arguments: args,
+        elapsed: watch.elapsed,
+        completed: completed,
+        fallbackAfter: fallbackAfter,
+      );
+    }
   }
 }
 
