@@ -1476,6 +1476,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'סגור כרטיסיות משמאל': 'Close tabs to the left',
     'סגור כרטיסייה': 'Close tab',
     'סגור ספר נוכחי': 'Close the Current Tab',
+    'סגור תצוגה מקדימה': 'Close preview',
     'סדר אישי': 'Custom order',
     'סדר הכלים': 'Sort tools',
     'סדר המילים אינו חל כשמוגדרים מרווחים ידניים.': 'Word order does not apply when manual distances are set.',
