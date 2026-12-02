@@ -86,6 +86,7 @@ const Set<String> _knownEvents = {
   'calendar.city_changed',
   'workspace.changed',
   'settings.changed',
+  'network.downloadProgress',
   'plugin.permissions_changed',
   'app.command',
   'search.requested',
@@ -285,6 +286,15 @@ class PluginExtendedValidator {
         manifest,
         _searchCompletedMinVersion,
         'האירוע search.completed',
+        errors,
+      );
+    }
+
+    if (eventUsage.containsKey('network.downloadProgress')) {
+      _requireMinVersion(
+        manifest,
+        '0.9.99',
+        'האירוע network.downloadProgress',
         errors,
       );
     }

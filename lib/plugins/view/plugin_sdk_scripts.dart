@@ -161,11 +161,13 @@ Future<String> buildPluginBootScriptWithFonts({
   required String nonceJson,
   required String payloadJson,
   required String fontFaceJson,
+  int? downloadPage,
 }) => Isolate.run(
   () => buildPluginBootScript(
     nonceJson: nonceJson,
     payloadJson: payloadJson,
     fontFaceJson: fontFaceJson,
+    downloadPage: downloadPage,
   ),
 );
 
@@ -188,6 +190,7 @@ String buildPluginBootScript({
   required String nonceJson,
   required String payloadJson,
   String? fontFaceJson,
+  int? downloadPage,
 }) =>
     '''
 (function () {
@@ -203,12 +206,14 @@ ${fontFaceJson == null ? '' : _fontFaceJs(fontFaceJson)}  var _ls = {};
   var _semanticDocument = null;
   var _semanticSequence = 0;
   var _semanticEvent = '__otzaria.semantic.nearest.chunk';
+  var downloadPage = $downloadPage;
+  window.__otzariaDownloadPage = downloadPage;
   var rpc = function (method, payload) {
-    return window.flutter_inappwebview.callHandler('otzaria_rpc', {
-      method: method,
-      payload: payload || {},
-      nonce: $nonceJson
-    });
+    var request = { method: method, payload: payload || {}, nonce: $nonceJson };
+    if (method === 'network.download' || method === 'network.cancelDownload') {
+      request.downloadPage = downloadPage;
+    }
+    return window.flutter_inappwebview.callHandler('otzaria_rpc', request);
   };
   window.addEventListener(_searchEvent, function (event) {
     var detail = event.detail || {};

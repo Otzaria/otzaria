@@ -19,6 +19,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_download_cancellation.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_file_download_service.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
@@ -222,6 +223,8 @@ class _RecordingDownload extends PluginFileDownloadService {
     required Future<bool> Function(Uri) isAllowed,
     bool Function(Uri, Uri)? isRedirectAllowed,
     bool resume = false,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
   }) async {
     calls++;
     return PluginFileDownloadResult(destPath, p.basename(destPath));
@@ -333,9 +336,11 @@ void main() {
         return pickedFolder;
       },
       pickFile: ({allowedExtensions, title}) async => pickedFile,
-      pickSaveLocation:
-          ({required suggestedName, allowedExtensions, title}) async =>
-              savePath,
+      pickSaveLocation: ({
+        required suggestedName,
+        allowedExtensions,
+        title,
+      }) async => savePath,
     ),
     pluginRepository: registry,
     fileServer: fileServer,
@@ -521,9 +526,9 @@ void main() {
         final other = buildAdapter();
         addTearDown(adapter.dispose);
         addTearDown(other.dispose);
-        final grant =
-            await adapter.execute('fs', 'pickUserFile', {'access': 'readwrite'})
-                as Map;
+        final grant = await adapter.execute('fs', 'pickUserFile', {
+          'access': 'readwrite',
+        }) as Map;
         final args = <String, dynamic>{'token': grant['token']};
         if (action == 'commitUserFileWrite') {
           final ticket =
@@ -665,12 +670,10 @@ void main() {
         final other = buildAdapter();
         addTearDown(g.adapter.dispose);
         addTearDown(other.dispose);
-        final grant =
-            await g.adapter.execute('fs', 'openFolderFile', {
-                  'folderToken': g.token,
-                  'path': 'notes.txt',
-                })
-                as Map;
+        final grant = await g.adapter.execute('fs', 'openFolderFile', {
+          'folderToken': g.token,
+          'path': 'notes.txt',
+        }) as Map;
         final entered = Completer<void>();
         final release = Completer<void>();
         registry.beforeWrite = () async {
@@ -895,11 +898,9 @@ void main() {
     test('שורש: תיקיות קודם, סינון נעילה, ו-grant ששורד מופע חדש', () async {
       final g = await grantedFolder();
       // מופע אדפטר חדש = reload של התוסף; ה-grant נקרא מה-KV.
-      final res =
-          await buildAdapter().execute('fs', 'listUserFolder', {
-                'folderToken': g.token,
-              })
-              as Map;
+      final res = await buildAdapter().execute('fs', 'listUserFolder', {
+        'folderToken': g.token,
+      }) as Map;
       expect(res['folderToken'], g.token);
       expect(res['name'], 'שיעורים');
       expect(res['path'], '');
@@ -915,22 +916,18 @@ void main() {
 
     test('extensions ותת-תיקייה', () async {
       final g = await grantedFolder();
-      final root =
-          await g.adapter.execute('fs', 'listUserFolder', {
-                'folderToken': g.token,
-                'extensions': ['.DOCX'],
-              })
-              as Map;
+      final root = await g.adapter.execute('fs', 'listUserFolder', {
+        'folderToken': g.token,
+        'extensions': ['.DOCX'],
+      }) as Map;
       expect((root['entries'] as List).map((e) => e['name']), [
         'חורף',
         'בראשית.docx',
       ]);
-      final sub =
-          await g.adapter.execute('fs', 'listUserFolder', {
-                'folderToken': g.token,
-                'path': 'חורף',
-              })
-              as Map;
+      final sub = await g.adapter.execute('fs', 'listUserFolder', {
+        'folderToken': g.token,
+        'path': 'חורף',
+      }) as Map;
       expect(sub['path'], 'חורף');
       expect((sub['entries'] as List).single['path'], 'חורף/נח.docx');
     });
@@ -989,12 +986,10 @@ void main() {
   group('fs.openFolderFile', () {
     test('מחזיר צורת pickUserFile, מגיש את הקובץ ו-resolve עובד', () async {
       final g = await grantedFolder();
-      final res =
-          await g.adapter.execute('fs', 'openFolderFile', {
-                'folderToken': g.token,
-                'path': 'חורף/נח.docx',
-              })
-              as Map;
+      final res = await g.adapter.execute('fs', 'openFolderFile', {
+        'folderToken': g.token,
+        'path': 'חורף/נח.docx',
+      }) as Map;
       expect(res.keys.toSet(), {
         'cancelled',
         'token',
@@ -1009,11 +1004,9 @@ void main() {
       expect(res['access'], 'read');
       expect(await fetch(res['url'] as String), 'noach');
 
-      final resolved =
-          await buildAdapter().execute('fs', 'resolveFileUrl', {
-                'token': res['token'],
-              })
-              as Map;
+      final resolved = await buildAdapter().execute('fs', 'resolveFileUrl', {
+        'token': res['token'],
+      }) as Map;
       expect(await fetch(resolved['url'] as String), 'noach');
     });
 
@@ -1021,11 +1014,10 @@ void main() {
       final g = await grantedFolder();
       Future<Map> open(String access) async =>
           await g.adapter.execute('fs', 'openFolderFile', {
-                'folderToken': g.token,
-                'path': 'בראשית.docx',
-                'access': access,
-              })
-              as Map;
+            'folderToken': g.token,
+            'path': 'בראשית.docx',
+            'access': access,
+          }) as Map;
       final first = await open('read');
       final second = await open('read');
       expect(second['token'], first['token']);
@@ -1074,12 +1066,10 @@ void main() {
     'fs.revokeFolder מסיר את התיקייה, אידמפוטנטי, ואינו נוגע בקבצים',
     () async {
       final g = await grantedFolder();
-      final file =
-          await g.adapter.execute('fs', 'openFolderFile', {
-                'folderToken': g.token,
-                'path': 'בראשית.docx',
-              })
-              as Map;
+      final file = await g.adapter.execute('fs', 'openFolderFile', {
+        'folderToken': g.token,
+        'path': 'בראשית.docx',
+      }) as Map;
       expect(
         await g.adapter.execute('fs', 'revokeFolder', {'folderToken': g.token}),
         isTrue,
@@ -1092,11 +1082,9 @@ void main() {
         g.adapter.execute('fs', 'listUserFolder', {'folderToken': g.token}),
         _throwsCode('error.not_found: unknown folder token'),
       );
-      final resolved =
-          await g.adapter.execute('fs', 'resolveFileUrl', {
-                'token': file['token'],
-              })
-              as Map;
+      final resolved = await g.adapter.execute('fs', 'resolveFileUrl', {
+        'token': file['token'],
+      }) as Map;
       expect(resolved['token'], file['token']);
     },
   );
@@ -1292,11 +1280,9 @@ void main() {
     });
 
     test('types גוזם ענפים בלי ספרים מתאימים', () async {
-      final tree =
-          await buildAdapter().execute('library', 'getTree', {
-                'types': ['DOCX'],
-              })
-              as Map;
+      final tree = await buildAdapter().execute('library', 'getTree', {
+        'types': ['DOCX'],
+      }) as Map;
       final top = (tree['categories'] as List).cast<Map>();
       expect(top.map((c) => c['title']), ['ספרים אישיים', 'הלכה']);
       final lessons = (top.first['categories'] as List).single as Map;
@@ -1304,21 +1290,17 @@ void main() {
       expect((lessons['books'] as List).single['title'], 'אישי');
       expect(top.first['books'], isEmpty);
 
-      final noBooks =
-          await buildAdapter().execute('library', 'getTree', {
-                'types': ['docx'],
-                'includeBooks': false,
-              })
-              as Map;
+      final noBooks = await buildAdapter().execute('library', 'getTree', {
+        'types': ['docx'],
+        'includeBooks': false,
+      }) as Map;
       expect((noBooks['categories'] as List).length, 2);
       expect(noBooks.containsKey('books'), isFalse);
 
-      final empty =
-          await buildAdapter().execute('library', 'getTree', {
-                'path': '/תנך',
-                'types': ['docx'],
-              })
-              as Map;
+      final empty = await buildAdapter().execute('library', 'getTree', {
+        'path': '/תנך',
+        'types': ['docx'],
+      }) as Map;
       expect(empty['title'], 'תנך');
       expect(empty['categories'], isEmpty);
       expect(empty['books'], isEmpty);
@@ -1330,12 +1312,10 @@ void main() {
 
     test('ספר אישי: readwrite, אותו token כמו פתיחה מתיקייה', () async {
       final adapter = buildAdapter();
-      final res =
-          await adapter.execute('library', 'openBookFile', {
-                'bookUid': PluginBookIdentity.uidOf(personal),
-                'access': 'readwrite',
-              })
-              as Map;
+      final res = await adapter.execute('library', 'openBookFile', {
+        'bookUid': PluginBookIdentity.uidOf(personal),
+        'access': 'readwrite',
+      }) as Map;
       expect(res.keys.toSet(), {
         'token',
         'url',
@@ -1351,12 +1331,10 @@ void main() {
 
       pickedFolder = temp.path;
       final folder = await adapter.execute('fs', 'pickUserFolder', {}) as Map;
-      final fromFolder =
-          await adapter.execute('fs', 'openFolderFile', {
-                'folderToken': folder['folderToken'],
-                'path': 'אישי.docx',
-              })
-              as Map;
+      final fromFolder = await adapter.execute('fs', 'openFolderFile', {
+        'folderToken': folder['folderToken'],
+        'path': 'אישי.docx',
+      }) as Map;
       expect(fromFolder['token'], res['token']);
       expect(fromFolder['access'], 'readwrite');
     });
@@ -1371,12 +1349,10 @@ void main() {
         }),
         _throwsCode('error.permission_denied: library books are read-only'),
       );
-      final res =
-          await adapter.execute('library', 'openBookFile', {
-                'id': 8,
-                'type': 'docx',
-              })
-              as Map;
+      final res = await adapter.execute('library', 'openBookFile', {
+        'id': 8,
+        'type': 'docx',
+      }) as Map;
       expect(res['source'], 'library');
       expect(res['access'], 'read');
       expect(await fetch(res['url'] as String), 'library');
