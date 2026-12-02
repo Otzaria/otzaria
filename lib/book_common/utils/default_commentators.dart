@@ -155,6 +155,9 @@ class DefaultCommentators {
     List<String>? baseCommentators,
   }) async {
     if (availableCommentators.isEmpty) return const [];
+    if (CategoryCommentatorsService.loadsAll(bookCategoriesSource(book))) {
+      return List<String>.from(availableCommentators);
+    }
 
     final categorySelection = _resolveCategorySelection(
       book,
