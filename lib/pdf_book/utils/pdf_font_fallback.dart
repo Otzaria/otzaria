@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:developer' as developer;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/theme/app_fonts.dart';
@@ -26,13 +28,17 @@ class PdfFontFallback {
     String filePath, {
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = false,
-  }) async {
-    Future<PdfDocument> open() => PdfDocument.openFile(
+  }) => _openWithFallback(
+    _fileOpener(
       filePath,
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
-    );
+    ),
+  );
 
+  static Future<PdfDocument> _openWithFallback(
+    Future<PdfDocument> Function() open,
+  ) async {
     final document = await open();
     final missing = await _reportedMissingFonts(document);
     if (missing.isEmpty) return document;
@@ -56,17 +62,85 @@ class PdfFontFallback {
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = true,
   }) {
-    return PdfDocumentRefByLoader(
+    final open = _fileOpener(
+      filePath,
+      passwordProvider: passwordProvider,
+      useProgressiveLoading: useProgressiveLoading,
+    );
+    late final PdfDocumentRef ref;
+    Future<PdfDocument> load(PdfDocumentListenable listenable) async {
+      final document = await _openWithFallback(open);
+      document.events
+          .where((event) => event is PdfDocumentMissingFontsEvent)
+          .cast<PdfDocumentMissingFontsEvent>()
+          .asyncMap((event) async {
+            if (!identical(listenable.document, document)) return;
+            final result = await _manager.loadMissingFonts(event.missingFonts);
+            if (!result.hasLoadedFonts ||
+                !identical(listenable.document, document)) {
+              return;
+            }
+
+            final replacement = await load(listenable);
+            if (!identical(listenable.document, document)) {
+              await replacement.dispose();
+              return;
+            }
+            for (final viewport
+                in _viewports[document] ?? const <PdfFontReloadViewport>{}) {
+              viewport._capture(replacement);
+            }
+            listenable.setDocument(replacement);
+          })
+          .listen(
+            null,
+            onError: (Object error, StackTrace stackTrace) {
+              developer.log(
+                'PDF font recovery failed',
+                name: 'PdfFontFallback',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            },
+          );
+      return document;
+    }
+
+    return ref = PdfDocumentRefByLoader(
       (_) async {
+        final listenable = ref.resolveListenable();
         await pdfrxFlutterInitialize();
-        return openFile(
-          filePath,
-          passwordProvider: passwordProvider,
-          useProgressiveLoading: useProgressiveLoading,
-        );
+        return load(listenable);
       },
       key: PdfDocumentRefKey(filePath),
     );
+  }
+
+  static final _viewports = Expando<Set<PdfFontReloadViewport>>();
+
+  static Future<PdfDocument> Function() _fileOpener(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    required bool useProgressiveLoading,
+  }) {
+    String? acceptedPassword;
+    return () async {
+      var candidate = acceptedPassword;
+      String? attemptedPassword;
+      final document = await PdfDocument.openFile(
+        filePath,
+        useProgressiveLoading: useProgressiveLoading,
+        passwordProvider: passwordProvider == null
+            ? null
+            : () async {
+                attemptedPassword = candidate ?? await passwordProvider();
+                candidate = null;
+                return attemptedPassword;
+              },
+      );
+      acceptedPassword = attemptedPassword;
+      return document;
+    };
   }
 
   static Future<List<PdfFontQuery>> _reportedMissingFonts(
@@ -90,6 +164,63 @@ class PdfFontFallback {
     final base = plus >= 0 ? face.substring(plus + 1) : face;
     final styleStart = base.indexOf(RegExp('[-,]'));
     return (styleStart > 0 ? base.substring(0, styleStart) : base).trim();
+  }
+}
+
+/// שומר את המרכז ביחס לעמוד, גם כשפריסת המסמך מתעדכנת בהדרגה.
+class PdfFontReloadViewport {
+  PdfDocument? _document;
+  PdfViewerController? _controller;
+  ({PdfDocument document, int page, Offset fraction, double zoom})? _anchor;
+
+  int? initialPage(PdfDocument document, PdfViewerController _) =>
+      identical(_anchor?.document, document) ? _anchor?.page : null;
+
+  bool restore(PdfDocument document, PdfViewerController controller) {
+    final anchor = _anchor;
+    detach();
+    _document = document;
+    _controller = controller;
+    (PdfFontFallback._viewports[document] ??= {}).add(this);
+    if (anchor == null || !identical(anchor.document, document)) return false;
+    final pages = controller.layout.pageLayouts;
+    if (anchor.page > pages.length) return false;
+    final page = pages[anchor.page - 1];
+    controller.value = controller.calcMatrixFor(
+      page.topLeft +
+          Offset(
+            page.width * anchor.fraction.dx,
+            page.height * anchor.fraction.dy,
+          ),
+      zoom: anchor.zoom,
+    );
+    return true;
+  }
+
+  void _capture(PdfDocument replacement) {
+    final controller = _controller!;
+    if (!controller.isReady || !identical(controller.document, _document)) {
+      return;
+    }
+    final page = controller.pageNumber;
+    if (page == null || page > controller.layout.pageLayouts.length) return;
+    final rect = controller.layout.pageLayouts[page - 1];
+    if (rect.isEmpty) return;
+    final offset = controller.centerPosition - rect.topLeft;
+    _anchor = (
+      document: replacement,
+      page: page,
+      fraction: Offset(offset.dx / rect.width, offset.dy / rect.height),
+      zoom: controller.currentZoom,
+    );
+  }
+
+  void detach() {
+    final document = _document;
+    if (document != null) PdfFontFallback._viewports[document]?.remove(this);
+    _document = null;
+    _controller = null;
+    _anchor = null;
   }
 }
 
