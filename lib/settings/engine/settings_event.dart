@@ -284,6 +284,14 @@ class UpdateExternalResultsFirst extends SettingsEvent {
   List<Object?> get props => [externalResultsFirst];
 }
 
+class UpdateShowPersonalNotesInSearch extends SettingsEvent {
+  const UpdateShowPersonalNotesInSearch(this.visible);
+  final bool visible;
+
+  @override
+  List<Object?> get props => [visible];
+}
+
 class UpdateCommentaryPaneWidth extends SettingsEvent {
   final double commentaryPaneWidth;
 

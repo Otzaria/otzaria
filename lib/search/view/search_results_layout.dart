@@ -9,6 +9,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
@@ -17,9 +18,8 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
-/// רוחב הסרגל שמתחתיו בוררי המיון והאיחוד מתכווצים לכפתורי אייקון.
-/// הבדיקה היא על רוחב הסרגל עצמו (ולא על גודל החלון), כדי שהכיווץ יקרה
-/// בדיוק כשאין מקום לשני ה-dropdown ברוחב מלא.
+/// רוחב הסרגל הזמין לבוררים, שמתחתיו הם מתכווצים לכפתורי אייקון.
+/// פקדים נוספים מפחיתים את התקציב בלי לשנות את סף הבוררים הקיימים.
 const double _kMenusCollapseWidth = 900;
 
 /// פריסת מסך תוצאות החיפוש, משותפת לחיפוש הרגיל ולחיפוש החכם: סרגל עליון
@@ -34,6 +34,7 @@ class SearchResultsLayout extends StatefulWidget {
     required this.resultsBuilder,
     required this.facetPane,
     this.extraTrailingItems,
+    this.additionalToolbarWidth = 0,
     this.header,
     this.banners = const [],
     this.label = 'חיפוש',
@@ -55,6 +56,9 @@ class SearchResultsLayout extends StatefulWidget {
 
   /// פקדים נוספים בסוף הסרגל, אחרי לחצן התצוגה המקדימה.
   final List<AppTopBarItem> Function(bool collapsed)? extraTrailingItems;
+
+  /// רוחב פקדים נוספים וריווחם, שאינו פנוי לבוררי הסרגל.
+  final double additionalToolbarWidth;
 
   /// מעל הסרגל (למשל אזהרת אינדוקס).
   final Widget? header;
@@ -126,8 +130,15 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
             });
           }
         }
-        final collapseMenus = constraints.maxWidth < _kMenusCollapseWidth;
-        if (isNarrow) return _buildForSmallScreens(collapseMenus);
+        final collapseMenus =
+            constraints.maxWidth - widget.additionalToolbarWidth <
+            _kMenusCollapseWidth;
+        if (isNarrow) {
+          return _buildForSmallScreens(
+            collapseMenus,
+            separateActions: constraints.maxWidth < LayoutBreakpoints.compact,
+          );
+        }
         return _buildForWideScreens(collapseMenus);
       },
     );
@@ -138,14 +149,20 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   BoxDecoration _resultsDecoration(BuildContext context) =>
       BoxDecoration(color: AppSurfaces.panelBackground(context));
 
-  Widget _buildForSmallScreens(bool collapseMenus) {
+  Widget _buildForSmallScreens(
+    bool collapseMenus, {
+    required bool separateActions,
+  }) {
     return Container(
       clipBehavior: Clip.hardEdge,
       decoration: const BoxDecoration(),
       child: Column(
         children: [
           ?widget.header,
-          _buildSearchTopBar(collapseMenus: collapseMenus),
+          _buildSearchTopBar(
+            collapseMenus: collapseMenus,
+            separateActions: separateActions,
+          ),
           ...widget.banners,
           Expanded(
             child: Stack(
@@ -157,21 +174,23 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 ),
                 ValueListenableBuilder(
                   valueListenable: widget.tab.isLeftPaneOpen,
-                  builder: (context, value, child) => AnimatedSize(
-                    duration: AppMotion.duration(
-                      context,
-                      AppTokens.animPanelSlide,
-                    ),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: value ? 1 : 0,
-                      child: SizedBox(
-                        width: 500,
-                        child: ExcludeFocus(
-                          excluding: !value,
-                          child: Container(
-                            color: NavSidePanel.background(context),
-                            child: _buildFacetPane(),
+                  builder: (context, value, child) => ClipRect(
+                    child: AnimatedSize(
+                      duration: AppMotion.duration(
+                        context,
+                        AppTokens.animPanelSlide,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: value ? 1 : 0,
+                        child: SizedBox(
+                          width: 500,
+                          child: ExcludeFocus(
+                            excluding: !value,
+                            child: Container(
+                              color: NavSidePanel.background(context),
+                              child: _buildFacetPane(),
+                            ),
                           ),
                         ),
                       ),
@@ -269,8 +288,14 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   Widget _buildSearchTopBar({
     required bool collapseMenus,
     bool isWideLayout = false,
+    bool separateActions = false,
   }) {
     final hasQuery = widget.hasQuery;
+    final actions = hasQuery
+        ? widget.extraTrailingItems?.call(collapseMenus) ??
+              const <AppTopBarItem>[]
+        : const <AppTopBarItem>[];
+    final spacing = AppTopBar.itemSpacing(AppDensity.of(context).isCompact);
     return AppTopBar(
       minCenterWidth: ReaderNavCenter.minTitleWidth,
       leadingItems: [
@@ -285,7 +310,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
         ),
       ],
       center: hasQuery
-          ? _buildQueryDisplay(context, showLabel: isWideLayout)
+          ? _buildQueryDisplay(showLabel: isWideLayout)
           : const SizedBox.shrink(),
       trailingItems: hasQuery
           ? [
@@ -301,9 +326,26 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                   dividerBefore: true,
                   widget: _buildPreviewToggleButton(),
                 ),
-              ...?widget.extraTrailingItems?.call(collapseMenus),
+              if (!separateActions) ...actions,
             ]
           : const [],
+      // השורה הנפרדת מייתרת את המפריד מן המונים; Wrap מקצה רוחב לפקדים
+      // בלי Flexible, ששייך רק לשורה הראשית.
+      secondaryRow: separateActions && actions.isNotEmpty
+          ? Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppTopBar.horizontalPadding(
+                  AppDensity.of(context).isCompact,
+                ),
+              ),
+              child: Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [for (final action in actions) action.widget],
+              ),
+            )
+          : null,
     );
   }
 
@@ -332,43 +374,66 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     );
   }
 
-  /// מילות החיפוש בתוך סרגל בעיצוב שדה החיפוש; לחיצה עליו פותחת את דיאלוג
-  /// העריכה. בפריסה הצרה התווית 'חיפוש' מושמטת — היא משכפלת את שם הכרטיסייה
-  /// ובולעת כמחצית מהמרחב שנשמר למילות החיפוש.
-  Widget _buildQueryDisplay(BuildContext context, {required bool showLabel}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showLabel) ...[
-          Text(
-            widget.label,
-            style: TextStyle(
-              fontSize: AppTokens.fontMD,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+  /// לחיצה על מילות החיפוש פותחת עריכה. התווית מוצגת בפריסה רחבה רק כשנותר
+  /// לשדה עצמו הרוחב המזערי, אחרי מדידת המקום שהפקדים השאירו למרכז.
+  Widget _buildQueryDisplay({required bool showLabel}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelStyle = TextStyle(
+          fontSize: AppTokens.fontMD,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+        var labelFits = showLabel;
+        if (showLabel) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: widget.label,
+              style: DefaultTextStyle.of(context).style.merge(labelStyle),
             ),
-          ),
-          const SizedBox(width: AppTokens.spaceSM),
-        ],
-        Flexible(
-          child: OtzariaSearchDisplayBar(
-            icon: FluentIcons.edit_24_regular,
-            tooltip: 'ערוך חיפוש',
-            onTap: widget.onEditSearch,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(
-                context,
-              ).copyWith(scrollbars: false),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SearchTermsDisplay(
-                  tab: widget.tab,
-                  query: widget.query,
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            locale: Localizations.maybeLocaleOf(context),
+            maxLines: 1,
+          )..layout();
+          try {
+            labelFits =
+                constraints.maxWidth >=
+                ReaderNavCenter.minTitleWidth +
+                    AppTokens.spaceSM +
+                    painter.width;
+          } finally {
+            painter.dispose();
+          }
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (labelFits) ...[
+              Text(widget.label, style: labelStyle),
+              const SizedBox(width: AppTokens.spaceSM),
+            ],
+            Flexible(
+              child: OtzariaSearchDisplayBar(
+                icon: FluentIcons.edit_24_regular,
+                tooltip: 'ערוך חיפוש',
+                onTap: widget.onEditSearch,
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(scrollbars: false),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SearchTermsDisplay(
+                      tab: widget.tab,
+                      query: widget.query,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

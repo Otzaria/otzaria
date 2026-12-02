@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
@@ -284,6 +286,12 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                       ),
                     ),
                 extraTrailingItems: _buildTrailingControls,
+                additionalToolbarWidth:
+                    BarButton.toolbarWidth(
+                      AppDensity.of(context).isCompact,
+                      touch: BarButton.isTouch(context),
+                    ) +
+                    AppTopBar.itemSpacing(AppDensity.of(context).isCompact),
                 banners: [
                   if (_shouldShowFacetFilterBanner(state))
                     _buildFacetFilterBanner(context, state),
@@ -523,6 +531,9 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         collapsed: collapseMenus,
         child: GroupingOfResults(iconOnly: collapseMenus),
       ),
+    ),
+    const AppTopBarItem(
+      widget: PersonalNotesResultsControl(),
     ),
     AppTopBarItem(
       widget: SearchResultsLayout.animatedBarControl(
