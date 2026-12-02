@@ -11,7 +11,8 @@ import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/cupertino.dart'
     show cupertinoTextSelectionHandleControls;
 import 'package:flutter/foundation.dart'
@@ -80,6 +81,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
@@ -607,6 +609,67 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   // תת-התפריט "מפרשים נוספים על הדף" — רק בטקסט הראשי (ספר המפרש הנקרא).
   SiblingCommentariesController? _siblingController;
   final Object _selectionOwner = Object();
+  ReaderSelectionCopyRegistration? _copyRegistration;
+  int _copySelectionRevision = 0;
+  int _copyMatchingLineCount = 0;
+  int? _copyPointerId;
+  ReaderSelectionCopyDrag? _copyDrag;
+
+  void _registerSelectionCopy() {
+    _copyRegistration?.dispose();
+    final tab = widget.tab;
+    _copyRegistration = widget.isMainText && tab is TextBookTab
+        ? ReaderSelectionCopyRegistry.instance.register(
+            tab,
+            surface: ReaderSelectionCopySurface.pageShape,
+            capture: _captureSelectionCopy,
+          )
+        : null;
+  }
+
+  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
+    if (!mounted || _disposed || !widget.isMainText) return null;
+    final bloc = context.read<TextBookBloc>();
+    final state = bloc.state;
+    final text = _savedSelectedText;
+    if (state is! TextBookLoaded ||
+        !state.showPageShapeView ||
+        text == null ||
+        text.trim().isEmpty) {
+      return null;
+    }
+    final revision = _copySelectionRevision;
+    final tab = widget.tab;
+    final settings = context.read<SettingsBloc>().state;
+    return ReaderSelectionCopySnapshot(
+      state: state,
+      settings: settings,
+      plainText: text,
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      source: _sourceSelection,
+      fontFamily: widget.fontFamily ?? settings.fontFamily,
+      fontSize: widget.fontSize,
+      maxMatchingLineCount: readerCopyMatchingLineCount(
+        maxMatchingLineCount: _copyMatchingLineCount,
+        revision: revision,
+        line: _selectionLineStart,
+        endLine: _selectionLineEnd,
+        startColumn: _selectionStartColumn,
+        length: text.length,
+        drag: _copyDrag,
+      ),
+      isCurrent: () =>
+          mounted &&
+          !_disposed &&
+          widget.isMainText &&
+          revision == _copySelectionRevision &&
+          identical(tab, widget.tab) &&
+          identical(state, bloc.state) &&
+          _savedSelectedText == text,
+    );
+  }
+
   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
   late final FocusNode _selectionFocusNode;
 
@@ -1098,6 +1161,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   @override
   void initState() {
     super.initState();
+    _registerSelectionCopy();
     _previewWindow = AppWindowKeys.of(context);
     _activeCommentarySlot = AppWindowKeys.of(context)._activeCommentary;
     _focus = FocusRepository.of(context);
@@ -1276,6 +1340,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   @override
   void dispose() {
+    _copyRegistration?.dispose();
     PluginHighlightRevealService.instance.removeListener(
       _handlePluginHighlightReveal,
     );
@@ -1317,6 +1382,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   @override
   void didUpdateWidget(covariant SimpleTextViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tab, widget.tab) ||
+        oldWidget.isMainText != widget.isMainText) {
+      _copySelectionRevision++;
+      _registerSelectionCopy();
+    }
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
         _handleExternalSelectionChange,
@@ -1590,6 +1660,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     trackRtlSelection(plainText);
     // שינוי בחירה זמני בזמן priming — לא לעבד.
     if (rtlSelectionPriming) return;
+    _copySelectionRevision++;
     final persistedText = resolvePersistedSelectedText(
       previousSelectedText: _savedSelectedText,
       latestSelectedText: plainText,
@@ -1669,6 +1740,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           : null,
     );
     final restoredText = restored.text;
+    _copyMatchingLineCount = restored.maxMatchingLineCount;
 
     final location = resolveSelectionLocation(
       restored: restored,
@@ -3490,6 +3562,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         child: Listener(
           onPointerDown: (event) {
             if (event.buttons != kPrimaryMouseButton) return;
+            _copyDrag = null;
+            _copyPointerId =
+                event.kind == PointerDeviceKind.mouse &&
+                    !HardwareKeyboard.instance.isShiftPressed
+                ? event.pointer
+                : null;
             _focusKeyboardAfterPointerDown();
             final hit = hitAt(itemContext, event.position);
             final root = context.findRenderObject();
@@ -3509,6 +3587,30 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   _selectionPointerColumn! +
                   _selectionBlockPrefixLength(primaryLineIndex, state);
             }
+          },
+          onPointerUp: (event) {
+            if (_copyPointerId != event.pointer) return;
+            _copyPointerId = null;
+            if (!widget.isMainText ||
+                state.protection.allowsCopyOf(_copyMatchingLineCount)) {
+              return;
+            }
+            final root = itemContext.findRenderObject();
+            final hit = root == null
+                ? null
+                : readerLineAt(root, event.position);
+            if (hit == null || hit.lineIndex != _selectionPointerLineIndex) {
+              return;
+            }
+            _copyDrag = (
+              revision: _copySelectionRevision,
+              line: hit.lineIndex,
+              fromColumn: _selectionPointerColumn,
+              toColumn: hit.column == null
+                  ? null
+                  : hit.column! +
+                        _selectionBlockPrefixLength(primaryLineIndex, state),
+            );
           },
           child: AppContextMenuRegion(
             // שמירת האינדקס דרך ה-Listener של AppContextMenuRegion (מחוסן מהזירה),

@@ -1452,6 +1452,21 @@ export interface ReaderRefState {
   currentRef: string | null;
 }
 
+/** Request-local native copy settings. Omitted fields inherit the user's copy profile. */
+export interface ReaderCopySelectionOptions {
+  profile?: {
+    nikud?: 'show' | 'hide';
+    teamim?: 'show' | 'hide' | 'followNikud';
+    punctuation?: 'show' | 'hide';
+    holyName?: 'asIs' | 'kufKuf' | 'hehApostrophe' | 'doubleYod' | 'daletDalet';
+    anchorMarkers?: 'show' | 'hide';
+    divineNames?: 'asIs' | 'substitute';
+  };
+  headers?: 'none' | 'book_name' | 'book_and_path';
+  /** Write only text/plain; the default also writes the native formatted HTML. */
+  plainTextOnly?: boolean;
+}
+
 /**
  * A reader selection. From 0.9.98.1 `text`, `renderedSelectedText` and
  * `normalizedSelectedText` follow the user's divine-names setting (see
@@ -2863,6 +2878,7 @@ export type OtzariaMethod =
   | 'reader.closeTab'
   | 'reader.activateTab'
   | 'reader.getSelection'
+  | 'reader.copySelection'
   | 'reader.getActiveCommentators'
   | 'reader.setActiveCommentators'
   | 'reader.getPageShapeLayout'
@@ -3032,6 +3048,17 @@ export interface OtzariaGlobal {
     method: 'reader.getSelection',
     payload?: RawDivineNamesOption
   ): Promise<OtzariaResponse<ReaderSelection | null>>;
+
+  /**
+   * From 0.9.99. Requires reader.open and the host's user-activation check.
+   * Copies the captured native main-text selection in the originating window,
+   * subject to publisher limits. No text, range, path, or book ID is accepted.
+   * False leaves the clipboard unchanged when there is no effective selection.
+   */
+  call(
+    method: 'reader.copySelection',
+    payload?: ReaderCopySelectionOptions
+  ): Promise<OtzariaResponse<{ copied: boolean }>>;
 
   call(
     method: 'reader.findTextOccurrences',

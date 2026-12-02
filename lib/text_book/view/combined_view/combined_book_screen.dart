@@ -17,7 +17,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
@@ -74,6 +75,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
@@ -797,6 +799,66 @@ class _CombinedViewState extends State<CombinedView> {
 
   final GlobalKey<SelectionAreaState> _selectionAreaKey = GlobalKey();
   final Object _selectionOwner = Object();
+  ReaderSelectionCopyRegistration? _copyRegistration;
+  int _copySelectionRevision = 0;
+  int _copyMatchingLineCount = 0;
+  int? _copyPointerId;
+  ReaderSelectionCopyDrag? _copyDrag;
+
+  void _registerSelectionCopy() {
+    _copyRegistration?.dispose();
+    _copyRegistration = widget.isPreviewMode
+        ? null
+        : ReaderSelectionCopyRegistry.instance.register(
+            widget.tab,
+            surface: ReaderSelectionCopySurface.regular,
+            capture: _captureSelectionCopy,
+          );
+  }
+
+  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
+    final state = _textBookBloc.state;
+    final text = _savedSelectedText.value;
+    if (!mounted ||
+        _disposed ||
+        _hasLocalCorrections ||
+        state is! TextBookLoaded ||
+        state.showPageShapeView ||
+        text == null ||
+        text.trim().isEmpty) {
+      return null;
+    }
+    final revision = _copySelectionRevision;
+    final tab = widget.tab;
+    final settings = context.read<SettingsBloc>().state;
+    return ReaderSelectionCopySnapshot(
+      state: state,
+      settings: settings,
+      plainText: text,
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      source: _sourceSelection,
+      fontFamily: settings.fontFamily,
+      fontSize: state.fontSize,
+      maxMatchingLineCount: readerCopyMatchingLineCount(
+        maxMatchingLineCount: _copyMatchingLineCount,
+        revision: revision,
+        line: _selectionLineStart,
+        endLine: _selectionLineEnd,
+        startColumn: _selectionStartColumn,
+        length: text.length,
+        drag: _copyDrag,
+      ),
+      isCurrent: () =>
+          mounted &&
+          !_disposed &&
+          !_hasLocalCorrections &&
+          revision == _copySelectionRevision &&
+          identical(tab, widget.tab) &&
+          identical(state, _textBookBloc.state) &&
+          _savedSelectedText.value == text,
+    );
+  }
 
   void _endSelectionPointer({required bool takeFocus}) {
     if (!_isSelectionPointerDown) return;
@@ -820,6 +882,7 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   void _clearSelectionState() {
+    _copySelectionRevision++;
     _pendingSelectionClear = false;
     widget.selectionSyncController?.clear(_selectionOwner);
     _selectionManager.exitSelectionMode();
@@ -880,6 +943,7 @@ class _CombinedViewState extends State<CombinedView> {
           _focusNode.hasFocus && !ShortcutHelper.isEditingText,
     );
     _textBookBloc = context.read<TextBookBloc>();
+    _registerSelectionCopy();
 
     _siblingController = SiblingCommentariesController(
       loadSiblings: (sourceLink) {
@@ -1136,6 +1200,8 @@ class _CombinedViewState extends State<CombinedView> {
         !identical(oldWidget.tab, widget.tab) ||
         oldWidget.isPreviewMode != widget.isPreviewMode;
     if (tabChanged) {
+      _copySelectionRevision++;
+      _registerSelectionCopy();
       _navigationKeys.clear();
       _detachTabBindings(oldWidget);
     }
@@ -1206,6 +1272,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void dispose() {
+    _copyRegistration?.dispose();
     PluginCorrectionSessionService.instance.removeListener(
       _onLocalCorrectionChanged,
     );
@@ -2154,6 +2221,7 @@ class _CombinedViewState extends State<CombinedView> {
                         trackRtlSelection(plain);
                         // שינוי בחירה זמני בזמן priming — לא לעבד.
                         if (rtlSelectionPriming) return;
+                        _copySelectionRevision++;
                         if (!shouldPersistSelectedText(plain)) {
                           if (_isSelectionPointerDown) {
                             _pendingSelectionClear = true;
@@ -2220,6 +2288,8 @@ class _CombinedViewState extends State<CombinedView> {
                                     : previousIndex - baseIndex,
                                 paragraphs: paragraphs,
                               );
+                          _copyMatchingLineCount =
+                              restored.maxMatchingLineCount;
                           fixedPlain = restored.text;
 
                           final location = resolveSelectionLocation(
@@ -2862,6 +2932,12 @@ class _CombinedViewState extends State<CombinedView> {
             child: Listener(
               onPointerDown: (event) {
                 if (event.buttons != kPrimaryMouseButton) return;
+                _copyDrag = null;
+                _copyPointerId =
+                    event.kind == PointerDeviceKind.mouse &&
+                        !HardwareKeyboard.instance.isShiftPressed
+                    ? event.pointer
+                    : null;
                 _cancelCommentaryReveal();
                 final hit = hitAt(itemContext, event.position);
                 final root = context.findRenderObject();
@@ -2881,6 +2957,33 @@ class _CombinedViewState extends State<CombinedView> {
                       _selectionPointerColumn! +
                       _selectionBlockPrefixLength(primaryLineIndex, state);
                 }
+              },
+              onPointerUp: (event) {
+                if (_copyPointerId != event.pointer) return;
+                _copyPointerId = null;
+                if (state.protection.allowsCopyOf(_copyMatchingLineCount)) {
+                  return;
+                }
+                final root = itemContext.findRenderObject();
+                final hit = root == null
+                    ? null
+                    : readerLineAt(root, event.position);
+                if (hit == null ||
+                    hit.lineIndex != _selectionPointerLineIndex) {
+                  return;
+                }
+                _copyDrag = (
+                  revision: _copySelectionRevision,
+                  line: hit.lineIndex,
+                  fromColumn: _selectionPointerColumn,
+                  toColumn: hit.column == null
+                      ? null
+                      : hit.column! +
+                            _selectionBlockPrefixLength(
+                              primaryLineIndex,
+                              state,
+                            ),
+                );
               },
               child: EnhancedGestureDetector(
                 coordinationGroup: _commentaryStorage,
