@@ -882,6 +882,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       child: PdfViewer(
         PdfFontFallback.documentRef(
           filePath,
+          initialPageNumber: widget.initialPdfPage ?? 1,
           passwordProvider: () async =>
               mounted && identical(_pdfController, controller)
               ? passwordDialog(context)

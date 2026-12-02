@@ -25,6 +25,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 /// העמוד שהקורא מחזיק (כותרת, ניווט, מיקום שמור) הוא העמוד שעל המסך.
@@ -139,7 +140,12 @@ void main() {
   }
 
   Future<void> unmount(WidgetTester tester) async {
+    final document = tester
+        .widget<PdfViewer>(find.byType(PdfViewer))
+        .controller!
+        .document;
     await tester.pumpWidget(const SizedBox.shrink());
+    await disposePdfDocument(tester, document);
     await tester.pump(const Duration(milliseconds: 200));
   }
 
