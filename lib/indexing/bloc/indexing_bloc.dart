@@ -15,6 +15,7 @@ import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/services/indexing_failure_reporter.dart';
 import 'package:otzaria/indexing/services/indexing_wakelock.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
@@ -56,6 +57,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
              duration: const Duration(seconds: 10),
            )),
        super(IndexingInitial()) {
+    IndexingDiagnostics.instance.update(state);
     on<IndexingWorkEvent>((event, emit) async {
       try {
         await _onIndexingWork(event, emit);
@@ -80,6 +82,18 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     return IndexingBloc(
       IndexingRepository(TantivyDataProvider.instance),
     );
+  }
+
+  @override
+  void onChange(Change<IndexingState> change) {
+    super.onChange(change);
+    IndexingDiagnostics.instance.update(change.nextState);
+  }
+
+  @override
+  Future<void> close() async {
+    await super.close();
+    IndexingDiagnostics.instance.clear(state);
   }
 
   @override

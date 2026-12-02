@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
+import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
@@ -130,6 +131,7 @@ class SessionContextSnapshot {
     return {
       'context': context,
       'searches': ActiveLexicalSearches.instance.collect(),
+      'indexing': collectIndexReportSnapshot(),
       'accessibility': {'semanticsEnabled': semanticsEnabled},
       'memoryTrend': MemoryTrend.instance.toJson(),
     };

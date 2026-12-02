@@ -92,6 +92,23 @@ Future<void> main() async {
         expect(spy.syncCalls, isEmpty);
         expect(provider.isTempFallback, isFalse);
         expect(provider.activeIndexPath, indexDir.path);
+        final diagnostics = provider.collectDiagnostics();
+        expect(diagnostics['indexedBooksStatus'], 'loaded');
+        expect(diagnostics['cachedIndexedBooks'], 0);
+        final load = diagnostics['load'] as Map;
+        expect(load['active'], isEmpty);
+        expect(
+          (load['last'] as Map).keys,
+          containsAll([
+            'initialize',
+            'lineSources',
+            'compatibility',
+            'openIndex',
+            'magicDictionary',
+            'searchLexicons',
+            'indexedBooks',
+          ]),
+        );
         expect(sentinel.existsSync(), isFalse);
         expect(
           spy.asyncCalls,
@@ -127,6 +144,9 @@ Future<void> main() async {
           await provider.engine;
 
           expect(logged, hasLength(1));
+          final load = provider.collectDiagnostics()['load'] as Map;
+          expect((load['last'] as Map), contains('openTemporaryIndex'));
+          expect(load['active'], isEmpty);
           expect(logged.single.$1, badIndex);
           expect(logged.single.$2, isA<FileSystemException>());
           expect(logged.single.$3, isNotNull);
