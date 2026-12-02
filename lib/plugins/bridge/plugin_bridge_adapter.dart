@@ -697,6 +697,7 @@ class PluginBridgeAdapter {
           'semantic',
           'shortcut',
         }.contains(domain) ||
+        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
@@ -1658,9 +1659,10 @@ class PluginBridgeAdapter {
       case 'listAttachedDatabases':
         return AttachedLibrariesRepository.instance.libraries
             .map((attached) {
-              final update = AttachedLibraryUpdateService.instance.statusOf(
-                attached,
-              );
+              final update = AttachedLibraryUpdateService.instance
+                  .statusForMetadata(
+                    attached,
+                  );
               final bool? updateAvailable = update.offer != null
                   ? true
                   : switch (update) {

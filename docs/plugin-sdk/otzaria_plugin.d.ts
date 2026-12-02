@@ -284,15 +284,15 @@ export interface BookMeta {
 
 /** מטא־נתונים שמורים בלבד; הקריאה אינה פותחת מסד או בודקת עדכונים. */
 export interface AttachedDatabaseMetadata {
-  /** המזהה השמור; אינו ייחודי אם status הוא duplicateSlug. */
+  /** המזהה השמור. ייחודי בין רשומות במצב ok. */
   slug: string;
   displayName: string;
   /** הגרסה שנקראה לאחרונה מהמסד, או null אם אינה ידועה. */
   dbVersion: string | null;
   status: 'ok' | 'unreachable' | 'invalid' | 'duplicateSlug';
   /**
-   * true: קיימת הצעת עדכון שמורה; false: בדיקה/התקנה קודמת הסתיימה כמעודכן;
-   * null: טרם נבדק, בדיקה פעילה או כשל ללא הצעה. אינו מבצע בדיקת רשת חדשה.
+   * true: קיימת הצעת עדכון שמורה; false: המסד נמצא מעודכן או שעדכון הותקן;
+   * null: אין מצב שמור התואם למסד ולגרסה, הבדיקה פעילה או כשלה ללא הצעה.
    */
   updateAvailable: boolean | null;
 }
