@@ -282,7 +282,7 @@ void main() {
     await tester.pumpWidget(
       buildHarness(
         child: const Text(text),
-        additionalActionsBuilder: (selected) => [
+        additionalActionsBuilder: (_, selected) => [
           (
             label: 'פעולת בדיקה',
             icon: null,
@@ -333,7 +333,7 @@ void main() {
           buildHarness(
             platform: platform,
             child: const Text(text),
-            additionalActionsBuilder: (selected) => [
+            additionalActionsBuilder: (_, selected) => [
               (
                 label: 'פעולת בדיקה',
                 icon: null,
@@ -415,7 +415,7 @@ void main() {
             body: AppSelectionArea(
               protection: () async => const BookProtection(level: 1),
               child: Text(_lines(_copyLimit + 1)),
-              additionalActionsBuilder: (_) => [
+              additionalActionsBuilder: (_, _) => [
                 (label: 'מידע', icon: null, onPressed: () {}),
               ],
             ),

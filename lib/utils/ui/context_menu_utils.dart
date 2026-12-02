@@ -323,6 +323,10 @@ class ContextMenuUtils {
     );
   }
 
+  /// מחזיר את ספר היעד של הערת המפרש, כולל מזהה אם נמסר בקישור.
+  static TextBook bookNoteReportBookForLink(Link link) =>
+      _targetBookFromLink(link).copyWith(id: link.targetBookId);
+
   /// דיווח מהחלונית על הערה מזוהה, בלי להפוך את גופה לתיקון שורת האב.
   static List<AppSelectionAction> bookNotePreviewReportActions({
     required BuildContext context,
@@ -346,17 +350,19 @@ class ContextMenuUtils {
         icon: FluentIcons.error_circle_24_regular,
         onPressed: () async {
           if (!context.mounted) return;
+          final navigator = Navigator.maybeOf(context, rootNavigator: true);
+          if (navigator == null) return;
+          final reportFontSize =
+              fontSize ??
+              context.read<SettingsBloc>().state.commentatorsFontSize;
           LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
           await ErrorReportHelper.showErrorReportDialog(
-            context: context,
+            context: navigator.context,
             selectedText: text,
             state: null,
-            fontSize:
-                fontSize ??
-                context.read<SettingsBloc>().state.commentatorsFontSize,
+            fontSize: reportFontSize,
             bookTitle: book.title,
             savedSelectedIndex: target.lineIndex,
-            reportContent: [?noteHtml],
             reportBook: book,
             reportNote: target.contextText,
           );
