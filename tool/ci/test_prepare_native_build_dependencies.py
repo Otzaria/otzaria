@@ -2,8 +2,10 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -165,6 +167,12 @@ class NativeDependencyCacheTest(unittest.TestCase):
             download.assert_not_called()
         self.assertNotEqual(first, second)
         self.assertEqual((second / "include/fpdfview.h").read_bytes(), b"header")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permissions")
+    def test_verified_source_is_traversable_by_the_host_runner(self):
+        data, asset = self.archive()
+        source = self.prepare(asset, data)
+        self.assertEqual(stat.S_IMODE(source.stat().st_mode), 0o755)
 
     def test_corrupt_archive_is_replaced_only_after_verification(self):
         data, asset = self.archive()
