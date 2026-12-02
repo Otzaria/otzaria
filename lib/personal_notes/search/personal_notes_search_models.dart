@@ -28,10 +28,15 @@ class PersonalNotesSearchOptions {
 }
 
 class PersonalNotesSearchHit {
-  const PersonalNotesSearchHit({required this.note, required this.snippet});
+  const PersonalNotesSearchHit({
+    required this.note,
+    required this.snippet,
+    this.highlights = const [],
+  });
 
   final PersonalNote note;
   final String snippet;
+  final List<({int start, int end})> highlights;
 }
 
 class PersonalNotesSearchPage {

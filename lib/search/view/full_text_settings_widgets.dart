@@ -12,6 +12,7 @@ import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -891,6 +892,33 @@ class GroupingOfResults extends StatelessWidget {
       },
     );
   }
+}
+
+/// הצגת מדור ההערות היא העדפה נשמרת; כשהוא מוסתר אין קורא הערות פעיל.
+class PersonalNotesResultsControl extends StatelessWidget {
+  const PersonalNotesResultsControl({super.key});
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<SettingsBloc, SettingsState>(
+    buildWhen: (previous, current) =>
+        previous.showPersonalNotesInSearch != current.showPersonalNotesInSearch,
+    builder: (context, settings) => BarButton.icon(
+      key: const ValueKey('personal-notes-search-toggle'),
+      tooltip: context.settingsText(
+        settings.showPersonalNotesInSearch
+            ? 'הסתר הערות אישיות בתוצאות'
+            : 'הצג הערות אישיות בתוצאות',
+      ),
+      icon: OtzariaIcons.search_in_document_24_regular,
+      compact: AppDensity.of(context).isCompact,
+      selected: settings.showPersonalNotesInSearch,
+      onPressed: () => context.read<SettingsBloc>().add(
+        UpdateShowPersonalNotesInSearch(!settings.showPersonalNotesInSearch),
+      ),
+    ),
+  );
 }
 
 /// בורר מיקום התוצאות ממקור חיצוני — "תוצאות מ<מקור> קודמות/מאוחרות".

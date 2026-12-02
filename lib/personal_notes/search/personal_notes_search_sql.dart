@@ -9,6 +9,8 @@ import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'personal_notes_search_models.dart';
 import 'personal_notes_search_normalizer.dart';
 import 'personal_notes_sql_read.dart';
+import 'personal_notes_text_matcher.dart';
+import 'personal_notes_text_query.dart';
 
 enum PersonalNotesReadKind { page, catalog, snapshot }
 
@@ -19,6 +21,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
     this.text = '',
     this.normalizedText = '',
     this.snippetPattern,
+    this.textQuery,
     this.normalizerLibraryPath,
     this.options = const PersonalNotesSearchOptions(),
     this.bookFilter,
@@ -30,6 +33,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
   final String text;
   final String normalizedText;
   final String? snippetPattern;
+  final PersonalNotesTextQuery? textQuery;
   final String? normalizerLibraryPath;
   final PersonalNotesSearchOptions options;
   final List<String>? bookFilter;
@@ -38,7 +42,7 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
 
   @override
   Future<Object> run(Database db, Future<void> Function() checkpoint) async {
-    if (normalizedText.isEmpty) {
+    if (normalizedText.isEmpty && textQuery == null) {
       return readPersonalNotesSql(db, this, checkpoint);
     }
     final ownsNormalizer =
@@ -46,14 +50,16 @@ class PersonalNotesReadRequest implements PersonalNotesSqlRead<Object> {
           normalizerLibraryPath,
         );
     try {
-      db.createFunction(
-        functionName: 'personal_notes_normalize',
-        argumentCount: const AllowedArgumentCount(1),
-        deterministic: true,
-        directOnly: true,
-        function: (args) =>
-            normalizePersonalNotesSearchText(args.single as String),
-      );
+      if (normalizedText.isNotEmpty) {
+        db.createFunction(
+          functionName: 'personal_notes_normalize',
+          argumentCount: const AllowedArgumentCount(1),
+          deterministic: true,
+          directOnly: true,
+          function: (args) =>
+              normalizePersonalNotesSearchText(args.single as String),
+        );
+      }
       return await readPersonalNotesSql(db, this, checkpoint);
     } finally {
       if (ownsNormalizer) PersonalNotesSearchNormalizer.disposeInWorker();
@@ -197,7 +203,19 @@ Future<PersonalNotesSqlPage> _readPage(
   final options = request.options;
   final rawQuery = request.text.trim().toLowerCase();
   final hasNormalizedQuery = request.normalizedText.isNotEmpty;
-  if (rawQuery.isNotEmpty) {
+  final textMatcher = request.textQuery == null
+      ? null
+      : PersonalNotesTextMatcher(request.text, request.textQuery!);
+  if (textMatcher != null) {
+    db.createFunction(
+      functionName: 'personal_notes_matches',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      directOnly: true,
+      function: (args) => textMatcher.matches(args[0] as String) ? 1 : 0,
+    );
+    clauses.add('personal_notes_matches(content_plain) = 1');
+  } else if (rawQuery.isNotEmpty) {
     final textClauses = <String>[];
     if (hasNormalizedQuery) {
       textClauses.add(
@@ -251,6 +269,7 @@ Future<PersonalNotesSqlPage> _readPage(
     args.add(_day(through));
   }
   final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+  await checkpoint();
   final total =
       db
               .select('SELECT COUNT(*) FROM personal_notes $where', args)
@@ -276,6 +295,17 @@ Future<PersonalNotesSqlPage> _readPage(
   for (final row in rows) {
     if (hits.length % 8 == 0) await checkpoint();
     final note = PersonalNotesDatabase.decodeNote(row);
+    if (textMatcher != null) {
+      final match = textMatcher.snippet(note.contentPlain);
+      hits.add(
+        PersonalNotesSearchHit(
+          note: note,
+          highlights: match.ranges,
+          snippet: match.text,
+        ),
+      );
+      continue;
+    }
     final storedNormalized = row['content_search'] as String;
     final normalized = hasNormalizedQuery && storedNormalized.isEmpty
         ? normalizePersonalNotesSearchText(note.contentPlain)
