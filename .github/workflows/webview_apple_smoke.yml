@@ -137,12 +137,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
           if [ "$PROBE_PLATFORM" = ios ]; then
             python3 tool/ci/prepare_sqlite.py --ios-simulator
           else
             python3 tool/ci/prepare_sqlite.py --target macos-arm64 --target macos-x64
           fi
-          flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
 
       - name: Create only an owned iOS Simulator
         if: env.PROBE_PLATFORM == 'ios'
@@ -369,8 +369,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tool/ci/prepare_sqlite.py --ios-simulator
           flutter pub get --enforce-lockfile
+          python3 tool/ci/prepare_sqlite.py --ios-simulator
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/tool/perf_probe/installed_plugin_pdf_ios_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_macos_test.dart \

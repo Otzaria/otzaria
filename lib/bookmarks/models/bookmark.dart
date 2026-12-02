@@ -1,5 +1,4 @@
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/bookmarks/utils/reading_history_key.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -60,7 +59,6 @@ class Bookmark {
   final bool hasExplicitCommentators;
   final int index;
   final bool isSearch;
-  final SemanticSearchHistory? semanticSearch;
   final Map<String, Map<String, bool>>? searchOptions;
   final Map<int, List<String>>? alternativeWords;
   final Map<String, String>? spacingValues;
@@ -129,12 +127,11 @@ class Bookmark {
 
   /// זהות מקום קריאה לפי ספר, סוג יעד, slot ושולחן; חיפוש לפי שאילתה וסינון.
   String get historyKey => isSearch
-      ? semanticSearch?.historyKey ??
-            searchHistoryKey(
-              query: ref,
-              scopeFacets: searchScopeFacets,
-              filterFacets: searchFilterFacets,
-            )
+      ? searchHistoryKey(
+          query: ref,
+          scopeFacets: searchScopeFacets,
+          filterFacets: searchFilterFacets,
+        )
       : readingHistoryKey(
           bookKey: bookIdentity(book),
           targetKind: targetKind.name,
@@ -161,7 +158,6 @@ class Bookmark {
     this.commentatorsToShow = const [],
     this.hasExplicitCommentators = false,
     this.isSearch = false,
-    this.semanticSearch,
     this.searchOptions,
     this.alternativeWords,
     this.spacingValues,
@@ -206,7 +202,6 @@ class Bookmark {
       commentatorsToShow: commentatorsToShow,
       hasExplicitCommentators: hasExplicitCommentators,
       isSearch: isSearch,
-      semanticSearch: semanticSearch,
       searchOptions: searchOptions,
       alternativeWords: alternativeWords,
       spacingValues: spacingValues,
@@ -244,9 +239,6 @@ class Bookmark {
           .toList(),
       hasExplicitCommentators: json['hasExplicitCommentators'] == true,
       isSearch: json['isSearch'] ?? false,
-      semanticSearch: json['semanticSearch'] is Map
-          ? SemanticSearchHistory.fromJson(castMap(json['semanticSearch']))
-          : null,
       searchOptions: json['searchOptions'] != null
           ? castMap(json['searchOptions']).map(
               (key, value) => MapEntry(
@@ -355,7 +347,6 @@ class Bookmark {
       'commentatorsToShow': commentatorsToShow,
       if (hasExplicitCommentators) 'hasExplicitCommentators': true,
       'isSearch': isSearch,
-      if (semanticSearch != null) 'semanticSearch': semanticSearch!.toJson(),
       'searchOptions': searchOptions,
       'alternativeWords': alternativeWords?.map(
         (key, value) => MapEntry(key.toString(), value),

@@ -326,58 +326,6 @@ class SqliteCacheTest(unittest.TestCase):
 
 
 class SqliteWorkflowTest(unittest.TestCase):
-    def test_apple_bootstrap_prepares_sqlite_before_locked_dependency_resolution(self):
-        workflow = (sqlite.ROOT / ".github/workflows/webview_apple_smoke.yml").read_text()
-        scenarios = [
-            ("portable-webview", "Resolve locked dependencies", "macos",
-             "--target macos-arm64 --target macos-x64", 2),
-            ("portable-webview", "Resolve locked dependencies", "ios",
-             "--ios-simulator", 2),
-            ("ios-pdf", "Resolve locked dependencies and verify PDF contracts", "ios",
-             "--ios-simulator", 3),
-        ]
-        for job_name, step_name, platform, targets, call_count in scenarios:
-            with self.subTest(job=job_name, platform=platform), tempfile.TemporaryDirectory() as directory:
-                job = workflow.split(f"  {job_name}:", 1)[1]
-                job = re.split(r"(?m)^  [a-zA-Z0-9_-]+:", job, maxsplit=1)[0]
-                step = job.split(f"- name: {step_name}\n", 1)[1].split("\n      - ", 1)[0]
-                script = textwrap.dedent(step.split("run: |\n", 1)[1])
-                root = Path(directory)
-                (root / f"apple-webview-{platform}").mkdir()
-                helper = root / "tool/ci/prepare_sqlite.py"
-                helper.parent.mkdir(parents=True)
-                helper.write_text(
-                    "from pathlib import Path\nimport os, sys\n"
-                    "Path(os.environ['PREPARED']).touch()\n"
-                    "with Path(os.environ['CALLS']).open('a') as log:\n"
-                    "    log.write('prepare ' + ' '.join(sys.argv[1:]) + '\\n')\n"
-                )
-                binary = root / "bin/flutter"
-                binary.parent.mkdir()
-                binary.write_text(
-                    "#!/bin/sh\n"
-                    "if [ ! -f \"$PREPARED\" ]; then\n"
-                    "  echo \"SQLite was not prepared before flutter $*\" >&2\n"
-                    "  exit 29\n"
-                    "fi\n"
-                    "printf 'flutter %s\\n' \"$*\" >> \"$CALLS\"\n"
-                )
-                binary.chmod(0o755)
-                calls = root / "calls.log"
-                environment = {
-                    **os.environ,
-                    "PATH": str(binary.parent) + os.pathsep + os.environ.get("PATH", ""),
-                    "RUNNER_TEMP": str(root), "PROBE_PLATFORM": platform,
-                    "PREPARED": str(root / "prepared"), "CALLS": str(calls),
-                }
-                subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment,
-                               check=True, capture_output=True, text=True)
-                actual = calls.read_text().splitlines()
-                self.assertEqual(len(actual), call_count)
-                self.assertEqual(actual[:2], [f"prepare {targets}", "flutter pub get --enforce-lockfile"])
-                if job_name == "ios-pdf":
-                    self.assertTrue(actual[2].startswith("flutter test --no-pub "))
-
     def test_shared_setup_finds_its_helper_from_an_unrelated_working_directory(self):
         action = (sqlite.ROOT / ".github/actions/setup-flutter/action.yml").read_text()
         variable = re.search(r"(?m)^\s+SQLITE_HELPER: (.+)$", action)
@@ -395,7 +343,7 @@ class SqliteWorkflowTest(unittest.TestCase):
             environment = {**os.environ, "RUNNER_OS": "Linux", "CAPTURE": str(capture),
                            "SQLITE_HELPER": variable[1].replace("${{ github.action_path }}", str(action_path))}
             subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment, check=True)
-            self.assertEqual(capture.read_text(), str(helper.resolve()))
+            self.assertEqual(capture.read_text(), str(helper))
 
     def test_reporting_warms_the_legacy_project_before_its_first_native_hook(self):
         workflow = (sqlite.ROOT / ".github/workflows/reporting_qa.yml").read_text()

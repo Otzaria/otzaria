@@ -4,8 +4,6 @@ import 'dart:math' show max;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/bookmarks/models/bookmark.dart';
-import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -80,10 +78,8 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher = void Function(
-  String pluginId,
-  Map<String, dynamic> payload,
-);
+typedef PluginSearchSubmitLauncher =
+    void Function(String pluginId, Map<String, dynamic> payload);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
@@ -249,7 +245,6 @@ class _SearchDialogState extends State<SearchDialog> {
   bool _semanticGroupIdentical =
       SearchDefaults.initialSemanticGroupIdenticalForNewSearch();
   bool _semanticSubmitted = false;
-  SemanticSearchHistory? _historySemanticSearch;
 
   String? _pendingCoverageQuery;
   int _semanticSubmitRevision = 0;
@@ -271,15 +266,10 @@ class _SearchDialogState extends State<SearchDialog> {
     _ => null,
   };
 
-  String? get _lockedSemanticBookFacet =>
-      _editedSemanticTab?.lockedBookFacet ??
-      _historySemanticSearch?.lockedBookFacet;
-
   /// כרטיסייה חכמה בעריכה נשארת חכמה גם לפני שהזמינות נבדקה; אחרת הדיאלוג
   /// נפתח במצב רגיל ו"עדכן חיפוש" פותח כרטיסייה רגילה חדשה (issue #1892).
   bool _semanticVisible(SemanticAvailability? availability) =>
       _editedSemanticTab != null ||
-      _historySemanticSearch != null ||
       (availability != null &&
           isSemanticModeVisible(
             availability,
@@ -423,7 +413,7 @@ class _SearchDialogState extends State<SearchDialog> {
     }
     if (_semanticSelected &&
         !_semanticIncludeLexical &&
-        _lockedSemanticBookFacet == null &&
+        _editedSemanticTab?.lockedBookFacet == null &&
         widget.semanticBook == null) {
       _semanticBloc?.add(const SemanticCoveredBooksRequested());
     }
@@ -902,47 +892,12 @@ class _SearchDialogState extends State<SearchDialog> {
     return '${context.settingsText(policy.proximityScope.label)} · $mode';
   }
 
-  bool _canRestoreHistory(Bookmark bookmark) {
-    if (!bookmark.isSearch) return false;
-    final search = bookmark.semanticSearch;
-    if (search == null) return true;
-    if (!_supportsSemanticMode) return false;
-    final edited = _editedSemanticTab;
-    if (edited != null) return search.lockedBookFacet == edited.lockedBookFacet;
-    final book = widget.semanticBook;
-    return book == null ||
-        (_hasOwnBookFacet(book) &&
-            search.lockedBookFacet ==
-                FacetHelper.buildBookFacet(
-                  FacetHelper.resolveCategoryPath(book),
-                  book,
-                ));
-  }
-
-  void _restoreSemanticHistory(SemanticSearchHistory search) {
-    _cancelPendingSemanticSubmit();
-    _searchTab.queryController.text = search.options.query;
-    setState(() {
-      _historySemanticSearch = search;
-      _semanticSelected = true;
-      _semanticIncludeLexical = search.options.includeLexical;
-      _semanticGroupIdentical = search.options.groupIdenticalText;
-      _scopeSelection = search.options.facets.toSet();
-      _historyResultFilter = null;
-    });
-    if (!_semanticIncludeLexical && _lockedSemanticBookFacet == null) {
-      _semanticBloc?.add(const SemanticCoveredBooksRequested());
-    }
-    _historyMenuController.close();
-    _searchTab.searchFieldFocusNode.requestFocus();
-  }
-
-  // רשומה נעולה לספר אחר אינה יכולה להחליף את ספרו של הדיאלוג הנוכחי.
+  // מציג רק חיפושים מההיסטוריה הכללית.
   Widget _buildHistoryDropdown() {
     return BlocBuilder<HistoryBloc, HistoryState>(
       builder: (context, state) {
         final recentSearches = state.history
-            .where(_canRestoreHistory)
+            .where((item) => item.isSearch)
             .take(50)
             .toList();
         return SearchHistoryMenu(
@@ -951,11 +906,6 @@ class _SearchDialogState extends State<SearchDialog> {
             RemoveHistory(state.history.indexOf(bookmark)),
           ),
           onSelect: (bookmark) {
-            final semantic = bookmark.semanticSearch;
-            if (semantic != null) {
-              _restoreSemanticHistory(semantic);
-              return;
-            }
             _searchTab.queryController.text = bookmark.book.title;
 
             // תחום של חיפוש מילולי עשוי לכלול ספר שאינו נתמך בחיפוש חכם.
@@ -1140,7 +1090,7 @@ class _SearchDialogState extends State<SearchDialog> {
       UiSnack.showError(LibraryMessages.searchIndexMissing);
       return;
     }
-    if (_isSemanticActive || _lockedSemanticBookFacet != null) {
+    if (_isSemanticActive || _editedSemanticTab?.lockedBookFacet != null) {
       unawaited(_performSemanticSearch());
       return;
     }
@@ -1348,7 +1298,7 @@ class _SearchDialogState extends State<SearchDialog> {
     }
     final book = widget.semanticBook;
     final bookFacet =
-        _lockedSemanticBookFacet ??
+        _editedSemanticTab?.lockedBookFacet ??
         (book == null
             ? null
             : FacetHelper.buildBookFacet(
@@ -1356,8 +1306,7 @@ class _SearchDialogState extends State<SearchDialog> {
                 book,
               ));
     final input = _searchTab.queryController.text;
-    final parsedCategory =
-        bookFacet == null && input != _historySemanticSearch?.options.query
+    final parsedCategory = bookFacet == null
         ? parseCategoryQuery(input, _library)
         : null;
     if (parsedCategory != null &&
@@ -1374,11 +1323,7 @@ class _SearchDialogState extends State<SearchDialog> {
       return;
     }
     var selection = switch ((bookFacet, parsedCategory?.facets)) {
-      (final facet?, _) => [
-        facet,
-        if (_historySemanticSearch != null)
-          ...FacetHelper.dimensionFacetsOf(_scopeSelection),
-      ],
+      (final facet?, _) => [facet],
       (null, final facets?) => [
         ...facets,
         ...FacetHelper.dimensionFacetsOf(_scopeSelection),
@@ -1474,11 +1419,9 @@ class _SearchDialogState extends State<SearchDialog> {
       groupIdenticalText: _semanticGroupIdentical,
     );
     final edited = _editedSemanticTab;
-    final history = context.read<HistoryBloc>();
     if (edited != null) {
       Navigator.of(context).pop();
       edited.submit(options);
-      history.add(AddHistory(edited));
       return;
     }
     final tab = SemanticSearchTab(
@@ -1488,7 +1431,6 @@ class _SearchDialogState extends State<SearchDialog> {
     );
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
-    history.add(AddHistory(tab));
     Navigator.of(context).pop();
     tabsBloc.add(AddTab(tab));
     navigationBloc.add(const NavigateToScreen(Screen.search));
@@ -1506,12 +1448,7 @@ class _SearchDialogState extends State<SearchDialog> {
   Future<void> _declineSemanticConsent() async {
     await _semanticConsentStore.decline();
     SearchDefaults.rememberSessionSemantic(false);
-    if (mounted) {
-      setState(() {
-        _semanticSelected = false;
-        _historySemanticSearch = null;
-      });
-    }
+    if (mounted) setState(() => _semanticSelected = false);
   }
 
   /// מספק את זמינות המצב הסמנטי; `null` כשהמצב אינו נתמך בדיאלוג הזה.
@@ -1534,7 +1471,8 @@ class _SearchDialogState extends State<SearchDialog> {
       queryFocusNode: _searchTab.searchFieldFocusNode,
       scopeSelection: _scopeSelection,
       onScopeChanged:
-          widget.semanticBook != null || _lockedSemanticBookFacet != null
+          widget.semanticBook != null ||
+              _editedSemanticTab?.lockedBookFacet != null
           ? null
           : _onScopeChanged,
       coveredBookFilePaths: _semanticBloc?.state.coveredBookFilePaths,
@@ -1543,7 +1481,7 @@ class _SearchDialogState extends State<SearchDialog> {
         _cancelPendingSemanticSubmit();
         if (!value &&
             widget.semanticBook == null &&
-            _lockedSemanticBookFacet == null) {
+            _editedSemanticTab?.lockedBookFacet == null) {
           _semanticBloc?.add(const SemanticCoveredBooksRequested());
         }
         setState(() => _semanticIncludeLexical = value);
@@ -1770,7 +1708,6 @@ class _SearchDialogState extends State<SearchDialog> {
       setState(() => _semanticSelected = true);
     } else {
       _semanticSelected = false;
-      _historySemanticSearch = null;
       final oldConfig = _searchTab.searchBloc.state.configuration;
       _searchTab.searchBloc.add(
         !_usesStagedSubmit
@@ -2179,15 +2116,18 @@ class _SearchDialogState extends State<SearchDialog> {
               return _withSemanticAvailability(
                 (semanticAvailability) => _buildSearchButton(
                   blocked: blocked,
-                  semanticBlocked:
-                      (_lockedSemanticBookFacet != null ||
-                          (_semanticSelected &&
-                              _semanticVisible(semanticAvailability))) &&
-                      (semanticAvailability == null ||
-                          !canRunSemanticSearch(
-                            semanticAvailability,
-                            debug: widget.semanticDebugPreview,
-                          )),
+                  semanticBlocked: _editedSemanticTab?.lockedBookFacet != null
+                      ? semanticAvailability == null ||
+                            !canRunSemanticSearch(
+                              semanticAvailability,
+                              debug: widget.semanticDebugPreview,
+                            )
+                      : _semanticSelected &&
+                            _semanticVisible(semanticAvailability) &&
+                            !canRunSemanticSearch(
+                              semanticAvailability!,
+                              debug: widget.semanticDebugPreview,
+                            ),
                 ),
               );
             },
