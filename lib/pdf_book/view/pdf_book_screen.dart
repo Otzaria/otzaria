@@ -225,6 +225,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   String? _resolvedPdfPath;
   // שומרים הפניה קבועה לאותו ניסיון פתיחה, כי pdfrx משווה זהות אחרי await.
   late PdfDocumentRef _pdfDocumentRef;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   PdfDocumentListenable? _failedPdfDocument;
   PdfTextSearchSession? textSearcher;
   TabController? _leftPaneTabController;
@@ -1377,6 +1378,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     return PdfViewerParams(
       isVisible: _isPdfVisible,
+      calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
@@ -1543,7 +1545,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _abortInteractivePageTurn();
         _pendingPageTurns.clear();
         _disposeAllSpreadCache();
+        _thumbnailCache.clear();
         if (document == null) {
+          _pdfFontReloadViewport.detach();
           widget.tab.documentRef.value = null;
           widget.tab.outline.value = null;
         } else {
@@ -1586,12 +1590,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage = widget.tab.pageNumber.clamp(1, totalPages);
+        final initialTargetPage =
+            (_pdfFontReloadViewport.initialPage(document, controller) ??
+                    widget.tab.pageNumber)
+                .clamp(1, totalPages);
+        final restoredViewport = _pdfFontReloadViewport.restore(
+          document,
+          controller,
+        );
 
         // pdfrx כבר הציב את עמוד הפתיחה. מתקנים את עוגן השוליים לפני
         // פרסום המסמך, כדי ששחזור זום וניווט נוסף יתחילו מהמיקום המעודכן.
         final pageLayouts = controller.layout.pageLayouts;
-        if (initialTargetPage <= pageLayouts.length) {
+        if (!restoredViewport && initialTargetPage <= pageLayouts.length) {
           if (!layoutMode.isBookView && initialTargetPage > 1) {
             controller.value = controller.calcMatrixFor(
               pdfTopAnchoredCenter(
@@ -1746,9 +1757,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
       passwordProvider: () async {
+        if (!mounted || _resolvedPdfPath != path) return null;
         _bloc.add(const pdf_events.LoadWatchdogPaused());
         final password = await passwordDialog(context);
-        _bloc.add(const pdf_events.LoadProgressed());
+        if (mounted) _bloc.add(const pdf_events.LoadProgressed());
         return password;
       },
     );
@@ -2006,7 +2018,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         builder: (context, _, _) => PdfViewer(
                           _pdfDocumentRef,
                           controller: widget.tab.pdfViewerController,
-                          fontManager: PdfFontFallback.manager,
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
                               : widget.tab.pageNumber,
@@ -3971,6 +3982,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   @override
   void dispose() {
+    _pdfFontReloadViewport.detach();
     _navPeek.dispose();
     _pdfNotesLoadGeneration++;
     _pdfNoteNavigationGeneration++;

@@ -107,7 +107,7 @@ void main() {
     );
 
     PdfViewer viewer() => tester.widget<PdfViewer>(find.byType(PdfViewer));
-    expect(viewer().fontManager, same(PdfFontFallback.manager));
+    expect(viewer().params.calculateInitialPageNumber, isNotNull);
     final controller = viewer().controller!;
     bool hasLayout() {
       if (!controller.isReady) return false;

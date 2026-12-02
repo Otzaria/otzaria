@@ -188,6 +188,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   /// פורמט פתיחה שנבחר נקודתית למסכת המוצגת, גובר על ההגדרה (null = ההגדרה).
   bool? _formatOverride;
   PdfViewerController? _pdfController;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   Completer<void>? _pdfHighlightRequest;
   VoidCallback? _releasePdfHighlightPattern;
   List<PdfTextSearchResult> _pdfHighlights = const [];
@@ -335,6 +336,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
     _currentTextTab?.dispose();
     _currentTextTab = null;
     _companionPdfBook = null;
+    _pdfFontReloadViewport.detach();
     _pdfController = null;
     _isPdfViewerReady = false;
   }
@@ -863,13 +865,16 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       child: PdfViewer(
         PdfFontFallback.documentRef(
           filePath,
-          passwordProvider: () => passwordDialog(context),
+          passwordProvider: () async =>
+              mounted && identical(_pdfController, controller)
+              ? passwordDialog(context)
+              : null,
         ),
         key: ValueKey('pdf_${widget.book!.title}'),
         initialPageNumber: widget.initialPdfPage ?? 1,
         controller: controller,
-        fontManager: PdfFontFallback.manager,
         params: PdfViewerParams(
+          calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
           backgroundColor: Theme.of(context).colorScheme.surface,
           maxImageBytesCachedOnMemory: kPdfPreviewImageBudgetBytes,
           imageCacheBudget: pdfSharedImageBudget,
@@ -902,14 +907,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
             return true;
           },
           onDocumentChanged: (document) {
-            if (document != null) return;
+            if (!mounted || !identical(_pdfController, controller)) return;
             _clearPdfHighlights();
-            if (!_isPdfViewerReady || !mounted) return;
+            if (document != null) return;
+            _pdfFontReloadViewport.detach();
+            if (!_isPdfViewerReady) return;
             setState(() => _isPdfViewerReady = false);
           },
           onViewerReady: (document, controller) {
-            if (_isPdfViewerReady || !mounted) return;
-            setState(() => _isPdfViewerReady = true);
+            if (!mounted || !identical(controller, _pdfController)) return;
+            _pdfFontReloadViewport.restore(document, controller);
+            if (!_isPdfViewerReady) setState(() => _isPdfViewerReady = true);
             unawaited(_updatePdfHighlights());
           },
           viewerOverlayBuilder: (context, size, handleLinkTap) => [
