@@ -453,7 +453,7 @@ class SqliteWorkflowTest(unittest.TestCase):
                            check=True, capture_output=True, text=True)
             actual = calls.read_text().splitlines()
             self.assertEqual(len(actual), 3)
-            self.assertEqual(actual[:2], ["flutter pub get --enforce-lockfile", f"prepare {legacy}"])
+            self.assertEqual(actual[:2], ["flutter pub get --enforce-lockfile", f"prepare {legacy.resolve()}"])
             self.assertTrue(actual[2].startswith("flutter test --no-pub "))
             self.assertIn("test/reports/qa_legacy_backup_gate_test.dart", actual[2].split())
             for name, content in locked.items():
