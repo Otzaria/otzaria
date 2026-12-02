@@ -80,6 +80,7 @@ import 'package:otzaria/core/portable_paths.dart';
 import 'package:otzaria/core/portable_host_shortcut.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/window_listener.dart';
 import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -792,6 +793,7 @@ Future<void> _runDeferredSessionContextSnapshot() async {
     // ממשיכים בכל זאת — אחרת ההקשר לא יישמר כלל.
   }
   try {
+    MemoryTrend.instance.start();
     await SessionContextSnapshot.instance.start();
   } catch (error, stackTrace) {
     _logNonFatalInitializationError('Session context', error, stackTrace);

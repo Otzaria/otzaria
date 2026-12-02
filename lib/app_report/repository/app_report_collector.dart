@@ -12,6 +12,7 @@ import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_info.dart';
+import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/core/info/error_log_reader.dart';
@@ -142,6 +143,13 @@ class AppReportCollector {
           () async => InputFocusDiagnostics.instance.collect(),
         ),
       if (_includeCurrentContext) 'windows': await _collectWindows(),
+      if (_includeCurrentContext)
+        'resources': await _guard('resources', () async => processResources()),
+      if (_includeCurrentContext)
+        'memoryTrend': await _guard(
+          'memoryTrend',
+          () async => MemoryTrend.instance.toJson(),
+        ),
       if (_includeCurrentContext)
         'searches': await _guard(
           'searches',
