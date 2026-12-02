@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/update/app_release_version.dart';
@@ -34,6 +35,7 @@ class OtzariaCapabilities {
     'libraryDbPath': libraryDbPath,
     'reportsQueueFormat': kReportsQueueFormat,
     'pluginInstallResults': PluginInstallResultsLog.formatVersion,
+    'libraryUpdateFromMirror': LibraryMirror.formatVersion,
     // סדר ה-enum הוא סדר ההעדפה; בלי המקף הסוגר של התחילית.
     'semanticVectorFamilies': [
       for (final family in SemanticVectorsFamily.values)

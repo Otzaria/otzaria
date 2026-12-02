@@ -48,6 +48,11 @@ void main() {
   /// מסדי נתונים בתיקיית `databases`: `resolveNotesDbPath('name.db')`.
   final databaseFilePattern = RegExp(r"""resolveNotesDbPath\(\s*'([^']+)'""");
 
+  /// יומן JSONL משותף: `JsonlResultsLog(fileName: kName, …)`; השם מגיע מקבוע.
+  final jsonlLogViaIdentifierPattern = RegExp(
+    r"""JsonlResultsLog\(\s*fileName:\s*([A-Za-z_]\w*)""",
+  );
+
   /// ה-box של ההגדרות נפתח דרך `HiveCache.keyName` ולא כמילולית.
   const settingsBoxName = 'app_preferences';
 
@@ -89,6 +94,7 @@ void main() {
       for (final pattern in [
         boxViaIdentifierPattern,
         dataRootDirViaIdentifierPattern,
+        jsonlLogViaIdentifierPattern,
       ]) {
         for (final match in pattern.allMatches(source)) {
           names.addAll(constants[match.group(1)!] ?? const <String>{});
