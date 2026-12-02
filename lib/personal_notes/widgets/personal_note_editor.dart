@@ -657,8 +657,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                   // כמו שאר שדות הטקסט באפליקציה; ברירת המחדל של Quill היא 2.
                                   cursorWidth: 1,
                                   customStyles: personalNoteStyles(context),
-                                  customStyleBuilder:
-                                      personalNoteBackgroundInkStyle,
+                                  textSpanBuilder: personalNoteSpanBuilder(
+                                    AppSurfaces.card(context),
+                                  ),
                                   autoFocus: widget.autofocus,
                                   expands: false,
                                   padding: const EdgeInsets.all(
