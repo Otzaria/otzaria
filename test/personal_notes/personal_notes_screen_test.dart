@@ -72,6 +72,17 @@ class _ImportPicker extends FilePickerPlatform with MockPlatformInterfaceMixin {
   }) async => _ImportFile(path);
 }
 
+class _ImportDialogObserver extends NavigatorObserver {
+  late final Completer<void> opened;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute<NotesImportConflictStrategy>) {
+      opened.complete();
+    }
+  }
+}
+
 class _ImportedNotesService extends PersonalNotesImportExportService {
   @override
   Future<NotesImportSummary> importFromFile({
@@ -220,6 +231,7 @@ void main() {
       await prepare(root);
     });
     final path = '${root.path}${Platform.pathSeparator}notes.json';
+    final importDialog = _ImportDialogObserver();
     final previousPicker = FilePickerPlatform.instance;
     final previousOwner = DialogOwner.hwnd();
     FilePickerPlatform.instance = _ImportPicker(path);
@@ -270,6 +282,7 @@ void main() {
         ],
         child: MaterialApp(
           navigatorKey: navigatorKey,
+          navigatorObservers: [importDialog],
           home: Scaffold(
             body: PersonalNotesManagerScreen(
               repository: repository,
@@ -280,7 +293,16 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('ייבוא הערות'));
+    // הבורר והעד לפתיחת הדיאלוג צריכים להשלים באזור האסינכרוני האמיתי.
+    expect(
+      await tester.runAsync(() async {
+        importDialog.opened = Completer<void>();
+        await tester.tap(find.byTooltip('ייבוא הערות'));
+        await importDialog.opened.future.timeout(const Duration(seconds: 10));
+        return true;
+      }),
+      isTrue,
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('מזג'));
