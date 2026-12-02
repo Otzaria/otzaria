@@ -99,6 +99,8 @@ class BookOpenCoordinator {
     bool captureHistory = true,
   }) {
     final tabsState = tabsBloc.state;
+    tab.openedWithoutOpener =
+        navigationBloc.state.currentScreen != Screen.reading;
     if (captureHistory && tabsState.hasOpenTabs) {
       historyBloc.add(CaptureStateForHistory(tabsState.currentTab!));
     }

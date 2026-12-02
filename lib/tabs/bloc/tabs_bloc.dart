@@ -87,9 +87,15 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final Expando<int> _lastViewedAt = Expando<int>();
   int _viewClock = 0;
 
+  /// הפעילה, כשהגיעו אליה שלא מתוך טאב: סגירתה עוברת לשכנה ברצועה.
+  OpenedTab? _openedWithoutOpener;
+
   void _inheritViewTime(OpenedTab previous, OpenedTab replacement) {
     final viewedAt = _lastViewedAt[previous];
     if (viewedAt != null) _lastViewedAt[replacement] = viewedAt;
+    if (identical(previous, _openedWithoutOpener)) {
+      _openedWithoutOpener = replacement;
+    }
   }
 
   /// הכרטיסיות שנסגרו לאחרונה, מהאחרונה שנסגרה ואילך. הרשימה אינה חלק
@@ -355,6 +361,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final viewed = change.nextState.currentTab;
     if (viewed != null && !identical(viewed, change.currentState.currentTab)) {
       _lastViewedAt[viewed] = ++_viewClock;
+      if (!identical(viewed, _openedWithoutOpener)) _openedWithoutOpener = null;
     }
     if (identical(change.currentState.tabs, change.nextState.tabs)) return;
     _searchCompletedPublisher?.updateTabs(
@@ -608,6 +615,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       ),
     );
     _scheduleSave(newTabs, currentIndex);
+    if (event.tab.openedWithoutOpener && !keepCurrent) {
+      _openedWithoutOpener = tab;
+    }
     return true;
   }
 
@@ -738,6 +748,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         ),
       );
       _scheduleSave(tabsToSave, matchingIndex);
+      if (event.tab.openedWithoutOpener) {
+        _openedWithoutOpener = state.currentTab;
+      }
       return;
     }
 
@@ -1430,7 +1443,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       return;
     }
 
-    final newIndex = activeIndexAfterRemoving({event.tab});
+    final newIndex = identical(event.tab, _openedWithoutOpener)
+        ? removedTabIndex.clamp(0, newTabs.length - 1)
+        : activeIndexAfterRemoving({event.tab});
 
     emit(
       state.copyWith(
