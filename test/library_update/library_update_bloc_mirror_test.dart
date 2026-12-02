@@ -465,6 +465,79 @@ void main() {
       expect(bloc.isMirrorRun, isFalse);
     });
   });
+
+  group('sourceReleased', () {
+    final deltaPlan = LibraryUpdatePlan.delta(
+      localVersion: 1,
+      targetVersion: 3,
+      steps: const [],
+    );
+
+    test('עולה באמצע ההחלה ונשאר עד ה-completed', () async {
+      final release = Completer<void>();
+      final finish = Completer<void>();
+      final bloc = build(
+        network: _FakeService(nonePlan),
+        mirror: source(_ReleasingService(deltaPlan, release, finish)),
+      );
+      addTearDown(bloc.close);
+
+      final applying = until(bloc, LibraryUpdateStatus.applying);
+      await startMirror(bloc);
+      expect((await applying).sourceReleased, isFalse);
+
+      final released = bloc.stream
+          .firstWhere((s) => s.sourceReleased)
+          .timeout(const Duration(seconds: 5));
+      release.complete();
+      expect((await released).status, LibraryUpdateStatus.applying);
+
+      final done = until(bloc, LibraryUpdateStatus.completed);
+      finish.complete();
+      final completed = await done;
+      expect(completed.sourceReleased, isTrue);
+      expect(completed.hasUpdate, isTrue);
+    });
+
+    test('ריצה חדשה מתחילה בלי הסימון', () async {
+      final finish = Completer<void>()..complete();
+      final release = Completer<void>()..complete();
+      final bloc = build(
+        network: _FakeService(nonePlan),
+        mirror: source(_ReleasingService(deltaPlan, release, finish)),
+        offline: false,
+        updatesEnabled: true,
+      );
+      addTearDown(bloc.close);
+
+      final first = until(bloc, LibraryUpdateStatus.completed);
+      await startMirror(bloc);
+      expect((await first).sourceReleased, isTrue);
+
+      final checking = until(bloc, LibraryUpdateStatus.checking);
+      final second = until(bloc, LibraryUpdateStatus.completed);
+      bloc.add(const StartLibraryUpdate());
+      expect((await checking).sourceReleased, isFalse);
+      expect((await second).sourceReleased, isFalse);
+    });
+
+    test('עדכון מהרשת אינו מסמן אותו', () async {
+      final bloc = build(
+        network: _FakeService(deltaPlan),
+        mirror: source(_FakeService(nonePlan)),
+        offline: false,
+        updatesEnabled: true,
+      );
+      addTearDown(bloc.close);
+
+      final done = until(bloc, LibraryUpdateStatus.completed);
+      bloc.add(const StartLibraryUpdate());
+      final state = await done;
+
+      expect(state.hasUpdate, isTrue);
+      expect(state.sourceReleased, isFalse);
+    });
+  });
 }
 
 /// מסד מלא ואחריו השלמה: רושם אילו תוכניות דלתא הוחלו.
@@ -483,5 +556,38 @@ class _FollowUpService extends _FakeService {
     deltaPlans.add(plan);
     if (deltaError != null) throw deltaError!;
     return super.applyDeltaPlan(plan);
+  }
+}
+
+/// מדווח שחרור מקור באמצע ההחלה, בין [release] ל-[finish].
+class _ReleasingService extends _FakeService {
+  _ReleasingService(super.plan, this.release, this.finish);
+
+  final Completer<void> release;
+  final Completer<void> finish;
+
+  @override
+  Future<LibraryDeltaApplyResult> applyDeltaPlan(
+    LibraryUpdatePlan plan, {
+    LibraryUpdateProgressCallback? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    onProgress?.call(
+      const LibraryUpdateProgress(
+        phase: LibraryUpdatePhase.applying,
+        totalSteps: 1,
+      ),
+    );
+    await release.future;
+    onProgress?.call(
+      const LibraryUpdateProgress(
+        phase: LibraryUpdatePhase.applying,
+        totalSteps: 1,
+        stage: 'upserts',
+        sourceReleased: true,
+      ),
+    );
+    await finish.future;
+    return const LibraryDeltaApplyResult(changedBookIds: {1});
   }
 }

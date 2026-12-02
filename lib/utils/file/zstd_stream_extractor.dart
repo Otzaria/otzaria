@@ -41,6 +41,23 @@ class ZstdStreamExtractor {
     onProgress: onProgress,
   );
 
+  /// כמו [extractVerifiedToFile], וגם sha256 וגודל של [archivePath] עצמו,
+  /// שמחושבים על הבתים שנקראו בפועל באותה קריאה. מיועד לארכיון שנקרא
+  /// ישירות ממקור שאין להעתיקו (כונן המראה).
+  static Future<SourceVerifiedExtraction> extractSourceVerifiedToFile(
+    String archivePath,
+    String outputPath, {
+    required int maxOutputBytes,
+    bool Function()? isCancelled,
+    void Function(int bytesWritten)? onProgress,
+  }) => impl.extractSourceVerifiedToFile(
+    archivePath,
+    outputPath,
+    maxOutputBytes: maxOutputBytes,
+    isCancelled: isCancelled,
+    onProgress: onProgress,
+  );
+
   /// פורס את ה-tar.zst [archivePath] אל [outputDir] ב-isolate נפרד, בלי קובץ
   /// tar ביניים. נתיב שבורח מהיעד נדחה; [onProgress] מקבל 0.0–1.0.
   static Future<void> extractTarToDir(
@@ -56,6 +73,20 @@ class ZstdStreamExtractor {
     maxOutputBytes: maxOutputBytes,
     isCancelled: isCancelled,
   );
+}
+
+/// תוצאת חילוץ שאימתה גם את הארכיון הדחוס עצמו, באותה קריאה.
+class SourceVerifiedExtraction extends FileExtractionResult {
+  const SourceVerifiedExtraction({
+    required super.bytesWritten,
+    required super.sha256,
+    required this.sourceBytes,
+    required this.sourceSha256,
+  });
+
+  /// מספר הבתים של הארכיון שנקראו עד סופו.
+  final int sourceBytes;
+  final String sourceSha256;
 }
 
 /// הפלט הפרוס חרג מהתקרה שנקבעה — הארכיון אינו מה שהוצהר עליו.
