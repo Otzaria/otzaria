@@ -190,22 +190,22 @@ dependency_overrides:
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 52c80763beea0fa5cab17f69dd386a4d55465751
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx
   pdfrx_engine:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 52c80763beea0fa5cab17f69dd386a4d55465751
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx_engine
   pdfium_dart:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 52c80763beea0fa5cab17f69dd386a4d55465751
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_dart
   pdfium_flutter:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 52c80763beea0fa5cab17f69dd386a4d55465751
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
