@@ -140,6 +140,7 @@ class IndexingWarningContainer extends StatelessWidget {
           valueListenable: TantivyDataProvider.instance.isIndexingDeferred,
           builder: (context, indexingDeferred, _) {
             return BlocBuilder<IndexingBloc, IndexingState>(
+              buildWhen: IndexingInProgress.bookProgressChanged,
               builder: (context, state) {
                 final mode = resolveIndexingWarningMode(
                   state: state,

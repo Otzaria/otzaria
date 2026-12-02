@@ -9,6 +9,8 @@ import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
@@ -49,6 +51,22 @@ void main() {
     bloc.add(StartIndexing(libraryWithBooks(), onSettled: settled.complete));
     await repository.pdfReady.future;
     await pumpEventQueue();
+    final status = WorkStatusCubit();
+    addTearDown(status.close);
+    final subscription = bloc.stream.listen((state) {
+      if (state is IndexingInProgress && shouldShowIndexingWorkStatus(state)) {
+        status.upsert(
+          indexingWorkStatusItem(
+            state,
+            onTogglePause: () {},
+            onToggleEconomy: () {},
+          ),
+        );
+      } else {
+        status.remove(kIndexingWorkStatusId);
+      }
+    });
+    addTearDown(subscription.cancel);
     final report = repository.reportPdfProgress!;
     final progress = bloc.stream.firstWhere(
       (state) => state is IndexingInProgress && state.pdfPagesProcessed == 23,
@@ -56,6 +74,11 @@ void main() {
     report(23, 120);
     final displayed = await progress as IndexingInProgress;
     expect(displayed.pdfTotalPages, 120);
+    expect(displayed.isCreatingIndex, isFalse);
+    expect(
+      status.state.items[kIndexingWorkStatusId]?.detail,
+      contains('23/120 עמודים'),
+    );
     final paused = bloc.stream.firstWhere(
       (state) => state is IndexingInProgress && state.isPaused,
     );
@@ -64,6 +87,7 @@ void main() {
     final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
     bloc.add(CancelIndexing());
     await stopped;
+    expect(status.state.items, isEmpty);
     report(99, 120);
     await pumpEventQueue();
     expect(bloc.state, isA<IndexingStopped>());

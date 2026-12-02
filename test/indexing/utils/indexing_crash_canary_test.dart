@@ -31,6 +31,8 @@ void main() {
     expect(jsonDecode(File('$index.in_flight.json').readAsStringSync()), {
       'new': 1,
     });
+    expect(canary.begin('old'), isTrue);
+    expect(canary.recovering, isFalse);
   });
 
   test('דילוג על חשוד נשאר בהתאוששות עד שנחתם', () async {

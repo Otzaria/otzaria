@@ -6,6 +6,9 @@ import 'package:otzaria/work_status/work_status_item.dart';
 /// מזהה פריט חיווי העבודה של האינדוקס.
 const kIndexingWorkStatusId = 'indexing';
 
+bool shouldShowIndexingWorkStatus(IndexingInProgress state) =>
+    state.isCreatingIndex || state.isScanning || state.pdfTotalPages != null;
+
 /// פריט חיווי העבודה לאינדוקס, כולל לחצני השהיה/המשך ומצב חסכוני
 /// (issue #834).
 WorkStatusItem indexingWorkStatusItem(
