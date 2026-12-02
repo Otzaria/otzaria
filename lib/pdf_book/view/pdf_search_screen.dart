@@ -1,6 +1,7 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -353,6 +354,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   /// Whether the engine found more results than the pane shows.
   bool _resultsTruncated = false;
   String _simpleSearchQuery = '';
+
+  /// Raw text for navigation results; the controller can contain an edit still
+  /// waiting for debounce.
+  String? _navigationQuery;
   ({String query, String title, String filePath}) _simpleResultContext = (
     query: '',
     title: '',
@@ -844,6 +849,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     _cancelPageScanWait();
     _lastPdfHighlightSource = '';
     _lastAdvancedHighlightPattern = null;
+    _navigationQuery = null;
     _simpleResults.reset();
     _searchResults = [];
     _resultsTruncated = false;
@@ -1133,6 +1139,16 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     return ++_navigationRequest;
   }
 
+  void _submitSearch() {
+    final query = widget.searchController.text;
+    if (_navigationQuery != query ||
+        searchableInBookQuery(query) == null ||
+        !widget.textSearcher.isActive) {
+      return;
+    }
+    navigateSearchMatch(forward: true);
+  }
+
   void navigateSearchMatch({required bool forward}) {
     _beginResultNavigation();
     final searcher = widget.textSearcher;
@@ -1246,13 +1262,15 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     // כל שינוי בשאילתה/במצב החיפוש מבטל תוצאות אסינכרוניות ישנות. בלי מזהה
     // דור, חיפוש איטי קודם יכול להסתיים אחרי החדש ולדרוס תוצאות והדגשות.
     final generation = ++_searchGeneration;
+    final rawQuery = widget.searchController.text;
+    _navigationQuery = null;
     _engineSearch.cancel();
     _cancelPageScanWait();
     _resultsTruncated = false;
     // הדגל שייך לדור הקודם: כל מסלול יוצא מכאן בסדר השאילתה, והנסיגה
     // תדליק אותו מחדש אם תרוץ.
     _simpleSearchReversed = false;
-    final searchable = searchableInBookQuery(widget.searchController.text);
+    final searchable = searchableInBookQuery(rawQuery);
     _settings = _settings.forQuery(searchable ?? '');
     if (searchable == null || !_isSimpleSearch) _simpleResults.reset();
     if (_settings.optionsForEveryWord != null) {
@@ -1328,7 +1346,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     }
 
     if (_isSimpleSearch) {
-      _simpleSearchQuery = widget.searchController.text;
+      _simpleSearchQuery = rawQuery;
       _pendingSimpleSearchScrollFor = query;
       final userRegex = PdfUserRegexPattern.tryParse(query);
       // תבנית סובלנית-ניקוד מהמנוע, כדי שגם PDF ששכבת הטקסט שלו מנוקדת יודגש.
@@ -1346,6 +1364,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         goToFirstMatch: false,
         searchImmediately: true,
       );
+      _navigationQuery = rawQuery;
       _centerOpenTargetMatch();
       return;
     }
@@ -1400,6 +1419,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
           : await _preparePageWordHighlights(query, requestId);
       if (!mounted || generation != _searchGeneration) return;
       _updateAdvancedHighlight(results, query, indexPattern: indexPattern);
+      _navigationQuery = rawQuery;
       _centerOpenTargetMatch();
       _scheduleScrollToCurrentPage();
     } catch (e, st) {
@@ -1447,6 +1467,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         PluginSearchField.inBook,
       ),
       focusNode: widget.focusNode,
+      onSubmitted: _submitSearch,
       progressWidget: _isSearching
           ? LinearProgressIndicator(
               minHeight: 4,
