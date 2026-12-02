@@ -224,6 +224,7 @@ class AppDialogFrame extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               child: Wrap(
+                alignment: WrapAlignment.end,
                 spacing: AppTokens.spaceSM,
                 runSpacing: AppTokens.spaceSM,
                 children: actions!,
