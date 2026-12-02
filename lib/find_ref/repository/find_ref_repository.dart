@@ -926,7 +926,7 @@ class FindRefRepository {
       final list = <AltTocFlatEntry>[];
       for (final r in rows) {
         final reference = r['reference'] as String;
-        final refTokens = _tokenize(_normalizeForMatch(reference));
+        final refTokens = findRefHeadingTokens(reference, wholePath: true);
         list.add(
           AltTocFlatEntry(
             bookId: r['bookId'] as int,
@@ -2271,7 +2271,7 @@ class FindRefRepository {
               ? reference.substring(title.length).trimLeft()
               : reference;
           final refTokens = _collapseSmallSeif(
-            _tokenize(_normalizeForMatch(location)),
+            findRefHeadingTokens(location, wholePath: true),
           ).toList();
           // מספר של רמת אב אינו יכול למלא גם את מספר הסעיף.
           return remainingTokens.every(
@@ -2279,18 +2279,25 @@ class FindRefRepository {
           );
         });
 
+    final altTocNumeralTokens = toc.altToc.isEmpty
+        ? remainingTokens
+        : findRefOrdinalsAsNumerals(remainingTokens);
+
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
     for (final entry in toc.altToc) {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(_tokenize(_normalizeForMatch(ref)));
-      if (!remainingTokens.every(
-        (qt) =>
-            hebrewTokenAlternatives(qt).any(refTokens.contains) ||
-            (!hasLiteralTocMatch && matchesOtherStructureWord(qt, refTokens)),
-      )) {
+      final refTokens = _collapseSmallSeif(
+        findRefHeadingTokens(ref, wholePath: true),
+      );
+      bool matchesToken(String token) =>
+          hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens));
+      if (!remainingTokens.every(matchesToken) &&
+          (identical(altTocNumeralTokens, remainingTokens) ||
+              !altTocNumeralTokens.every(matchesToken))) {
         continue;
       }
 
