@@ -256,7 +256,7 @@ jobs:
           REPORT_QA_LEGACY_ROOT: ${{ steps.legacy_checkout.outputs.root }}
         run: git worktree remove --force "$REPORT_QA_LEGACY_ROOT"
 
-      - name: Restore the reviewed SDK, check formatting and save the patch
+      - name: Check changed Dart formatting and save the patch
         if: always()
         shell: bash
         env:
@@ -267,7 +267,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/reporting_qa
-          if [ -n "$REPORT_QA_CANDIDATE_FLUTTER_ROOT" ]; then
+          if [ -n "${REPORT_QA_CANDIDATE_FLUTTER_ROOT:-}" ]; then
             export FLUTTER_ROOT="$REPORT_QA_CANDIDATE_FLUTTER_ROOT"
             export PUB_CACHE="$REPORT_QA_CANDIDATE_PUB_CACHE"
             export PATH="$REPORT_QA_CANDIDATE_PATH"
