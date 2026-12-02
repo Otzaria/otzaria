@@ -352,6 +352,15 @@ void main() {
         writable.close();
       }
       expect(markers(), {3: 'סעיף ג', 4: 'סעיף ד'});
+
+      // מסד ישן בלי יכולת לזהות ספרי בסיס לא מסווג ספר כנושא-כלים.
+      final legacy = sqlite3.sqlite3.open(dbPaths[shape]!);
+      try {
+        legacy.execute('DROP TABLE book_base_text');
+      } finally {
+        legacy.close();
+      }
+      expect(markers(), {3: 'סעיף ג', 4: 'סעיף ד'});
     }, skip: skip);
 
     test('${shape.label}: LineDao מחזיר את אותן שורות ואותו תוכן', () async {

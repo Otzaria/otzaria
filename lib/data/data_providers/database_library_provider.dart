@@ -1336,7 +1336,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
     // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
     final ownNumbering =
-        !capabilities.hasBookBaseTexts ||
+        capabilities.hasBookBaseTexts &&
         db.select('SELECT 1 FROM book_base_text WHERE bookId = ? LIMIT 1', [
           bookId,
         ]).isEmpty;
@@ -2487,15 +2487,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ? trustedDbTarget(_sqliteProvider.dbPath)
           : null,
     UserBookSource() => null,
-    AttachedBookSource(:final slug) when !AttachedLibraryRegistry.pathsPending =>
+    AttachedBookSource(:final slug)
+        when !AttachedLibraryRegistry.pathsPending =>
       switch (AttachedLibraryRegistry.instance.libraryFor(slug)) {
-      final library? => (
-        path: library.path,
-        untrusted: true,
-        immutable: library.immutable,
-      ),
-      null => null,
-    },
+        final library? => (
+          path: library.path,
+          untrusted: true,
+          immutable: library.immutable,
+        ),
+        null => null,
+      },
     AttachedBookSource() => null,
   };
 
