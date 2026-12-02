@@ -1407,7 +1407,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN line l ON l.id = e.lineId
       LEFT JOIN line_content lc ON lc.id = l.id
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', 'Book', '7 Day Cycle', ?) AND e.level = 0))
       ORDER BY l.lineIndex, e.level
       '''
           : '''
@@ -1422,7 +1422,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', 'Book', '7 Day Cycle', ?) AND e.level = 0))
       ORDER BY l.lineIndex, e.level
       ''',
       [bookId, kMonthlyCycleStructureKey],

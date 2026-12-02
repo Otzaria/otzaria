@@ -64,6 +64,8 @@ const String kMonthlyCycleStructureKey = '30 Day Cycle';
 bool injectsSectionHeadings(String structureKey) =>
     structureKey == 'Topic' ||
     structureKey == 'Parasha' ||
+    structureKey == 'Book' ||
+    structureKey == '7 Day Cycle' ||
     structureKey == kMonthlyCycleStructureKey;
 
 final RegExp _dayDigits = RegExp(r'^(?:day\s*)?(\d+)$', caseSensitive: false);
