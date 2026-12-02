@@ -1530,6 +1530,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           ? [textSearcher!.pageTextMatchPaintCallback]
           : null,
       onDocumentChanged: (document) async {
+        _initialPageNumber ??=
+            _pendingPageTurns.lastOrNull?.targetPage ??
+            _inFlightAnimationTarget ??
+            _lastInitiatedTargetPage ??
+            widget.tab.pageNumber;
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
         _openingNavPaneSizeDelegate.cancel();
@@ -1598,15 +1603,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage = (replacementPage ?? widget.tab.pageNumber)
-            .clamp(1, totalPages);
+        final initialTargetPage =
+            (_initialPageNumber ?? replacementPage ?? widget.tab.pageNumber)
+                .clamp(1, totalPages);
         final restoredViewport = _pdfFontReloadViewport.restore(
           document,
           controller,
         );
 
-        // pdfrx כבר הציב את עמוד הפתיחה. מתקנים את עוגן השוליים לפני
-        // פרסום המסמך, כדי ששחזור זום וניווט נוסף יתחילו מהמיקום המעודכן.
+        // בטעינה מחדש מספר העמוד עשוי להתעדכן לפני המטריצה.
+        // מעגנים לפני פרסום המסמך כדי לשמור על זום וניווט עקביים.
         final pageLayouts = controller.layout.pageLayouts;
         if (!restoredViewport && initialTargetPage <= pageLayouts.length) {
           if (!layoutMode.isBookView && initialTargetPage > 1) {
@@ -2024,6 +2030,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         valueListenable: _verticalCacheExtent,
                         builder: (context, _, _) => PdfViewer(
                           _pdfDocumentRef,
+                          fontManager: PdfFontFallback.fontManager,
                           controller: widget.tab.pdfViewerController,
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
@@ -2625,7 +2632,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     Duration duration = const Duration(milliseconds: 200),
   }) async {
     final controller = widget.tab.pdfViewerController;
-    if (!controller.isReady) return;
+    if (!controller.isReady || controller.pageNumber == null) {
+      _initialPageNumber = pageNumber;
+      return;
+    }
     await _positionPageWithSpreadLock(
       controller,
       pageNumber,
@@ -5076,6 +5086,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> _jumpToPage(int pageNumber) {
     _rememberPdfLocation();
+    if (pdfController.isReady) {
+      _lastInitiatedTargetPage = pageNumber.clamp(1, pdfController.pageCount);
+    }
     return _goToPageWithSpreadLock(pageNumber);
   }
 

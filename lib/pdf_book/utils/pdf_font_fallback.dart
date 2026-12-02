@@ -22,6 +22,9 @@ class PdfFontFallback {
     ],
   );
 
+  /// מנהל משותף להחלפת גופנים שמתגלים גם אחרי פתיחת המסמך.
+  static PdfFontManager get fontManager => _manager;
+
   /// פותח את [filePath] ורושם גופנים חסרים לפני פרסום המסמך.
   /// הרישום גלובלי; המסמך נפתח מחדש כשנטענו גופנים חדשים.
   static Future<PdfDocument> openFile(
