@@ -36,19 +36,30 @@ final class PdfFileExportUITests: XCTestCase {
     XCTAssertEqual(evidence.label, "validated=true;stagingAbsent=true;status=saved")
   }
 
-  func testFilesCancelTerminatesTheRealServiceWithoutCreatingADestination() {
+  func testFilesInteractiveDismissalTerminatesTheRealServiceWithoutCreatingADestination() {
     launch(caseName: "files-cancel")
     app.buttons["Export files-cancel fixture"].tap()
     waitForPicker()
-    let cancel = app.buttons["Cancel"].firstMatch
-    if cancel.exists && cancel.isHittable {
-      cancel.tap()
-    } else {
-      let navigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
-      XCTAssertTrue(navigation.exists && navigation.isHittable, app.debugDescription)
-      navigation.swipeDown()
-    }
+    // Files can expose a covered Cancel accessibility proxy underneath More.
+    // Drag the actual sheet from its clear top strip to its lower edge.
+    let picker = app.otherElements["Browse View (Picker)"].firstMatch
+    let ready = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == true AND hittable == true"), object: picker
+    )
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
+    let frame = picker.frame
+    XCTAssertTrue(
+      [frame.minX, frame.minY, frame.width, frame.height].allSatisfy { $0.isFinite },
+      app.debugDescription
+    )
+    XCTAssertTrue(frame.width > 0 && frame.height > 32 && app.frame.contains(frame), app.debugDescription)
+    let start = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+      .withOffset(CGVector(dx: 0, dy: 8))
+    let end = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+    XCTAssertGreaterThan(frame.height * 0.9 - 8, frame.height * 0.5)
+    start.press(forDuration: 0.1, thenDragTo: end)
     waitForState("cancelled")
+    XCTAssertFalse(picker.exists, app.debugDescription)
     XCTAssertEqual(evidence.label, "validated=true;stagingAbsent=true;status=cancelled")
   }
 
