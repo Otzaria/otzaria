@@ -946,7 +946,10 @@ class AppFonts {
       try {
         // גופן שמוכר בשמו בלבד מצויר ישירות על ידי המנוע; אין מה לטעון.
         await _loadNativeFamilies();
-        if (isDisplayOnly(fontFamily)) return;
+        if (isDisplayOnly(fontFamily)) {
+          _loadingSystemFonts.remove(fontFamily);
+          return;
+        }
         var family = _systemFamiliesCache?[fontFamily];
         if (_systemFontsHebrewCache == null) {
           final targeted =
@@ -975,6 +978,7 @@ class AppFonts {
         // נטען רק אם הסריקה קיבלה את הקובץ.
         if (_systemFontAliasCache?.containsKey(fontFamily.toLowerCase()) !=
             true) {
+          _loadingSystemFonts.remove(fontFamily);
           return;
         }
         final alias = _systemFontAliasCache![fontFamily.toLowerCase()]!;
@@ -996,26 +1000,35 @@ class AppFonts {
     String name,
     SystemFontFamilyFaces family,
   ) async {
-    final regular = _readFontBytesSync(family.regularPath);
-    if (regular == null || !_sfntMapsSpace(regular)) {
-      throw StateError(
-        'font file unreadable or missing space: ${family.regularPath}',
-      );
+    final regularPath = await family.regularPath;
+    final regular = await _readFontFace(regularPath, family.regularFaceIndex);
+    if (regular == null) {
+      throw StateError('font file unreadable or missing space: $regularPath');
     }
     final loader = FontLoader(renderFontFamily(name)!)
       ..addFont(Future.value(ByteData.sublistView(regular)));
-    Uint8List? bold;
-    final boldPath = family.boldPath;
-    if (boldPath != null) {
-      bold = _readFontBytesSync(boldPath);
-      if (bold != null && !_sfntMapsSpace(bold)) bold = null;
-      if (bold != null) {
-        loader.addFont(Future.value(ByteData.sublistView(bold)));
-      }
+    final boldPath = await family.boldPath;
+    final bold = boldPath == null
+        ? null
+        : await _readFontFace(boldPath, family.boldFaceIndex);
+    if (bold != null) {
+      loader.addFont(Future.value(ByteData.sublistView(bold)));
     }
     await loader.load();
     if (family.hasWeightAxis) _variableSystemFonts.add(name);
     if (bold != null) _separateBoldSystemFonts.add(name);
+  }
+
+  static Future<Uint8List?> _readFontFace(
+    String path,
+    int? collectionIndex,
+  ) async => collectionIndex == null
+      ? _readUsableFontBytes(path)
+      : compute(_readUsableFontBytes, path);
+
+  static Uint8List? _readUsableFontBytes(String path) {
+    final bytes = _readFontBytesSync(path);
+    return bytes != null && _sfntMapsSpace(bytes) ? bytes : null;
   }
 
   /// אחרי טעינת ה-face הרגיל של גופן מערכת, מנסה להעשיר את המשפחה בבולד אמיתי:
@@ -1442,11 +1455,11 @@ class SystemFontFamilyFaces {
   /// נתיב לקובץ גופן עצמאי של ה-face הרגיל. גופן שבאוסף מחולץ לקובץ בפעם
   /// הראשונה שקוראים לנתיב, ולכן כל צרכן (טעינה, PDF, הדפסה, תוספים) מקבל את
   /// ה-face הנכון.
-  String get regularPath =>
+  Future<String> get regularPath =>
       SystemFontLocator.faceFilePath(_regularSource, regularFaceIndex);
 
   /// כמו [regularPath], ל-face הבולד, או null כשאין.
-  String? get boldPath {
+  Future<String?> get boldPath async {
     final source = _boldSource;
     return source == null
         ? null

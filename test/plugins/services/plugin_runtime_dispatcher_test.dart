@@ -827,7 +827,7 @@ void main() {
     });
 
     tearDown(() {
-      for (final id in ['one', 'two']) {
+      for (final id in ['one', 'two', 'background']) {
         _d.unregisterController(pluginId, instanceId: id);
       }
       _d.resetVisibilityForTesting();
@@ -852,6 +852,20 @@ void main() {
         PluginRuntimeDispatcher.queueKeyFor(topic, {'fullscreen': true}),
         topic,
       );
+    });
+
+    test('כשאין מופע בחלון, האירוע אינו עובר למופע הרקע', () async {
+      final background = _LifecycleFakeController();
+      _d.registerController(pluginId, background, instanceId: 'background');
+
+      await _d.dispatchEvent(topic, {'fullscreen': true}, viewId: 7);
+      expect(background.jsEvents, isEmpty);
+
+      await _d.dispatchEvent('theme.changed', {'isDark': true}, viewId: 7);
+      expect(background.jsEvents, isEmpty);
+
+      await _d.dispatchEvent('theme.changed', {'isDark': true});
+      expect(background.jsEvents.single, contains('theme.changed'));
     });
   });
 

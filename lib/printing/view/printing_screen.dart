@@ -1411,7 +1411,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   /// גופן מחשב שלא נמצא או לא נקרא — נופלים לגופן המובנה הראשון.
   Future<Uint8List> _loadPrintFont(String family) async {
     if (!fonts.containsKey(family)) {
-      final path = AppFonts.systemFamilyFaces(family)?.regularPath;
+      final path = await AppFonts.systemFamilyFaces(family)?.regularPath;
       try {
         if (path != null) return await File(path).readAsBytes();
         debugPrint('[PRINT] system font not found: $family');

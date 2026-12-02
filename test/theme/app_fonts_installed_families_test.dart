@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/installed_fonts.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/utils/file/system_font_locator_io.dart';
+import 'package:otzaria/utils/file/sfnt_metadata_reader.dart';
+
+import '../test_helpers/ttc_fixture.dart';
 
 /// SFNT with a cmap (format 4) over [ranges] and a `post` table whose
 /// isFixedPitch is [monospace].
@@ -86,6 +91,26 @@ void main() {
       final all = _scan().allFamilies;
       expect(all['Code']!.monospace, isTrue);
       expect(all['Plain']!.monospace, isFalse);
+    });
+
+    test('monospace survives metadata scans of SFNT and TTC files', () {
+      final directory = Directory.systemTemp.createTempSync('font_pitch_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final fixedPitch = _sfnt([_latin], monospace: true);
+      final single = File('${directory.path}/Code.ttf')
+        ..writeAsBytesSync(fixedPitch);
+      final collection = File('${directory.path}/Collection.ttc')
+        ..writeAsBytesSync(buildCollection([fixedPitch]));
+
+      final singleMetadata = SfntMetadataReader.readSync(single.path)!;
+      final collectionMetadata = SfntMetadataReader.readSync(collection.path)!;
+      final scan = AppFonts.debugBuildScan([
+        MapEntry(single.path, singleMetadata),
+        ...AppFonts.debugExpandCollection(collection.path, collectionMetadata),
+      ]);
+
+      expect(scan.allFamilies['Code']!.monospace, isTrue);
+      expect(scan.allFamilies['Collection']!.monospace, isTrue);
     });
   });
 

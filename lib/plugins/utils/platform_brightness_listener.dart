@@ -12,7 +12,7 @@ class PlatformBrightnessListener extends StatefulWidget {
     required this.child,
   });
 
-  final ValueChanged<Brightness> onChanged;
+  final void Function(Brightness brightness, int viewId) onChanged;
   final Widget child;
 
   @override
@@ -38,6 +38,7 @@ class _PlatformBrightnessListenerState extends State<PlatformBrightnessListener>
   void didChangePlatformBrightness() {
     widget.onChanged(
       WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      View.of(context).viewId,
     );
   }
 

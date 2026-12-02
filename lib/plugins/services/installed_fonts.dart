@@ -46,6 +46,17 @@ const int _rasterFontType = 0x0001;
 class InstalledFonts {
   static Map<String, dynamic>? _cache;
 
+  static bool _usesAppScan(String platform) =>
+      platform == 'macos' || platform == 'linux' || platform == 'ios';
+
+  /// ממתין לסריקה רק בפלטפורמות שבהן תוצאתה משמשת את התוסף.
+  static Future<Map<String, dynamic>> listForPlugin() async {
+    if (_usesAppScan(Platform.operatingSystem)) {
+      await AppFonts.warmUpSystemFontsCache();
+    }
+    return list();
+  }
+
   /// override לבדיקות בלבד. העבר `null` לאיפוס.
   @visibleForTesting
   static void debugOverrideResult(Map<String, dynamic>? value) {
@@ -56,27 +67,23 @@ class InstalledFonts {
   ///
   /// פלטפורמה שאין בה מימוש מחזירה `families: []` — היעדר רשימה אינו שגיאה,
   /// והקורא נופל בחזרה למדיניות התחליפים שלו.
-  static Map<String, dynamic> list() {
+  static Map<String, dynamic> list({String? platformForTesting}) {
+    final platform = platformForTesting ?? Platform.operatingSystem;
     final cached = _cache;
-    if (cached != null) return cached;
+    if (cached != null && platform != 'ios') return cached;
 
-    // ב-Windows: GDI. ב-macOS ובלינוקס: הסורק של האפליקציה (AppFonts), שכבר
-    // קורא את קובצי הגופנים לבחירת גופן הקריאה. שם אין מנייה ברמת המערכת.
-    final scanned = Platform.isMacOS || Platform.isLinux;
-    final result = Platform.isWindows
+    // ב־iOS הסורק קורא רק קובצי גופן שיובאו לתיקיית האפליקציה.
+    final scanned = _usesAppScan(platform);
+    final windows = platform == 'windows';
+    final result = windows
         ? _enumerateWindows()
         : scanned
-        ? fromScan(
-            AppFonts.installedFamilies() ?? const [],
-            platform: Platform.operatingSystem,
-          )
-        : buildResult(const [], platform: Platform.operatingSystem);
+        ? fromScan(AppFonts.installedFamilies() ?? const [], platform: platform)
+        : buildResult(const [], platform: platform);
 
-    // רשימה ריקה היא כשל חולף — מיצוי GDI handles, תחנת חלונות
-    // לא-אינטראקטיבית, או סריקה שעוד לא הסתיימה. שמירתה הייתה נועלת כל תוסף
-    // על "אין גופנים" עד סוף הריצה.
-    if (!(Platform.isWindows || scanned) ||
-        (result['families'] as List).isNotEmpty) {
+    // ב־iOS הייבוא מרענן את הסריקה. רשימה ריקה ב־GDI או בסריקה היא מצב חולף.
+    if (platform != 'ios' &&
+        (!(windows || scanned) || (result['families'] as List).isNotEmpty)) {
       _cache = result;
     }
     return result;

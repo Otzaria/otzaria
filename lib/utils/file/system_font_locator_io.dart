@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:win32_registry/win32_registry.dart';
 
@@ -144,60 +144,102 @@ List<String> _collectFontPaths(
 /// הקבצים הזמניים (פעם אחת לכל אוסף וגרסה שלו), כדי שכל צרכן שקורא נתיב גופן
 /// (טעינה, PDF, הדפסה, תוספים) יקבל את ה-face הנכון ולא את הראשון באוסף.
 /// [index] ריק: הנתיב עצמו. כשהחילוץ נכשל מוחזר נתיב האוסף (ה-face הראשון).
-String faceFilePath(String path, int? index) {
-  if (index == null) return path;
-  final key = '$index:$path';
-  final cached = _extractedFaces[key];
-  if (cached != null && File(cached).existsSync()) return cached;
+Future<String> faceFilePath(String path, int? index) {
+  if (index == null) return Future.value(path);
+  final key = (path, index);
+  return _pendingFaces.putIfAbsent(
+    key,
+    () => _resolveFace(path, index).whenComplete(() {
+      _pendingFaces.remove(key);
+    }),
+  );
+}
+
+final _pendingFaces = <(String, int), Future<String>>{};
+
+typedef _FaceExtraction = ({
+  String source,
+  int sourceLength,
+  int sourceModifiedMs,
+  int index,
+  String outputDirectory,
+  String outputName,
+});
+
+Future<String> _resolveFace(String path, int index) async {
   try {
-    final source = File(path);
-    final stat = source.statSync();
+    final stat = await File(path).stat();
+    if (stat.type != FileSystemEntityType.file) return path;
     final directory = Directory(
       p.join(Directory.systemTemp.path, 'otzaria_font_faces'),
-    )..createSync(recursive: true);
+    );
     final name =
         '${_fnv1a(path)}_${stat.size}_${stat.modified.millisecondsSinceEpoch}_$index';
     for (final extension in const ['ttf', 'otf']) {
       final existing = File(p.join(directory.path, '$name.$extension'));
-      if (existing.existsSync() && existing.lengthSync() > 0) {
-        return _extractedFaces[key] = existing.path;
+      final cached = await existing.stat();
+      if (cached.type == FileSystemEntityType.file && cached.size > 0) {
+        return existing.path;
       }
     }
-    final raf = source.openSync();
-    final Uint8List? face;
-    try {
-      face = extractCollectionFace(
-        (offset, length) {
-          raf.setPositionSync(offset);
-          return raf.readSync(length);
-        },
-        stat.size,
-        index,
-      );
-    } finally {
-      raf.closeSync();
-    }
-    if (face == null) return path;
-    // OTTO = גופן CFF: הסיומת עוזרת לצרכנים שמזהים לפיה.
-    final extension = String.fromCharCodes(face.sublist(0, 4)) == 'OTTO'
-        ? 'otf'
-        : 'ttf';
-    final target = File(p.join(directory.path, '$name.$extension'));
-    final temporary = File('${target.path}.$pid.tmp')..writeAsBytesSync(face);
-    try {
-      temporary.renameSync(target.path);
-    } on FileSystemException {
-      // תהליך אחר כתב את אותו קובץ באותו רגע; התוכן זהה.
-      if (!target.existsSync()) rethrow;
-      temporary.deleteSync();
-    }
-    return _extractedFaces[key] = target.path;
+    final extracted = await compute<_FaceExtraction, String?>(_extractFace, (
+      source: path,
+      sourceLength: stat.size,
+      sourceModifiedMs: stat.modified.millisecondsSinceEpoch,
+      index: index,
+      outputDirectory: directory.path,
+      outputName: name,
+    ));
+    return extracted ?? path;
   } catch (_) {
     return path;
   }
 }
 
-final Map<String, String> _extractedFaces = {};
+String? _extractFace(_FaceExtraction request) {
+  final source = File(request.source);
+  bool matchesSourceVersion(FileStat stat) =>
+      stat.type == FileSystemEntityType.file &&
+      stat.size == request.sourceLength &&
+      stat.modified.millisecondsSinceEpoch == request.sourceModifiedMs;
+  if (!matchesSourceVersion(source.statSync())) return null;
+  final raf = source.openSync();
+  final Uint8List? face;
+  try {
+    face = extractCollectionFace(
+      (offset, length) {
+        raf.setPositionSync(offset);
+        return raf.readSync(length);
+      },
+      request.sourceLength,
+      request.index,
+    );
+  } finally {
+    raf.closeSync();
+  }
+  if (face == null || !matchesSourceVersion(source.statSync())) return null;
+  final extension = String.fromCharCodes(face.sublist(0, 4)) == 'OTTO'
+      ? 'otf'
+      : 'ttf';
+  final directory = Directory(request.outputDirectory)
+    ..createSync(recursive: true);
+  final target = File(
+    p.join(directory.path, '${request.outputName}.$extension'),
+  );
+  final temporary = directory.createTempSync('face-');
+  try {
+    final file = File(p.join(temporary.path, 'font.$extension'))
+      ..writeAsBytesSync(face);
+    try {
+      file.renameSync(target.path);
+    } on FileSystemException {
+      if (!target.existsSync() || target.lengthSync() == 0) rethrow;
+    }
+    return target.path;
+  } finally {
+    temporary.deleteSync(recursive: true);
+  }
+}
 
 int _fnv1a(String text) {
   var hash = 0x811c9dc5;

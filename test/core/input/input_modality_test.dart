@@ -146,6 +146,30 @@ void main() {
     });
   });
 
+  testWidgets('החלפת מצביע שומרת את מצב התוכן', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: InputModalityScope(
+          adaptTheme: true,
+          child: Scaffold(body: TextField()),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    final original = tester.state<EditableTextState>(field);
+    await tester.enterText(field, 'טיוטה');
+    expect(original.widget.focusNode.hasFocus, isTrue);
+
+    await mouseMove(tester);
+    expect(tester.state(field), same(original));
+    expect(original.widget.focusNode.hasFocus, isTrue);
+    expect(original.widget.controller.text, 'טיוטה');
+
+    await tap(tester, PointerDeviceKind.touch);
+    expect(tester.state(field), same(original));
+    expect(original.widget.controller.text, 'טיוטה');
+  });
+
   testWidgets('scope מקונן לא פותח מעקב שני ולא מחליף את הערך', (tester) async {
     await pumpApp(tester, inScope: true);
     await mouseMove(tester);
