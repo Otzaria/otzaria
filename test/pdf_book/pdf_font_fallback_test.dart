@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
@@ -137,7 +138,6 @@ void main() {
 
   test('גופן מאוחר מרענן רק את המסמך שלו בלי להמתין לפתיחה אחרת', () async {
     await pdfrxFlutterInitialize();
-    final openCounts = [0, 0];
     final secondOpen = Completer<void>();
     final refs = List.generate(2, (index) {
       final path = '${tempDir.path}/late-$index.pdf';
@@ -148,47 +148,22 @@ void main() {
           fixedPitch: false,
         ),
       );
-      return PdfDocumentRefByLoader((_) async {
-        if (index == 1) await secondOpen.future;
-        openCounts[index]++;
-        return PdfFontFallback.openFile(path, useProgressiveLoading: true);
-      }, key: PdfDocumentRefKey(path));
+      return PdfFontFallback.documentRef(path);
     });
     final listenables = refs.map((ref) => ref.resolveListenable()).toList();
-    final associations = <PdfFontManagerAssociation?>[null, null];
-    final associated = <PdfDocument?>[null, null];
-    final fontResolutions = <String>[];
-    final releases = <void Function()>[];
-    for (var i = 0; i < 2; i++) {
-      final listenable = listenables[i];
-      releases.add(
-        listenable.addListener(() {
-          final document = listenable.document;
-          if (document == null || identical(document, associated[i])) return;
-          associations[i]?.dispose();
-          associated[i] = document;
-          associations[i] = document.associateFontManager(
-            PdfFontFallback.manager,
-            onLoadComplete: (result) async {
-              fontResolutions.addAll(
-                result.loaded.map(
-                  (font) => '${font.query} => ${font.resolvedFace}',
-                ),
-              );
-              if (result.hasLoadedFonts && listenable.document != null) {
-                await listenable.load(forceReload: true);
-              }
-            },
-          );
-        }),
-      );
-    }
+    final releases = [for (final l in listenables) l.addListener(() {})];
+    final unrelated = PdfDocumentRefByLoader((_) async {
+      await secondOpen.future;
+      return PdfDocument.openFile(refs[1].key.sourceName);
+    }, key: PdfDocumentRefKey('unrelated')).resolveListenable();
+    final releaseUnrelated = unrelated.addListener(() {});
     addTearDown(() async {
-      for (final association in associations) {
-        association?.dispose();
-      }
-      final documents = listenables.map((l) => l.document).nonNulls.toList();
-      for (final release in releases) {
+      if (!secondOpen.isCompleted) secondOpen.complete();
+      final documents = [
+        ...listenables.map((l) => l.document),
+        unrelated.document,
+      ].nonNulls.toList();
+      for (final release in [...releases, releaseUnrelated]) {
         release();
       }
       await Future.wait(documents.map((document) => document.dispose()));
@@ -208,9 +183,9 @@ void main() {
       return completed.future;
     }
 
-    final secondPending = listenables[1].load();
+    final secondPending = unrelated.load();
     await listenables[0].load();
-    expect(openCounts, [1, 0]);
+    expect(unrelated.document, isNull);
     final first = listenables[0].document!;
     final reports = <PdfDocumentMissingFontsEvent>[];
     final subscription = first.events.listen((event) {
@@ -222,17 +197,19 @@ void main() {
     initialImage!.dispose();
     final recoveredFirst = await firstRecovery;
     expect(reports.single.missingFontsByPage.keys, contains(9));
-    expect(openCounts, [2, 0]);
+    expect(listenables[0].revision, 2);
+    expect(unrelated.document, isNull);
     await subscription.cancel();
 
     secondOpen.complete();
     await secondPending;
+    await listenables[1].load();
     final second = listenables[1].document!;
     final secondRecovery = replacement(1, second);
     await second.loadPageMetadata(pageNumbers: [second.pages.length]);
     await secondRecovery;
     expect(listenables[0].document, same(recoveredFirst));
-    expect(openCounts, [2, 2]);
+    expect(listenables.map((l) => l.revision), [2, 2]);
     for (final listenable in listenables) {
       final document = listenable.document!;
       await document.loadPageMetadata(pageNumbers: [document.pages.length]);
@@ -245,9 +222,196 @@ void main() {
         if (image.pixels[i] < 200 && image.pixels[i + 3] > 0) ink++;
       }
       image.dispose();
-      expect(ink, greaterThan(100), reason: fontResolutions.join('; '));
+      expect(ink, greaterThan(100), reason: listenable.ref.key.sourceName);
     }
   });
+
+  test('גופן מאוחר בקובץ משותף מחליף את המסמך פעם אחת', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/shared.pdf';
+    await File(path).writeAsBytes(
+      _nonEmbeddedHebrewPdf(
+        'OtzariaSharedLateFace',
+        blankLeadingPages: 8,
+        fixedPitch: false,
+      ),
+    );
+    final first = PdfFontFallback.documentRef(path).resolveListenable();
+    final second = PdfFontFallback.documentRef(path).resolveListenable();
+    expect(second, same(first));
+    final ready = Completer<PdfDocument>();
+    PdfDocument? original;
+    final releaseFirst = first.addListener(() {
+      final document = first.document;
+      if (!ready.isCompleted &&
+          original != null &&
+          document != null &&
+          !identical(original, document)) {
+        ready.complete(document);
+      }
+    });
+    final releaseSecond = second.addListener(() {});
+    addTearDown(() async {
+      final document = first.document;
+      releaseSecond();
+      releaseFirst();
+      await document?.dispose();
+    });
+
+    await first.load();
+    original = first.document!;
+    expect(first.revision, 1);
+    await original.loadPageMetadata(pageNumbers: [9]);
+    final document = await ready.future.timeout(const Duration(seconds: 3));
+    expect(second.document, same(document));
+    expect(first.revision, 2);
+    await document.loadPageMetadata(pageNumbers: [9]);
+    expect(
+      (await document.pages.last.loadStructuredText()).fullText,
+      contains('שלום'),
+    );
+  });
+
+  testWidgets('שני צפיינים שומרים עמוד וזום ברענון מסמך משותף', (tester) async {
+    final path = '${tempDir.path}/viewport.pdf';
+    File(path).writeAsBytesSync(
+      _nonEmbeddedHebrewPdf(
+        'OtzariaLateViewportFace',
+        blankLeadingPages: 8,
+        fixedPitch: false,
+      ),
+    );
+    final refs = [
+      for (var i = 0; i < 2; i++) PdfFontFallback.documentRef(path),
+    ];
+    final listenable = refs.first.resolveListenable();
+    final controllers = [for (var i = 0; i < 2; i++) PdfViewerController()];
+    final viewports = [for (var i = 0; i < 2; i++) PdfFontReloadViewport()];
+    final release = listenable.addListener(() {});
+    addTearDown(() {
+      for (final viewport in viewports) {
+        viewport.detach();
+      }
+      release();
+    });
+    await tester.runAsync(() async {
+      await listenable.load();
+      await listenable.document!.loadPageMetadata(
+        pageNumbers: [for (var i = 1; i <= 8; i++) i],
+      );
+    });
+    final firstDocument = listenable.document!;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Row(
+          children: [
+            for (var i = 0; i < 2; i++)
+              Expanded(
+                child: PdfViewer(
+                  refs[i],
+                  controller: controllers[i],
+                  params: PdfViewerParams(
+                    layoutStrategy: const SequentialPagesLayout(),
+                    calculateInitialPageNumber: viewports[i].initialPage,
+                    onViewerReady: viewports[i].restore,
+                    behaviorControlParams: const PdfViewerBehaviorControlParams(
+                      loadPageDimensionsOnDemand: true,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    final pageNumbers = [3, 5];
+    final zooms = [1.6, 2.1];
+    for (var i = 0; i < 2; i++) {
+      final controller = controllers[i];
+      final page = controller.layout.pageLayouts[pageNumbers[i] - 1];
+      controller.value = controller.calcMatrixFor(
+        page.center + const Offset(22, 48),
+        zoom: zooms[i],
+      );
+    }
+    await tester.pump();
+    final centers = controllers.map((c) => c.centerPosition).toList();
+    expect(controllers.map((c) => c.pageNumber), pageNumbers);
+    final replacement = Completer<void>();
+    final releaseReplacement = listenable.addListener(() {
+      if (listenable.document != null &&
+          !identical(listenable.document, firstDocument) &&
+          !replacement.isCompleted) {
+        replacement.complete();
+      }
+    });
+    addTearDown(releaseReplacement);
+    await tester.runAsync(() async {
+      unawaited(firstDocument.loadPageMetadata(pageNumbers: [9]));
+    });
+    // Both the PDFium worker and the widget test scheduler must keep running.
+    for (var i = 0; i < 100 && !replacement.isCompleted; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
+    expect(replacement.isCompleted, isTrue);
+    expect(listenable.revision, 2);
+    for (var i = 0; i < 2; i++) {
+      final controller = controllers[i];
+      expect(controller.document, same(listenable.document));
+      expect(controller.pageNumber, pageNumbers[i]);
+      expect(controller.currentZoom, closeTo(zooms[i], 0.001));
+      expect((controller.centerPosition - centers[i]).distance, lessThan(1));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, timeout: const Timeout(Duration(seconds: 16)));
+
+  for (final closeWhileLoading in [false, true]) {
+    test('late PDF font replacement after close=$closeWhileLoading', () async {
+      await pdfrxFlutterInitialize();
+      final originalBackend = PdfrxEntryFunctions.instance;
+      final backend = _HeldFontBackend();
+      PdfrxEntryFunctions.instance = backend;
+      addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
+
+      final path = '${tempDir.path}/old.pdf';
+      final original = PdfFontFallback.documentRef(path).resolveListenable();
+      final release = original.addListener(() {});
+      addTearDown(release);
+      await original.load();
+      final oldDocument = original.document! as _FontEventDocument;
+      oldDocument.reportMissingFont('OtzariaHeldFont$closeWhileLoading');
+      await backend.reopening.future.timeout(const Duration(seconds: 5));
+
+      if (closeWhileLoading) {
+        release();
+        final next = PdfFontFallback.documentRef(path).resolveListenable();
+        final releaseNext = next.addListener(() {});
+        addTearDown(releaseNext);
+        expect(next, isNot(same(original)));
+        await next.load();
+        backend.finishReopen.complete(true);
+        await backend.replacement.disposed.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(original.document, isNull);
+        expect(next.document, same(backend.next));
+        expect(next.revision, 1);
+      } else {
+        backend.finishReopen.complete(false);
+        await Future<void>.delayed(Duration.zero);
+        expect(oldDocument.disposed.isCompleted, isFalse);
+        expect(original.document, same(oldDocument));
+        expect(original.error, isNull);
+        expect(original.revision, 1);
+      }
+    });
+  }
 
   Future<String> protectedPdf() async {
     await pdfrxFlutterInitialize();
@@ -449,6 +613,89 @@ class _PasswordDocument extends PdfDocument {
 
   @override
   Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _HeldFontBackend implements PdfrxEntryFunctions {
+  final reopening = Completer<void>();
+  final finishReopen = Completer<bool>();
+  final replacement = _FontEventDocument('replacement');
+  final next = _FontEventDocument('next');
+  int _opens = 0;
+
+  @override
+  Future<PdfDocument> openFile(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    bool firstAttemptByEmptyPassword = true,
+    bool useProgressiveLoading = false,
+  }) async {
+    switch (++_opens) {
+      case 1:
+        return _FontEventDocument(filePath);
+      case 2:
+        reopening.complete();
+        if (await finishReopen.future) return replacement;
+        throw FileSystemException('Unable to reopen PDF', filePath);
+      default:
+        return next;
+    }
+  }
+
+  @override
+  Future<void> configureFontEnvironment({
+    String? fontCachePath,
+    List<String> fontPaths = const [],
+  }) async {}
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> reloadFonts() async {}
+
+  @override
+  Future<void> addFontData({
+    required String face,
+    required Uint8List data,
+    String? resolvedFace,
+  }) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FontEventDocument extends PdfDocument {
+  _FontEventDocument(String source) : super(sourceName: source);
+
+  final _events = StreamController<PdfDocumentEvent>.broadcast();
+  final disposed = Completer<void>();
+
+  @override
+  Stream<PdfDocumentEvent> get events => _events.stream;
+
+  void reportMissingFont(String face) {
+    _events.add(
+      PdfDocumentMissingFontsEvent(this, [
+        PdfFontQuery(
+          face: face,
+          weight: 400,
+          isItalic: false,
+          charset: PdfFontCharset.hebrew,
+          pitchFamily: 0,
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (disposed.isCompleted) return;
+    disposed.complete();
+    await _events.close();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

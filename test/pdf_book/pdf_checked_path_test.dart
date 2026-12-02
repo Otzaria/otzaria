@@ -177,7 +177,7 @@ void main() {
       final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
       final listenable = viewer.documentRef.resolveListenable();
       expect(listenable.error, isNotNull);
-      expect(viewer.fontManager, isNotNull);
+      expect(viewer.params.calculateInitialPageNumber, isNotNull);
       await tester.tap(find.text('נסה שוב'));
       await tester.pump();
       expect(bloc.state, isA<PdfBookLoading>());
