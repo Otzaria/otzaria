@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -22,6 +26,8 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/text_display/models/text_display_policy.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -33,6 +39,7 @@ import 'package:otzaria/utils/file/toc_parser.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
@@ -42,6 +49,7 @@ import 'package:provider/provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
+import '../../support/golden_fonts.dart';
 
 /// כותרת ארוכה כמו שנוצרת מספר Word אישי: פסקת גוף שלמה שסומנה ב-Word
 /// בסגנון "heading 3", ולכן הפכה לערך בתוכן העניינים.
@@ -51,6 +59,32 @@ const _longLocation =
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const screenshotDirectory = String.fromEnvironment('ISSUE2365_SCREENSHOTS');
+  final screenshotKey = GlobalKey();
+
+  setUpAll(() async {
+    if (screenshotDirectory.isNotEmpty) {
+      await loadGoldenFonts();
+      await (FontLoader(
+        'Roboto',
+      )..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'))).load();
+    }
+  });
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (screenshotDirectory.isEmpty) return;
+    final boundary =
+        screenshotKey.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$screenshotDirectory/$name.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
 
   late FocusRepository focusRepository;
   late _FakeShamorZachorDataProvider shamorZachorDataProvider;
@@ -89,6 +123,9 @@ void main() {
     Size size = const Size(1400, 900),
     TextDisplayPolicy? displayPolicy,
     List<TocEntry> tableOfContents = const [],
+    ThemeData? theme,
+    TextScaler textScaler = TextScaler.noScaling,
+    int visibleIndex = 0,
   }) async {
     final book = TextBook(title: bookTitle, author: author);
     final bloc = StubTextBookBloc(
@@ -97,7 +134,7 @@ void main() {
         currentTitle,
         displayPolicy: displayPolicy,
         tableOfContents: tableOfContents,
-      ),
+      ).copyWith(visibleIndices: [visibleIndex], selectedIndex: visibleIndex),
     );
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
@@ -118,39 +155,48 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<FocusRepository>.value(value: focusRepository),
-          ChangeNotifierProvider<ShamorZachorDataProvider>.value(
-            value: shamorZachorDataProvider,
-          ),
-          ChangeNotifierProvider<ShamorZachorProgressProvider>.value(
-            value: shamorZachorProgressProvider,
-          ),
-        ],
-        child: MultiBlocProvider(
+      RepaintBoundary(
+        key: screenshotKey,
+        child: MultiProvider(
           providers: [
-            BlocProvider<TextBookBloc>.value(value: bloc),
-            BlocProvider<TabsBloc>.value(value: tabsBloc),
-            BlocProvider<SettingsBloc>.value(value: settingsBloc),
-            BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
-            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
-            BlocProvider<TourCubit>.value(value: tourCubit),
+            Provider<FocusRepository>.value(value: focusRepository),
+            ChangeNotifierProvider<ShamorZachorDataProvider>.value(
+              value: shamorZachorDataProvider,
+            ),
+            ChangeNotifierProvider<ShamorZachorProgressProvider>.value(
+              value: shamorZachorProgressProvider,
+            ),
           ],
-          child: MaterialApp(
-            // אותה תצורה כמו באפליקציה (lib/app.dart) — RTL גלובלי, שקובע
-            // באיזה צד יושבים כפתורי הסרגל ולאיזה כיוון הכותרת חורגת.
-            localizationsDelegates: const [
-              GlobalCupertinoLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: bloc),
+              BlocProvider<TabsBloc>.value(value: tabsBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+              BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+              BlocProvider<TourCubit>.value(value: tourCubit),
             ],
-            supportedLocales: const [Locale('he', 'IL')],
-            locale: const Locale('he', 'IL'),
-            home: TextBookViewerBloc(
-              tab: tab,
-              isInCombinedView: isInCombinedView,
-              openBookCallback: (_) {},
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: theme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+              // אותה תצורה כמו באפליקציה (lib/app.dart) — RTL גלובלי, שקובע
+              // באיזה צד יושבים כפתורי הסרגל ולאיזה כיוון הכותרת חורגת.
+              localizationsDelegates: const [
+                GlobalCupertinoLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('he', 'IL')],
+              locale: const Locale('he', 'IL'),
+              home: TextBookViewerBloc(
+                tab: tab,
+                isInCombinedView: isInCombinedView,
+                openBookCallback: (_) {},
+              ),
             ),
           ),
         ),
@@ -159,6 +205,143 @@ void main() {
 
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  testWidgets('לחיצה על המיקום בכותרת פותחת בורר תוכן עניינים', (tester) async {
+    final root = TocEntry(text: 'אורח חיים', index: 0, level: 1);
+    root.children.addAll([
+      TocEntry(text: 'סימן תקפו', index: 1, level: 2, parent: root),
+      TocEntry(text: 'סימן תקפז', index: 2, level: 2, parent: root),
+    ]);
+    await pumpWithTitle(
+      tester,
+      bookTitle: 'שולחן ערוך',
+      currentTitle: 'אורח חיים, סימן תקפז',
+      author: 'יוסף קארו',
+      tableOfContents: [root],
+      theme: AppThemeData.light(
+        AppThemeData.createColorScheme(
+          AppSeedColors.defaultLight,
+          Brightness.light,
+        ),
+        compactMenuMode: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await capture(tester, 'title');
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('text-book-location-picker')),
+        matching: find.byType(AppSelectionArea),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialogFrame), findsOneWidget);
+    expect(find.text('סימן תקפו'), findsOneWidget);
+    expect(find.text('סימן תקפז'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'picker');
+  });
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('פתיחת בורר המיקום מהמקלדת באמצעות ${key.keyLabel}', (
+      tester,
+    ) async {
+      await pumpWithTitle(
+        tester,
+        bookTitle: 'ספר',
+        currentTitle: 'סימן א',
+        tableOfContents: [TocEntry(text: 'סימן א', index: 0)],
+      );
+      final button = find.byKey(const ValueKey('text-book-location-picker'));
+      Focus.of(
+        tester.element(
+          find.descendant(of: button, matching: find.byType(AppSelectionArea)),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      expect(tester.getSemantics(button).flagsCollection.isButton, isTrue);
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialogFrame), findsOneWidget);
+    });
+  }
+
+  testWidgets('לחיצות רצופות על הכותרת פותחות בורר אחד בלבד', (tester) async {
+    await pumpWithTitle(
+      tester,
+      bookTitle: 'ספר',
+      currentTitle: 'סימן א',
+      tableOfContents: [TocEntry(text: 'סימן א', index: 0)],
+    );
+    final title = find.descendant(
+      of: find.byKey(const ValueKey('text-book-location-picker')),
+      matching: find.byType(AppSelectionArea),
+    );
+    await tester.tap(title);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialogFrame), findsOneWidget);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialogFrame), findsNothing);
+  });
+
+  testWidgets('ספר ללא תוכן עניינים שומר כותרת ניתנת לבחירה ללא בורר ריק', (
+    tester,
+  ) async {
+    await pumpWithTitle(tester, bookTitle: 'ספר', currentTitle: 'סימן א');
+    expect(
+      find.byKey(const ValueKey('text-book-location-picker')),
+      findsNothing,
+    );
+    await tester.tap(find.byType(AppSelectionArea));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialogFrame), findsNothing);
+  });
+
+  for (final mode in ['light', 'dark', 'white']) {
+    testWidgets('בורר המיקום בממשק צר וטקסט מוגדל: $mode', (tester) async {
+      final scheme = AppThemeData.createColorScheme(
+        mode == 'white' ? AppSeedColors.white : AppSeedColors.defaultLight,
+        mode == 'dark' ? Brightness.dark : Brightness.light,
+      );
+      final theme = mode == 'dark'
+          ? AppThemeData.dark(scheme, compactMenuMode: false)
+          : AppThemeData.light(
+              scheme,
+              compactMenuMode: false,
+              variant: mode == 'white'
+                  ? AppThemeVariant.white
+                  : AppThemeVariant.standard,
+            );
+      final root = TocEntry(text: 'ספר בדיקה', index: 0);
+      root.children.addAll([
+        TocEntry(text: 'סימן א', index: 1, level: 2, parent: root),
+        TocEntry(text: 'סימן ב', index: 2, level: 2, parent: root),
+      ]);
+      await pumpWithTitle(
+        tester,
+        bookTitle: 'ספר בדיקה',
+        currentTitle: 'סימן ב',
+        tableOfContents: [root],
+        size: const Size(360, 640),
+        theme: theme,
+        textScaler: const TextScaler.linear(1.3),
+        visibleIndex: 2,
+      );
+      await tester.tap(find.byKey(const ValueKey('text-book-location-picker')));
+      await tester.pumpAndSettle();
+      final frame = find.byType(AppDialogFrame);
+      expect(frame, findsOneWidget);
+      expect(tester.getRect(frame).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(frame).right, lessThanOrEqualTo(360));
+      expect(tester.takeException(), isNull);
+      await capture(tester, 'picker-mobile-$mode');
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialogFrame), findsNothing);
+    });
   }
 
   group('כותרת מסך הספר — כותרת ארוכה (ספר Word אישי)', () {
@@ -587,6 +770,7 @@ void main() {
       final preserve = menu.shouldPreserveSelectionOnSecondaryTap!;
       expect(preserve(paragraph.localToGlobal(character(3).center)), isTrue);
       expect(preserve(paragraph.localToGlobal(character(8).center)), isFalse);
+      expect(find.byType(AppDialogFrame), findsNothing);
     });
 
     testWidgets('קורא המסך מקבל את הכותרת המלאה גם כשהתצוגה מקוצרת', (
@@ -702,6 +886,7 @@ void main() {
       await tester.pump();
       await copySelection(tester, region);
       expect(copied, ['סעי', fullTitle]);
+      expect(find.byType(AppDialogFrame), findsNothing);
     });
   });
 

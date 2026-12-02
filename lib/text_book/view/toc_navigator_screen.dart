@@ -32,12 +32,17 @@ class TocViewer extends StatefulWidget {
     required this.lines,
     required this.closeLeftPaneCallback,
     required this.focusNode,
+    this.isVisible,
   });
 
-  /// נקרא אחרי מעבר לשורה; ההורה סוגר את החלונית רק כשהיא מכסה את התוכן.
+  /// נקרא אחרי מעבר לשורה; ההורה סוגר את חלונית הצד או את הבורר לפי הצורך.
   final void Function() closeLeftPaneCallback;
   final LineScrollController lines;
   final FocusNode focusNode;
+
+  /// נראות מפורשת לתצוגה עצמאית, כמו בורר המיקום. null עוקב אחרי נראות
+  /// חלונית הצד, כדי לא לגלול בעץ שרוחבו אפס כשהחלונית סגורה.
+  final bool? isVisible;
 
   @override
   State<TocViewer> createState() => _TocViewerState();
@@ -106,8 +111,7 @@ class _TocViewerState extends State<TocViewer>
   void initState() {
     super.initState();
     TocExpansionSettings.autoExpand.addListener(_onAutoExpandChanged);
-    // הפאנל בונה את TocViewer רק כשהוא נפתח, כלומר showLeftPane כבר true
-    // וה-BlocListener לא יירה על ה-state ההתחלתי. גלילה ראשונית למיקום הפעיל.
+    // תצוגה חדשה צריכה לגלול למיקום הפעיל גם בלי emit נוסף מה-bloc.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = context.read<TextBookBloc>().state;
@@ -200,11 +204,15 @@ class _TocViewerState extends State<TocViewer>
       duration: const Duration(milliseconds: 250),
       curve: Curves.ease,
     );
+    final navigationEpoch = widget.lines.navigationEpoch.value;
     unawaited(
       closePaneAfterNavigation(
         navigation: navigation,
         closePane: () {
-          if (mounted) widget.closeLeftPaneCallback();
+          if (mounted &&
+              widget.lines.navigationEpoch.value == navigationEpoch) {
+            widget.closeLeftPaneCallback();
+          }
         },
       ),
     );
@@ -286,7 +294,7 @@ class _TocViewerState extends State<TocViewer>
     if (_isManuallyScrolling) return;
     // כשהפאנל סגור הגלילה נכשלת (רוחב 0) אך משבשת את _lastScrolledTocIndex
     // ואז חוסמת את הגלילה האמיתית בפתיחה הבאה.
-    if (!state.showLeftPane) return;
+    if (!(widget.isVisible ?? state.showLeftPane)) return;
 
     final int? activeIndex = _activeTocIndex(state);
 
