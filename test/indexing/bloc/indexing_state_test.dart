@@ -60,8 +60,64 @@ void main() {
     test('הודעת הסיום נוקבת בשם הספר שלא אונדקס (issue #2363)', () {
       expect(
         LibraryMessages.indexingCompleted(const [partial, failure]),
-        allOf(contains('"ספר" לא אונדקס'), isNot(contains('ext:42'))),
+        allOf(
+          contains('האינדוקס הושלם'),
+          contains('"ספר" שלא אונדקס'),
+          isNot(contains('ext:42')),
+        ),
       );
+      expect(
+        LibraryMessages.indexingCompleted(const [
+          failure,
+          IndexingFailure(
+            bookTitle: 'ספר נוסף',
+            bookPath: 'other.pdf',
+            kind: IndexingFailureKind.pdfUnsupported,
+            error: 'format',
+          ),
+        ]),
+        allOf(
+          contains('האינדוקס הושלם'),
+          contains('2 ספרים שלא אונדקסו'),
+          contains('"ספר"'),
+          isNot(contains('ext:42')),
+        ),
+      );
+      expect(
+        LibraryMessages.indexingCompleted(const [
+          IndexingFailure(
+            bookTitle: 'ספר שרת',
+            bookPath: 'engine.txt',
+            kind: IndexingFailureKind.engineWrite,
+            error: 'io',
+          ),
+        ]),
+        contains('האינדוקס הסתיים עם 1 בעיות; הספר "ספר שרת" לא אונדקס'),
+      );
+      expect(
+        LibraryMessages.indexingCompleted(const [
+          IndexingFailure(
+            bookTitle: 'ספר קורס',
+            bookPath: 'crash.pdf',
+            kind: IndexingFailureKind.crashedApp,
+            error: 'crash',
+          ),
+        ]),
+        contains('האינדוקס הסתיים עם 1 בעיות; הספר "ספר קורס" לא אונדקס'),
+      );
+      expect(
+        LibraryMessages.indexingCompleted(const [
+          failure,
+          IndexingFailure(
+            bookTitle: 'ספר שרת',
+            bookPath: 'engine.txt',
+            kind: IndexingFailureKind.engineWrite,
+            error: 'io',
+          ),
+        ]),
+        contains('האינדוקס הסתיים עם 2 בעיות; הספר "ספר" לא אונדקס'),
+      );
+      expect(LibraryMessages.indexingCompleted(const []), 'האינדוקס הושלם.');
       expect(
         LibraryMessages.indexingCompleted(const [partial]),
         contains('נשמטו עמודים'),
