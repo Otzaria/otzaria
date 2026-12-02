@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/models/books.dart';
 
 void main() {
   test('חיווי מפריד בין סריקת עמודים לניסיונות חוזרים ומגביל כל שלב', () {
@@ -152,7 +153,7 @@ void main() {
     expect(progress.length, lessThan(100));
   });
   test(
-    'a stalled worker admits only four pages and cancellation stops admission',
+    'ביטול בתור מלא עוצר הכנסה אחרי ארבע עבודות',
     () {
       fakeAsync((clock) {
         final pending = List.generate(100, (_) => Completer<String?>());
@@ -170,7 +171,7 @@ void main() {
           expect(result, isNull);
           completed = true;
         });
-        clock.elapse(const Duration(seconds: 1000));
+        clock.elapse(const Duration(seconds: 21));
         expect(calls, [0, 1, 2, 3]);
         expect(completed, isFalse);
         cancelled = true;
@@ -208,6 +209,77 @@ void main() {
       expect(result!.texts, {0: 'עמוד ראשון', 1: 'עמוד שני'});
       expect(result!.droppedPages, 0);
       expect(calls, [0, 1]);
+    });
+  });
+
+  test('תור מלא שאינו מתקדם מחזיר שגיאת timeout', () {
+    fakeAsync((clock) {
+      final pending = List.generate(10, (_) => Completer<String?>());
+      final calls = <int>[];
+      Object? failure;
+      IndexingRepository.extractPageTextsWithRetry(
+        pageCount: pending.length,
+        loadPageText: (index) {
+          calls.add(index);
+          return pending[index].future;
+        },
+        beforeEachPage: () async => true,
+      ).then<void>(
+        (_) => fail('Expected a timeout'),
+        onError: (Object error) {
+          failure = error;
+        },
+      );
+      clock.elapse(const Duration(seconds: 25));
+      expect(failure, isA<TimeoutException>());
+      expect(
+        IndexingRepository.classifyPdfExtractionFailureForTesting(
+          PdfBook(title: 'ספר תקוע', path: 'stuck.pdf'),
+          failure!,
+        ).isRetryable,
+        isTrue,
+      );
+      expect(calls, [0, 1, 2, 3]);
+      for (final index in calls) {
+        pending[index].completeError(StateError('late native failure'));
+      }
+      clock.flushMicrotasks();
+      expect(clock.pendingTimers, isEmpty);
+    });
+  });
+
+  test('ניסיון חוזר ממתין למקום בתור ומנצל תוצאה מאוחרת', () {
+    fakeAsync((clock) {
+      final pending = List.generate(4, (_) => Completer<String?>());
+      final calls = <int>[];
+      ({Map<int, String> texts, int droppedPages})? result;
+      IndexingRepository.extractPageTextsWithRetry(
+        pageCount: 5,
+        loadPageText: (index) {
+          calls.add(index);
+          if (index == 0) {
+            return Future.value(calls.length == 1 ? null : 'ראשון');
+          }
+          return pending[index - 1].future;
+        },
+        beforeEachPage: () async => true,
+      ).then((value) => result = value);
+      clock.elapse(const Duration(seconds: 20));
+      expect(calls, [0, 1, 2, 3, 4]);
+      for (var i = 0; i < pending.length; i++) {
+        pending[i].complete('עמוד ${i + 2}');
+      }
+      clock.flushMicrotasks();
+      expect(calls, [0, 1, 2, 3, 4, 0]);
+      expect(result!.texts.values, [
+        'ראשון',
+        'עמוד 2',
+        'עמוד 3',
+        'עמוד 4',
+        'עמוד 5',
+      ]);
+      expect(result!.droppedPages, 0);
+      expect(clock.pendingTimers, isEmpty);
     });
   });
 

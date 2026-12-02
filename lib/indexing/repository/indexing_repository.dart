@@ -273,8 +273,8 @@ class IndexingRepository {
       final RangeError rangeError
           when rangeError.invalidValue == -1 && rangeError.end == 3 =>
         IndexingFailureKind.pdfUnsupported,
-      // מ-PDF חורגת רק פתיחת המסמך (timeout של עמוד בודד מחזיר null), וקובץ
-      // ש-pdfium לא פותח תוך דקה לא ייפתח גם בניסיון הבא.
+      PdfIndexingWorkerTimeout _ => IndexingFailureKind.timeout,
+      // קובץ ש-pdfium לא פותח תוך דקה מסווג כמסמך שאינו קריא.
       final TimeoutException _ when error is _PdfExtractionFailure =>
         IndexingFailureKind.unreadableDocument,
       final TimeoutException _ => IndexingFailureKind.timeout,
@@ -1933,6 +1933,18 @@ class IndexingRepository {
     );
     if (document == null) return empty;
     final textTokens = <PdfPageRenderCancellationToken>{};
+    final indexing = _tantivyDataProvider.isIndexing;
+    void cancelTextJobs() {
+      for (final token in textTokens) {
+        token.cancel();
+      }
+    }
+
+    void onIndexingChanged() {
+      if (isCancelled()) cancelTextJobs();
+    }
+
+    indexing.addListener(onIndexingChanged);
     try {
       if (isCancelled()) return empty;
       final outline = await document.loadOutline().timeout(
@@ -1944,6 +1956,7 @@ class IndexingRepository {
         pageCount: document.pages.length,
         onProgress: onProgress,
         loadPageText: (i) async {
+          if (isCancelled()) return null;
           final page = document.pages[i];
           final token = page.createCancellationToken();
           textTokens.add(token);
@@ -1959,7 +1972,7 @@ class IndexingRepository {
           return !isCancelled();
         },
       );
-      if (extracted == null) return empty;
+      if (extracted == null || isCancelled()) return empty;
 
       final references = PdfPageReferenceLookup(outline, book.title);
       final pages = <({String reference, String text, int pageIndex})>[];
@@ -1985,12 +1998,12 @@ class IndexingRepository {
         droppedPages: extracted.droppedPages,
       );
     } finally {
-      // בלי סגירה מפורשת המסמך נשאר פתוח ב-pdfium עד סוף התהליך: אין
-      // Finalizer על העטיפה, ו-FPDF_CloseDocument נקרא רק מ-dispose.
-      for (final token in textTokens.toList()) {
-        token.cancel();
+      indexing.removeListener(onIndexingChanged);
+      try {
+        cancelTextJobs();
+      } finally {
+        await closeIndexingPdf(document);
       }
-      await document.dispose();
     }
   }
 
@@ -2007,6 +2020,9 @@ class IndexingRepository {
     Duration Function()? progressElapsed,
     void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
+    if (maxPendingPages < 1) {
+      throw ArgumentError.value(maxPendingPages, 'maxPendingPages');
+    }
     final progressClock = onProgress == null || progressElapsed != null
         ? null
         : (Stopwatch()..start());
@@ -2032,9 +2048,6 @@ class IndexingRepository {
     }
 
     report(0, force: true);
-    if (maxPendingPages < 1) {
-      throw ArgumentError.value(maxPendingPages, 'maxPendingPages');
-    }
     final pending = <int, Future<String?>>{};
     // Future<String> דוחה null ב-timeout גם כשהמשתנה הוא Future<String?>.
     final deadline = Object();
@@ -2054,18 +2067,27 @@ class IndexingRepository {
     }
 
     final texts = SplayTreeMap<int, String>();
+    Future<bool> beforeLoad(int index) async {
+      if (!await beforeEachPage()) return false;
+      if (pending.containsKey(index) || pending.length < maxPendingPages) {
+        return true;
+      }
+      final oldest = pending.keys.first;
+      final text = await load(oldest);
+      if (!await beforeEachPage()) return false;
+      if (pending.containsKey(oldest)) {
+        throw PdfIndexingWorkerTimeout(
+          'PDF indexing: page queue stalled',
+          pageTimeout,
+        );
+      }
+      if (text != null) texts[oldest] = text;
+      return true;
+    }
+
     final retryPages = <int>[];
     for (int i = 0; i < pageCount; i++) {
-      if (!await beforeEachPage()) return null;
-      while (pending.length >= maxPendingPages) {
-        if (!await beforeEachPage()) return null;
-        final pendingIndex = pending.keys.first;
-        final text = await load(pendingIndex);
-        if (text != null) {
-          texts[pendingIndex] = text;
-          retryPages.remove(pendingIndex);
-        }
-      }
+      if (!await beforeLoad(i)) return null;
       final text = await load(i);
       if (text == null) {
         retryPages.add(i);
@@ -2076,7 +2098,7 @@ class IndexingRepository {
     }
 
     report(pageCount, force: true);
-    var droppedPages = 0;
+    retryPages.removeWhere(texts.containsKey);
     if (retryPages.isNotEmpty) {
       phase = PdfIndexingPhase.retry;
       phaseTotal = retryPages.length;
@@ -2084,22 +2106,23 @@ class IndexingRepository {
     }
     var retried = 0;
     for (final i in retryPages) {
-      if (!await beforeEachPage()) return null;
-      final reusingPending = pending.containsKey(i);
-      var text = await load(i);
-      if (reusingPending && text == null && !pending.containsKey(i)) {
-        if (!await beforeEachPage()) return null;
-        text = await load(i);
-      }
-      if (text == null) {
-        droppedPages++;
-      } else {
-        texts[i] = text;
+      if (!texts.containsKey(i)) {
+        if (!await beforeLoad(i)) return null;
+        final reusingPending = pending.containsKey(i);
+        var text = await load(i);
+        if (reusingPending && text == null && !pending.containsKey(i)) {
+          if (!await beforeLoad(i)) return null;
+          text = await load(i);
+        }
+        if (text != null) texts[i] = text;
       }
       retried++;
       if (retried < phaseTotal) report(retried);
     }
     if (retryPages.isNotEmpty) report(retried, force: true);
+    final droppedPages = retryPages
+        .where((index) => !texts.containsKey(index))
+        .length;
     return (texts: texts, droppedPages: droppedPages);
   }
 
