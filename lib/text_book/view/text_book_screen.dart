@@ -2238,12 +2238,22 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   Future<void> _openTurShulchanAruchPair() async {
+    final tab = widget.tab;
+    final anchor = tab.readingAnchor;
     final target = await resolveTurShulchanAruchTarget(
-      widget.tab.book,
-      widget.tab.index,
+      tab.book,
+      tab.index,
       _turShulchanAruchPairs,
+      lineContent: (line) => switch (tab.blocState) {
+        final TextBookLoaded s
+            when line < s.content.length && s.isContentLineLoaded(line) =>
+          s.content[line],
+        _ => null,
+      },
+      anchor: anchor,
+      anchorTolerance: tab.lines.anchorFractionTolerance(anchor.line),
     );
-    if (!mounted) return;
+    if (!mounted || !identical(widget.tab, tab)) return;
     if (target == null) {
       UiSnack.show(TextBookMessages.pairedBookLocationNotFound);
       return;
@@ -2257,6 +2267,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       requiresStableLayout: true,
       insertAdjacent: true,
       navigateToPositionIfReused: true,
+      markerReference: target.markerReference,
     );
   }
 
