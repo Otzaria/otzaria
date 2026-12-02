@@ -16,6 +16,7 @@ import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
@@ -76,6 +77,10 @@ void main() {
     report(const PdfIndexingProgress(processed: 23, total: 120));
     final displayed = await progress as IndexingInProgress;
     expect(displayed.pdfTotalPages, 120);
+    expect(
+      IndexingDiagnostics.instance.collect(),
+      containsPair('pdfPagesProcessed', 23),
+    );
     expect(displayed.isCreatingIndex, isFalse);
     expect(
       status.state.items[kIndexingWorkStatusId]?.detail,
@@ -147,6 +152,7 @@ void main() {
     repository.pdfGate!.complete();
     await settled.future;
     await bloc.close();
+    expect(IndexingDiagnostics.instance.collect()['phase'], 'notCreated');
   });
 
   test('דיווח ואיפוס מחילוץ ישן אינם מחליפים חיווי של ריצה חדשה', () async {
