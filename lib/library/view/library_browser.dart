@@ -29,6 +29,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/utils/shelf_entries.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_history_navigation.dart';
@@ -1890,40 +1891,50 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   Widget _buildCategoryContent(Category category) {
     final (subCategories: filteredSubCategories, books: filteredBooks) =
         _displayedContent(category);
-    final categoryCount = filteredSubCategories.length;
+    final entries = orderShelfEntries(
+      parent: category,
+      subCategories: filteredSubCategories,
+      books: filteredBooks,
+    );
+    // משבצות התיקייה המצומצמות הן רק אלה שבראש הרשימה, ברצף.
+    final leadingFolderCount = entries
+        .takeWhile((e) => e is ShelfFolder)
+        .length;
     final tourBookTitle = _tourPreviewBook?.title;
     // בוחרים לפי סדר התצוגה גם כשהגלילה בונה קודם ספר בעל שם זהה בהמשך.
-    final tourBookIndex = tourBookTitle == null
+    final tourEntryIndex = tourBookTitle == null
         ? -1
-        : filteredBooks.indexWhere((book) => book.title == tourBookTitle);
+        : entries.indexWhere(
+            (entry) => entry is ShelfBook && entry.book.title == tourBookTitle,
+          );
 
     final grid = MyGridView.builder(
       key: PageStorageKey(category),
-      itemCount: categoryCount + filteredBooks.length,
+      itemCount: entries.length,
       itemBuilder: (_, index) {
         // הפריט הראשון ברשת מקבל את צומת הפוקוס לכניסה מהחיפוש.
         final focusNode = index == 0 ? _firstGridItemFocusNode : null;
-        if (index < categoryCount) {
-          final subCategory = filteredSubCategories[index];
+        final entry = entries[index];
+        if (entry is ShelfFolder) {
+          final subCategory = entry.category;
           return KeyedSubtree(
             key: _tourCategoryKeys.putIfAbsent(subCategory.path, GlobalKey.new),
             child: _buildCategoryGridItem(subCategory, focusNode: focusNode),
           );
         }
 
-        final bookIndex = index - categoryCount;
         final item = _buildBookItem(
-          filteredBooks[bookIndex],
+          (entry as ShelfBook).book,
           focusNode: focusNode,
         );
-        return bookIndex == tourBookIndex
+        return index == tourEntryIndex
             ? KeyedSubtree(key: _tourBookCardKey, child: item)
             : item;
       },
       // בחלון קטן (AppDensity.isSmallWindow: טלפון, או מחשב צר או נמוך)
       // כרטיסי התיקייה נמוכים מכרטיסי הספר (q12 Q8, ss4).
       leadingCategoryCount: AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
-          ? categoryCount
+          ? leadingFolderCount
           : 0,
       onExitTop: () => _refocusSearchBar(selectAll: true),
       scrollable: true,
