@@ -115,6 +115,22 @@ void main() {
     );
     await pumpEventQueue();
     expect((bloc.state as IndexingInProgress).pdfPagesProcessed, 2);
+
+    repository.indexingActive = false;
+    report(
+      const PdfIndexingProgress(
+        processed: 5,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfPagesProcessed, 2);
+
+    report(null);
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfTotalPages, isNull);
+
     final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
     bloc.add(CancelIndexing());
     await stopped;
@@ -130,6 +146,51 @@ void main() {
     expect(bloc.state, isA<IndexingStopped>());
     repository.pdfGate!.complete();
     await settled.future;
+    await bloc.close();
+  });
+
+  test('דיווח ואיפוס מחילוץ ישן אינם מחליפים חיווי של ריצה חדשה', () async {
+    final firstGate = Completer<void>();
+    final secondGate = Completer<void>();
+    final repository = _FakeIndexingRepository()..pdfGate = firstGate;
+    final bloc = _FakeIndexingBloc(repository);
+    final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
+    bloc.add(StartIndexing(libraryWithBooks()));
+    await repository.pdfReady.future;
+    final oldReport = repository.reportPdfProgress!;
+    bloc.add(CancelIndexing());
+    await stopped;
+
+    repository.pdfGate = secondGate;
+    final secondStarted = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.totalBooks == 2,
+    );
+    final secondSettled = Completer<void>();
+    bloc.add(
+      StartIndexing(libraryWithBooks(2), onSettled: secondSettled.complete),
+    );
+    firstGate.complete();
+    await secondStarted;
+    final freshProgress = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfPagesProcessed == 1,
+    );
+    repository.reportPdfProgress!(
+      const PdfIndexingProgress(processed: 1, total: 8),
+    );
+    final beforeLateEvents = await freshProgress;
+    oldReport(null);
+    oldReport(
+      const PdfIndexingProgress(
+        processed: 5,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect(bloc.state, beforeLateEvents);
+
+    secondGate.complete();
+    await secondSettled.future;
     await bloc.close();
   });
 
@@ -1636,8 +1697,10 @@ class _FakeIndexingRepository extends IndexingRepository {
         library.getIndexableBooks().any((book) => !isBookIndexed(book));
   }
 
+  bool indexingActive = true;
+
   @override
-  bool isIndexing() => true;
+  bool isIndexing() => indexingActive;
 
   @override
   void cancelIndexing() {

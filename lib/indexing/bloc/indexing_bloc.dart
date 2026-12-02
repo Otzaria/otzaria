@@ -574,6 +574,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       return;
     }
     final progress = event.progress;
+    if (progress != null && !_repository.isIndexing()) return;
     _pdfTotalPages = progress != null && progress.total > 0
         ? progress.total
         : null;

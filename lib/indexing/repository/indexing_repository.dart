@@ -1999,13 +1999,16 @@ class IndexingRepository {
     final progressClock = onProgress == null || progressElapsed != null
         ? null
         : (Stopwatch()..start());
-    var lastReport = Duration.zero;
+    const progressIntervalMicros = 250 * Duration.microsecondsPerMillisecond;
+    var lastReportMicros = 0;
     var phase = PdfIndexingPhase.extraction;
     var phaseTotal = pageCount;
     void report(int processed, {bool force = false}) {
       if (onProgress == null) return;
-      final elapsed = progressElapsed?.call() ?? progressClock!.elapsed;
-      if (force || elapsed - lastReport >= const Duration(milliseconds: 250)) {
+      final elapsedMicros =
+          progressElapsed?.call().inMicroseconds ??
+          progressClock!.elapsedMicroseconds;
+      if (force || elapsedMicros - lastReportMicros >= progressIntervalMicros) {
         onProgress(
           PdfIndexingProgress(
             processed: processed,
@@ -2013,7 +2016,7 @@ class IndexingRepository {
             phase: phase,
           ),
         );
-        lastReport = elapsed;
+        lastReportMicros = elapsedMicros;
       }
     }
 
