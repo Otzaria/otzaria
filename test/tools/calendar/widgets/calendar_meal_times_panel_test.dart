@@ -47,8 +47,8 @@ void main() {
     (
       day: DateTime(2026, 8, 8),
       id: 'melaveMalka',
-      title: 'מלווה מלכה',
-      subtitle: 'עד חצות לכתחילה',
+      title: 'מלווה מלכה לכתחילה',
+      subtitle: 'סוף שעה רביעית',
     ),
   ]) {
     for (final width in [360.0, 1200.0]) {
@@ -96,11 +96,19 @@ void main() {
                       'הנץ הנראה',
                       'חצות היום',
                       'שקיעה',
-                      'חצות לילה',
                       sample.title,
+                      'חצות לילה',
                     ];
               final points = [
-                for (final label in labels) tester.getCenter(find.text(label)),
+                for (final label in labels)
+                  tester.getTopRight(
+                    find
+                        .ancestor(
+                          of: find.text(label),
+                          matching: find.byType(Material),
+                        )
+                        .first,
+                  ),
               ];
               for (var i = 1; i < points.length; i++) {
                 final previous = points[i - 1];
@@ -121,7 +129,7 @@ void main() {
               );
               final expectedIds = sample.id == 'fridayRegularMeal'
                   ? ['sunrise', 'chatzos', sample.id, 'sunset', 'chatzosLayla']
-                  : ['sunrise', 'chatzos', 'sunset', 'chatzosLayla', sample.id];
+                  : ['sunrise', 'chatzos', 'sunset', sample.id, 'chatzosLayla'];
               expect(printed.map((row) => row.$1), [
                 for (final id in expectedIds)
                   kZmanimRegistry.firstWhere((def) => def.id == id).fullName,

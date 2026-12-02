@@ -1047,17 +1047,28 @@ final List<ZmanDefinition> kZmanimRegistry = [
   ),
   ZmanDefinition(
     id: 'melaveMalka',
-    title: 'מלווה מלכה',
-    subtitle: 'עד חצות לכתחילה',
+    title: 'מלווה מלכה לכתחילה',
+    subtitle: 'סוף שעה רביעית',
     category: 'שבת וחג',
-    explanation: '''ראוי לסעוד מלווה מלכה סמוך לצאת השבת, ולכתחילה לא לדחותה לאחר חצות הלילה (משנה ברורה ש׳, ס״ק ב׳). הזמן הוא אמצע הלילה שבין שקיעת שבת לזריחת יום ראשון, לפי חישוב חצות הלילה בלוח; אין זה סוף זמן אכילה מוחלט.''',
+    explanation: '''סוף הזמן לכתחילה לפי הדעה המובאת בלוח עתים לבינה: ארבע שעות זמניות של הלילה, משקיעת שבת עד הנץ ביום ראשון (שליש הלילה). ראוי להקדים את הסעודה סמוך לצאת השבת; אין זה סוף זמן מוחלט לכל הדעות. מקור ושיטת החישוב: https://itimlabina.co.il/times/43''',
     isRelevant: (jc) {
       if (!_isMotzeiShabbos(jc)) return false;
       final tomorrow = jc.clone()..forward();
       return tomorrow.getYomTovIndex() != JewishCalendar.TISHA_BEAV;
     },
     displayAfterDayTimes: true,
-    compute: (c) => c.cal.getSolarMidnight(),
+    compute: (c) {
+      final date = c.cal.getCalendar();
+      final tomorrow = ZmanimCalendar.intGeolocation(c.cal.getGeoLocation())
+        // רק התאריך משמש לחישוב; יום לוח הבא נשמר גם במעבר שעון.
+        ..setCalendar(DateTime.utc(date.year, date.month, date.day + 1))
+        ..setUseElevation(c.cal.isUseElevation());
+      return c.cal.getShaahZmanisBasedZman(
+        c.cal.getElevationAdjustedSunset(),
+        tomorrow.getElevationAdjustedSunrise(),
+        4,
+      );
+    },
   ),
   ZmanDefinition(
     id: 'candleLighting',

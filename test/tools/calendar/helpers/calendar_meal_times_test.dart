@@ -29,6 +29,20 @@ void main() {
     );
   }
 
+  DateTime fourthNightHour(DateTime day, {String city = 'ירושלים'}) {
+    final sunset = buildZmanimCalendarContext(
+      day,
+      city,
+    )!.zmanimCalendar.getSeaLevelSunset()!;
+    final sunrise = buildZmanimCalendarContext(
+      DateTime(day.year, day.month, day.day + 1),
+      city,
+    )!.zmanimCalendar.getSeaLevelSunrise()!;
+    return sunset.add(
+      Duration(milliseconds: sunrise.difference(sunset).inMilliseconds ~/ 3),
+    );
+  }
+
   DateTime minute(DateTime value) => value.subtract(
     Duration(
       seconds: value.second,
@@ -76,22 +90,125 @@ void main() {
     expect(definition.defaultEnabled, isFalse);
   });
 
-  test('Saturday melave malka uses the following night and is opt-in', () {
-    final saturday = DateTime(2026, 8, 8);
-    final times = calculateDailyTimes(saturday, 'ירושלים', only: _mealIds);
-    expect(
-      times,
-      contains('melaveMalka'),
-      reason: 'The opt-in melave malka time must be available on Saturday.',
+  for (final saturday in [DateTime(2026, 8, 8), DateTime(2026, 11, 7)]) {
+    test(
+      'Melave malka ends the fourth proportional night hour on $saturday',
+      () {
+        final times = calculateDailyZmanim(saturday, 'ירושלים', only: _mealIds);
+        expect(times, contains('melaveMalka'));
+        final expected = tz.TZDateTime.from(
+          fourthNightHour(saturday),
+          jerusalem,
+        );
+        final actual = times['melaveMalka']!;
+        expect(actual.instant, isNotNull);
+        expect(
+          actual.instant!.difference(expected).inMilliseconds.abs(),
+          lessThanOrEqualTo(1),
+        );
+        expect(actual.label, formatZmanTime(expected, jerusalem));
+        expect(
+          (expected.year, expected.month, expected.day),
+          (saturday.year, saturday.month, saturday.day),
+        );
+        final sunset = buildZmanimCalendarContext(
+          saturday,
+          'ירושלים',
+        )!.zmanimCalendar.getSeaLevelSunset()!;
+        expect(actual.instant!.isAfter(sunset), isTrue);
+        expect(actual.instant!.isBefore(nightMidpoint(saturday)), isTrue);
+        expect(
+          actual.instant!.difference(sunset).inMinutes,
+          isNot(const Duration(hours: 4).inMinutes),
+        );
+        expect(times, isNot(contains('fridayRegularMeal')));
+        expect(kDefaultEnabledZmanim.intersection(_mealIds), isEmpty);
+        final definition = kZmanimRegistry.firstWhere(
+          (d) => d.id == 'melaveMalka',
+        );
+        expect(definition.fullName, 'מלווה מלכה לכתחילה — סוף שעה רביעית');
+        expect(definition.defaultEnabled, isFalse);
+      },
     );
-    final midpoint = tz.TZDateTime.from(nightMidpoint(saturday), jerusalem);
-    expect((midpoint.year, midpoint.month, midpoint.day), (2026, 8, 9));
-    expect(times['melaveMalka'], formatZmanTime(midpoint, jerusalem));
-    expect(times, isNot(contains('fridayRegularMeal')));
-    expect(kDefaultEnabledZmanim.intersection(_mealIds), isEmpty);
-    final definition = kZmanimRegistry.firstWhere((d) => d.id == 'melaveMalka');
-    expect(definition.fullName, 'מלווה מלכה — עד חצות לכתחילה');
-    expect(definition.defaultEnabled, isFalse);
+  }
+
+  test('Melave malka uses the next civil sunrise across both DST changes', () {
+    final newYork = tz.getLocation('America/New_York');
+    for (final saturday in [
+      tz.TZDateTime(newYork, 2026, 3, 7, 23, 30),
+      tz.TZDateTime(newYork, 2026, 10, 31, 0, 30),
+    ]) {
+      final nextMorning = tz.TZDateTime(
+        newYork,
+        saturday.year,
+        saturday.month,
+        saturday.day + 1,
+        8,
+      );
+      expect(saturday.timeZoneOffset, isNot(nextMorning.timeZoneOffset));
+      final expected = fourthNightHour(saturday, city: 'ניו יורק');
+      final actual = calculateDailyZmanim(
+        saturday,
+        'ניו יורק',
+        only: const {'melaveMalka'},
+      )['melaveMalka']!;
+      expect(actual.instant, isNotNull);
+      expect(
+        actual.instant!.difference(expected).inMilliseconds.abs(),
+        lessThanOrEqualTo(1),
+      );
+      expect(actual.label, formatZmanTime(expected, newYork));
+    }
+  });
+
+  test('Coordinate meal times omit nights with unavailable sunset', () {
+    for (final saturday in [DateTime(2026, 6, 20), DateTime(2026, 12, 19)]) {
+      final context = buildZmanimCalendarContextForCoordinates(
+        saturday,
+        latitude: 90,
+        longitude: 18.9553,
+        timeZoneId: 'Europe/Oslo',
+      );
+      expect(context.zmanimCalendar.getSeaLevelSunset(), isNull);
+      expect(
+        calculateDailyTimesForCoordinates(
+          saturday,
+          latitude: 90,
+          longitude: 18.9553,
+          timeZoneId: 'Europe/Oslo',
+        ),
+        isNot(contains('melaveMalka')),
+      );
+    }
+  });
+
+  test('Coordinate meal times use the same fourth-hour calculation', () {
+    final saturday = DateTime(2026, 8, 8);
+    final times = calculateDailyTimesForCoordinates(
+      saturday,
+      latitude: 40.7128,
+      longitude: -74.0060,
+      timeZoneId: 'America/New_York',
+    );
+    final sunset = buildZmanimCalendarContextForCoordinates(
+      saturday,
+      latitude: 40.7128,
+      longitude: -74.0060,
+      timeZoneId: 'America/New_York',
+    ).zmanimCalendar.getSeaLevelSunset()!;
+    final sunrise = buildZmanimCalendarContextForCoordinates(
+      DateTime(2026, 8, 9),
+      latitude: 40.7128,
+      longitude: -74.0060,
+      timeZoneId: 'America/New_York',
+    ).zmanimCalendar.getSeaLevelSunrise()!;
+    final expected = sunset.add(
+      Duration(milliseconds: sunrise.difference(sunset).inMilliseconds ~/ 3),
+    );
+    expect(
+      times['melaveMalka'],
+      formatZmanTime(expected, tz.getLocation('America/New_York')),
+    );
   });
 
   test('Meal reminders are absent on ordinary weekdays', () {
@@ -199,7 +316,7 @@ void main() {
       final plan = CalendarAlertPlanner.planZmanAlerts(
         alerts: const {
           'melaveMalka': ZmanAlertPreference(
-            minutesBefore: 0,
+            minutesBefore: 20,
             displayName: 'מלווה מלכה',
           ),
         },
@@ -213,8 +330,8 @@ void main() {
       );
       for (final alert in plan) {
         final local = tz.TZDateTime.from(alert.eventDate, jerusalem);
-        expect(local.weekday, DateTime.sunday);
-        final sourceDay = DateTime(local.year, local.month, local.day - 1);
+        expect(local.weekday, DateTime.saturday);
+        final sourceDay = DateTime(local.year, local.month, local.day);
         expect(sourceDay.weekday, DateTime.saturday);
         expect(
           alert.id,
@@ -222,8 +339,36 @@ void main() {
         );
         expect(
           alert.eventDate,
-          minute(tz.TZDateTime.from(nightMidpoint(sourceDay), jerusalem)),
+          minute(tz.TZDateTime.from(fourthNightHour(sourceDay), jerusalem)),
         );
+        expect(alert.reminderMinutes, 20);
+      }
+      expect(plan.map((alert) => alert.id).toSet(), hasLength(plan.length));
+    },
+  );
+
+  test(
+    'Melave malka does not leave a midnight alert after its time passed',
+    () {
+      final id = CalendarAlertPlanner.zmanNotificationId(
+        'melaveMalka',
+        DateTime(2026, 8, 8),
+      );
+      for (final now in [
+        tz.TZDateTime(jerusalem, 2026, 8, 8, 23, 50),
+        tz.TZDateTime(jerusalem, 2026, 8, 9, 0, 10),
+      ]) {
+        final plan = CalendarAlertPlanner.planZmanAlerts(
+          alerts: const {
+            'melaveMalka': ZmanAlertPreference(
+              minutesBefore: 0,
+              displayName: 'מלווה מלכה',
+            ),
+          },
+          city: 'ירושלים',
+          now: now,
+        );
+        expect(plan.where((alert) => alert.id == id), isEmpty);
       }
     },
   );

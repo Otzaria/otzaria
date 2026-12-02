@@ -47,7 +47,7 @@ String zmanTimeForDisplay(String text, {required bool twelveHourClock}) {
 // תומך בעטיפת ה-LTR isolate ובסימן השניות האופציונלי (`.`/`:`).
 final RegExp _clockTimePattern = RegExp(
   '^$_ltrIsolateStart?'
-  r'\d{1,2}:\d{2}[.:]?'
+  r'(\d{1,2}):(\d{2})[.:]?'
   '$_ltrIsolateEnd?\$',
 );
 
@@ -66,14 +66,22 @@ int compareZmanDisplayTimes(
 }) {
   int rank(String time, bool afterDayTimes) => time.isEmpty
       ? 3
-      : afterDayTimes
-      ? 2
       : isClockTime(time)
-      ? 0
+      ? (afterDayTimes ? 2 : 0)
       : 1;
   final aRank = rank(a, aAfterDayTimes);
   final bRank = rank(b, bAfterDayTimes);
   if (aRank != bRank) return aRank.compareTo(bRank);
+  if (aRank == 2) {
+    int nightMinutes(String time) {
+      final clock = _clockTimePattern.firstMatch(time)!;
+      // הלילה מתחיל בערב: 22:00 קודמת ל־00:00 של היום האזרחי הבא.
+      return ((int.parse(clock[1]!) + 12) % 24) * 60 + int.parse(clock[2]!);
+    }
+
+    final byTime = nightMinutes(a).compareTo(nightMinutes(b));
+    if (byTime != 0) return byTime;
+  }
   return aRank == 0 || aRank == 2 ? a.compareTo(b) : 0;
 }
 
