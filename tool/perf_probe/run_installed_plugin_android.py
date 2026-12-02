@@ -22,6 +22,13 @@ import urllib.parse
 import uuid
 
 if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, input_hashes, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, input_hashes, verify_sdk
+
+
+if __package__:
     from . import installed_pdf_android as pdf_runtime
     from .prepare_installed_plugin_source import COMMIT as STORE_COMMIT, prepare, write_defines
 else:
@@ -597,7 +604,9 @@ class Runner:
                                  "density": self.text("shell", "wm", "density"), "home": self.launcher,
                                  "webViewProvider": self.text("shell", "dumpsys", "webviewupdate")}
         version = json.loads(self.command([self.args.flutter, "--version", "--machine"]).stdout)
-        require(version.get("frameworkVersion") == "3.47.9", "Use the reviewed Flutter 3.47.9 toolchain")
+        sdk_identity = verify_sdk(version, ROOT)
+        self.result["sdkInputs"] = input_hashes(ROOT)
+        self.command(["git", "ls-files", "--error-unmatch", "--", *SDK_INPUTS])
         executable = shutil.which(self.args.flutter)
         require(executable is not None, "Flutter executable is unavailable")
         sdk_root = Path(executable).resolve().parent.parent
@@ -647,6 +656,9 @@ class Runner:
                         "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)], env)
         require(not self.command(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.strip()
                 and lock_before == (ROOT / "pubspec.lock").read_bytes(), "Build changed tracked source or the lockfile")
+        require(input_hashes(ROOT) == self.result["sdkInputs"], "SDK identity inputs changed during the APK build")
+        after_sdk = json.loads(self.command([self.args.flutter, "--version", "--machine"]).stdout)
+        require(verify_sdk(after_sdk, ROOT) == sdk_identity, "Flutter SDK changed during the APK build")
         apk = ROOT / "build/app/outputs/flutter-apk/app-direct-debug.apk"
         sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
         candidates = sorted(Path(sdk).glob("build-tools/*/aapt2")) if sdk else []

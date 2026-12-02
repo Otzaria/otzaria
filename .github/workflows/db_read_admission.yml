@@ -17,6 +17,12 @@ on:
       - lib/data/data_providers/db_read_worker.dart
       - test/data_providers/db_read_admission_benchmark_test.dart
       - tool/ci/measure_db_read_admission.py
+      - tool/ci/test_measure_db_read_admission.py
+      - tool/ci/checkout_flutter_sdk.py
+      - tool/ci/test_checkout_flutter_sdk.py
+      - '.github/otzaria-sdk.json'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
 
 permissions:
   contents: read
@@ -53,10 +59,57 @@ jobs:
           path: baseline
           persist-credentials: false
 
-      - name: Setup Flutter
+      - name: Resolve the baseline Flutter version
+        id: baseline-version
+        run: >-
+          python3 revised/tool/ci/checkout_flutter_sdk.py --checkout baseline
+          --legacy-workflow .github/workflows/db_read_admission.yml
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Setup baseline Flutter
+        uses: ./baseline/.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ steps.baseline-version.outputs.version }}
+
+      - name: Remember the baseline SDK root
+        id: baseline-sdk
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          flutter = shutil.which('flutter')
+          if not flutter:
+              raise SystemExit('The baseline Flutter executable is missing')
+          root = Path(flutter).resolve().parent.parent
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'root={root}\n')
+          PY
+
+      - name: Resolve the revised Flutter version
+        id: revised-version
+        run: >-
+          python3 revised/tool/ci/checkout_flutter_sdk.py --checkout revised
+          --legacy-workflow .github/workflows/db_read_admission.yml
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Setup revised Flutter
         uses: ./revised/.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: ${{ steps.revised-version.outputs.version }}
+
+      - name: Remember the revised SDK root
+        id: revised-sdk
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          flutter = shutil.which('flutter')
+          if not flutter:
+              raise SystemExit('The revised Flutter executable is missing')
+          root = Path(flutter).resolve().parent.parent
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'root={root}\n')
+          PY
 
       - name: Cache native build hooks
         uses: actions/cache@v6.1.0
@@ -72,7 +125,14 @@ jobs:
           python3 revised/tool/ci/prepare_sqlite.py --project-root revised
 
       - name: Compare real-isolate admission and recovery
-        run: python3 revised/tool/ci/measure_db_read_admission.py --base baseline --head revised --out admission-results
+        env:
+          DB_BASE_FLUTTER_ROOT: ${{ steps.baseline-sdk.outputs.root }}
+          DB_HEAD_FLUTTER_ROOT: ${{ steps.revised-sdk.outputs.root }}
+        run: >-
+          python3 revised/tool/ci/measure_db_read_admission.py
+          --base baseline --head revised --out admission-results
+          --base-flutter-root "$DB_BASE_FLUTTER_ROOT"
+          --head-flutter-root "$DB_HEAD_FLUTTER_ROOT"
 
       - name: Upload measurements and logs
         if: always()

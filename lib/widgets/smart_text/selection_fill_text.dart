@@ -9,6 +9,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+// Flutter 3.50 מצייר מקף רך גם כשהשורה נשברת ברווח שאחריו (#195210).
+const _readerHyphens = ui.Hyphens.hidden;
+
 /// `RichText` שתיבות הבחירה בו נמדדות בגובה שורת התצוגה המלאה.
 class SelectionFillRichText extends RichText {
   SelectionFillRichText({
@@ -24,13 +27,14 @@ class SelectionFillRichText extends RichText {
     super.strutStyle,
     super.textWidthBasis,
     super.textHeightBehavior,
+    super.hyphens,
     super.selectionRegistrar,
     super.selectionColor,
   });
 
   @override
   RenderParagraph createRenderObject(BuildContext context) {
-    return _RenderSelectionFillParagraph(
+    final renderObject = _RenderSelectionFillParagraph(
       text,
       textAlign: textAlign,
       textDirection: textDirection ?? Directionality.of(context),
@@ -42,13 +46,15 @@ class SelectionFillRichText extends RichText {
       textWidthBasis: textWidthBasis,
       textHeightBehavior: textHeightBehavior,
       locale: locale ?? Localizations.maybeLocaleOf(context),
-      registrar: selectionRegistrar,
       selectionColor: selectionColor,
       devicePixelRatio:
           MediaQuery.maybeDevicePixelRatioOf(context) ??
           View.maybeOf(context)?.devicePixelRatio ??
           1.0,
     );
+    // RichText קובע את רשם הפסקה מתוך ההקשר, גם כשיש WidgetSpan.
+    super.updateRenderObject(context, renderObject);
+    return renderObject;
   }
 }
 
@@ -63,7 +69,7 @@ class SelectionFillText extends Text {
     super.style,
     super.strutStyle,
     super.textAlign,
-  }) : super.rich();
+  }) : super.rich(hyphens: _readerHyphens);
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +113,7 @@ class SelectionFillText extends Text {
         textHeightBehavior:
             defaultTextStyle.textHeightBehavior ??
             DefaultTextHeightBehavior.maybeOf(context),
+        hyphens: _readerHyphens,
         selectionRegistrar: registrar,
         selectionColor:
             selectionStyle.selectionColor ?? DefaultSelectionStyle.defaultColor,
@@ -171,11 +178,12 @@ Widget withSelectionFillRichText(Widget built, {StrutStyle? strutStyle}) {
   return built;
 }
 
-/// בלי `selectionRegistrar` הטקסט אינו בר-בחירה ואין מה למלא — נשאר
-/// `RichText` רגיל, ולא נבנה מחדש אלא אם ה-strut באמת משתנה.
+/// בלי `selectionRegistrar` נשאר `RichText` רגיל, עם אותן הגדרות ציור.
 RichText _rebuild(RichText source, StrutStyle? strutStyle) {
   final selectable = source.selectionRegistrar != null;
-  if (!selectable && (strutStyle == null || strutStyle == source.strutStyle)) {
+  if (!selectable &&
+      source.hyphens == _readerHyphens &&
+      (strutStyle == null || strutStyle == source.strutStyle)) {
     return source;
   }
   final construct = selectable ? SelectionFillRichText.new : RichText.new;
@@ -192,6 +200,7 @@ RichText _rebuild(RichText source, StrutStyle? strutStyle) {
     strutStyle: strutStyle ?? source.strutStyle,
     textWidthBasis: source.textWidthBasis,
     textHeightBehavior: source.textHeightBehavior,
+    hyphens: _readerHyphens,
     selectionRegistrar: source.selectionRegistrar,
     selectionColor: source.selectionColor,
   );
@@ -211,7 +220,6 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     super.textWidthBasis,
     super.textHeightBehavior,
     super.selectionColor,
-    super.registrar,
     super.devicePixelRatio,
   });
 
@@ -362,11 +370,10 @@ List<ui.TextBox> glyphBoxesForSelection(
 
 typedef _LineShift = ({double top, double bottom, double left, double dx});
 
-typedef _RawBoxes =
-    List<ui.TextBox> Function(
-      TextSelection selection, {
-      ui.BoxHeightStyle boxHeightStyle,
-    });
+typedef _RawBoxes = List<ui.TextBox> Function(
+  TextSelection selection, {
+  ui.BoxHeightStyle boxHeightStyle,
+});
 
 // לפסקה רגילה אין performLayout משלנו, ולכן המטמון נבדק מול הטקסט, הגודל והיישור.
 final Expando<

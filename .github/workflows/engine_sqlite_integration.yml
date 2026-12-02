@@ -17,6 +17,10 @@ on:
       - "integration_test/external_line_text_test.dart"
       - "lib/search/library_line_source.dart"
       - "lib/data/sqlite/**"
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
       # גרסת המנוע ו-package:sqlite3.
       - "pubspec.yaml"
   workflow_dispatch:
@@ -65,7 +69,7 @@ jobs:
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       # האמולטור x86_64.
       - name: Install Rust for native source fallback

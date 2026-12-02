@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
+      - '.github/otzaria-sdk.json'
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
@@ -20,6 +21,7 @@ on:
     paths:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
+      - '.github/otzaria-sdk.json'
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
@@ -50,3 +52,8 @@ jobs:
         run: node --test .github/scripts/*.test.cjs
       - name: Test verified SQLite native cache
         run: python3 -m unittest tool.ci.test_prepare_sqlite -v
+      - name: Test pinned Flutter SDK setup and checkout comparisons
+        run: >-
+          python3 -m unittest tool.ci.test_setup_flutter_sdk tool.ci.test_flutter_sdk_identity
+          tool.ci.test_windows_sdk tool.ci.test_checkout_flutter_sdk
+          tool.ci.test_measure_db_read_admission -v
