@@ -391,6 +391,22 @@ void main() {
     },
   );
 
+  test('completed choices queue in order without a filesystem check', () async {
+    const purpose = 'concurrent';
+    const key = 'filePickerDirectory:concurrent';
+    final missing = p.join(first.path, 'disconnected');
+    final earlier = FilePickerDirectoryHistory.remember(purpose, missing);
+    expect(cache.getValue<String>(key), missing);
+    final later = FilePickerDirectoryHistory.remember(purpose, second.path);
+    await Future.wait([earlier, later]);
+    expect(await FilePickerDirectoryHistory.read(purpose), second.path);
+
+    await FilePickerDirectoryHistory.remember(purpose, missing);
+    picker.folder = null;
+    await folder(purpose, fallback: root.path);
+    expect(picker.calls.last['initialDirectory'], root.path);
+  });
+
   test(
     'profile storage is read anew and never shares a cached directory',
     () async {

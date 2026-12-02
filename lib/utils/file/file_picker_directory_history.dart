@@ -15,8 +15,11 @@ class FilePickerDirectoryHistory {
       Settings.isInitialized &&
       (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// קידומת של מצב מקומי לבוררים, מחוץ לגיבוי הנייד.
+  static const keyPrefix = 'filePickerDirectory:';
+
   static String _key(String purpose) =>
-      'filePickerDirectory:${Uri.encodeComponent(purpose)}';
+      '$keyPrefix${Uri.encodeComponent(purpose)}';
 
   static Future<String?> read(String purpose) async {
     if (!_enabled) return null;
@@ -29,10 +32,10 @@ class FilePickerDirectoryHistory {
   }
 
   static Future<void> remember(String purpose, String? directory) async {
-    if (!_enabled) return;
+    if (!_enabled || directory == null || !p.isAbsolute(directory)) return;
     try {
-      final existing = await _existingDirectory(directory);
-      if (existing != null) await Settings.setValue(_key(purpose), existing);
+      // אימות הקיום בקריאה כדי שבחירות מכמה חלונות ייכתבו לפי סדר קבלתן.
+      await Settings.setValue(_key(purpose), directory);
     } catch (error) {
       // הזיכרון הוא נוחות; כשל בכתיבתו לא מבטל בחירה או שמירה שהצליחו.
       debugPrint('Could not save file picker directory preference: $error');

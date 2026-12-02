@@ -1009,6 +1009,9 @@ class PluginBridgeAdapter {
     (Zone.current[_fileAccessScopeKey] as void Function()?)?.call();
   }
 
+  /// מאמת שהבקשה עדיין שייכת לדף ולהרשאה שיזמו אותה.
+  void checkFileRequestActive() => _checkFileAccess();
+
   /// משחרר תרומות ופעולות ממתינות של הדף; המתאם משמש גם את הדף הבא.
   void releaseRuntime({bool removeRegistrations = true}) {
     _fileAccessGeneration++;
@@ -5482,6 +5485,10 @@ class PluginBridgeAdapter {
         }
         _checkFileAccess();
         _grantedFolders.add(canonical);
+        await FilePickerDirectoryHistory.remember(
+          pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+          path,
+        );
         return {'path': path};
       case 'print':
         final printer = _dependencies.printPluginPage ?? _defaultPrintPage;
@@ -5542,6 +5549,12 @@ class PluginBridgeAdapter {
               return false;
             },
           );
+          if (saved) {
+            await FilePickerDirectoryHistory.remember(
+              pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+              p.dirname(target.path),
+            );
+          }
           // הנתיב עצמו אינו מוחזר — התוסף אינו מקבל גישה למה שנשמר.
           return {
             'saved': saved,
@@ -5611,6 +5624,8 @@ class PluginBridgeAdapter {
         dialogTitle: title,
       ),
       directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+      rememberDirectoryOnSuccess: false,
+      checkAccess: _checkFileAccess,
     );
   }
 
@@ -6347,6 +6362,8 @@ class PluginBridgeAdapter {
         allowedExtensions: hasExtensions ? allowedExtensions : null,
       ),
       directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-file'),
+      rememberDirectoryOnSuccess: false,
+      checkAccess: _checkFileAccess,
     );
     return result?.path;
   }
@@ -6382,12 +6399,18 @@ class PluginBridgeAdapter {
       canonicalPath: canonical,
     );
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
+    final size = await File(canonical).length();
+    _checkFileAccess();
+    await FilePickerDirectoryHistory.remember(
+      pluginFilePickerPurpose(plugin.pluginId, 'open-file'),
+      p.dirname(path),
+    );
     return {
       'cancelled': false,
       'token': registration.token,
       'url': registration.url,
       'name': p.basename(canonical),
-      'size': await File(canonical).length(),
+      'size': size,
       'access': access,
     };
   }
@@ -6538,18 +6561,16 @@ class PluginBridgeAdapter {
         canonicalPath: canonical,
       );
       await _saveUserFileGrant(registration.token, canonical, writable: true);
-      if (_dependencies.pickSaveLocation != null) {
-        await FilePickerDirectoryHistory.remember(
-          pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
-          p.dirname(canonical),
-        );
-        _checkFileAccess();
-      }
+      final size = await File(canonical).length();
+      await FilePickerDirectoryHistory.remember(
+        pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+        p.dirname(chosen),
+      );
       return {
         'cancelled': false,
         'token': registration.token,
         'name': p.basename(canonical),
-        'size': await File(canonical).length(),
+        'size': size,
       };
     } finally {
       // ההעלאה נשארת בבעלות השרת גם כשהבורר פתוח או כשהביטול עדיין מתבצע.
@@ -6694,11 +6715,6 @@ class PluginBridgeAdapter {
         FileSystemEntityType.notFound;
     _checkFileAccess();
     if (exists && !await _confirmSaveOverwrite(p.basename(path))) return null;
-    await FilePickerDirectoryHistory.remember(
-      pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
-      p.dirname(path),
-    );
-    _checkFileAccess();
     return DesktopSaveTarget(path: path, overwriteApproved: exists);
   }
 
@@ -7165,6 +7181,10 @@ class PluginBridgeAdapter {
       ));
     }
     _checkFileAccess();
+    await FilePickerDirectoryHistory.remember(
+      pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+      picked,
+    );
     return {
       'cancelled': false,
       'folderToken': folderToken,

@@ -8,8 +8,8 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 
 export 'atomic_file_publication.dart' show DesktopSaveTarget;
 
-/// Chooses a path without creating a placeholder or truncating an existing
-/// file. The caller must verify protected-mode access before opening this UI.
+/// בוחר נתיב לשמירה. הקורא מאמת מצב בטוח לפני הבחירה,
+/// וזוכר את התיקייה לאחר פרסום הקובץ.
 Future<DesktopSaveTarget?> chooseDesktopSaveTarget({
   required BuildContext context,
   required String fileName,
@@ -26,6 +26,7 @@ Future<DesktopSaveTarget?> chooseDesktopSaveTarget({
   return withFilePickerOwner(
     context,
     (picker) async {
+      if (cancelled()) return null;
       final folder = await picker.getDirectoryPath(
         dialogTitle: saveTargetFolderDialogTitle(dialogTitle),
         windowsOptions: windowsOptions,
@@ -64,5 +65,6 @@ Future<DesktopSaveTarget?> chooseDesktopSaveTarget({
       return DesktopSaveTarget(path: path, overwriteApproved: exists);
     },
     directoryPurpose: directoryPurpose,
+    rememberDirectoryOnSuccess: false,
   );
 }
