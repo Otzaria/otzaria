@@ -2350,6 +2350,43 @@ void main() {
       ],
     );
 
+    for (final unverified in [true, false]) {
+      blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+        'אי-התאמת תוכן אחרי צעדים שהוחלו '
+        '${unverified ? 'בלי אימות: ההודעה אומרת שהספרייה לא אומתה' : 'ומאומתים: בלי המשפט הזה'}',
+        build: () => _bloc(
+          _FakeService(
+            deltaWithFallbackPlan,
+            applyError: PartiallyAppliedLibraryDeltaException(
+              cause: const PatchApplyException(
+                'mismatch',
+                hashMismatchStage: PatchHashMismatchStage.toContentHash,
+              ),
+              appliedResult: const LibraryDeltaApplyResult(appliedSteps: 1),
+              appliedStepsUnverified: unverified,
+            ),
+          ),
+        ),
+        act: (b) => b.add(const StartLibraryUpdate()),
+        skip: 1,
+        expect: () => [
+          isA<LibraryUpdateState>()
+              .having(
+                (s) => s.status,
+                'status',
+                LibraryUpdateStatus.needsFullConfirmation,
+              )
+              .having(
+                (s) => s.message,
+                'message',
+                unverified
+                    ? contains('הספרייה הנוכחית לא אומתה')
+                    : isNot(contains('הספרייה הנוכחית לא אומתה')),
+              ),
+        ],
+      );
+    }
+
     blocTest<LibraryUpdateBloc, LibraryUpdateState>(
       'סטייה בטבלאות שלא נגעו בהן אחרי commit → fallback עם שינויי הצעדים',
       build: () => _bloc(

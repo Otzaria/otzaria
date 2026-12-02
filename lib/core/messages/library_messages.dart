@@ -253,6 +253,18 @@ abstract class LibraryMessages {
   static String fullLibraryDownloadRequired(String reason, String size) =>
       '$reason — נדרשת הורדה מלאה ($size)';
 
+  /// כשל באימות הצעד האחרון אחרי שצעדים קודמים הוחלו בלי אימות.
+  static String fullLibraryDownloadRequiredUnverified(
+    String reason,
+    String size,
+  ) => '${fullLibraryDownloadRequired(reason, size)}. הספרייה הנוכחית לא אומתה';
+
+  static const String mirrorUpdateCompletedUnverified =
+      'העדכון נעצר בגרסת ביניים שלא אומתה. הורד את הספרייה מחדש כדי להשלים.';
+
+  static const String libraryPrefetchSpaceUnknown =
+      'מקום פנוי לא ידוע — אין הבאה מוקדמת של ה-patch הבא';
+
   /// בחירת מסלול כשהחלת הדלתא צפויה להימשך זמן רב (issue #1211).
   static String heavyDeltaRouteChoice({
     required String reason,
