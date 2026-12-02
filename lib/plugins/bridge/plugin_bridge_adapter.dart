@@ -6045,6 +6045,46 @@ class PluginBridgeAdapter {
   // ----------------------------------------------------------------
   Future<dynamic> _handleFs(String action, Map<String, dynamic> args) async {
     switch (action) {
+      case 'extractZstd':
+        final source = args['srcPath'];
+        final destination = args['destPath'];
+        final digest = args['expectedSha256'];
+        final limit = args['maxOutputBytes'];
+        if (source is! String ||
+            !PluginFsService.isZstdPathValid(source) ||
+            destination is! String ||
+            !PluginFsService.isZstdPathValid(destination) ||
+            (digest != null &&
+                (digest is! String ||
+                    !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(digest))) ||
+            (limit != null &&
+                (limit is! int ||
+                    limit <= 0 ||
+                    limit > PluginFsService.maxZstdOutputBytes)) ||
+            (args['deleteSource'] != null && args['deleteSource'] is! bool) ||
+            (args['overwrite'] != null && args['overwrite'] is! bool)) {
+          throw Exception(
+            'error.invalid_params: invalid zstd extraction arguments',
+          );
+        }
+        if (!PluginFsService.supportsZstdExtraction) {
+          throw Exception(
+            'error.unsupported: atomic zstd extraction requires desktop',
+          );
+        }
+        await _requireInGrantedFolder(source, allowRoot: false);
+        await _requireInGrantedFolder(destination, allowRoot: false);
+        return await _fsService.extractZstd(
+          source,
+          destination,
+          expectedSha256: digest as String?,
+          maxOutputBytes: limit as int?,
+          deleteSource: args['deleteSource'] == true,
+          overwrite: args['overwrite'] == true,
+          checkAccess: _checkFileAccess,
+          checkPath: (path) => _requireInGrantedFolder(path, allowRoot: false),
+          canDeleteSourceFrom: _isPathInGrantedFolder,
+        );
       case 'extractZip':
         final zipPath = args['zipPath'] as String?;
         final destFolder = args['destFolder'] as String?;
