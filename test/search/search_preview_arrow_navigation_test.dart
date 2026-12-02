@@ -225,4 +225,59 @@ void main() {
     await pressArrow(tester, LogicalKeyboardKey.arrowDown);
     expect(tab.previewTarget.value?.segment, 100);
   });
+
+  /// הקטע של כרטיס התוצאה שבפוקוס; null כשהפוקוס אינו על כרטיס אחד בדיוק
+  /// (למשל על כפתור ההעתקה שבשורת הכותרת, או על אזור הרשימה כולו).
+  int? focusedCardSegment() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return null;
+    final cards = <EngineResultCard>[];
+    void visit(Element e) {
+      if (e.widget case final EngineResultCard card) {
+        cards.add(card);
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return cards.length == 1 ? cards.single.result.segment.toInt() : null;
+  }
+
+  Future<void> expectOnePressPerResult(WidgetTester tester) async {
+    await pumpResults(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await settle(tester);
+    expect(focusedCardSegment(), 100);
+
+    // כל לחיצה — תוצאה אחת; לא עצירה נוספת בכפתור ההעתקה שבשורת הכותרת.
+    for (var i = 1; i <= 4; i++) {
+      await pressArrow(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedCardSegment(), 100 + i, reason: 'חץ מטה מספר $i');
+    }
+    for (var i = 3; i >= 0; i--) {
+      await pressArrow(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedCardSegment(), 100 + i);
+    }
+    expect(tab.previewTarget.value, isNull);
+  }
+
+  testWidgets(
+    'בלי תצוגה מקדימה פתוחה, חץ מעביר פוקוס בין תוצאות בלחיצה אחת (issue #6559)',
+    expectOnePressPerResult,
+  );
+
+  testWidgets(
+    'כשהתצוגה המקדימה כבויה, חץ מעביר פוקוס בין תוצאות בלחיצה אחת (issue #6559)',
+    (tester) async {
+      whenListen(
+        settingsBloc,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(
+          searchShowPreview: false,
+        ),
+      );
+      await expectOnePressPerResult(tester);
+    },
+  );
 }
