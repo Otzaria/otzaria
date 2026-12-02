@@ -303,12 +303,16 @@ class AppSegmentedControl<T> extends StatelessWidget {
         }
         final segmentWidth = constraints.maxWidth / options.length;
         if (!twoRowsWhenClipped || options.length <= 2) {
+          // תווית קצרה מוצגת גם כשהמלאה לא נכנסת במדידה, ולא נחתכת.
           return _build(
             context,
             cs,
             isFixed,
             options,
-            narrow: segmentWidth < narrowBelowSegmentWidth,
+            narrow:
+                segmentWidth < narrowBelowSegmentWidth ||
+                (options.any((o) => o.shortLabel != null) &&
+                    _fitOf(context, options, segmentWidth) != _Fit.full),
           );
         }
         final fit = _fitOf(context, options, segmentWidth);
