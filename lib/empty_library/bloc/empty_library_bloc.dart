@@ -1444,6 +1444,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
+    if (error is _LibraryReleaseTransportFailure) {
+      return LibraryMessages.invalidLibraryReleaseResponse;
+    }
     if (error
         case FormatException(
           source: final String source,
@@ -2281,17 +2284,24 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }
 
   Future<DatabaseReleaseAsset> _fetchLatestDatabaseAsset() async {
-    final response = await _httpClient
-        .get(
-          Uri.parse(
-            'https://api.github.com/repos/Otzaria/SeforimLibrary/releases/latest',
-          ),
-          headers: const {
-            'Accept': 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        )
-        .timeout(downloadConnectTimeout);
+    final http.Response response;
+    try {
+      response = await _httpClient
+          .get(
+            Uri.parse(
+              'https://api.github.com/repos/Otzaria/SeforimLibrary/releases/latest',
+            ),
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+          )
+          .timeout(downloadConnectTimeout);
+    } catch (error, stack) {
+      if (error is! SocketException && error is! http.ClientException) rethrow;
+      // Reclassify metadata transport failures; retain the original stack.
+      Error.throwWithStackTrace(_LibraryReleaseTransportFailure(error), stack);
+    }
 
     if (response.statusCode != 200) {
       throw Exception('שגיאה בקבלת הרליס האחרון: ${response.statusCode}');
@@ -2388,6 +2398,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     _httpClient.close();
     return super.close();
   }
+}
+
+class _LibraryReleaseTransportFailure implements Exception {
+  _LibraryReleaseTransportFailure(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => cause.toString();
 }
 
 /// מתאר קובץ דחוס יחיד בחבילת ההורדה הראשונית (ספרייה / תלמוד / קטלוגים).
