@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,9 +10,12 @@ import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium_bindings;
 import 'package:pdfrx/pdfrx.dart';
+import 'package:pdfrx_engine/native_worker.dart';
 
-Future<Uint8List> _numberedPdf(int count) {
-  final doc = pw.Document();
+Future<Uint8List> _numberedPdf(int count, {pw.Font? font}) {
+  final doc = pw.Document(
+    theme: font == null ? null : pw.ThemeData.withFont(base: font),
+  );
   for (var i = 1; i <= count; i++) {
     doc.addPage(
       pw.Page(
@@ -81,6 +85,92 @@ void main() {
     });
 
     tearDownAll(() => Pdfrx.pdfiumModulePath = originalModulePath);
+
+    test('composition preserves every page across batch boundaries', () async {
+      final source = await PdfDocument.openData(await _numberedPdf(131));
+      addTearDown(source.dispose);
+      final bytes = await composePdfSheets(
+        source,
+        firstIndex: 0,
+        lastIndex: 130,
+        rows: 2,
+        cols: 2,
+        sheetWidth: 842,
+        sheetHeight: 595,
+      );
+      final output = await PdfDocument.openData(bytes);
+      addTearDown(output.dispose);
+      expect(output.pages, hasLength(33));
+      for (var i = 0; i < output.pages.length; i++) {
+        final text = (await output.pages[i].loadStructuredText()).fullText;
+        for (var page = i * 4 + 1; page <= 131 && page <= i * 4 + 4; page++) {
+          expect(text, contains('page$page'));
+        }
+      }
+    });
+
+    test('composition retains a shared embedded font only once', () async {
+      final font = pw.Font.ttf(
+        ByteData.sublistView(
+          await File('fonts/Tinos-Regular.ttf').readAsBytes(),
+        ),
+      );
+      Set<String> fontFiles(Uint8List bytes) =>
+          RegExp(r'/FontFile2\s+(\d+\s+\d+\s+R)')
+              .allMatches(latin1.decode(bytes))
+              .map((match) => match[1]!)
+              .toSet();
+      final input = await _numberedPdf(96, font: font);
+      final expectedFonts = fontFiles(input).length;
+      expect(expectedFonts, greaterThan(0));
+      final source = await PdfDocument.openData(input);
+      addTearDown(source.dispose);
+      for (final cells in [1, 2]) {
+        final bytes = await composePdfSheets(
+          source,
+          firstIndex: 0,
+          lastIndex: 95,
+          rows: cells,
+          cols: cells,
+          sheetWidth: 842,
+          sheetHeight: 595,
+        );
+        expect(fontFiles(bytes), hasLength(expectedFonts));
+      }
+    });
+
+    test('a visible render can finish before a long composition', () async {
+      final source = await PdfDocument.openData(await _numberedPdf(1000));
+      final visible = await PdfDocument.openData(await _numberedPdf(1));
+      addTearDown(source.dispose);
+      addTearDown(visible.dispose);
+      var exportFinished = false;
+      final exporting =
+          composePdfSheets(
+            source,
+            firstIndex: 0,
+            lastIndex: 999,
+            rows: 1,
+            cols: 2,
+            sheetWidth: 842,
+            sheetHeight: 595,
+          ).then((bytes) {
+            exportFinished = true;
+            return bytes;
+          });
+      await BackgroundWorker.compute((_) => true, null);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final image = await visible.pages.first.render(
+        width: 20,
+        height: 20,
+        fullWidth: 20,
+        fullHeight: 20,
+      );
+      expect(image, isNotNull);
+      image?.dispose();
+      expect(exportFinished, isFalse);
+      expect(await exporting, isNotEmpty);
+    });
 
     test('שני עמודים בגיליון נשארים טקסט, הראשון מימין', () async {
       final source = await PdfDocument.openData(await _numberedPdf(5));
