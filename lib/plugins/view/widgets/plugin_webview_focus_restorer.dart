@@ -22,34 +22,43 @@ class PluginWebViewFocusRestorer extends StatefulWidget {
 
 class PluginWebViewFocusRestorerState extends State<PluginWebViewFocusRestorer>
     with WidgetsBindingObserver {
+  static final _restorers = <PluginWebViewFocusRestorerState>{};
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    FocusManager.instance.addListener(_onFlutterFocusChanged);
+    if (_restorers.isEmpty) {
+      FocusManager.instance.addListener(_onFlutterFocusChanged);
+    }
+    _restorers.add(this);
   }
 
   @override
   void dispose() {
-    FocusManager.instance.removeListener(_onFlutterFocusChanged);
+    _restorers.remove(this);
+    if (_restorers.isEmpty) {
+      FocusManager.instance.removeListener(_onFlutterFocusChanged);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void _onFlutterFocusChanged() {
+  static void _onFlutterFocusChanged() {
     final focusedContext = FocusManager.instance.primaryFocus?.context;
     if (focusedContext == null ||
         !appIsActiveNow() ||
-        !AppWindowKeys.isActiveWindow(context) ||
-        !identical(
-          AppWindowKeys.of(context),
-          AppWindowKeys.of(focusedContext),
-        ) ||
+        !AppWindowKeys.isActiveWindow(focusedContext) ||
         !flutterOwnsKeyboardNow()) {
       return;
     }
-    // גם פתיחה בכפתור או אחרי המתנה מעבירה את המקלדת, בלי תלות בקיצור.
-    widget.onReclaim();
+    // כמה מופעי תוסף בחלון חולקים יעד נייטיבי אחד.
+    for (final restorer in _restorers) {
+      if (AppWindowKeys.isActiveWindow(restorer.context)) {
+        restorer.widget.onReclaim();
+        return;
+      }
+    }
   }
 
   bool get _ownsPrimaryFocus =>
