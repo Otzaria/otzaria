@@ -391,6 +391,22 @@ void AppendMemory(std::string* report) {
            system.dwMemoryLoad, system.ullAvailPageFile / kMb,
            system.ullTotalPageFile / kMb);
   *report += line;
+  // ספירות שעולות בלי הפסקה מסמנות דליפה נייטיבית.
+  DWORD handles = 0;
+  ::GetProcessHandleCount(::GetCurrentProcess(), &handles);
+  snprintf(line, sizeof(line), "Handles: %lu, GDI %lu, USER %lu\n", handles,
+           ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS),
+           ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS));
+  *report += line;
+}
+
+DWORD PageFaultCount() {
+  PROCESS_MEMORY_COUNTERS process = {};
+  process.cb = sizeof(process);
+  return ::GetProcessMemoryInfo(::GetCurrentProcess(), &process,
+                                sizeof(process))
+             ? process.PageFaultCount
+             : 0;
 }
 
 void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
@@ -463,9 +479,12 @@ std::vector<ULONG_PTR> CaptureFrames() {
   return frames;
 }
 
-void ReportRecovered(ULONGLONG duration_ms) {
-  char text[96];
-  snprintf(text, sizeof(text), "Duration: %llums\n", duration_ms);
+// מספר גבוה = ה-thread המתין לדפים שהוצאו לדיסק (כולל גם page faults רכים).
+void ReportRecovered(ULONGLONG duration_ms, DWORD page_faults) {
+  char text[128];
+  snprintf(text, sizeof(text),
+           "Duration: %llums\nPage faults since detection: %lu\n", duration_ms,
+           page_faults);
   startup_watchdog::AppendReport("\n=== App hang recovered " +
                                  startup_watchdog::UtcTimestamp() + " ===\n" +
                                  text);
@@ -504,6 +523,7 @@ void WatcherLoop() {
   size_t thread_bytes_left = kProcessThreadBytes;
   int stalls = 0;
   int samples = 0;
+  DWORD faults_at_detection = 0;
   bool in_hang = false;
 
   while (::WaitForSingleObject(g_stop_event, kPollIntervalMs) == WAIT_TIMEOUT) {
@@ -535,7 +555,7 @@ void WatcherLoop() {
       }
       in_hang = false;
       const ULONGLONG duration = awake - hang_started_at;
-      ReportRecovered(duration);
+      ReportRecovered(duration, PageFaultCount() - faults_at_detection);
       ::PostMessageW(g_window, kMsgAppHangRecovered, 0,
                      static_cast<LPARAM>(duration));
       continue;
@@ -554,6 +574,7 @@ void WatcherLoop() {
     hang_started_at = first_hung_at - kHungThresholdMs;
     last_sample_at = awake;
     samples = 0;
+    faults_at_detection = PageFaultCount();
     ReportHang(CaptureFrames(), reports == 1, hang_started_at, awake,
                &thread_bytes_left);
   }
