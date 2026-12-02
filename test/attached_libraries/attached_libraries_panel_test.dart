@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,7 +241,9 @@ void main() {
       expect(control.top, lessThan(title.bottom));
     });
 
-    testWidgets('בחלון צר הבורר מתחת לכותרת, בתוויות המלאות ובלי גלישה', (
+    // בטלפון התוויות המלאות לא נכנסות בשתי שורות: הקצרות, והמלאות בריחוף —
+    // ולא תווית מלאה חתוכה ב-ellipsis.
+    testWidgets('בחלון צר הבורר מתחת לכותרת, ותוויותיו לא נחתכות', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(360, 800);
@@ -249,8 +252,27 @@ void main() {
       await pumpPanel(tester, _FakeRepository([_library('ראשון')]));
 
       expect(tester.takeException(), isNull);
-      expect(find.text(separate), findsOneWidget);
-      expect(find.text(merge), findsOneWidget);
+      final labels = tester.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(SegmentedButton<AttachedLibraryPlacement>),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(labels, hasLength(2));
+      for (final p in labels) {
+        expect(
+          p.didExceedMaxLines,
+          isFalse,
+          reason: '"${p.text.toPlainText()}" נחתך',
+        );
+      }
+      expect(find.text('בנפרד'), findsOneWidget);
+      expect(find.text('ממוזג'), findsOneWidget);
+      expect(find.byTooltip(separate), findsOneWidget);
+      expect(find.byTooltip(merge), findsOneWidget);
       final title = tester.getRect(find.textContaining('ראשון').first);
       final control = tester.getRect(
         find.byType(AppSegmentedControl<AttachedLibraryPlacement>),
