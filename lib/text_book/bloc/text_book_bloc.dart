@@ -42,6 +42,7 @@ import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:otzaria/book_common/utils/default_commentators.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/text_book/utils/he_categories_enricher.dart';
@@ -128,6 +129,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
   /// מזהה את הניווט הנוכחי כדי לוותר על הדגשה מניווט שהוחלף.
   final ValueListenable<int>? readingNavigationEpoch;
+
+  /// בחירת צורת הדף של הלשונית, שקודמת להגדרות המשותפות בטעינת הקישורים.
+  final TabPageShapeLayout? pageShapeLayout;
 
   /// מזהה הקורא לזיכרון הפריסה ([readingLayoutOf]).
   final Object _readerIdentity = Object();
@@ -246,6 +250,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     int? linkSelectedLine,
     this.readingNavigationEpoch,
     HighlightLineWhenVisible? initialBookmarkHighlight,
+    this.pageShapeLayout,
   }) : _pendingLinkSelection = linkSelectedLine,
        _pendingHighlight = initialBookmarkHighlight,
        _quickPreviewLoader =
@@ -1799,16 +1804,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       return null;
     }
 
-    final storedConfiguration = PageShapeSettingsManager.loadConfiguration(
-      state.book.title,
-      heCategories: state.book.heCategories,
-      workspaceId: workspaceId,
-    );
-    final columnVisibility = PageShapeSettingsManager.getColumnVisibility(
-      state.book.title,
-      heCategories: state.book.heCategories,
-      workspaceId: workspaceId,
-    );
+    final readerConfiguration =
+        PageShapeSettingsManager.loadReaderConfiguration(
+          state.book.title,
+          heCategories: state.book.heCategories,
+          workspaceId: workspaceId,
+          tabLayout: pageShapeLayout?.localLayout,
+        );
+    final storedConfiguration = readerConfiguration.commentators;
+    final columnVisibility = readerConfiguration.visibility;
     Map<String, String?> configuration;
     if (storedConfiguration != null) {
       configuration = storedConfiguration;
@@ -1826,6 +1830,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       state.book.title,
       state.book.heCategories ?? '',
       workspaceId ?? '',
+      readerConfiguration.key ?? '',
       candidateCommentators.join('||'),
       _serializePageShapeConfiguration(storedConfiguration),
       _serializeColumnVisibility(columnVisibility),

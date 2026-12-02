@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart'
     as category_utils;
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
@@ -211,12 +212,23 @@ class PageShapeSettingsManager {
     return _parseConfiguration(Settings.getValue<String>(key));
   }
 
-  /// בחירת המפרשים ונראות הטורים האפקטיביות לספר הפתוח.
+  /// מפתח מדומה לבחירה ששמורה בלשונית ולא ב-Settings.
+  static const String tabConfigurationKey = 'tab';
+
+  /// בחירת המפרשים ונראות הטורים האפקטיביות לספר הפתוח; בחירת הלשונית קודמת.
   static PageShapeConfiguration loadReaderConfiguration(
     String bookTitle, {
     String? heCategories,
     String? workspaceId,
+    PageShapeTabLayout? tabLayout,
   }) {
+    if (tabLayout != null) {
+      return (
+        key: tabConfigurationKey,
+        commentators: Map.of(tabLayout.commentators),
+        visibility: Map.of(tabLayout.visibility),
+      );
+    }
     final key = _activeConfigurationKey(
       bookTitle,
       heCategories: heCategories,

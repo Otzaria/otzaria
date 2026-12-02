@@ -35,6 +35,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -196,6 +197,14 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   final Map<String, bool> _pluginVisibilityOverrides = {};
 
   String? get _activeWorkspaceId => activePageShapeWorkspaceId(context);
+
+  TabPageShapeLayout? get _tabLayout => widget.tab?.pageShapeLayout;
+
+  void _onTabLayoutChanged() {
+    unawaited(_loadConfiguration(onlyIfChanged: true));
+    final tabs = context.read<TabsBloc?>();
+    if (tabs != null && !tabs.isClosed) tabs.add(const SaveTabs());
+  }
 
   @override
   void didChangeDependencies() {
@@ -398,6 +407,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       state.book.title,
       heCategories: state.book.heCategories,
       workspaceId: workspaceId,
+      tabLayout: _tabLayout?.localLayout,
     );
     final previous = _lastConfiguration;
     if (onlyIfChanged &&
@@ -461,6 +471,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _appliedConfigurationGeneration = generation;
       _isLoadingConfig = false;
     });
+    _tabLayout?.noteShown(
+      PageShapeTabLayout(commentators: commentators, visibility: visibility),
+    );
     if (state.commentatorsLoaded) {
       _refreshLinksForCurrentConfiguration('page-shape configuration loaded');
       unawaited(_discoverSuperCommentators());
@@ -478,6 +491,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final hiddenList = hiddenTitles.toList();
     return Map.fromEntries(
       config.entries.map((entry) {
+        if (entry.key == 'right' &&
+            entry.value == pageShapeMultipleCommentatorsModeValue) {
+          return entry;
+        }
         final resolved = resolvePageShapeCommentatorSelection(
           selection: entry.value,
           availableCommentators: availableCommentators,
@@ -851,10 +868,27 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     );
   }
 
-  /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: שולחן העבודה, הספר
-  /// או הקטגוריה. מחזיר את היעד שנבחר.
-  Future<({String? workspaceId, String? category})>
+  /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: הלשונית, שולחן
+  /// העבודה, הספר או הקטגוריה. מחזיר את היעד שנבחר.
+  Future<({bool tab, String? workspaceId, String? category})>
   _saveCommentatorConfiguration(TextBookLoaded state, {String? right}) async {
+    final config = {
+      'left': _leftCommentator,
+      'right': right ?? _rightCommentator,
+      'bottom': _bottomCommentator,
+      'bottomRight': _bottomRightCommentator,
+    };
+    final layout = PageShapeTabLayout(
+      commentators: config,
+      visibility: _columnVisibility,
+    );
+    final tabLayout = _tabLayout;
+    tabLayout?.noteShown(layout);
+    if (tabLayout != null && tabLayout.isSet) {
+      tabLayout.setOverride(layout);
+      return (tab: true, workspaceId: null, category: null);
+    }
+
     // כששולחן העבודה מחזיק בחירה משלו לספר, שינוי חי חייב להיכתב אליה -
     // אחרת הוא נשמר לספר/לקטגוריה ונדרס מיד בטעינה הבאה.
     final workspaceToSave = PageShapeSettingsManager.commentatorWorkspaceTarget(
@@ -871,17 +905,12 @@ class _PageShapeScreenState extends State<PageShapeScreen>
 
     await PageShapeSettingsManager.saveConfiguration(
       state.book.title,
-      {
-        'left': _leftCommentator,
-        'right': right ?? _rightCommentator,
-        'bottom': _bottomCommentator,
-        'bottomRight': _bottomRightCommentator,
-      },
+      config,
       saveToCategory: categoryToSave,
       saveToWorkspaceId: workspaceToSave,
       columnVisibility: Map.of(_columnVisibility),
     );
-    return (workspaceId: workspaceToSave, category: categoryToSave);
+    return (tab: false, workspaceId: workspaceToSave, category: categoryToSave);
   }
 
   /// מחליף את המפרש בטור [column] ב-[replacement], ושומר את
@@ -961,7 +990,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final target = await _saveCommentatorConfiguration(state);
     if (!showSnack) return;
     UiSnack.show(
-      target.workspaceId != null
+      target.tab
+          ? TextBookMessages.columnHiddenInTab
+          : target.workspaceId != null
           ? TextBookMessages.columnHiddenInWorkspace
           : target.category != null
           ? TextBookMessages.columnHiddenInCategory(target.category!)
@@ -1190,6 +1221,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.tab?.toggleCommentatorsPaneNotifier.addListener(
       _onToggleCommentatorsPaneRequest,
     );
+    _tabLayout?.addListener(_onTabLayoutChanged);
     _attachPluginController();
   }
 
@@ -1214,7 +1246,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         _onToggleCommentatorsPaneRequest,
       );
       oldWidget.tab?.pageShapePluginController.detach();
+      oldWidget.tab?.pageShapeLayout.removeListener(_onTabLayoutChanged);
+      _tabLayout?.addListener(_onTabLayoutChanged);
       _attachPluginController();
+      unawaited(_loadConfiguration());
     }
   }
 
@@ -1228,6 +1263,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _onToggleCommentatorsPaneRequest,
     );
     widget.tab?.pageShapePluginController.detach();
+    _tabLayout?.removeListener(_onTabLayoutChanged);
     _selectionSyncController.dispose();
     _openCommentatorsFilterNotifier.dispose();
     _closeCommentatorsFilterNotifier.dispose();
@@ -1401,6 +1437,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         setState(() {});
       },
       onReset: _handleSettingsReset,
+      tabLayout: _tabLayout,
     ),
   );
 
