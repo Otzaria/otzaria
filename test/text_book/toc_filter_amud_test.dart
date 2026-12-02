@@ -173,6 +173,16 @@ Future<void> main() async {
       expect(_indices(first, 'לה ב'), [35]);
     });
 
+    test('mixed amud punctuation and letters stay literal', () {
+      final book = _book([('דף לה.', 34), ('דף לה:', 35)]);
+      for (final query in ['לה: א', 'לה. ב', 'דף לה. ע״ב', 'לה. א', 'לה: ב']) {
+        expect(_indices(book, query), isEmpty, reason: query);
+      }
+
+      final withSection = _book([('דף לה.', 34), ('דף לה: א', 36)]);
+      expect(_indices(withSection, 'לה: א'), [36]);
+    });
+
     test('control: punctuation-only queries never return the whole tree', () {
       final book = _book([('דף לה.', 34), ('דף לה:', 35)]);
       for (final query in ['', '  ', '"\'׳״', '.', ':', '[]', '*']) {

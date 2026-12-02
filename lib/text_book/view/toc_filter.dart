@@ -12,7 +12,10 @@ List<TocEntry> filterTocEntriesForSearch(
 ) {
   final query = normalizeFindQuery(rawQuery);
   if (query.isEmpty) return [];
-  final dafQueryKey = _amudQueryKey(query);
+  // הנרמול המילולי מסיר גם פיסוק שיכול לציין את צד הדף.
+  final dafQueryKey = rawQuery.contains('.') || rawQuery.contains(':')
+      ? null
+      : _amudQueryKey(query);
 
   return [
     for (final entry in _filterEntries(
