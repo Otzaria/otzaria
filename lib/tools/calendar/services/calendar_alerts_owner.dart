@@ -11,22 +11,20 @@ import 'package:otzaria/tools/calendar/services/calendar_alert_planner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
-typedef ZmanAlertPlanner =
-    Future<List<PlannedAlert>> Function({
-      required Map<String, ZmanAlertPreference> alerts,
-      required String city,
-      required DateTime now,
-      required bool twelveHourClock,
-    });
+typedef ZmanAlertPlanner = Future<List<PlannedAlert>> Function({
+  required Map<String, ZmanAlertPreference> alerts,
+  required String city,
+  required DateTime now,
+  required bool twelveHourClock,
+});
 
-typedef EventReminderPlanner =
-    Future<List<PlannedAlert>> Function({
-      required List<CustomEvent> events,
-      required bool enabled,
-      required int defaultMinutes,
-      required bool soundEnabled,
-      required DateTime now,
-    });
+typedef EventReminderPlanner = Future<List<PlannedAlert>> Function({
+  required List<CustomEvent> events,
+  required bool enabled,
+  required int defaultMinutes,
+  required bool soundEnabled,
+  required DateTime now,
+});
 
 /// מצב שהבעלים פרסם: [values] בתוקף מ-[revision] של ההפעלה [epoch].
 @immutable
@@ -719,6 +717,8 @@ class CalendarAlertsOwner {
         plan[alert.id] = alert;
       }
     }
+
+    if (_revision != revision) return;
 
     final refreshDaily =
         plan.isNotEmpty ||
