@@ -260,6 +260,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     hasPermissionHint: true,
   ),
   'reader.getSelection': PluginApiMethod('reader.open', '0.9.89'),
+  'reader.copySelection': PluginApiMethod(
+    'reader.open',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'reader.getActiveCommentators': PluginApiMethod(
     'reader.open',
     '0.9.97',

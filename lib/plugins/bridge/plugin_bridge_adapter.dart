@@ -20,6 +20,7 @@ import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
@@ -107,6 +108,8 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
@@ -512,6 +515,14 @@ class PluginBridgeDependencies {
   })?
   printBookRange;
 
+  /// כתיבת הבחירה לאחר אימות המקור והגבלת המו"ל. הזרקה לבדיקות בלבד;
+  /// ברירת המחדל בונה את אותם פורמטי לוח של ההעתקה הרגילה.
+  final Future<void> Function(
+    ReaderSelectionCopyContent content, {
+    required bool plainTextOnly,
+  })?
+  writeReaderClipboard;
+
   /// מייצר PDF מהדף של מופע התוסף (`ui.exportPdf`). אופציונלי — ברירת המחדל
   /// היא [PluginPrintService] מעל ה-WebView הרשום; קיים להזרקה בבדיקות.
   final Future<Uint8List> Function(
@@ -589,6 +600,7 @@ class PluginBridgeDependencies {
     this.printPluginPage,
     this.printPluginFile,
     this.printBookRange,
+    this.writeReaderClipboard,
     this.capturePluginPagePdf,
     this.hasUserActivation,
     this.setAppFullscreen,
@@ -671,6 +683,11 @@ class PluginBridgeAdapter {
           'shortcut',
         }.contains(domain) ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
+      return action();
+    }
+    if (domain == 'reader' &&
+        rpcAction == 'copySelection' &&
+        instanceId == PluginInstanceIds.background) {
       return action();
     }
     final resolve = windowDependenciesResolver;
@@ -3921,6 +3938,8 @@ class PluginBridgeAdapter {
           ref,
           rawNames: rawNames,
         );
+      case 'copySelection':
+        return copyReaderSelection(args);
       case 'findTextOccurrences':
         return _findTextOccurrences(args);
       case 'getSectionTextMap':
@@ -4245,6 +4264,132 @@ class PluginBridgeAdapter {
       matchedTerms: terms,
       query: searchQuery,
     );
+  }
+
+  bool _readerCopyPending = false;
+
+  Future<Map<String, dynamic>> copyReaderSelection(
+    Map<String, dynamic> args, {
+    Future<void> Function()? requireRpcPermission,
+    bool Function()? isRpcCurrent,
+  }) async {
+    if (instanceId == PluginInstanceIds.background) {
+      throw Exception(
+        'error.unsupported_context: A foreground plugin window is required',
+      );
+    }
+    if (_readerCopyPending) {
+      throw Exception('error.forbidden: A reader copy is already pending');
+    }
+    final window = _windowDependencies;
+    final tab = window.tabsBloc.state.readingPane;
+    final state = tab is TextBookTab ? tab.blocState : null;
+    final registration = tab is TextBookTab && state is TextBookLoaded
+        ? ReaderSelectionCopyRegistry.instance.readerFor(
+            tab,
+            state.showPageShapeView
+                ? ReaderSelectionCopySurface.pageShape
+                : ReaderSelectionCopySurface.regular,
+          )
+        : null;
+    // צילום המקור קודם לכל await, לרבות בדיקת ההרשאה של ה־RPC.
+    final selection = registration?.capture();
+    final page = pageToken;
+    final catalog = DataRepository.instance.libraryCacheIdentity;
+    final authorization =
+        PluginRegistryRepository.fileAccessGenerationForPlugin(plugin.pluginId);
+
+    _readerCopyPending = true;
+    try {
+      if (requireRpcPermission != null) await requireRpcPermission();
+      final options = parseReaderSelectionCopyOptions(args);
+      if (tab is! TextBookTab || state is! TextBookLoaded) {
+        throw Exception(
+          'error.unsupported_context: Select main text in a native text reader',
+        );
+      }
+      if (!state.showPageShapeView &&
+          PluginCorrectionSessionService.instance.hasSessionForTab(
+            PluginCorrectionSessionService.knownTabIdFor(tab) ?? '',
+          )) {
+        throw Exception(
+          'error.unsupported_context: Corrected text has no verified source range',
+        );
+      }
+      if (registration == null) {
+        throw Exception(
+          'error.unsupported_context: The native reader is not live',
+        );
+      }
+      void requireCurrent() {
+        if (isRpcCurrent?.call() == false ||
+            !isCurrentPage(page) ||
+            (window.context != null && !window.context!.mounted) ||
+            window.tabsBloc.isClosed ||
+            !identical(window.tabsBloc.state.readingPane, tab) ||
+            !window.tabsBloc.state.tabs
+                .expand(leafPanes)
+                .any(
+                  (candidate) => identical(candidate, tab),
+                ) ||
+            !registration.isCurrent ||
+            !identical(tab.blocState, state) ||
+            !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
+            (selection != null &&
+                (!identical(selection.state, state) ||
+                    !selection.isCurrent()))) {
+          throw Exception(
+            'error.selection_changed: The reader selection changed',
+          );
+        }
+        // ביטול הרשאות פוסל גם בקשה שההרשאה שלה הוענקה שוב בזמן ההמתנה.
+        if (authorization !=
+            PluginRegistryRepository.fileAccessGenerationForPlugin(
+              plugin.pluginId,
+            )) {
+          throw Exception('error.forbidden: Reader authorization changed');
+        }
+      }
+
+      Future<void> requirePermission() async {
+        if (await _pluginRepo.getPermission(plugin.pluginId, 'reader.open') !=
+            true) {
+          throw Exception('error.forbidden: reader.open is required');
+        }
+        requireCurrent();
+      }
+
+      requireCurrent();
+      final activation =
+          _dependencies.hasUserActivation ?? _defaultHasUserActivation;
+      if (!await activation(plugin.pluginId, instanceId)) {
+        throw Exception('error.forbidden: Requires a user gesture');
+      }
+      await requirePermission();
+      if (selection == null) return {'copied': false};
+      final content = await selection.prepare(options);
+      await requirePermission();
+      if (content == null) return {'copied': false};
+      final write =
+          _dependencies.writeReaderClipboard ?? writeReaderSelectionClipboard;
+      try {
+        await write(content, plainTextOnly: options.plainTextOnly);
+      } catch (_) {
+        throw Exception('error.clipboard_write: The clipboard write failed');
+      }
+      if (window.windowKeys != null &&
+          (window.context == null || window.context!.mounted)) {
+        UiSnack.show(
+          options.plainTextOnly
+              ? CommonMessages.plainTextCopied
+              : CommonMessages.formattedTextCopied,
+          window: window.windowKeys,
+        );
+      }
+      return {'copied': true};
+    } finally {
+      _readerCopyPending = false;
+    }
   }
 
   Future<Map<String, dynamic>> _findTextOccurrences(

@@ -311,6 +311,16 @@ class PluginBridgeHandler {
     }
 
     try {
+      if (request.method == 'reader.copySelection' &&
+          requiredPermission != null &&
+          declaresPermission) {
+        return _successResp(
+          await _dispatchReaderCopySelection(
+            request.payload,
+            requiredPermission,
+          ),
+        );
+      }
       if (requiredPermission != null) {
         if (!declaresPermission) {
           return _errorResp(
@@ -374,6 +384,35 @@ class PluginBridgeHandler {
       }
       return _errorResp("error.internal", e.toString());
     }
+  }
+
+  Future<Map<String, dynamic>> _dispatchReaderCopySelection(
+    Map<String, dynamic> payload,
+    String permission,
+  ) {
+    var expired = false;
+    // צילום המקור קודם לבדיקת ההרשאה האסינכרונית; הכתיבה עדיין כפופה לה.
+    return adapter
+        .copyReaderSelection(
+          payload,
+          requireRpcPermission: () async {
+            if (await _registry.getPermission(plugin.pluginId, permission) !=
+                true) {
+              throw PluginDatabaseException(
+                "permission_denied",
+                "Permission denied: $permission",
+              );
+            }
+          },
+          isRpcCurrent: () => !expired,
+        )
+        .timeout(
+          kPluginDefaultRpcTimeout,
+          onTimeout: () {
+            expired = true;
+            throw TimeoutException('Reader copy timed out');
+          },
+        );
   }
 
   /// תבנית לחילוץ קוד שגיאה מקודד מהודעת Exception של ה-adapter, בפורמט

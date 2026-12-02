@@ -512,6 +512,7 @@ Otzaria.on('plugin.boot', (payload) => {
 | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
 | `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
+| `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
 | `reader.beginCorrectionSession` | `reader.local_edit` | `{ tabId }` | `CorrectionSessionSnapshot & { recovery }` |
 | `reader.getCorrectionSession` | `reader.local_edit` | `{ sessionId }` | `CorrectionSessionSnapshot` |
 | `reader.restoreCorrectionDraft` | `reader.local_edit` | `{ sessionId, bookUid, libraryVersion, expectedRevision, changes }` | `CorrectionSessionSnapshot` |
@@ -522,6 +523,13 @@ Otzaria.on('plugin.boot', (payload) => {
 | `reader.getCorrectionDraft` | `reader.local_edit` | `{ draftId }` | `CorrectionDraft` |
 
 אוצריא שומרת כל סשן תיקון בטיוטה עמידה עד שהתוסף מאשר אותה ב־`acknowledgeCorrectionDraft`; ראו [חוזה השמירה וההתאוששות](API_REFERENCE.md#חוזה-שמירה-והתאוששות-של-טיוטות-תיקון).
+
+מ־0.9.99, `reader.copySelection` מעתיקה את הבחירה מהטקסט הראשי בקורא הרגיל או
+בצורת הדף של חלון התוסף, דרך מסלול ההעתקה של אוצריא ובכפוף להגבלת המו״ל.
+יש לקרוא לה ישירות מפעולת משתמש; המארח בודק הפעלת משתמש כמו במסלול ההדפסה.
+השדות החסרים יורשים את העדפות ההעתקה, והאפשרויות שנמסרו חלות על העותק הזה בלבד.
+אין למסור טקסט, מזהה ספר או טווח שורות. ראו
+[האפשרויות, התחומים וקודי השגיאה](API_REFERENCE.md#readercopyselection).
 
 ### navigation.*
 
