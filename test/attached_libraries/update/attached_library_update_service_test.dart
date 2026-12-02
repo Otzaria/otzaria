@@ -19,6 +19,8 @@ import 'package:otzaria/attached_libraries/repository/update/attached_update_fet
 import 'package:otzaria/attached_libraries/repository/update/attached_update_host_policy.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_signature.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
@@ -357,6 +359,23 @@ void main() {
       const AttachedUpdateFailed(AttachedUpdateError.network),
     );
     expect(downloader.calls, 0);
+  });
+
+  test('a rejected host is written to errors.txt (issue #4932)', () async {
+    AppPaths.debugOverrideDataRootPath(temp.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    final library = await attach(database());
+    fetcher.failure = const AttachedUpdateHostRejected('local host name');
+    expect(
+      await service().check(library),
+      const AttachedUpdateFailed(AttachedUpdateError.hostRejected),
+    );
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+
+    final log = ErrorLogFile.resolveFile().readAsStringSync();
+    expect(log, contains('[AttachedUpdates] check ${library.slug}'));
+    expect(log, contains('updates.example.org'));
+    expect(log, contains('local host name'));
   });
 
   group('install', () {
