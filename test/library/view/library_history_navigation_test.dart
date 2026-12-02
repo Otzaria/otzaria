@@ -66,7 +66,11 @@ void main() {
   late Category tanach;
   late LibraryBloc bloc;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    String? viewMode,
+    TextDirection direction = TextDirection.rtl,
+  }) async {
     halacha = _folder('הלכה', books: [TextBook(title: 'שולחן ערוך')]);
     tanach = _folder('תנ״ך', books: [TextBook(title: 'בראשית')]);
     library = Library(categories: [tanach, halacha]);
@@ -83,7 +87,7 @@ void main() {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial(),
+      initialState: SettingsState.initial().copyWith(libraryViewMode: viewMode),
     );
     whenListen(
       navigationBloc,
@@ -110,7 +114,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            Directionality(textDirection: TextDirection.rtl, child: child!),
+            Directionality(textDirection: direction, child: child!),
         home: MultiProvider(
           providers: [
             Provider<FocusRepository>.value(value: FocusRepository()),
@@ -296,6 +300,161 @@ void main() {
     expect(bloc.state.currentCategory, same(tanach));
 
     await swipeRight(tester.getCenter(find.byType(MyGridView)));
+    expect(bloc.state.currentCategory, same(halacha));
+  });
+
+  for (final scenario
+      in <String, List<({Offset pan, double scale, double rotation})>>{
+        'צביטה לפני סף ההחלקה': [
+          (pan: const Offset(40, 0), scale: 1.2, rotation: 0),
+          (pan: const Offset(160, 0), scale: 1.2, rotation: 0),
+        ],
+        'צביטה אחרי סף ההחלקה': [
+          (pan: const Offset(100, 0), scale: 1, rotation: 0),
+          (pan: const Offset(160, 0), scale: 1.2, rotation: 0),
+        ],
+        'צביטה שחזרה לגודל המקורי': [
+          (pan: const Offset(40, 0), scale: 0.8, rotation: 0),
+          (pan: const Offset(160, 0), scale: 1, rotation: 0),
+        ],
+        'סיבוב לפני סף ההחלקה': [
+          (pan: const Offset(40, 0), scale: 1, rotation: 0.15),
+          (pan: const Offset(160, 0), scale: 1, rotation: 0.15),
+        ],
+        'סיבוב אחרי סף ההחלקה': [
+          (pan: const Offset(100, 0), scale: 1, rotation: 0),
+          (pan: const Offset(160, 0), scale: 1, rotation: 0.15),
+        ],
+        'סיבוב שחזר לזווית המקורית': [
+          (pan: const Offset(40, 0), scale: 1, rotation: 0.15),
+          (pan: const Offset(160, 0), scale: 1, rotation: 0),
+        ],
+      }.entries) {
+    testWidgets('${scenario.key} אינו מנווט, והמחווה הבאה נשמרת', (
+      tester,
+    ) async {
+      await pump(tester);
+      await navigateTo(tester, halacha);
+      await navigateTo(tester, tanach);
+      final center = tester.getCenter(find.byType(MyGridView));
+      final pointer = TestPointer(32, PointerDeviceKind.trackpad);
+
+      await tester.sendEventToBinding(pointer.panZoomStart(center));
+      for (final step in scenario.value) {
+        await tester.sendEventToBinding(
+          pointer.panZoomUpdate(
+            center,
+            pan: step.pan,
+            scale: step.scale,
+            rotation: step.rotation,
+          ),
+        );
+      }
+      await tester.sendEventToBinding(pointer.panZoomEnd());
+      await settle(tester);
+      expect(bloc.state.currentCategory, same(tanach));
+
+      await tester.sendEventToBinding(pointer.panZoomStart(center));
+      await tester.sendEventToBinding(
+        pointer.panZoomUpdate(center, pan: const Offset(160, 0)),
+      );
+      await tester.sendEventToBinding(
+        pointer.panZoomUpdate(center, pan: const Offset(280, 0)),
+      );
+      await tester.sendEventToBinding(pointer.panZoomEnd());
+      await settle(tester);
+      expect(bloc.state.currentCategory, same(halacha));
+    });
+  }
+
+  for (final viewMode in ['grid', 'list']) {
+    for (final direction in TextDirection.values) {
+      testWidgets(
+        'pan נקי עם רעש scale זעיר מנווט בסיום: $viewMode $direction',
+        (
+          tester,
+        ) async {
+          await pump(tester, viewMode: viewMode, direction: direction);
+          await navigateTo(tester, halacha);
+          await navigateTo(tester, tanach);
+          final center = tester.getCenter(find.byType(LibraryBrowser));
+          final pointer = TestPointer(41, PointerDeviceKind.trackpad);
+          await tester.sendEventToBinding(pointer.panZoomStart(center));
+          await tester.sendEventToBinding(
+            pointer.panZoomUpdate(
+              center,
+              pan: const Offset(100, 0),
+              scale: 1.0005,
+            ),
+          );
+          await settle(tester);
+          expect(bloc.state.currentCategory, same(tanach));
+
+          await tester.sendEventToBinding(
+            pointer.panZoomUpdate(
+              center,
+              pan: const Offset(280, 2),
+              scale: 1.0004,
+            ),
+          );
+          await tester.sendEventToBinding(pointer.panZoomEnd());
+          await settle(tester);
+          expect(bloc.state.currentCategory, same(halacha));
+        },
+      );
+    }
+  }
+
+  for (final ending in [const Offset(30, 0), const Offset(120, 200)]) {
+    testWidgets('מחווה שהסתיימה ללא כוונה אופקית אינה מנווטת: $ending', (
+      tester,
+    ) async {
+      await pump(tester);
+      await navigateTo(tester, halacha);
+      await navigateTo(tester, tanach);
+      final center = tester.getCenter(find.byType(MyGridView));
+      final pointer = TestPointer(42, PointerDeviceKind.trackpad);
+      await tester.sendEventToBinding(pointer.panZoomStart(center));
+      await tester.sendEventToBinding(
+        pointer.panZoomUpdate(center, pan: const Offset(100, 0)),
+      );
+      await tester.sendEventToBinding(
+        pointer.panZoomUpdate(center, pan: ending),
+      );
+      await tester.sendEventToBinding(pointer.panZoomEnd());
+      await settle(tester);
+      expect(bloc.state.currentCategory, same(tanach));
+    });
+  }
+
+  testWidgets('מחווה חדשה מתחילה נקי וסיום ישן אינו מנווט', (
+    tester,
+  ) async {
+    await pump(tester);
+    await navigateTo(tester, halacha);
+    await navigateTo(tester, tanach);
+    final center = tester.getCenter(find.byType(MyGridView));
+    final previous = TestPointer(43, PointerDeviceKind.trackpad);
+    await tester.sendEventToBinding(previous.panZoomStart(center));
+    await tester.sendEventToBinding(
+      previous.panZoomUpdate(center, pan: const Offset(160, 0)),
+    );
+    final next = TestPointer(44, PointerDeviceKind.trackpad);
+    await tester.sendEventToBinding(next.panZoomStart(center));
+    await tester.sendEventToBinding(next.panZoomEnd());
+    await settle(tester);
+    expect(bloc.state.currentCategory, same(tanach));
+
+    await tester.sendEventToBinding(next.panZoomStart(center));
+    await tester.sendEventToBinding(
+      next.panZoomUpdate(center, pan: const Offset(160, 0)),
+    );
+    await tester.sendEventToBinding(previous.panZoomEnd());
+    await settle(tester);
+    expect(bloc.state.currentCategory, same(tanach));
+
+    await tester.sendEventToBinding(next.panZoomEnd());
+    await settle(tester);
     expect(bloc.state.currentCategory, same(halacha));
   });
 }
