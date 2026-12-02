@@ -84,6 +84,22 @@ void main() {
       expect(await File(first).lastModified(), stamp);
     });
 
+    test('חילוץ face חסר לא חוסם בקשות במקביל ל-faces קיימים', () async {
+      final results = await Future.wait([
+        faceFilePath(path, 2),
+        faceFilePath(path, 0),
+        faceFilePath(path, 1),
+      ]);
+      expect(results.first, path);
+      for (final (index, original) in [tinos, shofar].indexed) {
+        final extracted = File(results[index + 1]).readAsBytesSync();
+        expect(
+          AppFonts.debugFontFamilyName(extracted),
+          AppFonts.debugFontFamilyName(original),
+        );
+      }
+    });
+
     test('גם משפחות התוספים מקבלות נתיב לקובץ עצמאי', () async {
       final family = AppFonts.debugFontFamilyName(tinos);
       final faces = scan.allFamilies[family]!;

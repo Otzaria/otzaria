@@ -157,6 +157,10 @@ Future<String> faceFilePath(String path, int? index) {
 
 final _pendingFaces = <(String, int), Future<String>>{};
 
+// פריטי תצוגת הגופנים עשויים לבקש faces שונים באותו פריים. מורידים את
+// שיא הזיכרון באמצעות חילוץ סדרתי של החטאות מטמון בלבד.
+Future<void> _faceExtractionTail = Future<void>.value();
+
 typedef _FaceExtraction = ({
   String source,
   int sourceLength,
@@ -182,15 +186,22 @@ Future<String> _resolveFace(String path, int index) async {
         return existing.path;
       }
     }
-    final extracted = await compute<_FaceExtraction, String?>(_extractFace, (
+    final request = (
       source: path,
       sourceLength: stat.size,
       sourceModifiedMs: stat.modified.millisecondsSinceEpoch,
       index: index,
       outputDirectory: directory.path,
       outputName: name,
-    ));
-    return extracted ?? path;
+    );
+    final extraction = _faceExtractionTail.then(
+      (_) => compute<_FaceExtraction, String?>(_extractFace, request),
+    );
+    _faceExtractionTail = extraction.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return await extraction ?? path;
   } catch (_) {
     return path;
   }
