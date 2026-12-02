@@ -3381,7 +3381,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             listener: (context, state) {
               final cubit = context.read<WorkStatusCubit>();
               if (state is IndexingInProgress &&
-                  (state.isCreatingIndex || state.isScanning)) {
+                  shouldShowIndexingWorkStatus(state)) {
                 final indexingBloc = context.read<IndexingBloc>();
                 cubit.upsert(
                   indexingWorkStatusItem(

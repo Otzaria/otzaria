@@ -48,6 +48,23 @@ class IndexingInProgress extends IndexingState {
   final int? pdfPagesProcessed;
   final int? pdfTotalPages;
 
+  /// מסנן עדכוני עמודים אצל צרכנים שמציגים רק התקדמות של ספרים.
+  static bool bookProgressChanged(
+    IndexingState previous,
+    IndexingState current,
+  ) {
+    if (previous is! IndexingInProgress || current is! IndexingInProgress) {
+      return true;
+    }
+    return previous.booksProcessed != current.booksProcessed ||
+        previous.totalBooks != current.totalBooks ||
+        previous.isCreatingIndex != current.isCreatingIndex ||
+        previous.isScanning != current.isScanning ||
+        previous.isPaused != current.isPaused ||
+        previous.isEconomy != current.isEconomy ||
+        previous.isFinalizing != current.isFinalizing;
+  }
+
   @override
   List<Object?> get props => [
     ...super.props,

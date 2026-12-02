@@ -532,3 +532,46 @@ for (const kind of ['squash', 'rebase', 'merge', 'direct']) {
     if (kind === 'rebase') assert.equal(existsSync(path.join(repo, 'feature-A')), true);
   });
 }
+
+test('indexing before/after proof runs only while introducing the probe', t => {
+  const workflow = readFileSync(path.join(workflows, 'perf_probe.yml'), 'utf8');
+  const selector = scripts('perf_probe.yml').find(script =>
+    script.includes('run_indexing_pair.py') && script.includes('git ls-tree'));
+  assert.ok(selector, 'Run the PR-only comparison only if the probe is new to the base');
+  assert.match(workflow, /needs\.contracts\.outputs\.indexing_probe_added == 'true'/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch' && inputs\.indexing_baseline != ''/);
+  assert.match(workflow, /if: github\.event_name == 'pull_request'\s+shell: pwsh\s+env:[\s\S]*?verify_indexing_recovery_regression\.py/);
+  const dir = mkdtempSync(path.join(tmpdir(), 'otzaria-indexing-probe-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('config', 'user.name', 'CI Test');
+  git('config', 'user.email', 'ci-test@example.invalid');
+  git('remote', 'add', 'origin', dir);
+  writeFileSync(path.join(dir, 'pubspec.lock'), 'original');
+  git('add', '.');
+  git('commit', '-qm', 'base before the probe');
+  const before = git('rev-parse', 'HEAD');
+  mkdirSync(path.join(dir, 'tool/perf_probe'), { recursive: true });
+  writeFileSync(path.join(dir, 'tool/perf_probe/run_indexing_pair.py'), '# installed');
+  git('add', '.');
+  git('commit', '-qm', 'base after the probe');
+  const after = git('rev-parse', 'HEAD');
+  writeFileSync(path.join(dir, 'pubspec.lock'), 'changed candidate lock');
+  git('commit', '-qam', 'future PR with different dependencies');
+
+  for (const [base, expected] of [[before, 'added=true'], [after, 'added=false']]) {
+    const output = path.join(dir, base);
+    const result = spawnSync('bash', ['-e', '-c', selector], {
+      cwd: dir,
+      env: { ...process.env, INDEX_BASELINE: base, GITHUB_OUTPUT: output },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(readFileSync(output, 'utf8').trim(), expected);
+  }
+});

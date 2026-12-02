@@ -739,6 +739,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             context.read<SettingsBloc>().add(UpdateIndexingResourceMode(mode)),
       ),
       BlocBuilder<IndexingBloc, IndexingState>(
+        buildWhen: IndexingInProgress.bookProgressChanged,
         builder: (context, indexingState) {
           final processed = indexingState.booksProcessed ?? 0;
           final total = indexingState.totalBooks ?? 0;

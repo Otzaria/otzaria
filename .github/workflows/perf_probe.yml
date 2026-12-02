@@ -3,16 +3,9 @@ name: Performance probe tools
 on:
   pull_request:
     paths:
-      - 'lib/indexing/**'
-      - 'lib/migration/services/external_book_import.dart'
-      - 'lib/utils/file/docx_cache.dart'
-      - 'lib/utils/file/document_converter.dart'
       - 'test/tool/perf_probe/indexing_native_probe_test.dart'
       - 'integration_test/indexing_native_probe_test.dart'
       - 'test_driver/indexing_native_probe.dart'
-      - 'tool/perf_probe/run_indexing_pair.py'
-      - 'tool/perf_probe/test_indexing_pair.py'
-      - 'tool/perf_probe/verify_indexing_recovery_regression.py'
       - 'tool/perf_probe/**'
       - 'tool/ci/prepare_native_build_dependencies.py'
       - 'tool/release/download_release_asset.sh'
@@ -58,6 +51,9 @@ on:
       - '.github/workflows/perf_probe.yml'
   workflow_dispatch:
     inputs:
+      indexing_baseline:
+        description: Run indexing comparisons against this optional full baseline SHA
+        type: string
       mode:
         description: Build mode (results are never compared across modes)
         type: choice
@@ -103,32 +99,40 @@ concurrency:
 jobs:
   indexing_pair:
     name: Native indexing pairs (debug and profile, same Windows host)
-    needs: gate
-    if: github.event_name == 'pull_request' && needs.gate.outputs.run == 'true'
+    needs: [gate, contracts]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      (needs.contracts.outputs.indexing_probe_added == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.indexing_baseline != ''))
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: 3.47.9
       - uses: dtolnay/rust-toolchain@stable
-      - name: Validate comparison contracts
-        run: python -B -m unittest tool.perf_probe.test_indexing_pair -v
-      - name: Compare immutable sources with alternating launches
+      - name: Prove the original recovery regression
+        if: github.event_name == 'pull_request'
         shell: pwsh
         env:
           INDEX_BASELINE: ${{ github.event.pull_request.base.sha }}
-          INDEX_CANDIDATE: ${{ github.event.pull_request.head.sha }}
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tool/perf_probe/verify_indexing_recovery_regression.py --baseline $env:INDEX_BASELINE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/regression')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare immutable sources with alternating launches
+        shell: pwsh
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha || inputs.indexing_baseline }}
+          INDEX_CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git config --global core.longpaths true
           python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair') --warmups 1 --repetitions 5
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/profile') --mode profile --pdf-pages 600 --warmups 1 --repetitions 5
@@ -154,8 +158,26 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      indexing_probe_added: ${{ steps.indexing_probe.outputs.added }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Detect the first indexing probe comparison
+        id: indexing_probe
+        if: github.event_name == 'pull_request'
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git cat-file -e "${INDEX_BASELINE}^{commit}" ||
+            git fetch --no-tags --depth=1 origin "$INDEX_BASELINE"
+          probe=$(git ls-tree "$INDEX_BASELINE" -- tool/perf_probe/run_indexing_pair.py)
+          if [ -z "$probe" ]; then
+            echo 'added=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'added=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate indexing comparison contracts
+        run: python3 -B -m unittest tool.perf_probe.test_indexing_pair -v
       - name: Validate process identity and invariant CSV formatting
         shell: pwsh
         run: ./tool/perf_probe/test_sample_resources.ps1

@@ -8,6 +8,18 @@ void main() {
     const before = IndexingInProgress(pdfPagesProcessed: 1, pdfTotalPages: 100);
     const after = IndexingInProgress(pdfPagesProcessed: 2, pdfTotalPages: 100);
     expect(before, isNot(after));
+    final hasBookProgress = IndexingInProgress.bookProgressChanged;
+    expect(hasBookProgress(before, after), isFalse);
+    expect(hasBookProgress(after, const IndexingInProgress()), isFalse);
+    expect(
+      hasBookProgress(after, const IndexingInProgress(booksProcessed: 1)),
+      isTrue,
+    );
+    expect(
+      hasBookProgress(after, const IndexingInProgress(isFinalizing: true)),
+      isTrue,
+    );
+    expect(hasBookProgress(after, const IndexingComplete()), isTrue);
   });
   const failure = IndexingFailure(
     bookTitle: 'ספר',

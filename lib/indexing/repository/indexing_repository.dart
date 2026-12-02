@@ -1994,30 +1994,32 @@ class IndexingRepository {
     Duration pageTimeout = const Duration(seconds: 5),
     void Function(int processed, int total)? onProgress,
   }) async {
-    final progressClock = Stopwatch()..start();
+    final progressClock = onProgress == null ? null : (Stopwatch()..start());
     void report(int processed, {bool force = false}) {
-      if (force || progressClock.elapsedMilliseconds >= 250) {
-        onProgress?.call(processed, pageCount);
+      if (progressClock != null &&
+          (force || progressClock.elapsedMilliseconds >= 250)) {
+        onProgress!(processed, pageCount);
         progressClock.reset();
       }
     }
 
     report(0, force: true);
     final pending = <int, Future<String?>>{};
+    // Future<String> דוחה null ב-timeout גם כשהמשתנה הוא Future<String?>.
+    final deadline = Object();
     Future<String?> load(int index) async {
-      final future = pending[index] ??= loadPageText(
-        index,
-      ).then<String?>((text) => text);
-      var timedOut = false;
-      final text = await future.timeout(
-        pageTimeout,
-        onTimeout: () {
-          timedOut = true;
-          return null;
-        },
-      );
-      if (!timedOut) pending.remove(index);
-      return text;
+      final future = pending[index] ??= loadPageText(index);
+      try {
+        final text = await future.timeout(
+          pageTimeout,
+          onTimeout: () => throw deadline,
+        );
+        pending.remove(index);
+        return text;
+      } catch (error) {
+        if (identical(error, deadline)) return null;
+        rethrow;
+      }
     }
 
     final texts = SplayTreeMap<int, String>();
