@@ -217,6 +217,35 @@ class PluginHostShortcuts {
     if (staleLogical != null) {
       _send(ui.KeyEventType.up, physical, staleLogical);
     }
+
+    // modifier ששוחרר ב-WebView עלול להישאר לחוץ ב-Flutter ולשנות את הקיצור.
+    // משאירים לחוצים רק modifiers שנדרשים לצירוף, כדי לשמר Repeat ו-KeyUp.
+    for (final (inShortcut, left, right) in [
+      (
+        shortcut.ctrl,
+        PhysicalKeyboardKey.controlLeft,
+        PhysicalKeyboardKey.controlRight,
+      ),
+      (
+        shortcut.shift,
+        PhysicalKeyboardKey.shiftLeft,
+        PhysicalKeyboardKey.shiftRight,
+      ),
+      (shortcut.alt, PhysicalKeyboardKey.altLeft, PhysicalKeyboardKey.altRight),
+      (
+        shortcut.meta,
+        PhysicalKeyboardKey.metaLeft,
+        PhysicalKeyboardKey.metaRight,
+      ),
+    ]) {
+      if (inShortcut) continue;
+      for (final modifier in [left, right]) {
+        final staleLogical = HardwareKeyboard.instance.lookUpLayout(modifier);
+        if (staleLogical != null) {
+          _send(ui.KeyEventType.up, modifier, staleLogical);
+        }
+      }
+    }
     final pressed = HardwareKeyboard.instance.physicalKeysPressed;
 
     final modifiers = <(PhysicalKeyboardKey, LogicalKeyboardKey)>[
