@@ -23,6 +23,9 @@ void main() {
       _hadran,
       ' <BR/> <BIG><B>הדרן עלך יום־טוב</B></BIG> <br /> <br>',
       '<big><strong>הדרן עלך מסכת ביצה.</strong></big>',
+      '<strong><big>הֲדַרַן עֲלָךְ שְׁנַיִם אוֹחֲזִין </big></strong>',
+      '<br><br><big><strong>הֲדַרַן עֲלָךְ גֵּט פָּשׁוּט, '
+          'וּסְלִיקָא לַהּ מַסֶּכֶת בָּבָא בָּתְרָא</strong></big><br>',
     ]) {
       expect(isStandaloneHadran(source), isTrue, reason: source);
     }
@@ -33,6 +36,10 @@ void main() {
       '<big><strong>הדרן עלך המביא</strong></big> וזה פירושו',
       '<blockquote><big><strong>הדרן עלך המביא</strong></big></blockquote>',
       '<br><br><big><strong>כותרת אחרת</strong></big><br>',
+      '<big><big>הדרן עלך המביא</big></big>',
+      '<big><strong>הדרן עלך המביא</big></b>',
+      '<big><strong>הדרן עלך המביא, וזה פירושו</strong></big>',
+      '<big><strong>הדרן עלך שמנה<br>שרצים</strong></big>',
     ]) {
       expect(isStandaloneHadran(source), isFalse, reason: source);
     }
