@@ -52,12 +52,13 @@ String renderSelectionBlockPrefix(
   return text.isEmpty ? '' : '$text\n';
 }
 
-/// כמו [renderSelectionLine] לשורה שהוזרקו לה ציוני מפרשים: הציונים נשארים
-/// בטקסט כמו על המסך, ותווי סימון זמניים מאתרים אותם אחרי העיבוד.
+/// מרנדר את שורת הבחירה ומאתר את מיקומי הסמנים אחרי העיבוד.
+/// [structuralMarkerPattern] לוכד תג פתיחה, תווית ותג סגירה.
 SelectionLine renderSelectionLineWithMarkers({
   required String rawText,
   required RenderSettings settings,
   List<String> blockHeadings = const [],
+  RegExp? structuralMarkerPattern,
 }) {
   final prefix = renderSelectionBlockPrefix(blockHeadings, settings);
   SelectionLine withPrefix(
@@ -89,7 +90,7 @@ SelectionLine renderSelectionLineWithMarkers({
         (m) => '${m[1]}$open${m[3]}$close${m[4]}',
       )
       .replaceAllMapped(
-        _structuralMarkerElement,
+        structuralMarkerPattern ?? _structuralMarkerElement,
         (m) =>
             '${m[1]}${String.fromCharCode(_structuralOpen)}${m[2]}'
             '${String.fromCharCode(_structuralClose)}${m[3]}',
