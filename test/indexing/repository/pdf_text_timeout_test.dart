@@ -47,6 +47,7 @@ void main() {
       ({Map<int, String> texts, int droppedPages})? result;
       IndexingRepository.extractPageTextsWithRetry(
         pageCount: pages.length,
+        maxPendingPages: pages.length,
         loadPageText: (index) {
           calls.add(index);
           return pages[index].future;
@@ -150,6 +151,40 @@ void main() {
     expect(progress.last, (100, 100));
     expect(progress.length, lessThan(100));
   });
+  test(
+    'a stalled worker admits only four pages and cancellation stops admission',
+    () {
+      fakeAsync((clock) {
+        final pending = List.generate(100, (_) => Completer<String?>());
+        final calls = <int>[];
+        var cancelled = false;
+        var completed = false;
+        IndexingRepository.extractPageTextsWithRetry(
+          pageCount: 100,
+          loadPageText: (index) {
+            calls.add(index);
+            return pending[index].future;
+          },
+          beforeEachPage: () async => !cancelled,
+        ).then((result) {
+          expect(result, isNull);
+          completed = true;
+        });
+        clock.elapse(const Duration(seconds: 1000));
+        expect(calls, [0, 1, 2, 3]);
+        expect(completed, isFalse);
+        cancelled = true;
+        clock.elapse(const Duration(seconds: 5));
+        expect(completed, isTrue);
+        for (final call in calls) {
+          pending[call].complete('late result');
+        }
+        clock.flushMicrotasks();
+        expect(calls, [0, 1, 2, 3]);
+        expect(clock.pendingTimers, isEmpty);
+      });
+    },
+  );
 
   test('timeout ממתין לאותה עבודת עמוד ומקבל את התוצאה המאוחרת', () {
     fakeAsync((clock) {
@@ -207,6 +242,7 @@ void main() {
       ({Map<int, String> texts, int droppedPages})? result;
       IndexingRepository.extractPageTextsWithRetry(
         pageCount: pending.length,
+        maxPendingPages: 100,
         loadPageText: (index) {
           calls.add(index);
           return pending[index].future;
