@@ -44,6 +44,7 @@ class UserFontImportResult {
 class UserFontImporter {
   static const int defaultMaxBytes = 64 * 1024 * 1024;
   static const Set<String> _extensions = {'.ttf', '.otf', '.ttc', '.otc'};
+  static final _pendingImports = <String, Future<void>>{};
 
   final String directory;
   final Future<List<String>> Function(String path) inspect;
@@ -57,7 +58,22 @@ class UserFontImporter {
     this.maxBytes = defaultMaxBytes,
   });
 
-  Future<UserFontImportResult> importFile(String sourcePath) async {
+  Future<UserFontImportResult> importFile(String sourcePath) {
+    // בחירת שם, כתיבה ורענון שייכים לאותו ייבוא גם כשבורר הקבצים כבר נסגר.
+    final key = p.normalize(p.absolute(directory));
+    final previous = _pendingImports[key] ?? Future<void>.value();
+    final result = previous.then((_) => _importFile(sourcePath));
+    final done = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _pendingImports[key] = done;
+    return result.whenComplete(() {
+      if (identical(_pendingImports[key], done)) _pendingImports.remove(key);
+    });
+  }
+
+  Future<UserFontImportResult> _importFile(String sourcePath) async {
     final source = File(sourcePath);
     try {
       if (!_extensions.contains(p.extension(sourcePath).toLowerCase())) {
@@ -75,7 +91,10 @@ class UserFontImporter {
         return const UserFontImportResult(UserFontImportStatus.noHebrew);
       }
       final bytes = await source.readAsBytes();
-      final target = _targetFor(sourcePath, bytes);
+      if (bytes.length > maxBytes) {
+        return const UserFontImportResult(UserFontImportStatus.tooLarge);
+      }
+      final target = await _targetFor(sourcePath, bytes);
       if (target.existing) {
         return UserFontImportResult(
           UserFontImportStatus.alreadyImported,
@@ -108,7 +127,10 @@ class UserFontImporter {
 
   /// שם בטוח לנתיב. קובץ באותו שם ובאותו תוכן נחשב כבר מיובא; באותו שם ותוכן
   /// אחר נשמר בשם עם מספר, כדי לא לדרוס גופן קיים.
-  ({File file, bool existing}) _targetFor(String sourcePath, Uint8List bytes) {
+  Future<({File file, bool existing})> _targetFor(
+    String sourcePath,
+    Uint8List bytes,
+  ) async {
     final extension = p.extension(sourcePath).toLowerCase();
     var base = p
         .basenameWithoutExtension(sourcePath)
@@ -117,31 +139,44 @@ class UserFontImporter {
     for (var n = 1; ; n++) {
       final name = n == 1 ? '$base$extension' : '${base}_$n$extension';
       final file = File(p.join(directory, name));
-      if (!file.existsSync()) return (file: file, existing: false);
-      if (file.lengthSync() == bytes.length &&
-          _sameBytes(file.readAsBytesSync(), bytes)) {
+      if (!await file.exists()) return (file: file, existing: false);
+      if (await file.length() == bytes.length &&
+          await _sameBytes(file, bytes)) {
         return (file: file, existing: true);
       }
     }
   }
 
-  static bool _sameBytes(Uint8List a, Uint8List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+  static Future<bool> _sameBytes(File file, Uint8List bytes) async {
+    const chunkSize = 64 * 1024;
+    final reader = await file.open();
+    try {
+      var offset = 0;
+      while (offset < bytes.length) {
+        final chunk = await reader.read(
+          (bytes.length - offset).clamp(0, chunkSize),
+        );
+        if (chunk.isEmpty) return false;
+        for (var i = 0; i < chunk.length; i++) {
+          if (chunk[i] != bytes[offset + i]) return false;
+        }
+        offset += chunk.length;
+      }
+      return (await reader.read(1)).isEmpty;
+    } finally {
+      await reader.close();
     }
-    return true;
   }
 
   Future<void> _writeAtomically(File target, Uint8List bytes) async {
-    await Directory(directory).create(recursive: true);
-    final temporary = File('${target.path}.tmp');
+    final parent = await Directory(directory).create(recursive: true);
+    final temporary = await parent.createTemp('.font-import-');
     try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(target.path);
-    } on FileSystemException {
-      if (temporary.existsSync()) temporary.deleteSync();
-      rethrow;
+      final file = File(p.join(temporary.path, 'font.tmp'));
+      await file.writeAsBytes(bytes, flush: true);
+      await file.rename(target.path);
+    } finally {
+      await temporary.delete(recursive: true);
     }
   }
 }
