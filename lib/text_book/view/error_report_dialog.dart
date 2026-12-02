@@ -100,13 +100,20 @@ class SelectionContextResolution {
   final int selectionEnd;
   final bool usedLineFallback;
 
+  /// מספר מופעי הבחירה בשורה כשלא ידוע איזה מהם נבחר; 0 כשאין עמימות.
+  final int ambiguousOccurrences;
+
   const SelectionContextResolution({
     required this.contextText,
     required this.selectionStart,
     required this.selectionEnd,
     required this.usedLineFallback,
+    this.ambiguousOccurrences = 0,
   });
 }
+
+/// המופע שנבחר ([index]) מתוך [count] מופעי הטקסט בשורה המוצגת.
+typedef SelectionOccurrence = ({int index, int count});
 
 class _DirectReportDetails extends StatelessWidget {
   final DirectErrorReport report;
@@ -561,12 +568,15 @@ class ErrorReportHelper {
 
   /// פותר את מיקום הבחירה והקשר סביבה בצורה יציבה.
   ///
-  /// נותן עדיפות לשורה שנבחרה. אם יש בשורה כמה מופעים של אותו טקסט (עמימות),
-  /// לא בוחרים מופע שרירותי אלא מבצעים fallback בטוח להקשר ברמת השורה.
+  /// נותן עדיפות לשורה שנבחרה. כמה מופעים בשורה מוכרעים לפי [occurrence];
+  /// בלעדיו לא מנחשים מופע אלא מחזירים הקשר ברמת השורה.
+  /// [exactOccurrence] (ספרי ספריא) מזהה גם שורה יחידה של מפרש מחלונית.
   static SelectionContextResolution resolveSelectionContext({
     required List<String> content,
     required String selectedText,
     int? preferredLineNumber,
+    SelectionOccurrence? occurrence,
+    bool exactOccurrence = false,
     int wordsBefore = 4,
     int wordsAfter = 4,
   }) {
@@ -585,7 +595,12 @@ class ErrorReportHelper {
         preferredLineNumber >= 0 &&
         preferredLineNumber < content.length;
 
-    final int? lineNumber = hasValidPreferredLine ? preferredLineNumber : null;
+    // מפרש מחלונית מגיע כשורה יחידה, ו-[preferredLineNumber] הוא מספרה בספר המפרש.
+    final int? lineNumber = hasValidPreferredLine
+        ? preferredLineNumber
+        : exactOccurrence && content.length == 1
+        ? 0
+        : null;
     final lineStart = lineNumber != null
         ? _lineStartOffset(content, lineNumber)
         : 0;
@@ -604,13 +619,11 @@ class ErrorReportHelper {
         if (occurrencesInLine.length == 1) {
           // מופע יחיד בשורה — חד-משמעי
           selectionStart = lineStart + occurrencesInLine.first;
+        } else if (occurrence != null &&
+            occurrence.count == occurrencesInLine.length) {
+          // ספירה שונה מהשורה המוצגת פירושה שהמופעים אינם מקבילים אחד לאחד.
+          selectionStart = lineStart + occurrencesInLine[occurrence.index];
         } else if (occurrencesInLine.length > 1) {
-          // עמימות: אותו טקסט מופיע כמה פעמים באותה שורה.
-          // ל-SelectionArea של Flutter אין API שחושף את ה-offset המדויק
-          // של הבחירה, לכן אין לנו דרך לדעת איזה מופע נבחר.
-          // במקום לנחש (ראשון/אחרון), נחזיר את כל השורה כהקשר —
-          // כך מי שקורא את הדיווח יראה את כל המופעים ויוכל להבין
-          // בשילוב עם תיאור השגיאה של המשתמש.
           usedLineFallback = true;
           final contextText = buildContextAroundSelection(
             allText,
@@ -624,6 +637,7 @@ class ErrorReportHelper {
             selectionStart: lineStart,
             selectionEnd: lineEnd,
             usedLineFallback: usedLineFallback,
+            ambiguousOccurrences: occurrencesInLine.length,
           );
         } else {
           // הטקסט לא נמצא בשורה המועדפת — מחפשים מהשורה ואילך
@@ -685,6 +699,24 @@ class ErrorReportHelper {
       offset += content[i].length + 1; // +1 עבור \n
     }
     return offset;
+  }
+
+  /// האם צריך לבקש מהמשתמש לסמן יותר טקסט. רק בספרי ספריא.
+  static bool needsWiderSelection({
+    required bool isSefariaSource,
+    required int ambiguousOccurrences,
+  }) => isSefariaSource && ambiguousOccurrences > 0;
+
+  /// המופע של [text] שמתחיל בעמודה [column] של [renderedLine]; null כשאין שם מופע.
+  static SelectionOccurrence? occurrenceAt(
+    String renderedLine,
+    String text,
+    int? column,
+  ) {
+    if (column == null) return null;
+    final starts = _findAllOccurrences(renderedLine, text);
+    final index = starts.indexOf(column);
+    return index < 0 ? null : (index: index, count: starts.length);
   }
 
   static List<int> _findAllOccurrences(String text, String pattern) {
@@ -948,6 +980,8 @@ class ErrorReportHelper {
   ///   הספר כולו (מפרש); בלעדיה אין מסלול הצעת תיקון.
   /// - [reportNote]: טקסט תצוגה של הערת שוליים ומיקומה. הצעת תיקון לא תחול
   ///   בטעות על שורת האב, ולכן אין לה טופס דיווח.
+  /// - [selectionOccurrence]: איזה מופע של [selectedText] בשורה נבחר, כשידוע.
+  ///   נלקח בחשבון רק בספרי ספריא; בשאר הספרים ההקשר הוא כל השורה כמו קודם.
   static Future<void> showErrorReportDialog({
     required BuildContext context,
     required String selectedText,
@@ -959,6 +993,7 @@ class ErrorReportHelper {
     TextBook? reportBook,
     String? reportLine,
     String? reportNote,
+    SelectionOccurrence? selectionOccurrence,
   }) async {
     final effectiveContent = resolveReportContent(
       state: state,
@@ -1057,21 +1092,36 @@ class ErrorReportHelper {
     );
     final isDictaSource = isDictaSourceFolder(bookDetails['תיקיית המקור']);
     final isSefariaSource = isSefariaSourceFolder(bookDetails['תיקיית המקור']);
+    final selectionContext = resolveSelectionContext(
+      content: effectiveContent,
+      selectedText: resolvedSelectedText,
+      preferredLineNumber: currentLineNumber,
+      occurrence: isSefariaSource ? selectionOccurrence : null,
+      exactOccurrence: isSefariaSource,
+      wordsBefore: 4,
+      wordsAfter: 4,
+    );
+    // ספריא צריכה לדעת איזה מופע שגוי; בלי מופע ידוע היה נשלח כל הקטע כהקשר.
+    if (needsWiderSelection(
+      isSefariaSource: isSefariaSource,
+      ambiguousOccurrences: selectionContext.ambiguousOccurrences,
+    )) {
+      UiSnack.showError(
+        reportText(
+          context,
+          ReportMessages.ambiguousSelectionTemplate,
+          args: {'count': selectionContext.ambiguousOccurrences},
+        ),
+      );
+      return;
+    }
 
     final lineIndex = currentLineNumber;
 
     // Freeze all routing and source data before opening the form. A draft must
     // not pick up a different open book or a new library build on restoration.
     final displayedText = resolvedSelectedText;
-    final contextText = sanitizeReportText(
-      resolveSelectionContext(
-        content: effectiveContent,
-        selectedText: displayedText,
-        preferredLineNumber: lineIndex,
-        wordsBefore: 4,
-        wordsAfter: 4,
-      ).contextText,
-    );
+    final contextText = sanitizeReportText(selectionContext.contextText);
     final target = <String, dynamic>{
       'bookTitle': bookTitle,
       'selectedText': displayedText,
