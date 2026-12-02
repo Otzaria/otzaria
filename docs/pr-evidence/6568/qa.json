@@ -41,7 +41,25 @@
         "allPageMetadataReady": true,
         "testReadyWallMs": 7802
       }
-    ]
+    ],
+    "broadCiFollowup": {
+      "run": 46935172123,
+      "failures": [
+        "Cache extent fixture assumed readiness after 400 ms; it now waits for document publication with a bounded deadline.",
+        "Native book-readiness probe timed out because metadata was ready before spread anchoring. Book opening now anchors the spread before publication even when the logical page number already matches."
+      ],
+      "nativeProbeBefore": "Timed out at the final-image endpoint.",
+      "focusedAfter": {
+        "passed": 12,
+        "includes": [
+          "unchanged native book-readiness probe",
+          "restored fonts in regular/book layouts",
+          "reader positioning",
+          "cache extent"
+        ]
+      },
+      "analyzePassed": true
+    }
   },
   "limits": [
     "Real-file checks use local copies of the reported book titles; byte identity with the reporter files is unknown.",
