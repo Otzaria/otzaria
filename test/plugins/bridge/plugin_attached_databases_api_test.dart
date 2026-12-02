@@ -44,6 +44,8 @@ void main() {
   PluginBridgeAdapter createAdapter(InstalledPlugin plugin) {
     final result = PluginBridgeAdapter(
       plugin,
+      windowDependenciesResolver: () =>
+          throw StateError('קריאת מטא־נתונים אינה תלויה בחלון פעיל'),
       dependencies: PluginBridgeDependencies(
         historyBloc: _History(),
         tabsBloc: _Tabs(),
@@ -102,10 +104,10 @@ void main() {
   });
 
   test(
-    'רק מטא־נתונים נמסרים, גם למסד שאינו זמין או שגרסתו אינה ידועה',
+    'מטא־נתונים בלבד, לרבות מסד מוסתר ומסד שאינו זמין',
     () async {
       repository.current = [
-        _library('one', version: '42'),
+        _library('one', version: '42').copyWith(hidden: true),
         _library('two', status: AttachedLibraryStatus.unreachable),
       ];
       final results = await list();
@@ -219,6 +221,59 @@ void main() {
     );
   }
 
+  test('שלילת הרשאה בזמן ההמתנה חלה רק על מופעי התוסף שנשלל', () async {
+    final revoked = _plugin();
+    final other = _plugin(id: 'test.attached.metadata.other');
+    repository.current = [_library('one')];
+    final pendingGrant = Completer<bool?>();
+    registry.pendingGrant = pendingGrant.future;
+    final revokedHandler = PluginBridgeHandler(
+      revoked,
+      adapter: adapter,
+      registry: registry,
+    );
+    final otherHandler = PluginBridgeHandler(
+      other,
+      adapter: createAdapter(other),
+      registry: registry,
+    );
+    final request = [
+      {'method': _method, 'payload': <String, dynamic>{}},
+    ];
+    final revokedCall = revokedHandler.handleRpcForTesting(request);
+    final otherCall = otherHandler.handleRpcForTesting(request);
+    expect(registry.permissionReads, [revoked.pluginId, other.pluginId]);
+    PluginRegistryRepository.revokePendingFileAccess(revoked.pluginId);
+    pendingGrant.complete(true);
+    final rejected = await revokedCall as Map;
+    final accepted = await otherCall as Map;
+    expect(rejected['success'], isFalse);
+    expect(rejected['error']['code'], 'error.permission_denied');
+    expect(accepted['success'], isTrue);
+    expect(repository.reads, 1);
+  });
+
+  test('מופע שדפו הוחלף בזמן בדיקת ההרשאה לא מקבל נתונים', () async {
+    final plugin = _plugin();
+    final handler = PluginBridgeHandler(
+      plugin,
+      adapter: adapter,
+      registry: registry,
+    );
+    final pendingGrant = Completer<bool?>();
+    registry.pendingGrant = pendingGrant.future;
+    final call = handler.handleRpcForTesting([
+      {'method': _method, 'payload': <String, dynamic>{}},
+    ]);
+    expect(registry.permissionReads, [plugin.pluginId]);
+    adapter.releaseBookContentPage();
+    pendingGrant.complete(true);
+    final response = await call as Map;
+    expect(response['success'], isFalse);
+    expect(response['error']['code'], 'error.unavailable');
+    expect(repository.reads, 0);
+  });
+
   test('קריאה מורשית דרך הגשר מחזירה את אותו חוזה ואת גרסת ה-SDK', () async {
     repository.current = [_library('one')];
     final handler = PluginBridgeHandler(
@@ -276,7 +331,7 @@ class _CachedUpdates implements AttachedLibraryUpdateService {
   final current = <String, AttachedUpdateStatus>{};
   final reads = <String>[];
   @override
-  AttachedUpdateStatus statusOf(AttachedLibrary library) {
+  AttachedUpdateStatus statusForMetadata(AttachedLibrary library) {
     reads.add(library.path);
     return current[library.path] ?? const AttachedUpdateIdle();
   }
@@ -288,9 +343,14 @@ class _CachedUpdates implements AttachedLibraryUpdateService {
 
 class _Registry extends PluginRegistryRepository {
   bool granted = true;
+  Future<bool?>? pendingGrant;
+  final permissionReads = <String>[];
+
   @override
-  Future<bool?> getPermission(String pluginId, String permission) async =>
-      granted;
+  Future<bool?> getPermission(String pluginId, String permission) async {
+    permissionReads.add(pluginId);
+    return pendingGrant == null ? granted : await pendingGrant;
+  }
 }
 
 class _History extends Mock implements HistoryBloc {}
@@ -313,9 +373,10 @@ class _Tabs extends Mock implements TabsBloc {
 }
 
 InstalledPlugin _plugin({
+  String id = 'test.attached.metadata',
   List<String> permissions = const ['library.books.read'],
 }) => InstalledPlugin(
-  pluginId: 'test.attached.metadata',
+  pluginId: id,
   name: 'Metadata',
   version: '1.0.0',
   installPath: '/',
@@ -324,7 +385,7 @@ InstalledPlugin _plugin({
   pinned: true,
   manifest: PluginManifest(
     schemaVersion: 1,
-    id: 'test.attached.metadata',
+    id: id,
     name: 'Metadata',
     version: '1.0.0',
     description: '',
