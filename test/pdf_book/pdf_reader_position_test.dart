@@ -12,6 +12,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -365,6 +366,39 @@ void main() {
     expect(controller.visibleRect.overlaps(pages[3]), isTrue);
     expect(controller.visibleRect.overlaps(pages[4]), isTrue);
 
+    await unmount(tester);
+  });
+
+  testWidgets('עיגון מחדש בתצוגת ספר שומר פוקוס בשדה החיפוש', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, true);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: 5,
+      openLeftPane: true,
+    );
+    await settle(tester, 20);
+    tester.widget<TabBarView>(find.byType(TabBarView).first).controller!.index =
+        1;
+    await settle(tester, 10);
+    final searchField = find.descendant(
+      of: find.byType(PdfBookSearchView),
+      matching: find.byType(EditableText),
+    );
+    final searchFocus = tester.widget<EditableText>(searchField).focusNode;
+    searchFocus.requestFocus();
+    await tester.pump();
+    expect(searchFocus.hasFocus, isTrue);
+
+    final document = tab.pdfViewerController.document;
+    final listenable = tab.documentRef.value!.resolveListenable();
+    await tester.runAsync(() => listenable.load(forceReload: true));
+    await settle(tester, 25);
+
+    expect(tab.pdfViewerController.document, isNot(same(document)));
+    expect(searchFocus.hasFocus, isTrue);
     await unmount(tester);
   });
 

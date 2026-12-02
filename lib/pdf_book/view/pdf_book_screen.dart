@@ -1634,7 +1634,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             }
           } else if (layoutMode.isBookView ||
               controller.pageNumber != initialTargetPage) {
-            await _goToPageWithSpreadLock(
+            await _positionPageWithSpreadLock(
+              controller,
               initialTargetPage,
               duration: Duration.zero,
             );
@@ -2620,6 +2621,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }) async {
     final controller = widget.tab.pdfViewerController;
     if (!controller.isReady) return;
+    await _positionPageWithSpreadLock(
+      controller,
+      pageNumber,
+      duration: duration,
+    );
+    if (mounted && !_pdfViewFocusNode.hasFocus) {
+      _pdfViewFocusNode.requestFocus();
+    }
+  }
+
+  Future<void> _positionPageWithSpreadLock(
+    PdfViewerController controller,
+    int pageNumber, {
+    required Duration duration,
+  }) async {
     final totalPages = controller.pageCount;
     final safePage = pageNumber.clamp(1, totalPages);
 
@@ -2669,9 +2685,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               duration: duration,
             )
             .timeout(const Duration(seconds: 3), onTimeout: () {});
-        if (!_pdfViewFocusNode.hasFocus) {
-          _pdfViewFocusNode.requestFocus();
-        }
         return;
       }
     }
@@ -2699,10 +2712,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             ),
           )
           .timeout(const Duration(seconds: 3), onTimeout: () {});
-    }
-
-    if (!_pdfViewFocusNode.hasFocus) {
-      _pdfViewFocusNode.requestFocus();
     }
   }
 
