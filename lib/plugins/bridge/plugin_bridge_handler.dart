@@ -76,11 +76,16 @@ class PluginBridgeHandler {
     controller.addJavaScriptHandler(
       handlerName: 'otzaria_rpc',
       callback: (args) async {
+        final downloadPage = adapter.downloadPageGeneration;
         return _handleRpc(
           args,
           eventSink: (topic, payload) async {
             await controller.evaluateJavascript(
-              source: eventDispatchScript(topic, payload),
+              source: eventDispatchScript(
+                topic,
+                payload,
+                downloadPage: downloadPage,
+              ),
             );
           },
         );
@@ -91,8 +96,9 @@ class PluginBridgeHandler {
   @visibleForTesting
   static String eventDispatchScript(
     String topic,
-    Map<String, dynamic> payload,
-  ) {
+    Map<String, dynamic> payload, {
+    int? downloadPage,
+  }) {
     var guard = '';
     if (topic == PluginSemanticBridge.streamEvent) {
       final id = payload['streamId'] as String;
@@ -103,6 +109,9 @@ class PluginBridgeHandler {
       // הסקריפט עשוי לרוץ אחרי שה-WebView כבר עבר למסמך הבא.
       guard =
           'if (window.__otzariaSemanticDocument === ${jsonEncode(document)}) ';
+    }
+    if (topic == 'network.downloadProgress' && downloadPage != null) {
+      guard = 'if (window.__otzariaDownloadPage === $downloadPage) ';
     }
     return '${guard}window.dispatchEvent(new CustomEvent('
         '${jsonEncode(topic)}, { detail: ${jsonEncode(payload)} }));';
@@ -210,7 +219,14 @@ class PluginBridgeHandler {
     final parts = method is String ? method.split('.') : const <String>[];
     final semantic = parts.firstOrNull == 'semantic';
     final extractZstd = method == 'fs.extractZstd';
-    final page = semantic || extractZstd ? adapter.pageToken : null;
+    final download =
+        method == 'network.download' || method == 'network.cancelDownload';
+    if (download &&
+        first['downloadPage'] != null &&
+        first['downloadPage'] != adapter.downloadPageGeneration) {
+      return _errorResp('error.unavailable', 'The plugin page was closed');
+    }
+    final page = semantic || extractZstd || download ? adapter.pageToken : null;
     final fileAuthorization = extractZstd
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
@@ -307,10 +323,12 @@ class PluginBridgeHandler {
     // לקריאות תוכן; שאר הקריאות נבדקות כרגיל בהמשך.
     final isContentRead = isRateLimitExempt(request.method);
     final isStreamCancellation =
-        (request.method == 'search.query' ||
-            request.method == 'semantic.nearest' ||
-            request.method == 'network.fetchStream') &&
-        PluginBridgeAdapter.isStreamCancellationPayload(request.payload);
+        ((request.method == 'search.query' ||
+                request.method == 'semantic.nearest' ||
+                request.method == 'network.fetchStream') &&
+            PluginBridgeAdapter.isStreamCancellationPayload(request.payload)) ||
+        (request.method == 'network.cancelDownload' &&
+            PluginBridgeAdapter.isDownloadCancellationPayload(request.payload));
     bool? grantedEarly;
     if (isContentRead && declaresPermission && requiredPermission != null) {
       grantedEarly =

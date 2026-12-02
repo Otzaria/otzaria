@@ -874,12 +874,14 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
       return buildPluginBootScript(
         nonceJson: nonceJson,
         payloadJson: payloadJson,
+        downloadPage: adapter.downloadPageGeneration,
       );
     }
     return buildPluginBootScriptWithFonts(
       nonceJson: nonceJson,
       payloadJson: payloadJson,
       fontFaceJson: fontFaceJson,
+      downloadPage: adapter.downloadPageGeneration,
     );
   }
 

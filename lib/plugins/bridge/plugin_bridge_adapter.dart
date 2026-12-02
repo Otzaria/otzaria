@@ -159,6 +159,7 @@ import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 import 'package:otzaria/plugins/services/plugin_file_download_service.dart';
+import 'package:otzaria/plugins/services/plugin_download_cancellation.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -956,6 +957,7 @@ class PluginBridgeAdapter {
   final Set<String> _pendingSearchCancellations = {};
   final Map<String, Future<void> Function()> _activeNetworkFetchStreams = {};
   final Set<String> _pendingNetworkFetchCancellations = {};
+  final Map<Object, PluginDownloadCancellation> _activeDownloads = {};
   static final _semanticOfficialPaths = Expando<List<String>>();
   late final PluginSemanticBridge _semantic = PluginSemanticBridge(
     books: _semanticBooks,
@@ -983,6 +985,11 @@ class PluginBridgeAdapter {
     return streamId is String && _streamIdPattern.hasMatch(streamId);
   }
 
+  static bool isDownloadCancellationPayload(Map<String, dynamic> args) {
+    final id = args['downloadId'];
+    return args.length == 1 && id is String && _streamIdPattern.hasMatch(id);
+  }
+
   /// ביטול שמגיע לפני תחילת הזרם נשמר ב-[pending], והזרם נעצר כשיתחיל.
   Map<String, dynamic> _cancelStream(
     String streamId,
@@ -1002,6 +1009,11 @@ class PluginBridgeAdapter {
   }
 
   int _fileAccessGeneration = 0;
+  int _downloadPageGeneration = 0;
+
+  /// מזהה מסמך להצמדת אירועי הורדה לדף שיזם את הפעולה.
+  int get downloadPageGeneration => _downloadPageGeneration;
+
   bool _disposed = false;
   final _fileAccessScopeKey = Object();
 
@@ -1047,8 +1059,13 @@ class PluginBridgeAdapter {
 
   Object get pageToken => _bookContentPage;
 
-  /// מבטל טעינות ספר ופעולות חיפוש חכם של הדף היוצא.
+  /// מבטל פעולות ששייכות לדף היוצא.
   void releaseBookContentPage() {
+    _downloadPageGeneration++;
+    for (final download in _activeDownloads.values) {
+      download.cancel();
+    }
+    _activeDownloads.clear();
     _semantic.release();
     final page = _bookContentPage;
     _bookContentPage = Object();
@@ -6994,6 +7011,143 @@ class PluginBridgeAdapter {
     }
   }
 
+  static String? _parseDownloadId(Object? value, {bool required = false}) {
+    if (value == null && !required) return null;
+    if (value is! String || !_streamIdPattern.hasMatch(value)) {
+      throw Exception(
+        'error.invalid_params: downloadId must contain 1-64 letters, digits, underscores or hyphens',
+      );
+    }
+    return value;
+  }
+
+  Future<Map<String, dynamic>> _runPluginDownload(
+    Map<String, dynamic> args, {
+    PluginRpcEventSink? eventSink,
+  }) async {
+    final id = _parseDownloadId(args['downloadId']);
+    final Object key = id ?? Object();
+    if (_activeDownloads.containsKey(key)) {
+      throw Exception('error.invalid_params: duplicate active downloadId');
+    }
+    final cancellation = PluginDownloadCancellation();
+    final page = pageToken;
+    _activeDownloads[key] = cancellation;
+    final stopRevocationListener =
+        PluginRegistryRepository.onPendingFileAccessRevoked(
+          plugin.pluginId,
+          cancellation.cancel,
+        );
+    final watch = Stopwatch()..start();
+    var lastProgressMs = -100;
+    var receivedBytes = 0;
+    int? totalBytes;
+
+    void checkOwner() {
+      _checkFileAccess();
+      if (!isCurrentPage(page) ||
+          !identical(_activeDownloads[key], cancellation)) {
+        throw Exception(
+          'error.unavailable: download owner is no longer active',
+        );
+      }
+    }
+
+    void check() {
+      checkOwner();
+      cancellation.throwIfCancelled();
+    }
+
+    Future<void> sendProgress(String state) async {
+      check();
+      if (id == null || eventSink == null) return;
+      await eventSink('network.downloadProgress', {
+        'downloadId': id,
+        'receivedBytes': receivedBytes,
+        'totalBytes': totalBytes,
+        'state': state,
+      }).timeout(const Duration(seconds: 30));
+      check();
+    }
+
+    Future<void> onProgress(int received, int? total) async {
+      check();
+      receivedBytes = received;
+      totalBytes = total;
+      final elapsed = watch.elapsedMilliseconds;
+      if (elapsed - lastProgressMs < 100 && received != total) return;
+      lastProgressMs = elapsed;
+      await sendProgress('downloading');
+    }
+
+    Future<bool> isAllowed(Uri uri) async {
+      check();
+      final allowed = await cancellation.wait(_isDownloadHopAllowed(uri));
+      check();
+      return allowed;
+    }
+
+    try {
+      final uri = await cancellation.wait(_requireAllowedNetworkUri(args));
+      check();
+      final progress = id == null || eventSink == null ? null : onProgress;
+      final destPath = args['destPath'] as String?;
+      final PluginFileDownloadResult result;
+      if (destPath != null && destPath.isNotEmpty) {
+        final granted = await cancellation.wait(
+          _isPathInGrantedFolder(destPath),
+        );
+        check();
+        if (!granted) {
+          throw Exception(
+            'error.forbidden: destPath outside a user-selected folder',
+          );
+        }
+        result = await _downloadService.downloadToPath(
+          uri,
+          destPath,
+          isAllowed: isAllowed,
+          isRedirectAllowed: isGithubReleaseRedirectAllowed,
+          resume: args['resume'] == true,
+          cancellation: cancellation,
+          onProgress: progress,
+        );
+      } else {
+        result = await _downloadService.downloadToDownloads(
+          uri,
+          filename: args['filename'] as String?,
+          isAllowed: isAllowed,
+          isRedirectAllowed: isGithubReleaseRedirectAllowed,
+          cancellation: cancellation,
+          onProgress: progress,
+        );
+      }
+      check();
+      try {
+        await sendProgress('completed');
+      } catch (_) {
+        // הקובץ כבר אומת ונסגר. כשל במסירת האירוע האחרון אינו כשל הורדה;
+        // דף שנסגר בינתיים עדיין אינו רשאי לקבל הצלחה מהפעולה הישנה.
+        check();
+      }
+      return {'path': result.path, 'filename': result.filename};
+    } on http.RequestAbortedException {
+      // שלילת גישה או סגירת הדף שומרות את error.unavailable של ה-API הקיים;
+      // error.cancelled מיועד לביטול מפורש של פעולה במופע שעדיין זמין.
+      checkOwner();
+      if (cancellation.isCancelled) {
+        throw Exception('error.cancelled: download cancelled');
+      }
+      rethrow;
+    } finally {
+      stopRevocationListener();
+      cancellation.dispose();
+      if (identical(_activeDownloads[key], cancellation)) {
+        _activeDownloads.remove(key);
+      }
+    }
+  }
+
   /// מסדר את הכתיבות לרשימת ה-grants. כל כתיבה קוראת את כל המפה ושומרת אותה
   /// מחדש, ולכן שתי כתיבות מקבילות (למשל `Promise.all` של כמה
   /// `network.fetchFile`) היו דורסות זו את ה-grant של זו. התור משותף לכל
@@ -9242,41 +9396,15 @@ class PluginBridgeAdapter {
         }
         return _runPluginNetworkFetchStream(args, eventSink: eventSink);
 
+      case 'cancelDownload':
+        final downloadId = _parseDownloadId(
+          args['downloadId'],
+          required: true,
+        )!;
+        return {'cancelled': _activeDownloads[downloadId]?.cancel() ?? false};
+
       case 'download':
-        // הורדה רגילה של קובץ מ-URL מותר אל תיקיית ההורדות של המערכת.
-        // הכל מתבצע בצד Flutter — ה-WebView (origin file://) אינו יכול
-        // לכתוב לדיסק. נדרשת הרשאת רשת לפי היעד (אינטרנט או localhost).
-        final uri = await _requireAllowedNetworkUri(args);
-
-        // destPath אופציונלי: הורדה אל נתיב קובץ מלא שבחר התוסף, במקום
-        // תיקיית ההורדות. הנתיב חייב להיות בתוך תיקייה שהמשתמש אישר דרך
-        // ui.pickFolder — אותו גבול אבטחה של פעולות ה-fs.
-        final destPath = args['destPath'] as String?;
-        final resume = args['resume'] == true;
-        if (destPath != null && destPath.isNotEmpty) {
-          if (!await _isPathInGrantedFolder(destPath)) {
-            throw Exception(
-              'error.forbidden: destPath outside a user-selected folder',
-            );
-          }
-          final result = await _downloadService.downloadToPath(
-            uri,
-            destPath,
-            isAllowed: _isDownloadHopAllowed,
-            isRedirectAllowed: isGithubReleaseRedirectAllowed,
-            resume: resume,
-          );
-          return {'path': result.path, 'filename': result.filename};
-        }
-
-        final filename = args['filename'] as String?;
-        final result = await _downloadService.downloadToDownloads(
-          uri,
-          filename: filename,
-          isAllowed: _isDownloadHopAllowed,
-          isRedirectAllowed: isGithubReleaseRedirectAllowed,
-        );
-        return {'path': result.path, 'filename': result.filename};
+        return _runPluginDownload(args, eventSink: eventSink);
 
       case 'fetchFile':
         return await _fetchRemoteFile(args);
