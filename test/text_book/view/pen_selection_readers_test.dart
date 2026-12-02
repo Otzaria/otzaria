@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -365,9 +366,12 @@ Future<void> _pumpApp(
     MaterialApp(
       locale: const Locale('he', 'IL'),
       theme: ThemeData(platform: TargetPlatform.windows),
-      home: MultiBlocProvider(
-        providers: providers,
-        child: Scaffold(body: child),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MultiBlocProvider(
+          providers: providers,
+          child: Scaffold(body: child),
+        ),
       ),
     ),
   );
@@ -396,18 +400,29 @@ Future<void> _dragAcross(
   Finder textFinder,
   PointerDeviceKind kind,
 ) async {
-  final rect = tester.getRect(textFinder.first);
-  final y = rect.center.dy;
-  final gesture = await tester.startGesture(
-    Offset(rect.right - 5, y),
-    kind: kind,
+  final paragraph = tester.renderObject<RenderParagraph>(textFinder.first);
+  final text = paragraph.text.toPlainText();
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
   );
+  expect(boxes, isNotEmpty, reason: 'הפסקה צריכה לצייר גליפים');
+  final glyphLine = boxes
+      .where((box) => box.top == boxes.first.top)
+      .map((box) => box.toRect())
+      .reduce((a, b) => a.expandToInclude(b));
+  final start = paragraph.localToGlobal(
+    Offset(glyphLine.right - 1, glyphLine.center.dy),
+  );
+  final end = paragraph.localToGlobal(
+    Offset(glyphLine.left + 1, glyphLine.center.dy),
+  );
+  final gesture = await tester.startGesture(start, kind: kind);
   await tester.pump();
-  for (var x = rect.right - 5; x > rect.left; x -= 25) {
-    await gesture.moveTo(Offset(x, y));
+  for (var x = start.dx - 25; x > end.dx; x -= 25) {
+    await gesture.moveTo(Offset(x, start.dy));
     await tester.pump(const Duration(milliseconds: 16));
   }
-  await gesture.moveTo(Offset(rect.left + 5, y));
+  await gesture.moveTo(end);
   await tester.pump();
   await gesture.up();
   await tester.pumpAndSettle();

@@ -24,7 +24,7 @@ void main() {
     expect(cron.split(' ')[4], isNot('*'), reason: 'weekly, not daily');
   });
 
-  test('UI workflows use the minimum Flutter version required by the app', () {
+  test('UI workflows use the pinned Flutter SDK required by the app', () {
     final pubspec =
         loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
     final requiredVersion = (pubspec['environment']['flutter'] as String)
@@ -41,7 +41,16 @@ void main() {
         for (final step in (job['steps'] as YamlList? ?? []).cast<YamlMap>()) {
           final withValues = step['with'] as YamlMap?;
           if (withValues?.containsKey('flutter-version') != true) continue;
-          expect(withValues!['flutter-version'], requiredVersion, reason: name);
+          expect(
+            step['uses'],
+            './.github/actions/setup-flutter',
+            reason: name,
+          );
+          expect(
+            withValues!['flutter-version'],
+            requiredVersion,
+            reason: name,
+          );
         }
       }
     }
