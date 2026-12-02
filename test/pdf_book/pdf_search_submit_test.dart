@@ -97,7 +97,7 @@ class _Controller extends PdfViewerController {
   @override
   void setCurrentPageNumber(int pageNumber) => _page = pageNumber;
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
 }
 
 class _Session extends CenteredTextSearchSession {

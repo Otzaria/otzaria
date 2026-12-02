@@ -53,6 +53,7 @@ dependencies:
   html: ^0.15.7
   # הפורק המוצמד ב-overrides מאפשר את שיפורי PDF על Flutter 3.47.9.
   pdfrx: 3.2.0
+  pdfrx_engine: ^0.10.0
   # FPDF_ImportNPagesToOne: הדפסת כמה עמודים בגיליון נשארת וקטורית.
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
@@ -188,23 +189,23 @@ dependency_overrides:
   # כל ארבע החבילות מאותו פורק, עם דרישת SDK שמאפשרת Flutter 3.47.9.
   pdfrx:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx
   pdfrx_engine:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx_engine
   pdfium_dart:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_dart
   pdfium_flutter:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
