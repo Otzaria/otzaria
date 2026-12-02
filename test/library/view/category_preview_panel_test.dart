@@ -114,6 +114,40 @@ void main() {
     expect(find.textContaining('רש״י על בראשית'), findsOneWidget);
   });
 
+  testWidgets('ספר היסוד של המדף מוצג לפני התיקיות שאחריו בסדר הספרייה', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      category: _category('אלשיך'),
+      subCategories: [
+        Category(
+          title: 'נביאים',
+          description: '',
+          shortDescription: '',
+          order: 10,
+          subCategories: [],
+          books: [],
+          parent: null,
+        ),
+        Category(
+          title: 'כתובים',
+          description: '',
+          shortDescription: '',
+          order: 15,
+          subCategories: [],
+          books: [],
+          parent: null,
+        ),
+      ],
+      books: [TextBook(title: 'תורת משה - אלשיך', order: 1)],
+    );
+
+    double top(String text) => tester.getTopLeft(find.textContaining(text)).dy;
+    expect(top('תורת משה - אלשיך'), lessThan(top('נביאים')));
+    expect(top('נביאים'), lessThan(top('כתובים')));
+  });
+
   testWidgets('קפיצה לסוף קטגוריה עם אלפי ספרים בונה רק את שורות היעד '
       '(issue #4766)', (tester) async {
     await _pump(

@@ -134,9 +134,11 @@ void main() {
             parent: null,
           ),
       ],
+      // הספרים אחרי התיקיות בסדר הספרייה (הסדר משותף לשניהם); הבדיקה סופרת
+      // את מעבר המקלדת בכל הכרטיסים, ולא את הסדר ביניהם.
       books: [
         for (var i = 0; i < bookCount; i++)
-          TextBook(title: 'ספר $i', author: 'מחבר', order: i),
+          TextBook(title: 'ספר $i', author: 'מחבר', order: 100 + i),
       ],
       parent: library,
     );
