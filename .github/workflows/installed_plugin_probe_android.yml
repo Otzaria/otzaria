@@ -23,6 +23,7 @@ on:
       - 'lib/core/diagnostics/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
   workflow_dispatch:
 
 permissions:
@@ -99,6 +100,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-linux-android
+      # setup-flutter prepares only the host target; the APK needs android-x64.
+      - name: Prepare verified SQLite for the APK
+        run: python3 tool/ci/prepare_sqlite.py --target android-x64
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

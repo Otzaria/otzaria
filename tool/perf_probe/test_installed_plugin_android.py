@@ -569,6 +569,37 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(receipt["exitCode"], 23)
         self.assertEqual(receipt["stderr"], record["stderr"])
 
+    def test_apk_build_retries_only_a_final_gradle_rate_limit(self):
+        limited = (b"FAILURE: Build failed with an exception.\nReceived status code 429 from server: Too Many Requests\n"
+                   b"[!] " + probe.GRADLE_NETWORK_ERROR + b".\n")
+        other = b"FAILURE: Build failed with an exception.\nCompilation error\n"
+        earlier_limit = limited + b"FAILURE: Build failed with an exception.\nCompilation error\n"
+        counter = self.directory / "attempts"
+
+        def build(*outputs):
+            counter.write_text("0")
+            program = ("import pathlib, sys\n"
+                       f"counter = pathlib.Path({str(counter)!r}); attempt = int(counter.read_text())\n"
+                       "counter.write_text(str(attempt + 1))\n"
+                       f"outputs = {list(outputs)!r}\n"
+                       "if attempt < len(outputs): sys.stderr.buffer.write(outputs[attempt]); sys.exit(1)\n")
+            return [sys.executable, "-c", program]
+
+        for outputs, attempts, error in (([limited], 2, None), ([limited, limited, limited], 3, RuntimeError),
+                                         ([other], 1, RuntimeError), ([earlier_limit], 1, RuntimeError)):
+            with self.subTest(outputs=outputs), patch.object(probe.time, "sleep") as sleep, \
+                    redirect_stderr(io.StringIO()):
+                argv = build(*outputs)
+                if error is None:
+                    self.assertEqual(self.runner.build_apk(argv, None).returncode, 0)
+                else:
+                    with self.assertRaisesRegex(error, r"failed \(1\)"):
+                        self.runner.build_apk(argv, None)
+                self.assertEqual(counter.read_text(), str(attempts))
+                # Popen.wait also sleeps through the shared time module; keep only the retry backoff.
+                self.assertEqual([call.args for call in sleep.call_args_list if call.args[0] >= 60],
+                                 [(60 * attempt,) for attempt in range(1, min(attempts, 3))])
+
     def test_successful_build_and_other_failed_commands_do_not_emit_diagnostics(self):
         for exit_code, enabled in ((0, True), (23, False)):
             with self.subTest(exit_code=exit_code, enabled=enabled):

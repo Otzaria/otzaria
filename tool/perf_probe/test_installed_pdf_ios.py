@@ -662,6 +662,24 @@ class OwnedSimulatorContracts(unittest.TestCase):
                                              "boot", "bootstatus", "list", "getenv", "getenv"])
                     self.assertEqual(receipt["stateBefore"], "Booted")
 
+    def test_runtime_list_timeout_restarts_core_simulator_once(self):
+        listing = json.dumps({"runtimes": []})
+        timeout = subprocess.TimeoutExpired(["xcrun", "simctl", "list"], 120)
+        with patch.object(runner, "simctl", side_effect=[timeout, listing]) as calls, \
+                patch.object(runner.subprocess, "run") as restart, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(runner.list_runtimes(), listing)
+        restart.assert_called_once_with(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"],
+                                        check=False, timeout=30)
+        self.assertEqual(calls.call_args_list[-1].kwargs, {"timeout": 300})
+
+        with patch.object(runner, "simctl", side_effect=[timeout, timeout]), \
+                patch.object(runner.subprocess, "run") as restart, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                runner.list_runtimes()
+        restart.assert_called_once()
+
     def test_cleanup_rejects_another_device_before_any_mutation(self):
         receipt = self.receipt()
         device = self.device(receipt)
