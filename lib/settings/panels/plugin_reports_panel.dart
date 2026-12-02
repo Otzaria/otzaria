@@ -282,6 +282,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
     final reportService = PluginReportService();
     return exportOfflineSendScript(
       context,
+      directoryPurpose: 'plugin-reports.export-script',
       loadPending: reportService.getPendingReports,
       buildScript: (records, target) =>
           reportService.buildOfflineSendScript(records, target: target),

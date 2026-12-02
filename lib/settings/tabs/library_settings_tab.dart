@@ -451,6 +451,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום הספרייה והאינדקס'),
+      directoryPurpose: 'library.location',
       currentPath: rootPath,
       placeholder: context.settingsText('בחר מיקום עבור מאגר הספרים'),
       onFolderChanged: (root) async {
@@ -487,6 +488,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום ספרי היברובוקס'),
+      directoryPurpose: 'hebrewbooks.location',
       currentPath: pathStr,
       placeholder: context.settingsText(
         'במידה וקיימים ברשותך ספרים ממאגר זה',
@@ -500,6 +502,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         if (mounted) setState(() {});
       },
       requestChangeLocation: makeChangeLocationCallback(
+        directoryPurpose: 'hebrewbooks.location',
         currentPath: pathStr,
         folderName: _hebrewBooksFolderName,
         onPathChanged: (newPath) async {

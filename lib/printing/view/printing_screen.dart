@@ -2099,6 +2099,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             fileName: fileName,
             extension: selectedExtension,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
+            directoryPurpose: 'printing.export.$selectedExtension',
           );
           if (target == null || _fileExportCancelled(plan, cancellation)) {
             return false;
@@ -2139,6 +2140,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         fileName: fileName,
         extension: selectedExtension,
         bytes: bytes,
+        directoryPurpose: 'printing.export.$selectedExtension',
       );
       if (path == null) return false;
       if (mounted) UiSnack.showSuccess(successMessage);

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -417,6 +418,7 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
     final reportService = DirectErrorReportService();
     return exportOfflineSendScript(
       context,
+      directoryPurpose: 'error-reports.export-script',
       loadPending: reportService.getPendingReports,
       buildScript: (reports, target) =>
           reportService.buildOfflineSendScript(reports, target: target),

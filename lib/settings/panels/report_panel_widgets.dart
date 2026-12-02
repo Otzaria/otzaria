@@ -456,6 +456,7 @@ Future<void> exportOfflineSendScript<T>(
   )
   buildScript,
   required ValueChanged<bool> setBusy,
+  String? directoryPurpose,
 }) async {
   if (!await verifySaferModePassword(context)) return;
   final reports = await loadPending();
@@ -480,6 +481,7 @@ Future<void> exportOfflineSendScript<T>(
     initialDirectory: downloadsDirectory?.path,
     extension: target == OfflineSendScriptTarget.windows ? 'bat' : 'sh',
     bytes: Uint8List.fromList(utf8.encode(script.content)),
+    directoryPurpose: directoryPurpose,
   );
   if (path == null || !context.mounted) return;
 

@@ -778,6 +778,7 @@ class _PersonalNotesManagerScreenState
       fileName: fileName,
       extension: extension,
       bytes: bytes,
+      directoryPurpose: 'personal-notes.export.$extension',
     );
     if (!mounted) return;
     if (path == null) return;
@@ -939,6 +940,7 @@ class _PersonalNotesManagerScreenState
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'personal-notes.import',
     );
     if (!mounted) return;
     final pickedPath = picked?.path;

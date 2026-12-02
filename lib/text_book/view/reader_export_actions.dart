@@ -1,7 +1,10 @@
 import 'dart:io';
+
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -135,6 +138,7 @@ mixin ReaderExportActions<T extends StatefulWidget> on State<T> {
             '${sanitizeTextBookExportFileName(state.book.title)}.$extension',
         extension: extension,
         bytes: bytes,
+        directoryPurpose: 'reader.export.$extension',
       );
       if (path == null) return;
       if (!mounted) return;

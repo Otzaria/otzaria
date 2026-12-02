@@ -5610,6 +5610,7 @@ class PluginBridgeAdapter {
         linuxOptions: kModalLinuxOptions,
         dialogTitle: title,
       ),
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
     );
   }
 
@@ -6345,6 +6346,7 @@ class PluginBridgeAdapter {
         type: hasExtensions ? FileType.custom : FileType.any,
         allowedExtensions: hasExtensions ? allowedExtensions : null,
       ),
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-file'),
     );
     return result?.path;
   }
@@ -6536,6 +6538,13 @@ class PluginBridgeAdapter {
         canonicalPath: canonical,
       );
       await _saveUserFileGrant(registration.token, canonical, writable: true);
+      if (_dependencies.pickSaveLocation != null) {
+        await FilePickerDirectoryHistory.remember(
+          pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+          p.dirname(canonical),
+        );
+        _checkFileAccess();
+      }
       return {
         'cancelled': false,
         'token': registration.token,
@@ -6651,6 +6660,7 @@ class PluginBridgeAdapter {
         _checkFileAccess();
         return false;
       },
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
     );
     if (target == null) return null;
     _checkFileAccess();
@@ -6684,6 +6694,11 @@ class PluginBridgeAdapter {
         FileSystemEntityType.notFound;
     _checkFileAccess();
     if (exists && !await _confirmSaveOverwrite(p.basename(path))) return null;
+    await FilePickerDirectoryHistory.remember(
+      pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+      p.dirname(path),
+    );
+    _checkFileAccess();
     return DesktopSaveTarget(path: path, overwriteApproved: exists);
   }
 

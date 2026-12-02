@@ -319,6 +319,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'plugins.development',
     );
     if (rootPath == null || !mounted) return;
     context.read<PluginSystemBloc>().add(

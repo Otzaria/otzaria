@@ -44,6 +44,7 @@ Future<bool> pickAndInstallPluginArchive(
         // תוצאת null מהבורר היא ביטול; null מהעטיפה מציין שאין חלון בעלים.
         return (path: result?.path);
       },
+      directoryPurpose: 'plugins.install',
     );
     if (selection == null) return false;
     final selectedPath = selection.path;
