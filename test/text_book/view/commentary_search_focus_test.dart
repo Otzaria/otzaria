@@ -111,6 +111,80 @@ Future<void> main() async {
     }, skip: !engineReady);
   });
 
+  group('מונה בשדה החיפוש של חלונית המפרשים (issue #6152)', () {
+    Future<void> waitForCount(WidgetTester tester, String label) async {
+      final counter = find.text(label);
+      for (var i = 0; i < 20 && counter.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(counter, findsOneWidget);
+    }
+
+    Future<void> next(WidgetTester tester) async {
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('אפס, אחת ושלוש תוצאות — לפני ניווט ואחריו', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Link.clearContentCache();
+      textBookBloc.replaceState(_loadedState(linkCount: 3));
+      await _pumpWidget(
+        tester,
+        textBookBloc: textBookBloc,
+        settingsBloc: settingsBloc,
+      );
+      await _openInlineSearch(tester);
+
+      await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      await waitForCount(tester, 'אין תוצאות');
+
+      await tester.enterText(find.byType(TextField), 'פירוש');
+      final list = tester.state<CommentaryListBaseState>(
+        find.byType(CommentaryListBase),
+      );
+      list.navigateSearchNext();
+      await tester.pump();
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(find.text('נמצאו 3 תוצאות'), findsNothing);
+      expect(list.currentSearchIndexNotifier.value, -1);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(FluentIcons.chevron_down_24_regular),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await waitForCount(tester, 'נמצאו 3 תוצאות');
+      await next(tester);
+      expect(find.text('1/3'), findsOneWidget);
+      await next(tester);
+      expect(find.text('2/3'), findsOneWidget);
+
+      textBookBloc.replaceState(_loadedState());
+      await tester.idle();
+      await tester.pump();
+      list.navigateToGlobalIndex(2);
+      expect(list.currentSearchIndexNotifier.value, 1);
+      expect(find.text('2/3'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(find.text('נמצאו 1 תוצאות'), findsNothing);
+      await waitForCount(tester, '1/1');
+
+      await tester.enterText(find.byType(TextField), 'פירו');
+      await waitForCount(tester, 'נמצאו 1 תוצאות');
+      await next(tester);
+      expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+  });
+
   group('חיפוש במפרשים (issue #1505)', () {
     // מטמון התוכן של Link משותף גם בין בדיקות, לכן הכותרות שונות.
     var caseIndex = 0;
@@ -118,8 +192,7 @@ Future<void> main() async {
       final commentator = 'ברטנורא על משנה נדה בדיקה ${++caseIndex}';
       // ברטנורא על משנה נדה ב, ו — מתוך הסרטון שבדיווח.
       final provider = _FakeLibraryProvider(
-        content:
-            '<b>דֵּהֶה.</b> שֶׁנִּדְהֵית מַרְאִיתוֹ וְאֵינוֹ שָׁחֹר כָּל כָּךְ. וְהוּא הַדִּין לְכָל דָּמִים טְמֵאִים<i data-commentator="IkkarTosfotYomTov" data-label="טז"></i>, דִּבְכֻלְּהוּ עָמֹק מִכָּאן טָמֵא, דֵּהֶה מִכָּאן טָהוֹר, חוּץ מִיַּיִן מָזוּג, דְּבֵין עָמֹק בֵּין דֵּהֶה טָהוֹר:',
+        content: '<b>דֵּהֶה.</b> שֶׁנִּדְהֵית מַרְאִיתוֹ וְאֵינוֹ שָׁחֹר כָּל כָּךְ. וְהוּא הַדִּין לְכָל דָּמִים טְמֵאִים<i data-commentator="IkkarTosfotYomTov" data-label="טז"></i>, דִּבְכֻלְּהוּ עָמֹק מִכָּאן טָמֵא, דֵּהֶה מִכָּאן טָהוֹר, חוּץ מִיַּיִן מָזוּג, דְּבֵין עָמֹק בֵּין דֵּהֶה טָהוֹר:',
       );
       LibraryProviderManager.instance.seedMappingsForTesting(
         mapping: {

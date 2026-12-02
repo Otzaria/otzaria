@@ -20,7 +20,7 @@ String commentaryNoteSearchKey(int index) => 'notes:$index';
 class CommentarySearchBloc
     extends Bloc<CommentarySearchEvent, CommentarySearchState> {
   final String Function(Link) keyOf;
-  CommentarySearchRequested? _request;
+  _SearchRequested? _request;
   List<_SearchEntry> _entries = const [];
   List<_SearchEntry> _linkEntries = const [];
 
@@ -36,29 +36,67 @@ class CommentarySearchBloc
 
   CommentarySearchBloc({required this.keyOf})
     : super(const CommentarySearchState.empty()) {
-    on<CommentarySearchRequested>(_onRequested);
+    on<_SearchRequested>(_onRequested);
     on<CommentarySearchReported>(_onReported);
     on<_SearchFlush>(_onFlush);
+    on<_SearchCompleted>(_onCompleted);
   }
 
   /// מזהה הבקשה שאליה שייך דיווח מפריט מרונדר.
   int get generation => _generation;
 
+  /// התוצאות שייכות לבקשה הנוכחית כבר מרגע הגשתה, לפני עיבוד האירוע.
+  CommentarySearchState? get currentSearch =>
+      state.generation == _generation ? state : null;
+
+  /// [links] הוא צילום הרשימה, ו-null פירושו שתחום החיפוש עדיין נטען.
+  void requestSearch({
+    required List<Link>? links,
+    required String query,
+    required TextDisplayProfile displayProfile,
+    required bool includeSnippets,
+    List<String> notes = const [],
+    bool notesPartialWordMatch = true,
+  }) {
+    final previous = _request;
+    if (previous != null &&
+        previous.query == query &&
+        previous.displayProfile == displayProfile &&
+        previous.includeSnippets == includeSnippets &&
+        previous.notesPartialWordMatch == notesPartialWordMatch &&
+        listEquals(previous.links, links) &&
+        listEquals(previous.notes, notes)) {
+      return;
+    }
+    final request = _request = _SearchRequested(
+      links: links,
+      query: query,
+      displayProfile: displayProfile,
+      includeSnippets: includeSnippets,
+      notes: notes,
+      notesPartialWordMatch: notesPartialWordMatch,
+    );
+    _generation++;
+    add(request);
+  }
+
   void _onRequested(
-    CommentarySearchRequested event,
+    _SearchRequested event,
     Emitter<CommentarySearchState> emit,
   ) {
-    final linkEntries = listEquals(_keyedLinks, event.links)
+    if (!identical(_request, event)) return;
+    final generation = _generation;
+    final scopeLinks = event.links ?? const <Link>[];
+    final linkEntries = listEquals(_keyedLinks, scopeLinks)
         ? _linkEntries
         : [
-            for (final link in event.links)
+            for (final link in scopeLinks)
               (key: keyOf(link), path: link.path2, isNote: false),
           ];
-    final previous = _request;
     final entries = event.notes.isEmpty
         ? linkEntries
         : identical(linkEntries, _linkEntries) &&
-              previous?.notes.length == event.notes.length
+              _entries.length == linkEntries.length + event.notes.length
         ? _entries
         : [
             for (var i = 0; i < event.notes.length; i++)
@@ -69,38 +107,39 @@ class CommentarySearchBloc
               ),
             ...linkEntries,
           ];
-    _keyedLinks = event.links;
+    _keyedLinks = scopeLinks;
     _linkEntries = linkEntries;
-    final sameEntries = listEquals(_entries, entries);
-    if (previous != null &&
-        previous.query == event.query &&
-        previous.displayProfile == event.displayProfile &&
-        previous.includeSnippets == event.includeSnippets &&
-        previous.notesPartialWordMatch == event.notesPartialWordMatch &&
-        listEquals(previous.notes, event.notes) &&
-        sameEntries) {
-      return;
-    }
-    _request = event;
-    if (!sameEntries) {
+    if (!listEquals(_entries, entries)) {
       _entries = entries;
       _pathsByKey = {for (final entry in entries) entry.key: entry.path};
     }
-    final generation = ++_generation;
     _computeTimer?.cancel();
     _flushTimer?.cancel();
     _pendingCounts.clear();
     _pendingSnippets.clear();
     _snippets.clear();
-    emit(CommentarySearchState.empty());
-    if (event.query.isEmpty || entries.isEmpty) return;
+    final isSearching =
+        event.query.isNotEmpty && (event.links == null || entries.isNotEmpty);
+    emit(
+      CommentarySearchState.empty(
+        isSearching: isSearching,
+        generation: generation,
+      ),
+    );
+    if (!isSearching || event.links == null) return;
     _computeTimer = Timer(const Duration(milliseconds: 250), () {
-      unawaited(_compute(event, entries, generation));
+      unawaited(
+        _compute(event, entries, generation).whenComplete(() {
+          if (!isClosed && generation == _generation) {
+            add(_SearchCompleted(generation));
+          }
+        }),
+      );
     });
   }
 
   Future<void> _compute(
-    CommentarySearchRequested request,
+    _SearchRequested request,
     List<_SearchEntry> entries,
     int generation,
   ) async {
@@ -117,7 +156,7 @@ class CommentarySearchBloc
       try {
         content = isNote
             ? notes[i]
-            : await request.links[i - notes.length].content;
+            : await request.links![i - notes.length].content;
       } catch (_) {
         content = '';
       }
@@ -156,6 +195,7 @@ class CommentarySearchBloc
     if (event.generation != _generation ||
         request == null ||
         request.query.isEmpty ||
+        request.links == null ||
         !_pathsByKey.containsKey(event.key)) {
       return;
     }
@@ -186,6 +226,22 @@ class CommentarySearchBloc
 
   void _onFlush(_SearchFlush event, Emitter<CommentarySearchState> emit) {
     if (event.generation != _generation) return;
+    _publishResults(emit, isSearching: state.isSearching);
+  }
+
+  void _onCompleted(
+    _SearchCompleted event,
+    Emitter<CommentarySearchState> emit,
+  ) {
+    if (event.generation != _generation) return;
+    _flushTimer?.cancel();
+    _publishResults(emit, isSearching: false);
+  }
+
+  void _publishResults(
+    Emitter<CommentarySearchState> emit, {
+    required bool isSearching,
+  }) {
     final counts = {...state.counts, ..._pendingCounts};
     _snippets.addAll(_pendingSnippets);
     _pendingCounts.clear();
@@ -197,6 +253,8 @@ class CommentarySearchBloc
         counts: counts,
         snippetsByKey: _snippets,
         notesPartialWordMatch: _request!.notesPartialWordMatch,
+        isSearching: isSearching,
+        generation: _generation,
       ),
     );
   }
