@@ -7,6 +7,10 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_read_worker.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search_cancellation.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search_normalizer.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_sql_read.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
 import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
@@ -36,6 +40,7 @@ class PersonalNotesDatabase {
   static const _columnStatus = 'status';
   static const _columnContent = 'content';
   static const _columnContentPlain = 'content_plain';
+  static const _columnContentSearch = 'content_search';
   static const _columnContentFormat = 'content_format';
   static const _columnTags = 'tags';
   static const _columnCreatedAt = 'created_at';
@@ -44,6 +49,8 @@ class PersonalNotesDatabase {
   static const _tableUserBookKeys = 'personal_notes_user_book_keys';
   static const _tableKeyMoves = 'personal_notes_key_moves';
   static const _tableMeta = 'personal_notes_meta';
+  static const _searchContentVersion = '2';
+  static const _searchRevisionKey = 'notes_search_revision';
 
   PersonalNotesDatabase._();
 
@@ -53,6 +60,15 @@ class PersonalNotesDatabase {
   Future<Database>? _opening;
   Future<void>? _closing;
   Future<void>? _reopenAfter;
+  String? _databasePath;
+  int _generation = 0;
+  final _searchReads =
+      <
+        ({
+          PersonalNotesSearchCancellation cancellation,
+          Completer<void> done,
+        })
+      >{};
 
   /// עולה בכל הוספה, עדכון או מחיקה של הערה, מכל מסלול שמירה.
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -73,8 +89,11 @@ class PersonalNotesDatabase {
 
   Future<Database> _open() async {
     try {
+      await PersonalNotesSearchNormalizer.ensureLoaded();
       final dbPath = await AppPaths.resolveNotesDbPath('personal_notes.db');
-      return _database = await _openInBackground(dbPath);
+      final db = await _openInBackground(dbPath);
+      _databasePath = dbPath;
+      return _database = db;
     } finally {
       _opening = null;
     }
@@ -82,25 +101,120 @@ class PersonalNotesDatabase {
 
   // החיבור הראשון מקצר את קובץ ה-shm (SetEndOfFile), וסורק או דיסק איטי
   // תוקעים זאת לשניות — לכן לא על ה-UI. סטטית כדי לא ללכוד את this.
-  static Future<Database> _openInBackground(String dbPath) =>
-      openSqliteInBackground(() => _initDatabase(dbPath));
+  static Future<Database> _openInBackground(String dbPath) {
+    final libraryPath = PersonalNotesSearchNormalizer.workerLibraryPath;
+    return openSqliteInBackground(() => _initDatabase(dbPath, libraryPath));
+  }
 
   /// המסד, רק אם כבר נפתח.
   Database? get openDatabase => _database;
 
+  /// מונה הכתיבות המקומי, בלי לפתוח את המסד או לקרוא מהקובץ.
+  int? get localSearchRevision {
+    final db = _database;
+    return db == null ? null : _localSearchRevision(db);
+  }
+
   /// Initialize the database
-  static Database _initDatabase(String dbPath) {
+  static Future<Database> _initDatabase(
+    String dbPath,
+    String? libraryPath,
+  ) async {
     final db = openWritableDatabase(dbPath, 'PersonalNotesDatabase');
+    var ownsNormalizer = false;
     try {
-      // נועלים לפני קריאת הסכמה כדי ששני חיבורים לא יוסיפו אותה עמודה.
-      withTransaction(db, () {
-        _createSchema(db);
-        _migrateSchema(db);
-      }, immediate: true);
-      return db;
+      while (true) {
+        var migrateSearch = false;
+        withTransaction(db, () {
+          migrateSearch = _needsSearchMigration(db);
+          // טוענים את המנרמל בלי להחזיק נעילת כתיבה, ואז בודקים שוב תחת נעילה.
+          if (migrateSearch && !ownsNormalizer) return;
+          _createSchema(db);
+          _migrateSchema(db);
+          if (migrateSearch) _migrateSearchText(db);
+          _ensureSearchRevisionSchema(db);
+        }, immediate: true);
+        if (!migrateSearch || ownsNormalizer) return db;
+        ownsNormalizer = await PersonalNotesSearchNormalizer.initializeInWorker(
+          libraryPath,
+        );
+      }
     } catch (_) {
       db.close();
       rethrow;
+    } finally {
+      if (ownsNormalizer) PersonalNotesSearchNormalizer.disposeInWorker();
+    }
+  }
+
+  static bool _needsSearchMigration(Database db) =>
+      !db
+          .select('PRAGMA table_info($_tableNotes)')
+          .any((row) => row['name'] == _columnContentSearch) ||
+      db.select(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [_tableMeta],
+      ).isEmpty ||
+      db.select(
+        "SELECT 1 FROM $_tableMeta WHERE key = 'content_search_version' AND value = ?",
+        [_searchContentVersion],
+      ).isEmpty;
+
+  static void _migrateSearchText(Database db) {
+    final update = db.prepare(
+      'UPDATE $_tableNotes SET $_columnContentSearch = ? WHERE $_columnId = ?',
+    );
+    try {
+      for (final row in db.select(
+        'SELECT $_columnId, $_columnContentPlain, $_columnContent FROM $_tableNotes',
+      )) {
+        update.execute([
+          normalizePersonalNotesSearchText(
+            row[_columnContentPlain] as String? ??
+                row[_columnContent] as String,
+          ),
+          row[_columnId],
+        ]);
+      }
+    } finally {
+      update.close();
+    }
+    // כותב ישן אינו מעדכן את העמודה הנגזרת. ערך ריק מחושב מחדש בקריאה.
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS notes_invalidate_cached_search
+      AFTER UPDATE OF $_columnContentPlain ON $_tableNotes
+      WHEN OLD.$_columnContentPlain IS NOT NEW.$_columnContentPlain
+        AND OLD.$_columnContentSearch IS NEW.$_columnContentSearch
+        AND NEW.$_columnContentSearch != ''
+      BEGIN
+        UPDATE $_tableNotes SET $_columnContentSearch = '' WHERE $_columnId = NEW.$_columnId;
+      END
+    ''');
+    db.execute(
+      "INSERT OR REPLACE INTO $_tableMeta VALUES ('content_search_version', ?)",
+      [_searchContentVersion],
+    );
+  }
+
+  static int? _searchDataVersion(Database db) => firstIntValue(
+    db.select(
+      'SELECT CAST(value AS INTEGER) FROM $_tableMeta WHERE key = ?',
+      [_searchRevisionKey],
+    ),
+  );
+
+  static void _ensureSearchRevisionSchema(Database db) {
+    if (_searchDataVersion(db) != null) return;
+    db.execute("INSERT INTO $_tableMeta VALUES ('$_searchRevisionKey', '0')");
+    for (final event in ['INSERT', 'UPDATE', 'DELETE']) {
+      db.execute('''
+        CREATE TRIGGER IF NOT EXISTS notes_search_revision_$event
+        AFTER $event ON $_tableNotes
+        BEGIN
+          UPDATE $_tableMeta SET value = CAST(value AS INTEGER) + 1
+          WHERE key = '$_searchRevisionKey';
+        END
+      ''');
     }
   }
 
@@ -147,6 +261,7 @@ class PersonalNotesDatabase {
         $_columnStatus TEXT NOT NULL,
         $_columnContent TEXT NOT NULL,
         $_columnContentPlain TEXT NOT NULL DEFAULT '',
+        $_columnContentSearch TEXT NOT NULL DEFAULT '',
         $_columnContentFormat TEXT NOT NULL DEFAULT 'plain',
         $_columnTags TEXT NOT NULL DEFAULT '[]',
         $_columnCreatedAt TEXT NOT NULL,
@@ -181,6 +296,7 @@ class PersonalNotesDatabase {
       'end_line_number': 'INTEGER',
       'scope': 'TEXT',
       _columnTags: "TEXT NOT NULL DEFAULT '[]'",
+      _columnContentSearch: "TEXT NOT NULL DEFAULT ''",
     };
 
     for (final entry in additionalColumns.entries) {
@@ -199,7 +315,7 @@ class PersonalNotesDatabase {
       'SELECT * FROM $_tableNotes WHERE $_columnBookId = ?',
       [bookId],
     ).toMapList();
-    return sortPersonalNotes(maps.map((map) => _noteFromMap(map)).toList());
+    return sortPersonalNotes(maps.map(decodeNote).toList());
   }
 
   /// Insert a new note
@@ -261,7 +377,7 @@ class PersonalNotesDatabase {
       [noteId],
     ).toMapList();
     if (maps.isEmpty) return null;
-    return _noteFromMap(maps.first);
+    return decodeNote(maps.first);
   }
 
   /// Get all books that have notes
@@ -356,7 +472,7 @@ class PersonalNotesDatabase {
           [note.id],
         );
         if (rows.isEmpty) continue;
-        final current = _noteFromMap(rows.first);
+        final current = decodeNote(rows.first);
         if (current.bookId == bookId) continue;
         if (current != note) {
           complete = false;
@@ -485,6 +601,7 @@ class PersonalNotesDatabase {
       _columnStatus: note.storedStatusName,
       _columnContent: note.content,
       _columnContentPlain: note.contentPlain,
+      _columnContentSearch: normalizePersonalNotesSearchText(note.contentPlain),
       _columnContentFormat: note.contentFormat.name,
       _columnTags: jsonEncode(normalizePersonalNoteTags(note.tags)),
       _columnCreatedAt: note.createdAt.toIso8601String(),
@@ -493,7 +610,7 @@ class PersonalNotesDatabase {
   }
 
   /// Convert database map to PersonalNote
-  PersonalNote _noteFromMap(Map<String, dynamic> map) {
+  static PersonalNote decodeNote(Map<String, dynamic> map) {
     return PersonalNote(
       id: map[_columnId] as String,
       bookId: map[_columnBookId] as String,
@@ -535,6 +652,56 @@ class PersonalNotesDatabase {
     );
   }
 
+  // המונה של החיבור אינו קורא מהקובץ וכולל גם כתיבה שטרם פורסמה למאזינים.
+  int _localSearchRevision(Database db) =>
+      db.select('SELECT total_changes()').single.values.single as int;
+
+  /// מחזיק את קובץ המסד עד סיום קורא הרקע. סגירה/העברה מבטלת ומנקזת אותו.
+  /// הגרסה נבדקת גם אחרי הקריאה כדי לא להציג עמוד שהתיישן בזמן עריכה.
+  Future<({T value, PersonalNotesSearchRevision revision})> readForSearch<T>(
+    PersonalNotesSearchCancellation cancellation,
+    PersonalNotesSqlRead<T> read, {
+    PersonalNotesSearchRevision? expectedRevision,
+  }) async {
+    final generation = _generation;
+    cancellation.throwIfCancelled();
+    final db = await database;
+    cancellation.throwIfCancelled();
+    if (_generation != generation || !identical(db, _database)) {
+      throw const PersonalNotesSearchCancelled();
+    }
+    final current = _localSearchRevision(db);
+    if (expectedRevision != null &&
+        (expectedRevision.generation != generation ||
+            expectedRevision.revision != current)) {
+      throw const PersonalNotesSearchStale();
+    }
+    final lease = (cancellation: cancellation, done: Completer<void>());
+    _searchReads.add(lease);
+    try {
+      final result = await readPersonalNotesInWorker(
+        _databasePath!,
+        _VersionedSearchRead(read, expectedRevision?.dataVersion),
+        cancellation,
+      );
+      cancellation.throwIfCancelled();
+      if (current != _localSearchRevision(db)) {
+        throw const PersonalNotesSearchStale();
+      }
+      return (
+        value: result.value,
+        revision: (
+          generation: generation,
+          revision: current,
+          dataVersion: result.dataVersion,
+        ),
+      );
+    } finally {
+      _searchReads.remove(lease);
+      lease.done.complete();
+    }
+  }
+
   /// סוגר את המסד. בהעברת תיקייה ממתינים ל-[reopenAfter] לפני פתיחה מחדש.
   Future<void> close({Future<void>? reopenAfter}) async {
     if (reopenAfter != null) {
@@ -552,14 +719,31 @@ class PersonalNotesDatabase {
     }
     final closing = _closing;
     if (closing != null) return closing;
+    _generation++;
     final opening = _opening;
-    if (opening == null) {
-      _closeDatabase();
-      return;
+    final reads = List.of(_searchReads);
+    for (final read in reads) {
+      read.cancellation.cancel();
     }
-    return _closing = opening
-        .then<void>((_) => _closeDatabase(), onError: (Object _) {})
-        .whenComplete(() => _closing = null);
+    return _closing = _finishClose(
+      opening,
+      reads.map((read) => read.done.future),
+    ).whenComplete(() => _closing = null);
+  }
+
+  Future<void> _finishClose(
+    Future<Database>? opening,
+    Iterable<Future<void>> reads,
+  ) async {
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // כשל פתיחה כבר נמסר לקורא שביקש את החיבור.
+      }
+    }
+    await Future.wait(reads);
+    _closeDatabase();
   }
 
   void _closeDatabase() {
@@ -567,7 +751,33 @@ class PersonalNotesDatabase {
     if (db != null) {
       closeWithCheckpoint(db);
       _database = null;
+      _databasePath = null;
     }
+  }
+}
+
+class _VersionedSearchRead<T>
+    implements PersonalNotesSqlRead<({T value, int dataVersion})> {
+  const _VersionedSearchRead(this.read, this.expectedVersion);
+
+  final PersonalNotesSqlRead<T> read;
+  final int? expectedVersion;
+
+  @override
+  Future<({T value, int dataVersion})> run(
+    Database db,
+    Future<void> Function() checkpoint,
+  ) async {
+    final version = PersonalNotesDatabase._searchDataVersion(db)!;
+    if (expectedVersion != null && expectedVersion != version) {
+      throw const PersonalNotesSearchStale();
+    }
+    final value = await read.run(db, checkpoint);
+    await checkpoint();
+    if (version != PersonalNotesDatabase._searchDataVersion(db)) {
+      throw const PersonalNotesSearchStale();
+    }
+    return (value: value, dataVersion: version);
   }
 }
 

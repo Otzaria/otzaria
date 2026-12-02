@@ -502,8 +502,11 @@ class FindRefRepository {
   /// מתחלף ב-[clearCaches], כדי ששליפה שהתחילה לפניו לא תקבע מפה ישנה.
   int _baseBooksEpoch = 0;
 
-  /// מפתחות הדירוג של ספרים רשמיים ונתיב הקטגוריה שממנו חושבו.
-  final Map<int, ({String? path, String title, FindRefBookRank rank})>
+  /// מפתחות הדירוג של ספרים רשמיים, והנתיב והדור שמהם חושבו.
+  final Map<
+    int,
+    ({String? path, int? generationEra, String title, FindRefBookRank rank})
+  >
   _bookRanks = {};
 
   ({
@@ -1109,35 +1112,60 @@ class FindRefRepository {
         if (books.getBookById(id)?.title case final title?)
           id: (title: title, rank: _officialBookRank(id, title)),
     };
-    if (generation != null) {
+    // קאש הדורות נטען בבת אחת; לפני כן הדירוג זמני ואין לשמור אותו.
+    final eraOrder = cachedEraOrder;
+    final erasPending =
+        eraOrder != null && ids.isNotEmpty && eraOrder(ids.first) == null;
+    if (generation != null && !erasPending) {
       _altBookRanksCache = (ids: ids, generation: generation, ranks: ranks);
     }
     return ranks;
   }
 
-  /// מפתחות הדירוג של ספר רשמי, לפי נתיב הקטגוריה העדכני שלו. נשמרים בין
-  /// שאילתות: ה-AltToc הגלובלי מביא אלפי שורות מעשרות ספרים בלבד.
+  /// מפתחות הדירוג של ספר רשמי, לפי נתיב הקטגוריה העדכני שלו ודורו. נשמרים
+  /// בין שאילתות: ה-AltToc הגלובלי מביא אלפי שורות מעשרות ספרים בלבד.
   FindRefBookRank _officialBookRank(int bookId, String title) {
     final path =
         (getCategoryPathSync ??
         ReferenceBooksCache.instance.getCategoryPathForBookSync)(bookId);
+    final generationEra = cachedEraOrder?.call(bookId);
     final cached = _bookRanks[bookId];
-    if (cached != null && cached.path == path && cached.title == title) {
+    if (cached != null &&
+        cached.path == path &&
+        cached.generationEra == generationEra &&
+        cached.title == title) {
       return cached.rank;
     }
-    final rank = _bookRankFor(path, title);
-    _bookRanks[bookId] = (path: path, title: title, rank: rank);
+    final rank = _bookRankFor(path, title, generationEra: generationEra);
+    _bookRanks[bookId] = (
+      path: path,
+      generationEra: generationEra,
+      title: title,
+      rank: rank,
+    );
     return rank;
   }
 
-  static FindRefBookRank _bookRankFor(String? categoryPath, String title) => (
-    foundationalTier: FoundationalBookClassifier.classify(categoryPath, title),
-    eraOrder:
-        (categoryPath == null
-                ? CommentaryEra.other
-                : ReferenceBooksCache.eraFromCategoryPath(categoryPath))
-            .order,
-  );
+  static FindRefBookRank _bookRankFor(
+    String? categoryPath,
+    String title, {
+    int? generationEra,
+  }) {
+    final pathEra = categoryPath == null
+        ? CommentaryEra.other
+        : ReferenceBooksCache.eraFromCategoryPath(categoryPath);
+    return (
+      foundationalTier: FoundationalBookClassifier.classify(
+        categoryPath,
+        title,
+      ),
+      // נתיב בלי תיקיית דור ("כללי הש״ס") אינו קובע דור; אז מכריע book_generation,
+      // כמו במסך הספרייה. תיקיית דור מפורשת גוברת: הטבלה סותרת את עצמה שם.
+      eraOrder: pathEra == CommentaryEra.other
+          ? generationEra ?? pathEra.order
+          : pathEra.order,
+    );
+  }
 
   /// מחזיר רשימת רשומות מפרשים זמינים עבור תוצאה, מוכנות לפתיחה ישירה.
   ///
