@@ -19,6 +19,15 @@ typedef ZmanAlertPlanner =
       required bool twelveHourClock,
     });
 
+typedef EventReminderPlanner =
+    Future<List<PlannedAlert>> Function({
+      required List<CustomEvent> events,
+      required bool enabled,
+      required int defaultMinutes,
+      required bool soundEnabled,
+      required DateTime now,
+    });
+
 /// מצב שהבעלים פרסם: [values] בתוקף מ-[revision] של ההפעלה [epoch].
 @immutable
 class CalendarAlertsUpdate {
@@ -89,6 +98,7 @@ class CalendarAlertsOwner {
     Future<List<CustomEvent>> Function()? pluginEvents,
     DateTime Function()? now,
     ZmanAlertPlanner? zmanPlanner,
+    EventReminderPlanner? eventPlanner,
     bool? dedupeDuplicates,
     this.pluginEventsDelay = const Duration(milliseconds: 50),
   }) : _notificationsOverride = notifications,
@@ -99,6 +109,8 @@ class CalendarAlertsOwner {
        _now = now ?? DateTime.now,
        _zmanPlanner =
            zmanPlanner ?? CalendarAlertPlanner.planZmanAlertsInBackground,
+       _eventPlanner =
+           eventPlanner ?? CalendarAlertPlanner.planEventRemindersInBackground,
        _dedupeDuplicates =
            dedupeDuplicates ?? defaultTargetPlatform == TargetPlatform.windows;
 
@@ -114,6 +126,7 @@ class CalendarAlertsOwner {
   final Future<List<CustomEvent>> Function() _pluginEvents;
   final DateTime Function() _now;
   final ZmanAlertPlanner _zmanPlanner;
+  final EventReminderPlanner _eventPlanner;
   final bool _dedupeDuplicates;
 
   /// חלון האיחוד של שינויי אירועי תוספים לשידור אחד.
@@ -667,7 +680,7 @@ class CalendarAlertsOwner {
             ...await _pluginEvents(),
           ]
         : const <CustomEvent>[];
-    for (final alert in CalendarAlertPlanner.planEventReminders(
+    for (final alert in await _eventPlanner(
       events: events,
       enabled: enabled,
       defaultMinutes: values[CalendarAlertsKeys.time] as int? ?? 60,
