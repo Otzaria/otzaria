@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mockito/mockito.dart';
@@ -14,6 +15,7 @@ import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -56,11 +58,16 @@ class _Tabs extends Mock implements TabsBloc {
 class _Permissions extends Mock implements PluginRegistryRepository {
   bool granted = true;
   int checks = 0;
+  Completer<void>? firstCheckGate;
+  final firstCheckStarted = Completer<void>();
   @override
   Future<bool?> getPermission(String pluginId, String permission) async {
     expect(pluginId, 'copy.test');
     expect(permission, 'reader.open');
-    checks++;
+    if (++checks == 1) {
+      firstCheckStarted.complete();
+      await firstCheckGate?.future;
+    }
     return granted;
   }
 }
@@ -126,6 +133,7 @@ class _Harness {
     bool pageShape = false,
     int lines = 1,
     BookProtection protection = BookProtection.none,
+    String instanceId = PluginInstanceIds.defaultForeground,
   }) {
     final loaded = TextBookLoaded(
       book: book,
@@ -200,7 +208,11 @@ class _Harness {
       _plugin(),
       dependencies: dependencies,
       pluginRepository: permissions,
-      windowDependenciesResolver: () => window,
+      instanceId: instanceId,
+      windowDependenciesResolver: () {
+        windowResolutions++;
+        return window;
+      },
     );
   }
   final book = _Book('source');
@@ -218,6 +230,7 @@ class _Harness {
   bool hasSelection = true;
   bool activated = true;
   int activationChecks = 0;
+  int windowResolutions = 0;
   Completer<bool>? activationGate;
   final activationStarted = Completer<void>();
   Object? writeError;
@@ -229,7 +242,18 @@ class _Harness {
         rpcAction: 'copySelection',
       );
 
+  Future<dynamic> copyRpc([Map<String, dynamic> options = const {}]) =>
+      PluginBridgeHandler(
+        _plugin(),
+        adapter: adapter,
+        registry: permissions,
+      ).handleRpcForTesting([
+        {'method': 'reader.copySelection', 'payload': options},
+      ]);
+
   Future<void> close() async {
+    final permission = permissions.firstCheckGate;
+    if (permission != null && !permission.isCompleted) permission.complete();
     final gate = activationGate;
     if (gate != null && !gate.isCompleted) gate.complete(false);
     final toc = book.pendingToc;
@@ -256,11 +280,13 @@ void main() {
     bool pageShape = false,
     int lines = 1,
     BookProtection protection = BookProtection.none,
+    String instanceId = PluginInstanceIds.defaultForeground,
   }) {
     final harness = _Harness(
       pageShape: pageShape,
       lines: lines,
       protection: protection,
+      instanceId: instanceId,
     );
     addTearDown(harness.close);
     return harness;
@@ -332,6 +358,57 @@ void main() {
       expect(copied['success'], isTrue);
       expect(copied['data'], {'copied': true});
       expect(h.writes, hasLength(1));
+    },
+  );
+
+  for (final change in ['selection', 'pane', 'page', 'permission ABA']) {
+    test(
+      'the RPC copies no new source after $change during permission lookup',
+      () async {
+        final h = create();
+        h.permissions.firstCheckGate = Completer<void>();
+        final pending = h.copyRpc();
+        await h.permissions.firstCheckStarted.future;
+        switch (change) {
+          case 'selection':
+            h.text = 'new selection';
+            h.revision++;
+          case 'pane':
+            final other = create()..text = 'different document';
+            h.tabs.current = TabsState(
+              tabs: [h.tab, other.tab],
+              currentTabIndex: 1,
+            );
+          case 'page':
+            h.adapter.releaseRuntime();
+          case 'permission ABA':
+            PluginRegistryRepository.revokePendingFileAccess('copy.test');
+        }
+        h.permissions.firstCheckGate!.complete();
+        final result = await pending as Map<String, dynamic>;
+        expect(result['success'], isFalse);
+        expect(
+          result['error']['code'],
+          change == 'permission ABA'
+              ? 'error.forbidden'
+              : 'error.selection_changed',
+        );
+        expect(h.activationChecks, 0);
+        expect(h.writes, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'a background RPC cannot resolve or copy from the active window',
+    () async {
+      final h = create(instanceId: PluginInstanceIds.background);
+      final result = await h.copyRpc() as Map<String, dynamic>;
+      expect(result['success'], isFalse);
+      expect(result['error']['code'], 'error.unsupported_context');
+      expect(h.windowResolutions, 0);
+      expect(h.activationChecks, 0);
+      expect(h.writes, isEmpty);
     },
   );
   test(
@@ -499,6 +576,25 @@ void main() {
       expect(h.writes, isEmpty);
     },
   );
+
+  test('an RPC that timed out in TOC formatting cannot write later', () {
+    final h = create();
+    fakeAsync((clock) {
+      h.book.pendingToc = Completer<List<TocEntry>>();
+      Map<String, dynamic>? result;
+      h.copyRpc({'headers': 'book_and_path'}).then((value) {
+        result = value as Map<String, dynamic>;
+      });
+      clock.flushMicrotasks();
+      expect(h.book.tocStarted.isCompleted, isTrue);
+      clock.elapse(kPluginDefaultRpcTimeout);
+      expect(result?['error']['code'], 'error.timeout');
+
+      h.book.pendingToc!.complete(const []);
+      clock.flushMicrotasks();
+      expect(h.writes, isEmpty);
+    });
+  });
 
   test(
     'catalog invalidation while activation is pending cancels the copy',

@@ -113,11 +113,17 @@ class _Harness {
     required this.pageShape,
     int lineCount = 3,
     bool protected = false,
+    List<String>? sourceLines,
+    bool continuous = false,
   }) {
-    content = List.generate(
-      lineCount,
-      (i) => i == 0 ? '<b>FIRST unique source</b>' : '<b>line$i other text</b>',
-    );
+    content =
+        sourceLines ??
+        List.generate(
+          lineCount,
+          (i) => i == 0
+              ? '<b>FIRST unique source</b>'
+              : '<b>line$i other text</b>',
+        );
     reader = _Reader(
       TextBookLoaded(
         book: book,
@@ -133,8 +139,10 @@ class _Harness {
         visibleLinks: const [],
         linksByLine: const {},
         tableOfContents: const [],
-        visibleIndices: List.generate(lineCount, (i) => i),
+        visibleIndices: List.generate(content.length, (i) => i),
         searchText: '',
+        supportsContinuousReadingMode: continuous,
+        continuousReadingMode: continuous,
         protection: protected
             ? const BookProtection(level: 1)
             : BookProtection.none,
@@ -409,6 +417,93 @@ void main() {
         try {
           await h.mount(tester, excluded: true);
           expect(h.registration, isNull);
+        } finally {
+          await h.close(tester);
+        }
+      },
+    );
+
+    testWidgets(
+      'a duplicate across 41 protected source lines cannot use the one-line occurrence, pageShape=$pageShape',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        final tail = List.generate(40, (i) => 'word${i + 1}');
+        final selected = 'FIRST ${tail.join(' ')}';
+        final h = _Harness(
+          pageShape: pageShape,
+          protected: true,
+          continuous: true,
+          sourceLines: ['$selected delimiter FIRST', ...tail],
+        );
+        try {
+          await h.mount(tester);
+          final paragraph = _firstParagraph(tester);
+          final plain = paragraph.text.toPlainText();
+          Offset positionAt(int at, {required bool trailing}) {
+            final box = paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: at, extentOffset: at + 1),
+                )
+                .single
+                .toRect();
+            return paragraph.localToGlobal(
+              Offset(
+                trailing ? box.right - 0.1 : box.left + 0.1,
+                box.center.dy,
+              ),
+            );
+          }
+
+          for (final chooseShortOccurrence in [false, true]) {
+            final start = chooseShortOccurrence
+                ? plain.indexOf('FIRST')
+                : plain.lastIndexOf('FIRST');
+            final end =
+                (chooseShortOccurrence
+                    ? plain.indexOf('word40')
+                    : plain.lastIndexOf('word40')) +
+                'word40'.length;
+            final gesture = await tester.startGesture(
+              positionAt(start, trailing: false),
+              kind: PointerDeviceKind.mouse,
+            );
+            try {
+              await gesture.moveTo(positionAt(end - 1, trailing: true));
+              await tester.pump();
+              await gesture.up();
+              await tester.pump(const Duration(milliseconds: 600));
+            } finally {
+              await gesture.removePointer();
+            }
+            final snapshot = h.registration!.capture()!;
+            expect(snapshot.plainText.trim(), selected);
+            final operation = snapshot.prepare(
+              const ReaderSelectionCopyOptions(),
+            );
+            if (chooseShortOccurrence) {
+              expect(
+                (await _finish(tester, operation))?.plainText.trim(),
+                selected,
+              );
+            } else {
+              await expectLater(
+                operation,
+                throwsA(
+                  isA<Exception>().having(
+                    (e) => e.toString(),
+                    'code',
+                    contains('error.copy_restricted'),
+                  ),
+                ),
+              );
+            }
+            tester
+                .state<SelectableRegionState>(
+                  find.bySubtype<SelectableRegion>().first,
+                )
+                .clearSelection();
+            await tester.pump();
+          }
         } finally {
           await h.close(tester);
         }

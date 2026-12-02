@@ -39,6 +39,7 @@ class ReaderSelectionCopySnapshot {
     required this.fontFamily,
     required this.fontSize,
     required this.isCurrent,
+    this.maxMatchingLineCount = 0,
   });
 
   final TextBookLoaded state;
@@ -50,6 +51,7 @@ class ReaderSelectionCopySnapshot {
   final String fontFamily;
   final double fontSize;
   final bool Function() isCurrent;
+  final int maxMatchingLineCount;
 
   Future<ReaderSelectionCopyContent?> prepare(
     ReaderSelectionCopyOptions options,
@@ -66,7 +68,8 @@ class ReaderSelectionCopySnapshot {
         'error.unsupported_context: The selection has no verified source range',
       );
     }
-    if (!state.protection.allowsCopyOf(end - start + 1)) {
+    if (!state.protection.allowsCopyOf(end - start + 1) ||
+        !state.protection.allowsCopyOf(maxMatchingLineCount)) {
       throw Exception(
         'error.copy_restricted: The selection exceeds the publisher copy limit',
       );
@@ -112,6 +115,38 @@ class ReaderSelectionCopySnapshot {
     }
   }
 }
+
+/// שני קצוות מאותו גרר יכולים לאמת מופע בשורה אחת גם כשיש התאמה רחבה יותר.
+typedef ReaderSelectionCopyDrag = ({
+  int revision,
+  int line,
+  int? fromColumn,
+  int? toColumn,
+});
+
+extension on ReaderSelectionCopyDrag {
+  bool covers(int start, int end) =>
+      (fromColumn == start && toColumn == end) ||
+      (fromColumn == end && toColumn == start);
+}
+
+int readerCopyMatchingLineCount({
+  required int maxMatchingLineCount,
+  required int revision,
+  required int? line,
+  required int? endLine,
+  required int? startColumn,
+  required int length,
+  required ReaderSelectionCopyDrag? drag,
+}) =>
+    drag != null &&
+        drag.revision == revision &&
+        drag.line == line &&
+        drag.line == endLine &&
+        startColumn != null &&
+        drag.covers(startColumn, startColumn + length)
+    ? 1
+    : maxMatchingLineCount;
 
 /// כל משטח חי נרשם לפי זהות הטאב; פירוק משטח ישן אינו מסיר את מחליפו.
 class ReaderSelectionCopyRegistry {

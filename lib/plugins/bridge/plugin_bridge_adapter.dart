@@ -685,6 +685,11 @@ class PluginBridgeAdapter {
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
+    if (domain == 'reader' &&
+        rpcAction == 'copySelection' &&
+        instanceId == PluginInstanceIds.background) {
+      return action();
+    }
     final resolve = windowDependenciesResolver;
     final window = resolve != null && Zone.current[_windowScopeKey] == null
         ? resolve()
@@ -3934,7 +3939,7 @@ class PluginBridgeAdapter {
           rawNames: rawNames,
         );
       case 'copySelection':
-        return _copyReaderSelection(args);
+        return copyReaderSelection(args);
       case 'findTextOccurrences':
         return _findTextOccurrences(args);
       case 'getSectionTextMap':
@@ -4263,84 +4268,98 @@ class PluginBridgeAdapter {
 
   bool _readerCopyPending = false;
 
-  Future<Map<String, dynamic>> _copyReaderSelection(
-    Map<String, dynamic> args,
-  ) async {
-    final options = parseReaderSelectionCopyOptions(args);
+  Future<Map<String, dynamic>> copyReaderSelection(
+    Map<String, dynamic> args, {
+    Future<void> Function()? requireRpcPermission,
+    bool Function()? isRpcCurrent,
+  }) async {
+    if (instanceId == PluginInstanceIds.background) {
+      throw Exception(
+        'error.unsupported_context: A foreground plugin window is required',
+      );
+    }
     if (_readerCopyPending) {
       throw Exception('error.forbidden: A reader copy is already pending');
     }
     final window = _windowDependencies;
     final tab = window.tabsBloc.state.readingPane;
-    final state = tab is TextBookTab ? tab.bloc.state : null;
-    if (tab is! TextBookTab || state is! TextBookLoaded) {
-      throw Exception(
-        'error.unsupported_context: Select main text in a native text reader',
-      );
-    }
-    if (!state.showPageShapeView &&
-        PluginCorrectionSessionService.instance.hasSessionForTab(
-          PluginCorrectionSessionService.tabIdFor(tab),
-        )) {
-      throw Exception(
-        'error.unsupported_context: Corrected text has no verified source range',
-      );
-    }
-    final registration = ReaderSelectionCopyRegistry.instance.readerFor(
-      tab,
-      state.showPageShapeView
-          ? ReaderSelectionCopySurface.pageShape
-          : ReaderSelectionCopySurface.regular,
-    );
-    if (registration == null) {
-      throw Exception(
-        'error.unsupported_context: The native reader is not live',
-      );
-    }
-    // הצילום קודם לכל await. מעבר חלון/חלונית/בחירה אינו משנה את יעד הפעולה.
-    final selection = registration.capture();
+    final state = tab is TextBookTab ? tab.blocState : null;
+    final registration = tab is TextBookTab && state is TextBookLoaded
+        ? ReaderSelectionCopyRegistry.instance.readerFor(
+            tab,
+            state.showPageShapeView
+                ? ReaderSelectionCopySurface.pageShape
+                : ReaderSelectionCopySurface.regular,
+          )
+        : null;
+    // צילום המקור קודם לכל await, לרבות בדיקת ההרשאה של ה־RPC.
+    final selection = registration?.capture();
     final page = pageToken;
     final catalog = DataRepository.instance.libraryCacheIdentity;
     final authorization =
         PluginRegistryRepository.fileAccessGenerationForPlugin(plugin.pluginId);
-    void requireCurrent() {
-      if (!isCurrentPage(page) ||
-          (window.context != null && !window.context!.mounted) ||
-          window.tabsBloc.isClosed ||
-          !identical(window.tabsBloc.state.readingPane, tab) ||
-          !window.tabsBloc.state.tabs
-              .expand(leafPanes)
-              .any(
-                (candidate) => identical(candidate, tab),
-              ) ||
-          !registration.isCurrent ||
-          !identical(tab.bloc.state, state) ||
-          !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
-          (selection != null &&
-              (!identical(selection.state, state) || !selection.isCurrent()))) {
-        throw Exception(
-          'error.selection_changed: The reader selection changed',
-        );
-      }
-      // ביטול הרשאות פוסל גם בקשה שההרשאה שלה הוענקה שוב בזמן ההמתנה.
-      if (authorization !=
-          PluginRegistryRepository.fileAccessGenerationForPlugin(
-            plugin.pluginId,
-          )) {
-        throw Exception('error.forbidden: Reader authorization changed');
-      }
-    }
-
-    Future<void> requirePermission() async {
-      if (await _pluginRepo.getPermission(plugin.pluginId, 'reader.open') !=
-          true) {
-        throw Exception('error.forbidden: reader.open is required');
-      }
-      requireCurrent();
-    }
 
     _readerCopyPending = true;
     try {
+      if (requireRpcPermission != null) await requireRpcPermission();
+      final options = parseReaderSelectionCopyOptions(args);
+      if (tab is! TextBookTab || state is! TextBookLoaded) {
+        throw Exception(
+          'error.unsupported_context: Select main text in a native text reader',
+        );
+      }
+      if (!state.showPageShapeView &&
+          PluginCorrectionSessionService.instance.hasSessionForTab(
+            PluginCorrectionSessionService.knownTabIdFor(tab) ?? '',
+          )) {
+        throw Exception(
+          'error.unsupported_context: Corrected text has no verified source range',
+        );
+      }
+      if (registration == null) {
+        throw Exception(
+          'error.unsupported_context: The native reader is not live',
+        );
+      }
+      void requireCurrent() {
+        if (isRpcCurrent?.call() == false ||
+            !isCurrentPage(page) ||
+            (window.context != null && !window.context!.mounted) ||
+            window.tabsBloc.isClosed ||
+            !identical(window.tabsBloc.state.readingPane, tab) ||
+            !window.tabsBloc.state.tabs
+                .expand(leafPanes)
+                .any(
+                  (candidate) => identical(candidate, tab),
+                ) ||
+            !registration.isCurrent ||
+            !identical(tab.blocState, state) ||
+            !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
+            (selection != null &&
+                (!identical(selection.state, state) ||
+                    !selection.isCurrent()))) {
+          throw Exception(
+            'error.selection_changed: The reader selection changed',
+          );
+        }
+        // ביטול הרשאות פוסל גם בקשה שההרשאה שלה הוענקה שוב בזמן ההמתנה.
+        if (authorization !=
+            PluginRegistryRepository.fileAccessGenerationForPlugin(
+              plugin.pluginId,
+            )) {
+          throw Exception('error.forbidden: Reader authorization changed');
+        }
+      }
+
+      Future<void> requirePermission() async {
+        if (await _pluginRepo.getPermission(plugin.pluginId, 'reader.open') !=
+            true) {
+          throw Exception('error.forbidden: reader.open is required');
+        }
+        requireCurrent();
+      }
+
+      requireCurrent();
       final activation =
           _dependencies.hasUserActivation ?? _defaultHasUserActivation;
       if (!await activation(plugin.pluginId, instanceId)) {

@@ -1452,11 +1452,6 @@ export interface ReaderRefState {
   currentRef: string | null;
 }
 
-/**
- * A reader selection. From 0.9.98.1 `text`, `renderedSelectedText` and
- * `normalizedSelectedText` follow the user's divine-names setting (see
- * `RawDivineNamesOption`); the `source*` fields stay as stored.
- */
 /** Request-local native copy settings. Omitted fields inherit the user's copy profile. */
 export interface ReaderCopySelectionOptions {
   profile?: {
@@ -1472,6 +1467,11 @@ export interface ReaderCopySelectionOptions {
   plainTextOnly?: boolean;
 }
 
+/**
+ * A reader selection. From 0.9.98.1 `text`, `renderedSelectedText` and
+ * `normalizedSelectedText` follow the user's divine-names setting (see
+ * `RawDivineNamesOption`); the `source*` fields stay as stored.
+ */
 export interface ReaderSelection {
   /** Legacy fields, retained for backward compatibility. Without
    * `sourceRange` (unanchored), `text` is as shown on screen. */
