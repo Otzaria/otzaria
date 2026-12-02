@@ -137,9 +137,18 @@ class FlutterSdkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Expected native Dart linux_x64"):
             sdk.install(self.plan, self.environment, bootstrap=wrong_arch)
 
+    def test_direct_sdk_git_enables_long_paths_without_changing_config(self):
+        self.git("config", "core.longpaths", "false")
+        config = self.origin / ".git/config"
+        original = config.read_bytes()
+        self.assertEqual(sdk.git(self.origin, "config", "--get", "core.longpaths").stdout.strip(), "true")
+        self.assertEqual(config.read_bytes(), original)
+
     def test_windows_arm64_bootstrap_forces_native_dart_even_with_emulated_python(self):
-        environment = {**self.environment, "RUNNER_OS": "Windows", "RUNNER_ARCH": "ARM64", "PROCESSOR_ARCHITECTURE": "AMD64"}
-        native = mock.Mock()
+        environment = {**self.environment, "RUNNER_OS": "Windows", "RUNNER_ARCH": "ARM64", "PROCESSOR_ARCHITECTURE": "AMD64",
+                       "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.longpaths", "GIT_CONFIG_VALUE_0": "false",
+                       "GIT_CONFIG_KEY_1": "otzaria.fixture", "GIT_CONFIG_VALUE_1": "preserved"}
+        native = mock.Mock(wraps=sdk.windows_native())
         native.load_contract.return_value = {"architectures": {"arm64": {"sdkArchive": {"sha256": "7" * 64}}}}
         native.prepare.side_effect = sdk.prepare_sources
         native.verify.return_value = {"customEngineSourceCommit": "8" * 40, "engineDllSha256": "9" * 64}
@@ -153,6 +162,17 @@ class FlutterSdkTests(unittest.TestCase):
         self.assertEqual(result["FLUTTER_WINDOWING"], "false")
         self.assertIn("7" * 64, plan["sdk_cache_key"])
         self.assertLess(len(Path(plan["sdk_path"]).parent.name), 60)
+        output = self.root / "github-env"
+        sdk.append_values(output, result)
+        exported = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        for child_env in (self.bootstrap_calls[-1][1], {**environment, **exported}):
+            for key, expected in (("core.longpaths", "true"), ("otzaria.fixture", "preserved"),
+                                  ("safe.directory", plan["sdk_path"])):
+                with self.subTest(stage="bootstrap" if child_env is self.bootstrap_calls[-1][1] else "export", key=key):
+                    actual = subprocess.check_output(["git", "-C", plan["sdk_path"], "config", "--get", key],
+                                                     env=child_env, text=True).strip()
+                    self.assertEqual(actual, expected)
+        self.assertEqual(environment["GIT_CONFIG_COUNT"], "2")
 
     def test_bootstrap_revision_mismatch_is_rejected(self):
         def wrong_revision(plan, environment):
