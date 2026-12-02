@@ -180,6 +180,9 @@ def prepare_asset(project, asset):
         selected = source / asset.subdirectory
         if not all((selected / path).is_file() for path in asset.required_files):
             raise ValueError(f"Incomplete archive for {name}")
+        # The host runner scans the workspace after the root-owned Linux build.
+        if os.name == "posix":
+            source.chmod(0o755)
     except BaseException:
         shutil.rmtree(source)
         raise
