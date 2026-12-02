@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
-import 'package:otzaria/theme/readable_ink.dart';
 
 /// מציג עיצובים נתמכים ב-RichText, לפי סגנונות ההערה ([personalNoteStyles])
 /// וללא קלט.
@@ -50,9 +49,10 @@ class NoteDeltaPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final styles = personalNoteStyles(context);
     final direction = Directionality.of(context);
+    final surface = personalNoteSurface(context);
     final children = [
       for (final line in document.root.children.whereType<quill.Line>())
-        _rootLine(context, styles, line, direction),
+        _rootLine(context, styles, line, direction, surface),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -66,11 +66,12 @@ class NoteDeltaPreview extends StatelessWidget {
     quill.DefaultStyles styles,
     quill.Line line,
     TextDirection direction,
+    Color surface,
   ) {
     final paragraph = styles.paragraph!;
     final horizontal = paragraph.horizontalSpacing;
     final vertical = paragraph.verticalSpacing;
-    final body = _lineText(context, styles, line, direction);
+    final body = _lineText(context, styles, line, direction, surface);
     final decoration = paragraph.decoration;
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -90,6 +91,7 @@ class NoteDeltaPreview extends StatelessWidget {
     quill.DefaultStyles styles,
     quill.Line line,
     TextDirection direction,
+    Color surface,
   ) {
     final lineStyle = styles.paragraph!.style;
     final children = <InlineSpan>[
@@ -97,7 +99,7 @@ class NoteDeltaPreview extends StatelessWidget {
         if (leaf is quill.QuillText)
           TextSpan(
             text: leaf.value,
-            style: _inlineStyle(styles, leaf.style.attributes),
+            style: _inlineStyle(styles, leaf.style.attributes, surface),
           ),
     ];
     return RichText(
@@ -112,6 +114,7 @@ class NoteDeltaPreview extends StatelessWidget {
   static TextStyle _inlineStyle(
     quill.DefaultStyles styles,
     Map<String, quill.Attribute> attrs,
+    Color surface,
   ) {
     var res = const TextStyle();
     final color = parseNoteColor(attrs[quill.Attribute.color.key]?.value);
@@ -150,12 +153,12 @@ class NoteDeltaPreview extends StatelessWidget {
       attrs[quill.Attribute.background.key]?.value,
     );
     if (background != null) {
-      // צבע טקסט מפורש מנצח כאן. בעורך ובתצוגת Quill בכרטיס
-      // [personalNoteBackgroundInkStyle] גובר עליו, ראו את ההערה שלה.
       res = res.merge(
         TextStyle(
           backgroundColor: background,
-          color: color == null ? readableInkOn(background) : null,
+          color: color == null
+              ? personalNoteHighlightInk(background, surface)
+              : null,
         ),
       );
     }

@@ -1,16 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/painting.dart';
 
-/// צבע הטקסט על רקע תוכן שאינו מהערכה (הדגשה בהערה אישית, הדגשת קטע ספר על
-/// ידי תוסף). הערכה צובעת טקסט לפי הרקע שלה, לא לפי רקע התוכן, ובכהה יוצא
-/// טקסט בהיר על צהוב בהיר. הצבע נגזר מבהירות הרקע בזמן ההצגה, כך שהוא נכון
-/// גם לתוכן שנשמר לפני התיקון ולמשתמש שעובר בין בהיר לכהה.
+/// צבעי דיו על רקע הדגשה בתוכן, ללא תלות בערכת הנושא.
 const Color inkOnLightBackground = Color(0xFF1F1F1F);
 const Color inkOnDarkBackground = Color(0xFFFFFFFF);
 
-/// הבהירות היחסית שבה לבן ושחור נותנים אותה ניגודיות: מעליה כהה קריא יותר.
-const double _luminanceCrossover = 0.179;
+// הנקודה שבה שני צבעי הדיו נותנים אותו יחס ניגודיות לפי WCAG.
+final double _luminanceCrossover =
+    math.sqrt(
+      (inkOnLightBackground.computeLuminance() + 0.05) *
+          (inkOnDarkBackground.computeLuminance() + 0.05),
+    ) -
+    0.05;
 
-/// הטקסט הקריא על [background] אטום: כהה על רקע בהיר ולבן על רקע כהה.
+/// צבע הדיו מבין השניים שנותן את הניגודיות הגבוהה יותר על [background] אטום.
 Color readableInkOn(Color background) =>
     background.computeLuminance() > _luminanceCrossover
     ? inkOnLightBackground

@@ -7,6 +7,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 
 /// כפתור "הדגשה" כותב רקע צהוב בלבד. הטקסט נשאר בצבע הערכה,
@@ -22,38 +23,47 @@ void main() {
     {'insert': '\n'},
   ];
 
-  PersonalNote note() => PersonalNote(
+  PersonalNote note([Object? content]) => PersonalNote(
     id: 'n',
     bookId: 'b',
     lineNumber: 1,
     displayTitle: 't',
     lastKnownLineNumber: 1,
     status: PersonalNoteStatus.located,
-    content: jsonEncode(delta),
+    content: jsonEncode(content ?? delta),
     contentPlain: '',
     contentFormat: PersonalNoteContentFormat.quillDelta,
     createdAt: DateTime(2026),
     updatedAt: DateTime(2026),
   );
 
-  ThemeData theme(Brightness brightness) {
+  ThemeData theme(Brightness brightness, {bool white = false}) {
     final light = brightness == Brightness.light;
     final scheme = AppThemeData.createColorScheme(
-      light ? AppSeedColors.defaultLight : AppSeedColors.purple,
+      white
+          ? AppSeedColors.white
+          : light
+          ? AppSeedColors.defaultLight
+          : AppSeedColors.purple,
       brightness,
     );
     return light
-        ? AppThemeData.light(scheme, compactMenuMode: false)
+        ? AppThemeData.light(
+            scheme,
+            compactMenuMode: false,
+            variant: white ? AppThemeVariant.white : AppThemeVariant.standard,
+          )
         : AppThemeData.dark(scheme, compactMenuMode: false);
   }
 
   Future<void> pumpApp(
     WidgetTester tester,
     Brightness brightness,
-    Widget child,
-  ) => tester.pumpWidget(
+    Widget child, {
+    bool white = false,
+  }) => tester.pumpWidget(
     MaterialApp(
-      theme: theme(brightness),
+      theme: theme(brightness, white: white),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(body: child),
@@ -144,6 +154,81 @@ void main() {
         ),
       );
       expectReadable(tester, 'עורך');
+    });
+  }
+
+  Object highlight(String background, {String? foreground}) => [
+    {
+      'insert': highlighted,
+      'attributes': {
+        'background': background,
+        'color': ?foreground,
+      },
+    },
+    {'insert': '\n'},
+  ];
+
+  testWidgets('Quill שומר טקסט לבן מפורש וקריא על רקע אפור', (tester) async {
+    await pumpApp(
+      tester,
+      Brightness.light,
+      PersonalNoteContentView(
+        note: note(highlight('#767676', foreground: '#ffffff')),
+        interactive: true,
+      ),
+    );
+    expect(runStyle(tester).color, Colors.white);
+    expectReadable(tester, 'תצוגת Quill');
+  });
+
+  testWidgets('דיו אוטומטי על #767676 נבחר לפי צבעי הדיו בפועל', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      Brightness.light,
+      PersonalNoteContentView(
+        note: note(highlight('#767676')),
+        interactive: false,
+      ),
+    );
+    expect(runStyle(tester).color, Colors.white);
+    expectReadable(tester, 'תצוגה קלה');
+  });
+
+  for (final (label, brightness, white, interactive) in [
+    ('כהה, Quill', Brightness.dark, false, true),
+    ('כהה, תצוגה קלה', Brightness.dark, false, false),
+    ('לבן, תצוגה קלה', Brightness.light, true, false),
+  ]) {
+    testWidgets('הדגשה שקופה חלקית נמדדת מול הכרטיס בפועל ($label)', (
+      tester,
+    ) async {
+      const highlightColor = Color(0x20FFF59D);
+      late Color surface;
+      await pumpApp(
+        tester,
+        brightness,
+        Builder(
+          builder: (context) {
+            surface = AppSurfaces.card(context);
+            return Material(
+              color: surface,
+              child: PersonalNoteContentView(
+                note: note(highlight('#20fff59d')),
+                interactive: interactive,
+              ),
+            );
+          },
+        ),
+        white: white,
+      );
+      final style = runStyle(tester);
+      expect(style.backgroundColor, highlightColor);
+      expect(
+        contrast(style.color!, Color.alphaBlend(highlightColor, surface)),
+        greaterThanOrEqualTo(4.5),
+      );
     });
   }
 }

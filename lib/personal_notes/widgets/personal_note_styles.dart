@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/theme/readable_ink.dart';
 
@@ -52,19 +52,58 @@ Color? parseNoteColor(Object? value) {
   return parsed == null ? null : Color(parsed);
 }
 
-/// הסגנון ש-Quill ממזג לכל מאפיין (`QuillEditorConfig.customStyleBuilder`):
-/// ברקע שנבחר, צבע טקסט קריא עליו ([readableInkOn]), בעורך ובתצוגה בכרטיס.
-/// התצוגה הקלה ([NoteDeltaPreview]) מחשבת אותו מאותה פונקציה.
-///
-/// הפונקציה רואה מאפיין אחד בכל פעם ולא את צבע הטקסט שנקבע במקום אחר, ו-Quill
-/// (flutter_quill 11.6.0, `text_line.dart`) ממזג את תוצאתה אחרי החלת הצבע.
-/// לכן בעורך ובתצוגת Quill בכרטיס הצבע הקריא גובר גם על צבע טקסט מפורש שנשמר
-/// בהערה על רקע מודגש (הערה מיובאת או מודבקת; אין בממשק כפתור צבע טקסט).
-/// [NoteDeltaPreview], שמחשבת את הסגנון בעצמה, כן מכבדת צבע מפורש.
-TextStyle personalNoteBackgroundInkStyle(quill.Attribute<dynamic> attribute) {
-  if (attribute.key != quill.Attribute.background.key) return const TextStyle();
-  final background = parseNoteColor(attribute.value);
-  return background == null
-      ? const TextStyle()
-      : TextStyle(color: readableInkOn(background));
+/// הרקע שמאחורי הערה מוצגת, דרך משטחי Material שקופים.
+Color personalNoteSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  var surface = Colors.transparent;
+  context.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is! Material || widget.type == MaterialType.transparency) {
+      return true;
+    }
+    final color =
+        widget.color ??
+        (widget.type == MaterialType.card
+            ? theme.cardColor
+            : theme.canvasColor);
+    final painted = theme.useMaterial3
+        ? ElevationOverlay.applySurfaceTint(
+            color,
+            widget.surfaceTintColor,
+            widget.elevation,
+          )
+        : ElevationOverlay.applyOverlay(context, color, widget.elevation);
+    surface = Color.alphaBlend(surface, painted);
+    return surface.a < 1;
+  });
+  return Color.alphaBlend(surface, theme.scaffoldBackgroundColor);
 }
+
+/// דיו להדגשה שמורכב על המשטח בפועל. בלי הדגשה גלויה נשמר צבע הערכה.
+Color? personalNoteHighlightInk(Color? background, Color surface) =>
+    background == null || background.a == 0
+    ? null
+    : readableInkOn(Color.alphaBlend(background, surface));
+
+/// מחיל דיו אוטומטי רק כשאין צבע טקסט מפורש בקטע.
+quill.TextSpanBuilder personalNoteSpanBuilder(Color surface) =>
+    (context, node, offset, text, style, recognizer) {
+      final attributes = node.style.attributes;
+      if (attributes[quill.Attribute.color.key]?.value == null) {
+        final ink = personalNoteHighlightInk(
+          parseNoteColor(attributes[quill.Attribute.background.key]?.value),
+          surface,
+        );
+        if (ink != null) {
+          style = (style ?? const TextStyle()).copyWith(color: ink);
+        }
+      }
+      return quill.defaultSpanBuilder(
+        context,
+        node,
+        offset,
+        text,
+        style,
+        recognizer,
+      );
+    };

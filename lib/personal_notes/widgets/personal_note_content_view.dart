@@ -217,7 +217,9 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
           scrollController: _scrollController!,
           config: quill.QuillEditorConfig(
             customStyles: personalNoteStyles(styleContext),
-            customStyleBuilder: personalNoteBackgroundInkStyle,
+            textSpanBuilder: personalNoteSpanBuilder(
+              personalNoteSurface(styleContext),
+            ),
             contextMenuBuilder: hostHasOwnMenu || useOwnMenu
                 ? (context, _) => const SizedBox.shrink()
                 : null,
