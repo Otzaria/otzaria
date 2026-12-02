@@ -152,8 +152,10 @@ LibraryUpdateRepository _repository(
   );
   addTearDown(client.close);
   return LibraryUpdateRepository(
-    discovery: LibraryUpdateDiscovery(
-      client: GithubLibraryReleaseClient(httpClient: client),
+    plans: NetworkLibraryUpdatePlans(
+      LibraryUpdateDiscovery(
+        client: GithubLibraryReleaseClient(httpClient: client),
+      ),
     ),
     downloader: downloader,
     fullDbExtractor: extractor,

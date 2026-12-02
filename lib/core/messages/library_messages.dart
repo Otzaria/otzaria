@@ -155,6 +155,39 @@ abstract class LibraryMessages {
   static const String updateSourceUnreachable =
       'שרת העדכונים אינו זמין ברשת זו';
 
+  // ----- עדכון מכונן (מראה שהכין המעדכן הלא-מקוון) -----
+  static const String mirrorUpdateConfirmTitle = 'עדכון הספרייה מהכונן';
+
+  static String mirrorUpdateConfirmBody(String path) =>
+      'התבקש עדכון של הספרייה מהעדכונים שבתיקייה '
+      '\u2066$path\u2069. העדכון ייקרא מהכונן בלבד, בלי חיבור לאינטרנט.';
+
+  static const String mirrorUpdateConfirm = 'עדכון';
+
+  static const String mirrorUpdateBusy =
+      'עדכון ספרייה אחר כבר פועל. נסה שוב בסיומו.';
+
+  static const String mirrorUpdateCheckError = 'קריאת העדכונים מהכונן נכשלה';
+
+  static const String mirrorUpdateNeedsLibrary =
+      'אין ספרייה מותקנת לעדכן. התקן אותה דרך תוכנת העדכון הלא-מקוון.';
+
+  static String mirrorIndexMissing(String path) =>
+      'לא נמצאו עדכונים בתיקייה \u2066$path\u2069';
+
+  static const String mirrorIndexInvalid =
+      'קובץ העדכונים שבכונן פגום. הורד את העדכונים לכונן מחדש.';
+
+  static String mirrorFormatUnsupported(int version) =>
+      'העדכונים בכונן נכתבו בגרסה חדשה מדי (\u2066$version\u2069). '
+      'עדכן את אוצריא דרך תוכנת העדכון ונסה שוב.';
+
+  static String mirrorFileUnavailable(String name) =>
+      'הקובץ \u2066$name\u2069 חסר או קטוע בכונן. '
+      'הורד את העדכונים לכונן מחדש.';
+
+  static const String libraryUpdateDownloading = 'מוריד עדכון ספרייה';
+
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
