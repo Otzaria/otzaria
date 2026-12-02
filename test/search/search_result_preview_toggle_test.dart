@@ -13,10 +13,12 @@ import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_preview_target.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -40,7 +42,8 @@ void main() {
     final library = Library(categories: const []);
     library.books
       ..add(TextBook(id: 1, title: 'בראשית'))
-      ..add(TextBook(id: 2, title: 'יהושע'));
+      ..add(TextBook(id: 2, title: 'יהושע'))
+      ..add(PdfBook(title: 'בראשית', path: '/preview-test.pdf'));
     DataRepository.instance.library = Future.value(library);
   });
 
@@ -50,6 +53,7 @@ void main() {
     required bool showPreviewPane,
     bool searchShowPreview = true,
     SearchBloc? providedSearchBloc,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     final searchBloc = providedSearchBloc ?? _StaticSearchBloc(_searchState());
     final settingsBloc = _MockSettingsBloc();
@@ -76,6 +80,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => SettingsTextScope(
+          language: language,
+          child: child!,
+        ),
         home: MultiBlocProvider(
           providers: [
             BlocProvider<SearchBloc>.value(value: searchBloc),
@@ -170,6 +178,113 @@ void main() {
     await tester.pump();
 
     expect(harness.tab.previewTarget.value, isNull);
+  });
+
+  for (final (language, closeLabel) in const [
+    (SettingsLanguage.hebrew, 'סגור תצוגה מקדימה'),
+    (SettingsLanguage.english, 'Close preview'),
+  ]) {
+    for (final isPdf in [false, true]) {
+      testWidgets(
+        'X סוגר רק את התוצאה ומאפשר לפתוח אותה שוב (${language.code}, PDF: $isPdf)',
+        (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          try {
+            final harness = await pumpResults(
+              tester,
+              showPreviewPane: true,
+              providedSearchBloc: _StaticSearchBloc(_searchState(isPdf: isPdf)),
+              language: language,
+            );
+            final settings =
+                tester
+                        .element(find.byType(TantivySearchResults))
+                        .read<SettingsBloc>()
+                    as _MockSettingsBloc;
+
+            await singleTap(tester, harness.resultFinder);
+            expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+            expect(previewPane(tester).isOpen, isTrue);
+            expect(
+              tester.getSemantics(find.byTooltip(closeLabel)),
+              isSemantics(tooltip: closeLabel),
+            );
+            await tester.tap(find.byTooltip(closeLabel));
+            await tester.pumpAndSettle();
+
+            expect(harness.tab.previewTarget.value, isNull);
+            expect(previewPane(tester).isOpen, isFalse);
+            expect(settings.state.searchShowPreview, isTrue);
+            expect(settings.events, isEmpty);
+            expect(harness.tabsBloc.openedTabs, isEmpty);
+
+            await singleTap(tester, harness.resultFinder);
+            expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+            expect(previewPane(tester).isOpen, isTrue);
+            expect(find.byTooltip(closeLabel), findsOneWidget);
+          } finally {
+            semantics.dispose();
+          }
+        },
+      );
+    }
+  }
+
+  for (final closeWithButton in [true, false]) {
+    testWidgets('סגירה מבטלת תצוגה מקדימה ממתינה (X: $closeWithButton)', (
+      tester,
+    ) async {
+      final searchBloc = _DeferredResolutionSearchBloc(_searchState());
+      final harness = await pumpResults(
+        tester,
+        showPreviewPane: true,
+        providedSearchBloc: searchBloc,
+      );
+      harness.tab.previewTarget.value = SearchPreviewTarget(
+        book: TextBook(id: 2, title: 'יהושע'),
+        title: 'יהושע',
+        reference: 'יהושע, פרק כד',
+        segment: 650,
+        isPdf: false,
+        filePath: 'id:2',
+      );
+      await tester.pumpAndSettle();
+      await singleTap(tester, harness.resultFinder);
+      expect(harness.tab.previewTarget.value?.filePath, 'id:2');
+
+      if (closeWithButton) {
+        await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+      } else {
+        previewPane(tester).onClose();
+      }
+      await tester.pump();
+      searchBloc.completeResolution();
+      await tester.pumpAndSettle();
+
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(previewPane(tester).isOpen, isFalse);
+    });
+  }
+
+  testWidgets('X סוגר גם חלונית שהתוצאה שלה הוסתרה בסינון', (tester) async {
+    final searchBloc = _StaticSearchBloc(_searchState());
+    final harness = await pumpResults(
+      tester,
+      showPreviewPane: true,
+      providedSearchBloc: searchBloc,
+    );
+    await singleTap(tester, harness.resultFinder);
+    searchBloc.updateState(_searchState(results: [_joshua]));
+    await tester.pumpAndSettle();
+    expectChoosePrompt(tester);
+
+    await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+    await tester.pumpAndSettle();
+
+    expect(harness.tab.previewTarget.value, isNull);
+    expect(previewPane(tester).isOpen, isFalse);
   });
 
   testWidgets('סינון בעץ שבצד משאיר את חלונית התצוגה המקדימה (issue #3257)', (
@@ -440,9 +555,8 @@ void main() {
       providedSearchBloc: searchBloc,
     );
     await singleTap(tester, harness.resultFinder);
-    final counting = _searchState(
-      results: [_joshua],
-    ).copyWith(isCounting: true);
+    final counting = _searchState(results: [_joshua])
+        .copyWith(isCounting: true);
     searchBloc.updateState(counting);
     await tester.pump();
     expect(previewPanel(tester).book?.title, 'בראשית');
@@ -459,10 +573,8 @@ void main() {
       providedSearchBloc: searchBloc,
     );
     await singleTap(tester, harness.resultFinder);
-    final grouped = _searchState(results: [_joshua]).copyWith(
-      totalResults: 10,
-      totalGroups: 2,
-    );
+    final grouped = _searchState(results: [_joshua])
+        .copyWith(totalResults: 10, totalGroups: 2);
     searchBloc.updateState(grouped);
     await tester.pump();
     expect(previewPanel(tester).book?.title, 'בראשית');
@@ -541,6 +653,7 @@ void main() {
 
 SearchState _searchState({
   String query = 'תדע זרעך',
+  bool isPdf = false,
   List<String> facets = const ['/'],
   List<SearchResult>? results,
 }) => SearchState(
@@ -556,8 +669,8 @@ SearchState _searchState({
           reference: 'בראשית, פרק טו',
           text: 'ידע תדע כי־גר יהיה זרעך',
           segment: BigInt.from(389),
-          isPdf: false,
-          filePath: 'id:1',
+          isPdf: isPdf,
+          filePath: isPdf ? '/preview-test.pdf' : 'id:1',
           mergedCount: 1,
           merged: const [],
           textStatus: TextStatus.ok,
@@ -598,9 +711,10 @@ class _DeferredResolutionSearchBloc extends _StaticSearchBloc {
 
   int resolutionRequests = 0;
 
-  void completeResolution() => _resolution.complete(
-    (book: TextBook(id: 1, title: 'בראשית'), isStale: false),
-  );
+  void completeResolution() => _resolution.complete((
+    book: TextBook(id: 1, title: 'בראשית'),
+    isStale: false,
+  ));
 
   @override
   Future<IndexedBookResolution> resolveBookForIndexedPath(
@@ -613,7 +727,12 @@ class _DeferredResolutionSearchBloc extends _StaticSearchBloc {
 }
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
-    implements SettingsBloc {}
+    implements SettingsBloc {
+  final events = <SettingsEvent>[];
+
+  @override
+  void add(SettingsEvent event) => events.add(event);
+}
 
 class _RecordingTabsBloc extends Bloc<TabsEvent, TabsState>
     implements TabsBloc {

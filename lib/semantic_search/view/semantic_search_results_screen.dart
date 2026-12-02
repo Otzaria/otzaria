@@ -920,6 +920,7 @@ class _SemanticSearchResultsScreenState
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: target?.book,
+                onClose: _clearPreview,
                 initialTextIndex: target != null && !target.isPdf
                     ? target.segment
                     : null,
