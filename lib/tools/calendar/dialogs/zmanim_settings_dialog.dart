@@ -67,17 +67,13 @@ class ZmanimSettingsContent extends StatelessWidget {
           int byTime(ZmanDefinition a, ZmanDefinition b) {
             final ta = dailyTimes[a.id] ?? '';
             final tb = dailyTimes[b.id] ?? '';
-            if (ta.isEmpty && tb.isEmpty) {
-              return (registryOrder[a.id] ?? 0).compareTo(
-                registryOrder[b.id] ?? 0,
-              );
-            }
-            if (ta.isEmpty) return 1;
-            if (tb.isEmpty) return -1;
-            final aClock = isClockTime(ta);
-            final bClock = isClockTime(tb);
-            if (aClock && bClock) return ta.compareTo(tb);
-            if (aClock != bClock) return aClock ? -1 : 1;
+            final result = compareZmanDisplayTimes(
+              ta,
+              tb,
+              aAfterDayTimes: a.displayAfterDayTimes,
+              bAfterDayTimes: b.displayAfterDayTimes,
+            );
+            if (result != 0) return result;
             return (registryOrder[a.id] ?? 0).compareTo(
               registryOrder[b.id] ?? 0,
             );

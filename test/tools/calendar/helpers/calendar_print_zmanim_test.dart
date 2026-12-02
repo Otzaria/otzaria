@@ -226,6 +226,31 @@ void main() {
       expect(clocks(text), 1);
       expect(text, contains(shown('sunset')));
     });
+
+    test('מלווה מלכה מודפס אחרי זמני שבת גם כשחצות חל ביום ראשון', () async {
+      final saturday = DateTime(2026, 8, 8);
+      final jewish = JewishDate.fromDateTime(saturday);
+      final state = stateFor(CalendarView.day, twelve: true).copyWith(
+        selectedGregorianDate: saturday,
+        currentGregorianDate: saturday,
+        selectedJewishDate: jewish,
+        currentJewishDate: jewish,
+        dailyTimes: calculateDailyTimes(saturday, 'ירושלים'),
+      );
+      final text = await pdfText(
+        state,
+        zmanim: {'sunset', 'chatzosLayla', 'melaveMalka'},
+      );
+      expect(clocks(text), 3);
+      final sunset = text.indexOf(names['sunset']!);
+      final midnight = text.indexOf(names['chatzosLayla']!);
+      final meal = text.indexOf(names['melaveMalka']!);
+      expect(sunset, greaterThanOrEqualTo(0));
+      expect(midnight, greaterThan(sunset));
+      expect(meal, greaterThan(midnight));
+      expect(text, contains('PM'));
+      expect(text, contains('AM'));
+    });
   });
 
   group('שמירת הבחירה', () {

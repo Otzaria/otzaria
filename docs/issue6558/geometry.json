@@ -1,0 +1,703 @@
+{
+  "schemaVersion": 1,
+  "scope": "Actual CalendarTimesPanel in a controlled Flutter host, RTL at text scale 1.3, repository Rubik and icon fonts.",
+  "captureBaseline": "a022b343333d7c19b6dab7a1aea1a85fb657981c",
+  "candidateProductSha256": {
+    "lib/tools/calendar/dialogs/zmanim_settings_dialog.dart": "c5559953f386c655547d5b7e92655f1ea6359fc5ca08c2106a393d310a3d88bb",
+    "lib/tools/calendar/helpers/calendar_print_helpers.dart": "dc148ab2537903a0c36e6655ededb1815075655d2af120a08b786da6e42dc478",
+    "lib/tools/calendar/helpers/zmanim_helpers.dart": "b4a5d041dfe8370e5a8f834e968fc0d90bd7983e7b461495b2c99b641f999925",
+    "lib/tools/calendar/helpers/zmanim_time_format.dart": "233c95c6d4f2d69923eb11602ccf670c16d3e878e1b966d7204e3a0a922ddfcf",
+    "lib/tools/calendar/models/zman_definition.dart": "f456e611a0ce697c2822c54da8d7ab22238941a4c7747d173dc1015393a3d2ca",
+    "lib/tools/calendar/services/calendar_alert_planner.dart": "4b037033fd354fba9556bdfbf62f5d732be862d9d56690037eea83b60cb0c023",
+    "lib/tools/calendar/services/calendar_alerts_owner.dart": "bf42915161a1720801cdc570dc6dafc50c378e0316ae47e49f5a4ee1b47f6a1e",
+    "lib/tools/calendar/widgets/calendar_times_panel.dart": "b09cb6d98a08d9198d9c6df56385eb362f0f5eef22f97a7c5cb6f21b36bc8b7c"
+  },
+  "manifestSha256": "85129535a2a131845272ff4bcca72468d167752c8526131a576377c94c7158aa",
+  "visualPeerSha256": "d4df1e1d8b51887c8f0573b29020835cccd9e9b2cbfee199611e98fd34bb85eb",
+  "captures": {
+    "before-friday-light-360": {
+      "png": "before-friday-light-360.png",
+      "pngSha256": "cab7bfa8080899bb483355c47dcad70b8c45c92d5bae5f67d11d1ad42e929d0e",
+      "originalWitnessSha256": "40a9db557906b841a411d23d48bdd6c74471f5d0338647bd8b007de6ddd62850",
+      "phase": "before",
+      "sourceFingerprint": "ce85095ed7a51d38bbaa4c7b4bea23062b5f7ef43ad04ba4b3c4943fd9cd84d7",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-07T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "light",
+      "viewportWidth": 360.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 344,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            216.27442932128906,
+            124.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            44.41969299316406,
+            124.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            232.72457122802734,
+            218.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            43.11749267578125,
+            218.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:58:⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:35.⁩",
+        "chatzosLayla": "⁦00:45.⁩"
+      }
+    },
+    "before-friday-dark-1200": {
+      "png": "before-friday-dark-1200.png",
+      "pngSha256": "a1751d03db2dac21a279caebba5f0f13a752597c2f935eea6ddaef17484afb6a",
+      "originalWitnessSha256": "067c61a0580893df972cd7a39d525fdffacbb836497bd7bec71c3dc9fe344322",
+      "phase": "before",
+      "sourceFingerprint": "ce85095ed7a51d38bbaa4c7b4bea23062b5f7ef43ad04ba4b3c4943fd9cd84d7",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-07T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "dark",
+      "viewportWidth": 1200.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 340,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            213.27442932128906,
+            124.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            43.41969299316406,
+            124.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            229.72457122802734,
+            218.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            42.11749267578125,
+            218.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:58:⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:35.⁩",
+        "chatzosLayla": "⁦00:45.⁩"
+      }
+    },
+    "before-saturday-light-360": {
+      "png": "before-saturday-light-360.png",
+      "pngSha256": "255a772d2fd67515205531c0264a6f30aee2a8a4041473b685a4074cd056a3ae",
+      "originalWitnessSha256": "98977d2e4720ca0b2bdca6e91f91e88a156cc490c5e4736522a56f983edd1935",
+      "phase": "before",
+      "sourceFingerprint": "ce85095ed7a51d38bbaa4c7b4bea23062b5f7ef43ad04ba4b3c4943fd9cd84d7",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-08T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "light",
+      "viewportWidth": 360.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 344,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            216.27442932128906,
+            304.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            44.41969299316406,
+            304.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            232.72457122802734,
+            398.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            43.11749267578125,
+            398.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:59.⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:34.⁩",
+        "chatzosLayla": "⁦00:44:⁩"
+      }
+    },
+    "before-saturday-dark-1200": {
+      "png": "before-saturday-dark-1200.png",
+      "pngSha256": "eafa84501dd2bae62f85e2f8be910e62cb3f7c47098039a8c869aef707e4c822",
+      "originalWitnessSha256": "a3aa1a0ab6d9e77b9629ddb181115fcc320a8e841b58ff1b38ccf712a7c67f6b",
+      "phase": "before",
+      "sourceFingerprint": "ce85095ed7a51d38bbaa4c7b4bea23062b5f7ef43ad04ba4b3c4943fd9cd84d7",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-08T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "dark",
+      "viewportWidth": 1200.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 340,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            213.27442932128906,
+            304.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            43.41969299316406,
+            304.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            229.72457122802734,
+            398.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            42.11749267578125,
+            398.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:59.⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:34.⁩",
+        "chatzosLayla": "⁦00:44:⁩"
+      }
+    },
+    "after-friday-light-360": {
+      "png": "after-friday-light-360.png",
+      "pngSha256": "5773c19b55cd15072d3782ef681565ea9c50878d028b465e5243196e2612b96b",
+      "originalWitnessSha256": "57ee002223c0d3258912a535708bffbeb1f7978456e2cb2430f7696476f63933",
+      "phase": "after",
+      "sourceFingerprint": "42334c2e0f941a3d820cdb48a9a20dc916fcdf0404164d94e51ce85efb51c156",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-07T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "light",
+      "viewportWidth": 360.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 344,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            216.27442932128906,
+            124.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            44.41969299316406,
+            124.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            56.724571228027344,
+            218.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            219.11749267578125,
+            331.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "הימנעות מסעודה רגילה",
+          "rect": [
+            188.0,
+            218.0,
+            144.0,
+            20.407395064218406
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "תחילת שעה עשירית",
+          "rect": [
+            220.0,
+            246.03167315149628,
+            80.0,
+            12.751443825444284
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:58:⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:35.⁩",
+        "chatzosLayla": "⁦00:45.⁩",
+        "fridayRegularMeal": "⁦16:07:⁩"
+      }
+    },
+    "after-friday-dark-1200": {
+      "png": "after-friday-dark-1200.png",
+      "pngSha256": "ae28ce1209bc77dd8c3560ff9ccf530baf7821325c49df821420584d9c876070",
+      "originalWitnessSha256": "d937a3f38a715bf77bbe890c81b1deccc33293e348ab24bd6b9ce0c84dc12a53",
+      "phase": "after",
+      "sourceFingerprint": "42334c2e0f941a3d820cdb48a9a20dc916fcdf0404164d94e51ce85efb51c156",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-07T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "dark",
+      "viewportWidth": 1200.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 340,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            213.27442932128906,
+            124.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            43.41969299316406,
+            124.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            55.724571228027344,
+            218.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            216.11749267578125,
+            331.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "הימנעות מסעודה רגילה",
+          "rect": [
+            186.0,
+            218.0,
+            142.0,
+            20.1239590216598
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "תחילת שעה עשירית",
+          "rect": [
+            218.0,
+            245.90763015675572,
+            78.0,
+            12.43265772980817
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:58:⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:35.⁩",
+        "chatzosLayla": "⁦00:45.⁩",
+        "fridayRegularMeal": "⁦16:07:⁩"
+      }
+    },
+    "after-saturday-light-360": {
+      "png": "after-saturday-light-360.png",
+      "pngSha256": "cbe04988bccfef81ea2130f7c1e7dedcf42e915ddb02572aeaf186b8c2a52ac3",
+      "originalWitnessSha256": "aad3d2c8952b9999d50108b5552b932d4cef8461bb73976ab382cbb195af3853",
+      "phase": "after",
+      "sourceFingerprint": "42334c2e0f941a3d820cdb48a9a20dc916fcdf0404164d94e51ce85efb51c156",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-08T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "light",
+      "viewportWidth": 360.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 344,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            216.27442932128906,
+            304.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            44.41969299316406,
+            304.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            232.72457122802734,
+            398.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            43.11749267578125,
+            398.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "מלווה מלכה",
+          "rect": [
+            213.38677215576172,
+            492.0,
+            93.22645568847656,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "עד חצות לכתחילה",
+          "rect": [
+            220.0,
+            525.0546377470024,
+            80.0,
+            13.890724505995081
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:59.⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:34.⁩",
+        "chatzosLayla": "⁦00:44:⁩",
+        "melaveMalka": "⁦00:44:⁩"
+      }
+    },
+    "after-saturday-dark-1200": {
+      "png": "after-saturday-dark-1200.png",
+      "pngSha256": "73dfc2fd196c20b4e9aa782f687a311085bd1c047b20f07b9ddc4d830edc6428",
+      "originalWitnessSha256": "e740f1874d67a16ebb18fd639f58d7b25f9cf6ec08fb1444edae30be1f7e5a81",
+      "phase": "after",
+      "sourceFingerprint": "42334c2e0f941a3d820cdb48a9a20dc916fcdf0404164d94e51ce85efb51c156",
+      "scope": "Actual CalendarTimesPanel in a controlled host; no CalendarCubit, user settings, notification service, clipboard, or user profile.",
+      "date": "2026-08-08T00:00:00.000",
+      "city": "ירושלים",
+      "enabledIds": [
+        "chatzos",
+        "chatzosLayla",
+        "fridayRegularMeal",
+        "melaveMalka",
+        "sunrise",
+        "sunset"
+      ],
+      "theme": "dark",
+      "viewportWidth": 1200.0,
+      "textDirection": "rtl",
+      "textScale": 1.3,
+      "twelveHourClock": false,
+      "fontScope": "Repository Rubik registered under the Windows UI family and real bundled icon fonts.",
+      "pixelWidth": 340,
+      "pixelHeight": 740,
+      "nonOpaquePixels": 0,
+      "labels": [
+        {
+          "label": "הנץ הנראה",
+          "rect": [
+            213.27442932128906,
+            304.0,
+            87.45114135742188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות היום",
+          "rect": [
+            43.41969299316406,
+            304.0,
+            79.16061401367188,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "שקיעה",
+          "rect": [
+            229.72457122802734,
+            398.0,
+            54.55085754394531,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "חצות לילה",
+          "rect": [
+            42.11749267578125,
+            398.0,
+            81.7650146484375,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "מלווה מלכה",
+          "rect": [
+            210.38677215576172,
+            492.0,
+            93.22645568847656,
+            26.0
+          ],
+          "didExceedMaxLines": false
+        },
+        {
+          "label": "עד חצות לכתחילה",
+          "rect": [
+            218.0,
+            525.2282718033274,
+            78.0,
+            13.543456393345195
+          ],
+          "didExceedMaxLines": false
+        }
+      ],
+      "times": {
+        "sunrise": "⁦05:59.⁩",
+        "chatzos": "⁦12:44:⁩",
+        "sunset": "⁦19:34.⁩",
+        "chatzosLayla": "⁦00:44:⁩",
+        "melaveMalka": "⁦00:44:⁩"
+      }
+    }
+  }
+}

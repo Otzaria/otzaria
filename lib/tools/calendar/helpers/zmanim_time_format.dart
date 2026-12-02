@@ -56,6 +56,27 @@ final RegExp _clockTimePattern = RegExp(
 /// ואינם ברי-מיון כרונולוגי לפי מחרוזת התצוגה.
 bool isClockTime(String time) => _clockTimePattern.hasMatch(time);
 
+/// סדר משותף למסך, לטבלת הזמנים ולהדפסה. שורות הלילה נשארות בסוף היום
+/// שנבחר, וזמני תאריך עברי נשארים בסדר הרישום. ערך חסר מוצג אחרון.
+int compareZmanDisplayTimes(
+  String a,
+  String b, {
+  bool aAfterDayTimes = false,
+  bool bAfterDayTimes = false,
+}) {
+  int rank(String time, bool afterDayTimes) => time.isEmpty
+      ? 3
+      : afterDayTimes
+      ? 2
+      : isClockTime(time)
+      ? 0
+      : 1;
+  final aRank = rank(a, aAfterDayTimes);
+  final bRank = rank(b, bAfterDayTimes);
+  if (aRank != bRank) return aRank.compareTo(bRank);
+  return aRank == 0 || aRank == 2 ? a.compareTo(b) : 0;
+}
+
 const List<String> _hebrewNightNames = [
   '',
   'ליל ראשון',
