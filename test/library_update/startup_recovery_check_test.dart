@@ -146,6 +146,49 @@ void main() {
     expect(quickCheckRuns, 2);
   });
 
+  test('סימון "לא מאומת" נשאר, אינו נסרק, ואינו נרשם כשגיאה', () async {
+    final marker = File('$dbPath.unverified')
+      ..writeAsStringSync(jsonEncode({'version': 3}));
+
+    await runAndVerify(buildCheck(quickCheckResult: true));
+    await runAndVerify(buildCheck(quickCheckResult: true));
+
+    expect(marker.existsSync(), isTrue);
+    expect(marker.readAsStringSync(), jsonEncode({'version': 3}));
+    expect(quickCheckRuns, 0);
+    expect(File(dbPath).readAsStringSync(), 'fake-db');
+    expect(prefs, isEmpty);
+    expect(loggedTitles, isEmpty);
+  });
+
+  test('העדפות שזורקות אינן מפילות את הבדיקה ואינן נוגעות בסימונים', () async {
+    writeMarker();
+    File('$dbPath.unverified').writeAsStringSync(jsonEncode({'version': 3}));
+    final check = StartupRecoveryCheck(
+      runQuickCheck: (path) async => true,
+      readPref: (key) => throw StateError('prefs unavailable'),
+      writePref: (key, value) async => throw StateError('prefs unavailable'),
+      logError: (title, message) => loggedTitles.add(title),
+    );
+
+    await check.run(dbPath);
+    await check.verifyPending();
+
+    expect(File('$dbPath.unverified').existsSync(), isTrue);
+    expect(File(dbPath).readAsStringSync(), 'fake-db');
+  });
+
+  test('סימון "לא מאומת" לצד סימון applying: רק האחרון מנוקה', () async {
+    writeMarker();
+    File('$dbPath.unverified').writeAsStringSync(jsonEncode({'version': 3}));
+
+    await runAndVerify(buildCheck(quickCheckResult: true));
+
+    expect(quickCheckRuns, 1);
+    expect(File('$dbPath.applying').existsSync(), isFalse);
+    expect(File('$dbPath.unverified').existsSync(), isTrue);
+  });
+
   test('סימון + גיבוי → שחזור מהגיבוי בלי quick_check', () async {
     writeMarker();
     File('$dbPath.backup').writeAsStringSync('fake-db');

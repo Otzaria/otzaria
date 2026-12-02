@@ -117,6 +117,7 @@ class _RunFollower {
   bool _active = false;
   bool _waitingForUser = false;
   bool _finished = false;
+  bool _sourceReleasedLogged = false;
   Future<void> Function()? onFinished;
 
   void start() {
@@ -126,6 +127,11 @@ class _RunFollower {
 
   void onState(LibraryUpdateState state) {
     if (!_active || _finished) return;
+    // נכתב פעם אחת; waiting_for_user אחריו פירושו שהכונן נדרש שוב.
+    if (state.sourceReleased && !_sourceReleasedLogged) {
+      _sourceReleasedLogged = true;
+      _append(LibraryMirrorUpdateOutcome.sourceReleased);
+    }
     final outcome = switch (state.status) {
       // ריצה תמיד נפתחת ב-checking; אחרי המתנה למשתמש זו ריצה אחרת.
       LibraryUpdateStatus.checking when _waitingForUser =>
@@ -138,7 +144,9 @@ class _RunFollower {
       LibraryUpdateStatus.needsRouteChoice =>
         _waitingForUser ? null : LibraryMirrorUpdateOutcome.waitingForUser,
       LibraryUpdateStatus.completed when state.hasUpdate =>
-        LibraryMirrorUpdateOutcome.completed,
+        state.appliedUnverified
+            ? LibraryMirrorUpdateOutcome.completedUnverified
+            : LibraryMirrorUpdateOutcome.completed,
       // סיום בלי שינוי אחרי המתנה פירושו שהמשתמש סירב להורדה.
       LibraryUpdateStatus.completed =>
         _waitingForUser
@@ -157,7 +165,13 @@ class _RunFollower {
       _finished = true;
       unawaited(onFinished?.call());
     }
-    _append(outcome, message: state.errorMessage ?? state.message);
+    // errorMessage עלול לשאת טקסט חריגה או נתיב מקומי; ה-message עברי וקבוע.
+    _append(
+      outcome,
+      message: outcome == LibraryMirrorUpdateOutcome.completedUnverified
+          ? LibraryMessages.mirrorUpdateCompletedUnverified
+          : state.message,
+    );
   }
 
   // היומן מגיע לקורא חיצוני; כשל כתיבה אינו עוצר את העדכון עצמו.
