@@ -2083,6 +2083,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   /// טיפול בלחיצה על סימון הערה אישית inline: מדגיש את השורה ופותח את החלונית.
   void _onInlineNoteTap(int lineIndex) {
+    final state = _textBookBloc.state;
     _addTextBookEventIfOpen(UpdateSelectedIndex(lineIndex));
     _addTextBookEventIfOpen(HighlightLine(lineIndex));
     openPersonalNotesTarget(
@@ -2090,6 +2091,9 @@ class _CombinedViewState extends State<CombinedView> {
       bookId: personalNotesBookKey(widget.tab.book),
       categoryId: widget.tab.book.categoryId,
       lineNumber: lineIndex + 1,
+      visibleLineIndices: state is TextBookLoaded
+          ? state.visibleIndices
+          : const [],
     );
     if (widget.onOpenPersonalNotes != null) {
       widget.onOpenPersonalNotes!.call();

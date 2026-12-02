@@ -9,11 +9,18 @@ void openPersonalNotesTarget(
   required int lineNumber,
   int? categoryId,
   PdfNoteAnchor? pdfAnchor,
+  Iterable<int> visibleLineIndices = const [],
 }) {
-  if (bloc.state.showOnlyVisible) {
+  final state = bloc.state;
+  final targetIsVisible =
+      pdfAnchor == null &&
+      state.bookId == bookId &&
+      state.categoryId == categoryId &&
+      visibleLineIndices.contains(lineNumber - 1);
+  if (state.showOnlyVisible && !targetIsVisible) {
     bloc.add(const ToggleShowOnlyVisible());
   }
-  if (bloc.state.searchQuery.isNotEmpty) {
+  if (state.searchQuery.isNotEmpty) {
     bloc.add(const UpdateSearchQuery(''));
   }
   bloc.add(LoadPersonalNotes(bookId, categoryId: categoryId));
