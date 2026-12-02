@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
@@ -90,6 +91,10 @@ class _RecordingHistoryBloc extends Fake implements HistoryBloc {
 
 class _RecordingNavigationBloc extends Fake implements NavigationBloc {
   final added = <NavigationEvent>[];
+
+  @override
+  NavigationState get state =>
+      const NavigationState(currentScreen: Screen.library);
 
   @override
   Stream<NavigationState> get stream => const Stream.empty();
