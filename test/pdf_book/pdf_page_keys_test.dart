@@ -180,7 +180,7 @@ void main() {
   for (final size in [const Size(360, 900), const Size(1600, 1000)]) {
     for (final palette
         in artifacts == null ? ['light'] : ['light', 'dark', 'white']) {
-      testWidgets('הכותרת והמפרשים עוברים לעמוד הדומיננטי בגלילה (#4859) '
+      testWidgets('הכותרת והמפרשים עוברים רק כשנשאר פס צר בגלילה (#4859) '
           '${size.width.toInt()} $palette', (
         tester,
       ) async {
@@ -305,7 +305,7 @@ void main() {
           expect(tab.currentTextLineNumber, 1);
           expect(find.text('פירוש עמוד ח לבדיקה'), findsOneWidget);
 
-          await showFrom(first.bottom - 90);
+          await showFrom(first.bottom - 200);
           if (artifacts != null) {
             await expectLater(
               find.byType(PdfBookScreen),
@@ -314,6 +314,13 @@ void main() {
               ),
             );
           }
+          expect(controller.pageNumber, 1);
+          expect(tab.pageNumber, 1);
+          expect(tab.currentTitle.value, 'דף ח:');
+          expect(tab.currentTextLineNumber, 1);
+          expect(find.text('פירוש עמוד ח לבדיקה'), findsOneWidget);
+
+          await showFrom(first.bottom - 40);
           expect(controller.pageNumber, 2);
           expect(tab.pageNumber, 2);
           expect(tab.currentTitle.value, 'דף ט.');
@@ -321,7 +328,7 @@ void main() {
           expect(find.text('פירוש עמוד ט לבדיקה'), findsOneWidget);
           expect(find.text('פירוש עמוד ח לבדיקה'), findsNothing);
 
-          await showFrom(first.bottom - 500);
+          await showFrom(first.bottom - 200);
           expect(controller.pageNumber, 1);
           expect(tab.currentTitle.value, 'דף ח:');
           expect(tab.currentTextLineNumber, 1);
