@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/utils/text/find_ref_text_matching.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -192,6 +193,63 @@ void main() {
       );
     });
 
+    test('זיקה לפי שם: רוב המילים המובחנות, מעל הסף ומתחת לכל זיקה ישירה', () {
+      FindRefPreferences learned(String title, double score) =>
+          FindRefPreferences(books: {'o|9': (score: score, title: title)});
+      double proximity(FindRefPreferences p, String title) =>
+          FindRefTitleProximity.of(p).affinity(normalizeForFindRefMatch(title));
+
+      final berurah = learned('משנה ברורה', 12);
+      final close = proximity(berurah, 'שער הציון על משנה ברורה');
+      expect(close, greaterThan(0));
+      expect(close, lessThan(1));
+      expect(proximity(berurah, 'משנה למלך'), 0);
+      // בסיס משותף בלבד אינו קרבה, גם כשהוא רוב המילים.
+      expect(
+        proximity(
+          learned('רידב"ז על תלמוד ירושלמי ברכות', 20),
+          'פני משה על תלמוד ירושלמי ברכות',
+        ),
+        0,
+      );
+      expect(
+        proximity(
+          learned('כסף משנה על משנה תורה, הלכות ברכות', 20),
+          'כסף משנה על משנה תורה, הלכות תפילה',
+        ),
+        greaterThan(0),
+      );
+      // שם זהה במקור אחר הוא ספר אחר.
+      expect(proximity(berurah, 'משנה ברורה'), 0);
+      // מתחת לסף: 0.5 × 3.5 < 2.
+      expect(
+        proximity(learned('משנה ברורה', 3.5), 'שער הציון על משנה ברורה'),
+        0,
+      );
+
+      final responsa = learned('שו"ת חתם סופר', 20);
+      expect(proximity(responsa, 'שו"ת אגרות משה'), 0);
+      expect(proximity(responsa, 'חידושי חתם סופר על התורה'), greaterThan(0));
+      // מילים כלליות, אותיות בודדות ומספרים אינם נספרים.
+      expect(
+        FindRefTitleProximity.distinctiveTokens(
+          normalizeForFindRefMatch('חידושי הגהות על ספר א שו"ת 12 ברכות'),
+        ),
+        {'ברכות'},
+      );
+      expect(
+        FindRefTitleProximity.of(learned('חידושי הגהות על ברכות', 20)).isEmpty,
+        isTrue,
+      );
+      expect(
+        identical(
+          FindRefTitleProximity.of(berurah),
+          FindRefTitleProximity.of(berurah),
+        ),
+        isTrue,
+      );
+    });
+
     test('רשומות פגומות בתוך JSON תקין מדולגות', () {
       final p = FindRefPreferences.fromJson({
         'books': {
@@ -214,7 +272,223 @@ void main() {
     });
   });
 
+  group('משקל לפי שאילתות שונות', () {
+    const a = 11, b = 22;
+
+    test('חזרה על שאילתה מוסיפה פחות משאילתה חדשה', () {
+      var p = FindRefPreferences.empty.recordOpen(_choshen, queryHash: a);
+      p = p.recordOpen(_choshen, queryHash: a);
+      expect(
+        p.directScore('o|4', 'חושן משפט'),
+        closeTo(0.95 + FindRefPreferences.repeatQueryIncrement, 1e-9),
+      );
+      p = p.recordOpen(_choshen, queryHash: b);
+      expect(p.queries[_choshen], [a, b]);
+      expect(
+        p.directScore('o|4', 'חושן משפט'),
+        closeTo((0.95 + 0.25) * 0.95 + 1, 1e-9),
+      );
+    });
+
+    test('5 שאילתות שונות גוברות על 5 חזרות של אותה שאילתה', () {
+      var p = FindRefPreferences.empty;
+      for (var i = 0; i < 5; i++) {
+        p = p.recordOpen(_choshen, queryHash: 100 + i);
+        p = p.recordOpen(_orach, queryHash: a);
+      }
+      expect(
+        p.directScore('o|4', 'חושן משפט'),
+        greaterThan(p.directScore('o|1', 'אורח חיים')),
+      );
+    });
+
+    test('בלי שאילתה כל פתיחה מוסיפה 1, כמו קודם', () {
+      var p = FindRefPreferences.empty.recordOpen(_choshen, queryHash: a);
+      p = p.recordOpen(_choshen).recordOpen(_choshen);
+      expect(
+        p.directScore('o|4', 'חושן משפט'),
+        closeTo(0.9025 + 0.95 + 1, 1e-9),
+      );
+    });
+
+    test('נזכרות רק השאילתות האחרונות, והוותיקה ביותר נשכחת', () {
+      var p = FindRefPreferences.empty;
+      for (var i = 0; i <= FindRefPreferences.maxQueriesPerBook; i++) {
+        p = p.recordOpen(_choshen, queryHash: i);
+      }
+      expect(
+        p.queries[_choshen],
+        hasLength(FindRefPreferences.maxQueriesPerBook),
+      );
+      expect(p.queries[_choshen], isNot(contains(0)));
+      final before = p.directScore('o|4', 'חושן משפט');
+      p = p.recordOpen(_choshen, queryHash: 0);
+      expect(
+        p.directScore('o|4', 'חושן משפט'),
+        closeTo(before * 0.95 + 1, 1e-9),
+      );
+    });
+
+    test('גם ספר הבסיס צובר לפי שאילתות שונות', () {
+      var p = FindRefPreferences.empty;
+      p = p.recordOpen(_rashba, baseBooks: [_eruvin], queryHash: a);
+      p = p.recordOpen(_rashba, baseBooks: [_eruvin], queryHash: a);
+      expect(p.baseScore('o|20', 'עירובין'), closeTo(0.95 + 0.25, 1e-9));
+    });
+
+    test('כותרת אחרת לאותו מזהה מתחילה בלי היסטוריית שאילתות', () {
+      var p = FindRefPreferences.empty.recordOpen(_choshen, queryHash: a);
+      p = p.recordOpen((key: 'o|4', title: 'ספר אחר'), queryHash: b);
+      expect(p.queries, {
+        (key: 'o|4', title: 'ספר אחר'): [b],
+      });
+      p = p.recordOpen((key: 'o|4', title: 'ספר אחר'), queryHash: a);
+      expect(p.directScore('o|4', 'ספר אחר'), closeTo(0.95 + 1, 1e-9));
+    });
+
+    test('כותרת בסיס אחרת לאותו מזהה אינה מקבלת היסטוריה של ספר אחר', () {
+      const replacement = (key: 'o|4', title: 'ספר אחר');
+      final opened = FindRefPreferences.empty
+          .recordOpen(_choshen, queryHash: a)
+          .recordOpen(_rashba, baseBooks: [replacement], queryHash: b);
+      final restored = FindRefPreferences.fromJson(
+        opened.toJson(),
+      ).withQueriesFromJson(opened.queriesToJson());
+      final again = restored.recordOpen(_choshen, queryHash: b);
+
+      expect(
+        again.directScore('o|4', 'חושן משפט'),
+        closeTo(0.95 * 0.95 + 1, 1e-9),
+      );
+      expect(again.baseScore('o|4', 'חושן משפט'), 1);
+      expect(again.queries[_choshen], [a, b]);
+      expect(again.queries, isNot(contains(replacement)));
+    });
+
+    test('פתיחה ראשונה של ספר שכבר נלמד כבסיס מכבדת חזרת שאילתה', () {
+      final p = FindRefPreferences.empty
+          .recordOpen(_rashba, baseBooks: [_eruvin], queryHash: a)
+          .recordOpen(_eruvin, queryHash: a);
+      expect(p.directScore(_eruvin.key, _eruvin.title), 0.25);
+      expect(
+        p.baseScore(_eruvin.key, _eruvin.title),
+        closeTo(0.95 + 0.25, 1e-9),
+      );
+    });
+
+    test('גיבוב השאילתה יציב (FNV-1a) ותלוי בטקסט', () {
+      expect(FindRefPreferences.queryHash(''), 0x811C9DC5);
+      expect(FindRefPreferences.queryHash('a'), 0xE40C292C);
+      expect(
+        FindRefPreferences.queryHash('שוע סימן ל'),
+        isNot(FindRefPreferences.queryHash('שוע סימן לא')),
+      );
+    });
+
+    test('היסטוריה נשמרת בנפרד, ופגומה או של ספר שנמחק מדולגת', () {
+      final p = FindRefPreferences.empty
+          .recordOpen(_choshen, queryHash: a)
+          .recordOpen(_orach, queryHash: b);
+      final restored = FindRefPreferences.fromJson(
+        jsonDecode(jsonEncode(p.toJson())),
+      ).withQueriesFromJson(jsonDecode(jsonEncode(p.queriesToJson())));
+      expect(restored.queries, p.queries);
+      expect(jsonEncode(p.toJson()), isNot(contains('$a')));
+
+      final partial = restored.withQueriesFromJson([
+        [
+          'o|4',
+          _choshen.title,
+          [a, 'x', -1, 1 << 40],
+        ],
+        [
+          'o|4',
+          'כותרת שגויה',
+          [a],
+        ],
+        [
+          'o|999',
+          'ספר שהוסר',
+          [a],
+        ],
+        ['o|1', _orach.title, 'לא רשימה'],
+      ]);
+      expect(partial.queries, {
+        _choshen: [a],
+      });
+    });
+  });
+
   group('FindRefPreferenceStore', () {
+    test(
+      'ערך ישן בלי היסטוריית שאילתות נטען, והפתיחה הבאה נספרת כחדשה',
+      () async {
+        await Settings.setValue<String>(
+          FindRefPreferenceStore.scoresKey,
+          '{"v":1,"books":{"o|4":[3.0,"חושן משפט"]},'
+          '"bases":{"o|4":[3.0,"חושן משפט"]}}',
+        );
+        expect(
+          FindRefPreferenceStore.load().directScore('o|4', 'חושן משפט'),
+          3,
+        );
+
+        await FindRefPreferenceStore.recordOpen(_choshen, queryHash: 7);
+        final p = FindRefPreferenceStore.load();
+        expect(p.directScore('o|4', 'חושן משפט'), closeTo(3 * 0.95 + 1, 1e-9));
+        // ערך הניקוד נשאר בפורמט שגרסה ישנה קוראת.
+        final scores = jsonDecode(
+          Settings.getValue<String>(FindRefPreferenceStore.scoresKey)!,
+        ) as Map;
+        expect(scores['books'], {
+          'o|4': [closeTo(3 * 0.95 + 1, 1e-9), 'חושן משפט'],
+        });
+      },
+    );
+
+    test('השאילתה נשמרת כגיבוב בלבד, וחזרה עליה נספרת כחזרה', () async {
+      const query = 'שו ע סימן ל';
+      final hash = FindRefPreferences.queryHash(query);
+      await FindRefPreferenceStore.recordOpen(_choshen, queryHash: hash);
+      await FindRefPreferenceStore.recordOpen(_choshen, queryHash: hash);
+
+      final raw = Settings.getValue<String>(FindRefPreferenceStore.queriesKey)!;
+      expect(raw, isNot(contains(query)));
+      expect(jsonDecode(raw), [
+        [
+          'o|4',
+          _choshen.title,
+          [hash],
+        ],
+      ]);
+      expect(
+        FindRefPreferenceStore.load().directScore('o|4', 'חושן משפט'),
+        closeTo(0.95 + 0.25, 1e-9),
+      );
+    });
+
+    test('היסטוריית שאילתות פגומה אינה מונעת רישום', () async {
+      await Settings.setValue<String>(FindRefPreferenceStore.queriesKey, '{x');
+      FindRefPreferenceStore.recordOpen(_choshen, queryHash: 7);
+      expect(FindRefPreferenceStore.load().books.keys, ['o|4']);
+    });
+
+    test('clear מוחק גם את היסטוריית השאילתות', () async {
+      await FindRefPreferenceStore.recordOpen(_choshen, queryHash: 7);
+      FindRefPreferenceStore.clear();
+      expect(Settings.getValue<String>(FindRefPreferenceStore.queriesKey), '');
+    });
+
+    test('אותו ערך שמור מחזיר אותו מופע (בלי פענוח חוזר בכל הקלדה)', () {
+      FindRefPreferenceStore.recordOpen(_choshen);
+      final first = FindRefPreferenceStore.load();
+      expect(identical(FindRefPreferenceStore.load(), first), isTrue);
+      expect(first.books.clear, throwsUnsupportedError);
+      expect(first.bases.clear, throwsUnsupportedError);
+      FindRefPreferenceStore.recordOpen(_choshen);
+      expect(identical(FindRefPreferenceStore.load(), first), isFalse);
+    });
+
     test('ברירת המחדל פעילה, ובלי פתיחות אין מה לדרג', () {
       expect(FindRefPreferenceStore.isEnabled, isTrue);
       expect(FindRefPreferenceStore.snapshot(), isNull);
@@ -277,6 +551,43 @@ void main() {
 
       await FindRefPreferenceStore.setEnabled(false);
       expect(FindRefPreferenceStore.revision, start + 3);
+    });
+  });
+
+  group('FindRefTitleProximity', () {
+    const letters = 'אבגדהוזחטיכלמנסעפצקרשת';
+    String title(int i) {
+      final suffix = letters[i % 22] + letters[i ~/ 22];
+      return 'ש$suffix ק$suffix';
+    }
+
+    test('מעל התקרה נבדקים רק הספרים בעלי הניקוד הגבוה', () {
+      final proximity = FindRefTitleProximity.of(
+        FindRefPreferences(
+          books: {
+            for (var i = 0; i < 40; i++)
+              'o|$i': (score: 4.0 + i * 0.1, title: title(i)),
+          },
+        ),
+      );
+
+      expect(proximity.affinity('${title(0)} נוסף'), 0);
+      expect(proximity.affinity('${title(39)} נוסף'), greaterThan(0));
+    });
+
+    test('תוצאה שמורה זהה לחישוב הראשון', () {
+      final preferences = FindRefPreferences(
+        books: {'o|1': (score: 12.0, title: title(1))},
+      );
+      final proximity = FindRefTitleProximity.of(preferences);
+      final first = proximity.affinity('${title(1)} נוסף');
+
+      expect(first, greaterThan(0));
+      expect(proximity.affinity('${title(1)} נוסף'), first);
+      expect(
+        identical(FindRefTitleProximity.of(preferences), proximity),
+        isTrue,
+      );
     });
   });
 }
