@@ -10,6 +10,7 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
@@ -26,8 +27,11 @@ import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
+import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -317,6 +321,54 @@ class ContextMenuUtils {
               link.index2,
             ),
     );
+  }
+
+  /// מחזיר את ספר היעד של הערת המפרש, כולל מזהה אם נמסר בקישור.
+  static TextBook bookNoteReportBookForLink(Link link) =>
+      _targetBookFromLink(link).copyWith(id: link.targetBookId);
+
+  /// דיווח מהחלונית על הערה מזוהה, בלי להפוך את גופה לתיקון שורת האב.
+  static List<AppSelectionAction> bookNotePreviewReportActions({
+    required BuildContext context,
+    required TextBook book,
+    required BookNoteReportTarget? target,
+    String? selectedText,
+    double? fontSize,
+  }) {
+    if (target == null || !book.isOfficialLibraryBook || !context.mounted) {
+      return const [];
+    }
+    final noteHtml = target.singleNoteHtml;
+    final text = selectedText != null && selectedText.trim().isNotEmpty
+        ? selectedText
+        : noteHtml == null
+        ? target.contextText
+        : bookNoteReportText(noteHtml);
+    return [
+      (
+        label: context.settingsText('דווח על טעות בספר'),
+        icon: FluentIcons.error_circle_24_regular,
+        onPressed: () async {
+          if (!context.mounted) return;
+          final navigator = Navigator.maybeOf(context, rootNavigator: true);
+          if (navigator == null) return;
+          final reportFontSize =
+              fontSize ??
+              context.read<SettingsBloc>().state.commentatorsFontSize;
+          LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+          await ErrorReportHelper.showErrorReportDialog(
+            context: navigator.context,
+            selectedText: text,
+            state: null,
+            fontSize: reportFontSize,
+            bookTitle: book.title,
+            savedSelectedIndex: target.lineIndex,
+            reportBook: book,
+            reportNote: target.contextText,
+          );
+        },
+      ),
+    ];
   }
 
   /// ממפה מפרש ([link] + תוכנו [rawContent]) לפרמטרי דיווח הטעות: הדיווח מופנה

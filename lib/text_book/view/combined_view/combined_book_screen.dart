@@ -2,6 +2,7 @@ import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -696,10 +697,24 @@ class _CombinedViewState extends State<CombinedView> {
             _injectAnchorMarkersForLine(body, line, state, note: note),
       );
       if (note == null) return;
+      final reportFontSize = widget.textSize;
+      late final reportTarget = bookNotePreviewReportTarget(
+        state.content,
+        url,
+        bookNotes: state.bookNotes,
+      );
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
+        additionalSelectionActions: (previewContext, selectedText) =>
+            ContextMenuUtils.bookNotePreviewReportActions(
+              context: previewContext,
+              book: state.book,
+              target: reportTarget,
+              selectedText: selectedText,
+              fontSize: reportFontSize,
+            ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,
