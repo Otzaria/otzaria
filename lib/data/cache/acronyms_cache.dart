@@ -45,6 +45,9 @@ class AcronymsCache {
 
   bool get isLoaded => _isLoaded;
 
+  /// זהות תמונת הכינויים הרשמית, ללא טעינות של מסדים מצורפים.
+  Object get officialSnapshot => _official;
+
   /// Returns all normalized acronyms for a given book ID.
   /// כל ערך כבר עבר [normalizeForFindRefMatch] בעת הטעינה.
   List<String>? getAcronymsForBook(int bookId) =>

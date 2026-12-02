@@ -46,6 +46,7 @@ class ReferenceBooksCache {
 
   bool _isLoaded = false;
   Future<void>? _loadingFuture;
+  Object? _loadedAcronyms;
 
   /// מונה דורות לזיהוי [clear] שקרה במהלך טעינה.
   int _generation = 0;
@@ -104,18 +105,29 @@ class ReferenceBooksCache {
   @visibleForTesting
   Future<List<db_models.Category>> Function()? categoriesProviderOverride;
 
-  bool get isLoaded => _isLoaded;
+  bool get isLoaded =>
+      _isLoaded &&
+      identical(_loadedAcronyms, AcronymsCache.instance.officialSnapshot);
+
+  bool get needsWarmUp =>
+      !isLoaded ||
+      (!AcronymsCache.instance.isLoaded &&
+          SqliteDataProvider.instance.repository != null);
 
   Future<void> warmUp() async {
-    if (_isLoaded) return;
+    if (!needsWarmUp) return;
+    if (isLoaded) {
+      await AcronymsCache.instance.warmUp();
+      if (isLoaded) return;
+    }
     if (_loadingFuture != null) return _loadingFuture;
 
-    _loadingFuture = _loadInternal();
+    final loading = _loadingFuture = _loadInternal();
 
     try {
-      await _loadingFuture;
+      await loading;
     } finally {
-      _loadingFuture = null;
+      if (identical(_loadingFuture, loading)) _loadingFuture = null;
     }
   }
 
@@ -135,6 +147,7 @@ class ReferenceBooksCache {
       }
       await AcronymsCache.instance.warmUp();
       if (myGen != _generation) return;
+      final acronyms = AcronymsCache.instance.officialSnapshot;
 
       // Pre-compute normalized titles for fast matching.
       // בונים למפה מקומית — ה-cache החי לא נוגע עד ה-swap בסוף.
@@ -253,6 +266,7 @@ class ReferenceBooksCache {
         return;
       }
 
+      _loadedAcronyms = acronyms;
       _isLoaded = true;
       unawaited(
         _official._prepareFuzzyVocabularyIndex().catchError((Object e) {
@@ -312,6 +326,7 @@ class ReferenceBooksCache {
     _categoryPaths.clear();
     _eraBooks = null;
     _isLoaded = false;
+    _loadedAcronyms = null;
     _loadingFuture = null;
     // Note: We don't clear the shared caches here as they may be used by other components
   }
@@ -607,6 +622,7 @@ class ReferenceBooksCache {
     final booksByWord = <String, List<int>>{};
     _official.collectFuzzyWords(booksByWord, normalizedTitles.entries);
     _official.installFuzzyVocabulary(booksByWord);
+    _loadedAcronyms = AcronymsCache.instance.officialSnapshot;
     _isLoaded = true;
   }
 

@@ -131,6 +131,64 @@ void main() {
     ]);
   });
 
+  for (final canonical in [false, true]) {
+    test(
+      'צמצום @שם שומר את הבעלות של ${canonical ? 'כותרת' : 'כינוי מפורש'}',
+      () {
+        final owner = TextBook(id: 2, title: canonical ? _query : 'ספר אחר');
+        final derived = TextBook(
+          id: 1,
+          title: _title,
+          categoryPath: '/פירושים',
+        );
+        final longer = TextBook(id: 3, title: '$_title מבוא');
+        final titleMatch = TextBook(id: 4, title: 'ביאור $_query');
+        final literalMatch = TextBook(id: 5, title: 'חיבור נוסף');
+        AcronymsCache.instance.setAcronymsForTesting({
+          if (!canonical) 2: [_query],
+          5: ['כללי $_query'],
+        }, aliasRules: fixtureAliasRules());
+        Category category(String title, List<Book> books) => Category(
+          title: title,
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: const [],
+          books: books,
+          parent: null,
+        );
+        final library = Library(
+          categories: [
+            category('פירושים', [derived]),
+            category('ספרים אחרים', [owner, longer, titleMatch, literalMatch]),
+          ],
+        );
+        String facet(Book book) => FacetHelper.buildBookFacet(
+          FacetHelper.resolveCategoryPath(book),
+          book,
+        );
+        expect(parseCategoryQuery('מילה@$_query', library).facets, [
+          facet(owner),
+          if (!canonical) ...[facet(titleMatch), facet(literalMatch)],
+        ]);
+        expect(
+          parseCategoryQuery('מילה@פיה"מ', library).facets,
+          unorderedEquals([
+            facet(derived),
+            facet(longer),
+            facet(owner),
+            facet(titleMatch),
+            facet(literalMatch),
+          ]),
+        );
+        expect(
+          parseCategoryQuery('מילה@פירושים/$_query', library).facets,
+          [facet(derived)],
+        );
+      },
+    );
+  }
+
   for (final listBook in [
     book,
     TextBook(title: _title, source: BookSource.user),

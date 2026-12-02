@@ -1724,7 +1724,10 @@ class FindRefRepository {
     bool cacheLoaded() =>
         isReferenceBooksCacheLoaded?.call() ??
         ReferenceBooksCache.instance.isLoaded;
-    if (cacheLoaded()) return;
+    if (isReferenceBooksCacheLoaded?.call() ??
+        !ReferenceBooksCache.instance.needsWarmUp) {
+      return;
+    }
     await _awaitCurrent(
       warmUpReferenceBooksCache?.call() ??
           ReferenceBooksCache.instance.warmUp(),

@@ -1,5 +1,4 @@
 import 'package:otzaria/core/download_network_policy.dart';
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -9,12 +8,10 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/directory_writability.dart';
 import 'package:otzaria/core/error_log_file.dart';
-import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
-import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -70,21 +67,21 @@ class LibraryUpdateProgress {
   });
 }
 
-typedef LibraryUpdateProgressCallback = void Function(
-  LibraryUpdateProgress progress,
-);
+typedef LibraryUpdateProgressCallback =
+    void Function(LibraryUpdateProgress progress);
 
 /// נורה סינכרונית ברגע שבו ה-DB המלא החדש כבר החליף את הישן ואין עוד נקודת
 /// ביטול בטוחה. המאזין חייב לבצע עבודה סינכרונית וקלה בלבד.
 typedef FullDbReplacedCallback = void Function();
 
-typedef FullDbExtractor = Future<void> Function(
-  String archivePath,
-  String outputPath, {
-  required int maxOutputBytes,
-  bool Function()? isCancelled,
-  void Function(double progress)? onProgress,
-});
+typedef FullDbExtractor =
+    Future<void> Function(
+      String archivePath,
+      String outputPath, {
+      required int maxOutputBytes,
+      bool Function()? isCancelled,
+      void Function(double progress)? onProgress,
+    });
 
 /// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
 /// תחילת ההורדה.
@@ -1309,9 +1306,6 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           onApplyProgress: onApplyProgress,
         );
         DbReadWorker.clearBookCacheIfRunning();
-        // כללי הכינויים מתחלפים בלי לגעת ב-booksTouched; נטענים שוב בגישה הבאה.
-        AcronymsCache.instance.clear();
-        ReferenceBooksCache.instance.clear();
         recovery.finishSuccess(dbPath);
         return booksTouched;
       } catch (error, stackTrace) {
