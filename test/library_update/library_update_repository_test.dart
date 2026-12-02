@@ -60,18 +60,14 @@ void main() {
   });
 
   test('ה-planner של האפליקציה מצהיר על הסכמה שהיא קוראת', () {
-    final repository = LibraryUpdateRepository(
-      fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
-      downloader: StreamingPatchDownloader(),
-    );
+    final plans = NetworkLibraryUpdatePlans(_unusedDiscovery());
     expect(DatabaseConstants.readableDbSchemaVersion, 7);
     expect(
       DatabaseConstants.readableDbSchemaVersion,
       lessThanOrEqualTo(kSupportedDbSchemaVersion),
     );
     expect(
-      repository.planner.supportedDbSchemaVersion,
+      plans.planner.supportedDbSchemaVersion,
       DatabaseConstants.readableDbSchemaVersion,
     );
     // ברירת המחדל של ה-updater נשארת 5, כדי ש-build ישן לא יוריד סכמה 6.
@@ -103,7 +99,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: downloader,
         refreshService: refresh,
         dbPathProvider: () => dbPath,
@@ -212,7 +208,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: downloader,
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -278,7 +274,7 @@ void main() {
 
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: PatchDownloader(
           httpClient: MockClient.streaming(
             (request, bodyStream) async => http.StreamedResponse(
@@ -524,7 +520,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: downloader,
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -789,7 +785,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: downloader,
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -843,7 +839,7 @@ void main() {
     }) {
       return LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => frameSize,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: PatchDownloader(
           // כל הגעה לרשת מסומנת בחריגה ייחודית — הבדיקות מבחינות בינה לבין
           // כשל מקום פנוי.
@@ -1108,7 +1104,7 @@ void main() {
       }) =>
           LibraryUpdateRepository(
             fullDbSizeProbe: (_) async => null,
-            discovery: _unusedDiscovery(),
+            plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
             downloader: PatchDownloader(decompress: (b) async => b),
             isAndroid: true,
             diskSpaceProvider: (dirPath) async => dirPath.startsWith('/data/')
@@ -1179,7 +1175,7 @@ void main() {
     }) {
       return LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader:
             downloader ??
             PatchDownloader(
@@ -1460,7 +1456,7 @@ void main() {
       final downloader = _LocalPatchDownloader(p.join(tmp.path, 'patch.db'));
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: downloader,
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -1492,7 +1488,7 @@ void main() {
     _writeDb(dbPath, version: 1, marker: 'old');
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: _LocalPatchDownloader(
         p.join(tmp.path, 'patch.db'),
         verifyProgress: (64, 128),
@@ -1529,7 +1525,7 @@ void main() {
 
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _LocalPatchDownloader(p.join(tmp.path, 'patch.db')),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -1571,7 +1567,7 @@ void main() {
         final modified = File(dbPath).lastModifiedSync();
         final repository = LibraryUpdateRepository(
           fullDbSizeProbe: (_) async => null,
-          discovery: _unusedDiscovery(),
+          plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
           downloader: _LocalPatchDownloader(
             patchPath,
             beforeReturn: () async {
@@ -1707,7 +1703,7 @@ void main() {
       final stopped = StateError('permissions passed');
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _LocalPatchDownloader(p.join(tmp.path, 'patch.db')),
         dbPathProvider: () => dbPath,
         dataRootProvider: () async => tmp.path,
@@ -1732,7 +1728,7 @@ void main() {
       try {
         final repository = LibraryUpdateRepository(
           fullDbSizeProbe: (_) async => null,
-          discovery: _unusedDiscovery(),
+          plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
           downloader: _LocalPatchDownloader(p.join(tmp.path, 'patch.db')),
           dbPathProvider: () => dbPath,
           dataRootProvider: () async => tmp.path,
@@ -1786,7 +1782,7 @@ void main() {
     );
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: _LocalPatchDownloader(
         patchPath,
         beforeReturn: () async => throw error,
@@ -1819,7 +1815,7 @@ void main() {
         var downloaded = false;
         final repository = LibraryUpdateRepository(
           fullDbSizeProbe: (_) async => null,
-          discovery: _unusedDiscovery(),
+          plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
           downloader: _LocalPatchDownloader(
             patchPath,
             beforeReturn: () async {
@@ -1884,7 +1880,7 @@ void main() {
 
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _LocalPatchDownloader(p.join(tmp.path, 'patch.db')),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -1923,7 +1919,7 @@ void main() {
 
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         // הניסיון הראשון ממתין 5 שניות לנעילה; הקורא משתחרר בזמן הניסיון השני.
         downloader: _LocalPatchDownloader(
           p.join(tmp.path, 'patch.db'),
@@ -2012,7 +2008,7 @@ void main() {
       Future<void> Function()? sqliteTempDirectoryInitializer,
     }) => LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: _PatchMapDownloader(
         patches ?? {'patch-1-2.db': patchPath},
       ),
@@ -2330,7 +2326,7 @@ void main() {
       final refresh = _NoopRefreshService();
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: refresh,
         dbPathProvider: () => dbPath,
@@ -2374,7 +2370,7 @@ void main() {
     final refresh = _ThrowingRefreshService();
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
       refreshService: refresh,
       dbPathProvider: () => dbPath,
@@ -2427,7 +2423,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -2478,7 +2474,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -2524,8 +2520,7 @@ void main() {
     final planner = _RecordingPlanner();
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
-      planner: planner,
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery(), planner: planner),
       downloader: _PatchMapDownloader(const {}),
       refreshService: _NoopRefreshService(),
       dbPathProvider: () => dbPath,
@@ -2544,8 +2539,7 @@ void main() {
     final planner = _RecordingPlanner();
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
-      planner: planner,
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery(), planner: planner),
       versionReader: _IsolateRecordingReader(Isolate.current.debugName),
       downloader: _PatchMapDownloader(const {}),
       dbPathProvider: () => dbPath,
@@ -2563,26 +2557,28 @@ void main() {
     _writeDb(dbPath, version: 2, marker: 'current');
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: LibraryUpdateDiscovery(
-        supportedDbSchemaVersion: schema,
-        client: GithubLibraryReleaseClient(
-          httpClient: MockClient(
-            (request) async => http.Response(
-              jsonEncode([
-                {
-                  'tag_name': 'v2',
-                  'draft': false,
-                  'prerelease': false,
-                  'assets': [
-                    {
-                      'name': 'seforim-schema$schema.db.zst',
-                      'browser_download_url': 'https://example.com/full',
-                      'size': 100,
-                    },
-                  ],
-                },
-              ]),
-              200,
+      plans: NetworkLibraryUpdatePlans(
+        LibraryUpdateDiscovery(
+          supportedDbSchemaVersion: schema,
+          client: GithubLibraryReleaseClient(
+            httpClient: MockClient(
+              (request) async => http.Response(
+                jsonEncode([
+                  {
+                    'tag_name': 'v2',
+                    'draft': false,
+                    'prerelease': false,
+                    'assets': [
+                      {
+                        'name': 'seforim-schema$schema.db.zst',
+                        'browser_download_url': 'https://example.com/full',
+                        'size': 100,
+                      },
+                    ],
+                  },
+                ]),
+                200,
+              ),
             ),
           ),
         ),
@@ -2620,27 +2616,29 @@ void main() {
     _writeDb(dbPath, version: 1, marker: 'old');
     final repository = LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: LibraryUpdateDiscovery(
-        supportedDbSchemaVersion: DatabaseConstants.readableDbSchemaVersion,
-        client: GithubLibraryReleaseClient(
-          httpClient: MockClient(
-            (request) async => http.Response(
-              jsonEncode([
-                {
-                  'tag_name': 'v2',
-                  'draft': false,
-                  'prerelease': false,
-                  'assets': [
-                    {
-                      'name': 'seforim-schema$newer.db.zst',
-                      'browser_download_url':
-                          'https://example.com/schema$newer',
-                      'size': 100,
-                    },
-                  ],
-                },
-              ]),
-              200,
+      plans: NetworkLibraryUpdatePlans(
+        LibraryUpdateDiscovery(
+          supportedDbSchemaVersion: DatabaseConstants.readableDbSchemaVersion,
+          client: GithubLibraryReleaseClient(
+            httpClient: MockClient(
+              (request) async => http.Response(
+                jsonEncode([
+                  {
+                    'tag_name': 'v2',
+                    'draft': false,
+                    'prerelease': false,
+                    'assets': [
+                      {
+                        'name': 'seforim-schema$newer.db.zst',
+                        'browser_download_url':
+                            'https://example.com/schema$newer',
+                        'size': 100,
+                      },
+                    ],
+                  },
+                ]),
+                200,
+              ),
             ),
           ),
         ),
@@ -2682,7 +2680,7 @@ void main() {
       final refresh = _NoopRefreshService();
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({
           'patch-1-2.db': firstPatch,
           'patch-2-3.db': invalidPatch,
@@ -2744,7 +2742,7 @@ void main() {
       Future<void> Function()? sqliteTempDirectoryInitializer,
     }) => LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
-      discovery: _unusedDiscovery(),
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
       refreshService: _NoopRefreshService(),
       dbPathProvider: () => dbPath,
@@ -2837,7 +2835,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -2921,7 +2919,7 @@ void main() {
       final refresh = _NoopRefreshService();
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: refresh,
         dbPathProvider: () => dbPath,
@@ -2994,7 +2992,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({
           'patch-1-2.db': firstPatch,
           'patch-2-3.db': secondPatch,
@@ -3078,7 +3076,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({
           'patch-1-2.db': firstPatch,
           'patch-2-3.db': invalidPatch,
@@ -3140,7 +3138,7 @@ void main() {
       );
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
-        discovery: _unusedDiscovery(),
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
         downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
@@ -3390,7 +3388,7 @@ LibraryUpdateRepository _localFullDownloadRepository({
   int maxFullDbBytes = kDefaultMaxExtractedBytes,
 }) => LibraryUpdateRepository(
   fullDbSizeProbe: (_) async => null,
-  discovery: _unusedDiscovery(),
+  plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
   downloader: PatchDownloader(
     httpClient: MockClient.streaming(
       (request, bodyStream) async => http.StreamedResponse(
