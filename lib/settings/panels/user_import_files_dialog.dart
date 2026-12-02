@@ -118,6 +118,7 @@ class _ImportFileRow extends StatelessWidget {
       bytes: utf8.encode(content),
       dialogTitle: '$dialogTitle: ${file.name}',
       context: context,
+      directoryPurpose: 'imported-files.export',
     );
     if (saved == null) return;
     UiSnack.showSuccess(SettingsMessages.importFileExported(saved));

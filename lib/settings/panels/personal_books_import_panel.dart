@@ -105,6 +105,7 @@ class _PersonalBooksImportPanelState extends State<PersonalBooksImportPanel> {
             windowsOptions: modalWindowsOptions(context),
             linuxOptions: kModalLinuxOptions,
           ),
+          directoryPurpose: 'personal-books.import',
         )) ??
         [];
     return files.map((f) => f.path).whereType<String>().toList();

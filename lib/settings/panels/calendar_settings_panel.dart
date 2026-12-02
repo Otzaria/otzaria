@@ -599,6 +599,7 @@ class _CalendarSettingsTabState extends State<CalendarSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'calendar.import',
     );
     final path = result?.path;
     if (path == null) return;

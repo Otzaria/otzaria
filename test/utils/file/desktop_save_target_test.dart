@@ -6,12 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/utils/file/desktop_save_target.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:windows_file_picker/windows_file_picker.dart';
+
+import '../../helpers/memory_settings_cache.dart';
 
 void main() {
   late Directory directory;
@@ -277,6 +281,29 @@ void main() {
       }
     },
   );
+
+  testWidgets('export cancelled during directory validation opens no picker', (
+    tester,
+  ) async {
+    const purpose = 'printing.export.pdf';
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    await tester.runAsync(
+      () => FilePickerDirectoryHistory.remember(purpose, directory.path),
+    );
+    final origin = await build(tester);
+    var cancelled = false;
+    final future = chooseDesktopSaveTarget(
+      context: origin,
+      fileName: 'report',
+      directoryPurpose: purpose,
+      isCancelled: () => cancelled,
+    );
+    cancelled = true;
+
+    expect(await _settle(tester, future), isNull);
+    expect(origin.mounted, isTrue);
+    expect(picker.calls, 0);
+  });
 
   testWidgets('an already disposed owner never opens the native picker', (
     tester,

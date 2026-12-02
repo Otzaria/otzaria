@@ -16,6 +16,7 @@ bool _pickingPluginArchive = false;
 Future<bool> pickAndInstallPluginArchive(
   BuildContext context, {
   bool requestedByPlugin = false,
+  VoidCallback? checkRequestAccess,
 }) async {
   if (!context.mounted || _pickingPluginArchive) return false;
   final settings = context.read<SettingsBloc>();
@@ -35,15 +36,23 @@ Future<bool> pickAndInstallPluginArchive(
     final selection = await withFilePickerOwner(
       context,
       (picker) async {
+        if (requestedByPlugin &&
+            (settings.state.protectedModeEnabled ||
+                ModalRoute.of(context)?.isCurrent != true)) {
+          return null;
+        }
         final result = await picker.pickFile(
           type: FileType.custom,
           allowedExtensions: const ['otzplugin'],
           windowsOptions: modalWindowsOptions(context),
           linuxOptions: kModalLinuxOptions,
         );
+        checkRequestAccess?.call();
         // תוצאת null מהבורר היא ביטול; null מהעטיפה מציין שאין חלון בעלים.
         return (path: result?.path);
       },
+      directoryPurpose: 'plugins.install',
+      checkAccess: checkRequestAccess,
     );
     if (selection == null) return false;
     final selectedPath = selection.path;
