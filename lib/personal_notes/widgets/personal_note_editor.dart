@@ -739,9 +739,6 @@ const _noteControllerConfig = quill.QuillControllerConfig(
   clipboardConfig: _noteClipboardConfig,
 );
 
-/// תקרה זמנית לאורך הערה: טקסט ענק תוקע את הפריסה והשמירה של Quill (#5131).
-const int personalNoteMaxLength = 50000;
-
 class _PersonalNoteQuillController extends quill.QuillController {
   _PersonalNoteQuillController(quill.Document document)
     : super(
