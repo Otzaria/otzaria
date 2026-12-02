@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,9 @@ Future<void> _loadReadingFont() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(_loadReadingFont);
+
   group('sameLineAnchorRect — איחוד תיבות של אותה שורה', () {
     // המספרים לקוחים מפריסה אמיתית של '<sup>(א)</sup>' ב-FrankRuhlCLM:
     // תווי הבידוד (RLI/PDI) חסרים בגופן ונופלים לגופן גיבוי גבוה יותר, ולכן
@@ -59,8 +63,6 @@ void main() {
     testWidgets('הסימון מצויר על האותיות שלו ולא על הרווח שאחריהן', (
       tester,
     ) async {
-      await _loadReadingFont();
-
       await tester.pumpWidget(
         MaterialApp(
           home: Directionality(
@@ -140,8 +142,6 @@ void main() {
   testWidgets('בתוך SelectionArea הסימון מורם מהאותיות ולא מראש השורה', (
     tester,
   ) async {
-    await _loadReadingFont();
-
     Future<RaisedMarkerPlacement> placementOf({
       required bool selectable,
     }) async {
@@ -188,7 +188,6 @@ void main() {
   testWidgets('סימון לפני נקודה ו-<br> מצויר במקומו כמו בלי ה-<br>', (
     tester,
   ) async {
-    await _loadReadingFont();
     const line =
         '<b>בראשית.</b> תניא, למה נברא העולם בבי"ת ולא באל"ף, מפני שהבי"ת '
         'לשון ברכה והאל"ף לשון ארירה, אמר הקב"ה, אינני בורא אותו באל"ף '
@@ -239,7 +238,6 @@ void main() {
   testWidgets('ספאן מקונן ושני קישורים שומרים על יעדים נפרדים ועל בחירה', (
     tester,
   ) async {
-    await _loadReadingFont();
     final tapped = <String>[];
     String? selected;
     await tester.pumpWidget(
@@ -301,7 +299,6 @@ void main() {
         testWidgets(
           'סימון לפני שבירה נשאר לחיץ ובר-ריחוף: בחירה=$selectable, קנה מידה=$scale, קידומת=$prefix',
           (tester) async {
-            await _loadReadingFont();
             const url = 'otzaria://anchor?ref=5_0';
             for (final suffix in ['', '<br>שורה שניה']) {
               RaisedMarkers.clearCacheForTesting();

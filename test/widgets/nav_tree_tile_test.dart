@@ -7,6 +7,8 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   Future<void> pump(WidgetTester tester, Widget child) {
     return tester.pumpWidget(
       MaterialApp(home: Scaffold(body: child)),
@@ -136,16 +138,19 @@ void main() {
   });
 
   group('NavTreeHeader', () {
+    setUpAll(() async {
+      await (FontLoader('Roboto')..addFont(
+            rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'),
+          ))
+          .load();
+    });
+
     for (final width in [220.0, 235.0, 600.0]) {
       for (final direction in TextDirection.values) {
         for (final scale in [1.0, 1.3]) {
           testWidgets(
             'פעולות נשארות גלויות ולחיצות ברוחב $width ${direction.name} ×$scale',
             (tester) async {
-              await (FontLoader('Roboto')..addFont(
-                    rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'),
-                  ))
-                  .load();
               final activated = <int>[];
               await pump(
                 tester,
