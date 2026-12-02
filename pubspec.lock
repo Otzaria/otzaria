@@ -1372,8 +1372,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfium_dart"
-      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
-      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
@@ -1381,8 +1381,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/pdfium_flutter"
-      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
-      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
@@ -1390,8 +1390,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
-      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "3.2.0"
@@ -1399,8 +1399,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfrx_engine"
-      ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
-      resolved-ref: "52c80763beea0fa5cab17f69dd386a4d55465751"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.10.0"
