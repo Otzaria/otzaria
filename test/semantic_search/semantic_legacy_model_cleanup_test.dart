@@ -56,6 +56,26 @@ void main() {
     return dir;
   }
 
+  /// תיקיית מודל ישנה ללא סימון בעלות, עם `model.json` ו-`tokenizer.json` מאומתים.
+  Directory verifiedLegacyModel({
+    String tokenizerContent = 'legacy-tokenizer',
+  }) {
+    final dir = legacyModel(owned: false);
+    final rawIdentity = File(
+      'assets/semantic/meivin-round2-onnx/model.json',
+    ).readAsStringSync();
+    final expectedSha = sha256.convert('legacy-tokenizer'.codeUnits).toString();
+    final identity = rawIdentity.replaceFirst(
+      RegExp(r'"tokenizer_checksum":\s*"[^"]+"'),
+      '"tokenizer_checksum": "$expectedSha"',
+    );
+    File(p.join(dir.path, kSemanticModelIdentityFileName))
+        .writeAsStringSync(identity);
+    File(p.join(dir.path, kSemanticTokenizerFileName))
+        .writeAsStringSync(tokenizerContent);
+    return dir;
+  }
+
   test('יש תיקיית מודל ישנה לבדוק', () {
     expect(
       kLegacySemanticModelFolderNames,
@@ -490,6 +510,156 @@ void main() {
 
       expect(legacy.existsSync(), isTrue);
       expect(Directory(paths().modelDirectory).existsSync(), isFalse);
+    });
+
+    test('מוחקת תיקיית מודל ישנה מאומתת ללא סימון', () async {
+      installModelFiles(root);
+      final legacy = verifiedLegacyModel();
+      final repository = buildRepository(root: root);
+
+      await repository.removeData();
+
+      expect(legacy.existsSync(), isFalse);
+      expect(Directory(paths().modelDirectory).existsSync(), isFalse);
+    });
+  });
+
+  group('מודל ישן מאומת ללא סימון בעלות', () {
+    test('נמחק אחרי התקנה מוצלחת של המודל הנוכחי', () async {
+      final legacy = verifiedLegacyModel();
+      final repository = buildRepository(
+        root: root,
+        locator: FakeLocator(releaseV30()),
+        modelReleases: verifiedModelReleases,
+      );
+
+      await repository.enableAndDownload();
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(legacy.existsSync(), isFalse);
+      expect(Directory(paths().modelDirectory).existsSync(), isTrue);
+    });
+
+    test('נמחק גם כשהתקנה כבר מעודכנת וממתינה לתדירות', () async {
+      installVerifiedModel();
+      final legacy = verifiedLegacyModel();
+      final settings = FakeSettingsStore()
+        ..dataEnabled = true
+        ..updateFrequency = SemanticUpdateFrequency.manual
+        ..lastVectorsUpdate = DateTime.now();
+      final repository = buildRepository(
+        root: root,
+        backend: FakeBackend()..vectors = installedV30,
+        settings: settings,
+        modelReleases: verifiedModelReleases,
+        libraryVersion: 31,
+      );
+
+      repository.scheduleVectorsUpdate();
+      await repository.pendingJob;
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(legacy.existsSync(), isFalse);
+    });
+
+    test('נשמר כש-tokenizer אינו תואם ל-checksum', () async {
+      final legacy = verifiedLegacyModel(tokenizerContent: 'tampered');
+      final repository = buildRepository(
+        root: root,
+        locator: FakeLocator(releaseV30()),
+        modelReleases: verifiedModelReleases,
+      );
+
+      await repository.enableAndDownload();
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(legacy.existsSync(), isTrue);
+    });
+
+    test('נשמר כש-model.json פגום', () async {
+      final legacy = verifiedLegacyModel();
+      File(
+        p.join(legacy.path, kSemanticModelIdentityFileName),
+      ).writeAsStringSync('{not-json');
+      final repository = buildRepository(
+        root: root,
+        locator: FakeLocator(releaseV30()),
+        modelReleases: verifiedModelReleases,
+      );
+
+      await repository.enableAndDownload();
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(legacy.existsSync(), isTrue);
+    });
+
+    test('הורדת מודל שנכשלה אינה מוחקת את הישן המאומת', () async {
+      final legacy = verifiedLegacyModel();
+      final service = CompanionAssetsService(
+        clientFactory: () =>
+            MockClient((_) async => http.Response.bytes([1, 2, 3], 200)),
+      );
+      final repository = buildRepository(
+        root: root,
+        download: service.downloadVerifiedFile,
+        locator: FakeLocator(releaseV30()),
+      );
+
+      await repository.enableAndDownload();
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.failed);
+      expect(legacy.existsSync(), isTrue);
+    });
+
+    test('קישור לתיקיית מודל ישנה ללא סימון אינו נמחק', () async {
+      final target = Directory(p.join(root.path, 'external-legacy-target'));
+      target.createSync(recursive: true);
+      final rawIdentity = File(
+        'assets/semantic/meivin-round2-onnx/model.json',
+      ).readAsStringSync();
+      final expectedSha = sha256
+          .convert('legacy-tokenizer'.codeUnits)
+          .toString();
+      final identity = rawIdentity.replaceFirst(
+        RegExp(r'"tokenizer_checksum":\s*"[^"]+"'),
+        '"tokenizer_checksum": "$expectedSha"',
+      );
+      File(
+        p.join(target.path, kSemanticModelIdentityFileName),
+      ).writeAsStringSync(identity);
+      File(
+        p.join(target.path, kSemanticTokenizerFileName),
+      ).writeAsStringSync('legacy-tokenizer');
+
+      final legacyLinkPath = paths().legacyModelDirectories.first;
+      Directory(p.dirname(legacyLinkPath)).createSync(recursive: true);
+      if (Platform.isWindows) {
+        final result = await Process.run('cmd', [
+          '/c',
+          'mklink',
+          '/J',
+          legacyLinkPath,
+          target.path,
+        ]);
+        expect(result.exitCode, 0, reason: '${result.stdout} ${result.stderr}');
+      } else {
+        await Link(legacyLinkPath).create(target.path);
+      }
+
+      final repository = buildRepository(
+        root: root,
+        locator: FakeLocator(releaseV30()),
+        modelReleases: verifiedModelReleases,
+      );
+
+      await repository.enableAndDownload();
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(await FileSystemEntity.isLink(legacyLinkPath), isTrue);
+      expect(
+        File(p.join(target.path, kSemanticTokenizerFileName)).existsSync(),
+        isTrue,
+      );
     });
   });
 }

@@ -548,6 +548,7 @@ class SemanticSearchRepository {
         paths.vectorsDirectory,
         paths.vectorsDownloadDirectory,
       ];
+      final legacyDirectories = paths.legacyModelDirectories.toSet();
       // רק תיקיות שלנו: תיקיית vectors של המשתמש באותו שם לא נמחקת.
       for (final dir in [
         for (final choice in SemanticModelChoice.values)
@@ -555,11 +556,12 @@ class SemanticSearchRepository {
         for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
           p.join(paths.databaseDirectory, profile.folder),
         ...vectorDirectories,
-        ...paths.legacyModelDirectories,
+        ...legacyDirectories,
       ]) {
         await deleteSemanticOwnedDirectory(
           dir,
           allowVectorMarkers: vectorDirectories.contains(dir),
+          allowVerifiedLegacyModel: legacyDirectories.contains(dir),
         );
       }
     } on FileSystemException catch (error) {
@@ -1961,7 +1963,8 @@ class SemanticSearchRepository {
       if (cancelled()) return;
       owned = [
         for (final dir in paths.legacyModelDirectories)
-          if (await isSemanticOwnedDirectory(dir, allowVectorMarkers: false))
+          if (await isSemanticOwnedDirectory(dir, allowVectorMarkers: false) ||
+              await isVerifiedLegacyModelDirectory(dir))
             dir,
       ];
       if (owned.isEmpty ||
@@ -1998,6 +2001,7 @@ class SemanticSearchRepository {
         await deleteSemanticOwnedDirectory(
           dir,
           allowVectorMarkers: false,
+          allowVerifiedLegacyModel: true,
           isCancelled: cancelled,
         );
       } on FileSystemException catch (error, stackTrace) {
