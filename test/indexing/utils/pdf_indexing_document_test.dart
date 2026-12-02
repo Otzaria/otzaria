@@ -80,31 +80,67 @@ class _IndexingProvider extends Fake implements TantivyDataProvider {
 }
 
 void main() {
-  test('ביטול מגיע לעמוד מיד, ותוצאה נייטיבית מאוחרת נזרקת', () async {
-    final directory = Directory.systemTemp.createTempSync('pdf_cancel_');
+  Future<({IndexingRepository repository, Future<PdfExtraction> result})>
+  startExtraction(_Document document) async {
+    final directory = Directory.systemTemp.createTempSync('pdf_extract_');
     final file = File('${directory.path}/book.pdf')..createSync();
     final previousBackend = PdfrxEntryFunctions.instance;
     addTearDown(() {
       PdfrxEntryFunctions.instance = previousBackend;
       directory.deleteSync(recursive: true);
     });
-    final page = _RunningPage();
-    final document = _Document()..pages.add(page);
     PdfrxEntryFunctions.instance = _Backend(document);
     final repository = IndexingRepository(_IndexingProvider());
-    final extraction = repository.extractPdfPagesGuarded(
-      PdfBook(title: 'ספר בביטול', path: file.path),
+    return (
+      repository: repository,
+      result: repository.extractPdfPagesGuarded(
+        PdfBook(title: 'ספר לבדיקה', path: file.path),
+      ),
     );
+  }
+
+  test('ביטול מגיע לעמוד מיד, ותוצאה נייטיבית מאוחרת נזרקת', () async {
+    final page = _RunningPage();
+    final document = _Document()..pages.add(page);
+    final extraction = await startExtraction(document);
 
     await page.started.future.timeout(const Duration(seconds: 5));
-    repository.cancelIndexing();
+    extraction.repository.cancelIndexing();
     final cancelledImmediately = page.token.isCanceled;
     expect(document.disposals, 0);
     page.text.complete(PdfPageRawText('טקסט מאוחר', []));
-    final result = await extraction;
+    final result = await extraction.result;
     expect(cancelledImmediately, isTrue);
     expect(result.error, isNull);
     expect(result.pages, isEmpty);
+    expect(document.disposals, 1);
+  });
+
+  test('כשל סגירה משאיר את שגיאת החילוץ הראשונית', () async {
+    final page = _RunningPage();
+    final document = _Document()
+      ..pages.add(page)
+      ..closeError = StateError('close failed');
+    final extraction = await startExtraction(document);
+    await page.started.future.timeout(const Duration(seconds: 5));
+    final workerTimeout = PdfIndexingWorkerTimeout('worker stalled');
+    page.text.completeError(workerTimeout);
+    final result = await extraction.result;
+    expect(result.error, same(workerTimeout));
+    expect(result.pages, isEmpty);
+    expect(document.disposals, 1);
+  });
+
+  test('כשל סגירה מיידי נשאר לניסיון חוזר', () async {
+    final document = _Document()..closeError = StateError('close failed');
+    final extraction = await startExtraction(document);
+    final result = await extraction.result;
+    expect(result.error, isA<PdfIndexingDocumentCloseFailure>());
+    final failure = IndexingRepository.classifyPdfExtractionFailureForTesting(
+      PdfBook(title: 'ספר לבדיקה', path: 'book.pdf'),
+      result.error!,
+    );
+    expect(failure.isRetryable, isTrue);
     expect(document.disposals, 1);
   });
 
@@ -127,18 +163,26 @@ void main() {
         (_) => fail('Expected close timeout'),
         onError: (Object error) => errors.add(error),
       );
-      clock.elapse(const Duration(seconds: 5));
-      expect(errors.single, isA<PdfIndexingWorkerTimeout>());
-      expect(document.disposals, 1);
-
       openNext().then<void>(
         (_) => fail('Expected pending close to block a new open'),
+        onError: (Object error) => errors.add(error),
+      );
+      clock.elapse(const Duration(seconds: 4));
+      expect(opens, 0);
+      expect(errors, isEmpty);
+      expect(document.disposals, 1);
+      clock.elapse(const Duration(seconds: 1));
+      expect(errors, hasLength(2));
+
+      openNext().then<void>(
+        (_) =>
+            fail('Expected bounded failure while native close remains pending'),
         onError: (Object error) => errors.add(error),
       );
       clock.flushMicrotasks();
       expect(opens, 0);
       expect(errors, everyElement(isA<PdfIndexingWorkerTimeout>()));
-      expect(errors, hasLength(2));
+      expect(errors, hasLength(3));
 
       document.closeGate!.complete();
       clock.flushMicrotasks();

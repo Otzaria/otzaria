@@ -274,6 +274,7 @@ class IndexingRepository {
           when rangeError.invalidValue == -1 && rangeError.end == 3 =>
         IndexingFailureKind.pdfUnsupported,
       PdfIndexingWorkerTimeout _ => IndexingFailureKind.timeout,
+      PdfIndexingDocumentCloseFailure _ => IndexingFailureKind.unknown,
       // קובץ ש-pdfium לא פותח תוך דקה מסווג כמסמך שאינו קריא.
       final TimeoutException _ when error is _PdfExtractionFailure =>
         IndexingFailureKind.unreadableDocument,
@@ -1945,6 +1946,7 @@ class IndexingRepository {
     }
 
     indexing.addListener(onIndexingChanged);
+    var extractionFailed = false;
     try {
       if (isCancelled()) return empty;
       final outline = await document.loadOutline().timeout(
@@ -1997,12 +1999,20 @@ class IndexingRepository {
         outline: outline,
         droppedPages: extracted.droppedPages,
       );
+    } catch (_) {
+      extractionFailed = true;
+      rethrow;
     } finally {
       indexing.removeListener(onIndexingChanged);
       try {
         cancelTextJobs();
       } finally {
-        await closeIndexingPdf(document);
+        try {
+          await closeIndexingPdf(document);
+        } catch (error) {
+          if (!extractionFailed) rethrow;
+          debugPrint('⚠️ סגירת PDF אחרי כשל חילוץ נכשלה: $error');
+        }
       }
     }
   }
