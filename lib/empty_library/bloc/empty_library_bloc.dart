@@ -2,12 +2,14 @@ import 'package:otzaria/utils/http_redirect_download.dart';
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+
 import 'package:bloc/bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
@@ -48,17 +50,18 @@ import 'package:http/http.dart' as http;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-typedef LibraryDownloadExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputPath,
-      void Function(double progress)? onProgress, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-    });
+typedef LibraryDownloadExtractor = Future<void> Function(
+  String archivePath,
+  String outputPath,
+  void Function(double progress)? onProgress, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+});
 
-typedef LibraryDatabaseVerifier =
-    Future<void> Function(String dbPath, {required bool verifyLibrarySchema});
+typedef LibraryDatabaseVerifier = Future<void> Function(
+  String dbPath, {
+  required bool verifyLibrarySchema,
+});
 
 class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static const Duration _defaultDownloadConnectTimeout = Duration(seconds: 20);
@@ -73,6 +76,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     this._defaultLibraryPathOverride,
     this.downloadConnectTimeout = _defaultDownloadConnectTimeout,
     this.downloadSpaceChecker,
+    Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
     LibraryAccessGate? accessGate,
     LibraryPackageImporter? packageImporter,
     ForegroundWork? foregroundWork,
@@ -80,6 +84,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) : _httpClient = httpClient ?? http.Client(),
        _logError = logError ?? _appendToErrorLog,
        _foregroundWork = foregroundWork ?? ForegroundWork.instance,
+       _diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        _accessGate = accessGate ?? LibraryAccessGate.instance,
        _packageImporter =
            packageImporter ??
@@ -116,6 +121,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   final http.Client _httpClient;
   final Duration downloadConnectTimeout;
   final Future<String?> Function(int? downloadSize)? downloadSpaceChecker;
+  final Future<DiskSpaceInfo> Function(String dirPath) _diskSpaceProvider;
   final int maxExtractedBytes;
 
   /// מוודא שהמסד שוחרר לפני הזזתו לגיבוי: מסד פתוח אינו זז ב-Windows.
@@ -161,11 +167,32 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   /// תיקיית קבצי ההורדה של ההורדה האחרונה (ראה [libraryDownloadDir]).
   String _downloadDir = '';
 
-  static String _downloadDirFor(String libraryPath) => libraryDownloadDir(
-    libraryPath,
-    systemTemp: Directory.systemTemp.path,
-    isAndroid: Platform.isAndroid,
-  );
+  Future<String> _downloadDirFor(String libraryPath) async {
+    final temp = Directory.systemTemp.path;
+    final dir = await libraryDownloadDir(
+      libraryPath,
+      systemTemp: temp,
+      isAndroid: Platform.isAndroid,
+      volumeOf: (dirPath) async => (await _diskSpaceProvider(dirPath)).volumeId,
+    );
+    _checkDownloadCancelled();
+    if (Platform.isAndroid || dir == temp) return dir;
+    try {
+      final directory = Directory(dir);
+      switch (await FileSystemEntity.type(dir, followLinks: false)) {
+        case FileSystemEntityType.notFound:
+          await directory.create();
+        case FileSystemEntityType.directory:
+          // create על תיקייה קיימת לא בודק אם היא ניתנת לכתיבה.
+          await (await directory.createTemp('.write-test-')).delete();
+        default:
+          return temp;
+      }
+      return dir;
+    } on FileSystemException {
+      return temp;
+    }
+  }
 
   String _downloadPathOf(_DownloadAsset asset) =>
       path.join(_downloadDir, asset.tempFileName);
@@ -1052,14 +1079,28 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     return backup.path;
   }
 
-  /// מעביר קובץ אל [destPath]. rename נכשל בין volumes שונים (temp מול הספרייה)
-  /// עם Cross-device link — במקרה כזה נופלים להעתקה ומחיקה.
+  /// מעביר קובץ בלי לפרסם עותק חלקי גם כשהנתיבים נמצאים בכרכים שונים.
   static Future<void> _moveFile(File file, String destPath) async {
     try {
       await file.rename(destPath);
-    } on FileSystemException {
-      await file.copy(destPath);
+      return;
+    } on FileSystemException catch (error) {
+      final crossDevice = Platform.isWindows ? 17 : 18;
+      if (error.osError?.errorCode != crossDevice) rethrow;
+    }
+    final staging = await Directory(
+      path.dirname(destPath),
+    ).createTemp('.otzaria-db-copy-');
+    try {
+      final copy = await file.copy(
+        path.join(staging.path, path.basename(destPath)),
+      );
+      await copy.rename(destPath);
       await file.delete();
+    } finally {
+      try {
+        await staging.delete(recursive: true);
+      } on FileSystemException catch (_) {}
     }
   }
 
@@ -1081,9 +1122,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final name = '${DatabaseConstants.databaseFileName}$suffix';
       final backupFile = File(path.join(backupDir, name));
       if (await backupFile.exists()) {
-        final dest = File(path.join(dir, name));
-        if (await dest.exists()) await dest.delete();
-        await _moveFile(backupFile, dest.path);
+        await _moveFile(backupFile, path.join(dir, name));
       }
     }
     await _discardBackupDir(backupDir);
@@ -1178,13 +1217,12 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) async {
     final checker = downloadSpaceChecker;
     if (checker != null) return checker(downloadSpace?.peak);
-    if (!Platform.isAndroid) return null;
 
     // הספרייה שמורה על כרטיס SD שאינו זמין כרגע — הורדה חדשה תיצור ספרייה
     // כפולה באחסון הפנימי, לכן חוסמים ומסבירים.
-    final sdRoot = Settings.getValue<String>(
-      SettingsRepository.keyAndroidLibraryRoot,
-    );
+    final sdRoot = Platform.isAndroid
+        ? Settings.getValue<String>(SettingsRepository.keyAndroidLibraryRoot)
+        : null;
     if (sdRoot != null &&
         sdRoot.isNotEmpty &&
         !await Directory(sdRoot).exists()) {
@@ -1228,7 +1266,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         _defaultLibraryPathOverride ??
         await AppPaths.getDefaultLibraryPath();
 
-    if (exceedsFat32FileLimit(largestFile) &&
+    if (Platform.isAndroid &&
+        exceedsFat32FileLimit(largestFile) &&
         !await AndroidStorageService.volumeSupportsLargeFiles(target)) {
       return 'כרטיס ה-SD מפורמט ב-FAT32, שאינו תומך בקבצים מעל 4GB — '
           'וקובץ הספרייה (${formatMegabytesLtr(largestFile!, fractionDigits: 0)}) '
@@ -1236,15 +1275,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           'יש לבחור באחסון הפנימי, או לפרמט את הכרטיס ל-exFAT.';
     }
 
-    final tempPath = downloadDir ?? _downloadDirFor(target);
-    final temp = await getDiskSpaceInfo(tempPath);
-    final library = await getDiskSpaceInfo(target);
+    final tempPath = downloadDir ?? await _downloadDirFor(target);
+    final temp = await _diskSpaceProvider(tempPath);
+    final library = await _diskSpaceProvider(target);
     final sameVolume = isSameVolume(
       tempPath,
       temp,
       target,
       library,
-      isAndroid: true,
+      isAndroid: Platform.isAndroid,
     );
     // שיא החיבור מסתיים לפני החילוץ; רק הארכיונים המחוברים נשארים לחילוץ.
     return insufficientSpaceMessage([
@@ -1405,10 +1444,19 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
-    if (error case FormatException(
-      source: final String source,
-    ) when source.trimLeft().startsWith('<')) {
+    if (error
+        case FormatException(
+          source: final String source,
+        )
+        when source.trimLeft().startsWith('<')) {
       return LibraryMessages.invalidLibraryReleaseResponse;
+    }
+    final osCode = error is FileSystemException
+        ? error.osError?.errorCode
+        : null;
+    // קודי Win32 ו-errno חופפים, אבל משמעותם שונה.
+    if (Platform.isWindows ? osCode == 112 || osCode == 39 : osCode == 28) {
+      return LibraryMessages.libraryDownloadDiskFull;
     }
     final cause = error is PatchDownloadCancelled && _foregroundTimedOut
         ? LibraryMessages.backgroundTimeLimitReached
@@ -1434,7 +1482,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     _downloadCancelled = false;
     _checkDownloadCancelled();
     _downloadAssets = const [];
-    _downloadDir = _downloadDirFor(libraryPath);
+    _downloadDir = await _downloadDirFor(libraryPath);
+    _checkDownloadCancelled();
     _foregroundWork.acquire(
       this,
       notice: (
@@ -1491,9 +1540,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           sha256: latestAsset.sha256,
         ),
         _DownloadAsset(
-          url:
-              talmudRelease?.assetUrl ??
-              'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
+          url: talmudRelease?.assetUrl ?? 'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
           measuredSize: measuredTalmudArchive,
           tempFileName: 'otzaria_talmud_bavli.tar.zst',
           downloadTitle: 'מוריד את התלמוד הבבלי',
@@ -1502,8 +1549,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           sha256: talmudRelease?.sha256,
         )..skipped = talmudAssetMissing,
         _DownloadAsset(
-          url:
-              'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
+          url: 'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
           measuredSize: measuredCatalogArchive,
           tempFileName: 'otzaria_otzar-HB_catalog.db.zst',
           downloadTitle: 'מוריד את הקטלוגים',
@@ -1575,6 +1621,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           downloadDir: directory,
         ),
       );
+      _checkDownloadCancelled();
       if (location.spaceError case final spaceError?) {
         emit(_error(errorMessage: spaceError));
         return;
@@ -1616,12 +1663,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         etaTicker.cancel();
       }
       _checkDownloadCancelled();
-      // הארכיונים נמחקו בחילוץ; תיקיית ההורדה שעל הכרטיס נמחקת כשהיא ריקה.
-      if (_downloadDir != Directory.systemTemp.path) {
-        try {
-          await Directory(_downloadDir).delete();
-        } on FileSystemException catch (_) {}
-      }
 
       emit(
         const EmptyLibraryExtracting(

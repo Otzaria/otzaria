@@ -162,6 +162,10 @@ abstract class LibraryMessages {
   static const String updateDiskSpaceError =
       'אין מספיק מקום פנוי בדיסק לעדכון הספרייה';
 
+  static const String libraryDownloadDiskFull =
+      'אין מספיק מקום פנוי בכונן להשלמת התקנת הספרייה. '
+      'יש לפנות מקום ולנסות שוב.';
+
   static const String libraryDbBusy =
       'מסד הספרייה בשימוש כרגע ולא ניתן לשחרר אותו. יש לנסות שוב בעוד רגע.';
 
