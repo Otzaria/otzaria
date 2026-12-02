@@ -108,7 +108,14 @@ void main() {
     PdfViewerParams params() =>
         tester.widget<PdfViewer>(find.byType(PdfViewer)).params;
 
-    await settle();
+    for (
+      var attempt = 0;
+      attempt < 10 && tab.documentRef.value == null;
+      attempt++
+    ) {
+      await settle();
+    }
+    expect(tab.documentRef.value, isNotNull);
     final controller = tab.pdfViewerController;
     expect(controller.isReady, isTrue);
     expect(

@@ -475,6 +475,104 @@ void main() {
     });
   }
 
+  test('גופנים שמתגלים בפתיחות חוזרות נרשמים לפני פרסום המסמך', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _IteratingFontBackend();
+    PdfrxEntryFunctions.instance = backend;
+    final listenable = PdfFontFallback.documentRef(
+      '${tempDir.path}/font-passes.pdf',
+    ).resolveListenable();
+    final release = listenable.addListener(() {});
+    addTearDown(() async {
+      release();
+      for (final document in backend.documents) {
+        await document.dispose();
+      }
+      PdfrxEntryFunctions.instance = originalBackend;
+    });
+    await listenable.load();
+    expect(listenable.error, isNull);
+    expect(listenable.document!.sourceName, 'font-pass-3');
+    expect(listenable.revision, 1);
+    expect(backend.documents, hasLength(4));
+    expect(
+      backend.documents
+          .take(3)
+          .every((document) => document.disposed.isCompleted),
+      isTrue,
+    );
+    expect(backend.documents.last.disposed.isCompleted, isFalse);
+  });
+
+  test('הפתיחה הנקייה אחרי רישום גופנים נשארת הדרגתית', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/progressive-after-fonts.pdf';
+    await File(path).writeAsBytes(
+      nonEmbeddedHebrewPdf(
+        'OtzariaProgressiveInitialFace6568',
+        blankLeadingPages: 8,
+        blankTrailingPages: 30,
+        trailingFontName: 'OtzariaProgressiveHiddenFace6568',
+        fixedPitch: false,
+      ),
+    );
+    final listenable = PdfFontFallback.documentRef(
+      path,
+      initialPageNumber: 9,
+    ).resolveListenable();
+    addTearDown(listenable.addListener(() {}));
+
+    await listenable.load();
+    expect(listenable.error, isNull);
+    final document = listenable.document!;
+    expect(document.pages[8].isLoaded, isTrue);
+    expect(document.pages.last.isLoaded, isFalse);
+    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
+    final text = await document.pages.last.loadStructuredText();
+    expect(text.fullText, contains('שלום'));
+    expect(listenable.revision, 1);
+  });
+
+  test('גופן שנרשם במסמך אחר מרענן גם מסמך שדיווח עליו באיחור', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _IteratingFontBackend(
+      faces: const [
+        'OtzariaSharedInitialFace6568',
+        null,
+        'OtzariaSharedInitialFace6568',
+        null,
+      ],
+    );
+    PdfrxEntryFunctions.instance = backend;
+    final listenables = [
+      for (final name in ['priming', 'stale'])
+        PdfFontFallback.documentRef('${tempDir.path}/$name.pdf')
+            .resolveListenable(),
+    ];
+    final releases = [
+      for (final listenable in listenables) listenable.addListener(() {}),
+    ];
+    addTearDown(() async {
+      for (final release in releases) {
+        release();
+      }
+      for (final document in backend.documents) {
+        await document.dispose();
+      }
+      PdfrxEntryFunctions.instance = originalBackend;
+    });
+    await listenables[0].load();
+    await listenables[1].load();
+    expect(listenables[0].error, isNull);
+    expect(listenables[1].error, isNull);
+    expect(listenables[0].document!.sourceName, 'font-pass-1');
+    expect(listenables[1].document!.sourceName, 'font-pass-3');
+    expect(listenables.map((listenable) => listenable.revision), [1, 1]);
+    expect(backend.documents[2].disposed.isCompleted, isTrue);
+  });
+
   test('סיסמה שנשמרה שייכת רק ל-documentRef שלה', () async {
     await pdfrxFlutterInitialize();
     final originalBackend = PdfrxEntryFunctions.instance;
@@ -540,6 +638,9 @@ class _PasswordDocument extends PdfDocument {
   _PasswordDocument(String path) : super(sourceName: path);
 
   @override
+  List<PdfPage> get pages => const [];
+
+  @override
   Stream<PdfDocumentEvent> get events => const Stream.empty();
 
   @override
@@ -601,6 +702,9 @@ class _HeldFontBackend implements PdfrxEntryFunctions {
 class _FontEventDocument extends PdfDocument {
   _FontEventDocument(String source) : super(sourceName: source);
 
+  @override
+  List<PdfPage> get pages => const [];
+
   final _events = StreamController<PdfDocumentEvent>.broadcast();
   final disposed = Completer<void>();
 
@@ -630,4 +734,56 @@ class _FontEventDocument extends PdfDocument {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IteratingFontBackend extends _HeldFontBackend {
+  _IteratingFontBackend({
+    this.faces = const [
+      'OtzariaPass0Face6568',
+      'OtzariaPass1Face6568',
+      'OtzariaPass2Face6568',
+      null,
+    ],
+  });
+
+  final List<String?> faces;
+  final documents = <_InitialFontDocument>[];
+
+  @override
+  Future<PdfDocument> openFile(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    bool firstAttemptByEmptyPassword = true,
+    bool useProgressiveLoading = false,
+  }) async {
+    final pass = documents.length;
+    final document = _InitialFontDocument(
+      'font-pass-$pass',
+      pass < faces.length ? faces[pass] : null,
+    );
+    documents.add(document);
+    return document;
+  }
+}
+
+class _InitialFontDocument extends _FontEventDocument {
+  _InitialFontDocument(super.source, this.face);
+
+  final String? face;
+
+  @override
+  Stream<PdfDocumentEvent> get events async* {
+    if (face != null) {
+      yield PdfDocumentMissingFontsEvent(this, [
+        PdfFontQuery(
+          face: face!,
+          weight: 400,
+          isItalic: false,
+          charset: PdfFontCharset.hebrew,
+          pitchFamily: 0,
+        ),
+      ]);
+    }
+    yield* super.events;
+  }
 }
