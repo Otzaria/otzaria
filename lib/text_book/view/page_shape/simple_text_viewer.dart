@@ -2835,6 +2835,23 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       reportNote: useNoteContext
           ? noteTarget?.contextText ?? reportSelectedText
           : null,
+      selectionOccurrence:
+          !widget.isBookNotesColumn &&
+              noteRow != null &&
+              noteRow == _selectionLineStart &&
+              noteRow == _selectionLineEnd
+          ? ErrorReportHelper.occurrenceAt(
+              renderSelectionLineWithMarkers(
+                rawText: _selectionMarkerLine(noteRow, state),
+                settings: _selectionRenderSettings(
+                  state: state,
+                  settingsState: context.read<SettingsBloc>().state,
+                ),
+              ).text,
+              selectedText,
+              _selectionStartColumn,
+            )
+          : null,
     );
   }
 
