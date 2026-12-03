@@ -120,6 +120,26 @@ void main() {
       );
     });
 
+    test('the active pane leads, so swapping sides keeps the leader', () {
+      final mb = textTab('משנה ברורה');
+      final bh = textTab('ביאור הלכה');
+      final swapped = CombinedTab(rightTab: bh, leftTab: mb);
+
+      final pair = companionPairOf(swapped, active: mb);
+
+      expect(pair?.primary, same(mb));
+      expect(pair?.companion, same(bh));
+      expect(companionPairOf(swapped, active: bh)?.primary, same(bh));
+    });
+
+    test('only Peri Megadim follows by headings', () {
+      expect(
+        syncsByHeadings(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
+        isTrue,
+      );
+      expect(syncsByHeadings(TextBook(title: 'משנה ברורה')), isFalse);
+    });
+
     test('another book beside Mishnah Berurah is not its companion', () {
       final mb = textTab('משנה ברורה');
       final other = CombinedTab(rightTab: mb, leftTab: textTab('שער הציון'));
@@ -253,6 +273,33 @@ void main() {
       // The intermediate line is skipped, and the companion lands on its line.
       expect(asked, [0, 40]);
       expect(bh.lines.position.value?.topLine, 7);
+
+      sync.dispose();
+    });
+  });
+
+  test('a change of roles does not move the new follower', () {
+    fakeAsync((async) {
+      final mb = textTab('משנה ברורה');
+      final bh = textTab('ביאור הלכה');
+      bh.lines.jumpToLine(12);
+      final asked = <int>[];
+      final sync = CompanionBookSync(
+        primary: bh,
+        companion: mb,
+        alignNow: false,
+        resolveCompanionLine: (line) async {
+          asked.add(line);
+          return 3;
+        },
+      );
+      async.elapse(const Duration(milliseconds: 400));
+      expect(asked, isEmpty);
+
+      bh.lines.jumpToLine(20);
+      async.elapse(const Duration(milliseconds: 400));
+      expect(asked, [20]);
+      expect(mb.lines.position.value?.topLine, 3);
 
       sync.dispose();
     });
