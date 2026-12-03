@@ -177,8 +177,10 @@ class BackupService {
               if (group.isToolsSection) group.toJson(),
           ];
         } catch (error) {
-          // קבוצות הכלים הן תוספת להגדרות; כישלון בהן לא מסמן את כולן כדילוג.
           _logger.warning('Skipping tool groups backup: $error');
+          if (!skippedSections.contains('settings')) {
+            skippedSections.add('settings');
+          }
         }
         final perBookSettings = await _backupPerBookSettings();
         backupData['perBookSettings'] = perBookSettings.files;
