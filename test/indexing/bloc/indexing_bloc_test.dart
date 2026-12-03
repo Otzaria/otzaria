@@ -200,6 +200,37 @@ void main() {
     await bloc.close();
   });
 
+  test('בדיקת מצב ישנה אינה דורסת מוני PDF של ריצה פעילה', () async {
+    final statusGate = Completer<void>();
+    final repository = _FakeIndexingRepository()
+      ..statusGate = statusGate
+      ..pdfGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    addTearDown(bloc.close);
+    final library = libraryWithBooks();
+    bloc.add(CheckIndexStatus(library));
+    await pumpEventQueue();
+    expect(repository.statusChecks, 1);
+
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(library, onSettled: settled.complete));
+    await repository.pdfReady.future;
+    repository.reportPdfProgress!(
+      const PdfIndexingProgress(processed: 1, total: 8),
+    );
+    await pumpEventQueue();
+    final progress = IndexingDiagnostics.instance.collect();
+
+    statusGate.complete();
+    await pumpEventQueue();
+    final afterOldStatus = IndexingDiagnostics.instance.collect();
+    repository.pdfGate!.complete();
+    await settled.future;
+
+    expect(progress, containsPair('pdfPagesProcessed', 1));
+    expect(afterOldStatus, progress);
+  });
+
   test('null מנקה חיווי retry ואירוע מאוחר אינו חוזר בשלב האיחוד', () async {
     final repository = _FakeIndexingRepository()
       ..pdfGate = Completer<void>()

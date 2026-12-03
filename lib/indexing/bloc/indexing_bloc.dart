@@ -39,6 +39,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   // ביטול מנקז את ריצות האינדוקס שכבר בתור: הן נשלחו לפני שהמשתמש עצר.
   final _enqueuedAtCancelCount = Expando<int>();
   int _cancelCount = 0;
+  int _statusCheckId = 0;
+  final _diagnosticsOwner = Object();
 
   IndexingBloc(
     this._repository, {
@@ -57,7 +59,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
              duration: const Duration(seconds: 10),
            )),
        super(IndexingInitial()) {
-    IndexingDiagnostics.instance.update(state);
+    IndexingDiagnostics.instance.attach(_diagnosticsOwner, state);
     on<IndexingWorkEvent>((event, emit) async {
       try {
         await _onIndexingWork(event, emit);
@@ -87,13 +89,13 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   @override
   void onChange(Change<IndexingState> change) {
     super.onChange(change);
-    IndexingDiagnostics.instance.update(change.nextState);
+    IndexingDiagnostics.instance.update(_diagnosticsOwner, change.nextState);
   }
 
   @override
-  Future<void> close() async {
-    await super.close();
-    IndexingDiagnostics.instance.clear(state);
+  Future<void> close() {
+    IndexingDiagnostics.instance.clear(_diagnosticsOwner);
+    return super.close();
   }
 
   @override
@@ -466,13 +468,20 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     CheckIndexStatus event,
     Emitter<IndexingState> emit,
   ) async {
-    if (state is IndexingInProgress) return;
+    if (_activeWorkId != null || state is IndexingInProgress) return;
+    final generation = (++_statusCheckId, _nextWorkId, _cancelCount);
+    bool isCurrent() =>
+        !emit.isDone &&
+        generation == (_statusCheckId, _nextWorkId, _cancelCount);
 
     await _repository.awaitReady();
+    if (!isCurrent()) return;
 
-    if (state is IndexingInProgress) return;
-
-    if (await _repository.requiresManualReindex(event.library)) {
+    final requiresReindex = await _repository.requiresManualReindex(
+      event.library,
+    );
+    if (!isCurrent()) return;
+    if (requiresReindex) {
       emit(IndexingInitial());
       return;
     }
@@ -480,6 +489,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     final hasUnindexedBooks = await _repository.hasUnindexedBooks(
       event.library,
     );
+    if (!isCurrent()) return;
     emit(hasUnindexedBooks ? IndexingInitial() : const IndexingComplete());
   }
 

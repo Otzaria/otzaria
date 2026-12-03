@@ -107,6 +107,9 @@ class AppReportCollector {
     final currentContext = _includeCurrentContext
         ? _currentContext ?? DeveloperDiagnostics.instance.contextProvider
         : null;
+    final indexing = _includeCurrentContext
+        ? await _guard('indexing', () async => collectIndexReportSnapshot())
+        : null;
     final previousRun = _includeCurrentContext
         ? null
         : await _guard(
@@ -163,11 +166,7 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
-      if (_includeCurrentContext)
-        'indexing': await _guard(
-          'indexing',
-          () async => collectIndexReportSnapshot(),
-        ),
+      'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,

@@ -1,15 +1,37 @@
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 
-/// מצב העבודה האחרון, בלי שמות ספרים או תוכן שגיאות.
+/// מצב העבודה של אינדקס החיפוש המשותף לכל החלונות בתהליך.
 class IndexingDiagnostics {
   static final instance = IndexingDiagnostics();
 
+  Object? _owner;
   IndexingState? _state;
+  Map<String, int> _failureKinds = const {};
 
-  void update(IndexingState state) => _state = state;
+  void attach(Object owner, IndexingState state) {
+    _owner = owner;
+    update(owner, state);
+  }
 
-  void clear(IndexingState state) {
-    if (identical(_state, state)) _state = null;
+  void update(Object owner, IndexingState state) {
+    if (!identical(_owner, owner)) return;
+    _state = state;
+    _failureKinds = const {};
+    if (state is IndexingComplete && !state.isClean) {
+      final counts = <String, int>{};
+      for (final failure in state.failures) {
+        final kind = failure.kind.name;
+        counts[kind] = (counts[kind] ?? 0) + 1;
+      }
+      _failureKinds = Map.unmodifiable(counts);
+    }
+  }
+
+  void clear(Object owner) {
+    if (!identical(_owner, owner)) return;
+    _owner = null;
+    _state = null;
+    _failureKinds = const {};
   }
 
   Map<String, Object?> collect() {
@@ -21,10 +43,12 @@ class IndexingDiagnostics {
         IndexingInProgress(isFinalizing: true) => 'finalizing',
         IndexingInProgress(isScanning: true) => 'scanning',
         IndexingInProgress() => 'indexing',
+        IndexingComplete(isClean: false) => 'completeWithFailures',
         IndexingComplete() => 'complete',
         IndexingStopped() => 'stopped',
         IndexingError() => 'error',
       },
+      if (_failureKinds.isNotEmpty) 'failureKinds': _failureKinds,
       if (state != null) ...{
         'booksProcessed': ?state.booksProcessed,
         'totalBooks': ?state.totalBooks,
@@ -74,10 +98,14 @@ class IndexLoadDiagnostics {
     }
   }
 
-  Map<String, Object?> collect() => {
+  Map<String, Object?> collect({bool includeActiveElapsed = true}) => {
     'active': [
       for (final phase in _active)
-        {'phase': phase.name, 'elapsedMs': phase.clock.elapsedMilliseconds},
+        {
+          'phase': phase.name,
+          if (includeActiveElapsed)
+            'elapsedMs': phase.clock.elapsedMilliseconds,
+        },
     ],
     'last': {
       for (final entry in _phases.entries) entry.key: {...entry.value},
