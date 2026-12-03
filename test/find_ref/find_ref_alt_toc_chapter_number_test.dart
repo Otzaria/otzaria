@@ -15,7 +15,15 @@ void main() {
     final finder = FindRefRepository(
       isReferenceBooksCacheLoaded: () => true,
       warmUpReferenceBooksCache: () async {},
-      getTocEntriesForReference: (id, title, {queryTokens}) async => [],
+      getTocEntriesForReference: (id, title, {queryTokens}) async => [
+        if (queryTokens?.join(' ') == 'ג')
+          {
+            'reference': 'ברכות דף ג.',
+            'segment': 8,
+            'level': 2,
+            'dbLineId': 0,
+          },
+      ],
       getAltTocEntriesForReference: (id, title, {queryTokens}) async => [
         {
           'reference': 'מי שמתו',
@@ -45,10 +53,9 @@ void main() {
   });
 
   test('בלי "פרק" המספר אינו מתאים לפרק ("ברכות ג" הוא דף)', () async {
-    expect(
-      await reachesChapter(repository(numbered: true), 'ברכות ג'),
-      isFalse,
-    );
+    final results = await repository(numbered: true).findRefs('ברכות ג');
+    expect(results.map((r) => r.reference), contains('ברכות דף ג.'));
+    expect(results.any((r) => r.reference.contains('מי שמתו')), isFalse);
   });
 
   test('פרק בלי מספר אינו מתאים ל"פרק ג"', () async {

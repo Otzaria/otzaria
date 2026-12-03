@@ -150,12 +150,33 @@ List<String> withBookHeadingUnitAlias(
   return alias == null ? tokens : [...tokens, alias];
 }
 
-/// טוקני פרק שידוע בשמו בלבד ("מי שמתו"), עם "פרק" ומספרו מהספרייה, כדי
-/// ש"פרק ג" יגיע אליו.
+// שני טוקנים שומרים על סף השלמת שם הספר, והם לא נוצרים בנרמול טקסט.
+const _altTocChapterPrefix = '\u0000פרק';
+String _altTocChapterToken(int number) => '$_altTocChapterPrefix$number';
+
+/// מפתח למספר פרק שנשמר לצד הכותרת בספרייה.
 List<String> withChapterNumber(List<String> tokens, int? number) =>
     number == null || number < 1
     ? tokens
-    : [...tokens, 'פרק', toHebrewNumeral(number)];
+    : [...tokens, _altTocChapterPrefix, _altTocChapterToken(number)];
+
+/// מחליף "פרק ג" במפתחות של מספר פרק שלא יכולים להתאים למספר פסוק או דף.
+List<String>? altTocChapterQueryTokens(List<String> tokens) {
+  final at = tokens.indexOf('פרק');
+  if (at < 0 || at + 1 == tokens.length) return null;
+  final text = _ordinalNumeral('פרק', tokens[at + 1]) ?? tokens[at + 1];
+  final number = gematriaToNumber(text);
+  if (number < 1 ||
+      !hebrewTokenAlternatives(text).contains(toHebrewNumeral(number))) {
+    return null;
+  }
+  return [
+    ...tokens.take(at),
+    _altTocChapterPrefix,
+    _altTocChapterToken(number),
+    ...tokens.skip(at + 2),
+  ];
+}
 
 bool _isSiman(String token) => token == 'סימן' || token == 'סי';
 

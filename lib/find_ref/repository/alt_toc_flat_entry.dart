@@ -27,6 +27,8 @@ class AltTocFlatEntry {
   /// `line.id` הגלובלי של השורה המקושרת, אם קיים; 0 אם לא.
   final int dbLineId;
 
+  final int? chapter;
+
   /// טוקנים מנורמלים של [reference], המחושבים פעם אחת בבניית הקאש.
   final List<String> refTokens;
 
@@ -39,6 +41,7 @@ class AltTocFlatEntry {
     required this.level,
     required this.dbLineId,
     required this.refTokens,
+    this.chapter,
   });
 }
 
@@ -311,6 +314,17 @@ bool altTocFlatMatches(
 List<T> altTocFlatMatchesAll<T>(List<T> Function(bool variants) match) {
   final exact = match(false);
   return exact.isNotEmpty ? exact : match(true);
+}
+
+/// מחפש לפי מספר פרק שמור רק כשאין התאמה לכותרת ככתבה.
+List<T> altTocFlatMatchChapter<T>(
+  List<String> queryTokens,
+  List<T> Function(List<String>) match,
+) {
+  final literal = match(queryTokens);
+  if (literal.isNotEmpty) return literal;
+  final chapterTokens = altTocChapterQueryTokens(queryTokens);
+  return chapterTokens == null ? literal : match(chapterTokens);
 }
 
 /// מפתח תוצאה לצמצום ה-fallback הגלובלי; [reference] כפי שהוא מוצג (עם שם הספר).

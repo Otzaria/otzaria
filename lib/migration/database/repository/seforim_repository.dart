@@ -3300,9 +3300,15 @@ extension BookAcronymRepository on SeforimRepository {
     );
     final literal = search(tokens);
     final numeralTokens = findRefOrdinalsAsNumerals(tokens);
-    return identical(numeralTokens, tokens) || literal.isNotEmpty
-        ? literal
-        : search(numeralTokens);
+    final chapterTokens = altTocChapterQueryTokens(numeralTokens);
+    final hasOrdinals = !identical(numeralTokens, tokens);
+    if ((!hasOrdinals && chapterTokens == null) || literal.isNotEmpty) {
+      return literal;
+    }
+    final numerals = hasOrdinals ? search(numeralTokens) : literal;
+    return chapterTokens == null || (hasOrdinals && numerals.isNotEmpty)
+        ? numerals
+        : search(chapterTokens);
   }
 
   Iterable<T> _searchAltTocTokens<T>(
@@ -3427,7 +3433,7 @@ extension BookAcronymRepository on SeforimRepository {
           ${numbered ? 'n.number' : 'NULL'} AS number
         FROM alt_toc_entry e
         JOIN tocText t ON e.textId = t.id
-        ${numbered ? 'LEFT JOIN alt_toc_entry_number n ON n.altTocEntryId = e.id' : ''}
+        ${numbered ? "LEFT JOIN alt_toc_entry_number n ON n.altTocEntryId = e.id AND typeof(n.number) = 'integer' AND n.number > 0" : ''}
         WHERE e.structureId IN (
             SELECT id FROM alt_toc_structure WHERE bookId = ?
         )

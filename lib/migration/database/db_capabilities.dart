@@ -141,7 +141,10 @@ class DbCapabilities {
   bool get hasLineAltToc => hasAltToc && has('line_alt_toc');
 
   /// מספר הפרק של ערכי "Chapters" ("פרק ג" לפרק שידוע רק בשמו).
-  bool get hasAltTocEntryNumber => hasAltToc && has('alt_toc_entry_number');
+  bool get hasAltTocEntryNumber =>
+      hasAltToc &&
+      hasColumn('alt_toc_entry_number', 'altTocEntryId') &&
+      hasColumn('alt_toc_entry_number', 'number');
 
   /// כותרות חלופיות של ספרים אישיים (user_books.db), מקושרות ל-lineIndex.
   bool get hasUserAltToc =>
