@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -22,7 +23,7 @@ class CompanionBookSync {
     CompanionLineResolver? resolveCompanionLine,
     this.debounce = const Duration(milliseconds: 300),
   }) {
-    _resolve = resolveCompanionLine ?? _resolveFromLinks;
+    _resolve = resolveCompanionLine ?? _resolveCompanionLine;
     primary.lines.position.addListener(_onPrimaryPosition);
     if (resolveCompanionLine != null) {
       _onPrimaryPosition();
@@ -90,14 +91,22 @@ class CompanionBookSync {
   /// How far back to look for a line with a base link, past headings.
   static const int _maxLookBack = 8;
 
-  Future<int?> _resolveFromLinks(int primaryLine) async {
+  Future<int?> _resolveCompanionLine(int primaryLine) async {
     final state = primary.blocState;
     if (state is! TextBookLoaded) return null;
-    final companionTitle = companionTitleOf(state.book);
+    final companionTitle = partnerTitleOf(state.book);
     if (companionTitle == null) return null;
 
     final baseLink = baseLinkNear(state.linksByLine, primaryLine);
-    if (baseLink == null) return null;
+    if (baseLink == null) {
+      final companionState = companion.blocState;
+      if (companionState is! TextBookLoaded) return null;
+      return sameSimanLine(
+        state.tableOfContents,
+        primaryLine,
+        companionState.tableOfContents,
+      );
+    }
     final baseKey = '${baseLink.path2}:${baseLink.index2}';
     if (_companionByBase.containsKey(baseKey)) return _companionByBase[baseKey];
 
@@ -137,6 +146,40 @@ class CompanionBookSync {
         }
       }
       if (best != null) return best;
+    }
+    return null;
+  }
+
+  /// The companion line of the siman and seif heading that [line] is under,
+  /// for books with no base links, or `null`. Falls back to the siman alone.
+  @visibleForTesting
+  static int? sameSimanLine(
+    List<TocEntry> primaryToc,
+    int line,
+    List<TocEntry> companionToc,
+  ) {
+    TocEntry? heading;
+    for (final entry in flattenToc(primaryToc)) {
+      if (entry.index > line) break;
+      heading = entry;
+    }
+    final path = heading == null ? null : _simanPath(heading);
+    if (path == null) return null;
+    final byPath = <String, int>{};
+    for (final entry in flattenToc(companionToc)) {
+      final key = _simanPath(entry);
+      if (key != null) byPath.putIfAbsent(key.join('/'), () => entry.index);
+    }
+    return byPath[path.join('/')] ?? byPath[path.first];
+  }
+
+  /// The headings from the nearest siman down to [entry], or `null` when it
+  /// is not under a siman.
+  static List<String>? _simanPath(TocEntry entry) {
+    final path = <String>[];
+    for (TocEntry? e = entry; e != null; e = e.parent) {
+      path.insert(0, e.text.trim());
+      if (path.first.startsWith('סימן ')) return path;
     }
     return null;
   }

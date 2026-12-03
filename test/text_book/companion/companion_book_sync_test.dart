@@ -378,26 +378,33 @@ void main() {
         CommentaryService.seedEraCache({
           for (final row in rows)
             row['targetBookTitle'] as String: CommentaryEra.other,
+          'משנה ברורה': CommentaryEra.other,
         });
         addTearDown(CommentaryService.clearEraCache);
         final repository = TextBookRepository(
           fileSystem: FileSystemData.instance,
           sqliteProvider: SqliteDataProvider.withRepository(seforim),
         );
-        Future<List<Link>> siblings(int line, {bool exact = false}) =>
-            repository.getSiblingCommentaries(
-              sourceBookTitle: 'שולחן ערוך, אורח חיים',
-              sourceCategoryId: 61,
-              sourceLineIndex: line,
-              currentBookTitle: 'משנה ברורה',
-              currentCategoryId: 703,
-              requireExactLine: exact,
-            );
+        Future<List<Link>> siblings(
+          int line, {
+          bool exact = false,
+          String from = 'משנה ברורה',
+        }) => repository.getSiblingCommentaries(
+          sourceBookTitle: 'שולחן ערוך, אורח חיים',
+          sourceCategoryId: 61,
+          sourceLineIndex: line,
+          currentBookTitle: from,
+          currentCategoryId: 703,
+          requireExactLine: exact,
+        );
         final exact = await siblings(8, exact: true);
         expect(
           exact.where((link) => link.path2 == 'ביאור הלכה').single.index2,
           9,
         );
+        // Opened from Biur Halacha, Mishnah Berurah follows it the same way.
+        final reverse = await siblings(8, exact: true, from: 'ביאור הלכה');
+        expect(reverse.where((link) => link.path2 == 'משנה ברורה'), isNotEmpty);
         final empty = await siblings(9, exact: true);
         expect(empty.where((link) => link.path2 == 'ביאור הלכה'), isEmpty);
         final fallback = await siblings(9);

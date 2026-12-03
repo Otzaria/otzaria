@@ -15,12 +15,22 @@ const Map<String, String> kCompanionBookTitles = {
   'חוות דעת חדושים': 'חוות דעת ביאורים',
   'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+  'פרי מגדים משבצות זהב על אורח חיים': 'פרי מגדים אשל אברהם על אורח חיים',
 };
 
-/// Toolbar labels for companion titles too long for the toggle button.
+/// Toolbar labels for titles too long for the toggle button.
 const Map<String, String> _kCompanionBookLabels = {
+  'חוות דעת חדושים': 'חידושים',
   'חוות דעת ביאורים': 'ביאורים',
+  'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט': 'חידושים',
   'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': 'ביאורים',
+  'פרי מגדים משבצות זהב על אורח חיים': 'משבצות זהב',
+  'פרי מגדים אשל אברהם על אורח חיים': 'אשל אברהם',
+};
+
+final Map<String, String> _kPartnerBookTitles = {
+  ...kCompanionBookTitles,
+  for (final e in kCompanionBookTitles.entries) e.value: e.key,
 };
 
 /// The toolbar label of [companionTitle].
@@ -44,9 +54,14 @@ Future<void> setShowCompanionBookByDefault(bool value) =>
 String? companionTitleOf(TextBook book) =>
     book.source.isOfficial ? kCompanionBookTitles[book.title] : null;
 
-/// Whether [pane] is the companion of [primary].
+/// The other book of [book]'s pair, in either direction, or `null`.
+String? partnerTitleOf(TextBook book) =>
+    book.source.isOfficial ? _kPartnerBookTitles[book.title] : null;
+
+/// Whether [pane] is the other book of [primary]'s pair. The pane the reader
+/// opened is the primary, whichever book of the pair it is.
 bool isCompanionOf(OpenedTab pane, TextBookTab primary) {
-  final title = companionTitleOf(primary.book);
+  final title = partnerTitleOf(primary.book);
   return title != null &&
       pane is TextBookTab &&
       pane.book.source.isOfficial &&
@@ -65,16 +80,14 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
   return null;
 }
 
-/// The primary and companion panes of [tab], when it is such a pair.
+/// The primary and companion panes of [tab], when it is such a pair. The
+/// right pane is the one the reader opened, so it leads.
 ({TextBookTab primary, TextBookTab companion})? companionPairOf(OpenedTab tab) {
   if (tab is! CombinedTab) return null;
-  for (final (primary, companion) in [
-    (tab.rightTab, tab.leftTab),
-    (tab.leftTab, tab.rightTab),
-  ]) {
-    if (primary is TextBookTab && isCompanionOf(companion, primary)) {
-      return (primary: primary, companion: companion as TextBookTab);
-    }
+  final primary = tab.rightTab;
+  final companion = tab.leftTab;
+  if (primary is TextBookTab && isCompanionOf(companion, primary)) {
+    return (primary: primary, companion: companion as TextBookTab);
   }
   return null;
 }
@@ -82,7 +95,7 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
 /// A new tab of the companion of [primary], or `null` when it has none or the
 /// companion is not in the library.
 Future<TextBookTab?> createCompanionTab(TextBookTab primary) async {
-  final title = companionTitleOf(primary.book);
+  final title = partnerTitleOf(primary.book);
   if (title == null) return null;
   final library = await DataRepository.instance.library;
   final book = library
