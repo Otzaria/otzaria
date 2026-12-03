@@ -6,6 +6,8 @@ class TrackpadTabSwipeRecognizer extends HorizontalDragGestureRecognizer {
   TrackpadTabSwipeRecognizer({super.debugOwner})
     : super(supportedDevices: const {PointerDeviceKind.trackpad});
 
+  static const double axisDominanceRatio = 1.5;
+
   /// התזוזה המצטברת של המחווה האחרונה בשני הצירים.
   Offset get pan => _pan;
   Offset _pan = Offset.zero;
@@ -19,6 +21,20 @@ class TrackpadTabSwipeRecognizer extends HorizontalDragGestureRecognizer {
     _pan = Offset.zero;
     _accepted = false;
     super.addAllowedPointerPanZoom(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    if (!super.hasSufficientGlobalDistanceToAccept(
+      pointerDeviceKind,
+      deviceTouchSlop,
+    )) {
+      return false;
+    }
+    return _pan.dx.abs() > axisDominanceRatio * _pan.dy.abs();
   }
 
   @override
