@@ -83,6 +83,28 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     );
   }
 
+  SearchResultsExportCubit? createPreparedResultsExport({
+    required Future<PreparedSearchResultExport?> Function(SearchResult)
+    prepareResult,
+    required int maxResults,
+    required int maxCharacters,
+    int reservedCharacters = 0,
+  }) {
+    final applied = _appliedSearch;
+    if (applied == null || !canExportResults) return null;
+    return SearchResultsExportCubit.prepared(
+      query: state.searchQuery,
+      total: applied.total,
+      request: applied.request.copyWith(expectedSnapshot: _searchSnapshot),
+      repository: _repository,
+      prepareResult: prepareResult,
+      truncated: state.resultsTruncated,
+      maxResults: maxResults,
+      maxCharacters: maxCharacters,
+      reservedCharacters: reservedCharacters,
+    );
+  }
+
   /// חתימת החיפוש שעבורו חושבו ספירות ה-facets שב-state כרגע.
   /// מאפשרת לדלג על ספירת כל-האינדקס (countByBook) כשלחיצה על קטגוריה
   /// מפעילה חיפוש חוזר עם אותה שאילתה ואותן אפשרויות — התוצאה זהה ממילא.
