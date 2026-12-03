@@ -419,6 +419,75 @@ void main() {
       await _closeBlocAndAllowDeferredDispose(bloc);
     });
 
+    for (final split in [false, true]) {
+      test('פתיחת כל המפרשים ממחזרת את המקור (פיצול: $split)', () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        final recorder = _RecordingTextBookBloc(loaded: !split);
+        final book = TextBook(title: 'ספר א', categoryId: 1);
+        final existing = TextBookTab(
+          book: book,
+          index: 0,
+          blocOverride: recorder,
+        );
+        final other = _createTextTab('ספר ב', categoryId: 2);
+        final topLevel = split
+            ? CombinedTab(rightTab: other, leftTab: existing)
+            : existing;
+        bloc.add(AddTab(topLevel));
+        bloc.add(AddTab(_createTextTab('ספר ג', categoryId: 3)));
+        await bloc.stream.firstWhere((s) => s.tabs.length == 2);
+
+        final selection = split ? <String>[] : ['מפרש א', 'מפרש ב'];
+        final focused = bloc.stream.firstWhere(
+          (s) => identical(s.currentTab, topLevel),
+        );
+        bloc.add(
+          OpenOrFocusTab(
+            TextBookTab(
+              book: book,
+              index: 2,
+              linkSelectedLine: 2,
+              commentators: selection,
+              openCommentaryPane: true,
+            ),
+            navigateToPositionIfReused: true,
+          ),
+        );
+        await focused;
+
+        expect(bloc.state.tabs, hasLength(2));
+        if (split) expect(bloc.state.rawActivePane, same(existing));
+        expect(
+          recorder.received.whereType<SelectLineWhenVisible>().single.line,
+          2,
+        );
+        expect(
+          recorder.received.whereType<UpdateCommentators>().single.commentators,
+          selection,
+        );
+        expect(existing.openCommentaryPane, isTrue);
+        existing.commentaryPaneRequest.value = false;
+        recorder.received.clear();
+        final leave = bloc.stream.firstWhere((s) => s.currentTabIndex == 1);
+        bloc.add(const SetCurrentTab(1));
+        await leave;
+        final returnToSource = bloc.stream.firstWhere(
+          (s) => identical(s.currentTab, topLevel),
+        );
+        bloc.add(
+          OpenOrFocusTab(
+            TextBookTab(book: book, index: 2, linkSelectedLine: 2),
+            navigateToPositionIfReused: true,
+          ),
+        );
+        await returnToSource;
+        expect(recorder.received.whereType<UpdateCommentators>(), isEmpty);
+        expect(existing.openCommentaryPane, isFalse);
+        expect(existing.commentators, selection);
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      });
+    }
+
     for (final (name, line) in [('בחירה', 12), ('ביטול בחירה ממתינה', null)]) {
       test('ניווט בטאב פתוח מעביר $name', () async {
         final bloc = _newBloc(_FakeTabsRepository());

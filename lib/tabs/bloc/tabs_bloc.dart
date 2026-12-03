@@ -706,11 +706,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         existingTab: matchingTab,
         incomingTab: event.tab,
       );
-      if (!identical(event.tab, matchingTab)) event.tab.dispose();
-      final tabsToSave = state.tabs;
       final readerTarget = incoming is TextBookTab
           ? _resolveTextBookTab(matchingTab, incoming)
           : null;
+      if (incoming case TextBookTab(
+        openCommentaryPane: true,
+        commentators: final selection?,
+      )) {
+        readerTarget?.applyCommentaryOpening(selection);
+      }
+      if (!identical(event.tab, matchingTab)) event.tab.dispose();
+      final tabsToSave = state.tabs;
       // התאמה בחלונית מפוצלת דורשת גם עדכון של החלונית הפעילה.
       emit(
         state.copyWith(

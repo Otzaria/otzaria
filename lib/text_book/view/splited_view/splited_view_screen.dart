@@ -139,6 +139,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _onToggleCommentatorsPaneRequest,
     );
     widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
+    widget.tab.commentaryPaneRequest.addListener(_maybeAutoOpenCommentaryPane);
     // אם המפרשים כבר נטענו עד שהמסך נבנה — ה-BlocListener לא יראה מעבר,
     // לכן בודקים גם פעם אחת אחרי ה-frame הראשון.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -194,6 +195,15 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       widget.tab.toggleCommentatorsPaneNotifier.addListener(
         _onToggleCommentatorsPaneRequest,
       );
+      oldWidget.tab.commentaryPaneRequest.removeListener(
+        _maybeAutoOpenCommentaryPane,
+      );
+      widget.tab.commentaryPaneRequest.addListener(
+        _maybeAutoOpenCommentaryPane,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _maybeAutoOpenCommentaryPane();
+      });
       oldWidget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
       widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
     }
@@ -314,20 +324,23 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     }
   }
 
-  /// פותח אוטומטית את פאנל המפרשים בפתיחת ספר, אם ההגדרה דולקת, אנחנו במצב
-  /// "מפרשים בצד" (showSplitView) ויש מפרשים נבחרים. פעם אחת בלבד, כדי לא
-  /// להיאבק עם סגירה ידנית של המשתמש. במצב "מפרשים מתחת"/"צורת הדף" לא רלוונטי.
+  /// פותח את החלונית מבקשה מפורשת, או פעם אחת לפי הגדרת הפתיחה האוטומטית.
   void _maybeAutoOpenCommentaryPane() {
     if (!mounted) return;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
-    if (!shouldAutoOpenCommentaryPane(
-      settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
-      isSupportedMode: widget.showSplitView,
-      hasSelectedCommentators: state.activeCommentators.isNotEmpty,
-      alreadyAutoOpened: _didAutoOpenCommentary,
-      paneAlreadyOpen: _paneOpen,
-    )) {
+    final request = widget.tab.commentaryPaneRequest;
+    if (!request.value &&
+        !shouldAutoOpenCommentaryPane(
+          settingEnabled: context
+              .read<SettingsBloc>()
+              .state
+              .defaultCommentaryOpen,
+          isSupportedMode: widget.showSplitView,
+          hasSelectedCommentators: state.activeCommentators.isNotEmpty,
+          alreadyAutoOpened: _didAutoOpenCommentary,
+          paneAlreadyOpen: _paneOpen,
+        )) {
       return;
     }
     _didAutoOpenCommentary = true;
@@ -335,6 +348,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _paneOpen = true;
       _currentTabIndex = kCommentaryTabIndex;
     });
+    if (request.value) {
+      _closeCommentatorsFilterNotifier.value++;
+      request.value = false;
+    }
     // פתיחה אוטומטית נחשבת כ"שימוש במפרשים" — מדכאת את טיפ "כדאי לפתוח מפרשים".
     context.read<TourCubit>().recordInteraction(
       TourInteraction(
@@ -437,6 +454,9 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _onToggleCommentatorsPaneRequest,
     );
     widget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
+    widget.tab.commentaryPaneRequest.removeListener(
+      _maybeAutoOpenCommentaryPane,
+    );
     _searchHighlightNotifier.dispose();
     _savedSelectedText.dispose();
     _selectionSyncController.dispose();
