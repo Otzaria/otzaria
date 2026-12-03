@@ -255,7 +255,7 @@ class _VoteButton extends StatelessWidget {
         color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
       ),
       tooltip: context.settingsText(
-        isLike ? 'התוצאה רלוונטית לשאלה' : 'התוצאה אינה רלוונטית לשאלה.\nהעדפת מקור קדום יותר אינה סיבה לסימון שלילי.',
+        isLike ? 'תוצאה רלוונטית לשאלה' : 'תוצאה לא רלוונטית לשאלה.\nהעדפת תוצאה קדומה יותר אינה סיבה לסימון שלילי.',
       ),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
