@@ -133,6 +133,43 @@ void main() {
   }
 
   test(
+    'untrusted TLS certificate gives the certificate message (issue 5938)',
+    () async {
+      const certificateError = HandshakeException(
+        'Handshake error in client',
+        OSError(
+          'CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate',
+          1,
+        ),
+      );
+      final bloc = createBloc(MockClient((_) async => throw certificateError));
+
+      final failed = await downloadFailure(bloc);
+
+      expect(
+        failed.errorMessage,
+        LibraryMessages.libraryDownloadCertificateRejected,
+      );
+      expect(failed.errorMessage, isNot(contains('CERTIFICATE_VERIFY_FAILED')));
+      expect(logs.single.$2, same(certificateError));
+    },
+  );
+
+  test('other TLS handshake failures keep the generic message', () async {
+    final bloc = createBloc(
+      MockClient(
+        (_) async => throw const HandshakeException(
+          'Connection terminated during handshake',
+        ),
+      ),
+    );
+
+    final failed = await downloadFailure(bloc);
+
+    expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
+  });
+
+  test(
     'retry in the same bloc clears the error and installs at the chosen path',
     () async {
       var releaseRequests = 0;
