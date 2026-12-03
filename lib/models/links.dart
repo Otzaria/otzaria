@@ -496,7 +496,7 @@ class Link {
   ///
   /// עוגני-מילה ו-[baseProvenance] מגיעים רק מהמסד ולכן מאופסים.
   Link.fromJson(Map<String, dynamic> json)
-    : heRef = json['heRef_2'].toString(),
+    : heRef = json['heRef_2']?.toString() ?? '',
       index1 = int.parse(json['line_index_1'].toString().split('.').first),
       index1End = json['line_index_1_end'] == null
           ? null
