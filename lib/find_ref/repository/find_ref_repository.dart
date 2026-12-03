@@ -968,6 +968,7 @@ class FindRefRepository {
             level: r['level'] as int? ?? 0,
             dbLineId: r['dbLineId'] as int? ?? 0,
             refTokens: refTokens,
+            chapter: r['chapter'] as int?,
           ),
         );
       }
@@ -1050,29 +1051,37 @@ class FindRefRepository {
       }
 
       final flat = await _getAltTocFlatCache();
-      final dafCitation = parseDafCitationFromDafToken(queryTokens);
-      // מילות ההקשר נדרשות גם כשמספר הדף והעמוד נבדקים מיקומית.
-      final matches = altTocFlatMatchesAll((variants) {
-        final hostTitleWords = <String, Set<String>>{};
-        return [
-          for (final entry in flat)
-            if (altTocFlatMatches(
-              entry.refTokens,
-              queryTokens,
-              maxRefTokens: maxRefTokens,
-              dafCitation: dafCitation,
-              hostTitleWords: hostTitleWords.putIfAbsent(
-                entry.bookTitle,
-                () => altTocHostTitleWords(
-                  queryTokens,
-                  _tokenize(_normalizeForMatch(entry.bookTitle)),
-                  variants: variants,
-                ),
-              ),
-              variants: variants,
-            ))
-              entry,
-        ];
+      final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
+        final dafCitation = parseDafCitationFromDafToken(tokens);
+        final citesChapter = !identical(tokens, queryTokens);
+        return altTocFlatMatchesAll((variants) {
+          final hostTitleWords = <String, Set<String>>{};
+          return [
+            for (final entry in flat)
+              if ((!citesChapter || entry.chapter != null) &&
+                  (maxRefTokens == null ||
+                      entry.refTokens.length <= maxRefTokens) &&
+                  altTocFlatMatches(
+                    citesChapter
+                        ? withChapterNumber(entry.refTokens, entry.chapter)
+                        : entry.refTokens,
+                    tokens,
+                    dafCitation: dafCitation,
+                    hostTitleWords: maxRefTokens != null
+                        ? const {}
+                        : hostTitleWords.putIfAbsent(
+                            entry.bookTitle,
+                            () => altTocHostTitleWords(
+                              tokens,
+                              _tokenize(_normalizeForMatch(entry.bookTitle)),
+                              variants: variants,
+                            ),
+                          ),
+                    variants: variants,
+                  ))
+                entry,
+          ];
+        });
       });
       final selected = selectGlobalAltTocMatches(
         matches,
@@ -2433,6 +2442,12 @@ class FindRefRepository {
 
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
+    final chapterTokens = altTocChapterQueryTokens(altTocNumeralTokens);
+    bool matchesAll(List<String> query, List<String> refTokens) => query.every(
+      (token) =>
+          hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens)),
+    );
     for (final entry in toc.altToc) {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
@@ -2440,12 +2455,14 @@ class FindRefRepository {
       final refTokens = _collapseSmallSeif(
         findRefHeadingTokens(ref, wholePath: true),
       );
-      bool matchesToken(String token) =>
-          hebrewTokenAlternatives(token).any(refTokens.contains) ||
-          (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens));
-      if (!remainingTokens.every(matchesToken) &&
+      if (!matchesAll(remainingTokens, refTokens) &&
           (identical(altTocNumeralTokens, remainingTokens) ||
-              !altTocNumeralTokens.every(matchesToken))) {
+              !matchesAll(altTocNumeralTokens, refTokens)) &&
+          (chapterTokens == null ||
+              !matchesAll(
+                chapterTokens,
+                withChapterNumber(refTokens, entry['chapter'] as int?),
+              ))) {
         continue;
       }
 
