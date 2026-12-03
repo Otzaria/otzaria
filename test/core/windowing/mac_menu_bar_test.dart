@@ -205,5 +205,14 @@ void main() {
         );
       }
     });
+
+    test('קיצורים שנחסמים בעריכת טקסט אינם מוצהרים בתפריט המערכת', () {
+      expect(menuShortcutActivator('t'), isNull);
+      expect(menuShortcutActivator('shift+t'), isNull);
+      expect(menuShortcutActivator('ctrl+t'), isNotNull);
+      expect(menuShortcutActivator('alt+t'), isNotNull);
+      expect(menuShortcutActivator('f3'), isNotNull);
+      expect(menuShortcutActivator('escape'), isNotNull);
+    });
   });
 }

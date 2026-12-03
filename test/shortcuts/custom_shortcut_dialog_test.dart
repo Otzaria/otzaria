@@ -379,5 +379,94 @@ void main() {
 
       expect(await result, isNull);
     });
+
+    testWidgets('מציג הערה לא-חוסמת עבור מקש בודד ומאפשר לאשר ולשמור אותו', (
+      tester,
+    ) async {
+      const hint = 'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט';
+      final result = await openDialog(tester);
+
+      sendKeys(tester, [_hebrewLetter(PhysicalKeyboardKey.keyT, 0x2000000d0)]);
+      await tester.pump();
+
+      expect(find.text(hint), findsOneWidget);
+      await confirm(tester);
+
+      expect(await result, 't');
+    });
+
+    testWidgets(
+      'אינו מציג הערה עבור modifier או F-key או Escape, ומציג עבור Shift+אות',
+      (
+        tester,
+      ) async {
+        const hint = 'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט';
+        await openDialog(
+          tester,
+          initialShortcut: 'ctrl+t',
+          startRecording: false,
+        );
+        expect(find.text(hint), findsNothing);
+
+        await tester.tap(find.text('התחל הקלטה'));
+        await tester.pump();
+        sendKeys(tester, [
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.f8,
+            logicalKey: LogicalKeyboardKey.f8,
+            timeStamp: Duration.zero,
+          ),
+        ]);
+        await tester.pump();
+        expect(find.text(hint), findsNothing);
+
+        await tester.tap(find.text('עצור הקלטה'));
+        await tester.pump();
+        await tester.tap(find.text('התחל הקלטה'));
+        await tester.pump();
+        sendKeys(tester, [
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.escape,
+            logicalKey: LogicalKeyboardKey.escape,
+            timeStamp: Duration.zero,
+          ),
+        ]);
+        await tester.pump();
+        expect(find.text(hint), findsNothing);
+
+        await tester.tap(find.text('עצור הקלטה'));
+        await tester.pump();
+        await tester.tap(find.text('התחל הקלטה'));
+        await tester.pump();
+        sendKeys(tester, [
+          _modifier(LogicalKeyboardKey.shift, PhysicalKeyboardKey.shiftLeft),
+          _hebrewLetter(PhysicalKeyboardKey.keyT, 0x2000000d0),
+        ]);
+        await tester.pump();
+        expect(find.text(hint), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'מציג הערה בפתיחה עם initialShortcut ומעלים אותה בעצירת הקלטה ריקה',
+      (tester) async {
+        const hint = 'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט';
+        await openDialog(
+          tester,
+          initialShortcut: 't',
+          startRecording: false,
+        );
+        expect(find.text(hint), findsOneWidget);
+
+        await tester.tap(find.text('התחל הקלטה'));
+        await tester.pump();
+        expect(find.text(hint), findsNothing);
+
+        await tester.tap(find.text('עצור הקלטה'));
+        await tester.pump();
+        expect(find.text('לא הוגדר קיצור'), findsOneWidget);
+        expect(find.text(hint), findsNothing);
+      },
+    );
   });
 }

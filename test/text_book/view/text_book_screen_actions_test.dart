@@ -3001,6 +3001,63 @@ void main() {
       expect(navigations, isEmpty);
     });
 
+    testWidgets(
+      'קיצור מקש בודד לחיפוש בספר אינו מופעל בעת הקלדה בשדה חיפוש בחלונית',
+      (tester) async {
+        await Settings.setValue(ShortcutValidator.currentWindowSearchKey, 't');
+        await pumpAfterTocJump(tester);
+        final bloc = tab.bloc as _TestTextBookBloc;
+        bloc.emitStateForTest(
+          (bloc.state as TextBookLoaded).copyWith(showLeftPane: true),
+        );
+        await tester.pumpAndSettle();
+
+        final tocSearchField = find.byType(TextField).first;
+        await tester.tap(tocSearchField);
+        await tester.pumpAndSettle();
+        expect(
+          isTextInputFocusNode(FocusManager.instance.primaryFocus),
+          isTrue,
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+        await tester.pumpAndSettle();
+
+        final bookFocus = tester.widget<Focus>(
+          find
+              .ancestor(
+                of: find.byType(Scaffold),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        const hebrewTEvent = KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.keyT,
+          logicalKey: LogicalKeyboardKey(0x2000000d0),
+          character: 'א',
+          timeStamp: Duration.zero,
+        );
+        expect(
+          bookFocus.onKeyEvent!(bookFocus.focusNode!, hebrewTEvent),
+          KeyEventResult.ignored,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('חיפוש'), findsOneWidget);
+        // נותרנו בלשונית הניווט (שדה הסינון שלה עדיין ממוקד) ולא נפתחה לשונית החיפוש.
+        expect(
+          isTextInputFocusNode(FocusManager.instance.primaryFocus),
+          isTrue,
+        );
+        final tocSearch = find.descendant(
+          of: find.byType(TocViewer),
+          matching: find.byType(TextField),
+        );
+        expect(tocSearch, findsOneWidget);
+        expect(tester.widget<TextField>(tocSearch).focusNode?.hasFocus, isTrue);
+      },
+    );
+
     testWidgets('"כותרת הבאה" עוברת את הכותרת שמוצגת', (tester) async {
       await pumpAfterTocJump(tester);
       tab.navNextTocNotifier.value++;
