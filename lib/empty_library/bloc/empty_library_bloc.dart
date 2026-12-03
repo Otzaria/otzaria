@@ -1455,10 +1455,21 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     }
   }
 
+  /// תעודת השרת נדחתה, גם כשמנגנון ה-retry של ההורדה עטף את השגיאה.
+  @visibleForTesting
+  static bool isCertificateRejected(Object error) {
+    final cause = error is PatchNetworkException ? error.cause : error;
+    return cause is HandshakeException &&
+        (cause.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ?? false);
+  }
+
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
     if (error is LibraryDbNotReleased) return error.message;
     if (error is LibrarySuspendFailed) return error.message;
+    if (isCertificateRejected(error)) {
+      return LibraryMessages.libraryDownloadCertificateRejected;
+    }
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
     }
