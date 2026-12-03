@@ -2020,6 +2020,19 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                         child: BookGridItem(
                           book: book,
                           showTopics: showTopics,
+                          authorLinks: [
+                            for (final author in book.authors)
+                              (
+                                book.authors.length == 1
+                                    ? book.author!
+                                    : author,
+                                () => _showAuthorBooks(author),
+                              ),
+                          ],
+                          pathLinks: [
+                            for (final category in _bookCategoryPath(book))
+                              (category.title, () => _openCategory(category)),
+                          ],
                           isSelected: isPreviewed || isChecked,
                           isChecked: isChecked,
                           focusNode: focusNode,
@@ -2771,7 +2784,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                     ),
                     if (subtitle != null && subtitle.isNotEmpty)
                       if (authorLinks.isNotEmpty)
-                        _RowLinks(
+                        LibraryRowLinks(
                           links: [
                             for (final author in authorLinks)
                               (
@@ -2790,7 +2803,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                           style: subtitleStyle,
                         ),
                     if (pathCategories.isNotEmpty)
-                      _RowLinks(
+                      LibraryRowLinks(
                         links: [
                           for (final category in pathCategories)
                             (category.title, () => _openCategory(category)),
@@ -3831,55 +3844,4 @@ class _BookPointerActivationState extends State<_BookPointerActivation> {
       child: widget.builder(_bind, _bindFocus),
     ),
   );
-}
-
-/// קישורים בשורת ספר (מחבר, תיקיות הנתיב): לחיצה, Enter או רווח מפעילים
-/// אותם ולא את השורה. Tab מהשורה מגיע אליהם — זו הדרך היחידה אליהם במקלדת.
-class _RowLinks extends StatelessWidget {
-  const _RowLinks({
-    required this.links,
-    required this.tooltip,
-    required this.style,
-  });
-
-  final List<(String, VoidCallback)> links;
-  final String tooltip;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (final (text, onTap) in links) {
-      if (children.isNotEmpty) children.add(Text(', ', style: style));
-      children.add(
-        Flexible(
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.enter): onTap,
-              const SingleActivator(LogicalKeyboardKey.numpadEnter): onTap,
-              const SingleActivator(LogicalKeyboardKey.space): onTap,
-            },
-            child: Semantics(
-              link: true,
-              child: Tooltip(
-                message: tooltip,
-                child: InkWell(
-                  onTap: onTap,
-                  mouseCursor: SystemMouseCursors.click,
-                  borderRadius: AppTokens.borderRadiusAll,
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Row(mainAxisSize: MainAxisSize.min, children: children);
-  }
 }
