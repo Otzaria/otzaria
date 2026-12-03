@@ -15,6 +15,7 @@ import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/services/indexing_failure_reporter.dart';
 import 'package:otzaria/indexing/services/indexing_wakelock.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
@@ -38,6 +39,8 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
   // ביטול מנקז את ריצות האינדוקס שכבר בתור: הן נשלחו לפני שהמשתמש עצר.
   final _enqueuedAtCancelCount = Expando<int>();
   int _cancelCount = 0;
+  int _statusCheckId = 0;
+  final _diagnosticsOwner = Object();
 
   IndexingBloc(
     this._repository, {
@@ -56,6 +59,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
              duration: const Duration(seconds: 10),
            )),
        super(IndexingInitial()) {
+    IndexingDiagnostics.instance.attach(_diagnosticsOwner, state);
     on<IndexingWorkEvent>((event, emit) async {
       try {
         await _onIndexingWork(event, emit);
@@ -80,6 +84,18 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     return IndexingBloc(
       IndexingRepository(TantivyDataProvider.instance),
     );
+  }
+
+  @override
+  void onChange(Change<IndexingState> change) {
+    super.onChange(change);
+    IndexingDiagnostics.instance.update(_diagnosticsOwner, change.nextState);
+  }
+
+  @override
+  Future<void> close() {
+    IndexingDiagnostics.instance.clear(_diagnosticsOwner);
+    return super.close();
   }
 
   @override
@@ -452,13 +468,20 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     CheckIndexStatus event,
     Emitter<IndexingState> emit,
   ) async {
-    if (state is IndexingInProgress) return;
+    if (_activeWorkId != null || state is IndexingInProgress) return;
+    final generation = (++_statusCheckId, _nextWorkId, _cancelCount);
+    bool isCurrent() =>
+        !emit.isDone &&
+        generation == (_statusCheckId, _nextWorkId, _cancelCount);
 
     await _repository.awaitReady();
+    if (!isCurrent()) return;
 
-    if (state is IndexingInProgress) return;
-
-    if (await _repository.requiresManualReindex(event.library)) {
+    final requiresReindex = await _repository.requiresManualReindex(
+      event.library,
+    );
+    if (!isCurrent()) return;
+    if (requiresReindex) {
       emit(IndexingInitial());
       return;
     }
@@ -466,6 +489,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     final hasUnindexedBooks = await _repository.hasUnindexedBooks(
       event.library,
     );
+    if (!isCurrent()) return;
     emit(hasUnindexedBooks ? IndexingInitial() : const IndexingComplete());
   }
 

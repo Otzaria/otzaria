@@ -92,12 +92,36 @@ Future<void> main() async {
         expect(spy.syncCalls, isEmpty);
         expect(provider.isTempFallback, isFalse);
         expect(provider.activeIndexPath, indexDir.path);
+        final diagnostics = provider.collectDiagnostics();
+        expect(diagnostics['indexedBooksStatus'], 'loaded');
+        expect(diagnostics['cachedIndexedBooks'], 0);
+        final load = diagnostics['load'] as Map;
+        expect(load['active'], isEmpty);
+        expect(
+          (load['last'] as Map).keys,
+          containsAll([
+            'initialize',
+            'lineSources',
+            'compatibility',
+            'openIndex',
+            'prepareMagicDictionary',
+            'prepareSearchLexicons',
+            'indexedBooks',
+          ]),
+        );
         expect(sentinel.existsSync(), isFalse);
         expect(
           spy.asyncCalls,
           containsAll(<String>['readAsString', 'rename', 'create']),
           reason: 'הטסט חייב לעבור במסלולי הסנטינל וההסגר',
         );
+        await provider.dispose();
+        final closed = provider.collectDiagnostics();
+        expect(closed['closed'], isTrue);
+        expect(closed['indexedBooksStatus'], 'unavailable');
+        expect(closed, isNot(contains('cachedIndexedBooks')));
+        expect(closed['compatibility'], 'unavailable');
+        expect((closed['load'] as Map)['active'], isEmpty);
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
@@ -127,6 +151,9 @@ Future<void> main() async {
           await provider.engine;
 
           expect(logged, hasLength(1));
+          final load = provider.collectDiagnostics()['load'] as Map;
+          expect((load['last'] as Map), contains('openTemporaryIndex'));
+          expect(load['active'], isEmpty);
           expect(logged.single.$1, badIndex);
           expect(logged.single.$2, isA<FileSystemException>());
           expect(logged.single.$3, isNotNull);
