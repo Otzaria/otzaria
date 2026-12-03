@@ -1161,7 +1161,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             // בחלונית צרה מאוד זה הראשון שעובר ל"עוד ⋮": הניווט והנעיצה קודמים.
             priority: AppTopBarPriority.low,
             menuAction: AppTopBarMenuAction(
-              label: 'הגדרות צורת הדף',
+              label: context.settingsText('הגדרות תצוגת טורים'),
               icon: FluentIcons.settings_24_regular,
               onPressed: () => _pageShapeOpenSettingsNotifier.value++,
             ),
