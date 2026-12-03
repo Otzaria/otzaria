@@ -152,7 +152,8 @@ class SearchConfiguration {
     this.distance = 0,
     this.proximityScope = SearchScope.wordDistance,
     this.searchMode = SearchMode.advanced,
-    this.sortBy = ResultsOrder.catalogue,
+    // סדר הדורות מעמיד את המקור לפני המפרשים שמצטטים אותו.
+    this.sortBy = ResultsOrder.generation,
     this.numResults = 100,
     this.currentFacets = const ["/"],
     this.searchScopeFacets = const ["/"],
@@ -314,7 +315,7 @@ class SearchConfiguration {
       sortBy: enumFrom(
         ResultsOrder.values,
         map['sortBy'],
-        ResultsOrder.catalogue,
+        const SearchConfiguration().sortBy,
       ),
       numResults: map['numResults'] ?? 100,
       currentFacets: List<String>.from(map['currentFacets'] ?? ["/"]),
