@@ -33,21 +33,73 @@ class SearchResultsExportState {
   bool get isPartial => warnings.isNotEmpty;
 }
 
+@immutable
+class PreparedSearchResultExport {
+  const PreparedSearchResultExport({required String this.text, this.onAccepted})
+    : _characterCount = 0,
+      onBudgeted = null;
+
+  const PreparedSearchResultExport.blocks({
+    required int characterCount,
+    this.onBudgeted,
+    required this.onAccepted,
+  }) : assert(characterCount > 0),
+       text = null,
+       _characterCount = characterCount;
+
+  final String? text;
+  final int _characterCount;
+  int get characterCount => text?.length ?? _characterCount;
+
+  /// שומר מכסה פנימית למופעים הבאים באותו עמוד.
+  final void Function()? onBudgeted;
+
+  /// מוסיף לפלט רק לאחר אימות העמוד, ללא עבודה אסינכרונית.
+  final void Function()? onAccepted;
+}
+
 /// מייצא מופעים מכל העמודים, בלי לשנות את הרשימה או לבטל את החיפוש שבמסך.
 class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
   SearchResultsExportCubit({
+    required String query,
+    required int total,
+    required SearchEngineRequest request,
+    required SearchRepository repository,
+    required Future<String?> Function(SearchResult) formatResult,
+    bool truncated = false,
+    int pageSize = 200,
+    int maxResults = 50000,
+    int maxCharacters = 5 * 1024 * 1024,
+  }) : this.prepared(
+         query: query,
+         total: total,
+         request: request,
+         repository: repository,
+         prepareResult: (result) async {
+           final text = await formatResult(result);
+           return text == null ? null : PreparedSearchResultExport(text: text);
+         },
+         truncated: truncated,
+         pageSize: pageSize,
+         maxResults: maxResults,
+         maxCharacters: maxCharacters,
+       );
+
+  SearchResultsExportCubit.prepared({
     required this.query,
     required this.total,
     required SearchEngineRequest request,
     required this._repository,
-    required this._formatResult,
+    required this._prepareResult,
     bool truncated = false,
     this.pageSize = 200,
     this.maxResults = 50000,
     this.maxCharacters = 5 * 1024 * 1024,
+    this.reservedCharacters = 0,
   }) : assert(pageSize > 0),
        assert(maxResults > 0),
        assert(maxCharacters > 0),
+       assert(reservedCharacters >= 0),
        _request = request.copyWith(
          grouping: null,
          cancelRequestId: LexicalSearchRequestIds.next(),
@@ -66,9 +118,11 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
   /// ונעצרים בגבול מופע עם אזהרה גלויה במקום לחתוך טקסט או למצות זיכרון.
   final int maxResults;
   final int maxCharacters;
+  final int reservedCharacters;
   final SearchRepository _repository;
   final SearchEngineRequest _request;
-  final Future<String?> Function(SearchResult) _formatResult;
+  final Future<PreparedSearchResultExport?> Function(SearchResult)
+  _prepareResult;
   final _text = StringBuffer();
   final _seen = <(String, BigInt, bool)>{};
   Future<void>? _loading;
@@ -77,7 +131,13 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
   Future<void> load() => _loading ??= _load();
 
   Future<void> _load() async {
+    if (_cancelled || isClosed) return;
     var offset = 0;
+    var characters = reservedCharacters;
+    if (characters > maxCharacters) {
+      _finish(SearchResultsExportWarning.sizeLimit);
+      return;
+    }
     try {
       while (!_cancelled && !isClosed && offset < total) {
         if (offset >= maxResults) {
@@ -96,9 +156,8 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
           _finish(SearchResultsExportWarning.missingResults);
           return;
         }
-        final pageText = StringBuffer();
+        final preparedPage = <PreparedSearchResultExport>[];
         final warnings = {...state.warnings};
-        var pageCount = 0;
         var sizeLimitReached = false;
         for (final result in results) {
           if (_cancelled || isClosed) return;
@@ -106,41 +165,33 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
             warnings.add(SearchResultsExportWarning.missingResults);
             continue;
           }
-          final text = await _formatResult(result);
+          final prepared = await _prepareResult(result);
           if (_cancelled || isClosed) return;
-          if (text == null) {
+          if (prepared == null) {
             warnings.add(SearchResultsExportWarning.restrictedBook);
             continue;
           }
-          final hasPreviousText = _text.isNotEmpty || pageText.isNotEmpty;
-          final separatorLength = hasPreviousText ? 2 : 0;
-          if (_text.length + pageText.length + separatorLength + text.length >
-              maxCharacters) {
+          final separatorLength = characters == reservedCharacters ? 0 : 2;
+          final nextCharacters =
+              characters + separatorLength + prepared.characterCount;
+          if (nextCharacters > maxCharacters) {
             sizeLimitReached = true;
             break;
           }
+          prepared.onBudgeted?.call();
+          characters = nextCharacters;
           if (!hasCopyableResultText(result) ||
               result.textStatus != TextStatus.ok) {
             warnings.add(SearchResultsExportWarning.unavailableText);
           }
-          if (hasPreviousText) pageText.writeln('\n');
-          pageText.write(text);
-          pageCount++;
+          preparedPage.add(prepared);
         }
-        // הפורמט קורא את מדיניות הייצוא מהמקור, שעשוי להתחלף אחרי השליפה.
+        // ההכנה קוראת מדיניות מהמקור, שעשוי להתחלף אחרי שליפת העמוד.
         if (_request.expectedSnapshot case final expected?) {
           await _repository.verifySearchSnapshot(expected);
           if (_cancelled || isClosed) return;
         }
-        _text.write(pageText);
-        if (pageCount > 0 || warnings.length != state.warnings.length) {
-          emit(
-            SearchResultsExportState(
-              collected: state.collected + pageCount,
-              warnings: Set.unmodifiable(warnings),
-            ),
-          );
-        }
+        _commitPage(preparedPage, warnings);
         if (sizeLimitReached) {
           _finish(SearchResultsExportWarning.sizeLimit);
           return;
@@ -161,6 +212,32 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
       if (_cancelled || isClosed) return;
       debugPrint('Search results export failed: $error\n$stack');
       _finish(SearchResultsExportWarning.failed);
+    }
+  }
+
+  void _commitPage(
+    List<PreparedSearchResultExport> page,
+    Set<SearchResultsExportWarning> warnings,
+  ) {
+    var accepted = 0;
+    try {
+      for (final result in page) {
+        result.onAccepted?.call();
+        if (result.text case final text?) {
+          if (_text.isNotEmpty) _text.writeln('\n');
+          _text.write(text);
+        }
+        accepted++;
+      }
+    } finally {
+      if (accepted > 0 || warnings.length != state.warnings.length) {
+        emit(
+          SearchResultsExportState(
+            collected: state.collected + accepted,
+            warnings: Set.unmodifiable(warnings),
+          ),
+        );
+      }
     }
   }
 

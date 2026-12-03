@@ -1,0 +1,159 @@
+{
+  "issue": 1618,
+  "created_at": "2026-11-30T17:19:32.301773+00:00",
+  "baseline": {
+    "commit": "8a34a205d699ef93c4e60ab692bbd6317c79663b",
+    "path": "lib/search/view/search_results_export.dart",
+    "sha256": "835c05b29a391eb514d707c0a85f35748dda26c10b7b249f49b0a4fba0f99266",
+    "restored_product_sha256": "c2d3f663162fd6e86cacdf09b94c1b83158ae6a9367dd00ade6a1789a27c79db"
+  },
+  "host": "macOS",
+  "target_platform": "Windows widget styling",
+  "direction": "RTL",
+  "text_scale": 1.3,
+  "viewports": [
+    [
+      360,
+      800
+    ],
+    [
+      1200,
+      800
+    ]
+  ],
+  "themes": [
+    "light",
+    "dark",
+    "white"
+  ],
+  "fonts": "Bundled Rubik registered as Segoe UI and bundled icons through test/support/golden_fonts.dart.",
+  "scenarios": {
+    "ready": "Same actual SearchResultsExportAction and frozen three-result snapshot; before shows copy/TXT, after selects print.",
+    "partial": "Same truncated three-result snapshot; collect all results and scroll to the partial-output warning."
+  },
+  "isolation": "Runtime fixture must be under test/; it asserts and logs the temporary otzaria_test_data_ AppPaths root before setup. Settings are in memory; library content is synthetic.",
+  "limits": "Actual feature widget and SearchBloc with a synthetic repository, not a full running desktop app or physical Windows device. Native PDF/Word correctness is covered by separate tests.",
+  "reproduce": "Copy capture_fixture.dart.txt to test/_issue1618_visual_capture_test.dart. Set OTZARIA_SEARCH_PRINT_CAPTURE_PHASE to before or after and run flutter test --no-pub --concurrency=1 on that file. Before uses the recorded baseline export widget; restore the product source byte-for-byte before the after run. Remove only the temporary test copy afterward.",
+  "images": [
+    {
+      "path": "before-ready-light-360.png",
+      "sha256": "50bd601372fba6aa57bcc3232c3beb6cd17f61ef897d3a6d771482aee7e7fd2e",
+      "bytes": 49363
+    },
+    {
+      "path": "before-ready-light-1200.png",
+      "sha256": "7031e146e2b6fb136f66c9603605cd204c88175340c09047cfa0e2ca92fc6eb5",
+      "bytes": 50585
+    },
+    {
+      "path": "before-ready-dark-360.png",
+      "sha256": "3a93ec46e978cf7f9beef55b62df0a2a9dd3c252b352ae943655b0d1abe31d53",
+      "bytes": 49663
+    },
+    {
+      "path": "before-ready-dark-1200.png",
+      "sha256": "9c36064289e703e6b5c388ed800184bca1bc978edcdaaece00139a61affd1a03",
+      "bytes": 50948
+    },
+    {
+      "path": "before-ready-white-360.png",
+      "sha256": "745d040b2efaf6dda730b55a804dc6176f159776d1555e14682837d980d7ded1",
+      "bytes": 46606
+    },
+    {
+      "path": "before-ready-white-1200.png",
+      "sha256": "3c6a8c581a9928abbebe8ca713a9b5c51cd42cc4e072f706b0727efc8cc89948",
+      "bytes": 48554
+    },
+    {
+      "path": "before-partial-light-360.png",
+      "sha256": "a0e92933bfb895c85033b9512d92d091cb6a6eb7f8b4cd28d546d0cd9a2cc271",
+      "bytes": 58573
+    },
+    {
+      "path": "before-partial-light-1200.png",
+      "sha256": "6b494b13751cdaa79c3cf7e479d8a189b543fd1cd655575b6b7089cee0773362",
+      "bytes": 60329
+    },
+    {
+      "path": "before-partial-dark-360.png",
+      "sha256": "920fad132a4b40cf40bfea57d80b24d8e319da55a0fd021b540d9817c2c34695",
+      "bytes": 59018
+    },
+    {
+      "path": "before-partial-dark-1200.png",
+      "sha256": "8a16a4546f100336024a24c5ebe5e205608a6b2a3510967f2bb9785825e7ef59",
+      "bytes": 61042
+    },
+    {
+      "path": "before-partial-white-360.png",
+      "sha256": "c31150f29ba085b2f36791bc4faf69919f09efdb8ca8a277e3ceb7187bf67201",
+      "bytes": 55867
+    },
+    {
+      "path": "before-partial-white-1200.png",
+      "sha256": "531faaa2366acd8f0aba6c5102af755b61a963d466403f95e8e817f4d6dbd061",
+      "bytes": 57627
+    },
+    {
+      "path": "after-ready-light-360.png",
+      "sha256": "d835a65ade95e9e55b151bd7f3cd1bf99b7559ef7fffcd3501ce4b711220c250",
+      "bytes": 61833
+    },
+    {
+      "path": "after-ready-light-1200.png",
+      "sha256": "0ed0808fd7fbdca5c3a0032f524630131827324e8ef4c04c884a61be34d622da",
+      "bytes": 65049
+    },
+    {
+      "path": "after-ready-dark-360.png",
+      "sha256": "6d321325f4da44a365b5c611c4c0845600f12839f3ba980a10bc7abb310b86be",
+      "bytes": 62420
+    },
+    {
+      "path": "after-ready-dark-1200.png",
+      "sha256": "f51dc754451b13a51169811078454abdc713c08433c7ae8eeb5402b336fbf50e",
+      "bytes": 65944
+    },
+    {
+      "path": "after-ready-white-360.png",
+      "sha256": "2fbb46a0d61a4474d8d17f4376811b2ceaa2f17776431da4570470554f966ddd",
+      "bytes": 58045
+    },
+    {
+      "path": "after-ready-white-1200.png",
+      "sha256": "95ca9492604d0297d6c433b5110f7701712e35a9547279837b343f6684f77e07",
+      "bytes": 61383
+    },
+    {
+      "path": "after-partial-light-360.png",
+      "sha256": "c721a183961d5ef2a2f309e953fb19e5f4a08c2aeb5f4cde5e7a3d0d4740a25d",
+      "bytes": 66155
+    },
+    {
+      "path": "after-partial-light-1200.png",
+      "sha256": "86ef312b485a24a12c925f13b6fe1b4a26a2e657a720d471309d872d3138a8b1",
+      "bytes": 68667
+    },
+    {
+      "path": "after-partial-dark-360.png",
+      "sha256": "c4ad2074af4601ea98b9f48ab70d2b1d20596cd2de768c8b17eefbe08ccd71a9",
+      "bytes": 67141
+    },
+    {
+      "path": "after-partial-dark-1200.png",
+      "sha256": "547ea9d6ae9f87b2dc34d4f79cba3df429838b5d32e4276896af098a642552ba",
+      "bytes": 69637
+    },
+    {
+      "path": "after-partial-white-360.png",
+      "sha256": "a85f9264d73d39da57fc1f041f6ad76e61b0cdadd404e015a99eb8889c60efff",
+      "bytes": 62686
+    },
+    {
+      "path": "after-partial-white-1200.png",
+      "sha256": "adbb8da9193efa8f5108f366805ee1334362946e3db7e87b54bb2374888454a3",
+      "bytes": 65581
+    }
+  ]
+}

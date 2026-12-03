@@ -2014,5 +2014,13 @@
   "לא ניתן להכין דיווח לקישור הזה: פרטי המקור חורגים ממגבלות הדיווח או אינם תקינים.": "This link report cannot be prepared: its source details exceed the report limits or are invalid.",
   "הצעת הקישור נשמרת במלואה. לשליחה ממחשב אחר יש לייצא סקריפט שליחה; איסוף בעדכון אופליין דורש גרסה התומכת בהצעות קישור.": "The complete link proposal is preserved. To send from another computer, export a send script; offline update collection requires a version supporting link proposals.",
   "חלק מהדיווחים נשמרו במבנה שגרסה זו אינה יכולה לקרוא. הם נשמרו ללא שינוי; ניתן לגבות אותם ולפתוח בגרסה תואמת.": "Some reports use a format this version cannot read. They have been preserved unchanged; back them up and open them in a compatible version.",
-  "לא ניתן לקרוא את הדיווחים השמורים. נסו שוב; הדיווחים לא נמחקו.": "The saved reports could not be read. Try again; no reports were deleted."
+  "לא ניתן לקרוא את הדיווחים השמורים. נסו שוב; הדיווחים לא נמחקו.": "The saved reports could not be read. Try again; no reports were deleted.",
+  "העתק ושמור": "Copy and save",
+  "פתח מסך הדפסה": "Open print screen",
+  "פתח פלט חלקי להדפסה": "Open partial output for printing",
+  "תוצאות מעבר למגבלת ההדפסה של הספר הושמטו מהפלט.": "Results beyond a book's print limit were omitted from the output.",
+  "איסוף תוצאות אוצריא מכל עמודי החיפוש להדפסה, לפי הסדר והמסננים שנבחרו. מופעים מאוחדים יופרדו, ולכל מופע יצורפו הספר ומראה המקום. תוצאות תוספים אינן כלולות.": "Collect Otzaria results from every search page for printing, using the selected order and filters. Grouped matches are expanded, and each match includes its book and reference. Plugin results are not included.",
+  "ספרים המוגבלים להדפסה יכללו עד {limit} קטעי מקור מכל ספר. יעדי PDF ו־Word יוצעו לפי ההגבלות של הספרים שנכללו.": "Books with print limits include up to {limit} source segments per book. PDF and Word destinations depend on the restrictions of the included books.",
+  "לא ניתן לפתוח את תוצאות החיפוש להדפסה": "Could not open the search results for printing",
+  "פלט ההדפסה גדול מדי. צמצם את החיפוש ונסה שוב.": "The print output is too large. Narrow the search and try again."
 }
