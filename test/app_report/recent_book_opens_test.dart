@@ -163,6 +163,61 @@ void main() {
     });
   });
 
+  test('תקיעה מציינת את השלב הממתין ואת משכי השלבים', () {
+    fakeAsync((async) {
+      final opens = RecentBookOpens(
+        now: () => DateTime(2026).add(async.elapsed),
+        writeLog: capture,
+      );
+      final attempt = opens.start(
+        TextBook(title: 'בראשית', id: 1),
+        BookOpenKind.text,
+      );
+      attempt.phase('content');
+      async.elapse(const Duration(milliseconds: 300));
+      attempt.phase('toc');
+      async.elapse(const Duration(milliseconds: 19700));
+
+      expect(written.single.details, containsPair('phase', 'toc'));
+      expect(
+        written.single.details,
+        containsPair('phases', 'content=300ms, toc=19700ms'),
+      );
+
+      async.elapse(const Duration(seconds: 4));
+      attempt.finish(BookOpenOutcome.loaded);
+      attempt.phase('late');
+      expect(attempt.describe()['phases'], {'content': 300, 'toc': 23700});
+    });
+  });
+
+  test('תקיעה בשלב הראשון: הדוח מציג את השלב הממתין לפני סיום', () {
+    fakeAsync((async) {
+      final opens = RecentBookOpens(
+        now: () => DateTime(2026).add(async.elapsed),
+        writeLog: capture,
+      );
+      final attempt = opens.start(TextBook(title: 'בראשית'), BookOpenKind.text)
+        ..phase('content');
+      async.elapse(const Duration(seconds: 21));
+
+      expect(written.single.details, containsPair('phase', 'content'));
+      expect(written.single.details, containsPair('phases', 'content=20000ms'));
+      final described = attempt.describe();
+      expect(described['phase'], 'content');
+      expect(described['phases'], {'content': 21000});
+      attempt.finish(BookOpenOutcome.closed);
+    });
+  });
+
+  test('טעינה שלא נתקעה אינה כוללת שלבים ב-describe', () {
+    final opens = RecentBookOpens(stallThreshold: null, writeLog: capture);
+    final attempt = opens.start(TextBook(title: 'שמות'), BookOpenKind.text)
+      ..phase('content');
+    attempt.finish(BookOpenOutcome.loaded);
+    expect(attempt.describe().containsKey('phases'), isFalse);
+  });
+
   test('טעינה שהסתיימה בזמן מבטלת את הטיימר', () {
     fakeAsync((async) {
       final opens = RecentBookOpens(writeLog: capture);
