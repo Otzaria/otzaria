@@ -3111,6 +3111,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       _openExternalBook(book);
       return;
     }
+    final coordinator = bookOpenCoordinatorOf(context, fromLibrary: true);
     final handled = await openLibraryBookPerTalmudBavliFormat(
       context,
       book,
@@ -3118,13 +3119,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       forcePdf: forcePdf,
       navigate: navigate,
       captureHistory: captureHistory,
+      bookOpener: coordinator,
     );
     if (handled || !mounted) return;
     // בקשה מפורשת ל-PDF שלא נענתה = אין מהדורת PDF למסכת; נפתח הטקסט.
     if (forcePdf == true) {
       UiSnack.showError(LibraryMessages.talmudPdfEditionMissing(book.title));
     }
-    bookOpenCoordinatorOf(context).openBook(
+    coordinator.openBook(
       book,
       index,
       '',

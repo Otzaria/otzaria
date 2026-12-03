@@ -23,6 +23,9 @@ class BookOpenCoordinator {
   final HistoryBloc historyBloc;
   final NavigationBloc navigationBloc;
 
+  /// מקור שהמתקשר מכיר לפני פתרון אסינכרוני של הספר.
+  final bool fromLibrary;
+
   /// רוחב החלון שהטאבים נפתחים בו, נקרא בכל פתיחה (ראה
   /// [readingLayoutWidthResolverOf]); null — ברירת המחדל של המדיניות.
   final double? Function()? layoutWidth;
@@ -32,6 +35,7 @@ class BookOpenCoordinator {
     required this.historyBloc,
     required this.navigationBloc,
     this.layoutWidth,
+    this.fromLibrary = false,
   });
 
   /// מיקום חסר משאיר את הטאב הפתוח במקומו, או פותח עם מיקום ברירת המחדל.
@@ -99,6 +103,8 @@ class BookOpenCoordinator {
     bool captureHistory = true,
   }) {
     final tabsState = tabsBloc.state;
+    tab.openedFromLibrary =
+        fromLibrary || navigationBloc.state.currentScreen == Screen.library;
     if (captureHistory && tabsState.hasOpenTabs) {
       historyBloc.add(CaptureStateForHistory(tabsState.currentTab!));
     }
