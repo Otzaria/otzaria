@@ -15,12 +15,16 @@ const Map<String, String> kCompanionBookTitles = {
   'חוות דעת חדושים': 'חוות דעת ביאורים',
   'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+  'אורים ותומים, אורים': 'אורים ותומים, תומים',
+  'כרתי על שולחן ערוך יורה דעה': 'פלתי על שולחן ערוך יורה דעה',
 };
 
 /// Toolbar labels for companion titles too long for the toggle button.
 const Map<String, String> _kCompanionBookLabels = {
   'חוות דעת ביאורים': 'ביאורים',
   'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': 'ביאורים',
+  'אורים ותומים, תומים': 'תומים',
+  'פלתי על שולחן ערוך יורה דעה': 'פלתי',
 };
 
 /// The toolbar label of [companionTitle].
