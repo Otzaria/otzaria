@@ -1964,11 +1964,30 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
   }
 
+  KeyEventResult _onContentKeyEvent(FocusNode _, KeyEvent event) {
+    _navigationKeys.release(event);
+    final isShiftPressed = HardwareKeyboard.instance.isShiftPressed;
+    if (!shouldHandlePageShapeNavigationKeyEvent(
+      event,
+      isShiftPressed: isShiftPressed,
+    )) {
+      return KeyEventResult.ignored;
+    }
+
+    final handled = widget.isMainText
+        ? _handleNavigationLogicalKey(
+            event,
+            isAltPressed: ShortcutHelper.isAltModifierPressed,
+            isShiftPressed: isShiftPressed,
+          )
+        : !widget.useInternalScroll && _scrollCommentaryByKey(event.logicalKey);
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
   bool _handleNavigationLogicalKey(
     KeyEvent event, {
     required bool isAltPressed,
     bool isShiftPressed = false,
-    required String source,
   }) {
     if (!widget.isMainText) {
       return false;
@@ -1980,59 +1999,67 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final logicalKey = event.logicalKey;
-    final liveVisibleIndices = _visibleSourceLines();
-    final currentIndex = resolvePageShapeNavigationBaseIndex(
-      selectedIndex: state.selectedIndex,
-      liveVisibleIndices: liveVisibleIndices,
-      stateVisibleIndices: state.visibleIndices,
-    );
+    if (!widget.useInternalScroll) {
+      final liveVisibleIndices = _visibleSourceLines();
+      final currentIndex = resolvePageShapeNavigationBaseIndex(
+        selectedIndex: state.selectedIndex,
+        liveVisibleIndices: liveVisibleIndices,
+        stateVisibleIndices: state.visibleIndices,
+      );
 
-    if (logicalKey == LogicalKeyboardKey.arrowDown) {
-      final nextIndex = (currentIndex + 1).clamp(0, widget.content.length - 1);
-      if (nextIndex == currentIndex) {
+      if (logicalKey == LogicalKeyboardKey.arrowDown) {
+        final nextIndex = (currentIndex + 1).clamp(
+          0,
+          widget.content.length - 1,
+        );
+        if (nextIndex == currentIndex) {
+          return true;
+        }
+        context.read<TextBookBloc>().add(UpdateSelectedIndex(nextIndex));
+        unawaited(
+          _lines?.scrollToLine(
+            nextIndex,
+            duration: const Duration(milliseconds: 200),
+            alignment: 0.5,
+            rememberPosition: !_navigationKeys.isRepeat(event),
+          ),
+        );
+        _requestKeyboardFocusAfterFrame('navigation-arrow-down');
         return true;
       }
-      context.read<TextBookBloc>().add(UpdateSelectedIndex(nextIndex));
-      unawaited(
-        _lines?.scrollToLine(
-          nextIndex,
-          duration: const Duration(milliseconds: 200),
-          alignment: 0.5,
-          rememberPosition: !_navigationKeys.isRepeat(event),
-        ),
-      );
-      _requestKeyboardFocusAfterFrame('navigation-arrow-down');
-      return true;
-    }
 
-    if (logicalKey == LogicalKeyboardKey.arrowUp) {
-      final prevIndex = (currentIndex - 1).clamp(0, widget.content.length - 1);
-      if (prevIndex == currentIndex) {
+      if (logicalKey == LogicalKeyboardKey.arrowUp) {
+        final prevIndex = (currentIndex - 1).clamp(
+          0,
+          widget.content.length - 1,
+        );
+        if (prevIndex == currentIndex) {
+          return true;
+        }
+        context.read<TextBookBloc>().add(UpdateSelectedIndex(prevIndex));
+        unawaited(
+          _lines?.scrollToLine(
+            prevIndex,
+            duration: const Duration(milliseconds: 200),
+            alignment: 0.5,
+            rememberPosition: !_navigationKeys.isRepeat(event),
+          ),
+        );
+        _requestKeyboardFocusAfterFrame('navigation-arrow-up');
         return true;
       }
-      context.read<TextBookBloc>().add(UpdateSelectedIndex(prevIndex));
-      unawaited(
-        _lines?.scrollToLine(
-          prevIndex,
-          duration: const Duration(milliseconds: 200),
-          alignment: 0.5,
-          rememberPosition: !_navigationKeys.isRepeat(event),
-        ),
-      );
-      _requestKeyboardFocusAfterFrame('navigation-arrow-up');
-      return true;
-    }
 
-    if (logicalKey == LogicalKeyboardKey.pageDown) {
-      if (!_scrollPage(event, forward: true)) return false;
-      _requestKeyboardFocusAfterFrame('navigation-page-down');
-      return true;
-    }
+      if (logicalKey == LogicalKeyboardKey.pageDown) {
+        if (!_scrollPage(event, forward: true)) return false;
+        _requestKeyboardFocusAfterFrame('navigation-page-down');
+        return true;
+      }
 
-    if (logicalKey == LogicalKeyboardKey.pageUp) {
-      if (!_scrollPage(event, forward: false)) return false;
-      _requestKeyboardFocusAfterFrame('navigation-page-up');
-      return true;
+      if (logicalKey == LogicalKeyboardKey.pageUp) {
+        if (!_scrollPage(event, forward: false)) return false;
+        _requestKeyboardFocusAfterFrame('navigation-page-up');
+        return true;
+      }
     }
 
     if (logicalKey == LogicalKeyboardKey.home && !isAltPressed) {
@@ -2063,9 +2090,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     if (logicalKey == LogicalKeyboardKey.space) {
-      final visibleSourceIndices = _visibleSourceLines();
-      final pageSize = visibleSourceIndices.isNotEmpty
-          ? visibleSourceIndices.length
+      final liveVisibleIndices = _visibleSourceLines();
+      final currentIndex = resolvePageShapeNavigationBaseIndex(
+        selectedIndex: state.selectedIndex,
+        liveVisibleIndices: liveVisibleIndices,
+        stateVisibleIndices: liveVisibleIndices.isEmpty
+            ? state.visibleIndices
+            : const [],
+      );
+      final pageSize = liveVisibleIndices.isNotEmpty
+          ? liveVisibleIndices.length
           : 10;
       final delta = isShiftPressed ? -pageSize : pageSize;
       final targetIndex = (currentIndex + delta).clamp(
@@ -3233,47 +3267,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                                   LogicalKeyboardKey.keyC,
                                 ): const _CopyTextIntent(),
                               },
-                              child: Focus(
-                                focusNode: _resolvedKeyboardFocusNode,
-                                autofocus:
-                                    widget.isMainText && _isTabInForeground(),
-                                onFocusChange: (hasFocus) {
-                                  if (!hasFocus) {
-                                    _ensureKeyboardFocusAfterLoss(
-                                      'focus-widget-lost',
-                                    );
-                                  }
-                                },
-                                onKeyEvent: (_, event) {
-                                  _navigationKeys.release(event);
-                                  if (!shouldHandlePageShapeNavigationKeyEvent(
-                                    event,
-                                    isShiftPressed: HardwareKeyboard
-                                        .instance
-                                        .isShiftPressed,
-                                  )) {
-                                    return KeyEventResult.ignored;
-                                  }
-
-                                  final handled = widget.isMainText
-                                      ? _handleNavigationLogicalKey(
-                                          event,
-                                          isAltPressed: ShortcutHelper
-                                              .isAltModifierPressed,
-                                          isShiftPressed: HardwareKeyboard
-                                              .instance
-                                              .isShiftPressed,
-                                          source: 'content-focus',
-                                        )
-                                      : _scrollCommentaryByKey(
-                                          event.logicalKey,
-                                        );
-                                  return handled
-                                      ? KeyEventResult.handled
-                                      : KeyEventResult.ignored;
-                                },
-                                child: widget.useInternalScroll
-                                    ? ScrollablePositionedListScrollbar(
+                              child: widget.useInternalScroll
+                                  ? ProgressiveScroll(
+                                      focusNode: _resolvedKeyboardFocusNode,
+                                      scrollController: _scrollController,
+                                      onNavigationStart: widget.isMainText
+                                          ? _lines?.beginUserNavigation
+                                          : null,
+                                      onKeyEvent: _onContentKeyEvent,
+                                      child: ScrollablePositionedListScrollbar(
                                         scrollController: _scrollController,
                                         onNavigationStart:
                                             _lines?.beginUserNavigation,
@@ -3289,8 +3291,22 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                                             ),
                                           ),
                                         ),
-                                      )
-                                    : ListView.builder(
+                                      ),
+                                    )
+                                  : Focus(
+                                      focusNode: _resolvedKeyboardFocusNode,
+                                      autofocus:
+                                          widget.isMainText &&
+                                          _isTabInForeground(),
+                                      onFocusChange: (hasFocus) {
+                                        if (!hasFocus) {
+                                          _ensureKeyboardFocusAfterLoss(
+                                            'focus-widget-lost',
+                                          );
+                                        }
+                                      },
+                                      onKeyEvent: _onContentKeyEvent,
+                                      child: ListView.builder(
                                         shrinkWrap: true,
                                         physics:
                                             const NeverScrollableScrollPhysics(),
@@ -3306,7 +3322,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                                               continuous,
                                             ),
                                       ),
-                              ),
+                                    ),
                             ),
                           ),
                         ),
