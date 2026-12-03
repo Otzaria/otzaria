@@ -211,6 +211,26 @@ void main() {
     });
   }
 
+  test('HTML metadata logs the page title and server (issue 6010)', () async {
+    final bloc = createBloc(
+      MockClient(
+        (_) async => http.Response(
+          '<html>\n<head><TITLE> Site blocked </TITLE></head></html>',
+          200,
+          headers: {'content-type': 'text/html', 'server': 'filter-proxy'},
+        ),
+      ),
+    );
+
+    final failed = await downloadFailure(bloc);
+
+    expect(failed.errorMessage, LibraryMessages.invalidLibraryReleaseResponse);
+    final logged = logs.single.$2.toString();
+    expect(logged, contains('title: Site blocked'));
+    expect(logged, contains('Server: filter-proxy'));
+    expect(logged, contains('Content-Type: text/html'));
+  });
+
   test(
     'malformed metadata JSON details stay out of the user message',
     () async {
