@@ -227,7 +227,14 @@ void main() {
   ) async {
     final harness = await pumpPanel(tester);
 
-    await tester.tap(find.text('תוסף אלף').first);
+    // ראש הקובייה: תחתיתה עלולה להיות מתחת לסרגל הצף של ההתקנה.
+    final tile = tester.getRect(
+      find.ancestor(
+        of: find.text('תוסף אלף').first,
+        matching: find.byType(ToolTile),
+      ),
+    );
+    await tester.tapAt(tile.topCenter + const Offset(0, 12));
     await tester.pumpAndSettle();
 
     expect(find.byType(SaferModePasswordDialog), findsNothing);
