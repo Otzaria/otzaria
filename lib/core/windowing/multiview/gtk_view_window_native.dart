@@ -208,7 +208,7 @@ class GtkViewWindowNative implements ViewWindowNative {
     );
   }
 
-  /// התיקונים של #1441 ו-#1645 שייכים ל-runner של Windows.
+  /// התיקון של #1645 שייך ל-runner של Windows.
   @override
   Future<void> installViewHooks(int hwnd) async {
     windowRect(hwnd);

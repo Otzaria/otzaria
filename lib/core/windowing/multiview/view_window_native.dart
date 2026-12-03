@@ -47,7 +47,7 @@ abstract interface class ViewWindowNative {
   /// המסגרת הרגילה (גם כשהחלון ממוקסם), המיקסום וה-DPI; null כשאינם זמינים.
   FutureOr<({Rect normal, bool maximized, int dpi})?> placement(int hwnd);
 
-  /// תיקוני הקלט של ה-runner (#1441, #1645) לתצוגה של החלון.
+  /// תיקון הקלט של ה-runner (#1645) לתצוגה של החלון.
   Future<void> installViewHooks(int hwnd);
 
   /// מסיר את כותרת המערכת, כמו `TitleBarStyle.hidden` בחלון הראשי.
