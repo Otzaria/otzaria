@@ -79,10 +79,10 @@ Future<void> main() async {
 
       test('שינוי סדר המיון אינו מאבד את אפשרויות הניקוד', () async {
         final request = await requestAfter(
-          UpdateSortOrder(ResultsOrder.generation),
+          UpdateSortOrder(ResultsOrder.relevance),
         );
 
-        expect(request.order, ResultsOrder.generation);
+        expect(request.order, ResultsOrder.relevance);
         expect(request.searchOptions, nikudOptions);
         expect(request.customSpacing, spacing);
         expect(request.alternativeWords, alternatives);
