@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
@@ -45,6 +46,7 @@ class ReferenceBooksCache {
 
   bool _isLoaded = false;
   Future<void>? _loadingFuture;
+  Object? _loadedAcronyms;
 
   /// מונה דורות לזיהוי [clear] שקרה במהלך טעינה.
   int _generation = 0;
@@ -103,18 +105,29 @@ class ReferenceBooksCache {
   @visibleForTesting
   Future<List<db_models.Category>> Function()? categoriesProviderOverride;
 
-  bool get isLoaded => _isLoaded;
+  bool get isLoaded =>
+      _isLoaded &&
+      identical(_loadedAcronyms, AcronymsCache.instance.officialSnapshot);
+
+  bool get needsWarmUp =>
+      !isLoaded ||
+      (!AcronymsCache.instance.isLoaded &&
+          SqliteDataProvider.instance.repository != null);
 
   Future<void> warmUp() async {
-    if (_isLoaded) return;
+    if (!needsWarmUp) return;
+    if (isLoaded) {
+      await AcronymsCache.instance.warmUp();
+      if (isLoaded) return;
+    }
     if (_loadingFuture != null) return _loadingFuture;
 
-    _loadingFuture = _loadInternal();
+    final loading = _loadingFuture = _loadInternal();
 
     try {
-      await _loadingFuture;
+      await loading;
     } finally {
-      _loadingFuture = null;
+      if (identical(_loadingFuture, loading)) _loadingFuture = null;
     }
   }
 
@@ -134,6 +147,7 @@ class ReferenceBooksCache {
       }
       await AcronymsCache.instance.warmUp();
       if (myGen != _generation) return;
+      final acronyms = AcronymsCache.instance.officialSnapshot;
 
       // Pre-compute normalized titles for fast matching.
       // בונים למפה מקומית — ה-cache החי לא נוגע עד ה-swap בסוף.
@@ -227,6 +241,8 @@ class ReferenceBooksCache {
       _categoryPaths.clear();
       _eraBooks = null;
 
+      await _official.prewarmDerivedAliases();
+      if (myGen != _generation) return;
       if (!await _prewarmFuzzyVocabulary(localNormalizedTitles, myGen)) return;
       if (myGen != _generation) return;
 
@@ -250,6 +266,7 @@ class ReferenceBooksCache {
         return;
       }
 
+      _loadedAcronyms = acronyms;
       _isLoaded = true;
       unawaited(
         _official._prepareFuzzyVocabularyIndex().catchError((Object e) {
@@ -309,6 +326,7 @@ class ReferenceBooksCache {
     _categoryPaths.clear();
     _eraBooks = null;
     _isLoaded = false;
+    _loadedAcronyms = null;
     _loadingFuture = null;
     // Note: We don't clear the shared caches here as they may be used by other components
   }
@@ -604,6 +622,7 @@ class ReferenceBooksCache {
     final booksByWord = <String, List<int>>{};
     _official.collectFuzzyWords(booksByWord, normalizedTitles.entries);
     _official.installFuzzyVocabulary(booksByWord);
+    _loadedAcronyms = AcronymsCache.instance.officialSnapshot;
     _isLoaded = true;
   }
 
@@ -1064,14 +1083,13 @@ class ReferenceBooksCache {
 
 /// הספרים שמעבר לקטלוג ([ReferenceBooksCache._matchFsPdfBooks]): נסרקים אחרי
 /// ספרי הקטלוג, לתוך אותן שאילתות.
-typedef _ExtraBooksMatcher =
-    void Function(
-      List<_QueryScan> active,
-      Set<String>? visibleDbPdfTitles,
-      bool Function(int bookId, String filePath, String fileType)? allowsBook,
-      Set<String> exactTitles,
-      Set<String> foundExactTitles,
-    );
+typedef _ExtraBooksMatcher = void Function(
+  List<_QueryScan> active,
+  Set<String>? visibleDbPdfTitles,
+  bool Function(int bookId, String filePath, String fileType)? allowsBook,
+  Set<String> exactTitles,
+  Set<String> foundExactTitles,
+);
 
 typedef _AcronymForms = ({
   List<String> direct,
@@ -1088,8 +1106,10 @@ class BookTitleIndex {
     required List<BookCacheEntry> books,
     required Map<int, String> normalizedTitles,
     List<String>? Function(int bookId)? acronymsOf,
+    BookAliasRules aliasRules = BookAliasRules.empty,
   }) : _books = (() => books),
        _acronymsOf = acronymsOf ?? _noAcronyms,
+       _aliasRules = (() => aliasRules),
        _acronymCandidates = _noAcronymFilter,
        _onCatalogScan = null,
        _isMishnahTractate = null,
@@ -1106,10 +1126,12 @@ class BookTitleIndex {
     this._isMishnahTractate,
   ) : _books = (() => BooksCache.instance.books),
       _acronymsOf = AcronymsCache.instance.getAcronymsForBook,
+      _aliasRules = (() => AcronymsCache.instance.aliasRules),
       _acronymCandidates = AcronymsCache.instance.candidatesFor;
 
   final Iterable<BookCacheEntry> Function() _books;
   final List<String>? Function(int bookId) _acronymsOf;
+  final BookAliasRules Function() _aliasRules;
 
   /// `null` = אין צמצום, כל ספר נבדק מול כינוייו (ראו [AcronymsCache.candidatesFor]).
   final AcronymCandidateBooks? Function(String normalizedQuery)
@@ -1148,26 +1170,52 @@ class BookTitleIndex {
     }
     final cached = _aliasLists[bookId];
     if (cached != null && identical(cached.$1, literal)) return cached.$2;
-    final all = bookAliasesOf(literal, _normalizedTitles[bookId] ?? '');
+    final all = bookAliasesOf(
+      literal,
+      _normalizedTitles[bookId] ?? '',
+      BookAliasRules.empty,
+      derived: _derivedAliasIndex.acronymsByBookId[bookId],
+    );
     _aliasLists[bookId] = (literal, all);
     return all;
   }
 
   /// כינויים נגזרים בלבד, ואינדקס הביגרמים שלהם — בעצלתיים, פעם אחת לכל טעינה.
   AcronymCacheData? _derivedAliases;
-  AcronymCacheData get _derivedAliasIndex => _derivedAliases ??= () {
-    final aliases = <int, List<String>>{
-      for (final MapEntry(key: id, value: title) in _normalizedTitles.entries)
-        if (derivedBookAliases(title) case final derived
-            when derived.isNotEmpty)
-          id: derived,
+  AcronymCacheData get _derivedAliasIndex => _derivedAliases ??=
+      _buildDerivedAliasIndex(_normalizedTitles, _acronymsOf, _aliasRules());
+
+  /// מונה [installTitles], לזיהוי כותרות שהוחלפו בזמן בנייה ב-isolate.
+  int _titlesGeneration = 0;
+
+  /// בונה את [_derivedAliasIndex] ב-isolate: בספרייה מלאה זו עבודה של מאות
+  /// מילישניות, שעל ה-isolate של ה-UI הייתה מקפיאה פריימים.
+  Future<void> prewarmDerivedAliases() async {
+    final rules = _aliasRules();
+    if (_derivedAliases != null || rules.isEmpty) return;
+    final generation = _titlesGeneration;
+    final titles = Map.of(_normalizedTitles);
+    final literals = {
+      for (final id in titles.keys) id: ?_acronymsOf(id),
     };
+    final data = await Isolate.run(
+      () => _buildDerivedAliasIndex(titles, (id) => literals[id], rules),
+    );
+    if (generation == _titlesGeneration) _derivedAliases ??= data;
+  }
+
+  static AcronymCacheData _buildDerivedAliasIndex(
+    Map<int, String> titles,
+    List<String>? Function(int bookId) literalOf,
+    BookAliasRules rules,
+  ) {
+    final aliases = derivedBookAliasesOfCatalog(titles, literalOf, rules);
     return AcronymCacheData(
       acronymsByBookId: aliases,
       bookIdsByBigram: buildBookAliasBigrams(aliases),
       rowCount: aliases.length,
     );
-  }();
+  }
 
   /// הכותרת עצמה כשמושמטות ממנה מילות קישור ([bookNameAcronymForm],
   /// [bookNameTractateAcronymForm]) — כינוי בכללים לכל ספר, גם בלי טבלת כינויים.
@@ -1249,6 +1297,7 @@ class BookTitleIndex {
     _matchAcronyms.clear();
     _aliasLists.clear();
     _derivedAliases = null;
+    _titlesGeneration++;
     _titleAliases = null;
   }
 
@@ -1467,8 +1516,8 @@ class BookTitleIndex {
     var tailIsTitleWords = false;
     var lastWordTruncated = false;
     var exactAlias = false;
-    String? connectorAliasTerm;
-    String? tractateAliasTerm;
+    ({String term, bool derived})? connectorAlias;
+    ({String term, bool derived})? tractateAlias;
     _ExactAcronymMatch? titleAliasMatch;
     var mask = 0;
 
@@ -1507,26 +1556,31 @@ class BookTitleIndex {
             // כינוי נגזר שווה לשאילתה — גיבוי כמו השמטת מילת קישור: כינוי
             // מילולי או כותרת מדויקת של ספר אחר קודמים לו.
             if (i >= literalCount) {
-              connectorAliasTerm ??= a;
+              connectorAlias ??= (term: a, derived: true);
+              mask = _acronymMay;
               continue;
             }
             matchRank = 3;
             matchedTerm = a;
-            connectorAliasTerm = null;
-            tractateAliasTerm = null;
+            connectorAlias = null;
+            tractateAlias = null;
             break;
           }
           if (relaxed != direct ||
               !identical(queries.direct, queries.relaxed)) {
             // בן יכול להתאים בדיוק אחרי השמטת מילה גם כשהאב הוא רק תחילית.
             if (queries.relaxed.any(relaxed.contains)) mask = _acronymMay;
-            if (queries.relaxed.contains(relaxed)) connectorAliasTerm ??= a;
+            if (queries.relaxed.contains(relaxed)) {
+              connectorAlias ??= (term: a, derived: i >= literalCount);
+            }
           }
-          if (connectorAliasTerm == null &&
+          if (connectorAlias == null &&
               (tractate != relaxed ||
                   !identical(queries.relaxed, queries.tractate))) {
             if (queries.tractate.any(tractate.contains)) mask = _acronymMay;
-            if (queries.tractate.contains(tractate)) tractateAliasTerm ??= a;
+            if (queries.tractate.contains(tractate)) {
+              tractateAlias ??= (term: a, derived: i >= literalCount);
+            }
           }
           final aq = queries.direct.firstWhereOrNull(direct.startsWith);
           if (aq != null) {
@@ -1560,9 +1614,13 @@ class BookTitleIndex {
               tailIsTitleWords = tailIsTitle;
               lastWordTruncated = truncated;
             }
-          } else if (matchRank == null && queries.direct.any(direct.contains)) {
-            matchRank = 5;
-            matchedTerm = a;
+          } else if (queries.direct.any(direct.contains)) {
+            // הכלה בכינוי נגזר מספיקה לצמצום החיפוש, אבל לא להחזרת הספר.
+            mask = _acronymMay;
+            if (matchRank == null && i < literalCount) {
+              matchRank = 5;
+              matchedTerm = a;
+            }
           }
         }
       }
@@ -1612,25 +1670,28 @@ class BookTitleIndex {
       }
     }
 
-    ReferenceBookHit hit(int rank, String? term, {bool hasAlias = false}) =>
-        ReferenceBookHit(
-          bookId: book.id,
-          title: book.title,
-          normalizedTitle: t,
-          filePath: book.filePath ?? '',
-          fileType: book.fileType,
-          matchRank: rank,
-          matchedTerm: term,
-          orderIndex: book.orderIndex,
-          acronymTailIsTitleWords: rank == 4 && tailIsTitleWords,
-          acronymLastWordTruncated: rank == 4 && lastWordTruncated,
-          isExactAlias: hasAlias,
-          isWholeTitlePrefix: rank == 1 && mt.startsWith('$q '),
-          spellingVariantTitleIndex: rank == 3
-              ? null
-              : spellingVariantTitleIndex,
-          titleTokens: _titleTokens[book.id],
-        );
+    ReferenceBookHit hit(
+      int rank,
+      String? term, {
+      bool hasAlias = false,
+      bool matchesDerivedAlias = false,
+    }) => ReferenceBookHit(
+      bookId: book.id,
+      title: book.title,
+      normalizedTitle: t,
+      filePath: book.filePath ?? '',
+      fileType: book.fileType,
+      matchRank: rank,
+      matchedTerm: term,
+      orderIndex: book.orderIndex,
+      acronymTailIsTitleWords: rank == 4 && tailIsTitleWords,
+      acronymLastWordTruncated: rank == 4 && lastWordTruncated,
+      isExactAlias: hasAlias,
+      matchesDerivedAlias: matchesDerivedAlias,
+      isWholeTitlePrefix: rank == 1 && mt.startsWith('$q '),
+      spellingVariantTitleIndex: rank == 3 ? null : spellingVariantTitleIndex,
+      titleTokens: _titleTokens[book.id],
+    );
     final rank = matchRank;
     // התאמה מקורבת לא מורידה את הכותרת המדויקת בלי מילת הקישור (#5710).
     ReferenceBookHit titleAsAlias() =>
@@ -1642,14 +1703,18 @@ class BookTitleIndex {
     }
     if (titleAliasMatch == _ExactAcronymMatch.relaxed) {
       scan.addConnectorAlias(hit(matchRank!, matchedTerm, hasAlias: true));
-    } else if (connectorAliasTerm != null) {
-      scan.addConnectorAlias(hit(3, connectorAliasTerm));
+    } else if (connectorAlias case final alias?) {
+      scan.addConnectorAlias(
+        hit(3, alias.term, matchesDerivedAlias: alias.derived),
+      );
     } else if (titleConnectorAlias) {
       scan.addConnectorAlias(titleAsAlias());
     } else if (titleAliasMatch == _ExactAcronymMatch.tractate) {
       scan.addTractateAlias(hit(matchRank!, matchedTerm, hasAlias: true));
-    } else if (tractateAliasTerm != null) {
-      scan.addTractateAlias(hit(3, tractateAliasTerm));
+    } else if (tractateAlias case final alias?) {
+      scan.addTractateAlias(
+        hit(3, alias.term, matchesDerivedAlias: alias.derived),
+      );
     } else if (titleTractateAlias) {
       scan.addTractateAlias(titleAsAlias());
     } else if (scan.tractateName case final name? when mt.startsWith('משנה ')) {
@@ -1723,7 +1788,7 @@ class BookTitleIndex {
 
     for (final entry in entries) {
       addWords(entry.key, entry.value);
-      final acronyms = bookAliasesOf(_acronymsOf(entry.key), entry.value);
+      final acronyms = _aliasesOf(entry.key);
       if (acronyms == null) continue;
       for (final term in acronyms) {
         addWords(entry.key, term);
@@ -1886,6 +1951,9 @@ class ReferenceBookHit {
   final String fileType;
   final int matchRank;
   final String? matchedTerm;
+
+  /// הכינוי המלא נגזר מכותרת הספר, וכל מילותיו שייכות לשם.
+  final bool matchesDerivedAlias;
   final double orderIndex;
 
   /// עבור [matchRank] == 4 (השאילתה היא תחילית-טוקנים של [matchedTerm]): האם
@@ -1932,6 +2000,7 @@ class ReferenceBookHit {
     required this.matchRank,
     required this.orderIndex,
     this.matchedTerm,
+    this.matchesDerivedAlias = false,
     this.acronymTailIsTitleWords = false,
     this.acronymLastWordTruncated = false,
     this.isExactAlias = false,

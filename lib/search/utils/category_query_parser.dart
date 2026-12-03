@@ -233,6 +233,8 @@ class _CategoryQueryResolver {
     }
 
     var hasLiteralMatch = false;
+    var hasExactLiteralAlias = false;
+    final derivedAliasFacets = <String>{};
     final bookTitles = List<String?>.filled(books.length, null);
     final bookFacets = within == null
         ? null
@@ -267,7 +269,16 @@ class _CategoryQueryResolver {
       final tier = literalTierOf(title, book.acronyms);
       if (tier != null) {
         hasLiteralMatch = true;
-        tiers[tier].add(facet ?? book.facet);
+        final matchedFacet = facet ?? book.facet;
+        tiers[tier].add(matchedFacet);
+        if (tier == 0) {
+          final literals = book.literalAcronyms ?? const <String>[];
+          if (literals.contains(normalizedName)) {
+            hasExactLiteralAlias = true;
+          } else if (literalTierOf(title, literals) != 0) {
+            derivedAliasFacets.add(matchedFacet);
+          }
+        }
       } else if (!hasLiteralMatch) {
         bookTitles[i] = title;
         bookFacets?[i] = facet;
@@ -297,6 +308,10 @@ class _CategoryQueryResolver {
           : matchedAuthor.difference(titles.toSet()).toList(),
     );
 
+    // כינוי מפורש מלא מכריע מול התאמה שמבוססת רק על כינויים נגזרים.
+    if (hasExactLiteralAlias) {
+      tiers[0].removeWhere(derivedAliasFacets.contains);
+    }
     for (final tier in tiers) {
       if (tier.isNotEmpty) return withAuthor(tier);
     }
@@ -347,12 +362,14 @@ class _BookCandidate {
     FacetHelper.resolveCategoryPath(book),
     book,
   );
+  late final literalAcronyms = book.id == null
+      ? null
+      : AcronymsCache.instance.acronymsFor(book.source, book.id!);
   late final acronyms =
       bookAliasesOf(
-        book.id == null
-            ? null
-            : AcronymsCache.instance.acronymsFor(book.source, book.id!),
+        literalAcronyms,
         title,
+        AcronymsCache.instance.aliasRules,
       ) ??
       const <String>[];
 }
