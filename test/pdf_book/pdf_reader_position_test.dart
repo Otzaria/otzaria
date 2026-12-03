@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/pdf_headings.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/models/pdf_book_render_observation.dart';
@@ -561,6 +564,76 @@ void main() {
     expect(tab.pdfViewerController.document, isNot(same(document)));
     expect(searchFocus.hasFocus, isTrue);
     await unmount(tester);
+  });
+
+  testWidgets('דיווח עמוד שמגיע אחרי סגירת הקורא מתעלם מהמונה', (
+    tester,
+  ) async {
+    await pumpReader(tester, List.filled(3, PdfPageFormat.a4));
+    final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+    final reportPage = viewer.params.onPageChanged!;
+    await unmount(tester);
+    expect(() => reportPage(2), returnsNormally);
+  });
+
+  testWidgets('מטא-נתונים שמגיעים ממסמך קודם אינם דורסים אותו מספר עמוד', (
+    tester,
+  ) async {
+    final repository = DataRepository.instance;
+    final previousLibrary = repository.cachedLibraryFutureForTesting;
+    repository.library = Future.value(Library(categories: []));
+    addTearDown(() {
+      if (previousLibrary == null) {
+        repository.invalidateLibraryCache();
+      } else {
+        repository.library = previousLibrary;
+      }
+    });
+    final tab = await pumpReader(tester, List.filled(3, PdfPageFormat.a4));
+    final controller = tab.pdfViewerController;
+    final original = controller.document;
+    final catalog = Completer<Library>();
+    try {
+      await settle(tester, 10);
+      repository.library = catalog.future;
+      tab.outline.value = [
+        PdfOutlineNode(
+          title: 'עמוד קודם',
+          dest: PdfDest(2, PdfDestCommand.fit, null),
+          children: const [],
+        ),
+      ];
+      tab.pdfHeadings = PdfHeadings(
+        bookTitle: tab.book.title,
+        headingsMap: {'עמוד קודם': 212},
+      );
+      await controller.goToPage(pageNumber: 2, duration: Duration.zero);
+      await pumpUntil(
+        tester,
+        () => tab.pageNumber == 2 && tab.currentTitle.value == 'עמוד קודם',
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.runAsync(
+        () =>
+            tab.documentRef.value!.resolveListenable().load(forceReload: true),
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            controller.isReady &&
+            !identical(controller.document, original) &&
+            tab.pageNumber == 2 &&
+            tab.outline.value?.isEmpty == true &&
+            tab.currentTextLineNumber == 2,
+      );
+      catalog.complete(Library(categories: []));
+      await tester.pump();
+      expect(tab.currentTextLineNumber, 2);
+    } finally {
+      if (!catalog.isCompleted) catalog.complete(Library(categories: []));
+      await unmount(tester);
+    }
   });
 
   testWidgets('אחרי קפיצה רחוקה הטאב מחזיק את העמוד שעל המסך (#3248)', (
