@@ -1459,6 +1459,11 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
     if (error is LibraryDbNotReleased) return error.message;
     if (error is LibrarySuspendFailed) return error.message;
+    if (error is HandshakeException &&
+        (error.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ??
+            false)) {
+      return LibraryMessages.libraryDownloadCertificateRejected;
+    }
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
     }

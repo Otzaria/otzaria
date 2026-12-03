@@ -185,6 +185,13 @@ abstract class LibraryMessages {
 
   static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';
 
+  /// סינון או אנטי-וירוס שמפענח HTTPS בלי שתעודתו מותקנת; ניסיון חוזר לא יעזור.
+  static const String libraryDownloadCertificateRejected =
+      'החיבור המאובטח לשרת ההורדה נחסם במחשב או ברשת. '
+      'אם יש סינון אינטרנט (שאינו נטפרי) או אנטי-וירוס שסורק חיבורים מאובטחים, '
+      'התקינו את תעודת האבטחה שלו או בקשו ממנו לאפשר את ההורדה, ונסו שוב. '
+      'אפשר גם להוריד במסייע ההורדה ולבחור את התיקייה שהוכנה.';
+
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
 
   static const String updateDiskSpaceError =
