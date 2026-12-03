@@ -405,6 +405,21 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   /// לחיצה על מילות החיפוש פותחת עריכה. התווית מוצגת בפריסה רחבה רק כשנותר
   /// לשדה עצמו הרוחב המזערי, אחרי מדידת המקום שהפקדים השאירו למרכז.
   Widget _buildQueryDisplay({required bool showLabel, bool expand = false}) {
+    final queryDisplay = OtzariaSearchDisplayBar(
+      icon: FluentIcons.edit_24_regular,
+      tooltip: 'ערוך חיפוש',
+      onTap: widget.onEditSearch,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SearchTermsDisplay(
+            tab: widget.tab,
+            query: widget.query,
+          ),
+        ),
+      ),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final labelStyle = TextStyle(
@@ -442,22 +457,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
             ],
             Flexible(
               fit: expand ? FlexFit.tight : FlexFit.loose,
-              child: OtzariaSearchDisplayBar(
-                icon: FluentIcons.edit_24_regular,
-                tooltip: 'ערוך חיפוש',
-                onTap: widget.onEditSearch,
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context)
-                      .copyWith(scrollbars: false),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SearchTermsDisplay(
-                      tab: widget.tab,
-                      query: widget.query,
-                    ),
-                  ),
-                ),
-              ),
+              child: queryDisplay,
             ),
           ],
         );

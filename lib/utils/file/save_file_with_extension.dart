@@ -12,6 +12,7 @@ Future<void> _pendingExtensionRepair = Future<void>.value();
 /// שומר קובץ דרך דיאלוג המערכת ומבטיח שהנתיב מקבל את הסיומת המבוקשת.
 ///
 /// מחזיר את מיקום הקובץ שנשמר, או `null` אם המשתמש ביטל.
+/// [canSave] מאמת בעלות מחדש לפני פתיחת הבורר כשחלונית המקור יכולה להתחלף.
 ///
 /// [fileName] חייב לכלול את הסיומת — הדיאלוג גוזר ממנה את סיומת ברירת המחדל
 /// (`type`/`allowedExtensions` של `saveFile` אינם מועברים הלאה ב-file_picker).
@@ -23,8 +24,10 @@ Future<String?> saveFileWithExtension({
   String? initialDirectory,
   String? directoryPurpose,
   BuildContext? context,
+  bool Function()? canSave,
 }) async {
   final effectiveContext = context ?? navigatorKey.currentContext;
+  if (canSave?.call() == false) return null;
   if (effectiveContext != null && !effectiveContext.mounted) return null;
   // לפני ההמתנה: הבעלים הוא החלון שביקש, גם אם הפוקוס עבר בינתיים.
   final windowsOptions = modalWindowsOptions(effectiveContext);
@@ -36,6 +39,7 @@ Future<String?> saveFileWithExtension({
   return withFilePickerOwner(
     effectiveContext,
     (picker) async {
+      if (canSave?.call() == false) return null;
       final uri = await picker.saveFile(
         dialogTitle: dialogTitle,
         fileName: fileName,
