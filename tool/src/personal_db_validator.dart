@@ -46,6 +46,7 @@ const Set<String> kValidatorKnownTables = {
   'book_alias_rule',
   'alt_toc_structure',
   'alt_toc_entry',
+  'alt_toc_entry_number',
   'line_alt_toc',
   'user_alt_toc_structure',
   'user_alt_toc_entry',
