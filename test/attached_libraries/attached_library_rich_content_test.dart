@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -591,11 +592,16 @@ void main() {
     expect(await provider.getLinkContent(link), 'תוכן מהקובץ');
     File(p.join(dir.path, 'txt', 'a.txt')).deleteSync();
     final reports = <Map<String, String?>>[];
-    MissingLinkFileLog.reportForTesting = reports.add;
+    final reportArrived = Completer<void>();
+    MissingLinkFileLog.reportForTesting = (details) {
+      reports.add(details);
+      if (!reportArrived.isCompleted) reportArrived.complete();
+    };
     addTearDown(MissingLinkFileLog.resetForTesting);
     expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
     // רשומת אבחון אחת לספר, גם כשכמה כרטיסי מפרש נכשלים עליו.
     expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
+    await reportArrived.future.timeout(const Duration(seconds: 1));
     expect(reports, hasLength(1));
     expect(reports.single, containsPair('Link target', 'קובץ טקסט'));
     expect(
