@@ -160,19 +160,6 @@ Map<Link, Link> lastSectionsByCoveringRange(
   return lastSections;
 }
 
-/// מסדר קישורי פסקה בתפריט אחרי המיון הרגיל לפי דורות ויעד.
-List<Link> prioritizeParagraphSectionLinks(
-  List<Link> sorted,
-  TextBookLoaded state,
-  LinkAnchorSelection? selection,
-) {
-  final priorities = sectionLinkPriorities(sorted, state, selection: selection);
-  return withPreferredFirst(
-    withSectionLinksFirst(sorted, priorities.sections),
-    priorities.preferred,
-  );
-}
-
 /// דוחה הפניה כללית עד אחרי קישור הסעיף האחרון שהיא מכסה.
 List<Link> withSectionLinksFirst(List<Link> sorted, Set<Link> sections) {
   final lastSections = lastSectionsByCoveringRange(sorted, sections);

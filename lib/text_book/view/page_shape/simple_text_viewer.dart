@@ -2177,9 +2177,14 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentLineLinks() => paragraphReferenceLinks(
+    List<Link> currentLineLinks({
+      TextBookLoaded? sectionState,
+      LinkAnchorSelection? selection,
+    }) => paragraphReferenceLinks(
       linksByLine: state.linksByLine,
       paragraphIndex: index,
+      sectionState: sectionState,
+      selection: selection,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         index,
@@ -2196,13 +2201,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         : null;
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
-          links: widget.isMainText
-              ? prioritizeParagraphSectionLinks(
-                  currentLineLinks(),
-                  state,
-                  linkSelection,
-                )
-              : currentLineLinks(),
+          links: currentLineLinks(
+            sectionState: widget.isMainText ? state : null,
+            selection: linkSelection,
+          ),
           displayedSourceLink: displayedSourceLink,
           isLoading: _paragraphCommentatorsCache.isLoading(state.book, index),
           removeNikud: state.commentaryRemoveNikud,
