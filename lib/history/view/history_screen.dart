@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/history/utils/history_location_resolver.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
@@ -87,7 +88,10 @@ class HistoryDialog extends StatelessWidget {
 }
 
 class HistoryView extends StatefulWidget {
-  const HistoryView({super.key});
+  const HistoryView({super.key, this.createLocationResolver});
+
+  @visibleForTesting
+  final HistoryLocationResolver Function()? createLocationResolver;
 
   @override
   State<HistoryView> createState() => _HistoryViewState();
@@ -101,6 +105,19 @@ class _HistoryViewState extends State<HistoryView> {
   Library? _scopeTreeRequestedFor;
   String? _selectedWorkspace;
   final FocusNode _searchFocusNode = FocusNode();
+  late final HistoryLocationResolver _locations;
+
+  @override
+  void initState() {
+    super.initState();
+    _locations =
+        widget.createLocationResolver?.call() ?? HistoryLocationResolver();
+    _locations.addListener(_locationsChanged);
+  }
+
+  void _locationsChanged() {
+    if (mounted) setState(() {});
+  }
 
   /// קאש למפתחות הקיבוץ — נמנע מחישוב run-length encoding בכל קריאה ל-build
   /// כשרשימת ההיסטוריה לא משתנה.
@@ -109,6 +126,7 @@ class _HistoryViewState extends State<HistoryView> {
 
   @override
   void dispose() {
+    _locations.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -207,6 +225,7 @@ class _HistoryViewState extends State<HistoryView> {
     if (!identical(library, _library)) {
       _library = library;
       _scopeTreeRequestedFor = null;
+      _locations.invalidate();
     }
     return BlocBuilder<HistoryBloc, HistoryState>(
       builder: (context, state) {
@@ -226,6 +245,7 @@ class _HistoryViewState extends State<HistoryView> {
           );
         }
 
+        _locations.prepare(state.history);
         final workspaceNames = _workspaceNames(state.history);
         final effectiveSelectedWorkspace = _effectiveSelectedWorkspace(
           workspaceNames,
@@ -276,8 +296,10 @@ class _HistoryViewState extends State<HistoryView> {
                 searchTitleBuilder: bookmarkSearchTitle,
                 searchKeyBuilder: (item) {
                   final bookmark = item as Bookmark;
+                  final reference = _locations.referenceFor(bookmark);
                   return [
                     bookmark.ref,
+                    if (reference != bookmark.ref) reference,
                     ?bookmark.semanticSearch?.options.query,
                     ?bookmark.workspaceName,
                   ].join(' ');
@@ -418,7 +440,10 @@ class _HistoryViewState extends State<HistoryView> {
                   if (item.isSearch as bool) {
                     return _searchDisplay(item as Bookmark).subtitle;
                   }
-                  return bookmarkLocationSubtitle(item);
+                  return bookmarkLocationSubtitle(
+                    item,
+                    reference: _locations.referenceFor(item),
+                  );
                 },
                 subtitleTooltipBuilder: (item) {
                   if (!(item.isSearch as bool)) return null;
