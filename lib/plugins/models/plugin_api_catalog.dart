@@ -459,6 +459,8 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
   'ui.setUnsavedChanges': PluginApiMethod(null, '0.9.97'),
   'ui.setTabInfo': PluginApiMethod(null, '0.9.99'),
   'ui.setFullscreen': PluginApiMethod(null, '0.9.99'),
+  'ui.isSaferModeActive': PluginApiMethod(null, '0.9.99'),
+  'ui.verifySaferMode': PluginApiMethod(null, '0.9.99'),
   'storage.get': PluginApiMethod('plugin.storage.read', '0.9.89'),
   'storage.list': PluginApiMethod('plugin.storage.read', '0.9.89'),
   'storage.set': PluginApiMethod('plugin.storage.write', '0.9.89'),

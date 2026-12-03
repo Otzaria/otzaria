@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:provider/provider.dart' show ProviderNotFoundException;
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
@@ -555,6 +556,14 @@ class PluginBridgeDependencies {
   /// [FullscreenHelper] על החלון שבו רץ התוסף.
   final Future<void> Function(bool fullscreen)? setAppFullscreen;
 
+  /// האם מצב סייפר פעיל ומוגדרת סיסמה (`ui.isSaferModeActive`,
+  /// `ui.verifySaferMode`). אופציונלי — ברירת המחדל בודקת מול החלון.
+  final bool Function()? isSaferModeActive;
+
+  /// אימות סיסמת מצב סייפר עם כותרת והסבר מותאמים (`ui.verifySaferMode`).
+  /// אופציונלי — ברירת המחדל מציגה את [verifySaferModePassword] על החלון.
+  final Future<bool> Function({String? title, String? hint})? verifySaferMode;
+
   /// ה-BLoC של התיקיות האישיות — היעד של `library.refreshUserBooks`. אותה
   /// סריקה שהלחצן „סרוק מחדש תיקיות אישיות” מפעיל, ולכן דרכה ולא בקוד סריקה
   /// משלנו. אופציונלי: כשאינו מסופק (בדיקות), הקריאה מחזירה
@@ -618,6 +627,8 @@ class PluginBridgeDependencies {
     this.capturePluginPagePdf,
     this.hasUserActivation,
     this.setAppFullscreen,
+    this.isSaferModeActive,
+    this.verifySaferMode,
     this.customFoldersBloc,
     this.waitForLibraryRefresh,
   });
@@ -5512,6 +5523,27 @@ class PluginBridgeAdapter {
             _dependencies.setAppFullscreen ?? _defaultSetAppFullscreen;
         await setter(fullscreen);
         return true;
+      case 'isSaferModeActive':
+        return {'active': _resolveSaferModeActive()};
+      case 'verifySaferMode':
+        final title = _normalizeSaferModeText(
+          args['title'],
+          name: 'title',
+          maxLength: 120,
+          singleLine: true,
+        );
+        final hint = _normalizeSaferModeText(
+          args['hint'],
+          name: 'hint',
+          maxLength: 400,
+          singleLine: false,
+        );
+        final active = _resolveSaferModeActive();
+        if (!active) {
+          return {'verified': true, 'active': false};
+        }
+        final verified = await _runVerifySaferMode(title: title, hint: hint);
+        return {'verified': verified, 'active': true};
       case 'pickFolder':
         // פותח דיאלוג בחירת תיקייה. הנתיב שנבחר נרשם כתיקייה מאושרת לתוסף —
         // מכאן ואילך מותר לו לכתוב/למחוק בתוכה (download.destPath, fs.*).
@@ -5858,6 +5890,57 @@ class PluginBridgeAdapter {
       return;
     }
     await FullscreenHelper.toggleFullscreen(context, fullscreen);
+  }
+
+  bool _resolveSaferModeActive() {
+    final override = _dependencies.isSaferModeActive;
+    if (override != null) return override();
+    final context = rpcWindowContext ?? _windowDependencies.context;
+    if (context == null || !context.mounted) return false;
+    try {
+      return shouldRequireSaferModePassword(context);
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
+  Future<bool> _runVerifySaferMode({String? title, String? hint}) async {
+    final override = _dependencies.verifySaferMode;
+    if (override != null) {
+      return override(title: title, hint: hint);
+    }
+    final context = rpcWindowContext ?? _windowDependencies.context;
+    if (context == null || !context.mounted) return false;
+    try {
+      return await verifySaferModePassword(
+        context,
+        title: title,
+        hint: hint,
+        translateTexts: false,
+      );
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
+  String? _normalizeSaferModeText(
+    dynamic value, {
+    required String name,
+    required int maxLength,
+    required bool singleLine,
+  }) {
+    if (value == null) return null;
+    if (value is! String) {
+      throw Exception('error.invalid_params: $name must be string');
+    }
+    var normalized = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    if (singleLine) {
+      normalized = normalized.replaceAll('\n', ' ');
+    }
+    normalized = normalized.trim();
+    if (normalized.isEmpty) return null;
+    if (normalized.runes.length <= maxLength) return normalized;
+    return String.fromCharCodes(normalized.runes.take(maxLength));
   }
 
   /// מסך ההדפסה של הקורא מעל חלון הבקשה (`reader.printRange`).

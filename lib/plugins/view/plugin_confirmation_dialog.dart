@@ -15,20 +15,10 @@ class PluginConfirmationDialog {
     required String content,
     Widget? footer,
     bool Function()? onConfirm,
-  }) async {
-    if (_disposed) return false;
-    if (_route != null) {
-      throw Exception('error.conflict: כבר פתוח דיאלוג אישור של מופע התוסף.');
-    }
-    final navigator = Navigator.of(context, rootNavigator: true);
+  }) {
     final direction = Directionality.of(context);
-    final route = DialogRoute<bool>(
+    return showCustom(
       context: context,
-      barrierColor:
-          DialogTheme.of(context).barrierColor ??
-          Theme.of(context).dialogTheme.barrierColor ??
-          AppSurfaces.scrim(Theme.of(context).colorScheme),
-      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
       builder: (_) => Directionality(
         textDirection: direction,
         child: footer == null
@@ -50,6 +40,28 @@ class PluginConfirmationDialog {
                 ),
               ),
       ),
+    );
+  }
+
+  /// מציג דיאלוג מותאם יחיד שקשור למחזור החיים של מופע התוסף (למשל אימות
+  /// מצב סייפר). קריאה מקבילה נדחית ב-`error.conflict`, וסגירת ה-host מסירה אותו.
+  Future<bool> showCustom({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) async {
+    if (_disposed) return false;
+    if (_route != null) {
+      throw Exception('error.conflict: כבר פתוח דיאלוג אישור של מופע התוסף.');
+    }
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierColor:
+          DialogTheme.of(context).barrierColor ??
+          Theme.of(context).dialogTheme.barrierColor ??
+          AppSurfaces.scrim(Theme.of(context).colorScheme),
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: builder,
     );
     _route = route;
     try {
