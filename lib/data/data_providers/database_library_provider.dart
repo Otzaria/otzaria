@@ -5305,23 +5305,31 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       if (readFromFile) {
         final file = File(dbBook.filePath!);
         if (!await file.exists()) {
-          return [
-            (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
-          ];
+          // כמו בפתיחת הספר (getBookText): אם יש שורות שמורות במסד, נופלים אליהן.
+          if (!await resolvedBook.repository.hasStoredLines(dbBook.id)) {
+            return [
+              (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
+            ];
+          }
+        } else {
+          // הווריאנט המלא כבר במטמון הקורא; וריאנט נפרד מכפיל את הטקסט
+          // ב-cache.db ומחליף את תמונת המפרש בתג תמונה ריק.
+          final text =
+              await readFileBackedBookText(
+                file,
+                dbBook.fileType,
+                dbBook.title,
+              ) ??
+              '';
+          final start = link.index2 - 1;
+          final lines = linkLinesFromText(text, start, link.index2End);
+          if (lines == null) {
+            return [
+              (lineIndex: link.index2 - 1, content: 'שגיאה: אינדקס מחוץ לטווח'),
+            ];
+          }
+          return lines;
         }
-        // הווריאנט המלא כבר במטמון הקורא; וריאנט נפרד מכפיל את הטקסט
-        // ב-cache.db ומחליף את תמונת המפרש בתג תמונה ריק.
-        final text =
-            await readFileBackedBookText(file, dbBook.fileType, dbBook.title) ??
-            '';
-        final start = link.index2 - 1;
-        final lines = linkLinesFromText(text, start, link.index2End);
-        if (lines == null) {
-          return [
-            (lineIndex: link.index2 - 1, content: 'שגיאה: אינדקס מחוץ לטווח'),
-          ];
-        }
-        return lines;
       }
 
       return await linkSourceLinesFromDb(

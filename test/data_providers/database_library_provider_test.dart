@@ -25,6 +25,7 @@ import 'package:otzaria/library/models/library.dart' as library_models;
 import 'package:otzaria/migration/models/author.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
+import 'package:otzaria/migration/models/line.dart' as migration_models;
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/links.dart';
@@ -252,193 +253,204 @@ void main() {
       },
     );
 
-    test('loadBookLinksRowsForTesting טוען קישורים דרך sqlite ב-isolate worker', () async {
-      final tempDir = await Directory.systemTemp.createTemp('otzaria_db_links');
-      final dbPath = path.join(tempDir.path, 'db.sqlite');
-      final db = sqlite3.sqlite3.open(dbPath);
+    test(
+      'loadBookLinksRowsForTesting טוען קישורים דרך sqlite ב-isolate worker',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_links',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
 
-      try {
-        db.execute(
-          'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER)',
-        );
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER)',
+          );
 
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בראשית', 7, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'רש''י על בראשית', 8, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 3, 'ד')",
-        );
-        db.execute(
-          "INSERT INTO connection_type (id, name) VALUES (5, 'reference')",
-        );
-        db.execute(
-          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId) VALUES (1, 10, 20, 2, 5)',
-        );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בראשית', 7, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'רש''י על בראשית', 8, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 3, 'ד')",
+          );
+          db.execute(
+            "INSERT INTO connection_type (id, name) VALUES (5, 'reference')",
+          );
+          db.execute(
+            'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId) VALUES (1, 10, 20, 2, 5)',
+          );
 
-        final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
-          dbPath: dbPath,
-          title: 'בראשית',
-          categoryId: 7,
-          fileType: 'txt',
-        );
+          final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
+            dbPath: dbPath,
+            title: 'בראשית',
+            categoryId: 7,
+            fileType: 'txt',
+          );
 
-        expect(rows, hasLength(1));
-        expect(rows.first['sourceLineIndex'], 0);
-        expect(rows.first['targetLineIndex'], 3);
-        expect(rows.first['targetBookTitle'], 'רש\'י על בראשית');
-        expect(rows.first['connectionTypeName'], 'reference');
-      } finally {
-        db.close();
-        await tempDir.delete(recursive: true);
-      }
-    });
+          expect(rows, hasLength(1));
+          expect(rows.first['sourceLineIndex'], 0);
+          expect(rows.first['targetLineIndex'], 3);
+          expect(rows.first['targetBookTitle'], 'רש\'י על בראשית');
+          expect(rows.first['connectionTypeName'], 'reference');
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
 
-    test('loadBookLinksRowsForTesting מחזיר מקור (SOURCE inverse) לספר מפרש', () async {
-      final tempDir = await Directory.systemTemp.createTemp(
-        'otzaria_db_inverse',
-      );
-      final dbPath = path.join(tempDir.path, 'db.sqlite');
-      final db = sqlite3.sqlite3.open(dbPath);
+    test(
+      'loadBookLinksRowsForTesting מחזיר מקור (SOURCE inverse) לספר מפרש',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_inverse',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
 
-      try {
-        db.execute(
-          'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER)',
-        );
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER)',
+          );
 
-        // בראשית (1) הוא הבסיס ורש"י (2) המפרש. הקישור נשמר בכיוון קנוני
-        // base→commentary (כמו ב-v3), בלי שורה הפוכה.
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בראשית', 7, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'רש''י על בראשית', 8, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 5, 'ה')",
-        );
-        db.execute(
-          "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
-        );
-        db.execute(
-          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId) VALUES (1, 10, 20, 2, 1)',
-        );
+          // בראשית (1) הוא הבסיס ורש"י (2) המפרש. הקישור נשמר בכיוון קנוני
+          // base→commentary (כמו ב-v3), בלי שורה הפוכה.
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בראשית', 7, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'רש''י על בראשית', 8, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 5, 'ה')",
+          );
+          db.execute(
+            "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
+          );
+          db.execute(
+            'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId) VALUES (1, 10, 20, 2, 1)',
+          );
 
-        // פותחים את רש"י (target) — אמור לקבל את בראשית כמקור דרך inverse.
-        final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
-          dbPath: dbPath,
-          title: 'רש\'י על בראשית',
-          categoryId: 8,
-          fileType: 'txt',
-        );
+          // פותחים את רש"י (target) — אמור לקבל את בראשית כמקור דרך inverse.
+          final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
+            dbPath: dbPath,
+            title: 'רש\'י על בראשית',
+            categoryId: 8,
+            fileType: 'txt',
+          );
 
-        expect(rows, hasLength(1));
-        expect(rows.first['connectionTypeName'], 'SOURCE');
-        expect(rows.first['targetBookTitle'], 'בראשית');
-        expect(rows.first['targetBookId'], 1);
-        expect(rows.first['sourceLineIndex'], 5);
-        expect(rows.first['targetLineIndex'], 0);
-      } finally {
-        db.close();
-        await tempDir.delete(recursive: true);
-      }
-    });
+          expect(rows, hasLength(1));
+          expect(rows.first['connectionTypeName'], 'SOURCE');
+          expect(rows.first['targetBookTitle'], 'בראשית');
+          expect(rows.first['targetBookId'], 1);
+          expect(rows.first['sourceLineIndex'], 5);
+          expect(rows.first['targetLineIndex'], 0);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
 
-    test('SOURCE inverse נושא את baseProvenance של הקישור כשהעמודה קיימת', () async {
-      final tempDir = await Directory.systemTemp.createTemp(
-        'otzaria_db_provenance',
-      );
-      final dbPath = path.join(tempDir.path, 'db.sqlite');
-      final db = sqlite3.sqlite3.open(dbPath);
+    test(
+      'SOURCE inverse נושא את baseProvenance של הקישור כשהעמודה קיימת',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_provenance',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
 
-      try {
-        db.execute(
-          'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
-        );
-        db.execute(
-          'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER, baseProvenance INTEGER NOT NULL DEFAULT 0)',
-        );
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, fileType TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE line (id INTEGER PRIMARY KEY, lineIndex INTEGER, heRef TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE connection_type (id INTEGER PRIMARY KEY, name TEXT)',
+          );
+          db.execute(
+            'CREATE TABLE link (id INTEGER PRIMARY KEY, sourceBookId INTEGER, sourceLineId INTEGER, targetLineId INTEGER, targetBookId INTEGER, connectionTypeId INTEGER, baseProvenance INTEGER NOT NULL DEFAULT 0)',
+          );
 
-        // רש"י (3) מקושר גם מהבסיס (1, יחס מוצהר) וגם מספר תלוי ששמור בכיוון
-        // ההפוך (2, ציטוט לטרלי) — שני קישורי SOURCE לאותה שורה.
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בבא קמא', 7, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'אוצר לעזי רש''י', 9, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, fileType) VALUES (3, 'רש''י על בבא קמא', 8, 'txt')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 4, 'ה')",
-        );
-        db.execute(
-          "INSERT INTO line (id, lineIndex, heRef) VALUES (30, 7, 'ז')",
-        );
-        db.execute(
-          "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
-        );
-        db.execute(
-          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (2, 30, 20, 3, 1, 0)',
-        );
-        db.execute(
-          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (1, 10, 20, 3, 1, 2)',
-        );
+          // רש"י (3) מקושר גם מהבסיס (1, יחס מוצהר) וגם מספר תלוי ששמור בכיוון
+          // ההפוך (2, ציטוט לטרלי) — שני קישורי SOURCE לאותה שורה.
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (1, 'בבא קמא', 7, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (2, 'אוצר לעזי רש''י', 9, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, fileType) VALUES (3, 'רש''י על בבא קמא', 8, 'txt')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (10, 0, 'א')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (20, 4, 'ה')",
+          );
+          db.execute(
+            "INSERT INTO line (id, lineIndex, heRef) VALUES (30, 7, 'ז')",
+          );
+          db.execute(
+            "INSERT INTO connection_type (id, name) VALUES (1, 'COMMENTARY')",
+          );
+          db.execute(
+            'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (2, 30, 20, 3, 1, 0)',
+          );
+          db.execute(
+            'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, targetBookId, connectionTypeId, baseProvenance) VALUES (1, 10, 20, 3, 1, 2)',
+          );
 
-        final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
-          dbPath: dbPath,
-          title: 'רש\'י על בבא קמא',
-          categoryId: 8,
-          fileType: 'txt',
-        );
+          final rows = DatabaseLibraryProvider.loadBookLinksRowsForTesting(
+            dbPath: dbPath,
+            title: 'רש\'י על בבא קמא',
+            categoryId: 8,
+            fileType: 'txt',
+          );
 
-        final provenanceByTitle = {
-          for (final row in rows)
-            row['targetBookTitle'] as String: row['baseProvenance'],
-        };
-        expect(provenanceByTitle['בבא קמא'], 2);
-        expect(provenanceByTitle['אוצר לעזי רש\'י'], 0);
-      } finally {
-        db.close();
-        await tempDir.delete(recursive: true);
-      }
-    });
+          final provenanceByTitle = {
+            for (final row in rows)
+              row['targetBookTitle'] as String: row['baseProvenance'],
+          };
+          expect(provenanceByTitle['בבא קמא'], 2);
+          expect(provenanceByTitle['אוצר לעזי רש\'י'], 0);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
 
     test('חלון שורות חלקי וסיכום כלל־ספרי נשארים עקביים', () async {
       final tempDir = await Directory.systemTemp.createTemp('otzaria_db_range');
@@ -1026,63 +1038,67 @@ void main() {
       }
     });
 
-    test('גרסאות: רשימת המהדורות נטענת — עם תוכן תחילה, לפי priority', () async {
-      final tempDir = await Directory.systemTemp.createTemp(
-        'otzaria_db_versions',
-      );
-      final dbPath = path.join(tempDir.path, 'db.sqlite');
-      final db = sqlite3.sqlite3.open(dbPath);
+    test(
+      'גרסאות: רשימת המהדורות נטענת — עם תוכן תחילה, לפי priority',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria_db_versions',
+        );
+        final dbPath = path.join(tempDir.path, 'db.sqlite');
+        final db = sqlite3.sqlite3.open(dbPath);
 
-      try {
-        db.execute(
-          'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, totalLines INTEGER)',
-        );
-        db.execute(
-          'CREATE TABLE book_version (id INTEGER PRIMARY KEY, bookId INTEGER, versionTitle TEXT, heVersionTitle TEXT, versionSource TEXT, priority REAL, license TEXT, versionNotes TEXT, heVersionNotes TEXT, hasContent INTEGER)',
-        );
-        db.execute(
-          'CREATE TABLE version_line (versionId INTEGER, lineId INTEGER, content TEXT, charCount INTEGER, PRIMARY KEY (versionId, lineId))',
-        );
+        try {
+          db.execute(
+            'CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER, totalLines INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE book_version (id INTEGER PRIMARY KEY, bookId INTEGER, versionTitle TEXT, heVersionTitle TEXT, versionSource TEXT, priority REAL, license TEXT, versionNotes TEXT, heVersionNotes TEXT, hasContent INTEGER)',
+          );
+          db.execute(
+            'CREATE TABLE version_line (versionId INTEGER, lineId INTEGER, content TEXT, charCount INTEGER, PRIMARY KEY (versionId, lineId))',
+          );
 
-        db.execute(
-          "INSERT INTO book (id, title, categoryId, totalLines) VALUES (1, 'טור', 7, 3)",
-        );
-        db.execute(
-          "INSERT INTO book_version VALUES (11, 1, 'Warsaw 1861', NULL, 'http://w', 1.0, 'Public Domain', NULL, NULL, 1)",
-        );
-        db.execute(
-          "INSERT INTO book_version VALUES (12, 1, 'Vilna 1923', 'וילנא תרפ\"ג', NULL, 2.0, NULL, NULL, NULL, 1)",
-        );
-        db.execute(
-          "INSERT INTO book_version VALUES (13, 1, 'Old Edition', NULL, NULL, 3.0, NULL, NULL, NULL, 0)",
-        );
+          db.execute(
+            "INSERT INTO book (id, title, categoryId, totalLines) VALUES (1, 'טור', 7, 3)",
+          );
+          db.execute(
+            "INSERT INTO book_version VALUES (11, 1, 'Warsaw 1861', NULL, 'http://w', 1.0, 'Public Domain', NULL, NULL, 1)",
+          );
+          db.execute(
+            "INSERT INTO book_version VALUES (12, 1, 'Vilna 1923', 'וילנא תרפ\"ג', NULL, 2.0, NULL, NULL, NULL, 1)",
+          );
+          db.execute(
+            "INSERT INTO book_version VALUES (13, 1, 'Old Edition', NULL, NULL, 3.0, NULL, NULL, NULL, 0)",
+          );
 
-        final rows = DatabaseLibraryProvider.loadBookVersionsRowsForTesting(
-          dbPath: dbPath,
-          title: 'טור',
-          categoryId: 7,
-        );
-        // עם-תוכן תחילה; בתוך כל קבוצה priority יורד.
-        expect(
-          rows.map((r) => r['versionTitle']).toList(),
-          ['Vilna 1923', 'Warsaw 1861', 'Old Edition'],
-        );
-        expect(rows[0]['heVersionTitle'], 'וילנא תרפ"ג');
-        expect(rows[1]['license'], 'Public Domain');
-        expect(rows[2]['hasContent'], 0);
+          final rows = DatabaseLibraryProvider.loadBookVersionsRowsForTesting(
+            dbPath: dbPath,
+            title: 'טור',
+            categoryId: 7,
+          );
+          // עם-תוכן תחילה; בתוך כל קבוצה priority יורד.
+          expect(
+            rows.map((r) => r['versionTitle']).toList(),
+            ['Vilna 1923', 'Warsaw 1861', 'Old Edition'],
+          );
+          expect(rows[0]['heVersionTitle'], 'וילנא תרפ"ג');
+          expect(rows[1]['license'], 'Public Domain');
+          expect(rows[2]['hasContent'], 0);
 
-        // ספר שאינו קיים — רשימה ריקה.
-        final missing = DatabaseLibraryProvider.loadBookVersionsRowsForTesting(
-          dbPath: dbPath,
-          title: 'איננו',
-          categoryId: 7,
-        );
-        expect(missing, isEmpty);
-      } finally {
-        db.close();
-        await tempDir.delete(recursive: true);
-      }
-    });
+          // ספר שאינו קיים — רשימה ריקה.
+          final missing =
+              DatabaseLibraryProvider.loadBookVersionsRowsForTesting(
+                dbPath: dbPath,
+                title: 'איננו',
+                categoryId: 7,
+              );
+          expect(missing, isEmpty);
+        } finally {
+          db.close();
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
 
     test('גרסאות: DB ישן בלי book_version מחזיר רשימה ריקה', () async {
       final tempDir = await Directory.systemTemp.createTemp(
@@ -2527,8 +2543,14 @@ void main() {
           "VALUES (1, 1, 1, 'הערות לבדיקה', 2)",
         );
         officialDb.execute(
+          "INSERT INTO book (id, categoryId, sourceId, title, totalLines, fileType, filePath) "
+          "VALUES (2, 1, 1, 'מפרש רשמי עם נתיב חסר', 2, 'txt', ?)",
+          [path.join(tempDir.path, 'missing_official.txt')],
+        );
+        officialDb.execute(
           "INSERT INTO line (id, bookId, lineIndex, content) "
-          "VALUES (1, 1, 0, 'כותרת רשמית'), (2, 1, 1, 'תוכן רשמי')",
+          "VALUES (1, 1, 0, 'כותרת רשמית'), (2, 1, 1, 'תוכן רשמי'), "
+          "(3, 2, 0, 'שורה רשמית ראשונה'), (4, 2, 1, 'שורה רשמית שנייה')",
         );
         database.close();
 
@@ -2774,6 +2796,102 @@ void main() {
           ),
         );
         expect(pdfContent, 'שגיאה: אינדקס מחוץ לטווח');
+
+        // ספר רשמי עם filePath חסר ושורות שמורות במסד: גם פתיחת הספר וגם
+        // חלונית המפרשים נופלים לשורות שב-DB במקום להחזיר "הקובץ לא נמצא".
+        expect(
+          await provider.getBookText(
+            'מפרש רשמי עם נתיב חסר',
+            1,
+            'txt',
+            preferSource: BookSource.official,
+          ),
+          'שורה רשמית ראשונה\nשורה רשמית שנייה',
+        );
+        expect(
+          await provider.getLinkContent(
+            Link(
+              heRef: 'מפרש רשמי',
+              index1: 1,
+              path2: 'מפרש רשמי עם נתיב חסר',
+              index2: 2,
+              connectionType: 'commentary',
+              targetSource: BookSource.official,
+            ),
+          ),
+          'שורה רשמית שנייה',
+        );
+
+        // ספר אישי עם filePath וגם שורות שמורות: כשהקובץ קיים הוא קודם;
+        // כשהקובץ נמחק, גם חלונית המפרשים נופלת לשורות שבמסד כמו פתיחת הספר.
+        final fallbackUserFile = File(path.join(tempDir.path, 'מפרש אישי.txt'));
+        await fallbackUserFile.writeAsString('מהקובץ 1\nמהקובץ 2');
+        final fallbackUserBookId = await userBooksRepository.insertBook(
+          migration_models.Book(
+            categoryId: userCategoryId,
+            sourceId: userSourceId,
+            title: 'מפרש אישי עם גיבוי',
+            filePath: fallbackUserFile.path,
+            fileType: 'txt',
+            totalLines: 2,
+          ),
+        );
+        await userBooksRepository.insertLinesBatch([
+          migration_models.Line(
+            bookId: fallbackUserBookId,
+            lineIndex: 0,
+            content: 'מהמסד 1',
+          ),
+          migration_models.Line(
+            bookId: fallbackUserBookId,
+            lineIndex: 1,
+            content: 'מהמסד 2',
+          ),
+        ]);
+        final userFallbackLink = Link(
+          heRef: 'מפרש אישי',
+          index1: 1,
+          path2: 'מפרש אישי עם גיבוי',
+          index2: 2,
+          connectionType: 'commentary',
+          targetSource: BookSource.user,
+        );
+        expect(await provider.getLinkContent(userFallbackLink), 'מהקובץ 2');
+        await fallbackUserFile.delete();
+        expect(
+          await provider.getBookText(
+            'מפרש אישי עם גיבוי',
+            userCategoryId,
+            'txt',
+            preferSource: BookSource.user,
+          ),
+          'מהמסד 1\nמהמסד 2',
+        );
+        expect(await provider.getLinkContent(userFallbackLink), 'מהמסד 2');
+
+        // ספר אישי עם filePath חסר וללא שורות שמורות ממשיך להחזיר "הקובץ לא נמצא".
+        await userBooksRepository.insertBook(
+          migration_models.Book(
+            categoryId: userCategoryId,
+            sourceId: userSourceId,
+            title: 'מפרש אישי חסר לגמרי',
+            filePath: path.join(tempDir.path, 'does_not_exist.txt'),
+            fileType: 'txt',
+          ),
+        );
+        expect(
+          await provider.getLinkContent(
+            Link(
+              heRef: 'חסר',
+              index1: 1,
+              path2: 'מפרש אישי חסר לגמרי',
+              index2: 1,
+              connectionType: 'commentary',
+              targetSource: BookSource.user,
+            ),
+          ),
+          'שגיאה: הקובץ לא נמצא',
+        );
       },
     );
 
