@@ -292,13 +292,13 @@ void main() {
     tester,
   ) async {
     await _openEditor(tester, initialIds: ['a']);
-    expect(badge('a', FluentIcons.checkmark_circle_24_filled), findsOneWidget);
-    expect(badge('a', FluentIcons.circle_24_regular), findsNothing);
-    expect(badge('b', FluentIcons.circle_24_regular), findsOneWidget);
-    expect(badge('b', FluentIcons.checkmark_circle_24_filled), findsNothing);
+    expect(badge('a', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
+    expect(badge('a', FluentIcons.checkbox_unchecked_24_regular), findsNothing);
+    expect(badge('b', FluentIcons.checkbox_unchecked_24_regular), findsOneWidget);
+    expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsNothing);
     await tester.tap(tile('b'));
     await tester.pump();
-    expect(badge('b', FluentIcons.checkmark_circle_24_filled), findsOneWidget);
+    expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
   });
 
   testWidgets('tiles expose checked button semantics', (tester) async {
@@ -353,7 +353,7 @@ void main() {
       await tester.pump();
       expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
       expect(
-        badge('b', FluentIcons.checkmark_circle_24_filled),
+        badge('b', FluentIcons.checkbox_checked_24_filled),
         findsOneWidget,
       );
       await tester.sendKeyEvent(key);
@@ -372,7 +372,7 @@ void main() {
     await tester.tap(tile('b'), warnIfMissed: false);
     await tester.pump();
     expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
-    expect(badge('b', FluentIcons.circle_24_regular), findsOneWidget);
+    expect(badge('b', FluentIcons.checkbox_unchecked_24_regular), findsOneWidget);
     completion.complete();
     await tester.pumpAndSettle();
   });
