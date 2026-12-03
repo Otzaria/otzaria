@@ -260,4 +260,54 @@ void main() {
       );
     });
   });
+
+  group('NavRailItem — גבולות טולטיפ בסרגל הניווט', () {
+    for (final testCase in [
+      (
+        name: 'רגיל ב-RTL אינו גולש שמאלה לתוסף',
+        direction: TextDirection.rtl,
+        alignment: Alignment.centerRight,
+        compact: false,
+      ),
+      (
+        name: 'קומפקטי ב-LTR אינו גולש ימינה לתוסף',
+        direction: TextDirection.ltr,
+        alignment: Alignment.centerLeft,
+        compact: true,
+      ),
+    ]) {
+      testWidgets('טולטיפ ארוך ${testCase.name}', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: testCase.direction,
+              child: Scaffold(
+                body: Align(
+                  alignment: testCase.alignment,
+                  child: NavRailItem(
+                    icon: OtzariaIcons.search_24_regular,
+                    label: 'חיפוש',
+                    tooltip: 'CTRL + SHIFT + F',
+                    isSelected: false,
+                    compact: testCase.compact,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final itemRect = tester.getRect(find.byType(NavRailItem));
+        await tester.longPress(find.byType(IconButton));
+        await tester.pumpAndSettle();
+
+        final tooltipFinder = find.text('CTRL + SHIFT + F');
+        expect(tooltipFinder, findsOneWidget);
+        final tooltipRect = tester.getRect(tooltipFinder);
+        expect(tooltipRect.left, greaterThanOrEqualTo(itemRect.left));
+        expect(tooltipRect.right, lessThanOrEqualTo(itemRect.right));
+      });
+    }
+  });
 }

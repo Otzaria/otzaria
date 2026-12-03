@@ -130,7 +130,7 @@ const String _hostShortcutsJs = r'''
     }, 0);
   }
   // שלב bubble: קיצור שהתוסף טיפל בו (preventDefault) נשאר שלו. בשדה עריכה
-  // מועברים הקיצורים הקבועים וחיפוש חדש; קיצורי עריכה (Ctrl+K, Ctrl+H) נשארים.
+  // מועברים הקיצורים הקבועים, חיפוש חדש ואיתור; קיצורי עריכה נשארים.
   function _forwardHostShortcut(e) {
     if (!window.flutter_inappwebview || e.key === 'Escape') return;
     if (e.repeat || e.defaultPrevented) return;
@@ -138,6 +138,7 @@ const String _hostShortcutsJs = r'''
     if (!match) return;
     if (match.id.indexOf('fixed:') !== 0 &&
         match.id !== 'key-shortcut-open-new-search' &&
+        match.id !== 'key-shortcut-open-find-ref' &&
         window.__otzariaIsEditableTarget(e)) {
       return;
     }
