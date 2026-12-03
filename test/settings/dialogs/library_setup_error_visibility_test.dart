@@ -86,9 +86,7 @@ Future<_ControlledDownloadBloc> _open(
       }
     }
   });
-  await tester.binding.setSurfaceSize(
-    Size(width, width == 360 ? 520 : 360),
-  );
+  await tester.binding.setSurfaceSize(Size(width, width == 360 ? 520 : 360));
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: navigatorKey,
@@ -97,9 +95,8 @@ Future<_ControlledDownloadBloc> _open(
       supportedLocales: const [Locale('he')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: const TextScaler.linear(1.3),
-        ),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: const TextScaler.linear(1.3)),
         child: child!,
       ),
       home: Scaffold(
@@ -121,9 +118,9 @@ Future<_ControlledDownloadBloc> _open(
   await tester.pumpAndSettle();
   expect(find.byType(AppDialogFrame), findsOneWidget);
   expect(
-    tester.widget<ActionButton>(
-      find.widgetWithText(ActionButton, 'אישור'),
-    ).onPressed,
+    tester
+        .widget<ActionButton>(find.widgetWithText(ActionButton, 'אישור'))
+        .onPressed,
     isNotNull,
   );
   return bloc;
@@ -140,10 +137,7 @@ Future<void> _confirm(WidgetTester tester, {required bool keyboard}) async {
 }
 
 Finder _viewport(String message) => find
-    .ancestor(
-      of: find.text(message),
-      matching: find.byType(Scrollable),
-    )
+    .ancestor(of: find.text(message), matching: find.byType(Scrollable))
     .first;
 
 void _expectVisibleError(WidgetTester tester, String message) {

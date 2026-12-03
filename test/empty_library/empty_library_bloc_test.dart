@@ -770,7 +770,7 @@ void main() {
       bloc.add(DownloadLibraryRequested());
       final state = await error.timeout(const Duration(seconds: 1));
 
-      expect(state.errorMessage, contains('TimeoutException'));
+      expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
     });
 
     test('releaseTagFromUrl מחלץ תג מנתיב redirect של GitHub', () {
