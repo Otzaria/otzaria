@@ -1,7 +1,7 @@
-import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/pdf_book/utils/pdf_render_scale.dart';
 import 'package:otzaria/pdf_book/utils/pdf_spread_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewport_geometry.dart';
