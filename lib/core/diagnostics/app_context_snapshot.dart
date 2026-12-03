@@ -23,6 +23,7 @@ Map<String, Object?> describeAppContext({
   required TabsState tabs,
   required PluginSystemState pluginState,
   List<Map<String, Object?>> tabSwipes = const [],
+  List<Map<String, Object?>> panZoomGestures = const [],
 }) {
   final current = tabs.currentTab;
   final tabsByType = <String, int>{};
@@ -54,6 +55,7 @@ Map<String, Object?> describeAppContext({
     ],
     if (readers.isNotEmpty) 'readers': readers,
     if (tabSwipes.isNotEmpty) 'tabSwipes': tabSwipes,
+    if (panZoomGestures.isNotEmpty) 'panZoomGestures': panZoomGestures,
     'pluginResources': PluginRuntimeDispatcher.instance
         .describeForegroundResources(),
   };

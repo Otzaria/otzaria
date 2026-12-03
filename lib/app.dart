@@ -188,5 +188,6 @@ Map<String, Object?> _diagnosticsContext(BuildContext context) {
     tabs: tabs.state,
     pluginState: context.read<PluginSystemBloc>().state,
     tabSwipes: TabSwipeLog.of(tabs),
+    panZoomGestures: TabSwipeLog.panZoomOf(tabs),
   );
 }
