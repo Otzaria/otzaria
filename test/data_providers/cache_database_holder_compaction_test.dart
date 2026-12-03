@@ -38,6 +38,12 @@ void main() {
     expect(await File(dbPath).exists(), isFalse);
 
     expect(await CacheDatabaseHolder.instance.compactIfFragmented(), isFalse);
+    final moving = Completer<void>();
+    try {
+      await CacheDatabaseHolder.instance.close(reopenAfter: moving.future);
+    } finally {
+      moving.complete();
+    }
     expect(
       await File(dbPath).exists(),
       isFalse,
@@ -250,8 +256,6 @@ void main() {
       moving.complete();
     }
 
-    final reopened = await (await holder.repository).database.database;
-    expect(reopened.select('SELECT * FROM wal_probe').single['value'], 8);
     final retry = Completer<void>();
     try {
       await holder.close(reopenAfter: retry.future);

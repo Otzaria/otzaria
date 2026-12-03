@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
+import 'package:otzaria/migration/database/sqlite3_utils.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/database/database_compaction.dart';
@@ -102,13 +105,35 @@ class CacheDatabaseHolder {
     _repository = null;
     _initFuture = null;
     await database?.retireCacheInBackground();
-    if (_reopenAfter != null) {
-      // גם ניסיון חוזר אחרי checkpoint שנכשל חייב לוודא שה-WAL נוקז.
-      final path = database?.path ?? await resolveDbPath();
-      final wal = await File('$path-wal').stat();
-      if (wal.type != FileSystemEntityType.notFound && wal.size != 0) {
-        throw StateError('Cache WAL is still active');
-      }
+    if (_reopenAfter == null) return;
+
+    final path =
+        database?.path ?? p.join(await AppPaths.getDatabasesPath(), 'cache.db');
+    final wal = File('$path-wal');
+    if ((await wal.stat()).size <= 0) return;
+
+    // WAL יכול להישאר אחרי כשל קודם או סגירה כפויה, גם בלי חיבור במאגר.
+    if (database == null) {
+      await compute(
+        _checkpointExistingCache,
+        path,
+        debugLabel: 'CacheCheckpoint',
+      );
+      if ((await wal.stat()).size <= 0) return;
     }
+    throw StateError('Cache WAL is still active');
+  }
+}
+
+void _checkpointExistingCache(String path) {
+  final db = openSecondaryWritableConnection(
+    path,
+    'CacheCheckpoint',
+    mode: OpenMode.readWrite,
+  );
+  try {
+    checkpointWal(db);
+  } finally {
+    db.close();
   }
 }

@@ -118,42 +118,65 @@ void main() {
     );
   });
 
-  test(
-    'rejects an RPC even if calendar permission was granted again',
-    () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final temp = await Directory.systemTemp.createTemp('plugin_calendar_');
-      await Settings.init(cacheProvider: MemoryCacheProvider());
-      AppPaths.debugOverrideDataRootPath(temp.path);
-      addTearDown(() async {
-        PluginSystemDatabase.instance.resetForTests();
-        AppPaths.debugOverrideDataRootPath(null);
-        await temp.delete(recursive: true);
-      });
+  for (final kind in ['direct', 'atomic', 'unchanged']) {
+    test(
+      'keeps permission generation across $kind replacement',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final temp = await Directory.systemTemp.createTemp('plugin_calendar_');
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        AppPaths.debugOverrideDataRootPath(temp.path);
+        addTearDown(() async {
+          await PluginSystemDatabase.instance.close();
+          AppPaths.debugOverrideDataRootPath(null);
+          await temp.delete(recursive: true);
+        });
 
-      final plugin = adapter.plugin;
-      final registry = _PendingRegistry();
-      const permission = 'calendar.read';
-      await registry.createPluginWithPermissions(plugin, {permission: true});
-      final handler = PluginBridgeHandler(
-        plugin,
-        adapter: adapter,
-        registry: registry,
-      );
-      final result = handler.handleRpcForTesting([
-        {
-          'method': 'calendar.getDailyTimes',
-          'payload': {'date': '2026-06-15', 'city': 'ירושלים'},
-        },
-      ]);
-      await registry.checking.future;
-      await registry.setPermission(plugin.pluginId, permission, false);
-      await registry.setPermission(plugin.pluginId, permission, true);
-      registry.grant.complete(true);
+        final plugin = adapter.plugin;
+        final registry = _PendingRegistry();
+        const permission = 'calendar.read';
+        await registry.createPluginWithPermissions(plugin, {permission: true});
+        final handler = PluginBridgeHandler(
+          plugin,
+          adapter: adapter,
+          registry: registry,
+        );
+        final result = handler.handleRpcForTesting([
+          {
+            'method': 'calendar.getDailyTimes',
+            'payload': {'date': '2026-06-15', 'city': 'ירושלים'},
+          },
+        ]);
+        await registry.checking.future;
+        switch (kind) {
+          case 'direct':
+            await registry.setPermission(plugin.pluginId, permission, false);
+            await registry.setPermission(plugin.pluginId, permission, true);
+          case 'atomic':
+            await registry.savePluginWithPermissions(plugin, {});
+            await registry.savePluginWithPermissions(plugin, {
+              permission: true,
+            });
+          case 'unchanged':
+            await registry.savePluginWithPermissions(plugin, {
+              permission: true,
+            });
+        }
+        registry.grant.complete(true);
 
-      expect((await result as Map)['error']['code'], 'error.permission_denied');
-    },
-  );
+        final response = await result as Map;
+        if (kind == 'unchanged') {
+          expect(response['success'], isTrue);
+          expect(response['data'], isNotEmpty);
+        } else {
+          expect(
+            response['error'],
+            containsPair('code', 'error.permission_denied'),
+          );
+        }
+      },
+    );
+  }
 
   test('maps an unknown timezone to invalid params', () async {
     await expectLater(
