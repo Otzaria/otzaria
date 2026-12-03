@@ -197,7 +197,9 @@ void main() {
 
   group('שחזור טאב אינו נחטף על ידי ההעדפה השמורה', () {
     test('טאב שנשמר עם "ללא איחוד" נפתח בלי איחוד גם כשההעדפה מאחדת', () {
-      final saved = tabWith(const SearchConfiguration()).toJson();
+      final saved = tabWith(
+        const SearchConfiguration(sortBy: ResultsOrder.catalogue),
+      ).toJson();
       SearchDefaults.saveResultGroupingDefault(
         ResultGroupingMode.identicalText,
       );

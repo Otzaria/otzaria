@@ -207,7 +207,7 @@ void main() {
         'resultGrouping': -2,
       });
       expect(restored.wordMatchMode, WordMatchMode.all);
-      expect(restored.sortBy, ResultsOrder.catalogue);
+      expect(restored.sortBy, ResultsOrder.generation);
       expect(restored.searchMode, SearchMode.advanced);
       expect(restored.proximityScope, SearchScope.wordDistance);
       expect(restored.resultGrouping, ResultGroupingMode.none);
