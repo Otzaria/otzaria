@@ -287,11 +287,10 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
   }
 
   // TabBar רגיל נותן לכל הלשוניות רוחב שווה; כאן הרוחבות מחושבים כך שהשורה
-  // עדיין ממלאת את החלונית, והלשונית האחרונה מרובעת.
+  // עדיין ממלאת את החלונית, והלשונית האחרונה צרה, בקצה ה-end (שמאל ב-RTL).
   Widget _buildWithTrailingTab(BuildContext context, BoxConstraints box) {
     final sel = widget.controller.index;
-    final tabWidth =
-        (box.maxWidth - AppTokens.panelTabHeight) / widget.tabs.length;
+    final tabWidth = (box.maxWidth - _trailingTabWidth) / widget.tabs.length;
     return TabBar(
       controller: widget.controller,
       isScrollable: true,
@@ -311,7 +310,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
             ),
           ),
         SizedBox(
-          width: AppTokens.panelTabHeight,
+          width: _trailingTabWidth,
           child: _tab(
             widget.trailingTab!,
             sel == widget.tabs.length,
@@ -322,6 +321,10 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
     );
   }
 
+  // לשונית בלי טקסט: אייקון גדול יותר ושוליים צרים, כדי שלא תיבלע בשורה.
+  static const double _trailingTabWidth =
+      AppTokens.iconLG + 2 * AppTokens.spaceSM;
+
   Tab _tab(NavPanelTab data, bool sel, {bool iconOnly = false}) {
     final iconData = (sel && data.iconFilled != null)
         ? data.iconFilled!
@@ -331,7 +334,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       child: Icon(
         iconData,
         key: ValueKey<IconData>(iconData),
-        size: AppTokens.panelTabIconSize,
+        size: iconOnly ? AppTokens.iconLG : AppTokens.panelTabIconSize,
       ),
     );
     final label = data.label;
