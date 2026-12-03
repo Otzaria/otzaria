@@ -7,6 +7,7 @@ import 'package:otzaria/attached_libraries/repository/external_link_repository.d
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
@@ -50,9 +51,11 @@ class DefaultCommentators {
     );
     if (dbBook == null) return empty;
 
-    final linkDao = repository.database.linkDao;
-    final commentatorRows = await linkDao.selectDefaultCommentators(dbBook.id);
-    final targumRows = await linkDao.selectDefaultTargums(dbBook.id);
+    final (:commentatorRows, :targumRows) = await _selectDefaultRows(
+      repository,
+      source,
+      dbBook.id,
+    );
 
     final commentators = [
       for (final row in commentatorRows)
@@ -124,6 +127,34 @@ class DefaultCommentators {
     if (value.isEmpty) return true;
     if (value.toLowerCase() == kExternalTargetOfficial) return ownSlug == null;
     return AttachedLibraryProbe.sanitizeSlug(value) == ownSlug;
+  }
+
+  /// ב-seforim.db השאילתות רצות ב-worker: על חיבור ה-UI קריאת דיסק איטית
+  /// תוקעת את פתיחת הספר.
+  static Future<
+    ({
+      List<Map<String, dynamic>> commentatorRows,
+      List<Map<String, dynamic>> targumRows,
+    })
+  >
+  _selectDefaultRows(
+    SeforimRepository repository,
+    BookSource source,
+    int bookId,
+  ) async {
+    final dbPath = _provider.dbPath;
+    if (source.isOfficial && dbPath.isNotEmpty) {
+      final rows = await DbReadWorker.batched('defaultCommentators', {
+        'dbPath': dbPath,
+        'bookId': bookId,
+      }) as DefaultCommentatorRows;
+      return (commentatorRows: rows.commentators, targumRows: rows.targums);
+    }
+    final linkDao = repository.database.linkDao;
+    return (
+      commentatorRows: await linkDao.selectDefaultCommentators(bookId),
+      targumRows: await linkDao.selectDefaultTargums(bookId),
+    );
   }
 
   static SqliteDataProvider get _provider => SqliteDataProvider.instance;
