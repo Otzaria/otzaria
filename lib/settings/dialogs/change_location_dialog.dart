@@ -582,6 +582,7 @@ Future<void> performLibraryMove({
     // 5. סגירת חיבורי ה-DB (משחרר את נעילת seforim.db) והפניה למיקום החדש.
     await resetRuntimeStateForAppRestart(
       correctionStorageMoveRequestId: moveId,
+      requireLibraryDbRelease: true,
     );
     // 6. פתיחה מחדש של האינדקס בנתיב החדש — סוגר את האינדקס הישן ומשחרר אותו.
     try {
