@@ -114,7 +114,17 @@ Future<Map<String, Object?>> _officialLinkContent(
 ) async {
   if (book == null) return const {'fallback': true};
   final format = documentFormatOf(fileType: book.fileType, path: book.filePath);
-  if (book.isFileBacked &&
+  final missingFileBookId = args['missingFileBookId'] as int?;
+  if (missingFileBookId != null) {
+    if (book.id != missingFileBookId ||
+        !await repository.hasStoredLines(
+          book.id,
+          uniqueTitle: args['checkUniqueTitle'] == true ? book.title : null,
+          categoryId: args['categoryId'] as int?,
+        )) {
+      return const {'fallback': true};
+    }
+  } else if (book.isFileBacked &&
       book.filePath != null &&
       (format?.isTextual ?? false)) {
     return const {'fallback': true};

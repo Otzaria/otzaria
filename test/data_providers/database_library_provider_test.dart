@@ -2536,7 +2536,8 @@ void main() {
           "INSERT INTO source (id, name) VALUES (1, 'official-test')",
         );
         officialDb.execute(
-          "INSERT INTO category (id, title, level) VALUES (1, 'כללי', 0)",
+          "INSERT INTO category (id, title, level) "
+          "VALUES (1, 'כללי', 0), (2, 'מהדורה אחרת', 0)",
         );
         officialDb.execute(
           "INSERT INTO book (id, categoryId, sourceId, title, totalLines) "
@@ -2544,13 +2545,15 @@ void main() {
         );
         officialDb.execute(
           "INSERT INTO book (id, categoryId, sourceId, title, totalLines, fileType, filePath) "
-          "VALUES (2, 1, 1, 'מפרש רשמי עם נתיב חסר', 2, 'txt', ?)",
+          "VALUES (2, 1, 1, 'מפרש רשמי עם נתיב חסר', 4, 'txt', ?1), "
+          "(3, 2, 1, 'מפרש רשמי עם נתיב חסר', 1, 'txt', ?1)",
           [path.join(tempDir.path, 'missing_official.txt')],
         );
         officialDb.execute(
           "INSERT INTO line (id, bookId, lineIndex, content) "
           "VALUES (1, 1, 0, 'כותרת רשמית'), (2, 1, 1, 'תוכן רשמי'), "
-          "(3, 2, 0, 'שורה רשמית ראשונה'), (4, 2, 1, 'שורה רשמית שנייה')",
+          "(3, 2, 0, 'שורה רשמית ראשונה'), (4, 2, 1, 'שורה רשמית שנייה'), "
+          "(5, 2, 3, '<b>תוכן</b><br>המשך'), (6, 3, 0, 'תוכן מהמהדורה האחרת')",
         );
         database.close();
 
@@ -2797,6 +2800,46 @@ void main() {
         );
         expect(pdfContent, 'שגיאה: אינדקס מחוץ לטווח');
 
+        for (final identity in [
+          (source: BookSource.user, categoryId: 1, bookId: 2, fileType: 'txt'),
+          (
+            source: BookSource.official,
+            categoryId: 9,
+            bookId: 2,
+            fileType: 'txt',
+          ),
+          (
+            source: BookSource.official,
+            categoryId: 1,
+            bookId: 9,
+            fileType: 'txt',
+          ),
+          (
+            source: BookSource.official,
+            categoryId: 1,
+            bookId: 2,
+            fileType: 'docx',
+          ),
+        ]) {
+          expect(
+            await provider.getLinkContent(
+              Link(
+                heRef: 'מפרש רשמי',
+                index1: 1,
+                path2: 'מפרש רשמי עם נתיב חסר',
+                index2: 2,
+                connectionType: 'commentary',
+                targetSource: identity.source,
+                targetCategoryId: identity.categoryId,
+                targetBookId: identity.bookId,
+                targetFileType: identity.fileType,
+              ),
+            ),
+            'שגיאה: הקובץ לא נמצא',
+            reason: 'יעד שונה: $identity',
+          );
+        }
+
         // ספר רשמי עם filePath חסר ושורות שמורות במסד: גם פתיחת הספר וגם
         // חלונית המפרשים נופלים לשורות שב-DB במקום להחזיר "הקובץ לא נמצא".
         expect(
@@ -2806,20 +2849,38 @@ void main() {
             'txt',
             preferSource: BookSource.official,
           ),
-          'שורה רשמית ראשונה\nשורה רשמית שנייה',
+          'שורה רשמית ראשונה\nשורה רשמית שנייה\n<b>תוכן</b><br>המשך',
+        );
+        final officialLink = Link(
+          heRef: 'מפרש רשמי',
+          index1: 1,
+          path2: 'מפרש רשמי עם נתיב חסר',
+          index2: 1,
+          index2End: 4,
+          connectionType: 'commentary',
+          targetSource: BookSource.official,
+          targetCategoryId: 1,
+        );
+        expect(await provider.getLinkContentLines(officialLink), [
+          (lineIndex: 0, content: 'שורה רשמית ראשונה'),
+          (lineIndex: 1, content: 'שורה רשמית שנייה'),
+          (lineIndex: 3, content: '<b>תוכן</b><br>המשך'),
+        ]);
+        expect(
+          await provider.getLinkContent(officialLink.withTargetRange(3, 4)),
+          'שגיאה: אינדקס מחוץ לטווח',
         );
         expect(
           await provider.getLinkContent(
             Link(
-              heRef: 'מפרש רשמי',
+              heRef: officialLink.heRef,
               index1: 1,
-              path2: 'מפרש רשמי עם נתיב חסר',
-              index2: 2,
+              path2: officialLink.path2,
+              index2: 1,
               connectionType: 'commentary',
-              targetSource: BookSource.official,
             ),
           ),
-          'שורה רשמית שנייה',
+          'שגיאה: הקובץ לא נמצא',
         );
 
         // ספר אישי עם filePath וגם שורות שמורות: כשהקובץ קיים הוא קודם;
@@ -2868,6 +2929,12 @@ void main() {
           'מהמסד 1\nמהמסד 2',
         );
         expect(await provider.getLinkContent(userFallbackLink), 'מהמסד 2');
+
+        await Directory(fallbackUserFile.path).create();
+        expect(
+          await provider.getLinkContent(userFallbackLink),
+          'שגיאה בטעינת תוכן המפרש',
+        );
 
         // ספר אישי עם filePath חסר וללא שורות שמורות ממשיך להחזיר "הקובץ לא נמצא".
         await userBooksRepository.insertBook(
