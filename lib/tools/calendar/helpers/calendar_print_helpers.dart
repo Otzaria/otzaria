@@ -337,18 +337,21 @@ List<(String, String)> _orderedZmanim({
       if (ids.contains(def.id) &&
           (def.isRelevant?.call(jewishCalendar) ?? true))
         if (times[def.id] case final time? when time.isNotEmpty)
-          (id: def.id, name: def.fullName, time: time),
+          (
+            name: def.fullName,
+            time: time,
+            afterDayTimes: def.displayAfterDayTimes,
+          ),
   ];
-  // כמו במסך: שעות לפי הסדר הכרונולוגי, זמני תאריך אחריהן, וחצות לילה בסוף.
-  int rank(({String id, String name, String time}) z) =>
-      z.id == 'chatzosLayla' ? 2 : (isClockTime(z.time) ? 0 : 1);
+  // אותו סדר כמו במסך ובטבלת הזמנים, לרבות שורות הלילה שאחרי היום הנבחר.
   mergeSort(
     zmanim,
-    compare: (a, b) {
-      final byRank = rank(a).compareTo(rank(b));
-      if (byRank != 0 || rank(a) != 0) return byRank;
-      return a.time.compareTo(b.time);
-    },
+    compare: (a, b) => compareZmanDisplayTimes(
+      a.time,
+      b.time,
+      aAfterDayTimes: a.afterDayTimes,
+      bAfterDayTimes: b.afterDayTimes,
+    ),
   );
   return [
     for (final z in zmanim)
