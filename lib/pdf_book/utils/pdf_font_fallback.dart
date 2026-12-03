@@ -22,9 +22,6 @@ class PdfFontFallback {
     ],
   );
 
-  /// מנהל משותף להחלפת גופנים שמתגלים גם אחרי פתיחת המסמך.
-  static PdfFontManager get fontManager => _manager;
-
   /// פותח את [filePath] ורושם גופנים חסרים לפני פרסום המסמך.
   /// הרישום גלובלי; המסמך נפתח מחדש כשנטענו גופנים חדשים.
   static Future<PdfDocument> openFile(
@@ -227,13 +224,22 @@ class PdfFontReloadViewport {
   int? initialPage(PdfDocument document, PdfViewerController _) =>
       identical(_anchor?.document, document) ? _anchor?.page : null;
 
-  bool restore(PdfDocument document, PdfViewerController controller) {
+  /// רושם את הצפיין למסמך החדש ומשחזר את המיקום אם הוא בעמוד היעד.
+  bool restore(
+    PdfDocument document,
+    PdfViewerController controller, {
+    int? targetPage,
+  }) {
     final anchor = _anchor;
     detach();
     _document = document;
     _controller = controller;
     (PdfFontFallback._viewports[document] ??= {}).add(this);
-    if (anchor == null || !identical(anchor.document, document)) return false;
+    if (anchor == null ||
+        !identical(anchor.document, document) ||
+        (targetPage != null && targetPage != anchor.page)) {
+      return false;
+    }
     final pages = controller.layout.pageLayouts;
     if (anchor.page > pages.length) return false;
     final page = pages[anchor.page - 1];

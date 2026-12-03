@@ -1110,7 +1110,9 @@ class _Scenario {
       Duration timeout = const Duration(seconds: 45),
     }) {
       final controller = tab.pdfViewerController;
-      final documentKey = controller.isReady ? controller.documentRef.key : null;
+      final documentKey = controller.isReady
+          ? controller.documentRef.key
+          : null;
       return waitForPdfBookFinalImage(
         pageNumber: page,
         ownershipIsCurrent: () =>
