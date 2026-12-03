@@ -1146,7 +1146,7 @@ class _SourceComponents extends StatelessWidget {
                     ),
                     present: true,
                   )
-                else
+                else if (component != LibraryComponent.talmudBavli)
                   _ComponentRow(
                     label: _componentLabel(context, component),
                     detail: _missingConsequence(context, component),

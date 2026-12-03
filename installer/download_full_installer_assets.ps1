@@ -85,13 +85,6 @@ try {
   Invoke-WebRequest -Uri $catalogAsset.browser_download_url -OutFile "installer\library_db\otzar-HB_catalog.db.zst" -UseBasicParsing
   Write-Host "Compressed external catalog DB downloaded successfully"
 
-  # הורדת ארכיון ה-PDFים של תלמוד בבלי
-  $talmudArchiveUrl = "https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst"
-  Write-Host "Downloading bundled Talmud Bavli PDFs for full installer..."
-  Write-Host "Downloading from: $talmudArchiveUrl"
-  Invoke-WebRequest -Uri $talmudArchiveUrl -OutFile "installer\library_db\talmud_bavli_latest.tar.zst" -UseBasicParsing
-  Write-Host "Compressed Talmud Bavli PDFs downloaded successfully"
-
   # הורדת כלי החילוץ כדי שה-installer יוכל לחלץ את קבצי הספרייה בזמן ההתקנה
   $zstdRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/facebook/zstd/releases/latest" -Headers $apiHeaders
   $zstdAsset = $zstdRelease.assets | Where-Object { $_.name -like "zstd-*-win64.zip" } | Select-Object -First 1

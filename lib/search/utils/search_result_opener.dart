@@ -19,7 +19,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 
 /// ספר העיון של תוצאת חיפוש: [resolvedBook] כשפוענח, ואחרת לפי הכותרת והנתיב.
@@ -138,24 +138,13 @@ Future<OpenedTab?> openSearchResultInReader(
             )
           : null,
       showPageShapeView: PageShapeSettingsManager.getViewModePreference(title),
+      showFixedPageView: FixedPagePreferences.get(textBook),
       openLeftPane: openLeftPane,
     );
   }
 
-  // הגדרת "פורמט פתיחת תלמוד בבלי": תוצאת טקסט של מסכת בבלי נפתחת
-  // מיידית כטאב טעינה, ומיפוי העמוד ל-PDF רץ בתוך הטאב עצמו.
-  final target = await resolveTalmudBavliPdfBook(textBook);
   if (!context.mounted) return null;
-
-  final OpenedTab tab = target == null
-      ? buildTextTab()
-      : buildTalmudBavliResolvingTab(
-          target: target,
-          textIndex: segment,
-          dedupeKey: dedupeKey,
-          buildTextTab: (_) => buildTextTab(),
-          buildPdfTab: (page, _) => buildPdfTab(target.pdfBook, page),
-        );
+  final tab = buildTextTab();
 
   open(tab);
   unawaited(

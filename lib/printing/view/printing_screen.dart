@@ -1,3 +1,4 @@
+import 'package:otzaria/printing/printing_footer.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
@@ -1507,20 +1508,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
                   ),
                 );
               },
-              footer: (pw.Context context) {
-                return pw.Container(
-                  alignment: pw.Alignment.bottomCenter,
-                  margin: const pw.EdgeInsets.only(
-                    top: 1.0 * PdfPageFormat.cm,
-                  ),
-                  child: pw.Text(
-                    'עמוד ${context.pageNumber} מתוך ${context.pagesCount} - הודפס מתוכנת אוצריא',
-                    style: pw.Theme.of(
-                      context,
-                    ).defaultTextStyle.copyWith(color: PdfColors.grey),
-                  ),
-                );
-              },
+              footer: buildOtzariaPrintFooter,
               build: (pw.Context context) {
                 return blocks.expand((b) {
                   final kind = b['kind'];
