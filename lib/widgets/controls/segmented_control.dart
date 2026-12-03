@@ -85,8 +85,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// ([SegmentOption.shortLabel]); ורק כשגם זו נחתכת — שתי שורות (בארבעה:
   /// 2×2), ובהן אותו סדר בחירה ברוחב הכפול של המקטע. המדידה ב-[TextPainter]
   /// בסגנון התווית ובהגדלת הטקסט, מול רוחב המקטע פחות הריווח שלו
-  /// ([segmentPadding]) והאייקון. בלי ההגדרה המקטעים צרים לפי
-  /// [narrowBelowSegmentWidth] בלבד, ותווית ארוכה נחתכת ב-ellipsis.
+  /// ([segmentPadding]) והאייקון. בלי ההגדרה, המקטעים צרים מתחת
+  /// ל-[narrowBelowSegmentWidth]. בבורר של שתי אפשרויות עם תוויות קצרות
+  /// המדידה יכולה להעביר לפריסה צרה גם מעל הסף.
   final bool twoRowsWhenClipped;
 
   const AppSegmentedControl({
@@ -166,41 +167,49 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// מקום ריק לאפשרות בלי אייקון, כשלאחרות יש.
   static const double _missingIconWidth = 18;
 
-  /// הפריסה של [shown] במקטע ברוחב [segmentWidth] ([twoRowsWhenClipped]):
+  /// הפריסה של האפשרויות במקטע ברוחב [segmentWidth] ([twoRowsWhenClipped]):
   /// [_Fit.full] כשהתוויות המלאות נכנסות עם האייקונים, [_Fit.narrow] כשרק
   /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped].
-  _Fit _fitOf(
-    BuildContext context,
-    List<SegmentOption<T>> shown,
-    double segmentWidth,
-  ) {
-    final hasIcons = options.any((o) => o.icon != null || o.rtlIcon != null);
-    final labelOnly = segmentPadding(
-      context,
-    ).resolve(Directionality.of(context)).horizontal;
-    final iconExtra = _iconSegmentExtra(context);
-    bool fits(String label, double available) =>
-        _labelFits(context, label, available);
+  _Fit _fitOf(BuildContext context, double segmentWidth) {
+    if (_fullLabelsFit(context, segmentWidth)) return _Fit.full;
 
-    if (shown.every(
-      (o) => fits(
-        o.label,
-        segmentWidth -
-            (hasIcons || showSelectedIcon
-                ? iconExtra + _iconWidth(o)
-                : labelOnly),
-      ),
-    )) {
-      return _Fit.full;
-    }
     // סימן הבחירה (showSelectedIcon) מוצג גם במקטע צר, במקום האייקון.
     final narrow =
         segmentWidth -
-        (showSelectedIcon ? iconExtra + AppTokens.iconSM : labelOnly);
-    if (shown.every((o) => fits(o.shortLabel ?? o.label, narrow))) {
+        (showSelectedIcon
+            ? _iconSegmentExtra(context) + AppTokens.iconSM
+            : segmentPadding(context).horizontal);
+    if (options.every(
+      (o) => _labelFits(context, o.shortLabel ?? o.label, narrow),
+    )) {
       return _Fit.narrow;
     }
     return _Fit.clipped;
+  }
+
+  bool _fullLabelsFit(BuildContext context, double segmentWidth) {
+    final hasIcons = options.any((o) => o.icon != null || o.rtlIcon != null);
+    final labelOnly = segmentPadding(context).horizontal;
+    final iconExtra = _iconSegmentExtra(context);
+    return options.every((o) {
+      final available =
+          segmentWidth -
+          (hasIcons || showSelectedIcon
+              ? iconExtra + _iconWidth(o)
+              : labelOnly);
+      if (options.length != 2) return _labelFits(context, o.label, available);
+      // מודדים כמו התווית בלחצן, כולל ריווח נגישות וגופן הפלטפורמה.
+      return !textOverflows(
+        context: context,
+        text: o.label,
+        style: (_labelStyle(context) ?? const TextStyle()).copyWith(
+          inherit: false,
+        ),
+        maxLines: maxLabelLines,
+        maxWidth: math.max(available, 0),
+        textAlign: TextAlign.center,
+      );
+    });
   }
 
   /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
@@ -303,15 +312,20 @@ class AppSegmentedControl<T> extends StatelessWidget {
         }
         final segmentWidth = constraints.maxWidth / options.length;
         if (!twoRowsWhenClipped || options.length <= 2) {
+          // תווית קצרה מוצגת גם כשהמלאה לא נכנסת במדידה, ולא נחתכת.
           return _build(
             context,
             cs,
             isFixed,
             options,
-            narrow: segmentWidth < narrowBelowSegmentWidth,
+            narrow:
+                segmentWidth < narrowBelowSegmentWidth ||
+                (options.length == 2 &&
+                    options.any((o) => o.shortLabel != null) &&
+                    !_fullLabelsFit(context, segmentWidth)),
           );
         }
-        final fit = _fitOf(context, options, segmentWidth);
+        final fit = _fitOf(context, segmentWidth);
         if (fit != _Fit.clipped) {
           return _build(
             context,
@@ -338,7 +352,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
     final perRow = (options.length + 1) ~/ 2;
     final rows = [options.sublist(0, perRow), options.sublist(perRow)];
     // באותה פריסה בשתי השורות: אם צריך, גם כאן התוויות הקצרות בלי אייקונים.
-    final narrow = _fitOf(context, options, width / perRow) != _Fit.full;
+    final narrow = _fitOf(context, width / perRow) != _Fit.full;
     return FocusTraversalGroup(
       child: Column(
         mainAxisSize: MainAxisSize.min,
