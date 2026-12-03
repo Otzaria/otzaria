@@ -2624,7 +2624,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           trailingTab: _hasBookmarks
               ? (
                   icon: FluentIcons.bookmark_multiple_24_regular,
-                  iconFilled: FluentIcons.bookmark_multiple_24_filled,
+                  iconFilled: null,
                   label: context.settingsText('סימניות בספר זה'),
                 )
               : null,

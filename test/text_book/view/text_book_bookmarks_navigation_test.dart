@@ -158,6 +158,27 @@ void main() {
     expect(icon.width, lessThan(navTab.width));
   });
 
+  for (final width in [1200.0, 360.0]) {
+    testWidgets('אייקון הסימניות בקצה השמאלי של שורת הלשוניות ($width)', (
+      tester,
+    ) async {
+      await _pumpReader(tester, width: width);
+      final header = tester.getRect(find.byType(NavPanelTabHeader));
+      final icon = tester.getRect(
+        find.ancestor(of: _bookmarksIcon(), matching: find.byType(Tab)),
+      );
+      expect(icon.left, moreOrLessEquals(header.left, epsilon: 1));
+      for (final label in ['ניווט', 'חיפוש']) {
+        final tab = tester.getRect(
+          find.ancestor(of: find.text(label), matching: find.byType(Tab)),
+        );
+        expect(tab.left, greaterThan(icon.right), reason: label);
+      }
+      final controller = _header(tester).controller;
+      expect(controller.length - 1, _header(tester).tabs.length);
+    });
+  }
+
   testWidgets('מחיקת הסימנייה האחרונה מסתירה את האייקון וחוזרת לניווט', (
     tester,
   ) async {
