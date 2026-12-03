@@ -223,10 +223,14 @@ class NavPanelTabHeader extends StatefulWidget {
   final TabController controller;
   final List<NavPanelTab> tabs;
 
+  /// לשונית אייקון צרה בקצה השורה, אחרי [tabs]; התווית שלה עוברת ל-tooltip.
+  final NavPanelTab? trailingTab;
+
   const NavPanelTabHeader({
     super.key,
     required this.controller,
     required this.tabs,
+    this.trailingTab,
   });
 
   @override
@@ -268,19 +272,57 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       order: const NumericFocusOrder(1),
       child: SizedBox(
         height: AppTokens.panelTabHeight,
-        child: TabBar(
-          controller: widget.controller,
-          splashBorderRadius: AppTokens.borderRadiusAll,
-          tabs: [
-            for (var i = 0; i < widget.tabs.length; i++)
-              _tab(widget.tabs[i], i == sel),
-          ],
-        ),
+        child: widget.trailingTab == null
+            ? TabBar(
+                controller: widget.controller,
+                splashBorderRadius: AppTokens.borderRadiusAll,
+                tabs: [
+                  for (var i = 0; i < widget.tabs.length; i++)
+                    _tab(widget.tabs[i], i == sel),
+                ],
+              )
+            : LayoutBuilder(builder: _buildWithTrailingTab),
       ),
     );
   }
 
-  Tab _tab(NavPanelTab data, bool sel) {
+  // TabBar רגיל נותן לכל הלשוניות רוחב שווה; כאן הרוחבות מחושבים כך שהשורה
+  // עדיין ממלאת את החלונית, והלשונית האחרונה מרובעת.
+  Widget _buildWithTrailingTab(BuildContext context, BoxConstraints box) {
+    final sel = widget.controller.index;
+    final tabWidth =
+        (box.maxWidth - AppTokens.panelTabHeight) / widget.tabs.length;
+    return TabBar(
+      controller: widget.controller,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      padding: EdgeInsets.zero,
+      labelPadding: EdgeInsets.zero,
+      splashBorderRadius: AppTokens.borderRadiusAll,
+      tabs: [
+        for (var i = 0; i < widget.tabs.length; i++)
+          SizedBox(
+            width: tabWidth,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.spaceMD,
+              ),
+              child: _tab(widget.tabs[i], i == sel),
+            ),
+          ),
+        SizedBox(
+          width: AppTokens.panelTabHeight,
+          child: _tab(
+            widget.trailingTab!,
+            sel == widget.tabs.length,
+            iconOnly: true,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Tab _tab(NavPanelTab data, bool sel, {bool iconOnly = false}) {
     final iconData = (sel && data.iconFilled != null)
         ? data.iconFilled!
         : data.icon;
@@ -293,7 +335,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       ),
     );
     final label = data.label;
-    if (label != null && !PanelTab.labelFits(context)) {
+    if (label != null && (iconOnly || !PanelTab.labelFits(context))) {
       return PanelTab.buildTab(
         Tooltip(message: label, child: iconWidget),
         null,
