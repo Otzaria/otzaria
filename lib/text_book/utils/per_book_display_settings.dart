@@ -30,6 +30,7 @@ Future<void> setBookFontSize(
     TextTarget.body => UpdateFontSize(size),
     TextTarget.commentary => UpdateBookReadingMetrics(
       commentatorsFontSize: size,
+      inherit: size == context.read<SettingsBloc>().state.commentatorsFontSize,
     ),
   });
   return savePerBookDisplaySettings(

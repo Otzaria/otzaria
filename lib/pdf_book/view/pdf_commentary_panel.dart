@@ -1886,6 +1886,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           child = _PdfCommentaryGroupHeader(
             key: _headerKeys.putIfAbsent(groupKey, GlobalKey.new),
             bookTitle: groupKey,
+            fontSize: widget.fontSize,
             settingsState: settingsState,
             isExpanded: isExpanded,
             onTap: () {
@@ -2274,6 +2275,7 @@ class _KeepAliveTabState extends State<_KeepAliveTab>
 /// group.
 class _PdfCommentaryGroupHeader extends StatelessWidget {
   final String bookTitle;
+  final double fontSize;
   final SettingsState settingsState;
   final bool isExpanded;
   final VoidCallback onTap;
@@ -2281,6 +2283,7 @@ class _PdfCommentaryGroupHeader extends StatelessWidget {
   const _PdfCommentaryGroupHeader({
     super.key,
     required this.bookTitle,
+    required this.fontSize,
     required this.settingsState,
     required this.isExpanded,
     required this.onTap,
@@ -2320,7 +2323,7 @@ class _PdfCommentaryGroupHeader extends StatelessWidget {
                 child: Text(
                   _pdfCommentaryTitle(bookTitle, settingsState),
                   style: TextStyle(
-                    fontSize: settingsState.commentatorsFontSize - 2,
+                    fontSize: fontSize - 2,
                     fontWeight: FontWeight.bold,
                     fontVariations: AppFonts.boldFontVariations(
                       settingsState.commentatorsFontFamily,
@@ -2407,7 +2410,7 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
                 return Text(
                   displayTitle,
                   style: TextStyle(
-                    fontSize: settingsState.commentatorsFontSize - 4,
+                    fontSize: fontSize - 4,
                     fontWeight: FontWeight.normal,
                     fontFamily: AppFonts.renderFontFamily(
                       settingsState.commentatorsFontFamily,

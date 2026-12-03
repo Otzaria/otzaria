@@ -251,6 +251,7 @@ void main() {
             removeNikud: false,
             loadCommentators: false,
             preserveState: true,
+            preserveCommentatorsFontSize: true,
           ),
         );
         final state = await refreshed as TextBookLoaded;
@@ -260,6 +261,23 @@ void main() {
           (await TextBookPerBookSettings.load(book))!.commentatorsFontSize,
           30,
         );
+
+        await TextBookPerBookSettings.delete(book);
+        final reset = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.fontSize == 20,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+            preserveState: true,
+          ),
+        );
+        final resetState = await reset as TextBookLoaded;
+        expect(resetState.commentatorsFontSize, isNull);
+        expect(resetState.lineHeight, isNull);
       },
     );
   }

@@ -44,6 +44,7 @@ void main() {
     tester,
   ) async {
     final deltas = <double>[];
+    var resets = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Focus(
@@ -51,6 +52,7 @@ void main() {
           onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
             event,
             onZoom: deltas.add,
+            onResetZoom: () => resets++,
             onPrint: () {},
             onSearch: () {},
             onToggleNavPane: () {},
@@ -70,8 +72,10 @@ void main() {
     await tester.sendKeyDownEvent(modifier);
     await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
     await tester.sendKeyUpEvent(modifier);
     expect(deltas, [3, -3]);
+    expect(resets, 1);
   });
 
   testWidgets('shows the title and runs the screen actions', (tester) async {

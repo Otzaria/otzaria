@@ -170,6 +170,63 @@ void main() {
     expect(fixture.globalWrites, isEmpty);
   });
 
+  testWidgets('זום חסר השפעה בגבול משמר את ההעדפה ששמר טאב אחר', (
+    tester,
+  ) async {
+    final fixture = _FontFixture(tester, perBook: true);
+    addTearDown(fixture.close);
+    await fixture.show(0);
+    fixture.books[0].emit(fixture.state(0).copyWith(commentatorsFontSize: 40));
+    await fixture.show(1);
+    await fixture.zoom(larger: true);
+    expect(fixture.shownSize, 25);
+
+    await fixture.show(0);
+    await fixture.zoom(larger: true);
+    expect(fixture.shownSize, 40);
+    await _finishCleanup(tester, PerBookSettings.settle());
+    final saved = await tester.runAsync(
+      () => TextBookPerBookSettings.load(fixture.book),
+    );
+    expect(saved?.commentatorsFontSize, 25);
+  });
+
+  testWidgets('קיצור איפוס זום מחזיר את ברירת המחדל ומנקה את השמירה', (
+    tester,
+  ) async {
+    final fixture = _FontFixture(tester, perBook: true);
+    addTearDown(fixture.close);
+    fixture.settings.emit(
+      fixture.settings.state.copyWith(commentatorsFontSize: 23),
+    );
+    await fixture.show(0);
+    fixture.books[0].emit(fixture.state(0).copyWith(commentatorsFontSize: 37));
+    fixture.books[1].emit(fixture.state(1).copyWith(commentatorsFontSize: 19));
+    await tester.runAsync(
+      () => TextBookPerBookSettings.mutate(
+        fixture.book,
+        (_) => TextBookPerBookSettings(commentatorsFontSize: 37, lineHeight: 2),
+      ),
+    );
+    await tester.pump();
+    final modifier = ShortcutHelper.usesMacModifiers
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+    await tester.sendKeyUpEvent(modifier);
+    await tester.pump();
+    expect(fixture.shownSize, 23);
+    expect(fixture.state(1).commentatorsFontSize, 19);
+    expect(fixture.globalWrites, isEmpty);
+    await _finishCleanup(tester, PerBookSettings.settle());
+    final saved = await tester.runAsync(
+      () => TextBookPerBookSettings.load(fixture.book),
+    );
+    expect(saved?.commentatorsFontSize, isNull);
+    expect(saved?.lineHeight, 2);
+  });
+
   testWidgets('קיצור חלונית הניווט פותח וסוגר אותה בכרטיסיית המפרשים '
       '(issue #2678)', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);

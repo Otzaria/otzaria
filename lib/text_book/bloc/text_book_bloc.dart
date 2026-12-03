@@ -1160,7 +1160,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         commentatorsFontSize:
             _pendingFontSizes.containsKey(TextTarget.commentary)
             ? _pendingFontSizes[TextTarget.commentary]
-            : event.preserveState && latest is TextBookLoaded
+            : event.preserveCommentatorsFontSize && latest is TextBookLoaded
             ? latest.commentatorsFontSize
             : perBookSettings?.commentatorsFontSize,
         lineHeight: perBookSettings?.lineHeight,
