@@ -49,12 +49,48 @@ void main() {
       );
     });
 
+    test('each book of a pair finds the other', () {
+      expect(partnerTitleOf(TextBook(title: 'משנה ברורה')), 'ביאור הלכה');
+      expect(partnerTitleOf(TextBook(title: 'ביאור הלכה')), 'משנה ברורה');
+      expect(
+        partnerTitleOf(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
+        'פרי מגדים משבצות זהב על אורח חיים',
+      );
+      expect(partnerTitleOf(TextBook(title: 'שער הציון')), isNull);
+      expect(
+        partnerTitleOf(TextBook(title: 'ביאור הלכה', source: BookSource.user)),
+        isNull,
+      );
+    });
+
+    test('only a primary opens with its companion', () {
+      expect(
+        companionTitleOf(
+          TextBook(title: 'פרי מגדים משבצות זהב על אורח חיים'),
+        ),
+        'פרי מגדים אשל אברהם על אורח חיים',
+      );
+      expect(
+        companionTitleOf(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
+        isNull,
+      );
+    });
+
     test('long companion titles get a short toolbar label', () {
       expect(companionLabelOf('ביאור הלכה'), 'ביאור הלכה');
       expect(companionLabelOf('חוות דעת ביאורים'), 'ביאורים');
       expect(
         companionLabelOf('נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט'),
         'ביאורים',
+      );
+      expect(companionLabelOf('חוות דעת חדושים'), 'חידושים');
+      expect(
+        companionLabelOf('פרי מגדים משבצות זהב על אורח חיים'),
+        'משבצות זהב',
+      );
+      expect(
+        companionLabelOf('פרי מגדים אשל אברהם על אורח חיים'),
+        'אשל אברהם',
       );
     });
 
@@ -66,17 +102,21 @@ void main() {
       expect(companionTitleOf(book), isNull);
     });
 
-    test('finds the pair on either side of a split tab', () {
+    test('the right pane of a pair leads, whichever book it is', () {
       final mb = textTab('משנה ברורה');
       final bh = textTab('ביאור הלכה');
 
       final pair = companionPairOf(CombinedTab(rightTab: bh, leftTab: mb));
 
-      expect(pair?.primary, same(mb));
-      expect(pair?.companion, same(bh));
+      expect(pair?.primary, same(bh));
+      expect(pair?.companion, same(mb));
       expect(
         openCompanionPane([CombinedTab(rightTab: mb, leftTab: bh)], mb),
         same(bh),
+      );
+      expect(
+        openCompanionPane([CombinedTab(rightTab: mb, leftTab: bh)], bh),
+        same(mb),
       );
     });
 
@@ -144,6 +184,48 @@ void main() {
         }, 5),
         isNull,
       );
+    });
+  });
+
+  group('sameSimanLine', () {
+    List<TocEntry> toc(
+      String section,
+      Map<String, List<(String, int)>> simanim,
+    ) {
+      final root = TocEntry(text: section, index: 0);
+      for (final MapEntry(key: siman, value: seifim) in simanim.entries) {
+        final first = seifim.first.$2 - 1;
+        final s = TocEntry(text: siman, index: first, level: 2, parent: root);
+        root.children.add(s);
+        for (final (seif, index) in seifim) {
+          s.children.add(
+            TocEntry(text: seif, index: index, level: 3, parent: s),
+          );
+        }
+      }
+      return [root];
+    }
+
+    final zahav = toc('משבצות זהב', {
+      'סימן א': [('סעיף א', 11), ('סעיף ב', 15)],
+      'סימן ב': [('סעיף א', 21), ('סעיף ג', 25)],
+    });
+    final eshel = toc('אשל אברהם', {
+      'סימן א': [('סעיף ב', 101)],
+      'סימן ב': [('סעיף א', 201), ('סעיף ב', 205)],
+    });
+
+    test('lands on the same seif of the same siman', () {
+      expect(CompanionBookSync.sameSimanLine(zahav, 22, eshel), 201);
+      expect(CompanionBookSync.sameSimanLine(zahav, 16, eshel), 101);
+    });
+
+    test('falls back to the siman when the seif is missing', () {
+      expect(CompanionBookSync.sameSimanLine(zahav, 26, eshel), 200);
+    });
+
+    test('a line before any siman does not move the companion', () {
+      expect(CompanionBookSync.sameSimanLine(zahav, 3, eshel), isNull);
     });
   });
 
