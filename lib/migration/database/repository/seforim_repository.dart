@@ -1274,13 +1274,31 @@ class SeforimRepository {
 
   // --- Lines ---
 
-  /// Checks for embedded text without reading the book or relying on totalLines.
-  Future<bool> hasStoredLines(int bookId) async {
-    if (!(await _capabilities).hasLines) return false;
+  /// בודק קיום שורות מוטמעות. [uniqueTitle] דורש יעד יחיד לקישור ללא מזהה.
+  Future<bool> hasStoredLines(
+    int bookId, {
+    String? uniqueTitle,
+    int? categoryId,
+  }) async {
+    final caps = await _capabilities;
+    if (!caps.hasLines) return false;
     final db = await _database.database;
-    return db.select('SELECT 1 FROM line WHERE bookId = ? LIMIT 1', [
-      bookId,
-    ]).isNotEmpty;
+    final matchCategory = categoryId != null && caps.hasBookCategories;
+    final uniqueTitleClause = uniqueTitle == null
+        ? ''
+        : 'AND NOT EXISTS (SELECT 1 FROM book WHERE title = ? AND id <> ? '
+              '${matchCategory ? 'AND categoryId = ?' : ''}) ';
+    return db.select(
+      'SELECT 1 FROM line WHERE bookId = ? ${uniqueTitleClause}LIMIT 1',
+      [
+        bookId,
+        if (uniqueTitle != null) ...[
+          uniqueTitle,
+          bookId,
+          if (matchCategory) categoryId,
+        ],
+      ],
+    ).isNotEmpty;
   }
 
   Future<Line?> getLineByIndex(int bookId, int lineIndex) async {
