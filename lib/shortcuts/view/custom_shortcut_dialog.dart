@@ -33,12 +33,14 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
   final Set<LogicalKeyboardKey> _pressedKeys = {};
   final FocusNode _focusNode = FocusNode();
   String _displayText = 'לא הוגדר קיצור';
+  String? _displayedShortcut;
   bool _isRecording = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialShortcut != null) {
+      _displayedShortcut = widget.initialShortcut;
       _displayText = ShortcutHelper.formatShortcutForDisplay(
         widget.initialShortcut!,
       );
@@ -55,6 +57,7 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
   void _updateDisplay() {
     if (_pressedKeys.isEmpty) {
       setState(() {
+        _displayedShortcut = null;
         _displayText = 'לחץ על המקשים...';
       });
       return;
@@ -62,6 +65,7 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
 
     final shortcut = ShortcutHelper.formatKeysToShortcut(_pressedKeys);
     setState(() {
+      _displayedShortcut = shortcut;
       _displayText = ShortcutHelper.formatShortcutForDisplay(shortcut);
     });
   }
@@ -185,6 +189,29 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
                   ),
                 ),
               ],
+              if (_displayedShortcut case final shortcut?
+                  when ShortcutHelper.isBlockedWhileEditing(shortcut)) ...[
+                const SizedBox(height: AppTokens.spaceSM),
+                Row(
+                  children: [
+                    Icon(
+                      FluentIcons.info_16_regular,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppTokens.spaceXS),
+                    Expanded(
+                      child: Text(
+                        'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט',
+                        style: TextStyle(
+                          fontSize: AppTokens.fontSM,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppTokens.spaceMD),
               if (_isRecording)
                 ActionButton.neutral(
@@ -192,6 +219,7 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
                     setState(() {
                       _isRecording = false;
                       if (_pressedKeys.isEmpty) {
+                        _displayedShortcut = null;
                         _displayText = 'לא הוגדר קיצור';
                       }
                     });
@@ -204,6 +232,7 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
                   onPressed: () {
                     setState(() {
                       _pressedKeys.clear();
+                      _displayedShortcut = null;
                       _isRecording = true;
                       _displayText = 'לחץ על המקשים...';
                     });

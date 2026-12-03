@@ -1,9 +1,12 @@
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/biographies/biographies_screen.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
@@ -94,8 +97,9 @@ void main() {
     WidgetTester tester, {
     BiographiesRepository? repository,
     ToolQueryInbox? queryInbox,
+    SettingsState? settingsState,
   }) async {
-    final bloc = StubSettingsBloc();
+    final bloc = StubSettingsBloc(settingsState);
     addTearDown(bloc.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -241,4 +245,65 @@ void main() {
     // ListView בונה בקפיצה כזו כל כרטיס שבדרך: אלפי קריאות.
     expect(entries.reads, lessThan(200));
   });
+
+  testWidgets(
+    'קיצור מקש בודד לחיפוש בחלון אינו בולע הקלדה בשדה החיפוש של הביוגרפיות',
+    (tester) async {
+      final bloc = StubSettingsBloc(
+        SettingsState.initial().copyWith(
+          shortcuts: const {ShortcutValidator.currentWindowSearchKey: 't'},
+        ),
+      );
+      addTearDown(bloc.close);
+
+      var reachedParentFocus = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Focus(
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  event.physicalKey == PhysicalKeyboardKey.keyT) {
+                reachedParentFocus = true;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: BlocProvider<SettingsBloc>.value(
+              value: bloc,
+              child: Scaffold(
+                body: BiographiesScreen(repository: _FakeRepository()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pump();
+      expect(reachedParentFocus, isTrue);
+
+      final shortcuts = tester.widget<CallbackShortcuts>(
+        find.byType(CallbackShortcuts),
+      );
+      final hebrewTEvent = const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyT,
+        logicalKey: LogicalKeyboardKey(0x2000000d0),
+        character: 'א',
+        timeStamp: Duration.zero,
+      );
+      for (final activator in shortcuts.bindings.keys) {
+        expect(
+          activator.accepts(hebrewTEvent, HardwareKeyboard.instance),
+          isFalse,
+        );
+      }
+
+      await tester.enterText(find.byType(TextField), 'א');
+      await tester.pumpAndSettle();
+      expect(_fieldText(tester), 'א');
+    },
+  );
 }
