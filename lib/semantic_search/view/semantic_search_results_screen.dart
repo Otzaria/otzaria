@@ -1,3 +1,5 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/theme/app_fonts.dart';
@@ -286,6 +288,7 @@ class _SemanticSearchResultsScreenState
               await IndexFreshnessWarner.instance.warnIfContentDrifted(
                 book,
                 indexingBloc: context.read<IndexingBloc?>(),
+                window: AppWindowKeys.of(context),
               );
             }
           }

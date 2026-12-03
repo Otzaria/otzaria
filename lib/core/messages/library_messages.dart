@@ -86,7 +86,10 @@ abstract class LibraryMessages {
       'תוצאת החיפוש שייכת לאינדקס ישן. יש לעדכן את אינדקס החיפוש.';
 
   static const String searchResultContentDrifted =
-      'תוכן הספר השתנה מאז עדכון האינדקס — מומלץ לעדכן את אינדקס החיפוש.';
+      'תוכן הספר השתנה. אפשר לרענן ספרים שהשתנו באמצעות „עדכן” '
+      'בהגדרות הספרייה, ללא איפוס האינדקס.';
+
+  static const String updateSearchIndex = 'עדכן אינדקס';
 
   static String indexingCompleted(List<IndexingFailure> failures) {
     if (failures.isEmpty) return 'האינדוקס הושלם.';

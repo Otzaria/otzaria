@@ -1,3 +1,5 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
@@ -727,6 +729,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         await IndexFreshnessWarner.instance.warnIfContentDrifted(
           book,
           indexingBloc: context.read<IndexingBloc?>(),
+          window: AppWindowKeys.of(context),
         );
       }
     }

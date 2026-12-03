@@ -34,6 +34,12 @@ class TantivyDataProvider {
     return _lifecycleOperation == null ? _availableEngine() : _afterLifecycle();
   }
 
+  /// בודק את זהות המנוע בלי לאתחל אותו או להמתין לפתיחה מחדש.
+  bool isCurrentEngine(Future<SearchEngine> generation) =>
+      !_engineClosed &&
+      _lifecycleOperation == null &&
+      identical(_engineInit.current, generation);
+
   set engine(Future<SearchEngine> value) {
     _engineClosed = false;
     _engineInit.start(() => value.then(_restoreEconomyIndexing));
