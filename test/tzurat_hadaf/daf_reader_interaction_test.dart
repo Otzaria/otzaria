@@ -1,5 +1,16 @@
 import 'dart:async';
 
+import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+
+import '../helpers/memory_settings_cache.dart';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +38,7 @@ class SlowDafSource extends FakeDafSource {
 }
 
 void main() {
+  setUp(() async => Settings.init(cacheProvider: MemorySettingsCache()));
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 15; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -37,6 +49,7 @@ void main() {
     Object? focusKey,
     FocusNode? fieldFocus,
     FakeDafSource? source,
+    DafReaderCommands? commands,
   }) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
@@ -54,6 +67,7 @@ void main() {
             Expanded(
               child: TalmudDafView.withBloc(
                 focusKey: focusKey,
+                commands: commands,
                 createBloc: () => TalmudDafBloc(
                   tract: 'ברכות',
                   initialStem: 'ב-ב',
@@ -84,13 +98,13 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(app());
       await settle(t);
-      await t.tap(find.byTooltip('התאמת העמוד').first);
+      await t.tap(find.byTooltip(RegExp(r'^התאם לעמוד שלם')).first);
       await settle(t);
       expect(
         state(t).transformationController.value.getMaxScaleOnAxis(),
         lessThan(1),
       );
-      await t.tap(find.byTooltip('התאמת העמוד').first);
+      await t.tap(find.byTooltip(RegExp(r'^התאם לרוחב')).first);
       await settle(t);
       expect(state(t).transformationController.value.getMaxScaleOnAxis(), 1);
       await t.tap(find.byTooltip('תצוגת ספר').first);
@@ -194,17 +208,30 @@ void main() {
     'drag continues after an unloaded next page without losing its anchor',
     (t) async {
       final source = SlowDafSource();
-      await t.pumpWidget(app(source: source));
+      final commands = DafReaderCommands();
+      await t.pumpWidget(app(source: source, commands: commands));
       await settle(t);
-      final ready = t.widget<DafPageView>(find.byType(DafPageView)).page;
-      final box = t.renderObject<RenderDafPage>(find.byType(DafPageView));
+      commands.setLayout(DafBookLayout.pairs);
+      await settle(t);
+      final ready = t
+          .widget<DafPageView>(
+            find.byWidgetPredicate(
+              (w) => w is DafPageView && w.page.page.page == 'ב-ב',
+            ),
+          )
+          .page;
+      final box = t.renderObject<RenderDafPage>(
+        find.byWidgetPredicate(
+          (w) => w is DafPageView && w.page.page.page == 'ב-ב',
+        ),
+      );
       final first = box.localToGlobal(
         ready.fromPage(ready.boxesForRange(0, 0, 1).first.center, box.size),
       );
       final gesture = await t.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.down(first);
       await t.pump();
-      final view = t.getRect(find.byType(InteractiveViewer));
+      final view = t.getRect(find.byType(DafBookTurn));
       await gesture.moveTo(Offset(view.left + 1, view.center.dy));
       await t.pump(const Duration(milliseconds: 100));
       await settle(t);
@@ -213,8 +240,18 @@ void main() {
       source.gate.complete();
       await settle(t);
       expect(stem(t), 'ג-א');
-      final page = t.widget<DafPageView>(find.byType(DafPageView)).page;
-      final next = t.renderObject<RenderDafPage>(find.byType(DafPageView));
+      final page = t
+          .widget<DafPageView>(
+            find.byWidgetPredicate(
+              (w) => w is DafPageView && w.page.page.page == 'ג-א',
+            ),
+          )
+          .page;
+      final next = t.renderObject<RenderDafPage>(
+        find.byWidgetPredicate(
+          (w) => w is DafPageView && w.page.page.page == 'ג-א',
+        ),
+      );
       final text = page.page.elements[0].text;
       final last = next.localToGlobal(
         page.fromPage(
@@ -233,42 +270,75 @@ void main() {
       await settle(t);
     },
   );
-  testWidgets('a stale pending page turn cannot extend a new selection', (t) async {
-    final source = SlowDafSource();
-    await t.pumpWidget(app(source: source));
-    await settle(t);
-    Offset firstPoint() {
-      final page = t.widget<DafPageView>(find.byType(DafPageView)).page;
-      final box = t.renderObject<RenderDafPage>(find.byType(DafPageView));
-      return box.localToGlobal(page.fromPage(page.boxesForRange(0, 0, 1).first.center, box.size));
-    }
-    final old = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await old.down(firstPoint());
-    await t.pump();
-    final view = t.getRect(find.byType(InteractiveViewer));
-    await old.moveTo(Offset(view.left + 1, view.center.dy));
-    await t.pump(const Duration(milliseconds: 100));
-    await settle(t);
-    await old.up();
-    await settle(t);
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await settle(t);
-    expect(stem(t), 'ב-ב');
-    state(t).selection.clear();
-    final fresh = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await fresh.down(firstPoint());
-    await t.pump();
-    await fresh.up();
-    await settle(t);
-    expect(state(t).selection.anchor!.page, 1);
-    expect(state(t).selection.extent!.page, 1);
-    source.gate.complete();
-    await settle(t);
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await settle(t);
-    expect(stem(t), 'ג-א');
-    expect(state(t).selection.extent!.page, 1);
-    await t.pumpWidget(const SizedBox());
-    await settle(t);
-  });
+  testWidgets(
+    'a stale pending book turn cannot extend a new continuous selection',
+    (
+      t,
+    ) async {
+      final source = SlowDafSource();
+      final commands = DafReaderCommands();
+      await t.pumpWidget(app(source: source, commands: commands));
+      await settle(t);
+      commands.setLayout(DafBookLayout.pairs);
+      await settle(t);
+      Offset firstPoint() {
+        final page = t
+            .widget<DafPageView>(
+              find.byWidgetPredicate(
+                (w) => w is DafPageView && w.page.page.page == 'ב-ב',
+              ),
+            )
+            .page;
+        final box = t.renderObject<RenderDafPage>(
+          find.byWidgetPredicate(
+            (w) => w is DafPageView && w.page.page.page == 'ב-ב',
+          ),
+        );
+        return box.localToGlobal(
+          page.fromPage(page.boxesForRange(0, 0, 1).first.center, box.size),
+        );
+      }
+
+      final old = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await old.down(firstPoint());
+      await t.pump();
+      final view = t.getRect(find.byType(DafBookTurn));
+      await old.moveTo(Offset(view.left + 1, view.center.dy));
+      await t.pump(const Duration(milliseconds: 100));
+      await settle(t);
+      await old.up();
+      await settle(t);
+      t
+          .element(find.byType(TalmudDafPager))
+          .read<TalmudDafBloc>()
+          .add(
+            const TalmudDafPageRequested(1),
+          );
+      await t.pump();
+      commands.setLayout(DafBookLayout.single);
+      await settle(t);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is DafPageView && w.page.page.page == 'ב-ב',
+        ),
+        findsOneWidget,
+      );
+      state(t).selection.clear();
+      final fresh = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await fresh.down(firstPoint());
+      await t.pump();
+      await fresh.up();
+      await settle(t);
+      expect(state(t).selection.anchor!.page, 1);
+      expect(state(t).selection.extent!.page, 1);
+      source.gate.complete();
+      await settle(t);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await settle(t);
+      expect(stem(t), 'ג-א');
+      expect(state(t).selection.extent!.page, 1);
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+    },
+  );
 }

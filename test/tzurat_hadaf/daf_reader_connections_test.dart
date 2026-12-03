@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+
+import '../helpers/memory_settings_cache.dart';
+
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -204,6 +208,7 @@ ThemeData theme(Brightness b) => AppThemeData.light(
   compactMenuMode: false,
 );
 void main() {
+  setUp(() async => Settings.init(cacheProvider: MemorySettingsCache()));
   Future<void> settle(WidgetTester t) async {
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 25));
@@ -565,7 +570,10 @@ void main() {
       addTearDown(settings.close);
       final brightness = ValueNotifier(Brightness.light);
       Widget host(TextBook book) => MultiBlocProvider(
-        providers: [BlocProvider<SettingsBloc>.value(value: settings)],
+        providers: [
+          BlocProvider<SettingsBloc>.value(value: settings),
+          BlocProvider<TextBookBloc>.value(value: bloc),
+        ],
         child: ValueListenableBuilder<Brightness>(
           valueListenable: brightness,
           builder: (context, b, _) => MaterialApp(

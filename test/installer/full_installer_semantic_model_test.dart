@@ -188,8 +188,8 @@ void main() {
         'custom-path-extract-raises':
             'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
         if (!variant.parts)
-          'tar-extract-aborts':
-              'כשל בחילוץ ארכיון ספרים מנקה גם קבצים שחולצו קודם',
+          'catalog-extract-aborts':
+              'כשל בחילוץ מסד נלווה מנקה גם קבצים שחולצו קודם',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
           'index-contains-library':
