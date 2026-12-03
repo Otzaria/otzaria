@@ -50,6 +50,7 @@ import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/utils/plugin_dev_tools_mode.dart';
 import 'package:otzaria/plugins/view/plugin_sdk_scripts.dart';
 import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
@@ -66,6 +67,14 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
+
+T? _maybeRead<T>(BuildContext context) {
+  try {
+    return context.read<T>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
 
 // Restricts localhost access to the exact dev server origin (host + scheme + port).
 bool isPluginDevServerUri(Uri uri, String? devRootPath) {
@@ -255,6 +264,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
     final libraryBloc = context.read<LibraryBloc>();
+    final settingsBloc = _maybeRead<SettingsBloc>(context);
+    final settingsRepository = _maybeRead<SettingsRepository>(context);
     _findRefRepository = buildFindRefRepository(respectHiddenLibrary: false);
     final findRefRepository = _findRefRepository;
 
@@ -345,6 +356,27 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                 ) ==
                 true;
           },
+      isSaferModeActive: () =>
+          settingsBloc != null &&
+          settingsRepository != null &&
+          settingsBloc.state.protectedModeEnabled &&
+          settingsRepository.hasProtectedModePassword(),
+      verifySaferMode: ({String? title, String? hint}) async {
+        final ctx = adapter.rpcWindowContext ?? dialogContext;
+        if (ctx == null || !ctx.mounted || settingsRepository == null) {
+          return false;
+        }
+        return _confirmationDialog.showCustom(
+          context: ctx,
+          builder: buildSaferModePasswordDialogBuilder(
+            ctx,
+            repository: settingsRepository,
+            title: title,
+            hint: hint,
+            translateTexts: false,
+          ),
+        );
+      },
       requestPluginInstall: (downloadUrl, {reportContext}) async {
         if (await _verifiedDialogContext() == null) {
           if (reportContext != null) {

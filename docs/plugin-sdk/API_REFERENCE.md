@@ -386,6 +386,8 @@ if (response.success) {
 | `ui.setUnsavedChanges` | 0.9.97 |
 | `ui.setTabInfo` | 0.9.99 |
 | `ui.setFullscreen` | 0.9.99 |
+| `ui.isSaferModeActive` | 0.9.99 |
+| `ui.verifySaferMode` | 0.9.99 |
 | `fs.extractZip` | 0.9.93 |
 | `fs.extractZstd` | 0.9.99 |
 | `fs.deleteFile` | 0.9.93 |
@@ -4369,6 +4371,45 @@ Otzaria.on('ui.fullscreenChanged', ({ fullscreen }) => {
 > לזייף אותה מתוך התוסף. קריאה מטעינת הדף, מטיימר, או אחרי שרשרת `await`
 > ארוכה — מוחזרת ב-`error.forbidden`. קראו להן ישירות מתוך מטפל לחיצה.
 > בנוסף, דיאלוג אחד בכל רגע: קריאה נוספת בזמן שדיאלוג פתוח נדחית.
+
+### `ui.isSaferModeActive`
+**הרשאה:** (אין)
+
+מחזירה האם מצב סייפר פעיל כרגע ומוגדרת בו סיסמה (`{ active: boolean }`).
+הקריאה אינה מציגה דיאלוג ואינה חושפת את הסיסמה — היא מאפשרת לתוסף להציג חיווי
+(למשל אייקון מנעול) או להסתיר פריטים בממשק שלו בהתאם למצב סייפר.
+
+```javascript
+const { data } = await Otzaria.call('ui.isSaferModeActive');
+if (data.active) {
+  settingsButton.classList.add('locked');
+}
+```
+
+### `ui.verifySaferMode`
+**הרשאה:** (אין)
+
+מגינה על פעולה או מסך בתוסף מאחורי סיסמת מצב סייפר של אוצריא.
+אם מצב סייפר כבוי (או שלא הוגדרה סיסמה) — הפעולה מאושרת מיד ללא דיאלוג
+(`{ verified: true, active: false }`). אם מצב סייפר פעיל — אוצריא מציגה את
+דיאלוג הסיסמה המובנה ומחזירה `{ verified: true, active: true }` רק לאחר הזנת
+הסיסמה הנכונה, או `{ verified: false, active: true }` בביטול.
+
+- `title` (אופציונלי, מחרוזת, עד 120 תווים, שורה אחת): כותרת מותאמת לדיאלוג.
+  ברירת המחדל: "אמת סיסמה".
+- `hint` (אופציונלי, מחרוזת, עד 400 תווים): הודעת הסבר מתחת לכותרת.
+  ברירת המחדל: הודעת מצב הסייפר הרגילה של אוצריא.
+
+```javascript
+async function openPluginSettings() {
+  const { data } = await Otzaria.call('ui.verifySaferMode', {
+    title: 'הגדרות התוסף',
+    hint: 'הנך במצב סייפר.\nהזן את הסיסמה כדי לפתוח את הגדרות התוסף.',
+  });
+  if (!data.verified) return;
+  showSettingsScreen();
+}
+```
 
 ---
 

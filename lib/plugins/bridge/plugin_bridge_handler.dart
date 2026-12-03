@@ -191,6 +191,7 @@ class PluginBridgeHandler {
       method == 'reader.printRange' ||
       // החלטה אנושית אינה מוגבלת בזמן; סגירת ה-host מבטלת את הדיאלוג.
       method == 'ui.showConfirm' ||
+      method == 'ui.verifySaferMode' ||
       method == 'feedback.report' ||
       method == 'feedback.submitBookCorrection';
 
