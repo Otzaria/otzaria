@@ -825,6 +825,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           openBookCallback: widget.openBookCallback,
           workspaceId: _activeWorkspaceId,
           selectionSyncController: _selectionSyncController,
+          mainLines: widget.tab?.lines,
           syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
           onLoadFailed: () => _hideColumn(
             'right',
