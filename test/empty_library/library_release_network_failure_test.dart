@@ -115,7 +115,11 @@ void main() {
         expect(failed.errorMessage, isNot(contains('11001')));
         expect(
           failed.errorMessage,
-          isNot(contains(LibraryMessages.downloadPausedResumable)),
+          isNot(
+            contains(
+              LibraryMessages.downloadPausedResumable,
+            ),
+          ),
         );
         expect(states.whereType<EmptyLibraryLoading>(), hasLength(1));
         expect(requests, [_releaseUri]);
@@ -198,41 +202,47 @@ void main() {
   );
 
   for (final status in [403, 429]) {
-    test('metadata HTTP $status keeps details in the diagnostic log', () async {
+    test('metadata HTTP $status retains its HTTP diagnosis', () async {
       final bloc = createBloc(
         MockClient((_) async => http.Response('denied', status)),
       );
 
       final failed = await downloadFailure(bloc);
 
-      expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-      expect(failed.errorMessage, isNot(contains('$status')));
+      expect(failed.errorMessage, contains('הרליס האחרון: $status'));
+      expect(
+        failed.errorMessage,
+        isNot(LibraryMessages.invalidLibraryReleaseResponse),
+      );
       expect(logs.single.$2.toString(), contains('$status'));
     });
   }
 
-  test(
-    'malformed metadata JSON details stay out of the user message',
-    () async {
-      final bloc = createBloc(
-        MockClient((_) async => http.Response('{"assets":', 200)),
-      );
+  test('malformed metadata JSON retains its parsing diagnosis', () async {
+    final bloc = createBloc(
+      MockClient((_) async => http.Response('{"assets":', 200)),
+    );
 
-      final failed = await downloadFailure(bloc);
+    final failed = await downloadFailure(bloc);
 
-      expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-      expect(failed.errorMessage, isNot(contains('FormatException')));
-      expect(logs.single.$2, isA<FormatException>());
-    },
-  );
+    expect(failed.errorMessage, contains('FormatException'));
+    expect(
+      failed.errorMessage,
+      isNot(LibraryMessages.invalidLibraryReleaseResponse),
+    );
+    expect(logs.single.$2, isA<FormatException>());
+  });
 
-  test('non-object metadata JSON does not expose exception text', () async {
+  test('non-object metadata JSON retains its structure diagnosis', () async {
     final bloc = createBloc(MockClient((_) async => http.Response('[]', 200)));
 
     final failed = await downloadFailure(bloc);
 
-    expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-    expect(failed.errorMessage, isNot(contains('מבנה תשובת GitHub')));
+    expect(failed.errorMessage, contains('מבנה תשובת GitHub אינו תקין'));
+    expect(
+      failed.errorMessage,
+      isNot(LibraryMessages.invalidLibraryReleaseResponse),
+    );
   });
 
   test(
@@ -261,8 +271,7 @@ void main() {
       final failed = await downloadFailure(bloc);
 
       expect(requests, contains(('HEAD', _databaseUri)));
-      expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-      expect(failed.errorMessage, isNot(contains('example.com')));
+      expect(failed.errorMessage, contains(payloadError.toString()));
       expect(
         failed.errorMessage,
         isNot(LibraryMessages.invalidLibraryReleaseResponse),
@@ -300,8 +309,7 @@ void main() {
 
       expect(requests, contains(('HEAD', _databaseUri)));
       expect(requests, contains(('GET', _databaseUri)));
-      expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-      expect(failed.errorMessage, isNot(contains('403')));
+      expect(failed.errorMessage, contains('403'));
       expect(
         failed.errorMessage,
         isNot(LibraryMessages.invalidLibraryReleaseResponse),
@@ -314,41 +322,6 @@ void main() {
         File(p.join(target, DatabaseConstants.databaseFileName)).existsSync(),
         isFalse,
       );
-    },
-  );
-
-  test('file-system failure details stay out of the user message', () async {
-    const diskFailure = FileSystemException(
-      'write failed',
-      '/private/library/seforim.db',
-      OSError('private filesystem detail', -99),
-    );
-    final bloc = createBloc(MockClient((_) async => throw diskFailure));
-
-    final failed = await downloadFailure(bloc);
-
-    expect(failed.errorMessage, LibraryMessages.libraryDownloadFailed);
-    expect(failed.errorMessage, isNot(contains('/private/library')));
-    expect(failed.errorMessage, isNot(contains('private filesystem detail')));
-    expect(logs.single.$2, same(diskFailure));
-  });
-
-  test(
-    'disk-full failure keeps its specific user message without details',
-    () async {
-      const diskFailure = FileSystemException(
-        'write failed',
-        '/private/library/seforim.db',
-        OSError('disk full', 28),
-      );
-      final bloc = createBloc(MockClient((_) async => throw diskFailure));
-
-      final failed = await downloadFailure(bloc);
-
-      expect(failed.errorMessage, LibraryMessages.libraryDownloadDiskFull);
-      expect(failed.errorMessage, isNot(contains('/private/library')));
-      expect(failed.errorMessage, isNot(contains('disk full')));
-      expect(logs.single.$2, same(diskFailure));
     },
   );
 }

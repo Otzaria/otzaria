@@ -731,7 +731,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         _error(
           errorMessage: await _downloadFailureMessage(
             e,
-            LibraryMessages.libraryDownloadFailed,
+            'שגיאה בעדכון הספרייה: $e',
           ),
         ),
       );
@@ -1436,10 +1436,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       // קבצי ה-temp נשמרים בכוונה — ישמשו ל-resume בניסיון הבא
       emit(
         EmptyLibraryError(
-          errorMessage: await _downloadFailureMessage(
-            e,
-            LibraryMessages.libraryDownloadFailed,
-          ),
+          errorMessage: await _downloadFailureMessage(e, 'שגיאה בהורדה: $e'),
         ),
       );
     }
@@ -1447,7 +1444,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
-    if (error is LibrarySuspendFailed) return error.message;
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
     }

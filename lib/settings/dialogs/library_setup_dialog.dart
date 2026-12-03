@@ -184,7 +184,6 @@ class _LibrarySetupDialogContentState
     extends State<_LibrarySetupDialogContent> {
   _LibraryAction? _action;
   String? _targetRoot;
-  final _errorAnchor = GlobalKey();
 
   /// מה נמצא בתיקיית המקור שנבחרה (פעולת [_LibraryAction.chooseFolder]).
   LibraryFolderScan? _source;
@@ -640,17 +639,6 @@ class _LibrarySetupDialogContentState
   Widget build(BuildContext context) {
     return BlocConsumer<EmptyLibraryBloc, EmptyLibraryState>(
       listener: (context, state) async {
-        if (state is EmptyLibraryError && state.errorMessage != null) {
-          final bloc = context.read<EmptyLibraryBloc>();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || !identical(bloc.state, state)) return;
-            final errorContext = _errorAnchor.currentContext;
-            if (errorContext != null) {
-              unawaited(Scrollable.ensureVisible(errorContext));
-            }
-          });
-          return;
-        }
         if (state is! EmptyLibraryDirectorySelected) return;
         // שימוש במקום אינו מעביר קבצים — הספרייה הישנה נשארת ואינה נמחקת,
         // והאינדקס נקבע לפי השורש של התיקייה שנבחרה.
@@ -861,12 +849,6 @@ class _LibrarySetupDialogContentState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (state is EmptyLibraryError && state.errorMessage != null)
-          Semantics(
-            key: _errorAnchor,
-            liveRegion: true,
-            child: MoveContentsWarning(text: state.errorMessage!),
-          ),
         SettingsCard(
           title: context.settingsText('פעולה'),
           subtitle: context.settingsText(
@@ -960,6 +942,8 @@ class _LibrarySetupDialogContentState
               '"ניקוי מטמון" בהגדרות המכשיר ימחק ממנה את הספרייה.',
             ),
           ),
+        if (state is EmptyLibraryError && state.errorMessage != null)
+          MoveContentsWarning(text: state.errorMessage!),
         if (downloadSelected && downloadDisabled != null)
           MoveContentsWarning(text: downloadDisabled),
       ],

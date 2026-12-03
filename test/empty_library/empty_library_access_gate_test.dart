@@ -5,7 +5,6 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_bloc.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
@@ -129,7 +128,7 @@ void main() {
     response.complete(http.Response('unavailable', 503));
     final error = await failed.timeout(const Duration(seconds: 5));
     expect(error.isLoading, isFalse);
-    expect(error.errorMessage, LibraryMessages.libraryDownloadFailed);
+    expect(error.errorMessage, contains('503'));
     // The persistent operation lock is created before networking; no library
     // data is published when preparation fails.
     expect(

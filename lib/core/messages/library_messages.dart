@@ -174,8 +174,6 @@ abstract class LibraryMessages {
 
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
-  static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';
-
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
 
   static const String updateDiskSpaceError =
