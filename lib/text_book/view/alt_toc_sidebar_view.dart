@@ -506,7 +506,9 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   bool _hasInjectedHeadings(int structureId) =>
       canLoadInlineSectionMarks(widget.book) &&
       _structures.any(
-        (s) => s.id == structureId && injectsSectionHeadings(s.key),
+        (s) =>
+            s.id == structureId &&
+            injectsSectionHeadings(s.key, bookTitle: widget.book.title),
       );
 
   Future<int?> _entryIdForLine(int lineIndex, int structureId) async {
