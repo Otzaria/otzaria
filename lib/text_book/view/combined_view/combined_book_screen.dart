@@ -109,6 +109,7 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_item.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
@@ -637,8 +638,9 @@ class _CombinedViewState extends State<CombinedView> {
 
   /// לחיצה על עוגן מנתבת אותו כמו לחיצה על כותרת חלונית התצוגה.
   bool _handleAnchorTap(String url) {
+    final source = _sectionSourceFromUrl(url);
     final anchor = _anchorLinkFromUrl(url);
-    if (anchor == null) return false;
+    if (source == null && anchor == null) return false;
     _anchorHandledCurrentTap = true;
     // מאפסים אחרי 400ms — יותר מה-300ms של EnhancedGestureDetector,
     // כדי שה-onSingleTap המתוזמן לא יבטל את הבחירה שנפתחה.
@@ -646,12 +648,29 @@ class _CombinedViewState extends State<CombinedView> {
       if (mounted) _anchorHandledCurrentTap = false;
     });
     _cancelPendingAnchorHover();
-    _openPreviewDestination(anchor.link, sourceLine: anchor.line);
+    if (source != null) {
+      _openLinkTarget(source);
+    } else {
+      _openPreviewDestination(anchor!.link, sourceLine: anchor.line);
+    }
     return true;
   }
 
-  /// ריחוף מעל עוגן-מילה — תצוגה מקדימה אחרי השהיה קצרה (מונעת הבהובים
-  /// כשהסמן רק חולף). כניסה חוזרת לעוגן מבטלת סגירה מתוזמנת של החלונית.
+  Link? _sectionSourceFromUrl(String url) {
+    final state = _textBookBloc.state;
+    if (state is! TextBookLoaded ||
+        state.book.versionTitle != null ||
+        !context.read<SettingsBloc>().state.enableHtmlLinks) {
+      return null;
+    }
+    return sectionSourceLinkFromUrl(
+      url,
+      (line) => declaredSectionSourceForLine(state.linksByLine[line + 1]),
+      sourceBookKey: BookIdentity.keyOf(state.book),
+    );
+  }
+
+  /// עוגן מציג תצוגה מקדימה רק אחרי השהיה קצרה.
   void _handleAnchorHover(String url, Offset globalPosition) {
     if (url.startsWith('otzaria://note-marker')) {
       _handleNumberedNoteMarkerHover(url, globalPosition);
@@ -669,7 +688,10 @@ class _CombinedViewState extends State<CombinedView> {
       return;
     }
 
-    final previewLink = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    final previewLink =
+        _sectionSourceFromUrl(url) ??
+        anchor?.link ??
+        inlineLinkFromPreviewUrl(url);
     if (previewLink != null) prefetchLinkPreview(previewLink);
     _anchorHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
       if (!_disposed && mounted) {
@@ -759,7 +781,10 @@ class _CombinedViewState extends State<CombinedView> {
     }
 
     final anchor = _anchorLinkFromUrl(url);
-    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    final link =
+        _sectionSourceFromUrl(url) ??
+        anchor?.link ??
+        inlineLinkFromPreviewUrl(url);
     if (link == null) return;
     _showLinkPreview(
       link,
@@ -3578,7 +3603,18 @@ class _CombinedViewState extends State<CombinedView> {
     // סמני עוגן-מילה — לפני כל עיבוד שמוסיף תוכן גלוי.
     data = _injectAnchorMarkersForLine(data, lineIndex, state);
     // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
-    data = prependSectionMarker(data, _sectionMarkersByLine[lineIndex]);
+    data = decorateSectionSource(
+      html: data,
+      lines: widget.data,
+      lineIndex: lineIndex,
+      marker: _sectionMarkersByLine[lineIndex],
+      sourceBookKey: BookIdentity.keyOf(state.book),
+      isLineLoaded: state.isContentLineLoaded,
+      sourceAt: (line) =>
+          settingsState.enableHtmlLinks && state.book.versionTitle == null
+          ? declaredSectionSourceForLine(state.linksByLine[line + 1])
+          : null,
+    );
     // סימוני הערות אישיות — אחרונים.
     return buildAnnotatedLineHtml(
       rawLine: data,
