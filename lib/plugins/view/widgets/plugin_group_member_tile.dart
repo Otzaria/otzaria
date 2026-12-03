@@ -1,0 +1,143 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/material.dart';
+import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
+import 'package:otzaria/widgets/layout/app_card.dart';
+
+/// מצב משני של פריט בבורר הקבוצה, לפי סדר העדיפות של סמל המצב בפינה.
+enum PluginGroupMemberStatus { none, inOtherGroup, hidden, disabled }
+
+/// קובייה לבחירה מרובה בעורך הקבוצה, במראה קוביית לוח הכלים, עם וי בפינה.
+class PluginGroupMemberTile extends StatelessWidget {
+  const PluginGroupMemberTile({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onToggle,
+    this.icon,
+    this.imageIcon,
+    this.details = const [],
+    this.status = PluginGroupMemberStatus.none,
+  });
+
+  final String title;
+  final IconData? icon;
+
+  /// נתיב נכס לאייקון תמונה (כלי מובנה); גובר על [icon].
+  final String? imageIcon;
+  final bool selected;
+
+  /// null בזמן שמירה: הקובייה לא מגיבה.
+  final VoidCallback? onToggle;
+
+  /// מידע משני: מוצג ברמז הריחוף ומוקרא כרמז נגישות.
+  final List<String> details;
+  final PluginGroupMemberStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final enabled = onToggle != null;
+    final dimmed =
+        !enabled ||
+        status == PluginGroupMemberStatus.hidden ||
+        status == PluginGroupMemberStatus.disabled;
+    final iconColor = dimmed ? cs.onSurfaceVariant : cs.primary;
+    final hint = details.join('\n');
+    final statusIcon = switch (status) {
+      PluginGroupMemberStatus.none => null,
+      PluginGroupMemberStatus.inOtherGroup => FluentIcons.folder_24_regular,
+      PluginGroupMemberStatus.hidden => FluentIcons.eye_off_24_regular,
+      PluginGroupMemberStatus.disabled => FluentIcons.prohibited_24_regular,
+    };
+    return Semantics(
+      container: true,
+      button: true,
+      checked: selected,
+      enabled: enabled,
+      label: title,
+      hint: hint.isEmpty ? null : hint,
+      child: Tooltip(
+        message: hint.isEmpty ? title : '$title\n$hint',
+        waitDuration: AppTokens.hoverPreviewDelay,
+        excludeFromSemantics: true,
+        child: AppCard(
+          selected: selected,
+          onTap: onToggle,
+          // הכותרת והסמלים כבר בתווית; פעולת הלחיצה של הכרטיס נשארת.
+          child: ExcludeSemantics(
+            child: Stack(
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppTokens.spaceXS),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final size = ToolTileMetrics.iconSizeFor(
+                          constraints.maxHeight,
+                        );
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (imageIcon != null)
+                              ImageIcon(
+                                AssetImage(imageIcon!),
+                                size: size,
+                                color: iconColor,
+                              )
+                            else
+                              Icon(icon, size: size, color: iconColor),
+                            const SizedBox(height: AppTokens.spaceXS),
+                            Flexible(
+                              child: Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  height: ToolTileMetrics.labelLineHeight,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: AppTokens.spaceXS,
+                  start: AppTokens.spaceXS,
+                  child: selected
+                      ? Icon(
+                          FluentIcons.checkmark_circle_24_filled,
+                          size: AppTokens.iconSM,
+                          color: cs.primary,
+                        )
+                      : Icon(
+                          FluentIcons.circle_24_regular,
+                          size: AppTokens.iconSM,
+                          color: cs.outline,
+                        ),
+                ),
+                if (statusIcon != null)
+                  PositionedDirectional(
+                    top: AppTokens.spaceXS,
+                    end: AppTokens.spaceXS,
+                    child: Icon(
+                      statusIcon,
+                      size: AppTokens.iconXS,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

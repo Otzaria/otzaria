@@ -13,11 +13,13 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_group_member_tile.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -191,6 +193,15 @@ class _GroupDestination {
   final bool create;
 }
 
+const int _minPickerColumns = 3;
+const int _maxPickerColumns = 8;
+
+/// מספר העמודות בבורר לרוחב שנשאר לקוביות, במידות קוביית לוח הכלים.
+@visibleForTesting
+int pluginGroupPickerColumns(double width) => (width / kToolTileTargetWidth)
+    .floor()
+    .clamp(_minPickerColumns, _maxPickerColumns);
+
 /// פריט שאפשר לבחור לקבוצה — תוסף או כלי מובנה, לפי מקטע הקבוצה.
 class _GroupCandidate {
   const _GroupCandidate({
@@ -345,6 +356,62 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
     }
   }
 
+  Widget _buildGrid(
+    List<_GroupCandidate> candidates,
+    String Function(_GroupCandidate) titleOf,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) => FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        // הרצועה לפס הגלילה באה מ-EdgeScrollbarBehavior של האפליקציה.
+        child: GridView.builder(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: pluginGroupPickerColumns(constraints.maxWidth),
+            mainAxisSpacing: AppTokens.spaceSM,
+            crossAxisSpacing: AppTokens.spaceSM,
+            childAspectRatio: 1.0,
+          ),
+          itemCount: candidates.length,
+          itemBuilder: (context, index) {
+            final candidate = candidates[index];
+            final groupName = _groupNames[candidate.id];
+            return PluginGroupMemberTile(
+              key: ValueKey('group-member-${candidate.id}'),
+              title: titleOf(candidate),
+              icon: candidate.icon,
+              imageIcon: candidate.imageIcon,
+              selected: _selected.contains(candidate.id),
+              details: [
+                if (groupName != null)
+                  context.settingsText(
+                    'בקבוצה: {name}',
+                    args: {'name': groupName},
+                  ),
+                if (candidate.disabled) context.settingsText('מושבת'),
+                if (candidate.hidden) context.settingsText('מוסתר מלוח הכלים'),
+              ],
+              status: groupName != null
+                  ? PluginGroupMemberStatus.inOtherGroup
+                  : candidate.hidden
+                  ? PluginGroupMemberStatus.hidden
+                  : candidate.disabled
+                  ? PluginGroupMemberStatus.disabled
+                  : PluginGroupMemberStatus.none,
+              onToggle: _saving
+                  ? null
+                  : () => setState(() {
+                      if (!_selected.remove(candidate.id)) {
+                        _selected.add(candidate.id);
+                      }
+                      _updateDirty();
+                    }),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
@@ -453,48 +520,7 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
                                 : 'לא נמצאו תוספים',
                           ),
                   )
-                : ListView.builder(
-                    itemCount: candidates.length,
-                    itemBuilder: (context, index) {
-                      final candidate = candidates[index];
-                      final groupName = _groupNames[candidate.id];
-                      final details = [
-                        if (groupName != null)
-                          context.settingsText(
-                            'בקבוצה: {name}',
-                            args: {'name': groupName},
-                          ),
-                        if (candidate.disabled) context.settingsText('מושבת'),
-                        if (candidate.hidden)
-                          context.settingsText('מוסתר מלוח הכלים'),
-                      ];
-                      return CheckboxListTile(
-                        key: ValueKey('group-member-${candidate.id}'),
-                        value: _selected.contains(candidate.id),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(titleOf(candidate)),
-                        subtitle: details.isEmpty
-                            ? null
-                            : Text(details.join(' · ')),
-                        secondary: candidate.imageIcon != null
-                            ? ImageIcon(
-                                AssetImage(candidate.imageIcon!),
-                                size: AppTokens.iconMD,
-                              )
-                            : Icon(candidate.icon, size: AppTokens.iconMD),
-                        onChanged: _saving
-                            ? null
-                            : (selected) => setState(() {
-                                if (selected == true) {
-                                  _selected.add(candidate.id);
-                                } else {
-                                  _selected.remove(candidate.id);
-                                }
-                                _updateDirty();
-                              }),
-                      );
-                    },
-                  ),
+                : _buildGrid(candidates, titleOf),
           ),
           if (_saveError != null) ...[
             const SizedBox(height: AppTokens.spaceSM),
