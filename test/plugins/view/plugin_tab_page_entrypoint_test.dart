@@ -9,9 +9,13 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -57,6 +61,33 @@ class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
 class _MockBookmarkBloc extends Mock implements BookmarkBloc {}
 
 class _MockCustomFoldersBloc extends Mock implements CustomFoldersBloc {}
+
+class _MockWindow extends Mock
+    implements AppWindowController, AppWindowGeometry {}
+
+class _LinkTarget extends MainWindowScreen {
+  const _LinkTarget({required super.key});
+
+  @override
+  _LinkTargetState createState() => _LinkTargetState();
+}
+
+class _LinkTargetState extends State<MainWindowScreen>
+    implements MainWindowScreenState {
+  final links = <String>[];
+
+  @override
+  Future<bool> handleInternalDeepLink(String uriString) async {
+    links.add(uriString);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   _SettingsBloc() : super(SettingsState.initial());
@@ -364,6 +395,7 @@ Future<void> _run(
   Future<void> Function(_FakePlatform platform) body, {
   InstalledPlugin? plugin,
   bool crashGuard = false,
+  Widget Function(Widget)? wrap,
 }) async {
   final previousPlatform = InAppWebViewPlatform.instance ?? _FakePlatform();
   final previousPackageInfo = PluginWebViewHost.cachedPackageInfo;
@@ -385,7 +417,8 @@ Future<void> _run(
         PluginCrashGuard.setInitialBlockedForTesting({});
       }
       try {
-        await tester.pumpWidget(_host(plugin ?? _plugin(), settings));
+        final app = _host(plugin ?? _plugin(), settings);
+        await tester.pumpWidget(wrap?.call(app) ?? app);
         await tester.pump();
         await tester.runAsync(() async {});
         await tester.pump();
@@ -703,6 +736,61 @@ void main() {
       expect(find.byType(InAppWebView), findsNothing);
     });
   });
+
+  for (final scoped in [true, false]) {
+    testWidgets('קישור מסדים דורש חלון מקור וניסיון WebView תקף ($scoped)', (
+      tester,
+    ) async {
+      const link = 'otzaria://open/settings/library/attached-databases';
+      final keys = AppWindowKeys();
+      AppWindowKeys.activate(keys);
+      addTearDown(AppWindowKeys.resetForTest);
+      final window = _MockWindow();
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.addAll([Future.value(true), Future.value(true)]);
+      await _run(
+        tester,
+        io,
+        (platform) async {
+          final target =
+              keys.mainWindowScreen.currentState! as _LinkTargetState;
+          final oldView = platform.mountedViews.single;
+          final controller = InAppWebViewController.fromPlatform(
+            platform: platform.controller,
+          );
+          final click = NavigationAction(
+            request: URLRequest(url: WebUri(link)),
+            isForMainFrame: true,
+            navigationType: NavigationType.LINK_ACTIVATED,
+          );
+          await oldView.params.shouldOverrideUrlLoading!(controller, click);
+          expect(target.links, scoped ? [link] : isEmpty);
+          if (!scoped) return;
+
+          await _reload();
+          await tester.pump();
+          expect(oldView.disposals, 1);
+          await oldView.params.shouldOverrideUrlLoading!(controller, click);
+          expect(target.links, [link]);
+        },
+        plugin: _developmentPlugin(),
+        wrap: (host) => Stack(
+          alignment: Alignment.topLeft,
+          children: [
+            _LinkTarget(key: keys.mainWindowScreen),
+            scoped
+                ? AppWindowScope(
+                    controller: window,
+                    geometry: window,
+                    keys: keys,
+                    child: host,
+                  )
+                : host,
+          ],
+        ),
+      );
+    });
+  }
 
   testWidgets('קובץ כניסה קיים מציג WebView לאחר הבדיקה', (tester) async {
     final exists = Completer<bool>();
