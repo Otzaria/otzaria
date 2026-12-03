@@ -189,15 +189,20 @@ void main() {
 
   test('אבחון: ניסיונות פתיחת הספרים האחרונים, רק בהפעלה הנוכחית', () async {
     final previous = RecentBookOpens.instance;
+    var elapsed = Duration.zero;
     final opens = RecentBookOpens.instance = RecentBookOpens(
       stallThreshold: null,
       now: () => now,
-      monotonicElapsed: () => const Duration(milliseconds: 7),
+      monotonicElapsed: () => elapsed,
     );
     addTearDown(() => RecentBookOpens.instance = previous);
-    opens
-        .start(TextBook(title: 'בראשית', id: 7), BookOpenKind.text)
-        .finish(BookOpenOutcome.loaded);
+    final attempt = opens.start(
+      TextBook(title: 'בראשית', id: 7),
+      BookOpenKind.text,
+    );
+    elapsed = const Duration(milliseconds: 25);
+    attempt.finish(BookOpenOutcome.loaded);
+    elapsed = const Duration(seconds: 1);
 
     final diagnostics = await AppReportCollector(
       redactor: redactor,
@@ -211,7 +216,7 @@ void main() {
         'title': 'בראשית',
         'kind': 'text',
         'outcome': 'loaded',
-        'durationMs': 7,
+        'durationMs': 25,
         'source': 'o',
         'id': 7,
       },
