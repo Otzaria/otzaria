@@ -109,6 +109,8 @@ import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/section_source_links.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart'
     show InlineSectionMarks;
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -792,7 +794,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   Future<void> _openAnchorTarget(Link link) {
     LinkPreviewOverlay.dismiss(window: _previewWindow);
-    return openLinkTarget(link, (tab) => widget.openBookCallback(tab));
+    return openLinkTarget(link, widget.openBookCallback);
   }
 
   /// ריחוף על סמן-מספר: ההתאמה בין הסמן להערה נעשית לפי תוכן ההערה, ולכן היא
@@ -835,10 +837,24 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return false;
     final anchor = _anchorLinkFromUrl(url, state);
-    if (anchor == null) return false;
+    final link = _sectionSourceFromUrl(url, state) ?? anchor?.link;
+    if (link == null) return false;
     _cancelPendingPreview();
-    _openAnchorTarget(anchor.link);
+    _openAnchorTarget(link);
     return true;
+  }
+
+  Link? _sectionSourceFromUrl(String url, TextBookLoaded state) {
+    if (!widget.isMainText ||
+        state.book.versionTitle != null ||
+        !context.read<SettingsBloc>().state.enableHtmlLinks) {
+      return null;
+    }
+    return sectionSourceLinkFromUrl(
+      url,
+      (line) => declaredSectionSourceForLine(state.linksByLine[line + 1]),
+      sourceBookKey: BookIdentity.keyOf(state.book),
+    );
   }
 
   void _handlePreviewHover(String url, Offset globalPosition) {
@@ -859,7 +875,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           anchor.index == _activeAnchorIndex) {
         return;
       }
-      final previewLink = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+      final previewLink =
+          _sectionSourceFromUrl(url, currentState) ??
+          anchor?.link ??
+          inlineLinkFromPreviewUrl(url);
       if (previewLink != null) prefetchLinkPreview(previewLink);
     }
     _previewHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
@@ -950,7 +969,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final anchor = _anchorLinkFromUrl(url, state);
-    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    final link =
+        _sectionSourceFromUrl(url, state) ??
+        anchor?.link ??
+        inlineLinkFromPreviewUrl(url);
     if (link == null) return;
     LinkPreviewOverlay.show(
       context,
@@ -3901,7 +3923,18 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         state,
       );
       // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
-      data = prependSectionMarker(data, _sectionMarkersByLine[lineIndex]);
+      data = decorateSectionSource(
+        html: data,
+        lines: widget.content,
+        lineIndex: lineIndex,
+        marker: _sectionMarkersByLine[lineIndex],
+        sourceBookKey: BookIdentity.keyOf(state.book),
+        isLineLoaded: state.isContentLineLoaded,
+        sourceAt: (line) =>
+            settingsState.enableHtmlLinks && state.book.versionTitle == null
+            ? declaredSectionSourceForLine(state.linksByLine[line + 1])
+            : null,
+      );
     } else if (widget.anchorLinksByLine != null) {
       data = _injectOwnAnchorMarkers(data, lineIndex, state);
     }
