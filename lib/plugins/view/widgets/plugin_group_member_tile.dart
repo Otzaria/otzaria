@@ -62,7 +62,7 @@ class PluginGroupMemberTile extends StatelessWidget {
         message: hint.isEmpty ? title : '$title\n$hint',
         waitDuration: AppTokens.hoverPreviewDelay,
         excludeFromSemantics: true,
-        child: AppCard(
+        child: _TileSurface(
           selected: selected,
           onTap: onToggle,
           // הכותרת והסמלים כבר בתווית; פעולת הלחיצה של הכרטיס נשארת.
@@ -113,12 +113,12 @@ class PluginGroupMemberTile extends StatelessWidget {
                   start: AppTokens.spaceXS,
                   child: selected
                       ? Icon(
-                          FluentIcons.checkmark_circle_24_filled,
+                          FluentIcons.checkbox_checked_24_filled,
                           size: AppTokens.iconSM,
                           color: cs.primary,
                         )
                       : Icon(
-                          FluentIcons.circle_24_regular,
+                          FluentIcons.checkbox_unchecked_24_regular,
                           size: AppTokens.iconSM,
                           color: cs.outline,
                         ),
@@ -137,6 +137,41 @@ class PluginGroupMemberTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// אותו משטח כמו קוביית לוח הכלים: שקוף, ורקע ומסגרת רק בבחירה.
+class _TileSurface extends StatelessWidget {
+  const _TileSurface({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? AppSurfaces.selectedRow(cs) : Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shape: selected
+          ? AppCard.shape(
+              cs,
+              selectedBorder: AppSurfaces.selectedBorder(context),
+            )
+          : AppTokens.roundedShape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        mouseCursor: onTap == null ? null : SystemMouseCursors.click,
+        hoverDuration: Durations.medium1,
+        child: child,
       ),
     );
   }
