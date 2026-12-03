@@ -212,9 +212,15 @@ void main() {
             'UPDATE alt_toc_structure SET key = ? WHERE id = 1',
             [structureKey],
           );
+          final bookTitle = structureKey == '30 Day Cycle'
+              ? SeforimFixtureIds.bereshitTitle
+              : 'תהילים';
+          if (structureKey != '30 Day Cycle') {
+            db.execute("UPDATE book SET title = 'תהילים' WHERE id = 1");
+          }
           db.close();
           final book = TextBook(
-            title: SeforimFixtureIds.bereshitTitle,
+            title: bookTitle,
             categoryId: SeforimFixtureIds.torahCategoryId,
             versionTitle: versionTitle,
           );

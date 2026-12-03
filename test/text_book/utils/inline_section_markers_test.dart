@@ -236,14 +236,19 @@ void main() {
   });
 
   group('injectsSectionHeadings', () {
-    test('נושאים, פרשות, ספרים וימי החודש והשבוע מוזרקים', () {
+    test('ספרים וימים מוזרקים רק בתהילים', () {
       expect(injectsSectionHeadings('Topic'), isTrue);
       expect(injectsSectionHeadings('Parasha'), isTrue);
       expect(injectsSectionHeadings(kMonthlyCycleStructureKey), isTrue);
       expect(kMonthlyCycleStructureKey, '30 Day Cycle');
       expect(injectsSectionHeadings('Simanim'), isFalse);
-      expect(injectsSectionHeadings('Book'), isTrue);
-      expect(injectsSectionHeadings('7 Day Cycle'), isTrue);
+      expect(injectsSectionHeadings('Book'), isFalse);
+      expect(injectsSectionHeadings('7 Day Cycle'), isFalse);
+      expect(injectsSectionHeadings('Book', bookTitle: 'תהלים'), isTrue);
+      expect(
+        injectsSectionHeadings('7 Day Cycle', bookTitle: 'תהילים'),
+        isTrue,
+      );
     });
   });
 }

@@ -59,14 +59,16 @@ String? parashaHeadingLabel(String label) {
 /// מבנה החלוקה החודשית של תהלים (מספריא): עלה אחד לכל יום בחודש.
 const String kMonthlyCycleStructureKey = '30 Day Cycle';
 
+bool isTehillimBookTitle(String title) => title == 'תהלים' || title == 'תהילים';
+
 /// מבני הכותרות החלופיות שכותרותיהם מוזרקות לגוף הטקסט
 /// ([buildSectionHeadings]).
-bool injectsSectionHeadings(String structureKey) =>
+bool injectsSectionHeadings(String structureKey, {String? bookTitle}) =>
     structureKey == 'Topic' ||
     structureKey == 'Parasha' ||
-    structureKey == 'Book' ||
-    structureKey == '7 Day Cycle' ||
-    structureKey == kMonthlyCycleStructureKey;
+    structureKey == kMonthlyCycleStructureKey ||
+    (isTehillimBookTitle(bookTitle ?? '') &&
+        (structureKey == 'Book' || structureKey == '7 Day Cycle'));
 
 final RegExp _dayDigits = RegExp(r'^(?:day\s*)?(\d+)$', caseSensitive: false);
 final RegExp _dayLetters = RegExp('^(?:יום\\s+)?([א-ת]{1,2})(?:\\s+לחודש)?\$');
