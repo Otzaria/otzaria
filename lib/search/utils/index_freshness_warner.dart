@@ -48,6 +48,7 @@ class IndexFreshnessWarner {
     required String message,
     required String actionLabel,
     required VoidCallback onAction,
+    required UiSnackActionPlacement actionPlacement,
     AppWindowKeys? window,
   })?
   debugActionNotifier;
@@ -229,6 +230,7 @@ class IndexFreshnessWarner {
         (debugActionNotifier ?? UiSnack.showWithAction)(
           message: LibraryMessages.searchResultContentDrifted,
           actionLabel: LibraryMessages.updateSearchIndex,
+          actionPlacement: UiSnackActionPlacement.belowMessage,
           window: window,
           onAction: () {
             if (requested ||

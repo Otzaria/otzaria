@@ -60,6 +60,14 @@ void main() {
           ),
           findsOneWidget,
         );
+        final messageRect = tester.getRect(find.text('הודעה בא'));
+        final actionRect = tester.getRect(
+          find.ancestor(
+            of: find.text('פעולה בא'),
+            matching: find.byType(TextButton),
+          ),
+        );
+        expect(actionRect.center.dy, closeTo(messageRect.center.dy, 1));
         await tester.tap(find.text('פעולה בא'));
         await tester.pump(const Duration(milliseconds: 300));
         expect(calls, 1);
