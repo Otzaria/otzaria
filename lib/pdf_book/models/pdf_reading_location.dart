@@ -20,8 +20,9 @@ class PdfReadingLocation extends Equatable {
   static PdfReadingLocation? capture(PdfViewerController controller) {
     if (!controller.isReady) return null;
     final number = controller.pageNumber;
+    if (number == null || number < 1) return null;
     final pages = controller.layout.pageLayouts;
-    if (number == null || number < 1 || number > pages.length) return null;
+    if (number > pages.length) return null;
     return PdfReadingLocation(
       pageNumber: number,
       pageOffset: controller.visibleRect.topLeft - pages[number - 1].topLeft,

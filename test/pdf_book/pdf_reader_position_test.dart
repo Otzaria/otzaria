@@ -1,153 +1,314 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-// ignore: depend_on_referenced_packages
-import 'package:material_ui/material_ui.dart' as mui;
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
+import 'package:otzaria/pdf_book/models/pdf_book_render_observation.dart';
+import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_page_number_display.dart';
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
-import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/bloc/tabs_state.dart';
-import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
-import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart'
+    show PdfLayoutMode;
 import 'package:pdf/pdf.dart' show PdfPageFormat;
-import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
-import '../helpers/memory_settings_cache.dart';
-import '../test_helpers/pdf_document_dispose.dart';
-import '../test_helpers/stub_settings_bloc.dart';
+import 'support/pdf_reader_position_fixture.dart';
 
 /// העמוד שהקורא מחזיק (כותרת, ניווט, מיקום שמור) הוא העמוד שעל המסך.
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('plugins.flutter.io/path_provider');
-  late Directory directory;
-  final originalModulePath = Pdfrx.pdfiumModulePath;
+  final fixture = PdfReaderPositionFixture();
+  final settle = fixture.settle;
+  final pumpUntil = fixture.pumpUntil;
+  final pumpReader = fixture.pumpReader;
+  final unmount = fixture.unmount;
 
-  setUp(() async {
-    await Settings.init(cacheProvider: MemorySettingsCache());
-    directory = Directory.systemTemp.createTempSync('otzaria-pdf-position-');
-    final moduleName = Platform.isWindows
-        ? 'pdfium.dll'
-        : Platform.isMacOS
-        ? 'libpdfium_dart.dylib'
-        : 'libpdfium.so';
-    Pdfrx.pdfiumModulePath = File(
-      'build/native_assets/${Platform.operatingSystem}/$moduleName',
-    ).absolute.path;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (_) async => directory.path);
+  testWidgets('עיגון פתיחת ספר מפרסם מסמך בלי להמתין לאנימציה', (tester) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, true);
+    await Settings.setValue(SettingsRepository.keyEnablePerBookSettings, false);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      bookView: true,
+    );
+    try {
+      await settle(tester, 10);
+      final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+      final controller = tab.pdfViewerController;
+      final documentRef = tab.documentRef.value;
+      final bloc = tester.element(find.byType(PdfViewer)).read<PdfBookBloc>();
+      tab.documentRef.value = null;
+      // ignore: invalid_use_of_visible_for_testing_member
+      bloc.emit(
+        PdfBookLoading(book: tab.book, layoutMode: PdfLayoutMode.bookView),
+      );
+      viewer.params.onViewerReady!(controller.document, controller);
+      await tester.pump();
+      await tester.pump();
+      expect(tab.documentRef.value, same(documentRef));
+    } finally {
+      await settle(tester, 15);
+      await unmount(tester);
+    }
   });
 
-  tearDown(() {
-    Pdfrx.pdfiumModulePath = originalModulePath;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
-    directory.deleteSync(recursive: true);
+  testWidgets('מוכנות ספר מעגנת כפולה גם כשמספר העמוד עודכן לפני המטריצה', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, true);
+    await Settings.setValue(SettingsRepository.keyEnablePerBookSettings, false);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: 2,
+      bookView: true,
+    );
+    try {
+      await settle(tester, 10);
+      final controller = tab.pdfViewerController;
+      await controller.goToPage(pageNumber: 1, duration: Duration.zero);
+      await settle(tester, 10);
+      expect(
+        controller.centerPosition.dy,
+        lessThan(controller.layout.pageLayouts[1].top),
+      );
+      controller.setCurrentPageNumber(2);
+      tab.pageNumber = 2;
+      final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer));
+      viewer.params.onViewerReady!(controller.document, controller);
+      await pumpUntil(
+        tester,
+        () =>
+            controller.pageNumber == 2 &&
+            controller.centerPosition.dy > controller.layout.pageLayouts[1].top,
+        diagnostics: () =>
+            'native=${controller.pageNumber}, center=${controller.centerPosition}',
+      );
+    } finally {
+      await unmount(tester);
+    }
   });
 
-  Future<void> settle(WidgetTester tester, int rounds) async {
-    for (var i = 0; i < rounds; i++) {
+  testWidgets('ניווט לפני הפריסה הראשונה של מסמך מרוענן ממתין לפריסה', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, true);
+    await Settings.setValue(SettingsRepository.keyEnablePerBookSettings, false);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: 2,
+      bookView: true,
+    );
+    try {
+      await settle(tester, 10);
+      final ref = tab.documentRef.value!;
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        () => ref.resolveListenable().load(forceReload: true),
       );
-      await tester.pump(const Duration(milliseconds: 20));
+      expect(tab.pdfViewerController.isReady, isTrue);
+      expect(tab.pdfViewerController.pageNumber, isNull);
+      final navigate = tester
+          .widget<PageNumberDisplay>(find.byType(PageNumberDisplay))
+          .onNavigateToPage!;
+      await navigate(10);
+      await pumpUntil(
+        tester,
+        () =>
+            tab.pdfViewerController.isReady &&
+            tab.pdfViewerController.pageNumber == 10 &&
+            tab.pageNumber == 10,
+      );
+    } finally {
+      await unmount(tester);
     }
-  }
+  });
 
-  Future<void> pumpUntil(
-    WidgetTester tester,
-    bool Function() condition, {
-    String Function()? diagnostics,
-  }) async {
-    for (var i = 0; i < 200 && !condition(); i++) {
-      await settle(tester, 1);
+  testWidgets('רענון ספר בזמן קפיצה שומר את היעד ולא את עמוד הביניים', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, true);
+    await Settings.setValue(SettingsRepository.keyEnablePerBookSettings, false);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: 2,
+      bookView: true,
+    );
+    try {
+      await settle(tester, 10);
+      final original = tab.pdfViewerController.document;
+      final ref = tab.documentRef.value!;
+      final navigate = tester
+          .widget<PageNumberDisplay>(find.byType(PageNumberDisplay))
+          .onNavigateToPage!;
+      unawaited(navigate(10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tab.pdfViewerController.pageNumber, isNot(10));
+      await tester.runAsync(
+        () => ref.resolveListenable().load(forceReload: true),
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            tab.pdfViewerController.isReady &&
+            !identical(tab.pdfViewerController.document, original) &&
+            tab.pdfViewerController.pageNumber == 10 &&
+            tab.pageNumber == 10,
+        diagnostics: () =>
+            'controllerPage=${tab.pdfViewerController.pageNumber}, tabPage=${tab.pageNumber}',
+      );
+    } finally {
+      await unmount(tester);
     }
-    expect(condition(), isTrue, reason: diagnostics?.call());
-  }
+  });
 
-  Future<PdfBookTab> pumpReader(
-    WidgetTester tester,
-    List<PdfPageFormat> pages, {
-    int initialPage = 1,
-    bool openLeftPane = false,
-    void Function(PdfBookTab)? configureTab,
-    Future<void>? perBookSettingsBlockedUntil,
-  }) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final file = File('${directory.path}/book.pdf');
-    await tester.runAsync(() async {
-      await pdfrxFlutterInitialize();
-      final pdf = pw.Document();
-      for (var i = 0; i < pages.length; i++) {
-        pdf.addPage(
-          pw.Page(pageFormat: pages[i], build: (_) => pw.Text('${i + 1}')),
+  for (final commitDrag in [false, true]) {
+    testWidgets(
+      commitDrag
+          ? 'רענון ספר משלים גרירת דפדוף שאושרה'
+          : 'רענון ספר אינו משלים גרירה שלא אושרה',
+      (tester) async {
+        await Settings.setValue(
+          SettingsRepository.keyPdfBookViewByDefault,
+          true,
         );
-      }
-      await file.writeAsBytes(await pdf.save());
-    });
-    final tab = PdfBookTab(
-      book: PdfBook(title: 'ספר בדיקה', path: file.path),
-      pageNumber: initialPage,
-      openLeftPane: openLeftPane,
+        await Settings.setValue(
+          SettingsRepository.keyEnablePerBookSettings,
+          false,
+        );
+        final tab = await pumpReader(
+          tester,
+          List.filled(12, PdfPageFormat.a4),
+          initialPage: 2,
+          bookView: true,
+        );
+        try {
+          PdfBookRenderObservation? observe() =>
+              PdfBookScreen.renderObservationOf(
+                tester.element(find.byType(PdfBookScreen)),
+              );
+          await pumpUntil(
+            tester,
+            () => observe()?.finalImageReadyFor(2) ?? false,
+          );
+          final drag = tester.widget<GestureDetector>(
+            find
+                .byWidgetPredicate(
+                  (widget) =>
+                      widget is GestureDetector &&
+                      widget.behavior == HitTestBehavior.translucent &&
+                      widget.onHorizontalDragStart != null &&
+                      widget.onHorizontalDragCancel != null,
+                )
+                .first,
+          );
+          drag.onHorizontalDragStart!(DragStartDetails());
+          expect(observe()!.pageTurnActive, isTrue);
+          if (commitDrag) {
+            await pumpUntil(
+              tester,
+              () => observe()?.hasTransitionOverlay ?? false,
+            );
+            drag.onHorizontalDragEnd!(
+              DragEndDetails(
+                velocity: const Velocity(pixelsPerSecond: Offset(3500, 0)),
+              ),
+            );
+            expect(observe()!.pageTurnActive, isTrue);
+          }
+          final targetPage = commitDrag ? 4 : 2;
+          final controller = tab.pdfViewerController;
+          final original = controller.document;
+          final ref = tab.documentRef.value!;
+          await tester.runAsync(
+            () => ref.resolveListenable().load(forceReload: true),
+          );
+          await pumpUntil(
+            tester,
+            () =>
+                (observe()?.finalImageReadyFor(targetPage) ?? false) &&
+                !identical(controller.document, original),
+            diagnostics: () =>
+                '${observe()?.toJson()}, tabPage=${tab.pageNumber}',
+          );
+        } finally {
+          await unmount(tester);
+        }
+      },
     );
-    configureTab?.call(tab);
-    if (perBookSettingsBlockedUntil != null) {
-      unawaited(
-        PerBookSettings.runLockedForKey(
-          PerBookSettings.bookKey(tab.book),
-          () => perBookSettingsBlockedUntil,
-        ),
-      );
-    }
-    final tabsBloc = TabsBloc(repository: _TabsRepository());
-    // ignore: invalid_use_of_visible_for_testing_member
-    tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
-    final settings = StubSettingsBloc();
-    final tour = TourCubit();
-    addTearDown(tabsBloc.close);
-    addTearDown(settings.close);
-    addTearDown(tour.close);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
-          mui.DefaultMaterialLocalizations.delegate,
-        ],
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<SettingsBloc>.value(value: settings),
-            BlocProvider<TabsBloc>.value(value: tabsBloc),
-            BlocProvider<TourCubit>.value(value: tour),
-          ],
-          child: PdfBookScreen(tab: tab),
-        ),
-      ),
-    );
-    await pumpUntil(tester, () => tab.documentRef.value != null);
-    return tab;
   }
 
-  Future<void> unmount(WidgetTester tester) async {
-    final document = tester
-        .widget<PdfViewer>(find.byType(PdfViewer))
-        .controller!
-        .document;
-    await tester.pumpWidget(const SizedBox.shrink());
-    await disposePdfDocument(tester, document);
-    await tester.pump(const Duration(milliseconds: 200));
+  for (final reverse in [false, true]) {
+    testWidgets(
+      'רענון אותו ספר באמצע דפדוף שומר את יעד הלחיצה האחרונה (היפוך: $reverse)',
+      (
+        tester,
+      ) async {
+        await Settings.setValue(
+          SettingsRepository.keyPdfBookViewByDefault,
+          true,
+        );
+        await Settings.setValue(
+          SettingsRepository.keyEnablePerBookSettings,
+          false,
+        );
+        final tab = await pumpReader(
+          tester,
+          List.generate(
+            12,
+            (index) =>
+                PdfPageFormat(629 + (index % 3 - 1) * 2, 850 + index % 4),
+          ),
+          initialPage: 2,
+          bookView: true,
+        );
+        try {
+          PdfBookRenderObservation? observe() =>
+              PdfBookScreen.renderObservationOf(
+                tester.element(find.byType(PdfBookScreen)),
+              );
+          await pumpUntil(
+            tester,
+            () => observe()?.finalImageReadyFor(2) ?? false,
+            diagnostics: () => '${observe()?.toJson()}',
+          );
+          VoidCallback turn(String tooltip) => tester
+              .widget<BookViewTurnButton>(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is BookViewTurnButton && widget.tooltip == tooltip,
+                ),
+              )
+              .onPressed;
+          turn('הפוך דף קדימה')();
+          turn(reverse ? 'הפוך דף אחורה' : 'הפוך דף קדימה')();
+          expect(observe()!.pageTurnActive, isTrue);
+          final original = tab.pdfViewerController.document;
+          final ref = tab.documentRef.value!;
+          await tester.runAsync(
+            () => ref.resolveListenable().load(forceReload: true),
+          );
+          await pumpUntil(
+            tester,
+            () =>
+                (observe()?.finalImageReadyFor(reverse ? 2 : 6) ?? false) &&
+                !identical(tab.pdfViewerController.document, original),
+            diagnostics: () =>
+                '${observe()?.toJson()}, tabPage=${tab.pageNumber}',
+          );
+          expect(tab.pageNumber, reverse ? anyOf(2, 3) : 6);
+        } finally {
+          await unmount(tester);
+        }
+      },
+    );
   }
 
   testWidgets('גלילה לפני סיום הפתיחה אינה חוזרת לעמוד הפתיחה (#3261)', (
@@ -442,13 +603,4 @@ void main() {
 
     await unmount(tester);
   });
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }
