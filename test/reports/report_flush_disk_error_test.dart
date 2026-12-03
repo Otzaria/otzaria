@@ -59,6 +59,7 @@ class _FailingQueueStore extends PendingReportStore {
     String? whereField,
     Object? equals,
     int? limit,
+    int? afterId,
   }) async {
     _failIfBroken();
     return super.listByKind(
@@ -67,6 +68,7 @@ class _FailingQueueStore extends PendingReportStore {
       whereField: whereField,
       equals: equals,
       limit: limit,
+      afterId: afterId,
     );
   }
 }

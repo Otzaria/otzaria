@@ -83,6 +83,39 @@ String expandQueryLocatorAbbreviations(String query) {
   return words.join(' ');
 }
 
+typedef NamedLawsCitation = ({
+  String book,
+  String section,
+  String chapter,
+  String halakha,
+});
+
+/// ציון של פרק והלכה מגורשים, עם שם ספר ושם הלכות מלא ביניהם.
+NamedLawsCitation? parseNamedLawsCitation(String query) {
+  final ref = query.trim();
+  final chapterMatch = _chapterBeforeNamedLaws.firstMatch(ref);
+  if (chapterMatch == null || chapterMatch.start == 0) return null;
+  final laws = _namedLawsAndHalakha.matchAsPrefix(ref, chapterMatch.end);
+  if (laws == null) return null;
+  final chapter = _locatorAbbreviation(chapterMatch[1]!);
+  final halakha = _locatorAbbreviation(laws[2]!);
+  if (chapter == null || halakha == null) return null;
+  return (
+    book: ref.substring(0, chapterMatch.start).trimRight(),
+    section: laws[1]!,
+    chapter: chapter.number,
+    halakha: halakha.number,
+  );
+}
+
+final RegExp _chapterBeforeNamedLaws = RegExp(
+  r'''(?<!\S)ב?(פ[א-ת"״]+)\s+מ?(?:הל['׳]|הלכות)\s+''',
+);
+
+final RegExp _namedLawsAndHalakha = RegExp(
+  r'''([א-ת]+(?:\s+[א-ת]+)*)\s+(ה[א-ת"״]+)$''',
+);
+
 final RegExp _locatorAbbreviationPattern = RegExp(
   '^([פהמ])([א-ת]{0,2})["״]([א-ת])\$',
 );

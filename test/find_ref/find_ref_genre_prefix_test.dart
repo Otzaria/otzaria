@@ -140,4 +140,38 @@ void main() {
 
     expect(refs.first.reference, 'תשובות רבי עקיבא איגר תניינא');
   });
+
+  test(
+    'ספר ששמו המדויק כולל את "שו"ת" גובר על זיהוי ארוך בלי הקידומת',
+    () async {
+      seedLibrary(const [
+        (id: 5766, title: 'שו"ת חתם סופר', acronyms: []),
+        (
+          id: 3813,
+          title: 'חתם סופר על שלחן ערוך אורח חיים',
+          acronyms: ['חתם סופר אורח חיים', 'חתם סופר או"ח'],
+        ),
+      ]);
+      final refs = await buildFindRefRepo(
+        tocEntries: {
+          5766: [
+            {
+              'reference': 'שו"ת חתם סופר אורח חיים תשובה א',
+              'segment': 12,
+              'level': 2,
+            },
+          ],
+          3813: [
+            {
+              'reference': 'חתם סופר על שלחן ערוך אורח חיים סימן א',
+              'segment': 4,
+              'level': 1,
+            },
+          ],
+        },
+      ).findRefs('שו"ת חתם סופר אורח חיים א');
+
+      expect(refs.first.reference, 'שו"ת חתם סופר אורח חיים תשובה א');
+    },
+  );
 }

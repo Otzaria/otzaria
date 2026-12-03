@@ -314,6 +314,69 @@ void main() {
 
   const windows = [(0, 0), (0, 9), (3, 17), (18, 25), (30, 39), (0, 39)];
 
+  test('inverse anchors are read only after visibility and type filtering', () {
+    final db = sqlite3.sqlite3.openInMemory();
+    addTearDown(db.close);
+    _buildFixture(db, _Shape.seforim);
+    db.execute('''
+      DELETE FROM link_anchor;
+      DELETE FROM link_range;
+      DELETE FROM link_coverage;
+      DELETE FROM link_suppressed_side;
+      DELETE FROM link;
+      INSERT INTO connection_type VALUES (5, 'LINKER');
+      INSERT INTO link (id, sourceBookId, targetBookId, sourceLineId,
+        targetLineId, connectionTypeId) VALUES
+        (10001, 4, 1, 4000, 1005, 1),
+        (10002, 4, 1, 4001, 1005, 5),
+        (10003, 4, 1, 4002, 1005, 3);
+      INSERT INTO link_suppressed_side VALUES (10003, 1, 1);
+      INSERT INTO link_anchor VALUES
+        (10001, 1, 2, 4, 'visible'),
+        (10001, 0, 3, 5, 'linked'),
+        (10002, 1, 6, 8, 'linker'),
+        (10003, 1, 9, 11, 'suppressed');
+    ''');
+    final capabilities = DbCapabilities.probe(db);
+    final observed = <int>[];
+    db.createFunction(
+      functionName: 'observe_anchor',
+      argumentCount: const sqlite3.AllowedArgumentCount(2),
+      directOnly: false,
+      function: (args) {
+        observed.add(args[0] as int);
+        return args[1];
+      },
+    );
+    db.execute('''
+      ALTER TABLE link_anchor RENAME TO stored_anchors;
+      CREATE VIEW link_anchor AS SELECT linkId, side,
+        observe_anchor(linkId, charStart) AS charStart, charEnd, label
+        FROM stored_anchors;
+    ''');
+    final rows = (runRangeRequestOnConnection(
+      'linksRange',
+      {
+        'dbPath': 'unused',
+        'title': 'base',
+        'categoryId': 7,
+        'fileType': 'txt',
+        'startLineIndex': 5,
+        'endLineIndex': 5,
+        'targetBookTitles': null,
+      },
+      (db: db, capabilities: capabilities),
+    ) as List).cast<Map<String, dynamic>>();
+    expect(rows, hasLength(1));
+    expect(rows.single['anchorCharStart'], 2);
+    expect(rows.single['anchorCharEnd'], 4);
+    expect(rows.single['anchorLabel'], 'visible');
+    expect(rows.single['anchorLinkedCharStart'], 3);
+    expect(rows.single['anchorLinkedCharEnd'], 5);
+    expect(observed, isNotEmpty);
+    expect(observed.toSet(), {10001});
+  });
+
   for (final shape in _Shape.values) {
     final untrusted = !_officialShapes.contains(shape);
 

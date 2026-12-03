@@ -2251,8 +2251,7 @@ void main() {
         expect(
           results.any((r) => r.isAltToc && r.reference.contains('עליה ו')),
           isTrue,
-          reason:
-              '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
+          reason: '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
         );
       });
 
@@ -3014,8 +3013,7 @@ void main() {
       expect(
         results.any((r) => r.isAltToc),
         isFalse,
-        reason:
-            'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
+        reason: 'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
       );
     });
 
@@ -3204,8 +3202,7 @@ void main() {
         expect(
           tanachIdx,
           lessThan(midrashIdx),
-          reason:
-              '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
         );
       }
     });
@@ -3754,6 +3751,20 @@ void main() {
         isFalse,
         reason: 'פרק א ו-פרק ג לא מכילים את הטוקן "ב"',
       );
+    });
+
+    test('שם פרק סודר ב-PDF תואם לכותרת שהוקלדה', () async {
+      final repo = buildPdfRepo(
+        outlineBuilder: (_) => [
+          ('פרק ב', 'פרק ב', 20),
+          ('פרק שני', 'פרק שני', 35),
+        ],
+      );
+
+      final refs = (await repo.findRefs('ספר אטלס פרק שני')).map(
+        (r) => r.reference,
+      );
+      expect(refs, ['ספר אטלס פרק שני']);
     });
 
     test('outline ריק + remainingTokens ריק — מחזיר כותרת בלבד', () async {

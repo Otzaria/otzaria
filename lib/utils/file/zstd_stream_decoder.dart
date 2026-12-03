@@ -8,8 +8,12 @@ import 'package:zstandard_native/zstandard_native_bindings.dart';
 /// מפענח zstd בזרימה שמוזן בנתחים מכל מקור (חלקים, ערוץ SAF) ומוסר את
 /// הפלט לצרכן, בלי קובץ ביניים.
 class ZstdStreamDecoder {
-  ZstdStreamDecoder(DynamicLibrary lib, {this.requireContentChecksum = false})
-    : _zstd = ZstandardNativeBindings(lib) {
+  ZstdStreamDecoder(
+    DynamicLibrary lib, {
+    this.requireContentChecksum = false,
+    int? maxWindowLog,
+  }) : _zstd = ZstandardNativeBindings(lib),
+       _usesCustomWindowLimit = maxWindowLog != null {
     _inSize = zstdInputChunkBytes;
     _outSize = zstdOutputChunkBytes;
     _stream = _zstd.ZSTD_createDStream();
@@ -24,7 +28,7 @@ class ZstdStreamDecoder {
         _zstd.ZSTD_DCtx_setParameter(
           _stream,
           ZSTD_dParameter.ZSTD_d_windowLogMax,
-          zstdWindowLogMax(),
+          maxWindowLog ?? zstdWindowLogMax(),
         ),
         'ZSTD_DCtx_setParameter',
       );
@@ -36,6 +40,7 @@ class ZstdStreamDecoder {
 
   final ZstandardNativeBindings _zstd;
   final bool requireContentChecksum;
+  final bool _usesCustomWindowLimit;
   final _frameHead = <int>[];
   late final int _inSize;
   late final int _outSize;
@@ -56,6 +61,11 @@ class ZstdStreamDecoder {
     if (_zstd.ZSTD_isError(code) != 0) {
       final name = _zstd.ZSTD_getErrorName(code).cast<Utf8>().toDartString();
       final errorCode = _zstd.ZSTD_getErrorCode(code);
+      if (_usesCustomWindowLimit &&
+          errorCode ==
+              ZSTD_ErrorCode.ZSTD_error_frameParameter_windowTooLarge) {
+        throw FormatException('$what נכשל: $name');
+      }
       if (what != 'פענוח zstd' ||
           errorCode == ZSTD_ErrorCode.ZSTD_error_memory_allocation ||
           errorCode ==

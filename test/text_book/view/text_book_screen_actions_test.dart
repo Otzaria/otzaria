@@ -3339,8 +3339,11 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   final Map<(int, int), PageProgress> markedItems = {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) =>
-      markedItems[(bookId, absoluteIndex)] ?? PageProgress();
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) => markedItems[(bookId, absoluteIndex)] ?? PageProgress();
 
   @override
   Future<void> updateProgressById(
@@ -3350,6 +3353,7 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
     bool value,
     BookDetails bookDetails, {
     bool isBulkUpdate = false,
+    bool Function()? isCurrent,
   }) async {
     (markedItems[(bookId, absoluteIndex)] ??= PageProgress()).setProperty(
       columnName,

@@ -153,16 +153,25 @@ Map<String, List<String>> _adapterMethodsByDomain(String src) {
   for (final entry in handlerOf.entries) {
     final bodyStart = _methodBodyStart(code, entry.value);
     final bodyEnd = _matchBrace(code, bodyStart);
-    final actionSwitch = RegExp(
+    final actionSwitches = RegExp(
       r'switch\s*\(\s*action\s*\)',
-    ).firstMatch(code.substring(bodyStart, bodyEnd));
+    ).allMatches(code.substring(bodyStart, bodyEnd));
     expect(
-      actionSwitch,
-      isNotNull,
+      actionSwitches,
+      isNotEmpty,
       reason: 'ב-${entry.value} אין switch (action) — הסורק אינו רואה אותו',
     );
-    final switchBody = code.indexOf('{', bodyStart + actionSwitch!.end);
-    result[entry.key] = _topLevelCaseLabels(src, code, switchBody);
+    final actions = <String>[];
+    var previousSwitchEnd = bodyStart;
+    for (final actionSwitch in actionSwitches) {
+      // handler יכול לפצל פעולות מיידיות מפעולות שממתינות לטעינת מידע.
+      // סופרים את שני ה-switches, אך לא switch המקונן באחד מהם.
+      if (bodyStart + actionSwitch.start < previousSwitchEnd) continue;
+      final switchBody = code.indexOf('{', bodyStart + actionSwitch.end);
+      actions.addAll(_topLevelCaseLabels(src, code, switchBody));
+      previousSwitchEnd = _matchBrace(code, switchBody);
+    }
+    result[entry.key] = actions;
   }
   return result;
 }
@@ -269,6 +278,21 @@ Future<dynamic> _handleAlpha(String action) async {
       final result = _adapterMethodsByDomain(sample);
       expect(result, {
         'alpha': ['first', 'second'],
+      });
+    });
+
+    test('מחלץ פעולות מיידיות וגם פעולות שאחרי await בלי switch מקונן', () {
+      final withCachedAction = sample.replaceFirst(
+        'Future<dynamic> _handleAlpha(String action) async {',
+        '''Future<dynamic> _handleAlpha(String action) async {
+  switch (action) {
+    case 'cached':
+      return 0;
+  }
+  await Future<void>.value();''',
+      );
+      expect(_adapterMethodsByDomain(withCachedAction), {
+        'alpha': ['cached', 'first', 'second'],
       });
     });
   });

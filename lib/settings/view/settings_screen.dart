@@ -40,20 +40,22 @@ enum SettingsTab { design, text, library, tools, shortcuts, system, about }
 
 /// בקר פשוט לפתיחת לשונית מסוימת במסך ההגדרות.
 class SettingsScreenController extends ChangeNotifier {
-  SettingsTab? _requestedTab;
+  ({SettingsTab tab, String? cardId})? _requestedTarget;
 
-  SettingsTab? get requestedTab => _requestedTab;
+  SettingsTab? get requestedTab => _requestedTarget?.tab;
 
-  void openTab(SettingsTab tab) {
-    _requestedTab = tab;
+  void openTab(SettingsTab tab, {String? cardId}) {
+    _requestedTarget = (tab: tab, cardId: cardId);
     notifyListeners();
   }
 
-  SettingsTab? takeRequestedTab() {
-    final tab = _requestedTab;
-    _requestedTab = null;
-    return tab;
+  ({SettingsTab tab, String? cardId})? takeRequestedTarget() {
+    final target = _requestedTarget;
+    _requestedTarget = null;
+    return target;
   }
+
+  SettingsTab? takeRequestedTab() => takeRequestedTarget()?.tab;
 }
 
 class MySettingsScreen extends StatefulWidget {
@@ -88,7 +90,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
     super.initState();
     _focus = FocusRepository.of(context);
     widget.controller?.addListener(_handleRequestedTab);
-    _applyRequestedTab(widget.controller?.takeRequestedTab());
+    _applyRequestedTarget(widget.controller?.takeRequestedTarget());
     _focus.registerSettingsFocusRequester(_requestSettingsFocus);
     SettingsSearchRegistry.instance.addListener(_handleSearchNavigation);
     _handleSearchNavigation(); // handle a request set before this screen mounted
@@ -207,6 +209,13 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
     final request = SettingsSearchRegistry.instance.pendingRequest;
     if (request == null) return;
     SettingsSearchRegistry.instance.consumePendingRequest();
+    _showSearchNavigationRequest(request);
+  }
+
+  void _showSearchNavigationRequest(
+    SettingsSearchNavigationRequest request, {
+    BuildContext? within,
+  }) {
     if (!mounted) return;
 
     final tabIndex = _tabToIndex(request.tab);
@@ -217,6 +226,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
     setState(() {
       _activeSearchNavigationRequest = request;
+      if (within != null) _clearSearch();
       _selectedIndex = tabIndex;
       _showMobileMenu = false;
     });
@@ -227,6 +237,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await Future.delayed(const Duration(milliseconds: 80));
         if (!_isCurrentSearchNavigationRequest(request)) return;
+        if (within != null && !within.mounted) return;
         var cardId = request.cardId!;
         final settingKey = request.expandSection;
         if (request.tab == SettingsTab.shortcuts &&
@@ -240,6 +251,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
         await SettingsSearchRegistry.instance.scrollAndHighlight(
           cardId,
           section: request.expandSection,
+          within: within,
           isCurrent: () => _isCurrentSearchNavigationRequest(request),
         );
       });
@@ -262,7 +274,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
       _activeSearchNavigationRequest = null;
       oldWidget.controller?.removeListener(_handleRequestedTab);
       widget.controller?.addListener(_handleRequestedTab);
-      _applyRequestedTab(widget.controller?.takeRequestedTab());
+      _applyRequestedTarget(widget.controller?.takeRequestedTarget());
     }
   }
 
@@ -298,7 +310,24 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   }
 
   void _handleRequestedTab() {
-    _applyRequestedTab(widget.controller?.takeRequestedTab());
+    _applyRequestedTarget(widget.controller?.takeRequestedTarget());
+  }
+
+  void _applyRequestedTarget(({SettingsTab tab, String? cardId})? target) {
+    if (target == null) return;
+    if (target.cardId == null) {
+      _applyRequestedTab(target.tab);
+      return;
+    }
+    _showSearchNavigationRequest(
+      SettingsSearchNavigationRequest(
+        tab: target.tab,
+        cardId: target.cardId,
+        expandSection: null,
+        entryId: target.cardId!,
+      ),
+      within: context,
+    );
   }
 
   void _applyRequestedTab(SettingsTab? tab) {
@@ -522,15 +551,17 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                         ],
                         center: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            context.settingsText(
-                              isSearching
-                                  ? 'תוצאות חיפוש'
-                                  : _tabsData[_selectedIndex].label,
+                          child: AppTopBarTitle(
+                            child: Text(
+                              context.settingsText(
+                                isSearching
+                                    ? 'תוצאות חיפוש'
+                                    : _tabsData[_selectedIndex].label,
+                              ),
+                              style: AppTopBar.titleStyle(context),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: AppTopBar.titleStyle(context),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),

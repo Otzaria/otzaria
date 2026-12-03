@@ -11,6 +11,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
@@ -18,6 +20,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -38,7 +41,9 @@ import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:provider/provider.dart';
+import 'package:path/path.dart' as p;
 
+import '../../support/reader_title_capture.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -60,7 +65,17 @@ void main() {
   late TourCubit tourCubit;
 
   setUp(() async {
+    final root = AppPaths.debugProfileDataRootPath;
+    expect(root, isNotNull, reason: 'Run under test/flutter_test_config.dart.');
+    expect(p.basename(root!), startsWith('otzaria_test_data_'));
+    expect(p.equals(await AppPaths.getDataRootPath(), root), isTrue);
     await Settings.init(cacheProvider: MemoryCacheProvider());
+    await Settings.setValue(
+      SettingsRepository.keyLibraryPath,
+      p.join(root, 'fixture-library'),
+    );
+    expect(p.isWithin(root, DatabaseConstants.getDatabasePath()), isTrue);
+    expect(p.isWithin(root, await AppPaths.getPerBookSettingsPath()), isTrue);
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
@@ -89,6 +104,10 @@ void main() {
     Size size = const Size(1400, 900),
     TextDisplayPolicy? displayPolicy,
     List<TocEntry> tableOfContents = const [],
+    int visibleIndex = 0,
+    ThemeData? theme,
+    GlobalKey? captureKey,
+    double? textScale,
   }) async {
     final book = TextBook(title: bookTitle, author: author);
     final bloc = StubTextBookBloc(
@@ -97,6 +116,7 @@ void main() {
         currentTitle,
         displayPolicy: displayPolicy,
         tableOfContents: tableOfContents,
+        visibleIndex: visibleIndex,
       ),
     );
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
@@ -138,6 +158,23 @@ void main() {
             BlocProvider<TourCubit>.value(value: tourCubit),
           ],
           child: MaterialApp(
+            theme: theme,
+            builder: captureKey == null && textScale == null
+                ? null
+                : (context, child) {
+                    Widget surface = child!;
+                    if (textScale != null) {
+                      surface = MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: TextScaler.linear(textScale),
+                        ),
+                        child: surface,
+                      );
+                    }
+                    return captureKey == null
+                        ? surface
+                        : RepaintBoundary(key: captureKey, child: surface);
+                  },
             // אותה תצורה כמו באפליקציה (lib/app.dart) — RTL גלובלי, שקובע
             // באיזה צד יושבים כפתורי הסרגל ולאיזה כיוון הכותרת חורגת.
             localizationsDelegates: const [
@@ -160,6 +197,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  registerReaderTitleCaptures(pumpWithTitle);
 
   group('כותרת מסך הספר — כותרת ארוכה (ספר Word אישי)', () {
     testWidgets('כותרת ארוכה נחתכת ואינה חורגת ממרכז הסרגל', (tester) async {
@@ -644,6 +683,201 @@ void main() {
       await tester.pump();
     }
 
+    group('issue6447:', () {
+      const cases = [
+        (
+          name: 'deduplicates the Eizehu Mekoman report',
+          book: 'איזהו מקומן על עירובין',
+          headings: [
+            'איזהו מקומן על עירובין',
+            'איזהו מקומן על עירובין',
+            'פרק שלישי - בכל מערבין',
+            'דף ל',
+          ],
+          expected: 'איזהו מקומן על עירובין, פרק שלישי - בכל מערבין, דף ל',
+        ),
+        (
+          name: 'deduplicates the Shaarei Yosher report',
+          book: 'שערי ישר חלק א - ב',
+          headings: [
+            'שערי ישר חלק א - ב',
+            'שערי ישר חלק א - ב',
+            'שער ב הלכות החזקות',
+            'פרק ה',
+          ],
+          expected: 'שערי ישר חלק א - ב, שער ב הלכות החזקות, פרק ה',
+        ),
+        (
+          name: 'keeps a comma inside a repeated heading',
+          book: 'ספר בדיקה',
+          headings: ['מבוא, מבוא', 'מבוא, מבוא', 'סעיף א'],
+          expected: 'ספר בדיקה, מבוא, מבוא, סעיף א',
+        ),
+        (
+          name: 'deduplicates a deeper heading without a book-title prefix',
+          book: 'ספר בדיקה',
+          headings: ['פרק ראשון', 'פרק ראשון', 'סעיף א'],
+          expected: 'ספר בדיקה, פרק ראשון, סעיף א',
+        ),
+        (
+          name: 'preserves short repeated coordinates',
+          book: 'ספר בדיקה',
+          headings: ['ספר בדיקה', 'א', 'א'],
+          expected: 'ספר בדיקה, א, א',
+        ),
+        (
+          name: 'preserves nonadjacent repeated headings',
+          book: 'ספר בדיקה',
+          headings: ['פרק ראשון', 'סעיף א', 'פרק ראשון'],
+          expected: 'ספר בדיקה, פרק ראשון, סעיף א, פרק ראשון',
+        ),
+      ];
+
+      for (final scenario in cases) {
+        testWidgets(scenario.name, (tester) async {
+          final copied = trackClipboard(tester);
+          final toc = _tocChain(scenario.headings);
+          final raw = refFromTocList(0, toc);
+          await pumpWithTitle(
+            tester,
+            bookTitle: scenario.book,
+            currentTitle: raw,
+            tableOfContents: toc,
+            size: const Size(3600, 900),
+          );
+
+          expect(tester.takeException(), isNull);
+          final titleText = tester.widgetList<Text>(
+            find.descendant(
+              of: find.byType(AppSelectionArea),
+              matching: find.byType(Text),
+            ),
+          );
+          expect(
+            titleText
+                .map((text) => text.semanticsLabel ?? text.data ?? '')
+                .join(),
+            scenario.expected,
+          );
+          if (titleText.any((text) => text.semanticsLabel != null)) {
+            expect(
+              tester
+                  .widgetList<Tooltip>(find.byType(Tooltip))
+                  .map((tooltip) => tooltip.message),
+              contains(scenario.expected),
+            );
+          }
+          final region = titleSelection(tester);
+          region.selectAll(SelectionChangedCause.keyboard);
+          await tester.pump();
+          await copySelection(tester, region);
+          // Preserve native RTL Row selection order independently of title deduplication.
+          final expectedCopy =
+              scenario.name == 'preserves short repeated coordinates'
+              ? 'א, אספר בדיקה, '
+              : scenario.expected;
+          expect(copied, [expectedCopy]);
+          expect(refFromTocList(0, toc), raw);
+          expect(headingPathFromTocList(0, toc), scenario.headings);
+        });
+      }
+
+      for (final location in ['קכ״ג', '1234']) {
+        testWidgets('preserves both numeric TOC levels for $location', (
+          tester,
+        ) async {
+          const bookTitle = 'ספר בדיקה';
+          final toc = TocParser.parseEntriesFromContent(
+            '# $location\n## $location\nטקסט הגוף',
+          );
+          final raw = refFromTocList(1, toc);
+          expect(raw, '$location, $location');
+          await pumpWithTitle(
+            tester,
+            bookTitle: bookTitle,
+            currentTitle: raw,
+            tableOfContents: toc,
+            visibleIndex: 1,
+            size: const Size(3600, 900),
+          );
+          final titleText = tester.widgetList<Text>(
+            find.descendant(
+              of: find.byType(AppSelectionArea),
+              matching: find.byType(Text),
+            ),
+          );
+          expect(
+            titleText.map((text) => text.semanticsLabel ?? text.data).join(),
+            '$bookTitle, $raw',
+          );
+        });
+      }
+
+      for (final hasStaleToc in [false, true]) {
+        testWidgets(
+          'preserves an unmatched title with ${hasStaleToc ? 'stale' : 'empty'} TOC',
+          (tester) async {
+            const raw = 'ספר בדיקה, פרק ראשון, פרק ראשון';
+            final copied = trackClipboard(tester);
+            await pumpWithTitle(
+              tester,
+              bookTitle: 'ספר בדיקה',
+              currentTitle: raw,
+              tableOfContents: hasStaleToc ? _tocChain(['פרק אחר']) : const [],
+              size: const Size(3600, 900),
+            );
+            final region = titleSelection(tester);
+            region.selectAll(SelectionChangedCause.keyboard);
+            await tester.pump();
+            await copySelection(tester, region);
+            expect(copied, [raw]);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+
+      testWidgets('elides at heading boundaries and copies the unique title', (
+        tester,
+      ) async {
+        const headings = [
+          'שמירת שבת כהלכתה',
+          'שמירת שבת כהלכתה',
+          'חלק א',
+          'פרק כ - דיני הוצאה',
+          'סעיף יג',
+        ];
+        const expected = 'שמירת שבת כהלכתה, חלק א, פרק כ - דיני הוצאה, סעיף יג';
+        final toc = _tocChain(headings);
+        final copied = trackClipboard(tester);
+        await pumpWithTitle(
+          tester,
+          bookTitle: 'שמירת שבת כהלכתה',
+          currentTitle: refFromTocList(0, toc),
+          tableOfContents: toc,
+        );
+
+        final shown = deepestTitleText(tester)!;
+        expect(shown.data, startsWith('…, '));
+        expect(
+          tester.getSemantics(find.byWidget(shown)).label,
+          contains(expected),
+        );
+        expect(
+          tester
+              .widgetList<Tooltip>(find.byType(Tooltip))
+              .map((tooltip) => tooltip.message),
+          contains(expected),
+        );
+        final region = titleSelection(tester);
+        region.selectAll(SelectionChangedCause.keyboard);
+        await tester.pump();
+        await copySelection(tester, region);
+        expect(copied, [expected]);
+        expect(headingPathFromTocList(0, toc), headings);
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     testWidgets('העתקת כותרת מקוצרת מחזירה את הכותרת המלאה', (tester) async {
       final copied = trackClipboard(tester);
       await pumpWithTitle(
@@ -769,6 +1003,7 @@ TextBookLoaded _loadedState(
   String currentTitle, {
   TextDisplayPolicy? displayPolicy,
   List<TocEntry> tableOfContents = const [],
+  int visibleIndex = 0,
 }) {
   return TextBookLoaded(
     displayPolicy: displayPolicy,
@@ -786,7 +1021,7 @@ TextBookLoaded _loadedState(
     tableOfContents: tableOfContents,
     removeNikud: false,
     removePunctuation: false,
-    visibleIndices: const [0],
+    visibleIndices: [visibleIndex],
     selectedIndex: 0,
     searchText: '',
     currentTitle: currentTitle,

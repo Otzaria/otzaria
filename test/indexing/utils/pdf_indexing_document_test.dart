@@ -2,16 +2,28 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/utils/pdf_indexing_document.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 class _Document extends Fake implements PdfDocument {
   int disposals = 0;
   Completer<void>? closeGate;
   Object? closeError;
+  @override
+  final pages = <PdfPage>[];
+
+  @override
+  Stream<PdfDocumentEvent> get events => const Stream.empty();
+
+  @override
+  Future<List<PdfOutlineNode>> loadOutline() async => [];
 
   @override
   Future<void> dispose() async {
@@ -21,7 +33,171 @@ class _Document extends Fake implements PdfDocument {
   }
 }
 
+class _Backend extends Fake implements PdfrxEntryFunctions {
+  _Backend(this.document);
+
+  final PdfDocument document;
+
+  @override
+  Future<PdfDocument> openFile(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    bool firstAttemptByEmptyPassword = true,
+    bool useProgressiveLoading = false,
+  }) async => document;
+}
+
+class _RunningPage extends Fake
+    implements PdfPage, PdfPageCancelableTextSource {
+  final started = Completer<void>();
+  final text = Completer<PdfPageRawText>();
+  final token = _PageToken();
+
+  @override
+  PdfPageRenderCancellationToken createCancellationToken() => token;
+
+  @override
+  Future<PdfPageRawText> loadTextWithCancellation(
+    PdfPageRenderCancellationToken cancellationToken,
+  ) {
+    expect(cancellationToken, same(token));
+    started.complete();
+    return text.future;
+  }
+}
+
+class _PageToken implements PdfPageRenderCancellationToken {
+  @override
+  bool isCanceled = false;
+
+  @override
+  void cancel() => isCanceled = true;
+}
+
+class _IndexingProvider extends Fake implements TantivyDataProvider {
+  @override
+  final isIndexing = ValueNotifier(true);
+}
+
 void main() {
+  Future<({IndexingRepository repository, Future<PdfExtraction> result})>
+  startExtraction(_Document document) async {
+    final directory = Directory.systemTemp.createTempSync('pdf_extract_');
+    final file = File('${directory.path}/book.pdf')..createSync();
+    final previousBackend = PdfrxEntryFunctions.instance;
+    addTearDown(() {
+      PdfrxEntryFunctions.instance = previousBackend;
+      directory.deleteSync(recursive: true);
+    });
+    PdfrxEntryFunctions.instance = _Backend(document);
+    final repository = IndexingRepository(_IndexingProvider());
+    return (
+      repository: repository,
+      result: repository.extractPdfPagesGuarded(
+        PdfBook(title: 'ספר לבדיקה', path: file.path),
+      ),
+    );
+  }
+
+  test('ביטול מגיע לעמוד מיד, ותוצאה נייטיבית מאוחרת נזרקת', () async {
+    final page = _RunningPage();
+    final document = _Document()..pages.add(page);
+    final extraction = await startExtraction(document);
+
+    await page.started.future.timeout(const Duration(seconds: 5));
+    extraction.repository.cancelIndexing();
+    final cancelledImmediately = page.token.isCanceled;
+    expect(document.disposals, 0);
+    page.text.complete(PdfPageRawText('טקסט מאוחר', []));
+    final result = await extraction.result;
+    expect(cancelledImmediately, isTrue);
+    expect(result.error, isNull);
+    expect(result.pages, isEmpty);
+    expect(document.disposals, 1);
+  });
+
+  test('כשל סגירה משאיר את שגיאת החילוץ הראשונית', () async {
+    final page = _RunningPage();
+    final document = _Document()
+      ..pages.add(page)
+      ..closeError = StateError('close failed');
+    final extraction = await startExtraction(document);
+    await page.started.future.timeout(const Duration(seconds: 5));
+    final workerTimeout = PdfIndexingWorkerTimeout('worker stalled');
+    page.text.completeError(workerTimeout);
+    final result = await extraction.result;
+    expect(result.error, same(workerTimeout));
+    expect(result.pages, isEmpty);
+    expect(document.disposals, 1);
+  });
+
+  test('כשל סגירה מיידי נשאר לניסיון חוזר', () async {
+    final document = _Document()..closeError = StateError('close failed');
+    final extraction = await startExtraction(document);
+    final result = await extraction.result;
+    expect(result.error, isA<PdfIndexingDocumentCloseFailure>());
+    final failure = IndexingRepository.classifyPdfExtractionFailureForTesting(
+      PdfBook(title: 'ספר לבדיקה', path: 'book.pdf'),
+      result.error!,
+    );
+    expect(failure.isRetryable, isTrue);
+    expect(document.disposals, 1);
+  });
+
+  test('סגירה תקועה משחררת את האינדוקס ופתיחה חוזרת אחרי שתושלם', () {
+    fakeAsync((clock) {
+      final document = _Document()..closeGate = Completer<void>();
+      final next = _Document();
+      final errors = <Object>[];
+      var opens = 0;
+      PdfDocument? received;
+      Future<PdfDocument?> openNext() => openIndexingPdf(
+        open: () async {
+          opens++;
+          return next;
+        },
+        isCancelled: () => false,
+      );
+
+      closeIndexingPdf(document).then<void>(
+        (_) => fail('Expected close timeout'),
+        onError: (Object error) => errors.add(error),
+      );
+      openNext().then<void>(
+        (_) => fail('Expected pending close to block a new open'),
+        onError: (Object error) => errors.add(error),
+      );
+      clock.elapse(const Duration(seconds: 4));
+      expect(opens, 0);
+      expect(errors, isEmpty);
+      expect(document.disposals, 1);
+      clock.elapse(const Duration(seconds: 1));
+      expect(errors, hasLength(2));
+
+      openNext().then<void>(
+        (_) =>
+            fail('Expected bounded failure while native close remains pending'),
+        onError: (Object error) => errors.add(error),
+      );
+      clock.flushMicrotasks();
+      expect(opens, 0);
+      expect(errors, everyElement(isA<PdfIndexingWorkerTimeout>()));
+      expect(errors, hasLength(3));
+
+      document.closeGate!.complete();
+      clock.flushMicrotasks();
+      openNext().then((value) => received = value);
+      clock.flushMicrotasks();
+      expect(received, same(next));
+      expect(opens, 1);
+      expect(document.disposals, 1);
+      closeIndexingPdf(next);
+      clock.flushMicrotasks();
+      expect(next.disposals, 1);
+      expect(clock.pendingTimers, isEmpty);
+    });
+  });
+
   test('פתיחה בזמן מעבירה בעלות לצרכן בלבד', () {
     fakeAsync((clock) {
       final document = _Document();

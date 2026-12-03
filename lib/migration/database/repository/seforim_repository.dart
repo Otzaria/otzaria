@@ -1274,13 +1274,31 @@ class SeforimRepository {
 
   // --- Lines ---
 
-  /// Checks for embedded text without reading the book or relying on totalLines.
-  Future<bool> hasStoredLines(int bookId) async {
-    if (!(await _capabilities).hasLines) return false;
+  /// בודק קיום שורות מוטמעות. [uniqueTitle] דורש יעד יחיד לקישור ללא מזהה.
+  Future<bool> hasStoredLines(
+    int bookId, {
+    String? uniqueTitle,
+    int? categoryId,
+  }) async {
+    final caps = await _capabilities;
+    if (!caps.hasLines) return false;
     final db = await _database.database;
-    return db.select('SELECT 1 FROM line WHERE bookId = ? LIMIT 1', [
-      bookId,
-    ]).isNotEmpty;
+    final matchCategory = categoryId != null && caps.hasBookCategories;
+    final uniqueTitleClause = uniqueTitle == null
+        ? ''
+        : 'AND NOT EXISTS (SELECT 1 FROM book WHERE title = ? AND id <> ? '
+              '${matchCategory ? 'AND categoryId = ?' : ''}) ';
+    return db.select(
+      'SELECT 1 FROM line WHERE bookId = ? ${uniqueTitleClause}LIMIT 1',
+      [
+        bookId,
+        if (uniqueTitle != null) ...[
+          uniqueTitle,
+          bookId,
+          if (matchCategory) categoryId,
+        ],
+      ],
+    ).isNotEmpty;
   }
 
   Future<Line?> getLineByIndex(int bookId, int lineIndex) async {
@@ -1293,6 +1311,53 @@ class SeforimRepository {
       startIndex,
       endIndex,
     );
+  }
+
+  /// שורת יעד של נתיב מלא בן שלוש כותרות במבנה AltToc מסוים.
+  Future<int?> getAltTocLineAtPath(
+    int bookId,
+    String structureKey,
+    String rootTitle,
+    String branchTitle,
+    String leafTitle,
+  ) async {
+    if (!(await _capabilities).hasAltToc) return null;
+    final db = await _database.database;
+    final rows = db.select(
+      '''
+      SELECT l.lineIndex FROM alt_toc_structure st
+      JOIN alt_toc_entry r ON r.structureId = st.id AND r.parentId IS NULL
+      JOIN alt_toc_entry b ON b.structureId = st.id AND b.parentId = r.id
+      JOIN alt_toc_entry e ON e.structureId = st.id AND e.parentId = b.id
+      JOIN line l ON l.id = e.lineId AND l.bookId = st.bookId
+      WHERE st.bookId = ? AND st.key = ?
+      AND r.textId = (SELECT id FROM tocText WHERE text = ?)
+      AND b.textId = (SELECT id FROM tocText WHERE text = ?)
+      AND e.textId = (SELECT id FROM tocText WHERE text = ?)
+      ORDER BY l.lineIndex LIMIT 1
+      ''',
+      [bookId, structureKey, rootTitle, branchTitle, leafTitle],
+    );
+    return rows.firstOrNull?['lineIndex'] as int?;
+  }
+
+  /// קורא שורות עוקבות שיש להן אותה קידומת heRef, עד הרכיב האחרון.
+  Future<List<Line>> getRefSectionLines(int bookId, int firstLine) async {
+    final firstRef = await getLineHeRef(bookId, firstLine);
+    final separator = firstRef?.lastIndexOf(',') ?? -1;
+    if (separator < 0) return const [];
+    final prefix = firstRef!.substring(0, separator + 1);
+    final db = await _database.database;
+    final next = db.select(
+      'SELECT lineIndex FROM line WHERE bookId = ? AND lineIndex > ? '
+      'AND (heRef IS NULL OR substr(ltrim(heRef), 1, ?) <> ?) '
+      'ORDER BY lineIndex LIMIT 1',
+      [bookId, firstLine, prefix.length, prefix],
+    );
+    final end = next.isEmpty
+        ? 0x7fffffffffffffff
+        : (next.first['lineIndex'] as int) - 1;
+    return getLines(bookId, firstLine, end);
   }
 
   /// תוכן כל שורות הספר בסדר השורות — מסלול קריאה רזה לאינדוקס
@@ -2237,8 +2302,42 @@ extension BookAcronymRepository on SeforimRepository {
       return cache.all.map((e) => e.toMap()).toList();
     }
 
+    final numeralTokens = findRefOrdinalsAsNumerals(queryTokens);
+    final literal = await _getTocEntriesForTokens(
+      bookId,
+      bookTitle,
+      cache,
+      queryTokens,
+    );
+    if (identical(numeralTokens, queryTokens) ||
+        literal.any((entry) => entry['partialMatch'] != true)) {
+      return literal;
+    }
+
+    // כתיב מספרי הוא נסיגה רק אם הוא משלים את ההפניה שהוקלדה.
+    final numeric = await _getTocEntriesForTokens(
+      bookId,
+      bookTitle,
+      cache,
+      numeralTokens,
+    );
+    return numeric.any((entry) => entry['partialMatch'] != true)
+        ? numeric
+        : literal;
+  }
+
+  Future<List<Map<String, dynamic>>> _getTocEntriesForTokens(
+    int bookId,
+    String bookTitle,
+    _TocBookCache cache,
+    List<String> queryTokens,
+  ) async {
     // חיפוש היררכי: יורד רמה-אחר-רמה עם תמיכה בטרנספוזיציית אותיות.
-    final (:matches, :complete) = _searchTocHierarchically(cache, queryTokens);
+    final startsWithLocationLetter =
+        cache.titleHeadingChildren.isNotEmpty && queryTokens.first.length == 1;
+    final (:matches, :complete) = startsWithLocationLetter
+        ? (matches: const <_CachedTocEntry>[], complete: false)
+        : _searchTocHierarchically(cache, queryTokens);
     if (matches.isNotEmpty) {
       // כותרת שם הספר תואמת מילה שחוזרת על השם ("חזוא טהרות טהרות").
       if (complete &&
@@ -2310,10 +2409,40 @@ extension BookAcronymRepository on SeforimRepository {
       return underTitle.map((e) => e.toMap()).toList();
     }
 
-    final flat = _searchTocFlat(cache, queryTokens);
-    return (flat.isEmpty ? _searchUnderTitleHeading(cache, queryTokens) : flat)
-        .map((e) => e.toMap())
-        .toList();
+    final titleChildren = cache.titleHeadingChildren;
+    late final flat = _searchTocFlat(cache, queryTokens);
+    late final underTitle = _searchTocHierarchically(
+      cache,
+      queryTokens,
+      roots: titleChildren,
+    );
+    // מתחת לשורש שהוא שם הספר, ציון מספרי נקרא לפי סדר הרמות.
+    if (titleChildren.isNotEmpty && queryTokens.length > 1) {
+      final numeralTokens = findRefOrdinalsAsNumerals(queryTokens);
+      final explicit = queryTokens
+          .take(queryTokens.length - 1)
+          .indexed
+          .any(
+            (pair) =>
+                isStructureWord(pair.$2) &&
+                _isTocNumber(numeralTokens[pair.$1 + 1]),
+          );
+      if (explicit || queryTokens.every(_isTocNumber)) {
+        final (:matches, :complete) = underTitle;
+        // התאמה חלקית מחליפה פגיעה שטוחה בסעיף אחר באותו סימן.
+        if (matches.isNotEmpty && (complete || (explicit && flat.isNotEmpty))) {
+          return [
+            for (final e in matches)
+              if (complete) e.toMap() else {...e.toMap(), 'partialMatch': true},
+          ];
+        }
+      }
+    }
+    final entries =
+        flat.isEmpty && titleChildren.isNotEmpty && underTitle.complete
+        ? underTitle.matches
+        : flat;
+    return entries.map((e) => e.toMap()).toList();
   }
 
   /// שם הספר כבר נצרך מהשאילתה, וכשכותרת שם הספר היא השורש ("חוות דעת צד י")
@@ -2703,12 +2832,13 @@ extension BookAcronymRepository on SeforimRepository {
     }
 
     // קיצור מותר רק לשם מלא של הספר; כותרת עם הקשר נוסף נשארת בכתובת.
-    String titleKey(String text) => normalizeForFindRefMatch(text)
-        .replaceFirst(RegExp(r'^(?:(?:ספר|שות) )+'), '')
-        .replaceAll('על מסכת ', 'על ')
-        .split(' ')
-        .map((word) => word == 'חידושי' ? 'חדושי' : word)
-        .join(' ');
+    String titleKey(String text) =>
+        normalizeForFindRefMatch(text)
+            .replaceFirst(RegExp(r'^(?:(?:ספר|שות) )+'), '')
+            .replaceAll('על מסכת ', 'על ')
+            .split(' ')
+            .map((word) => word == 'חידושי' ? 'חדושי' : word)
+            .join(' ');
     final title = titleKey(bookTitle);
     final roots = tocEntries
         .where((e) {
@@ -2756,12 +2886,12 @@ extension BookAcronymRepository on SeforimRepository {
       // `tocText` ייחודי, וכותרת חוזרת ("פרק א") מופיעה באלפי ערכים באותו
       // ספר — 30 אלף ערכים חולקים כ-1,000 טקסטים. בלי המטמון אותה מחרוזת
       // מנורמלת מחדש בכל ערך.
-      final ownTokens = tokensByTextId.putIfAbsent(
-        e.textId,
-        () => normalizeForFindRefMatch(
-          text,
-        ).split(' ').where((t) => t.isNotEmpty).toList(growable: false),
-      );
+      final ownTokens = id == titleHeadingId
+          ? normalizeForFindRefMatch(text).split(' ')
+          : tokensByTextId.putIfAbsent(
+              e.textId,
+              () => withBookHeadingUnitAlias(title, findRefHeadingTokens(text)),
+            );
 
       final entry = _CachedTocEntry(
         id: id,
@@ -2802,12 +2932,18 @@ extension BookAcronymRepository on SeforimRepository {
       titleHeadingChildren: childrenByParentId[titleHeadingId] ?? const [],
       titleHeadingTokens: titleHeadingId == null
           ? const []
-          : tokensByTextId[roots.single.textId]!,
+          : rootEntries.single.ownTokens,
       hasBareDafHeadings: hasBareDafMark('.') && hasBareDafMark(':'),
+      titleTokenCount: findRefHeadingTokens(bookTitle, wholePath: true).length,
     );
     _putTocCache(bookId, cache);
     return cache;
   }
+
+  bool _isTocNumber(String token) =>
+      isHebrewNumeral(token) ||
+      int.tryParse(token) != null ||
+      hebrewTokenAlternatives(token).skip(1).any(isHebrewNumeral);
 
   /// חיפוש היררכי ב-TOC: יורד רמה-אחר-רמה עבור כל טוקן.
   /// [complete] = false כשהירידה נעצרה לפני סוף השאילתה ("פרק א" ל"א ב").
@@ -2838,6 +2974,9 @@ extension BookAcronymRepository on SeforimRepository {
 
     var searchScope = rootEntries;
     var currentMatches = <_CachedTocEntry>[];
+    // המספר של "סעיף" חל על כותרת הסעיף עצמה. כשל נסוג למיקום שלפניה.
+    List<_CachedTocEntry>? beforeStructureWord;
+    final numeralTokens = findRefOrdinalsAsNumerals(tokens);
 
     for (var i = 0; i < tokens.length; i++) {
       final token = tokens[i];
@@ -2896,15 +3035,29 @@ extension BookAcronymRepository on SeforimRepository {
             )) {
           continue;
         }
-        return (matches: currentMatches, complete: false);
+        return (
+          matches: beforeStructureWord ?? currentMatches,
+          complete: false,
+        );
       }
 
+      beforeStructureWord = isStructureWord(token) ? currentMatches : null;
+      found = _withoutFloodingOrdinals(found, alts);
       // שומר רק את הרמה הרדודה ביותר בין ההתאמות.
       var minLevel = found.first.level;
       for (final e in found) {
         if (e.level < minLevel) minLevel = e.level;
       }
       currentMatches = found.where((e) => e.level == minLevel).toList();
+
+      // מספר צמוד שייך לכותרת. כותרת כמו "סעיף" לבדה משאירה מקום למספר בילד.
+      if (beforeStructureWord != null &&
+          i + 1 < tokens.length &&
+          _isTocNumber(numeralTokens[i + 1]) &&
+          found.every((e) => e.ownTokens.length > 1)) {
+        searchScope = found;
+        continue;
+      }
 
       // מכין את מרחב החיפוש לטוקן הבא:
       // אם יש ילדים ישירים — יורדים אליהם (+ כל צאצאיהם).
@@ -2931,6 +3084,33 @@ extension BookAcronymRepository on SeforimRepository {
     }
 
     return (matches: currentMatches, complete: true);
+  }
+
+  /// מספר שנגזר ממספר סודר ("פרק ראשון") אינו מציף התאמות למספר ככתבו; נשאר רק ברמה גבוהה מהן.
+  static List<_CachedTocEntry> _withoutFloodingOrdinals(
+    List<_CachedTocEntry> matches,
+    List<String> alts,
+  ) {
+    final token = alts.first;
+    if (token.length != 1) return matches;
+
+    bool derivedOnly(_CachedTocEntry e) =>
+        e.ownTokens.contains(token) &&
+        !findRefHasLiteralToken(e.ownTokens, token);
+    int? highestLiteralLevel;
+    var hasDerived = false;
+    for (final e in matches) {
+      if (derivedOnly(e)) {
+        hasDerived = true;
+      } else {
+        highestLiteralLevel = math.min(highestLiteralLevel ?? e.level, e.level);
+      }
+    }
+    if (!hasDerived || highestLiteralLevel == null) return matches;
+    return [
+      for (final e in matches)
+        if (e.level < highestLiteralLevel || !derivedOnly(e)) e,
+    ];
   }
 
   /// מחזיר את כל הצאצאים (ילדים, נכדים, ...) של [entry].
@@ -2966,7 +3146,7 @@ extension BookAcronymRepository on SeforimRepository {
     final implicitDaf = cache.hasBareDafHeadings && tokens.contains('דף');
     final lastAlts = hebrewTokenAlternatives(tokens.last);
 
-    final matches = cache.all.where((e) {
+    final allMatches = cache.all.where((e) {
       if (requireAllTokensInOwnHeading) {
         return tokens.every(
           (token) =>
@@ -2983,15 +3163,18 @@ extension BookAcronymRepository on SeforimRepository {
         if (m != null) return m; // ערך "דף" — התאמה מיקומית מכריעה
       }
       if (!lastAlts.any((a) => e.ownTokens.contains(a))) return false;
-      final pathTokens = normalizeForFindRefMatch(
-        e.reference,
-      ).split(' ').where((t) => t.isNotEmpty).toList(growable: false);
+      final pathTokens = findRefHeadingTokens(e.reference, wholePath: true);
       for (final token in tokens) {
         final alts = hebrewTokenAlternatives(token);
+        // אות בודדת היא מיקום, לא האות שבשם הספר ("אבני מילואים א - ב").
+        final isLetter = token.length == 1;
+        final path = isLetter
+            ? pathTokens.skip(cache.titleTokenCount)
+            : pathTokens;
         if (!alts.any(
               (a) =>
-                  pathTokens.contains(a) ||
-                  cache.titleHeadingTokens.contains(a),
+                  path.contains(a) ||
+                  (!isLetter && cache.titleHeadingTokens.contains(a)),
             ) &&
             !isAlias(token, e)) {
           return false;
@@ -2999,6 +3182,7 @@ extension BookAcronymRepository on SeforimRepository {
       }
       return true;
     }).toList();
+    final matches = _withoutFloodingOrdinals(allMatches, lastAlts);
     // "תשובה ב" רק כשאין בספר "סימן ב" מילולי.
     if (matches.isNotEmpty ||
         structureAliases ||
@@ -3123,6 +3307,35 @@ extension BookAcronymRepository on SeforimRepository {
     required List<String> Function(T) pathTokensOf,
     int Function(T)? refMaskOf,
     List<String> Function(T)? rootOwnTokensOf,
+  }) {
+    Iterable<T> search(List<String> query) => _searchAltTocTokens(
+      entries,
+      query,
+      ownTokensOf: ownTokensOf,
+      pathTokensOf: pathTokensOf,
+      refMaskOf: refMaskOf,
+      rootOwnTokensOf: rootOwnTokensOf,
+    );
+    final literal = search(tokens);
+    final numeralTokens = findRefOrdinalsAsNumerals(tokens);
+    final chapterTokens = altTocChapterQueryTokens(numeralTokens);
+    final hasOrdinals = !identical(numeralTokens, tokens);
+    if ((!hasOrdinals && chapterTokens == null) || literal.isNotEmpty) {
+      return literal;
+    }
+    final numerals = hasOrdinals ? search(numeralTokens) : literal;
+    return chapterTokens == null || (hasOrdinals && numerals.isNotEmpty)
+        ? numerals
+        : search(chapterTokens);
+  }
+
+  Iterable<T> _searchAltTocTokens<T>(
+    List<T> entries,
+    List<String> tokens, {
+    required List<String> Function(T) ownTokensOf,
+    required List<String> Function(T) pathTokensOf,
+    int Function(T)? refMaskOf,
+    List<String> Function(T)? rootOwnTokensOf,
     bool structureAliases = false,
   }) {
     if (tokens.isEmpty) return const [];
@@ -3205,7 +3418,7 @@ extension BookAcronymRepository on SeforimRepository {
         matches.isNotEmpty) {
       return matches;
     }
-    return _searchAltTocFlat(
+    return _searchAltTocTokens(
       entries,
       tokens,
       ownTokensOf: ownTokensOf,
@@ -3225,16 +3438,20 @@ extension BookAcronymRepository on SeforimRepository {
     final key = (bookId, false);
     final cached = _altTocCache.remove(key);
     if (cached != null) return _altTocCache[key] = cached;
-    if (!(await _capabilities).hasAltToc) return const [];
+    final capabilities = await _capabilities;
+    if (!capabilities.hasAltToc) return const [];
 
     final db = await _database.database;
+    final numbered = capabilities.hasAltTocEntryNumber;
 
     final rawEntries = db
         .select(
           '''
-        SELECT e.id, t.text, e.level, e.lineId, e.parentId, e.textId
+        SELECT e.id, t.text, e.level, e.lineId, e.parentId, e.textId,
+          ${numbered ? 'n.number' : 'NULL'} AS number
         FROM alt_toc_entry e
         JOIN tocText t ON e.textId = t.id
+        ${numbered ? "LEFT JOIN alt_toc_entry_number n ON n.altTocEntryId = e.id AND typeof(n.number) = 'integer' AND n.number > 0" : ''}
         WHERE e.structureId IN (
             SELECT id FROM alt_toc_structure WHERE bookId = ?
         )
@@ -3269,10 +3486,11 @@ extension BookAcronymRepository on SeforimRepository {
         segment: lineId == null ? 0 : (lineIndexes[lineId] ?? 0),
         level: row['level'] as int,
         dbLineId: lineId ?? 0,
-        ownTokens: tokens.ownTokens(
-          row['textId'] as int,
-          row['text'] as String,
+        ownTokens: withChapterNumber(
+          tokens.ownTokens(row['textId'] as int, row['text'] as String),
+          row['number'] as int?,
         ),
+        chapter: row['number'] as int?,
       );
     }
 
@@ -3388,6 +3606,7 @@ final class AltTocIndexEntry implements _TocSpan {
     required this.level,
     required this.dbLineId,
     required this.ownTokens,
+    this.chapter,
   });
 
   /// `alt_toc_entry.id`.
@@ -3408,6 +3627,11 @@ final class AltTocIndexEntry implements _TocSpan {
   /// טוקני [text] המנורמלים; רשימה אחת לכל טקסט חוזר.
   final List<String> ownTokens;
 
+  /// מספר הפרק מ-`alt_toc_entry_number`; כבר כלול ב-[ownTokens].
+  final int? chapter;
+
+  int? get _pathChapter => chapter ?? parent?._pathChapter;
+
   String get _path {
     final parentPath = parent?._path ?? '';
     return parentPath.isEmpty ? text : '$parentPath $text';
@@ -3423,6 +3647,7 @@ final class AltTocIndexEntry implements _TocSpan {
     'segment': segment,
     'level': level,
     'dbLineId': dbLineId,
+    'chapter': ?_pathChapter,
   };
 }
 
@@ -3435,8 +3660,8 @@ class _AltTocTokenPool {
       _byTextId[textId] ??= tokensOf(text);
 
   List<String> tokensOf(String text) => [
-    for (final t in normalizeForFindRefMatch(text).split(' '))
-      if (t.isNotEmpty) _strings.putIfAbsent(t, () => t),
+    for (final t in findRefHeadingTokens(text))
+      _strings.putIfAbsent(t, () => t),
   ].toList(growable: false);
 }
 
@@ -3459,6 +3684,9 @@ class _TocBookCache {
   /// מילות השורש שקוצר בתצוגה; משותפות רק לספר שכל ערכיו תחת אותו שורש.
   final List<String> titleHeadingTokens;
 
+  /// מספר הטוקנים של שם הספר שבראש כל `reference`.
+  final int titleTokenCount;
+
   /// כותרות דף בלי "דף" בשני העמודים ("ב." וגם "ב:") — ספר שבנוי מדפים, ולא
   /// סעיפים ממוספרים ("א.", "ב.").
   final bool hasBareDafHeadings;
@@ -3476,6 +3704,7 @@ class _TocBookCache {
     this.titleHeadingChildren = const [],
     this.hasBareDafHeadings = false,
     this.titleHeadingTokens = const [],
+    this.titleTokenCount = 0,
   });
 }
 

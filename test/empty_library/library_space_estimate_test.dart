@@ -237,12 +237,19 @@ void main() {
   group('libraryDownloadDir', () {
     const temp = '/data/user/0/com.otzaria/cache';
 
-    test('ספרייה על כרטיס SD מורדת לכרטיס, לא לאחסון הפנימי (#4645)', () {
+    Future<String?> noVolumeCheck(String _) =>
+        throw StateError('באנדרואיד הכרך נקבע לפי הנתיב');
+
+    Future<String?> Function(String) volumes(Map<String, String?> byPath) =>
+        (dirPath) async => byPath[dirPath];
+
+    test('ספרייה על כרטיס SD מורדת לכרטיס, לא לאחסון הפנימי (#4645)', () async {
       const sdBooks = '/storage/1234-ABCD/Android/data/com.otzaria/files/books';
-      final dir = libraryDownloadDir(
+      final dir = await libraryDownloadDir(
         sdBooks,
         systemTemp: temp,
         isAndroid: true,
+        volumeOf: noVolumeCheck,
       );
       // אותו כרך כמו היעד: המקום הפנוי נמדד, והארכיון נכתב, על הכרטיס.
       expect(p.isWithin('/storage/1234-ABCD', dir), isTrue);
@@ -250,30 +257,61 @@ void main() {
       expect(p.isWithin(sdBooks, dir), isFalse);
     });
 
-    test('אחסון פנימי ומחשב — ללא שינוי, תיקיית ה-temp של המערכת', () {
+    test('אחסון פנימי באנדרואיד — תיקיית ה-temp של המערכת', () async {
       expect(
-        libraryDownloadDir(
+        await libraryDownloadDir(
           '/storage/emulated/0/Android/data/com.otzaria/files/books',
           systemTemp: temp,
           isAndroid: true,
+          volumeOf: noVolumeCheck,
         ),
         temp,
       );
       expect(
-        libraryDownloadDir(
+        await libraryDownloadDir(
           '/data/user/0/com.otzaria/app_flutter/books',
           systemTemp: temp,
           isAndroid: true,
+          volumeOf: noVolumeCheck,
         ),
         temp,
       );
+    });
+
+    test('מחשב: ספרייה בכונן אחר מ-temp מורדת לכונן שלה (#6443)', () async {
       expect(
-        libraryDownloadDir(
+        await libraryDownloadDir(
           r'D:\otzaria\books',
           systemTemp: r'C:\Temp',
           isAndroid: false,
+          volumeOf: volumes({
+            r'D:\otzaria\books': r'D:\',
+            r'D:\otzaria\books.download': r'D:\',
+            r'C:\Temp': r'C:\',
+          }),
+        ),
+        r'D:\otzaria\books.download',
+      );
+    });
+
+    test('מחשב: אותו כונן, או כונן לא ידוע — תיקיית ה-temp', () async {
+      expect(
+        await libraryDownloadDir(
+          r'C:\otzaria\books',
+          systemTemp: r'C:\Temp',
+          isAndroid: false,
+          volumeOf: volumes({r'C:\otzaria\books': r'C:\', r'C:\Temp': r'C:\'}),
         ),
         r'C:\Temp',
+      );
+      expect(
+        await libraryDownloadDir(
+          '/mnt/data/books',
+          systemTemp: '/tmp',
+          isAndroid: false,
+          volumeOf: volumes({'/mnt/data/books': '/dev/sdb1', '/tmp': null}),
+        ),
+        '/tmp',
       );
     });
   });

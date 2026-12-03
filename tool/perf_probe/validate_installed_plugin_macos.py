@@ -9,6 +9,13 @@ import re
 import sys
 
 if __package__:
+    from ..ci.flutter_sdk_identity import read_sdk, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import read_sdk, verify_sdk
+
+
+if __package__:
     from .installed_pdf_evidence import PDF_STEPS, PAGE_SIZES, absolute, digest, require, valid_hash, validate_pdf_runtime
 else:
     from installed_pdf_evidence import PDF_STEPS, PAGE_SIZES, absolute, digest, require, valid_hash, validate_pdf_runtime
@@ -93,11 +100,12 @@ def verify_images(record, bundle, pid):
     return files
 
 
-def validate(wrapper, bundle, output, commit):
+def validate(wrapper, bundle, output, commit, *, sdk):
+    sdk = verify_sdk(sdk)
     report = wrapper.get("installedPluginProbe")
     require(isinstance(report, dict), "Missing installed app report")
     for key, expected in {"schemaVersion": 1, "status": "passed", "platform": "macos",
-                          "buildMode": "profile", "flutterVersion": "3.47.9", "commit": commit,
+                          "buildMode": "profile", "flutterVersion": sdk["frameworkVersion"], "commit": commit,
                           "errors": [], "contractErrors": [], "testFailures": []}.items():
         require(type(report.get(key)) is type(expected) and report[key] == expected,
                 f"Incomplete macOS profile result: {key}")
@@ -125,16 +133,16 @@ def validate(wrapper, bundle, output, commit):
     require(image_artifact == {k: v for k, v in steps["loadedModules"].items()
                                if k not in ("status", "durationMs")}, "Loaded-image artifact differs from report")
     return {"status": "passed", "platform": "macos", "buildMode": "profile", "commit": commit,
-            "runId": run_id, "pdfSteps": [*PDF_STEPS, "desktopLifecycle", "repeatedLifecycle"],
+            "sdk": sdk, "runId": run_id, "pdfSteps": [*PDF_STEPS, "desktopLifecycle", "repeatedLifecycle"],
             "bundledFiles": binaries, "pngArtifacts": pngs,
             "physicalPrinter": "notRun", "physicalDeviceAcceptance": False}
 
 
-def validate_directory(root, products, output, commit):
+def validate_directory(root, products, output, commit, *, sdk):
     matches = list(Path(root).glob("run-*/report.json"))
     require(len(matches) == 1, "Expected one fresh driver report")
     return validate(json.loads(matches[0].read_text(encoding="utf-8")), profile_bundle(products),
-                    Path(output).resolve(strict=True), commit)
+                    Path(output).resolve(strict=True), commit, sdk=sdk)
 
 
 if __name__ == "__main__":
@@ -143,9 +151,10 @@ if __name__ == "__main__":
     parser.add_argument("--products", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--flutter-json", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = validate_directory(args.root, args.products, args.output, args.commit)
+        result = validate_directory(args.root, args.products, args.output, args.commit, sdk=read_sdk(args.flutter_json))
     except (ValueError, OSError, KeyError, TypeError) as error:
         print(f"MACOS PDF RUNTIME INVALID: {error}", file=sys.stderr)
         raise SystemExit(1)

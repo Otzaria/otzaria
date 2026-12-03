@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+
 import 'dart:convert';
+
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
@@ -21,13 +24,14 @@ import '../models/book_model.dart';
 import '../models/error_model.dart';
 import '../services/pdf_tracking_identity.dart';
 import '../services/shamor_zachor_bootstrap_worker.dart';
+import '../services/mishnah_tracking_catalog.dart';
+
 import 'package:otzaria/utils/file/document_format.dart';
 
-typedef ShamorZachorCategoryTreeLoader =
-    Future<Map<String, dynamic>> Function({
-      required String dbPath,
-      required List<int> trackedBookIds,
-    });
+typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
+  required String dbPath,
+  required List<int> trackedBookIds,
+});
 
 typedef ShamorZachorPdfInfoLoader =
     Future<({int pageCount, List<PdfOutlineNode> outline})> Function(
@@ -387,6 +391,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   }
 
   BookDetails _hydrateBookDetails(Map<String, dynamic> json) {
+    final mishnah = (json['mishnahCatalog'] as Map?)?.cast<String, dynamic>();
     return BookDetails(
       contentType: json['contentType'] as String,
       parts: (json['parts'] as List)
@@ -401,6 +406,16 @@ class ShamorZachorDataProvider with ChangeNotifier {
           )
           .toList(),
       categoryPath: json['categoryPath'] as String?,
+      mishnahSource: mishnah?['source'] as String?,
+      mishnahUnitReferences:
+          (mishnah?['references'] as Map?)?.cast<String, String>() ?? const {},
+      mishnahSections: (mishnah?['sections'] as List?)
+          ?.map(
+            (raw) => BookSection.fromJson(
+              (raw as Map).cast<String, dynamic>(),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -436,6 +451,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
         dbBook,
         myContentType,
         currentPath,
+        generation: generation,
       );
       if (!_isCurrent(generation)) return null;
       validBooks[dbBook.title] = bookDetails;
@@ -485,10 +501,33 @@ class ShamorZachorDataProvider with ChangeNotifier {
   Future<BookDetails> _convertDbBookToDetails(
     db_models.Book dbBook,
     String contentType,
-    List<String> categoryPath,
-  ) async {
-    // Load TOC sections for the book
+    List<String> categoryPath, {
+    required int generation,
+  }) async {
+    final repository = _sqliteDataProvider?.repository;
+    bool isCurrentRepository() =>
+        _isCurrent(generation) &&
+        identical(_sqliteDataProvider?.repository, repository);
     final sections = await getTocForBook(dbBook.id);
+    Map<String, dynamic>? mishnah;
+    if (repository != null &&
+        isCurrentRepository() &&
+        dbBook.isBaseBook &&
+        !dbBook.isPersonal &&
+        (dbBook.heRef?.startsWith('משנה ') ?? false)) {
+      final db = await repository.database.database;
+      if (isCurrentRepository()) {
+        final capabilities = await repository.database.capabilities;
+        if (isCurrentRepository()) {
+          mishnah = loadMishnahTrackingCatalog(
+            db,
+            dbBook.toJson(),
+            sections,
+            capabilities: capabilities,
+          );
+        }
+      }
+    }
 
     List<BookPart> parts = [];
 
@@ -520,6 +559,16 @@ class ShamorZachorDataProvider with ChangeNotifier {
       originalPageCount: dbBook.totalLines,
       sections: sections.isNotEmpty ? sections : null,
       categoryPath: categoryPathString,
+      mishnahSource: mishnah?['source'] as String?,
+      mishnahUnitReferences:
+          (mishnah?['references'] as Map?)?.cast<String, String>() ?? const {},
+      mishnahSections: (mishnah?['sections'] as List?)
+          ?.map(
+            (raw) => BookSection.fromJson(
+              (raw as Map).cast<String, dynamic>(),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -977,11 +1026,9 @@ class ShamorZachorDataProvider with ChangeNotifier {
   void _loadTrackedBooksList() {
     try {
       _trackedPdfBooks = [
-        for (final raw
-            in jsonDecode(
-                  Settings.getValue<String>(_trackedPdfBooksKey) ?? '[]',
-                )
-                as List)
+        for (final raw in jsonDecode(
+          Settings.getValue<String>(_trackedPdfBooksKey) ?? '[]',
+        ) as List)
           if (raw is Map &&
               raw['key'] is int &&
               !PdfTrackingIdentity.isLegacyKey(raw['key'] as int))

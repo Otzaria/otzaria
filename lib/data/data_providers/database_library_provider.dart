@@ -24,9 +24,11 @@ import 'package:otzaria/data/data_providers/scan_result.dart';
 import 'package:otzaria/data/data_providers/book_text_reader.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
+import 'package:otzaria/data/data_providers/missing_link_file_log.dart';
 import 'package:otzaria/data/data_providers/official_catalog_rows.dart';
 import 'package:otzaria/data/data_providers/pending_attached_catalog.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/data_providers/slow_book_link_read_log.dart';
 import 'package:otzaria/data/data_providers/user_books_catalog_reader.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
@@ -544,11 +546,27 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
         : '';
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
+  final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  final inverseFilters =
+      '''WHERE ct.name IN ($typePlaceholders)
+          $inverseBookFilter
+          $suppressedFilter''';
+  final anchorSource = filterBeforeAnchors ? 'window_anchors' : 'anchors';
+  final filteredAnchors = filterBeforeAnchors
+      ? ''',
+      anchors(linkId, anchorLineId) AS MATERIALIZED (
+        SELECT a.linkId, a.anchorLineId FROM window_anchors a
+        CROSS JOIN link l ON l.id = a.linkId
+        JOIN connection_type ct ON l.connectionTypeId = ct.id
+        $inverseFilters
+      )'''
+      : '';
   return db.select('''
-      WITH anchors(linkId, anchorLineId) AS (
+      WITH $anchorSource(linkId, anchorLineId) AS (
         $windowLinksArm
         $coverageArm
       )
+      $filteredAnchors
       SELECT
         tl.lineIndex as sourceLineIndex,
         sl.lineIndex as targetLineIndex,
@@ -569,9 +587,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       JOIN connection_type ct ON l.connectionTypeId = ct.id
       $rangeEndJoin
       $anchorJoin
-      WHERE ct.name IN ($typePlaceholders)
-        $inverseBookFilter
-        $suppressedFilter
+      ${filterBeforeAnchors ? '' : inverseFilters}
       ORDER BY tl.lineIndex
     ''', params).toMapList();
 }
@@ -1309,10 +1325,9 @@ Future<T> _runBookLoadInIsolate<T>(
 
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
-/// (סעיפים בנושאי-כלים, "סעיף ג"; מגרסת ספרייה 24).
-/// [headings] — רשומות `Topic` ("הלכות ציצית"), שמות פרשה (`Parasha` ברמה 0,
-/// בלי העליות) וימי החודש בתהלים ("יום ד׳ לחודש"), רק כשאינם כבר גלויים
-/// בטקסט.
+/// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
+/// [headings] — רשומות `Topic`, פרשות, וימי חלוקה חודשית/שבועית וחמשת הספרים
+/// בתהלים, רק כשאינם כבר גלויים בטקסט.
 InlineSectionMarks _loadInlineSectionMarksInIsolate({
   required ReadOnlyDbTarget target,
   required String bookTitle,
@@ -1333,13 +1348,26 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     );
     if (bookId == null) return (markers: const {}, headings: const {});
 
+    // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
+    // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
+    final ownNumbering =
+        capabilities.hasBookBaseTexts &&
+        db.select('SELECT 1 FROM book_base_text WHERE bookId = ? LIMIT 1', [
+          bookId,
+        ]).isEmpty;
+    final seifLine = !ownNumbering
+        ? 'NULL'
+        : capabilities.hasSplitLineContent
+        ? '(SELECT c.content FROM line_content c WHERE c.id = l.id)'
+        : 'l.content';
     // hasChildren = 0 — רק העלים. רשומות הביניים של המבנה משכפלות
     // כותרות פרשה/פרק/סימן שכבר גלויות בטקסט (ובקוהלת רבה המבנה
     // תלת-רמתי: פרשה → פרק → סימן).
     final markerRows = db
         .select(
           '''
-      SELECT l.lineIndex AS lineIndex, t.text AS label
+      SELECT l.lineIndex AS lineIndex, t.text AS label,
+        CASE WHEN s.key = 'Seifim' THEN $seifLine END AS line
       FROM alt_toc_structure s
       JOIN alt_toc_entry e ON e.structureId = s.id
       JOIN tocText t ON t.id = e.textId
@@ -1351,11 +1379,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
         )
         .toMapList();
 
+    final codec = LineContentCodec.of(db);
     final markers = <int, String>{};
     for (final row in markerRows) {
       final lineIndex = row['lineIndex'];
       final label = row['label'];
       if (lineIndex is int && label is String && label.isNotEmpty) {
+        if (lineOpensWithSeifLetter(codec.text(row['line']), label)) continue;
         markers[lineIndex] = label;
       }
     }
@@ -1377,7 +1407,8 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN line l ON l.id = e.lineId
       LEFT JOIN line_content lc ON lc.id = l.id
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       '''
           : '''
@@ -1392,10 +1423,15 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       ''',
-      [bookId, kMonthlyCycleStructureKey],
+      [
+        bookId,
+        kMonthlyCycleStructureKey,
+        isTehillimBookTitle(bookTitle) ? 1 : 0,
+      ],
     ).toMapList();
 
     // השאילתה מביאה לכל כותרת את שורתה ושתיים שלפניה — חלון הבדיקה כולו.
@@ -1417,7 +1453,6 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       rawByIndex[lineIndex - 2] ??= row['line2'];
       rows.add((lineIndex: lineIndex, label: label));
     }
-    final codec = LineContentCodec.of(db);
     final linesByIndex = <int, String?>{};
     final headings = buildSectionHeadings(
       rows,
@@ -1913,16 +1948,33 @@ Future<T> _loadOnReadWorker<T>(
   Future<T> Function() isolateRun,
 ) async {
   if (target.untrusted) return isolateRun();
+  final watch = method == 'linksRange' ? (Stopwatch()..start()) : null;
+  Duration? fallbackAfter;
+  var completed = false;
   try {
-    return await DbReadWorker.request(method, {
+    final result = await DbReadWorker.request(method, {
       ...args,
       'dbPath': target.path,
     }) as T;
+    completed = true;
+    return result;
   } on DbReadWorkerUnavailable {
-    return DbReadWorker.trackFallbackRead(
+    fallbackAfter = watch?.elapsed;
+    final result = await DbReadWorker.trackFallbackRead(
       isolateRun,
       requestArguments: {...args, 'dbPath': target.path},
     );
+    completed = true;
+    return result;
+  } finally {
+    if (watch != null) {
+      SlowBookLinkReadLog.record(
+        arguments: args,
+        elapsed: watch.elapsed,
+        completed: completed,
+        fallbackAfter: fallbackAfter,
+      );
+    }
   }
 }
 
@@ -2473,15 +2525,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ? trustedDbTarget(_sqliteProvider.dbPath)
           : null,
     UserBookSource() => null,
-    AttachedBookSource(:final slug) when !AttachedLibraryRegistry.pathsPending =>
+    AttachedBookSource(:final slug)
+        when !AttachedLibraryRegistry.pathsPending =>
       switch (AttachedLibraryRegistry.instance.libraryFor(slug)) {
-      final library? => (
-        path: library.path,
-        untrusted: true,
-        immutable: library.immutable,
-      ),
-      null => null,
-    },
+        final library? => (
+          path: library.path,
+          untrusted: true,
+          immutable: library.immutable,
+        ),
+        null => null,
+      },
     AttachedBookSource() => null,
   };
 
@@ -5221,6 +5274,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           if (resolvedBook != null) break findBook;
         }
       }
+      final foundInCandidates = resolvedBook != null;
       for (final title in targetTitles) {
         if (resolvedBook != null) break;
         resolvedBook = await BookDatabaseResolver.resolveLegacyOfficialBook(
@@ -5252,22 +5306,98 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
               !await resolvedBook.repository.hasStoredLines(dbBook.id));
       if (readFromFile) {
         final file = File(dbBook.filePath!);
-        if (!await file.exists()) {
-          return [
-            (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
-          ];
+        final fileExists = resolvedBook.source.isAttached
+            ? await file.exists()
+            : await _linkFileExists(file);
+        if (fileExists) {
+          // הווריאנט המלא כבר במטמון הקורא; וריאנט נפרד מכפיל את הטקסט
+          // ב-cache.db ומחליף את תמונת המפרש בתג תמונה ריק.
+          final text =
+              await readFileBackedBookText(
+                file,
+                dbBook.fileType,
+                dbBook.title,
+              ) ??
+              '';
+          final start = link.index2 - 1;
+          final lines = linkLinesFromText(text, start, link.index2End);
+          if (lines == null) {
+            return [
+              (lineIndex: link.index2 - 1, content: 'שגיאה: אינדקס מחוץ לטווח'),
+            ];
+          }
+          return lines;
         }
-        // הווריאנט המלא כבר במטמון הקורא; וריאנט נפרד מכפיל את הטקסט
-        // ב-cache.db ומחליף את תמונת המפרש בתג תמונה ריק.
-        final text =
-            await readFileBackedBookText(file, dbBook.fileType, dbBook.title) ??
-            '';
-        final start = link.index2 - 1;
-        final lines = linkLinesFromText(text, start, link.index2End);
-        if (lines == null) {
-          return [
-            (lineIndex: link.index2 - 1, content: 'שגיאה: אינדקס מחוץ לטווח'),
-          ];
+
+        final missingFile = [
+          (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
+        ];
+        Future<void> logMissingFile() async {
+          if (resolvedBook!.source.isAttached) {
+            try {
+              if (await _linkFileExists(file)) return;
+            } catch (_) {
+              return;
+            }
+          }
+          await MissingLinkFileLog.record(
+            link: link,
+            resolved: resolvedBook!,
+            viaLegacyTitle: !foundInCandidates,
+          );
+        }
+
+        final targetBookId = link.targetBookId;
+        final targetCategoryId = link.targetCategoryId;
+        final targetFileType = link.targetFileType;
+        // קישור בלי קובץ יכול לקרוא רק מהספר שאליו הפנו האינדקסים שלו.
+        if (resolvedBook.source != link.targetSource ||
+            resolvedBook.source.isAttached ||
+            (targetBookId != null && dbBook.id != targetBookId) ||
+            (targetCategoryId != null &&
+                dbBook.categoryId != targetCategoryId) ||
+            (targetFileType != null &&
+                documentFormatFromFileType(targetFileType) != dbBookFormat)) {
+          unawaited(logMissingFile());
+          return missingFile;
+        }
+        if (resolvedBook.source.isOfficial) {
+          if (_sqliteProvider.isClosedForExternalWrite ||
+              !identical(_sqliteProvider.repository, resolvedBook.repository)) {
+            unawaited(logMissingFile());
+            return [
+              (lineIndex: link.index2 - 1, content: 'שגיאה: מאגר לא מאותחל'),
+            ];
+          }
+          final lines = await _officialLinkContentOnWorker(
+            link,
+            dbBook.title,
+            missingFileBookId: dbBook.id,
+          );
+          if (lines == null ||
+              lines.isEmpty ||
+              lines.any((line) => line.content.startsWith('שגיאה'))) {
+            unawaited(logMissingFile());
+          }
+          return lines ?? missingFile;
+        }
+        if (!await resolvedBook.repository.hasStoredLines(
+          dbBook.id,
+          uniqueTitle: targetBookId == null ? dbBook.title : null,
+          categoryId: targetCategoryId,
+        )) {
+          unawaited(logMissingFile());
+          return missingFile;
+        }
+        final lines = await linkSourceLinesFromDb(
+          resolvedBook.repository,
+          dbBook.id,
+          link.index2,
+          link.index2End,
+        );
+        if (lines.isEmpty ||
+            lines.any((line) => line.content.startsWith('שגיאה'))) {
+          unawaited(logMissingFile());
         }
         return lines;
       }
@@ -5286,12 +5416,23 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     }
   }
 
+  static Future<bool> _linkFileExists(File file) async {
+    // File.exists מחזיר false גם כשאין הרשאת גישה לנתיב.
+    try {
+      await file.length();
+      return true;
+    } on PathNotFoundException {
+      return false;
+    }
+  }
+
   /// תוכן קישור לספר ב-seforim.db, מה-[DbReadWorker] במקום על ה-UI isolate.
   /// null — הספר אינו שם או שהוא ספר קבצים: המסלול הישיר ממשיך.
   Future<List<LinkContentLine>?> _officialLinkContentOnWorker(
     Link link,
-    String targetTitle,
-  ) async {
+    String targetTitle, {
+    int? missingFileBookId,
+  }) async {
     final dbPath = _sqliteProvider.dbPath;
     if (!link.targetSource.isOfficial || dbPath.isEmpty) return null;
     try {
@@ -5302,6 +5443,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'index2': link.index2,
         'index2End': link.index2End,
         'includeLines': true,
+        if (missingFileBookId != null) ...{
+          'missingFileBookId': missingFileBookId,
+          'checkUniqueTitle': link.targetBookId == null,
+        },
       }) as Map;
       return (result['lines'] as List?)?.cast<LinkContentLine>();
     } on DbReadWorkerSuspended {

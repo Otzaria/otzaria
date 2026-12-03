@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -13,6 +14,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/data/data_providers/missing_link_file_log.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
@@ -589,7 +591,34 @@ void main() {
     );
     expect(await provider.getLinkContent(link), 'תוכן מהקובץ');
     File(p.join(dir.path, 'txt', 'a.txt')).deleteSync();
+    final reports = <Map<String, String?>>[];
+    final reportArrived = Completer<void>();
+    MissingLinkFileLog.reportForTesting = (details) {
+      reports.add(details);
+      if (!reportArrived.isCompleted) reportArrived.complete();
+    };
+    addTearDown(MissingLinkFileLog.resetForTesting);
     expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
+    // רשומת אבחון אחת לספר, גם כשכמה כרטיסי מפרש נכשלים עליו.
+    expect(await provider.getLinkContent(link), 'שגיאה: הקובץ לא נמצא');
+    await reportArrived.future.timeout(const Duration(seconds: 1));
+    expect(reports, hasLength(1));
+    expect(reports.single, containsPair('Link target', 'קובץ טקסט'));
+    expect(
+      reports.single,
+      containsPair('Link source', library.source!.wireKey),
+    );
+    expect(
+      reports.single,
+      containsPair('Resolved source', library.source!.wireKey),
+    );
+    expect(reports.single, containsPair('Resolved fileType', 'txt'));
+    expect(reports.single, containsPair('Resolved by legacy title', 'false'));
+    expect(
+      reports.single,
+      containsPair('File path', p.join(dir.path, 'txt', 'a.txt')),
+    );
+    expect(reports.single, containsPair('Parent folder exists', 'true'));
   });
 
   test('בידוד: חיבור מוקשח ב-isolate דוחה כתיבה', () async {

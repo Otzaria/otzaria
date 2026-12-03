@@ -140,10 +140,11 @@ class PluginRegistryRepository {
     InstalledPlugin plugin,
     Map<String, bool> permissions,
   ) async {
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       await _keepSavedEnabled(plugin),
       permissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -166,12 +167,13 @@ class PluginRegistryRepository {
     InstalledPlugin expectedPlugin,
     Map<String, bool> expectedPermissions,
   ) async {
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       plugin,
       permissions,
       expectedPlugin: expectedPlugin,
       expectedPermissions: expectedPermissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -185,6 +187,7 @@ class PluginRegistryRepository {
       );
     }
     await _db.deletePlugin(pluginId);
+    revokePendingFileAccess(pluginId);
     _revokeSemanticAccess(pluginId);
     _groupChanges.add(this);
   }
@@ -210,10 +213,11 @@ class PluginRegistryRepository {
     if (plugin.devRootPath == null || plugin.devRootPath!.trim().isEmpty) {
       throw ArgumentError('Development plugin must have a valid devRootPath');
     }
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       await _keepSavedEnabled(plugin),
       permissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -227,6 +231,7 @@ class PluginRegistryRepository {
       );
     }
     await _db.deletePlugin(pluginId);
+    revokePendingFileAccess(pluginId);
     _revokeSemanticAccess(pluginId);
     _groupChanges.add(this);
   }

@@ -83,6 +83,10 @@ upload() { # upload <path> <name> <size> <sha256>
     echo "::warning::uploading $2 failed (attempt $attempt of $attempts)"
     [ "$attempt" -eq "$attempts" ] || sleep $((attempt * retry_delay))
   done
+  # A half upload left in the draft is in no record, so create_release's check would reject it.
+  for id in $(list_assets | jq -r --arg name "$2" 'select(.name == $name) | .id' | tr -d '\r'); do
+    github_api DELETE "$api/repos/$repo/releases/assets/$id" >/dev/null || true
+  done
   echo "::$failure_level::could not upload $2 to release $release_id" >&2
   return 1
 }

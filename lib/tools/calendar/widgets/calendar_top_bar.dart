@@ -14,6 +14,7 @@
 // החיצים ותאריך תמיד בשורה עליונה, במיקום קבוע שלא זז עם שינוי אורך התאריך.
 
 import 'dart:math' as math;
+
 import 'package:otzaria/settings/l10n/chrome_directionality.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -515,18 +516,20 @@ class _CalendarTopBarState extends State<CalendarTopBar>
         child: SizedBox(
           key: _jumpSearchBarKey,
           width: width,
-          child: OtzariaSearchField(
-            controller: _jumpDateController,
-            focusNode: _jumpDateFocusNode,
-            autofocus: true,
-            slim: AppDensity.of(context).isCompact,
-            hintText: _buildCurrentDateHint(),
-            onChanged: _handleJumpDateChanged,
-            onSubmitted: (_) => _submitJumpDateSearch(),
-            onClear: () {
-              _handleJumpDateChanged('');
-              _jumpDateFocusNode.requestFocus();
-            },
+          child: AppTopBarField(
+            child: OtzariaSearchField(
+              controller: _jumpDateController,
+              focusNode: _jumpDateFocusNode,
+              autofocus: true,
+              slim: AppDensity.of(context).isCompact,
+              hintText: _buildCurrentDateHint(),
+              onChanged: _handleJumpDateChanged,
+              onSubmitted: (_) => _submitJumpDateSearch(),
+              onClear: () {
+                _handleJumpDateChanged('');
+                _jumpDateFocusNode.requestFocus();
+              },
+            ),
           ),
         ),
       ),
@@ -758,9 +761,12 @@ class _CalendarTopBarState extends State<CalendarTopBar>
                   constraints.maxWidth >= _kTopBarNarrowBreakpoint &&
                   constraints.maxWidth < _kTopBarMediumBreakpoint;
 
-              // isNarrow ו-isMedium — אותו layout דו-שורתי:
+              // medium — layout דו-שורתי:
               // שורה 1: viewSwitcher + trailingActions
               // שורה 2: todayBtn | jumpBtn | ← תאריך → (dateNavGroup כולל הכל)
+              // narrow — שלוש שורות: ארבעת הכפתורים לא נכנסים לצד
+              // ה-viewSwitcher, וב-Wrap הם יורדים לשורה שנייה שנחתכת בגובה
+              // הסרגל ונסתרת מאחורי שורת התאריך. ה-viewSwitcher עובר לשורה משלו.
               if (isNarrow || isMedium) {
                 final dateRow = Padding(
                   padding: const EdgeInsets.symmetric(
@@ -776,12 +782,38 @@ class _CalendarTopBarState extends State<CalendarTopBar>
                   ),
                 );
 
+                if (isNarrow) {
+                  return AppTopBar(
+                    center: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: trailingActions,
+                      ),
+                    ),
+                    secondaryRow: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            AppTokens.spaceSM,
+                            AppTokens.spaceSM,
+                            AppTokens.spaceSM,
+                            0,
+                          ),
+                          child: Center(child: viewSwitcher),
+                        ),
+                        dateRow,
+                      ],
+                    ),
+                  );
+                }
+
                 return AppTopBar(
                   center: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     runAlignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 10,
+                    spacing: AppTokens.spaceSMD,
                     runSpacing: 8,
                     children: [
                       viewSwitcher,

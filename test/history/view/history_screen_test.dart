@@ -26,6 +26,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../support/search_engine_test_init.dart';
@@ -232,6 +233,88 @@ Future<void> main() async {
         }
       }, skip: !engineReady);
     }
+    for (final lock in <String?>[null, '/הלכה/id:7']) {
+      testWidgets(
+        'semantic history: history screen restores a smart tab ($lock)',
+        (tester) async {
+          final history = MockHistoryBloc();
+          final tabs = _RecordingTabsBloc();
+          final navigation = _RecordingNavigationBloc();
+          SearchingTab? created;
+          try {
+            final request = {
+              'query': 'השבת אבדה',
+              'facets': [lock ?? '/', '/era/ראשונים'],
+              'includeLexical': false,
+              'groupIdenticalText': false,
+              'lockedBookFacet': ?lock,
+            };
+            whenListen(
+              history,
+              const Stream<HistoryState>.empty(),
+              initialState: HistoryLoaded([
+                Bookmark.fromJson({
+                  'ref': 'חיפוש חכם: השבת אבדה',
+                  'book': TextBook(title: 'השבת אבדה').toJson(),
+                  'index': 0,
+                  'isSearch': true,
+                  'semanticSearch': request,
+                }),
+              ]),
+            );
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: MultiBlocProvider(
+                    providers: [
+                      BlocProvider<HistoryBloc>.value(value: history),
+                      BlocProvider<TabsBloc>.value(value: tabs),
+                      BlocProvider<NavigationBloc>.value(value: navigation),
+                    ],
+                    child: const HistoryView(),
+                  ),
+                ),
+              ),
+            );
+            await tester.tap(find.text('חיפוש חכם: השבת אבדה'));
+            created = (tabs.sent.single as AddTab).tab as SearchingTab;
+            expect(
+              created,
+              isA<SemanticSearchTab>(),
+              reason: 'Opening smart history must create a semantic tab.',
+            );
+            final smart = created as SemanticSearchTab;
+            expect(smart.options.query, request['query']);
+            expect(smart.options.facets, [lock ?? '/', '/era/ראשונים']..sort());
+            expect(smart.options.includeLexical, isFalse);
+            expect(smart.options.groupIdenticalText, isFalse);
+            expect(smart.lockedBookFacet, lock);
+            expect(smart.runOnFirstShow, isTrue);
+            expect(smart.createdResultsBloc, isNull);
+            expect(smart.searchBloc.state.searchQuery, isEmpty);
+          } finally {
+            try {
+              final current = created;
+              if (current != null) {
+                var closed = false;
+                final closing = current.searchBloc.close().whenComplete(
+                  () => closed = true,
+                );
+                await pumpUntil(tester, () => closed);
+                await closing;
+              }
+            } finally {
+              created?.dispose();
+              await tester.pumpWidget(const SizedBox.shrink());
+              await history.close();
+              await tabs.close();
+              await navigation.close();
+            }
+          }
+        },
+        skip: !engineReady,
+      );
+    }
   });
 
   for (final slot in <String?>[null, 'selected-place']) {
@@ -312,6 +395,46 @@ Future<void> main() async {
     await tester.pump();
 
     expect(find.text('משנה תורה'), findsOneWidget);
+    expect(find.text('ברכות ב.'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await history.close();
+  });
+
+  testWidgets('חיפוש בהיסטוריה מוצא מילים אחרי קיצור כותרת החיפוש החכם', (
+    tester,
+  ) async {
+    final query = '${List.filled(15, 'השבת אבדה').join(' ')} ליהושע';
+    final title = SemanticSearchTab.titleFor(query);
+    expect(title, isNot(contains('ליהושע')));
+    final history = MockHistoryBloc();
+    whenListen(
+      history,
+      const Stream<HistoryState>.empty(),
+      initialState: HistoryLoaded([
+        Bookmark.fromJson({
+          'ref': title,
+          'book': TextBook(title: query).toJson(),
+          'index': 0,
+          'isSearch': true,
+          'semanticSearch': {'query': query},
+        }),
+        _bookmark('ברכות ב.'),
+      ]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<HistoryBloc>.value(
+            value: history,
+            child: const HistoryView(),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'ליהושע');
+    await tester.pump();
+
+    expect(find.text(title), findsOneWidget);
     expect(find.text('ברכות ב.'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await history.close();

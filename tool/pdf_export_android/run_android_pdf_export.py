@@ -11,11 +11,16 @@ import sys
 import time
 
 
+if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, read_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, read_sdk
+
+
 APP = "org.otzaria.otzaria.pdfexportprobe"
 TEST_APP = APP + ".test"
 RUNNER = "org.otzaria.otzaria.PdfExportInstrumentation"
-FRAMEWORK_REVISION = "c197ca5199e9ee5661e865596c9c07294dfab51c"
-ENGINE_REVISION = "89c39edfdfae2949f6806e4a315c0c08522238b7"
 SOURCE_PATHS = (
     "android/app/src/main", "android/app/src/pdfExportProbe", "android/app/src/pdfExportAndroidTest",
     "android/app/src/pdfExportTestSupport",
@@ -23,6 +28,7 @@ SOURCE_PATHS = (
     "integration_test/pdf_android_file_export_probe.dart", "tool/pdf_export_android",
     ".github/workflows/pdf_mobile_export_android.yml", "pubspec.yaml", "pubspec.lock",
 )
+SOURCE_PATHS += SDK_INPUTS
 EXPECTED_CASES = {
     "documents_ui_new_copy",
     "pipe_bytes_and_pdf_parity",
@@ -157,12 +163,11 @@ def inspect_apks(app, tests, aapt2, output):
 
 
 def source_receipt(repo, flutter_json):
-    sdk = json.loads(flutter_json.read_text())
-    require(sdk["frameworkVersion"] == "3.47.9" and sdk["dartSdkVersion"].startswith("3.13.7"), "Unexpected Flutter/Dart SDK")
-    require(sdk["frameworkRevision"] == FRAMEWORK_REVISION and sdk["engineRevision"] == ENGINE_REVISION, "Unexpected Flutter framework/engine revision")
+    sdk = read_sdk(flutter_json, repo)
     dirty = run(["git", "status", "--porcelain", "--untracked-files=all", "--", *SOURCE_PATHS], cwd=repo).stdout
     require(not dirty, f"Measured source is dirty: {dirty}")
     files = run(["git", "ls-files", "--", *SOURCE_PATHS], cwd=repo).stdout.splitlines()
+    require(set(SDK_INPUTS).issubset(files), "SDK identity inputs are missing from tracked source")
     require(any(name.endswith("mobile_pdf_export_service.dart") for name in files), "Real Dart service is absent")
     entries = run(["git", "ls-tree", "-r", "--full-tree", "HEAD", "--", *files], cwd=repo).stdout.splitlines()
     blobs = {line.split("\t", 1)[1]: line.split("\t", 1)[0].split()[2] for line in entries}

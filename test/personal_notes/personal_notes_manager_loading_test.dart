@@ -20,6 +20,7 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
@@ -35,6 +36,7 @@ import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/memory_personal_notes_search.dart';
 import '../test_helpers/capture_file_saves.dart';
 
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
@@ -86,11 +88,103 @@ BookNotesInfo _book(String id) => BookNotesInfo(
   lastUpdated: DateTime(2026),
 );
 
+PersonalNotesSearchPage _page(Iterable<PersonalNote> notes) =>
+    PersonalNotesSearchPage(
+      hits: notes.map(
+        (note) =>
+            PersonalNotesSearchHit(note: note, snippet: note.contentPlain),
+      ),
+      total: notes.length,
+      offset: 0,
+      revision: (generation: 0, revision: 0, dataVersion: 0),
+    );
+
+class _ManagerSearch extends MemoryPersonalNotesSearch {
+  _ManagerSearch(this.repository) : super(() => const []);
+  final _Repository repository;
+  Set<String>? _books;
+
+  @override
+  PersonalNotesSearchRevision revisionOf(Iterable<PersonalNote> notes) =>
+      (generation: 0, revision: 0, dataVersion: 0);
+
+  @override
+  Future<List<PersonalNote>> readNotes(
+    PersonalNotesSearchCancellation? cancellation,
+  ) async {
+    cancellation?.throwIfCancelled();
+    return [
+      for (final entry in repository.notes.entries)
+        if (_books == null || _books!.contains(entry.key)) ...entry.value,
+    ];
+  }
+
+  @override
+  Future<PersonalNotesSearchCatalog> catalog({
+    PersonalNotesSearchCancellation? cancellation,
+  }) async {
+    final books = await repository.listBooksWithNotes();
+    cancellation?.throwIfCancelled();
+    _books = books.map((book) => book.bookId).toSet();
+    return super.catalog(cancellation: cancellation);
+  }
+
+  @override
+  Future<PersonalNotesSearchPage> query(
+    String text, {
+    PersonalNotesSearchOptions options = const PersonalNotesSearchOptions(),
+    PersonalNotesTextQuery? textQuery,
+    Set<String>? bookFilter,
+    int offset = 0,
+    int limit = 50,
+    PersonalNotesSearchRevision? expectedRevision,
+    PersonalNotesSearchCancellation? cancellation,
+  }) {
+    if (textQuery != null) return super.query(text, textQuery: textQuery);
+    repository.queryReads++;
+    if (repository.delayQueries) {
+      final request = Completer<PersonalNotesSearchPage>();
+      repository.queryRequests.add(request);
+      // An uncancellable backend may complete late; the screen's generation
+      // guard must reject that response even when the token is ignored here.
+      return request.future;
+    }
+    return super.query(
+      text,
+      options: options,
+      textQuery: textQuery,
+      bookFilter: bookFilter,
+      offset: offset,
+      limit: limit,
+      expectedRevision: expectedRevision,
+      cancellation: cancellation,
+    );
+  }
+
+  @override
+  Future<List<PersonalNote>> snapshot({
+    PersonalNotesSearchCancellation? cancellation,
+  }) async {
+    repository.snapshotReads++;
+    if (repository.failSnapshot) throw StateError('snapshot read failed');
+    cancellation?.throwIfCancelled();
+    return List.unmodifiable(repository.notes.values.expand((notes) => notes));
+  }
+}
+
 class _Repository extends PersonalNotesRepository {
   _Repository(this.notes, {super.service});
 
   final Map<String, List<PersonalNote>> notes;
   bool delayLists = false;
+  bool delayQueries = false;
+  bool failSnapshot = false;
+  int queryReads = 0;
+  int snapshotReads = 0;
+  final queryRequests = <Completer<PersonalNotesSearchPage>>[];
+
+  @override
+  PersonalNotesSearch createSearch() => _ManagerSearch(this);
   bool delayFullNotes = false;
   bool delayStoredNotes = false;
   bool delayUpdates = false;
@@ -179,6 +273,9 @@ class _Repository extends PersonalNotesRepository {
   }
 
   void completePending() {
+    for (final request in queryRequests) {
+      if (!request.isCompleted) request.complete(_page(const []));
+    }
     for (final request in updateRequests) {
       if (!request.isCompleted) request.complete();
     }
@@ -398,38 +495,35 @@ void main() {
   ) async {
     final noteA = _note('ספר א', 'תוכן מנהל א');
     final noteB = _note('ספר ב', 'תוכן קורא ב');
-    final repository = _Repository({
-      'ספר א': [noteA],
-      'ספר ב': [noteB],
-    })..delayFullNotes = true;
+    final repository =
+        _Repository({
+            'ספר א': [noteA],
+            'ספר ב': [noteB],
+          })
+          ..delayQueries = true
+          ..delayFullNotes = true;
     final reader = await _mount(tester, repository);
-    expect(repository.fullRequests['ספר א'], hasLength(1));
+    expect(repository.queryRequests, hasLength(1));
+    expect(repository.fullReads, isEmpty);
 
-    // The real restartable BLoC must remain free for a reader while A is pending.
     reader.add(const LoadPersonalNotes('ספר ב', categoryId: 91));
     await _pump(tester);
-    repository.fullRequests['ספר ב']!.first.complete([noteB]);
+    repository.fullRequests['ספר ב']!.single.complete([noteB]);
     await _pump(tester);
     expect(reader.state.bookId, 'ספר ב');
-    expect(reader.state.categoryId, 91);
-
-    repository.fullRequests['ספר א']!.single.complete([noteA]);
-    await _pump(tester);
-    expect(find.text('תוכן מנהל א'), findsOneWidget);
     _expectExportEnabled(tester, false);
-    expect(repository.fullRequests['ספר ב'], hasLength(2));
-    repository.fullRequests['ספר ב']!.last.complete([noteB]);
-    await _pump(tester);
 
+    repository.queryRequests.single.complete(_page([noteA, noteB]));
+    await _pump(tester);
     expect(find.text('תוכן מנהל א'), findsOneWidget);
     expect(find.text('תוכן קורא ב'), findsOneWidget);
-    expect(reader.state.bookId, 'ספר ב');
+    expect(repository.fullReads, ['ספר ב']);
     expect(reader.state.categoryId, 91);
     expect(reader.state.locatedNotes, [noteB]);
     _expectExportEnabled(tester, true);
   });
 
-  testWidgets('an older book-list response cannot replace a newer refresh', (
+  testWidgets('an older catalog response cannot replace a newer refresh', (
     tester,
   ) async {
     final repository = _Repository({
@@ -438,7 +532,7 @@ void main() {
     });
     await _mount(tester, repository);
     repository.delayLists = true;
-    final readsBefore = repository.fullReads.length;
+    final readsBefore = repository.queryReads;
     await tester.tap(find.byTooltip('רענן'));
     await _pump(tester);
     await tester.tap(find.byTooltip('רענן'));
@@ -448,265 +542,205 @@ void main() {
 
     repository.listRequests.last.complete([_book('ספר ג')]);
     await _pump(tester);
-    expect(find.text('תוכן רענון חדש'), findsOneWidget);
-    expect(find.text('תוכן ראשוני'), findsNothing);
     repository.listRequests.first.complete([_book('ספר א')]);
     await _pump(tester);
-
     expect(find.text('תוכן רענון חדש'), findsOneWidget);
     expect(find.text('תוכן ראשוני'), findsNothing);
-    expect(repository.fullReads.skip(readsBefore), ['ספר ג']);
+    expect(repository.queryReads - readsBefore, 1);
+    expect(repository.fullReads, isEmpty);
     _expectExportEnabled(tester, true);
   });
 
-  testWidgets('late note completion from an older refresh is ignored', (
+  testWidgets('late page completion from an older refresh is ignored', (
     tester,
   ) async {
     final old = _note('ספר א', 'תוכן מבקשה ישנה');
     final current = _note('ספר ב', 'תוכן מבקשה חדשה');
     final repository = _Repository({
       'ספר א': [old],
-    })..delayFullNotes = true;
+    })..delayQueries = true;
     await _mount(tester, repository);
     repository.notes
       ..clear()
       ..['ספר ב'] = [current];
     await tester.tap(find.byTooltip('רענן'));
     await _pump(tester);
-    repository.fullRequests['ספר ב']!.single.complete([current]);
+    expect(repository.queryRequests, hasLength(2));
+    repository.queryRequests.last.complete(_page([current]));
     await _pump(tester);
-    repository.fullRequests['ספר א']!.single.complete([old]);
+    repository.queryRequests.first.complete(_page([old]));
     await _pump(tester);
-
     expect(find.text('תוכן מבקשה חדשה'), findsOneWidget);
     expect(find.text('תוכן מבקשה ישנה'), findsNothing);
-    expect(repository.fullReads, ['ספר א', 'ספר ב']);
+    expect(repository.fullReads, isEmpty);
     _expectExportEnabled(tester, true);
   });
 
   testWidgets(
-    'storage changes update only affected books including create and delete',
-    (
-      tester,
-    ) async {
+    'storage changes refresh the query including create and delete without loading books',
+    (tester) async {
       final repository = _Repository({
-        'ספר א': [_note('ספר א', 'תוכן א ישן')],
-        'ספר ב': [_note('ספר ב', 'תוכן ב יציב')],
+        'ספר א': [_note('ספר א', 'מקור א')],
+        'ספר ב': [_note('ספר ב', 'מקור ב')],
       });
-      final reader = await _mount(tester, repository);
-      expect(repository.fullReads, ['ספר א', 'ספר ב']);
-      expect(reader.state.bookId, isNull);
-
-      repository.notes['ספר א'] = [_note('ספר א', 'תוכן א מעודכן')];
+      await _mount(tester, repository);
+      repository.notes['ספר א'] = [_note('ספר א', 'תוכן מעודכן')];
       PersonalNotesChanges.notify('ספר א');
       await _pump(tester);
-      expect(find.text('תוכן א מעודכן'), findsOneWidget);
-      expect(find.text('תוכן א ישן'), findsNothing);
-      expect(find.text('תוכן ב יציב'), findsOneWidget);
-      expect(repository.fullReads, ['ספר א', 'ספר ב']);
-      expect(repository.storedReads, ['ספר א']);
+      expect(find.text('תוכן מעודכן'), findsOneWidget);
+      expect(find.text('מקור א'), findsNothing);
+      expect(find.text('מקור ב'), findsOneWidget);
 
-      repository.notes['ספר ג'] = [_note('ספר ג', 'תוכן ספר חדש')];
+      repository.notes['ספר ג'] = [_note('ספר ג', 'הערה חדשה')];
       PersonalNotesChanges.notify('ספר ג');
       await _pump(tester);
-      expect(find.text('תוכן ספר חדש'), findsOneWidget);
-      expect(repository.fullReads, ['ספר א', 'ספר ב']);
-      expect(repository.storedReads, ['ספר א', 'ספר ג']);
-
+      expect(find.text('הערה חדשה'), findsOneWidget);
       repository.notes.remove('ספר ג');
       PersonalNotesChanges.notify('ספר ג');
       await _pump(tester);
-      expect(find.text('תוכן ספר חדש'), findsNothing);
-      expect(find.text('ספר ג'), findsNothing);
-      expect(find.text('תוכן א מעודכן'), findsOneWidget);
-      expect(find.text('תוכן ב יציב'), findsOneWidget);
-      expect(repository.fullReads, ['ספר א', 'ספר ב']);
-      expect(repository.storedReads, ['ספר א', 'ספר ג', 'ספר ג']);
-      _expectExportEnabled(tester, true);
+      expect(find.text('הערה חדשה'), findsNothing);
+      expect(repository.queryReads, 4);
+      expect(repository.fullReads, isEmpty);
+      expect(repository.storedReads, isEmpty);
     },
   );
 
   testWidgets(
-    'a storage change during the initial load is replayed afterward',
-    (
-      tester,
-    ) async {
-      final old = _note('ספר א', 'לפני שינוי בזמן טעינה');
-      final latest = _note('ספר א', 'אחרי שינוי בזמן טעינה');
+    'a write during the initial page replaces the pending query immediately',
+    (tester) async {
+      final old = _note('ספר א', 'תוכן ישן');
+      final current = _note('ספר א', 'תוכן חדש');
       final repository = _Repository({
         'ספר א': [old],
-      })..delayFullNotes = true;
+      })..delayQueries = true;
       await _mount(tester, repository);
-      repository.notes['ספר א'] = [latest];
+      repository.notes['ספר א'] = [current];
       PersonalNotesChanges.notify('ספר א');
       await _pump(tester);
-      expect(repository.storedReads, isEmpty);
-      _expectExportEnabled(tester, false);
-
-      repository.fullRequests['ספר א']!.single.complete([old]);
+      expect(repository.queryRequests, hasLength(2));
+      repository.queryRequests.first.complete(_page([old]));
       await _pump(tester);
-      expect(find.text('אחרי שינוי בזמן טעינה'), findsOneWidget);
-      expect(find.text('לפני שינוי בזמן טעינה'), findsNothing);
-      expect(repository.fullReads, ['ספר א']);
-      expect(repository.storedReads, ['ספר א']);
+      expect(find.text('תוכן ישן'), findsNothing);
+      _expectExportEnabled(tester, false);
+      repository.queryRequests.last.complete(_page([current]));
+      await _pump(tester);
+      expect(find.text('תוכן חדש'), findsOneWidget);
       _expectExportEnabled(tester, true);
     },
   );
 
-  testWidgets('another write during a stored-note refresh is not lost', (
-    tester,
-  ) async {
-    final old = _note('ספר א', 'תוכן לפני שתי כתיבות');
-    final first = _note('ספר א', 'תוכן כתיבה ראשונה');
-    final last = _note('ספר א', 'תוכן כתיבה אחרונה');
+  testWidgets('another write during query refresh is not lost', (tester) async {
     final repository = _Repository({
-      'ספר א': [old],
+      'ספר א': [_note('ספר א', 'מקור')],
     });
     await _mount(tester, repository);
-    repository.delayStoredNotes = true;
+    repository.delayQueries = true;
+    final first = _note('ספר א', 'כתיבה ראשונה');
+    final last = _note('ספר א', 'כתיבה אחרונה');
+    repository.notes['ספר א'] = [first];
     PersonalNotesChanges.notify('ספר א');
     await _pump(tester);
-    _expectExportEnabled(tester, false);
+    repository.notes['ספר א'] = [last];
     PersonalNotesChanges.notify('ספר א');
     await _pump(tester);
-    repository.storedRequests['ספר א']!.first.complete([first]);
+    expect(repository.queryRequests, hasLength(2));
+    repository.queryRequests.last.complete(_page([last]));
     await _pump(tester);
-    expect(repository.storedRequests['ספר א'], hasLength(2));
-    _expectExportEnabled(tester, false);
-    repository.storedRequests['ספר א']!.last.complete([last]);
+    repository.queryRequests.first.complete(_page([first]));
     await _pump(tester);
-    expect(find.text('תוכן כתיבה אחרונה'), findsOneWidget);
-    expect(find.text('תוכן כתיבה ראשונה'), findsNothing);
-    expect(repository.fullReads, ['ספר א']);
-    _expectExportEnabled(tester, true);
+    expect(find.text('כתיבה אחרונה'), findsOneWidget);
+    expect(find.text('כתיבה ראשונה'), findsNothing);
+    expect(repository.fullReads, isEmpty);
   });
 
-  testWidgets('manual refresh wins over an older stored-note response', (
+  testWidgets('manual refresh wins over an older page response', (
     tester,
   ) async {
-    final old = _note('ספר א', 'תוכן לפני רענון ידני');
-    final latest = _note('ספר א', 'תוכן אחרי רענון ידני');
+    final old = _note('ספר א', 'תוכן ישן');
+    final current = _note('ספר א', 'תוכן מרענון ידני');
     final repository = _Repository({
       'ספר א': [old],
     });
     await _mount(tester, repository);
-    repository.delayStoredNotes = true;
+    repository.delayQueries = true;
     PersonalNotesChanges.notify('ספר א');
     await _pump(tester);
-    repository.notes['ספר א'] = [latest];
+    repository.notes['ספר א'] = [current];
     await tester.tap(find.byTooltip('רענן'));
     await _pump(tester);
-    expect(find.text('תוכן אחרי רענון ידני'), findsOneWidget);
-    repository.storedRequests['ספר א']!.first.complete([old]);
+    repository.queryRequests.last.complete(_page([current]));
     await _pump(tester);
-    expect(find.text('תוכן אחרי רענון ידני'), findsOneWidget);
-    expect(find.text('תוכן לפני רענון ידני'), findsNothing);
-    expect(repository.storedRequests['ספר א'], hasLength(2));
-    _expectExportEnabled(tester, false);
-    repository.storedRequests['ספר א']!.last.complete([latest]);
+    repository.queryRequests.first.complete(_page([old]));
     await _pump(tester);
-    _expectExportEnabled(tester, true);
+    expect(find.text('תוכן מרענון ידני'), findsOneWidget);
+    expect(find.text('תוכן ישן'), findsNothing);
   });
 
   testWidgets(
-    'one failed book preserves its notes and does not block other books',
-    (
-      tester,
-    ) async {
-      final oldA = _note('ספר א', 'תוכן א שנשמר לאחר כשל');
-      final newB = _note('ספר ב', 'תוכן ב אחרי כשל א');
+    'query failure clears stale results and blocks incomplete export until retry',
+    (tester) async {
       final repository = _Repository({
-        'ספר א': [oldA],
-        'ספר ב': [_note('ספר ב', 'תוכן ב קודם')],
+        'ספר א': [_note('ספר א', 'תוכן ישן')],
       });
       await _mount(tester, repository);
-      repository.delayFullNotes = true;
-      await tester.tap(find.byTooltip('רענן'));
-      await _pump(tester);
-      repository.fullRequests['ספר א']!.single.completeError(
-        StateError('fixture failure'),
-      );
-      await _pump(tester);
-      expect(repository.fullRequests['ספר ב'], hasLength(1));
-      repository.fullRequests['ספר ב']!.single.complete([newB]);
-      await _pump(tester);
-
-      expect(find.text('תוכן א שנשמר לאחר כשל'), findsOneWidget);
-      expect(find.text('תוכן ב אחרי כשל א'), findsOneWidget);
-      expect(find.text(NotesMessages.notesLoadIncomplete), findsOneWidget);
-      _expectExportEnabled(tester, false);
-
-      repository.delayFullNotes = false;
-      repository.notes['ספר ב'] = [newB];
-      await tester.tap(find.text('נסה שוב'));
-      await _pump(tester);
-      expect(find.text('תוכן א שנשמר לאחר כשל'), findsOneWidget);
-      expect(find.text('תוכן ב אחרי כשל א'), findsOneWidget);
-      expect(find.text(NotesMessages.notesLoadIncomplete), findsNothing);
-      _expectExportEnabled(tester, true);
-    },
-  );
-
-  testWidgets(
-    'stored-note failure preserves data and prevents incomplete export',
-    (
-      tester,
-    ) async {
-      final old = _note('ספר א', 'תוכן שמור לפני כשל רענון');
-      final latest = _note('ספר א', 'תוכן שמור אחרי ניסיון חוזר');
-      final repository = _Repository({
-        'ספר א': [old],
-      });
-      await _mount(tester, repository);
-      repository.delayStoredNotes = true;
+      repository.delayQueries = true;
       PersonalNotesChanges.notify('ספר א');
       await _pump(tester);
-      repository.storedRequests['ספר א']!.single.completeError(
-        StateError('fixture failure'),
+      expect(find.text('תוכן ישן'), findsNothing);
+      repository.queryRequests.single.completeError(
+        StateError('fixture query failure'),
       );
       await _pump(tester);
-      expect(find.text('תוכן שמור לפני כשל רענון'), findsOneWidget);
       expect(find.text(NotesMessages.notesLoadIncomplete), findsOneWidget);
       _expectExportEnabled(tester, false);
-
-      repository.notes['ספר א'] = [latest];
-      await tester.tap(find.text('נסה שוב'));
+      expect(find.text('תוכן ישן'), findsNothing);
+      repository.delayQueries = false;
+      repository.notes['ספר א'] = [_note('ספר א', 'תוכן לאחר התאוששות')];
+      await tester.tap(find.byTooltip('רענן'));
       await _pump(tester);
-      expect(find.text('תוכן שמור אחרי ניסיון חוזר'), findsOneWidget);
-      expect(find.text(NotesMessages.notesLoadIncomplete), findsNothing);
+      expect(find.text('תוכן לאחר התאוששות'), findsOneWidget);
       _expectExportEnabled(tester, true);
     },
   );
 
-  testWidgets(
-    'dispose ignores pending completion and unsubscribes from changes',
-    (
-      tester,
-    ) async {
-      final repository = _Repository({
-        'ספר א': [_note('ספר א', 'תוכן מאוחר לאחר סגירה')],
-        'ספר ב': [_note('ספר ב', 'תוכן נוסף')],
-      })..delayFullNotes = true;
-      await _mount(tester, repository);
-      await tester.pumpWidget(const SizedBox.shrink());
-      repository.fullRequests['ספר א']!.single.complete(
-        repository.notes['ספר א'],
-      );
-      PersonalNotesChanges.notify('ספר ב');
-      await _pump(tester);
+  testWidgets('a full snapshot failure does not export the visible subset', (
+    tester,
+  ) async {
+    final repository = _Repository({
+      'ספר א': [_note('ספר א', 'תוכן תוצאה')],
+    });
+    await _mount(tester, repository);
+    repository.failSnapshot = true;
+    await tester.tap(find.byTooltip('גיבוי הערות'));
+    await _pump(tester);
+    expect(repository.snapshotReads, 1);
+    expect(find.byType(PersonalNotesExportDialog), findsNothing);
+    expect(find.textContaining('snapshot read failed'), findsOneWidget);
+    expect(find.text('תוכן תוצאה'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
 
-      expect(repository.fullReads, ['ספר א']);
-      expect(repository.storedReads, isEmpty);
-      expect(repository.listReads, 1);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('dispose ignores a pending page and unsubscribes from changes', (
+    tester,
+  ) async {
+    final note = _note('ספר א', 'תוכן מאוחר');
+    final repository = _Repository({
+      'ספר א': [note],
+    })..delayQueries = true;
+    await _mount(tester, repository);
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.queryRequests.single.complete(_page([note]));
+    PersonalNotesChanges.notify('ספר א');
+    await _pump(tester);
+    expect(repository.queryReads, 1);
+    expect(repository.fullReads, isEmpty);
+    expect(repository.listReads, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'export keeps a complete snapshot across refresh before dialog build',
-    (
-      tester,
-    ) async {
+    (tester) async {
       final noteA = _note('ספר א', 'תוכן א במועד פתיחת הייצוא');
       final noteB = _note('ספר ב', 'תוכן ב במועד פתיחת הייצוא');
       final repository = _Repository({
@@ -717,9 +751,7 @@ void main() {
       final previousOwner = DialogOwner.hwnd();
       captureFileSaves(picker, (bytes) => picker.bytes = bytes);
       DialogOwner.mainWindowHwnd = 7;
-      addTearDown(() {
-        DialogOwner.mainWindowHwnd = previousOwner;
-      });
+      addTearDown(() => DialogOwner.mainWindowHwnd = previousOwner);
       await _mount(tester, repository);
       BarButton button(String tooltip) => tester.widget<BarButton>(
         find.byWidgetPredicate(
@@ -728,19 +760,17 @@ void main() {
       );
       final refresh = button('רענן').onPressed!;
       button('גיבוי הערות').onPressed!();
-      // Complete password verification and push the route without building it yet.
       await tester.idle();
       expect(find.byType(PersonalNotesExportDialog), findsNothing);
 
-      repository.delayFullNotes = true;
-      final updatedA = _note('ספר א', 'תוכן א לאחר פתיחת הייצוא');
+      repository.delayQueries = true;
       repository.notes
         ..clear()
-        ..['ספר א'] = [updatedA]
+        ..['ספר א'] = [_note('ספר א', 'תוכן א לאחר פתיחת הייצוא')]
         ..['ספר ג'] = [_note('ספר ג', 'תוכן חדש שעדיין לא נטען')];
       refresh();
       await tester.idle();
-      expect(repository.fullRequests['ספר א'], hasLength(1));
+      expect(repository.queryRequests, hasLength(1));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final dialog = tester.widget<PersonalNotesExportDialog>(
@@ -748,15 +778,12 @@ void main() {
       );
       expect(dialog.allNotes, [noteA, noteB]);
 
-      repository.fullRequests['ספר א']!.single.complete([updatedA]);
-      await _pump(tester);
-      repository.fullRequests['ספר ג']!.single.completeError(
-        StateError('fixture failure while export dialog is open'),
+      repository.queryRequests.single.completeError(
+        StateError('fixture query failure while export is open'),
       );
       await _pump(tester);
       expect(find.text(NotesMessages.notesLoadIncomplete), findsOneWidget);
       _expectExportEnabled(tester, false);
-
       await tester.tap(find.text('גבה'));
       await _pump(tester);
       expect(picker.bytes, isNotNull);

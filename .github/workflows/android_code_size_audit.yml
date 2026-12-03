@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/android_code_size_audit.yml'
       - 'tool/release/audit_bundle_size.py'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +43,7 @@ jobs:
           java-version: '17'
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android

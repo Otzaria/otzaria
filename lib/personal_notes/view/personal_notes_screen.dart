@@ -14,10 +14,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
-import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_notes_sort_order.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:pdf/pdf.dart';
@@ -52,6 +52,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
@@ -87,17 +88,24 @@ class _PersonalNotesManagerScreenState
   late final PersonalNotesImportExportService _importExportService;
 
   List<BookNotesInfo> _books = [];
+  Map<String, int> _bookCounts = const {};
   String? _selectedFilter; // null = all notes
   String? _selectedTag;
   bool _isLoadingBooks = true;
   String? _booksError;
-  final Map<String, PersonalNotesState> _bookStates = {};
+  late final PersonalNotesSearch _search;
+  late final PersonalNotesSearch _snapshotSearch;
+  PersonalNotesSearchCatalog? _catalog;
+  PersonalNotesSearchPage? _page;
+  final List<PersonalNotesSearchHit> _hits = [];
+  PersonalNotesSearchCancellation? _request;
+  Timer? _queryTimer;
+  bool _snapshotBusy = false;
   final Map<String, bool> _expansionState = {};
+  Widget? _notesTree;
   int _notesLoadGeneration = 0;
   late final StreamSubscription<String> _notesChangesSubscription;
   bool _isLoadingNotes = true;
-  bool _isRefreshingChangedBooks = false;
-  final Set<String> _changedBooks = {};
   // קאש ל-TOC לכל ספר, לחישוב כתובת המיקום של ההערות. נטען עצלן פעם אחת.
   final Map<String, Future<List<TocEntry>?>> _tocFutureByBook = {};
   bool _isNavigationVisible = true;
@@ -106,8 +114,7 @@ class _PersonalNotesManagerScreenState
   final FocusNode _windowFocusNode = FocusNode(skipTraversal: true);
   final ScrollController _contentScrollController = ScrollController();
   final GlobalKey _moreMenuKey = GlobalKey();
-  // רק רשימת ההערות תלויה בשאילתה, כך שהקלדה אינה בונה מחדש את עץ הספרייה.
-  final ValueNotifier<String> _searchQuery = ValueNotifier('');
+  String _searchQuery = '';
   double _navigationWidth = 250.0;
   // טווח תאריכים לסינון לפי תאריך עדכון ההערה. null = ללא סינון תאריכים.
   DateTimeRange? _dateRange;
@@ -118,160 +125,170 @@ class _PersonalNotesManagerScreenState
     super.initState();
     _sortOrder = loadPersonalNotesSortOrder();
     _repository = widget.repository ?? PersonalNotesRepository();
+    _search = _repository.createSearch();
+    _snapshotSearch = _repository.createSearch();
     _importExportService =
         widget.importExportService ?? PersonalNotesImportExportService();
-    _notesChangesSubscription = PersonalNotesChanges.stream.listen((bookId) {
-      _changedBooks.add(bookId);
-      unawaited(_refreshChangedBooks());
+    _notesChangesSubscription = PersonalNotesChanges.stream.listen((_) {
+      _scheduleSearch(refreshCatalog: true);
     });
+    _contentScrollController.addListener(_loadNearEnd);
     _loadBooks();
   }
 
-  Future<void> _loadBooks() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _notesTree = null;
+  }
+
+  int _invalidateSearch() {
+    _queryTimer?.cancel();
+    _request?.cancel();
     final generation = ++_notesLoadGeneration;
     setState(() {
-      _isLoadingBooks = _books.isEmpty;
+      _hits.clear();
+      _page = null;
+      _isLoadingBooks = _catalog == null;
       _isLoadingNotes = true;
       _booksError = null;
     });
-
-    try {
-      final books = await _repository.listBooksWithNotes();
-      if (!mounted || generation != _notesLoadGeneration) return;
-      setState(() {
-        _books = books;
-        _isLoadingBooks = false;
-        _booksError = null;
-        final keys = books.map((book) => book.bookId).toSet();
-        _bookStates.removeWhere((key, _) => !keys.contains(key));
-      });
-      await _loadNotesSequence(books, generation);
-    } catch (e) {
-      if (!mounted || generation != _notesLoadGeneration) return;
-      setState(() {
-        _booksError = e.toString();
-        _isLoadingBooks = false;
-      });
-      if (_books.isNotEmpty) {
-        UiSnack.showError(NotesMessages.notesListLoadError(e));
-      }
-    } finally {
-      if (mounted && generation == _notesLoadGeneration) {
-        setState(() => _isLoadingNotes = false);
-        unawaited(_refreshChangedBooks());
-      }
+    if (_contentScrollController.hasClients) {
+      _contentScrollController.jumpTo(0);
     }
+    return generation;
   }
 
-  Future<void> _loadNotesSequence(
-    List<BookNotesInfo> books,
-    int generation,
-  ) async {
-    for (final book in books) {
-      if (!mounted || generation != _notesLoadGeneration) return;
-      try {
-        // הקורא טוען ספרים במקביל; מצב ה-BLoC המשותף אינו תור טעינה למנהל.
-        final notes = await _repository.loadNotes(book.bookId);
-        if (!mounted || generation != _notesLoadGeneration) return;
-        _storeBookNotes(book.bookId, notes);
-      } catch (error) {
+  Future<void> _loadBooks() =>
+      _runSearch(_invalidateSearch(), refreshCatalog: true);
+
+  void _scheduleSearch({bool refreshCatalog = false, bool debounce = false}) {
+    if (!mounted) return;
+    final generation = _invalidateSearch();
+    _queryTimer = Timer(
+      debounce ? const Duration(milliseconds: 150) : Duration.zero,
+      () => unawaited(_runSearch(generation, refreshCatalog: refreshCatalog)),
+    );
+  }
+
+  Set<String>? _queryBooks() {
+    final filter = _selectedFilter;
+    if (filter == null || filter == '__missing__') return null;
+    if (!filter.startsWith('/')) return {filter};
+    Category? findCategory(Category category) {
+      if (category.path == filter) return category;
+      for (final child in category.subCategories) {
+        final found = findCategory(child);
+        if (found != null) return found;
+      }
+      return null;
+    }
+
+    final library = context.read<LibraryBloc>().state.library;
+    final category = library == null ? null : findCategory(library);
+    return category == null
+        ? <String>{}
+        : personalNotesBookKeysInCategory(category);
+  }
+
+  Future<void> _runSearch(
+    int generation, {
+    bool refreshCatalog = false,
+    bool append = false,
+  }) async {
+    if (!mounted || generation != _notesLoadGeneration) return;
+    final request = _request = PersonalNotesSearchCancellation();
+    try {
+      if (refreshCatalog || _catalog == null) {
+        final catalog = await _search.catalog(cancellation: request);
         if (!mounted || generation != _notesLoadGeneration) return;
         setState(() {
-          _bookStates[book.bookId] =
-              (_bookStates[book.bookId] ?? const PersonalNotesState.initial())
-                  .copyWith(
-                    bookId: book.bookId,
-                    errorMessage: error.toString(),
-                  );
+          _catalog = catalog;
+          _notesTree = null;
+          _books = catalog.books;
+          _bookCounts = {
+            for (final book in catalog.books) book.bookId: book.noteCount,
+          };
+          _isLoadingBooks = false;
         });
       }
-    }
-  }
-
-  void _storeBookNotes(String bookId, List<PersonalNote> notes) {
-    setState(() {
-      _bookStates[bookId] = PersonalNotesState(
-        bookId: bookId,
-        isLoading: false,
-        locatedNotes: notes.where((note) => note.hasLocation).toList(),
-        missingNotes: notes.where((note) => !note.hasLocation).toList(),
-        errorMessage: null,
+      final page = await _search.query(
+        _searchQuery,
+        options: PersonalNotesSearchOptions(
+          sortOrder: _sortOrder,
+          tag: _selectedTag,
+          updatedFrom: _dateRange?.start,
+          updatedThrough: _dateRange?.end,
+          missingOnly: _selectedFilter == '__missing__',
+          includeMissing:
+              _selectedFilter == null || _selectedFilter == '__missing__',
+          allowGeneralBookFilter: _selectedFilter == PersonalNote.generalBookId,
+        ),
+        bookFilter: _queryBooks(),
+        offset: append ? _page!.nextOffset : 0,
+        expectedRevision: append ? _page!.revision : _catalog!.revision,
+        cancellation: request,
       );
-    });
-  }
-
-  Future<void> _refreshChangedBooks() async {
-    if (!mounted ||
-        _isLoadingNotes ||
-        _isRefreshingChangedBooks ||
-        _changedBooks.isEmpty) {
-      return;
-    }
-    setState(() => _isRefreshingChangedBooks = true);
-    final generation = _notesLoadGeneration;
-    try {
-      while (_changedBooks.isNotEmpty) {
-        final changed = Set<String>.of(_changedBooks);
-        _changedBooks.clear();
-        for (final bookId in changed) {
-          try {
-            final notes = await _repository.loadStoredNotes(bookId);
-            if (!mounted) return;
-            if (generation != _notesLoadGeneration) {
-              _changedBooks.addAll(changed);
-              return;
-            }
-            _storeBookNotes(bookId, notes);
-          } catch (error) {
-            if (!mounted || generation != _notesLoadGeneration) return;
-            setState(() {
-              _bookStates[bookId] =
-                  (_bookStates[bookId] ?? const PersonalNotesState.initial())
-                      .copyWith(bookId: bookId, errorMessage: error.toString());
-            });
-          }
-        }
-        final books = await _repository.listBooksWithNotes();
-        if (!mounted) return;
-        if (generation != _notesLoadGeneration) {
-          _changedBooks.addAll(changed);
-          return;
-        }
-        setState(() {
-          _books = books;
-          _booksError = null;
-          final keys = books.map((book) => book.bookId).toSet();
-          _bookStates.removeWhere((key, _) => !keys.contains(key));
-        });
+      if (!mounted || generation != _notesLoadGeneration) return;
+      setState(() {
+        if (!append) _hits.clear();
+        _hits.addAll(page.hits);
+        _page = page;
+      });
+    } on PersonalNotesSearchCancelled {
+      // בקשה חדשה/סגירת חלון מחליפות את הקורא הישן. סגירת מסד (למשל
+      // העברת ספרייה) מבטלת קורא גם בלי שינוי שאילתה; נקרא מהמקור החדש.
+      if (mounted && generation == _notesLoadGeneration) {
+        _scheduleSearch(refreshCatalog: true);
+      }
+    } on PersonalNotesSearchStale {
+      if (mounted && generation == _notesLoadGeneration) {
+        _scheduleSearch(refreshCatalog: true);
       }
     } catch (error) {
       if (mounted && generation == _notesLoadGeneration) {
-        setState(() => _booksError = error.toString());
+        setState(() {
+          _hits.clear();
+          _page = null;
+          _booksError = error.toString();
+        });
       }
     } finally {
-      if (mounted) {
-        setState(() => _isRefreshingChangedBooks = false);
-        if (_changedBooks.isNotEmpty && !_isLoadingNotes) {
-          unawaited(_refreshChangedBooks());
-        }
+      if (mounted && generation == _notesLoadGeneration) {
+        setState(() {
+          _isLoadingBooks = false;
+          _isLoadingNotes = false;
+        });
       }
     }
   }
 
-  bool get _hasNotesLoadError =>
-      _booksError != null ||
-      _bookStates.values.any((state) => state.errorMessage != null);
+  void _loadNearEnd() {
+    if (_contentScrollController.hasClients &&
+        _contentScrollController.position.extentAfter < 300) {
+      _loadMore();
+    }
+  }
+
+  void _loadMore() {
+    if (_isLoadingNotes || _hasNotesLoadError || !(_page?.hasMore ?? false)) {
+      return;
+    }
+    setState(() => _isLoadingNotes = true);
+    unawaited(_runSearch(_notesLoadGeneration, append: true));
+  }
+
+  bool get _hasNotesLoadError => _booksError != null;
 
   bool get _canExportNotes =>
-      !_isLoadingNotes &&
-      !_isRefreshingChangedBooks &&
-      _changedBooks.isEmpty &&
-      !_hasNotesLoadError;
+      !_isLoadingNotes && !_snapshotBusy && !_hasNotesLoadError;
 
   void _onFilterChanged(String? filter) {
     setState(() {
       _selectedFilter = filter;
+      _notesTree = null;
     });
+    _scheduleSearch();
   }
 
   /// פתיחת בורר טווח תאריכים לסינון ההערות לפי תאריך עדכון.
@@ -312,12 +329,14 @@ class _PersonalNotesManagerScreenState
     setState(() {
       _dateRange = DateTimeRange(start: start, end: end);
     });
+    _scheduleSearch();
   }
 
   void _clearDateRange() {
     setState(() {
       _dateRange = null;
     });
+    _scheduleSearch();
   }
 
   /// פורמט תאריך לועזי קצר להצגה בבאנר הסינון.
@@ -354,9 +373,12 @@ class _PersonalNotesManagerScreenState
   @override
   void dispose() {
     _notesLoadGeneration++;
+    _queryTimer?.cancel();
+    _request?.cancel();
+    unawaited(_search.dispose());
+    unawaited(_snapshotSearch.dispose());
     unawaited(_notesChangesSubscription.cancel());
     _searchController.dispose();
-    _searchQuery.dispose();
     _searchFocusNode.dispose();
     _windowFocusNode.dispose();
     _contentScrollController.dispose();
@@ -422,20 +444,27 @@ class _PersonalNotesManagerScreenState
                       if (_dateRange != null) _buildDateFilterBanner(),
                       if (_selectedTag != null) _buildTagFilterBanner(),
                       Expanded(
-                        child: ValueListenableBuilder<String>(
-                          valueListenable: _searchQuery,
-                          builder: (context, _, _) => _buildAllNotesList(),
+                        child: BlocListener<LibraryBloc, LibraryState>(
+                          listenWhen: LibraryState.catalogChanged,
+                          listener: (_, _) {
+                            _tocFutureByBook.clear();
+                            if (_selectedFilter?.startsWith('/') ?? false) {
+                              _scheduleSearch();
+                            }
+                          },
+                          child: _buildAllNotesList(),
                         ),
                       ),
                     ],
                   ),
                   paneWidth: _navigationWidth,
-                  minMainContentWidth: 320,
+                  minMainContentWidth:
+                      SidePaneSpecs.personalNotes.minMainContentWidth,
                   onClose: () => setState(() => _isNavigationVisible = false),
                   onOpen: () => setState(() => _isNavigationVisible = true),
                   isResizable: true,
-                  minPaneWidth: 150,
-                  maxPaneWidth: 500,
+                  minPaneWidth: SidePaneSpecs.personalNotes.minPaneWidth,
+                  maxPaneWidth: SidePaneSpecs.personalNotes.maxPaneWidth,
                   onPaneWidthChanged: (nextWidth) {
                     _navigationWidth = nextWidth;
                   },
@@ -501,14 +530,22 @@ class _PersonalNotesManagerScreenState
               ),
             ),
           ],
-          center: OtzariaSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            icon: OtzariaIcons.search_in_notes_24_regular,
-            hintText: 'חפש בהערות...',
-            onSubmitted: (_) => requestKeyboardFocus(),
-            onChanged: (value) => _searchQuery.value = value,
-            onClear: () => _searchQuery.value = '',
+          center: AppTopBarField(
+            child: OtzariaSearchField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              icon: OtzariaIcons.search_in_notes_24_regular,
+              hintText: 'חפש בהערות...',
+              onSubmitted: (_) => requestKeyboardFocus(),
+              onChanged: (value) {
+                _searchQuery = value;
+                _scheduleSearch(debounce: true);
+              },
+              onClear: () {
+                _searchQuery = '';
+                _scheduleSearch();
+              },
+            ),
           ),
           trailingItems: [
             if (!narrow) AppTopBarItem(widget: _buildTagFilter(tagEntries)),
@@ -525,6 +562,7 @@ class _PersonalNotesManagerScreenState
                 onSelected: (order) {
                   setState(() => _sortOrder = order);
                   unawaited(savePersonalNotesSortOrder(order));
+                  _scheduleSearch();
                   if (_contentScrollController.hasClients) {
                     _contentScrollController.jumpTo(0);
                   }
@@ -585,6 +623,7 @@ class _PersonalNotesManagerScreenState
 
   void _setTagFilter(String? tag) {
     setState(() => _selectedTag = tag);
+    _scheduleSearch();
     if (_contentScrollController.hasClients) {
       _contentScrollController.jumpTo(0);
     }
@@ -595,7 +634,7 @@ class _PersonalNotesManagerScreenState
         normalizePersonalNoteTags([
           // גם אם ההערה האחרונה בתגית נערכה/נמחקה, אפשר לנקות את הסינון הפעיל.
           ?_selectedTag,
-          for (final note in _collectAllNotes()) ...note.tags,
+          ...?_catalog?.tags,
         ]).toList()..sort(
           (a, b) => personalNoteTagKey(a).compareTo(personalNoteTagKey(b)),
         );
@@ -688,15 +727,19 @@ class _PersonalNotesManagerScreenState
     );
   }
 
-  List<PersonalNote> _collectAllNotes() {
-    final allNotes = <PersonalNote>[];
-    for (final book in _books) {
-      final state = _bookStates[book.bookId];
-      if (state == null) continue;
-      allNotes.addAll(state.locatedNotes);
-      allNotes.addAll(state.missingNotes);
+  Future<List<PersonalNote>?> _completeSnapshot() async {
+    if (_snapshotBusy) return null;
+    setState(() => _snapshotBusy = true);
+    try {
+      // מקור מלא ונפרד מהעמוד המוצג. כשל אינו מחזיר רשימה חלקית לייצוא/עורך.
+      final notes = await _snapshotSearch.snapshot();
+      return mounted ? notes : null;
+    } catch (error) {
+      if (mounted) UiSnack.showError(NotesMessages.notesListLoadError(error));
+      return null;
+    } finally {
+      if (mounted) setState(() => _snapshotBusy = false);
     }
-    return allNotes;
   }
 
   /// זרימת ייצוא משותפת: סיסמת מצב בטוח, בחירת הערות, בניית הקובץ ושמירתו.
@@ -713,8 +756,9 @@ class _PersonalNotesManagerScreenState
     if (!_canExportNotes) return;
     if (!await verifySaferModePassword(context)) return;
     if (!mounted || !_canExportNotes) return;
-    final exportSnapshot = _collectAllNotes();
-    final selection = await showDialog<NotesExportSelection>(
+    final exportSnapshot = await _completeSnapshot();
+    if (!mounted || exportSnapshot == null) return;
+    final selection = await showDialogUntilTornDown<NotesExportSelection>(
       context: context,
       builder: (context) => PersonalNotesExportDialog(
         allNotes: exportSnapshot,
@@ -734,6 +778,7 @@ class _PersonalNotesManagerScreenState
       fileName: fileName,
       extension: extension,
       bytes: bytes,
+      directoryPurpose: 'personal-notes.export.$extension',
     );
     if (!mounted) return;
     if (path == null) return;
@@ -895,12 +940,13 @@ class _PersonalNotesManagerScreenState
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'personal-notes.import',
     );
     if (!mounted) return;
     final pickedPath = picked?.path;
     if (pickedPath == null) return;
 
-    final strategy = await showDialog<NotesImportConflictStrategy>(
+    final strategy = await showDialogUntilTornDown<NotesImportConflictStrategy>(
       context: context,
       builder: (context) => AppDialogFrame(
         // ארבע פעולות לא נכנסות בשורה אחת ברוחב small.
@@ -977,7 +1023,7 @@ class _PersonalNotesManagerScreenState
   }
 
   Widget _buildNotesTree() {
-    return BlocBuilder<LibraryBloc, LibraryState>(
+    return _notesTree ??= BlocBuilder<LibraryBloc, LibraryState>(
       buildWhen: LibraryState.catalogChanged,
       builder: (context, libraryState) {
         if (libraryState.isLoading) return const LoadingIndicator();
@@ -1111,6 +1157,7 @@ class _PersonalNotesManagerScreenState
               onToggleExpand: () {
                 setState(() {
                   _expansionState[category.path] = !isExpanded;
+                  _notesTree = null;
                 });
               },
             ),
@@ -1144,21 +1191,9 @@ class _PersonalNotesManagerScreenState
     }
   }
 
-  int _getMissingNotesCount() {
-    int count = 0;
-    for (final state in _bookStates.values) {
-      count += state.missingNotes.where((note) => !note.isBookNote).length;
-    }
-    return count;
-  }
+  int _getMissingNotesCount() => _catalog?.missingCount ?? 0;
 
-  int _getNotesCountForBook(String bookTitle) {
-    final state = _bookStates[bookTitle];
-    if (state != null) {
-      return state.locatedNotes.length + state.missingNotes.length;
-    }
-    return 0;
-  }
+  int _getNotesCountForBook(String bookTitle) => _bookCounts[bookTitle] ?? 0;
 
   Widget _buildMissingNotesTile() {
     final count = _getMissingNotesCount();
@@ -1184,7 +1219,7 @@ class _PersonalNotesManagerScreenState
           border: Border(
             bottom: BorderSide(
               color: Theme.of(context).dividerColor,
-              width: 0.5,
+              width: AppTokens.borderHairline,
             ),
           ),
         ),
@@ -1238,105 +1273,18 @@ class _PersonalNotesManagerScreenState
   }
 
   Widget _buildAllNotesList() {
-    final allNotes = <_NoteWithBook>[];
-
-    // Collect all notes from all books
-    for (final book in _books) {
-      final state = _bookStates[book.bookId];
-      if (state != null) {
-        for (final note in state.locatedNotes) {
-          allNotes.add(_NoteWithBook(note: note, bookId: book.bookId));
-        }
-        for (final note in state.missingNotes) {
-          // הערה על הספר כולו אינה "ללא מיקום": היא מוצגת עם הספר שלה.
-          if (note.isBookNote) {
-            if (_selectedFilter != '__missing__') {
-              allNotes.add(_NoteWithBook(note: note, bookId: book.bookId));
-            }
-          } else if (_selectedFilter == '__missing__' ||
-              _selectedFilter == null) {
-            allNotes.add(
-              _NoteWithBook(note: note, bookId: book.bookId, isMissing: true),
-            );
-          }
-        }
-      }
-    }
-
-    // סינון לפי חיפוש
-    final searchQuery = _searchQuery.value;
-    if (searchQuery.isNotEmpty) {
-      final query = searchQuery.toLowerCase();
-      allNotes.removeWhere((noteWithBook) {
-        final note = noteWithBook.note;
-        return !note.contentPlain.toLowerCase().contains(query) &&
-            !note.bookId.toLowerCase().contains(query) &&
-            !(note.lineNumber?.toString().contains(query) ?? false);
-      });
-    }
-
-    // סינון לפי טווח תאריכים (לפי תאריך עדכון ההערה, ברמת היום)
-    if (_dateRange != null) {
-      allNotes.removeWhere(
-        (noteWithBook) => !noteWithinDateRange(noteWithBook.note, _dateRange),
-      );
-    }
-
-    if (_selectedTag case final tag?) {
-      final key = personalNoteTagKey(tag);
-      allNotes.removeWhere(
-        (entry) =>
-            !entry.note.tags.any((value) => personalNoteTagKey(value) == key),
-      );
-    }
-
-    // Filter by selected filter
-    List<_NoteWithBook> filteredNotes;
-
-    if (_selectedFilter == null) {
-      // Show all notes
-      filteredNotes = allNotes;
-    } else if (_selectedFilter == '__missing__') {
-      // Show only missing notes
-      filteredNotes = allNotes.where((n) => n.isMissing).toList();
-    } else if (_selectedFilter!.startsWith('/')) {
-      // Category selected - find all books in this category
-      final libraryState = context.read<LibraryBloc>().state;
-      if (libraryState.library != null) {
-        Category? findCategory(Category cat, String path) {
-          if (cat.path == path) return cat;
-          for (final subCat in cat.subCategories) {
-            final found = findCategory(subCat, path);
-            if (found != null) return found;
-          }
-          return null;
-        }
-
-        final category = findCategory(libraryState.library!, _selectedFilter!);
-        if (category != null) {
-          final booksInCategory = personalNotesBookKeysInCategory(
-            category,
-          );
-          filteredNotes = allNotes
-              .where((n) => booksInCategory.contains(n.bookId))
-              .toList();
-        } else {
-          filteredNotes = [];
-        }
-      } else {
-        filteredNotes = [];
-      }
-    } else {
-      // Book selected
-      filteredNotes = allNotes
-          .where((n) => n.bookId == _selectedFilter)
-          .toList();
-    }
-
-    final displayNotes = filteredNotes
-      ..sort((a, b) => _sortOrder.compare(a.note, b.note));
+    final displayNotes = [
+      for (final hit in _hits)
+        _NoteWithBook(
+          note: hit.note,
+          bookId: hit.note.bookId,
+          isMissing: !hit.note.hasLocation && !hit.note.isBookNote,
+          snippet: _searchQuery.trim().isEmpty ? null : hit.snippet,
+        ),
+    ];
 
     if (displayNotes.isEmpty) {
+      if (_isLoadingNotes) return const LoadingIndicator();
       return const OtzariaEmptyState(
         icon: FluentIcons.note_24_regular,
         title: 'אין הערות להצגה',
@@ -1390,8 +1338,21 @@ class _PersonalNotesManagerScreenState
         return ListView.builder(
           controller: _contentScrollController,
           padding: const EdgeInsets.all(16.0),
-          itemCount: rows.length,
+          itemCount: rows.length + ((_page?.hasMore ?? false) ? 1 : 0),
           itemBuilder: (context, index) {
+            if (index == rows.length) {
+              return Padding(
+                padding: const EdgeInsets.all(AppTokens.spaceLG),
+                child: Center(
+                  child: _isLoadingNotes
+                      ? const LoadingIndicator.inline()
+                      : ActionButton.neutral(
+                          text: context.settingsText('טען תוצאות נוספות'),
+                          onPressed: _loadMore,
+                        ),
+                ),
+              );
+            }
             final (:group, :start) = rows[index];
             if (start == null) {
               return Padding(
@@ -1450,6 +1411,7 @@ class _PersonalNotesManagerScreenState
                                   group.notes[start + c].note,
                                   group.notes[start + c].isMissing,
                                   tableOfContents: tocSnapshot.data,
+                                  snippet: group.notes[start + c].snippet,
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -1511,6 +1473,7 @@ class _PersonalNotesManagerScreenState
     PersonalNote note,
     bool isMissing, {
     List<TocEntry>? tableOfContents,
+    String? snippet,
   }) {
     final cs = Theme.of(context).colorScheme;
     final displayedDate =
@@ -1573,7 +1536,7 @@ class _PersonalNotesManagerScreenState
                   ),
                 ],
                 const SizedBox(height: 8),
-                // מקצרים את התוכן ומגבילים את גובה התצוגה המקדימה בתוך הכרטיס.
+                // מקצרים את התוכן (maxPreviewChars) והכרטיס חותך אותו בגובהו; גובה בלתי מוגבל מונע overflow של התצוגה בתוך החיתוך.
                 Expanded(
                   child: ClipRect(
                     child: OverflowBox(
@@ -1584,6 +1547,7 @@ class _PersonalNotesManagerScreenState
                         child: PersonalNoteContentView(
                           note: note,
                           maxPreviewChars: 280,
+                          previewText: snippet,
                           interactive: false,
                           textStyle: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -1678,7 +1642,33 @@ class _PersonalNotesManagerScreenState
     );
   }
 
-  Future<void> _editNote(PersonalNote note) async {
+  Future<PersonalNote?> _resolveNote(PersonalNote note) async {
+    final generation = _notesLoadGeneration;
+    final revision = _repository.localSearchRevision;
+    try {
+      final library = context.read<LibraryBloc>().state.library;
+      final notes = await _repository.loadNotes(
+        note.bookId,
+        categoryId: library == null
+            ? null
+            : personalNoteSourceBook(library, note)?.categoryId,
+      );
+      if (!mounted || generation != _notesLoadGeneration) return null;
+      final current = notes.where((value) => value.id == note.id).firstOrNull;
+      // יישוב מיקום של הערה בספר עשוי להיכתב בלי התראה.
+      if (current != note || revision != _repository.localSearchRevision) {
+        _scheduleSearch(refreshCatalog: true);
+      }
+      return current;
+    } catch (error) {
+      if (mounted) UiSnack.showError(NotesMessages.notesListLoadError(error));
+      return null;
+    }
+  }
+
+  Future<void> _editNote(PersonalNote original) async {
+    final note = await _resolveNote(original);
+    if (!mounted || note == null) return;
     final library = context.read<LibraryBloc>().state.library;
     final categoryId = library == null
         ? null
@@ -1689,25 +1679,31 @@ class _PersonalNotesManagerScreenState
       noteId: note.id,
     );
     if (!mounted) return;
-    await showDialog<PersonalNoteEditorResult>(
+    final linkableNotes = await _completeSnapshot();
+    if (!mounted || linkableNotes == null) return;
+    final current = linkableNotes
+        .where((value) => value.id == note.id)
+        .firstOrNull;
+    if (current == null) return;
+    await showDialogUntilTornDown<PersonalNoteEditorResult>(
       context: context,
       builder: (context) => PersonalNoteEditorDialog(
         title: 'ערוך הערה',
-        initialContent: draft?.content ?? note.content,
-        initialContentPlain: draft?.contentPlain ?? note.contentPlain,
-        initialContentFormat: draft?.contentFormat ?? note.contentFormat,
-        initialTags: draft?.tags ?? note.tags,
-        referenceText: note.displayTitle,
+        initialContent: draft?.content ?? current.content,
+        initialContentPlain: draft?.contentPlain ?? current.contentPlain,
+        initialContentFormat: draft?.contentFormat ?? current.contentFormat,
+        initialTags: draft?.tags ?? current.tags,
+        referenceText: current.displayTitle,
         icon: FluentIcons.edit_24_regular,
         bookId: note.bookId,
         categoryId: categoryId,
         draftNoteId: note.id,
-        linkableNotes: _collectAllNotes(),
+        linkableNotes: linkableNotes,
         onSave: (result) => _repository.persistNote(
           bookId: note.bookId,
           categoryId: categoryId,
           noteId: note.id,
-          originalNote: note,
+          originalNote: current,
           content: result.content,
           contentPlain: result.contentPlain,
           contentFormat: result.contentFormat,
@@ -1717,30 +1713,40 @@ class _PersonalNotesManagerScreenState
     );
   }
 
-  Future<void> _viewNote(PersonalNote note, String? locationRef) =>
-      showPersonalNoteViewDialog(
+  Future<void> _viewNote(PersonalNote original, String? locationRef) async {
+    final note = await _resolveNote(original);
+    if (!mounted || note == null) return;
+    // כותרת הכרטיס עשויה להיות מלפני יישוב עוגן שזז בעדכון הספרייה.
+    if (note.lineNumber != original.lineNumber ||
+        note.endLineNumber != original.endLineNumber) {
+      locationRef = null;
+    }
+    await showPersonalNoteViewDialog(
+      context,
+      note,
+      subtitleFor: (shown) => shown.isGeneralNote
+          ? null
+          : [
+              personalNotesBookDisplayTitle(shown.bookId),
+              if (shown.id == note.id && locationRef != null) locationRef,
+            ].join(' · '),
+      onEdit: _editNote,
+      onOpenInBook: _openNoteInBook,
+      onLinkTap: (source, url) => openNoteLink(
         context,
-        note,
-        subtitleFor: (shown) => shown.isGeneralNote
-            ? null
-            : [
-                personalNotesBookDisplayTitle(shown.bookId),
-                if (shown.id == note.id && locationRef != null) locationRef,
-              ].join(' · '),
-        onEdit: _editNote,
-        onOpenInBook: _openNoteInBook,
-        onLinkTap: (source, url) => openNoteLink(
-          context,
-          url,
-          source.bookId,
-          (line, {note}) => _openNoteInBook(source, linkedLine: line),
-        ),
-      );
+        url,
+        source.bookId,
+        (line, {note}) => _openNoteInBook(source, linkedLine: line),
+      ),
+    );
+  }
 
   Future<void> _addGeneralNote() async {
     const bookId = PersonalNote.generalBookId;
     final draft = await PersonalNoteDraftService().loadDraft(bookId: bookId);
     if (!mounted) return;
+    final linkableNotes = await _completeSnapshot();
+    if (!mounted || linkableNotes == null) return;
     await showDialogUntilTornDown<PersonalNoteEditorResult>(
       context: context,
       builder: (_) => PersonalNoteEditorDialog(
@@ -1752,7 +1758,7 @@ class _PersonalNotesManagerScreenState
         initialTags: draft?.tags ?? const [],
         icon: FluentIcons.note_add_24_regular,
         bookId: bookId,
-        linkableNotes: _collectAllNotes(),
+        linkableNotes: linkableNotes,
         onSave: (result) => _repository.createNote(
           bookId: bookId,
           lineNumber: null,
@@ -1768,7 +1774,7 @@ class _PersonalNotesManagerScreenState
   Future<void> _deleteNote(PersonalNote note) async {
     final shouldDelete = await showConfirmationDialog(
       context: context,
-      title: 'מחיקת הערה',
+      title: 'למחוק את ההערה?',
       content: 'האם למחוק את ההערה לצמיתות?',
       confirmText: 'מחק',
       isDangerous: true,
@@ -1785,7 +1791,13 @@ class _PersonalNotesManagerScreenState
     }
   }
 
-  Future<void> _repositionMissing(PersonalNote note) async {
+  Future<void> _repositionMissing(PersonalNote original) async {
+    final note = await _resolveNote(original);
+    if (!mounted || note == null) return;
+    if (note.hasLocation) {
+      await _openNoteInBook(note);
+      return;
+    }
     if (note.pdfAnchor != null) {
       await _openNoteInBook(note);
       return;
@@ -1821,7 +1833,9 @@ class _PersonalNotesManagerScreenState
     }
   }
 
-  Future<void> _openNoteInBook(PersonalNote note, {int? linkedLine}) async {
+  Future<void> _openNoteInBook(PersonalNote original, {int? linkedLine}) async {
+    final note = await _resolveNote(original);
+    if (!mounted || note == null) return;
     if (linkedLine == null &&
         note.lineNumber == null &&
         note.pdfAnchor == null) {
@@ -1970,11 +1984,13 @@ class _NoteWithBook {
   final PersonalNote note;
   final String bookId;
   final bool isMissing;
+  final String? snippet;
 
   _NoteWithBook({
     required this.note,
     required this.bookId,
     this.isMissing = false,
+    this.snippet,
   });
 }
 

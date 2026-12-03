@@ -66,10 +66,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
+      - name: Resolve release Flutter SDK
+        id: release-sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "$GITHUB_WORKFLOW_SHA^{commit}" 2>/dev/null ||
+            git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          selector="$(mktemp -d "$RUNNER_TEMP/release-sdk.XXXXXX")"
+          trap 'rm -rf "$selector"' EXIT
+          for file in checkout_flutter_sdk.py flutter_sdk_identity.py; do
+            git show "$GITHUB_WORKFLOW_SHA:tool/ci/$file" > "$selector/$file"
+          done
+          python3 "$selector/checkout_flutter_sdk.py" --checkout . \
+            --legacy-workflow .github/workflows/flutter_tests.yml --github-output "$GITHUB_OUTPUT"
+
+      - name: Set up pinned Flutter SDK
+        if: steps.release-sdk.outputs.source == 'manifest'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
+          cache: true
+
+      - name: Set up legacy Flutter SDK
+        if: steps.release-sdk.outputs.source == 'legacy-workflow'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
+          cache: true
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -233,6 +258,21 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build appbundle --release --flavor play
+
+      # ארטיפקט בלבד: השחרור כבר פורסם, ונכס שנוסף אחריו אינו ב-SHA256SUMS החתום.
+      - name: Collect Dart symbols
+        continue-on-error: true
+        run: >-
+          bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/playRelease
+          build/app/outputs/bundle/playRelease/app-play-release.aab build/dart-symbols otzaria-dart-symbols-android-play
+
+      - name: Upload Dart symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: otzaria-dart-symbols-android-play
+          path: build/dart-symbols/otzaria-dart-symbols-android-play-*.debug
+          if-no-files-found: warn
 
       - name: Recheck Latest before publishing to the store
         env:

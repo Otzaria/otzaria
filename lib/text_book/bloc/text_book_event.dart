@@ -34,6 +34,7 @@ class LoadContent extends TextBookEvent {
   // הצרכן היחיד שצריך true הוא ה-listener על שינוי גופן/ניקוד שלא אמור
   // לכבות מצב רצף שהמשתמש בחר.
   final bool preserveContinuousReadingMode;
+  final bool preserveCommentatorsFontSize;
 
   const LoadContent({
     this.startIndex,
@@ -47,6 +48,7 @@ class LoadContent extends TextBookEvent {
         false, // Default to false for backward compatibility
     this.preserveRemovePunctuation = false,
     this.preserveContinuousReadingMode = false,
+    this.preserveCommentatorsFontSize = false,
   });
 
   @override
@@ -61,6 +63,7 @@ class LoadContent extends TextBookEvent {
     preserveRemoveNikud,
     preserveRemovePunctuation,
     preserveContinuousReadingMode,
+    preserveCommentatorsFontSize,
   ];
 }
 
@@ -166,12 +169,21 @@ class UpdateCommentators extends TextBookEvent {
   /// שינוי סדר תצוגה בלבד, ללא שמירה וטעינה מחודשת של קישורים.
   final bool displayOrderOnly;
 
+  /// בחירה מפעולת פתיחה, שחלה על הטאב בלבד.
+  final bool isOpeningSelection;
+
   const UpdateCommentators(
     this.commentators, {
     this.isUserAction = true,
     this.isRestore = false,
     this.displayOrderOnly = false,
-  });
+  }) : isOpeningSelection = false;
+
+  const UpdateCommentators.forOpening(this.commentators)
+    : isUserAction = false,
+      isRestore = false,
+      displayOrderOnly = false,
+      isOpeningSelection = true;
 
   @override
   List<Object?> get props => [
@@ -179,6 +191,7 @@ class UpdateCommentators extends TextBookEvent {
     isUserAction,
     isRestore,
     displayOrderOnly,
+    isOpeningSelection,
   ];
 }
 

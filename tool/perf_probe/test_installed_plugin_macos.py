@@ -11,6 +11,11 @@ import zlib
 
 from tool.perf_probe import validate_installed_plugin_macos as subject
 
+from tool.ci.test_flutter_sdk_identity import measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 COMMIT = "a" * 40
 CORE_GRAPHICS = "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
 
@@ -82,7 +87,7 @@ class MacosInstalledPdfContracts(unittest.TestCase):
         steps["repeatedLifecycle"] = json.loads((Path(__file__).resolve().parents[2] / "test/tool/perf_probe/fixtures/installed_pdf_repeated.json").read_text())
         self.report = {
             "schemaVersion": 1, "status": "passed", "platform": "macos", "buildMode": "profile",
-            "flutterVersion": "3.47.9", "commit": COMMIT, "pid": 173, "runId": "173-1234",
+            "flutterVersion": SDK["frameworkVersion"], "commit": COMMIT, "pid": 173, "runId": "173-1234",
             "osVersion": "contract fixture", "frameworkPassed": True, "policyRestored": True,
             "physicalDeviceAcceptance": False, "errors": [], "contractErrors": [], "testFailures": [],
             "platformMatrix": {name: {"status": "passed" if name == "macos" else "notRun"}
@@ -104,7 +109,7 @@ class MacosInstalledPdfContracts(unittest.TestCase):
 
     def accept(self, report=None):
         return subject.validate({"installedPluginProbe": self.report if report is None else report},
-                                self.bundle, self.output, COMMIT)
+                                self.bundle, self.output, COMMIT, sdk=SDK)
 
     def test_complete_profile_scenario_rehashes_the_actual_bundle_and_artifacts(self):
         result = self.accept()
@@ -273,16 +278,16 @@ class MacosInstalledPdfContracts(unittest.TestCase):
         reports = self.root / "host"
         reports.mkdir()
         with self.assertRaisesRegex(ValueError, "fresh driver report"):
-            subject.validate_directory(reports, self.products, self.output, COMMIT)
+            subject.validate_directory(reports, self.products, self.output, COMMIT, sdk=SDK)
         first = reports / "run-first"
         first.mkdir()
         (first / "report.json").write_text(json.dumps({"installedPluginProbe": self.report}), encoding="utf-8")
-        self.assertEqual(subject.validate_directory(reports, self.products, self.output, COMMIT)["status"], "passed")
+        self.assertEqual(subject.validate_directory(reports, self.products, self.output, COMMIT, sdk=SDK)["status"], "passed")
         second = reports / "run-second"
         second.mkdir()
         (second / "report.json").write_text("{}", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "fresh driver report"):
-            subject.validate_directory(reports, self.products, self.output, COMMIT)
+            subject.validate_directory(reports, self.products, self.output, COMMIT, sdk=SDK)
         (self.products / "second.app").mkdir()
         with self.assertRaisesRegex(ValueError, "exactly one"):
             subject.profile_bundle(self.products)

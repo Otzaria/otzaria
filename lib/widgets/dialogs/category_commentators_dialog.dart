@@ -11,6 +11,9 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 /// דיאלוג "מפרשים קבועים לקטגוריה" (issue #866): קובע את בחירת המפרשים
 /// הנוכחית כברירת המחדל לכל ספרי הקטגוריה שנבחרה, או מסיר קביעה קיימת.
 ///
+/// [allCommentators] = נבחרו כל מפרשי הספר; נשמר "הכל" ולא שמותיהם, כדי
+/// שבספר אחר בקטגוריה ייפתחו כל מפרשיו (issue #6583).
+///
 /// [onSaved] נקרא אחרי שמירה מוצלחת — אתרי הקריאה מנקים בו את הבחירה
 /// הפר-ספרית של הספר הנוכחי, כדי שהקביעה תחול גם עליו בעתיד.
 Future<void> showCategoryCommentatorsDialog({
@@ -18,6 +21,7 @@ Future<void> showCategoryCommentatorsDialog({
   required String bookTitle,
   required String? heCategories,
   required List<String> selectedCommentators,
+  bool allCommentators = false,
   VoidCallback? onSaved,
 }) async {
   final categories = parseBookCategories(heCategories);
@@ -43,6 +47,8 @@ Future<void> showCategoryCommentatorsDialog({
             Text(
               selectedCommentators.isEmpty
                   ? 'לא נבחרו מפרשים — בספרי הקטגוריה לא ייפתחו מפרשים אוטומטית.'
+                  : allCommentators
+                  ? 'כל המפרשים ייפתחו אוטומטית בכל ספרי הקטגוריה.'
                   : 'המפרשים הנבחרים (${selectedCommentators.length}) ייפתחו אוטומטית בכל ספרי הקטגוריה.',
             ),
             const SizedBox(height: 16),
@@ -99,11 +105,15 @@ Future<void> showCategoryCommentatorsDialog({
 
   if (removed || confirmed != true) return;
 
-  await CategoryCommentatorsService.save(
-    selectedCategory,
-    selectedCommentators,
-    bookTitle: bookTitle,
-  );
+  if (allCommentators) {
+    await CategoryCommentatorsService.saveAll(selectedCategory);
+  } else {
+    await CategoryCommentatorsService.save(
+      selectedCategory,
+      selectedCommentators,
+      bookTitle: bookTitle,
+    );
+  }
   UiSnack.show(TextBookMessages.categoryCommentatorsSaved(selectedCategory));
   onSaved?.call();
 }

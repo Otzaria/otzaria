@@ -33,13 +33,42 @@ class UpdateSearchQuery extends SearchEvent {
   UpdateSearchQuery(
     this.query, {
     this.negativeQuery,
-    this.customSpacing,
-    this.alternativeWords,
-    this.searchOptions,
-    this.negativeCustomSpacing,
-    this.negativeAlternativeWords,
-    this.negativeSearchOptions,
-  });
+    Map<String, String>? customSpacing,
+    Map<int, List<String>>? alternativeWords,
+    Map<String, Map<String, bool>>? searchOptions,
+    Map<String, String>? negativeCustomSpacing,
+    Map<int, List<String>>? negativeAlternativeWords,
+    Map<String, Map<String, bool>>? negativeSearchOptions,
+  }) : customSpacing = customSpacing == null
+           ? null
+           : Map.unmodifiable(customSpacing),
+       alternativeWords = _freezeAlternatives(alternativeWords),
+       searchOptions = _freezeOptions(searchOptions),
+       negativeCustomSpacing = negativeCustomSpacing == null
+           ? null
+           : Map.unmodifiable(negativeCustomSpacing),
+       negativeAlternativeWords = _freezeAlternatives(negativeAlternativeWords),
+       negativeSearchOptions = _freezeOptions(negativeSearchOptions);
+
+  // הקפאה כבר בעת יצירת האירוע מגינה גם על תור ה-bloc ועל חיפוש חוזר
+  // בסינון/דפדוף, לפני שהאירוע הגיע לבניית SearchQuerySnapshot.
+  static Map<int, List<String>>? _freezeAlternatives(
+    Map<int, List<String>>? values,
+  ) => values == null
+      ? null
+      : Map.unmodifiable({
+          for (final entry in values.entries)
+            entry.key: List<String>.unmodifiable(entry.value),
+        });
+
+  static Map<String, Map<String, bool>>? _freezeOptions(
+    Map<String, Map<String, bool>>? values,
+  ) => values == null
+      ? null
+      : Map.unmodifiable({
+          for (final entry in values.entries)
+            entry.key: Map<String, bool>.unmodifiable(entry.value),
+        });
 }
 
 class UpdateDistance extends SearchEvent {

@@ -22,16 +22,17 @@ import 'package:otzaria/tools/tikkun_korim/models/tikkun_vav_ketia.dart';
 import 'package:pdf/pdf.dart';
 
 /// מחזיר את קובץ הגופן של [family] במשקל המבוקש, או null כשאין כזה.
-typedef TikkunFontLoader =
-    Future<Uint8List?> Function(String family, {required bool bold});
+typedef TikkunFontLoader = Future<Uint8List?> Function(
+  String family, {
+  required bool bold,
+});
 
 /// Allows ownership tests to inject a failure during PDF font construction.
-typedef TikkunPdfFontBuilder =
-    PdfShapedFont Function(
-      PdfDocument document,
-      ShaperFont shaper,
-      Uint8List bytes,
-    );
+typedef TikkunPdfFontBuilder = PdfShapedFont Function(
+  PdfDocument document,
+  ShaperFont shaper,
+  Uint8List bytes,
+);
 
 /// Allows ownership tests to inject an asynchronous PDF save failure.
 typedef TikkunPdfSaver = Future<Uint8List> Function(PdfDocument document);
@@ -66,7 +67,7 @@ Future<Uint8List?> loadTikkunExportFont(
   if (bold && AppFonts.fontPaths.containsKey(family)) return null;
 
   final faces = AppFonts.systemFamilyFaces(family);
-  final path = bold ? faces?.boldPath : faces?.regularPath;
+  final path = bold ? await faces?.boldPath : await faces?.regularPath;
   if (path == null) return null;
   try {
     return await File(path).readAsBytes();

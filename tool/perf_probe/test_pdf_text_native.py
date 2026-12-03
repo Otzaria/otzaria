@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from . import run_pdf_text_profile as probe
+from tool.ci.flutter_sdk_identity import load_pin
 
 
 class SourceReceiptTest(unittest.TestCase):
@@ -129,7 +130,7 @@ class NativeReportTest(unittest.TestCase):
         ]
         self.report = {
             "protocolVersion": 1, "status": "passed", "component": "pdfrx-public-text-pipeline",
-            "executionMode": "dart-aot", "dartVersion": "3.13.7 (stable) fixture",
+            "executionMode": "dart-aot", "dartVersion": f'{load_pin()["dartSdkVersion"]} (stable) fixture',
             "pdfiumSha256": probe.PDFIUM_SHA256,
             "uiLatencyCollected": False, "nativeTransferSeparated": False, "osCacheCleared": False,
             "corpus": {"version": "otzaria-pdf-text-v2", "pageCount": 32, "bytes": len(corpus), "sha256": corpus_hash, "fontSha256": probe.FONT_SHA256},
@@ -152,6 +153,14 @@ class NativeReportTest(unittest.TestCase):
 
     def test_complete_stream_and_component_metadata_are_accepted(self):
         self.validate()
+
+    def test_native_runtime_must_match_the_pinned_dart_version(self):
+        for version in ("3.13.7 (stable) fixture", load_pin()["dartSdkVersion"] + "0 (stable) fixture", ""):
+            with self.subTest(version=version):
+                changed = copy.deepcopy(self.report)
+                changed["dartVersion"] = version
+                with self.assertRaisesRegex(ValueError, "Dart SDK"):
+                    self.validate(changed)
 
     def test_no_ui_cold_cache_or_transfer_claim_is_accepted(self):
         for field in ("uiLatencyCollected", "nativeTransferSeparated", "osCacheCleared"):
@@ -262,24 +271,27 @@ class PackageResolutionTest(unittest.TestCase):
 
 
 class SdkReceiptTest(unittest.TestCase):
-    def test_direct_dart_does_not_invent_a_flutter_observation(self):
-        receipt = probe.sdk_receipt("Dart SDK version: 3.13.7 (stable)")
-        self.assertIsNone(receipt["flutter"])
+    def test_dart_version_alone_cannot_substitute_for_flutter_identity(self):
+        with self.assertRaisesRegex(ValueError, "Flutter metadata"):
+            probe.sdk_receipt("Dart SDK version: 3.14.0 (stable)")
 
     def test_wrong_dart_version_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Dart SDK"):
-            probe.sdk_receipt("Dart SDK version: 3.13.70 (stable)")
+            probe.sdk_receipt("Dart SDK version: 3.14.00 (stable)")
 
-    def test_exact_flutter_framework_and_engine_are_required(self):
+    def test_exact_custom_framework_engine_and_dart_are_required(self):
+        pin = load_pin()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "flutter.json"
-            value = {"frameworkVersion": "3.47.9", "dartSdkVersion": "3.13.7", "frameworkRevision": probe.FRAMEWORK_REVISION, "engineRevision": probe.ENGINE_REVISION}
+            value = {"frameworkVersion": "3.50.2-0.0.pre-7", "dartSdkVersion": pin["dartSdkVersion"],
+                     "frameworkRevision": pin["revision"], "engineRevision": pin["engineRevision"]}
             path.write_text(json.dumps(value))
-            self.assertEqual(probe.sdk_receipt("Dart SDK version: 3.13.7 (stable)", path)["flutter"], value)
+            dart = f"Dart SDK version: {pin['dartSdkVersion']} (stable)"
+            self.assertEqual(probe.sdk_receipt(dart, path)["flutter"], value)
             value["engineRevision"] = "0" * 40
             path.write_text(json.dumps(value))
-            with self.assertRaisesRegex(ValueError, "revision"):
-                probe.sdk_receipt("Dart SDK version: 3.13.7 (stable)", path)
+            with self.assertRaisesRegex(ValueError, "engineRevision"):
+                probe.sdk_receipt(dart, path)
 
 
 class CommandLogTest(unittest.TestCase):

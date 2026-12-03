@@ -19,6 +19,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/memory_personal_notes_search.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -27,6 +28,11 @@ class _Repository extends PersonalNotesRepository {
   _Repository(this.notesByBook);
 
   final Map<String, List<PersonalNote>> notesByBook;
+
+  @override
+  MemoryPersonalNotesSearch createSearch() => MemoryPersonalNotesSearch(
+    () => notesByBook.values.expand((notes) => notes),
+  );
 
   @override
   Future<List<BookNotesInfo>> listBooksWithNotes() async => [

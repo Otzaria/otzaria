@@ -38,8 +38,8 @@ const _longText =
     'אתה חונן לאדם דעת ומלמד לאנוש בינה וחננו מאתך דעה בינה והשכל '
     'ברוך אתה יי חונן הדעת השיבנו אבינו לתורתך וקרבנו מלכנו לעבודתך';
 
-Widget _wrap(Widget child, {bool selectable = true}) {
-  final body = SizedBox(width: 260, child: child);
+Widget _wrap(Widget child, {bool selectable = true, double width = 260}) {
+  final body = SizedBox(width: width, child: child);
   return MaterialApp(
     home: Directionality(
       textDirection: TextDirection.rtl,
@@ -79,6 +79,127 @@ void _expectNoVerticalGaps(RenderParagraph paragraph, {double tolerance = 0}) {
 
 void main() {
   setUpAll(_loadFont);
+
+  for (final selectable in [false, true]) {
+    for (final withImage in [false, true]) {
+      testWidgets(
+        'מקף רך נשאר בלתי נראה ושומר על שבירה: '
+        'בחירה=$selectable, תמונה=$withImage',
+        (tester) async {
+          const softHyphen = '\u00ad';
+          const image =
+              '<img width="7" height="6" src="data:image/png;base64,'
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=">';
+
+          Future<RenderParagraph> render(double width) async {
+            await tester.pumpWidget(
+              _wrap(
+                SmartTextWidget(
+                  text: '${withImage ? image : ''}אבגד$softHyphenהוזח',
+                  settings: const RenderSettings(
+                    fontSize: 22,
+                    fontFamily: 'FrankRuhlCLM',
+                  ),
+                ),
+                width: width,
+                selectable: selectable,
+              ),
+            );
+            return tester.allRenderObjects
+                .whereType<RenderParagraph>()
+                .toSet()
+                .singleWhere(
+                  (paragraph) =>
+                      paragraph.text.toPlainText().contains(softHyphen),
+                );
+          }
+
+          final wide = await render(300);
+          var hasImage = false;
+          wide.text.visitChildren((span) {
+            if (span is WidgetSpan) hasImage = true;
+            return true;
+          });
+          expect(hasImage, withImage);
+          expect(wide.hyphens, ui.Hyphens.hidden);
+          double topAt(RenderParagraph paragraph, int offset) => paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: offset, extentOffset: offset + 1),
+              )
+              .single
+              .top;
+
+          final wideOffset = wide.text.toPlainText().indexOf(softHyphen);
+          expect(topAt(wide, wideOffset - 1), topAt(wide, wideOffset + 1));
+
+          final narrow = await render(50);
+          expect(narrow.hyphens, ui.Hyphens.hidden);
+          final text = narrow.text.toPlainText();
+          final offset = text.indexOf(softHyphen);
+          expect(
+            topAt(narrow, offset - 1),
+            lessThan(topAt(narrow, offset + 1)),
+          );
+        },
+      );
+    }
+  }
+
+  for (final fillSelection in [false, true]) {
+    testWidgets(
+      'בחירת WidgetSpan נשמרת לפני ואחרי עדכון RichText: '
+      'מילוי שורה=$fillSelection',
+      (tester) async {
+        final selectionColor = ValueNotifier(Colors.blue);
+        addTearDown(selectionColor.dispose);
+        String? selected;
+        final construct = fillSelection
+            ? SelectionFillRichText.new
+            : RichText.new;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Scaffold(
+                body: SelectionArea(
+                  onSelectionChanged: (content) =>
+                      selected = content?.plainText,
+                  child: ValueListenableBuilder(
+                    valueListenable: selectionColor,
+                    builder: (context, color, _) => construct(
+                      text: const TextSpan(
+                        text: 'before ',
+                        style: _baseStyle,
+                        children: [
+                          WidgetSpan(child: Text('middle', style: _baseStyle)),
+                          TextSpan(text: ' after'),
+                        ],
+                      ),
+                      selectionRegistrar: SelectionContainer.maybeOf(context),
+                      selectionColor: color,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final region = tester.state<SelectableRegionState>(
+          find.byType(SelectableRegion),
+        );
+        region.selectAll();
+        await tester.pump();
+        expect(selected, 'before middle after');
+
+        selectionColor.value = Colors.green;
+        await tester.pump();
+        region.selectAll();
+        await tester.pump();
+        expect(selected, 'before middle after');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   for (final selectable in [false, true]) {
     for (final boldText in [false, true]) {

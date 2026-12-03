@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
 import 'canonical_json.dart';
+import 'link_target_report.dart';
 import 'reports_queue_format.dart';
 
 enum DirectErrorReportQueueType {
@@ -13,17 +14,20 @@ enum DirectErrorReportQueueType {
 /// סוג הדיווח לפי חוזה תיקוני הטקסט (§1.3).
 enum DirectErrorReportKind {
   freeText('free_text'),
-  textCorrection('text_correction');
+  textCorrection('text_correction'),
+  linkTarget('link_target');
 
   const DirectErrorReportKind(this.apiName);
 
   final String apiName;
 
-  static DirectErrorReportKind fromApiName(Object? value) =>
-      DirectErrorReportKind.values.firstWhere(
-        (kind) => kind.apiName == value,
-        orElse: () => DirectErrorReportKind.freeText,
-      );
+  static DirectErrorReportKind fromApiName(Object? value) {
+    if (value == null) return DirectErrorReportKind.freeText;
+    return DirectErrorReportKind.values.firstWhere(
+      (kind) => kind.apiName == value,
+      orElse: () => throw ArgumentError.value(value, 'reportKind'),
+    );
+  }
 }
 
 /// הצעת תיקון מובנית; שדות הטקסט מדויקים (בלי trim/נרמול). בחירה null = השורה
@@ -322,9 +326,13 @@ class DirectErrorReport extends Equatable {
   final ReportLocation? location;
   final ReportClientInfo? client;
   final TextCorrection? correction;
+  final LinkTargetReportData? linkTarget;
 
   /// בהיסטוריית הנשלחים: false = אתר ישן קלט את ההצעה כטקסט חופשי בלבד.
   final bool? serverAcceptedCorrection;
+
+  /// אישור השרת להצעת קישור. סימון ידני אינו אישור שרת.
+  final bool serverAcceptedLinkTarget;
 
   /// בהיסטוריה: סיבת כשל קבוע — הדיווח לא נקלט ונשמר כאן כדי שההצעה לא תאבד.
   final String? rejectionReason;
@@ -353,14 +361,23 @@ class DirectErrorReport extends Equatable {
     this.location,
     this.client,
     this.correction,
+    this.linkTarget,
     this.serverAcceptedCorrection,
+    this.serverAcceptedLinkTarget = false,
     this.rejectionReason,
     this.carriedBy,
     this.carriedAt,
   }) : assert(
-         (correction == null) == (reportKind == DirectErrorReportKind.freeText),
+         (correction != null) ==
+             (reportKind == DirectErrorReportKind.textCorrection),
          'correction must be set exactly for text_correction reports',
-       );
+       ),
+       assert(
+         (linkTarget != null) ==
+             (reportKind == DirectErrorReportKind.linkTarget),
+         'linkTarget must be set exactly for link_target reports',
+       ),
+       assert(linkTarget == null || schemaVersion == currentSchemaVersion);
 
   /// מזהה חדש ויציב לדיווח (`report_id` בחוזה).
   static String generateId(String seed) =>
@@ -368,6 +385,8 @@ class DirectErrorReport extends Equatable {
 
   bool get isTextCorrection =>
       reportKind == DirectErrorReportKind.textCorrection;
+
+  bool get isLinkTarget => reportKind == DirectErrorReportKind.linkTarget;
 
   bool get isCarriedByOfflineUpdate => carriedBy == kCarriedByOfflineUpdate;
 
@@ -385,8 +404,11 @@ class DirectErrorReport extends Equatable {
     String? libraryVersion,
     DirectErrorReportQueueType? queueType,
     TextCorrection? correction,
+    LinkTargetReportData? linkTarget,
     bool? serverAcceptedCorrection,
+    bool? serverAcceptedLinkTarget,
     String? rejectionReason,
+    bool clearRejectionReason = false,
   }) {
     return DirectErrorReport(
       id: id,
@@ -408,9 +430,14 @@ class DirectErrorReport extends Equatable {
       location: location,
       client: client,
       correction: correction ?? this.correction,
+      linkTarget: linkTarget ?? this.linkTarget,
       serverAcceptedCorrection:
           serverAcceptedCorrection ?? this.serverAcceptedCorrection,
-      rejectionReason: rejectionReason ?? this.rejectionReason,
+      serverAcceptedLinkTarget:
+          serverAcceptedLinkTarget ?? this.serverAcceptedLinkTarget,
+      rejectionReason: clearRejectionReason
+          ? null
+          : rejectionReason ?? this.rejectionReason,
       carriedBy: carriedBy,
       carriedAt: carriedAt,
     );
@@ -437,6 +464,7 @@ class DirectErrorReport extends Equatable {
     location: location,
     client: client,
     correction: correction,
+    linkTarget: linkTarget,
     serverAcceptedCorrection: serverAcceptedCorrection,
     rejectionReason: rejectionReason,
     carriedBy: carriedBy,
@@ -463,20 +491,45 @@ class DirectErrorReport extends Equatable {
     'location': location?.toJson(),
     'client': client?.toJson(),
     'correction': correction?.toJson(),
+    if (linkTarget != null) 'linkTarget': linkTarget!.toJson(),
     'serverAcceptedCorrection': serverAcceptedCorrection,
+    if (serverAcceptedLinkTarget) 'serverAcceptedLinkTarget': true,
     'rejectionReason': rejectionReason,
     if (carriedBy != null) 'carriedBy': carriedBy,
     if (carriedAt != null) 'carriedAt': carriedAt!.toUtc().toIso8601String(),
   };
 
+  static bool supportsStoredSchema(Object? version) =>
+      version == null ||
+      (version is int && (version == 1 || version == currentSchemaVersion));
+
   factory DirectErrorReport.fromJson(Map<String, dynamic> json) {
+    if (!supportsStoredSchema(json['schemaVersion'])) {
+      throw ArgumentError('Unsupported stored report schema');
+    }
     final rawCorrection = json['correction'];
     final correction = TextCorrection.fromJson(rawCorrection);
-    final kind = correction == null
+    final storedKind = DirectErrorReportKind.fromApiName(json['reportKind']);
+    final linkTarget = storedKind == DirectErrorReportKind.linkTarget
+        ? LinkTargetReportData.fromJson(json['linkTarget'])
+        : null;
+    if ((storedKind != DirectErrorReportKind.linkTarget &&
+            json['linkTarget'] != null) ||
+        (storedKind == DirectErrorReportKind.linkTarget &&
+            (rawCorrection != null ||
+                (json['schemaVersion'] as int? ?? 1) !=
+                    currentSchemaVersion))) {
+      throw ArgumentError('Inconsistent link target report');
+    }
+    final kind = storedKind == DirectErrorReportKind.linkTarget
+        ? storedKind
+        : correction == null
         ? DirectErrorReportKind.freeText
-        : DirectErrorReportKind.fromApiName(json['reportKind']);
+        : storedKind;
     var errorDetails = (json['errorDetails'] as String?) ?? '';
-    if (correction == null && rawCorrection is Map) {
+    if (storedKind != DirectErrorReportKind.linkTarget &&
+        correction == null &&
+        rawCorrection is Map) {
       errorDetails = TextCorrection.salvageMalformedInto(
         errorDetails,
         rawCorrection,
@@ -504,7 +557,10 @@ class DirectErrorReport extends Equatable {
       correction: kind == DirectErrorReportKind.textCorrection
           ? correction
           : null,
+      linkTarget: linkTarget,
       serverAcceptedCorrection: json['serverAcceptedCorrection'] as bool?,
+      serverAcceptedLinkTarget:
+          linkTarget != null && json['serverAcceptedLinkTarget'] == true,
       rejectionReason: json['rejectionReason'] as String?,
       carriedBy: switch (json['carriedBy']) {
         final String value => value,
@@ -529,20 +585,32 @@ class DirectErrorReport extends Equatable {
       correction?.appendFallbackTo(errorDetails) ?? errorDetails;
 
   /// `content_digest` לפי חוזה §4.2, מחושב על הערכים שנשלחים בפועל.
-  String get contentDigest => canonicalJsonSha256({
-    'v': 1,
-    'report_kind': reportKind.apiName,
-    'book_title': bookTitle,
-    'current_ref': currentRef,
-    'line_index': location?.lineIndex,
-    'selected_text': selectedText,
-    'error_details': apiErrorDetails,
-    'context_text': contextText,
-    'source_folder': sourceFolder,
-    'file_path': filePath,
-    'library_version': libraryVersion,
-    'correction': correction?.toDigestMap(),
-  });
+  String get contentDigest {
+    _validateKind();
+    return canonicalJsonSha256({
+      'v': 1,
+      'report_kind': reportKind.apiName,
+      'book_title': bookTitle,
+      'current_ref': currentRef,
+      'line_index': location?.lineIndex,
+      'selected_text': selectedText,
+      'error_details': apiErrorDetails,
+      'context_text': contextText,
+      'source_folder': sourceFolder,
+      'file_path': filePath,
+      'library_version': libraryVersion,
+      'correction': correction?.toDigestMap(),
+      if (isLinkTarget) ...linkTarget!.toJson(),
+    });
+  }
+
+  void _validateKind() {
+    if ((correction != null) != isTextCorrection ||
+        (linkTarget != null) != isLinkTarget ||
+        (isLinkTarget && schemaVersion != currentSchemaVersion)) {
+      throw ArgumentError('Inconsistent report kind or schema');
+    }
+  }
 
   /// גוף הבקשה בדיוק כפי שנשלח.
   String get apiBody => jsonEncode(toApiPayload());
@@ -550,6 +618,7 @@ class DirectErrorReport extends Equatable {
   bool get exceedsApiBodyLimit => utf8.encode(apiBody).length > maxApiBodyBytes;
 
   Map<String, dynamic> toApiPayload() {
+    _validateKind();
     final payload = <String, dynamic>{
       'report_id': id,
       'sender_email': senderEmail,
@@ -569,15 +638,32 @@ class DirectErrorReport extends Equatable {
       return payload;
     }
 
+    final locationPayload = (location ?? const ReportLocation()).toApiPayload();
+    if (isLinkTarget) {
+      // Exact references/build identity remain in the structured context and
+      // library_version. Optional legacy hints have smaller server limits.
+      final reference = locationPayload['he_ref'] as String?;
+      if (reference != null && reference.length > 500) {
+        locationPayload['he_ref'] = null;
+      }
+      final build = locationPayload['library_build_id'] as String?;
+      if (build != null && build.length > 100) {
+        locationPayload['library_build_id'] = null;
+      }
+    }
     payload
       ..['error_details'] = apiErrorDetails
       ..['schema_version'] = currentSchemaVersion
       ..['report_kind'] = reportKind.apiName
       ..['content_digest'] = contentDigest
-      ..['location'] = (location ?? const ReportLocation()).toApiPayload()
+      ..['location'] = locationPayload
       ..['source_hint'] = {
-        'source_folder': sourceFolder,
-        'library_relative_path': filePath,
+        'source_folder': isLinkTarget && sourceFolder.length > 200
+            ? null
+            : sourceFolder,
+        'library_relative_path': isLinkTarget && filePath.length > 1000
+            ? null
+            : filePath,
         'repo_path': null,
       }
       ..['client'] = client?.toApiPayload();
@@ -585,6 +671,7 @@ class DirectErrorReport extends Equatable {
     if (correction != null) {
       payload['correction'] = correction.toApiPayload();
     }
+    if (isLinkTarget) payload.addAll(linkTarget!.toJson());
     return payload;
   }
 
@@ -609,7 +696,9 @@ class DirectErrorReport extends Equatable {
     location,
     client,
     correction,
+    linkTarget,
     serverAcceptedCorrection,
+    serverAcceptedLinkTarget,
     rejectionReason,
     carriedBy,
     carriedAt,

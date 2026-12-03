@@ -3,7 +3,12 @@ name: Performance probe tools
 on:
   pull_request:
     paths:
+      - 'test/tool/perf_probe/indexing_native_probe_test.dart'
+      - 'integration_test/indexing_native_probe_test.dart'
+      - 'test_driver/indexing_native_probe.dart'
       - 'tool/perf_probe/**'
+      - 'tool/ci/prepare_native_build_dependencies.py'
+      - 'tool/release/download_release_asset.sh'
       - 'lib/core/diagnostics/**'
       - 'lib/plugins/services/plugin_webview_diagnostics.dart'
       - 'lib/plugins/services/webview_backend_observation.dart'
@@ -44,8 +49,15 @@ on:
       - 'integration_test/webview_resource_probe_test.dart'
       - 'test_driver/webview_resource_probe.dart'
       - '.github/workflows/perf_probe.yml'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
     inputs:
+      indexing_baseline:
+        description: Run indexing comparisons against this optional full baseline SHA
+        type: string
       mode:
         description: Build mode (results are never compared across modes)
         type: choice
@@ -89,6 +101,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  indexing_pair:
+    name: Native indexing pairs (debug and profile, same Windows host)
+    needs: [gate, contracts]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      (needs.contracts.outputs.indexing_probe_added == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.indexing_baseline != ''))
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Prove the original recovery regression
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tool/perf_probe/verify_indexing_recovery_regression.py --baseline $env:INDEX_BASELINE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/regression')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare immutable sources with alternating launches
+        shell: pwsh
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha || inputs.indexing_baseline }}
+          INDEX_CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git config --global core.longpaths true
+          python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair') --warmups 1 --repetitions 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tool/perf_probe/run_indexing_pair.py --baseline $env:INDEX_BASELINE --candidate $env:INDEX_CANDIDATE --output (Join-Path $env:RUNNER_TEMP 'indexing-pair/profile') --mode profile --pdf-pages 600 --warmups 1 --repetitions 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve raw timings, completeness and partial failures
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: indexing-native-pair
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/indexing-pair/**
+
   gate:
     uses: ./.github/workflows/ci_gate.yml
     permissions:
@@ -101,8 +162,26 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      indexing_probe_added: ${{ steps.indexing_probe.outputs.added }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Detect the first indexing probe comparison
+        id: indexing_probe
+        if: github.event_name == 'pull_request'
+        env:
+          INDEX_BASELINE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git cat-file -e "${INDEX_BASELINE}^{commit}" ||
+            git fetch --no-tags --depth=1 origin "$INDEX_BASELINE"
+          probe=$(git ls-tree "$INDEX_BASELINE" -- tool/perf_probe/run_indexing_pair.py)
+          if [ -z "$probe" ]; then
+            echo 'added=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'added=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate indexing comparison contracts
+        run: python3 -B -m unittest tool.perf_probe.test_indexing_pair -v
       - name: Validate process identity and invariant CSV formatting
         shell: pwsh
         run: ./tool/perf_probe/test_sample_resources.ps1
@@ -130,12 +209,18 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
       - name: Resolve pinned dependencies
         shell: pwsh
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+      - name: Prepare verified Windows build dependencies
+        shell: bash
+        run: |
+          OTZARIA_ASSET_BASH="$(cygpath -w "$BASH")"
+          export OTZARIA_ASSET_BASH
+          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64 --mode profile
       - name: Validate process coverage with the real Windows host sampler
         shell: pwsh
         run: |
@@ -165,7 +250,7 @@ jobs:
           flutter drive --profile -d windows --no-pub `
             --driver=test_driver/webview_resource_probe.dart `
             --target=integration_test/webview_resource_probe_test.dart `
-            --dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=3.47.9 `
+            "--dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=$env:OTZARIA_FLUTTER_VERSION" `
             --dart-define=WEBVIEW_PROBE_COMMIT=${{ github.sha }} `
             --dart-define=WEBVIEW_PROBE_IDLE_MS=1000 `
             2>&1 | Tee-Object -FilePath '${{ runner.temp }}/webview-probe/run.log'
@@ -181,7 +266,7 @@ jobs:
           flutter drive --profile -d windows --no-pub `
             --driver=test_driver/webview_resource_probe.dart `
             --target=integration_test/webview_resource_probe_test.dart `
-            --dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=3.47.9 `
+            "--dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=$env:OTZARIA_FLUTTER_VERSION" `
             --dart-define=WEBVIEW_PROBE_COMMIT=${{ github.sha }} `
             --dart-define=WEBVIEW_PROBE_IDLE_MS=1000 `
             2>&1 | Tee-Object -FilePath '${{ runner.temp }}/webview-probe/run-hwnd.log'
@@ -220,13 +305,22 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
       - uses: dtolnay/rust-toolchain@stable
       - name: Resolve pinned dependencies
         shell: pwsh
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+      - name: Prepare verified Windows build dependencies
+        shell: bash
+        env:
+          OTZARIA_NATIVE_BUILD_MODE: ${{ matrix.mode || inputs.mode || 'profile' }}
+        run: |
+          OTZARIA_ASSET_BASH="$(cygpath -w "$BASH")"
+          export OTZARIA_ASSET_BASH
+          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64 --mode "$OTZARIA_NATIVE_BUILD_MODE"
       - name: Install the existing patched release engine
         if: matrix.scenario == 'pdf-multi-window' && (matrix.mode || inputs.mode || 'profile') == 'release'
         uses: ./.github/actions/patched-flutter-engine

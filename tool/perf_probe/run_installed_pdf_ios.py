@@ -12,6 +12,13 @@ import sys
 import uuid
 
 if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, input_hashes, read_sdk, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, input_hashes, read_sdk, verify_sdk
+
+
+if __package__:
     from .installed_pdf_ios import UUID, app_identity, device_output, require, validate
 else:
     from installed_pdf_ios import UUID, app_identity, device_output, require, validate
@@ -57,8 +64,18 @@ def choose_simulator(runtimes, devices):
     return max(choices, key=lambda pair: tuple(int(part) for part in pair[0]["version"].split(".")))
 
 
+def list_runtimes():
+    try:
+        return simctl("list", "-j", "runtimes")
+    except subprocess.TimeoutExpired:
+        # CoreSimulatorService sometimes hangs on a fresh runner; launchd restarts it on the next call.
+        print("simctl list runtimes timed out; restarting CoreSimulatorService", file=sys.stderr, flush=True)
+        subprocess.run(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"], check=False, timeout=30)
+        return simctl("list", "-j", "runtimes", timeout=300)
+
+
 def create_simulator(campaign):
-    runtimes = json.loads(simctl("list", "-j", "runtimes"))["runtimes"]
+    runtimes = json.loads(list_runtimes())["runtimes"]
     devices = json.loads(simctl("list", "-j", "devices"))["devices"]
     runtime, prototype = choose_simulator(runtimes, devices)
     name = "otzaria-pdf-" + campaign
@@ -229,12 +246,13 @@ def preserve_driver_failure(root, receipt):
 
 
 def run_driver(root, receipt, commit):
+    sdk = read_sdk(root / "flutter.json")
     environment = {**os.environ, "INSTALLED_PROBE_REPORTS": str(root / "host")}
     args = ["flutter", "drive", "--verbose", "--debug", "-d", receipt["udid"], "--no-dds", "--no-pub",
             "--keep-app-running",
             "--driver=test_driver/installed_plugin_resource_probe.dart",
             "--target=integration_test/installed_pdf_ios_probe_test.dart",
-            "--dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9",
+            "--dart-define=INSTALLED_PROBE_FLUTTER_VERSION=" + sdk["frameworkVersion"],
             "--dart-define=INSTALLED_PROBE_COMMIT=" + commit,
             "--dart-define=INSTALLED_PDF_IOS_CAMPAIGN=" + receipt["campaign"]]
     save(root / "driver-command.json", args)
@@ -270,7 +288,7 @@ def collect_and_validate(root, receipt, commit, exit_code):
     output = device_output(report, data)
     shutil.copytree(output, root / "device-output")
     require(exit_code == 0, "Native iOS integration driver failed")
-    return validate(wrapper, built, installed, data, receipt, commit)
+    return validate(wrapper, built, installed, data, receipt, commit, sdk=read_sdk(root / "flutter.json"))
 
 
 def preserve_partial_output(root, receipt):
@@ -302,6 +320,14 @@ def run(root, commit):
                               "commit": command(["git", "rev-parse", "HEAD"]),
                               "tree": command(["git", "rev-parse", "HEAD^{tree}"])})
     require(command(["git", "rev-parse", "HEAD"]) == commit, "Checkout differs from the requested source commit")
+    repo = Path(__file__).resolve().parents[2]
+    command(["git", "ls-files", "--error-unmatch", "--", *SDK_INPUTS])
+    require(not command(["git", "status", "--porcelain", "--", *SDK_INPUTS]), "SDK identity inputs must be committed")
+    sdk = json.loads(command(["flutter", "--version", "--machine"]))
+    sdk_identity = verify_sdk(sdk, repo)
+    sdk_inputs = input_hashes(repo)
+    save(root / "flutter.json", sdk)
+    save(root / "sdk-inputs.json", sdk_inputs)
     campaign = uuid.uuid4().hex
     receipt = None
     try:
@@ -316,6 +342,10 @@ def run(root, commit):
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
             preserve_driver_failure(root, receipt)
             raise
+        after_sdk = json.loads(command(["flutter", "--version", "--machine"]))
+        save(root / "flutter-after.json", after_sdk)
+        require(verify_sdk(after_sdk, repo) == sdk_identity and input_hashes(repo) == sdk_inputs,
+                "SDK or identity inputs changed during the iOS probe")
         result = collect_and_validate(root, receipt, commit, exit_code)
     finally:
         if receipt is not None:

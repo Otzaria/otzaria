@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/utils/file/windows_library_preload.dart';
@@ -475,11 +476,15 @@ class NotificationService {
               false
         : true;
 
+    // Android משחזר שעה מקומית ללא היסט, ולכן שעה חוזרת דורשת UTC.
+    final scheduleZone = defaultTargetPlatform == TargetPlatform.android
+        ? tz.UTC
+        : tz.local;
     await flutterLocalNotificationsPlugin.zonedSchedule(
       id: id,
       title: title,
       body: body,
-      scheduledDate: tz.TZDateTime.from(scheduleTime, tz.local),
+      scheduledDate: tz.TZDateTime.from(scheduleTime, scheduleZone),
       notificationDetails: notificationDetails,
       matchDateTimeComponents: null,
       androidScheduleMode: canScheduleExact

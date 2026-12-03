@@ -1,7 +1,3 @@
-// גודל גופן המפרשים ומרווח השורות נשמרים לכל ספר בנפרד כש"שמירת התאמות לכל
-// ספר בנפרד" מופעלת (issue #2306). קודם המחוונים בחלונית שמעל הספר שינו תמיד
-// את ההגדרה הכללית — כלומר את כל הספרים.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -10,13 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_event.dart';
+import 'package:otzaria/settings/engine/settings_event.dart'
+    hide UpdateFontSize;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -24,6 +23,7 @@ import 'package:otzaria/settings/tabs/text_settings_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/widgets/unloaded_paragraph_placeholder.dart';
 import 'package:path/path.dart' as p;
 
@@ -113,7 +113,7 @@ void main() {
     );
   }
 
-  testWidgets('כיבוי השמירה משעה התאמות שכבר נטענו עד להפעלה מחדש', (
+  testWidgets('כיבוי השמירה משעה מרווח שורות אך אינו משנה זום מקומי', (
     tester,
   ) async {
     final enabled = SettingsState.initial().copyWith(
@@ -141,16 +141,146 @@ void main() {
     settingsBloc.emit(enabled.copyWith(enablePerBookSettings: false));
     await tester.pumpAndSettle();
     expect(tester.getSize(placeholder).height, enabled.lineHeight * 20);
-    expect(
-      settingsBloc.state.commentatorsFontSizeForBook(30),
-      enabled.commentatorsFontSize,
-    );
+    expect(settingsBloc.state.commentatorsFontSizeForBook(30), 30);
 
     settingsBloc.emit(enabled);
     await tester.pumpAndSettle();
     expect(tester.getSize(placeholder).height, 40);
     expect(settingsBloc.state.commentatorsFontSizeForBook(30), 30);
   });
+
+  for (final inherit in [false, true]) {
+    test('עדכוני גופן בזמן טעינה קודמים להעדפת הספר: ירושה $inherit', () async {
+      await Settings.setValue<bool>(
+        SettingsRepository.keyEnablePerBookSettings,
+        true,
+      );
+      final book = TextBook(title: 'ספר בטעינה');
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(commentatorsFontSize: 30, lineHeight: 2),
+      );
+      final barrier = Completer<void>();
+      final repository = _Repository(contentBarrier: barrier.future);
+      final bloc = TextBookBloc(
+        repository: repository,
+        initialState: TextBookInitial.named(book, 0, false, const []),
+        protectionLoader: (_) async => BookProtection.none,
+        bookNotesLoader: (_) async => BookNotes.empty,
+      );
+      addTearDown(() async {
+        if (!barrier.isCompleted) barrier.complete();
+        await bloc.close();
+      });
+      final loaded = bloc.stream.firstWhere((state) => state is TextBookLoaded);
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: false,
+          removeNikud: false,
+          loadCommentators: false,
+        ),
+      );
+      await repository.contentStarted.future;
+      expect(bloc.state, isA<TextBookLoading>());
+      bloc.add(const UpdateFontSize(37));
+      bloc.add(const UpdateBookReadingMetrics(commentatorsFontSize: 28));
+      bloc.add(
+        UpdateBookReadingMetrics(commentatorsFontSize: 29, inherit: inherit),
+      );
+      await Future<void>.delayed(Duration.zero);
+      barrier.complete();
+      final state = await loaded as TextBookLoaded;
+      expect(state.fontSize, 37);
+      expect(state.commentatorsFontSize, inherit ? null : 29);
+      expect(state.lineHeight, 2);
+      expect(
+        (await TextBookPerBookSettings.load(book))!.commentatorsFontSize,
+        30,
+      );
+    });
+
+    test(
+      'רענון תצוגה משמר גודל מפרשים חי בלי לקרוא שוב העדפה: ירושה $inherit',
+      () async {
+        await Settings.setValue<bool>(
+          SettingsRepository.keyEnablePerBookSettings,
+          true,
+        );
+        final book = TextBook(title: 'ספר ברענון');
+        await TextBookPerBookSettings.mutate(
+          book,
+          (_) =>
+              TextBookPerBookSettings(commentatorsFontSize: 30, lineHeight: 2),
+        );
+        final bloc = TextBookBloc(
+          repository: _Repository(),
+          initialState: TextBookInitial.named(book, 0, false, const []),
+          protectionLoader: (_) async => BookProtection.none,
+          bookNotesLoader: (_) async => BookNotes.empty,
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        expect((await loaded as TextBookLoaded).commentatorsFontSize, 30);
+        final changed = bloc.stream.firstWhere(
+          (state) =>
+              state is TextBookLoaded &&
+              state.commentatorsFontSize == (inherit ? null : 24),
+        );
+        bloc.add(
+          UpdateBookReadingMetrics(commentatorsFontSize: 24, inherit: inherit),
+        );
+        await changed;
+        final refreshed = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.fontSize == 27,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 27,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+            preserveState: true,
+            preserveCommentatorsFontSize: true,
+          ),
+        );
+        final state = await refreshed as TextBookLoaded;
+        expect(state.commentatorsFontSize, inherit ? null : 24);
+        expect(state.lineHeight, 2);
+        expect(
+          (await TextBookPerBookSettings.load(book))!.commentatorsFontSize,
+          30,
+        );
+
+        await TextBookPerBookSettings.delete(book);
+        final reset = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.fontSize == 20,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+            preserveState: true,
+          ),
+        );
+        final resetState = await reset as TextBookLoaded;
+        expect(resetState.commentatorsFontSize, isNull);
+        expect(resetState.lineHeight, isNull);
+      },
+    );
+  }
 
   group('המחוונים בחלונית שמעל הספר', () {
     late _MockSettingsBloc settingsBloc;
@@ -239,7 +369,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('כשהשמירה לספר מופעלת — משנים את הספר הזה בלבד', (
+    testWidgets('גודל המפרשים גלובלי ומרווח השורות נשאר שמור לספר', (
       tester,
     ) async {
       final (bookA, bookB) = await pumpTab(tester, perBook: true);
@@ -248,12 +378,12 @@ void main() {
       await tapRight(tester, commentarySlider);
       await tapRight(tester, lineHeightSlider);
 
-      verifyNever(
+      verify(
         () => settingsBloc.add(any(that: isA<UpdateCommentatorsFontSize>())),
-      );
+      ).called(1);
       verifyNever(() => settingsBloc.add(any(that: isA<UpdateLineHeight>())));
       final a = bookA.state as TextBookLoaded;
-      expect(a.commentatorsFontSize, greaterThan(global.commentatorsFontSize));
+      expect(a.commentatorsFontSize, isNull);
       expect(a.lineHeight, greaterThan(global.lineHeight));
       final b = bookB.state as TextBookLoaded;
       expect(b.commentatorsFontSize, isNull);
@@ -273,7 +403,7 @@ void main() {
       expect(saved?['lineHeight'], a.lineHeight);
     });
 
-    testWidgets('חזרה לערך הכללי מחזירה את הספר הפתוח לרשת את הכללי', (
+    testWidgets('חזרה למרווח השורות הכללי מחזירה את הספר לרשת אותו', (
       tester,
     ) async {
       final changes = StreamController<SettingsState>();
@@ -327,7 +457,40 @@ void main() {
 }
 
 class _Repository extends TextBookRepository {
-  _Repository() : super(fileSystem: FileSystemData.instance);
+  _Repository({this.contentBarrier})
+    : super(fileSystem: FileSystemData.instance);
+
+  final Future<void>? contentBarrier;
+  final contentStarted = Completer<void>();
+
+  @override
+  Future<bool> supportsContinuousReadingMode(TextBook book) async => false;
+
+  @override
+  Future<BookContentRange?> getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+  }) async {
+    if (!contentStarted.isCompleted) contentStarted.complete();
+    await contentBarrier;
+    return const BookContentRange(
+      startLine: 0,
+      endLine: 1,
+      totalLines: 2,
+      lines: ['שורה א', 'שורה ב'],
+    );
+  }
+
+  @override
+  Future<List<Link>> getBookLinksInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+    Iterable<String>? targetBookTitles,
+  }) async => const [];
 
   @override
   Future<String> getBookContent(TextBook book) async => 'שורה א\nשורה ב';

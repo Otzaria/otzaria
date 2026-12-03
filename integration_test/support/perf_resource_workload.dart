@@ -1110,15 +1110,16 @@ class _Scenario {
       Duration timeout = const Duration(seconds: 45),
     }) {
       final controller = tab.pdfViewerController;
-      final document = controller.isReady ? controller.document : null;
+      final documentKey = controller.isReady
+          ? controller.documentRef.key
+          : null;
       return waitForPdfBookFinalImage(
         pageNumber: page,
         ownershipIsCurrent: () =>
-            document != null &&
+            documentKey != null &&
             identical(tabs.state.currentTab, tab) &&
             identical(tab.pdfViewerController, controller) &&
-            controller.isReady &&
-            identical(controller.document, document),
+            (!controller.isReady || controller.documentRef.key == documentKey),
         observe: () => _bookObservation(tab),
         nextFrame: () => tester.pump(),
         timeout: timeout,

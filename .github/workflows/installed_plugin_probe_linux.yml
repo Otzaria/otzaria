@@ -22,6 +22,8 @@ on:
       - 'tool/perf_probe/installed_pdf_*.py'
       - 'tool/perf_probe/test_installed_pdf_desktop.py'
       - 'tool/perf_probe/test_installed_pdf_architecture.py'
+      - 'tool/ci/prepare_native_build_dependencies.py'
+      - 'tool/ci/test_prepare_native_build_dependencies.py'
       - 'tool/perf_probe/*posix*.py'
       - 'tool/perf_probe/validate_perf_probe_smoke.py'
       - 'tool/perf_probe/validate_pdf_multi_window.dart'
@@ -48,6 +50,10 @@ on:
       - 'tool/ci/prepare_sqlite.py'
       - 'tool/release/download_release_asset.sh'
       - '.github/workflows/installed_plugin_probe_linux.yml'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
 
 permissions:
@@ -135,20 +141,18 @@ jobs:
           git config --global --add safe.directory '*'
 
       - uses: actions/checkout@v7.0.1
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         if: matrix.arch == 'x64'
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: false
 
       - name: Bootstrap the locked native ARM64 Flutter SDK
         if: matrix.arch == 'arm64'
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git /opt/flutter
-          echo "/opt/flutter/bin" >> "$GITHUB_PATH"
-          /opt/flutter/bin/flutter --version
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache: false
 
       - name: Require the native host and Dart architecture
         run: |
@@ -236,9 +240,10 @@ jobs:
         timeout-minutes: 40
         run: |
           set -euo pipefail
+          python3 tool/ci/prepare_native_build_dependencies.py --platform linux --arch '${{ matrix.arch }}' --mode profile
           flutter build linux --profile --no-pub \
             --target=integration_test/installed_plugin_resource_probe_test.dart \
-            --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 \
+            --dart-define="INSTALLED_PROBE_FLUTTER_VERSION=$OTZARIA_FLUTTER_VERSION" \
             --dart-define="INSTALLED_PROBE_COMMIT=$(git rev-parse HEAD)" \
             --dart-define=INSTALLED_PROBE_IDLE_MS=1000 \
             2>&1 | tee "$INSTALLED_PROBE_ROOT/build-profile.log"
@@ -289,6 +294,7 @@ jobs:
             --reports "$INSTALLED_PROBE_REPORTS" --platform linux \
             --architecture '${{ matrix.arch }}' --commit "$GITHUB_SHA" \
             --executable "build/linux/${{ matrix.arch }}/profile/bundle/otzaria" \
+            --flutter-json "$INSTALLED_PROBE_ROOT/flutter.json" \
             | tee "$INSTALLED_PROBE_ROOT/pdf-architecture.json"
 
       - name: Measure the actual PDF reader with the POSIX profile runner

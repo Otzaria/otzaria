@@ -380,11 +380,15 @@ class MyDatabase {
   }
 
   Future<void> _writeQueue = Future.value();
+  bool _acceptBackgroundWrites = true;
 
   /// ראה [writeWithoutWaitingInBackground]. הכתיבות רצות בתור: שני חיבורים
   /// משניים במקביל היו נכשלים זה מול זה ב-SQLITE_BUSY.
   Future<void> writeInBackground(List<SqlStatement> statements) {
     if (statements.isEmpty) return Future.value();
+    if (!_acceptBackgroundWrites) {
+      return Future.error(StateError('Database $_path was released'));
+    }
     final write = _writeQueue.then(
       (_) async => writeWithoutWaitingInBackground(
         await database,
@@ -413,6 +417,17 @@ class MyDatabase {
   Future<void> retireInBackground() {
     _retired = true;
     return closeInBackground();
+  }
+
+  /// מנקז את כתיבות המטמון ומעביר את החיבור עצמו למיזוג WAL וסגירה.
+  Future<void> retireCacheInBackground() async {
+    _acceptBackgroundWrites = false;
+    await _writeQueue;
+    _retired = true;
+    DbCapabilities.invalidate(_path);
+    final db = _database;
+    _database = null;
+    await db?.closeInIsolate(beforeClose: checkpointWal);
   }
 
   /// ראה [shrinkMemoryBestEffort]; לא פותח חיבור סגור.

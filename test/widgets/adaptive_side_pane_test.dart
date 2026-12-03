@@ -141,7 +141,7 @@ void main() {
 
     expect(resizeEnded, isTrue);
     expect(paneWidth, isNot(300));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('onLayoutModeChanged מדווח push במסך רחב ו-overlay במסך צר', (
     tester,
@@ -558,8 +558,7 @@ void main() {
     expect(
       paneBuildCount - initialBuilds,
       lessThanOrEqualTo(3),
-      reason:
-          'שינוי רוחב הפאנל לא אמור לבנות מחדש את paneContent — זה מאבד state בילדים',
+      reason: 'שינוי רוחב הפאנל לא אמור לבנות מחדש את paneContent — זה מאבד state בילדים',
     );
   });
 
@@ -630,8 +629,7 @@ void main() {
                           expect(
                             panel?.color,
                             expectedColor,
-                            reason:
-                                'FloatingPanel צריך לקבל את AppSurfaces.panelBackground',
+                            reason: 'FloatingPanel צריך לקבל את AppSurfaces.panelBackground',
                           );
                           return const SizedBox.shrink();
                         },
@@ -648,49 +646,51 @@ void main() {
     },
   );
 
-  testWidgets('paneColor מפורש מועבר ל-FloatingPanel במקום ברירת המחדל (wide)', (
-    tester,
-  ) async {
-    // זהו הדפוס המותר: העברת paneColor ל-AdaptiveSidePane עצמו (כמו library_browser).
-    const customColor = Color(0xFFAABBCC);
+  testWidgets(
+    'paneColor מפורש מועבר ל-FloatingPanel במקום ברירת המחדל (wide)',
+    (
+      tester,
+    ) async {
+      // זהו הדפוס המותר: העברת paneColor ל-AdaptiveSidePane עצמו (כמו library_browser).
+      const customColor = Color(0xFFAABBCC);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: SizedBox(
-              width: 1200,
-              height: 700,
-              child: AdaptiveSidePane(
-                isOpen: true,
-                alignment: AlignmentDirectional.centerEnd,
-                paneWidth: 300,
-                minMainContentWidth: 420,
-                onClose: () {},
-                mainContent: const SizedBox.expand(),
-                paneContent: Builder(
-                  builder: (context) {
-                    final panel = context
-                        .findAncestorWidgetOfExactType<FloatingPanel>();
-                    expect(
-                      panel?.color,
-                      customColor,
-                      reason:
-                          'paneColor מפורש צריך להגיע ל-FloatingPanel כפי שהוגדר',
-                    );
-                    return const SizedBox.shrink();
-                  },
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: SizedBox(
+                width: 1200,
+                height: 700,
+                child: AdaptiveSidePane(
+                  isOpen: true,
+                  alignment: AlignmentDirectional.centerEnd,
+                  paneWidth: 300,
+                  minMainContentWidth: 420,
+                  onClose: () {},
+                  mainContent: const SizedBox.expand(),
+                  paneContent: Builder(
+                    builder: (context) {
+                      final panel = context
+                          .findAncestorWidgetOfExactType<FloatingPanel>();
+                      expect(
+                        panel?.color,
+                        customColor,
+                        reason: 'paneColor מפורש צריך להגיע ל-FloatingPanel כפי שהוגדר',
+                      );
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                  paneColor: customColor,
+                  autoHandleResponsiveVisibility: false,
                 ),
-                paneColor: customColor,
-                autoHandleResponsiveVisibility: false,
               ),
             ),
           ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   testWidgets(
     'paneContent עם ColoredBox ישיר מכיל ColoredBox בתוך FloatingPanel (רגרסיה: דריסת צבע)',
@@ -708,8 +708,7 @@ void main() {
       expect(
         find.byType(FloatingPanel),
         findsOneWidget,
-        reason:
-            'AdaptiveSidePane חייב לעטוף את paneContent ב-FloatingPanel במצב wide',
+        reason: 'AdaptiveSidePane חייב לעטוף את paneContent ב-FloatingPanel במצב wide',
       );
 
       // ColoredBox עם Colors.red אמור להיות בתוך ה-FloatingPanel —

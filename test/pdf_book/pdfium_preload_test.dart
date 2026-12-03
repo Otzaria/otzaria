@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/utils/pdfium_preload.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:pdfrx_engine/native_worker.dart';
 
 class _OpenReached implements Exception {}
 
@@ -27,7 +29,66 @@ class _FakeEntryFunctions implements PdfrxEntryFunctions {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _CooperativeEntryFunctions extends _FakeEntryFunctions
+    implements PdfrxCooperativeTaskRunner {
+  @override
+  Future<R> computeCooperativeTask<M, R>(
+    BackgroundWorkerTask<R> Function(M) createTask,
+    M message,
+  ) {
+    calls.add('cooperative:$message');
+    return BackgroundWorker.computeTask(createTask, message);
+  }
+}
+
+class _WorkerTask extends BackgroundWorkerTask<String> {
+  _WorkerTask(this.message);
+
+  final String message;
+  late final String _result;
+
+  @override
+  bool run() {
+    _result = '${Isolate.current.debugName}:$message';
+    return true;
+  }
+
+  @override
+  String get result => _result;
+
+  @override
+  void dispose() {}
+}
+
 void main() {
+  test(
+    'cooperative work waits for preload and runs on the PDFium worker',
+    () async {
+      final inner = _CooperativeEntryFunctions();
+      final preload = Completer<void>();
+      final PdfrxEntryFunctions gate = PdfiumPreloadGate(
+        inner,
+        () => preload.future,
+      );
+      expect(gate, isA<PdfrxCooperativeTaskRunner>());
+      final operation = (gate as PdfrxCooperativeTaskRunner)
+          .computeCooperativeTask(_WorkerTask.new, 'export');
+      await pumpEventQueue();
+      expect(inner.calls, isEmpty);
+
+      preload.complete();
+      expect(await operation, 'PdfrxEngineWorker:export');
+      expect(inner.calls, ['cooperative:export']);
+    },
+  );
+
+  test('preload gate preserves a noncooperative backend', () {
+    expect(
+      PdfiumPreloadGate(_FakeEntryFunctions(), () async {}),
+      isNot(isA<PdfrxCooperativeTaskRunner>()),
+    );
+  });
+
   test('open waits for the pdfium preload to finish', () async {
     final inner = _FakeEntryFunctions();
     final preload = Completer<void>();

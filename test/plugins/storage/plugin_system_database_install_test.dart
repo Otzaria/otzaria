@@ -267,10 +267,13 @@ void main() {
         PluginSystemDatabase.applyNewTabPageGrant(db, 'test.atomic.install'),
         isTrue,
       );
-      PluginSystemDatabase.applyPluginInstall(
-        db,
-        _plugin(version: '2.0.0', permissions: const []),
-        const {},
+      expect(
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '2.0.0', permissions: const []),
+          const {},
+        ),
+        isTrue,
       );
       expect(_grants(db), isEmpty);
     });

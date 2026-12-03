@@ -47,6 +47,9 @@ class _FakeRepository implements FindRefRepository {
   /// הספרים שנרשמו בהעדפות האישיות: מפתח הספר וכותרתו.
   final List<String> recordedOpens = [];
 
+  /// השאילתה שנמסרה עם כל רישום.
+  final List<String?> recordedQueries = [];
+
   @override
   Future<void> recordFindRefOpen({
     required BookSource source,
@@ -55,6 +58,7 @@ class _FakeRepository implements FindRefRepository {
     bool isPdf = false,
     String filePath = '',
     DbReferenceResult? openedFrom,
+    String? query,
   }) async {
     final key = FindRefPreferences.bookKey(
       source: source,
@@ -64,6 +68,7 @@ class _FakeRepository implements FindRefRepository {
     );
     final from = openedFrom == null ? '' : ' <- ${openedFrom.reference}';
     recordedOpens.add('$key $title$from');
+    recordedQueries.add(query);
   }
 
   @override
@@ -1058,6 +1063,36 @@ void main() {
       );
 
       expect(repository.recordedOpens, ['o|1 בראשית']);
+      expect(repository.recordedQueries, ['שאילתה']);
+    });
+
+    testWidgets('רישום פתיחה ממתינה שומר את השאילתה של התוצאה', (
+      tester,
+    ) async {
+      final library = _libraryWith([TextBook(id: 1, title: 'בראשית')]);
+      final repository = _FakeRepository([result]);
+      final tabs = await _showDialogWithResults(
+        tester,
+        result: result,
+        library: library,
+        repository: repository,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      final libraryGate = Completer<Library>();
+      DataRepository.instance.library = libraryGate.future;
+      await tester.tap(find.text(result.reference));
+      await tester.pump();
+      expect(tabs.events, isEmpty);
+      await tester.enterText(find.byType(TextField), 'שאילתה חדשה');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      libraryGate.complete(library);
+      await tester.pumpAndSettle();
+      expect(tabs.openEvent.tab, isA<TextBookTab>());
+      expect(repository.recordedQueries, ['שאילתה']);
     });
 
     testWidgets('פתיחת מפרש מהתפריט רושמת את המפרש יחד עם שורת התוצאה שלו', (
@@ -1078,6 +1113,7 @@ void main() {
       expect(repository.recordedOpens, [
         'o|81 רש"י על בראשית <- בראשית פרק א',
       ]);
+      expect(repository.recordedQueries, ['שאילתה']);
     });
 
     testWidgets('PDF מהדיסק נרשם לפי הנתיב', (tester) async {

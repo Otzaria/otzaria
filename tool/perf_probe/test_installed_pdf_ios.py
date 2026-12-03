@@ -23,6 +23,11 @@ from tool.perf_probe import run_installed_pdf_ios as runner
 from tool.perf_probe import test_installed_plugin_macos as fixtures
 from tool.perf_probe.installed_pdf_evidence import PDF_STEPS, digest
 
+from tool.ci.test_flutter_sdk_identity import measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 COMMIT = "a" * 40
 UDID = "A916179E-C19B-44CD-B606-25F904E6B567"
 
@@ -32,6 +37,14 @@ def macho(*, architecture="arm64", platform=7, executable=False):
                         2 if executable else 6, 1, 24, 0, 0)
             + struct.pack("<6I", 0x32, 24, platform, 15 << 16, 26 << 16, 0)
             + b"contract fixture, not executable code")
+
+
+def fixture_host_command(arguments, **kwargs):
+    if arguments == ["flutter", "--version", "--machine"]:
+        return json.dumps(SDK)
+    if arguments[:3] == ["git", "status", "--porcelain"]:
+        return ""
+    return COMMIT
 
 
 class IosPdfEvidence(unittest.TestCase):
@@ -99,7 +112,7 @@ class IosPdfEvidence(unittest.TestCase):
         steps["teardown"].update(viewerDetached=True, viewerNativeCloseCompleted=True, viewerLoadingCount=0)
         fixture_path = self.output / "bundle-runtime.pdf"
         self.report = {"schemaVersion": 1, "scenario": "installed-pdf-ios-simulator-v1", "status": "passed",
-                       "platform": "ios", "buildMode": "debug", "flutterVersion": "3.47.9", "commit": COMMIT,
+                       "platform": "ios", "buildMode": "debug", "flutterVersion": SDK["frameworkVersion"], "commit": COMMIT,
                        "campaign": self.receipt["campaign"], "pid": 173, "runId": "173-1234", "osVersion": "iOS fixture",
                        "frameworkPassed": True, "physicalDeviceAcceptance": False, "physicalPrinter": "notRun",
                        "errors": [], "contractErrors": [], "testFailures": [], "appUnmounted": True,
@@ -127,7 +140,7 @@ class IosPdfEvidence(unittest.TestCase):
 
     def accept(self, report=None, receipt=None):
         return subject.validate({"installedPdfIosProbe": self.report if report is None else report}, self.built, self.installed,
-                                self.data, self.receipt if receipt is None else receipt, COMMIT)
+                                self.data, self.receipt if receipt is None else receipt, COMMIT, sdk=SDK)
 
     def test_complete_native_evidence_rehashes_built_installed_and_mapped_images(self):
         result = self.accept()
@@ -486,6 +499,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
     def test_driver_keeps_the_owned_install_for_post_run_binary_verification(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            runner.save(root / "flutter.json", SDK)
             result = runner.subprocess.CompletedProcess([], 0)
             with patch.object(runner, "run_logged_command", return_value=result) as process:
                 self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), 0)
@@ -493,12 +507,14 @@ class OwnedSimulatorContracts(unittest.TestCase):
             self.assertEqual(arguments[arguments.index("-d") + 1], UDID)
             self.assertIn("--verbose", arguments)
             self.assertIn("--keep-app-running", arguments)
+            self.assertIn("--dart-define=INSTALLED_PROBE_FLUTTER_VERSION=" + SDK["frameworkVersion"], arguments)
             self.assertNotIn("--use-existing-app", arguments)
             self.assertEqual(json.loads((root / "driver-command.json").read_text()), arguments)
 
     def test_driver_timeout_prints_bounded_partial_output_after_log_close(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            runner.save(root / "flutter.json", SDK)
             payload = (b"old-output\n" + b"x" * (runner.DRIVER_TIMEOUT_LOG_BYTES * 2)
                        + b"\xff\n::error::not a workflow command\n"
                        + "שלב אחרון\n".encode("utf-8"))
@@ -546,6 +562,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
     def test_driver_timeout_keeps_original_error_when_diagnostic_read_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            runner.save(root / "flutter.json", SDK)
             timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
             original_open = Path.open
 
@@ -569,6 +586,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            runner.save(root / "flutter.json", SDK)
             timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
             with patch.object(runner, "run_logged_command", side_effect=timeout), \
                     contextlib.redirect_stderr(UnwritableOutput()):
@@ -581,6 +599,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
         for exit_code in (0, 7):
             with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
+                runner.save(root / "flutter.json", SDK)
                 result = subprocess.CompletedProcess(["flutter", "drive"], exit_code)
                 with patch.object(runner, "run_logged_command", return_value=result), \
                         patch.object(runner, "print_timeout_log_tail") as diagnostic:
@@ -590,7 +609,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
     def test_failed_driver_keeps_its_error_when_no_app_bundle_was_built(self):
         with tempfile.TemporaryDirectory() as directory:
             evidence = Path(directory) / "evidence"
-            with patch.object(runner, "command", return_value=COMMIT), \
+            with patch.object(runner, "command", side_effect=fixture_host_command), \
                     patch.object(runner, "create_simulator", return_value=self.receipt()), \
                     patch.object(runner, "boot_simulator"), \
                     patch.object(runner, "run_driver", return_value=1), \
@@ -662,6 +681,24 @@ class OwnedSimulatorContracts(unittest.TestCase):
                                              "boot", "bootstatus", "list", "getenv", "getenv"])
                     self.assertEqual(receipt["stateBefore"], "Booted")
 
+    def test_runtime_list_timeout_restarts_core_simulator_once(self):
+        listing = json.dumps({"runtimes": []})
+        timeout = subprocess.TimeoutExpired(["xcrun", "simctl", "list"], 120)
+        with patch.object(runner, "simctl", side_effect=[timeout, listing]) as calls, \
+                patch.object(runner.subprocess, "run") as restart, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(runner.list_runtimes(), listing)
+        restart.assert_called_once_with(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"],
+                                        check=False, timeout=30)
+        self.assertEqual(calls.call_args_list[-1].kwargs, {"timeout": 300})
+
+        with patch.object(runner, "simctl", side_effect=[timeout, timeout]), \
+                patch.object(runner.subprocess, "run") as restart, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                runner.list_runtimes()
+        restart.assert_called_once()
+
     def test_cleanup_rejects_another_device_before_any_mutation(self):
         receipt = self.receipt()
         device = self.device(receipt)
@@ -680,7 +717,7 @@ class OwnedSimulatorContracts(unittest.TestCase):
                 if path.name == "simulator.json":
                     raise OSError("receipt write failed")
                 original_save(path, value)
-            with patch.object(runner, "command", return_value=COMMIT), \
+            with patch.object(runner, "command", side_effect=fixture_host_command), \
                     patch.object(runner, "create_simulator", return_value=self.receipt()), \
                     patch.object(runner, "preserve_partial_output"), \
                     patch.object(runner, "cleanup_simulator") as cleanup, \
@@ -882,7 +919,7 @@ class DriverFailureDiagnostics(unittest.TestCase):
                     return subprocess.CompletedProcess(arguments, 37)
                 raise subprocess.TimeoutExpired(arguments, 15)
 
-            with patch.object(runner, "command", return_value=COMMIT), \
+            with patch.object(runner, "command", side_effect=fixture_host_command), \
                     patch.object(runner, "create_simulator", return_value=receipt), \
                     patch.object(runner, "boot_simulator"), \
                     patch.object(runner, "run_driver", return_value=1) as driver, \
@@ -954,7 +991,7 @@ class DriverFailureDiagnostics(unittest.TestCase):
                 order.append("diagnostic")
                 raise OSError("Simulator log unavailable")
 
-            with patch.object(runner, "command", return_value=COMMIT), \
+            with patch.object(runner, "command", side_effect=fixture_host_command), \
                     patch.object(runner, "create_simulator", return_value=self.receipt()), \
                     patch.object(runner, "boot_simulator"), \
                     patch.object(runner, "run_driver", side_effect=timeout), \
@@ -972,7 +1009,7 @@ class DriverFailureDiagnostics(unittest.TestCase):
     def test_successful_driver_does_not_collect_failure_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "evidence"
-            with patch.object(runner, "command", return_value=COMMIT), \
+            with patch.object(runner, "command", side_effect=fixture_host_command), \
                     patch.object(runner, "create_simulator", return_value=self.receipt()), \
                     patch.object(runner, "boot_simulator"), \
                     patch.object(runner, "run_driver", return_value=0), \

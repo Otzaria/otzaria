@@ -19,8 +19,9 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 
 /// בונה את מסלול הסגירה של חלון; ניתן להחלפה בבדיקות.
-typedef ViewWindowCloseFlowFactory =
-    ViewWindowCloseFlow Function(ViewWindowEntry entry);
+typedef ViewWindowCloseFlowFactory = ViewWindowCloseFlow Function(
+  ViewWindowEntry entry,
+);
 
 /// היקף החלון של חלון Dart: בקר, מפתחות, תפקיד וספקי חלון משלו.
 class ViewWindowScope extends StatefulWidget {
@@ -86,6 +87,8 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
   Future<void> _close() => _closeFlow.run();
 
   void _onWindowChanged() {
+    // הבקר מודיע גם על ההריסה עצמה, לפני onWindowDestroyed.
+    if (_entry.handle.isDestroyed) return;
     PluginRuntimeDispatcher.instance.setWindowMinimized(
       _entry.handle.isMinimized,
       viewId: _viewId,

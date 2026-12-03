@@ -85,6 +85,34 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
+  test('גרשיים בציטוט פרק והלכה מבחינים בין תוצאות חיפוש', () async {
+    const quoted = 'רמב״ם בפ״ה מהל׳ תרומות הי״ח';
+    const equivalent = '  רמב"ם בפ"ה  מהל\' תרומות הי"ח ';
+    const unquoted = 'רמבם בפה מהל תרומות היח';
+    final searched = <String>[];
+    final bloc = _bloc(
+      fn: (query) async {
+        searched.add(query);
+        return query == quoted ? [_result()] : [];
+      },
+    );
+    addTearDown(bloc.close);
+
+    for (final (query, shown, count) in [
+      (quoted, quoted, 1),
+      (equivalent, quoted, 1),
+      (unquoted, unquoted, 0),
+      (quoted, quoted, 1),
+    ]) {
+      bloc.add(SearchRefRequested(query));
+      await Future<void>.delayed(_kPastDebounce);
+      final state = bloc.state as FindRefSuccess;
+      expect(state.query, shown);
+      expect(state.refs, hasLength(count));
+    }
+    expect(searched, [quoted, unquoted, quoted]);
+  });
+
   group('FindRefBloc — התאמה אישית', () {
     const FindRefPreferenceBook book = (key: 'o|1', title: 'בראשית');
 

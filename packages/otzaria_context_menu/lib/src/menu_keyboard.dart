@@ -321,6 +321,11 @@ class _KbHighlight extends StatefulWidget {
 }
 
 class _KbHighlightState extends State<_KbHighlight> {
+  Color _highlightColor(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return scheme.onSurface.withValues(alpha: 0.08);
+  }
+
   bool _active = false;
 
   static bool _isActive(String id, String? active) =>
@@ -375,9 +380,7 @@ class _KbHighlightState extends State<_KbHighlight> {
                 key: ValueKey('menu-keyboard-highlight:${widget.id}'),
                 decoration: BoxDecoration(
                   color: _active
-                      ? Theme.of(context).colorScheme.onSurface.withValues(
-                          alpha: 0.08,
-                        )
+                      ? _highlightColor(context)
                       : Colors.transparent,
                   borderRadius: widget.borderRadius,
                 ),

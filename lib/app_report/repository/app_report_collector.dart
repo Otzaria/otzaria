@@ -8,10 +8,12 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/repository/error_log_blocks.dart';
 import 'package:otzaria/app_report/services/input_focus_diagnostics.dart';
+import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_info.dart';
+import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/core/info/error_log_reader.dart';
@@ -49,6 +51,7 @@ class AppReportCollector {
     this._appInfoLoader,
     this._currentContext,
     this._searchResults,
+    this._readingSync,
     this._includeCurrentContext = true,
     this._errorLogPath,
     this._shutdownLogPath,
@@ -70,6 +73,7 @@ class AppReportCollector {
   final Future<Map<String, dynamic>> Function()? _appInfoLoader;
   final Map<String, Object?> Function()? _currentContext;
   final Map<String, Object?>? Function()? _searchResults;
+  final Map<String, Object?>? _readingSync;
 
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
@@ -102,6 +106,9 @@ class AppReportCollector {
   Future<Map<String, dynamic>> collectDiagnostics() async {
     final currentContext = _includeCurrentContext
         ? _currentContext ?? DeveloperDiagnostics.instance.contextProvider
+        : null;
+    final indexing = _includeCurrentContext
+        ? await _guard('indexing', () async => collectIndexReportSnapshot())
         : null;
     final previousRun = _includeCurrentContext
         ? null
@@ -143,6 +150,13 @@ class AppReportCollector {
         ),
       if (_includeCurrentContext) 'windows': await _collectWindows(),
       if (_includeCurrentContext)
+        'resources': await _guard('resources', () async => processResources()),
+      if (_includeCurrentContext)
+        'memoryTrend': await _guard(
+          'memoryTrend',
+          () async => MemoryTrend.instance.toJson(),
+        ),
+      if (_includeCurrentContext)
         'searches': await _guard(
           'searches',
           () async => ActiveLexicalSearches.instance.collect(),
@@ -152,9 +166,11 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
+      'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
+      if (_includeCurrentContext) 'readingSync': ?_readingSync,
     };
     return _redact(diagnostics);
   }

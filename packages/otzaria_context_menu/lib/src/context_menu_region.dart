@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'menu_metrics.dart';
+import 'menu_placement.dart';
 import 'menu_models.dart';
 import 'menu_presentation.dart';
 import 'menu_rows.dart';
+import 'menu_visuals.dart';
 import 'submenu_button.dart';
 
 part 'context_menu_gestures.dart';
@@ -73,6 +75,12 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   bool _isMenuOpen = false;
   bool _isMenuVisible = false;
   OverlayEntry? _menuOverlayEntry;
+  // נקודת הנגיעה (בקואורדינטות ה-overlay) כשהתפריט נפתח באצבע; אחרת null.
+  // התפריט נפתח לצד האצבע ולא מתחתיה, כדי שהיא לא תכסה את הפריטים.
+  Offset? _fingerAnchor;
+
+  // סוג ההתקן של הנגיעה האחרונה באזור: onLongPressStart לא מדווח אותו.
+  PointerDeviceKind? _lastPointerKind;
   final GlobalKey _menuPanelKey = GlobalKey();
   Offset? _currentMenuOffset;
   double? _menuAnchorX;
@@ -228,6 +236,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     overlayEntry?.dispose();
     _currentMenuOffset = null;
     _menuAnchorX = null;
+    _fingerAnchor = null;
     _isMenuVisible = false;
     if (hadOpenMenu) widget.onMenuClosed?.call();
   }
@@ -249,8 +258,8 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     );
   }
 
-  Future<void> openMenuAt(Offset globalPosition) =>
-      _openContextMenu(globalPosition);
+  Future<void> openMenuAt(Offset globalPosition, {PointerDeviceKind? kind}) =>
+      _openContextMenu(globalPosition, kind: kind);
 
   double _resolveContextMenuMaxWidth(double overlayWidth) {
     // On very narrow windows, the available viewport takes precedence over
@@ -293,6 +302,25 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
                   : metrics.itemHeight),
         ) +
         8;
+    if (_fingerAnchor != null) {
+      // הרוחב עוד לא ידוע (התפריט נמדד אחרי הבנייה הראשונה) — מעריכים במקסימום.
+      final placement = placeMenuAwayFromFinger(
+        overlay: overlayRenderBox.size,
+        anchor: overlayPosition,
+        panel: Size(
+          _resolveContextMenuMaxWidth(overlayRenderBox.size.width),
+          estimatedHeight,
+        ),
+        isRtl: Directionality.of(context) == TextDirection.rtl,
+        screenPadding: _contextMenuScreenPadding,
+      );
+      return (
+        placement.topLeft,
+        placement.side == TouchMenuSide.above ||
+            (placement.side == TouchMenuSide.fallback &&
+                placement.topLeft.dy < overlayPosition.dy),
+      );
+    }
     final spaceAbove = overlayPosition.dy;
     final spaceBelow = overlayRenderBox.size.height - overlayPosition.dy;
     final shouldOpenAbove =
@@ -345,6 +373,19 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     }
 
     final panelSize = renderObject.size;
+    final finger = _fingerAnchor;
+    if (finger != null) {
+      _currentMenuOffset = placeMenuAwayFromFinger(
+        overlay: overlaySize,
+        anchor: finger,
+        panel: panelSize,
+        isRtl: Directionality.of(context) == TextDirection.rtl,
+        screenPadding: _contextMenuScreenPadding,
+      ).topLeft;
+      _isMenuVisible = true;
+      _menuOverlayEntry?.markNeedsBuild();
+      return;
+    }
     final maxDx =
         (overlaySize.width - panelSize.width - _contextMenuScreenPadding)
             .clamp(_contextMenuScreenPadding, double.infinity)
@@ -380,6 +421,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   Future<void> _openContextMenu(
     Offset globalPosition, {
     PointerEvent? trigger,
+    PointerDeviceKind? kind,
   }) async {
     final entries = _normalizeEntries(
       widget.menuBuilder(context, globalPosition),
@@ -400,6 +442,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     final overlayPosition = overlayRenderObject.globalToLocal(globalPosition);
     if (!overlayPosition.dx.isFinite || !overlayPosition.dy.isFinite) return;
     _menuAnchorX = overlayPosition.dx;
+    _fingerAnchor = kind == PointerDeviceKind.touch ? overlayPosition : null;
     final metrics = presentation.metrics;
     final (menuOffset, openAbove) = _calculateMenuOffset(
       overlayRenderObject,
@@ -542,7 +585,10 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
         PointerDeviceKind.invertedStylus,
       },
       onLongPressStart: widget.openOnLongPress
-          ? (details) => _openContextMenu(details.globalPosition)
+          ? (details) => _openContextMenu(
+              details.globalPosition,
+              kind: _lastPointerKind,
+            )
           : null,
       child: RawGestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -575,7 +621,8 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
                           globalPosition,
                         ) ??
                         false,
-                    onOpenMenu: _openContextMenu,
+                    onOpenMenu: (position, kind) =>
+                        _openContextMenu(position, kind: kind),
                     startScroll: _startPreservedSelectionScroll,
                   ),
                   (instance) {},
@@ -584,6 +631,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (event) {
+            _lastPointerKind = event.kind;
             // כל Listener מקבל עותק מותמר של האירוע; original משותף לכולם.
             final original = event.original ?? event;
             if (event.buttons == kSecondaryButton &&

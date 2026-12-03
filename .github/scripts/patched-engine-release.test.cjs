@@ -104,3 +104,41 @@ test('Windows checkout must preserve the bytes of the pinned patches', () => {
   const attributes = readFileSync(path.join(__dirname, '../otzaria-engine/.gitattributes'), 'utf8');
   assert.match(attributes, /^patches\/\*\.patch text eol=lf$/m);
 });
+
+function permanentFixture(t) {
+  const { root } = fixture(t);
+  const manifest = JSON.parse(readFileSync(path.join(__dirname, '../otzaria-engine/releases.json'), 'utf8'));
+  const sdk = JSON.parse(readFileSync(path.join(__dirname, '../otzaria-sdk.json'), 'utf8'));
+  const save = () => {
+    writeFileSync(path.join(root, '.github/otzaria-engine/releases.json'), JSON.stringify(manifest));
+    writeFileSync(path.join(root, '.github/otzaria-sdk.json'), JSON.stringify(sdk));
+  };
+  save();
+  return { root, manifest, sdk, save };
+}
+
+for (const arch of ['x64', 'arm64']) {
+  test(`permanent ${arch} release binds native source and DLL to the SDK`, t => {
+    const { root, manifest } = permanentFixture(t);
+    const selected = selectRelease(root, arch, manifest.engineRevision);
+    assert.equal(selected.releaseUrl, 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.1');
+    assert.equal(selected.sourceCommit, 'eebeb072a742554c4ebce4ae09158455578afa7b');
+    assert.equal(selected.sha256, manifest.architectures[arch].engineArchive.sha256);
+    assert.equal(selected.dllSha256, manifest.architectures[arch].engineBinarySha256['flutter_windows.dll']);
+  });
+}
+
+test('permanent release rejects another SDK, repository, architecture asset or incomplete pin', t => {
+  for (const mutate of [
+    f => { f.sdk.engineRevision = '0'.repeat(40); },
+    f => { f.sdk.revision = '0'.repeat(40); },
+    f => { f.manifest.repository = 'Y-PLONI/flutter'; },
+    f => { f.manifest.sourceCommit = 'main'; },
+    f => { f.manifest.architectures.arm64.engineArchive.name = 'flutter_windows-windows-x64-release.zip'; },
+    f => { delete f.manifest.architectures.arm64.engineBinarySha256['flutter_windows.dll']; },
+  ]) {
+    const f = permanentFixture(t);
+    mutate(f); f.save();
+    assert.throws(() => selectRelease(f.root, 'arm64', f.manifest.engineRevision), /Permanent engine/);
+  }
+});

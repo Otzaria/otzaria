@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_from_tab.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -14,6 +15,7 @@ import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
+import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/backup/backup_merge.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -260,6 +262,41 @@ void main() {
             '${repository.lastMutationMicroseconds} us; $keyReads existing keys',
           );
           expect(keyReads, 0);
+        },
+      );
+    }
+
+    for (final removing in [false, true]) {
+      test(
+        'חיפוש חכם מדלג על מפתחות חיפוש מילולי (מחיקה: $removing)',
+        () async {
+          const query = 'ממון מזיק';
+          final facets = List.generate(5000, (i) => '/personal/uid:$i');
+          final literal = _CountingSearchBookmark(query, facets);
+          final smart = Bookmark(
+            ref: query,
+            book: TextBook(title: query),
+            index: 0,
+            isSearch: true,
+            semanticSearch: SemanticSearchHistory(
+              options: const SemanticQueryOptions(query: query),
+            ),
+          );
+          final bloc = HistoryBloc(
+            _MemoryHistoryRepository([if (removing) smart, literal]),
+          );
+          addTearDown(bloc.close);
+          await bloc.stream.firstWhere((state) => state is HistoryLoaded);
+
+          if (removing) {
+            bloc.add(RemoveHistory(0));
+            await bloc.stream.firstWhere((state) => state.history.length == 1);
+            expect(bloc.state.history, [literal]);
+          } else {
+            await add(bloc, smart);
+            expect(bloc.state.history, [smart, literal]);
+          }
+          expect(literal.historyKeyReads, 0);
         },
       );
     }

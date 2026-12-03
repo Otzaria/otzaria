@@ -35,6 +35,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -45,6 +46,7 @@ import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -53,6 +55,7 @@ import 'package:collection/collection.dart';
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:otzaria/app_report/services/page_shape_sync_diagnostics.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -98,8 +101,10 @@ typedef PageShapeDefaultsLoader =
     Function(TextBook book, List<String> availableCommentators);
 
 /// רוחב חלונית הצד כשלא נשמר רוחב, ותקרתו — כחלק מרוחב המסך.
-const double _kSidebarDefaultFraction = 0.22;
-const double _kSidebarMaxFraction = 0.35;
+final double _kSidebarDefaultFraction =
+    SidePaneSpecs.pageShapeSidebar.defaultPaneFraction!;
+final double _kSidebarMaxFraction =
+    SidePaneSpecs.pageShapeSidebar.maxPaneFraction!;
 
 /// פעולות שמסך הספר מבקש מצורת הדף.
 abstract interface class PageShapeColumnsControl {
@@ -196,6 +201,14 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   final Map<String, bool> _pluginVisibilityOverrides = {};
 
   String? get _activeWorkspaceId => activePageShapeWorkspaceId(context);
+
+  TabPageShapeLayout? get _tabLayout => widget.tab?.pageShapeLayout;
+
+  void _onTabLayoutChanged() {
+    unawaited(_loadConfiguration(onlyIfChanged: true));
+    final tabs = context.read<TabsBloc?>();
+    if (tabs != null && !tabs.isClosed) tabs.add(const SaveTabs());
+  }
 
   @override
   void didChangeDependencies() {
@@ -398,6 +411,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       state.book.title,
       heCategories: state.book.heCategories,
       workspaceId: workspaceId,
+      tabLayout: _tabLayout?.localLayout,
     );
     final previous = _lastConfiguration;
     if (onlyIfChanged &&
@@ -461,6 +475,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _appliedConfigurationGeneration = generation;
       _isLoadingConfig = false;
     });
+    _tabLayout?.noteShown(
+      PageShapeTabLayout(commentators: commentators, visibility: visibility),
+    );
     if (state.commentatorsLoaded) {
       _refreshLinksForCurrentConfiguration('page-shape configuration loaded');
       unawaited(_discoverSuperCommentators());
@@ -478,6 +495,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final hiddenList = hiddenTitles.toList();
     return Map.fromEntries(
       config.entries.map((entry) {
+        if (entry.key == 'right' &&
+            entry.value == pageShapeMultipleCommentatorsModeValue) {
+          return entry;
+        }
         final resolved = resolvePageShapeCommentatorSelection(
           selection: entry.value,
           availableCommentators: availableCommentators,
@@ -804,6 +825,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           openBookCallback: widget.openBookCallback,
           workspaceId: _activeWorkspaceId,
           selectionSyncController: _selectionSyncController,
+          mainLines: widget.tab?.lines,
+          syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
           onLoadFailed: () => _hideColumn(
             'right',
             showSnack: false,
@@ -851,10 +874,27 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     );
   }
 
-  /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: שולחן העבודה, הספר
-  /// או הקטגוריה. מחזיר את היעד שנבחר.
-  Future<({String? workspaceId, String? category})>
+  /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: הלשונית, שולחן
+  /// העבודה, הספר או הקטגוריה. מחזיר את היעד שנבחר.
+  Future<({bool tab, String? workspaceId, String? category})>
   _saveCommentatorConfiguration(TextBookLoaded state, {String? right}) async {
+    final config = {
+      'left': _leftCommentator,
+      'right': right ?? _rightCommentator,
+      'bottom': _bottomCommentator,
+      'bottomRight': _bottomRightCommentator,
+    };
+    final layout = PageShapeTabLayout(
+      commentators: config,
+      visibility: _columnVisibility,
+    );
+    final tabLayout = _tabLayout;
+    tabLayout?.noteShown(layout);
+    if (tabLayout != null && tabLayout.isSet) {
+      tabLayout.setOverride(layout);
+      return (tab: true, workspaceId: null, category: null);
+    }
+
     // כששולחן העבודה מחזיק בחירה משלו לספר, שינוי חי חייב להיכתב אליה -
     // אחרת הוא נשמר לספר/לקטגוריה ונדרס מיד בטעינה הבאה.
     final workspaceToSave = PageShapeSettingsManager.commentatorWorkspaceTarget(
@@ -871,17 +911,12 @@ class _PageShapeScreenState extends State<PageShapeScreen>
 
     await PageShapeSettingsManager.saveConfiguration(
       state.book.title,
-      {
-        'left': _leftCommentator,
-        'right': right ?? _rightCommentator,
-        'bottom': _bottomCommentator,
-        'bottomRight': _bottomRightCommentator,
-      },
+      config,
       saveToCategory: categoryToSave,
       saveToWorkspaceId: workspaceToSave,
       columnVisibility: Map.of(_columnVisibility),
     );
-    return (workspaceId: workspaceToSave, category: categoryToSave);
+    return (tab: false, workspaceId: workspaceToSave, category: categoryToSave);
   }
 
   /// מחליף את המפרש בטור [column] ב-[replacement], ושומר את
@@ -961,7 +996,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final target = await _saveCommentatorConfiguration(state);
     if (!showSnack) return;
     UiSnack.show(
-      target.workspaceId != null
+      target.tab
+          ? TextBookMessages.columnHiddenInTab
+          : target.workspaceId != null
           ? TextBookMessages.columnHiddenInWorkspace
           : target.category != null
           ? TextBookMessages.columnHiddenInCategory(target.category!)
@@ -1114,6 +1151,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.sidebarTabNotifier?.value = null;
   }
 
+  void _handleCommentaryPaneRequest() {
+    final request = widget.tab?.commentaryPaneRequest;
+    if (!mounted || request == null || !request.value) return;
+    request.value = false;
+    _openCommentatorsPane();
+  }
+
+  void _listenToCommentaryPaneRequests() {
+    widget.tab?.commentaryPaneRequest.addListener(_handleCommentaryPaneRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleCommentaryPaneRequest();
+    });
+  }
+
   /// קיצור מקלדת: פותח וסוגר את חלונית הצד כולה. הפתיחה מציגה את הלשונית
   /// שהייתה פתוחה בה בפעם הקודמת.
   void _onToggleCommentatorsPaneRequest() {
@@ -1190,6 +1241,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.tab?.toggleCommentatorsPaneNotifier.addListener(
       _onToggleCommentatorsPaneRequest,
     );
+    _listenToCommentaryPaneRequests();
+    _tabLayout?.addListener(_onTabLayoutChanged);
     _attachPluginController();
   }
 
@@ -1213,8 +1266,15 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       widget.tab?.toggleCommentatorsPaneNotifier.addListener(
         _onToggleCommentatorsPaneRequest,
       );
+      oldWidget.tab?.commentaryPaneRequest.removeListener(
+        _handleCommentaryPaneRequest,
+      );
+      _listenToCommentaryPaneRequests();
       oldWidget.tab?.pageShapePluginController.detach();
+      oldWidget.tab?.pageShapeLayout.removeListener(_onTabLayoutChanged);
+      _tabLayout?.addListener(_onTabLayoutChanged);
       _attachPluginController();
+      unawaited(_loadConfiguration());
     }
   }
 
@@ -1227,7 +1287,11 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.tab?.toggleCommentatorsPaneNotifier.removeListener(
       _onToggleCommentatorsPaneRequest,
     );
+    widget.tab?.commentaryPaneRequest.removeListener(
+      _handleCommentaryPaneRequest,
+    );
     widget.tab?.pageShapePluginController.detach();
+    _tabLayout?.removeListener(_onTabLayoutChanged);
     _selectionSyncController.dispose();
     _openCommentatorsFilterNotifier.dispose();
     _closeCommentatorsFilterNotifier.dispose();
@@ -1297,6 +1361,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       selectionSyncController: _selectionSyncController,
       onOpenPersonalNote: _openCommentaryPersonalNote,
       mainLines: widget.tab?.lines,
+      syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
       superCommentatorParent: superParent,
       onLoadFailed: () => _hideColumn(column, showSnack: false, persist: false),
     );
@@ -1401,6 +1466,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         setState(() {});
       },
       onReset: _handleSettingsReset,
+      tabLayout: _tabLayout,
     ),
   );
 
@@ -1828,9 +1894,12 @@ class _PageShapeScreenState extends State<PageShapeScreen>
                                 screen.maxWidth * _kSidebarDefaultFraction,
                             screen.maxWidth * _kSidebarMaxFraction,
                           ),
-                          minPaneWidth: 220,
+                          minPaneWidth:
+                              SidePaneSpecs.pageShapeSidebar.minPaneWidth,
                           maxPaneWidth: screen.maxWidth * _kSidebarMaxFraction,
-                          minMainContentWidth: 300,
+                          minMainContentWidth: SidePaneSpecs
+                              .pageShapeSidebar
+                              .minMainContentWidth,
                           isResizable: true,
                           scrollbarTopMargin: 0,
                           autoHandleResponsiveVisibility: false,
@@ -1886,6 +1955,7 @@ class _CommentaryPane extends StatefulWidget {
   final void Function(String bookId, int? categoryId, int lineNumber)?
   onOpenPersonalNote;
   final LineScrollController? mainLines;
+  final PageShapeSyncDiagnostics? syncDiagnostics;
 
   /// כשהטור הוא מפרש-על: המפרש של הספר הראשי שדרכו מסונכרן הטור.
   final String? superCommentatorParent;
@@ -1900,6 +1970,7 @@ class _CommentaryPane extends StatefulWidget {
     this.selectionSyncController,
     this.onOpenPersonalNote,
     this.mainLines,
+    this.syncDiagnostics,
     this.superCommentatorParent,
   });
 
@@ -2005,9 +2076,66 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   Set<int> _highlightedIndices = {}; // אינדקסים להדגשה
   bool _highlightEnabled = false;
 
+  Map<String, Object?> _captureSyncDiagnostics() {
+    if (_isLoading || _content == null) {
+      return {'column': widget.column, 'loading': _isLoading};
+    }
+    final state = context.read<TextBookBloc>().state;
+    final attached = _scrollController.isAttached;
+    return {
+      'column': widget.column,
+      'bookId': _reportBook?.id,
+      if (_reportBook != null)
+        'source': _reportBook!.source.isAttached
+            ? 'attached'
+            : _reportBook!.source.isUser
+            ? 'user'
+            : 'official',
+      'loading': false,
+      'contentLines': _content!.length,
+      'links': _relevantLinks.length,
+      'attached': attached,
+      'observesMainPositions': widget.mainLines != null,
+      'lastRequestedTarget': _lastSyncedIndex,
+      'lastSelectedMainIndex': _lastSyncedMainIndex,
+      'lastReferenceMainIndex': _lastReferenceMainLine,
+      if (state is TextBookLoaded) ...{
+        'selectedMainIndex': state.selectedIndex,
+        'mainVisibleCount': state.visibleIndices.length,
+        'mainVisibleIndices': state.visibleIndices
+            .take(PageShapeSyncDiagnostics.maxPositions)
+            .toList(),
+      },
+      'windowedLoading': _useWindowedLoading,
+      'rangeLoading': _useWindowedLoading && _isLoadingRange,
+      'pendingRangeReload': _useWindowedLoading && _pendingRangeReload,
+      'loadedRangeCount': _loadedRanges.length,
+      'loadedRanges': [
+        for (final range in _loadedRanges.take(
+          PageShapeSyncDiagnostics.maxRanges,
+        ))
+          {'start': range.startLine, 'end': range.endLine},
+      ],
+      if (attached)
+        'positions': [
+          for (final position in _positionsListener.itemPositions.value.take(
+            PageShapeSyncDiagnostics.maxPositions,
+          ))
+            {
+              'index': position.index,
+              if (position.itemLeadingEdge.isFinite)
+                'leading': position.itemLeadingEdge,
+              if (position.itemTrailingEdge.isFinite)
+                'trailing': position.itemTrailingEdge,
+            },
+        ],
+    };
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.syncDiagnostics?.register(this, _captureSyncDiagnostics);
     _positionsListener.itemPositions.addListener(_onPanePositionsChanged);
     widget.mainLines?.positionsListener.itemPositions.addListener(
       _onMainPositionsChanged,
@@ -2174,6 +2302,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   @override
   void didUpdateWidget(_CommentaryPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.syncDiagnostics != widget.syncDiagnostics) {
+      oldWidget.syncDiagnostics?.unregister(this);
+      widget.syncDiagnostics?.register(this, _captureSyncDiagnostics);
+    }
     // אם שם המפרש השתנה, טען מחדש את התוכן
     if (oldWidget.commentatorName != widget.commentatorName ||
         oldWidget.superCommentatorParent != widget.superCommentatorParent) {
@@ -2209,6 +2341,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
   @override
   void dispose() {
+    widget.syncDiagnostics?.unregister(this);
     _loadRetry?.cancel();
     _positionsListener.itemPositions.removeListener(_onPanePositionsChanged);
     widget.mainLines?.positionsListener.itemPositions.removeListener(

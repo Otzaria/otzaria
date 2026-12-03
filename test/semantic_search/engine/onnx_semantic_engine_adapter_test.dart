@@ -125,6 +125,8 @@ class _FakeEngine implements SearchEngine {
     required bool matchNikud,
     required bool matchTaamim,
     bool? boldOnly,
+    ResultsOrder? order,
+    List<BookLineRange>? lineRanges,
     SemanticRankingOptions? ranking,
     List<SemanticVote>? votes,
     String? paginationSessionId,

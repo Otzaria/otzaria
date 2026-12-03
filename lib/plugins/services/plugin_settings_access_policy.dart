@@ -68,6 +68,7 @@ class PluginSettingsAccessPolicy {
     'key-saved-alternative-words',
     'key-plugin-search-selections',
     FindRefPreferenceStore.scoresKey,
+    FindRefPreferenceStore.queriesKey,
     SettingsRepository.keyCustomFolders,
     SettingsRepository.keyAttachedLibraries,
     SettingsRepository.keyAttachedLibraryFolders,

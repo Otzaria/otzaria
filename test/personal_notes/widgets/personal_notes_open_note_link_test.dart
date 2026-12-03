@@ -85,7 +85,15 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
 }
 
 class _NavigationBloc extends MockBloc<NavigationEvent, NavigationState>
-    implements NavigationBloc {}
+    implements NavigationBloc {
+  _NavigationBloc() {
+    whenListen(
+      this,
+      const Stream<NavigationState>.empty(),
+      initialState: const NavigationState(currentScreen: Screen.reading),
+    );
+  }
+}
 
 void main() {
   final database = PersonalNotesDatabase.instance;

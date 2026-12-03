@@ -326,6 +326,58 @@ class SqliteCacheTest(unittest.TestCase):
 
 
 class SqliteWorkflowTest(unittest.TestCase):
+    def test_apple_bootstrap_prepares_sqlite_before_locked_dependency_resolution(self):
+        workflow = (sqlite.ROOT / ".github/workflows/webview_apple_smoke.yml").read_text()
+        scenarios = [
+            ("portable-webview", "Resolve locked dependencies", "macos",
+             "--target macos-arm64 --target macos-x64", 2),
+            ("portable-webview", "Resolve locked dependencies", "ios",
+             "--ios-simulator", 2),
+            ("ios-pdf", "Resolve locked dependencies and verify PDF contracts", "ios",
+             "--ios-simulator", 3),
+        ]
+        for job_name, step_name, platform, targets, call_count in scenarios:
+            with self.subTest(job=job_name, platform=platform), tempfile.TemporaryDirectory() as directory:
+                job = workflow.split(f"  {job_name}:", 1)[1]
+                job = re.split(r"(?m)^  [a-zA-Z0-9_-]+:", job, maxsplit=1)[0]
+                step = job.split(f"- name: {step_name}\n", 1)[1].split("\n      - ", 1)[0]
+                script = textwrap.dedent(step.split("run: |\n", 1)[1])
+                root = Path(directory)
+                (root / f"apple-webview-{platform}").mkdir()
+                helper = root / "tool/ci/prepare_sqlite.py"
+                helper.parent.mkdir(parents=True)
+                helper.write_text(
+                    "from pathlib import Path\nimport os, sys\n"
+                    "Path(os.environ['PREPARED']).touch()\n"
+                    "with Path(os.environ['CALLS']).open('a') as log:\n"
+                    "    log.write('prepare ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                )
+                binary = root / "bin/flutter"
+                binary.parent.mkdir()
+                binary.write_text(
+                    "#!/bin/sh\n"
+                    "if [ ! -f \"$PREPARED\" ]; then\n"
+                    "  echo \"SQLite was not prepared before flutter $*\" >&2\n"
+                    "  exit 29\n"
+                    "fi\n"
+                    "printf 'flutter %s\\n' \"$*\" >> \"$CALLS\"\n"
+                )
+                binary.chmod(0o755)
+                calls = root / "calls.log"
+                environment = {
+                    **os.environ,
+                    "PATH": str(binary.parent) + os.pathsep + os.environ.get("PATH", ""),
+                    "RUNNER_TEMP": str(root), "PROBE_PLATFORM": platform,
+                    "PREPARED": str(root / "prepared"), "CALLS": str(calls),
+                }
+                subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment,
+                               check=True, capture_output=True, text=True)
+                actual = calls.read_text().splitlines()
+                self.assertEqual(len(actual), call_count)
+                self.assertEqual(actual[:2], [f"prepare {targets}", "flutter pub get --enforce-lockfile"])
+                if job_name == "ios-pdf":
+                    self.assertTrue(actual[2].startswith("flutter test --no-pub "))
+
     def test_shared_setup_finds_its_helper_from_an_unrelated_working_directory(self):
         action = (sqlite.ROOT / ".github/actions/setup-flutter/action.yml").read_text()
         variable = re.search(r"(?m)^\s+SQLITE_HELPER: (.+)$", action)
@@ -347,11 +399,65 @@ class SqliteWorkflowTest(unittest.TestCase):
 
     def test_reporting_warms_the_legacy_project_before_its_first_native_hook(self):
         workflow = (sqlite.ROOT / ".github/workflows/reporting_qa.yml").read_text()
-        step = workflow.split("- name: Verify backup protection with the actual legacy client", 1)[1].split("- name:", 1)[0]
-        call = 'python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$legacy_root"'
-        self.assertIn(call, step)
-        self.assertLess(step.index("flutter pub get --enforce-lockfile"), step.index(call))
-        self.assertLess(step.index(call), step.index("flutter test --no-pub"))
+        step = workflow.split("- name: Verify backup protection with the actual legacy client\n", 1)[1].split("\n      - ", 1)[0]
+        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "revised"
+            (root / "build/reporting_qa").mkdir(parents=True)
+            legacy = Path(directory) / "legacy client"
+            legacy.mkdir()
+            locked = {"pubspec.yaml": b"name: legacy_client\n", "pubspec.lock": b"frozen legacy dependencies\n"}
+            for name, content in locked.items():
+                (legacy / name).write_bytes(content)
+            subprocess.run(["git", "init", "--quiet", str(legacy)], check=True)
+            subprocess.run(["git", "-C", str(legacy), "add", "pubspec.yaml", "pubspec.lock"], check=True)
+            helper = root / "tool/ci/prepare_sqlite.py"
+            helper.parent.mkdir(parents=True)
+            helper.write_text(
+                "import argparse, os\nfrom pathlib import Path\n"
+                "parser = argparse.ArgumentParser()\n"
+                "parser.add_argument('--project-root', type=Path, required=True)\n"
+                "project = parser.parse_args().project_root.resolve()\n"
+                "assert project == Path(os.environ['REPORT_QA_LEGACY_ROOT']).resolve()\n"
+                "assert (project / 'dependencies-resolved').is_file()\n"
+                "(project / 'sqlite-prepared').touch()\n"
+                "with Path(os.environ['CALLS']).open('a') as log:\n"
+                "    log.write('prepare ' + str(project) + '\\n')\n"
+            )
+            binary = Path(directory) / "legacy sdk/bin/flutter"
+            binary.parent.mkdir(parents=True)
+            binary.write_text(
+                "#!/bin/sh\nset -eu\n"
+                "if [ \"$1\" = --version ]; then\n"
+                "  printf '{\"frameworkVersion\": \"3.47.7\"}\\n'\n"
+                "  exit 0\n"
+                "fi\n"
+                "[ \"$PWD\" = \"$REPORT_QA_LEGACY_ROOT\" ]\n"
+                "printf 'flutter %s\\n' \"$*\" >> \"$CALLS\"\n"
+                "case \"$1\" in\n"
+                "  pub) touch dependencies-resolved ;;\n"
+                "  test) test -f sqlite-prepared ;;\n"
+                "  *) exit 29 ;;\n"
+                "esac\n"
+            )
+            binary.chmod(0o755)
+            calls = root / "calls.log"
+            environment = {
+                **os.environ,
+                "PATH": str(binary.parent) + os.pathsep + os.environ.get("PATH", ""),
+                "FLUTTER_ROOT": str(binary.parent.parent), "GITHUB_WORKSPACE": str(root),
+                "REPORT_QA_LEGACY_ROOT": str(legacy), "REPORT_QA_LEGACY_FLUTTER_VERSION": "3.47.7",
+                "CALLS": str(calls),
+            }
+            subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment,
+                           check=True, capture_output=True, text=True)
+            actual = calls.read_text().splitlines()
+            self.assertEqual(len(actual), 3)
+            self.assertEqual(actual[:2], ["flutter pub get --enforce-lockfile", f"prepare {legacy.resolve()}"])
+            self.assertTrue(actual[2].startswith("flutter test --no-pub "))
+            self.assertIn("test/reports/qa_legacy_backup_gate_test.dart", actual[2].split())
+            for name, content in locked.items():
+                self.assertEqual((legacy / name).read_bytes(), content)
 
     def test_db_admission_warms_both_independent_project_caches_before_measurement(self):
         workflow = (sqlite.ROOT / ".github/workflows/db_read_admission.yml").read_text()

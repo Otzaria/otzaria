@@ -1,0 +1,32 @@
+{
+  "id": "daas-p256-e4l8-v2",
+  "label": "דעת",
+  "baseUrl": "https://github.com/Otzaria/otzaria-semantic-search/releases/download/model-daas-p256-e4l8-v2",
+  "vectorReleasePrefix": "vectors-daas-p256-windows-",
+  "identityJson": "{\n  \"family_id\": \"otzaria/Daas-P256-v1\",\n  \"tokenizer_checksum\": \"ad4573ad3076ecb58509d044a79578d05fa695f7ef32fcb287327e3586bff94b\",\n  \"embedding_dim\": 256,\n  \"pooling\": \"in-graph\",\n  \"max_tokens\": 512,\n  \"query_max_tokens\": 128,\n  \"embedding_text_version\": 3,\n  \"normalization_version\": 4,\n  \"chunking_identity\": 5649720201833056504,\n  \"query_packages\": [\n    {\n      \"checksum\": \"01fe459ce37d169522ac1d0eeee5f17b4e8c8fa199cf671607fa4730e58ba4a3\",\n      \"quantization\": \"int8\"\n    },\n    {\n      \"checksum\": \"42ef8fd6b4c75d5fae2831c7b685113809f660d33aba8be1326e0ed674864842\",\n      \"quantization\": \"fp32\"\n    }\n  ]\n}\n",
+  "graph": {
+    "name": "model.onnx",
+    "size": 146849632,
+    "sha256": "6eefb91b4a9f3f001a9e0ddeac021b03f6f12e26e559513711a8d8ff310797cf"
+  },
+  "tokenizer": {
+    "name": "tokenizer.json",
+    "size": 3511582,
+    "sha256": "ad4573ad3076ecb58509d044a79578d05fa695f7ef32fcb287327e3586bff94b"
+  },
+  "identity": {
+    "name": "model.json",
+    "size": 618,
+    "sha256": "75c718d582312bd8b2397be50557e4fc5d2676eff6a63b0b51f39f3ac2fe9cb6"
+  },
+  "license": {
+    "name": "LICENSE",
+    "size": 11558,
+    "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+  },
+  "notice": {
+    "name": "NOTICE.md",
+    "size": 1386,
+    "sha256": "29cd003e76a3f270c0f2f42c91a5c812ba3458a61b54ae71a67f747ede5917fe"
+  }
+}

@@ -113,6 +113,13 @@ void main() {
       final originalCurrent = List<Object?>.from(
         originalQueue['pendingV2'] as List,
       );
+      final originalBookQueue =
+          (exported['reportQueues'] as Map)['error_reports_queue'] as Map;
+      final originalLinkTargets = List<Object?>.from(
+        originalBookQueue['pendingLinkTargets'] as List,
+      );
+      expect(originalLinkTargets, hasLength(1));
+      expect((originalLinkTargets.single as Map)['reportKind'], 'link_target');
       expect(originalCurrent, hasLength(1));
       expect((originalCurrent.single as Map)['schema'], 2);
       expect(
@@ -149,6 +156,10 @@ void main() {
           (rewritten['reportQueues'] as Map)[AppReportService.queueBoxName]
               as Map;
       expect(rewrittenQueue['pendingV2'], originalCurrent);
+      final rewrittenBookQueue =
+          (rewritten['reportQueues'] as Map)['error_reports_queue'] as Map;
+      expect(rewrittenBookQueue['pendingLinkTargets'], originalLinkTargets);
+      expect(rewrittenBookQueue['pending'], isEmpty);
       final legacy = List<Object?>.from(rewrittenQueue['pending'] as List);
       expect(legacy, hasLength(2));
       expect(legacy.every((row) => ((row as Map)['schema'] ?? 1) == 1), isTrue);
@@ -170,6 +181,18 @@ void main() {
       expect(rows.any((row) => row.payload['schema'] == 2), isFalse);
       expect(
         await PendingReportStore.instance.listByKind(
+          'error_reports_queue/pending_reports',
+        ),
+        isEmpty,
+      );
+      expect(
+        await PendingReportStore.instance.listByKind(
+          'error_reports_queue/pending_link_targets',
+        ),
+        isEmpty,
+      );
+      expect(
+        await PendingReportStore.instance.listByKind(
           'app_reports_queue/pending_reports_v2',
         ),
         isEmpty,
@@ -177,8 +200,7 @@ void main() {
       expect(
         await rewrittenFile.readAsString(),
         serialized,
-        reason:
-            'The schema2 report remains intact in the backup for a supported reader.',
+        reason: 'The schema2 report remains intact in the backup for a supported reader.',
       );
       expect(await File(fixturePath).readAsString(), original);
     });
@@ -187,9 +209,9 @@ void main() {
   test(
     'the actual new legacy-only backup remains restorable by the old client',
     () async {
-      final exported =
-          jsonDecode(await File(legacyFixturePath).readAsString())
-              as Map<String, dynamic>;
+      final exported = jsonDecode(
+        await File(legacyFixturePath).readAsString(),
+      ) as Map<String, dynamic>;
       expect(exported['version'], '2.0');
       final queue =
           (exported['reportQueues'] as Map)[AppReportService.queueBoxName]

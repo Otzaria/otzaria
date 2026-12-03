@@ -8,6 +8,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 class PdfCommentatorsTab extends OpenedTab {
   final PdfBookTab sourceTab;
   bool applyBookSelection;
+  double? commentatorsFontSize;
   SourceTabOwnership? _sourceTabOwnership;
 
   PdfCommentatorsTab({

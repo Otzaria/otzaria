@@ -42,7 +42,11 @@ class _FakeProgressProvider extends ShamorZachorProgressProvider {
   Map<String, PageProgress> getProgressForBookById(int bookId) => {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) {
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) {
     return progressById[bookId]?[absoluteIndex.toString()] ?? PageProgress();
   }
 
@@ -114,6 +118,9 @@ class _AndroidNonlinearTextScaler extends TextScaler {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadGoldenFonts);
+
   testWidgets('removes book locally before async providers finish', (
     tester,
   ) async {
@@ -264,7 +271,6 @@ void main() {
       'scrolling over a book card scrolls the page, and the card shows all '
       'its content (issue #5313, text scale $name)',
       (tester) async {
-        await loadGoldenFonts();
         await tester.binding.setSurfaceSize(const Size(432, 600));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 

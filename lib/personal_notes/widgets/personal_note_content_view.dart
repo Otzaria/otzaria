@@ -42,6 +42,10 @@ class PersonalNoteContentView extends StatefulWidget {
   /// במצב לא-נגלל מחשב layout לכל הטקסט, כך שהקיצור הוא שמונע jank.
   final int? maxPreviewChars;
 
+  /// קטע תוצאת חיפוש, בלי לשנות את ההערה המלאה שנפתחת בלחיצה.
+  /// משמש רק לתצוגה מקדימה שאינה אינטראקטיבית.
+  final String? previewText;
+
   /// כש-false משתמש ברינדור קל לעיצובים נתמכים, וב-Quill לשאר העיצובים.
   /// גוף התצוגה המקדימה אינו מקבל קלט.
   final bool interactive;
@@ -53,6 +57,7 @@ class PersonalNoteContentView extends StatefulWidget {
     this.textAlign = TextAlign.justify,
     this.onLinkTap,
     this.maxPreviewChars,
+    this.previewText,
     this.interactive = true,
   });
 
@@ -107,6 +112,7 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
     if (oldWidget.note.content != widget.note.content ||
         oldWidget.note.contentFormat != widget.note.contentFormat ||
         oldWidget.maxPreviewChars != widget.maxPreviewChars ||
+        oldWidget.previewText != widget.previewText ||
         oldWidget.interactive != widget.interactive) {
       _disposeControllers();
       _buildContent();
@@ -123,6 +129,10 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
   /// מפרסר את תוכן ההערה פעם אחת ובונה את ה-controllers (אם זה Quill Delta).
   /// ה-jsonDecode נעשה פעם אחת ומשמש גם לבניית המסמך וגם לחילוץ הקישורים.
   void _buildContent() {
+    if (!widget.interactive && widget.previewText != null) {
+      _links = const [];
+      return;
+    }
     final note = widget.note;
     if (note.contentFormat != PersonalNoteContentFormat.quillDelta) {
       _links = const [];
@@ -175,6 +185,14 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
 
   @override
   Widget build(BuildContext context) {
+    final previewText = widget.previewText;
+    if (!widget.interactive && previewText != null) {
+      return Text(
+        previewText,
+        style: widget.textStyle,
+        textAlign: widget.textAlign,
+      );
+    }
     final previewDocument = _previewDocument;
     if (previewDocument != null) {
       return _withLinks(context, NoteDeltaPreview(document: previewDocument));
@@ -199,6 +217,9 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
           scrollController: _scrollController!,
           config: quill.QuillEditorConfig(
             customStyles: personalNoteStyles(styleContext),
+            textSpanBuilder: personalNoteSpanBuilder(
+              personalNoteSurface(styleContext),
+            ),
             contextMenuBuilder: hostHasOwnMenu || useOwnMenu
                 ? (context, _) => const SizedBox.shrink()
                 : null,

@@ -7,6 +7,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -72,6 +73,9 @@ class SmartTextWidget extends StatelessWidget {
   /// ([isTouchPreviewUrl]) — מקבל את ה-URL ואת מיקום ההקשה.
   final void Function(String url, Offset globalPosition)? onTouchPreview;
 
+  /// מסנן את הקישורים שייפתחו בחלונית במגע.
+  final bool Function(String url)? touchPreviewFilter;
+
   /// מפתח ייחודי לווידג'ט (לאופטימיזציה)
   final Key? widgetKey;
 
@@ -104,6 +108,7 @@ class SmartTextWidget extends StatelessWidget {
     this.onAnchorHover,
     this.onAnchorHoverExit,
     this.onTouchPreview,
+    this.touchPreviewFilter,
     this.widgetKey,
     this.renderMode = RenderMode.column,
     this.highlightBookId,
@@ -134,16 +139,34 @@ class SmartTextWidget extends StatelessWidget {
         ),
       );
     }
-    Widget buildResolved() => _buildResolved(
-      context,
-      bookId != null && sectionIndex != null
-          ? PluginHighlightRegistry.instance.getAllHighlights(
-              bookId: bookId,
-              sectionIndex: sectionIndex,
-              bookUid: highlightBookUid,
-            )
-          : const [],
-    );
+    Widget buildResolved() {
+      final processed = TextRendererService.processText(text, settings);
+      final hadran = hadranDisplayHtml(
+        processed,
+        source: highlightSourceText ?? text,
+      );
+      final content = _buildResolved(
+        context,
+        bookId != null && sectionIndex != null
+            ? PluginHighlightRegistry.instance.getAllHighlights(
+                bookId: bookId,
+                sectionIndex: sectionIndex,
+                bookUid: highlightBookUid,
+              )
+            : const [],
+        hadran ?? processed,
+      );
+      if (hadran == null) return content;
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.textScalerOf(context).scale(settings.fontSize) *
+              settings.lineHeight,
+        ),
+        child: content,
+      );
+    }
+
     if (listenables.isEmpty) return buildResolved();
     return ListenableBuilder(
       listenable: listenables.length == 1
@@ -156,9 +179,8 @@ class SmartTextWidget extends StatelessWidget {
   Widget _buildResolved(
     BuildContext context,
     List<PluginHighlight> highlights,
+    String processedHtml,
   ) {
-    // עיבוד הטקסט דרך השירות המרכזי
-    var processedHtml = TextRendererService.processText(text, settings);
     final bookId = highlightBookId;
     final sectionIndex = highlightSectionIndex;
     if (bookId != null && sectionIndex != null) {
@@ -363,7 +385,8 @@ class SmartTextWidget extends StatelessWidget {
       final touchPosition = touchLinkTapPosition();
       if (touchPosition != null &&
           onTouchPreview != null &&
-          isTouchPreviewUrl(url)) {
+          isTouchPreviewUrl(url) &&
+          (touchPreviewFilter?.call(url) ?? true)) {
         onTouchPreview!(url, touchPosition);
         return true;
       }

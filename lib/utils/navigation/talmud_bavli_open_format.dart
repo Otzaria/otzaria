@@ -10,6 +10,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/file/page_converter.dart';
@@ -158,7 +159,12 @@ ResolvingTab buildTalmudBavliResolvingTab({
 
 /// בונה טאב לפתיחת יעד קישור (תפריט הקשר, עוגן-מילה, מפרשים אחאים).
 /// יעד השייך לתלמוד בבלי נפתח מיידית כטאב טעינה שמוחלף ב-PDF בדף הממופה.
-Future<OpenedTab> buildLinkTargetTab(Link link) async {
+/// [commentators] — המפרשים שיוצגו ביעד ("הצג את כל המפרשים", issue #4993);
+/// אז היעד נפתח תמיד כטקסט.
+Future<OpenedTab> buildLinkTargetTab(
+  Link link, {
+  List<String>? commentators,
+}) async {
   final textBook = TextBook(
     title: utils.getTitleFromPath(link.path2),
     source: link.targetSource,
@@ -171,10 +177,15 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
     index: textIndex,
     linkSelectedLine: textIndex,
     dedupeKey: dedupeKey,
+    commentators: commentators?.toSet().toList(),
+    openCommentaryPane: commentators != null,
     openLeftPane:
         (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
   );
-  final target = await resolveTalmudBavliPdfBook(textBook);
+  // בחירת מפרשים נשמרת רק בטאב טקסט; ב-PDF ההגדרות השמורות של הספר גוברות.
+  final target = commentators == null
+      ? await resolveTalmudBavliPdfBook(textBook)
+      : null;
   if (target == null) return buildTextTab(null);
   return buildTalmudBavliResolvingTab(
     target: target,
@@ -191,8 +202,12 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
 
 /// פותח את יעד הקישור ב-[open], אם הווידג'ט עדיין מוצג כשהטאב מוכן.
 extension OpenLinkTarget on State {
-  Future<void> openLinkTarget(Link link, void Function(OpenedTab) open) async {
-    final tab = await buildLinkTargetTab(link);
+  Future<void> openLinkTarget(
+    Link link,
+    void Function(OpenedTab) open, {
+    List<String>? commentators,
+  }) async {
+    final tab = await buildLinkTargetTab(link, commentators: commentators);
     if (mounted) open(tab);
   }
 }
@@ -227,9 +242,10 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
   bool navigateToPositionIfReused = false,
   bool navigate = true,
   bool captureHistory = true,
+  BookOpenCoordinator? bookOpener,
 }) async {
   if (book is! TextBook) return false;
-  final coordinator = bookOpenCoordinatorOf(context);
+  final coordinator = bookOpener ?? bookOpenCoordinatorOf(context);
   final target = await resolveTalmudBavliPdfBook(book, forcePdf: forcePdf);
   if (target == null) return false;
   if (!context.mounted) return true;

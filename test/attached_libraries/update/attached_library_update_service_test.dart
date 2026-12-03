@@ -14,11 +14,14 @@ import 'package:otzaria/attached_libraries/repository/attached_library_probe.dar
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_artifact_builder.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_update_artifact_planner.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_downloader.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_fetcher.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_host_policy.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_signature.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
@@ -35,6 +38,7 @@ class _FakeFetcher extends AttachedUpdateFetcher {
   Uint8List signature = Uint8List(0);
   int calls = 0;
   Object? failure;
+  Future<void>? waitForManifest;
 
   @override
   Future<({Uint8List manifest, Uint8List signature})> fetchSignedManifest(
@@ -42,8 +46,25 @@ class _FakeFetcher extends AttachedUpdateFetcher {
     AttachedUpdateCancelToken? cancel,
   }) async {
     calls++;
+    await waitForManifest;
     if (failure != null) throw failure!;
     return (manifest: manifest, signature: signature);
+  }
+}
+
+class _PausedPlanner extends AttachedUpdateArtifactPlanner {
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<AttachedUpdatePlan> plan(
+    AttachedUpdateManifest manifest, {
+    required String installedPath,
+    required int installedDbVersion,
+  }) async {
+    started.complete();
+    await release.future;
+    return AttachedUpdatePlan(manifest.full);
   }
 }
 
@@ -59,6 +80,8 @@ class _FakeDownloader extends AttachedUpdateDownloader {
   Object? fullFailure;
   void Function()? onDeltaFailure;
   bool ignoreCancel = false;
+  bool delayCancel = false;
+  AttachedUpdateProgress? reportProgress;
   Object deltaFailure = const AttachedUpdateArtifactMismatch(
     'patch does not apply',
   );
@@ -87,13 +110,14 @@ class _FakeDownloader extends AttachedUpdateDownloader {
       onDeltaFailure?.call();
       throw deltaFailure;
     }
+    reportProgress = onProgress;
     onProgress?.call(1, 2);
     final gate = hold;
     if (gate != null) {
       await File(combinedPath).writeAsBytes([1, 2, 3]);
       started.complete();
       cancel?.onCancel(() {
-        if (gate.isCompleted) return;
+        if (gate.isCompleted || delayCancel) return;
         // ignoreCancel mimics the delta apply, which runs to the end once
         // it started and hands back a finished staged file.
         if (ignoreCancel) {
@@ -124,8 +148,12 @@ void main() {
   var due = true;
   var recorded = 0;
 
-  AttachedLibraryUpdateService service() => AttachedLibraryUpdateService(
+  AttachedLibraryUpdateService service({
+    AttachedUpdateArtifactPlanner planner =
+        const AttachedUpdateArtifactPlanner(),
+  }) => AttachedLibraryUpdateService(
     repository: repository,
+    planner: planner,
     fetcher: fetcher,
     downloader: downloader,
     probe: (path) async => AttachedLibraryProbe.probeSync(path),
@@ -315,7 +343,7 @@ void main() {
 
         final next = service();
         await next.restorePending();
-        expect(next.statusOf(library), isA<AttachedUpdateAvailable>());
+        expect(next.statusForMetadata(library), isA<AttachedUpdateAvailable>());
       },
     );
 
@@ -323,6 +351,58 @@ void main() {
       final library = await attach(database());
       publish(database(), version: 1);
       expect(await service().check(library), isA<AttachedUpdateUpToDate>());
+    });
+
+    test('מצב בדיקה אינו משויך למסד שהחליף את הקובץ באותו נתיב', () async {
+      final path = database();
+      final original = await attach(path);
+      publish(database(), version: 1);
+      final svc = service();
+      expect(await svc.check(original), isA<AttachedUpdateUpToDate>());
+      File(database(version: '2')).copySync(path);
+      File(path)
+          .setLastModifiedSync(DateTime.now().add(const Duration(minutes: 1)));
+      await repository.rescan();
+      final replacement = repository.libraries.single;
+      expect(replacement.fingerprint?.dbVersion, '2');
+      expect(svc.statusForMetadata(replacement), isA<AttachedUpdateIdle>());
+    });
+
+    test('בדיקה ממתינה אינה מפרסמת הצעה למסד שהוחלף', () async {
+      final path = database();
+      final original = await attach(path);
+      publish(database(version: '2'));
+      final svc = service();
+      final gate = Completer<void>();
+      fetcher.waitForManifest = gate.future;
+      final checking = svc.check(original);
+      expect(svc.statusOf(original), isA<AttachedUpdateChecking>());
+      await repository.remove(original);
+      final replacement = await attach(path);
+      expect(replacement.addedAt, isNot(original.addedAt));
+      gate.complete();
+      expect(await checking, isA<AttachedUpdateIdle>());
+      expect(svc.statusForMetadata(replacement), isA<AttachedUpdateIdle>());
+      final next = service();
+      await next.restorePending();
+      expect(next.statusOf(replacement), isA<AttachedUpdateIdle>());
+    });
+
+    test('שחזור הצעה ממתין אינו מפרסם אותה למסד שצורף מחדש', () async {
+      final path = database();
+      final original = await attach(path);
+      publish(database(version: '2'));
+      expect(await service().check(original), isA<AttachedUpdateAvailable>());
+
+      final planner = _PausedPlanner();
+      final next = service(planner: planner);
+      final restoring = next.restorePending();
+      await planner.started.future;
+      await repository.remove(original);
+      final replacement = await attach(path);
+      planner.release.complete();
+      await restoring;
+      expect(next.statusOf(replacement), isA<AttachedUpdateIdle>());
     });
 
     test('signed by another key ⇒ rejected', () async {
@@ -359,6 +439,23 @@ void main() {
     expect(downloader.calls, 0);
   });
 
+  test('a rejected host is written to errors.txt (issue #4932)', () async {
+    AppPaths.debugOverrideDataRootPath(temp.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    final library = await attach(database());
+    fetcher.failure = const AttachedUpdateHostRejected('local host name');
+    expect(
+      await service().check(library),
+      const AttachedUpdateFailed(AttachedUpdateError.hostRejected),
+    );
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+
+    final log = ErrorLogFile.resolveFile().readAsStringSync();
+    expect(log, contains('[AttachedUpdates] check ${library.slug}'));
+    expect(log, contains('updates.example.org'));
+    expect(log, contains('local host name'));
+  });
+
   group('install', () {
     Future<(AttachedLibraryUpdateService, AttachedLibrary)> offered(
       String newDb, {
@@ -388,6 +485,10 @@ void main() {
       final changed = repository.changes.first;
       await svc.install(library);
       expect(svc.statusOf(library), const AttachedUpdateInstalled(2));
+      expect(
+        svc.statusForMetadata(repository.libraries.single),
+        const AttachedUpdateInstalled(2),
+      );
       final updated = repository.libraries.single;
       expect(updated.path, library.path);
       expect(updated.fingerprint!.dbVersion, '2');
@@ -554,6 +655,51 @@ void main() {
       );
     });
 
+    test('התקנה שבוטלה אינה דורסת את ההצעה של מסד שצורף מחדש', () async {
+      final (svc, library) = await offered(database(version: '2'));
+      downloader.hold = Completer<void>();
+      downloader.delayCancel = true;
+      final running = svc.install(library);
+      await downloader.started.future;
+      await repository.remove(library);
+      await svc.forget(library);
+      final replacement = await attach(library.path);
+      publish(database(), version: 1);
+      expect(await svc.check(replacement), isA<AttachedUpdateUpToDate>());
+
+      downloader.reportProgress!.call(2, 2);
+      final afterProgress =
+          svc.statusForMetadata(replacement) is AttachedUpdateUpToDate;
+      downloader.hold!.completeError(const AttachedUpdateCancelled());
+      await running;
+      final afterCancel =
+          svc.statusForMetadata(replacement) is AttachedUpdateUpToDate;
+      expect([afterProgress, afterCancel], [true, true]);
+    });
+
+    test('בקשת התקנה שהמתינה בתור אינה מתקינה במסד מצורף אחר', () async {
+      final (svc, library) = await offered(database(version: '2'));
+      final hold = Completer<void>();
+      downloader.hold = hold;
+      downloader.delayCancel = true;
+      final running = svc.install(library);
+      final queued = svc.install(library);
+      await downloader.started.future;
+      await repository.remove(library);
+      await svc.forget(library);
+      final replacement = await attach(library.path);
+      publish(database(version: '3'), version: 3);
+      expect((await svc.check(replacement)).offer?.dbVersion, 3);
+
+      downloader.hold = null;
+      hold.completeError(const AttachedUpdateCancelled());
+      await running;
+      await queued;
+      expect(downloader.calls, 1);
+      expect(repository.libraries.single.fingerprint?.dbVersion, '1');
+      expect(svc.statusForMetadata(replacement).offer?.dbVersion, 3);
+    });
+
     test('cancel mid-download ⇒ offer kept, temp files removed', () async {
       final (svc, library) = await offered(database(version: '2'));
       downloader.hold = Completer<void>();
@@ -562,6 +708,7 @@ void main() {
       expect(svc.statusOf(library), isA<AttachedUpdateInProgress>());
       svc.cancel(library);
       await running;
+      downloader.reportProgress!.call(2, 2);
       expect(svc.statusOf(library), isA<AttachedUpdateAvailable>());
       expectNoLeftovers(library.path);
       final work = Directory(p.join(temp.path, 'work'));

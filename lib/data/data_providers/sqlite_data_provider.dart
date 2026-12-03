@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, debugPrint, visibleForTesting;
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
@@ -594,32 +595,7 @@ class SqliteDataProvider {
         preferSource: preferSource,
       );
       if (resolvedBook == null) return null;
-      final migrationTocEntries = await readBookTocEntries(
-        resolvedBook.repository,
-        resolvedBook.book.id,
-      );
-
-      // Convert migration TOC entries to otzaria TOC entries
-      final Map<int, TocEntry> idToEntry = {};
-      final List<TocEntry> rootEntries = [];
-
-      for (final migrationToc in migrationTocEntries) {
-        TocEntry? parent;
-        if (migrationToc.parentId != null) {
-          parent = idToEntry[migrationToc.parentId];
-        }
-
-        final otzariaToc = migrationTocToOtzariaToc(migrationToc, parent);
-        idToEntry[migrationToc.id] = otzariaToc;
-
-        if (parent != null) {
-          parent.children.add(otzariaToc);
-        } else {
-          rootEntries.add(otzariaToc);
-        }
-      }
-
-      return rootEntries;
+      return await readBookTocTree(resolvedBook);
     } catch (e, st) {
       debugPrint(
         '[SqliteDataProvider] getBookTocFromDb failed for '
@@ -708,6 +684,37 @@ class SqliteDataProvider {
       preferSource: preferSource,
     );
   }
+}
+
+/// עץ כותרות לפי מזהה ומסד שכבר אומתו.
+Future<List<TocEntry>> readBookTocTree(
+  ResolvedDbBookRecord resolvedBook,
+) async {
+  final migrationTocEntries = await readBookTocEntries(
+    resolvedBook.repository,
+    resolvedBook.book.id,
+  );
+
+  final Map<int, TocEntry> idToEntry = {};
+  final List<TocEntry> rootEntries = [];
+
+  for (final migrationToc in migrationTocEntries) {
+    TocEntry? parent;
+    if (migrationToc.parentId != null) {
+      parent = idToEntry[migrationToc.parentId];
+    }
+
+    final otzariaToc = migrationTocToOtzariaToc(migrationToc, parent);
+    idToEntry[migrationToc.id] = otzariaToc;
+
+    if (parent != null) {
+      parent.children.add(otzariaToc);
+    } else {
+      rootEntries.add(otzariaToc);
+    }
+  }
+
+  return rootEntries;
 }
 
 /// ערכי ה-TOC של [bookId]. TOC יכול למנות אלפי שורות, ולכן אינו נקרא ב-UI

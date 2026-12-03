@@ -42,6 +42,9 @@ class BookFacetMetadataCache {
   Set<int> get baseBookIds => Set.unmodifiable(_baseBookIds);
   Set<int> get baseUserBookIds => Set.unmodifiable(_baseUserBookIds);
 
+  /// טעינה שלא הצליחה אינה שקולה למטא־נתונים ריקים בסינון תוצאות.
+  bool get isLoaded => _isLoaded;
+
   Future<void> warmUp() async {
     if (_isLoaded) return;
     if (_loadingFuture != null) return _loadingFuture;

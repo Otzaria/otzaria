@@ -9,9 +9,13 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -28,6 +32,7 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/view/plugin_tab_page.dart';
 import 'package:otzaria/plugins/view/plugin_webview_host.dart';
+import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -56,6 +61,33 @@ class _MockWorkspaceBloc extends Mock implements WorkspaceBloc {}
 class _MockBookmarkBloc extends Mock implements BookmarkBloc {}
 
 class _MockCustomFoldersBloc extends Mock implements CustomFoldersBloc {}
+
+class _MockWindow extends Mock
+    implements AppWindowController, AppWindowGeometry {}
+
+class _LinkTarget extends MainWindowScreen {
+  const _LinkTarget({required super.key});
+
+  @override
+  _LinkTargetState createState() => _LinkTargetState();
+}
+
+class _LinkTargetState extends State<MainWindowScreen>
+    implements MainWindowScreenState {
+  final links = <String>[];
+
+  @override
+  Future<bool> handleInternalDeepLink(String uriString) async {
+    links.add(uriString);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   _SettingsBloc() : super(SettingsState.initial());
@@ -192,6 +224,7 @@ class _FakePlatform extends InAppWebViewPlatform {
   final controller = _FakeController();
   int webViewsCreated = 0;
   final views = <PlatformInAppWebViewWidgetCreationParams>[];
+  final mountedViews = <_FakeWebView>{};
 
   @override
   PlatformInAppWebViewController createPlatformInAppWebViewControllerStatic() =>
@@ -203,7 +236,7 @@ class _FakePlatform extends InAppWebViewPlatform {
   ) {
     webViewsCreated++;
     views.add(params);
-    return _FakeWebView(params);
+    return _FakeWebView(params, mountedViews.add);
   }
 }
 
@@ -305,13 +338,19 @@ class _FakeController extends PlatformInAppWebViewController {
 }
 
 class _FakeWebView extends PlatformInAppWebViewWidget {
-  _FakeWebView(super.params) : super.implementation();
+  _FakeWebView(super.params, this._recordBuild) : super.implementation();
+
+  final void Function(_FakeWebView) _recordBuild;
+  int disposals = 0;
 
   @override
-  Widget build(BuildContext context) => const Text('התוסף מוכן');
+  Widget build(BuildContext context) {
+    _recordBuild(this);
+    return const Text('התוסף מוכן');
+  }
 
   @override
-  void dispose() {}
+  void dispose() => disposals++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -356,6 +395,7 @@ Future<void> _run(
   Future<void> Function(_FakePlatform platform) body, {
   InstalledPlugin? plugin,
   bool crashGuard = false,
+  Widget Function(Widget)? wrap,
 }) async {
   final previousPlatform = InAppWebViewPlatform.instance ?? _FakePlatform();
   final previousPackageInfo = PluginWebViewHost.cachedPackageInfo;
@@ -377,7 +417,8 @@ Future<void> _run(
         PluginCrashGuard.setInitialBlockedForTesting({});
       }
       try {
-        await tester.pumpWidget(_host(plugin ?? _plugin(), settings));
+        final app = _host(plugin ?? _plugin(), settings);
+        await tester.pumpWidget(wrap?.call(app) ?? app);
         await tester.pump();
         await tester.runAsync(() async {});
         await tester.pump();
@@ -547,6 +588,143 @@ void main() {
     },
   );
 
+  group('חיווי עיכוב יצירת WebView', () {
+    final timeout = Duration(seconds: Platform.isWindows ? 60 : 20);
+    final delayed = find.textContaining('הפעלת התוסף מתעכבת');
+
+    setUp(() {
+      WebViewEnvironmentHolder.debugOverrideRuntimeAvailable(true);
+      WebViewEnvironmentHolder.debugOverrideUnwritableDataFolder(null);
+      WebViewEnvironmentHolder.debugOverrideInitialize(() async {});
+    });
+    tearDown(() {
+      WebViewEnvironmentHolder.debugOverrideRuntimeAvailable(null);
+      WebViewEnvironmentHolder.debugClearUnwritableDataFolder();
+      WebViewEnvironmentHolder.debugOverrideInitialize(null);
+    });
+
+    testWidgets('יצירה מתעכבת מוסיפה הסבר בלי להחליף WebView ומתאוששת', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final view = platform.mountedViews.single;
+        final state = tester.state(find.byType(InAppWebView));
+        await tester.pump(timeout - const Duration(seconds: 1));
+        expect(delayed, findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(delayed, findsOneWidget);
+        expect(find.text('נסה שוב'), findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        await tester.pump(const Duration(minutes: 2));
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        view.params.onWebViewCreated!(
+          InAppWebViewController.fromPlatform(platform: platform.controller),
+        );
+        await tester.pump();
+        expect(delayed, findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        expect(platform.mountedViews, hasLength(1));
+        expect(view.disposals, 0);
+      });
+    });
+
+    testWidgets('סגירה לפני הסף מבטלת את החיווי ואת חיבור ה־controller', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final view = platform.mountedViews.single;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(timeout);
+        view.params.onWebViewCreated!(
+          InAppWebViewController.fromPlatform(platform: platform.controller),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(view.disposals, 1);
+        expect(platform.mountedViews, hasLength(1));
+        expect(delayed, findsNothing);
+        expect(
+          PluginRuntimeDispatcher.instance.runtimeOf(
+            'test.plugin',
+            instanceId: 'tab-1',
+          ),
+          isNull,
+        );
+      });
+    });
+
+    testWidgets('יצירה שמתעכבת אחרי ריענון משגיאה מציגה את אותו חיווי', (
+      tester,
+    ) async {
+      await _runBoot(tester, (platform) async {
+        final previous = platform.mountedViews.single.params;
+        final native = platform.controller;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: native,
+        );
+        final url = previous.initialUrlRequest!.url!;
+        await tester.pump(timeout);
+        final firstNoticeBounds = tester.getRect(delayed);
+        previous.onWebViewCreated!(controller);
+        final boot = await _startBoot(
+          tester,
+          previous,
+          native,
+          controller,
+          url,
+        );
+        await tester.runAsync(() async {
+          native.fontLoads.single.complete(
+            CallAsyncJavaScriptResult(value: true),
+          );
+          await boot.done;
+        });
+        await tester.pump();
+        expect(find.byType(LoadingIndicator), findsNothing);
+
+        await tester.runAsync(() async {
+          previous.onReceivedError!(
+            controller,
+            WebResourceRequest(url: url, isForMainFrame: true),
+            WebResourceError(
+              type: WebResourceErrorType.UNKNOWN,
+              description: 'failed',
+            ),
+          );
+          await PluginSystemDatabase.instance.database;
+        });
+        await tester.pump();
+        expect(find.byType(InAppWebView), findsNothing);
+        await _reload();
+        await tester.pump();
+
+        expect(platform.mountedViews, hasLength(2));
+        final current = platform.mountedViews.last;
+        final state = tester.state(find.byType(InAppWebView));
+        await tester.pump(timeout - const Duration(seconds: 1));
+        expect(delayed, findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(delayed, findsOneWidget);
+        expect(tester.getRect(delayed), firstNoticeBounds);
+        previous.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(delayed, findsOneWidget);
+        current.params.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(delayed, findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        expect(platform.mountedViews, hasLength(2));
+        expect(platform.mountedViews.first.disposals, 1);
+        expect(current.disposals, 0);
+      });
+    });
+  });
+
   testWidgets('קובץ כניסה חסר נבדק פעם אחת ואסינכרונית (#3380)', (
     tester,
   ) async {
@@ -558,6 +736,61 @@ void main() {
       expect(find.byType(InAppWebView), findsNothing);
     });
   });
+
+  for (final scoped in [true, false]) {
+    testWidgets('קישור מסדים דורש חלון מקור וניסיון WebView תקף ($scoped)', (
+      tester,
+    ) async {
+      const link = 'otzaria://open/settings/library/attached-databases';
+      final keys = AppWindowKeys();
+      AppWindowKeys.activate(keys);
+      addTearDown(AppWindowKeys.resetForTest);
+      final window = _MockWindow();
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.addAll([Future.value(true), Future.value(true)]);
+      await _run(
+        tester,
+        io,
+        (platform) async {
+          final target =
+              keys.mainWindowScreen.currentState! as _LinkTargetState;
+          final oldView = platform.mountedViews.single;
+          final controller = InAppWebViewController.fromPlatform(
+            platform: platform.controller,
+          );
+          final click = NavigationAction(
+            request: URLRequest(url: WebUri(link)),
+            isForMainFrame: true,
+            navigationType: NavigationType.LINK_ACTIVATED,
+          );
+          await oldView.params.shouldOverrideUrlLoading!(controller, click);
+          expect(target.links, scoped ? [link] : isEmpty);
+          if (!scoped) return;
+
+          await _reload();
+          await tester.pump();
+          expect(oldView.disposals, 1);
+          await oldView.params.shouldOverrideUrlLoading!(controller, click);
+          expect(target.links, [link]);
+        },
+        plugin: _developmentPlugin(),
+        wrap: (host) => Stack(
+          alignment: Alignment.topLeft,
+          children: [
+            _LinkTarget(key: keys.mainWindowScreen),
+            scoped
+                ? AppWindowScope(
+                    controller: window,
+                    geometry: window,
+                    keys: keys,
+                    child: host,
+                  )
+                : host,
+          ],
+        ),
+      );
+    });
+  }
 
   testWidgets('קובץ כניסה קיים מציג WebView לאחר הבדיקה', (tester) async {
     final exists = Completer<bool>();
@@ -933,12 +1166,10 @@ void main() {
       late Future<void> done;
       await tester.runAsync(() async {
         native.fontStarted = Completer<void>();
-        done =
-            Function.apply(view.onLoadStop!, [
-                  controller,
-                  WebUri('file:///install/path/index.html'),
-                ])
-                as Future<void>;
+        done = Function.apply(view.onLoadStop!, [
+          controller,
+          WebUri('file:///install/path/index.html'),
+        ]) as Future<void>;
         await Future.any([native.fontStarted!.future, done]);
       });
       expect(native.fontLoads, isEmpty);

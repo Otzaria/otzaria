@@ -453,6 +453,15 @@ class _CommentatorsSelectionPanelState
     return hasVisible;
   }
 
+  /// האם כל מפרשי הספר מסומנים, בלי קשר לסינון — מפרש נדיר שמוסתר
+  /// מהרשימה אינו נדרש, כמו ב"הצג את כל המפרשים".
+  bool get _allSelected {
+    final all = widget.groups
+        .expand((group) => group.commentators)
+        .where((title) => !widget.rareCommentators.contains(title));
+    return all.isNotEmpty && all.every(widget.selectedCommentators.contains);
+  }
+
   /// תיבת סימון קומפקטית לשורת מפרש — ה-trailing של שורת עץ הניווט.
   Widget _selectionCheckbox({
     required bool value,
@@ -480,6 +489,7 @@ class _CommentatorsSelectionPanelState
         bookTitle: widget.bookTitle,
         heCategories: widget.heCategories,
         selectedCommentators: widget.selectedCommentators,
+        allCommentators: _allSelected,
         onSaved: widget.onCategoryDefaultsSaved,
       ),
     );

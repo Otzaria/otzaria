@@ -23,6 +23,9 @@ abstract class OpenedTab {
   /// כשני מקומות. null = הרשומה היחידה של הספר (כמו ברשומות ישנות).
   String? historySlot;
 
+  /// מקור בקשת הפתיחה בספרייה, כדי שסגירת הטאב תעבור לשכן.
+  bool openedFromLibrary = false;
+
   OpenedTab(this.title, {this.isPinned = false, this.dedupeKey});
 
   static int _historySlotCounter = 0;

@@ -284,7 +284,7 @@ class _CommentaryContentState extends State<CommentaryContent>
                                 },
                           onAnchorHover: !hasPanelLinks
                               ? null
-                              : (url, position) => handleAnchorHover(
+                              : (url, position) => handleAnchorPreview(
                                   url,
                                   position,
                                   onOpen: _openAnchorTarget,
@@ -293,6 +293,14 @@ class _CommentaryContentState extends State<CommentaryContent>
                           onAnchorHoverExit: !hasPanelLinks
                               ? null
                               : handleAnchorHoverExit,
+                          onTouchPreview: !hasPanelLinks
+                              ? null
+                              : (url, position) => handleBookNoteTouchPreview(
+                                  url,
+                                  position,
+                                  displayProfile: widget.displayProfile,
+                                ),
+                          touchPreviewFilter: isPanelBookNotePreviewUrl,
                           onNoteTap: notesForLine.isEmpty
                               ? null
                               : (_) => openCommentaryPersonalNote(

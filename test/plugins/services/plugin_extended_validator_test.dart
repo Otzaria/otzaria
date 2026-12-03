@@ -444,8 +444,7 @@ void main() {
         ),
         files: {
           'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
+          'app.js': "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
         },
       );
       expect(
@@ -531,6 +530,8 @@ void main() {
         'fs.deleteEntry',
         'fs.stat',
         'plugin.backgroundDone',
+        // ביטול הוא ניהול עצמי של פעולה שכבר שייכת למופע, גם אחרי שלילת הרשאה.
+        'network.cancelDownload',
         'feedback.report',
         'feedback.hasReporterEmail',
         'ui.print',
@@ -637,6 +638,30 @@ void main() {
       );
     });
 
+    test('fs.extractZstd requires 0.9.99 and folder access', () {
+      for (final version in ['0.9.98', '0.9.99']) {
+        final report = _runOn(
+          tempDir,
+          manifestOverride: _baseManifest(
+            permissions: const ['fs.folder_access'],
+            minAppVersion: version,
+          ),
+          files: {
+            'index.html': '<html lang="he" dir="rtl"></html>',
+            'app.js': "Otzaria.call('fs.extractZstd', {});",
+          },
+        );
+        expect(
+          report.errors.any((e) => e.contains('fs.extractZstd')),
+          version == '0.9.98',
+        );
+        expect(
+          report.warnings.any((w) => w.contains('fs.extractZstd')),
+          isFalse,
+        );
+      }
+    });
+
     test('fs.folder_access requires minAppVersion 0.9.97', () {
       final report = _runOn(
         tempDir,
@@ -736,21 +761,23 @@ void main() {
       },
     );
 
-    test('reserved shorthand fields (.call/.on/.off) are NOT treated as API', () {
-      final report = _runOn(
-        tempDir,
-        files: {
-          'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
-        },
-      );
-      // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
-      expect(
-        report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
-        isFalse,
-      );
-    });
+    test(
+      'reserved shorthand fields (.call/.on/.off) are NOT treated as API',
+      () {
+        final report = _runOn(
+          tempDir,
+          files: {
+            'index.html': '<html lang="he" dir="rtl"></html>',
+            'app.js': "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
+          },
+        );
+        // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
+        expect(
+          report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
+          isFalse,
+        );
+      },
+    );
 
     test('comments are stripped before scanning', () {
       final report = _runOn(
@@ -844,6 +871,34 @@ void main() {
         );
       },
     );
+
+    test('a long regex does not cause a minimum-version error', () {
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'app.js':
+              "const re = /${'a' * 4096}Otzaria.call('library.getBookProtections')/;",
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
+
+    test('HTML comments in Vue and Svelte do not cause version errors', () {
+      const page =
+          '<p>רמב"ם</p><!-- Otzaria.call(\'library.getBookProtections\') --><p>"</p>';
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'App.vue': '<template>$page</template>',
+          'App.svelte': page,
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
 
     test('regex with character class containing `/` is handled', () {
       // `/[a-z\/]+/g` — class פנימי עם `/` ברוח. אסור לסיים את ה-regex
@@ -957,6 +1012,50 @@ void main() {
         );
       },
     );
+
+    for (final version in ['0.9.98', '0.9.99']) {
+      test(
+        'download progress requires version 0.9.99, without event permission ($version)',
+        () {
+          final report = _runOn(
+            tempDir,
+            manifestOverride: _baseManifest(minAppVersion: version),
+            files: {
+              'index.html': '<html lang="he" dir="rtl"></html>',
+              'app.js': "Otzaria.on('network.downloadProgress', () => {});",
+            },
+          );
+          expect(
+            report.errors.any(
+              (error) => error.contains('network.downloadProgress'),
+            ),
+            version == '0.9.98',
+          );
+          expect(
+            report.warnings.where(
+              (warning) => warning.contains('network.downloadProgress'),
+            ),
+            isEmpty,
+          );
+        },
+      );
+    }
+  });
+
+  group('ui.fullscreenChanged', () {
+    test('האירוע מוכר ואינו דורש הצהרת הרשאה', () {
+      final report = _runOn(
+        tempDir,
+        files: {
+          'index.html': '<!doctype html><html lang="he" dir="rtl"></html>',
+          'app.js': "Otzaria.on('ui.fullscreenChanged', (e) => e.fullscreen);",
+        },
+      );
+      expect(
+        report.warnings.where((w) => w.contains('fullscreenChanged')),
+        isEmpty,
+      );
+    });
   });
 
   group('design compliance', () {

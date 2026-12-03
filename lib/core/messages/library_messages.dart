@@ -86,15 +86,35 @@ abstract class LibraryMessages {
       'תוצאת החיפוש שייכת לאינדקס ישן. יש לעדכן את אינדקס החיפוש.';
 
   static const String searchResultContentDrifted =
-      'תוכן הספר השתנה מאז עדכון האינדקס — מומלץ לעדכן את אינדקס החיפוש.';
+      'תוכן הספר השתנה. אפשר לרענן ספרים שהשתנו באמצעות „עדכן” '
+      'בהגדרות הספרייה, ללא איפוס האינדקס.';
+
+  static const String updateSearchIndex = 'עדכן אינדקס';
 
   static String indexingCompleted(List<IndexingFailure> failures) {
-    final blocking = failures.where((failure) => failure.preventedIndexing);
-    return blocking.isEmpty
-        ? 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
-              'בודדים מהחיפוש. לחץ לפרטים.'
-        : 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
-              '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
+    if (failures.isEmpty) return 'האינדוקס הושלם.';
+    final blocking = failures
+        .where((failure) => failure.preventedIndexing)
+        .toList();
+    if (blocking.isEmpty) {
+      return 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
+          'בודדים מהחיפוש. לחץ לפרטים.';
+    }
+    final onlyLocalFileErrors = blocking.every(
+      (failure) =>
+          !failure.isRetryable &&
+          failure.kind != IndexingFailureKind.crashedApp,
+    );
+    if (onlyLocalFileErrors) {
+      return blocking.length == 1
+          ? 'האינדוקס הושלם, מלבד הספר "${blocking.first.bookTitle}" שלא '
+                'אונדקס (קובץ לא קריא או מוגן). לחץ לפרטים.'
+          : 'האינדוקס הושלם, מלבד ${blocking.length} ספרים שלא אונדקסו '
+                '(כגון "${blocking.first.bookTitle}" — קובץ לא קריא או מוגן). '
+                'לחץ לפרטים.';
+    }
+    return 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
+        '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
   }
 
   static const String emptySearchQuery = 'נא להזין טקסט לחיפוש';
@@ -105,6 +125,15 @@ abstract class LibraryMessages {
   static const String searchError = 'אירעה שגיאה בעת החיפוש';
 
   static const String loadMoreResultsError = 'אירעה שגיאה בטעינת תוצאות נוספות';
+
+  static const String searchResultsExportWriteError =
+      'לא ניתן להעתיק או לשמור את תוצאות החיפוש';
+
+  static const String searchResultsPrintOpenError =
+      'לא ניתן לפתוח את תוצאות החיפוש להדפסה';
+
+  static const String searchResultsPrintTooLarge =
+      'פלט ההדפסה גדול מדי. צמצם את החיפוש ונסה שוב.';
 
   // ===== ניווט =====
   static String bookNotFoundById(Object bookId) =>
@@ -157,10 +186,23 @@ abstract class LibraryMessages {
 
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
+  static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';
+
+  /// סינון או אנטי-וירוס שמפענח HTTPS בלי שתעודתו מותקנת; ניסיון חוזר לא יעזור.
+  static const String libraryDownloadCertificateRejected =
+      'החיבור המאובטח לשרת ההורדה נחסם במחשב או ברשת. '
+      'אם יש סינון אינטרנט (שאינו נטפרי) או אנטי-וירוס שסורק חיבורים מאובטחים, '
+      'התקינו את תעודת האבטחה שלו או בקשו ממנו לאפשר את ההורדה, ונסו שוב. '
+      'אפשר גם להוריד במסייע ההורדה ולבחור את התיקייה שהוכנה.';
+
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
 
   static const String updateDiskSpaceError =
       'אין מספיק מקום פנוי בדיסק לעדכון הספרייה';
+
+  static const String libraryDownloadDiskFull =
+      'אין מספיק מקום פנוי בכונן להשלמת התקנת הספרייה. '
+      'יש לפנות מקום ולנסות שוב.';
 
   static const String libraryDbBusy =
       'מסד הספרייה בשימוש כרגע ולא ניתן לשחרר אותו. יש לנסות שוב בעוד רגע.';

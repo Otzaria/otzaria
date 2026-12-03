@@ -488,6 +488,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
         initialDirectory: directory?.path,
         extension: 'json',
         bytes: Uint8List.fromList(utf8.encode(payload)),
+        directoryPurpose: 'app-reports.export-history',
       );
       if (path != null && mounted) {
         UiSnack.showSuccess(
@@ -508,6 +509,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Future<void> _exportScript() => exportOfflineSendScript(
     context,
+    directoryPurpose: 'app-reports.export-script',
     loadPending: _service.getPendingReports,
     buildScript: (reports, target) =>
         _service.buildOfflineSendScript(reports, target: target),

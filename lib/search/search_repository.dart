@@ -154,6 +154,10 @@ class SearchRepository {
         : null;
   }
 
+  /// מאמת שמקורות החיפוש והאינדקס עדיין תואמים לעמוד שכבר נשלף.
+  Future<void> verifySearchSnapshot(String expected) async =>
+      _verifySnapshot(await _engine(), expected);
+
   Future<void> _verifySnapshot(
     SearchEngineOperations engine,
     String expected,

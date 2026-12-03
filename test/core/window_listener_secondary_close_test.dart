@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -23,6 +26,7 @@ import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 
 import '../test_helpers/controllable_correction_draft_repository.dart';
 import '../test_helpers/memory_cache_provider.dart';
+
 import 'package:otzaria/core/pre_close_registry.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
@@ -36,7 +40,9 @@ import 'package:otzaria/core/windowing/multiview/view_window_opener.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_close_flow.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
+
 import '../test_helpers/fake_view_window.dart';
+
 import 'package:otzaria/core/user_state/user_state_slot.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -709,6 +715,36 @@ void main() {
     );
   });
 
+  test('כשל ספירת החלונות בסגירה נרשם ל-errors.txt (issue #5245)', () async {
+    AppPaths.debugOverrideDataRootPath(tmp.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    WindowOpener.debugOverride = _FailingCountOpener();
+    addTearDown(() => WindowOpener.debugOverride = null);
+
+    await AppWindowListener().handleWindowClose();
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+
+    final log = ErrorLogFile.resolveFile().readAsStringSync();
+    expect(log, contains('windowCount failed during close'));
+    expect(log, contains('runner did not answer'));
+  });
+
+  test('כשל בכתיבת errors.txt אינו עוצר את הסגירה (issue #5245)', () async {
+    // קובץ במקום תיקיית הנתונים: יצירת תיקיית הלוג נכשלת גם כ-root.
+    final blocker = File('${tmp.path}/blocker')..writeAsStringSync('');
+    AppPaths.debugOverrideDataRootPath('${blocker.path}/data');
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    WindowOpener.debugOverride = _FailingCountOpener();
+    addTearDown(() => WindowOpener.debugOverride = null);
+
+    await expectLater(
+      AppWindowListener().handleWindowClose().timeout(
+        const Duration(seconds: 6),
+      ),
+      completes,
+    );
+  });
+
   test('macOS, החלון האחרון: מוסתר, הסשן נשמר, והתהליך אינו מסתיים', () async {
     AppWindowListener.debugKeepsProcessAfterLastWindowOverride = true;
     addTearDown(
@@ -749,6 +785,13 @@ class _TwoWindowsOpener extends Fake implements WindowOpener {
   @override
   Future<({int count, int max})?> windowCount() async =>
       (count: count?.call() ?? 2, max: 8);
+}
+
+/// `windowCount` נכשל, כמו runner שלא ענה.
+class _FailingCountOpener extends Fake implements WindowOpener {
+  @override
+  Future<({int count, int max})?> windowCount() =>
+      Future.error(StateError('runner did not answer'));
 }
 
 class _FakeRunner {

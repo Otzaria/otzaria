@@ -1,3 +1,5 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
@@ -641,6 +643,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
             IndexFreshnessWarner.instance.warnIfContentDrifted(
               state.book,
               indexingBloc: context.read<IndexingBloc?>(),
+              window: AppWindowKeys.of(context),
             ),
           );
         }

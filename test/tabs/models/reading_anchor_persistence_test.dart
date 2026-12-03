@@ -7,6 +7,8 @@ import 'package:otzaria/bookmarks/utils/bookmark_from_tab.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -122,5 +124,89 @@ void main() {
       }),
       isNull,
     );
+  });
+  group('סמן סעיף בטאב שטרם הוצג (#5748)', () {
+    const reference = 'טור אורח חיים סימן שח סעיף מא';
+    const line = '[סעיף א] אלף בית גימל [סעיף מא] דלת';
+
+    TextBookLoaded loaded(TextBook book) => TextBookLoaded(
+      book: book,
+      showLeftPane: false,
+      content: const ['כותרת', line],
+      fontSize: 18,
+      showSplitView: false,
+      activeCommentators: const [],
+      commentatorGroups: const [],
+      availableCommentators: const [],
+      links: const [],
+      linksByLine: const {},
+      tableOfContents: const [],
+      visibleIndices: const [1],
+      searchText: '',
+    );
+
+    test('שמירה ושכפול נוחתים בסמן ולא בתחילת הפסקה', () {
+      final book = TextBook(title: 'טור');
+      final original = TextBookTab(
+        book: book,
+        index: 1,
+        markerReference: reference,
+      );
+      addTearDown(original.dispose);
+      final restored = TextBookTab.fromJson(original.toJson());
+      addTearDown(restored.dispose);
+      final clone = original.clone() as TextBookTab;
+      addTearDown(clone.dispose);
+
+      final expected = bracketMarkerFractionForReference(line, reference);
+      expect(expected, greaterThan(0.5));
+      for (final tab in [restored, clone]) {
+        expect(tab.markerReference, reference);
+        expect(
+          tab.openingReadingAnchor(loaded(book)).intraLineFraction,
+          expected,
+        );
+      }
+    });
+
+    test('רשומת היסטוריה מטאב שטרם הוצג נוחתת בסמן', () async {
+      final book = _DelayedBook()..ready.complete([]);
+      final original = TextBookTab(
+        book: book,
+        index: 1,
+        markerReference: reference,
+      );
+      addTearDown(original.dispose);
+      final bookmark = (await bookmarkFromReadingTab(
+        original,
+        useStoredPositionFallback: true,
+      ))!;
+      final saved = Bookmark.fromJson(bookmark.toJson());
+      expect(saved.markerReference, reference);
+      final restored = tabFromBookmark(saved) as TextBookTab;
+      addTearDown(restored.dispose);
+      expect(
+        restored.openingReadingAnchor(loaded(book)).intraLineFraction,
+        bracketMarkerFractionForReference(line, reference),
+      );
+    });
+
+    test('אחרי שנקבע עוגן, הסמן אינו נשמר', () {
+      final original = TextBookTab(
+        book: TextBook(title: 'טור'),
+        index: 1,
+        markerReference: reference,
+        initialReadingAnchor: const ReadingAnchor(
+          line: 1,
+          intraLineFraction: 0.1,
+        ),
+      );
+      addTearDown(original.dispose);
+      final json = original.toJson();
+      expect(json.containsKey('markerReference'), isFalse);
+      final restored = TextBookTab.fromJson(json);
+      addTearDown(restored.dispose);
+      expect(restored.readingAnchor.intraLineFraction, 0.1);
+    });
   });
 }

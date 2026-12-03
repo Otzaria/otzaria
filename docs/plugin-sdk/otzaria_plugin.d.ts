@@ -131,6 +131,18 @@ export interface ThemeSurfaces {
   card: string;
   /** רקע הסרגל העליון (AppTopBar) — רקע פס הכותרת של התוסף. */
   topBar: string;
+  /** הקו הדק בין אזורי החלון (`#rrggbb`). אוצריא מציירת אותו רק בערכת "לבן"
+   *  בבהיר, שבה האזורים כמעט באותו לבן; גם הקו סביב פריט נבחר בה הוא באותו צבע.
+   *  `null` בכל ערכה אחרת, שם כל אזור שומר על ההפרדה שלו בגוון. */
+  regionBorder: string | null;
+  /** אזהרה: אייקון, מסגרת וטקסט מודגש (כמו `MetaChip.warning` ו-`AppInfoBanner.warning`). */
+  warning: string;
+  /** טקסט ואייקון על `warning`. */
+  onWarning: string;
+  /** רקע של באנר, הודעה או תגית אזהרה. */
+  warningContainer: string;
+  /** טקסט ואייקון על `warningContainer`. */
+  onWarningContainer: string;
 }
 
 /** סולם הריווח של אוצריא, בפיקסלים. */
@@ -268,6 +280,21 @@ export interface BookMeta {
   topics?: string[];
   categoryPath?: string | null;
   external?: { provider: 'hebrewbooks' | 'otzar'; id: number | string };
+}
+
+/** מטא־נתונים שמורים בלבד; הקריאה אינה פותחת מסד או בודקת עדכונים. */
+export interface AttachedDatabaseMetadata {
+  /** המזהה השמור. ייחודי בין רשומות במצב ok. */
+  slug: string;
+  displayName: string;
+  /** הגרסה שנקראה לאחרונה מהמסד, או null אם אינה ידועה. */
+  dbVersion: string | null;
+  status: 'ok' | 'unreachable' | 'invalid' | 'duplicateSlug';
+  /**
+   * true: קיימת הצעת עדכון שמורה; false: המסד נמצא מעודכן או שעדכון הותקן;
+   * null: אין מצב שמור התואם למסד ולגרסה, הבדיקה פעילה או כשלה ללא הצעה.
+   */
+  updateAvailable: boolean | null;
 }
 
 /** ארגומנטים ל-`library.resolveRef`. */
@@ -748,6 +775,32 @@ export interface NetworkFetchParams {
   timeoutMs?: number;
 }
 
+/** Same destination and resume rules as network.download; tracking is available from 0.9.99. */
+export interface NetworkDownloadParams {
+  url: string;
+  filename?: string;
+  /** A file in a folder granted by ui.pickFolder. Existing files are overwritten. */
+  destPath?: string;
+  resume?: boolean;
+  /** Optional, unique among active downloads in this instance; 1-64 ASCII letters, digits, _ or -. */
+  downloadId?: string;
+}
+
+export interface NetworkDownloadResult {
+  path: string;
+  filename: string;
+}
+
+/** Only the calling plugin instance receives these events (from 0.9.99). */
+export interface NetworkDownloadProgress {
+  downloadId: string;
+  /** Includes a validated saved prefix when resuming; may reset if the server restarts. */
+  receivedBytes: number;
+  /** null when the server did not provide a size. */
+  totalBytes: number | null;
+  state: 'downloading' | 'completed';
+}
+
 /**
  * ההרשאה נקבעת לפי ה-host שב-`url`: `localhost` / `::1` / `127.0.0.0`–`127.0.0.255`
  * דורשים `network.localhost`; כל יעד אחר (אינטרנט) דורש `network.access`.
@@ -777,6 +830,29 @@ export type NetworkFetchStreamChunk =
       /** מקטע UTF-8; גבול המקטע אינו בהכרח גבול שורה. */
       body: string;
     };
+
+/** מ-0.9.99: חילוץ zstd בדסקטופ בלבד, תחת הרשאת fs.folder_access. */
+export interface FsExtractZstdParams {
+  srcPath: string;
+  /** תיקיית האב קיימת והנתיב בתוך תיקייה מאושרת. */
+  destPath: string;
+  /** SHA-256 של הפלט הפרוס, 64 תווי hex. */
+  expectedSha256?: string;
+  /** מחיקת המקור רק אחרי פרסום מוצלח; ברירת מחדל false. */
+  deleteSource?: boolean;
+  /** אישור החלפת קובץ רגיל קיים; ברירת מחדל false. */
+  overwrite?: boolean;
+  /** מספר שלם חיובי; ברירת המחדל והתקרה הן 2 GiB. */
+  maxOutputBytes?: number;
+}
+
+export interface FsExtractZstdResult {
+  path: string;
+  size: number;
+  sha256: string;
+  /** false גם כשמחיקת המקור נכשלה או שהוא השתנה; הפלט המוכן נשמר. */
+  sourceDeleted: boolean;
+}
 
 /**
  * הגדרות פתיחת טאב חיפוש (`reader.openSearchTab` → `settings`).
@@ -1152,6 +1228,31 @@ export interface UiSetFullscreenArgs {
   fullscreen: boolean;
 }
 
+/** תוצאת `ui.isSaferModeActive` (מ-0.9.99). */
+export interface UiSaferModeStatusResult {
+  /** `true` כשמצב סייפר פעיל ומוגדרת בו סיסמה. */
+  active: boolean;
+}
+
+/**
+ * ארגומנטים ל-`ui.verifySaferMode` (מ-0.9.99).
+ *
+ * `title` (עד 120 תווים, שורה אחת) ו-`hint` (עד 400 תווים) מחליפים את כותרת
+ * הדיאלוג ואת הודעת ההסבר. שדה חסר או ריק משתמש בברירת המחדל של אוצריא.
+ */
+export interface UiVerifySaferModeArgs {
+  title?: string | null;
+  hint?: string | null;
+}
+
+/** תוצאת `ui.verifySaferMode` (מ-0.9.99). */
+export interface UiVerifySaferModeResult {
+  /** `true` אם מצב סייפר כבוי או שהסיסמה אומתה; `false` בביטול או כשאין חלון. */
+  verified: boolean;
+  /** `true` כשמצב סייפר פעיל ומוגדרת בו סיסמה. */
+  active: boolean;
+}
+
 /** ארגומנטים ל-`bookmarks.add`. הספר מזוהה ב-`id` או ב-`bookId`. */
 export interface BookmarkAddArgs extends BookIdentity {
   index?: number;
@@ -1452,6 +1553,21 @@ export interface ReaderRefState {
   currentRef: string | null;
 }
 
+/** Request-local native copy settings. Omitted fields inherit the user's copy profile. */
+export interface ReaderCopySelectionOptions {
+  profile?: {
+    nikud?: 'show' | 'hide';
+    teamim?: 'show' | 'hide' | 'followNikud';
+    punctuation?: 'show' | 'hide';
+    holyName?: 'asIs' | 'kufKuf' | 'hehApostrophe' | 'doubleYod' | 'daletDalet';
+    anchorMarkers?: 'show' | 'hide';
+    divineNames?: 'asIs' | 'substitute';
+  };
+  headers?: 'none' | 'book_name' | 'book_and_path';
+  /** Write only text/plain; the default also writes the native formatted HTML. */
+  plainTextOnly?: boolean;
+}
+
 /**
  * A reader selection. From 0.9.98.1 `text`, `renderedSelectedText` and
  * `normalizedSelectedText` follow the user's divine-names setting (see
@@ -1708,6 +1824,14 @@ export interface SectionTextMapResult {
 export interface HighlightStyle {
   /** Safe CSS color: #RRGGBB or #RRGGBBAA. */
   backgroundColor: string;
+  /**
+   * Text colour over the highlight. When it is omitted and the highlight paints
+   * a background (`markerMode: 'text-background'`, the default), the app picks
+   * dark (`#1F1F1F`) or white from the luminance of `backgroundColor`, so the
+   * text stays readable in every theme, dark included. A very transparent
+   * background (low `opacity`) keeps the theme colour, because readability then
+   * depends on the reading background. A value set here always wins.
+   */
   foregroundColor?: string;
   opacity?: number;
   underline?: boolean;
@@ -2060,6 +2184,7 @@ export interface CalendarEventPayload {
 // ---------------------------------------------------------------------------
 
 export interface OtzariaEventMap {
+  'network.downloadProgress': NetworkDownloadProgress;
   /** Fired once after the SDK is ready, carries full boot context. */
   'plugin.boot': BootPayload;
   /** Fired once after boot. Payload is null. */
@@ -2070,6 +2195,13 @@ export interface OtzariaEventMap {
   'plugin.resumed': null;
   /** Theme / dark-mode changed. */
   'theme.changed': ThemePayload;
+  /**
+   * The app window entered or left fullscreen (from 0.9.99): the toolbar button,
+   * F11, Escape, Back on Android, or an automatic exit when the user navigates
+   * to another screen. Fired only to plugins shown in that window. A baseline
+   * permission: no declaration needed. Older hosts never fire it.
+   */
+  'ui.fullscreenChanged': { fullscreen: boolean };
   /** Top-level screen navigation changed. */
   /**
    * שים לב: 'more' אינו משודר יותר — כלים ותוספים חיים ככרטיסיות בתוך
@@ -2727,8 +2859,15 @@ export interface InstalledFontFamily {
  * Result of `fonts.listInstalled`: the font families present on this machine.
  *
  * Lets a plugin see what actually exists before it picks a substitute, instead
- * of guessing or probing `fonts.resolveFamilies` family by family. A platform
- * with no implementation returns an empty `families` — that is not an error.
+ * of guessing or probing `fonts.resolveFamilies` family by family. On Windows
+ * the list comes from GDI; on macOS and Linux from the app's own font scanner
+ * (`.ttf`/`.otf` files and `.ttc`/`.otc` collections in the font folders; each
+ * face in a collection counts as a family of its own, and legacy `.dfont` files
+ * are not scanned), where `scripts` is derived from the cmap coverage of that
+ * face and `monospace` from the `post` table. Android returns an empty `families` — that is not an
+ * error. On iOS the list holds only fonts the user imported as a file
+ * (ttf/otf/ttc/otc in the app folder); the iOS system fonts are not listed and
+ * cannot be given to plugins (there are no bytes).
  *
  * Legacy Windows raster fonts (`.fon`) are excluded: a WebView cannot render
  * them, so their names would not be usable in CSS.
@@ -2736,7 +2875,7 @@ export interface InstalledFontFamily {
 export interface ListInstalledFontsResult {
   /** The installed families, sorted by name, each name appearing once. */
   families: InstalledFontFamily[];
-  /** The host platform, e.g. `'windows'`. */
+  /** The host platform, e.g. `'windows'`, `'macos'`, `'linux'`. */
   platform: string;
 }
 
@@ -2823,6 +2962,7 @@ export type OtzariaMethod =
   | 'library.resolveCategoryPaths'
   | 'library.getTree'
   | 'library.listRecentBooks'
+  | 'library.listAttachedDatabases'
   | 'library.getBookContent'
   | 'library.getBookToc'
   | 'library.listBookAltStructures'
@@ -2863,6 +3003,7 @@ export type OtzariaMethod =
   | 'reader.closeTab'
   | 'reader.activateTab'
   | 'reader.getSelection'
+  | 'reader.copySelection'
   | 'reader.getActiveCommentators'
   | 'reader.setActiveCommentators'
   | 'reader.getPageShapeLayout'
@@ -2902,7 +3043,10 @@ export type OtzariaMethod =
   | 'ui.setUnsavedChanges'
   | 'ui.setTabInfo'
   | 'ui.setFullscreen'
+  | 'ui.isSaferModeActive'
+  | 'ui.verifySaferMode'
   | 'fs.extractZip'
+  | 'fs.extractZstd'
   | 'fs.deleteFile'
   | 'fs.pickUserFile'
   | 'fs.resolveFileUrl'
@@ -2957,6 +3101,7 @@ export type OtzariaMethod =
   | 'database.batchQuery'
   | 'network.fetchStream'
   | 'network.download'
+  | 'network.cancelDownload'
   | 'network.fetchFile'
   | 'fs.pickUserFile'
   | 'fs.resolveFileUrl'
@@ -3033,6 +3178,17 @@ export interface OtzariaGlobal {
     payload?: RawDivineNamesOption
   ): Promise<OtzariaResponse<ReaderSelection | null>>;
 
+  /**
+   * From 0.9.99. Requires reader.open and the host's user-activation check.
+   * Copies the captured native main-text selection in the originating window,
+   * subject to publisher limits. No text, range, path, or book ID is accepted.
+   * False leaves the clipboard unchanged when there is no effective selection.
+   */
+  call(
+    method: 'reader.copySelection',
+    payload?: ReaderCopySelectionOptions
+  ): Promise<OtzariaResponse<{ copied: boolean }>>;
+
   call(
     method: 'reader.findTextOccurrences',
     payload: FindTextOccurrencesArgs
@@ -3043,11 +3199,29 @@ export interface OtzariaGlobal {
     payload: GetSectionTextMapArgs
   ): Promise<OtzariaResponse<SectionTextMapResult>>;
 
+  /** חילוץ מאומת ושמירה אטומית ב-Windows/macOS/Linux; מ-0.9.99. */
+  call(
+    method: 'fs.extractZstd',
+    payload: FsExtractZstdParams
+  ): Promise<OtzariaResponse<FsExtractZstdResult>>;
+
   /** בקשת HTTP שמזרימה כותרות ומקטעי גוף עם הגעתם. */
   call(
     method: 'network.fetchStream',
     payload: NetworkFetchParams
   ): AsyncIterable<NetworkFetchStreamChunk>;
+
+  /** A tracked call keeps the same result as the original network.download API. */
+  call(
+    method: 'network.download',
+    payload: NetworkDownloadParams
+  ): Promise<OtzariaResponse<NetworkDownloadResult>>;
+
+  /** Cancels only an active download in this instance; false after completion or if unknown. */
+  call(
+    method: 'network.cancelDownload',
+    payload: { downloadId: string }
+  ): Promise<OtzariaResponse<{ cancelled: boolean }>>;
 
   /** The state of the meaning-based search (from 0.9.99). Requires search.semantic.read. */
   call(method: 'semantic.getStatus'): Promise<OtzariaResponse<SemanticStatus>>;
@@ -3092,6 +3266,11 @@ export interface OtzariaGlobal {
     method: 'reader.openSearchTab',
     payload: OpenSearchTabArgs
   ): Promise<OtzariaResponse<boolean>>;
+
+  /** צילום מטא־נתונים של המסדים המצורפים, ללא סריקה או רשת (מ-0.9.99). */
+  call(
+    method: 'library.listAttachedDatabases'
+  ): Promise<OtzariaResponse<AttachedDatabaseMetadata[]>>;
 
   /** עץ הספרייה; עם `types` — תת-עץ גזום. `null` כש-`path` לא נמצא. */
   call(
@@ -3206,6 +3385,25 @@ export interface OtzariaGlobal {
     method: 'ui.setTabInfo',
     payload: UiSetTabInfoArgs
   ): Promise<OtzariaResponse<boolean>>;
+
+  /**
+   * Returns whether Safer Mode is active with a password configured.
+   * Since 0.9.99.
+   */
+  call(
+    method: 'ui.isSaferModeActive'
+  ): Promise<OtzariaResponse<UiSaferModeStatusResult>>;
+
+  /**
+   * Prompts for the Safer Mode password when Safer Mode is active, or resolves
+   * immediately with `{ verified: true, active: false }` when inactive.
+   * When active, call directly from a click handler in a visible plugin.
+   * Since 0.9.99.
+   */
+  call(
+    method: 'ui.verifySaferMode',
+    payload?: UiVerifySaferModeArgs
+  ): Promise<OtzariaResponse<UiVerifySaferModeResult>>;
 
   call(
     method: 'feedback.submitBookCorrection',

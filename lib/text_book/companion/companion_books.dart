@@ -10,7 +10,22 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 
 /// Primary book title to companion book title.
-const Map<String, String> kCompanionBookTitles = {'משנה ברורה': 'ביאור הלכה'};
+const Map<String, String> kCompanionBookTitles = {
+  'משנה ברורה': 'ביאור הלכה',
+  'חוות דעת חדושים': 'חוות דעת ביאורים',
+  'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
+      'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+};
+
+/// Toolbar labels for companion titles too long for the toggle button.
+const Map<String, String> _kCompanionBookLabels = {
+  'חוות דעת ביאורים': 'ביאורים',
+  'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': 'ביאורים',
+};
+
+/// The toolbar label of [companionTitle].
+String companionLabelOf(String companionTitle) =>
+    _kCompanionBookLabels[companionTitle] ?? companionTitle;
 
 /// Whether a primary book opens with its companion: the toolbar toggle's last
 /// choice.

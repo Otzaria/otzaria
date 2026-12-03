@@ -12,14 +12,21 @@ String _lines(int count) =>
     [for (var i = 1; i <= count; i++) 'שורה $i'].join('\n');
 
 void main() {
-  Widget buildHarness({required Widget child, TargetPlatform? platform}) {
+  Widget buildHarness({
+    required Widget child,
+    TargetPlatform? platform,
+    AppSelectionActionsBuilder? additionalActionsBuilder,
+  }) {
     return MaterialApp(
       locale: const Locale('he', 'IL'),
       theme: ThemeData(platform: platform ?? TargetPlatform.windows),
       home: Scaffold(
         body: Directionality(
           textDirection: TextDirection.rtl,
-          child: AppSelectionArea(child: child),
+          child: AppSelectionArea(
+            additionalActionsBuilder: additionalActionsBuilder,
+            child: child,
+          ),
         ),
       ),
     );
@@ -267,6 +274,88 @@ void main() {
     );
   });
 
+  testWidgets('פעולה נוספת מקבלת בחירה עדכנית, כולל ניקוי ובחירה ריקה', (
+    tester,
+  ) async {
+    const text = 'טקסט שנבחר לפעולה';
+    final received = <String?>[];
+    await tester.pumpWidget(
+      buildHarness(
+        child: const Text(text),
+        additionalActionsBuilder: (_, selected) => [
+          (
+            label: 'פעולת בדיקה',
+            icon: null,
+            onPressed: () => received.add(selected),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    Future<void> invoke() async {
+      final position = tester.getCenter(find.text(text));
+      await mouse.moveTo(position);
+      await mouse.down(position);
+      await tester.pump();
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('העתק'), findsOneWidget);
+      await tester.tap(find.text('פעולת בדיקה'));
+      await tester.pumpAndSettle();
+    }
+
+    await invoke();
+    await selectAll(tester);
+    await invoke();
+    tester
+        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .clearSelection();
+    await tester.pump();
+    await invoke();
+    expect(received, [null, text, null]);
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+      'פעולה נוספת בסרגל המגע שומרת את הבחירה וסוגרת אותו: $platform',
+      (
+        tester,
+      ) async {
+        const text = 'בחירת טקסט לפעולה';
+        String? received;
+        await tester.pumpWidget(
+          buildHarness(
+            platform: platform,
+            child: const Text(text),
+            additionalActionsBuilder: (_, selected) => [
+              (
+                label: 'פעולת בדיקה',
+                icon: null,
+                onPressed: () => received = selected,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text(text));
+        await tester.pumpAndSettle();
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+        await tester.tap(find.text('פעולת בדיקה'));
+        await tester.pumpAndSettle();
+        expect(received, isNotNull);
+        expect(received!.trim(), isNotEmpty);
+        expect(text, contains(received!));
+        expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      },
+    );
+  }
+
   group('תוכן ספר מוגן', () {
     late List<String> clipboard;
 
@@ -316,6 +405,9 @@ void main() {
     });
 
     testWidgets('כפתור ההעתקה בסרגל המגע עובר דרך המגבלה', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1200);
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: TargetPlatform.android),
@@ -323,6 +415,9 @@ void main() {
             body: AppSelectionArea(
               protection: () async => const BookProtection(level: 1),
               child: Text(_lines(_copyLimit + 1)),
+              additionalActionsBuilder: (_, _) => [
+                (label: 'מידע', icon: null, onPressed: () {}),
+              ],
             ),
           ),
         ),
@@ -332,8 +427,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
+      expect(find.text('Copy').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsNothing);
       expect(clipboard, isEmpty);
     });
 

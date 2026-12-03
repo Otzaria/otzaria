@@ -90,8 +90,6 @@ Set<String> _expectedEntries(ShortcutDropDownTile tile) {
     }
   }
   return {
-    '__custom__',
-    '__clear__',
     for (final entry in tile.allShortcuts.entries)
       if (entry.key == current || !used.contains(entry.key)) entry.key,
     if (!tile.allShortcuts.containsKey(current)) current,
@@ -150,6 +148,10 @@ void main() {
         _expectedEntries(tile),
         reason: tile.settingKey,
       );
+      expect(field.pinnedEntries.map((e) => e.value), [
+        '__custom__',
+        '__clear__',
+      ], reason: tile.settingKey);
     }
   });
 }

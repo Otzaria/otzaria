@@ -3,8 +3,16 @@ import 'dart:typed_data';
 
 import 'sfnt_bytes.dart';
 
-const Set<String> _metadataTags = {'cmap', 'OS/2', 'head', 'name', 'fvar'};
+const Set<String> _metadataTags = {
+  'cmap',
+  'OS/2',
+  'head',
+  'name',
+  'fvar',
+  'post',
+};
 const Map<String, int> _minTableLength = {'OS/2': 96, 'head': 64};
+const int _fixedPitchHeaderLength = 16;
 
 class _TableReference {
   final int recordOffset;
@@ -46,6 +54,7 @@ Uint8List? readMetadataSync(String path) {
       if (ttcHeader == null) return null;
       for (var i = 0; i < numFonts; i++) {
         final offset = ttcHeader.sfntU32(12 + i * 4);
+        _writeU32(ttcHeader, 12 + i * 4, 0);
         if (offset > 0 && offset < fileLength) {
           bases.add((offset: offset, ttcIndex: i));
         }
@@ -69,13 +78,23 @@ Uint8List? readMetadataSync(String path) {
       for (var i = 0; i < numTables; i++) {
         final record = 12 + i * 16;
         final tag = directory.sfntTag(record);
-        if (!_metadataTags.contains(tag)) continue;
         final sourceOffset = directory.sfntU32(record + 8);
+        // היסט של טבלה שלא הועתקה חייב להישאר מחוץ למטא־דאטה הקומפקטי.
+        _writeU32(directory, record + 8, 0xFFFFFFFF);
+        if (!_metadataTags.contains(tag)) continue;
         final declaredLength = directory.sfntU32(record + 12);
         final minimumLength = _minTableLength[tag] ?? 0;
-        final length = declaredLength > minimumLength
+        var length = declaredLength > minimumLength
             ? declaredLength
             : minimumLength;
+        if (tag == 'post') {
+          if (declaredLength < _fixedPitchHeaderLength ||
+              sourceOffset + _fixedPitchHeaderLength > fileLength) {
+            continue;
+          }
+          length = _fixedPitchHeaderLength;
+          _writeU32(directory, record + 12, length);
+        }
         if (sourceOffset < 0 || length <= 0 || sourceOffset >= fileLength) {
           continue;
         }

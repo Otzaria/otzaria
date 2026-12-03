@@ -31,14 +31,21 @@ Future<FileExtractionResult> extractVerifiedToFile(
   String archivePath,
   String outputPath, {
   required int maxOutputBytes,
+  int? maxWindowLog,
   bool Function()? isCancelled,
   void Function(int bytesWritten)? onProgress,
 }) => _runWithProgress(
   onBytesWritten: onProgress,
   isCancelled: isCancelled,
   cleanupCompleted: () => File(outputPath).delete(),
-  runInIsolate: (port) =>
-      _fileInIsolate(archivePath, outputPath, port, maxOutputBytes, true),
+  runInIsolate: (port) => _fileInIsolate(
+    archivePath,
+    outputPath,
+    port,
+    maxOutputBytes,
+    true,
+    maxWindowLog: maxWindowLog,
+  ),
 );
 
 // רק פרמטרים הניתנים להעברה נלכדים ב-closure של ה-isolate.
@@ -47,8 +54,9 @@ Future<_WorkerOutcome<FileExtractionResult>> _fileInIsolate(
   String outputPath,
   SendPort progress,
   int? maxOutputBytes,
-  bool hashOutput,
-) => Isolate.run(
+  bool hashOutput, {
+  int? maxWindowLog,
+}) => Isolate.run(
   () => _workerOutcome(
     progress,
     () => _decompressWithLib(
@@ -58,6 +66,7 @@ Future<_WorkerOutcome<FileExtractionResult>> _fileInIsolate(
       progressPort: progress,
       maxOutputBytes: maxOutputBytes,
       hashOutput: hashOutput,
+      maxWindowLog: maxWindowLog,
     ),
   ),
 );
@@ -207,6 +216,7 @@ Future<FileExtractionResult> decompressForTest(
   bool Function()? isCancelled,
   void Function(int)? onBytesWritten,
   bool hashOutput = false,
+  int? maxWindowLog,
 }) => _decompressWithLib(
   archivePath,
   outputPath,
@@ -215,6 +225,7 @@ Future<FileExtractionResult> decompressForTest(
   isCancelled: isCancelled,
   onBytesWritten: onBytesWritten,
   hashOutput: hashOutput,
+  maxWindowLog: maxWindowLog,
 );
 
 Future<void> extractTarForTest(
@@ -240,6 +251,7 @@ Future<FileExtractionResult> _decompressWithLib(
   bool Function()? isCancelled,
   void Function(int)? onBytesWritten,
   bool hashOutput = false,
+  int? maxWindowLog,
 }) async {
   if (maxOutputBytes != null && maxOutputBytes < 0) {
     throw ArgumentError.value(maxOutputBytes, 'maxOutputBytes');
@@ -266,19 +278,26 @@ Future<FileExtractionResult> _decompressWithLib(
     try {
       progressPort?.send(0);
       onBytesWritten?.call(0);
-      await _decodeFile(archivePath, dylib, progressPort, (output) async {
-        cancellation.check();
-        if (maxOutputBytes != null &&
-            output.length > maxOutputBytes - totalWritten) {
-          throw ZstdOutputLimitExceeded(maxOutputBytes);
-        }
-        await outputRaf.writeFrom(output);
-        hasher?.add(output);
-        totalWritten += output.length;
-        progressPort?.send(totalWritten);
-        onBytesWritten?.call(totalWritten);
-        cancellation.check();
-      }, checkCancelled: cancellation.check);
+      await _decodeFile(
+        archivePath,
+        dylib,
+        progressPort,
+        (output) async {
+          cancellation.check();
+          if (maxOutputBytes != null &&
+              output.length > maxOutputBytes - totalWritten) {
+            throw ZstdOutputLimitExceeded(maxOutputBytes);
+          }
+          await outputRaf.writeFrom(output);
+          hasher?.add(output);
+          totalWritten += output.length;
+          progressPort?.send(totalWritten);
+          onBytesWritten?.call(totalWritten);
+          cancellation.check();
+        },
+        checkCancelled: cancellation.check,
+        maxWindowLog: maxWindowLog,
+      );
       await outputRaf.flush();
       cancellation.check();
       return FileExtractionResult(
@@ -371,9 +390,10 @@ Future<void> _decodeFile(
   SendPort? progressPort,
   Future<void> Function(Uint8List output) onOutput, {
   required void Function() checkCancelled,
+  int? maxWindowLog,
 }) async {
   checkCancelled();
-  final decoder = ZstdStreamDecoder(dylib);
+  final decoder = ZstdStreamDecoder(dylib, maxWindowLog: maxWindowLog);
   RandomAccessFile? inputRaf;
   try {
     inputRaf = await File(archivePath).open();

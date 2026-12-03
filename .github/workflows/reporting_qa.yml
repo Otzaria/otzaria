@@ -31,6 +31,10 @@ on:
       - 'test/reports/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - '.github/otzaria-sdk.json'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
+      - 'tool/ci/checkout_flutter_sdk.py'
 
 permissions:
   contents: read
@@ -71,7 +75,7 @@ jobs:
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       - name: Cache native build hook output
         uses: actions/cache@v6.1.0
@@ -79,8 +83,13 @@ jobs:
           path: .dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-native-hooks-v1-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
 
-      - name: Prepare evidence directory
-        run: mkdir -p build/report-forms-qa build/reporting_qa
+      - name: Prepare evidence and record the reviewed SDK
+        id: candidate_sdk
+        run: |
+          mkdir -p build/report-forms-qa build/reporting_qa
+          printf 'root=%s\n' "$FLUTTER_ROOT" >> "$GITHUB_OUTPUT"
+          printf 'pub_cache=%s\n' "$PUB_CACHE" >> "$GITHUB_OUTPUT"
+          printf 'path=%s\n' "$PATH" >> "$GITHUB_OUTPUT"
 
       - name: Verify the vendored clipboard source against its pinned Pub archive
         run: |
@@ -112,6 +121,11 @@ jobs:
             --file-reporter json:build/reporting_qa/test-results.json \
             test/reports \
             test/app_report/app_report_service_test.dart \
+            test/app_report/index_report_snapshot_test.dart \
+            test/app_report/app_report_collector_test.dart \
+            test/app_report/session_context_snapshot_test.dart \
+            test/data/data_providers/tantivy_data_provider_init_io_test.dart \
+            test/indexing/bloc/indexing_bloc_test.dart \
             test/app_report/app_report_image_sources_test.dart \
             test/app_report/view/app_report_dialog_test.dart \
             test/app_report/view/app_report_edit_fields_test.dart \
@@ -119,6 +133,8 @@ jobs:
             test/core/user_state/window_session_and_reports_store_test.dart \
             test/core/otzaria_capabilities_test.dart \
             test/services/direct_error_report_service_test.dart \
+            test/services/link_target_report_service_test.dart \
+            test/services/link_target_report_script_test.dart \
             test/plugins/services/plugin_report_service_test.dart \
             test/settings/dialogs/reports_management_dialog_test.dart \
             test/settings/services/backup_service_test.dart \
@@ -156,6 +172,13 @@ jobs:
             build/reporting_qa/compat-payloads.json \
             2>&1 | tee build/reporting_qa/legacy-website-gate.log
 
+      - name: Verify the shared report contract
+        working-directory: packages/otzaria_report_contract
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test --reporter expanded
+
       - name: Verify real collection with the released v0.28.0 updater
         if: always()
         shell: bash
@@ -182,7 +205,8 @@ jobs:
           dart test --reporter expanded test/compat_legacy_collector_test.dart \
             2>&1 | tee "$REPORT_QA_COMPAT_FIXTURES/legacy-updater-gate.log"
 
-      - name: Verify backup protection with the actual legacy client
+      - name: Prepare the immutable legacy client and select its SDK
+        id: legacy_checkout
         if: always()
         shell: bash
         env:
@@ -197,24 +221,76 @@ jobs:
           git fetch --no-tags --depth=1 origin "$REPORT_QA_LEGACY_SHA"
           legacy_root="$(mktemp -d "$RUNNER_TEMP/reporting-legacy.XXXXXX")"
           git worktree add --detach "$legacy_root" "$REPORT_QA_LEGACY_SHA"
-          trap 'git -C "$GITHUB_WORKSPACE" worktree remove --force "$legacy_root"' EXIT
+          printf 'root=%s\n' "$legacy_root" >> "$GITHUB_OUTPUT"
+          python3 tool/ci/checkout_flutter_sdk.py --checkout "$legacy_root" \
+            --legacy-workflow .github/workflows/flutter_tests.yml \
+            --github-output "$GITHUB_OUTPUT" | tee build/reporting_qa/legacy-sdk-pin.json
           mkdir -p "$legacy_root/test/reports"
           cp test/reports/fixtures/legacy_backup_gate.dart "$legacy_root/test/reports/qa_legacy_backup_gate_test.dart"
-          cd "$legacy_root"
-          flutter pub get --enforce-lockfile 2>&1 | tee "$GITHUB_WORKSPACE/build/reporting_qa/legacy-dependencies.log"
-          python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$legacy_root"
-          flutter test --no-pub --concurrency=1 --reporter expanded \
+
+      - name: Setup the legacy client's exact Flutter version
+        id: legacy_sdk
+        if: always() && steps.legacy_checkout.outcome == 'success'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.legacy_checkout.outputs.version }}
+          cache: false
+
+      - name: Verify backup protection with the actual legacy client
+        if: always() && steps.legacy_sdk.outcome == 'success'
+        shell: bash
+        env:
+          REPORT_QA_LEGACY_ROOT: ${{ steps.legacy_checkout.outputs.root }}
+          REPORT_QA_LEGACY_FLUTTER_VERSION: ${{ steps.legacy_checkout.outputs.version }}
+          REPORT_QA_BACKUP_FIXTURE: ${{ github.workspace }}/build/reporting_qa/app-report-backup-schema2.json
+          REPORT_QA_LEGACY_BACKUP_FIXTURE: ${{ github.workspace }}/build/reporting_qa/app-report-backup-legacy-only.json
+        run: |
+          set -euo pipefail
+          legacy_flutter="$FLUTTER_ROOT/bin/flutter"
+          "$legacy_flutter" --version --machine > build/reporting_qa/legacy-sdk.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          sdk = json.loads(Path('build/reporting_qa/legacy-sdk.json').read_text())
+          if sdk['frameworkVersion'] != os.environ['REPORT_QA_LEGACY_FLUTTER_VERSION']:
+              raise SystemExit('The legacy SDK does not match its checkout pin')
+          PY
+          cd "$REPORT_QA_LEGACY_ROOT"
+          "$legacy_flutter" pub get --enforce-lockfile 2>&1 | tee "$GITHUB_WORKSPACE/build/reporting_qa/legacy-dependencies.log"
+          git diff --exit-code -- pubspec.yaml pubspec.lock
+          python3 "$GITHUB_WORKSPACE/tool/ci/prepare_sqlite.py" --project-root "$PWD"
+          "$legacy_flutter" test --no-pub --concurrency=1 --reporter expanded \
             test/reports/qa_legacy_backup_gate_test.dart \
             2>&1 | tee "$GITHUB_WORKSPACE/build/reporting_qa/legacy-backup-gate.log"
+
+      - name: Remove the temporary legacy checkout
+        if: always() && steps.legacy_checkout.outputs.root != ''
+        env:
+          REPORT_QA_LEGACY_ROOT: ${{ steps.legacy_checkout.outputs.root }}
+        run: git worktree remove --force "$REPORT_QA_LEGACY_ROOT"
 
       - name: Check changed Dart formatting and save the patch
         if: always()
         shell: bash
         env:
           REPORT_QA_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPORT_QA_CANDIDATE_FLUTTER_ROOT: ${{ steps.candidate_sdk.outputs.root }}
+          REPORT_QA_CANDIDATE_PUB_CACHE: ${{ steps.candidate_sdk.outputs.pub_cache }}
+          REPORT_QA_CANDIDATE_PATH: ${{ steps.candidate_sdk.outputs.path }}
         run: |
           set -euo pipefail
           mkdir -p build/reporting_qa
+          if [ -n "${REPORT_QA_CANDIDATE_FLUTTER_ROOT:-}" ]; then
+            export FLUTTER_ROOT="$REPORT_QA_CANDIDATE_FLUTTER_ROOT"
+            export PUB_CACHE="$REPORT_QA_CANDIDATE_PUB_CACHE"
+            export PATH="$REPORT_QA_CANDIDATE_PATH"
+            flutter --version --machine > build/reporting_qa/restored-candidate-sdk.json
+            python3 - <<'PY'
+          from tool.ci.flutter_sdk_identity import read_sdk
+          read_sdk('build/reporting_qa/restored-candidate-sdk.json')
+          PY
+          fi
           bash tool/reporting_qa_changed_dart_files.sh > build/reporting_qa/changed-dart-files.nul
           mapfile -d '' changed < build/reporting_qa/changed-dart-files.nul
           format_status=0

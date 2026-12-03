@@ -289,6 +289,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'hidden-books.import',
     );
     return result?.path;
   }

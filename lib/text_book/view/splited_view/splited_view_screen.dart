@@ -26,6 +26,7 @@ import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/models/links.dart';
@@ -138,6 +139,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _onToggleCommentatorsPaneRequest,
     );
     widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
+    widget.tab.commentaryPaneRequest.addListener(_maybeAutoOpenCommentaryPane);
     // אם המפרשים כבר נטענו עד שהמסך נבנה — ה-BlocListener לא יראה מעבר,
     // לכן בודקים גם פעם אחת אחרי ה-frame הראשון.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -193,6 +195,15 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       widget.tab.toggleCommentatorsPaneNotifier.addListener(
         _onToggleCommentatorsPaneRequest,
       );
+      oldWidget.tab.commentaryPaneRequest.removeListener(
+        _maybeAutoOpenCommentaryPane,
+      );
+      widget.tab.commentaryPaneRequest.addListener(
+        _maybeAutoOpenCommentaryPane,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _maybeAutoOpenCommentaryPane();
+      });
       oldWidget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
       widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
     }
@@ -235,9 +246,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
 
   ({double paneWidth, double minPaneWidth, double maxPaneWidth})
   _calculatePaneWidths(double availableWidth) {
-    const minPaneWidth = 280.0;
-    const minTextWidth = 300.0;
-    final maxPaneWidth = (availableWidth * 0.75).clamp(
+    const spec = SidePaneSpecs.splitView;
+    final minPaneWidth = spec.minPaneWidth;
+    final minTextWidth = spec.dragLeavesForMain!;
+    final maxPaneWidth = (availableWidth * spec.maxPaneFraction!).clamp(
       minPaneWidth,
       double.infinity,
     );
@@ -312,20 +324,23 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     }
   }
 
-  /// פותח אוטומטית את פאנל המפרשים בפתיחת ספר, אם ההגדרה דולקת, אנחנו במצב
-  /// "מפרשים בצד" (showSplitView) ויש מפרשים נבחרים. פעם אחת בלבד, כדי לא
-  /// להיאבק עם סגירה ידנית של המשתמש. במצב "מפרשים מתחת"/"צורת הדף" לא רלוונטי.
+  /// פותח את החלונית מבקשה מפורשת, או פעם אחת לפי הגדרת הפתיחה האוטומטית.
   void _maybeAutoOpenCommentaryPane() {
     if (!mounted) return;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
-    if (!shouldAutoOpenCommentaryPane(
-      settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
-      isSupportedMode: widget.showSplitView,
-      hasSelectedCommentators: state.activeCommentators.isNotEmpty,
-      alreadyAutoOpened: _didAutoOpenCommentary,
-      paneAlreadyOpen: _paneOpen,
-    )) {
+    final request = widget.tab.commentaryPaneRequest;
+    if (!request.value &&
+        !shouldAutoOpenCommentaryPane(
+          settingEnabled: context
+              .read<SettingsBloc>()
+              .state
+              .defaultCommentaryOpen,
+          isSupportedMode: widget.showSplitView,
+          hasSelectedCommentators: state.activeCommentators.isNotEmpty,
+          alreadyAutoOpened: _didAutoOpenCommentary,
+          paneAlreadyOpen: _paneOpen,
+        )) {
       return;
     }
     _didAutoOpenCommentary = true;
@@ -333,6 +348,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _paneOpen = true;
       _currentTabIndex = kCommentaryTabIndex;
     });
+    if (request.value) {
+      _closeCommentatorsFilterNotifier.value++;
+      request.value = false;
+    }
     // פתיחה אוטומטית נחשבת כ"שימוש במפרשים" — מדכאת את טיפ "כדאי לפתוח מפרשים".
     context.read<TourCubit>().recordInteraction(
       TourInteraction(
@@ -435,6 +454,9 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _onToggleCommentatorsPaneRequest,
     );
     widget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
+    widget.tab.commentaryPaneRequest.removeListener(
+      _maybeAutoOpenCommentaryPane,
+    );
     _searchHighlightNotifier.dispose();
     _savedSelectedText.dispose();
     _selectionSyncController.dispose();
@@ -489,7 +511,8 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                 isOpen: _paneOpen,
                 alignment: AlignmentDirectional.centerStart,
                 paneWidth: paneWidths.paneWidth,
-                minMainContentWidth: 200,
+                minMainContentWidth:
+                    SidePaneSpecs.splitView.minMainContentWidth,
                 onClose: _closePane,
                 paneContent: ValueListenableBuilder<String?>(
                   valueListenable: _savedSelectedText,

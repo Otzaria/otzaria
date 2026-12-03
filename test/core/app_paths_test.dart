@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
@@ -1940,4 +1941,27 @@ void main() {
       expect(AppPaths.launchExecutable, exe);
     });
   });
+
+  test(
+    'נפילה מתיקיית מסדים שאינה כתיבה נרשמת ל-errors.txt (issue #4508)',
+    () async {
+      final dataRoot = await Directory.systemTemp.createTemp('otzaria_data_');
+      addTearDown(() => dataRoot.delete(recursive: true));
+      // קובץ במקום תיקייה: הנתיב המועדף אינו כתיב גם כשהבדיקה רצה כ-root.
+      final blocker = File(p.join(dataRoot.path, 'blocker'))
+        ..writeAsStringSync('');
+      final preferred = p.join(blocker.path, 'databases');
+      AppPaths.debugOverrideDataRootPath(dataRoot.path);
+      await Settings.setValue(SettingsRepository.keyDatabasesPath, preferred);
+
+      final path = await AppPaths.resolveNotesDbPath('personal_notes.db');
+      await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+
+      final internal = p.join(dataRoot.path, 'databases');
+      expect(path, p.join(internal, 'personal_notes.db'));
+      final log = ErrorLogFile.resolveFile().readAsStringSync();
+      expect(log, contains(preferred));
+      expect(log, contains(internal));
+    },
+  );
 }

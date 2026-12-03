@@ -2,6 +2,8 @@ import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/app_report/services/page_shape_sync_diagnostics.dart';
+
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
@@ -12,6 +14,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -114,6 +117,9 @@ class TextBookTab extends OpenedTab {
   /// גלילת הקורא ומיקומו, בשורות מקור.
   late final LineScrollController lines;
 
+  /// הטורים נרשמים בעת יצירתם; מצבם נקרא רק בהכנת דוח.
+  late final pageShapeSyncDiagnostics = PageShapeSyncDiagnostics();
+
   ReadingAnchor get readingAnchor =>
       lines.captureAnchor() ??
       ReadingAnchor(line: index, alignment: initialReadingAlignment(index));
@@ -184,7 +190,21 @@ class TextBookTab extends OpenedTab {
   final PageShapePluginController pageShapePluginController =
       PageShapePluginController();
 
+  final pageShapeLayout = TabPageShapeLayout();
+
   List<String>? commentators;
+
+  /// בקשת פתיחה שנצרכת כשהקורא מציג את חלונית המפרשים.
+  final ValueNotifier<bool> commentaryPaneRequest;
+  bool get openCommentaryPane => commentaryPaneRequest.value;
+
+  /// מחיל בחירה מפורשת מפתיחת קישור על הכרטיסייה שמוחזרה.
+  void applyCommentaryOpening(List<String> selection) {
+    commentators = selection;
+    bloc.add(UpdateCommentators.forOpening(selection));
+    commentaryPaneRequest.value = true;
+  }
+
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
 
@@ -211,6 +231,7 @@ class TextBookTab extends OpenedTab {
     this.matchPolicy = SearchMatchPolicy.standard,
     this.initialSearchResultLines,
     this.commentators,
+    bool openCommentaryPane = false,
     bool openLeftPane = false,
     bool? splitedView,
     bool? showPageShapeView,
@@ -224,6 +245,7 @@ class TextBookTab extends OpenedTab {
     // מהדורה חלופית מקבלת כותרת טאב עם שם המהדורה, להבחנה מהנוסח הממוזג.
   }) : book = book.withCatalogTitle(),
        _index = initialReadingAnchor?.line ?? index,
+       commentaryPaneRequest = ValueNotifier(openCommentaryPane),
        super('') {
     title = _tabTitle(this.book);
     lines = LineScrollController(initialAnchor: initialReadingAnchor);
@@ -288,6 +310,7 @@ class TextBookTab extends OpenedTab {
         linkSelectedLine: linkSelectedLine,
         readingNavigationEpoch: lines.navigationEpoch,
         initialBookmarkHighlight: _initialBookmarkHighlight,
+        pageShapeLayout: pageShapeLayout,
       ),
     );
     if (_isDisposed) created.close();
@@ -316,6 +339,11 @@ class TextBookTab extends OpenedTab {
   @override
   OpenedTab clone() => TextReadingSnapshot._capture(this).createTab();
 
+  /// לשונית משוכפלת בצורת הדף שומרת לעצמה את המפרשים שהוצגו במקור.
+  void detachPageShapeLayout() {
+    if (_lastShowPageShapeView) pageShapeLayout.detachFromShared();
+  }
+
   /// Cleanup when the tab is disposed
   @override
   void dispose() {
@@ -327,6 +355,7 @@ class TextBookTab extends OpenedTab {
     _stateSubscription?.cancel();
     currentTitle.dispose();
     toggleCommentatorsPaneNotifier.dispose();
+    commentaryPaneRequest.dispose();
     openNotesTabNotifier.dispose();
     navPreviousSegmentNotifier.dispose();
     navNextSegmentNotifier.dispose();
@@ -334,6 +363,7 @@ class TextBookTab extends OpenedTab {
     navNextTocNotifier.dispose();
     dynamicCopyRequestNotifier.dispose();
     pageShapePluginController.detach();
+    pageShapeLayout.dispose();
     lines.position.removeListener(_onReadingPosition);
     _bloc?.close();
     lines.dispose();
@@ -408,8 +438,14 @@ class TextBookTab extends OpenedTab {
       searchMode: searchState.searchMode,
       searchDistance: searchState.searchDistance,
       matchPolicy: searchState.matchPolicy,
+      markerReference: json['markerReference'] is String
+          ? json['markerReference'] as String
+          : null,
     )..historySlot = json['historySlot'] as String?;
     tab.lines.restoreHistory(json['navigationHistory']);
+    tab.pageShapeLayout.setOverride(
+      PageShapeTabLayout.tryFromJson(json['pageShapeLayout']),
+    );
     return tab;
   }
 
@@ -427,10 +463,15 @@ class TextReadingSnapshot {
     _readingAnchor = tab.lines.captureAnchor();
     _navigationHistory = tab.lines.historyToJson();
     _index = _readingAnchor?.line ?? tab.index;
+    // טאב שטרם הוצג (למשל תוצאה נוספת מאיתור) עדיין לא חישב עוגן מהסמן.
+    _markerReference = _readingAnchor == null ? tab.markerReference : null;
     _isPinned = tab.isPinned;
     _dedupeKey = tab.dedupeKey;
     _historySlot = tab.historySlot;
+    _pageShapeLayout = tab.pageShapeLayout.localLayout;
+    _pageShapeShown = tab.pageShapeLayout.shown;
     _showLeftPane = state.showLeftPane;
+    _openCommentaryPane = tab.openCommentaryPane;
     _commentators = tab.commentators;
     _persistedSplitView = tab._lastSplitView;
     _persistedPageShapeView = tab._lastShowPageShapeView;
@@ -528,11 +569,15 @@ class TextReadingSnapshot {
   late final String _title;
   late final int _index;
   late final ReadingAnchor? _readingAnchor;
+  late final String? _markerReference;
   late final Map<String, Object>? _navigationHistory;
   late final bool _isPinned;
   late final String? _dedupeKey;
   late final String? _historySlot;
+  late final PageShapeTabLayout? _pageShapeLayout;
+  late final PageShapeTabLayout? _pageShapeShown;
   late final bool _showLeftPane;
+  late final bool _openCommentaryPane;
   late final ReadingTabSearchState _search;
   List<String>? _commentators;
   bool? _splitView;
@@ -572,12 +617,17 @@ class TextReadingSnapshot {
       pinpointHighlightSectionIndex: _pinpointHighlightSectionIndex,
       commentators: _commentators == null ? null : List.of(_commentators!),
       openLeftPane: _showLeftPane,
+      openCommentaryPane: _openCommentaryPane,
       splitedView: _splitView,
       showPageShapeView: _pageShapeView,
       isPinned: _isPinned,
       dedupeKey: _dedupeKey,
+      markerReference: _markerReference,
     )..historySlot = _historySlot;
     tab.lines.restoreHistory(_navigationHistory);
+    tab.pageShapeLayout
+      ..setOverride(_pageShapeLayout)
+      ..noteShown(_pageShapeShown);
     return tab;
   }
 
@@ -587,6 +637,7 @@ class TextReadingSnapshot {
     'book': _persistedBook.toJson(),
     'initalIndex': _index,
     if (_readingAnchor != null) 'readingAnchor': _readingAnchor.toJson(),
+    'markerReference': ?_markerReference,
     'commentators': _commentators ?? <String>[],
     if (_commentators?.isEmpty ?? false) 'hasExplicitCommentators': true,
     'splitedView': _persistedSplitView,
@@ -595,6 +646,7 @@ class TextReadingSnapshot {
     'isPinned': _isPinned,
     'type': 'TextBookTab',
     'historySlot': ?_historySlot,
+    'pageShapeLayout': ?_pageShapeLayout?.toJson(),
     'navigationHistory': ?_navigationHistory,
     if (_highlightText.isNotEmpty) 'highlightText': _highlightText,
     if (_highlightRange != null) 'highlightRange': _highlightRange!.toJson(),

@@ -1,9 +1,12 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
@@ -20,6 +23,7 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/widgets/feedback/app_future_builder.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -28,6 +32,7 @@ import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
+import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -79,11 +84,27 @@ String buildSelectedLinkTargetKey(Link link) {
 
 /// מסיר קישורים כפולים לאותו קטע-יעד. הקטע המוצג פורש כמה שורות מקור, ואותו
 /// קטע-יעד מקושר לעיתים מכמה מהן — בלי המיזוג הוא מופיע ברשימה כמה פעמים.
-List<Link> dedupeLinksByTarget(List<Link> links) {
-  final seen = <String>{};
-  return links
-      .where((link) => seen.add(buildSelectedLinkTargetKey(link)))
-      .toList();
+List<Link> dedupeLinksByTarget(
+  List<Link> links, {
+  Set<Link> sectionLinks = const {},
+  Set<Link> preferredLinks = const {},
+}) {
+  final byTarget = <String, Link>{};
+  final coveringRanges = lastSectionsByCoveringRange(links, sectionLinks);
+  int priority(Link link) => preferredLinks.contains(link)
+      ? 2
+      : (sectionLinks.contains(link) || coveringRanges.containsKey(link)
+            ? 1
+            : 0);
+
+  for (final link in links) {
+    final key = buildSelectedLinkTargetKey(link);
+    final previous = byTarget[key];
+    if (previous == null || priority(link) > priority(previous)) {
+      byTarget[key] = link;
+    }
+  }
+  return byTarget.values.toList();
 }
 
 @visibleForTesting
@@ -92,6 +113,8 @@ String buildSelectedLinksSearchKey({
   required bool searchInContent,
   required List<Link> links,
   Set<String> selectedLinkTypes = const {},
+  Set<Link> sectionLinks = const {},
+  Set<Link> preferredLinks = const {},
 }) {
   // רשימה אינה משתנה אחרי שנבנתה, ולכן הקלדה אינה גוזרת שוב את מפתחות כולה.
   final linksSignature = _linksSignatures[links] ??= links
@@ -99,7 +122,11 @@ String buildSelectedLinksSearchKey({
       .join('|');
   // סדר יציב — Set.toString() אינו מבטיח סדר, ומפתח מתחלף היה מרענן לשווא.
   final typesSignature = (selectedLinkTypes.toList()..sort()).join(',');
-  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature';
+  String prioritySignature(Set<Link> group) => group.isEmpty
+      ? ''
+      : links.where(group.contains).map(buildSelectedLinkInstanceKey).join('|');
+  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature'
+      '|${prioritySignature(sectionLinks)}|${prioritySignature(preferredLinks)}';
 }
 
 final _linksSignatures = Expando<String>('linksSignature');
@@ -258,6 +285,14 @@ class LinksListView extends StatefulWidget {
   /// ההודעה כשאין קישורים כלל.
   final String emptyMessage;
 
+  final Set<Link> sectionLinks;
+
+  /// קישורי הסעיפים שבבחירה בטקסט, שמוצגים בראש הרשימה.
+  final Set<Link> preferredLinks;
+
+  /// The feature supplies an action with its own captured source identity.
+  final AsyncCallback? Function(BuildContext, Link)? reportActionForLink;
+
   const LinksListView({
     super.key,
     required this.links,
@@ -272,7 +307,10 @@ class LinksListView extends StatefulWidget {
     this.showAnchorMarkers = true,
     this.selectionSyncController,
     this.contentScopeKey,
+    this.reportActionForLink,
     this.emptyMessage = 'לא נמצאו קישורים לקטע הנבחר',
+    this.sectionLinks = const {},
+    this.preferredLinks = const {},
   });
 
   @override
@@ -295,7 +333,7 @@ class _LinksListViewState extends State<LinksListView> {
   String _lastSearchKey = '';
   int _searchGeneration = 0;
   Object? _lastSearchInputs;
-  List<Link>? _dedupedSource;
+  (List<Link>, Set<Link>, Set<Link>)? _dedupedInputs;
   List<Link> _dedupedLinks = const [];
   List<Link>? _sortedSource;
   int _sortedEraVersion = -1;
@@ -303,8 +341,9 @@ class _LinksListViewState extends State<LinksListView> {
   List<Link>? _searchTextsSource;
   List<(String, String)> _searchTexts = const [];
   final Set<String> _linksWithSearchResults = {}; // קישורים עם תוצאות חיפוש
-  List<Link> _filteredLinks = const [];
-  int _currentResult = 0;
+  // null = החיפוש עוד לא הסתיים (או נוקה); -1 = עוד לא נווטה תוצאה.
+  List<Link>? _filteredLinks;
+  int _currentResult = -1;
   // ExpansionTile קורא initiallyExpanded רק בבנייה; מפתח חדש בונה אותו מחדש פתוח.
   final Map<String, int> _forcedOpen = {};
   final FocusNode _searchFocusNode = FocusNode();
@@ -509,6 +548,7 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   Widget _buildSearchField() {
+    final results = _filteredLinks;
     return OtzariaSearchField(
       controller: _searchController,
       focusNode: _searchFocusNode,
@@ -518,14 +558,19 @@ class _LinksListViewState extends State<LinksListView> {
       // השאילתה בהקשה הבאה.
       selectAllOnFocus: false,
       trailingActions: [
-        if (_searchQuery.isNotEmpty && _filteredLinks.length > 1)
+        // issue #6550: כמו בחלונית המפרשים (#6152) — גם 0/1 תוצאות, ומונה
+        // לפני ניווט.
+        if (_searchQuery.isNotEmpty && results != null)
           SearchResultNavigator(
-            current: _currentResult + 1,
-            total: _filteredLinks.length,
+            current: _currentResult >= 0 ? _currentResult + 1 : null,
+            total: results.length,
+            label: _currentResult >= 0
+                ? null
+                : commentarySearchCountText(results.length, -1),
             onPrevious: _currentResult > 0
                 ? () => _goToResult(_currentResult - 1)
                 : null,
-            onNext: _currentResult < _filteredLinks.length - 1
+            onNext: _currentResult < results.length - 1
                 ? () => _goToResult(_currentResult + 1)
                 : null,
           ),
@@ -572,9 +617,14 @@ class _LinksListViewState extends State<LinksListView> {
   /// הרשימה מתחלפת עם הקטע בלבד; הרחבת פריט או הקלדה אינן גוזרות מחדש את
   /// מפתחות היעד של כל הקישורים.
   List<Link> _dedupedFor(List<Link> links) {
-    if (!identical(_dedupedSource, links)) {
-      _dedupedSource = links;
-      _dedupedLinks = dedupeLinksByTarget(links);
+    final inputs = (links, widget.sectionLinks, widget.preferredLinks);
+    if (_dedupedInputs != inputs) {
+      _dedupedInputs = inputs;
+      _dedupedLinks = dedupeLinksByTarget(
+        links,
+        sectionLinks: widget.sectionLinks,
+        preferredLinks: widget.preferredLinks,
+      );
     }
     return _dedupedLinks;
   }
@@ -663,6 +713,8 @@ class _LinksListViewState extends State<LinksListView> {
       _searchInContent,
       typeFilteredLinks,
       selectedTypes,
+      widget.sectionLinks,
+      widget.preferredLinks,
     );
     if (searchInputs != _lastSearchInputs) {
       _lastSearchInputs = searchInputs;
@@ -671,11 +723,13 @@ class _LinksListViewState extends State<LinksListView> {
         searchInContent: _searchInContent,
         links: typeFilteredLinks,
         selectedLinkTypes: selectedTypes,
+        sectionLinks: widget.sectionLinks,
+        preferredLinks: widget.preferredLinks,
       );
       // Future חדש רק כשהחיפוש השתנה, גם כשהרשימה עצמה הוחלפה.
       if (_lastSearchKey != searchKey) {
         _lastSearchKey = searchKey;
-        _filteredLinks = const [];
+        _filteredLinks = null;
         _filteredLinksFuture = _filterLinksAsync(
           typeFilteredLinks,
           ++_searchGeneration,
@@ -757,7 +811,7 @@ class _LinksListViewState extends State<LinksListView> {
     _searchGeneration++;
     _lastSearchInputs = null;
     _lastSearchKey = '';
-    _filteredLinks = const [];
+    _filteredLinks = null;
   }
 
   // פונקציה אסינכרונית לסינון הקישורים עם חיפוש בתוכן
@@ -765,8 +819,14 @@ class _LinksListViewState extends State<LinksListView> {
     _linksWithSearchResults.clear(); // איפוס רשימת הקישורים עם תוצאות
 
     // מיון הקישורים לפי סדר הדורות (כמו במפרשים)
-    final sortedLinks = await _sortedByEra(links);
+    final sectionLinks = widget.sectionLinks;
+    final preferredLinks = widget.preferredLinks;
+    final sorted = await _sortedByEra(links);
     if (!mounted || generation != _searchGeneration) return const [];
+    final sortedLinks = withPreferredFirst(
+      withSectionLinksFirst(sorted, sectionLinks),
+      preferredLinks,
+    );
 
     if (_searchQuery.isEmpty) {
       return sortedLinks;
@@ -814,13 +874,14 @@ class _LinksListViewState extends State<LinksListView> {
       }
     }
 
-    // התוצאה הנוכחית היא הקישור הראשון עם התאמה בתוכן, ואם אין — הראשון ברשימה.
+    // התוצאה הנוכחית היא הקישור הראשון עם התאמה בתוכן; אם אין — אף אחת,
+    // ו-Enter הראשון מגיע לראשון ברשימה.
     final firstContentHit = filteredLinks.indexWhere(
       (link) =>
           _linksWithSearchResults.contains(buildSelectedLinkInstanceKey(link)),
     );
     _filteredLinks = filteredLinks;
-    _currentResult = firstContentHit < 0 ? 0 : firstContentHit;
+    _currentResult = firstContentHit;
     // הרענון מציג את מונה התוצאות בשדה, שנבנה מחוץ ל-FutureBuilder.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _searchGeneration) return;
@@ -834,8 +895,9 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   void _openResult(int index) {
-    if (index < 0 || index >= _filteredLinks.length) return;
-    final link = _filteredLinks[index];
+    final results = _filteredLinks;
+    if (results == null || index < 0 || index >= results.length) return;
+    final link = results[index];
     final instanceKey = buildSelectedLinkInstanceKey(link);
     final contentKey = buildSelectedLinkContentKey(link);
     if (!_contentCache.containsKey(contentKey) ||
@@ -856,7 +918,7 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   void _goToResult(int index) {
-    if (index < 0 || index >= _filteredLinks.length) return;
+    if (index < 0 || index >= (_filteredLinks?.length ?? 0)) return;
     _openResult(index);
     final generation = _searchGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -881,11 +943,9 @@ class _LinksListViewState extends State<LinksListView> {
   Widget _buildExpansionTile(Link link) {
     final instanceKey = buildSelectedLinkInstanceKey(link);
     final contentKey = buildSelectedLinkContentKey(link);
-    final restoredExpanded =
-        PageStorage.maybeOf(
-              context,
-            )?.readState(context, identifier: instanceKey)
-            as bool?;
+    final restoredExpanded = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: instanceKey) as bool?;
     final isExpanded = _expanded[instanceKey] ?? restoredExpanded ?? false;
     final density = AppDensity.of(context);
     return ExpansionTile(
@@ -1076,6 +1136,23 @@ class _LinksListViewState extends State<LinksListView> {
       );
     }
 
+    // בחירה מהמצביע (עכבר, אצבע) וגם מסיום גרירת עט (PenSelectionGestures).
+    void onSelectionChanged(SelectedContent? selection) {
+      // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
+      trackRtlSelection(selection?.plainText);
+      // שינוי בחירה זמני בזמן priming — לא לעבד.
+      if (rtlSelectionPriming) return;
+      if (selection != null && selection.plainText.isNotEmpty) {
+        widget.selectionSyncController?.activate(_selectionOwner);
+        _savedSelectedText = selection.plainText;
+        _savedSelectedLink = link;
+      } else if (selection == null || selection.plainText.trim().isEmpty) {
+        widget.selectionSyncController?.clear(_selectionOwner);
+        _savedSelectedText = null;
+        _savedSelectedLink = null;
+      }
+    }
+
     // יירוט Ctrl+C ממוקם *מעל* ה-SelectionArea — שם מנגנון ה-override של
     // CopySelectionTextIntent מאתר אותו (מתחתיו הוא נשאר בלתי-נראה).
     return SelectionCopyShortcuts(
@@ -1094,86 +1171,80 @@ class _LinksListViewState extends State<LinksListView> {
           contextMenuBuilder: (context, selectableRegionState) {
             return const SizedBox.shrink();
           },
-          onSelectionChanged: (selection) {
-            // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
-            trackRtlSelection(selection?.plainText);
-            // שינוי בחירה זמני בזמן priming — לא לעבד.
-            if (rtlSelectionPriming) return;
-            if (selection != null && selection.plainText.isNotEmpty) {
-              widget.selectionSyncController?.activate(_selectionOwner);
-              _savedSelectedText = selection.plainText;
-              _savedSelectedLink = link;
-            } else if (selection == null ||
-                selection.plainText.trim().isEmpty) {
-              widget.selectionSyncController?.clear(_selectionOwner);
-              _savedSelectedText = null;
-              _savedSelectedLink = null;
-            }
-          },
-          child: AppContextMenuRegion(
-            // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט ייבנה עם
-            // נתונים מוכנים. הלחיצה הימנית מכסה מגע/עט, שאין בהם ריחוף.
-            onHoverEnter: () =>
-                TargetLineLinksService.instance.prefetchOnHover(link),
-            onSecondaryTapDown: (_) =>
-                TargetLineLinksService.instance.prefetch(link),
-            // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
-            // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
-            // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
-            // הבחירה ישירות מול הפסקה שעליה לחצו.
-            shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-              final selected = _savedSelectedText;
-              if (selected == null || selected.isEmpty) return false;
-              final root = context.findRenderObject();
-              if (root == null) return true; // סלחני
-              return clickIsOnSelectionWithinArea(
-                    root: root,
-                    globalPosition: globalPosition,
-                    selectedText: selected,
-                  ) ??
-                  true; // לא הוכרע — סלחני
-            },
-            menuBuilder: (menuCtx, _) =>
-                ContextMenuUtils.buildCommentaryContextMenu(
-                  context: menuCtx,
-                  link: link,
-                  openBookCallback: widget.openBookCallback,
-                  fontSize: widget.fontSize,
-                  displayProfile: widget.displayProfile,
-                  copyDisplayProfile: widget.copyDisplayProfile,
-                  savedSelectedText: _savedSelectedText,
-                  onNavigateToLink: _navigateToLink,
-                  onCopySelected: () => ContextMenuUtils.copyFormattedText(
+          onSelectionChanged: onSelectionChanged,
+          child: PenSelectionGestures(
+            onSelectionChanged: onSelectionChanged,
+            child: AppContextMenuRegion(
+              // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט ייבנה עם
+              // נתונים מוכנים. הלחיצה הימנית מכסה מגע/עט, שאין בהם ריחוף.
+              onHoverEnter: () =>
+                  TargetLineLinksService.instance.prefetchOnHover(link),
+              onSecondaryTapDown: (_) =>
+                  TargetLineLinksService.instance.prefetch(link),
+              // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
+              // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
+              // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
+              // הבחירה ישירות מול הפסקה שעליה לחצו.
+              shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
+                final selected = _savedSelectedText;
+                if (selected == null || selected.isEmpty) return false;
+                final root = context.findRenderObject();
+                if (root == null) return true; // סלחני
+                return clickIsOnSelectionWithinArea(
+                      root: root,
+                      globalPosition: globalPosition,
+                      selectedText: selected,
+                    ) ??
+                    true; // לא הוכרע — סלחני
+              },
+              menuBuilder: (menuCtx, _) =>
+                  ContextMenuUtils.buildCommentaryContextMenu(
                     context: menuCtx,
-                    savedSelectedText: _savedSelectedText,
+                    link: link,
+                    onReportLinkTarget: widget.reportActionForLink?.call(
+                      menuCtx,
+                      link,
+                    ),
+                    openBookCallback: widget.openBookCallback,
                     fontSize: widget.fontSize,
-                    link: _savedSelectedLink,
+                    displayProfile: widget.displayProfile,
+                    copyDisplayProfile: widget.copyDisplayProfile,
+                    savedSelectedText: _savedSelectedText,
+                    onNavigateToLink: _navigateToLink,
+                    onCopySelected: () => ContextMenuUtils.copyFormattedText(
+                      context: menuCtx,
+                      savedSelectedText: _savedSelectedText,
+                      fontSize: widget.fontSize,
+                      link: _savedSelectedLink,
+                    ),
+                    onCopySelectedWithoutNikud: () =>
+                        ContextMenuUtils.copyFormattedText(
+                          context: menuCtx,
+                          savedSelectedText: _savedSelectedText,
+                          fontSize: widget.fontSize,
+                          link: _savedSelectedLink,
+                          removeNikud: true,
+                        ),
                   ),
-                  onCopySelectedWithoutNikud: () =>
-                      ContextMenuUtils.copyFormattedText(
-                        context: menuCtx,
-                        savedSelectedText: _savedSelectedText,
-                        fontSize: widget.fontSize,
-                        link: _savedSelectedLink,
-                        removeNikud: true,
-                      ),
-                ),
-            child: MiddleClickOpen(
-              onMiddleClick: () =>
-                  ContextMenuUtils.openLinkTargetInBackground(context, link),
-              child: GestureDetector(
-                // הקשה על קישור פנימי מנווטת ליעד שלו, לא ליעד הקטע.
-                onTap: () {
-                  if (_anchorHandledTap) {
-                    _anchorHandledTap = false;
-                    return;
-                  }
-                  _navigateToLink(link);
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12.0),
-                  child: _buildHighlightedText(content, link),
+              child: MiddleClickOpen(
+                onMiddleClick: () =>
+                    ContextMenuUtils.openLinkTargetInBackground(context, link),
+                child: _KeyboardActivatableItem(
+                  // הקשה על קישור פנימי מנווטת ליעד שלו, לא ליעד הקטע.
+                  onActivate: () {
+                    if (_anchorHandledTap) {
+                      _anchorHandledTap = false;
+                      return;
+                    }
+                    _navigateToLink(link);
+                  },
+                  // Enter על פריט ממוקד: אין עוגן שנלחץ, ולכן אין מה לדלג עליו.
+                  onKeyboardActivate: () => _navigateToLink(link),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12.0),
+                    child: _buildHighlightedText(content, link),
+                  ),
                 ),
               ),
             ),
@@ -1216,6 +1287,55 @@ class _LinksListViewState extends State<LinksListView> {
           ],
         );
       },
+    );
+  }
+}
+
+/// פריט ברשימה שנפתח בהקשה: מקבל פוקוס ב-Tab, Enter פותח אותו, קורא מסך
+/// מכריז עליו ככפתור, ופוקוס מקלדת מסומן בטבעת (לא אחרי לחיצת עכבר).
+class _KeyboardActivatableItem extends StatefulWidget {
+  final VoidCallback onActivate;
+  final VoidCallback onKeyboardActivate;
+  final Widget child;
+
+  const _KeyboardActivatableItem({
+    required this.onActivate,
+    required this.onKeyboardActivate,
+    required this.child,
+  });
+
+  @override
+  State<_KeyboardActivatableItem> createState() =>
+      _KeyboardActivatableItemState();
+}
+
+class _KeyboardActivatableItemState extends State<_KeyboardActivatableItem> {
+  bool _focusVisible = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      onTap: widget.onKeyboardActivate,
+      child: FocusableActionDetector(
+        onShowFocusHighlight: (visible) =>
+            setState(() => _focusVisible = visible),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onKeyboardActivate();
+              return null;
+            },
+          ),
+        },
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _focusVisible
+              ? AppSurfaces.focusRingDecoration(Theme.of(context).colorScheme)
+              : const BoxDecoration(),
+          child: GestureDetector(onTap: widget.onActivate, child: widget.child),
+        ),
+      ),
     );
   }
 }

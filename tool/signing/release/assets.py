@@ -103,6 +103,8 @@ def classify(name: str) -> dict[str, str]:
 
     if "arm64" in n or "aarch64" in n:
         arch = "arm64"
+    elif platform == "android" and n.endswith("-arm.debug"):
+        arch = "arm"
     elif platform == "macos":
         arch = "universal"
     elif any(t in n for t in ("x64", "x86_64", "amd64")):

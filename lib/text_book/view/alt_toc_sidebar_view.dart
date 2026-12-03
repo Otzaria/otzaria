@@ -1,6 +1,9 @@
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -504,7 +507,9 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   bool _hasInjectedHeadings(int structureId) =>
       canLoadInlineSectionMarks(widget.book) &&
       _structures.any(
-        (s) => s.id == structureId && injectsSectionHeadings(s.key),
+        (s) =>
+            s.id == structureId &&
+            injectsSectionHeadings(s.key, bookTitle: widget.book.title),
       );
 
   Future<int?> _entryIdForLine(int lineIndex, int structureId) async {
@@ -836,17 +841,19 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       );
     } else {
       context.read<TabsBloc>().add(
-        OpenOrFocusTab(
-          TextBookTab(
-            book: TextBook(
-              title: link.path2,
-              categoryId: link.targetCategoryId,
-              fileType: link.targetFileType,
-              filePath: link.path2,
+        bookOpeningEvent(
+          OpenOrFocusTab(
+            TextBookTab(
+              book: TextBook(
+                title: link.path2,
+                categoryId: link.targetCategoryId,
+                fileType: link.targetFileType,
+                filePath: link.path2,
+              ),
+              index: link.index2,
             ),
-            index: link.index2,
+            insertAdjacent: true,
           ),
-          insertAdjacent: true,
         ),
       );
       context.read<NavigationBloc>().add(
@@ -936,7 +943,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
           );
         }
       } else {
-        UiSnack.show(TextBookMessages.headingLinkNotFound);
+        UiSnack.showWarning(TextBookMessages.headingLinkNotFound);
       }
     } catch (e) {
       debugPrint('Error handling leaf click: $e');
@@ -960,7 +967,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       // Navigate to the first root entry
       _handleLeafClick(structure.id, roots.first);
     } else {
-      UiSnack.show(TextBookMessages.structureHeadingsNotFound);
+      UiSnack.showWarning(TextBookMessages.structureHeadingsNotFound);
     }
   }
 

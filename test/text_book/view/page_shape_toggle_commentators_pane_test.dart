@@ -122,6 +122,20 @@ void main() {
     return tab;
   }
 
+  testWidgets('בקשת המפרשים פותחת את חלונית צורת הדף פעם אחת', (
+    tester,
+  ) async {
+    final tab = await pumpScreen(tester);
+    tab.applyCommentaryOpening(const ['מפרש']);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PanelOpenHandle), findsNothing);
+    expect(tab.openCommentaryPane, isFalse);
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(find.byType(PanelOpenHandle), findsOneWidget);
+  });
+
   testWidgets('רגרסיה: יריית ה-notifier פותחת את הסיידבר '
       '(נכשל אם המאזין לא חובר ב-initState)', (tester) async {
     final tab = await pumpScreen(tester);

@@ -225,15 +225,15 @@ void main() {
         .toList();
     for (var i = 0; i < 2; i++) {
       final containers = bodyContainers(keys[i]);
-      containers.first.delegate!.dispatchSelectionEvent(
-        const SelectAllSelectionEvent(),
-      );
-      final paragraphs = containers.skip(1).toList();
+      final delegate =
+          containers.first.delegate!
+              as MultiSelectableSelectionContainerDelegate;
+      delegate.dispatchSelectionEvent(const SelectAllSelectionEvent());
+      final paragraphs = delegate.selectables;
+      expect(paragraphs, hasLength(source[i].length));
       for (var j = 0; j < paragraphs.length; j++) {
         if (j != (i == 0 ? 9 : 0)) {
-          paragraphs[j].delegate!.dispatchSelectionEvent(
-            const ClearSelectionEvent(),
-          );
+          paragraphs[j].dispatchSelectionEvent(const ClearSelectionEvent());
         }
       }
     }

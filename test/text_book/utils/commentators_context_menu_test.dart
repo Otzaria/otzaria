@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -480,6 +481,183 @@ void main() {
         cache.referenceLinks(book, 0)?.map((link) => link.connectionType),
         ['REFERENCE'],
       );
+    });
+  });
+
+  group('paragraphReferenceLinks — איחוד לפי הכתובת המוצגת (#6596)', () {
+    Link talmudLink(
+      String tractate,
+      String heRef,
+      int index2, {
+      int? index2End,
+      String type = 'other',
+    }) => Link(
+      heRef: heRef,
+      index1: 111,
+      path2: tractate,
+      index2: index2,
+      index2End: index2End,
+      heRefEnd: index2End == null ? null : '$tractate, מו., מ',
+      connectionType: type,
+      targetBookId: tractate.length,
+    );
+
+    test('קישור אחר וקישור מזוהה בטקסט לאותו מקום — פריט אחד, הטווח', () {
+      final other = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      final linker = talmudLink(
+        'סוכה',
+        'סוכה, מו., א',
+        1184,
+        index2End: 1196,
+        type: 'linker',
+      );
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [other, linker],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links, [linker]);
+    });
+
+    test('שתי שורות באותו דף — פריט אחד, שנפתח בשורה הראשונה', () {
+      final first = talmudLink('מנחות', 'מנחות, לו., א', 1319);
+      final later = talmudLink('מנחות', 'מנחות, לו., ו', 1324);
+      final otherPage = talmudLink('מנחות', 'מנחות, לו:, א', 1340);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [later],
+        },
+        queriedLinks: [otherPage, first, later],
+        paragraphIndex: 110,
+      );
+
+      expect(links, [first, otherPage]);
+    });
+
+    test('דפים שונים או ספרים שונים נשארים פריטים נפרדים', () {
+      final a = talmudLink('מנחות', 'מנחות, לו., א', 1319);
+      final b = talmudLink('מנחות', 'מנחות, לו:, א', 1340);
+      final c = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [a, b, c],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links.toSet(), {a, b, c});
+    });
+
+    test('יעד בלי heRef (שם הספר בלבד) — כל שורה נשארת פריט נפרד', () {
+      final a = talmudLink('ספר מצורף', 'ספר מצורף', 5);
+      final b = talmudLink('ספר מצורף', 'ספר מצורף', 40);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [a, b],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links.toSet(), {a, b});
+    });
+
+    test('כתובת חסרה ב-JSON, ריקה או רווחים אינה מאחדת שורות', () {
+      for (final ref in [null, '', '  ']) {
+        Link at(int index) => Link.fromJson({
+          'heRef_2': ref,
+          'line_index_1': 111,
+          'line_index_2': index,
+          'path_2': 'מנחות',
+        });
+        final first = at(5);
+        final second = at(40);
+        expect(
+          paragraphReferenceLinks(
+            linksByLine: {
+              111: [first, second],
+            },
+            paragraphIndex: 110,
+          ),
+          [first, second],
+        );
+      }
+    });
+
+    test('נתיבים ומהדורות שונים עם אותה כותרת נשארים פריטים נפרדים', () {
+      Link edition(String path, String type) => Link(
+        heRef: 'מנחות, לו., א',
+        index1: 111,
+        path2: path,
+        index2: 1319,
+        connectionType: 'other',
+        targetFileType: type,
+      );
+      final links = [
+        edition('א/מנחות', 'txt'),
+        edition('ב/מנחות', 'txt'),
+        edition('א/מנחות', 'pdf'),
+      ];
+      expect(
+        paragraphReferenceLinks(
+          linksByLine: {111: links},
+          paragraphIndex: 110,
+        ),
+        unorderedEquals(links),
+      );
+    });
+
+    test('בשורה וטווח זהים נשמר הקישור עם עוגן', () {
+      final other = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      final linker = Link(
+        heRef: other.heRef,
+        index1: 111,
+        path2: other.path2,
+        index2: other.index2,
+        connectionType: 'linker',
+        targetBookId: other.targetBookId,
+        anchorStart: 1,
+        anchorEnd: 6,
+      );
+      expect(
+        paragraphReferenceLinks(
+          linksByLine: {
+            111: [other, linker],
+          },
+          paragraphIndex: 110,
+        ),
+        [linker],
+      );
+    });
+
+    test('אותה כתובת בספרייה אחרת נשארת פריט נפרד', () {
+      final official = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      Link from(BookSource source) => Link(
+        heRef: 'סוכה, מו., א',
+        index1: 111,
+        path2: 'סוכה',
+        index2: 1184,
+        connectionType: 'other',
+        targetBookId: 4,
+        targetSource: source,
+      );
+      final distinct = [
+        official,
+        from(BookSource.user),
+        from(BookSource.attached('first')),
+        from(BookSource.attached('second')),
+      ];
+      final links = paragraphReferenceLinks(
+        linksByLine: {111: distinct},
+        paragraphIndex: 110,
+      );
+
+      expect(links, unorderedEquals(distinct));
     });
   });
 

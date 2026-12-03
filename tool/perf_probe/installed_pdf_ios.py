@@ -2,9 +2,17 @@
 
 import json
 from pathlib import Path
+import sys
 import plistlib
 import re
 import struct
+
+if __package__:
+    from ..ci.flutter_sdk_identity import verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import verify_sdk
+
 
 if __package__:
     from .installed_pdf_evidence import absolute, digest, require, validate_pdf_runtime
@@ -220,14 +228,15 @@ def device_output(report, data_container):
     return output
 
 
-def validate(wrapper, built, installed, data_container, receipt, commit):
+def validate(wrapper, built, installed, data_container, receipt, commit, *, sdk):
+    sdk = verify_sdk(sdk)
     verify_simulator(receipt)
     verify_owned_container(installed, receipt, "Bundle")
     verify_owned_container(data_container, receipt, "Data")
     report = wrapper.get("installedPdfIosProbe")
     require(isinstance(report, dict), "Missing standalone iOS PDF report")
     expected = {"schemaVersion": 1, "scenario": "installed-pdf-ios-simulator-v1", "status": "passed",
-                "platform": "ios", "buildMode": "debug", "flutterVersion": "3.47.9", "commit": commit,
+                "platform": "ios", "buildMode": "debug", "flutterVersion": sdk["frameworkVersion"], "commit": commit,
                 "campaign": receipt["campaign"], "errors": [], "contractErrors": [], "testFailures": [],
                 "frameworkPassed": True, "physicalDeviceAcceptance": False, "physicalPrinter": "notRun",
                 "appUnmounted": True}
@@ -256,7 +265,7 @@ def validate(wrapper, built, installed, data_container, receipt, commit):
     device_report = json.loads((output / "installed-pdf-ios-report.json").read_text(encoding="utf-8"))
     require(device_report == report, "Final device report differs from the integration driver")
     return {"status": "passed", "platform": "ios", "buildMode": "debug", "commit": commit,
-            "runId": run_id, "simulator": receipt, "bundledFiles": binaries, "pngArtifacts": pngs,
+            "sdk": sdk, "runId": run_id, "simulator": receipt, "bundledFiles": binaries, "pngArtifacts": pngs,
             "abiEvidence": {"source": ABI_SOURCE, "abi": loaded["abi"],
                             "architecture": binaries[0]["macho"]["architecture"]},
             "simulatorIdentityEvidence": {

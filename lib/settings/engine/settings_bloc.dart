@@ -76,6 +76,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
     on<UpdateExternalResultsFirst>(_onUpdateExternalResultsFirst);
+    on<UpdateShowPersonalNotesInSearch>(_onUpdateShowPersonalNotesInSearch);
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
@@ -110,6 +111,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
     on<UpdateSplitedView>(_onUpdateSplitedView);
     on<ExternalSettingChanged>(_onExternalSettingChanged);
+    on<UpdateOpenBooksInNewTab>(_onUpdateOpenBooksInNewTab);
     on<UpdateReadingTabsPlacement>(_onUpdateReadingTabsPlacement);
     on<UpdateReadingTabsColumnWidth>(_onUpdateReadingTabsColumnWidth);
     on<UpdateReadingTabsColumnCollapsed>(_onUpdateReadingTabsColumnCollapsed);
@@ -215,6 +217,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       sidebarWidth: settings['sidebarWidth'],
       facetFilteringWidth: settings['facetFilteringWidth'],
       externalResultsFirst: settings['externalResultsFirst'] ?? false,
+      showPersonalNotesInSearch: settings['showPersonalNotesInSearch'] ?? true,
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
@@ -250,6 +253,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       splitedView: settings['splitedView'] ?? true,
       libraryPath: settings['libraryPath'] ?? '',
       hebrewBooksPath: settings['hebrewBooksPath'] ?? '',
+      openBooksInNewTab: settings['openBooksInNewTab'] ?? false,
       readingTabsPlacement:
           settings['readingTabsPlacement'] ??
           SettingsRepository.readingTabsPlacementTop,
@@ -453,6 +457,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateFullscreenAutoHideToolbar(event.autoHide);
     emit(state.copyWith(fullscreenAutoHideToolbar: event.autoHide));
+  }
+
+  Future<void> _onUpdateOpenBooksInNewTab(
+    UpdateOpenBooksInNewTab event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateOpenBooksInNewTab(event.enabled);
+    emit(state.copyWith(openBooksInNewTab: event.enabled));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(
@@ -797,6 +809,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateExternalResultsFirst(event.externalResultsFirst);
     emit(state.copyWith(externalResultsFirst: event.externalResultsFirst));
+  }
+
+  Future<void> _onUpdateShowPersonalNotesInSearch(
+    UpdateShowPersonalNotesInSearch event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateShowPersonalNotesInSearch(event.visible);
+    emit(state.copyWith(showPersonalNotesInSearch: event.visible));
   }
 
   Future<void> _onUpdateCommentaryPaneWidth(

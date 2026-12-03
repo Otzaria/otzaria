@@ -1,0 +1,265 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/search/bloc/search_bloc.dart';
+import 'package:otzaria/search/bloc/search_event.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/view/search_results_export.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_engine_exports.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+
+import 'search/search_results_export_test_support.dart';
+import 'support/golden_fonts.dart';
+import 'test_helpers/memory_cache_provider.dart';
+
+void main() {
+  final phase = Platform.environment['OTZARIA_SEARCH_PRINT_CAPTURE_PHASE'];
+  if (phase != 'before' && phase != 'after') {
+    throw StateError('Set capture phase to before or after.');
+  }
+  final after = phase == 'after';
+  setUpAll(() async {
+    final profileRoot = AppPaths.debugProfileDataRootPath;
+    expect(profileRoot, isNotNull);
+    expect(profileRoot, contains('otzaria_test_data_'));
+    expect(await Directory(profileRoot!).exists(), isTrue);
+    debugPrint('CAPTURE_ISOLATED_PROFILE=$profileRoot');
+    await loadGoldenFonts();
+  });
+  setUp(() async {
+    expect(AppPaths.debugProfileDataRootPath, contains('otzaria_test_data_'));
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    FileSystemData.instance = _FileSystem();
+  });
+  tearDown(() {
+    DataRepository.instance.invalidateLibraryCache();
+    BookProtectionRepository.instance.debugReset();
+  });
+
+  for (final mode in ['light', 'dark', 'white']) {
+    for (final width in [360.0, 1200.0]) {
+      for (final state in ['ready', 'partial']) {
+        testWidgets('$phase $state $mode $width', (tester) async {
+          final previousPlatform = debugDefaultTargetPlatformOverride;
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          try {
+            final results = [
+              for (var i = 1; i <= 3; i++) exportResult(i, filePath: 'uid:$i'),
+            ];
+            final repository = ExportTestRepository(
+              (request) async => results
+                  .skip(request.offset)
+                  .take(request.limit)
+                  .toList(growable: false),
+            );
+            final search = (await tester.runAsync(() async {
+              DataRepository.instance.library = Future.value(
+                Library(categories: [])
+                  ..books.addAll([
+                    for (var i = 1; i <= 3; i++)
+                      TextBook(id: i, title: 'ספר $i', source: BookSource.user),
+                  ]),
+              );
+              final search = SearchBloc(
+                repository: repository,
+                initialConfiguration: const SearchConfiguration(numResults: 1),
+              );
+              search.add(UpdateSearchQuery('תוכן'));
+              await _until(() => repository.streams.isNotEmpty);
+              repository.streams.single.add(
+                SearchSnapshotUpdate(
+                  'capture-print-snapshot',
+                  SearchStreamUpdate(
+                    totalCount: results.length,
+                    results: [results.first],
+                    truncated: state == 'partial',
+                  ),
+                ),
+              );
+              await repository.streams.single.close();
+              await _until(() => search.canExportResults);
+              expect(search.state.totalResults, 3);
+              return search;
+            }))!;
+            addTearDown(() async {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.runAsync(() async {
+                final closing = search.close();
+                for (final stream in repository.streams) {
+                  await stream.close();
+                }
+                await closing;
+              });
+            });
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = Size(width, 800);
+            addTearDown(tester.view.reset);
+            final settings = _SettingsBloc();
+            whenListen(
+              settings,
+              const Stream<SettingsState>.empty(),
+              initialState: SettingsState.initial(),
+            );
+            addTearDown(settings.close);
+            final scheme = AppThemeData.createColorScheme(
+              mode == 'white'
+                  ? AppSeedColors.white
+                  : AppSeedColors.defaultLight,
+              mode == 'dark' ? Brightness.dark : Brightness.light,
+            );
+            final theme = mode == 'dark'
+                ? AppThemeData.dark(scheme, compactMenuMode: false)
+                : AppThemeData.light(
+                    scheme,
+                    compactMenuMode: false,
+                    variant: mode == 'white'
+                        ? AppThemeVariant.white
+                        : AppThemeVariant.standard,
+                  );
+            final captureKey = GlobalKey();
+            await tester.pumpWidget(
+              RepositoryProvider<SettingsRepository>.value(
+                value: _SettingsRepository(),
+                child: BlocProvider<SettingsBloc>.value(
+                  value: settings,
+                  child: MaterialApp(
+                    theme: theme,
+                    builder: (context, child) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: const TextScaler.linear(1.3),
+                      ),
+                      child: SettingsTextScope(
+                        language: SettingsLanguage.hebrew,
+                        child: Directionality(
+                          textDirection: TextDirection.rtl,
+                          child: RepaintBoundary(
+                            key: captureKey,
+                            child: child!,
+                          ),
+                        ),
+                      ),
+                    ),
+                    home: Scaffold(
+                      body: Center(
+                        child: SearchResultsExportAction(search: search),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.tap(find.byType(SearchResultsExportAction));
+            await tester.pumpAndSettle();
+            expect(repository.pages, isEmpty);
+            if (after) {
+              expect(find.text('הדפסה'), findsOneWidget);
+              await tester.tap(find.text('הדפסה'));
+              await tester.pumpAndSettle();
+            } else {
+              expect(find.text('הדפסה'), findsNothing);
+            }
+            if (state == 'partial') {
+              await tester.tap(find.text('אסוף תוצאות'));
+              final label = after ? 'פתח פלט חלקי להדפסה' : 'העתק פלט חלקי';
+              await _pumpUntil(
+                tester,
+                () => find.text(label).evaluate().isNotEmpty,
+              );
+              expect(find.text('נאספו 3 מתוך 3 תוצאות'), findsOneWidget);
+              expect(find.text(label).hitTestable(), findsOneWidget);
+              await tester.ensureVisible(find.text('פלט חלקי'));
+              await tester.pumpAndSettle();
+            } else {
+              expect(find.text('אסוף תוצאות').hitTestable(), findsOneWidget);
+            }
+            expect(tester.takeException(), isNull);
+            expect(
+              Directionality.of(
+                tester.element(find.text('ייצוא תוצאות אוצריא')),
+              ),
+              TextDirection.rtl,
+            );
+            await tester.runAsync(() async {
+              final boundary =
+                  captureKey.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary;
+              final image = await boundary.toImage(pixelRatio: 1);
+              try {
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                final folder = Directory('build/issue1618-visual');
+                await folder.create(recursive: true);
+                await File(
+                  '${folder.path}/$phase-$state-$mode-${width.toInt()}.png',
+                ).writeAsBytes(bytes!.buffer.asUint8List());
+              } finally {
+                image.dispose();
+              }
+            });
+            await tester.pumpWidget(const SizedBox.shrink());
+          } finally {
+            debugDefaultTargetPlatformOverride = previousPlatform;
+          }
+        });
+      }
+    }
+  }
+}
+
+Future<void> _until(bool Function() predicate) async {
+  for (var i = 0; i < 100 && !predicate(); i++) {
+    await pumpEventQueue();
+  }
+  expect(predicate(), isTrue);
+}
+
+Future<void> _pumpUntil(WidgetTester tester, bool Function() predicate) async {
+  for (var i = 0; i < 100 && !predicate(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+  expect(predicate(), isTrue);
+}
+
+class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
+    implements SettingsBloc {}
+
+class _SettingsRepository extends Fake implements SettingsRepository {
+  @override
+  bool hasProtectedModePassword() => false;
+}
+
+class _FileSystem extends Fake implements FileSystemData {
+  @override
+  Future<Library> getLibrary({bool sharePendingReaderMetadata = false}) async =>
+      Library(categories: []);
+
+  @override
+  Future<bool> isTanachBook(
+    String title, {
+    int? categoryId,
+    String? fileType,
+  }) async => false;
+}

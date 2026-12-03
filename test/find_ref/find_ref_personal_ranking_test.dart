@@ -314,6 +314,222 @@ void main() {
     });
   });
 
+  group('רוחב: שאילתות שונות מול אותה שאילתה', () {
+    test(
+      '5 פתיחות מ-5 שאילתות שונות גוברות על 5 פתיחות מאותה שאילתה',
+      () async {
+        final recorder = _repo(_shulchanAruch, toc: _simanToc);
+        for (var i = 0; i < 5; i++) {
+          await recorder.recordFindRefOpen(
+            source: BookSource.official,
+            bookId: _choshen.id,
+            title: _choshen.title,
+            query: 'חושן משפט סימן ${['א', 'ב', 'ג', 'ד', 'ה'][i]}',
+          );
+          // אחרון בכל סבב, ולכן בלי משקל לשאילתה היה עדיף על חושן משפט.
+          await recorder.recordFindRefOpen(
+            source: BookSource.official,
+            bookId: _orach.id,
+            title: _orach.title,
+            query: 'שו"ע סימן ל',
+          );
+        }
+
+        final stored = FindRefPreferenceStore.snapshot()!;
+        final choshen = stored.directScore('o|4', _choshen.title);
+        final orach = stored.directScore('o|1', _orach.title);
+        expect(choshen, greaterThan(orach));
+        final results = await _repo(
+          _shulchanAruch,
+          toc: _simanToc,
+        ).findRefs('שולחן ערוך סימן ל', preferences: stored);
+        expect(results.first.title, _choshen.title);
+      },
+    );
+
+    test('אותה שאילתה בכתיב אחר (גרשיים, ניקוד) נחשבת חזרה', () async {
+      final recorder = _repo(_shulchanAruch, toc: _simanToc);
+      for (final query in ['שו"ע סימן ל', 'שוע סימן ל', 'שו״ע  סימן ל']) {
+        await recorder.recordFindRefOpen(
+          source: BookSource.official,
+          bookId: _orach.id,
+          title: _orach.title,
+          query: query,
+        );
+      }
+
+      expect(
+        FindRefPreferenceStore.snapshot()!.directScore('o|1', _orach.title),
+        closeTo(1 * 0.95 * 0.95 + 0.25 * 0.95 + 0.25, 1e-9),
+      );
+    });
+  });
+
+  group('זיקה לפי שם', () {
+    const _Book lamelech = (id: 1, title: 'משנה למלך', path: null);
+    const _Book mevoar = (id: 2, title: 'משנה ברורה המבואר', path: null);
+    const _Book berurah = (id: 3, title: 'משנה ברורה', path: null);
+
+    test('ספר שלא נפתח ששמו מכיל את שם הספר הנלמד עולה בתוך מחלקתו', () async {
+      FindRefRepository repo() => _repo([lamelech, mevoar]);
+      final plain = await repo().findRefs('משנה');
+      final personal = await repo().findRefs(
+        'משנה',
+        preferences: _opened(berurah, 12),
+      );
+
+      expect(_titles(plain), [lamelech.title, mevoar.title]);
+      expect(_titles(personal), [mevoar.title, lamelech.title]);
+    });
+
+    test('מתחת לסף אין זיקה לפי שם', () async {
+      FindRefRepository repo() => _repo([lamelech, mevoar]);
+      final plain = await repo().findRefs('משנה');
+      // 4 פתיחות: הזיקה הישירה מעל הסף, אך מחצית ממנה מתחתיו.
+      final personal = await repo().findRefs(
+        'משנה',
+        preferences: _opened(berurah, 4),
+      );
+
+      expect(_rows(personal), _rows(plain));
+    });
+
+    test('זיקה ישירה גוברת תמיד על זיקה לפי שם', () async {
+      final preferences = _opened(
+        lamelech,
+        3,
+        from: _opened(berurah, 20),
+      );
+      final results = await _repo([
+        mevoar,
+        lamelech,
+      ]).findRefs('משנה', preferences: preferences);
+
+      expect(_titles(results), [lamelech.title, mevoar.title]);
+    });
+
+    test('אינה חוצה מחלקת התאמה', () async {
+      const _Book shabbat = (id: 1, title: 'שבת', path: 'תלמוד בבלי');
+      const _Book haaretz = (id: 2, title: 'שבת הארץ המבואר החדש', path: null);
+      const _Book learned = (id: 3, title: 'שבת הארץ המבואר', path: null);
+      final results = await _repo([
+        haaretz,
+        shabbat,
+      ]).findRefs('שבת', preferences: _opened(learned, 20));
+
+      expect(_titles(results), [shabbat.title, haaretz.title]);
+    });
+
+    test('מילים כלליות ושם של מילה מובחנת אחת אינם יוצרים זיקה', () async {
+      const _Book a = (id: 1, title: 'חידושי הגהות על ספר שבת', path: null);
+      const _Book b = (id: 2, title: 'חידושי הגהות על ספר עירובין', path: null);
+      const _Book learned = (
+        id: 3,
+        title: 'חידושי הגהות על ספר ברכות',
+        path: null,
+      );
+      FindRefRepository repo() => _repo([a, b]);
+
+      final plain = await repo().findRefs('חידושי הגהות');
+      final personal = await repo().findRefs(
+        'חידושי הגהות',
+        preferences: _opened(learned, 20),
+      );
+
+      expect(_rows(personal), _rows(plain));
+    });
+
+    test('מתג כבוי: אין תמונת מצב והסדר זהה לסדר הרגיל', () async {
+      for (var i = 0; i < 12; i++) {
+        FindRefPreferenceStore.recordOpen(_pref(berurah));
+      }
+      await FindRefPreferenceStore.setEnabled(false);
+      FindRefRepository repo() => _repo([lamelech, mevoar]);
+
+      final plain = await repo().findRefs('משנה');
+      final off = await repo().findRefs(
+        'משנה',
+        preferences: FindRefPreferenceStore.snapshot(),
+      );
+
+      expect(FindRefPreferenceStore.snapshot(), isNull);
+      expect(_rows(off), _rows(plain));
+    });
+
+    test('מעל התקרה: זיקה לפי שם מוסיפה עד שש שורות ואינה גורעת', () async {
+      final manyBooks = <_Book>[
+        for (var i = 1; i <= 40; i++)
+          (
+            id: i,
+            title: 'אוצר ${i > 25 ? 'הספרים הגדול' : 'חלק'} $i',
+            path: null,
+          ),
+      ];
+      const _Book learned = (id: 99, title: 'אוצר הספרים', path: null);
+      final plain = await _repo(manyBooks).findRefs('אוצר');
+      final personal = await _repo(
+        manyBooks,
+      ).findRefs('אוצר', preferences: _opened(learned, 20));
+
+      expect(personal.length, greaterThan(plain.length));
+      _expectOnlyReordered(
+        plain,
+        personal,
+        preferredBooks: {for (final b in manyBooks.skip(25)) b.id},
+      );
+    });
+
+    test('ריבוי שורות מספר אחד אינו חוסם זיקה לפי שם לספר הבא', () async {
+      final manyBooks = <_Book>[
+        for (var i = 1; i <= 20; i++) (id: i, title: 'אוצר חלק $i', path: null),
+        (id: 21, title: 'אוצר הספרים הגדול', path: null),
+        (id: 22, title: 'אוצר הספרים החדש', path: null),
+      ];
+      const _Book learned = (id: 99, title: 'אוצר הספרים', path: null);
+      FindRefRepository repo() => _repo(
+        manyBooks,
+        toc: (book, tokens) => [
+          for (var i = 0; i < (book.id == 21 ? 8 : 1); i++)
+            {
+              'reference': '${book.title} פרק ב, סעיף ${i + 1}',
+              'segment': i + 1,
+              'level': 2,
+              'dbLineId': 0,
+            },
+        ],
+      );
+      final plain = await repo().findRefs('אוצר ב');
+      final personal = await repo().findRefs(
+        'אוצר ב',
+        preferences: _opened(learned, 20),
+      );
+      expect(plain.map((row) => row.bookId), isNot(contains(22)));
+      expect(personal.map((row) => row.bookId), contains(22));
+    });
+
+    test('זיקה לפי שם אינה דוחקת ספר שנלמד ישירות מהתוספות', () async {
+      final manyBooks = <_Book>[
+        for (var i = 1; i <= 31; i++)
+          (
+            id: i,
+            title: 'אוצר ${i > 25 ? 'הספרים הגדול' : 'חלק'} $i',
+            path: null,
+          ),
+        (id: 32, title: 'אוצר זהב 32', path: null),
+      ];
+      const _Book learned = (id: 99, title: 'אוצר הספרים', path: null);
+      final prefs = _opened(
+        manyBooks.last,
+        4,
+        from: _opened(learned, 20),
+      );
+      final personal = await _repo(
+        manyBooks,
+      ).findRefs('אוצר', preferences: prefs);
+      expect(_titles(personal), contains(manyBooks.last.title));
+    });
+  });
+
   group('רישום פתיחות ברפוזיטורי', () {
     test('פתיחת מפרש מזינה גם את ספר הבסיס', () async {
       final repo = _repo([_rashbaEruvin, _eruvin], bases: _talmudBases);

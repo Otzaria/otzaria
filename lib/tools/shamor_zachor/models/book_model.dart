@@ -73,6 +73,15 @@ class BookSection {
 
   bool get isLeaf => children.isEmpty;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'level': level,
+    'startPage': startPage,
+    'endPage': endPage,
+    'children': children.map((child) => child.toJson()).toList(),
+  };
+
   factory BookSection.fromJson(Map<String, dynamic> json) {
     return BookSection(
       id: JsonUtils.asString(json['id']),
@@ -135,6 +144,12 @@ class BookDetails {
   final num? originalPageCount;
   final List<BookSection>? sections;
   final String? categoryPath; // נתיב הקטגוריות המלא מה-DB
+  final List<BookSection>? mishnahSections;
+  final String? mishnahSource;
+  final Map<String, String> mishnahUnitReferences;
+  final bool tracksMishnayot;
+
+  BookDetails? _mishnahDetails;
 
   List<LearnableItem>? _learnableItemsCache;
   Map<String, List<int>>? _sectionLeafIndexMapCache;
@@ -147,7 +162,43 @@ class BookDetails {
     this.originalPageCount,
     this.sections,
     this.categoryPath,
-  });
+    this.mishnahSections,
+    this.mishnahSource,
+    Map<String, String> mishnahUnitReferences = const {},
+    this.tracksMishnayot = false,
+  }) : mishnahUnitReferences = Map.unmodifiable(mishnahUnitReferences);
+
+  bool get canTrackMishnayot =>
+      !isCustom &&
+      id != null &&
+      id! > 0 &&
+      mishnahSource != null &&
+      (mishnahSections?.isNotEmpty ?? false) &&
+      mishnahUnitReferences.isNotEmpty;
+
+  BookDetails get forMishnahTracking {
+    if (!canTrackMishnayot) {
+      throw StateError('Verified Mishnah units are required');
+    }
+    if (tracksMishnayot) return this;
+    return _mishnahDetails ??= BookDetails(
+      contentType: 'משנה',
+      parts: parts,
+      isCustom: isCustom,
+      id: id,
+      originalPageCount: originalPageCount,
+      sections: mishnahSections,
+      categoryPath: categoryPath,
+      mishnahSections: mishnahSections,
+      mishnahSource: mishnahSource,
+      mishnahUnitReferences: mishnahUnitReferences,
+      tracksMishnayot: true,
+    );
+  }
+
+  String progressKey(int absoluteIndex) => tracksMishnayot
+      ? learnableItems[absoluteIndex].sectionId!
+      : absoluteIndex.toString();
 
   /// Check if this book uses "daf" (page) format
   bool get isDafType => contentType == "דף";

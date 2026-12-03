@@ -27,6 +27,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
+import '../test_helpers/pdf_document_dispose.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,7 +73,11 @@ void main() {
   }
 
   Future<void> finish(WidgetTester tester) async {
+    final document = tab.pdfViewerController.isReady
+        ? tab.pdfViewerController.document
+        : null;
     await tester.pumpWidget(const SizedBox.shrink());
+    if (document != null) await disposePdfDocument(tester, document);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 30)),

@@ -22,7 +22,9 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _Repository extends TextBookRepository {
-  _Repository() : super(fileSystem: FileSystemData.instance);
+  _Repository({this.contentGate}) : super(fileSystem: FileSystemData.instance);
+
+  final Future<void>? contentGate;
 
   @override
   Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
@@ -35,7 +37,10 @@ class _Repository extends TextBookRepository {
   ) async => const {};
 
   @override
-  Future<String> getBookContent(TextBook book) async => 'תוכן';
+  Future<String> getBookContent(TextBook book) async {
+    await contentGate;
+    return 'תוכן';
+  }
 
   @override
   Future<BookContentRange?> getBookContentRange(
@@ -44,12 +49,15 @@ class _Repository extends TextBookRepository {
     required int endLine,
     int? maxChars,
     bool budgetFromEnd = false,
-  }) async => const BookContentRange(
-    startLine: 0,
-    endLine: 0,
-    totalLines: 1,
-    lines: ['תוכן'],
-  );
+  }) async {
+    await contentGate;
+    return const BookContentRange(
+      startLine: 0,
+      endLine: 0,
+      totalLines: 1,
+      lines: ['תוכן'],
+    );
+  }
 
   @override
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
@@ -194,6 +202,40 @@ void main() {
       (state) => state.hasExplicitCommentators,
     );
     expect(result.activeCommentators, ['מפרש גלוי']);
+  });
+
+  test('בחירה מפורשת ריקה בזמן טעינה מחליפה את בחירת המקור', () async {
+    await bloc.close();
+    final content = Completer<void>();
+    bloc = TextBookBloc(
+      repository: _Repository(contentGate: content.future),
+      initialState: TextBookInitial.named(
+        book,
+        0,
+        false,
+        const ['מפרש גלוי'],
+        hasExplicitCommentators: true,
+      ),
+    );
+    final loading = bloc.stream.firstWhere((state) => state is TextBookLoading);
+    bloc.add(
+      const LoadContent(fontSize: 20, showSplitView: true, removeNikud: false),
+    );
+    await loading;
+    bloc.add(const UpdateCommentators.forOpening([]));
+    content.complete();
+
+    final state = await _waitFor(bloc, (_) => true);
+    expect(state.activeCommentators, isEmpty);
+    expect(state.hasExplicitCommentators, isTrue);
+
+    bloc.add(const UpdateCommentators.forOpening(['מפרש גלוי']));
+    final updated = await _waitFor(
+      bloc,
+      (state) => state.activeCommentators.isNotEmpty,
+    );
+    expect(updated.activeCommentators, ['מפרש גלוי']);
+    expect(updated.hasExplicitCommentators, isTrue);
   });
 
   test('מפרש מוסתר בבחירת פתיחה אינו מופיע בפריים הטעון הראשון', () async {

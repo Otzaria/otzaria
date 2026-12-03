@@ -188,20 +188,20 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
 
   /// לוכד כל [Scrollable] שנבנה מתחת לעטיפה מתוך ההודעות שהוא שולח.
   ///
-  /// המפתח הוא ה-[Listener] שמקבל את אותות הגלגלת — הוא מה שמופיע בנתיב
-  /// הפגיעה, ולא ה-RenderObject השורשי של ה-[Scrollable]. הוא נמצא בין
-  /// ה-context ששולח את ההודעות לבין השורש, ולכן מטפסים בטווח הזה בלבד.
+  /// רושם את מאזיני הגלגלת של ה-[Scrollable], כולל רצועת פס הגלילה.
+  /// הטיפוס נעצר בשורש שלו כדי לא לשייך אליו מאזינים של רשימה חיצונית.
   bool _capture(BuildContext? notificationContext) {
     if (notificationContext == null) return false;
     final state = Scrollable.maybeOf(notificationContext);
     if (state == null) return false;
 
     final root = state.context.findRenderObject();
+    if (root == null) return false;
+
     var node = notificationContext.findRenderObject();
     while (node != null) {
       if (node is RenderPointerListener && node.onPointerSignal != null) {
         _scrollables[node] = state;
-        break;
       }
       if (identical(node, root)) break;
       node = node.parent;

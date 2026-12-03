@@ -23,6 +23,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/companion/tur_shulchan_aruch.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
@@ -53,11 +54,25 @@ void main() {
 
   for (final pageShape in [false, true]) {
     testWidgets('טאב חדש נפתח בסמן (צורת הדף: $pageShape)', (tester) async {
-      await _pump(tester, markerReference: _reference, pageShape: pageShape);
+      final (tab, _) = await _pump(
+        tester,
+        markerReference: _reference,
+        pageShape: pageShape,
+      );
 
       final list = tester.getRect(find.byType(ScrollablePositionedList));
       final anchor = list.top + kReadingAnchorAlignment * list.height;
       expect(_rowTopOf(tester, 'יעדמדויק'), closeTo(anchor, 40));
+      final reading = tab.readingAnchor;
+      expect(reading.line, _target);
+      expect(
+        turSeifAt(
+          _content[_target],
+          reading.intraLineFraction,
+          tolerance: tab.lines.anchorFractionTolerance(reading.line),
+        ),
+        'ו',
+      );
     });
 
     testWidgets('טאב קיים נוחת בסמן אחרי טעינה (צורת הדף: $pageShape)', (

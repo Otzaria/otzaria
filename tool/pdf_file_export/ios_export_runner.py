@@ -76,8 +76,19 @@ def run_logged(arguments: list[str], destination: Path, *, timeout: int) -> int:
     return code
 
 
+def list_runtimes() -> str:
+    arguments = ["xcrun", "simctl", "list", "-j", "runtimes"]
+    try:
+        return output(arguments)
+    except subprocess.TimeoutExpired:
+        # CoreSimulatorService sometimes hangs on a fresh runner; launchd restarts it on the next call.
+        print("simctl list runtimes timed out; restarting CoreSimulatorService", file=sys.stderr, flush=True)
+        subprocess.run(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"], check=False, timeout=30)
+        return output(arguments, timeout=300)
+
+
 def create_simulator(root: Path) -> dict:
-    runtimes = json.loads(output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
+    runtimes = json.loads(list_runtimes())["runtimes"]
     devices = json.loads(output(["xcrun", "simctl", "list", "-j", "devices"]))["devices"]
     choices = []
     for runtime in runtimes:

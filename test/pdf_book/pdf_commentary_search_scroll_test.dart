@@ -243,6 +243,42 @@ Future<void> main() async {
       expect(tester.takeException(), isNull);
     }, skip: !engineReady);
 
+    testWidgets('מעבר קטע באותה שאילתה מסתיר מיד את המונה הקודם', (
+      tester,
+    ) async {
+      final nextContent = Completer<String>();
+      tab.links = [
+        _SearchLink(2, 1, Future.value('אמר אמר')),
+        _SearchLink(10, 2, nextContent.future),
+      ];
+      await tester.pumpWidget(panel(1, 9, externalSearch: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(FluentIcons.search_24_regular).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 2 תוצאות'), findsOneWidget);
+      key.currentState!.navigateSearchNext();
+      await tester.pumpAndSettle();
+      expect(find.text('1/2'), findsOneWidget);
+
+      await tester.pumpWidget(panel(10, 19, externalSearch: false));
+      expect(find.text('1/2'), findsNothing);
+      expect(find.text('נמצאו 2 תוצאות'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      key.currentState!.navigateToGlobalIndex(1);
+      expect(current.value, -1);
+      expect(total.value, 0);
+      expect(snippets.value, isEmpty);
+
+      nextContent.complete('אמר');
+      await finishSearch(tester);
+      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+      key.currentState!.navigateSearchNext();
+      await tester.pumpAndSettle();
+      expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+
     testWidgets('איפוס קטע אינו דורס שאילתה חדשה שנקבעת בסוף ה-frame', (
       tester,
     ) async {
@@ -437,6 +473,10 @@ Future<void> main() async {
     }, skip: !engineReady);
 
     testWidgets('Enter בשדה החיפוש עובר לתוצאה הבאה', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final tab = _tab(index2: 2);
       addTearDown(tab.dispose);
 
@@ -465,6 +505,8 @@ Future<void> main() async {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
       expect(find.textContaining('/$_groupCount'), findsNothing);
+      // issue #6152: לפני ניווט המונה מציג את מספר התוצאות.
+      expect(find.text('נמצאו $_groupCount תוצאות'), findsOneWidget);
 
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -477,6 +519,28 @@ Future<void> main() async {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
+
+      await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      tester
+          .state<PdfCommentaryPanelState>(find.byType(PdfCommentaryPanel))
+          .navigateSearchNext();
+      await tester.pump();
+      expect(find.textContaining('2/$_groupCount'), findsNothing);
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(FluentIcons.chevron_down_24_regular),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('אין תוצאות'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('מונה התוצאות לא חוטף את סימון הטקסט במפרשים (issue #2198)', (

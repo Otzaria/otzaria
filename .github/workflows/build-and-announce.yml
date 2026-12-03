@@ -276,10 +276,9 @@ jobs:
 
       # fetch_prebuilt_library_index.sh קורא את סכמת המנוע מ-package_config.json.
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Download library assets
@@ -444,15 +443,14 @@ jobs:
           ref: ${{ needs.bump_version.outputs.sha }}
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
           # מפתח נפרד: ה-SDK כאן נשמר עם ה-DLL המתוקן ואסור שיגיע ל-jobs אחרים.
-          cache-key: 'flutter-:os:-:channel:-:version:-:arch:-:hash:-patched-engine'
+          cache-suffix: patched-engine
 
-      - name: Install patched Flutter Windows engine
+      - name: Verify permanent Flutter Windows engine
         uses: ./.github/actions/patched-flutter-engine
         with:
           arch: x64
@@ -647,6 +645,12 @@ jobs:
           if ($bundledSha -ne $env:PATCHED_FLUTTER_DLL_SHA256) {
             throw "Bundled flutter_windows.dll ($bundledSha) is not the patched engine ($env:PATCHED_FLUTTER_DLL_SHA256)"
           }
+
+      - name: Verify permanent SDK and complete Windows x64 bundle
+        shell: pwsh
+        run: |
+          python tool/ci/validate_otzaria_windows_release.py --arch x64 --project-root . --evidence "$env:RUNNER_TEMP/otzaria-release-verification-x64" --allow-generated-calendar-credentials
+          if ($LASTEXITCODE -ne 0) { throw 'Permanent Windows release verification failed.' }
 
       # המעדכן העצמאי נכנס לתיקיית הבנייה לפני האריזה, ולכן הוא נארז ל-ZIP,
       # למתקין ולמניפסט קובצי ההתקנה בלי שינוי ב-otzaria.iss.
@@ -978,24 +982,16 @@ jobs:
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
 
-      # אין חבילת SDK רשמית של Flutter ל-Windows-ARM במניפסט של flutter-action —
-      # מתקינים מ-git באותו תג, כמו בלינוקס-ARM. ה-bootstrap מוריד Dart SDK
-      # נייטיבי ל-arm64, וזה קריטי: הכלי קובע את ארכיטקטורת היעד לפי
-      # Abi.current() של תהליך ה-Dart, כך ש-SDK של x64 באמולציה בונה x64.
-      - name: Set up Flutter (arm64, from git)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
-          "$env:RUNNER_TEMP\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
-          $dartVersion = & "$env:RUNNER_TEMP\flutter\bin\cache\dart-sdk\bin\dart.exe" --version 2>&1
-          Write-Host "Dart: $dartVersion"
-          if ("$dartVersion" -notmatch 'arm64') {
-            throw "Expected a native arm64 Dart SDK — got: $dartVersion"
-          }
+      # ה-bootstrap מאמת Dart נייטיבי ל-arm64: היעד נקבע לפי Abi.current(),
+      # ולכן SDK של x64 באמולציה יבנה x64 גם על ראנר ARM.
+      - name: Set up permanent Flutter SDK (arm64)
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
+          cache: false
 
-      - name: Install patched Flutter Windows engine
+      - name: Verify permanent Flutter Windows engine
         uses: ./.github/actions/patched-flutter-engine
         with:
           arch: arm64
@@ -1063,17 +1059,14 @@ jobs:
       - name: Bundle VC++ Redistributable runtime DLLs (app-local, ARM64)
         shell: pwsh
         run: |
-          # מקביל לשלב ה-x64, בהבדל אחד: אין redist ציבורי מוצמד ל-ARM64 עם
-          # SHA ידוע, ואין שם גרסה ידועה-כפגומה להתגונן מפניה (באג 14.36 היה
-          # x64). לכן מעתיקים את ה-DLLs הנייטיביים של רץ ה-ARM מ-System32 —
-          # תמיד עדכניים ב-runner image — ורושמים את גרסאותיהם ללוג.
+          # System32 includes the x64-only FH4 runtime; do not bundle it with ARM64.
           $ErrorActionPreference = 'Stop'
           $destDir = "installer\vcredist\arm64"
           New-Item -ItemType Directory -Path $destDir -Force | Out-Null
           $dlls = @(
             'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
             'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
+            'vcruntime140.dll', 'vcruntime140_threads.dll',
             'concrt140.dll', 'vccorlib140.dll'
           )
           $copied = 0
@@ -1109,6 +1102,12 @@ jobs:
           if (-not (Test-Path 'build\windows\arm64\runner\Release\otzaria.exe')) {
             throw 'Expected an arm64 build output — the tool built a different architecture'
           }
+
+      - name: Verify permanent SDK and complete Windows arm64 bundle
+        shell: pwsh
+        run: |
+          python tool/ci/validate_otzaria_windows_release.py --arch arm64 --project-root . --evidence "$env:RUNNER_TEMP/otzaria-release-verification-arm64" --allow-generated-calendar-credentials
+          if ($LASTEXITCODE -ne 0) { throw 'Permanent Windows release verification failed.' }
 
       # ראה ההסבר בשלב המקביל ב-build_windows.
       - name: Build differential updater helper (ARM64)
@@ -1382,7 +1381,6 @@ jobs:
         run: |
           set -e
           apt-get update -y
-          # jq נדרש ע"י flutter-action (setup.sh)
           apt-get install -y ca-certificates curl git unzip zip xz-utils zstd jq
           # בקונטיינר בעלי הקבצים שונים ממשתמש ה-git (checkout וגם Flutter SDK) —
           # בלי wildcard כל פקודת git (כולל flutter עצמו) נופלת על dubious ownership.
@@ -1395,25 +1393,18 @@ jobs:
 
       - name: Set up Flutter
         if: matrix.arch != 'aarch64'
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
-      # אין חבילת SDK רשמית של Flutter ללינוקס-ARM (המניפסט של flutter-action
-      # מכיל רק x64) — מתקינים מ-git באותו תג; ה-Dart SDK ל-arm64 יורד אוטומטית.
+      # אותו מקור SDK מוצמד; ה-bootstrap מוריד ומאמת Dart נייטיבי ל-arm64.
       - name: Set up Flutter (aarch64, from git)
         if: matrix.arch == 'aarch64'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git /opt/flutter
-          echo "/opt/flutter/bin" >> "$GITHUB_PATH"
-          # flutter-action מוסיף את bin של מטמון pub ל-PATH; במסלול ה-git זה עלינו —
-          # בלעדיו flutter_distributor מותקן אך לא נמצא בהרצה.
-          echo "${PUB_CACHE:-$HOME/.pub-cache}/bin" >> "$GITHUB_PATH"
-          /opt/flutter/bin/flutter --version
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache: false
 
       - name: Create Google Calendar Credentials
         shell: bash
@@ -2294,7 +2285,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -2452,6 +2443,9 @@ jobs:
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
           flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
+          bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/directRelease \
+            build/app/outputs/flutter-apk/app-direct-release.apk build/dart-symbols otzaria-dart-symbols-android \
+            || echo "::warning::Android Dart symbols are incomplete; the release goes out without them"
           # ניקוי מיידי של קבצים מיותרים מהבנייה (לא ה-APK הסופי)
           rm -rf build/app/intermediates || true
           rm -rf build/app/.transforms || true
@@ -2485,6 +2479,14 @@ jobs:
           path: build/android-release/
           if-no-files-found: error
 
+      - name: Upload Dart symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: otzaria-dart-symbols-android
+          path: build/dart-symbols/otzaria-dart-symbols-android-*.debug
+          if-no-files-found: warn
+
       # לטיוטת השחרור, לפני שהניקוי מוחק את build.
       - name: Upload release assets
         if: needs.prepare_release.outputs.release_id != ''
@@ -2494,6 +2496,7 @@ jobs:
         run: >-
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record
           build/android-release/otzaria-android.apk build/android-release/otzaria-android.json
+          --best-effort build/dart-symbols/otzaria-dart-symbols-android-*.debug
 
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
@@ -2663,10 +2666,9 @@ jobs:
 
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
           cache: false
 
@@ -3323,10 +3325,9 @@ jobs:
           merge-multiple: true
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Publish differential update packages
@@ -3403,10 +3404,9 @@ jobs:
           merge-multiple: true
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Publish differential update packages (Linux)
@@ -3481,10 +3481,9 @@ jobs:
           path: release-files
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - name: Publish differential update packages (macOS)
@@ -3596,7 +3595,7 @@ jobs:
       - name: Set up Flutter for the release manifest
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.

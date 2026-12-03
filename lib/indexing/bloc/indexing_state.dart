@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 
@@ -27,6 +28,9 @@ class IndexingInProgress extends IndexingState {
     this.isPaused = false,
     this.isEconomy = false,
     this.isFinalizing = false,
+    this.pdfPagesProcessed,
+    this.pdfTotalPages,
+    this.pdfPhase = PdfIndexingPhase.extraction,
   });
 
   /// שלב הבדיקה של ריצת אינדוקס — אילו ספרים מאונדקסים התיישנו.
@@ -43,6 +47,27 @@ class IndexingInProgress extends IndexingState {
   /// אין לשלב זה התקדמות מדידה, ולכן המונה מוחלף בהודעה נפרדת.
   final bool isFinalizing;
 
+  final int? pdfPagesProcessed;
+  final int? pdfTotalPages;
+  final PdfIndexingPhase pdfPhase;
+
+  /// מסנן עדכוני עמודים אצל צרכנים שמציגים רק התקדמות של ספרים.
+  static bool bookProgressChanged(
+    IndexingState previous,
+    IndexingState current,
+  ) {
+    if (previous is! IndexingInProgress || current is! IndexingInProgress) {
+      return true;
+    }
+    return previous.booksProcessed != current.booksProcessed ||
+        previous.totalBooks != current.totalBooks ||
+        previous.isCreatingIndex != current.isCreatingIndex ||
+        previous.isScanning != current.isScanning ||
+        previous.isPaused != current.isPaused ||
+        previous.isEconomy != current.isEconomy ||
+        previous.isFinalizing != current.isFinalizing;
+  }
+
   @override
   List<Object?> get props => [
     ...super.props,
@@ -50,6 +75,9 @@ class IndexingInProgress extends IndexingState {
     isPaused,
     isEconomy,
     isFinalizing,
+    pdfPagesProcessed,
+    pdfTotalPages,
+    pdfPhase,
   ];
 }
 

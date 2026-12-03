@@ -19,6 +19,7 @@ import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:path/path.dart' as path;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
@@ -95,9 +96,9 @@ void main() {
         );
         bloc.add(DownloadLibraryRequested());
         expect(
-          (await waiting.timeout(const Duration(seconds: 5))
-                  as EmptyLibraryDownloading)
-              .message,
+          (await waiting.timeout(
+            const Duration(seconds: 5),
+          ) as EmptyLibraryDownloading).message,
           CommonMessages.waitingForWifi,
         );
         expect(fileRequests, 0);
@@ -114,6 +115,276 @@ void main() {
         expect(SettingsRepository().readSettings()['isOfflineMode'], isTrue);
       },
     );
+
+    group('מקום פנוי בהורדה ראשונית (#6443)', () {
+      Future<EmptyLibraryState> download({
+        Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
+        Future<String?> Function(int?)? downloadSpaceChecker,
+        LibraryDownloadExtractor extract = copyAsExtracted,
+        required Directory target,
+      }) async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: fakeLibraryReleaseClient(() => 'new db'),
+          defaultLibraryPathOverride: target.path,
+          diskSpaceProvider: diskSpaceProvider,
+          downloadSpaceChecker: downloadSpaceChecker,
+          extractCompressedDatabase: extract,
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final done = bloc.stream.firstWhere(
+          (state) =>
+              state is EmptyLibraryError && state.errorMessage != null ||
+              state is EmptyLibraryDirectorySelected,
+        );
+        bloc.add(DownloadLibraryRequested());
+        return done.timeout(const Duration(seconds: 30));
+      }
+
+      test('אין די מקום בכונן → נחסם לפני ההורדה עם הודעה ברורה', () async {
+        final target = await Directory.systemTemp.createTemp('no-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async =>
+              const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20),
+        );
+        expect(state, isA<EmptyLibraryError>());
+        expect(
+          (state as EmptyLibraryError).errorMessage,
+          startsWith('אין מספיק מקום פנוי.'),
+        );
+        expect(File(path.join(target.path, 'seforim.db')).existsSync(), false);
+      });
+
+      test('ספרייה בכונן אחר מ-temp מורדת לכונן שלה, גם כש-temp קטן', () async {
+        final target = await Directory.systemTemp.createTemp('split-volume-');
+        final archives = <String>[];
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async =>
+              dirPath == Directory.systemTemp.path
+              ? const DiskSpaceInfo(volumeId: 'C:\\', freeBytes: 1 << 20)
+              : const DiskSpaceInfo(volumeId: 'D:\\', freeBytes: 1 << 40),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), '${target.path}.download');
+        }
+        final cache = Directory('${target.path}.download');
+        expect(
+          await cache.list().any((entry) => !entry.path.endsWith('.lock')),
+          isFalse,
+        );
+      });
+
+      test('שומר קבצים שהיו בתיקיית ההורדה לפני ההתקנה', () async {
+        final target = await Directory.systemTemp.createTemp('existing-cache-');
+        final cache = await Directory('${target.path}.download').create();
+        final personal = await File(
+          path.join(cache.path, 'personal.txt'),
+        ).writeAsString('personal data');
+
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async => DiskSpaceInfo(
+            volumeId: dirPath == Directory.systemTemp.path ? 'system' : 'books',
+            freeBytes: 1 << 40,
+          ),
+        );
+
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(await personal.readAsString(), 'personal data');
+      });
+
+      test('ספרייה שהיא נקודת עגינה אינה משתמשת בכונן האב', () async {
+        final target = await Directory.systemTemp.createTemp('mount-root-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async =>
+              dirPath == target.path || path.isWithin(target.path, dirPath)
+              ? const DiskSpaceInfo(volumeId: 'external', freeBytes: 1 << 40)
+              : const DiskSpaceInfo(volumeId: 'system', freeBytes: 1 << 20),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                expect(path.isWithin(target.path, archivePath), isTrue);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+      });
+
+      test('סגירה בזמן בדיקת הכרך אינה מתחילה הורדה', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final target = await Directory.systemTemp.createTemp('close-probe-');
+        final started = Completer<void>();
+        final release = Completer<DiskSpaceInfo>();
+        final eventFinished = Completer<void>();
+        final network = <Uri>[];
+        final bloc = EmptyLibraryBloc(
+          defaultLibraryPathOverride: target.path,
+          httpClient: MockClient((request) async {
+            network.add(request.url);
+            throw StateError('נשלחה בקשה לאחר סגירה');
+          }),
+          diskSpaceProvider: (_) {
+            if (!started.isCompleted) started.complete();
+            return release.future;
+          },
+          logError: (_, _, _) => eventFinished.complete(),
+        );
+        bloc.add(DownloadLibraryRequested());
+        await started.future;
+        final closed = bloc.close();
+        release.complete(DiskSpaceInfo.unknown);
+        await eventFinished.future.timeout(const Duration(seconds: 2));
+        await closed;
+        expect(network, isEmpty);
+      });
+
+      test('גיבוי שנקטע בין כרכים משאיר את הספרייה המקורית', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        final target = await Directory.systemTemp.createTemp('backup-full-');
+        final original = await File(
+          path.join(target.path, DatabaseConstants.databaseFileName),
+        ).writeAsString('complete original');
+        final io = IOOverrides.current!;
+        final state = await IOOverrides.runZoned(
+          () async {
+            final bloc = EmptyLibraryBloc(
+              defaultLibraryPathOverride: target.path,
+              httpClient: fakeLibraryReleaseClient(() => 'new db'),
+              logError: (_, _, _) {},
+            );
+            addTearDown(bloc.close);
+            final result = bloc.stream.firstWhere(
+              (s) => s is EmptyLibraryError,
+            );
+            bloc.add(
+              UpdateLibraryRequested(
+                targetPath: target.path,
+                existingLibraryPath: target.path,
+              ),
+            );
+            return result.timeout(const Duration(seconds: 5));
+          },
+          createFile: (filePath) => filePath == original.path
+              ? _InterruptedBackupFile(original)
+              : io.createFile(filePath),
+        );
+
+        expect(state.errorMessage, LibraryMessages.libraryDownloadDiskFull);
+        expect(await original.readAsString(), 'complete original');
+        expect(
+          await Directory(EmptyLibraryBloc.dbBackupDirPath).exists(),
+          isFalse,
+        );
+      });
+
+      test('כשאי אפשר ליצור תיקייה ליד הספרייה, ההורדה נשארת ב-temp', () async {
+        final target = await Directory.systemTemp.createTemp(
+          'blocked-sibling-',
+        );
+        await File('${target.path}.download').writeAsString('not a folder');
+        final archives = <String>[];
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (dirPath) async => DiskSpaceInfo(
+            volumeId: dirPath == Directory.systemTemp.path ? 'C:\\' : 'D:\\',
+            freeBytes: 1 << 40,
+          ),
+          extract:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) {
+                archives.add(archivePath);
+                return copyAsExtracted(archivePath, outputPath, onProgress);
+              },
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+        expect(archives, isNotEmpty);
+        for (final archive in archives) {
+          expect(path.dirname(archive), Directory.systemTemp.path);
+        }
+      });
+
+      test('יצירת ה-bloc אינה בודקת מקום פנוי בכונן', () async {
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        var probes = 0;
+        final bloc = EmptyLibraryBloc(
+          diskSpaceProvider: (_) async {
+            probes++;
+            return DiskSpaceInfo.unknown;
+          },
+        );
+        addTearDown(bloc.close);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(probes, 0);
+      });
+
+      test('מקום פנוי לא ידוע אינו חוסם את ההורדה', () async {
+        final target = await Directory.systemTemp.createTemp('unknown-space-');
+        final state = await download(
+          target: target,
+          diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
+        );
+        expect(state, isA<EmptyLibraryDirectorySelected>());
+      });
+
+      test(
+        'הכונן התמלא בחיבור/חילוץ → הודעת חוסר מקום ולא שגיאה גולמית',
+        () async {
+          final target = await Directory.systemTemp.createTemp('disk-full-');
+          final state = await download(
+            target: target,
+            downloadSpaceChecker: (_) async => null,
+            extract:
+                (
+                  archivePath,
+                  outputPath,
+                  onProgress, {
+                  required maxOutputBytes,
+                  isCancelled,
+                }) async => throw FileSystemException(
+                  'writeFrom failed',
+                  outputPath,
+                  OSError(
+                    'There is not enough space on the disk',
+                    Platform.isWindows ? 112 : 28,
+                  ),
+                ),
+          );
+          expect(
+            (state as EmptyLibraryError).errorMessage,
+            LibraryMessages.libraryDownloadDiskFull,
+          );
+        },
+      );
+    });
 
     for (final backupState in ['none', 'orphaned', 'committed']) {
       test(
@@ -475,10 +746,20 @@ void main() {
         httpClient: client,
         defaultLibraryPathOverride: tempDir.path,
         downloadConnectTimeout: const Duration(milliseconds: 20),
-        extractCompressedDatabase:
-            (a, o, p, {required maxOutputBytes, isCancelled}) async {},
-        extractTarArchive:
-            (a, o, p, {required maxOutputBytes, isCancelled}) async {},
+        extractCompressedDatabase: (
+          a,
+          o,
+          p, {
+          required maxOutputBytes,
+          isCancelled,
+        }) async {},
+        extractTarArchive: (
+          a,
+          o,
+          p, {
+          required maxOutputBytes,
+          isCancelled,
+        }) async {},
       );
       addTearDown(bloc.close);
 
@@ -489,7 +770,7 @@ void main() {
       bloc.add(DownloadLibraryRequested());
       final state = await error.timeout(const Duration(seconds: 1));
 
-      expect(state.errorMessage, contains('TimeoutException'));
+      expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
     });
 
     test('releaseTagFromUrl מחלץ תג מנתיב redirect של GitHub', () {
@@ -717,8 +998,7 @@ void main() {
               'assets': [
                 {
                   'name': DatabaseConstants.talmudBavliArchiveFileName,
-                  'browser_download_url':
-                      'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
+                  'browser_download_url': 'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
                   'digest': 'sha256:$talmudDigest',
                   'size': talmudBytes.length,
                 },
@@ -772,8 +1052,7 @@ void main() {
             '',
             302,
             headers: const {
-              'location':
-                  'https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v0.3.0/lexical-v2.db',
+              'location': 'https://github.com/Otzaria/SeforimMagicIndexer/releases/download/v0.3.0/lexical-v2.db',
             },
           );
         }
@@ -1126,9 +1405,13 @@ void main() {
                   outputPath,
                 ).writeAsBytes(const [1, 2, 3], flush: true);
               },
-          extractTarArchive:
-              (a, o, p, {required maxOutputBytes, isCancelled}) async =>
-                  fail('אסור לחלץ תלמוד כשהנכס לא קיים באף release'),
+          extractTarArchive: (
+            a,
+            o,
+            p, {
+            required maxOutputBytes,
+            isCancelled,
+          }) async => fail('אסור לחלץ תלמוד כשהנכס לא קיים באף release'),
         );
         addTearDown(bloc.close);
 
@@ -1443,6 +1726,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -1541,6 +1825,7 @@ void main() {
       final bloc = EmptyLibraryBloc(
         verifyDatabase: verifyFixtureDatabase,
         httpClient: client,
+        downloadSpaceChecker: (_) async => null,
         defaultLibraryPathOverride: tempDir.path,
         extractCompressedDatabase:
             (
@@ -1725,6 +2010,7 @@ void main() {
             EmptyLibraryBloc(
               verifyDatabase: verifyFixtureDatabase,
               httpClient: client,
+              downloadSpaceChecker: (_) async => null,
               defaultLibraryPathOverride: tempDir.path,
               extractCompressedDatabase:
                   (
@@ -1926,6 +2212,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2029,6 +2316,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2135,6 +2423,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -3424,7 +3713,7 @@ void main() {
         final state = await failed.timeout(const Duration(seconds: 10));
         await foregroundWork.settled;
         expect(platform.calls, ['start', 'stop']);
-        expect(state.errorMessage, startsWith('שגיאה בהורדה:'));
+        expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
         expect(
           state.errorMessage,
           isNot(contains(LibraryMessages.downloadPausedResumable)),
@@ -3568,6 +3857,42 @@ class _UpdateLibraryBloc extends EmptyLibraryBloc {
       done?.completeError(error, stackTrace);
     }
   }
+}
+
+final class _InterruptedBackupFile implements File {
+  _InterruptedBackupFile(this.original);
+
+  final File original;
+
+  @override
+  String get path => original.path;
+
+  @override
+  Future<bool> exists() => original.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      original.delete(recursive: recursive);
+
+  @override
+  Future<File> rename(String newPath) async => throw FileSystemException(
+    'Cross-device rename',
+    path,
+    OSError('Cross-device rename', Platform.isWindows ? 17 : 18),
+  );
+
+  @override
+  Future<File> copy(String newPath) async {
+    await File(newPath).writeAsString('partial');
+    throw FileSystemException(
+      'Short write',
+      newPath,
+      OSError('Disk full', Platform.isWindows ? 112 : 28),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final class _IsolatedTempOverrides extends IOOverrides {

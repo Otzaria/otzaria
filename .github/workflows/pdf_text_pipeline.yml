@@ -16,6 +16,10 @@ on:
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/pdf_text_pipeline.yml'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
 
 permissions:
@@ -36,10 +40,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
       - name: Resolve and record the pinned SDK and dependencies
         shell: bash

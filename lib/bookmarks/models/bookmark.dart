@@ -1,4 +1,5 @@
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/bookmarks/utils/reading_history_key.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -59,6 +60,7 @@ class Bookmark {
   final bool hasExplicitCommentators;
   final int index;
   final bool isSearch;
+  final SemanticSearchHistory? semanticSearch;
   final Map<String, Map<String, bool>>? searchOptions;
   final Map<int, List<String>>? alternativeWords;
   final Map<String, String>? spacingValues;
@@ -102,6 +104,9 @@ class Bookmark {
   final DateTime? createdAt;
   final ReadingAnchor? readingAnchor;
 
+  /// הפניית סמן בשורה (סעיף בטור) מטאב שטרם הוצג; רק כשאין [readingAnchor].
+  final String? markerReference;
+
   /// [OpenedTab.historySlot] של הטאב שממנו נלכדה רשומת ההיסטוריה.
   final String? historySlot;
 
@@ -127,11 +132,12 @@ class Bookmark {
 
   /// זהות מקום קריאה לפי ספר, סוג יעד, slot ושולחן; חיפוש לפי שאילתה וסינון.
   String get historyKey => isSearch
-      ? searchHistoryKey(
-          query: ref,
-          scopeFacets: searchScopeFacets,
-          filterFacets: searchFilterFacets,
-        )
+      ? semanticSearch?.historyKey ??
+            searchHistoryKey(
+              query: ref,
+              scopeFacets: searchScopeFacets,
+              filterFacets: searchFilterFacets,
+            )
       : readingHistoryKey(
           bookKey: bookIdentity(book),
           targetKind: targetKind.name,
@@ -158,6 +164,7 @@ class Bookmark {
     this.commentatorsToShow = const [],
     this.hasExplicitCommentators = false,
     this.isSearch = false,
+    this.semanticSearch,
     this.searchOptions,
     this.alternativeWords,
     this.spacingValues,
@@ -178,6 +185,7 @@ class Bookmark {
     this.label,
     this.createdAt,
     this.readingAnchor,
+    this.markerReference,
     this.historySlot,
     this.navigationHistory,
   }) : searchConfiguration = searchConfiguration == null
@@ -202,6 +210,7 @@ class Bookmark {
       commentatorsToShow: commentatorsToShow,
       hasExplicitCommentators: hasExplicitCommentators,
       isSearch: isSearch,
+      semanticSearch: semanticSearch,
       searchOptions: searchOptions,
       alternativeWords: alternativeWords,
       spacingValues: spacingValues,
@@ -222,6 +231,7 @@ class Bookmark {
       label: clearLabel ? null : (label ?? this.label),
       createdAt: createdAt,
       readingAnchor: readingAnchor,
+      markerReference: markerReference,
       historySlot: historySlot ?? this.historySlot,
       navigationHistory: navigationHistory ?? this.navigationHistory,
     );
@@ -233,12 +243,18 @@ class Bookmark {
       ref: json['ref'] as String,
       index: json['index'] as int,
       readingAnchor: ReadingAnchor.tryFromJson(json['readingAnchor']),
+      markerReference: json['markerReference'] is String
+          ? json['markerReference'] as String
+          : null,
       book: Book.fromJson(castMap(json['book'])),
       commentatorsToShow: (rawCommentators ?? [])
           .map((e) => e.toString())
           .toList(),
       hasExplicitCommentators: json['hasExplicitCommentators'] == true,
       isSearch: json['isSearch'] ?? false,
+      semanticSearch: json['semanticSearch'] is Map
+          ? SemanticSearchHistory.fromJson(castMap(json['semanticSearch']))
+          : null,
       searchOptions: json['searchOptions'] != null
           ? castMap(json['searchOptions']).map(
               (key, value) => MapEntry(
@@ -344,9 +360,11 @@ class Bookmark {
       'book': book.toJson(),
       'index': index,
       if (readingAnchor != null) 'readingAnchor': readingAnchor!.toJson(),
+      'markerReference': ?markerReference,
       'commentatorsToShow': commentatorsToShow,
       if (hasExplicitCommentators) 'hasExplicitCommentators': true,
       'isSearch': isSearch,
+      if (semanticSearch != null) 'semanticSearch': semanticSearch!.toJson(),
       'searchOptions': searchOptions,
       'alternativeWords': alternativeWords?.map(
         (key, value) => MapEntry(key.toString(), value),

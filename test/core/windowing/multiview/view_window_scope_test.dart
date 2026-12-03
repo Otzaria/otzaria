@@ -390,6 +390,44 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('הודעת הריסה אינה מעירה תוסף בחלון ממוזער לפני פירוקו', (
+    tester,
+  ) async {
+    final runtime = PluginRuntimeDispatcher.instance;
+    runtime.resetVisibilityForTesting();
+    addTearDown(runtime.resetVisibilityForTesting);
+    final windows = FakeViewWindows(tester);
+    await pumpHost(tester, windows.registry);
+    final entry = windows.registry.open(size: const Size(800, 600))!;
+    await tester.pump();
+    await tester.pump();
+    const key = (pluginId: 'destroy.test', instanceId: 'minimized');
+    runtime.setVisiblePluginInstances({key}, viewId: entry.handle.view.viewId);
+    expect(runtime.isInstanceShown(key), isTrue);
+    final controller = windows.stubOf(entry);
+    controller
+      ..minimized = true
+      ..notify();
+    await tester.pump();
+    expect(runtime.isInstanceShown(key), isFalse);
+    final onDestroy = controller.onDestroy!;
+    bool? shownBeforeDelegate;
+    controller.onDestroy = () {
+      shownBeforeDelegate = runtime.isInstanceShown(key);
+      onDestroy();
+    };
+
+    entry.handle.destroy();
+
+    expect(tester.takeException(), isNull);
+    expect(shownBeforeDelegate, isFalse);
+    expect(windows.registry.windows, isEmpty);
+    await tester.pump();
+    expect(runtime.isInstanceShown(key), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('תפריט בחלון ב נשאר במופע ב גם כשבחירת הטקסט ממתינה', (
     tester,
   ) async {
@@ -661,10 +699,8 @@ void main() {
         settingsRepository: SettingsRepository(),
         child: MultiViewHost(
           registry: windows.registry,
-          contentBuilder: (context, entry) => ViewWindowScope(
-            entry: entry,
-            child: const SizedBox.shrink(),
-          ),
+          contentBuilder: (context, entry) =>
+              ViewWindowScope(entry: entry, child: const SizedBox.shrink()),
           child: AppWindowScope(
             controller: mainWindow,
             geometry: mainWindow,

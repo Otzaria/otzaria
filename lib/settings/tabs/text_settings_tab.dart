@@ -143,8 +143,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [
@@ -281,22 +280,18 @@ class TextSettingsTab extends StatelessWidget {
   Widget _buildFontSection(BuildContext context, SettingsState state) {
     final bookState = state.enablePerBookSettings ? book?.state : null;
     final perBook = bookState is TextBookLoaded ? bookState : null;
-    void setBookMetric({double? commentatorsFontSize, double? lineHeight}) {
+    void setBookLineHeight(double lineHeight) {
       final settings = context.read<SettingsBloc>().state;
       book!.add(
         UpdateBookReadingMetrics(
-          commentatorsFontSize: commentatorsFontSize,
           lineHeight: lineHeight,
           // אותה הבחנה שבה savePerBookDisplaySettings מוחק את השדה מהקובץ.
-          inherit:
-              commentatorsFontSize == settings.commentatorsFontSize ||
-              lineHeight == settings.lineHeight,
+          inherit: lineHeight == settings.lineHeight,
         ),
       );
       savePerBookDisplaySettings(
         context,
         perBook!,
-        commentatorsFontSize: commentatorsFontSize,
         lineHeight: lineHeight,
       );
     }
@@ -335,7 +330,7 @@ class TextSettingsTab extends StatelessWidget {
       max: 3.0,
       divisions: 20,
       onChanged: (value) => perBook != null
-          ? setBookMetric(lineHeight: value)
+          ? setBookLineHeight(value)
           : context.read<SettingsBloc>().add(UpdateLineHeight(value)),
     );
     final resultsFontSize = _FontSizeSlider(
@@ -373,18 +368,12 @@ class TextSettingsTab extends StatelessWidget {
                   applyWhileDragging: isDialog,
                   icon: OtzariaIcons.beit_near_alef_24_filled,
                   label: context.settingsText('גודל גופן מפרשים'),
-                  value: state
-                      .commentatorsFontSizeForBook(
-                        perBook?.commentatorsFontSize,
-                      )
-                      .clamp(10, 40),
+                  value: state.commentatorsFontSize.clamp(10, 40),
                   min: 10,
                   max: 40,
-                  onChanged: (value) => perBook != null
-                      ? setBookMetric(commentatorsFontSize: value)
-                      : context.read<SettingsBloc>().add(
-                          UpdateCommentatorsFontSize(value),
-                        ),
+                  onChanged: (value) => context.read<SettingsBloc>().add(
+                    UpdateCommentatorsFontSize(value),
+                  ),
                 ),
           _FontDropdown(
             icon: OtzariaIcons.beit_behind_alef_24_filled,
@@ -717,37 +706,57 @@ class _FontDropdown extends StatelessWidget {
     required this.onBoldChanged,
   });
 
+  /// מתחת לרוחב הזה שדה הגופן היה נדחס לכמה פיקסלים בין התווית לכפתור
+  /// ההדגשה, ולכן התווית וההדגשה עוברות לשורה משלהן והשדה מתחתיהן.
+  static const double _inlineMinWidth = 340;
+
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        RtlIcon(icon),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 100,
-          child: Text(
-            label,
-            style: AppTextStyles.settingTitle,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: FontDropdownField(
-            value: value,
-            onChanged: onChanged,
-          ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: context.settingsText(
-            bold ? 'הצגה במשקל רגיל' : 'הדגשת הגופן (בולד)',
-          ),
-          isSelected: bold,
-          onPressed: () => onBoldChanged(!bold),
-          icon: const Icon(FluentIcons.text_bold_24_regular),
-          selectedIcon: const Icon(FluentIcons.text_bold_24_filled),
-        ),
-      ],
+    final boldButton = IconButton(
+      tooltip: context.settingsText(
+        bold ? 'הצגה במשקל רגיל' : 'הדגשת הגופן (בולד)',
+      ),
+      isSelected: bold,
+      onPressed: () => onBoldChanged(!bold),
+      icon: const Icon(FluentIcons.text_bold_24_regular),
+      selectedIcon: const Icon(FluentIcons.text_bold_24_filled),
+    );
+    final field = FontDropdownField(value: value, onChanged: onChanged);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _inlineMinWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  RtlIcon(icon),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(label, style: AppTextStyles.settingTitle),
+                  ),
+                  boldButton,
+                ],
+              ),
+              field,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            RtlIcon(icon),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 100,
+              child: Text(label, style: AppTextStyles.settingTitle),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: field),
+            const SizedBox(width: 8),
+            boldButton,
+          ],
+        );
+      },
     );
   }
 }

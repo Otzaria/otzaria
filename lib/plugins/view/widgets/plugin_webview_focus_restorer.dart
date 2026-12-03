@@ -1,11 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
 
-/// מחזיר את פוקוס המקלדת אל ה-WebView של תוסף כשהחלון חוזר לחזית.
-///
-/// בחזרה לחלון (Alt-Tab) המערכת מוסרת את המקלדת לחלון של Flutter, לא
-/// ל-WebView שהחזיק אותה קודם — ובלי [onRestore] אי אפשר להקליד בתוסף עד
-/// קליק. השחזור נעשה רק אם הפוקוס של Flutter יושב בתוך [child]: כך שדה
-/// טקסט או ספר בחלונית השנייה של טאב מפוצל אינם מאבדים את המקלדת.
+/// מחזיר מקלדת ל-WebView כשהחלון חוזר לחזית והתוסף עדיין ממוקד.
+/// השחזור מוגבל ל-[child] כדי לשמור על הקלדה בחלונית אחרת.
 class PluginWebViewFocusRestorer extends StatefulWidget {
   const PluginWebViewFocusRestorer({
     super.key,
@@ -42,7 +39,11 @@ class PluginWebViewFocusRestorerState extends State<PluginWebViewFocusRestorer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !_ownsPrimaryFocus) return;
+    if (state != AppLifecycleState.resumed ||
+        !_ownsPrimaryFocus ||
+        DialogOwner.hasCurrentKeyboardDialog(context)) {
+      return;
+    }
     widget.onRestore();
   }
 

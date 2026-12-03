@@ -554,11 +554,9 @@ Future<void> main() async {
         await tester.pump();
 
         final sessions = PluginSearchFieldSessionService.instance;
-        final binding =
-            tester.state(
-                  find.byType(PluginSearchFieldActions),
-                )
-                as PluginSearchFieldBinding;
+        final binding = tester.state(
+          find.byType(PluginSearchFieldActions),
+        ) as PluginSearchFieldBinding;
         final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
         sessions.setFieldText('voice', session.id, 'אהבת חסד');
         expect(controller.text, 'אהבת חסד');
@@ -2403,7 +2401,7 @@ Future<void> main() async {
     );
 
     testWidgets(
-      'Enter על כפתור בתוך השדה מגיש פעם אחת — הדף שמתחת לדיאלוג נשאר',
+      'Enter על כפתור הנקה מפעיל אותו ואינו מגיש חיפוש (DD-08)',
       (WidgetTester tester) async {
         await openEditDialog(tester);
         await tester.enterText(queryField, 'חכמה בינה');
@@ -2415,6 +2413,24 @@ Future<void> main() async {
         );
         Focus.of(tester.element(clearButton)).requestFocus();
         await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(popCounter.pops, 0, reason: 'Enter על "נקה" אינו מגיש חיפוש');
+        expect(find.byType(SearchDialog), findsOneWidget);
+        expect(tester.widget<TextField>(queryField).controller!.text, isEmpty);
+        expect(editedTab.queryController.text, 'חכמה');
+      },
+      skip: !engineReady,
+    );
+
+    testWidgets(
+      'Enter בשדה השאילתה מגיש פעם אחת — הדף שמתחת לדיאלוג נשאר',
+      (WidgetTester tester) async {
+        await openEditDialog(tester);
+        await tester.enterText(queryField, 'חכמה בינה');
+        await tester.pumpAndSettle();
+
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
 

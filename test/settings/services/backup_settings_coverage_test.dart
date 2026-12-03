@@ -54,9 +54,9 @@ void main() {
       includeShamorZachor: false,
       includePlugins: false,
     );
-    final json =
-        jsonDecode(await File(result.path).readAsString())
-            as Map<String, dynamic>;
+    final json = jsonDecode(
+      await File(result.path).readAsString(),
+    ) as Map<String, dynamic>;
     return (json['settings'] as Map).cast<String, dynamic>();
   }
 
@@ -238,11 +238,16 @@ void main() {
         FindRefPreferenceStore.scoresKey,
         '{"books":{"f|/library/private.pdf":[3,"ספר אישי"]}}',
       );
+      await Settings.setValue<String>(
+        FindRefPreferenceStore.queriesKey,
+        '[["f|/library/private.pdf","ספר אישי",[7]]]',
+      );
 
       final settings = await backupSettingsSection();
 
       expect(settings[FindRefPreferenceStore.enabledKey], isFalse);
       expect(settings, isNot(contains(FindRefPreferenceStore.scoresKey)));
+      expect(settings, isNot(contains(FindRefPreferenceStore.queriesKey)));
     });
 
     test('מגבה את שאר הגדרות יומן Google למרות חסימת האסימון', () async {
@@ -262,6 +267,16 @@ void main() {
         settings[SettingsRepository.keyGoogleCalendarClientId],
         'client-123',
       );
+    });
+
+    test('היסטוריית בוררי הקבצים נשארת בהתקנה המקומית', () async {
+      const key = 'filePickerDirectory:plugin%3Aword.converter%3Aopen-file';
+      await Settings.setValue(key, tempDir.path);
+
+      final settings = await backupSettingsSection();
+
+      expect(settings, isNot(contains(key)));
+      expect(BackupService.isNonSettingKey(key), isTrue);
     });
 
     test('כל מפתח שנשמר ב-box ואינו חסום מופיע בגיבוי', () async {
@@ -443,9 +458,14 @@ void main() {
         FindRefPreferenceStore.scoresKey,
         'local',
       );
+      await Settings.setValue<String>(
+        FindRefPreferenceStore.queriesKey,
+        'local-queries',
+      );
       final backup = await writeBackup({
         FindRefPreferenceStore.enabledKey: false,
         FindRefPreferenceStore.scoresKey: 'from-backup',
+        FindRefPreferenceStore.queriesKey: 'queries-from-backup',
       });
 
       await BackupService.restoreFromBackup(backup.path);
@@ -457,6 +477,10 @@ void main() {
       expect(
         Settings.getValue<String>(FindRefPreferenceStore.scoresKey),
         'local',
+      );
+      expect(
+        Settings.getValue<String>(FindRefPreferenceStore.queriesKey),
+        'local-queries',
       );
     });
 

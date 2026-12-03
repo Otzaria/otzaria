@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
 
 enum IndexingFailureKind {
   partialPdf(isRetryable: false, preventedIndexing: false),
@@ -51,6 +52,7 @@ class IndexingRunResult extends Equatable {
     required this.totalBooks,
     required this.indexedBooks,
     this.failures = const [],
+    this.diagnostics,
   }) : cancelled = false;
 
   const IndexingRunResult.cancelled({
@@ -58,6 +60,7 @@ class IndexingRunResult extends Equatable {
     required this.totalBooks,
     required this.indexedBooks,
     this.failures = const [],
+    this.diagnostics,
   }) : cancelled = true;
 
   final int processedBooks;
@@ -65,6 +68,7 @@ class IndexingRunResult extends Equatable {
   final int indexedBooks;
   final bool cancelled;
   final List<IndexingFailure> failures;
+  final IndexingRunDiagnostics? diagnostics;
 
   bool get completed => !cancelled;
   bool get isClean => completed && failures.isEmpty;
@@ -85,5 +89,6 @@ class IndexingRunResult extends Equatable {
     indexedBooks,
     cancelled,
     failures,
+    diagnostics,
   ];
 }

@@ -2,6 +2,7 @@ name: Automerge
 
 # ממזג בשם Otzaria Bot, בקומיט מיזוג, PR עם תווית automerge כשכל הבדיקות עברו על ה-head שלו.
 # ענף שמאחורי הבסיס עובר קודם ריבייס ודחיפה בכוח, ומיד אחריהם מתבצע המיזוג, בלי להמתין ל-CI על הקומיט המורבס.
+# אחרי מיזוג, אותו job ממשיך לשאר ה-PRs המוכנים, כדי שסדרת מיזוגים לא תמתין לרץ חדש בכל פעם.
 # אין כאן הרצה של קוד מה-PR: רק git rebase ו-push.
 on:
   workflow_dispatch:
@@ -30,6 +31,10 @@ jobs:
         (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'dev' &&
          github.event.workflow_run.name == 'Flutter Tests')))
     runs-on: ubuntu-latest
+    # כל workflow שמסתיים על אותו head מפעיל חיפוש; רק האחרון רלוונטי, ושאר החיפושים תופסים runner לשווא.
+    concurrency:
+      group: automerge-find-${{ github.event.workflow_run.head_sha || github.run_id }}
+      cancel-in-progress: true
     permissions:
       actions: read
       pull-requests: read
@@ -99,176 +104,206 @@ jobs:
             exit 0
           }
 
-          pr=$(gh api "repos/$R/pulls/$PR")
-          [ "$(jq -r .state <<< "$pr")" = open ] || { echo "PR is $(jq -r .state <<< "$pr")"; exit 0; }
-          jq -e '.labels | map(.name) | index("automerge") != null' <<< "$pr" > /dev/null \
-            || { echo "No automerge label"; exit 0; }
-          [ "$(jq -r .draft <<< "$pr")" = false ] || { echo "Draft"; exit 0; }
-          head=$(jq -r .head.sha <<< "$pr")
-          base=$(jq -r .base.ref <<< "$pr")
+          merge_pr() {
+            pr=$(gh api "repos/$R/pulls/$PR")
+            [ "$(jq -r .state <<< "$pr")" = open ] || { echo "PR is $(jq -r .state <<< "$pr")"; exit 0; }
+            jq -e '.labels | map(.name) | index("automerge") != null' <<< "$pr" > /dev/null \
+              || { echo "No automerge label"; exit 0; }
+            [ "$(jq -r .draft <<< "$pr")" = false ] || { echo "Draft"; exit 0; }
+            head=$(jq -r .head.sha <<< "$pr")
+            base=$(jq -r .base.ref <<< "$pr")
 
-          # כש-dev שבור ממוזג רק PR שמכיל את dev הנוכחי ועבר CI מלא, בלי ריבייס שלא נבדק.
-          # גם ריצה שנכשלה חייבת להשתייך להיסטוריה הנוכחית של dev.
-          dev_recovery=false
-          dev_head=$(gh api "repos/$R/git/ref/heads/dev" --jq .object.sha)
-          dev_runs=$(gh api "repos/$R/actions/workflows/flutter_tests.yml/runs?branch=dev&event=push&per_page=100" --jq '.workflow_runs')
-          dev_ci=$(jq -c 'first(.[] | select(.status == "completed")) // empty' <<< "$dev_runs")
-          [ -n "$dev_ci" ] || { echo "Waiting for a completed CI run on dev"; exit 0; }
-          case "$(jq -r .conclusion <<< "$dev_ci")" in
-            success) ;;
-            failure|timed_out|cancelled)
-              [ "$base" = dev ] || { echo "Waiting for green dev CI"; exit 0; }
-              dev_recovery=true ;;
-            *) echo "Waiting for a successful completed CI run on dev"; exit 0 ;;
-          esac
-          if jq -e '(map(.status == "completed") | index(true)) as $i | any(.[:$i][]; (.run_attempt // 1) > 1)' <<< "$dev_runs" > /dev/null; then
-            echo "Waiting for a newer dev CI retry to finish"
-            exit 0
-          fi
-          ci_head=$(jq -r '.head_sha // empty' <<< "$dev_ci")
-          [ -n "$ci_head" ] || { echo "No verified dev CI commit"; exit 0; }
-          if [ "$ci_head" != "$dev_head" ]; then
-            relation=$(gh api "repos/$R/compare/$ci_head...$dev_head" --jq .status)
-            [ "$relation" = ahead ] || { echo "Last completed dev CI commit is not an ancestor of current dev"; exit 0; }
-          fi
-          if [ "$dev_recovery" = true ]; then
-            echo "Dev recovery: require full PR CI and the current dev commit in the tested head"
-          else
-            echo "Continuing with green dev baseline $ci_head; current dev $dev_head"
-          fi
-          base_head=$dev_head
-          if [ "$base" != dev ]; then
-            base_head=$(gh api "repos/$R/git/ref/heads/$base" --jq .object.sha)
-          fi
-
-          # תווית מכל מי שיש לו triage הייתה מאפשרת לו למזג; נבדק בכל ריצה, לא רק בהוספה.
-          if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = automerge ]; then
-            labeler=$SENDER
-          else
-            labeler=$(gh api --paginate "repos/$R/issues/$PR/events" \
-              --jq '.[] | select(.event == "labeled" and .label.name == "automerge") | .actor.login' | tail -n 1)
-          fi
-          perm=$(gh api "repos/$R/collaborators/$labeler/permission" --jq .permission 2> /dev/null || echo none)
-          case "$perm" in
-            admin|write) ;;
-            *) give_up "את התווית הוסיף \`$labeler\`, שאין לו הרשאת כתיבה בריפו." ;;
-          esac
-
-          # בוחרים ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
-          # ריצות של automerge עצמו אינן CI: ריצה שנכשלה הייתה חוסמת את ה-PR לתמיד.
-          workflows=$(gh api --paginate "repos/$R/actions/runs?head_sha=$head&per_page=100" \
-            --jq '.workflow_runs[] | select(.path != ".github/workflows/automerge.yml")
-              | {workflow_id, event, run_number, name, status, conclusion, check_suite_id}' \
-            | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))')
-          waiting=$(jq -r '.[] | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not)) | .name' <<< "$workflows")
-          [ -z "$waiting" ] || { echo "Workflows not passing:"; echo "$waiting"; exit 0; }
-          suites=$(jq 'map(.check_suite_id)' <<< "$workflows")
-          runs=$(gh api --paginate "repos/$R/commits/$head/check-runs?filter=latest&per_page=100" \
-            --jq '.check_runs[] | {id, name, status, conclusion, suite: .check_suite.id, app: .app.slug}' \
-            | jq -s --argjson suites "$suites" '
-                map(select(.app != "github-actions" or (.suite as $id | $suites | index($id)) != null))
-                | group_by([.suite, .name]) | map(max_by(.id))')
-          pending=$(jq -r 'map(select(.status != "completed")) | .[].name' <<< "$runs")
-          [ -z "$pending" ] || { echo "Still running:"; echo "$pending"; exit 0; }
-          # כשל מטופל ב-auto-draft-failed-ci.yml (הרצה חוזרת או טיוטה); כאן רק לא ממזגים.
-          bad=$(jq -r 'map(select(.conclusion | IN("success", "skipped", "neutral") | not)) | .[].name' <<< "$runs")
-          [ -z "$bad" ] || { echo "Not passing:"; echo "$bad"; exit 0; }
-          if ! jq -e 'any(.[]; .name == "CI result" and .conclusion == "success")' <<< "$runs" > /dev/null; then
-            echo "No successful CI result on $head"
-            if [ "$ADDED_LABEL" = automerge ] && \
-               ! jq -e '.labels | map(.name) | index("run-ci") != null' <<< "$pr" > /dev/null; then
-              comment "⏳ המיזוג האוטומטי ממתין" "ה-CI המלא לא רץ על הקומיט \`${head:0:7}\`. הוסיפו את התווית \`run-ci\`, והמיזוג יתבצע כשהבדיקות יעברו."
+            # כש-dev שבור ממוזג רק PR שמכיל את dev הנוכחי ועבר CI מלא, בלי ריבייס שלא נבדק.
+            # גם ריצה שנכשלה חייבת להשתייך להיסטוריה הנוכחית של dev.
+            dev_recovery=false
+            dev_head=$(gh api "repos/$R/git/ref/heads/dev" --jq .object.sha)
+            dev_runs=$(gh api "repos/$R/actions/workflows/flutter_tests.yml/runs?branch=dev&event=push&per_page=100" --jq '.workflow_runs')
+            dev_ci=$(jq -c 'first(.[] | select(.status == "completed")) // empty' <<< "$dev_runs")
+            [ -n "$dev_ci" ] || { echo "Waiting for a completed CI run on dev"; exit 0; }
+            case "$(jq -r .conclusion <<< "$dev_ci")" in
+              success) ;;
+              failure|timed_out|cancelled)
+                [ "$base" = dev ] || { echo "Waiting for green dev CI"; exit 0; }
+                dev_recovery=true ;;
+              *) echo "Waiting for a successful completed CI run on dev"; exit 0 ;;
+            esac
+            if jq -e '(map(.status == "completed") | index(true)) as $i | any(.[:$i][]; (.run_attempt // 1) > 1)' <<< "$dev_runs" > /dev/null; then
+              echo "Waiting for a newer dev CI retry to finish"
+              exit 0
             fi
-            exit 0
-          fi
-          statuses=$(gh api "repos/$R/commits/$head/status")
-          if [ "$(jq .total_count <<< "$statuses")" -gt 0 ] && [ "$(jq -r .state <<< "$statuses")" != success ]; then
-            echo "Commit statuses are $(jq -r .state <<< "$statuses")"
-            exit 0
-          fi
-
-          behind=$(gh api "repos/$R/compare/$base_head...$head" --jq .behind_by)
-          if [ "$dev_recovery" = true ] && [ "$behind" != 0 ]; then
-            echo "Dev recovery requires an up-to-date PR with successful CI; no automatic rebase"
-            marker="<!-- automerge-recovery-behind:$head -->"
-            posted=$(gh api --paginate "repos/$R/issues/$PR/comments" --jq '.[].body')
-            if [[ "$posted" != *"$marker"* ]]; then
-              comment "⏳ המיזוג האוטומטי ממתין לעדכון הענף" "ה-CI של \`dev\` נכשל, ולכן ממוזג כעת רק ענף שמכיל את \`dev\` העדכני ועבר עליו CI מלא. עדכנו את הענף מול \`dev\` והוסיפו שוב את התווית \`automerge\`, או המתינו ש-\`dev\` יחזור לירוק, ואז הריבייס יתבצע אוטומטית."$'\n\n'"$marker"
+            ci_head=$(jq -r '.head_sha // empty' <<< "$dev_ci")
+            [ -n "$ci_head" ] || { echo "No verified dev CI commit"; exit 0; }
+            if [ "$ci_head" != "$dev_head" ]; then
+              relation=$(gh api "repos/$R/compare/$ci_head...$dev_head" --jq .status)
+              [ "$relation" = ahead ] || { echo "Last completed dev CI commit is not an ancestor of current dev"; exit 0; }
             fi
-            exit 0
-          fi
-          if [ "$behind" -gt 0 ]; then
-            head_repo=$(jq -r .head.repo.full_name <<< "$pr")
-            head_ref=$(jq -r .head.ref <<< "$pr")
-            if [ "$head_repo" != "$R" ] && [ "$(jq -r .maintainer_can_modify <<< "$pr")" != true ]; then
-              give_up "הענף נמצא ב-fork שלא מאפשר עריכה למתחזקים (Allow edits by maintainers), ולכן אי אפשר לבצע עליו ריבייס. בצעו ריבייס על \`$base\` בעצמכם."
-            fi
-            echo "$behind commits behind $base; rebasing"
-            bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
-            dir="$RUNNER_TEMP/repo"
-            git clone -q --no-tags --filter=blob:none --branch "$head_ref" \
-              "https://x-access-token:$GH_TOKEN@github.com/$head_repo.git" "$dir" \
-              || give_up "לא ניתן היה לשכפל את הענף \`$head_ref\` לצורך ריבייס."
-            cd "$dir"
-            [ "$(git rev-parse HEAD)" = "$head" ] || { echo "Branch moved; a new run will follow"; exit 0; }
-            git fetch -q --no-tags "https://x-access-token:$GH_TOKEN@github.com/$R.git" "$base"
-            git config user.name "${BOT_SLUG}[bot]"
-            git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
-            if ! git rebase -q FETCH_HEAD; then
-              git rebase --abort
-              give_up "יש קונפליקט מול \`$base\`, ולכן הריבייס האוטומטי נכשל."
-            fi
-            rebased_head=$(git rev-parse HEAD)
-            printf 'Rebase result: old=%s new=%s checked-base=%s\n' "$head" "$rebased_head" "$base_head"
-            push_started=$SECONDS
-            # Keep HTTP tracing local; only selected response headers are logged on failure.
-            push_trace="$RUNNER_TEMP/automerge-push.trace"
-            if GIT_TRACE_CURL="$push_trace" GIT_TRACE_CURL_NO_DATA=1 GIT_TRACE_REDACT=1 \
-                git push -q --force-with-lease="$head_ref:$head" origin "HEAD:$head_ref"; then
-              rm -f "$push_trace" || true
+            if [ "$dev_recovery" = true ]; then
+              echo "Dev recovery: require full PR CI and the current dev commit in the tested head"
             else
-              push_status=$?
-              printf 'Push failed: exit=%s elapsed=%ss target=%s ref=%s\n' "$push_status" "$((SECONDS - push_started))" "$head_repo" "$head_ref"
-              if [ -s "$push_trace" ]; then
-                awk '/<= Recv header: HTTP\// {
-                       if (match($0, /HTTP\/[0-9.]+ [0-9][0-9][0-9]/))
-                         print "HTTP status: " substr($0, RSTART, RLENGTH)
-                     }
-                     tolower($0) ~ /<= recv header: x-github-request-id: / {
-                       if ($NF ~ /^[[:xdigit:]:-]+$/) print "GitHub request ID: " $NF
-                     }' "$push_trace" || true
-              fi
-              rm -f "$push_trace" || true
-              echo "Fetched base: $(git rev-parse FETCH_HEAD || echo unavailable)"
-              echo "Commits added to the old head: $(git rev-list --count "$head..$rebased_head" || echo unavailable)"
-              echo "Workflow file changes from old head to rebased head:"
-              git diff --no-ext-diff --no-textconv --name-status "$head" "$rebased_head" -- .github/workflows/ || echo "Workflow diff unavailable"
-              echo "Workflow file changes relative to fetched base:"
-              git diff --no-ext-diff --no-textconv --name-status FETCH_HEAD "$rebased_head" -- .github/workflows/ || echo "Workflow diff unavailable"
-              echo "maintainer_can_modify: $(jq -r .maintainer_can_modify <<< "$pr")"
-              if installation_repos=$(timeout 15s gh api --paginate 'installation/repositories?per_page=100' --jq '.repositories[].full_name' 2>/dev/null); then
-                if grep -Fxq -- "$head_repo" <<< "$installation_repos"; then
-                  echo "Target repo is listed in the installation token's accessible repositories"
-                else
-                  echo "Target repo is not listed in the installation token's accessible repositories"
-                fi
-              else
-                echo "Installation token repository scope unavailable"
-              fi
-              give_up "הדחיפה אחרי הריבייס נכשלה (קוד יציאה $push_status). [לוג האבחון](https://github.com/$R/actions/runs/$GITHUB_RUN_ID)."
+              echo "Continuing with green dev baseline $ci_head; current dev $dev_head"
             fi
-            head=$rebased_head
-            echo "Rebased and pushed $head; merging without waiting for CI"
-          fi
+            base_head=$dev_head
+            if [ "$base" != dev ]; then
+              base_head=$(gh api "repos/$R/git/ref/heads/$base" --jq .object.sha)
+            fi
 
-          if [ "$(gh api "repos/$R/git/ref/heads/$base" --jq .object.sha)" != "$base_head" ]; then
-            echo "Base moved during the checks; retrying on the next eligible event"
-            exit 0
-          fi
-          # אחרי דחיפה GitHub עשוי לעדכן את ה-head של ה-PR באיחור קצר.
-          for attempt in 1 2 3; do
-            gh pr merge "$PR" -R "$R" --merge --match-head-commit "$head" && { echo "Merged #$PR"; exit 0; }
-            [ "$(gh api "repos/$R/pulls/$PR" --jq .merged)" = true ] && { echo "Already merged"; exit 0; }
-            [ "$attempt" = 3 ] || sleep 5
+            # תווית מכל מי שיש לו triage הייתה מאפשרת לו למזג; נבדק בכל ריצה, לא רק בהוספה.
+            if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = automerge ]; then
+              labeler=$SENDER
+            else
+              labeler=$(gh api --paginate "repos/$R/issues/$PR/events" \
+                --jq '.[] | select(.event == "labeled" and .label.name == "automerge") | .actor.login' | tail -n 1)
+            fi
+            perm=$(gh api "repos/$R/collaborators/$labeler/permission" --jq .permission 2> /dev/null || echo none)
+            case "$perm" in
+              admin|write) ;;
+              *) give_up "את התווית הוסיף \`$labeler\`, שאין לו הרשאת כתיבה בריפו." ;;
+            esac
+
+            # בוחרים ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
+            # ריצות של automerge עצמו אינן CI: ריצה שנכשלה הייתה חוסמת את ה-PR לתמיד.
+            workflows=$(gh api --paginate "repos/$R/actions/runs?head_sha=$head&per_page=100" \
+              --jq '.workflow_runs[] | select(.path != ".github/workflows/automerge.yml")
+                | {workflow_id, event, run_number, name, status, conclusion, check_suite_id}' \
+              | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))')
+            waiting=$(jq -r '.[] | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not)) | .name' <<< "$workflows")
+            [ -z "$waiting" ] || { echo "Workflows not passing:"; echo "$waiting"; exit 0; }
+            suites=$(jq 'map(.check_suite_id)' <<< "$workflows")
+            runs=$(gh api --paginate "repos/$R/commits/$head/check-runs?filter=latest&per_page=100" \
+              --jq '.check_runs[] | {id, name, status, conclusion, suite: .check_suite.id, app: .app.slug}' \
+              | jq -s --argjson suites "$suites" '
+                  map(select(.app != "github-actions" or (.suite as $id | $suites | index($id)) != null))
+                  | group_by([.suite, .name]) | map(max_by(.id))')
+            pending=$(jq -r 'map(select(.status != "completed")) | .[].name' <<< "$runs")
+            [ -z "$pending" ] || { echo "Still running:"; echo "$pending"; exit 0; }
+            # כשל מטופל ב-auto-draft-failed-ci.yml (הרצה חוזרת או טיוטה); כאן רק לא ממזגים.
+            bad=$(jq -r 'map(select(.conclusion | IN("success", "skipped", "neutral") | not)) | .[].name' <<< "$runs")
+            [ -z "$bad" ] || { echo "Not passing:"; echo "$bad"; exit 0; }
+            if ! jq -e 'any(.[]; .name == "CI result" and .conclusion == "success")' <<< "$runs" > /dev/null; then
+              echo "No successful CI result on $head"
+              if [ "$ADDED_LABEL" = automerge ] && \
+                 ! jq -e '.labels | map(.name) | index("run-ci") != null' <<< "$pr" > /dev/null; then
+                comment "⏳ המיזוג האוטומטי ממתין" "ה-CI המלא לא רץ על הקומיט \`${head:0:7}\`. הוסיפו את התווית \`run-ci\`, והמיזוג יתבצע כשהבדיקות יעברו."
+              fi
+              exit 0
+            fi
+            statuses=$(gh api "repos/$R/commits/$head/status")
+            if [ "$(jq .total_count <<< "$statuses")" -gt 0 ] && [ "$(jq -r .state <<< "$statuses")" != success ]; then
+              echo "Commit statuses are $(jq -r .state <<< "$statuses")"
+              exit 0
+            fi
+
+            behind=$(gh api "repos/$R/compare/$base_head...$head" --jq .behind_by)
+            if [ "$dev_recovery" = true ] && [ "$behind" != 0 ]; then
+              echo "Dev recovery requires an up-to-date PR with successful CI; no automatic rebase"
+              marker="<!-- automerge-recovery-behind:$head -->"
+              posted=$(gh api --paginate "repos/$R/issues/$PR/comments" --jq '.[].body')
+              if [[ "$posted" != *"$marker"* ]]; then
+                comment "⏳ המיזוג האוטומטי ממתין לעדכון הענף" "ה-CI של \`dev\` נכשל, ולכן ממוזג כעת רק ענף שמכיל את \`dev\` העדכני ועבר עליו CI מלא. עדכנו את הענף מול \`dev\` והוסיפו שוב את התווית \`automerge\`, או המתינו ש-\`dev\` יחזור לירוק, ואז הריבייס יתבצע אוטומטית."$'\n\n'"$marker"
+              fi
+              exit 0
+            fi
+            if [ "$behind" -gt 0 ]; then
+              head_repo=$(jq -r .head.repo.full_name <<< "$pr")
+              head_ref=$(jq -r .head.ref <<< "$pr")
+              if [ "$head_repo" != "$R" ] && [ "$(jq -r .maintainer_can_modify <<< "$pr")" != true ]; then
+                give_up "הענף נמצא ב-fork שלא מאפשר עריכה למתחזקים (Allow edits by maintainers), ולכן אי אפשר לבצע עליו ריבייס. בצעו ריבייס על \`$base\` בעצמכם."
+              fi
+              echo "$behind commits behind $base; rebasing"
+              bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
+              dir="$RUNNER_TEMP/repo-$PR"
+              git clone -q --no-tags --single-branch --branch "$head_ref" \
+                "https://x-access-token:$GH_TOKEN@github.com/$head_repo.git" "$dir" \
+                || give_up "לא ניתן היה לשכפל את הענף \`$head_ref\` לצורך ריבייס."
+              cd "$dir"
+              [ "$(git rev-parse HEAD)" = "$head" ] || { echo "Branch moved; a new run will follow"; exit 0; }
+              git fetch -q --no-tags "https://x-access-token:$GH_TOKEN@github.com/$R.git" "$base"
+              git config user.name "${BOT_SLUG}[bot]"
+              git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
+              if ! git rebase -q FETCH_HEAD; then
+                if [ -n "$(git ls-files -u)" ]; then
+                  give_up "יש קונפליקט מול \`$base\`, ולכן הריבייס האוטומטי נכשל."
+                fi
+                give_up "הריבייס האוטומטי מול \`$base\` נכשל. [לוג האבחון](https://github.com/$R/actions/runs/$GITHUB_RUN_ID)."
+              fi
+              rebased_head=$(git rev-parse HEAD)
+              printf 'Rebase result: old=%s new=%s checked-base=%s\n' "$head" "$rebased_head" "$base_head"
+              push_started=$SECONDS
+              # Keep HTTP tracing local; only selected response headers are logged on failure.
+              push_trace="$RUNNER_TEMP/automerge-push.trace"
+              if GIT_TRACE_CURL="$push_trace" GIT_TRACE_CURL_NO_DATA=1 GIT_TRACE_REDACT=1 \
+                  git push -q --force-with-lease="$head_ref:$head" origin "HEAD:$head_ref"; then
+                rm -f "$push_trace" || true
+              else
+                push_status=$?
+                printf 'Push failed: exit=%s elapsed=%ss target=%s ref=%s\n' "$push_status" "$((SECONDS - push_started))" "$head_repo" "$head_ref"
+                if [ -s "$push_trace" ]; then
+                  awk '/<= Recv header: HTTP\// {
+                         if (match($0, /HTTP\/[0-9.]+ [0-9][0-9][0-9]/))
+                           print "HTTP status: " substr($0, RSTART, RLENGTH)
+                       }
+                       tolower($0) ~ /<= recv header: x-github-request-id: / {
+                         if ($NF ~ /^[[:xdigit:]:-]+$/) print "GitHub request ID: " $NF
+                       }' "$push_trace" || true
+                fi
+                rm -f "$push_trace" || true
+                echo "Fetched base: $(git rev-parse FETCH_HEAD || echo unavailable)"
+                echo "Commits added to the old head: $(git rev-list --count "$head..$rebased_head" || echo unavailable)"
+                echo "Workflow file changes from old head to rebased head:"
+                git diff --no-ext-diff --no-textconv --name-status "$head" "$rebased_head" -- .github/workflows/ || echo "Workflow diff unavailable"
+                echo "Workflow file changes relative to fetched base:"
+                git diff --no-ext-diff --no-textconv --name-status FETCH_HEAD "$rebased_head" -- .github/workflows/ || echo "Workflow diff unavailable"
+                echo "maintainer_can_modify: $(jq -r .maintainer_can_modify <<< "$pr")"
+                if installation_repos=$(timeout 15s gh api --paginate 'installation/repositories?per_page=100' --jq '.repositories[].full_name' 2>/dev/null); then
+                  if grep -Fxq -- "$head_repo" <<< "$installation_repos"; then
+                    echo "Target repo is listed in the installation token's accessible repositories"
+                  else
+                    echo "Target repo is not listed in the installation token's accessible repositories"
+                  fi
+                else
+                  echo "Installation token repository scope unavailable"
+                fi
+                give_up "הדחיפה אחרי הריבייס נכשלה (קוד יציאה $push_status). [לוג האבחון](https://github.com/$R/actions/runs/$GITHUB_RUN_ID)."
+              fi
+              head=$rebased_head
+              echo "Rebased and pushed $head; merging without waiting for CI"
+            fi
+
+            if [ "$(gh api "repos/$R/git/ref/heads/$base" --jq .object.sha)" != "$base_head" ]; then
+              echo "Base moved during the checks; retrying on the next eligible event"
+              exit 0
+            fi
+            # אחרי דחיפה GitHub עשוי לעדכן את ה-head של ה-PR באיחור קצר.
+            for attempt in 1 2 3; do
+              gh pr merge "$PR" -R "$R" --merge --match-head-commit "$head" && { echo "Merged #$PR"; touch "$RUNNER_TEMP/merged-$PR"; exit 0; }
+              [ "$(gh api "repos/$R/pulls/$PR" --jq .merged)" = true ] && { echo "Already merged"; touch "$RUNNER_TEMP/merged-$PR"; exit 0; }
+              [ "$attempt" = 3 ] || sleep 5
+            done
+            give_up "המיזוג של הקומיט \`${head:0:7}\` נדחה ב-GitHub."
+          }
+
+          # כל exit בתוך merge_pr מסיים רק את הניסיון על ה-PR הנוכחי; set -e פעיל בתוכו.
+          attempt_pr() {
+            set +e
+            ( set -e; merge_pr )
+            attempt_rc=$?
+            set -e
+          }
+
+          attempt_pr
+          [ "$attempt_rc" = 0 ] || exit "$attempt_rc"
+          [ -f "$RUNNER_TEMP/merged-$PR" ] || exit 0
+
+          # כל job ממתין לרץ פנוי, ובעומס זה דקות; לכן ממשיכים כאן לשאר ה-PRs המוכנים, באותן בדיקות.
+          event_pr=$PR
+          ACTION='' ADDED_LABEL='' SENDER=''
+          queue=$(gh pr list -R "$R" --state open --label automerge --limit 1000 --json number,isDraft \
+            --jq "map(select(.isDraft == false and .number != $event_pr) | .number) | sort | .[]")
+          failed=0
+          for PR in $queue; do
+            echo "::group::Automerge #$PR"
+            attempt_pr
+            echo "::endgroup::"
+            [ "$attempt_rc" = 0 ] || { echo "::error::Automerge #$PR failed (exit $attempt_rc)"; failed=1; }
           done
-          give_up "המיזוג של הקומיט \`${head:0:7}\` נדחה ב-GitHub."
+          exit "$failed"

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/text/app_inline_link.dart';
 
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -65,17 +67,13 @@ class ZmanimSettingsContent extends StatelessWidget {
           int byTime(ZmanDefinition a, ZmanDefinition b) {
             final ta = dailyTimes[a.id] ?? '';
             final tb = dailyTimes[b.id] ?? '';
-            if (ta.isEmpty && tb.isEmpty) {
-              return (registryOrder[a.id] ?? 0).compareTo(
-                registryOrder[b.id] ?? 0,
-              );
-            }
-            if (ta.isEmpty) return 1;
-            if (tb.isEmpty) return -1;
-            final aClock = isClockTime(ta);
-            final bClock = isClockTime(tb);
-            if (aClock && bClock) return ta.compareTo(tb);
-            if (aClock != bClock) return aClock ? -1 : 1;
+            final result = compareZmanDisplayTimes(
+              ta,
+              tb,
+              aAfterDayTimes: a.displayAfterDayTimes,
+              bAfterDayTimes: b.displayAfterDayTimes,
+            );
+            if (result != 0) return result;
             return (registryOrder[a.id] ?? 0).compareTo(
               registryOrder[b.id] ?? 0,
             );
@@ -163,10 +161,11 @@ class _SourceCredit extends StatelessWidget {
               children: [
                 TextSpan(
                   text: 'לוח עתים לבינה',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                    decoration: TextDecoration.underline,
+                  style: AppInlineLink.styleOf(
+                    context,
+                    theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const TextSpan(
@@ -326,7 +325,7 @@ class _ZmanInfoButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: explanation,
-      textAlign: TextAlign.right,
+      textAlign: TextAlign.start,
       waitDuration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       margin: const EdgeInsets.all(12),
@@ -364,7 +363,7 @@ double _timeColumnWidth(BuildContext context) =>
 
 Future<void> showZmanimSettingsDialog(BuildContext context) {
   final cubit = context.read<CalendarCubit>();
-  return showDialog<void>(
+  return showDialogUntilTornDown<void>(
     context: context,
     builder: (_) => BlocProvider.value(
       value: cubit,

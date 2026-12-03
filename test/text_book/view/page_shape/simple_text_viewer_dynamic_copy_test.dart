@@ -16,9 +16,11 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/l10n/chrome_directionality.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
@@ -137,6 +139,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             navigatorKey: navigatorKey,
+            builder: (context, child) => ContentDirectionality(child: child!),
             home: MultiBlocProvider(
               providers: [
                 BlocProvider<TabsBloc>.value(value: tabs),
@@ -194,17 +197,44 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        RenderParagraph paragraphFor(String text) =>
+            tester.renderObject<RenderParagraph>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is RichText && widget.text.toPlainText() == text,
+              ),
+            );
+
+        Rect glyphRect(String text) {
+          final paragraph = paragraphFor(text);
+          return paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: text.length),
+              )
+              .single
+              .toRect()
+              .shift(paragraph.localToGlobal(Offset.zero));
+        }
+
         Future<void> selectText(String text) async {
-          final rect = tester.getRect(find.textContaining(text).first);
+          final rect = glyphRect(text);
           final gesture = await tester.startGesture(
-            Offset(rect.right - 5, rect.center.dy),
+            Offset(rect.right - 0.1, rect.center.dy),
             kind: PointerDeviceKind.mouse,
           );
           await tester.pump();
-          await gesture.moveTo(Offset(rect.left + 5, rect.center.dy));
+          await gesture.moveTo(Offset(rect.left + 0.1, rect.center.dy));
           await tester.pump();
           await gesture.up();
           await tester.pumpAndSettle();
+          final paragraph = paragraphFor(text);
+          final selection = paragraph.selections.single;
+          final selected = selection.textInside(paragraph.text.toPlainText());
+          expect(
+            selected,
+            text,
+            reason: 'כל הטקסט, כולל הניקוד הסופי, נבחר לפני ההעתקה.',
+          );
         }
 
         Future<void> pressCtrlC() async {
@@ -258,9 +288,7 @@ void main() {
         );
 
         // לחיצה ימנית על אמצע הבחירה — פותחת תפריט הקשר ומשמרת את הבחירה.
-        final rect = tester.getRect(
-          find.textContaining('פֵּירוּשׁ').first,
-        );
+        final rect = glyphRect('פֵּירוּשׁ');
         final rightClick = await tester.startGesture(
           rect.center,
           kind: PointerDeviceKind.mouse,

@@ -26,16 +26,16 @@ msix_config:
 version: 0.9.98+99803
 
 environment:
-  sdk: ">=3.13.0 <4.0.0"
-  flutter: ">=3.47.9"
+  sdk: ">=3.14.0 <4.0.0"
+  flutter: ">=3.50.1"
 
 dependencies:
-  sentry_flutter: ^10.6.0
+  sentry_flutter: ^10.7.0
   flutter:
     sdk: flutter
   otzaria_context_menu:
     path: packages/otzaria_context_menu
-  flutter_bloc: ^9.1.1
+  flutter_bloc: ^9.1.2
   bloc: ^9.2.2
   bloc_concurrency: ^0.3.1
   equatable: ^3.0.0
@@ -53,6 +53,7 @@ dependencies:
   html: ^0.15.7
   # הפורק המוצמד ב-overrides מאפשר את שיפורי PDF על Flutter 3.47.9.
   pdfrx: 3.2.0
+  pdfrx_engine: ^0.10.0
   # FPDF_ImportNPagesToOne: הדפסת כמה עמודים בגיליון נשארת וקטורית.
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
@@ -90,7 +91,7 @@ dependencies:
   package_info_plus: ^10.2.2
   convert: ^3.1.2
   crypto: ^3.0.8
-  meta: ^1.17.0
+  meta: ^1.19.0
   # גופן הסת"ם של "תיקון קוראים"; הגרסה ננעלת ב-pubspec.lock.
   otzaria_ashurit:
     git:
@@ -115,15 +116,17 @@ dependencies:
   win32: ^6.4.0
   win32_registry: ^3.0.3
   googleapis: ^19.0.0
-  googleapis_auth: ^2.3.7
+  googleapis_auth: ^2.4.0
   characters: ^1.4.1
   collection: ^1.19.1
   # semantic.embed מעל #107 (כולל #104); בינאריים חתומים לפי hash ה-crate.
-  # TODO: לחזור לגרסה רשמית הכוללת Otzaria/otzaria_search_engine#108.
+  # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
+  flutter_rust_bridge: "2.13.0"
+  # TODO: לחזור לגרסה רשמית הכוללת Otzaria/otzaria_search_engine#110.
   otzaria_search_engine:
     git:
       url: https://github.com/Otzaria/otzaria_search_engine
-      ref: 7820cd2e7fc83c52d86a788118b0b3fab8d1c56f
+      ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
@@ -157,7 +160,7 @@ dependencies:
   super_native_extensions: ^0.10.0-dev.2
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
-  xml: ^7.0.1
+  xml: ^7.1.0
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
   flutter_markdown_plus: ^1.0.12
@@ -179,29 +182,30 @@ dependencies:
   # נדרש ישירות עבור LinuxWebViewHostWindow (WebView בחלונות נוספים).
   flutter_inappwebview_linux: any
   wakelock_plus: ^1.8.2
+  share_plus: ^13.3.1
 
 dependency_overrides:
   # TODO: לחזור ל-pub.dev לאחר המעבר ל-Flutter 3.50 ואימות מנוע Windows.
   # כל ארבע החבילות מאותו פורק, עם דרישת SDK שמאפשרת Flutter 3.47.9.
   pdfrx:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx
   pdfrx_engine:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfrx_engine
   pdfium_dart:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_dart
   pdfium_flutter:
     git:
-      url: https://github.com/Y-PLONI/pdfrx
-      ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
+      url: https://github.com/Otzaria/pdfrx
+      ref: 9de15bf11af63799d54c861abe5adb62dd05e458
       path: packages/pdfium_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
@@ -406,10 +410,10 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^6.0.0
-  test: ^1.31.1
+  test: ^1.32.0
   yaml: ^3.1.4
   build_runner: ^2.16.2
-  bloc_test: ^10.0.0
+  bloc_test: ^10.0.1
   mockito: ^5.8.1
   mocktail: ^1.0.5
   path_provider_platform_interface: ^2.1.3
@@ -438,6 +442,7 @@ flutter:
     - assets/search_acronyms.json
     - assets/support_organizations.json
     # זהות המודל הסמנטי (model.json מ-otzaria-semantic-search)
+    - assets/semantic/catalog.json
     - assets/semantic/meivin-round2-onnx/
     - assets/semantic/meivin-round2-windows-onnx/
     - assets/semantic/meivin-qa491-onnx/

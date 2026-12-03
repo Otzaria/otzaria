@@ -36,6 +36,8 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
+import 'package:otzaria/tools/shamor_zachor/models/mishnah_progress_record.dart';
+import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
 import 'package:otzaria/settings/services/backup/backup_import_merge.dart';
 import 'package:otzaria/settings/services/backup/backup_store.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -44,6 +46,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../support/fake_line_source_engine.dart';
+import '../../shamor_zachor/helpers/mishnah_tracking_fixture.dart';
 import '../../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport, trickyLine;
 
@@ -2261,6 +2264,213 @@ void main() {
         ..writeAsStringSync(raw ?? jsonEncode(data))
         ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 3)));
     }
+
+    Map<String, dynamic> mishnahEnvelope({
+      Map<String, dynamic> marks = const {},
+      String bookRef = 'משנה ברכות',
+    }) => {
+      ...MishnahProgressRecord.fromChapters(
+        chapters: mishnahBookFixture(bookRef: bookRef),
+        progress: const {},
+        completionDate: null,
+        columnCompletionDates: const {},
+        lastTouchedIndex: null,
+      ).toJson(),
+      'progress': marks,
+    };
+
+    void backupMishnahRecord(Map<String, dynamic> record) {
+      writeOldBackup({
+        'shamorZachor': {
+          'sz:progress_by_id': jsonEncode({'42': record}),
+        },
+      });
+    }
+
+    Future<void> currentMishnahRecord(Map<String, dynamic> record) =>
+        Settings.setValue(
+          'sz:progress_by_id',
+          jsonEncode({'42': record}),
+        );
+
+    test('רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי', () async {
+      final empty = mishnahEnvelope();
+      backupMishnahRecord(empty);
+      await currentMishnahRecord(empty);
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isFalse,
+      );
+      await currentMishnahRecord(
+        mishnahEnvelope(
+          marks: {
+            'mishnah:101': {'learn': true},
+          },
+        ),
+      );
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isTrue,
+      );
+    });
+
+    test('סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו', () async {
+      backupMishnahRecord(mishnahEnvelope());
+      await currentMishnahRecord(
+        mishnahEnvelope(
+          marks: {
+            for (final id in [101, 102, 103]) 'mishnah:$id': {'review1': true},
+          },
+        ),
+      );
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isFalse,
+      );
+      await currentMishnahRecord(
+        mishnahEnvelope(
+          marks: {
+            for (final id in [101, 102, 103, 104])
+              'mishnah:$id': {'review1': true},
+          },
+        ),
+      );
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isTrue,
+      );
+    });
+
+    test('המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים', () async {
+      backupMishnahRecord({});
+      await currentMishnahRecord(mishnahEnvelope());
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isTrue,
+      );
+      backupMishnahRecord(mishnahEnvelope());
+      await currentMishnahRecord(mishnahEnvelope(bookRef: 'משנה שבת'));
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isTrue,
+      );
+    });
+
+    test('רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים', () async {
+      final future = {
+        'format': 'mishnah-v9',
+        'source': 'future-catalog',
+        '0': {'learn': true},
+        'future': {'revision': 1},
+      };
+      backupMishnahRecord(future);
+      await currentMishnahRecord(future);
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isFalse,
+      );
+      await currentMishnahRecord({
+        ...future,
+        'future': {'revision': 2},
+      });
+      expect(
+        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+        isTrue,
+      );
+    });
+
+    test('ייבוא משולב שומר סימון מקומי בזמן כתיבת שמור וזכור', () async {
+      final local = mishnahEnvelope();
+      await currentMishnahRecord(local);
+      final imported = {
+        '0': {'learn': true},
+      };
+      final file = File(p.join(tempDir.path, 'merge-progress.json'));
+      await file.writeAsString(
+        jsonEncode({
+          'version': '3.0',
+          'includes': {'shamorZachor': true},
+          'shamorZachor': {
+            'sz:last_touched:43': 0,
+            'sz:progress_by_id': jsonEncode({'43': imported}),
+          },
+        }),
+      );
+      final marked = mishnahEnvelope(
+        marks: {
+          'mishnah:101': {'learn': true},
+        },
+      );
+      Future<void>? write;
+      final subscription = box.watch(key: 'sz:last_touched:43').listen((_) {
+        final progress = jsonDecode(
+          box.get('sz:progress_by_id') as String,
+        ) as Map<String, dynamic>;
+        progress['42'] = marked;
+        write = box.put('sz:progress_by_id', jsonEncode(progress));
+      });
+      addTearDown(subscription.cancel);
+      final result = await BackupService.restoreFromBackup(
+        file.path,
+        mode: BackupImportMode.merge,
+      );
+      expect(result.added?.shamorZachorBooks, 1);
+      expect(write, isNotNull);
+      await write;
+      expect(jsonDecode(box.get('sz:progress_by_id') as String), {
+        '42': marked,
+        '43': imported,
+      });
+    });
+
+    test('קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי', () async {
+      final record = MishnahProgressRecord.fromChapters(
+        chapters: mishnahBookFixture(),
+        progress: {
+          '0': PageProgress.fromJson({'learn': true, 'custom': true}),
+          '1': PageProgress.fromJson({'review2': true}),
+        },
+        completionDate: '2025-01-02T03:04:05.000',
+        columnCompletionDates: {'custom': '2025-01-01T00:00:00.000'},
+        lastTouchedIndex: 1,
+      ).toJson();
+      await currentMishnahRecord(record);
+      final archive = await BackupService.createBackup(
+        includeSettings: false,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: true,
+        includePlugins: false,
+      );
+      expect(archive.skippedSections, isEmpty);
+      final data = jsonDecode(await File(archive.path).readAsString()) as Map;
+      final backedUp = jsonDecode(
+        (data['shamorZachor'] as Map)['sz:progress_by_id'] as String,
+      ) as Map;
+      expect(backedUp['42'], record);
+      await box.delete('sz:progress_by_id');
+      final restored = await BackupService.restoreFromBackup(archive.path);
+      expect(restored.skippedSections, isEmpty);
+      expect(
+        jsonDecode(box.get('sz:progress_by_id') as String)['42'],
+        record,
+      );
+      final local = jsonEncode({
+        '42': {
+          '1': {'learn': true},
+        },
+      });
+      await box.put('sz:progress_by_id', local);
+      final merged = await BackupService.restoreFromBackup(
+        archive.path,
+        mode: BackupImportMode.merge,
+      );
+      expect(merged.skippedSections, isEmpty);
+      expect(merged.added?.shamorZachorBooks, 0);
+      expect(box.get('sz:progress_by_id'), local);
+    });
 
     test('קובץ הגיבוי אינו נקרא ב-UI isolate', () async {
       writeOldBackup({

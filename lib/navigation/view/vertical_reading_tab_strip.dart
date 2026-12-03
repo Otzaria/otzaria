@@ -260,12 +260,17 @@ class _VerticalTabRow extends StatelessWidget {
             showLocationInTitle: showLocationInTitle,
             builder: (context, displayTitle, tooltipMessage, titleLocation) {
               final title = tabTitleBesideContentIcon(tab, displayTitle);
+              final platform = Theme.of(context).platform;
+              final mobile =
+                  platform == TargetPlatform.android ||
+                  platform == TargetPlatform.iOS;
               BuildContext? titleContext;
               return TabTitleTooltip(
                 message: tooltipMessage,
                 title: collapsed ? displayTitle : title,
                 alwaysShow: collapsed,
-                triggerMode: collapsed
+                // בנייד לחיצה ארוכה שמורה לתפריט הכרטיסייה.
+                triggerMode: collapsed && !mobile
                     ? TooltipTheme.of(context).triggerMode ??
                           TooltipTriggerMode.longPress
                     : TooltipTriggerMode.manual,

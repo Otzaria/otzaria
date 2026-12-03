@@ -243,6 +243,8 @@ class MoveTab extends TabsEvent {
   List<Object?> get props => [tab, newIndex];
 }
 
+class NavigateToLastViewedTab extends TabsEvent {}
+
 class NavigateToNextTab extends TabsEvent {}
 
 class NavigateToPreviousTab extends TabsEvent {}

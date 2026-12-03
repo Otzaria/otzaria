@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
@@ -5,6 +6,9 @@ import 'package:otzaria/work_status/work_status_item.dart';
 
 /// מזהה פריט חיווי העבודה של האינדוקס.
 const kIndexingWorkStatusId = 'indexing';
+
+bool shouldShowIndexingWorkStatus(IndexingInProgress state) =>
+    state.isCreatingIndex || state.isScanning || state.pdfTotalPages != null;
 
 /// פריט חיווי העבודה לאינדוקס, כולל לחצני השהיה/המשך ומצב חסכוני
 /// (issue #834).
@@ -35,11 +39,17 @@ WorkStatusItem indexingWorkStatusItem(
   } else {
     message = state.isPaused ? 'האינדוקס מושהה' : 'התוכנה בתהליך אינדוקס';
   }
+  final pdfLabel = state.pdfPhase == PdfIndexingPhase.retry
+      ? 'ניסיון חוזר לחילוץ PDF'
+      : 'חילוץ PDF ברקע';
   return WorkStatusItem(
     id: kIndexingWorkStatusId,
     title: 'אינדוקס ספרים',
     message: message,
-    detail: 'התקדמות: $processed/$total',
+    detail: state.pdfTotalPages != null && !state.isScanning
+        ? 'התקדמות: $processed/$total · $pdfLabel: '
+              '${state.pdfPagesProcessed}/${state.pdfTotalPages} עמודים'
+        : 'התקדמות: $processed/$total',
     progress: total > 0 ? (processed / total).clamp(0.0, 1.0) : null,
     onTap: onTap,
     actions: [

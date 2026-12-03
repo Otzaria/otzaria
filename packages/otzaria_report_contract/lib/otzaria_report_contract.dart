@@ -8,6 +8,7 @@ export 'src/app_report_redactor.dart';
 export 'src/canonical_json.dart';
 export 'src/crash_signature.dart';
 export 'src/direct_error_report.dart';
+export 'src/link_target_report.dart';
 export 'src/plugin_report_record.dart';
 export 'src/report_id.dart';
 export 'src/report_server_response.dart';

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -662,12 +663,14 @@ extension PdfLayoutModeX on PdfLayoutMode {
 /// הגדרות פר-ספר לספרי PDF
 class PdfBookPerBookSettings {
   final double? zoom;
+  final double? commentatorsFontSize;
   final List<String>? activeCommentators;
   final List<String>? commentatorsTabSelection;
   final PdfLayoutMode? layoutMode;
 
   PdfBookPerBookSettings({
     this.zoom,
+    this.commentatorsFontSize,
     this.activeCommentators,
     this.commentatorsTabSelection,
     this.layoutMode,
@@ -675,12 +678,17 @@ class PdfBookPerBookSettings {
 
   PdfBookPerBookSettings copyWith({
     double? zoom,
+    double? commentatorsFontSize,
+    bool clearCommentatorsFontSize = false,
     List<String>? activeCommentators,
     List<String>? commentatorsTabSelection,
     PdfLayoutMode? layoutMode,
   }) {
     return PdfBookPerBookSettings(
       zoom: zoom ?? this.zoom,
+      commentatorsFontSize: clearCommentatorsFontSize
+          ? null
+          : commentatorsFontSize ?? this.commentatorsFontSize,
       activeCommentators: activeCommentators ?? this.activeCommentators,
       commentatorsTabSelection:
           commentatorsTabSelection ?? this.commentatorsTabSelection,
@@ -696,6 +704,7 @@ class PdfBookPerBookSettings {
   Map<String, dynamic> toJson() => {
     if (zoom != null) 'zoom': zoom,
     if (zoom != null) 'zoomLayoutVersion': _zoomLayoutVersion,
+    'commentatorsFontSize': ?commentatorsFontSize,
     if (activeCommentators != null) 'activeCommentators': activeCommentators,
     'commentatorsTabSelection': ?commentatorsTabSelection,
     if (layoutMode != null) 'layoutMode': layoutMode!.name,
@@ -719,6 +728,7 @@ class PdfBookPerBookSettings {
       zoom: rawZoom != null && needsLayoutMigration
           ? rawZoom * _legacyBookViewZoomFactor
           : rawZoom,
+      commentatorsFontSize: (json['commentatorsFontSize'] as num?)?.toDouble(),
       activeCommentators: (json['activeCommentators'] as List<dynamic>?)
           ?.cast<String>(),
       commentatorsTabSelection:
@@ -728,7 +738,10 @@ class PdfBookPerBookSettings {
   }
 
   /// שמירת הגדרות
-  Future<void> save(Book book) async {
+  Future<void> save(
+    Book book, {
+    bool clearCommentatorsFontSize = false,
+  }) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(key, () async {
       await PerBookSettings._migrateLegacyFile(key, book.title);
@@ -739,13 +752,20 @@ class PdfBookPerBookSettings {
       final settingsToSave =
           existingSettings?.copyWith(
             zoom: zoom,
+            commentatorsFontSize: commentatorsFontSize,
+            clearCommentatorsFontSize: clearCommentatorsFontSize,
             activeCommentators: activeCommentators,
             commentatorsTabSelection: commentatorsTabSelection,
             layoutMode: layoutMode,
           ) ??
-          this;
+          copyWith(clearCommentatorsFontSize: clearCommentatorsFontSize);
 
-      await PerBookSettings.saveSettings(key, settingsToSave.toJson());
+      final json = settingsToSave.toJson();
+      if (clearCommentatorsFontSize && json.isEmpty) {
+        await PerBookSettings._clearOrTombstone(key, book.title);
+      } else {
+        await PerBookSettings.saveSettings(key, json);
+      }
     });
   }
 
@@ -781,6 +801,7 @@ class PdfBookPerBookSettings {
       }
       final updated = PdfBookPerBookSettings(
         zoom: existing.zoom,
+        commentatorsFontSize: existing.commentatorsFontSize,
         activeCommentators: tab ? existing.activeCommentators : null,
         commentatorsTabSelection: tab
             ? null

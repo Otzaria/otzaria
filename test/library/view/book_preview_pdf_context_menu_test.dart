@@ -10,7 +10,9 @@ import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:pdfrx/pdfrx.dart';
+
 import '../../test_helpers/pdf_document_dispose.dart';
+
 import 'package:pdf/widgets.dart' as pw;
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 
@@ -105,6 +107,7 @@ void main() {
     );
 
     PdfViewer viewer() => tester.widget<PdfViewer>(find.byType(PdfViewer));
+    expect(viewer().params.calculateInitialPageNumber, isNotNull);
     final controller = viewer().controller!;
     bool hasLayout() {
       if (!controller.isReady) return false;

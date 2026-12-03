@@ -53,7 +53,12 @@ import 'semantic_test_support.dart';
 import 'semantic_ui_test_support.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
-    implements HistoryBloc {}
+    implements HistoryBloc {
+  final events = <HistoryEvent>[];
+
+  @override
+  void add(HistoryEvent event) => events.add(event);
+}
 
 class _MockIndexingBloc extends MockBloc<IndexingEvent, IndexingState>
     implements IndexingBloc {}
@@ -166,6 +171,7 @@ void main() {
       _MockTabsBloc tabs,
       List<TabsEvent> addedEvents,
       _MockNavigationBloc navigation,
+      _MockHistoryBloc history,
     })
   >
   pumpDialog(
@@ -266,11 +272,246 @@ void main() {
       tabs: tabs,
       addedEvents: addedEvents,
       navigation: navigation,
+      history: history,
     );
   }
 
   ActionButton submitButton(WidgetTester tester) => tester.widget<ActionButton>(
     find.byKey(const ValueKey('search-dialog-submit')),
+  );
+
+  Bookmark semanticHistory({
+    String query = 'השבת אבדה',
+    String? lockedBookFacet,
+  }) => Bookmark.fromJson({
+    'ref': 'חיפוש חכם: $query',
+    'book': TextBook(title: query).toJson(),
+    'index': 0,
+    'isSearch': true,
+    'semanticSearch': {
+      'query': query,
+      'facets': [lockedBookFacet ?? '/', '/era/ראשונים'],
+      'includeLexical': false,
+      'groupIdenticalText': false,
+      'lockedBookFacet': ?lockedBookFacet,
+    },
+  });
+
+  Future<void> chooseHistory(WidgetTester tester, String title) async {
+    await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(searchHistoryMenuKey),
+        matching: find.text(title),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('semantic history: submitting a smart query records history', (
+    tester,
+  ) async {
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.enterText(_queryField, 'השבת אבדה');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(
+      harness.history.events.whereType<AddHistory>(),
+      hasLength(1),
+      reason: 'Semantic submission must publish history once.',
+    );
+    expect(
+      harness.history.events.whereType<AddHistory>().single.tab,
+      same(tab),
+    );
+    expect(tab.options.query, 'השבת אבדה');
+    expect(tab.createdResultsBloc, isNull);
+  });
+
+  for (final lock in <String?>[null, '/הלכה/id:7']) {
+    testWidgets(
+      'semantic history: menu restores typed options and scope ($lock)',
+      (tester) async {
+        final saved = semanticHistory(lockedBookFacet: lock);
+        final literal = Bookmark(
+          ref: 'צדקה',
+          book: TextBook(title: 'צדקה'),
+          index: 0,
+          isSearch: true,
+          searchScopeFacets: const ['/מחשבה'],
+        );
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+          historyEntries: [saved, literal],
+        );
+        expect(_queryField, findsNothing);
+        await chooseHistory(tester, saved.ref);
+        expect(
+          _queryField,
+          findsOneWidget,
+          reason: 'Selecting smart history must restore the smart mode.',
+        );
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: _queryField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .controller
+              .text,
+          'השבת אבדה',
+        );
+        expect(harness.addedEvents, isEmpty);
+        expect(harness.history.events, isEmpty);
+        for (final key in [
+          'semantic-include-lexical',
+          'semantic-group-identical',
+        ]) {
+          final chip = tester.widget<FilterChip>(find.byKey(ValueKey(key)));
+          expect(chip.selected, isFalse);
+        }
+        await chooseHistory(tester, literal.ref);
+        expect(_queryField, findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: _queryField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .controller
+              .text,
+          'צדקה',
+        );
+        for (final key in [
+          'semantic-include-lexical',
+          'semantic-group-identical',
+        ]) {
+          expect(
+            tester.widget<FilterChip>(find.byKey(ValueKey(key))).selected,
+            isFalse,
+          );
+        }
+        expect(harness.addedEvents, isEmpty);
+        expect(harness.history.events, isEmpty);
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pumpAndSettle();
+        final tab =
+            harness.addedEvents.whereType<AddTab>().single.tab
+                as SemanticSearchTab;
+        addTearDown(tab.dispose);
+        expect(tab.options.query, 'צדקה');
+        expect(tab.options.facets, [lock ?? '/', '/era/ראשונים']..sort());
+        expect(tab.options.includeLexical, isFalse);
+        expect(tab.options.groupIdenticalText, isFalse);
+        expect(tab.lockedBookFacet, lock);
+        expect(harness.history.events.whereType<AddHistory>(), hasLength(1));
+      },
+    );
+  }
+
+  testWidgets(
+    'semantic history: restoration waits for availability without lexical fallback',
+    (tester) async {
+      final saved = semanticHistory();
+      final harness = await pumpDialog(
+        tester,
+        SemanticAvailability.initial,
+        historyEntries: [saved],
+      );
+      await chooseHistory(tester, saved.ref);
+      expect(
+        _semanticSegment,
+        findsOneWidget,
+        reason: 'Unverified availability must not turn smart history into a literal query.',
+      );
+      expect(submitButton(tester).onPressed, isNull);
+      expect(harness.addedEvents, isEmpty);
+      expect(harness.history.events, isEmpty);
+      harness.repository.emit(_availability(SemanticAvailabilityPhase.ready));
+      await tester.pumpAndSettle();
+      expect(_queryField, findsOneWidget);
+      expect(submitButton(tester).onPressed, isNotNull);
+      expect(harness.addedEvents, isEmpty);
+    },
+  );
+
+  testWidgets('חיפוש חכם מההיסטוריה משמר @ שהיה חלק מהשאילתה', (
+    tester,
+  ) async {
+    const query = 'מה פירוש an@example.com';
+    final saved = semanticHistory(query: query);
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      historyEntries: [saved],
+    );
+    await chooseHistory(tester, saved.ref);
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.query, query);
+    expect(tab.options.facets, ['/', '/era/ראשונים']);
+  });
+
+  testWidgets(
+    'semantic history: editing a locked book filters incompatible entries',
+    (tester) async {
+      const lock = '/הלכה/id:7';
+      final tab = SemanticSearchTab(
+        options: const SemanticQueryOptions(query: 'שאלה קודמת'),
+        lockedBookFacet: lock,
+        createResultsBloc: (_) =>
+            buildResultsBloc(source: null, recorder: RecordingRecorder()),
+      );
+      addTearDown(tab.dispose);
+      final matching = semanticHistory(lockedBookFacet: lock);
+      final other = semanticHistory(
+        query: 'ספר אחר',
+        lockedBookFacet: '/הלכה/id:8',
+      );
+      final global = semanticHistory(query: 'כל הספרייה');
+      final harness = await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        editTab: tab,
+        historyEntries: [matching, other, global],
+      );
+      await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(other.ref),
+        findsNothing,
+        reason: 'History cannot change the edited tab book owner.',
+      );
+      expect(find.text(global.ref), findsNothing);
+      await tester.tap(find.text(matching.ref));
+      await tester.pumpAndSettle();
+      expect(tab.options.query, 'שאלה קודמת');
+      await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+      await tester.pumpAndSettle();
+      expect(tab.options.query, 'השבת אבדה');
+      expect(tab.options.facets, ['/era/ראשונים', lock]);
+      expect(tab.lockedBookFacet, lock);
+      expect(harness.addedEvents, isEmpty);
+      expect(harness.history.events.whereType<AddHistory>(), hasLength(1));
+    },
   );
 
   testWidgets('בורר המצב: ארבעה מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (

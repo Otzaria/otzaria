@@ -6,9 +6,9 @@ import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 
 void main() {
-  final spec =
-      jsonDecode(File('docs/plugin-sdk/spec.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final spec = jsonDecode(
+    File('docs/plugin-sdk/spec.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
 
   test('הקטלוג שומר בדיוק את השיטות והגרסאות שפורסמו', () {
     expect(pluginApiKnownMethods, (spec['apiMethods'] as List).toSet());
@@ -57,7 +57,8 @@ void main() {
   });
 
   test('מפת הרמזים נשארת חלקית ולא כוללת API קריאה רגילים', () {
-    expect(pluginApiPermissionHints.length, 115);
+    expect(pluginApiPermissionHints.length, 117);
+    expect(pluginApiPermissionHints['reader.copySelection'], 'reader.open');
     for (final method in const [
       'reader.openBook',
       'search.query',

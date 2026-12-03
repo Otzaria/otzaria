@@ -14,11 +14,16 @@ import sys
 import traceback
 
 
+if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, read_sdk, verify_dart_version
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, read_sdk, verify_dart_version
+
+
 PDFIUM_SHA256 = "1c251efce460d67437a4c76d4be9033ae2f17bf5603f5bff1af10209b94ca723"
 CORPUS_SHA256 = "3f148e978f8bdb29f499a9dc229d05708bf0e7c895ee9f4469300f3f8ce8cfb4"
 FONT_SHA256 = "054f3f97a338070c3558a9ce7e302565be85c7436b10bb0a01cf6a41f0782e61"
-FRAMEWORK_REVISION = "c197ca5199e9ee5661e865596c9c07294dfab51c"
-ENGINE_REVISION = "89c39edfdfae2949f6806e4a315c0c08522238b7"
 CORPUS_KINDS = ("hebrew", "niqqud", "columns", "mixed_direction", "rotate_90", "rotate_270", "visual_order", "legacy_map")
 POINTED_TEXT_OBSERVATION = {
     "kind": "pdfium-inserted-spaces", "pages": [2, 10, 18, 26],
@@ -43,6 +48,8 @@ SOURCE_FILES = (
     "test/tool/perf_probe/pdf_text_profile_report_test.dart",
     ".github/workflows/pdf_text_pipeline.yml",
 )
+
+SOURCE_FILES += SDK_INPUTS
 
 
 def require(condition, message):
@@ -104,15 +111,10 @@ def source_receipt(repo):
     }
 
 
-def sdk_receipt(dart_version, flutter_json=None):
-    require(re.search(r"Dart SDK version: 3\.13\.7(?:\s|\b)", dart_version), "Unexpected Dart SDK")
-    result = {"dartVersionOutput": dart_version.strip(), "flutter": None}
-    if flutter_json is not None:
-        sdk = json.loads(flutter_json.read_text(encoding="utf-8"))
-        require(sdk.get("frameworkVersion") == "3.47.9" and sdk.get("dartSdkVersion", "").startswith("3.13.7"), "Unexpected Flutter/Dart SDK")
-        require(sdk.get("frameworkRevision") == FRAMEWORK_REVISION and sdk.get("engineRevision") == ENGINE_REVISION, "Unexpected Flutter/engine revision")
-        result["flutter"] = sdk
-    return result
+def sdk_receipt(dart_version, flutter_json=None, *, repo=Path(__file__).resolve().parents[2]):
+    verify_dart_version(dart_version, repo)
+    require(flutter_json is not None, "Measured Flutter metadata is required alongside Dart")
+    return {"dartVersionOutput": dart_version.strip(), "flutter": read_sdk(flutter_json, repo)}
 
 
 def package_resolution_receipt(repo, packages):
@@ -145,10 +147,10 @@ def compiler_dependencies(depfile, repo):
     return hashes
 
 
-def validate_native_report(report, output, *, warmup, repetitions):
+def validate_native_report(report, output, *, warmup, repetitions, repo=Path(__file__).resolve().parents[2]):
     require(report.get("protocolVersion") == 1 and report.get("status") == "passed", "Native report is incomplete")
     require(report.get("component") == "pdfrx-public-text-pipeline" and report.get("executionMode") == "dart-aot", "Not an AOT text component run")
-    require(report.get("dartVersion", "").startswith("3.13.7 "), "Native runtime SDK changed")
+    verify_dart_version(f'Dart SDK version: {report.get("dartVersion", "")}', repo)
     require(report.get("pdfiumSha256") == PDFIUM_SHA256, "Native library identity differs")
     require(report.get("uiLatencyCollected") is False and report.get("nativeTransferSeparated") is False and report.get("osCacheCleared") is False, "Unsupported measurement scope")
     corpus = report["corpus"]
@@ -204,7 +206,7 @@ def main():
     parser.add_argument("--dart", type=Path, required=True)
     parser.add_argument("--packages", type=Path)
     parser.add_argument("--pdfium", type=Path, required=True)
-    parser.add_argument("--flutter-json", type=Path)
+    parser.add_argument("--flutter-json", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--repetitions", type=int, default=5)
@@ -221,7 +223,7 @@ def main():
         packages = (args.packages or repo / ".dart_tool/package_config.json").resolve(strict=True)
         require(digest(pdfium) == PDFIUM_SHA256, "PDFium binary differs from the pinned producer")
         before = source_receipt(repo)
-        sdk = sdk_receipt(run([dart, "--version"], repo), args.flutter_json)
+        sdk = sdk_receipt(run([dart, "--version"], repo), args.flutter_json, repo=repo)
         toolchain = {"dartSha256": digest(dart), **package_resolution_receipt(repo, packages), "pdfiumSha256": digest(pdfium)}
         write_json(output / "source-before.json", before)
         write_json(output / "sdk.json", sdk)
@@ -237,7 +239,7 @@ def main():
         native = output / "native"
         run([executable, "--output", native, "--font", repo / "fonts/Tinos-Regular.ttf", "--pdfium", pdfium, "--pdfium-sha256", PDFIUM_SHA256, "--warmup", args.warmup, "--repetitions", args.repetitions], repo, log=output / "native.log", timeout=600)
         report = json.loads((native / "report.json").read_text(encoding="utf-8"))
-        validate_native_report(report, native, warmup=args.warmup, repetitions=args.repetitions)
+        validate_native_report(report, native, warmup=args.warmup, repetitions=args.repetitions, repo=repo)
         after = source_receipt(repo)
         write_json(output / "source-after.json", after)
         require(after == before, "Repository inputs changed during the native run")

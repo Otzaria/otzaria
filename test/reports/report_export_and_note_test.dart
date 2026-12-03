@@ -18,11 +18,13 @@ import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
+import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
 import 'reporting_test_pump.dart';
+import '../test_helpers/link_target_report_fixture.dart';
 
 // Independent QA probes. Exercise the public backup and dialog entry points;
 // do not substitute the implementations' private filtering helpers.
@@ -103,6 +105,9 @@ void main() {
       // Explicit public action to prepare the new report for transfer.
       final service = AppReportService();
       await service.queueReport(newReport);
+      final linkReport = buildLinkTargetReport();
+      final bookReports = DirectErrorReportService();
+      await bookReports.queueReport(linkReport);
       // Recreate a legacy row after queue preparation, as an older process could.
       await store.add(AppReportService.legacyPendingKind, {
         ...legacy,
@@ -153,13 +158,15 @@ void main() {
       expect(
         exported['version'],
         '3.0',
-        reason:
-            'An older restorer must reject v2 app reports before placing them in its legacy transport queue.',
+        reason: 'An older restorer must reject v2 app reports before placing them in its legacy transport queue.',
       );
       final fixture = File('build/reporting_qa/app-report-backup-schema2.json');
       await fixture.parent.create(recursive: true);
       await fixture.writeAsString(raw);
       final queues = exported['reportQueues'] as Map<String, dynamic>;
+      final bookQueue = queues[DirectErrorReportService.queueBoxName] as Map;
+      expect(bookQueue['pending'], isEmpty);
+      expect(bookQueue['pendingLinkTargets'], [linkReport.toJson()]);
       final appQueue =
           queues[AppReportService.queueBoxName] as Map<String, dynamic>;
       final legacyPending = (appQueue['pending'] as List)
@@ -201,6 +208,14 @@ void main() {
       await BackupService.restoreFromBackup(result.path);
       expect(await drafts.list(), isEmpty);
       expect(await store.listByKind(AppReportService.draftKind), isEmpty);
+      final restoredLink = (await bookReports.getPendingReports()).single;
+      expect(restoredLink.toApiPayload(), linkReport.toApiPayload());
+      expect(restoredLink.contentDigest, linkReport.contentDigest);
+      expect(
+        await store.listByKind(DirectErrorReportService.pendingKind),
+        isEmpty,
+      );
+      expect(await store.listByKind(kLinkTargetsPendingKind), hasLength(1));
       final restored = await service.getPendingReports();
       expect(restored, hasLength(3));
       expect(
@@ -235,6 +250,7 @@ void main() {
         AppReportService.currentPendingKind,
       )).singleWhere((row) => row.payload['reportId'] == newReport.reportId);
       await store.deleteIds([currentRow.id]);
+      await bookReports.clearPendingReports();
       final legacyOnlyResult = await BackupService.createBackup(
         includeSettings: true,
         includeBookmarks: false,
@@ -255,6 +271,49 @@ void main() {
       await File(
         'build/reporting_qa/app-report-backup-legacy-only.json',
       ).writeAsString(legacyOnlyRaw);
+    },
+  );
+
+  test(
+    'restore re-protects a link payload misplaced in a legacy pending field',
+    () async {
+      final report = buildLinkTargetReport();
+      await DirectErrorReportService().queueReport(report);
+      final backup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+      final manifest = jsonDecode(
+        await File(backup.path).readAsString(),
+      ) as Map<String, dynamic>;
+      final queue =
+          manifest['reportQueues'][DirectErrorReportService.queueBoxName]
+              as Map;
+      queue['pending'] = queue.remove('pendingLinkTargets');
+      manifest['version'] = '2.0';
+      final altered = File(p.join(temp.path, 'legacy-field.json'));
+      await altered.writeAsString(jsonEncode(manifest));
+      UserStateDatabase.instance.close();
+      UserStateDatabase.instance.overridePath(p.join(temp.path, 'restored.db'));
+      await BackupService.restoreFromBackup(altered.path);
+      final restored =
+          (await DirectErrorReportService().getPendingReports()).single;
+      expect(restored.contentDigest, report.contentDigest);
+      expect(
+        await PendingReportStore.instance.listByKind(
+          DirectErrorReportService.pendingKind,
+        ),
+        isEmpty,
+      );
+      expect(
+        await PendingReportStore.instance.listByKind(kLinkTargetsPendingKind),
+        hasLength(1),
+      );
     },
   );
 

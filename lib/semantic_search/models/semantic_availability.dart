@@ -132,6 +132,10 @@ class SemanticAvailability extends Equatable {
   /// ב-[SemanticAvailabilityPhase.needsDownload]: נמצאו נתונים שהוכנו מראש.
   final bool stagedDataFound;
 
+  /// סט תואם קיים נשאר שמיש במהלך הורדה, אך לא בזמן החלפת הקבצים.
+  final bool installedDataUsable;
+  final int? catalogRevision;
+
   const SemanticAvailability({
     required this.phase,
     required this.consentGranted,
@@ -141,6 +145,8 @@ class SemanticAvailability extends Equatable {
     this.unpublishedLibraryVersion,
     this.pausedByUser = false,
     this.stagedDataFound = false,
+    this.installedDataUsable = false,
+    this.catalogRevision,
   });
 
   /// לפני הבדיקה הראשונה.
@@ -151,23 +157,26 @@ class SemanticAvailability extends Equatable {
 
   /// אפשר לחפש: הכול מותקן והמשתמש הסכים.
   bool get isUsable =>
-      phase == SemanticAvailabilityPhase.ready && consentGranted;
+      (phase == SemanticAvailabilityPhase.ready || installedDataUsable) &&
+      consentGranted;
 
   /// חסרים רק המנוע, המודל או הוקטורים — לא ההסכמה ולא הפלטפורמה.
   ///
   /// תצוגה מקדימה בפיתוח מותרת כש-`kDebugMode && consentGranted &&
   /// isMissingEngineOrData`.
-  bool get isMissingEngineOrData => switch (phase) {
-    SemanticAvailabilityPhase.hidden =>
-      hiddenReason == SemanticHiddenReason.engineNotInBuild,
-    SemanticAvailabilityPhase.consentRequired ||
-    SemanticAvailabilityPhase.ready => false,
-    SemanticAvailabilityPhase.needsDownload ||
-    SemanticAvailabilityPhase.vectorsNotPublished ||
-    SemanticAvailabilityPhase.downloading ||
-    SemanticAvailabilityPhase.installing ||
-    SemanticAvailabilityPhase.failed => true,
-  };
+  bool get isMissingEngineOrData =>
+      !installedDataUsable &&
+      switch (phase) {
+        SemanticAvailabilityPhase.hidden =>
+          hiddenReason == SemanticHiddenReason.engineNotInBuild,
+        SemanticAvailabilityPhase.consentRequired ||
+        SemanticAvailabilityPhase.ready => false,
+        SemanticAvailabilityPhase.needsDownload ||
+        SemanticAvailabilityPhase.vectorsNotPublished ||
+        SemanticAvailabilityPhase.downloading ||
+        SemanticAvailabilityPhase.installing ||
+        SemanticAvailabilityPhase.failed => true,
+      };
 
   @override
   List<Object?> get props => [
@@ -179,5 +188,7 @@ class SemanticAvailability extends Equatable {
     unpublishedLibraryVersion,
     pausedByUser,
     stagedDataFound,
+    installedDataUsable,
+    catalogRevision,
   ];
 }

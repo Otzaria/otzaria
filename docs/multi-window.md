@@ -8,7 +8,7 @@
 ## המודל: ריבוי תצוגות
 
 בכל הפלטפורמות: מנוע אחד ו-isolate אחד, וכל חלון נוסף הוא חלון Dart
-(`RegularWindowController`) עם `FlutterView` משלו באותו מנוע. הקוד
+(`WindowController` ב־Flutter 3.50.1) עם `FlutterView` משלו באותו מנוע. הקוד
 ב-`lib/core/windowing/multiview/`; תקרה של 8 חלונות כולל הראשי
 (`ViewWindowRegistry.maxWindows`). כל המצב (הגדרות, מסדים, שירותים) משותף
 באותו isolate; רק עץ הווידג'טים, הכרטיסיות והגבולות הם לכל חלון.
@@ -50,6 +50,19 @@
 **Sentry:** כל החלונות מדווחים דרך ה-Sentry של ה-isolate היחיד; כל אירוע
 מתויג `window` = החלון הפעיל האחרון (`LastActiveWindow`).
 
+### הריסה והתראות ב־Flutter 3.50.1
+
+ב־Windows, טיפול ב־`WM_DESTROY` מסמן `WindowController.isDestroyed` וקורא
+ל־`notifyListeners()` **לפני** `WindowControllerDelegate.onWindowDestroyed()`.
+לכן `ViewWindowHandle.isDestroyed` בודק גם את מצב הבקר, ולא רק את הסימון
+המקומי שנקבע ב־`markDestroyed`. שאילתות המצב והידיות מחזירות ערכי ברירת
+מחדל ועדכוני חלון נעצרים אחרי ההריסה. `rootView` עצמו אינו בדיקת חיות לחלון.
+
+`ViewWindowScope._onWindowChanged` חוזר מיד אם החלון נהרס, לפני עדכון מצב
+המזעור לתוספים, שינוי פוקוס או תזמון שמירת גבולות. בדיקות החוזה ב־
+`multiview_flag_test.dart` וב־`view_window_scope_test.dart` משחזרות את סדר
+ההתראות בבקר מדומה, כולל getters שזורקים אחרי ההריסה.
+
 ### רשימת בדיקה בעדכון גרסת Flutter
 
 ריבוי התצוגות נשען על API פנימי (`@internal`) שעלול להישבר גם בגרסת תיקון.
@@ -62,26 +75,34 @@
 2. סמנטיקת `engineId`: `PlatformDispatcher.engineId` הוא עדיין מצביע המנוע
    ש-`GetEngineForId` מפרש, ו-`TestPlatformDispatcher.engineId` עדיין מזויף —
    השמירה ב-`hasRealPlatformDispatcher` חייבת להמשיך לתפוס אותו.
-3. התצוגה המרומזת (view 0) **אינה ניתנת להריסה** ב-SDK הנוכחי (נכון גם ל-3.50
-   beta), ולכן החלון הראשי **מוסתר** ולא נהרס, ותוספים הקשורים ל-view 0
+3. התצוגה המרומזת (view 0) של ה-runner **אינה ניתנת להריסה** ב-Flutter 3.50.1,
+   ולכן החלון הראשי **מוסתר** ולא נהרס, ותוספים הקשורים ל-view 0
    (תוספי רקע, הדפסה) נשארים חיים. אם זה ישתנה — לבדוק מחדש את "שחזור החלון
    האחרון" (`view_window_opener.dart`) ואת יציאת התהליך.
-4. לעולם לא להשתמש בווידג'טים `RegularWindow`/`WindowScope`: הבנאים שלהם
+4. לעולם לא להשתמש בווידג'טים `Window`/`WindowScope`: הבנאים שלהם
    בודקים את הדגל וזורקים מחוץ ל-`withWindowing`. משתמשים ב-`View(view: ...)`.
 5. `flutter_internal_imports_test` עובר — `package:flutter/src/` מיובא רק
    ב-`multiview_flag.dart`, ושם בלבד יש לתקן.
-6. בניית release פותחת חלון Dart, והתהליך יוצא כשנסגר החלון הגלוי האחרון.
+6. בדיקת release נעשית עם ה-SDK והמנוע המיועדים להפצה: פתיחת חלון Dart
+   וסגירת החלון הגלוי האחרון צריכות לשמר את מדיניות היציאה של הפלטפורמה
+   (ב-macOS נשארים ב-Dock). ב-Windows יש לאמת גם את הארכיטקטורה וה-hash של
+   ה-DLL שנטען בפועל. בדיקות unit/widget ב-`flutter_tester` אינן מאמתות
+   אפליקציית release או DLL מותאם. `view_window_native_test.dart` בודק
+   הודעת גרירה מול `HWND_MESSAGE` אמיתי ב-Windows, אך אינו פותח חלון Flutter.
 7. macOS: `_multiViewEnabled` עדיין BOOL ב-`FlutterEngine.mm`, ו-`enableMultiView`
    עדיין מוגן ב-assert. RunnerTests `testFlutterEngineStillHasMultiViewEnabledBoolIvar`
    מכסה.
-8. **תוקן במעלה הזרם, ביציב רק מ-3.50 (לא ב-3.47.x) — להסיר בשדרוג:**
-   * flutter#193268 מתקן את flutter#192873 — ההריסה הנדחית בלינוקס
-     (`ViewWindowHandle._defersDestroy`, `onRetire`). מ-3.50.0-0.1.pre.
-   * flutter#190029 — `windows/runner/phantom_mouse_button_filter.h`. נכנס כבר
-     ל-3.48.0-0.5.pre (ולכן ההערה שם אומרת 3.48), אבל 3.48 ו-3.49 לא יצאו
-     ליציב.
-   * flutter#193174 (3.50) מבטל את view 0 רק כשהחלון הראשון נוצר ב-API
-     החלונות; ה-`FlutterViewController` של ה-runner שומר אותו (סעיף 3).
+8. **העקיפות נשמרות גם על בסיס 3.50.1; הסרתן דורשת הוכחת שקילות נייטיבית:**
+   * flutter#193268 מתקן את flutter#192873, אך ההריסה הנדחית בלינוקס
+     (`ViewWindowHandle._defersDestroy`, `onRetire`) עדיין פעילה: מוציאים את
+     החלון מהעץ, מסתירים אותו וממתינים לפריימים לפני ההריסה. יש לאמת סגירה
+     בזמן שפריים נמצא בעיבוד בבניית Linux release לפני הסרת המסלול הזה.
+   * `windows/runner/phantom_mouse_button_filter.h` עדיין מותקן על תצוגת
+     החלון הראשי ועל תצוגות חלונות Dart, גם עם flutter#190029. הסרתו דורשת
+     בדיקת מגע ועכבר ב-Windows release עם ה-DLL המדויק, כולל לחיצות ושחרורים
+     בין חלונות; השקילות לתיקון המנוע טרם הוכחה.
+   * flutter#193174 מבטל את view 0 רק כשהחלון הראשון נוצר ב-API החלונות;
+     ה-`FlutterViewController` של ה-runner שומר אותו (סעיף 3).
 
 ---
 

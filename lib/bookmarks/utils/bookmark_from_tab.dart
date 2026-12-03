@@ -112,6 +112,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
       book: tab.book,
       index: index,
       readingAnchor: anchor,
+      markerReference: anchor == null ? tab.markerReference : null,
       commentatorsToShow: tab.commentators ?? const [],
       hasExplicitCommentators: tab.commentators != null,
       workspaceName: workspaceName,
@@ -202,6 +203,7 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
     bookmark.book,
     bookmark.index,
     initialReadingAnchor: bookmark.readingAnchor,
+    markerReference: bookmark.markerReference,
     commentators:
         bookmark.commentatorsToShow.isEmpty && !bookmark.hasExplicitCommentators
         ? null

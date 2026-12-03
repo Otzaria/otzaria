@@ -6,6 +6,11 @@ import unittest
 from validate_ios_export import REVIEWED_SOURCES, TEST_SOURCES, sha256, validate
 
 
+from tool.ci.test_flutter_sdk_identity import copy_sdk_inputs, measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -19,10 +24,11 @@ class EvidenceTests(unittest.TestCase):
             path.write_text("fixture\n")
         for path in TEST_SOURCES.values():
             (self.source / path).write_text("func testOwnership() {}\n")
+        copy_sdk_inputs(self.source)
         self.commit = "a" * 40
         files = {name: sha256(self.source / name) for name in REVIEWED_SOURCES}
         self.write("source.json", {"commit": self.commit, "tree": "b" * 40, "filesBefore": files, "filesAfter": files})
-        self.write("flutter.json", {"frameworkVersion": "3.47.9", "frameworkRevision": "c197ca5199e9ee5661e865596c9c07294dfab51c"})
+        self.write("flutter.json", SDK)
         for stage, action in (("build", "build-for-testing"), ("tests", "test-without-building")):
             self.write(stage + ".command.json", {"exitCode": 0, "timedOut": False, "arguments": ["xcodebuild", action]})
         identifier = "AABBCCDD-1111-2222-3333-123456789012"

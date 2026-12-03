@@ -120,6 +120,8 @@
 | `otzaria-android.apk` (flavor direct) | **Keystore קיים** (Gradle `signingConfigs`, סודות `ANDROID_*`) | **לא משנים.** אימות טביעת אצבע מורשית | אחרי `Build Android APK` | חובה | `apksigner verify --print-certs` + `existing_keystore` provider |
 | `otzaria-android.json` (מטא-דאטה) | — | מניפסט חתום | — | חובה | מניפסט |
 | `otzaria-android-full*.zip` | — | חייב להכיל את ה-APK החתום והמאומת; מניפסט חתום | אחרי `Create Android FULL bundle` | חובה | מניפסט |
+| `otzaria-dart-symbols-android-*.debug` (סמלי Dart, best-effort) | אין | מניפסט חתום | — | חובה | מניפסט |
+| `otzaria-dart-symbols-android-play-*.debug` | אין | ארטיפקט בלבד, לא ב-Release (Play רץ אחרי חתימת ה-SHA256SUMS) | — | — | — |
 | `app-play-release.aab` (Google Play) | מפתח Upload + Play App Signing | לא משנים; אימות upload-key | `deploy-google-play.yml` | בהתאם | `jarsigner`/`apksigner` |
 
 ### משותף / ספרייה / שחרור

@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
@@ -17,6 +19,7 @@ import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
@@ -384,6 +387,185 @@ Future<void> main() async {
         await PendingReindexStore.forIndex(dir.path)!.load(),
         {'uid:99', 'id:1'},
       );
+    });
+  });
+
+  group('פעולת עדכון מתוך האזהרה', () {
+    late Directory dir;
+    late TextBook book;
+    late Library library;
+    late _RecordingIndexingBloc bloc;
+    late List<VoidCallback> actions;
+    late List<AppWindowKeys?> windows;
+
+    Future<void> settle() async {
+      final settled = Completer<void>();
+      bloc.add(IndexingWorkBarrier(onSettled: settled.complete));
+      await settled.future.timeout(const Duration(seconds: 2));
+    }
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('freshness_action');
+      provider.activeIndexPath = dir.path;
+      provider.indexedFilePaths.add('id:1');
+      book = TextBook(id: 1, title: 'ספר');
+      library = Library(categories: [])..books.add(book);
+      DataRepository.instance.library = Future.value(library);
+      bloc = _RecordingIndexingBloc(IndexingRepository(provider));
+      actions = [];
+      windows = [];
+      warner.debugBookVerifier = (_, _) async => false;
+      warner.debugActionNotifier =
+          ({
+            required message,
+            required actionLabel,
+            required onAction,
+            required actionPlacement,
+            window,
+          }) {
+            expect(message, LibraryMessages.searchResultContentDrifted);
+            expect(actionLabel, LibraryMessages.updateSearchIndex);
+            expect(actionPlacement, UiSnackActionPlacement.belowMessage);
+            actions.add(onAction);
+            windows.add(window);
+          };
+      final automatic =
+          Settings.getValue<bool>(SettingsRepository.keyAutoUpdateIndex) ??
+          true;
+      addTearDown(
+        () => Settings.setValue<bool>(
+          SettingsRepository.keyAutoUpdateIndex,
+          automatic,
+        ),
+      );
+      await Settings.setValue<bool>(
+        SettingsRepository.keyAutoUpdateIndex,
+        false,
+      );
+      addTearDown(() async {
+        if (!bloc.isClosed) await bloc.close();
+        PendingReindexStore.resetMemoryForTesting();
+        await dir.delete(recursive: true);
+      });
+    });
+
+    test(
+      'לחיצה מבקשת החלפת הספר פעם אחת ומשמרת אינדוקס אוטומטי כבוי',
+      () async {
+        await Future.wait([
+          warner.warnIfContentDrifted(book, indexingBloc: bloc),
+          warner.warnIfContentDrifted(book, indexingBloc: bloc),
+        ]);
+        await settle();
+        expect(actions, hasLength(1));
+        expect(bloc.runs, isEmpty);
+        expect(bloc.deferred, hasLength(1));
+        expect(provider.isIndexing.value, isFalse);
+        actions.single();
+        actions.single();
+        expect(bloc.runs, hasLength(1));
+        expect(bloc.runs.single.library, same(library));
+        expect(bloc.runs.single.books, isEmpty);
+        expect(bloc.runs.single.changedBooks, [book]);
+        expect(bloc.runs.single.check.isNone, isTrue);
+        expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
+      },
+    );
+
+    for (final change in ['library', 'engine', 'closed']) {
+      test('פעולה מהקשר ישן אינה מעדכנת: $change', () async {
+        await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+        await settle();
+        switch (change) {
+          case 'library':
+            DataRepository.instance.library = Future.value(library);
+          case 'engine':
+            provider.replaceEngine(_FakeSearchEngine());
+          case 'closed':
+            await bloc.close();
+        }
+        expect(actions.single, returnsNormally);
+        expect(bloc.runs, isEmpty);
+      });
+    }
+
+    test('פעולה ישנה אחרי סגירת המנוע אינה מנסה לפתוח אותו', () async {
+      final native = _FakeSearchEngine();
+      var opens = 0;
+      final realProvider = TantivyDataProvider.forTesting(
+        Future.value(native),
+        createEngine: () async {
+          opens++;
+          return native;
+        },
+      );
+      warner.providerResolver = () => realProvider;
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      await realProvider.dispose();
+      actions.single();
+      await Future<void>.delayed(Duration.zero);
+      expect(opens, 0);
+      expect(bloc.runs, isEmpty);
+    });
+
+    test('פעולה בזמן אינדוקס אחר נמסרת לתור הקיים', () async {
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      provider.isIndexing.value = true;
+      actions.single();
+      expect(bloc.runs.single.changedBooks, [book]);
+      expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
+    });
+
+    test('פעולה מיידית אינה משאירה מסירת Defer מאוחרת אחרי הריצה', () async {
+      warner.debugActionNotifier = ({
+        required message,
+        required actionLabel,
+        required onAction,
+        required actionPlacement,
+        window,
+      }) => onAction();
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      expect(bloc.runs.single.changedBooks, [book]);
+      expect(bloc.deferred, isEmpty);
+    });
+
+    test('החלון נלכד לפני האימות ונשמר אחרי החלפת החלון הפעיל', () async {
+      final original = AppWindowKeys.current;
+      addTearDown(() => AppWindowKeys.activate(original));
+      final first = AppWindowKeys();
+      final second = AppWindowKeys();
+      final gate = Completer<bool>();
+      warner.debugBookVerifier = (_, _) => gate.future;
+      AppWindowKeys.activate(first);
+      final pending = warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      AppWindowKeys.activate(second);
+      gate.complete(false);
+      await pending;
+      await settle();
+      expect(windows, [same(first)]);
+    });
+
+    test('חלון מפורש מקבל את הפעולה גם כשחלון אחר פעיל', () async {
+      final owner = AppWindowKeys();
+      await warner.warnIfContentDrifted(
+        book,
+        indexingBloc: bloc,
+        window: owner,
+      );
+      await settle();
+      expect(windows, [same(owner)]);
+    });
+
+    test('ספר טרי אינו מציע עדכון', () async {
+      warner.debugBookVerifier = (_, _) async => true;
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      expect(actions, isEmpty);
+      expect(bloc.deferred, isEmpty);
+      expect(bloc.runs, isEmpty);
     });
   });
 
@@ -785,9 +967,14 @@ class _RecordingIndexingBloc extends IndexingBloc {
   _RecordingIndexingBloc(super.repository);
 
   final List<DeferIndexing> deferred = [];
+  final List<RunIndexing> runs = [];
 
   @override
   void add(IndexingEvent event) {
+    if (event is RunIndexing) {
+      runs.add(event);
+      return;
+    }
     if (event is DeferIndexing) deferred.add(event);
     super.add(event);
   }
@@ -809,6 +996,12 @@ class _FakeSearchEngine implements SearchEngine {
   }
 
   @override
+  Future<void> closeIndexWriter() async {}
+
+  @override
+  void dispose() {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -821,6 +1014,10 @@ class _FakeTantivyDataProvider implements TantivyDataProvider {
 
   @override
   late Future<SearchEngine> engine;
+
+  @override
+  bool isCurrentEngine(Future<SearchEngine> generation) =>
+      identical(engine, generation);
 
   @override
   ValueNotifier<bool> isIndexing = ValueNotifier(false);

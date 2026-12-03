@@ -1,38 +1,49 @@
-const appReportsBackupPendingV2 = 'pendingV2';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
-/// Keep current report payloads out of the field an older backup reader queues.
-/// The separate field also survives older archive writers that reset version.
+const appReportsBackupPendingV2 = 'pendingV2';
+const linkTargetsBackupPending = 'pendingLinkTargets';
+
+/// Keep current report payloads out of fields an older backup reader queues.
+/// Separate fields also survive older archive writers that reset version.
 void setReportAwareBackupVersion(Map<String, dynamic> manifest) {
   manifest['version'] = '2.0';
-  final queues = manifest['reportQueues'];
-  if (queues is! Map) return;
-  final appQueue = queues['app_reports_queue'];
-  if (appQueue is! Map) return;
-
-  final legacy = <Object?>[];
-  final protectedReports = appQueue[appReportsBackupPendingV2];
-  final current = protectedReports is List
-      ? List<Object?>.of(protectedReports)
-      : <Object?>[];
-  final reports = appQueue['pending'];
-  if (reports is List) {
-    for (final report in reports) {
-      if (report is Map && (report['schema'] ?? 1) != 1) {
-        current.add(report);
-      } else {
-        legacy.add(report);
+  final rawQueues = manifest['reportQueues'];
+  if (rawQueues is! Map) return;
+  final queues = Map<String, dynamic>.from(rawQueues);
+  var hasProtectedReports = false;
+  for (final section in ['app_reports_queue', 'error_reports_queue']) {
+    final queue = queues[section];
+    if (queue is! Map) continue;
+    final isApp = section == 'app_reports_queue';
+    final protectedKey = isApp
+        ? appReportsBackupPendingV2
+        : linkTargetsBackupPending;
+    final protectedReports = queue[protectedKey];
+    final current = protectedReports is List
+        ? List<Object?>.of(protectedReports)
+        : <Object?>[];
+    final legacy = <Object?>[];
+    final reports = queue['pending'];
+    if (reports is List) {
+      for (final report in reports) {
+        final protected =
+            report is Map &&
+            (isApp
+                ? (report['schema'] ?? 1) != 1
+                : needsProtectedDirectReportQueue(report));
+        (protected ? current : legacy).add(report);
       }
     }
-  }
-
-  if (current.isEmpty) return;
-  manifest['version'] = '3.0';
-  manifest['reportQueues'] = {
-    ...Map<String, dynamic>.from(queues),
-    'app_reports_queue': {
-      ...Map<String, dynamic>.from(appQueue),
+    if (current.isEmpty) continue;
+    hasProtectedReports = true;
+    queues[section] = {
+      ...Map<String, dynamic>.from(queue),
       'pending': legacy,
-      appReportsBackupPendingV2: current,
-    },
-  };
+      protectedKey: current,
+    };
+  }
+  if (hasProtectedReports) {
+    manifest['version'] = '3.0';
+    manifest['reportQueues'] = queues;
+  }
 }

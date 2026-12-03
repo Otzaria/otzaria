@@ -5,11 +5,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
+
 import '../../models/books.dart';
 import '../../utils/navigation/otzar_utils.dart';
 import '../../core/ui_snack.dart';
 import '../bloc/library_bloc.dart';
 import '../bloc/library_event.dart';
+
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -292,6 +294,7 @@ class _HebrewBookDownloadButtonState extends State<_HebrewBookDownloadButton> {
           extension: 'pdf',
           bytes: result.bytes,
           context: mounted ? context : null,
+          directoryPurpose: 'hebrewbooks.download',
         );
       }
 

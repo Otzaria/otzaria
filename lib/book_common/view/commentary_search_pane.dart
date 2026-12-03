@@ -52,9 +52,7 @@ class CommentarySearchPane extends StatelessWidget {
               onSubmitted: onNext,
               // -1: שאילתה חדשה שעוד לא נווטה, כך ש-Enter מגיע לתוצאה הראשונה.
               resultCountString: hasQuery && total > 0
-                  ? (current >= 0
-                        ? 'תוצאה ${current + 1} מתוך $total'
-                        : 'נמצאו $total תוצאות')
+                  ? commentarySearchCountText(total, current)
                   : null,
               resultToolbar: hasQuery && total > 0
                   ? SearchResultNavigator(

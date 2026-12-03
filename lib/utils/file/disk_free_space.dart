@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
@@ -7,7 +8,7 @@ import 'package:win32/win32.dart';
 
 /// מקום פנוי בכונן של נתיב, עם מזהה volume להשוואה בין שני נתיבים.
 class DiskSpaceInfo {
-  /// מזהה ה-volume: שורש הכונן ב-Windows, שדה ה-filesystem של df ב-POSIX.
+  /// מזהה הכרך או נקודת העגינה ב-Windows, ושדה ה-filesystem של df ב-POSIX.
   final String? volumeId;
 
   /// בייטים פנויים, או -1 כשלא ניתן לקבוע.
@@ -22,9 +23,9 @@ class DiskSpaceInfo {
 /// [DiskSpaceInfo.unknown] והקורא מדלג עליה.
 Future<DiskSpaceInfo> getDiskSpaceInfo(String dirPath) async {
   try {
-    final existing = _existingAncestor(dirPath);
+    final existing = await _existingAncestor(dirPath);
     return Platform.isWindows
-        ? _windowsDiskSpace(existing)
+        ? await Isolate.run(() => _windowsDiskSpace(existing))
         : await _posixDiskSpace(existing);
   } catch (_) {
     return DiskSpaceInfo.unknown;
@@ -32,9 +33,9 @@ Future<DiskSpaceInfo> getDiskSpaceInfo(String dirPath) async {
 }
 
 /// שאילתת המקום הפנוי דורשת נתיב קיים — מטפסים לאב הקיים הקרוב.
-String _existingAncestor(String dirPath) {
+Future<String> _existingAncestor(String dirPath) async {
   var current = p.normalize(p.absolute(dirPath));
-  while (!Directory(current).existsSync()) {
+  while (!await Directory(current).exists()) {
     final parent = p.dirname(current);
     if (parent == current) break;
     current = parent;
@@ -42,22 +43,41 @@ String _existingAncestor(String dirPath) {
   return current;
 }
 
-DiskSpaceInfo _windowsDiskSpace(String dirPath) {
-  final dirPtr = dirPath.toPcwstr();
-  final freeBytes = calloc<Uint64>();
-  try {
-    if (!GetDiskFreeSpaceEx(dirPtr, freeBytes, null, null).value) {
-      return DiskSpaceInfo.unknown;
-    }
-    return DiskSpaceInfo(
-      volumeId: p.rootPrefix(dirPath).toUpperCase(),
-      freeBytes: freeBytes.value,
-    );
-  } finally {
-    malloc.free(dirPtr);
-    calloc.free(freeBytes);
+DiskSpaceInfo _windowsDiskSpace(String dirPath) => using((arena) {
+  // ל-UNC נדרש לוכסן סופי גם כאשר הנתיב המנורמל הוא שורש השיתוף.
+  final dir = dirPath.startsWith(r'\\') && !dirPath.endsWith(r'\')
+      ? '$dirPath\\'
+      : dirPath;
+  final dirPtr = arena.pcwstr(dir);
+  final freeBytes = arena<Uint64>();
+  if (!GetDiskFreeSpaceEx(dirPtr, freeBytes, null, null).value) {
+    return DiskSpaceInfo.unknown;
   }
-}
+  String resolved;
+  try {
+    resolved = Directory(dirPath).resolveSymbolicLinksSync();
+  } on FileSystemException {
+    resolved = dir;
+  }
+  const capacity = 32768;
+  final mount = PWSTR(arena<Uint16>(capacity).cast());
+  if (!GetVolumePathName(arena.pcwstr(resolved), mount, capacity).value) {
+    return DiskSpaceInfo(volumeId: null, freeBytes: freeBytes.value);
+  }
+  final volume = PWSTR(arena<Uint16>(64).cast());
+  final id =
+      GetVolumeNameForVolumeMountPoint(
+        PCWSTR(mount),
+        volume,
+        64,
+      ).value
+      ? volume.toDartString()
+      : mount.toDartString();
+  return DiskSpaceInfo(
+    volumeId: id.toUpperCase(),
+    freeBytes: freeBytes.value,
+  );
+});
 
 /// `df -k` נתמך גם ב-toybox של אנדרואיד וגם ב-coreutils.
 Future<DiskSpaceInfo> _posixDiskSpace(String dirPath) async {

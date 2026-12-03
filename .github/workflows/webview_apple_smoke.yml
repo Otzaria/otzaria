@@ -49,6 +49,10 @@ on:
       - 'lib/indexing/**'
       - 'lib/printing/**'
       - '.github/workflows/webview_apple_smoke.yml'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
     inputs:
       platform:
@@ -107,10 +111,9 @@ jobs:
       PROBE_MODE: ${{ inputs.platform == 'ios' && 'debug' || 'profile' }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-python@v7.1.0
@@ -137,12 +140,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
           if [ "$PROBE_PLATFORM" = ios ]; then
             python3 tool/ci/prepare_sqlite.py --ios-simulator
           else
             python3 tool/ci/prepare_sqlite.py --target macos-arm64 --target macos-x64
           fi
+          flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
 
       - name: Create only an owned iOS Simulator
         if: env.PROBE_PLATFORM == 'ios'
@@ -192,7 +195,7 @@ jobs:
           flutter drive --"$PROBE_MODE" -d "$target" --no-pub \
             --driver=test_driver/webview_resource_probe.dart \
             --target=integration_test/webview_resource_probe_test.dart \
-            --dart-define=WEBVIEW_PROBE_FLUTTER_VERSION=3.47.9 \
+            --dart-define="WEBVIEW_PROBE_FLUTTER_VERSION=$OTZARIA_FLUTTER_VERSION" \
             --dart-define=WEBVIEW_PROBE_COMMIT=${{ github.sha }} \
             --dart-define=WEBVIEW_PROBE_TABS=3 \
             --dart-define=WEBVIEW_PROBE_IDLE_MS=3000 \
@@ -206,6 +209,7 @@ jobs:
             --root "$WEBVIEW_PROBE_REPORTS" \
             --platform "$PROBE_PLATFORM" \
             --mode "$PROBE_MODE" \
+            --flutter-json "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/flutter.json" \
             --commit "$GITHUB_SHA"
 
       - name: Prepare the installed macOS PDF scenario
@@ -241,7 +245,7 @@ jobs:
           flutter drive --profile -d macos --no-dds --no-pub \
             --driver=test_driver/installed_plugin_resource_probe.dart \
             --target=integration_test/installed_plugin_resource_probe_test.dart \
-            --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 \
+            --dart-define="INSTALLED_PROBE_FLUTTER_VERSION=$OTZARIA_FLUTTER_VERSION" \
             --dart-define=INSTALLED_PROBE_COMMIT="$GITHUB_SHA" \
             --dart-define=INSTALLED_PROBE_IDLE_MS=1500 \
             2>&1 | tee "$RUNNER_TEMP/apple-installed-pdf/run.log"
@@ -255,6 +259,7 @@ jobs:
             --root "$RUNNER_TEMP/apple-installed-pdf/host" \
             --products build/macos/Build/Products/Profile \
             --output "$RUNNER_TEMP/apple-installed-pdf/device" \
+            --flutter-json "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/flutter.json" \
             --commit "$GITHUB_SHA" \
             2>&1 | tee "$RUNNER_TEMP/apple-installed-pdf/verified-result.json"
 
@@ -359,18 +364,17 @@ jobs:
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Resolve locked dependencies and verify PDF contracts
         shell: bash
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile
           python3 tool/ci/prepare_sqlite.py --ios-simulator
+          flutter pub get --enforce-lockfile
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/tool/perf_probe/installed_plugin_pdf_ios_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_macos_test.dart \

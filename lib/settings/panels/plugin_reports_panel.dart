@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -194,7 +195,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       setState(() {});
       UiSnack.showSuccess(ReportMessages.sentToOtzaria);
     } else {
-      UiSnack.show(ReportMessages.queuedAfterFailure('אוצריא'));
+      UiSnack.showWarning(ReportMessages.queuedAfterFailure('אוצריא'));
     }
   }
 
@@ -281,6 +282,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
     final reportService = PluginReportService();
     return exportOfflineSendScript(
       context,
+      directoryPurpose: 'plugin-reports.export-script',
       loadPending: reportService.getPendingReports,
       buildScript: (records, target) =>
           reportService.buildOfflineSendScript(records, target: target),

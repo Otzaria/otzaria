@@ -27,15 +27,24 @@ class BookProtectionRepository {
   void debugReset() => debugRepositoryFor = null;
 
   /// ההגבלה של [book]. גרסה חלופית (versionTitle) חולקת את כותרת הספר הראשי.
-  Future<BookProtection> forBook(Book book) {
-    if (book is! TextBook) return Future.value(BookProtection.none);
+  Future<BookProtection> forBook(
+    Book book, {
+    bool requireAvailable = false,
+  }) async {
+    if (book is! TextBook) return BookProtection.none;
     if (book.source.isOfficial && !book.isOfficialLibraryBook) {
-      return Future.value(BookProtection.none);
+      return BookProtection.none;
+    }
+    final id = book.id;
+    if (requireAvailable && id != null) {
+      final tables = await _tablesFor(book.source, requireAvailable: true);
+      return tables == null ? BookProtection.none : _fromTables(tables, id);
     }
     return forTitle(
       book.title,
       source: book.source,
       categoryId: book.categoryId,
+      requireAvailable: requireAvailable,
     );
   }
 
@@ -68,9 +77,10 @@ class BookProtectionRepository {
     String title, {
     BookSource source = BookSource.official,
     int? categoryId,
+    bool requireAvailable = false,
   }) async {
     if (title.trim().isEmpty) return BookProtection.none;
-    final tables = await _tablesFor(source);
+    final tables = await _tablesFor(source, requireAvailable: requireAvailable);
     final candidates = tables?.booksByTitle[title];
     if (tables == null || candidates == null) return BookProtection.none;
     for (final candidate in candidates) {
@@ -94,18 +104,30 @@ class BookProtectionRepository {
     return BookProtection(level: result.level);
   }
 
-  Future<BookProtectionTables?> _tablesFor(BookSource source) async {
+  Future<BookProtectionTables?> _tablesFor(
+    BookSource source, {
+    bool requireAvailable = false,
+  }) async {
     if (source.isUser) return null;
     try {
       final override = debugRepositoryFor;
+      final BookProtectionTables? tables;
       if (source.isOfficial && override == null) {
-        return await SqliteDataProvider.instance.getBookProtectionTables();
+        tables = await SqliteDataProvider.instance.getBookProtectionTables();
+      } else {
+        final repository = override != null
+            ? await override(source)
+            : await AttachedLibraryRegistry.instance.repositoryForSource(
+                source,
+              );
+        tables = await repository?.getBookProtectionTables();
       }
-      final repository = override != null
-          ? await override(source)
-          : await AttachedLibraryRegistry.instance.repositoryForSource(source);
-      return await repository?.getBookProtectionTables();
+      if (requireAvailable && tables == null) {
+        throw StateError('לא ניתן לאמת את הגבלות הספר');
+      }
+      return tables;
     } catch (error) {
+      if (requireAvailable) rethrow;
       debugPrint('BookProtection tables failed for $source: $error');
       return null;
     }

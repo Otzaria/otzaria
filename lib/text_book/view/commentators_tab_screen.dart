@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:otzaria/book_common/utils/reading_font_size.dart';
+import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
@@ -30,6 +35,7 @@ import 'package:otzaria/text_book/view/commentary_list_base.dart';
 export 'package:otzaria/widgets/commentary/commentary_search_results_list.dart'
     show resolveSelectedSnippetGlobalIndex;
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -290,11 +296,13 @@ CommentatorsVerseStep? computeVerseStep(
 }
 
 /// רוחב חלונית הניווט בכרטיסיית המפרשים.
-const double _kNavPaneWidth = 320;
+final double _kNavPaneWidth =
+    SidePaneSpecs.textCommentatorsTabNav.fixedPaneWidth!;
 
 /// המקום המינימלי לתוכן כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
 /// נפתחת כ-overlay.
-const double _kNavMinMainContentWidth = 400;
+final double _kNavMinMainContentWidth =
+    SidePaneSpecs.textCommentatorsTabNav.minMainContentWidth;
 
 class CommentatorsTabScreen extends StatefulWidget {
   final CommentatorsTab tab;
@@ -314,6 +322,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     with TickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   /// מאגר הפוקוס של החלון; נשמר כאן כי ב-dispose אסור לחפש ב-context.
   late final FocusRepository _focus;
+  late final StreamSubscription<SettingsState> _settingsSub;
 
   // שומר את ה-State חי כשהטאב יוצא מתחום ה-PageView, כדי שבחירת הפרק/קטע
   // (_selectedChapter / _selectedVerseIdx) לא תאבד במעבר לטאב אחר וחזרה.
@@ -471,6 +480,12 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   void initState() {
     super.initState();
     _focus = FocusRepository.of(context);
+    final settingsBloc = context.read<SettingsBloc>();
+    var previousSettings = settingsBloc.state;
+    _settingsSub = settingsBloc.stream.listen((settings) {
+      applyBookFontDefaults(widget.tab.bloc, previousSettings, settings);
+      previousSettings = settings;
+    });
     _navTabController = TabController(
       length: 3,
       vsync: this,
@@ -524,6 +539,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
 
   @override
   void dispose() {
+    _settingsSub.cancel();
     _navPeek.dispose();
     _focus.unregisterTabContentFocusRequester(widget.tab);
     _navTabController.dispose();
@@ -711,9 +727,31 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     });
   }
 
+  void _changeCommentaryFontSize([double? delta]) {
+    final settings = context.read<SettingsBloc>().state;
+    final book = widget.tab.blocState;
+    if (book is! TextBookLoaded) return;
+    final current = settings.commentatorsFontSizeForBook(
+      book.commentatorsFontSize,
+    );
+    final next = delta == null
+        ? settings.commentatorsFontSize
+        : stepReadingFontSize(current, delta, min: 10, max: 40);
+    if (delta != null && next == current) return;
+    unawaited(
+      setBookFontSize(
+        context,
+        widget.tab.bloc,
+        book,
+        next,
+        target: TextTarget.commentary,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    super.build(context); // נדרש ע"י AutomaticKeepAliveClientMixin
+    super.build(context);
     return BlocProvider<TextBookBloc>.value(
       value: widget.tab.bloc,
       child: Builder(
@@ -758,16 +796,16 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                             ),
                           ),
                         ],
-                        center: Text(
-                          'מפרשים על ${widget.tab.sourceTab.book.title}',
-                          style: AppTopBar.titleStyle(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        center: AppTopBarTitle(
+                          child: Text(
+                            'מפרשים על ${widget.tab.sourceTab.book.title}',
+                            style: AppTopBar.titleStyle(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                      const Expanded(
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
+                      const Expanded(child: LoadingIndicator()),
                     ],
                   ),
                 );
@@ -784,7 +822,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                 autofocus: true,
                 onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
                   event,
-                  settings: context.read<SettingsBloc>(),
+                  onZoom: _changeCommentaryFontSize,
+                  onResetZoom: _changeCommentaryFontSize,
                   onPrint: () =>
                       _commentaryKey.currentState?.printDisplayedCommentaries(),
                   onSearch: _openSearchPane,
@@ -1103,6 +1142,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       ),
     );
     return CommentatorsTabTopBar(
+      onZoom: _changeCommentaryFontSize,
       title: 'מפרשים על ${_currentTitleRef(state, chapters)}',
       prevMajorTooltip: 'הפרק הקודם',
       nextMajorTooltip: 'הפרק הבא',

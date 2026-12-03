@@ -6,6 +6,7 @@ import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/widgets/misc/touch_pinch_scale_recognizer.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 
 /// מרחק אופקי מצטבר של החלקת שתי אצבעות שנחשב לבקשת חזרה/קדימה.
@@ -92,7 +93,9 @@ class LibraryHistoryNavigator extends StatefulWidget {
 }
 
 class _LibraryHistoryNavigatorState extends State<LibraryHistoryNavigator> {
-  bool _swipeHandled = false;
+  int? _swipePointer;
+  bool _swipeBlocked = false;
+  Offset _swipePan = Offset.zero;
 
   void _travel({required bool forward}) => travelLibraryHistory(
     context,
@@ -108,23 +111,56 @@ class _LibraryHistoryNavigatorState extends State<LibraryHistoryNavigator> {
     }
   }
 
+  void _beginSwipe(int pointer) {
+    if (_swipePointer == pointer) return;
+    _resetSwipe();
+    _swipePointer = pointer;
+  }
+
+  void _excludeSwipe(int pointer) {
+    // הילד מקבל Start לפני המאזין העוטף; ה-Start של האב משמר את הפסילה.
+    _beginSwipe(pointer);
+    _swipeBlocked = true;
+  }
+
+  void _resetSwipe() {
+    _swipePointer = null;
+    _swipePan = Offset.zero;
+    _swipeBlocked = false;
+  }
+
   // כמו בדפדפן: אצבעות שזזות ימינה חוזרות אחורה, בלי תלות בכיוון הממשק.
   void _onPanZoomUpdate(PointerPanZoomUpdateEvent event) {
-    final pan = event.pan;
-    if (_swipeHandled ||
+    if (_swipePointer != event.pointer || _swipeBlocked) return;
+    if ((event.scale - 1).abs() > TouchPinchScaleRecognizer.trackpadScaleSlop ||
+        event.rotation != 0) {
+      _swipeBlocked = true;
+      return;
+    }
+    _swipePan = event.pan;
+  }
+
+  void _onPanZoomEnd(PointerPanZoomEndEvent event) {
+    if (_swipePointer != event.pointer) return;
+    final pan = _swipePan;
+    final blocked = _swipeBlocked;
+    _resetSwipe();
+    // גם אחרי חציית סף התנועה, אותה מחווה יכולה להפוך לצביטה או לסיבוב.
+    // מנווטים רק בסיום מחווה שלא כללה צביטה או סיבוב.
+    if (blocked ||
         pan.dx.abs() < kLibrarySwipeDistance ||
         pan.dx.abs() < pan.dy.abs() * 2) {
       return;
     }
-    _swipeHandled = true;
     _travel(forward: pan.dx < 0);
   }
 
   @override
   Widget build(BuildContext context) => Listener(
     onPointerDown: _onPointerDown,
+    onPointerPanZoomStart: (event) => _beginSwipe(event.pointer),
     onPointerPanZoomUpdate: _onPanZoomUpdate,
-    onPointerPanZoomEnd: (_) => _swipeHandled = false,
+    onPointerPanZoomEnd: _onPanZoomEnd,
     child: widget.child,
   );
 }
@@ -138,11 +174,9 @@ class LibrarySwipeExclusion extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
-    onPointerPanZoomStart: (_) =>
-        context
-                .findAncestorStateOfType<_LibraryHistoryNavigatorState>()
-                ?._swipeHandled =
-            true,
+    onPointerPanZoomStart: (event) => context
+        .findAncestorStateOfType<_LibraryHistoryNavigatorState>()
+        ?._excludeSwipe(event.pointer),
     child: child,
   );
 }

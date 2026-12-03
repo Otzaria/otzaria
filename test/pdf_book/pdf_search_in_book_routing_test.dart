@@ -992,7 +992,7 @@ class _FakeReadyController extends PdfViewerController {
   PdfDocument get document => _FakeDocument();
 
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
 
   @override
   FutureOr<T?> useDocument<T>(

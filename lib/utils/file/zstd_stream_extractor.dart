@@ -1,6 +1,7 @@
 import 'zstd_stream_extractor_stub.dart'
     if (dart.library.io) 'zstd_stream_extractor_io.dart'
     as impl;
+
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 /// חילוץ zstd בחוצצים קבועים; חלון הפענוח הנייטיבי מוגבל בנפרד לפי הפלטפורמה.
@@ -28,12 +29,14 @@ class ZstdStreamExtractor {
     String archivePath,
     String outputPath, {
     required int maxOutputBytes,
+    int? maxWindowLog,
     bool Function()? isCancelled,
     void Function(int bytesWritten)? onProgress,
   }) => impl.extractVerifiedToFile(
     archivePath,
     outputPath,
     maxOutputBytes: maxOutputBytes,
+    maxWindowLog: maxWindowLog,
     isCancelled: isCancelled,
     onProgress: onProgress,
   );

@@ -12,6 +12,7 @@ import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -304,10 +305,12 @@ class WordOrderCheckbox extends StatelessWidget {
                 onChanged: enabled ? (value) => onChanged(value ?? true) : null,
                 visualDensity: VisualDensity.compact,
               ),
-              Text(
-                context.settingsText('שמור על סדר המילים המקורי'),
-                style: TextStyle(
-                  color: enabled ? null : colorScheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  context.settingsText('שמור על סדר המילים המקורי'),
+                  style: TextStyle(
+                    color: enabled ? null : colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -893,6 +896,33 @@ class GroupingOfResults extends StatelessWidget {
   }
 }
 
+/// הצגת מדור ההערות היא העדפה נשמרת; כשהוא מוסתר אין קורא הערות פעיל.
+class PersonalNotesResultsControl extends StatelessWidget {
+  const PersonalNotesResultsControl({super.key});
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<SettingsBloc, SettingsState>(
+    buildWhen: (previous, current) =>
+        previous.showPersonalNotesInSearch != current.showPersonalNotesInSearch,
+    builder: (context, settings) => BarButton.icon(
+      key: const ValueKey('personal-notes-search-toggle'),
+      tooltip: context.settingsText(
+        settings.showPersonalNotesInSearch
+            ? 'הסתר הערות אישיות בתוצאות'
+            : 'הצג הערות אישיות בתוצאות',
+      ),
+      icon: OtzariaIcons.search_in_document_24_regular,
+      compact: AppDensity.of(context).isCompact,
+      selected: settings.showPersonalNotesInSearch,
+      onPressed: () => context.read<SettingsBloc>().add(
+        UpdateShowPersonalNotesInSearch(!settings.showPersonalNotesInSearch),
+      ),
+    ),
+  );
+}
+
 /// בורר מיקום התוצאות ממקור חיצוני — "תוצאות מ<מקור> קודמות/מאוחרות".
 ///
 /// מוצג רק כשספק תוצאות חיצוני של תוסף פעיל בטאב (יש
@@ -936,15 +966,30 @@ class ExternalResultsPositionControl extends StatelessWidget {
           builder: (context, settings) {
             final entries = _entries(status.sourceTitle);
             if (compact) {
+              void onSelected(bool value) => context.read<SettingsBloc>().add(
+                UpdateExternalResultsFirst(value),
+              );
+              // בחלון צר (מתחת ל-600) גם הצ'יפ עם שם המקור אינו נכנס בסרגל, ולכן
+              // כמו מיון ואיחוד הוא כפתור אייקון עם tooltip.
+              if (WindowClass.of(context).isCompact) {
+                return AppPopupMenuButton<bool>(
+                  tooltip: 'מיקום תוצאות ${status.sourceTitle}',
+                  icon: const Icon(
+                    FluentIcons.arrow_swap_24_regular,
+                    size: AppTokens.iconMD,
+                  ),
+                  highlighted: true,
+                  constraints: _iconOnlyConstraints,
+                  initialValue: settings.externalResultsFirst,
+                  entries: entries,
+                  onSelected: onSelected,
+                );
+              }
               return AppPopupMenuButton<bool>(
                 tooltip: 'מיקום תוצאות ${status.sourceTitle}',
                 initialValue: settings.externalResultsFirst,
                 entries: entries,
-                onSelected: (value) {
-                  context.read<SettingsBloc>().add(
-                    UpdateExternalResultsFirst(value),
-                  );
-                },
+                onSelected: onSelected,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10.0,

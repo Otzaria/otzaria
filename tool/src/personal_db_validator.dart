@@ -43,6 +43,7 @@ const Set<String> kValidatorKnownTables = {
   'link_suppressed_side',
   'book_has_links',
   'book_acronym',
+  'book_alias_rule',
   'alt_toc_structure',
   'alt_toc_entry',
   'line_alt_toc',

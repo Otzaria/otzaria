@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_bloc.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
@@ -30,7 +33,7 @@ class _RecordingGate extends LibraryAccessGate {
         logError: (_, _, _) {},
       );
 
-  final bool failSuspend;
+  bool failSuspend;
   final Future<void>? verification;
   final verifying = Completer<void>();
   final calls = <String>[];
@@ -76,6 +79,7 @@ void main() {
     // ההורדה כותבת לשמות קבועים ב-temp; בידוד מריצות מקבילות.
     IOOverrides.global = _TempOverrides(temp);
     EmptyLibraryBloc.tempRootOverride = temp.path;
+    AppPaths.debugOverrideDataRootPath(temp.path);
     libDir = await Directory(path.join(temp.path, 'lib')).create();
     srcDir = await Directory(path.join(temp.path, 'src')).create();
     await File(path.join(libDir.path, dbName)).writeAsString('old-db');
@@ -88,6 +92,7 @@ void main() {
 
   tearDown(() async {
     EmptyLibraryBloc.tempRootOverride = null;
+    AppPaths.debugOverrideDataRootPath(null);
     IOOverrides.global = null;
     if (await temp.exists()) await temp.delete(recursive: true);
   });
@@ -128,7 +133,7 @@ void main() {
     response.complete(http.Response('unavailable', 503));
     final error = await failed.timeout(const Duration(seconds: 5));
     expect(error.isLoading, isFalse);
-    expect(error.errorMessage, contains('503'));
+    expect(error.errorMessage, LibraryMessages.libraryDownloadFailed);
     // The persistent operation lock is created before networking; no library
     // data is published when preparation fails.
     expect(
@@ -258,6 +263,61 @@ void main() {
       'old-db',
     );
     expect(Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(), isFalse);
+  });
+
+  test('כשל הכנה בעדכון חוזר לא רושם כתובת מבקשת הורדה קודמת', () async {
+    final gate = _RecordingGate();
+    final bloc = updateBloc(gate, null);
+    addTearDown(bloc.close);
+
+    bloc.add(update());
+    await gate.resumed.future.timeout(const Duration(seconds: 5));
+    await ErrorLogFile.flushPending();
+    final logFile = ErrorLogFile.resolveFile();
+    expect(logFile.path, path.join(temp.path, 'logs', 'errors.txt'));
+    final firstLog = await logFile.readAsString();
+    expect(firstLog, contains('Last HTTP request: https://api.github.com/'));
+    expect(firstLog, contains('Stack:'));
+
+    gate.failSuspend = true;
+    final failed = bloc.stream.firstWhere(
+      (state) => state is EmptyLibraryError,
+    );
+    bloc.add(update());
+    await failed;
+    await ErrorLogFile.flushPending();
+
+    final logEntries = (await logFile.readAsString()).split(
+      '=== Library Redownload Error ',
+    );
+    expect(logEntries, hasLength(3));
+    expect(logEntries.last, isNot(contains('Last HTTP request:')));
+  });
+
+  test('כשל ביצירת יעד הורדה לא רושם כתובת מבקשה קודמת', () async {
+    final gate = _RecordingGate();
+    final bloc = updateBloc(gate, null);
+    addTearDown(bloc.close);
+    await File(path.join(temp.path, 'not-a-directory')).writeAsString('file');
+
+    bloc.add(update());
+    await gate.resumed.future.timeout(const Duration(seconds: 5));
+    await ErrorLogFile.flushPending();
+
+    final badTarget = path.join(temp.path, 'not-a-directory', 'books');
+    final failed = bloc.stream.firstWhere(
+      (state) => state is EmptyLibraryError,
+    );
+    bloc.add(DownloadLibraryRequested(targetPath: badTarget));
+    await failed;
+    await ErrorLogFile.flushPending();
+
+    final logFile = ErrorLogFile.resolveFile();
+    final entries = (await logFile.readAsString()).split(
+      '=== Library Download Error ',
+    );
+    expect(entries, hasLength(2));
+    expect(entries.last, isNot(contains('Last HTTP request:')));
   });
 
   test('ייבוא תיקייה עם גיבוי עובר דרך ההשעיה', () async {

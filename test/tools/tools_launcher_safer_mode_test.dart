@@ -1,0 +1,348 @@
+import 'dart:io';
+
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
+import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
+import 'package:otzaria/tools/view/tools_launcher_panel.dart';
+import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
+import '../helpers/memory_settings_cache.dart';
+
+class _FakeSettingsRepository extends Fake implements SettingsRepository {
+  @override
+  bool hasProtectedModePassword() => true;
+
+  @override
+  bool verifyProtectedModePassword(String password) => password == '1234';
+}
+
+class _RecordingSettingsBloc extends Bloc<SettingsEvent, SettingsState>
+    implements SettingsBloc {
+  _RecordingSettingsBloc(super.initialState) {
+    on<SettingsEvent>((event, emit) {});
+  }
+
+  final List<SettingsEvent> recorded = [];
+
+  @override
+  void add(SettingsEvent event) {
+    recorded.add(event);
+    super.add(event);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingPluginSystemBloc
+    extends Bloc<PluginSystemEvent, PluginSystemState>
+    implements PluginSystemBloc {
+  _RecordingPluginSystemBloc(super.initialState) {
+    on<PluginSystemEvent>((event, emit) {});
+  }
+
+  final List<PluginSystemEvent> recorded = [];
+
+  @override
+  void add(PluginSystemEvent event) {
+    recorded.add(event);
+    super.add(event);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
+  _TestTabsBloc() : super(TabsState.initial());
+
+  @override
+  void add(TabsEvent event) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+InstalledPlugin _plugin(String id, String name) => InstalledPlugin(
+  pluginId: id,
+  name: name,
+  version: '1.0.0',
+  installPath: '/plugins/$id',
+  entrypointPath: 'index.html',
+  enabled: true,
+  pinned: false,
+  pinnedToNavRail: false,
+  showInTools: true,
+  manifest: PluginManifest(
+    schemaVersion: 1,
+    id: id,
+    name: name,
+    version: '1.0.0',
+    description: 'test',
+    author: 'tester',
+    homepage: '',
+    entrypoint: 'index.html',
+    minAppVersion: '1.0.0',
+    sdkVersion: '1.x',
+    permissions: const [],
+    networkEnabled: false,
+    networkAllowlist: const [],
+    toolTabTitle: name,
+    toolTabOrder: 900,
+    defaultPinned: false,
+    publishedDataTypes: const [],
+  ),
+  installedAt: DateTime(2026, 1, 1),
+  updatedAt: DateTime(2026, 1, 1),
+);
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('otzaria-tools-safer-');
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    AppPaths.debugOverrideDataRootPath(tempDir.path);
+    await PluginSystemDatabase.instance.close();
+    // פתיחת ה-DB מחוץ ל-FakeAsync של testWidgets, שבו ה-IO הראשון נתקע.
+    await PluginRegistryRepository().getPermission('warmup', 'warmup');
+  });
+
+  tearDown(() async {
+    await PluginSystemDatabase.instance.close();
+    AppPaths.debugOverrideDataRootPath(null);
+    if (await tempDir.exists()) await tempDir.delete(recursive: true);
+  });
+
+  Future<
+    ({
+      _RecordingSettingsBloc settingsBloc,
+      _RecordingPluginSystemBloc pluginBloc,
+      List<ToolCatalogEntry> opened,
+    })
+  >
+  pumpPanel(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settingsBloc = _RecordingSettingsBloc(
+      SettingsState.initial().copyWith(protectedModeEnabled: true),
+    );
+    final pluginBloc = _RecordingPluginSystemBloc(
+      PluginSystemLoaded([
+        _plugin('test.alpha', 'תוסף אלף'),
+      ], groupsLoaded: true),
+    );
+    final tabsBloc = _TestTabsBloc();
+    addTearDown(settingsBloc.close);
+    addTearDown(pluginBloc.close);
+    addTearDown(tabsBloc.close);
+
+    final opened = <ToolCatalogEntry>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: RepositoryProvider<SettingsRepository>.value(
+            value: _FakeSettingsRepository(),
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<SettingsBloc>.value(value: settingsBloc),
+                BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
+                BlocProvider<TabsBloc>.value(value: tabsBloc),
+              ],
+              child: Scaffold(
+                body: SizedBox(
+                  width: 480,
+                  height: 760,
+                  child: ToolsLauncherPanel(
+                    showDevTools: false,
+                    onClose: () {},
+                    onToolSelected: opened.add,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (
+      settingsBloc: settingsBloc,
+      pluginBloc: pluginBloc,
+      opened: opened,
+    );
+  }
+
+  Future<void> openTileMenu(WidgetTester tester, String tileLabel) async {
+    final tile = find.ancestor(
+      of: find.text(tileLabel).first,
+      matching: find.byType(ToolTile),
+    );
+    await tester.ensureVisible(tile);
+    final menuButton = find.descendant(
+      of: tile,
+      matching: find.byIcon(FluentIcons.more_vertical_24_regular),
+    );
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmPassword(WidgetTester tester) async {
+    final dialog = find.byType(SaferModePasswordDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(RtlTextField)),
+      '1234',
+    );
+    await tester.tap(find.descendant(of: dialog, matching: find.text('אישור')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('לחיצה רגילה על כלי או תוסף פותחת אותו בלי לבקש סיסמה', (
+    tester,
+  ) async {
+    final harness = await pumpPanel(tester);
+
+    await tester.tap(find.text('תוסף אלף').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SaferModePasswordDialog), findsNothing);
+    expect(harness.opened.map((e) => e.toolId), ['test.alpha']);
+  });
+
+  testWidgets('ניהול הרשאות של תוסף דורש סיסמת סייפר ונפתח רק אחרי אימות', (
+    tester,
+  ) async {
+    await pumpPanel(tester);
+
+    // ביטול — לא נפתח מסך הגדרות התוסף
+    await openTileMenu(tester, 'תוסף אלף');
+    await tester.tap(find.text('ניהול הרשאות'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PluginSettingsScreen), findsNothing);
+
+    // סיסמה נכונה — נפתח מסך הגדרות התוסף
+    await openTileMenu(tester, 'תוסף אלף');
+    await tester.tap(find.text('ניהול הרשאות'));
+    await tester.pumpAndSettle();
+
+    await confirmPassword(tester);
+
+    expect(find.byType(PluginSettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('השבתת תוסף נחסמת בביטול ומופעלת אחרי סיסמה נכונה', (
+    tester,
+  ) async {
+    final harness = await pumpPanel(tester);
+    final initialEvents = List.of(harness.pluginBloc.recorded);
+
+    await openTileMenu(tester, 'תוסף אלף');
+    await tester.tap(find.text('השבת'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(harness.pluginBloc.recorded, initialEvents);
+
+    await openTileMenu(tester, 'תוסף אלף');
+    await tester.tap(find.text('השבת'));
+    await tester.pumpAndSettle();
+
+    await confirmPassword(tester);
+
+    expect(
+      harness.pluginBloc.recorded.whereType<DisablePluginRequested>(),
+      hasLength(1),
+    );
+  });
+
+  testWidgets(
+    'הסתרה מהממשק של כלי מובנה נחסמת בביטול ומופעלת אחרי סיסמה נכונה',
+    (
+      tester,
+    ) async {
+      final harness = await pumpPanel(tester);
+
+      await openTileMenu(tester, 'לוח שנה');
+      await tester.tap(find.text('הסתר מהממשק'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(harness.settingsBloc.recorded, isEmpty);
+
+      await openTileMenu(tester, 'לוח שנה');
+      await tester.tap(find.text('הסתר מהממשק'));
+      await tester.pumpAndSettle();
+
+      await confirmPassword(tester);
+
+      expect(
+        harness.settingsBloc.recorded.whereType<UpdateHiddenBuiltInToolIds>(),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets('הזזה של כלי מובנה בתפריט דורשת סיסמת סייפר', (tester) async {
+    final harness = await pumpPanel(tester);
+
+    await openTileMenu(tester, 'לוח שנה');
+    await tester.tap(find.text('הזזה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('הזז קדימה'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(
+      harness.settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+      isEmpty,
+    );
+
+    await openTileMenu(tester, 'לוח שנה');
+    await tester.tap(find.text('הזזה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('הזז קדימה'));
+    await tester.pumpAndSettle();
+
+    await confirmPassword(tester);
+
+    expect(
+      harness.settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+      hasLength(1),
+    );
+  });
+}

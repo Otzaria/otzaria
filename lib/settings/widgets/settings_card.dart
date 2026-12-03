@@ -95,12 +95,31 @@ class SettingsCard extends StatelessWidget {
 
 // ── Helpers לטיפוגרפיה אחידה ──────────────────────────────────────────────────
 
-Widget _settingTitle(String text) => Text(
-  text,
-  style: AppTextStyles.settingTitle,
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
-);
+/// כותרת שורת הגדרה: שורה אחת כרגיל; עד שתי שורות רק בחלון צר או בטקסט
+/// מוגדל, כדי שלא תיקטע ב"..." אחרי מילה אחת.
+Widget _settingTitle(String text) => _SettingTitle(text);
+
+class _SettingTitle extends StatelessWidget {
+  const _SettingTitle(this.text);
+
+  final String text;
+
+  /// מתחת לרוחב הזה (חלון צר) מותר לכותרת לעבור לשתי שורות.
+  static const double _narrowWidth = 600;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final scaled = media.textScaler.scale(14) / 14 > 1.05;
+    final twoLines = media.size.width < _narrowWidth || scaled;
+    return Text(
+      text,
+      style: AppTextStyles.settingTitle,
+      maxLines: twoLines ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
 
 Widget _settingSubtitle(String text, {Color? color, bool ltr = false}) => Text(
   text,
@@ -708,35 +727,42 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
         }
         return KeyEventResult.ignored;
       },
-      child: SettingsActionTile.text(
-        icon: widget.icon,
-        rtlIcon: widget.rtlIcon,
-        iconColor: widget.iconColor,
-        title: widget.title,
-        subtitle: widget.subtitle,
-        subtitleLtr: widget.subtitleLtr,
-        subtitleColor: widget.subtitleColor,
-        enabled: widget.enabled,
-        focusNode: _focusNode,
-        // עם פעולות נוספות הכותרת עלולה להיקטע במסך צר; אז הן יורדות מתחתיה.
-        responsiveActions: widget.extraActions.isNotEmpty,
-        onTap: widget.enabled && widget.onChanged != null
-            ? () => _toggle()
-            : null,
-        actions: [
-          ...widget.extraActions,
-          ExcludeFocus(
-            child: Switch(
-              value: widget.value,
-              onChanged: widget.enabled && widget.onChanged != null
-                  ? (_) => _toggle()
-                  : null,
+      child: _mergeRowSemantics(
+        SettingsActionTile.text(
+          icon: widget.icon,
+          rtlIcon: widget.rtlIcon,
+          iconColor: widget.iconColor,
+          title: widget.title,
+          subtitle: widget.subtitle,
+          subtitleLtr: widget.subtitleLtr,
+          subtitleColor: widget.subtitleColor,
+          enabled: widget.enabled,
+          focusNode: _focusNode,
+          // עם פעולות נוספות הכותרת עלולה להיקטע במסך צר; אז הן יורדות מתחתיה.
+          responsiveActions: widget.extraActions.isNotEmpty,
+          onTap: widget.enabled && widget.onChanged != null
+              ? () => _toggle()
+              : null,
+          actions: [
+            ...widget.extraActions,
+            ExcludeFocus(
+              child: Switch(
+                value: widget.value,
+                onChanged: widget.enabled && widget.onChanged != null
+                    ? (_) => _toggle()
+                    : null,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  // צומת סמנטי אחד לשורה: שם, תיאור ומצב. בלי המיזוג הקורא מקריא את הטקסט
+  // כ"כפתור" ואת המתג בנפרד; עם extraActions המיזוג היה בולע את כפתוריהן.
+  Widget _mergeRowSemantics(Widget tile) =>
+      widget.extraActions.isEmpty ? MergeSemantics(child: tile) : tile;
 }
 
 // ── SettingsDropdownTile ──────────────────────────────────────────────────────
@@ -1026,6 +1052,7 @@ class SettingsPathTile extends StatelessWidget {
   final List<PathTarget>? pathTargets;
   final void Function(String path)? onOpenPath;
   final String changeLocationLabel;
+  final String? directoryPurpose;
 
   const SettingsPathTile({
     super.key,
@@ -1043,6 +1070,7 @@ class SettingsPathTile extends StatelessWidget {
     this.pathTargets,
     this.onOpenPath,
     this.changeLocationLabel = 'שינוי מיקום...',
+    this.directoryPurpose,
   });
 
   @override
@@ -1065,6 +1093,7 @@ class SettingsPathTile extends StatelessWidget {
           pathTargets: pathTargets,
           onOpenPath: onOpenPath,
           changeLocationLabel: changeLocationLabel,
+          directoryPurpose: directoryPurpose,
         ),
       ],
     );
@@ -1084,6 +1113,7 @@ class _PathMenuButton extends StatefulWidget {
   final List<PathTarget>? pathTargets;
   final void Function(String path)? onOpenPath;
   final String changeLocationLabel;
+  final String? directoryPurpose;
 
   const _PathMenuButton({
     required this.currentPath,
@@ -1096,6 +1126,7 @@ class _PathMenuButton extends StatefulWidget {
     this.pathTargets,
     this.onOpenPath,
     this.changeLocationLabel = 'שינוי מיקום...',
+    this.directoryPurpose,
   });
 
   @override
@@ -1112,6 +1143,7 @@ class _PathMenuButtonState extends State<_PathMenuButton> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: widget.directoryPurpose,
     );
     if (path == null || !mounted) return;
     setState(() => _isLoading = true);

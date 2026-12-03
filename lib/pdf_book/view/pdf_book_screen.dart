@@ -117,6 +117,7 @@ import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/widgets/navigation/book_view_actions.dart';
@@ -185,7 +186,8 @@ class PdfBookScreen extends StatefulWidget {
 
 /// המקום המינימלי לקורא כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
 /// נפתחת כ-overlay.
-const double _kNavMinMainContentWidth = 200;
+final double _kNavMinMainContentWidth =
+    SidePaneSpecs.pdfReaderNav.minMainContentWidth;
 
 class _PdfBookScreenState extends State<PdfBookScreen>
     with
@@ -225,6 +227,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   String? _resolvedPdfPath;
   // שומרים הפניה קבועה לאותו ניסיון פתיחה, כי pdfrx משווה זהות אחרי await.
   late PdfDocumentRef _pdfDocumentRef;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   PdfDocumentListenable? _failedPdfDocument;
   PdfTextSearchSession? textSearcher;
   TabController? _leftPaneTabController;
@@ -389,7 +392,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// כפולות רחוקות מהנוכחית מעבר לטווח הזה לא מרונדרות ומפונות מהמטמון.
   /// בעמודים: ±כפולה אחת — בדיוק מה ש-[_schedulePrerenderForAdjacentSpreads] מרנדר.
   static const int _kSpreadKeepRange = 2;
-  static const Duration _kPageTurnDuration = Duration(milliseconds: 500);
 
   /// כיוון הדפדוף האחרון — קובע איזו כפולה שכנה תרונדר ראשונה.
   _BookPageTurnDirection _lastTurnDirection = _BookPageTurnDirection.next;
@@ -604,7 +606,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
     _pageTurnController = AnimationController(
       vsync: this,
-      duration: _kPageTurnDuration,
+      duration: AppMotion.controller(AppMotion.pageTurn),
     );
     if (widget.tab.pageNumber < 1) {
       widget.tab.pageNumber = 1;
@@ -896,7 +898,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
-  Future<({int start, int? end})> _resolveTextLineNumberForPage(
+  Future<({int start, int? end, bool mapped})> _resolveTextLineNumberForPage(
     int pageNumber, {
     String? resolvedTitle,
   }) async {
@@ -911,7 +913,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         isActive: () => mounted,
       );
       if (textRange != null) {
-        return textRange;
+        return (start: textRange.start, end: textRange.end, mapped: true);
       }
     }
 
@@ -925,11 +927,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (widget.tab.pdfHeadings != null && title.isNotEmpty) {
       final lineNumber = widget.tab.pdfHeadings!.getLineNumberForHeading(title);
       if (lineNumber != null) {
-        return (start: lineNumber, end: null);
+        return (start: lineNumber, end: null, mapped: true);
       }
     }
 
-    return (start: range.startPage, end: null);
+    return (start: range.startPage, end: null, mapped: false);
   }
 
   ({
@@ -1377,12 +1379,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     return PdfViewerParams(
       isVisible: _isPdfVisible,
+      calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
       onPageChanged: (pageNumber) {
+        if (!mounted ||
+            !pdfController.isReady ||
+            pdfController.pageNumber != pageNumber) {
+          return;
+        }
         _pageNumberNotifier.value = pageNumber;
-        if (mounted) _onPdfViewerControllerUpdate();
+        _onPdfViewerControllerUpdate();
       },
       layoutStrategy: layoutMode.isBookView
           ? BookViewLayout(hasCover: layoutMode.hasCoverPage)
@@ -1477,7 +1485,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           final globalPosition = renderBox is RenderBox
               ? renderBox.localToGlobal(details.localPosition)
               : details.localPosition;
-          _pdfContextMenuKey.currentState?.openMenuAt(globalPosition);
+          // לחיצה ארוכה של ה-PDF מגיעה ממגע: התפריט נפתח לצד האצבע.
+          _pdfContextMenuKey.currentState?.openMenuAt(
+            globalPosition,
+            kind: PointerDeviceKind.touch,
+          );
           return true;
         }
         return false;
@@ -1522,9 +1534,22 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       pagePaintCallbacks: textSearcher != null
           ? [textSearcher!.pageTextMatchPaintCallback]
           : null,
-      onDocumentChanged: (document) async {
+      onDocumentChanged: (document) {
+        if (!mounted) return;
+        _initialPageNumber ??=
+            _pendingPageTurns.lastOrNull?.targetPage ??
+            (_isInteractivePageTurn ? null : _inFlightAnimationTarget) ??
+            _lastInitiatedTargetPage ??
+            (document == null
+                ? null
+                : _pdfFontReloadViewport.initialPage(
+                    document,
+                    pdfController,
+                  )) ??
+            widget.tab.pageNumber;
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
+        widget.tab.currentTextLinePageNumber = null;
         _openingNavPaneSizeDelegate.cancel();
         _pdfNoteNavigationGeneration++;
         _focusedPersonalNoteAnchor = null;
@@ -1538,12 +1563,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         }
         _pdfTextSelectionActions.releaseSelectedTextSnapshot();
         _pdfTextSelectionActions.cancel();
-        if (!mounted) return;
         _pageTurnController.stop(canceled: false);
         _abortInteractivePageTurn();
         _pendingPageTurns.clear();
         _disposeAllSpreadCache();
+        _thumbnailCache.clear();
         if (document == null) {
+          _pdfFontReloadViewport.detach();
           widget.tab.documentRef.value = null;
           widget.tab.outline.value = null;
         } else {
@@ -1563,9 +1589,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.isReady &&
             identical(controller.document, document);
         _personalNoteViewerReady = false;
-        // Only grab focus if neither of the pane text-fields is focused.
-        // Unconditional requestFocus() here stole focus from open search/nav fields.
-        if (!_searchFieldFocusNode.hasFocus &&
+        final replacementPage = _pdfFontReloadViewport.initialPage(
+          document,
+          controller,
+        );
+        if (replacementPage == null &&
+            !_searchFieldFocusNode.hasFocus &&
             !_navigationFieldFocusNode.hasFocus) {
           _pdfViewFocusNode.requestFocus();
         }
@@ -1586,12 +1615,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage = widget.tab.pageNumber.clamp(1, totalPages);
+        final initialTargetPage =
+            (_initialPageNumber ?? replacementPage ?? widget.tab.pageNumber)
+                .clamp(1, totalPages);
+        final restoredViewport = _pdfFontReloadViewport.restore(
+          document,
+          controller,
+          targetPage: initialTargetPage,
+        );
 
-        // pdfrx כבר הציב את עמוד הפתיחה. מתקנים את עוגן השוליים לפני
-        // פרסום המסמך, כדי ששחזור זום וניווט נוסף יתחילו מהמיקום המעודכן.
+        // בטעינה מחדש מספר העמוד עשוי להתעדכן לפני המטריצה.
+        // מעגנים לפני פרסום המסמך כדי לשמור על זום וניווט עקביים.
         final pageLayouts = controller.layout.pageLayouts;
-        if (initialTargetPage <= pageLayouts.length) {
+        if (!restoredViewport && initialTargetPage <= pageLayouts.length) {
           if (!layoutMode.isBookView && initialTargetPage > 1) {
             controller.value = controller.calcMatrixFor(
               pdfTopAnchoredCenter(
@@ -1620,15 +1656,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     context.size?.width == readerWidth,
               );
             }
-          } else if (controller.pageNumber != initialTargetPage) {
-            unawaited(
-              controller.goToPage(
-                pageNumber: initialTargetPage,
-                duration: Duration.zero,
-              ),
+          } else if (layoutMode.isBookView ||
+              controller.pageNumber != initialTargetPage) {
+            await _positionPageWithSpreadLock(
+              controller,
+              initialTargetPage,
+              duration: Duration.zero,
             );
           }
         }
+        if (!currentSession()) return;
         _initialPageNumber = null;
         widget.tab.pageNumber = initialTargetPage;
 
@@ -1657,16 +1694,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
 
         if (!currentSession()) return;
-        // בחירת המפרשים נטענת תמיד (לא תלוי ב-enablePerBookSettings); את הזום
-        // מחיל LoadPerBookSettings בבלוק.
-        final settings = await _loadPerBookSettings();
-        if (!currentSession()) return;
-        if (settings?.activeCommentators != null) {
-          widget.tab.activeCommentators.clear();
-          widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
-        }
+        if (replacementPage == null) {
+          // בחירת המפרשים בפר-ספר חלה בפתיחה, גם כששחזור הזום כבוי.
+          final settings = await _loadPerBookSettings();
+          if (!currentSession()) return;
+          if (settings?.activeCommentators != null) {
+            widget.tab.activeCommentators.clear();
+            widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
+          }
 
-        if (currentSession()) {
           if (widget.tab.showLeftPane.value) {
             _setLeftPaneVisibility(true);
           } else {
@@ -1676,9 +1712,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               }
             });
           }
-          _personalNoteViewerReady = true;
-          _onPersonalNoteNavigationRequested();
         }
+        _personalNoteViewerReady = true;
+        _onPersonalNoteNavigationRequested();
       },
     );
   }
@@ -1742,13 +1778,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   PdfDocumentRef _createDocumentRef(String path) {
     return PdfFontFallback.documentRef(
       path,
+      initialPageNumber: widget.tab.pageNumber,
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
       passwordProvider: () async {
+        if (!mounted || _resolvedPdfPath != path) return null;
         _bloc.add(const pdf_events.LoadWatchdogPaused());
         final password = await passwordDialog(context);
-        _bloc.add(const pdf_events.LoadProgressed());
+        if (mounted) _bloc.add(const pdf_events.LoadProgressed());
         return password;
       },
     );
@@ -2606,7 +2644,28 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     Duration duration = const Duration(milliseconds: 200),
   }) async {
     final controller = widget.tab.pdfViewerController;
-    if (!controller.isReady) return;
+    if (!controller.isReady || controller.pageNumber == null) {
+      _initialPageNumber = pageNumber;
+      return;
+    }
+    final session = _pdfDocumentSession;
+    await _positionPageWithSpreadLock(
+      controller,
+      pageNumber,
+      duration: duration,
+    );
+    if (mounted &&
+        session == _pdfDocumentSession &&
+        !_pdfViewFocusNode.hasFocus) {
+      _pdfViewFocusNode.requestFocus();
+    }
+  }
+
+  Future<void> _positionPageWithSpreadLock(
+    PdfViewerController controller,
+    int pageNumber, {
+    required Duration duration,
+  }) async {
     final totalPages = controller.pageCount;
     final safePage = pageNumber.clamp(1, totalPages);
 
@@ -2656,9 +2715,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               duration: duration,
             )
             .timeout(const Duration(seconds: 3), onTimeout: () {});
-        if (!_pdfViewFocusNode.hasFocus) {
-          _pdfViewFocusNode.requestFocus();
-        }
         return;
       }
     }
@@ -2673,7 +2729,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // (גם ריק) — אז נופלים ל-goToPage הבטוח, אחרת אינדוקס מחוץ-לטווח יקרוס.
     if (controller.layout.pageLayouts.length < safePage) {
       await controller
-          .goToPage(pageNumber: safePage)
+          .goToPage(pageNumber: safePage, duration: duration)
           .timeout(const Duration(seconds: 3), onTimeout: () {});
     } else {
       final page = controller.layout.pageLayouts[safePage - 1];
@@ -2684,12 +2740,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.calcMatrixFor(
               page.topCenter.translate(0, halfViewHeight),
             ),
+            duration: duration,
           )
           .timeout(const Duration(seconds: 3), onTimeout: () {});
-    }
-
-    if (!_pdfViewFocusNode.hasFocus) {
-      _pdfViewFocusNode.requestFocus();
     }
   }
 
@@ -2981,11 +3034,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final progress = _pageTurnController.value;
 
     final commit = shouldCommitPageTurn(velocity: velocity, progress: progress);
+    final token = _interactiveTurnToken;
 
     try {
       if (!commit) {
-        final duration = Duration(
-          milliseconds: max(80, (250 * progress).round()),
+        final duration = AppMotion.duration(
+          context,
+          Duration(milliseconds: max(80, (250 * progress).round())),
         );
         await _pageTurnController.animateBack(
           0.0,
@@ -2997,10 +3052,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
       _lastInitiatedTargetPage = targetPage;
       final flingBoost = (velocity / 3000).clamp(0.0, 1.0);
-      final duration = Duration(
-        milliseconds: max(
-          100,
-          (420 * (1.0 - progress) * (1.0 - 0.5 * flingBoost)).round(),
+      final duration = AppMotion.duration(
+        context,
+        Duration(
+          milliseconds: max(
+            100,
+            (420 * (1.0 - progress) * (1.0 - 0.5 * flingBoost)).round(),
+          ),
         ),
       );
 
@@ -3025,8 +3083,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
       }
     } finally {
-      _abortInteractivePageTurn();
-      await _processPendingPageTurnIfNeeded();
+      if (token == _interactiveTurnToken) {
+        _abortInteractivePageTurn();
+        await _processPendingPageTurnIfNeeded();
+      }
     }
   }
 
@@ -3665,8 +3725,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
         // הקלט יכול לשנות את התור בזמן הכנת התמונה וההמתנה לפריים.
         _pageTurnController.duration = pdfQueuedPageTurnDuration(
-          _kPageTurnDuration,
+          AppMotion.pageTurn,
           _pendingPageTurns.length,
+          reduced: mounted && AppMotion.reduced(context),
         );
         await _pageTurnController.forward(from: 0);
         await navigationFuture;
@@ -3675,8 +3736,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         if (!await _goToPageAndCaptureTarget(targetPage)) return;
 
         _pageTurnController.duration = pdfQueuedPageTurnDuration(
-          _kPageTurnDuration,
+          AppMotion.pageTurn,
           _pendingPageTurns.length,
+          reduced: mounted && AppMotion.reduced(context),
         );
         await _pageTurnController.forward(from: 0);
       }
@@ -3826,6 +3888,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (!mounted || !_isPageStillCurrent(targetPage)) return;
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? targetPage : null;
     unawaited(_refreshLinksWindow());
     _pageDataRevision.value++;
   }
@@ -3911,7 +3974,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         } else {
           final loadedLinks = await textBook.links
             ..sort((a, b) => a.index1.compareTo(b.index1));
-          widget.tab.links = loadedLinks;
+          widget.tab.setLinksForSource(loadedLinks, sourceBook: textBook);
           widget.tab.linksAreComplete = true;
           CommentaryService.preloadEras(
             loadedLinks
@@ -3937,6 +4000,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       final currentPage = widget.tab.pdfViewerController.isReady
           ? (widget.tab.pdfViewerController.pageNumber ?? widget.tab.pageNumber)
           : widget.tab.pageNumber;
+      final session = _pdfDocumentSession;
       final currentTitles = _titlesForPage(currentPage);
       if (!mounted) return;
       widget.tab.currentTitle.value = currentTitles.display;
@@ -3945,10 +4009,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         resolvedTitle: currentTitles.single,
       );
       if (!mounted) return;
-      widget.tab.currentTextLineNumber = resolved.start;
-      widget.tab.currentTextLineNumberEnd = resolved.end;
-      await _refreshLinksWindow();
-      if (!mounted) return;
+      if (session == _pdfDocumentSession &&
+          widget.tab.pageNumber == currentPage) {
+        widget.tab.currentTextLineNumber = resolved.start;
+        widget.tab.currentTextLineNumberEnd = resolved.end;
+        widget.tab.currentTextLinePageNumber = resolved.mapped
+            ? currentPage
+            : null;
+        await _refreshLinksWindow();
+        if (!mounted) return;
+      }
 
       if (mounted) {
         _linksLoading = false;
@@ -3970,6 +4040,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   @override
   void dispose() {
+    _pdfFontReloadViewport.detach();
     _navPeek.dispose();
     _pdfNotesLoadGeneration++;
     _pdfNoteNavigationGeneration++;
@@ -4139,7 +4210,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
-    widget.tab.links = loaded;
+    widget.tab.setLinksForSource(loaded, sourceBook: textBook);
     _linksWindowStart = window.startLine;
     _linksWindowEnd = window.endLine;
     if (!shownRangeCovered) _pageDataRevision.value++;
@@ -4171,15 +4242,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _bloc.add(const pdf_events.SetShowZoomBar(true));
     }
 
-    final newPage = widget.tab.pdfViewerController.pageNumber ?? 1;
+    final newPage = widget.tab.pdfViewerController.pageNumber;
+    if (newPage == null) return;
 
-    // Once the controller's spread catches up to the most recently initiated
-    // target, the staleness window is closed — clear the override so future
-    // clicks read directly from the controller again.
-    if (_lastInitiatedTargetPage != null) {
-      final initiatedSpread = _spreadStartPageFor(_lastInitiatedTargetPage!);
-      final newSpread = _spreadStartPageFor(newPage);
-      if (initiatedSpread == newSpread) {
+    if (_lastInitiatedTargetPage case final target?) {
+      if (target == newPage ||
+          (_isBookViewModeActive() &&
+              _spreadStartPageFor(target) == _spreadStartPageFor(newPage))) {
         _lastInitiatedTargetPage = null;
       }
     }
@@ -4203,14 +4272,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     widget.tab.currentTitle.value = _titlesForPage(newPage).display;
 
     _pageMetadataTimer?.cancel();
+    final session = _pdfDocumentSession;
     _pageMetadataTimer = Timer(
       _kPageMetadataDebounce,
-      () => _resolvePageMetadata(newPage),
+      () => _resolvePageMetadata(newPage, session),
     );
   }
 
-  Future<void> _resolvePageMetadata(int page) async {
-    if (!mounted) return;
+  Future<void> _resolvePageMetadata(int page, int session) async {
+    bool isCurrent() =>
+        mounted &&
+        session == _pdfDocumentSession &&
+        page == _lastComputedForPage;
+    if (!isCurrent()) return;
     final tourCubit = context.read<TourCubit>();
     final titles = _titlesForPage(page);
     // ה-outline עשוי להגיע אחרי מעבר העמוד; מחשבים שוב כשהגלילה נרגעת.
@@ -4219,9 +4293,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       page,
       resolvedTitle: titles.single,
     );
-    if (!mounted || page != _lastComputedForPage) return;
+    if (!isCurrent()) return;
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? page : null;
     unawaited(_refreshLinksWindow());
     _maybeRegisterPdfCommentaryOpportunity();
     tourCubit.recordInteraction(
@@ -4350,6 +4425,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// נדרש אחרי מעבר בין מצבים, כי הטווח תלוי במצב (ספירייד מול עמוד יחיד)
   /// ואחרת טווח המפרשים המוצג נשאר של המצב הקודם.
   Future<void> _recomputeTextLineRangeForCurrentPage() async {
+    final session = _pdfDocumentSession;
     final currentPage = widget.tab.pdfViewerController.isReady
         ? (widget.tab.pdfViewerController.pageNumber ?? widget.tab.pageNumber)
         : widget.tab.pageNumber;
@@ -4360,9 +4436,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       currentPage,
       resolvedTitle: titles.single,
     );
-    if (!mounted) return;
+    if (!mounted ||
+        session != _pdfDocumentSession ||
+        widget.tab.pageNumber != currentPage) {
+      return;
+    }
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? currentPage : null;
     unawaited(_refreshLinksWindow());
     _pageDataRevision.value++;
   }
@@ -4469,8 +4550,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     minMainContentWidth: _kNavMinMainContentWidth,
                     onClose: () => _setLeftPaneVisibility(false),
                     isResizable: true,
-                    minPaneWidth: 200,
-                    maxPaneWidth: 600,
+                    minPaneWidth: SidePaneSpecs.pdfReaderNav.minPaneWidth,
+                    maxPaneWidth: SidePaneSpecs.pdfReaderNav.maxPaneWidth,
                     autoHandleResponsiveVisibility: false,
                     onLayoutModeChanged: (usesPushLayout) {
                       if (_isChoosingPersonalNotePoint &&
@@ -4523,11 +4604,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                               _rightPaneUsesPushLayout),
                       alignment: AlignmentDirectional.centerStart,
                       paneWidth: rightPaneWidth,
-                      minMainContentWidth: 200,
+                      minMainContentWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minMainContentWidth,
                       onClose: () => _setRightPaneVisibility(false),
                       isResizable: true,
-                      minPaneWidth: 250,
-                      maxPaneWidth: 600,
+                      minPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minPaneWidth,
+                      maxPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.maxPaneWidth,
                       autoHandleResponsiveVisibility: false,
                       onLayoutModeChanged: (usesPushLayout) {
                         if (_isChoosingPersonalNotePoint &&
@@ -5038,6 +5122,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> _jumpToPage(int pageNumber) {
     _rememberPdfLocation();
+    if (pdfController.isReady) {
+      _lastInitiatedTargetPage = pageNumber.clamp(1, pdfController.pageCount);
+    }
     return _goToPageWithSpreadLock(pageNumber);
   }
 
@@ -5867,11 +5954,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           displayTitle = '${widget.tab.book.title}, $value';
         }
         return AppSelectionArea(
-          child: Text(
-            displayTitle,
-            style: AppTopBar.titleStyle(context),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
+          child: AppTopBarTitle(
+            child: Text(
+              displayTitle,
+              style: AppTopBar.titleStyle(context),
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         );
       },
@@ -6369,7 +6458,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // pdfrx מנהל worker יחיד: PdfViewer פעיל ורסטור התצוגה המקדימה תוקעים
     // זה את זה, ולכן המציג מנותק כל עוד מסך ההדפסה פתוח.
     setState(() => _pdfViewerSuspended = true);
-    await showDialog(
+    await showDialogUntilTornDown(
       context: context,
       barrierDismissible: false,
       builder: (_) => PrintingScreen(

@@ -41,6 +41,7 @@ import 'package:otzaria/semantic_search/view/widgets/semantic_facet_filtering.da
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -48,6 +49,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
@@ -62,7 +64,12 @@ import 'semantic_test_support.dart' show FakeBackend, FakeSettingsStore;
 import 'semantic_ui_test_support.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
-    implements SettingsBloc {}
+    implements SettingsBloc {
+  final events = <SettingsEvent>[];
+
+  @override
+  void add(SettingsEvent event) => events.add(event);
+}
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -123,6 +130,7 @@ SemanticResultItem _engineItem(
   TextStatus textStatus, {
   SemanticResultSource source = SemanticResultSource.lexical,
   String snippetHtml = 'טקסט שהשתנה',
+  bool isPdf = false,
 }) => SemanticResultItem.fromEngine(
   SemanticSearchResult(
     title: 'ספר $n',
@@ -131,8 +139,8 @@ SemanticResultItem _engineItem(
     isHighlighted: textStatus == TextStatus.ok,
     id: BigInt.from(n),
     segment: BigInt.from(n),
-    isPdf: false,
-    filePath: 'id:$n',
+    isPdf: isPdf,
+    filePath: isPdf ? '/preview-test.pdf' : 'id:$n',
     mergedCount: 1,
     merged: const [],
     fusedScore: 0.01,
@@ -184,6 +192,7 @@ void main() {
     bool platformSupported = true,
     IndexingBloc? indexingBloc,
     SemanticSearchRepository? semanticRepository,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     if (library != null) {
       DataRepository.instance.library = Future.value(library);
@@ -200,10 +209,8 @@ void main() {
       runOnFirstShow: runOnFirstShow,
       options: initialOptions ?? SemanticQueryOptions(query: query),
       lockedBookFacet: lockedBookFacet,
-      createResultsBloc: (_) => buildResultsBloc(
-        source: source,
-        recorder: recorder,
-      ),
+      createResultsBloc: (_) =>
+          buildResultsBloc(source: source, recorder: recorder),
     );
     final settings = _MockSettingsBloc();
     whenListen(
@@ -247,6 +254,8 @@ void main() {
             BlocProvider<IndexingBloc>.value(value: indexingBloc),
         ],
         child: MaterialApp(
+          builder: (context, child) =>
+              SettingsTextScope(language: language, child: child!),
           home: MediaQuery(
             data: const MediaQueryData(size: Size(700, 900)),
             child: Align(
@@ -341,6 +350,38 @@ void main() {
     expect(find.text(kSemanticSourceBothLabel), findsWidgets);
     expect(find.text(kSemanticSourceSemanticLabel), findsOneWidget);
     expect(find.text(kSemanticSourceLexicalLabel), findsOneWidget);
+  });
+
+  testWidgets('כותרת הכרטיס מקבלת את הרוחב שהתווית לא תופסת, לא חצי שורה', (
+    tester,
+  ) async {
+    // חלון רחב: התווית קצרה מחצי השורה, וזה המצב שבו חלוקה 50/50 קוטעת.
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester);
+
+    final firstCard = find.byType(SemanticResultCard).first;
+    final card = tester.widget<SemanticResultCard>(firstCard);
+    final title = find.descendant(
+      of: firstCard,
+      matching: find.text(card.titleText),
+    );
+    final label = find.descendant(
+      of: firstCard,
+      matching: find.byType(SemanticSourceLabel),
+    );
+    final row = find.ancestor(of: title, matching: find.byType(Row)).first;
+
+    final titleWidth = tester.getSize(title).width;
+    final rowWidth = tester.getSize(row).width;
+    final labelWidth = tester.getSize(label).width;
+
+    expect(
+      titleWidth,
+      closeTo(rowWidth - labelWidth - AppTokens.spaceSM, 0.5),
+      reason: 'הכותרת ממלאת את כל מה שנשאר בשורה, גם כשהתווית קצרה',
+    );
   });
 
   testWidgets('תוצאה חכמה עבשָה מפעילה אזהרה בלי תווית התאמה (issue #3410)', (
@@ -774,23 +815,56 @@ void main() {
     }
   });
 
-  testWidgets('אהבתי, לחיצה חוזרת מבטלת; לא אהבתי', (tester) async {
-    final harness = await pumpScreen(tester);
+  for (final (language, likeLabel, dislikeLabel) in [
+    (
+      SettingsLanguage.hebrew,
+      'תוצאה רלוונטית לשאלה',
+      'תוצאה לא רלוונטית לשאלה.\nהעדפת תוצאה קדומה יותר אינה סיבה לסימון שלילי.',
+    ),
+    (
+      SettingsLanguage.english,
+      'Relevant to the query',
+      'Not relevant to the query.\nPreferring an earlier result is not a reason for a negative vote.',
+    ),
+  ]) {
+    testWidgets('משוב מציין רלוונטיות ולא העדפת מקור — ${language.code}', (
+      tester,
+    ) async {
+      final harness = await pumpScreen(tester, language: language);
+      final like = find.byKey(const ValueKey('semantic-like-1'));
+      final dislike = find.byKey(const ValueKey('semantic-dislike-2'));
 
-    await tester.tap(find.byKey(const ValueKey('semantic-like-1')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('semantic-like-1')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('semantic-dislike-2')));
-    await settle(tester);
+      expect(
+        find.descendant(of: like, matching: find.byTooltip(likeLabel)),
+        findsOneWidget,
+      );
+      final dislikeTooltip = find.descendant(
+        of: dislike,
+        matching: find.byTooltip(dislikeLabel),
+      );
+      expect(dislikeTooltip, findsOneWidget);
+      await tester.longPress(dislike);
+      await tester.pumpAndSettle();
+      expect(find.text(dislikeLabel), findsOneWidget);
+      expect(harness.recorder.votes, isEmpty);
+      Tooltip.dismissAllToolTips();
+      await tester.pumpAndSettle();
 
-    expect(harness.recorder.votes.map((vote) => vote.vote), [
-      SearchFeedbackVote.like,
-      SearchFeedbackVote.cleared,
-      SearchFeedbackVote.dislike,
-    ]);
-    expect(harness.recorder.votes.last.result.rank, 2);
-  });
+      await tester.tap(like);
+      await settle(tester);
+      await tester.tap(like);
+      await settle(tester);
+      await tester.tap(dislike);
+      await settle(tester);
+
+      expect(harness.recorder.votes.map((vote) => vote.vote), [
+        SearchFeedbackVote.like,
+        SearchFeedbackVote.cleared,
+        SearchFeedbackVote.dislike,
+      ]);
+      expect(harness.recorder.votes.last.result.rank, 2);
+    });
+  }
 
   testWidgets(
     'פתיחה: התאמה לפי עניין בלבד מחפשת את המילים בספר, במקום התוצאה (issue #2508)',
@@ -983,6 +1057,106 @@ void main() {
     );
   });
 
+  for (final isPdf in [false, true]) {
+    testWidgets('X סוגר תוצאה חכמה בלי לכבות תצוגה מקדימה (PDF: $isPdf)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final library = Library(categories: const [])
+        ..books.add(
+          isPdf
+              ? PdfBook(title: 'ספר 1', path: '/preview-test.pdf')
+              : TextBook(id: 1, title: 'ספר 1'),
+        );
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        library: library,
+        injectedSource: FakeResultsSource(
+          items: [_engineItem(1, TextStatus.ok, isPdf: isPdf)],
+        ),
+      );
+      final settings =
+          tester
+                  .element(find.byType(SemanticSearchResultsScreen))
+                  .read<SettingsBloc>()
+              as _MockSettingsBloc;
+      void openPreview() => tester
+          .widget<SemanticResultCard>(
+            find.byKey(const ValueKey('semantic-result-0')),
+          )
+          .onTap();
+
+      openPreview();
+      await settle(tester);
+      expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+      await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(settings.state.searchShowPreview, isTrue);
+      expect(settings.events, isEmpty);
+      expect(harness.tabs.opened, isEmpty);
+
+      openPreview();
+      await settle(tester);
+      expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+      expect(find.byTooltip('סגור תצוגה מקדימה'), findsOneWidget);
+    });
+  }
+
+  testWidgets('X מבטל תצוגה מקדימה חכמה שעדיין ממתינה לפתרון הספר', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final library = Library(categories: const [])
+      ..books.addAll([
+        TextBook(id: 1, title: 'ספר 1'),
+        TextBook(id: 2, title: 'ספר 2'),
+      ]);
+    final harness = await pumpScreen(
+      tester,
+      preview: true,
+      library: library,
+      injectedSource: FakeResultsSource(items: [resultItem(1), resultItem(2)]),
+    );
+    tester
+        .widget<SemanticResultCard>(
+          find.byKey(const ValueKey('semantic-result-0')),
+        )
+        .onTap();
+    await settle(tester);
+    final initialTarget = harness.tab.previewTarget.value;
+    expect(initialTarget, isNotNull);
+    final pending = Completer<Library>();
+    addTearDown(() {
+      if (!pending.isCompleted) pending.complete(library);
+    });
+    DataRepository.instance.library = pending.future;
+    tester
+        .widget<SemanticResultCard>(
+          find.byKey(const ValueKey('semantic-result-1')),
+        )
+        .onTap();
+    await tester.pump();
+    expect(harness.tab.previewTarget.value, same(initialTarget));
+
+    await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+    await tester.pump();
+    pending.complete(library);
+    await settle(tester);
+
+    expect(harness.tab.previewTarget.value, isNull);
+    expect(harness.recorder.opens, hasLength(1));
+    expect(harness.tabs.opened, isEmpty);
+  });
+
   testWidgets('פתיחה מושהית אינה מיוחסת לתוצאה מהחיפוש החדש', (tester) async {
     final items = [resultItem(1), resultItem(2)];
     final source = FakeResultsSource(items: items);
@@ -1113,9 +1287,8 @@ void main() {
     tester,
   ) async {
     final harness = await pumpScreen(tester);
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
     tree().onSetFacet('/ספרים אישיים/uid:4');
     await settle(tester);
     expect(harness.tab.resultsBloc.state.options!.facets, [
@@ -1133,11 +1306,7 @@ void main() {
   testWidgets('צמצום בחיפוש חכם בלבד ממתין לספרים המכוסים (issue #1963)', (
     tester,
   ) async {
-    final personal = TextBook(
-      id: 4,
-      title: 'חידושים',
-      source: BookSource.user,
-    );
+    final personal = TextBook(id: 4, title: 'חידושים', source: BookSource.user);
     final uncovered = TextBook(id: 1, title: 'ספר 1');
     Category category(String title, Book book) => Category(
       title: title,
@@ -1166,9 +1335,8 @@ void main() {
       ),
       semanticRepository: repository,
     );
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
 
     tree().onSetFacet(facetOf(personal));
     await settle(tester);
@@ -1209,9 +1377,8 @@ void main() {
       ),
       lockedBookFacet: bookFacet,
     );
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
 
     tree().onSetFacet('/הלכה');
     tree().onToggleFacet('/הלכה/id:2');

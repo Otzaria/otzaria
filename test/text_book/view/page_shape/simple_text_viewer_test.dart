@@ -53,8 +53,10 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 void main() {
@@ -97,6 +99,84 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
     await tester.pumpAndSettle();
     expect(position.pixels, closeTo(before, 0.1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('חיצים בצורת הדף גוללים חלק בתוך פסקה ארוכה (issue #6441)', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    await _pumpMarkedViewer(
+      tester,
+      lines: [
+        '${'מילה ' * 1500}סוף הפסקה',
+        for (var i = 1; i < 40; i++) 'שורה $i',
+      ],
+      lineScroll: lines,
+    );
+    final position = lines.itemController.scrollController!.position;
+    final before = position.pixels;
+    final focus = tester
+        .widget<Focus>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Focus &&
+                widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+          ),
+        )
+        .focusNode!;
+    focus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels - before, closeTo(100, 1.0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(before, 1.0));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('רווח אחרי החזקת חץ ממשיך מהמיקום הנראה ושומר חזרה אחת', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    final bloc = await _pumpMarkedViewer(
+      tester,
+      lines: [for (var i = 0; i < 500; i++) 'שורה $i'],
+      lineScroll: lines,
+    );
+    final link = lines.scrollToLine(200);
+    await tester.pumpAndSettle();
+    await link;
+    final beforeArrow = lines.captureAnchor()!.line;
+    bloc.setVisibleSelectionForTest(beforeArrow);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 17));
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final afterArrow = lines.captureAnchor()!.line;
+    expect(afterArrow, greaterThan(beforeArrow + 20));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(lines.captureAnchor()!.line, greaterThan(afterArrow));
+
+    Future<int> back() async {
+      final navigation = lines.goBack();
+      await tester.pumpAndSettle();
+      await navigation;
+      return lines.captureAnchor()!.line;
+    }
+
+    expect(await back(), afterArrow);
+    expect(await back(), beforeArrow);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -522,8 +602,7 @@ void main() {
     addTearDown(lines.dispose);
     final content = [for (var i = 1; i <= 40; i++) 'שורה $i'];
     final note = _note().copyWith(
-      content:
-          r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
+      content: r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
       contentFormat: PersonalNoteContentFormat.quillDelta,
     );
     await tester.pumpWidget(
@@ -2160,8 +2239,7 @@ void main() {
       expect(
         menuItemFocusNode.hasFocus,
         isTrue,
-        reason:
-            'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
+        reason: 'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
       );
 
       menuItemFocusNode.dispose();
@@ -2929,8 +3007,7 @@ void main() {
       expect(
         elementAfterClear,
         same(elementAfterActivate),
-        reason:
-            'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
+        reason: 'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
       );
     },
   );
@@ -3617,6 +3694,15 @@ class _SelectionEmittingTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 
   final List<String?> selectionEvents = [];
   final List<UpdateSelectedTextForNote> noteEvents = [];
+
+  void setVisibleSelectionForTest(int line) {
+    emit(
+      (state as TextBookLoaded).copyWith(
+        selectedIndex: line,
+        visibleIndices: [line],
+      ),
+    );
+  }
 
   void setContinuousForTest(bool enabled) {
     emit(

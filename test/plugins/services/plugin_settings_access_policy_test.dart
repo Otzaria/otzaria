@@ -38,6 +38,7 @@ void main() {
       'key-saved-alternative-words',
       'key-plugin-search-selections',
       FindRefPreferenceStore.scoresKey,
+      FindRefPreferenceStore.queriesKey,
       'sz:tracked_books',
       'sz:progress_by_id',
       SettingsRepository.keyCalendarEvents,

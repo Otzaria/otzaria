@@ -14,7 +14,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const groups = [
-    CommentatorGroup(title: 'ראשונים', commentators: ['רש"י על ברכות']),
+    CommentatorGroup(
+      title: 'ראשונים',
+      commentators: ['רש"י על ברכות', 'תוספות על ברכות'],
+    ),
   ];
   const tooltip = 'קבע כמפרשים קבועים לקטגוריה';
 

@@ -212,13 +212,13 @@ Future<void> main() async {
       );
 
       test(
-        'multi-word query with one spacing value - applies max spacing to all gaps',
+        'multi-word query with explicit spacing for each gap',
         () {
           const text = 'אמר רבי שמעון בן לקיש';
           final result = highLight(
             text,
             'אמר שמעון לקיש',
-            spacingValues: const {'0-1': '1'},
+            spacingValues: const {'0-1': '1', '1-2': '1'},
           );
 
           expect(
@@ -238,6 +238,33 @@ Future<void> main() async {
             isNot(
               contains('<span style="color: otzaria-search-hit">בן</span>'),
             ),
+          );
+        },
+      );
+
+      test('a custom gap does not widen a different missing gap', () {
+        const text = 'אמר רבי שמעון בן לקיש';
+        expect(
+          highLight(text, 'אמר שמעון לקיש', spacingValues: const {'0-1': '1'}),
+          text,
+        );
+      });
+
+      test(
+        'a missing gap uses the global distance rather than another override',
+        () {
+          const text = 'אמר שמעון בן לקיש';
+          final result = highLight(
+            text,
+            'אמר שמעון לקיש',
+            searchDistance: 1,
+            spacingValues: const {'0-1': '0'},
+          );
+          expect(
+            result,
+            '<span style="color: otzaria-search-hit">אמר</span> '
+            '<span style="color: otzaria-search-hit">שמעון</span> בן '
+            '<span style="color: otzaria-search-hit">לקיש</span>',
           );
         },
       );

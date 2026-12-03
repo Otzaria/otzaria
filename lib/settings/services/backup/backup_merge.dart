@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
+
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/bookmarks/utils/reading_history_key.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -281,18 +283,21 @@ class BackupMerge {
       m['targetKind'] == 'commentators' ? 'commentators' : 'book';
 
   static String _bookmarkKey(Map<String, dynamic> m) {
-    if (m['isSearch'] == true) return 'search:${m['ref']}';
+    if (m['isSearch'] == true) {
+      return _semanticSearchKey(m) ?? 'search:${m['ref']}';
+    }
     return '${_bookIdentityOf(m)}|${m['index']}|${_targetKindOf(m)}';
   }
 
   /// זהות זהה להיסטוריה החיה, כדי שמיזוג לא ידרוס מקום משולחן אחר.
   static String _historyKey(Map<String, dynamic> m) {
     if (m['isSearch'] == true) {
-      return searchHistoryKey(
-        query: (m['ref'] ?? '').toString(),
-        scopeFacets: (m['searchScopeFacets'] as List?)?.cast<String>(),
-        filterFacets: (m['searchFilterFacets'] as List?)?.cast<String>(),
-      );
+      return _semanticSearchKey(m) ??
+          searchHistoryKey(
+            query: (m['ref'] ?? '').toString(),
+            scopeFacets: (m['searchScopeFacets'] as List?)?.cast<String>(),
+            filterFacets: (m['searchFilterFacets'] as List?)?.cast<String>(),
+          );
     }
     String? text(String key) => m[key] is String ? m[key] as String : null;
     return readingHistoryKey(
@@ -302,6 +307,15 @@ class BackupMerge {
       workspaceId: text('workspaceId'),
       workspaceName: text('workspaceName'),
     );
+  }
+
+  static String? _semanticSearchKey(Map<String, dynamic> item) {
+    final search = item['semanticSearch'];
+    return search is Map
+        ? SemanticSearchHistory.fromJson(
+            Map<String, dynamic>.from(search),
+          ).historyKey
+        : null;
   }
 
   /// מיזוג הערות: איחוד לפי `note.id`, ה-`updatedAt` המאוחר מנצח.

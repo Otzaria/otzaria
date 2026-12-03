@@ -106,6 +106,7 @@ class AppReportImageSources {
             windowsOptions: modalWindowsOptions(context),
             linuxOptions: kModalLinuxOptions,
           ),
+          directoryPurpose: 'app-report.images',
         )) ??
         [];
     final images = <AppReportImage>[];

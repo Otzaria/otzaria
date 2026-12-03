@@ -415,6 +415,7 @@ class _BookSearchCatalog {
           i,
           books[i],
           acronymsFor: acronyms.acronymsFor,
+          aliasRules: acronyms.aliasRules,
           eraOrderForId: generations.getOrderForBook,
         ),
       for (var i = 0; i < categories.length; i++)
@@ -435,6 +436,7 @@ BookSearchEntry buildBookSearchEntry(
   int index,
   Book book, {
   required List<String>? Function(BookSource source, int bookId) acronymsFor,
+  BookAliasRules aliasRules = BookAliasRules.empty,
   required int Function(int? bookId, BookSource source) eraOrderForId,
 }) {
   final isExternalCatalog =
@@ -458,6 +460,7 @@ BookSearchEntry buildBookSearchEntry(
         : bookAliasesForTitle(
             id == null ? null : acronymsFor(book.source, id),
             book.title,
+            aliasRules,
           ),
     eraOrder: eraOrderForId(id, book.source),
     source: book.source,

@@ -630,7 +630,7 @@ void main() {
   });
 
   group('קיבוץ גופני מערכת לפי משפחה (debugBuildScan)', () {
-    test('face רגיל + בולד מאותה משפחה → כניסה אחת עם boldPath', () {
+    test('face רגיל + בולד מאותה משפחה → כניסה אחת עם boldPath', () async {
       final scan = AppFonts.debugBuildScan([
         MapEntry(
           r'C:\fonts\frank-medium.ttf',
@@ -646,11 +646,11 @@ void main() {
       expect(scan.fonts.single.value, 'Frank Ruehl CLM');
       expect(scan.fonts.single.label, 'Frank Ruehl CLM');
       final family = scan.families['Frank Ruehl CLM']!;
-      expect(family.regularPath, contains('medium'));
-      expect(family.boldPath, contains('bold'));
+      expect(await family.regularPath, contains('medium'));
+      expect(await family.boldPath, contains('bold'));
     });
 
-    test('משפחה שקיימת רק בבולד עדיין מופיעה, בלי boldPath נפרד', () {
+    test('משפחה שקיימת רק בבולד עדיין מופיעה, בלי boldPath נפרד', () async {
       final scan = AppFonts.debugBuildScan([
         MapEntry(
           r'C:\fonts\frank-bold.ttf',
@@ -660,8 +660,8 @@ void main() {
 
       expect(scan.fonts, hasLength(1));
       final family = scan.families['Frank Ruehl CLM']!;
-      expect(family.regularPath, contains('bold'));
-      expect(family.boldPath, isNull);
+      expect(await family.regularPath, contains('bold'));
+      expect(await family.boldPath, isNull);
     });
 
     test('שם קובץ שרירותי: השם ברשימה הוא המשפחה, והכינוי ממופה אליה', () {
@@ -676,7 +676,7 @@ void main() {
       expect(scan.aliases['בדיקה'], 'Frank Ruehl CLM');
     });
 
-    test('גופן משתנה מסומן hasWeightAxis ובלי face בולד נפרד', () {
+    test('גופן משתנה מסומן hasWeightAxis ובלי face בולד נפרד', () async {
       final scan = AppFonts.debugBuildScan([
         MapEntry(
           r'C:\fonts\rubik.ttf',
@@ -688,44 +688,49 @@ void main() {
         ),
       ]);
 
-      final rubik = scan.families.values.firstWhere(
-        (f) => f.regularPath.contains('rubik'),
-      );
+      final rubik = scan.families[scan.aliases['rubik']]!;
+      expect(await rubik.regularPath, contains('rubik'));
       expect(rubik.hasWeightAxis, isTrue);
-      expect(rubik.boldPath, isNull);
+      expect(await rubik.boldPath, isNull);
     });
 
-    test('Regular ו-Medium עם שמות Windows שונים → שתי משפחות נפרדות', () {
-      final regular = _buildHebrewSfntWithName([
-        (0, 1, 'Tehila'),
-        (3, 1, 'Tehila'),
-      ]);
-      final medium = _buildHebrewSfntWithName([
-        (0, 1, 'Tehila'),
-        (3, 1, 'TehilaMedium'),
-      ]);
-      // המדיום נסרק ראשון — הסדר שבו הרגיל נעלם לפני התיקון.
-      final scan = AppFonts.debugBuildScan([
-        MapEntry(r'C:\fonts\tehila-medium.ttf', medium),
-        MapEntry(r'C:\fonts\tehila-regular.ttf', regular),
-      ]);
+    test(
+      'Regular ו-Medium עם שמות Windows שונים → שתי משפחות נפרדות',
+      () async {
+        final regular = _buildHebrewSfntWithName([
+          (0, 1, 'Tehila'),
+          (3, 1, 'Tehila'),
+        ]);
+        final medium = _buildHebrewSfntWithName([
+          (0, 1, 'Tehila'),
+          (3, 1, 'TehilaMedium'),
+        ]);
+        // המדיום נסרק ראשון — הסדר שבו הרגיל נעלם לפני התיקון.
+        final scan = AppFonts.debugBuildScan([
+          MapEntry(r'C:\fonts\tehila-medium.ttf', medium),
+          MapEntry(r'C:\fonts\tehila-regular.ttf', regular),
+        ]);
 
-      expect(
-        scan.fonts.map((f) => f.value),
-        unorderedEquals(['Tehila', 'TehilaMedium']),
-      );
-      expect(scan.families['Tehila']!.regularPath, contains('regular'));
-      expect(scan.families['TehilaMedium']!.regularPath, contains('medium'));
-    });
+        expect(
+          scan.fonts.map((f) => f.value),
+          unorderedEquals(['Tehila', 'TehilaMedium']),
+        );
+        expect(await scan.families['Tehila']!.regularPath, contains('regular'));
+        expect(
+          await scan.families['TehilaMedium']!.regularPath,
+          contains('medium'),
+        );
+      },
+    );
 
-    test('גופן ללא עברית אינו נכלל ב-UI אך נשמר לתוספים', () {
+    test('גופן ללא עברית אינו נכלל ב-UI אך נשמר לתוספים', () async {
       final scan = AppFonts.debugBuildScan([
         MapEntry(r'C:\fonts\latin.ttf', _buildSfnt(hebrewRange: false)),
       ]);
 
       expect(scan.fonts, isEmpty);
       expect(scan.families, isEmpty);
-      expect(scan.allFamilies['latin']!.regularPath, contains('latin'));
+      expect(await scan.allFamilies['latin']!.regularPath, contains('latin'));
     });
 
     test('גופן עברי בלי טבלת name נופל לשם הקובץ', () {

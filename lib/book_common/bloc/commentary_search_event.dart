@@ -2,8 +2,8 @@ part of 'commentary_search_bloc.dart';
 
 sealed class CommentarySearchEvent {}
 
-class CommentarySearchRequested extends CommentarySearchEvent {
-  final List<Link> links;
+class _SearchRequested extends CommentarySearchEvent {
+  final List<Link>? links;
   final String query;
   final TextDisplayProfile displayProfile;
   final bool includeSnippets;
@@ -14,15 +14,14 @@ class CommentarySearchRequested extends CommentarySearchEvent {
   /// חייב לשקף את `partialWordHighlight` שבו ההערות מודגשות.
   final bool notesPartialWordMatch;
 
-  CommentarySearchRequested({
-    required Iterable<Link> links,
+  _SearchRequested({
+    required this.links,
     required this.query,
     required this.displayProfile,
     required this.includeSnippets,
-    Iterable<String> notes = const [],
-    this.notesPartialWordMatch = true,
-  }) : links = List.unmodifiable(links),
-       notes = List.unmodifiable(notes);
+    required this.notes,
+    required this.notesPartialWordMatch,
+  });
 }
 
 class CommentarySearchReported extends CommentarySearchEvent {
@@ -42,4 +41,9 @@ class CommentarySearchReported extends CommentarySearchEvent {
 class _SearchFlush extends CommentarySearchEvent {
   final int generation;
   _SearchFlush(this.generation);
+}
+
+class _SearchCompleted extends CommentarySearchEvent {
+  final int generation;
+  _SearchCompleted(this.generation);
 }

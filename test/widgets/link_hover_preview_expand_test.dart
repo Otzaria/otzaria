@@ -17,10 +17,14 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
-import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -41,9 +45,7 @@ void main() {
     }
   }
 
-  /// מרימה את תוכן החלונית לקישור עם תוכן ארוך, חתוך ל-4 שורות ברוחב צר.
-  /// [alignment] — מיקום התוכן על המסך (ברירת מחדל: מרכז). [path2] — ייחודי
-  /// לבדיקה, כי Link.content שומר מטמון סטטי לפי הנתיב.
+  /// תוכן ארוך בגובה ארבע שורות; [path2] ייחודי למטמון התוכן.
   Future<void> pumpPreview(
     WidgetTester tester, {
     int index2 = 1,
@@ -86,24 +88,23 @@ void main() {
     await pumpFrames(tester);
   }
 
-  testWidgets('תוכן חתוך מציג לחצן "…" ולחיצתו פורשת אותו לתצוגה נגללת', (
+  testWidgets('תוכן ארוך נגלל מיד בתוך ארבע שורות בלי לחצן פרישה', (
     tester,
   ) async {
     await pumpPreview(tester);
 
-    final dots = find.text('…');
-    expect(dots, findsOneWidget);
-    expect(find.byType(Scrollable), findsNothing);
-
-    await tester.tap(dots);
-    await tester.pumpAndSettle();
-
-    // הלחצן נעלם והתוכן המלא נגלל בתוך החלונית.
     expect(find.text('…'), findsNothing);
     expect(find.byType(Scrollable), findsOneWidget);
+    final body = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(body.position.maxScrollExtent, greaterThan(0));
+    final bounds = tester.getRect(find.byType(LinkHoverPreviewContent));
+    await tester.drag(find.byType(Scrollable), const Offset(0, -100));
+    await pumpFrames(tester);
+    expect(body.position.pixels, greaterThan(0));
+    expect(tester.getRect(find.byType(LinkHoverPreviewContent)), bounds);
   });
 
-  testWidgets('פרישה ליד תחתית המסך גדלה כלפי מטה בלבד, עד שולי המסך', (
+  testWidgets('גלילה ליד תחתית המסך שומרת על גודל החלונית ומיקומה', (
     tester,
   ) async {
     await pumpPreview(
@@ -111,23 +112,18 @@ void main() {
       alignment: Alignment.bottomCenter,
       path2: 'מפרש ד',
     );
-    // ראש התוכן החתוך — משם התוכן הפרוש גדל כלפי מטה.
-    final contentTop = tester.getTopLeft(find.byType(ClipRect).first).dy;
+    final bounds = tester.getRect(find.byType(LinkHoverPreviewContent));
     final screenHeight =
         tester.view.physicalSize.height / tester.view.devicePixelRatio;
-
-    await tester.tap(find.text('…'));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    position.jumpTo(position.maxScrollExtent);
     await pumpFrames(tester);
 
-    final expandedHeight = tester.getSize(find.byType(Scrollable)).height;
-    expect(expandedHeight, greaterThan(0));
-    expect(
-      expandedHeight,
-      lessThanOrEqualTo(screenHeight - contentTop - 24),
-      reason: 'התוכן הפרוש נעצר לפני שולי המסך ולא דוחף את החלונית למעלה',
-    );
-    // ובלי המגבלה היה תופס 60% מגובה המסך.
-    expect(expandedHeight, lessThan(screenHeight * 0.6));
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getRect(find.byType(LinkHoverPreviewContent)), bounds);
+    expect(bounds.bottom, lessThanOrEqualTo(screenHeight));
   });
 
   /// מרימה את תוכן החלונית לקישור שמחזיר [content] כמות שהוא.
@@ -316,7 +312,9 @@ void main() {
     await pumpFrames(tester);
   });
 
-  testWidgets('לחצן "…" בצבע המשטח שעליו נפתחה החלונית', (tester) async {
+  testWidgets('תוכן נגלל שומר את משטח החלונית בלי לחצן שמסתיר אותו', (
+    tester,
+  ) async {
     addTearDown(LinkPreviewOverlay.dismiss);
     Link.clearContentCache();
     LibraryProviderManager.instance.seedMappingsForTesting(
@@ -351,23 +349,294 @@ void main() {
     );
     await pumpFrames(tester);
 
-    final dots = find.text('…');
-    expect(dots, findsOneWidget);
-    final materials = tester
-        .widgetList<Material>(
-          find.ancestor(of: dots, matching: find.byType(Material)),
-        )
-        .toList();
-    final button = materials.first;
-    final panel = materials.last;
-    expect(button.color, Theme.of(host).colorScheme.surfaceContainerHigh);
-    expect(button.color, panel.color);
+    expect(find.text('…'), findsNothing);
+    final panel = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byType(LinkHoverPreviewContent),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(panel.color, Theme.of(host).colorScheme.surfaceContainerHigh);
+    expect(find.byType(Scrollable), findsOneWidget);
+  });
+
+  testWidgets('לחיצת גלגל מתאפשרת רק כשיש תוכן לגלול בחלונית', (
+    tester,
+  ) async {
+    addTearDown(LinkPreviewOverlay.dismiss);
+    final settings = StubSettingsBloc(SettingsState.initial());
+    addTearDown(settings.close);
+    late BuildContext host;
+    await tester.pumpWidget(
+      BlocProvider<SettingsBloc>.value(
+        value: settings,
+        child: MaterialApp(
+          scrollBehavior: const EdgeScrollbarBehavior.right(),
+          builder: (_, child) => MiddleClickAutoScroll(child: child!),
+          home: Builder(
+            builder: (context) {
+              host = context;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      ),
+    );
+
+    for (final (content, canScroll) in [
+      ('תוכן קצר', false),
+      (List.filled(18, 'שורת תוכן נגללת').join('<br>'), true),
+    ]) {
+      LibraryProviderManager.instance.seedMappingsForTesting(
+        mapping: const {},
+        providers: [_FakeContentProvider(content)],
+      );
+      LinkPreviewOverlay.show(
+        host,
+        link: Link(
+          heRef: 'תצוגה, א',
+          index1: 1,
+          path2: 'תצוגת גלילת גלגל $canScroll',
+          index2: 1,
+          connectionType: 'LINKER',
+        ),
+        globalPosition: const Offset(720, 230),
+        hoverMode: true,
+        displayProfile: TextDisplayProfile.defaults,
+      );
+      await pumpFrames(tester);
+
+      final body = find.byType(Scrollable);
+      final center = tester.getCenter(body);
+      final position = tester.state<ScrollableState>(body).position;
+      expect(position.maxScrollExtent > 0, canScroll);
+      final middle = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kMiddleMouseButton,
+      );
+      await middle.addPointer(location: center);
+      await middle.down(center);
+      await tester.pump();
+      final autoScrollCursor = find.byWidgetPredicate(
+        (widget) =>
+            widget is MouseRegion &&
+            widget.cursor == SystemMouseCursors.allScroll,
+      );
+      expect(autoScrollCursor, canScroll ? findsOneWidget : findsNothing);
+      if (canScroll) {
+        await middle.moveBy(const Offset(0, 55));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(position.pixels, greaterThan(0));
+      }
+      await middle.up();
+      await middle.removePointer();
+      LinkPreviewOverlay.dismiss();
+      await tester.pump();
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
+  group('גלילה מיידית שומרת על מידות ארבע השורות (issue #6185)', () {
+    for (final (name, seed, brightness) in [
+      ('בהיר', AppSeedColors.defaultLight, Brightness.light),
+      ('כהה', AppSeedColors.defaultDark, Brightness.dark),
+      ('לבן', AppSeedColors.white, Brightness.light),
+    ]) {
+      for (final width in [800.0, 360.0]) {
+        testWidgets(
+          '$name רוחב $width, RTL וטקסט ×1.3',
+          (tester) async {
+            tester.view.physicalSize = Size(width, 600);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            addTearDown(LinkPreviewOverlay.dismiss);
+            final settings = StubSettingsBloc(SettingsState.initial());
+            addTearDown(settings.close);
+            final reader = ScrollController();
+            addTearDown(reader.dispose);
+            final scheme = AppThemeData.createColorScheme(seed, brightness);
+            final theme = brightness == Brightness.light
+                ? AppThemeData.light(
+                    scheme,
+                    compactMenuMode: false,
+                    variant: AppThemeVariant.ofSeed(seed),
+                  )
+                : AppThemeData.dark(scheme, compactMenuMode: false);
+            late BuildContext host;
+            var opened = 0;
+            await tester.pumpWidget(
+              BlocProvider<SettingsBloc>.value(
+                value: settings,
+                child: MaterialApp(
+                  theme: theme,
+                  scrollBehavior: const EdgeScrollbarBehavior.right(),
+                  locale: const Locale('he', 'IL'),
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  supportedLocales: const [Locale('he', 'IL')],
+                  builder: (context, child) => PrimaryScrollController(
+                    controller: reader,
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: const TextScaler.linear(1.3),
+                      ),
+                      child: child!,
+                    ),
+                  ),
+                  home: Builder(
+                    builder: (context) {
+                      host = context;
+                      return Scaffold(
+                        body: ListView.builder(
+                          controller: reader,
+                          itemExtent: 50,
+                          itemCount: 100,
+                          itemBuilder: (_, index) => Text('שורת תוכן $index'),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            );
+
+            Future<void> show(String content) async {
+              LinkPreviewOverlay.dismiss();
+              await tester.pump();
+              Link.clearContentCache();
+              LibraryProviderManager.instance.seedMappingsForTesting(
+                mapping: const {},
+                providers: [_FakeContentProvider(content)],
+              );
+              LinkPreviewOverlay.show(
+                host,
+                link: Link(
+                  heRef: 'תצוגה, א',
+                  index1: 1,
+                  path2: 'מידות $name $width',
+                  index2: 1,
+                  connectionType: 'LINKER',
+                ),
+                globalPosition: Offset(width - 20, 580),
+                onOpen: () => opened++,
+                hoverMode: true,
+                displayProfile: TextDisplayProfile.defaults,
+              );
+              await pumpFrames(tester);
+              expect(tester.takeException(), isNull);
+            }
+
+            final preview = find.byType(LinkHoverPreviewContent);
+            final panel = find
+                .ancestor(of: preview, matching: find.byType(Material))
+                .first;
+            final body = find
+                .descendant(of: preview, matching: find.byType(Scrollable))
+                .last;
+            const fourLines = 'אלף<br>בית<br>גימל<br>דלת';
+            await show(fourLines);
+            final originalBounds = tester.getRect(panel);
+            expect(
+              tester.state<ScrollableState>(body).position.maxScrollExtent,
+              closeTo(0, 0.01),
+            );
+
+            await show(
+              '$fourLines<br>${List.filled(40, 'שורה').join('<br>')}<br>סיום',
+            );
+            expect(find.text('…'), findsNothing);
+            expect(tester.getRect(panel), originalBounds);
+            expect(originalBounds.left, greaterThanOrEqualTo(8));
+            expect(originalBounds.right, lessThanOrEqualTo(width - 8));
+            expect(originalBounds.bottom, lessThanOrEqualTo(592));
+            final position = tester.state<ScrollableState>(body).position;
+            expect(position.maxScrollExtent, greaterThan(0));
+            final title = find.byIcon(FluentIcons.open_24_regular);
+            final titleBounds = tester.getRect(title);
+            final mouse = TestPointer(1, PointerDeviceKind.mouse);
+            await tester.sendEventToBinding(
+              mouse.hover(tester.getCenter(body)),
+            );
+            await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+            await pumpFrames(tester);
+            expect(position.pixels, greaterThan(0));
+            expect(reader.offset, 0);
+            expect(tester.getRect(panel), originalBounds);
+            expect(tester.getRect(title), titleBounds);
+
+            final trackpadOffset = position.pixels;
+            final trackpad = TestPointer(2, PointerDeviceKind.trackpad);
+            final cursor = tester.getCenter(body);
+            await tester.sendEventToBinding(trackpad.panZoomStart(cursor));
+            await tester.sendEventToBinding(
+              trackpad.panZoomUpdate(cursor, pan: const Offset(0, -60)),
+            );
+            await tester.sendEventToBinding(trackpad.panZoomEnd());
+            await pumpFrames(tester);
+            expect(position.pixels, greaterThan(trackpadOffset));
+            expect(reader.offset, 0);
+
+            final wheelOffset = position.pixels;
+            await tester.drag(body, const Offset(0, -60));
+            await pumpFrames(tester);
+            expect(position.pixels, greaterThan(wheelOffset));
+            expect(reader.offset, 0);
+            expect(tester.getRect(panel), originalBounds);
+            expect(tester.getRect(title), titleBounds);
+            position.jumpTo(position.maxScrollExtent);
+            await tester.pump();
+            final text = tester.allRenderObjects
+                .whereType<RenderParagraph>()
+                .firstWhere(
+                  (paragraph) => paragraph.text.toPlainText().contains('סיום'),
+                );
+            final start = text.text.toPlainText().indexOf('סיום');
+            final lastLine = text
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: start + 4),
+                )
+                .first
+                .toRect()
+                .shift(text.localToGlobal(Offset.zero));
+            expect(
+              lastLine.bottom,
+              lessThanOrEqualTo(tester.getRect(body).bottom + 0.01),
+            );
+            expect(tester.getRect(panel), originalBounds);
+            await tester.tap(title);
+            expect(opened, 1);
+
+            await show('קצר');
+            expect(
+              tester.getSize(panel).height,
+              lessThan(originalBounds.height),
+            );
+            expect(
+              tester.state<ScrollableState>(body).position.maxScrollExtent,
+              0,
+            );
+          },
+          variant: TargetPlatformVariant({
+            TargetPlatform.windows,
+            TargetPlatform.android,
+          }),
+        );
+      }
+    }
   });
 
   testWidgets('תוכן קצר אינו מציג לחצן פרישה', (tester) async {
     await pumpPreviewWithContent(tester, 'שורה קצרה', path2: 'מפרש ב');
 
     expect(find.text('…'), findsNothing);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .maxScrollExtent,
+      0,
+    );
   });
 
   group('מפרש של ארבע שורות בדיוק (issue #1719)', () {
@@ -384,9 +653,14 @@ void main() {
       );
 
       expect(find.text('…'), findsNothing);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(position.maxScrollExtent, closeTo(0, 0.01));
+      expect(position.viewportDimension, 92);
     });
 
-    testWidgets('חמש שורות באותו גודל כתב — מוצג "…"', (tester) async {
+    testWidgets('חמש שורות באותו גודל כתב — נגללות באותו גובה', (tester) async {
       await pumpPreviewWithContent(
         tester,
         List.filled(13, 'מילה').join(' '),
@@ -394,11 +668,16 @@ void main() {
         maxFontSize: 15,
       );
 
-      expect(find.text('…'), findsOneWidget);
+      expect(find.text('…'), findsNothing);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(position.viewportDimension, 92);
     });
 
     // מילה של 10 אותיות ב-22 פיקסלים נכנסת ב-240 בלי מרווח, ונשברת עם מרווח 3.
-    testWidgets('מרווח אותיות שהתוכן יורש נכלל במדידה — מוצג "…"', (
+    testWidgets('מרווח אותיות שהתוכן יורש נכלל בפריסה ובגלילה', (
       tester,
     ) async {
       await pumpPreviewWithContent(
@@ -408,7 +687,14 @@ void main() {
         letterSpacing: 3,
       );
 
-      expect(find.text('…'), findsOneWidget);
+      expect(find.text('…'), findsNothing);
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
+        greaterThan(0),
+      );
     });
   });
 

@@ -2,6 +2,7 @@ import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -17,7 +18,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
@@ -60,12 +62,15 @@ import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart';
 import 'package:otzaria/personal_notes/utils/personal_note_source_selection.dart';
 import 'package:otzaria/bookmarks/utils/section_bookmark.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/core/share/shared_selection.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
+import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/selection/text_selection_manager.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
@@ -74,6 +79,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
@@ -92,6 +98,7 @@ import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -102,6 +109,7 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/utils/inline_section_marks_loader.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/text_book/utils/section_source_links.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_item.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
@@ -182,10 +190,14 @@ List<Link> buildCombinedViewContextMenuLinksForParagraph({
   required Map<int, List<Link>> linksByLine,
   required int paragraphIndex,
   List<Link>? queriedLinks,
+  TextBookLoaded? sectionState,
+  LinkAnchorSelection? selection,
 }) => paragraphReferenceLinks(
   linksByLine: linksByLine,
   paragraphIndex: paragraphIndex,
   queriedLinks: queriedLinks,
+  sectionState: sectionState,
+  selection: selection,
 );
 
 /// מחזירה האם לשורה [index] יש מפרשים להצגה במצב "מפרשים מתחת".
@@ -626,8 +638,9 @@ class _CombinedViewState extends State<CombinedView> {
 
   /// לחיצה על עוגן מנתבת אותו כמו לחיצה על כותרת חלונית התצוגה.
   bool _handleAnchorTap(String url) {
+    final source = _sectionSourceFromUrl(url);
     final anchor = _anchorLinkFromUrl(url);
-    if (anchor == null) return false;
+    if (source == null && anchor == null) return false;
     _anchorHandledCurrentTap = true;
     // מאפסים אחרי 400ms — יותר מה-300ms של EnhancedGestureDetector,
     // כדי שה-onSingleTap המתוזמן לא יבטל את הבחירה שנפתחה.
@@ -635,12 +648,29 @@ class _CombinedViewState extends State<CombinedView> {
       if (mounted) _anchorHandledCurrentTap = false;
     });
     _cancelPendingAnchorHover();
-    _openPreviewDestination(anchor.link, sourceLine: anchor.line);
+    if (source != null) {
+      _openLinkTarget(source);
+    } else {
+      _openPreviewDestination(anchor!.link, sourceLine: anchor.line);
+    }
     return true;
   }
 
-  /// ריחוף מעל עוגן-מילה — תצוגה מקדימה אחרי השהיה קצרה (מונעת הבהובים
-  /// כשהסמן רק חולף). כניסה חוזרת לעוגן מבטלת סגירה מתוזמנת של החלונית.
+  Link? _sectionSourceFromUrl(String url) {
+    final state = _textBookBloc.state;
+    if (state is! TextBookLoaded ||
+        state.book.versionTitle != null ||
+        !context.read<SettingsBloc>().state.enableHtmlLinks) {
+      return null;
+    }
+    return sectionSourceLinkFromUrl(
+      url,
+      (line) => declaredSectionSourceForLine(state.linksByLine[line + 1]),
+      sourceBookKey: BookIdentity.keyOf(state.book),
+    );
+  }
+
+  /// עוגן מציג תצוגה מקדימה רק אחרי השהיה קצרה.
   void _handleAnchorHover(String url, Offset globalPosition) {
     if (url.startsWith('otzaria://note-marker')) {
       _handleNumberedNoteMarkerHover(url, globalPosition);
@@ -658,7 +688,10 @@ class _CombinedViewState extends State<CombinedView> {
       return;
     }
 
-    final previewLink = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    final previewLink =
+        _sectionSourceFromUrl(url) ??
+        anchor?.link ??
+        inlineLinkFromPreviewUrl(url);
     if (previewLink != null) prefetchLinkPreview(previewLink);
     _anchorHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
       if (!_disposed && mounted) {
@@ -694,10 +727,24 @@ class _CombinedViewState extends State<CombinedView> {
             _injectAnchorMarkersForLine(body, line, state, note: note),
       );
       if (note == null) return;
+      final reportFontSize = widget.textSize;
+      late final reportTarget = bookNotePreviewReportTarget(
+        state.content,
+        url,
+        bookNotes: state.bookNotes,
+      );
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
+        additionalSelectionActions: (previewContext, selectedText) =>
+            ContextMenuUtils.bookNotePreviewReportActions(
+              context: previewContext,
+              book: state.book,
+              target: reportTarget,
+              selectedText: selectedText,
+              fontSize: reportFontSize,
+            ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,
@@ -734,7 +781,10 @@ class _CombinedViewState extends State<CombinedView> {
     }
 
     final anchor = _anchorLinkFromUrl(url);
-    final link = anchor?.link ?? inlineLinkFromPreviewUrl(url);
+    final link =
+        _sectionSourceFromUrl(url) ??
+        anchor?.link ??
+        inlineLinkFromPreviewUrl(url);
     if (link == null) return;
     _showLinkPreview(
       link,
@@ -797,12 +847,72 @@ class _CombinedViewState extends State<CombinedView> {
 
   final GlobalKey<SelectionAreaState> _selectionAreaKey = GlobalKey();
   final Object _selectionOwner = Object();
+  ReaderSelectionCopyRegistration? _copyRegistration;
+  int _copySelectionRevision = 0;
+  int _copyMatchingLineCount = 0;
+  int? _copyPointerId;
+  ReaderSelectionCopyDrag? _copyDrag;
+
+  void _registerSelectionCopy() {
+    _copyRegistration?.dispose();
+    _copyRegistration = widget.isPreviewMode
+        ? null
+        : ReaderSelectionCopyRegistry.instance.register(
+            widget.tab,
+            surface: ReaderSelectionCopySurface.regular,
+            capture: _captureSelectionCopy,
+          );
+  }
+
+  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
+    final state = _textBookBloc.state;
+    final text = _savedSelectedText.value;
+    if (!mounted ||
+        _disposed ||
+        _hasLocalCorrections ||
+        state is! TextBookLoaded ||
+        state.showPageShapeView ||
+        text == null ||
+        text.trim().isEmpty) {
+      return null;
+    }
+    final revision = _copySelectionRevision;
+    final tab = widget.tab;
+    final settings = context.read<SettingsBloc>().state;
+    return ReaderSelectionCopySnapshot(
+      state: state,
+      settings: settings,
+      plainText: text,
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      source: _sourceSelection,
+      fontFamily: settings.fontFamily,
+      fontSize: state.fontSize,
+      maxMatchingLineCount: readerCopyMatchingLineCount(
+        maxMatchingLineCount: _copyMatchingLineCount,
+        revision: revision,
+        line: _selectionLineStart,
+        endLine: _selectionLineEnd,
+        startColumn: _selectionStartColumn,
+        length: text.length,
+        drag: _copyDrag,
+      ),
+      isCurrent: () =>
+          mounted &&
+          !_disposed &&
+          !_hasLocalCorrections &&
+          revision == _copySelectionRevision &&
+          identical(tab, widget.tab) &&
+          identical(state, _textBookBloc.state) &&
+          _savedSelectedText.value == text,
+    );
+  }
 
   void _endSelectionPointer({required bool takeFocus}) {
     if (!_isSelectionPointerDown) return;
     _isSelectionPointerDown = false;
     _selectionLineCache.clear();
-    if (_pendingSelectionClear) _clearSelectionState();
+    if (_pendingSelectionClear) _clearSelectionState(notify: true);
     if (takeFocus && !_hasLocalCorrections) _focusNode.requestFocus();
     _flushDeferredSelectionAreaRefresh();
   }
@@ -819,7 +929,9 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionAreaKey.currentState?.selectableRegion.clearSelection();
   }
 
-  void _clearSelectionState() {
+  void _clearSelectionState({bool notify = false}) {
+    _copySelectionRevision++;
+    final hadSelection = _savedSelectedText.value != null;
     _pendingSelectionClear = false;
     widget.selectionSyncController?.clear(_selectionOwner);
     _selectionManager.exitSelectionMode();
@@ -827,6 +939,9 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionLineStart = null;
     _selectionLineEnd = null;
     _selectionStartColumn = null;
+    if (notify && hadSelection) {
+      widget.onSelectedTextChanged?.call(null, null, null);
+    }
   }
 
   void _onSelectionModeChanged() {
@@ -880,6 +995,7 @@ class _CombinedViewState extends State<CombinedView> {
           _focusNode.hasFocus && !ShortcutHelper.isEditingText,
     );
     _textBookBloc = context.read<TextBookBloc>();
+    _registerSelectionCopy();
 
     _siblingController = SiblingCommentariesController(
       loadSiblings: (sourceLink) {
@@ -1136,6 +1252,8 @@ class _CombinedViewState extends State<CombinedView> {
         !identical(oldWidget.tab, widget.tab) ||
         oldWidget.isPreviewMode != widget.isPreviewMode;
     if (tabChanged) {
+      _copySelectionRevision++;
+      _registerSelectionCopy();
       _navigationKeys.clear();
       _detachTabBindings(oldWidget);
     }
@@ -1206,6 +1324,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void dispose() {
+    _copyRegistration?.dispose();
     PluginCorrectionSessionService.instance.removeListener(
       _onLocalCorrectionChanged,
     );
@@ -1426,15 +1545,19 @@ class _CombinedViewState extends State<CombinedView> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentParagraphLinks() =>
-        buildCombinedViewContextMenuLinksForParagraph(
-          linksByLine: state.linksByLine,
-          paragraphIndex: paragraphIndex,
-          queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-            state.book,
-            paragraphIndex,
-          ),
-        );
+    List<Link> currentParagraphLinks({
+      TextBookLoaded? sectionState,
+      LinkAnchorSelection? selection,
+    }) => buildCombinedViewContextMenuLinksForParagraph(
+      linksByLine: state.linksByLine,
+      paragraphIndex: paragraphIndex,
+      sectionState: sectionState,
+      selection: selection,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        paragraphIndex,
+      ),
+    );
     final hasParagraphLinks =
         currentParagraphLinks().isNotEmpty ||
         _paragraphCommentatorsCache.isLoading(state.book, paragraphIndex);
@@ -1497,13 +1620,27 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
 
+    final source = SourceSelection.resolve(
+      _sourceSelection,
+      selectedText,
+      _selectionStartColumn,
+    );
+    final linkSelection =
+        _selectionLineStart == paragraphIndex &&
+            _selectionLineEnd == paragraphIndex
+        ? linkAnchorSelection(paragraphIndex, source.text, source.column)
+        : null;
+
     List<AppContextMenuEntry> buildLinkChildren() {
       final showOpenLinksPaneEntry = shouldShowOpenLinksPaneEntry(
         hasLinks: true,
         isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
       );
       return buildParagraphLinksMenuChildren(
-        links: currentParagraphLinks(),
+        links: currentParagraphLinks(
+          sectionState: state,
+          selection: linkSelection,
+        ),
         displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
@@ -1521,17 +1658,20 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
 
-    final source = SourceSelection.resolve(
-      _sourceSelection,
-      selectedText,
-      _selectionStartColumn,
-    );
     final sourceText = source.text;
     final menuSelection = ReaderMenuSelection(
       sourceText,
       sourceLines: widget.data,
       lineStart: _selectionLineStart,
       lineEnd: _selectionLineEnd,
+    );
+
+    // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור
+    // באותה פסקה ממוזגת מופרדות ברווח, ולכן הספירה לפי הטקסט לבדו חסרה.
+    final shareSegmentCount = selectionSegmentCount(
+      start: _selectionLineStart,
+      end: _selectionLineEnd,
+      text: selectedText ?? '',
     );
 
     return [
@@ -1562,6 +1702,13 @@ class _CombinedViewState extends State<CombinedView> {
           selectedText,
           _currentSelectedIndex.value ?? paragraphIndex,
         ),
+        onShare: DeviceChrome.isMobile
+            ? () => shareSelectedText(
+                selectedText ?? '',
+                protection: state.protection,
+                segmentCount: shareSegmentCount,
+              )
+            : null,
       ),
       _copyAsEntry(state, selectedText),
       const AppContextMenuEntry.divider(),
@@ -1596,6 +1743,11 @@ class _CombinedViewState extends State<CombinedView> {
           removePunctuation: state.commentaryRemovePunctuation,
           maxFontSize: widget.textSize,
           onNavigate: (link) => openLinkTarget(link, _openTab),
+          onOpenAll: (link, commentators) => openLinkTarget(
+            link,
+            _openTab,
+            commentators: [state.book.title, ...commentators],
+          ),
         );
         return <AppContextMenuEntry>[?sourceEntry, ?entry];
       }(),
@@ -1968,6 +2120,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   /// טיפול בלחיצה על סימון הערה אישית inline: מדגיש את השורה ופותח את החלונית.
   void _onInlineNoteTap(int lineIndex) {
+    final state = _textBookBloc.state;
     _addTextBookEventIfOpen(UpdateSelectedIndex(lineIndex));
     _addTextBookEventIfOpen(HighlightLine(lineIndex));
     openPersonalNotesTarget(
@@ -1975,6 +2128,9 @@ class _CombinedViewState extends State<CombinedView> {
       bookId: personalNotesBookKey(widget.tab.book),
       categoryId: widget.tab.book.categoryId,
       lineNumber: lineIndex + 1,
+      visibleLineIndices: state is TextBookLoaded
+          ? state.visibleIndices
+          : const [],
     );
     if (widget.onOpenPersonalNotes != null) {
       widget.onOpenPersonalNotes!.call();
@@ -2120,6 +2276,181 @@ class _CombinedViewState extends State<CombinedView> {
             }
             _viewportHeight = constraints.maxHeight;
 
+            // בחירה מהמצביע (עכבר, אצבע) וגם מסיום גרירת עט (PenSelectionGestures).
+            void onSelectionChanged(SelectedContent? selection) {
+              final plain = selection?.plainText;
+              // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
+              trackRtlSelection(plain);
+              // שינוי בחירה זמני בזמן priming — לא לעבד.
+              if (rtlSelectionPriming) return;
+              _copySelectionRevision++;
+              if (!shouldPersistSelectedText(plain)) {
+                if (_isSelectionPointerDown) {
+                  _pendingSelectionClear = true;
+                  return;
+                }
+                _clearSelectionState(notify: true);
+                return;
+              }
+              _pendingSelectionClear = false;
+              if (_hasLocalCorrections) {
+                _savedSelectedText.value = plain;
+                _sourceSelection = null;
+                widget.onSelectedTextChanged?.call(null, null, null);
+                return;
+              }
+              widget.selectionSyncController?.activate(_selectionOwner);
+              // כניסה למצב בחירה כשיש טקסט נבחר
+              if (!_selectionManager.isInSelectionMode) {
+                // שימוש באינדקס העליון הנראה במקום 0
+                _selectionManager.setAnchor(widget.tab.index);
+              }
+
+              // חשוב: כדי ש-Ctrl+C יעבוד מיד אחרי סימון טקסט עם העכבר
+              // נוודא שהפוקוס נמצא על אזור הקריאה.
+              if (!_isSelectionPointerDown) _focusNode.requestFocus();
+
+              // מחשב את מספר השורה המדויק של הטקסט המודגש
+              // משתמש באותה לוגיקה כמו בדיווח שגיאות
+              final TextBookLoaded? loadedState =
+                  _textBookBloc.state is TextBookLoaded
+                  ? _textBookBloc.state as TextBookLoaded
+                  : null;
+              int? foundIndex;
+              var fixedPlain = plain;
+              SourceSelection? sourceSelection;
+
+              if (loadedState != null) {
+                final settingsState = context.read<SettingsBloc>().state;
+                final (:window, :lineAt, :paragraphs) = _buildSelectionWindow(
+                  loadedState,
+                  settingsState,
+                  plain!.length,
+                );
+                final baseIndex = window.baseIndex;
+                final visibleLines = window.lines;
+                final previousIndex = sessionSelectionIndex(
+                  savedSelectedText: _savedSelectedText.value,
+                  savedSelectedIndex: _savedSelectedIndex.value,
+                );
+                final restored = restoreSelectedTextLineBreaksDetailed(
+                  selectedText: plain,
+                  visibleLines: visibleLines,
+                  preferredLine: previousIndex == null
+                      ? null
+                      : previousIndex - baseIndex,
+                  paragraphs: paragraphs,
+                );
+                _copyMatchingLineCount = restored.maxMatchingLineCount;
+                fixedPlain = restored.text;
+
+                final location = resolveSelectionLocation(
+                  restored: restored,
+                  baseIndex: baseIndex,
+                  fallbackIndex: loadedState.selectedIndex,
+                );
+                final sourceIndices = List<int>.generate(
+                  visibleLines.length,
+                  (offset) => baseIndex + offset,
+                );
+                final pointerLocation = locateSingleLineSelectionAtPointer(
+                  renderedLines: visibleLines,
+                  sourceIndices: sourceIndices,
+                  selectedText: fixedPlain,
+                  pointerLineIndex: _selectionPointerLineIndex,
+                  pointerColumn: _selectionPointerColumn,
+                );
+                foundIndex =
+                    pointerLocation?.lineIndex ?? location.selectedIndex;
+                // טווח השורות שהבחירה משתרעת עליהן — לזיהוי סלחני של לחיצה
+                // ימנית על הבחירה, ועמודת ההתחלה — רמז לזיהוי המופע הנכון
+                // כשאותו טקסט חוזר באותה שורה.
+                _selectionLineStart =
+                    pointerLocation?.lineIndex ?? location.lineStart;
+                _selectionLineEnd =
+                    pointerLocation?.lineIndex ?? location.lineEnd;
+                _selectionStartColumn =
+                    pointerLocation?.column ?? location.startColumn;
+                final startLine = _selectionLineStart;
+                final startColumn = _selectionStartColumn;
+                if (startLine != null && startColumn != null) {
+                  sourceSelection = SourceSelection.strip(
+                    shownText: fixedPlain,
+                    lines: [
+                      for (
+                        var i = startLine;
+                        i <= (_selectionLineEnd ?? startLine);
+                        i++
+                      )
+                        lineAt(i),
+                    ],
+                    startColumn: startColumn,
+                  );
+                }
+                if (!_isSelectionPointerDown) {
+                  _selectionLineCache.clear();
+                }
+              }
+
+              final source = SourceSelection.resolve(
+                sourceSelection,
+                fixedPlain,
+                _selectionStartColumn,
+              );
+              if (mounted) {
+                _savedSelectedText.value = fixedPlain;
+                _sourceSelection = sourceSelection;
+                _savedSelectedIndex.value = foundIndex;
+                _currentSelectedIndex.value = foundIndex;
+                widget.onSelectedTextChanged?.call(
+                  source.text,
+                  foundIndex,
+                  source.column,
+                );
+
+                // שליחת event לפלאגינים עם ה-index המדויק
+                final selectionText = limitTextToCopySegments(
+                  loadedState?.protection ?? BookProtection.none,
+                  source.text?.trim() ?? '',
+                );
+                if (selectionText.isNotEmpty && loadedState != null) {
+                  unawaited(
+                    PluginRuntimeDispatcher.instance.dispatchEvent(
+                      'reader.selection_changed',
+                      withSelectionEventDivineNames(
+                        {
+                          'text': selectionText,
+                          'currentRef': loadedState.currentTitle ?? '',
+                          'currentBook': loadedState.book.title,
+                          'currentBookId': loadedState.book.title,
+                          'currentIndex': foundIndex ?? 0,
+                          'id': ?loadedState.book.id,
+                          'type': PluginBookIdentity.typeOf(loadedState.book),
+                          'source': PluginBookIdentity.sourceOf(
+                            loadedState.book,
+                          ),
+                        },
+                        state: loadedState,
+                        lines: widget.data,
+                        paragraphIndex: foundIndex ?? 0,
+                        anchor: (
+                          lineStart: _selectionLineStart,
+                          lineEnd: _selectionLineEnd,
+                          startColumn: source.column,
+                          pointerColumn: null,
+                        ),
+                        settings: _selectionRenderSettings(
+                          loadedState,
+                          context.read<SettingsBloc>().state,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+              }
+              _prefetchDictionaryLookups(source.text);
+            }
+
             // יירוט Ctrl+C ממוקם *מעל* ה-SelectionArea — שם מנגנון ה-override
             // של CopySelectionTextIntent מאתר אותו. מתחתיו הוא בלתי-נראה, ואז
             // רצה העתקת ברירת המחדל של Flutter: בלחיצה בודדת הבחירה מתכווצת
@@ -2148,296 +2479,118 @@ class _CombinedViewState extends State<CombinedView> {
                       contextMenuBuilder: (context, selectableRegionState) {
                         return const SizedBox.shrink();
                       },
-                      onSelectionChanged: (selection) {
-                        final plain = selection?.plainText;
-                        // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
-                        trackRtlSelection(plain);
-                        // שינוי בחירה זמני בזמן priming — לא לעבד.
-                        if (rtlSelectionPriming) return;
-                        if (!shouldPersistSelectedText(plain)) {
-                          if (_isSelectionPointerDown) {
-                            _pendingSelectionClear = true;
-                            return;
-                          }
-                          _clearSelectionState();
-                          return;
-                        }
-                        _pendingSelectionClear = false;
-                        if (_hasLocalCorrections) {
-                          _savedSelectedText.value = plain;
-                          _sourceSelection = null;
-                          widget.onSelectedTextChanged?.call(null, null, null);
-                          return;
-                        }
-                        widget.selectionSyncController?.activate(
-                          _selectionOwner,
-                        );
-                        // כניסה למצב בחירה כשיש טקסט נבחר
-                        if (!_selectionManager.isInSelectionMode) {
-                          // שימוש באינדקס העליון הנראה במקום 0
-                          _selectionManager.setAnchor(widget.tab.index);
-                        }
-
-                        // חשוב: כדי ש-Ctrl+C יעבוד מיד אחרי סימון טקסט עם העכבר
-                        // נוודא שהפוקוס נמצא על אזור הקריאה.
-                        if (!_isSelectionPointerDown) _focusNode.requestFocus();
-
-                        // מחשב את מספר השורה המדויק של הטקסט המודגש
-                        // משתמש באותה לוגיקה כמו בדיווח שגיאות
-                        final TextBookLoaded? loadedState =
-                            _textBookBloc.state is TextBookLoaded
-                            ? _textBookBloc.state as TextBookLoaded
-                            : null;
-                        int? foundIndex;
-                        var fixedPlain = plain;
-                        SourceSelection? sourceSelection;
-
-                        if (loadedState != null) {
-                          final settingsState = context
-                              .read<SettingsBloc>()
-                              .state;
-                          final (
-                            :window,
-                            :lineAt,
-                            :paragraphs,
-                          ) = _buildSelectionWindow(
-                            loadedState,
-                            settingsState,
-                            plain!.length,
-                          );
-                          final baseIndex = window.baseIndex;
-                          final visibleLines = window.lines;
-                          final previousIndex = sessionSelectionIndex(
-                            savedSelectedText: _savedSelectedText.value,
-                            savedSelectedIndex: _savedSelectedIndex.value,
-                          );
-                          final restored =
-                              restoreSelectedTextLineBreaksDetailed(
-                                selectedText: plain,
-                                visibleLines: visibleLines,
-                                preferredLine: previousIndex == null
-                                    ? null
-                                    : previousIndex - baseIndex,
-                                paragraphs: paragraphs,
-                              );
-                          fixedPlain = restored.text;
-
-                          final location = resolveSelectionLocation(
-                            restored: restored,
-                            baseIndex: baseIndex,
-                            fallbackIndex: loadedState.selectedIndex,
-                          );
-                          final sourceIndices = List<int>.generate(
-                            visibleLines.length,
-                            (offset) => baseIndex + offset,
-                          );
-                          final pointerLocation =
-                              locateSingleLineSelectionAtPointer(
-                                renderedLines: visibleLines,
-                                sourceIndices: sourceIndices,
-                                selectedText: fixedPlain,
-                                pointerLineIndex: _selectionPointerLineIndex,
-                                pointerColumn: _selectionPointerColumn,
-                              );
-                          foundIndex =
-                              pointerLocation?.lineIndex ??
-                              location.selectedIndex;
-                          // טווח השורות שהבחירה משתרעת עליהן — לזיהוי סלחני של לחיצה
-                          // ימנית על הבחירה, ועמודת ההתחלה — רמז לזיהוי המופע הנכון
-                          // כשאותו טקסט חוזר באותה שורה.
-                          _selectionLineStart =
-                              pointerLocation?.lineIndex ?? location.lineStart;
-                          _selectionLineEnd =
-                              pointerLocation?.lineIndex ?? location.lineEnd;
-                          _selectionStartColumn =
-                              pointerLocation?.column ?? location.startColumn;
-                          final startLine = _selectionLineStart;
-                          final startColumn = _selectionStartColumn;
-                          if (startLine != null && startColumn != null) {
-                            sourceSelection = SourceSelection.strip(
-                              shownText: fixedPlain,
-                              lines: [
-                                for (
-                                  var i = startLine;
-                                  i <= (_selectionLineEnd ?? startLine);
-                                  i++
-                                )
-                                  lineAt(i),
-                              ],
-                              startColumn: startColumn,
-                            );
-                          }
-                          if (!_isSelectionPointerDown) {
-                            _selectionLineCache.clear();
-                          }
-                        }
-
-                        final source = SourceSelection.resolve(
-                          sourceSelection,
-                          fixedPlain,
-                          _selectionStartColumn,
-                        );
-                        if (mounted) {
-                          _savedSelectedText.value = fixedPlain;
-                          _sourceSelection = sourceSelection;
-                          _savedSelectedIndex.value = foundIndex;
-                          _currentSelectedIndex.value = foundIndex;
-                          widget.onSelectedTextChanged?.call(
-                            source.text,
-                            foundIndex,
-                            source.column,
-                          );
-
-                          // שליחת event לפלאגינים עם ה-index המדויק
-                          final selectionText = limitTextToCopySegments(
-                            loadedState?.protection ?? BookProtection.none,
-                            source.text?.trim() ?? '',
-                          );
-                          if (selectionText.isNotEmpty && loadedState != null) {
-                            unawaited(
-                              PluginRuntimeDispatcher.instance.dispatchEvent(
-                                'reader.selection_changed',
-                                withSelectionEventDivineNames(
-                                  {
-                                    'text': selectionText,
-                                    'currentRef':
-                                        loadedState.currentTitle ?? '',
-                                    'currentBook': loadedState.book.title,
-                                    'currentBookId': loadedState.book.title,
-                                    'currentIndex': foundIndex ?? 0,
-                                    'id': ?loadedState.book.id,
-                                    'type': PluginBookIdentity.typeOf(
-                                      loadedState.book,
-                                    ),
-                                    'source': PluginBookIdentity.sourceOf(
-                                      loadedState.book,
-                                    ),
-                                  },
-                                  state: loadedState,
-                                  lines: widget.data,
-                                  paragraphIndex: foundIndex ?? 0,
-                                  anchor: (
-                                    lineStart: _selectionLineStart,
-                                    lineEnd: _selectionLineEnd,
-                                    startColumn: source.column,
-                                    pointerColumn: null,
-                                  ),
-                                  settings: _selectionRenderSettings(
-                                    loadedState,
-                                    context.read<SettingsBloc>().state,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                        _prefetchDictionaryLookups(source.text);
-                      },
-                      child: Shortcuts(
-                        // Ctrl+C / Cmd+C מטופלים ב-SelectionCopyShortcuts שמעל.
-                        shortcuts: <ShortcutActivator, Intent>{
-                          // Windows "classic" copy
-                          LogicalKeySet(
-                            LogicalKeyboardKey.control,
-                            LogicalKeyboardKey.insert,
-                          ): const _CopySelectedTextIntent(),
-                          // Esc לניקוי בחירה
-                          LogicalKeySet(LogicalKeyboardKey.escape):
-                              const ClearSelectionIntent(),
-                        },
-                        child: Actions(
-                          actions: <Type, Action<Intent>>{
-                            _CopySelectedTextIntent:
-                                CallbackAction<_CopySelectedTextIntent>(
-                                  onInvoke: (_) {
-                                    _copyFormattedText();
-                                    return null;
-                                  },
-                                ),
-                            ClearSelectionIntent: _ClearSelectionAction(this),
+                      onSelectionChanged: onSelectionChanged,
+                      child: PenSelectionGestures(
+                        onSelectionChanged: onSelectionChanged,
+                        child: Shortcuts(
+                          // Ctrl+C / Cmd+C מטופלים ב-SelectionCopyShortcuts שמעל.
+                          shortcuts: <ShortcutActivator, Intent>{
+                            // Windows "classic" copy
+                            LogicalKeySet(
+                              LogicalKeyboardKey.control,
+                              LogicalKeyboardKey.insert,
+                            ): const _CopySelectedTextIntent(),
+                            // Esc לניקוי בחירה
+                            LogicalKeySet(LogicalKeyboardKey.escape):
+                                const ClearSelectionIntent(),
                           },
-                          child: widget.isPreviewMode
-                              ? _buildPreviewList(state)
-                              : ScrollablePositionedListScrollbar(
-                                  scrollController:
-                                      widget.tab.lines.itemController,
-                                  itemCount: readingLayoutOf(state).itemCount,
-                                  onNavigationStart:
-                                      widget.tab.lines.beginUserNavigation,
-                                  labelForIndex: state.tableOfContents.isEmpty
-                                      ? null
-                                      : (index) =>
-                                            readingScrollbarLabel(state, index),
-                                  child: ProgressiveScroll(
-                                    focusNode: _focusNode,
-                                    onKeyEvent: widget.isPreviewMode
-                                        ? null
-                                        : _handleSideArrowNavigation,
+                          child: Actions(
+                            actions: <Type, Action<Intent>>{
+                              _CopySelectedTextIntent:
+                                  CallbackAction<_CopySelectedTextIntent>(
+                                    onInvoke: (_) {
+                                      _copyFormattedText();
+                                      return null;
+                                    },
+                                  ),
+                              ClearSelectionIntent: _ClearSelectionAction(this),
+                            },
+                            child: widget.isPreviewMode
+                                ? _buildPreviewList(state)
+                                : ScrollablePositionedListScrollbar(
                                     scrollController:
                                         widget.tab.lines.itemController,
+                                    itemCount: readingLayoutOf(state).itemCount,
                                     onNavigationStart:
                                         widget.tab.lines.beginUserNavigation,
-                                    child:
-                                        BlocBuilder<
-                                          PersonalNotesBloc,
-                                          PersonalNotesState
-                                        >(
-                                          // שאר שדות ה-bloc (חיפוש, טיוטה) משתנים
-                                          // בכל הקשה, והבנייה קוראת רק את אלה.
-                                          buildWhen: (previous, current) =>
-                                              previous.bookId !=
-                                                  current.bookId ||
-                                              previous.locatedNotes !=
-                                                  current.locatedNotes,
-                                          builder: (context, notesState) {
-                                            final notes =
-                                                notesState.bookId ==
-                                                    personalNotesBookKey(
-                                                      state.book,
-                                                    )
-                                                ? notesState.locatedNotes
-                                                : const <PersonalNote>[];
-                                            final noteMap =
-                                                _personalNotesLineIndex
-                                                    .forSnapshot(notes);
-                                            return SmoothWheelScroll(
-                                              child: ScrollPositionReanchor(
-                                                layoutKey: context.select(
-                                                  (SettingsBloc bloc) => bloc
-                                                      .state
-                                                      .lineHeightForBook(
-                                                        state.lineHeight,
-                                                      ),
+                                    labelForIndex: state.tableOfContents.isEmpty
+                                        ? null
+                                        : (index) => readingScrollbarLabel(
+                                            state,
+                                            index,
+                                          ),
+                                    child: ProgressiveScroll(
+                                      focusNode: _focusNode,
+                                      onKeyEvent: widget.isPreviewMode
+                                          ? null
+                                          : _handleSideArrowNavigation,
+                                      scrollController:
+                                          widget.tab.lines.itemController,
+                                      onNavigationStart:
+                                          widget.tab.lines.beginUserNavigation,
+                                      child:
+                                          BlocBuilder<
+                                            PersonalNotesBloc,
+                                            PersonalNotesState
+                                          >(
+                                            // שאר שדות ה-bloc (חיפוש, טיוטה) משתנים
+                                            // בכל הקשה, והבנייה קוראת רק את אלה.
+                                            buildWhen: (previous, current) =>
+                                                previous.bookId !=
+                                                    current.bookId ||
+                                                previous.locatedNotes !=
+                                                    current.locatedNotes,
+                                            builder: (context, notesState) {
+                                              final notes =
+                                                  notesState.bookId ==
+                                                      personalNotesBookKey(
+                                                        state.book,
+                                                      )
+                                                  ? notesState.locatedNotes
+                                                  : const <PersonalNote>[];
+                                              final noteMap =
+                                                  _personalNotesLineIndex
+                                                      .forSnapshot(notes);
+                                              return SmoothWheelScroll(
+                                                child: ScrollPositionReanchor(
+                                                  layoutKey: context.select(
+                                                    (SettingsBloc bloc) => bloc
+                                                        .state
+                                                        .lineHeightForBook(
+                                                          state.lineHeight,
+                                                        ),
+                                                  ),
+                                                  preferredIndex:
+                                                      _selectedItemIndex(state),
+                                                  isNavigationActive: () =>
+                                                      widget
+                                                          .tab
+                                                          .lines
+                                                          .isNavigating,
+                                                  boxForIndex: widget
+                                                      .tab
+                                                      .lines
+                                                      .itemBoxes
+                                                      .boxForItem,
+                                                  scrollController: widget
+                                                      .tab
+                                                      .lines
+                                                      .itemController,
+                                                  positionsListener: widget
+                                                      .tab
+                                                      .lines
+                                                      .positionsListener,
+                                                  child: buildOuterList(
+                                                    state,
+                                                    noteMap,
+                                                  ),
                                                 ),
-                                                preferredIndex:
-                                                    _selectedItemIndex(state),
-                                                isNavigationActive: () => widget
-                                                    .tab
-                                                    .lines
-                                                    .isNavigating,
-                                                boxForIndex: widget
-                                                    .tab
-                                                    .lines
-                                                    .itemBoxes
-                                                    .boxForItem,
-                                                scrollController: widget
-                                                    .tab
-                                                    .lines
-                                                    .itemController,
-                                                positionsListener: widget
-                                                    .tab
-                                                    .lines
-                                                    .positionsListener,
-                                                child: buildOuterList(
-                                                  state,
-                                                  noteMap,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
+                                              );
+                                            },
+                                          ),
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
                     ),
@@ -2862,6 +3015,12 @@ class _CombinedViewState extends State<CombinedView> {
             child: Listener(
               onPointerDown: (event) {
                 if (event.buttons != kPrimaryMouseButton) return;
+                _copyDrag = null;
+                _copyPointerId =
+                    event.kind == PointerDeviceKind.mouse &&
+                        !HardwareKeyboard.instance.isShiftPressed
+                    ? event.pointer
+                    : null;
                 _cancelCommentaryReveal();
                 final hit = hitAt(itemContext, event.position);
                 final root = context.findRenderObject();
@@ -2881,6 +3040,33 @@ class _CombinedViewState extends State<CombinedView> {
                       _selectionPointerColumn! +
                       _selectionBlockPrefixLength(primaryLineIndex, state);
                 }
+              },
+              onPointerUp: (event) {
+                if (_copyPointerId != event.pointer) return;
+                _copyPointerId = null;
+                if (state.protection.allowsCopyOf(_copyMatchingLineCount)) {
+                  return;
+                }
+                final root = itemContext.findRenderObject();
+                final hit = root == null
+                    ? null
+                    : readerLineAt(root, event.position);
+                if (hit == null ||
+                    hit.lineIndex != _selectionPointerLineIndex) {
+                  return;
+                }
+                _copyDrag = (
+                  revision: _copySelectionRevision,
+                  line: hit.lineIndex,
+                  fromColumn: _selectionPointerColumn,
+                  toColumn: hit.column == null
+                      ? null
+                      : hit.column! +
+                            _selectionBlockPrefixLength(
+                              primaryLineIndex,
+                              state,
+                            ),
+                );
               },
               child: EnhancedGestureDetector(
                 coordinationGroup: _commentaryStorage,
@@ -3417,7 +3603,18 @@ class _CombinedViewState extends State<CombinedView> {
     // סמני עוגן-מילה — לפני כל עיבוד שמוסיף תוכן גלוי.
     data = _injectAnchorMarkersForLine(data, lineIndex, state);
     // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
-    data = prependSectionMarker(data, _sectionMarkersByLine[lineIndex]);
+    data = decorateSectionSource(
+      html: data,
+      lines: widget.data,
+      lineIndex: lineIndex,
+      marker: _sectionMarkersByLine[lineIndex],
+      sourceBookKey: BookIdentity.keyOf(state.book),
+      isLineLoaded: state.isContentLineLoaded,
+      sourceAt: (line) =>
+          settingsState.enableHtmlLinks && state.book.versionTitle == null
+          ? declaredSectionSourceForLine(state.linksByLine[line + 1])
+          : null,
+    );
     // סימוני הערות אישיות — אחרונים.
     return buildAnnotatedLineHtml(
       rawLine: data,

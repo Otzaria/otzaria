@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/utils/file/windows_library_preload.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:pdfrx_engine/native_worker.dart';
 
 /// ב-Windows כל כניסה ל-pdfrx ממתינה לטעינת pdfium.dll ב-`LoadLibraryW` (FFI, safepoint);
 /// `DynamicLibrary.open` של pdfrx אינו safepoint, וסריקת אנטי-וירוס בו עוצרת את ה-GC.
@@ -26,7 +27,14 @@ void _loadLibrary(String modulePath) {
 /// עוטף את [PdfrxEntryFunctions]: הטעינה רצה פעם אחת, וכשל בה לא חוסם.
 @visibleForTesting
 class PdfiumPreloadGate implements PdfrxEntryFunctions {
-  PdfiumPreloadGate(this._inner, this._preload);
+  factory PdfiumPreloadGate(
+    PdfrxEntryFunctions inner,
+    Future<void> Function() preload,
+  ) => inner is PdfrxCooperativeTaskRunner
+      ? _CooperativePdfiumPreloadGate(inner, preload)
+      : PdfiumPreloadGate._(inner, preload);
+
+  PdfiumPreloadGate._(this._inner, this._preload);
 
   final PdfrxEntryFunctions _inner;
   final Future<void> Function() _preload;
@@ -245,4 +253,21 @@ class PdfiumPreloadGate implements PdfrxEntryFunctions {
 
   @override
   PdfrxBackendType get backendType => _inner.backendType;
+}
+
+class _CooperativePdfiumPreloadGate extends PdfiumPreloadGate
+    implements PdfrxCooperativeTaskRunner {
+  _CooperativePdfiumPreloadGate(super.inner, super.preload) : super._();
+
+  @override
+  Future<R> computeCooperativeTask<M, R>(
+    BackgroundWorkerTask<R> Function(M) createTask,
+    M message,
+  ) async {
+    await _waitForPreload();
+    return (_inner as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+      createTask,
+      message,
+    );
+  }
 }

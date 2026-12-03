@@ -505,6 +505,27 @@ void main() {
       expect(resolved, 'ברטנורא על משנה נדה');
     });
 
+    test(
+      'תוספות — תלמוד: לא תוספות הרא"ש שקודם לו בסדר (issue #6511)',
+      () async {
+        // השמות כפי שהם במסד, בסדר הממוין שבו הרשימה מגיעה לצורת הדף.
+        final resolved = await _reresolveInOtherBook(
+          category: 'בבלי',
+          savedFromBookTitle: 'ברכות',
+          savedCommentator: 'תוספות על ברכות',
+          otherBookTitle: 'ברכות',
+          otherBookCategories: 'אוצריא, תלמוד, בבלי, סדר זרעים',
+          otherBookCommentators: const [
+            'רש"י על ברכות',
+            'תוספות הרא"ש על ברכות',
+            'תוספות על ברכות',
+            'תוספות רבינו יהודה החסיד על ברכות',
+          ],
+        );
+        expect(resolved, 'תוספות על ברכות');
+      },
+    );
+
     test('רי"ף — תלמוד', () async {
       final resolved = await _reresolveInOtherBook(
         category: 'בבלי',

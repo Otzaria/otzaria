@@ -12,6 +12,10 @@ import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
+import 'package:otzaria/services/direct_error_report_service.dart';
+
+import '../test_helpers/link_target_report_fixture.dart';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -316,6 +320,8 @@ void main() {
         createdAt: DateTime.utc(2026, 11, 6),
       );
       await store.add('error_reports_queue/pending_reports', book.toJson());
+      final link = buildLinkTargetReport(id: 'protected-link-target');
+      await DirectErrorReportService(reportStore: store).queueReport(link);
       final plugin = PluginReportRecord(
         reportId: 'existing-plugin',
         pluginUid: 'qa.plugin',
@@ -410,15 +416,18 @@ void main() {
             extended.reportId,
             withDump.reportId,
             book.id,
+            link.id,
             plugin.reportId,
           ],
           'draftIds': ['draft-app-local', 'draft-book-local'],
           'extendedReportId': extended.reportId,
           'protectedDumpReportId': withDump.reportId,
+          'protectedLinkReportId': link.id,
           'extendedReportIds': [extended.reportId, withDump.reportId],
           'extendedPayloads': {
             extended.reportId: extended.toJson(),
             withDump.reportId: withDump.toJson(),
+            link.id: link.toJson(),
           },
           'transportCases': _transportCases(),
           'directBodies': {

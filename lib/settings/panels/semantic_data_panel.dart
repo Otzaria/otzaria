@@ -65,15 +65,7 @@ class _SemanticDataCard extends StatelessWidget {
               key: const ValueKey('semantic-data-status'),
               icon: FluentIcons.arrow_download_24_regular,
               title: context.settingsText('מצב הנתונים'),
-              subtitle:
-                  state.modelChoice != state.activeModelChoice &&
-                      availability.phase == SemanticAvailabilityPhase.ready
-                  ? context.settingsText(
-                      state.modelChoice == SemanticModelChoice.pardesQa491
-                          ? 'ממתין לנתוני פרדס; החיפוש הנוכחי ממשיך להשתמש במייבין.'
-                          : 'ממתין לנתוני מייבין; החיפוש הנוכחי ממשיך להשתמש בפרדס.',
-                    )
-                  : _statusText(context, availability),
+              subtitle: _statusText(context, availability),
               actions: _statusActions(
                 context,
                 bloc,
@@ -81,29 +73,6 @@ class _SemanticDataCard extends StatelessWidget {
                 isRequesting: state.isRequestingDownload,
               ),
             ),
-            if (bloc.repository.availableModels.length > 1)
-              SettingsSegmentedTile<SemanticModelChoice>(
-                key: const ValueKey('semantic-data-model-choice'),
-                icon: FluentIcons.brain_circuit_24_regular,
-                title: context.settingsText('מודל החיפוש'),
-                options: [
-                  SegmentOption(
-                    value: SemanticModelChoice.meivin,
-                    label: context.settingsText('מייבין'),
-                    subtitle: context.settingsText('קל יותר, ברירת המחדל'),
-                  ),
-                  SegmentOption(
-                    value: SemanticModelChoice.pardesQa491,
-                    label: context.settingsText('פרדס (ניסיוני)'),
-                    subtitle: context.settingsText(
-                      'כ-167MB; דורש נתוני חיפוש תואמים',
-                    ),
-                  ),
-                ],
-                currentValue: state.modelChoice,
-                onChanged: (value) =>
-                    bloc.add(SemanticModelChoiceChanged(value)),
-              ),
             if (bloc.repository.availableQuantizations.length > 1)
               SettingsSegmentedTile<SemanticQuantization>(
                 key: const ValueKey('semantic-data-quantization'),
@@ -135,7 +104,10 @@ class _SemanticDataCard extends StatelessWidget {
                   args: _nameArgs(context),
                 ),
                 subtitle: context.settingsText(
-                  state.activeModelChoice == SemanticModelChoice.pardesQa491
+                  bloc.repository.hasCatalogModelInstalled
+                      ? 'תנאי הרישיון והייחוס מצורפים לחבילת המודל'
+                      : state.activeModelChoice ==
+                            SemanticModelChoice.pardesQa491
                       ? 'רכיב החיפוש מופץ ברישיון AGPL-3.0'
                       : 'רכיב החיפוש מופץ ברישיון לשימוש אישי בלבד',
                 ),

@@ -335,7 +335,7 @@ class _ScanningController extends PdfViewerController {
   @override
   bool get isReady => true;
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
   @override
   FutureOr<T?> useDocument<T>(
     FutureOr<T> Function(PdfDocument document) task, {

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -51,12 +52,21 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
   /// סימון V בשמור וזכור
   Future<void> markShamorZachorProgress(String bookTitle) async {
     try {
+      final sourceTab = readerTab;
+      final currentIndex = sourceTab.index;
+      final state = context.read<TextBookBloc>().state;
+      if (state is! TextBookLoaded) return;
+      bool isCurrentReader() =>
+          mounted &&
+          identical(readerTab, sourceTab) &&
+          readerTab.index == currentIndex &&
+          identical(context.read<TextBookBloc>().state, state);
       final dataProvider = context.read<ShamorZachorDataProvider>();
       final progressProvider = context.read<ShamorZachorProgressProvider>();
       await dataProvider.ensureLoaded();
-      if (!mounted) return;
-      final state = context.read<TextBookBloc>().state;
-      if (state is! TextBookLoaded) return;
+      if (!mounted || !isCurrentReader()) return;
+      await progressProvider.ensureLoaded();
+      if (!mounted || !isCurrentReader()) return;
 
       if (!dataProvider.hasData) {
         UiSnack.showError(TextBookMessages.shamorZachorDataNotLoaded);
@@ -76,6 +86,7 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
             categoryPath: state.book.categoryPath,
           ),
         );
+        if (!mounted || !isCurrentReader()) return;
         bookId = resolvedBook?.book.id;
       }
 
@@ -92,10 +103,22 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
         return;
       }
 
-      final (bookDetails, _, _) = result;
+      final (chapterDetails, _, _) = result;
+      if (progressProvider.trackingUnavailable(chapterDetails)) {
+        UiSnack.showError(
+          context.settingsText('הסימונים השמורים אינם זמינים לספר זה'),
+        );
+        return;
+      }
+      final bookDetails = progressProvider.bookDetailsForTracking(
+        chapterDetails,
+      );
 
-      // שורת מקור (לא segmentIndex של מצב רצף).
-      final currentIndex = readerTab.index;
+      // שורת המקור והטאב נלכדו בזמן הלחיצה, לפני טעינה אסינכרונית.
+      bool isCurrent() =>
+          isCurrentReader() &&
+          identical(dataProvider.getBookById(bookId!)?.$1, chapterDetails);
+      if (!isCurrent()) return;
 
       // טווחי BookSection הם שורות מקור; כותרות יכולות לחזור בין פרקים.
       BookSection? findCurrentSection(List<BookSection> sections) {
@@ -130,11 +153,17 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
       final itemProgress = progressProvider.getProgressForItemById(
         bookId,
         targetItem.absoluteIndex,
+        bookDetails: bookDetails,
       );
 
       // מציאת העמודה הראשונה שלא מסומנת
       String? columnToMark;
-      const columns = ['learn', 'review1', 'review2', 'review3'];
+      final bookColumns = bookDetails.tracksMishnayot
+          ? progressProvider.getColumnsForBook(bookId)
+          : null;
+      final columns =
+          bookColumns?.map((column) => column.id) ??
+          const ['learn', 'review1', 'review2', 'review3'];
 
       for (final column in columns) {
         if (!itemProgress.getProperty(column)) {
@@ -155,9 +184,27 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
         columnToMark,
         true,
         bookDetails,
+        isCurrent: isCurrent,
       );
+      if (!mounted || !isCurrent()) return;
+      if (progressProvider.mishnahWriteError(bookId) != null) {
+        UiSnack.showError(
+          context.settingsText(
+            'לא התקבל אישור לשמירת הסימונים. אפשר לנסות שוב את אותה '
+            'פעולה או לטעון את הרשומה השמורה.',
+          ),
+        );
+        return;
+      }
 
-      final columnName = _getColumnDisplayName(columnToMark);
+      final columnName = _getColumnDisplayName(
+        columnToMark,
+        fallback: bookColumns
+            ?.firstWhereOrNull(
+              (column) => column.id == columnToMark,
+            )
+            ?.label,
+      );
       UiSnack.show(TextBookMessages.chapterMarked(displayName, columnName));
     } catch (e) {
       debugPrint('Error in markShamorZachorProgress: $e');
@@ -166,7 +213,7 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
   }
 
   /// קבלת שם העמודה להצגה
-  String _getColumnDisplayName(String column) {
+  String _getColumnDisplayName(String column, {String? fallback}) {
     switch (column) {
       case 'learn':
         return 'נלמד';
@@ -177,7 +224,7 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
       case 'review3':
         return 'חזרה שלישית';
       default:
-        return column;
+        return fallback ?? column;
     }
   }
 
