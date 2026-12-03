@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
@@ -67,8 +68,8 @@ void main() {
   });
 
   for (final style in ['light', 'dark', 'white']) {
-    for (final width in [360.0, 1100.0]) {
-      for (final scale in [1.0, 1.3]) {
+    for (final width in [320.0, 360.0, 1100.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
         testWidgets('פעולת עדכון נגישה ב־RTL: $style/$width/$scale', (
           tester,
         ) async {
@@ -130,6 +131,15 @@ void main() {
             of: find.text('עדכן אינדקס'),
             matching: find.byType(TextButton),
           );
+          final messageRect = tester.getRect(
+            find.text(LibraryMessages.searchResultContentDrifted),
+          );
+          final actionRect = tester.getRect(action);
+          expect(actionRect.top, greaterThan(messageRect.bottom));
+          expect(actionRect.center.dx, closeTo(messageRect.center.dx, 1));
+          expect(actionRect.left, greaterThanOrEqualTo(0));
+          expect(actionRect.right, lessThanOrEqualTo(width));
+          expect(actionRect.bottom, lessThanOrEqualTo(720));
           final semantics = tester.ensureSemantics();
           expect(
             tester.getSemantics(action),

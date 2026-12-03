@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -419,10 +420,12 @@ Future<void> main() async {
             required message,
             required actionLabel,
             required onAction,
+            required actionPlacement,
             window,
           }) {
             expect(message, LibraryMessages.searchResultContentDrifted);
             expect(actionLabel, LibraryMessages.updateSearchIndex);
+            expect(actionPlacement, UiSnackActionPlacement.belowMessage);
             actions.add(onAction);
             windows.add(window);
           };
@@ -500,6 +503,7 @@ Future<void> main() async {
         required message,
         required actionLabel,
         required onAction,
+        required actionPlacement,
         window,
       }) => onAction();
       await warner.warnIfContentDrifted(book, indexingBloc: bloc);

@@ -92,6 +92,7 @@ Future<void> main() async {
         required String message,
         required String actionLabel,
         required VoidCallback onAction,
+        required actionPlacement,
         AppWindowKeys? window,
       }) => actions.add(onAction);
     }
