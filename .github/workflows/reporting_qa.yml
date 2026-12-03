@@ -133,6 +133,8 @@ jobs:
             test/core/user_state/window_session_and_reports_store_test.dart \
             test/core/otzaria_capabilities_test.dart \
             test/services/direct_error_report_service_test.dart \
+            test/services/link_target_report_service_test.dart \
+            test/services/link_target_report_script_test.dart \
             test/plugins/services/plugin_report_service_test.dart \
             test/settings/dialogs/reports_management_dialog_test.dart \
             test/settings/services/backup_service_test.dart \
@@ -169,6 +171,13 @@ jobs:
             "$legacy_website/src/lib/app-reports/validation.js" \
             build/reporting_qa/compat-payloads.json \
             2>&1 | tee build/reporting_qa/legacy-website-gate.log
+
+      - name: Verify the shared report contract
+        working-directory: packages/otzaria_report_contract
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test --reporter expanded
 
       - name: Verify real collection with the released v0.28.0 updater
         if: always()

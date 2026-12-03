@@ -1,3 +1,4 @@
+import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
@@ -11,6 +12,7 @@ import 'package:otzaria/text_display/models/text_display_slot.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 
 // העזרים הטהורים חיים עם הווידג'ט המשותף; מיוצאים מכאן כדי שצרכני
 // כרטיסיית הטקסט (וטסטיה) ימשיכו לייבא אותם מנקודה אחת.
@@ -81,6 +83,12 @@ class SelectedLineLinksView extends StatelessWidget {
           links: links,
           sectionLinks: priorities.sections,
           preferredLinks: priorities.preferred,
+          reportActionForLink: (menuContext, link) =>
+              ContextMenuUtils.linkTargetReportAction(
+                context: menuContext,
+                linkContext: linkTargetReportContextForText(state, link),
+                fontSize: fontSize,
+              ),
           chipSourceLinks: state.links,
           openBookTitle: state.book.title,
           selectedLinkTypes: state.selectedLinkTypes,

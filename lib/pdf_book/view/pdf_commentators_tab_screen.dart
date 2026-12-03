@@ -485,7 +485,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
           final loaded = await textBook.links
             ..sort((a, b) => a.index1.compareTo(b.index1));
           if (!mounted) return;
-          tab.links = loaded;
+          tab.setLinksForSource(loaded, sourceBook: textBook);
           tab.linksAreComplete = true;
         }
       } catch (e) {

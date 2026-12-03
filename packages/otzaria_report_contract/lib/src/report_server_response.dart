@@ -33,6 +33,10 @@ class ReportServerResponse {
   /// התוכן כבר התקבל בשליחה קודמת.
   bool get duplicate => body?['duplicate'] == true;
 
+  /// A link proposal requires explicit capability acknowledgement.
+  /// Missing/false is never permission to downgrade it to a text report.
+  bool get linkTargetSupported => body?['link_target_supported'] == true;
+
   /// שם השדה שהשרת דחה, כשציין.
   String? get rejectedField {
     final field = body?['field'];
