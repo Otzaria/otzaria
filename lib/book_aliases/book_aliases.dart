@@ -68,7 +68,7 @@ class _PhraseRule {
 
 /// כללי הכינויים הכלליים של הספרייה, מטבלת `book_alias_rule` של המסד הראשי
 /// (מקורם ב-SeforimAcronymizer, `AliasRules`; ההגדרה ב-DATABASE_STRUCTURE.md שם).
-/// סוג לא מוכר נשמט. [legacy] משמר את כינויי פירוש המשניות בספרייה ישנה.
+/// סוג לא מוכר נשמט. [legacy] משמר את כינויי פירוש המשניות גם כשהטבלה חלקית.
 class BookAliasRules {
   BookAliasRules._(
     this._collective,
@@ -162,6 +162,14 @@ class BookAliasRules {
   final List<String> _collectiveLetters;
   final List<String> _phraseLetters;
   final Map<String, _CatalogAliases> _catalogAliases;
+
+  /// משמר את כינויי פירוש המשניות שהיו זמינים לפני הוספת הטבלה.
+  BookAliasRules withLegacyAliases() => BookAliasRules._(
+    {..._collective, ...legacy._collective}.toList(growable: false),
+    _sections,
+    _novellaePrefixes,
+    _phrases,
+  );
 
   /// גזירה ואיחוד הכינויים של הספרייה פעם אחת ב-worker.
   BookAliasRules withCatalogBooks(Iterable<(String, List<String>?)> books) {

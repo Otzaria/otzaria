@@ -476,6 +476,41 @@ void main() {
     expect(results.first.reference, 'כסף משנה על משנה תורה, הלכות שבת פרק א');
   });
 
+  for (final (query, title, alias, otherVolume) in [
+    (
+      'בלבבי משכן אבנה א',
+      'בלבבי משכן אבנה - א',
+      'בלבבי משכן אבנה',
+      'בלבבי משכן אבנה - ב',
+    ),
+    (
+      'באר משה דנשבסקי ב',
+      'באר משה (דנשבסקי) ב',
+      'באר משה דנשבסקי',
+      'באר משה (דנשבסקי) א',
+    ),
+    (
+      'רבינו יהונתן מלוניל עז',
+      'רבינו יהונתן מלוניל על עבודה זרה',
+      'רבינו יהונתן מלוניל',
+      'רבינו יהונתן מלוניל על ברכות',
+    ),
+  ]) {
+    test('המספר נשאר חלק מכותרת מדויקת או מכינוי נגזר: $query', () async {
+      seedLibrary([
+        (id: 1, title: title, acronyms: [alias]),
+        (id: 2, title: otherVolume, acronyms: []),
+      ]);
+      final seen = <List<String>?>[];
+      final results = await buildFindRefRepo(
+        tocQueryTokensSeen: seen,
+      ).findRefs(query);
+
+      expect(results.map((result) => result.title), [title]);
+      expect(seen, isEmpty);
+    });
+  }
+
   test('ספרייה ישנה שומרת את כינויי פירוש המשניות', () async {
     seededAliasRules = BookAliasRules.empty;
     const query = 'פיה"מ להרמב"ם סוכה';

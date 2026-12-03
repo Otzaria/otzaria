@@ -1210,7 +1210,7 @@ void _workerMain(_Bootstrap bootstrap) {
           normalizeForFindRefMatch,
         );
         if (!aliasRules.isEmpty && capabilities.hasColumn('book', 'title')) {
-          aliasRules = aliasRules.withCatalogBooks([
+          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
             for (final row in db.select('SELECT id, title FROM book'))
               if ((row['id'], row['title']) case (
                 final int id,

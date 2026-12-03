@@ -231,4 +231,36 @@ void main() {
       expect(cache.aliasesFor(BookSource.user, 2, title), isEmpty);
     });
   }
+
+  test('טבלת כללים חלקית שומרת את כל כינויי פירוש המשניות', () async {
+    const title = 'רמב"ם על משנה עירובין';
+    await openLibrary(title, [
+      "1, 'collective', 'רמבם על משנה', 'פיהמ'",
+    ]);
+
+    final cache = ReferenceBooksCache.instance;
+    await cache.warmUp();
+    final aliases = AcronymsCache.instance.aliasesFor(
+      BookSource.official,
+      1,
+      title,
+    );
+    expect(aliases.where((alias) => alias == 'פיהמ עירובין'), hasLength(1));
+    for (final query in [
+      'פיה"מ לרמב"ם עירובין',
+      'פיה"מ להרמב"ם עירובין',
+      'פיהמ"ש לרמב"ם עירובין',
+      'פיהמ"ש להרמב"ם עירובין',
+    ]) {
+      expect(
+        cache
+            .search(query)
+            .where((hit) => hit.matchesDerivedAlias)
+            .single
+            .title,
+        title,
+        reason: query,
+      );
+    }
+  });
 }

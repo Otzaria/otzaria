@@ -1896,14 +1896,18 @@ class FindRefRepository {
             !detection.secondaryPhraseTokenCount.containsKey(hit),
       );
 
-  /// האם הצירוף בלי המספר שבסופו נוקב בשמם של [primaryHits] בדיוק. אז המספר
-  /// אינו מזהה דבר ונשאר מיקום ("כסף משנה שבת א" — כינוי "שבת." הוא "שבת א").
+  /// מספר בסוף כינוי מילולי נשאר מיקום אם הכינוי הקצר מזהה את אותם ספרים.
+  /// בכותרת מדויקת או בכינוי נגזר מלא המספר שייך לשם הספר.
   static bool _shorterPhraseNamesSameBooks(
     _BookSearch books,
     List<String> phraseTokens,
     List<ReferenceBookHit> primaryHits,
   ) {
-    if (phraseTokens.length < 2 || !isHebrewNumeral(phraseTokens.last)) {
+    if (phraseTokens.length < 2 ||
+        !isHebrewNumeral(phraseTokens.last) ||
+        primaryHits.any(
+          (hit) => hit.matchRank == 0 || hit.matchesDerivedAlias,
+        )) {
       return false;
     }
     final named = {
