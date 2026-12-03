@@ -918,6 +918,13 @@ class BackupService {
     ),
   ];
 
+  static String? _additionalPendingKind(String section) => switch (section) {
+    AppReportService.queueBoxName => AppReportService.currentPendingKind,
+    DirectErrorReportService.queueBoxName =>
+      DirectErrorReportService.linkTargetsPendingKind,
+    _ => null,
+  };
+
   /// גיבוי הדיווחים השמורים — הממתינים לשליחה וההיסטוריה שנשלחה. נכנסים
   /// לסעיף ההגדרות, שבו נשמרת כבר כתובת המייל שאליה הם משויכים.
   static Future<Map<String, dynamic>> _backupReportQueues() async {
@@ -928,9 +935,7 @@ class BackupService {
         'pending': await _storedReports(
           store,
           queue.pendingKind,
-          additionalKind: queue.section == AppReportService.queueBoxName
-              ? AppReportService.currentPendingKind
-              : null,
+          additionalKind: _additionalPendingKind(queue.section),
         ),
         'sent': await _storedReports(store, queue.sentKind),
         'sentTotal': await SentReportsCounter(boxName: queue.section).read(),
@@ -1257,12 +1262,14 @@ class BackupService {
                 await _storedReports(
                   store,
                   queue.pendingKind,
-                  additionalKind: queue.section == AppReportService.queueBoxName
-                      ? AppReportService.currentPendingKind
-                      : null,
+                  additionalKind: _additionalPendingKind(queue.section),
                 ),
                 [
                   ...BackupReportQueue.reportList(backedUp['pending']),
+                  if (queue.section == DirectErrorReportService.queueBoxName)
+                    ...BackupReportQueue.reportList(
+                      backedUp[linkTargetsBackupPending],
+                    ),
                   if (queue.section == AppReportService.queueBoxName)
                     ...BackupReportQueue.reportList(
                       backedUp[appReportsBackupPendingV2],
@@ -1279,9 +1286,7 @@ class BackupService {
         store,
         queue.pendingKind,
         pending,
-        additionalKind: queue.section == AppReportService.queueBoxName
-            ? AppReportService.currentPendingKind
-            : null,
+        additionalKind: _additionalPendingKind(queue.section),
       );
       await _replaceReports(store, queue.sentKind, sent);
       // המונה אינו ניתן למיזוג לפי מזהה; הגדול מבין השניים הוא הקירוב הטוב.
@@ -1307,7 +1312,9 @@ class BackupService {
         ),
       );
     for (final report in oldestFirst) {
-      final destination = additionalKind != null && (report['schema'] ?? 1) != 1
+      final destination = kind == DirectErrorReportService.pendingKind
+          ? DirectErrorReportService.pendingKindForPayload(report)
+          : additionalKind != null && (report['schema'] ?? 1) != 1
           ? additionalKind
           : kind;
       await store.add(destination, report);

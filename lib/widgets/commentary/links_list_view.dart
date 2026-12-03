@@ -1,5 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
@@ -289,6 +290,9 @@ class LinksListView extends StatefulWidget {
   /// קישורי הסעיפים שבבחירה בטקסט, שמוצגים בראש הרשימה.
   final Set<Link> preferredLinks;
 
+  /// The feature supplies an action with its own captured source identity.
+  final AsyncCallback? Function(BuildContext, Link)? reportActionForLink;
+
   const LinksListView({
     super.key,
     required this.links,
@@ -303,6 +307,7 @@ class LinksListView extends StatefulWidget {
     this.showAnchorMarkers = true,
     this.selectionSyncController,
     this.contentScopeKey,
+    this.reportActionForLink,
     this.emptyMessage = 'לא נמצאו קישורים לקטע הנבחר',
     this.sectionLinks = const {},
     this.preferredLinks = const {},
@@ -1196,6 +1201,10 @@ class _LinksListViewState extends State<LinksListView> {
                   ContextMenuUtils.buildCommentaryContextMenu(
                     context: menuCtx,
                     link: link,
+                    onReportLinkTarget: widget.reportActionForLink?.call(
+                      menuCtx,
+                      link,
+                    ),
                     openBookCallback: widget.openBookCallback,
                     fontSize: widget.fontSize,
                     displayProfile: widget.displayProfile,
