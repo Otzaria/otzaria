@@ -134,26 +134,6 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
-      id: 'design.pdf.talmud_bavli_format',
-      title: 'פורמט פתיחת תלמוד בבלי',
-      subtitle:
-          'פתיחת מסכתות הבבלי בטקסט או ב-PDF — '
-          'בספרייה, בתצוגה המקדימה ובכל מקום אחר',
-      tab: SettingsTab.design,
-      cardId: 'design.pdf',
-      keywords: [
-        'תלמוד',
-        'בבלי',
-        'גמרא',
-        'צורת הדף',
-        'pdf',
-        'טקסט',
-        'מסכת',
-        'ספרייה',
-        'תצוגה מקדימה',
-      ],
-    ),
-    SettingsSearchEntry(
       id: 'design.layout.sidebar_mode',
       title: 'פתיחת חלונית הניווט בפתיחת ספר',
       subtitle: 'חלונית הניווט בין כותרות',
@@ -450,38 +430,6 @@ class DesignSettingsTab extends StatelessWidget {
                       onChanged: (value) {
                         context.read<SettingsBloc>().add(
                           UpdatePdfBookViewByDefault(value),
-                        );
-                      },
-                    ),
-                    SettingsSegmentedTile<String>(
-                      icon: FluentIcons.book_number_24_regular,
-                      title: context.settingsText('פורמט פתיחת תלמוד בבלי'),
-                      options: [
-                        SegmentOption(
-                          value: 'text',
-                          label: context.settingsText('טקסט'),
-                          icon: OtzariaIcons.book_alef_24_regular,
-                          subtitle: context.settingsText(
-                            'מסכתות הבבלי ייפתחו במהדורת הטקסט '
-                            '(מהספרייה, מתוצאות חיפוש, מאיתור מקורות '
-                            'ומקישורים)',
-                          ),
-                        ),
-                        SegmentOption(
-                          value: 'pdf',
-                          label: 'PDF',
-                          icon: OtzariaIcons.book_pdf_24_regular,
-                          subtitle: context.settingsText(
-                            'מסכתות הבבלי ייפתחו במהדורת ה-PDF '
-                            'בדף המתאים, גם בפתיחה מהספרייה '
-                            'ובתצוגה המקדימה',
-                          ),
-                        ),
-                      ],
-                      currentValue: state.talmudBavliOpenFormat,
-                      onChanged: (value) {
-                        context.read<SettingsBloc>().add(
-                          UpdateTalmudBavliOpenFormat(value),
                         );
                       },
                     ),

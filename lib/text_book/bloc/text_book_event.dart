@@ -155,6 +155,15 @@ class TogglePageShapeView extends TextBookEvent {
   List<Object?> get props => [show];
 }
 
+class ToggleFixedPageView extends TextBookEvent {
+  final bool show;
+
+  const ToggleFixedPageView(this.show);
+
+  @override
+  List<Object?> get props => [show];
+}
+
 class UpdateCommentators extends TextBookEvent {
   final List<String> commentators;
 
@@ -208,10 +217,12 @@ class UpdateLinkTypeFilter extends TextBookEvent {
 class UpdateVisibleIndecies extends TextBookEvent {
   final List<int> visibleIndecies;
 
-  const UpdateVisibleIndecies(this.visibleIndecies);
+  final String? currentTitle;
+
+  const UpdateVisibleIndecies(this.visibleIndecies, {this.currentTitle});
 
   @override
-  List<Object?> get props => [visibleIndecies];
+  List<Object?> get props => [visibleIndecies, currentTitle];
 }
 
 abstract class TextBookSelectionEvent extends TextBookEvent {

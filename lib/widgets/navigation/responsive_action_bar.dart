@@ -21,6 +21,8 @@ enum ToolbarActionId {
   zoomOut,
   zoomIn,
   fitMode,
+  bookLayout,
+  commentaryPane,
   continuousReading,
   textDisplay,
   // מסך מלא בקורא, בטלפון בלבד (q12 Q8)
@@ -73,6 +75,8 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.zoomOut,
   ToolbarActionId.zoomIn,
   ToolbarActionId.fitMode,
+  ToolbarActionId.bookLayout,
+  ToolbarActionId.commentaryPane,
   ToolbarActionId.continuousReading,
   ToolbarActionId.textDisplay,
   // בטלפון זה החיסכון הגדול בגובה, ולכן נשאר בסרגל אחרי החיפוש והזום.

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_protocol_registration_service.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
@@ -1892,7 +1891,6 @@ void main() {
       for (final asset in const [
         'seforim.db.zst',
         'otzar-HB_catalog.db.zst',
-        'talmud_bavli_latest.tar.zst',
         'lexical.db.zst',
         r'installer\zstd.exe',
         r'installer\7za.exe',
@@ -1902,41 +1900,22 @@ void main() {
     });
   });
 
-  group('סימון גרסת התלמוד בחבילות FULL', () {
-    // בלי הסימון האפליקציה מורידה מחדש ~440MB בבדיקת העדכון הראשונה.
-    final versionFile = DatabaseConstants.talmudBavliVersionFileName;
-
-    test('$_full: החילוץ כותב את הסימון מ-sha256 של הארכיון', () {
-      final body = _routine(
-        _script(_full),
-        'procedure ExtractBundledTarArchive(',
-      );
-
-      expect(body, contains("TargetDir + '\\$versionFile'"));
-      expect(body, contains('Lowercase(GetSHA256OfFile(ArchivePath))'));
+  test('FULL downloads and bundles omit the retired Bavli PDF archive', () {
+    for (final path in [
+      'installer/download_full_installer_assets.ps1',
+      '.github/workflows/build-and-announce.yml',
+      'tool/release/stage_bundled_library.sh',
+    ]) {
       expect(
-        body.indexOf('SaveStringToFile'),
-        lessThan(body.indexOf('DeleteFile(ArchivePath)')),
-        reason: 'ה-sha256 מחושב על הארכיון — לפני מחיקתו',
+        File(path).readAsStringSync(),
+        isNot(contains('talmud_bavli_latest.tar.zst')),
+        reason: path,
       );
-    });
-
-    test('Create macOS FULL portable bundle: הסימון נכתב לתיקיית התלמוד', () {
-      final step = _workflowStep('Create macOS FULL portable bundle');
-      final talmudDir =
-          '\$BUNDLE_ROOT/אוצריא/${DatabaseConstants.talmudBavliFolderName}';
-
-      expect(step, contains('shasum -a 256'));
-      expect(step, contains('$talmudDir/$versionFile'));
-    });
-
-    test('Linux FULL ונכס הספרייה: הסימון נכתב לתיקיית התלמוד', () {
-      final script = _read('../tool/release/stage_bundled_library.sh');
-      final talmudDir = '\$dest/${DatabaseConstants.talmudBavliFolderName}';
-
-      expect(script, contains('sha256sum'));
-      expect(script, contains('$talmudDir/$versionFile'));
-    });
+    }
+    expect(
+      _script(_full),
+      isNot(contains('Source: "library_db\\talmud_bavli_latest.tar.zst"')),
+    );
   });
 
   group('סימון גרסת מילון החיפוש בחבילות FULL', () {
@@ -2295,7 +2274,7 @@ void main() {
       final archives = files.where(
         (line) => line.startsWith(r'Source: "library_db\'),
       );
-      expect(archives, hasLength(4));
+      expect(archives, hasLength(3));
       for (final archive in archives) {
         expect(archive, contains('DestDir: "{code:GetBundledArchiveDir}"'));
         expect(archive, contains('Flags: deleteafterinstall nocompression'));

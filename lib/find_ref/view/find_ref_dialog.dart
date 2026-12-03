@@ -1,3 +1,5 @@
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -45,14 +47,11 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart' show Screen;
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
-import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
-import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -817,44 +816,6 @@ class _FindRefDialogState extends State<FindRefDialog> {
           index?.pdfBookByPath(ref.filePath) ??
           PdfBook(title: ref.title, path: ref.filePath);
     } else {
-      // הגדרת "פורמט פתיחת תלמוד בבלי": תוצאת טקסט של מסכת בבלי נפתחת
-      // מיידית כטאב טעינה שממופה ל-PDF בתוכו. מזהים את ספר המקור בעץ לפי
-      // bookId (זהות יציבה); בלי זיהוי ודאי לא ממירים ל-PDF, אחרת בחירה
-      // לפי כותרת בלבד עלולה לפתוח ספר אחר בעל שם זהה.
-      if (ref.source.isOfficial && index != null && ref.bookId > 0) {
-        final sourceBook = index.officialTextBookById(ref.bookId);
-        if (sourceBook != null) {
-          final target = await resolveTalmudBavliPdfBook(sourceBook);
-          if (target != null) {
-            final openLeftPane = shouldAutoOpenReadingLeftPane(
-              screenWidth: coordinator.layoutWidth?.call(),
-            );
-            final resolvingTab = buildTalmudBavliResolvingTab(
-              target: target,
-              textIndex: segment,
-              // ה-fallback לטקסט נבנה דרך סמנטיקת openBook — שחזור מיקום
-              // ומפרשים מההיסטוריה וצורת-דף שמורה, כמו במסלול הפתיחה הישיר.
-              buildTextTab: (dedupeKey) => coordinator.buildTab(
-                sourceBook,
-                segment,
-                '',
-                explicitIndex: hasExplicitLocation,
-                selectLine: hasExplicitLocation,
-                dedupeKey: dedupeKey,
-              ),
-              buildPdfTab: (page, dedupeKey) => PdfBookTab(
-                book: target.pdfBook,
-                pageNumber: page,
-                dedupeKey: dedupeKey,
-                openLeftPane: openLeftPane,
-                requiresStableLayout: true,
-              ),
-            );
-            return (book: sourceBook, tab: resolvingTab);
-          }
-        }
-      }
-
       if (index != null) {
         // רשמי לפי המזהה, ולפי כותרת רק כשהמזהה חסר בעץ; אישי/מצורף לפי מקור
         // ומזהה בלבד. בלי ספר גלוי תואם נבנה TextBook מהתוצאה (למטה).

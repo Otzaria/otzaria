@@ -422,6 +422,11 @@ void main() {
             await file.parent.create(recursive: true);
             await file.writeAsString('user content');
           }
+          final personal = File(
+            path.join(target.path, 'personal', 'outside.PDF'),
+          );
+          await personal.parent.create();
+          await personal.writeAsString('personal outside Bavli');
           if (backupState == 'orphaned') {
             await Directory(talmud).rename('$talmud.replaced');
           } else if (backupState == 'committed') {
@@ -430,9 +435,14 @@ void main() {
             await File(
               path.join(backup.path, 'הערות.pdf'),
             ).writeAsString('user content');
-            await File(
-              path.join(backup.path, 'משותף.pdf'),
-            ).writeAsString('old release');
+            await File(path.join(talmud, 'הערות.pdf')).delete();
+            final oldShared = File(
+              path.join(backup.path, 'תוספות', 'משותף.pdf'),
+            );
+            await oldShared.parent.create();
+            await oldShared.writeAsString('old release');
+            await File(path.join(backup.path, 'backup-only.pdf'))
+                .writeAsString('backup only');
           }
           final bloc = EmptyLibraryBloc(
             verifyDatabase: verifyFixtureDatabase,
@@ -440,17 +450,10 @@ void main() {
             defaultLibraryPathOverride: target.path,
             extractCompressedDatabase: copyAsExtracted,
             extractTarArchive:
-                (_, output, _, {required maxOutputBytes, isCancelled}) async {
-                  final replacement = File(
-                    path.join(
-                      output,
-                      DatabaseConstants.talmudBavliFolderName,
-                      'תוספות',
-                      'משותף.pdf',
-                    ),
+                (_, _, _, {required maxOutputBytes, isCancelled}) async {
+                  fail(
+                    'Retired PDF archives must not be downloaded or extracted',
                   );
-                  await replacement.parent.create(recursive: true);
-                  await replacement.writeAsString('release content');
                 },
           );
           addTearDown(bloc.close);
@@ -480,12 +483,49 @@ void main() {
           );
           expect(
             await File(path.join(talmud, 'תוספות', 'משותף.pdf')).readAsString(),
-            'release content',
+            'user content',
           );
+          expect(await personal.readAsString(), 'personal outside Bavli');
+          if (backupState == 'committed') {
+            expect(
+              await File(path.join(talmud, 'backup-only.pdf')).readAsString(),
+              'backup only',
+            );
+          }
           expect(await Directory('$talmud.replaced').exists(), isFalse);
         },
       );
     }
+
+    test(
+      'legacy PDF recovery keeps its backup on a file/directory conflict',
+      () async {
+        final target = await Directory.systemTemp.createTemp(
+          'legacy-pdf-conflict-',
+        );
+        final db = await File(path.join(target.path, 'seforim.db'))
+            .writeAsString('active db');
+        final talmud = path.join(
+          target.path,
+          DatabaseConstants.talmudBavliFolderName,
+        );
+        await Directory(talmud).create();
+        final active = await File(path.join(talmud, 'notes'))
+            .writeAsString('active file');
+        final backedUp = File(
+          path.join('$talmud.replaced', 'notes', 'personal.pdf'),
+        );
+        await backedUp.parent.create(recursive: true);
+        await backedUp.writeAsString('personal backup');
+        await expectLater(
+          EmptyLibraryBloc.recoverOrphanedDbBackup(target.path),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(await backedUp.readAsString(), 'personal backup');
+        expect(await active.readAsString(), 'active file');
+        expect(await db.readAsString(), 'active db');
+      },
+    );
 
     test(
       'redownload output limit leaves existing Talmud content intact',
@@ -503,7 +543,7 @@ void main() {
         await userFile.writeAsBytes(List.filled(128, 7));
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
-          httpClient: fakeLibraryReleaseClient(() => 'new db'),
+          httpClient: fakeLibraryReleaseClient(() => 'X' * 128),
           defaultLibraryPathOverride: target.path,
           extractCompressedDatabase: copyAsExtracted,
           extractTarArchive: ignoreTarArchive,
@@ -958,7 +998,6 @@ void main() {
 
       final downloadedBytes = utf8.encode('compressed-db');
       final talmudBytes = utf8.encode('compressed-talmud');
-      final talmudDigest = sha256.convert(talmudBytes).toString();
       final catalogBytes = utf8.encode('compressed-catalog');
       final lexicalBytes = utf8.encode('lexical-dictionary');
       final lexicalDigest = sha256.convert(lexicalBytes).toString();
@@ -999,7 +1038,7 @@ void main() {
                 {
                   'name': DatabaseConstants.talmudBavliArchiveFileName,
                   'browser_download_url': 'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
-                  'digest': 'sha256:$talmudDigest',
+                  'digest': 'sha256:${sha256.convert(talmudBytes)}',
                   'size': talmudBytes.length,
                 },
               ],
@@ -1104,38 +1143,32 @@ void main() {
               }
             },
         extractTarArchive:
-            (
-              archivePath,
-              outputDir,
-              onProgress, {
-              required maxOutputBytes,
-              isCancelled,
-            }) async {
-              expect(archivePath, startsWith(Directory.systemTemp.path));
-              expect(
-                path.basename(archivePath),
-                'otzaria_talmud_bavli.tar.zst',
-              );
-              expect(await File(archivePath).readAsBytes(), talmudBytes);
-              // מדמים חילוץ: הארכיון האמיתי יוצר את תיקיית התלמוד ביעד.
-              Directory(
-                path.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-              ).createSync(recursive: true);
+            (_, _, _, {required maxOutputBytes, isCancelled}) async {
+              fail('PDF archive extraction is retired');
             },
       );
       addTearDown(bloc.close);
 
-      final directorySelectedFuture = bloc.stream
-          .where((state) => state is EmptyLibraryDirectorySelected)
-          .cast<EmptyLibraryDirectorySelected>()
+      final terminalStateFuture = bloc.stream
+          .where(
+            (state) =>
+                state is EmptyLibraryDirectorySelected ||
+                state is EmptyLibraryError,
+          )
           .first;
 
       bloc.add(DownloadLibraryRequested());
 
-      final selectedState = await directorySelectedFuture.timeout(
-        const Duration(seconds: 5),
+      // HTTP is mocked, but real filesystem writes and flushes can exceed 5s.
+      final selectedState = await terminalStateFuture.timeout(
+        const Duration(seconds: 15),
       );
 
+      expect(
+        selectedState,
+        isA<EmptyLibraryDirectorySelected>(),
+        reason: selectedState.errorMessage,
+      );
       expect(selectedState.selectedPath, tempDir.path);
       expect(
         File(
@@ -1173,17 +1206,11 @@ void main() {
         File(path.join(tempDir.path, 'lexical.db.version')).readAsStringSync(),
         lexicalDigest,
       );
-      // גם לתלמוד נכתב סימון גרסה — digest של הנכס מה-API, כדי שבדיקות עדכון
-      // ישוו תוכן ולא תג (תגי otzaria-library מתחלפים כמעט יומית).
       expect(
-        File(
-          path.join(
-            tempDir.path,
-            DatabaseConstants.talmudBavliFolderName,
-            DatabaseConstants.talmudBavliVersionFileName,
-          ),
-        ).readAsStringSync(),
-        talmudDigest,
+        Directory(
+          path.join(tempDir.path, DatabaseConstants.talmudBavliFolderName),
+        ).existsSync(),
+        isFalse,
       );
     });
 
@@ -1451,7 +1478,6 @@ void main() {
 
       // גדלים שונים בכוונה, כדי לוודא שכולם נספרים יחד.
       final seforimBytes = utf8.encode('A' * 100);
-      final talmudBytes = utf8.encode('B' * 200);
       final catalogBytes = utf8.encode('C' * 700);
       final lexicalBytes = utf8.encode('D' * 300);
       final client = MockClient((request) async {
@@ -1473,10 +1499,6 @@ void main() {
         if (request.url.toString() ==
             'https://example.com/releases/seforim.db.zst') {
           return http.Response.bytes(seforimBytes, 200);
-        }
-        if (request.url.host == 'github.com' &&
-            request.url.path.endsWith('talmud_bavli_latest.tar.zst')) {
-          return http.Response.bytes(talmudBytes, 200);
         }
         if (request.url.host == 'github.com' &&
             request.url.path.endsWith('otzar-HB_catalog.db.zst')) {
@@ -1527,11 +1549,12 @@ void main() {
         titles,
         containsAll(<String>[
           'מוריד את ספריית אוצריא',
-          'מוריד את התלמוד הבבלי',
           'מוריד את הקטלוגים',
           'מוריד מילון לחיפוש המקורב',
         ]),
       );
+
+      expect(titles, isNot(contains('מוריד את התלמוד הבבלי')));
 
       // הפס מאוחד: בזמן הצגת הכותרת של הקובץ הראשון הוא לא מגיע ל-100%
       // (סימן שהוא מתייחס לסכום שלושת הקבצים ולא לקובץ בודד).
@@ -3581,8 +3604,9 @@ void main() {
         expect(File('$lexicalPath.next.version').existsSync(), isFalse);
         expect(
           requestedUrls,
-          containsAll([seforimUrl, talmudUrl, catalogUrl, lexicalUrl]),
+          containsAll([seforimUrl, catalogUrl, lexicalUrl]),
         );
+        expect(requestedUrls, isNot(contains(talmudUrl)));
       },
     );
 

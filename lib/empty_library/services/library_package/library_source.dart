@@ -121,7 +121,6 @@ class LibrarySourceScan {
     // חבילת המסייע היא books/ שלם.
     return {
       LibraryComponent.libraryDb,
-      LibraryComponent.talmudBavli,
       LibraryComponent.catalog,
       LibraryComponent.lexicon,
       if (set.index != null) LibraryComponent.searchIndex,

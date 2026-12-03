@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -63,6 +64,28 @@ class TalmudDafRepository implements TalmudDafPageSource {
   bool _closed = false;
 
   static final Map<String, Future<TalmudDafRepository>> _open = {};
+  static final _replacing = <String, Completer<void>>{};
+
+  static bool isInUse(String path) =>
+      _open.containsKey(File(path).absolute.path);
+
+  /// Prevent new acquisitions while an idle database is atomically replaced.
+  static Future<bool> replaceWhenIdle(
+    String path,
+    Future<void> Function() replace,
+  ) async {
+    final key = File(path).absolute.path;
+    if (_open.containsKey(key) || _replacing.containsKey(key)) return false;
+    final done = Completer<void>();
+    _replacing[key] = done;
+    try {
+      await replace();
+      return true;
+    } finally {
+      _replacing.remove(key);
+      done.complete();
+    }
+  }
 
   /// פותח את המסד ב-[path], או מחזיר את החיבור הפתוח אליו. כל קריאה מחייבת
   /// [release] אחת. זורק [TalmudDafMissingDataException] או
@@ -72,6 +95,9 @@ class TalmudDafRepository implements TalmudDafPageSource {
     DafDecompressor? decompressor,
   }) async {
     final key = File(path).absolute.path;
+    while (_replacing.containsKey(key)) {
+      await _replacing[key]!.future;
+    }
     final future = _open.putIfAbsent(
       key,
       () => open(key, decompressor: decompressor),
