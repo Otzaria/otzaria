@@ -6,13 +6,9 @@ import 'dart:ui';
 
 /// העמוד הראשון (1-מבוסס) של השורה — עמוד או כפולה — שקצה החלון העליון נופל בה.
 /// null אם אין עמודים. נקרא בכל פריים, ולכן החיפוש בינארי על ראשי העמודים.
-int? pdfTopmostVisiblePage(
-  Rect visibleRect,
-  List<Rect> pageRects, {
-  double topTolerance = 0.5,
-}) {
+int? pdfTopmostVisiblePage(Rect visibleRect, List<Rect> pageRects) {
   if (pageRects.isEmpty) return null;
-  final top = visibleRect.top + topTolerance;
+  final top = visibleRect.top + 0.5;
   var low = 0, high = pageRects.length;
   while (low < high) {
     final mid = (low + high) >> 1;
@@ -34,22 +30,6 @@ int? pdfTopmostVisiblePage(
   }
   if (rowBottom > top) return first + 1;
   return low < pageRects.length ? low + 1 : pageRects.length;
-}
-
-/// עמוד הקריאה העליון; עוברים רק כשנותר ממנו פס צר והבא כבר נראה.
-/// פס צר הוא עד 10% מהגובה הקטן מבין החלון והעמוד, כדי לא לדלג על עמוד קצר.
-int? pdfContinuousReadingPage(Rect visibleRect, List<Rect> pageRects) {
-  final first = pdfTopmostVisiblePage(visibleRect, pageRects, topTolerance: 0);
-  if (first == null || first == pageRects.length) return first;
-  final page = pageRects[first - 1];
-  final visibleHeight = page.overlaps(visibleRect)
-      ? page.intersect(visibleRect).height
-      : 0.0;
-  final narrowStripHeight = min(page.height, visibleRect.height) * 0.1;
-  return visibleHeight <= narrowStripHeight &&
-          pageRects[first].overlaps(visibleRect)
-      ? first + 1
-      : first;
 }
 
 /// מחזיר את עמוד ההתחלה של הספירייד שמכיל את [pageNumber].
