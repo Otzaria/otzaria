@@ -13,6 +13,7 @@ import 'package:otzaria/data/data_providers/cache_database_holder.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
+import 'package:otzaria/data/data_providers/missing_link_file_log.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show getTitleFromPath;
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -2842,6 +2843,9 @@ void main() {
 
         // ספר רשמי עם filePath חסר ושורות שמורות במסד: גם פתיחת הספר וגם
         // חלונית המפרשים נופלים לשורות שב-DB במקום להחזיר "הקובץ לא נמצא".
+        final missingFileReports = <Map<String, String?>>[];
+        MissingLinkFileLog.reportForTesting = missingFileReports.add;
+        addTearDown(MissingLinkFileLog.resetForTesting);
         expect(
           await provider.getBookText(
             'מפרש רשמי עם נתיב חסר',
@@ -2866,6 +2870,7 @@ void main() {
           (lineIndex: 1, content: 'שורה רשמית שנייה'),
           (lineIndex: 3, content: '<b>תוכן</b><br>המשך'),
         ]);
+        expect(missingFileReports, isEmpty);
         expect(
           await provider.getLinkContent(officialLink.withTargetRange(3, 4)),
           'שגיאה: אינדקס מחוץ לטווח',
@@ -2882,6 +2887,10 @@ void main() {
           ),
           'שגיאה: הקובץ לא נמצא',
         );
+
+        MissingLinkFileLog.resetForTesting();
+        missingFileReports.clear();
+        MissingLinkFileLog.reportForTesting = missingFileReports.add;
 
         // ספר אישי עם filePath וגם שורות שמורות: כשהקובץ קיים הוא קודם;
         // כשהקובץ נמחק, גם חלונית המפרשים נופלת לשורות שבמסד כמו פתיחת הספר.
@@ -2929,6 +2938,7 @@ void main() {
           'מהמסד 1\nמהמסד 2',
         );
         expect(await provider.getLinkContent(userFallbackLink), 'מהמסד 2');
+        expect(missingFileReports, isEmpty);
 
         await Directory(fallbackUserFile.path).create();
         expect(
@@ -2958,6 +2968,11 @@ void main() {
             ),
           ),
           'שגיאה: הקובץ לא נמצא',
+        );
+        expect(missingFileReports, hasLength(1));
+        expect(
+          missingFileReports.single,
+          containsPair('Resolved source', BookSource.user.wireKey),
         );
       },
     );
