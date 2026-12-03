@@ -28,6 +28,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -93,8 +94,7 @@ class _RecordingNavigationBloc extends Fake implements NavigationBloc {
   final added = <NavigationEvent>[];
 
   @override
-  NavigationState get state =>
-      const NavigationState(currentScreen: Screen.library);
+  NavigationState state = const NavigationState(currentScreen: Screen.library);
 
   @override
   Stream<NavigationState> get stream => const Stream.empty();
@@ -327,6 +327,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(bloc.state.tabs, [same(existing)]);
       expect(existing.pageNumber, 1);
+    });
+
+    testWidgets('מעבר למסך אחר בזמן איתור ה-PDF שומר את מקור הפתיחה', (
+      tester,
+    ) async {
+      final built = _buildLibrary(suffix: '-screen-change');
+      await run(tester, built.text, 0, forcePdf: false);
+      final library = Completer<Library>();
+      DataRepository.instance.library = library.future;
+      final opener = bookOpenCoordinatorOf(capturedContext, fromLibrary: true);
+
+      await tester.runAsync(() async {
+        final opening = openLibraryBookPerTalmudBavliFormat(
+          capturedContext,
+          built.text,
+          0,
+          forcePdf: true,
+          bookOpener: opener,
+        );
+        navigationBloc.state = const NavigationState(
+          currentScreen: Screen.reading,
+        );
+        library.complete(built.library);
+        expect(await opening, isTrue);
+      });
+
+      final event = tabsBloc.added.single as OpenOrFocusTab;
+      expect(event.tab, isA<PdfBookTab>());
+      expect(event.tab.openedFromLibrary, isTrue);
+      event.tab.dispose();
     });
 
     testWidgets('מיפוי שמסתיים אחרי הסרת המסך אינו פותח ספר', (tester) async {
