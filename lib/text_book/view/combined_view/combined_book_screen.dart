@@ -189,10 +189,14 @@ List<Link> buildCombinedViewContextMenuLinksForParagraph({
   required Map<int, List<Link>> linksByLine,
   required int paragraphIndex,
   List<Link>? queriedLinks,
+  TextBookLoaded? sectionState,
+  LinkAnchorSelection? selection,
 }) => paragraphReferenceLinks(
   linksByLine: linksByLine,
   paragraphIndex: paragraphIndex,
   queriedLinks: queriedLinks,
+  sectionState: sectionState,
+  selection: selection,
 );
 
 /// מחזירה האם לשורה [index] יש מפרשים להצגה במצב "מפרשים מתחת".
@@ -1516,15 +1520,19 @@ class _CombinedViewState extends State<CombinedView> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentParagraphLinks() =>
-        buildCombinedViewContextMenuLinksForParagraph(
-          linksByLine: state.linksByLine,
-          paragraphIndex: paragraphIndex,
-          queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-            state.book,
-            paragraphIndex,
-          ),
-        );
+    List<Link> currentParagraphLinks({
+      TextBookLoaded? sectionState,
+      LinkAnchorSelection? selection,
+    }) => buildCombinedViewContextMenuLinksForParagraph(
+      linksByLine: state.linksByLine,
+      paragraphIndex: paragraphIndex,
+      sectionState: sectionState,
+      selection: selection,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        paragraphIndex,
+      ),
+    );
     final hasParagraphLinks =
         currentParagraphLinks().isNotEmpty ||
         _paragraphCommentatorsCache.isLoading(state.book, paragraphIndex);
@@ -1604,10 +1612,9 @@ class _CombinedViewState extends State<CombinedView> {
         isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
       );
       return buildParagraphLinksMenuChildren(
-        links: prioritizeParagraphSectionLinks(
-          currentParagraphLinks(),
-          state,
-          linkSelection,
+        links: currentParagraphLinks(
+          sectionState: state,
+          selection: linkSelection,
         ),
         displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(

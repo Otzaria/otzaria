@@ -489,6 +489,36 @@ void main() {
     test('without an open pane entry lists only the links', () {
       expect(children(links: [link], isLoading: true), hasLength(1));
     });
+
+    test(
+      'omits the exact source while preserving another line on its page',
+      () {
+        Link menachot(String heRef, int index2) => Link(
+          heRef: heRef,
+          index1: 1,
+          path2: 'מנחות',
+          index2: index2,
+          connectionType: 'source',
+        );
+        final source = menachot('מנחות, לו., ו', 15);
+        final other = menachot('מנחות, לו., א', 10);
+        final opened = <Link>[];
+        final entries = buildParagraphLinksMenuChildren(
+          links: [source, other, link],
+          displayedSourceLink: source,
+          isLoading: false,
+          removeNikud: false,
+          removePunctuation: false,
+          maxFontSize: 18,
+          onOpenLink: opened.add,
+        );
+
+        for (final entry in entries) {
+          entry.onTap!();
+        }
+        expect(opened, [other, link]);
+      },
+    );
   });
 
   group('buildReaderDictionaryEntries', () {
