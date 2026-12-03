@@ -1147,6 +1147,9 @@ void main() {
       final changed = [library.books.first];
       final checked = [library.books.last];
       final settled = Completer<void>();
+      var checks = 0;
+      var settledRuns = 0;
+      var queuedRequestIsCurrent = true;
       bloc.add(StartIndexing(library));
       bloc.add(
         RunIndexing(
@@ -1154,6 +1157,21 @@ void main() {
           books: const [],
           changedBooks: changed,
           check: IndexCheckScope.books(checked),
+          isCurrent: () => true,
+          shouldRun: () async {
+            checks++;
+            return true;
+          },
+          onSettled: () => settledRuns++,
+        ),
+      );
+      bloc.add(
+        RunIndexing(
+          library,
+          books: const [],
+          changedBooks: checked,
+          isCurrent: () => queuedRequestIsCurrent,
+          onSettled: () => settledRuns++,
         ),
       );
       bloc.add(RunIndexing(library, check: IndexCheckScope.library));
@@ -1163,6 +1181,7 @@ void main() {
 
       bloc.add(CancelIndexing());
       await Future<void>.delayed(Duration.zero);
+      queuedRequestIsCurrent = false;
       repository.runGate!.complete();
       await settled.future.timeout(const Duration(seconds: 2));
 
@@ -1170,6 +1189,8 @@ void main() {
       expect(repository.rememberedChanged, changed);
       expect(repository.rememberedChecks, checked);
       expect(repository.rememberedLibraryCheck, isTrue);
+      expect(checks, 0);
+      expect(settledRuns, 2);
 
       // ריצה שנשלחה אחרי הביטול רצה כרגיל.
       final after = Completer<void>();
@@ -1177,6 +1198,40 @@ void main() {
       await after.future.timeout(const Duration(seconds: 2));
       expect(repository.runs, hasLength(2));
       await bloc.close();
+    });
+
+    test('ביטול בזמן האימות שומר את העבודה בלי להתחיל אינדוקס', () async {
+      final repository = _FakeIndexingRepository();
+      final bloc = _FakeIndexingBloc(repository);
+      addTearDown(bloc.close);
+      final library = libraryWithBooks();
+      final entered = Completer<void>();
+      final verdict = Completer<bool>();
+      final settled = Completer<void>();
+      bloc.add(
+        RunIndexing(
+          library,
+          books: const [],
+          changedBooks: library.books,
+          isCurrent: () => true,
+          shouldRun: () {
+            entered.complete();
+            return verdict.future;
+          },
+          onSettled: settled.complete,
+        ),
+      );
+      try {
+        await entered.future.timeout(const Duration(seconds: 2));
+        final stopped = bloc.stream.firstWhere((s) => s is IndexingStopped);
+        bloc.add(CancelIndexing());
+        await stopped.timeout(const Duration(seconds: 2));
+      } finally {
+        verdict.complete(true);
+      }
+      await settled.future.timeout(const Duration(seconds: 2));
+      expect(repository.runs, isEmpty);
+      expect(repository.rememberedChanged, library.books);
     });
 
     test('ביטול מנקז גם בקשות איפוס ובנייה שכבר בתור', () async {

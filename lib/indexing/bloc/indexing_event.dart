@@ -37,7 +37,10 @@ class RunIndexing extends IndexingWorkEvent {
 
   final IndexCheckScope check;
 
-  /// נבדק בראש התור, לפני שמירת עבודה או התחלת אינדוקס.
+  /// בדיקת זהות סינכרונית לפני שמירת עבודה או התחלת אינדוקס.
+  final bool Function()? isCurrent;
+
+  /// בדיקת צורך רק אם הבקשה רשאית להתחיל אינדוקס.
   final FutureOr<bool> Function()? shouldRun;
 
   const RunIndexing(
@@ -45,6 +48,7 @@ class RunIndexing extends IndexingWorkEvent {
     this.books,
     this.changedBooks = const [],
     this.check = IndexCheckScope.none,
+    this.isCurrent,
     this.shouldRun,
     super.onSettled,
   });

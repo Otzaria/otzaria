@@ -243,17 +243,15 @@ class IndexFreshnessWarner {
               book,
               hash,
             );
-            return isCurrent() && !matches;
+            return !matches;
           } catch (error) {
             debugPrint('אימות חוזר של טריות האינדקס נכשל: $error');
-            return isCurrent();
+            return true;
           }
         }
 
-        FutureOr<bool> shouldRun() {
-          if (!isCurrent()) return false;
-          return token == _invalidationToken ? true : stillNeedsUpdate();
-        }
+        FutureOr<bool> shouldRun() =>
+            token == _invalidationToken ? true : stillNeedsUpdate();
 
         (debugActionNotifier ?? UiSnack.showWithAction)(
           message: LibraryMessages.searchResultContentDrifted,
@@ -269,6 +267,7 @@ class IndexFreshnessWarner {
                 library,
                 books: const [],
                 changedBooks: [book],
+                isCurrent: isCurrent,
                 shouldRun: shouldRun,
               ),
             );
