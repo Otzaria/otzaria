@@ -154,9 +154,6 @@ class App extends StatelessWidget {
                     searchResultsProvider: () => describeSearchResults(
                       context.read<TabsBloc>().state,
                     ),
-                    readingSyncProvider: () => describeReadingSync(
-                      context.read<TabsBloc>().state,
-                    ),
                     child: content,
                   );
 

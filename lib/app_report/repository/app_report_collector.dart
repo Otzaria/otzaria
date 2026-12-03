@@ -50,6 +50,7 @@ class AppReportCollector {
     this._appInfoLoader,
     this._currentContext,
     this._searchResults,
+    this._readingSync,
     this._includeCurrentContext = true,
     this._errorLogPath,
     this._shutdownLogPath,
@@ -71,6 +72,7 @@ class AppReportCollector {
   final Future<Map<String, dynamic>> Function()? _appInfoLoader;
   final Map<String, Object?> Function()? _currentContext;
   final Map<String, Object?>? Function()? _searchResults;
+  final Map<String, Object?>? _readingSync;
 
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
@@ -113,7 +115,6 @@ class AppReportCollector {
     final searchResults = _includeCurrentContext
         ? _searchResultsOrError()
         : null;
-    final readingSync = _includeCurrentContext ? _readingSyncOrError() : null;
     final diagnostics = <String, dynamic>{
       'collectedAt': _clock().toUtc().toIso8601String(),
       'appInfo': await _guard('appInfo', _loadAppInfo),
@@ -164,7 +165,7 @@ class AppReportCollector {
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
-      'readingSync': ?readingSync,
+      if (_includeCurrentContext) 'readingSync': ?_readingSync,
     };
     return _redact(diagnostics);
   }
@@ -335,14 +336,6 @@ class AppReportCollector {
     } catch (error) {
       debugPrint('AppReportCollector: searchResults failed: $error');
       // ההודעה עלולה להכיל טקסט תוצאה, ולכן רק הסוג.
-      return {'error': error.runtimeType.toString()};
-    }
-  }
-
-  Map<String, Object?>? _readingSyncOrError() {
-    try {
-      return DeveloperDiagnostics.instance.readingSyncProvider?.call();
-    } catch (error) {
       return {'error': error.runtimeType.toString()};
     }
   }

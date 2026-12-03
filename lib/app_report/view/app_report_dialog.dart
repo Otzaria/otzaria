@@ -2,6 +2,10 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
+import 'package:otzaria/app_report/repository/app_report_collector.dart';
+import 'package:otzaria/core/diagnostics/app_context_snapshot.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/reports/view_scope.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -33,7 +37,10 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
   AppReportBloc Function()? createBloc,
   WidgetBuilder Function(BuildContext, WidgetBuilder)? dialogBuilder,
 }) {
-  WidgetBuilder builder = (_) => AppReportDialog(createBloc: createBloc);
+  // שומרים את מצב החלון הפותח לפני שהמסלול נבנה והפוקוס עשוי לעבור.
+  final readingSync = createBloc == null ? _captureReadingSync(context) : null;
+  WidgetBuilder builder = (_) =>
+      AppReportDialog(createBloc: createBloc, readingSync: readingSync);
   if (dialogBuilder != null) builder = dialogBuilder(context, builder);
   builder = reportDialogBuilder(context, builder);
   return showDialogUntilTornDown<AppReportDeliveryResult>(
@@ -41,6 +48,22 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
     barrierDismissible: false,
     builder: builder,
   );
+}
+
+Map<String, Object?>? _captureReadingSync(BuildContext context) {
+  try {
+    final tabs = context.read<TabsBloc?>()?.state;
+    if (tabs == null) return null;
+    final sync = describeReadingSync(tabs);
+    if (sync == null) return null;
+    return {
+      'windowId': AppWindowKeys.of(context).id.value,
+      'capturedAt': DateTime.now().toUtc().toIso8601String(),
+      ...sync,
+    };
+  } catch (error) {
+    return {'error': error.runtimeType.toString()};
+  }
 }
 
 /// תוויות סוגי הדיווח בטופס.
@@ -66,9 +89,10 @@ const String _sendShortcut = 'ctrl+enter';
 /// טופס דיווח ידני על התוכנה: סוג, כותרת, תיאור, שלבי שחזור, מייל (חובה)
 /// ותצוגה מקדימה של הצרופות.
 class AppReportDialog extends StatefulWidget {
-  const AppReportDialog({super.key, this.createBloc});
+  const AppReportDialog({super.key, this.createBloc, this.readingSync});
 
   final AppReportBloc Function()? createBloc;
+  final Map<String, Object?>? readingSync;
 
   @override
   State<AppReportDialog> createState() => _AppReportDialogState();
@@ -86,7 +110,10 @@ class _AppReportDialogState extends State<AppReportDialog> {
     super.initState();
     _bloc =
         (widget.createBloc?.call() ??
-              AppReportBloc(trigger: AppReportTrigger.manual))
+              AppReportBloc(
+                trigger: AppReportTrigger.manual,
+                collector: AppReportCollector(readingSync: widget.readingSync),
+              ))
           ..add(const AppReportAttachmentsRequested());
   }
 

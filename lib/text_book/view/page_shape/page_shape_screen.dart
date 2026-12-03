@@ -2054,19 +2054,24 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   bool _highlightEnabled = false;
 
   Map<String, Object?> _captureSyncDiagnostics() {
+    if (_isLoading || _content == null) {
+      return {'column': widget.column, 'loading': _isLoading};
+    }
     final state = context.read<TextBookBloc>().state;
+    final attached = _scrollController.isAttached;
     return {
       'column': widget.column,
       'bookId': _reportBook?.id,
-      'source': _reportBook?.source.isAttached == true
-          ? 'attached'
-          : _reportBook?.source.isUser == true
-          ? 'user'
-          : 'official',
-      'loading': _isLoading,
-      'contentLines': _content?.length,
+      if (_reportBook != null)
+        'source': _reportBook!.source.isAttached
+            ? 'attached'
+            : _reportBook!.source.isUser
+            ? 'user'
+            : 'official',
+      'loading': false,
+      'contentLines': _content!.length,
       'links': _relevantLinks.length,
-      'attached': _scrollController.isAttached,
+      'attached': attached,
       'observesMainPositions': widget.mainLines != null,
       'lastRequestedTarget': _lastSyncedIndex,
       'lastSelectedMainIndex': _lastSyncedMainIndex,
@@ -2079,8 +2084,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
             .toList(),
       },
       'windowedLoading': _useWindowedLoading,
-      'rangeLoading': _isLoadingRange,
-      'pendingRangeReload': _pendingRangeReload,
+      'rangeLoading': _useWindowedLoading && _isLoadingRange,
+      'pendingRangeReload': _useWindowedLoading && _pendingRangeReload,
       'loadedRangeCount': _loadedRanges.length,
       'loadedRanges': [
         for (final range in _loadedRanges.take(
@@ -2088,16 +2093,19 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         ))
           {'start': range.startLine, 'end': range.endLine},
       ],
-      'positions': [
-        for (final position in _positionsListener.itemPositions.value.take(
-          PageShapeSyncDiagnostics.maxPositions,
-        ))
-          {
-            'index': position.index,
-            'leading': position.itemLeadingEdge,
-            'trailing': position.itemTrailingEdge,
-          },
-      ],
+      if (attached)
+        'positions': [
+          for (final position in _positionsListener.itemPositions.value.take(
+            PageShapeSyncDiagnostics.maxPositions,
+          ))
+            {
+              'index': position.index,
+              if (position.itemLeadingEdge.isFinite)
+                'leading': position.itemLeadingEdge,
+              if (position.itemTrailingEdge.isFinite)
+                'trailing': position.itemTrailingEdge,
+            },
+        ],
     };
   }
 

@@ -285,6 +285,21 @@ void main() {
       debugPrint(
         'readingSync: $bytes bytes; 1000 captures ${clock.elapsedMicroseconds} us',
       );
+      final textGate = provider.textGate = Completer<void>();
+      viewer(_names.first).onSwitchCommentator!(_names.last);
+      await tester.pump();
+      try {
+        final duringSwitch =
+            (_activeTab.pageShapeSyncDiagnostics.collect()['panes'] as List)
+                .cast<Map>()
+                .singleWhere((pane) => pane['column'] == 'left');
+        expect(duringSwitch['loading'], isTrue);
+        expect(duringSwitch['bookId'], isNull);
+        expect(duringSwitch['lastRequestedTarget'], isNull);
+        expect(duringSwitch['positions'], isNull);
+      } finally {
+        textGate.complete();
+      }
       _activeTab.pageShapeSyncDiagnostics.unregister(probe);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -477,6 +492,7 @@ class _FakeCommentaryProvider extends Fake implements LibraryProvider {
   int textFailures = 0;
   int reads = 0;
   bool missing = false;
+  Completer<void>? textGate;
 
   @override
   String get displayName => 'Fake';
@@ -510,6 +526,7 @@ class _FakeCommentaryProvider extends Fake implements LibraryProvider {
     BookSource preferSource = BookSource.official,
   }) async {
     reads++;
+    await textGate?.future;
     if (textFailures > 0) {
       textFailures--;
       throw const DbReadWorkerBusy('test commentary load');
