@@ -1,4 +1,3 @@
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -1966,12 +1965,8 @@ class _CombinedViewState extends State<CombinedView> {
         await ContextMenuUtils.copyFormattedText(
           context: context,
           savedSelectedText: commentarySelection.text,
-          fontSize: TabCommentaryFontSizeScope.regularOf(
-            context,
-            settingsState.commentatorsFontSizeForBook(
-              book is TextBookLoaded ? book.commentatorsFontSize : null,
-            ),
-            listen: false,
+          fontSize: settingsState.commentatorsFontSizeForBook(
+            book is TextBookLoaded ? book.commentatorsFontSize : null,
           ),
           link: commentarySelection.link,
           removeNikud: removeNikud,

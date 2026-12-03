@@ -3606,9 +3606,8 @@ void main() {
       expect(() => book.currentTitle.value, returnsNormally);
 
       // הבעלות עברה: שחרור כרטיסיית המפרשים משחרר גם את טאב הספר.
-      bloc.add(RemoveTab(commentators));
-      await bloc.stream.firstWhere((s) => !s.tabs.contains(commentators));
-      await _afterDeferredDispose();
+      commentators.dispose();
+      await Future<void>.delayed(Duration.zero);
       expect(book.bloc.isClosed, isTrue);
 
       await _closeBlocAndAllowDeferredDispose(bloc);
@@ -3630,15 +3629,12 @@ void main() {
       await bloc.stream.firstWhere((s) => s.tabs.length == 2);
       await _afterDeferredDispose();
 
-      bloc.add(RemoveTab(first));
-      await bloc.stream.firstWhere((s) => !s.tabs.contains(first));
-      await _afterDeferredDispose();
+      first.dispose();
       expect(book.bloc.isClosed, isFalse);
       expect(() => book.currentTitle.value, returnsNormally);
 
-      bloc.add(RemoveTab(second));
-      await bloc.stream.firstWhere((s) => !s.tabs.contains(second));
-      await _afterDeferredDispose();
+      second.dispose();
+      await Future<void>.delayed(Duration.zero);
       expect(book.bloc.isClosed, isTrue);
 
       await _closeBlocAndAllowDeferredDispose(bloc);
@@ -3664,14 +3660,10 @@ void main() {
       await _afterDeferredDispose();
 
       expect(() => book.currentTitle.value, returnsNormally);
-      bloc.add(RemoveTab(first));
-      await bloc.stream.firstWhere((s) => !s.tabs.contains(first));
-      await _afterDeferredDispose();
+      first.dispose();
       expect(book.wasDisposed, isFalse);
 
-      bloc.add(RemoveTab(second));
-      await bloc.stream.firstWhere((s) => !s.tabs.contains(second));
-      await _afterDeferredDispose();
+      second.dispose();
       expect(book.wasDisposed, isTrue);
       await _closeBlocAndAllowDeferredDispose(bloc);
     });

@@ -296,7 +296,6 @@ class PdfBookTab extends OpenedTab {
     tab.savedZoom = (json['savedZoom'] as num?)?.toDouble();
     tab.historySlot = json['historySlot'] as String?;
     tab.navigationHistory.restore(json['navigationHistory']);
-    tab.commentaryFontSizes.restore(json['commentaryFontSizes']);
 
     return tab;
   }
@@ -335,7 +334,6 @@ class PdfReadingSnapshot {
       _isPinned = tab.isPinned,
       _dedupeKey = tab.dedupeKey,
       _historySlot = tab.historySlot,
-      _commentaryFontSizes = tab.commentaryFontSizes.toJson(),
       _requiresStableLayout = tab.requiresStableLayout,
       _externalMatches = tab.externalMatches.value,
       _activeCommentators = Set.of(tab.activeCommentators),
@@ -372,7 +370,6 @@ class PdfReadingSnapshot {
   final bool _isPinned;
   final String? _dedupeKey;
   final String? _historySlot;
-  final Map<String, double>? _commentaryFontSizes;
   final bool _requiresStableLayout;
   final ExternalBookMatches? _externalMatches;
   final Set<String> _activeCommentators;
@@ -407,7 +404,6 @@ class PdfReadingSnapshot {
       ..savedZoom = _savedZoom
       ..savedLayoutMode = _savedLayoutMode
       ..historySlot = _historySlot
-      ..commentaryFontSizes.restore(_commentaryFontSizes)
       ..navigationHistory.restore(_navigationHistory);
   }
 
@@ -421,7 +417,6 @@ class PdfReadingSnapshot {
       'isPinned': _isPinned,
       'type': 'PdfBookTab',
       'historySlot': ?_historySlot,
-      'commentaryFontSizes': ?_commentaryFontSizes,
       'requiresStableLayout': _requiresStableLayout,
       if (_externalMatches case final matches?)
         'externalMatches': matches.toJson(),

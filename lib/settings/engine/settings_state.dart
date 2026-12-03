@@ -234,9 +234,9 @@ class SettingsState extends Equatable {
   double lineHeightForBook(double? bookValue) =>
       (enablePerBookSettings ? bookValue : null) ?? lineHeight;
 
-  /// גודל גופן המפרשים בפועל, לפי מצב השמירה לכל ספר.
+  /// הזום המקומי נשאר פעיל גם כששמירתו לפתיחה הבאה כבויה.
   double commentatorsFontSizeForBook(double? bookValue) =>
-      (enablePerBookSettings ? bookValue : null) ?? commentatorsFontSize;
+      bookValue ?? commentatorsFontSize;
 
   factory SettingsState.initial() {
     return SettingsState(

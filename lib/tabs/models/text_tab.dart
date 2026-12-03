@@ -446,7 +446,6 @@ class TextBookTab extends OpenedTab {
     tab.pageShapeLayout.setOverride(
       PageShapeTabLayout.tryFromJson(json['pageShapeLayout']),
     );
-    tab.commentaryFontSizes.restore(json['commentaryFontSizes']);
     return tab;
   }
 
@@ -471,7 +470,6 @@ class TextReadingSnapshot {
     _historySlot = tab.historySlot;
     _pageShapeLayout = tab.pageShapeLayout.localLayout;
     _pageShapeShown = tab.pageShapeLayout.shown;
-    _commentaryFontSizes = tab.commentaryFontSizes.toJson();
     _showLeftPane = state.showLeftPane;
     _openCommentaryPane = tab.openCommentaryPane;
     _commentators = tab.commentators;
@@ -578,7 +576,6 @@ class TextReadingSnapshot {
   late final String? _historySlot;
   late final PageShapeTabLayout? _pageShapeLayout;
   late final PageShapeTabLayout? _pageShapeShown;
-  late final Map<String, double>? _commentaryFontSizes;
   late final bool _showLeftPane;
   late final bool _openCommentaryPane;
   late final ReadingTabSearchState _search;
@@ -631,7 +628,6 @@ class TextReadingSnapshot {
     tab.pageShapeLayout
       ..setOverride(_pageShapeLayout)
       ..noteShown(_pageShapeShown);
-    tab.commentaryFontSizes.restore(_commentaryFontSizes);
     return tab;
   }
 
@@ -651,7 +647,6 @@ class TextReadingSnapshot {
     'type': 'TextBookTab',
     'historySlot': ?_historySlot,
     'pageShapeLayout': ?_pageShapeLayout?.toJson(),
-    'commentaryFontSizes': ?_commentaryFontSizes,
     'navigationHistory': ?_navigationHistory,
     if (_highlightText.isNotEmpty) 'highlightText': _highlightText,
     if (_highlightRange != null) 'highlightRange': _highlightRange!.toJson(),

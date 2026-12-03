@@ -52,6 +52,7 @@ void main() {
     final bloc = TabsBloc(repository: _FakeTabsRepository());
     addTearDown(bloc.close);
     final combined = CombinedTab(rightTab: _tab('א'), leftTab: _tab('ב'));
+    addTearDown(combined.dispose);
     bloc.emit(TabsState(tabs: [combined], currentTabIndex: 0));
 
     final rootNotesBloc = StubPersonalNotesBloc();
@@ -97,10 +98,7 @@ PdfCommentatorsTab _tab(String title) {
   sourceTab.currentTitle.value = 'פרק א';
   sourceTab.currentTextLineNumber = 1;
   sourceTab.currentTextLineNumberEnd = 9;
-  return PdfCommentatorsTab(
-    sourceTab: sourceTab,
-    disposeSourceTabOnDispose: true,
-  );
+  return PdfCommentatorsTab(sourceTab: sourceTab);
 }
 
 class _FakeTabsRepository implements TabsRepository {

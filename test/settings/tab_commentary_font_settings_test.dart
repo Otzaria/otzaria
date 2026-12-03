@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -257,6 +256,7 @@ class _Harness {
 
   Future<void> choose(double value) async {
     tester.widget<Slider>(slider).onChanged!(value);
+    tester.widget<Slider>(slider).onChangeEnd?.call(value);
     await tester.pump();
     await tester.pump();
   }
@@ -266,19 +266,22 @@ class _Harness {
       await tester.pumpWidget(const SizedBox.shrink());
     } finally {
       try {
+        final closedBooks = [
+          for (final book in _books) book.stream.drain<void>(),
+        ];
+        for (final tab in _ownedTabs) {
+          tab.dispose();
+        }
         await _finish(
           tester,
           () => Future.wait([
-            for (final book in _books) book.close(),
+            ...closedBooks,
             settings.close(),
             tabs.close(),
             PerBookSettings.settle(),
           ]),
         );
       } finally {
-        for (final tab in _ownedTabs) {
-          tab.dispose();
-        }
         await tester.binding.setSurfaceSize(null);
       }
     }
@@ -321,42 +324,37 @@ void main() {
   }
 
   for (final kind in _Kind.values) {
-    fontTest('the panel changes only its $kind tab, even for the same book', (
-      tester,
-      harness,
-    ) async {
-      final first = harness.make(kind);
-      final second = harness.make(kind);
-      await harness.panel(first);
-      final element = tester.element(find.byType(TextSettingsTab));
-      expect(harness.value, 22);
+    for (final perBook in [false, true]) {
+      fontTest('מחוון $kind משנה ברירת מחדל גם כששמירה לספר היא $perBook', (
+        tester,
+        harness,
+      ) async {
+        harness.settings.push(
+          harness.settings.state.copyWith(enablePerBookSettings: perBook),
+        );
+        final first = harness.make(kind);
+        final second = harness.make(kind);
+        await harness.panel(first);
+        expect(harness.value, 22);
 
-      await harness.choose(28);
-      expect(first.commentaryFontSizes.regular, 28);
-      expect(second.commentaryFontSizes.regular, isNull);
-      expect(harness.settings.state.commentatorsFontSize, 22);
-      expect(harness.settings.events, isEmpty);
+        await harness.choose(28);
+        expect(harness.settings.state.commentatorsFontSize, 28);
+        expect(
+          harness.settings.events.whereType<UpdateCommentatorsFontSize>(),
+          [const UpdateCommentatorsFontSize(28)],
+        );
 
-      await harness.show(second);
-      expect(harness.value, 22);
-      expect(tester.element(find.byType(TextSettingsTab)), same(element));
-      await harness.choose(18);
-      expect(second.commentaryFontSizes.regular, 18);
-
-      await harness.show(first);
-      expect(harness.value, 28);
-      expect(harness.settings.events, isEmpty);
-      if (first is CommentatorsTab) {
-        expect(first.sourceTab.commentaryFontSizes.regular, isNull);
-      }
-      if (first is PdfCommentatorsTab) {
-        expect(first.sourceTab.commentaryFontSizes.regular, isNull);
-      }
-      expect(tester.takeException(), isNull);
-    });
+        await harness.show(second);
+        expect(harness.value, 28);
+        await harness.choose(18);
+        await harness.show(first);
+        expect(harness.value, 18);
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
-  fontTest('combined view changes the active leaf and keeps its sibling', (
+  fontTest('המחוון עורך אותה ברירת מחדל בשתי חלוניות של טאב משולב', (
     tester,
     harness,
   ) async {
@@ -365,87 +363,55 @@ void main() {
     final combined = harness.combine(right, left);
     await harness.panel(combined, activePane: left);
     await harness.choose(30);
-    expect(left.commentaryFontSizes.regular, 30);
-    expect(right.commentaryFontSizes.regular, isNull);
-    expect(combined.commentaryFontSizes.regular, isNull);
-
     harness.tabs.push(
       harness.tabs.state.copyWith(activePane: ActivePaneUpdate.set(right)),
     );
     await tester.pump();
     await tester.pump();
-    expect(harness.value, 22);
+    expect(harness.value, 30);
     await harness.choose(18);
-    expect(right.commentaryFontSizes.regular, 18);
-    expect(left.commentaryFontSizes.regular, 30);
-    expect(harness.settings.events, isEmpty);
+    expect(harness.settings.state.commentatorsFontSize, 18);
+    expect(
+      harness.settings.events.whereType<UpdateCommentatorsFontSize>(),
+      [
+        const UpdateCommentatorsFontSize(30),
+        const UpdateCommentatorsFontSize(18),
+      ],
+    );
   });
 
-  fontTest(
-    'an inherited tab follows defaults while its sibling keeps a choice',
-    (
-      tester,
-      harness,
-    ) async {
-      final first = harness.text();
-      final second = harness.text();
-      await harness.panel(first);
-      await harness.choose(28);
-      harness.settings.push(
-        harness.settings.state.copyWith(commentatorsFontSize: 24),
-      );
-      await tester.pump();
-      expect(harness.value, 28);
-      await harness.show(second);
-      expect(harness.value, 24);
-      await harness.show(first);
-      await harness.choose(24);
-      expect(first.commentaryFontSizes.regular, isNull);
-
-      harness.settings.push(
-        harness.settings.state.copyWith(commentatorsFontSize: 25),
-      );
-      await tester.pump();
-      expect(harness.value, 25);
-      expect(second.commentaryFontSizes.regular, isNull);
-    },
-  );
-
-  fontTest('the settings screen without a tab still edits the default', (
+  fontTest('ההגדרות הכלליות והחלונית מציגות את אותה ברירת מחדל', (
     tester,
     harness,
   ) async {
     final tab = harness.text();
     await harness.mount(const TextSettingsTab(isDialog: true));
     await harness.choose(26);
-    expect(harness.settings.events.whereType<UpdateCommentatorsFontSize>(), [
-      const UpdateCommentatorsFontSize(26),
-    ]);
-    expect(harness.settings.state.commentatorsFontSize, 26);
-    expect(tab.commentaryFontSizes.regular, isNull);
+    await harness.panel(tab);
+    expect(harness.value, 26);
+    harness.settings.push(
+      harness.settings.state.copyWith(commentatorsFontSize: 24),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(harness.value, 24);
   });
 
-  fontTest('page-shape controls follow their owner without leaking listeners', (
+  fontTest('מחווני צורת הדף משנים את ברירת המחדל המשותפת', (
     tester,
     harness,
   ) async {
-    final first = harness.text(pageShape: true);
-    final second = harness.text(pageShape: true);
-    first.commentaryFontSizes.setRegular(28, inheritedSize: 22);
-
-    Widget control(OpenedTab tab, String key) => TabCommentaryFontSizeScope(
-      sizes: tab.commentaryFontSizes,
-      child: PageShapeCommentaryFontSizeSlider(
-        key: ValueKey(key),
-        title: key,
-      ),
-    );
-    Future<void> paint(OpenedTab firstOwner) => harness.mount(
-      Column(
+    await harness.mount(
+      const Column(
         children: [
-          control(firstOwner, 'first'),
-          control(first, 'same-owner'),
-          control(second, 'other-owner'),
+          PageShapeCommentaryFontSizeSlider(
+            key: ValueKey('first'),
+            title: 'ראשון',
+          ),
+          PageShapeCommentaryFontSizeSlider(
+            key: ValueKey('second'),
+            title: 'שני',
+          ),
         ],
       ),
     );
@@ -455,45 +421,33 @@ void main() {
     );
     double value(String key) => tester.widget<Slider>(slider(key)).value;
 
-    await paint(first);
-    final element = tester.element(find.byKey(const ValueKey('first')));
+    expect(value('first'), 16);
+    expect(value('second'), 16);
+    tester.widget<Slider>(slider('first')).onChanged!(20);
     tester.widget<Slider>(slider('first')).onChangeEnd!(20);
     await tester.pump();
+    expect(PageShapeSettingsManager.getCommentaryFontSize(), 20);
     expect(value('first'), 20);
-    expect(value('same-owner'), 20);
-    expect(value('other-owner'), 16);
-    expect(first.commentaryFontSizes.regular, 28);
-    expect(PageShapeSettingsManager.getCommentaryFontSize(), 16);
+    expect(value('second'), 20);
 
     await _finish(
       tester,
       () => PageShapeSettingsManager.saveCommentaryFontSize(18),
     );
     await tester.pump();
-    expect(value('first'), 20);
-    expect(value('other-owner'), 18);
-
-    await paint(second);
-    expect(tester.element(find.byKey(const ValueKey('first'))), same(element));
     expect(value('first'), 18);
-    first.commentaryFontSizes.setPageShape(24, inheritedSize: 18);
-    await tester.pump();
-    expect(value('first'), 18);
-    expect(value('same-owner'), 24);
-    expect(value('other-owner'), 18);
-    expect(first.commentaryFontSizes.regular, 28);
-    expect(harness.settings.events, isEmpty);
+    expect(value('second'), 18);
+    expect(harness.settings.state.commentatorsFontSize, 22);
   });
 
   for (final persist in [false, true]) {
     fontTest(
-      'tab choice keeps the existing per-book persistence policy: $persist',
+      'המחוון אינו כותב התאמת ספר גם כשהשמירה לספר היא $persist',
       (tester, harness) async {
         harness.settings.push(
           harness.settings.state.copyWith(enablePerBookSettings: persist),
         );
         final first = harness.text(commentarySize: 30, realBloc: true);
-        final second = harness.text(commentarySize: 30, realBloc: true);
         await _finish(
           tester,
           () => TextBookPerBookSettings.mutate(
@@ -506,34 +460,21 @@ void main() {
           ),
         );
         await harness.panel(first);
-        expect(harness.value, persist ? 30 : 22);
+        expect(harness.value, 22);
         await harness.choose(26);
         await _finish(tester, PerBookSettings.settle);
         final saved = (await _finish(
           tester,
           () => TextBookPerBookSettings.load(first.book),
         ))!;
-        expect(saved.commentatorsFontSize, persist ? 26 : 30);
+        expect(saved.commentatorsFontSize, 30);
         expect(saved.fontSize, 35);
         expect(saved.lineHeight, 2);
-        expect(first.commentaryFontSizes.regular, 26);
-        expect(second.commentaryFontSizes.regular, isNull);
-        expect((second.bloc.state as TextBookLoaded).commentatorsFontSize, 30);
-        expect(harness.settings.events, isEmpty);
-
-        if (persist) {
-          await harness.choose(22);
-          await _finish(tester, PerBookSettings.settle);
-          final inherited = (await _finish(
-            tester,
-            () => TextBookPerBookSettings.load(first.book),
-          ))!;
-          expect(inherited.commentatorsFontSize, isNull);
-          expect(inherited.fontSize, 35);
-          expect(first.commentaryFontSizes.regular, isNull);
-        }
-        await harness.show(second);
-        expect(harness.value, persist ? 30 : 22);
+        expect(harness.settings.state.commentatorsFontSize, 26);
+        expect(
+          harness.settings.events.whereType<UpdateCommentatorsFontSize>(),
+          [const UpdateCommentatorsFontSize(26)],
+        );
       },
     );
   }
