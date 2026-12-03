@@ -23,6 +23,71 @@ void main() {
     );
   });
 
+  test('Night rows sort evening before the following civil midnight', () {
+    final times = [
+      '\u206600:44:\u2069',
+      '\u206623:58.\u2069',
+      '\u206601:15.\u2069',
+      '\u206622:10:\u2069',
+      '\u206621:50.\u2069',
+    ];
+    times.sort(
+      (a, b) => compareZmanDisplayTimes(
+        a,
+        b,
+        aAfterDayTimes: true,
+        bAfterDayTimes: true,
+      ),
+    );
+    expect(times, [
+      '\u206621:50.\u2069',
+      '\u206622:10:\u2069',
+      '\u206623:58.\u2069',
+      '\u206600:44:\u2069',
+      '\u206601:15.\u2069',
+    ]);
+    expect(
+      compareZmanDisplayTimes(
+        '23:00',
+        '00:30',
+        aAfterDayTimes: true,
+        bAfterDayTimes: true,
+      ),
+      lessThan(0),
+    );
+  });
+
+  test('Night sorting preserves day, Hebrew date and missing-value ranks', () {
+    expect(compareZmanDisplayTimes('00:30', '23:00'), lessThan(0));
+    expect(
+      compareZmanDisplayTimes('23:00', '22:00', bAfterDayTimes: true),
+      lessThan(0),
+    );
+    expect(
+      compareZmanDisplayTimes(
+        'ליל שבת ט״ז לחודש 19:43',
+        '22:00',
+        bAfterDayTimes: true,
+      ),
+      lessThan(0),
+    );
+    expect(
+      compareZmanDisplayTimes('22:00', '', aAfterDayTimes: true),
+      lessThan(0),
+    );
+    for (final clock in ['23:00', '00:30']) {
+      expect(
+        compareZmanDisplayTimes(
+          '12:xx',
+          clock,
+          aAfterDayTimes: true,
+          bAfterDayTimes: true,
+        ),
+        lessThan(0),
+      );
+    }
+  });
+
   test('Hebrew night label can be formatted independently', () {
     expect(
       formatHebrewNightLabel(
