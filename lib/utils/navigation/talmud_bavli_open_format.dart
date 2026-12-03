@@ -10,6 +10,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/file/page_converter.dart';
@@ -241,9 +242,10 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
   bool navigateToPositionIfReused = false,
   bool navigate = true,
   bool captureHistory = true,
+  BookOpenCoordinator? bookOpener,
 }) async {
   if (book is! TextBook) return false;
-  final coordinator = bookOpenCoordinatorOf(context);
+  final coordinator = bookOpener ?? bookOpenCoordinatorOf(context);
   final target = await resolveTalmudBavliPdfBook(book, forcePdf: forcePdf);
   if (target == null) return false;
   if (!context.mounted) return true;

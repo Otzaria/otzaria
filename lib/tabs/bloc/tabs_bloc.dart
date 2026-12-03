@@ -87,14 +87,18 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final Expando<int> _lastViewedAt = Expando<int>();
   int _viewClock = 0;
 
-  /// הפעילה, כשהגיעו אליה שלא מתוך טאב: סגירתה עוברת לשכנה ברצועה.
-  OpenedTab? _openedWithoutOpener;
+  /// הטאב הפעיל, כשהפתיחה או המיקוד שלו הגיעו מהספרייה.
+  OpenedTab? _activeLibraryTab;
 
-  void _inheritViewTime(OpenedTab previous, OpenedTab replacement) {
+  void _inheritViewTime(
+    OpenedTab previous,
+    OpenedTab replacement, {
+    bool inheritLibraryOrigin = true,
+  }) {
     final viewedAt = _lastViewedAt[previous];
     if (viewedAt != null) _lastViewedAt[replacement] = viewedAt;
-    if (identical(previous, _openedWithoutOpener)) {
-      _openedWithoutOpener = replacement;
+    if (inheritLibraryOrigin && identical(previous, _activeLibraryTab)) {
+      _activeLibraryTab = replacement;
     }
   }
 
@@ -253,6 +257,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
   /// העץ פורק והסשן נשטף: אין עוד UI שצריך להמתין לניתוקו.
   void _releaseTabs() {
+    _activeLibraryTab = null;
     for (final tab in state.tabs) {
       tab.dispose();
     }
@@ -359,9 +364,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   void onChange(Change<TabsState> change) {
     super.onChange(change);
     final viewed = change.nextState.currentTab;
-    if (viewed != null && !identical(viewed, change.currentState.currentTab)) {
-      _lastViewedAt[viewed] = ++_viewClock;
-      if (!identical(viewed, _openedWithoutOpener)) _openedWithoutOpener = null;
+    if (!identical(viewed, change.currentState.currentTab)) {
+      if (viewed != null) _lastViewedAt[viewed] = ++_viewClock;
+      if (!identical(viewed, _activeLibraryTab)) _activeLibraryTab = null;
     }
     if (identical(change.currentState.tabs, change.nextState.tabs)) return;
     _searchCompletedPublisher?.updateTabs(
@@ -615,8 +620,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       ),
     );
     _scheduleSave(newTabs, currentIndex);
-    if (event.tab.openedWithoutOpener && !keepCurrent) {
-      _openedWithoutOpener = tab;
+    if (event.tab.openedFromLibrary && !keepCurrent) {
+      _activeLibraryTab = tab;
     }
     return true;
   }
@@ -748,8 +753,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         ),
       );
       _scheduleSave(tabsToSave, matchingIndex);
-      if (event.tab.openedWithoutOpener) {
-        _openedWithoutOpener = state.currentTab;
+      if (event.tab.openedFromLibrary) {
+        _activeLibraryTab = state.currentTab;
       }
       return;
     }
@@ -1427,47 +1432,28 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
     final newTabs = List<OpenedTab>.from(state.tabs)..remove(event.tab);
 
-    final prunedSelection = _normalizedSelection(newTabs);
-
-    // אם אין טאבים נותרים, נשאיר את האינדקס ב-0
-    if (newTabs.isEmpty) {
-      emit(
-        state.copyWith(
-          tabs: newTabs,
-          currentTabIndex: 0,
-          selectedTabs: prunedSelection,
-        ),
-      );
-      _scheduleSave(newTabs, 0);
-      _disposeTabLater(event.tab);
-      return;
-    }
-
-    final newIndex = identical(event.tab, _openedWithoutOpener)
-        ? removedTabIndex.clamp(0, newTabs.length - 1)
-        : activeIndexAfterRemoving({event.tab});
-
-    emit(
-      state.copyWith(
-        tabs: newTabs,
-        currentTabIndex: newIndex,
-        selectedTabs: prunedSelection,
-      ),
+    _emitAndSaveTabs(
+      emit,
+      newTabs,
+      currentTabIndex: activeIndexAfterRemoving({event.tab}),
     );
-    _scheduleSave(newTabs, newIndex);
     _disposeTabLater(event.tab);
   }
 
-  /// אינדקס הכרטיסיה הפעילה אחרי הסרת [removed]: הפעילה אם שרדה, אחרת זו
-  /// שהוצגה לאחרונה, ובלעדיה זו שנכנסה במקום הפעילה.
-  int activeIndexAfterRemoving(Set<OpenedTab> removed) {
+  /// אינדקס הפעילה לאחר ההסרה, לפי סדר הצפייה. סגירה בודדת מפתיחת
+  /// ספרייה עוברת לשכן ברצועה.
+  int activeIndexAfterRemoving(Set<OpenedTab> removed, {bool grouped = false}) {
     final remaining = state.tabs.where((t) => !removed.contains(t)).toList();
     if (remaining.isEmpty) return 0;
     final current = state.currentTab;
     if (current != null && !removed.contains(current)) {
       return remaining.indexOf(current);
     }
-    final lastViewed = _lastViewedTab(remaining);
+    final closeLibraryTab =
+        !grouped &&
+        removed.length == 1 &&
+        identical(current, _activeLibraryTab);
+    final lastViewed = closeLibraryTab ? null : _lastViewedTab(remaining);
     if (lastViewed != null) return remaining.indexOf(lastViewed);
     final removedBefore = state.tabs
         .take(state.currentTabIndex)
@@ -1494,7 +1480,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     _emitAndSaveTabs(
       emit,
       newTabs,
-      currentTabIndex: activeIndexAfterRemoving(toRemove),
+      currentTabIndex: activeIndexAfterRemoving(toRemove, grouped: true),
     );
 
     for (final tab in toRemove) {
@@ -1917,6 +1903,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     }
 
     newTabs.insert(insertIndex, combinedTab);
+    if (identical(_activeLibraryTab, event.rightTab) ||
+        identical(_activeLibraryTab, event.leftTab)) {
+      _activeLibraryTab = combinedTab;
+    }
 
     final newCurrentIndex = insertIndex;
 
@@ -1960,6 +1950,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       isPinned: current.isPinned,
     );
     final newTabs = List<OpenedTab>.from(state.tabs)..[index] = combinedTab;
+    _inheritViewTime(current, combinedTab);
+    if (event.tab.openedFromLibrary) _activeLibraryTab = combinedTab;
 
     // החלונית החדשה היא זו שהמשתמש ביקש לקרוא בה.
     _emitAndSaveTabs(
@@ -1983,8 +1975,13 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
       // החלוניות חוזרות לרשימה בזהותן כדי לשמר את מצב הקריאה.
       final panes = leafPanes(combinedTab);
+      final activePane = state.activePane;
       for (final pane in panes) {
-        _inheritViewTime(combinedTab, pane);
+        _inheritViewTime(
+          combinedTab,
+          pane,
+          inheritLibraryOrigin: identical(pane, activePane),
+        );
       }
       // ההצמדה עוברת לשתי החלוניות.
       if (combinedTab.isPinned) {
@@ -1996,7 +1993,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       newTabs.insertAll(combinedIndex, panes);
 
       final activePaneIndex = panes.indexWhere(
-        (pane) => identical(pane, state.activePane),
+        (pane) => identical(pane, activePane),
       );
       final newCurrentIndex =
           combinedIndex + (activePaneIndex < 0 ? 0 : activePaneIndex);
@@ -2091,10 +2088,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
     final newTabs = List<OpenedTab>.from(state.tabs);
     newTabs[index] = survivor;
-    _inheritViewTime(combined, survivor);
     final insertIndex = event.insertIndex.clamp(0, newTabs.length);
     newTabs.insert(insertIndex, event.pane);
     _inheritViewTime(combined, event.pane);
+    _inheritViewTime(combined, survivor, inheritLibraryOrigin: false);
 
     // החלונית שנגררה החוצה נשארת מול העיניים, כמו גרירת כרטיסיה בדפדפן.
     _emitAndSaveTabs(emit, newTabs, currentTabIndex: insertIndex);

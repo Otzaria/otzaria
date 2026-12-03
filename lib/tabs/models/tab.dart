@@ -23,8 +23,8 @@ abstract class OpenedTab {
   /// כשני מקומות. null = הרשומה היחידה של הספר (כמו ברשומות ישנות).
   String? historySlot;
 
-  /// נפתח שלא מתוך טאב (למשל מהספרייה): סגירתו עוברת לשכן (#6578).
-  bool openedWithoutOpener = false;
+  /// מקור בקשת הפתיחה בספרייה, כדי שסגירת הטאב תעבור לשכן.
+  bool openedFromLibrary = false;
 
   OpenedTab(this.title, {this.isPinned = false, this.dedupeKey});
 

@@ -10,6 +10,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
@@ -52,7 +53,7 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<OpenedTab> closeTabOpenedFrom(Screen screen) async {
+  Future<BookOpenCoordinator> setUpTabs(Screen screen) async {
     final tabsBloc = TabsBloc(
       repository: _MemoryTabsRepository(),
       disposeDelay: Duration.zero,
@@ -74,34 +75,98 @@ void main() {
       historyBloc: historyBloc,
       navigationBloc: navigationBloc,
     );
-    try {
-      for (final tab in [_tab('א', 1), _tab('ב', 2), _tab('ג', 3)]) {
-        tabsBloc.add(AddTab(tab));
-      }
-      await tabsBloc.stream.firstWhere((s) => s.tabs.length == 3);
-      tabsBloc.add(const SetCurrentTab(0));
-      await tabsBloc.stream.firstWhere((s) => s.currentTabIndex == 0);
-
-      final opened = _tab('חדש', 4);
-      coordinator.openTab(opened);
-      await tabsBloc.stream.firstWhere((s) => s.tabs.length == 4);
-      expect(tabsBloc.state.currentTab, same(opened));
-
-      tabsBloc.add(RemoveTab(opened));
-      await tabsBloc.stream.firstWhere((s) => s.tabs.length == 3);
-      return tabsBloc.state.currentTab!;
-    } finally {
-      await tabsBloc.close();
+    addTearDown(tabsBloc.close);
+    addTearDown(historyBloc.close);
+    addTearDown(navigationBloc.close);
+    for (final tab in [_tab('א', 1), _tab('ב', 2), _tab('ג', 3)]) {
+      tabsBloc.add(AddTab(tab));
     }
+    await tabsBloc.stream.firstWhere((s) => s.tabs.length == 3);
+    tabsBloc.add(const SetCurrentTab(0));
+    await tabsBloc.stream.firstWhere((s) => s.currentTabIndex == 0);
+    return coordinator;
   }
 
-  test('טאב שנפתח מתוך טאב פתוח — הסגירה חוזרת לטאב שממנו הגיעו', () async {
-    final current = await closeTabOpenedFrom(Screen.reading);
-    expect(current.title, 'א');
+  Future<void> closeTab(TabsBloc tabs, OpenedTab tab) async {
+    tabs.add(RemoveTab(tab));
+    await tabs.stream.firstWhere((s) => !s.tabs.contains(tab));
+  }
+
+  for (final (screen, expected) in [
+    (Screen.reading, 'א'),
+    (Screen.search, 'א'),
+    (Screen.library, 'ג'),
+  ]) {
+    test('סגירת טאב שנפתח ממסך ${screen.name} עוברת ל־$expected', () async {
+      final coordinator = await setUpTabs(screen);
+      final tabs = coordinator.tabsBloc;
+      final opened = _tab('חדש', 4);
+      coordinator.openTab(opened);
+      await tabs.stream.firstWhere((s) => s.currentTab == opened);
+
+      await closeTab(tabs, opened);
+      expect(tabs.state.currentTab?.title, expected);
+    });
+  }
+
+  test('פתיחה מהספרייה ממקדת טאב קיים וסגירתו עוברת לשכן', () async {
+    final coordinator = await setUpTabs(Screen.library);
+    final tabs = coordinator.tabsBloc;
+    final existing = tabs.state.tabs[1] as TextBookTab;
+    coordinator.openBook(existing.book, null, '');
+    await tabs.stream.firstWhere((s) => s.currentTab == existing);
+
+    expect(tabs.activeIndexAfterRemoving({existing}), 1);
+    await closeTab(tabs, existing);
+    expect(tabs.state.currentTab?.title, 'ג');
   });
 
-  test('טאב שנפתח מהספרייה — הסגירה ממשיכה לטאב השכן', () async {
-    final current = await closeTabOpenedFrom(Screen.library);
-    expect(current.title, 'ג');
+  test('פירוק טאב ספרייה שומר את כלל הסגירה בחלונית הפעילה', () async {
+    final coordinator = await setUpTabs(Screen.library);
+    final tabs = coordinator.tabsBloc;
+    final other = _tab('ד', 4);
+    final active = _tab('ה', 5);
+    final split = CombinedTab(rightTab: other, leftTab: active);
+    coordinator.openTab(split);
+    await tabs.stream.firstWhere((s) => s.currentTab == split);
+    tabs.add(SetActivePane(active));
+    await tabs.stream.firstWhere((s) => s.activePane == active);
+    tabs.add(const ExpandCombinedTab(3));
+    await tabs.stream.firstWhere((s) => s.currentTab == active);
+
+    await closeTab(tabs, other);
+    expect(tabs.state.currentTab, same(active));
+    await closeTab(tabs, active);
+    expect(tabs.state.currentTab?.title, 'ג');
+  });
+
+  test('מיזוג טאב ספרייה פעיל שומר את כלל הסגירה', () async {
+    final coordinator = await setUpTabs(Screen.library);
+    final tabs = coordinator.tabsBloc;
+    final opened = _tab('ד', 4);
+    coordinator.openTab(opened);
+    await tabs.stream.firstWhere((s) => s.currentTab == opened);
+    tabs.add(CreateCombinedTab(rightTab: tabs.state.tabs[2], leftTab: opened));
+    final split = await tabs.stream.firstWhere(
+      (s) => s.currentTab is CombinedTab,
+    );
+
+    await closeTab(tabs, split.currentTab!);
+    expect(tabs.state.currentTab?.title, 'ב');
+  });
+
+  test('קיצור הטאב האחרון ממשיך לנהל את סדר הצפייה', () async {
+    final coordinator = await setUpTabs(Screen.library);
+    final tabs = coordinator.tabsBloc;
+    final opened = _tab('ד', 4);
+    coordinator.openTab(opened);
+    await tabs.stream.firstWhere((s) => s.currentTab == opened);
+    tabs.add(NavigateToLastViewedTab());
+    await tabs.stream.firstWhere((s) => s.currentTabIndex == 0);
+    tabs.add(NavigateToLastViewedTab());
+    await tabs.stream.firstWhere((s) => s.currentTab == opened);
+
+    await closeTab(tabs, opened);
+    expect(tabs.state.currentTab?.title, 'א');
   });
 }
