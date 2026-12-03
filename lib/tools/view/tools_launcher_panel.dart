@@ -2189,6 +2189,7 @@ class ToolTile extends StatelessWidget {
                               children: [
                                 _buildIcon(
                                   cs,
+                                  theme.textTheme,
                                   iconSizeFor(
                                     constraints.maxHeight,
                                     max: folder != null
@@ -2246,21 +2247,6 @@ class ToolTile extends StatelessWidget {
                           FluentIcons.checkmark_circle_16_filled,
                           size: 12,
                           color: cs.primary,
-                        ),
-                      ),
-                    if (folder != null)
-                      PositionedDirectional(
-                        top: AppTokens.space2XS,
-                        start: AppTokens.space2XS,
-                        child: ExcludeSemantics(
-                          child: MetaChip(
-                            label: folder.members.length.toString(),
-                            size: MetaChipSize.small,
-                            tooltip: context.settingsText(
-                              '{count} פריטים',
-                              args: {'count': folder.members.length},
-                            ),
-                          ),
                         ),
                       ),
                   ],
@@ -2385,14 +2371,35 @@ class ToolTile extends StatelessWidget {
   }
 
   /// קבוצה מזוהה בריבוע עם מסגרת דקה, כדי שלא תיבלע בערכה בהירה.
-  Widget _buildIcon(ColorScheme cs, double iconSize) {
+  Widget _buildIcon(ColorScheme cs, TextTheme textTheme, double iconSize) {
     final folder = entry;
     if (folder is PluginGroupCatalogEntry) {
-      final members = folder.members.take(4).toList();
+      // מעל ארבעה חברים התא הרביעי מראה כמה עוד יש, כמו תיקייה בטלפון.
+      final overflow = folder.members.length > 4;
+      final members = folder.members.take(overflow ? 3 : 4).toList();
+      final hidden = folder.members.length - 3;
       // האייקונים גדלים עם הריבוע, כדי שיהיו קריאים כמו אייקון רגיל.
       final inner = iconSize - 2 * (AppTokens.space2XS + AppTokens.borderThin);
       final cellSize = (inner - AppTokens.space2XS) / 2;
       Widget cell(int index) {
+        if (overflow && index == 3) {
+          return SizedBox.square(
+            dimension: cellSize,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  hidden > 99 ? '+99' : '+$hidden',
+                  textDirection: TextDirection.ltr,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         if (index >= members.length) {
           return SizedBox.square(dimension: cellSize);
         }
