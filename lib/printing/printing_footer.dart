@@ -16,7 +16,7 @@ pw.Widget buildOtzariaPrintFooter(
   alignment: pw.Alignment.bottomCenter,
   margin: pw.EdgeInsets.only(top: topMargin),
   child: pw.Text(
-    'עמוד ${pageNumber ?? context.pageNumber} מתוך ${pagesCount ?? context.pagesCount} - הודפס מתוכנת אוצריא',
+    'עמוד ${pageNumber ?? context.pageNumber} מתוך ${pagesCount ?? context.pagesCount} - הודפס ע״י תוכנת אוצריא3',
     textDirection: pw.TextDirection.rtl,
     style: pw.Theme.of(context).defaultTextStyle
         .copyWith(color: PdfColors.grey, fontSize: fontSize),
