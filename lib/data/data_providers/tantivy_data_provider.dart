@@ -126,31 +126,36 @@ class TantivyDataProvider {
 
   final _loadDiagnostics = IndexLoadDiagnostics();
   bool? _indexedBooksLoaded;
-  bool _compatibilityChecked = false;
 
   /// תמונה מהזיכרון בלבד; אינה פותחת מנוע או סורקת את האינדקס.
-  Map<String, Object?> collectDiagnostics() => {
-    'initialized': isInitialized.value,
-    'closed': _engineClosed,
-    'lifecyclePending': _lifecycleOperation != null,
-    'indexing': isIndexing.value,
-    'deferred': isIndexingDeferred.value,
-    'economy': isEconomyIndexing,
-    'temporaryFallback': isTempFallback,
-    'compatibility': _compatibilityChecked
-        ? _indexCompatibility?.status ?? 'unknown'
-        : 'unknown',
-    if (_compatibilityChecked && _indexCompatibility != null)
-      'requiresRebuild': requiresManualReindex,
-    'indexedBooksStatus': switch (_indexedBooksLoaded) {
-      null => 'notLoaded',
-      true => 'loaded',
-      false => 'failed',
-    },
-    if (_indexedBooksLoaded == true)
-      'cachedIndexedBooks': indexedFilePaths.length,
-    'load': _loadDiagnostics.collect(),
-  };
+  Map<String, Object?> collectDiagnostics({bool includeActiveElapsed = true}) {
+    final available = !_engineClosed && isInitialized.value;
+    return {
+      'initialized': available,
+      'closed': _engineClosed,
+      'lifecyclePending': _lifecycleOperation != null,
+      'indexing': isIndexing.value,
+      'deferred': isIndexingDeferred.value,
+      'economy': isEconomyIndexing,
+      if (!_engineClosed) 'temporaryFallback': isTempFallback,
+      'compatibility': _engineClosed
+          ? 'unavailable'
+          : _indexCompatibility?.status ?? 'unknown',
+      if (!_engineClosed && _indexCompatibility != null)
+        'requiresRebuild': requiresManualReindex,
+      'indexedBooksStatus': switch ((_engineClosed, _indexedBooksLoaded)) {
+        (true, _) => 'unavailable',
+        (false, null) => 'notLoaded',
+        (false, true) => 'loaded',
+        (false, false) => 'failed',
+      },
+      if (available && _indexedBooksLoaded == true)
+        'cachedIndexedBooks': indexedFilePaths.length,
+      'load': _loadDiagnostics.collect(
+        includeActiveElapsed: includeActiveElapsed,
+      ),
+    };
+  }
 
   /// תוצאת בדיקת התאימות של האינדקס, כפי שנקראה מהאינדקס עצמו
   /// (otzaria_index_meta.json או meta.json של Tantivy) דרך מנוע החיפוש.
@@ -218,7 +223,7 @@ class TantivyDataProvider {
     isTempFallback = false;
     activeIndexPath = null;
     _indexedBooksLoaded = null;
-    _compatibilityChecked = false;
+    _indexCompatibility = null;
 
     final indexPath = await AppPaths.getIndexPath();
     await _loadDiagnostics.phase('lineSources', _prepareLibraryLineSource);
@@ -227,7 +232,6 @@ class TantivyDataProvider {
       () => _checkIndexCompatibility(indexPath),
       succeeded: (result) => result != null,
     );
-    _compatibilityChecked = true;
 
     // אינדקס בסכמה לא תואמת אינו נפתח כלל: המנוע נכנס לפאניקה בפתיחתו,
     // והכשל היה נספר בסנטינל ככשל-פתיחה ומזיז אינדקס תקין הצידה כ"פגום".
@@ -240,7 +244,7 @@ class TantivyDataProvider {
     }
     // תקציר התוצאות מגיע עם הניקוד והטעמים; התצוגה מסירה אותם לפי הגדרות הספר.
     setVocalizedSnippets(enabled: true);
-    _indexedBooksLoaded = await _loadDiagnostics.phase<bool>(
+    final indexedBooksLoaded = await _loadDiagnostics.phase<bool>(
       'indexedBooks',
       () => _loadIndexedFilePaths(engine),
       succeeded: (result) => result,
@@ -249,6 +253,7 @@ class TantivyDataProvider {
     // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
     // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
     await _restoreEconomyIndexing(engine);
+    _indexedBooksLoaded = indexedBooksLoaded;
     isInitialized.value = true;
     return engine;
   }
@@ -497,7 +502,7 @@ class TantivyDataProvider {
       );
 
       // עותק ממתין מותקן לפני הטעינה, כשהמילון עוד אינו פתוח.
-      await _loadDiagnostics.phase('magicDictionary', () async {
+      await _loadDiagnostics.phase('prepareMagicDictionary', () async {
         await MagicDictionaryDownloader.installStagedBeforeAttach(
           await AppPaths.getMagicDictionaryPath(),
         );
@@ -506,7 +511,7 @@ class TantivyDataProvider {
 
       // מילוני החיפוש המתקדם: תרגום ארמי + ראשי-תיבות (best-effort).
       await _loadDiagnostics.phase(
-        'searchLexicons',
+        'prepareSearchLexicons',
         () => _attachSearchLexicons(engine),
       );
 

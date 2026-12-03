@@ -104,8 +104,8 @@ Future<void> main() async {
             'lineSources',
             'compatibility',
             'openIndex',
-            'magicDictionary',
-            'searchLexicons',
+            'prepareMagicDictionary',
+            'prepareSearchLexicons',
             'indexedBooks',
           ]),
         );
@@ -115,6 +115,13 @@ Future<void> main() async {
           containsAll(<String>['readAsString', 'rename', 'create']),
           reason: 'הטסט חייב לעבור במסלולי הסנטינל וההסגר',
         );
+        await provider.dispose();
+        final closed = provider.collectDiagnostics();
+        expect(closed['closed'], isTrue);
+        expect(closed['indexedBooksStatus'], 'unavailable');
+        expect(closed, isNot(contains('cachedIndexedBooks')));
+        expect(closed['compatibility'], 'unavailable');
+        expect((closed['load'] as Map)['active'], isEmpty);
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );

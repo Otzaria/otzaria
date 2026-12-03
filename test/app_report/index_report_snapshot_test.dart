@@ -8,6 +8,7 @@ import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/session_context_snapshot.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
@@ -81,7 +82,8 @@ void main() {
   });
 
   test('מצבי עבודה, מוני אפס ו-PDF נשמרים בלי פרטי שגיאה', () {
-    final diagnostics = IndexingDiagnostics();
+    final owner = Object();
+    final diagnostics = IndexingDiagnostics()..attach(owner, IndexingInitial());
     for (final state in <IndexingState>[
       const IndexingInProgress(
         isScanning: true,
@@ -100,7 +102,7 @@ void main() {
       IndexingStopped(),
       const IndexingError('/private/path: error'),
     ]) {
-      diagnostics.update(state);
+      diagnostics.update(owner, state);
       final snapshot = diagnostics.collect();
       expect(jsonEncode(snapshot), isNot(contains('/private')));
       if (state is IndexingInProgress && state.isScanning) {
@@ -114,12 +116,44 @@ void main() {
         expect(snapshot, containsPair('pdfPhase', 'retry'));
       }
     }
-    final current = IndexingInitial();
-    diagnostics.update(current);
-    diagnostics.clear(IndexingInitial());
-    expect(diagnostics.collect()['phase'], 'initial');
-    diagnostics.clear(current);
+    final replacement = Object();
+    diagnostics.attach(replacement, const IndexingComplete());
+    diagnostics.update(owner, IndexingStopped());
+    diagnostics.clear(owner);
+    expect(diagnostics.collect()['phase'], 'complete');
+    diagnostics.clear(replacement);
     expect(diagnostics.collect()['phase'], 'notCreated');
+  });
+
+  test('סיום חלקי נבדל מסיום מלא לפי סוגי הכשלים', () {
+    final owner = Object();
+    final diagnostics = IndexingDiagnostics()..attach(owner, IndexingInitial());
+    diagnostics.update(
+      owner,
+      IndexingComplete(
+        failures: [
+          for (final kind in [
+            IndexingFailureKind.partialPdf,
+            IndexingFailureKind.timeout,
+            IndexingFailureKind.unreadableDocument,
+          ])
+            IndexingFailure(
+              bookTitle: 'Private book',
+              bookPath: '/private/book',
+              kind: kind,
+              error: 'Private error',
+            ),
+        ],
+      ),
+    );
+    final snapshot = diagnostics.collect();
+    expect(snapshot['phase'], 'completeWithFailures');
+    expect(snapshot['failureKinds'], {
+      'partialPdf': 1,
+      'timeout': 1,
+      'unreadableDocument': 1,
+    });
+    expect(jsonEncode(snapshot).toLowerCase(), isNot(contains('private')));
   });
 
   test('שלב ממתין גלוי ונשמר עם סיום, והריצה הבאה מחליפה את הקודמת', () async {
@@ -132,6 +166,17 @@ void main() {
       'openIndex',
     ]);
     expect(active.last, containsPair('elapsedMs', isNonNegative));
+    final periodicSnapshot = load.collect(includeActiveElapsed: false);
+    expect(periodicSnapshot['active'], [
+      {'phase': 'initialize'},
+      {'phase': 'openIndex'},
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(
+      (load.collect()['active'] as List).last['elapsedMs'],
+      greaterThan(active.last['elapsedMs']),
+    );
+    expect(load.collect(includeActiveElapsed: false), periodicSnapshot);
     gate.complete(7);
     expect(await running, 7);
     final finished = load.collect();
