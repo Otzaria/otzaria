@@ -131,6 +131,14 @@ void main() {
       for (final tooltip in AdvancedSearchControls.optionTooltips.values) {
         expect(catalog, contains(tooltip), reason: tooltip);
       }
+      const nikudKey = SearchQueryBuilder.matchNikudOptionKey;
+      final nikudTooltip = AdvancedSearchControls.optionTooltips[nikudKey]!;
+      expect(
+        catalog[nikudTooltip],
+        'Search unvocalized words in vocalized lines to find their forms. '
+        'Typed nekudos must appear; additional marks are allowed. Showing '
+        'nekudos in results depends on Text Display settings.',
+      );
     });
 
     test('אפשרויות המילה של החיפוש הרגיל', () {

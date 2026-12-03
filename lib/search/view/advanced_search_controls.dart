@@ -16,7 +16,7 @@ class AdvancedSearchControls extends StatefulWidget {
   /// הסברים לאפשרויות שהמשמעות שלהן אינה מובנת מהשם לבדו.
   @visibleForTesting
   static const Map<String, String> optionTooltips = {
-    SearchQueryBuilder.matchNikudOptionKey: 'התאמת ניקוד: ניקוד שיוקלד במילה יידרש להופיע בטקסט. החיפוש מוגבל לטקסטים מנוקדים.',
+    SearchQueryBuilder.matchNikudOptionKey: 'חפש מילה בלי ניקוד בשורות מנוקדות למציאת צורותיה. ניקוד שהקלדת חייב להופיע; ניקוד נוסף מותר. הצגתו בתוצאות תלויה בהגדרות תצוגת הטקסט.',
     SearchQueryBuilder.matchTaamimOptionKey: 'התאמת טעמי המקרא: טעם שיוקלד במילה יידרש להופיע בטקסט. החיפוש מוגבל לטקסטים מוטעמים.',
     'קידומות ארמיות': 'קידומות ארמיות (ד/כד/מד/אד...) לפני המילה: מלכא ימצא גם דמלכא, כדמלכא.',
     'סיומות ארמיות':
