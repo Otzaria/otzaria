@@ -211,7 +211,7 @@ void main() {
         ),
         commentators: const ['ברטנורא'],
       );
-      await pumpSplitedView(
+      final tab = await pumpSplitedView(
         tester,
         showSplitView: true,
         openedTab: opened as TextBookTab,
@@ -220,6 +220,17 @@ void main() {
 
       expect(find.byType(TabbedCommentaryPanel), findsOneWidget);
       expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(tab.openCommentaryPane, isFalse);
+      final clone = tab.clone() as TextBookTab;
+      expect(clone.openCommentaryPane, isFalse);
+      clone.dispose();
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+      tab.commentaryPaneRequest.value = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(tab.openCommentaryPane, isFalse);
     },
   );
 

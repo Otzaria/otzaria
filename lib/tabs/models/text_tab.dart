@@ -194,9 +194,17 @@ class TextBookTab extends OpenedTab {
 
   List<String>? commentators;
 
-  /// בקשה מפורשת לפתוח את חלונית המפרשים בפתיחת הטאב, גם כשההגדרה
-  /// "פתיחת חלונית המפרשים בפתיחת ספר" כבויה ("הצג את כל המפרשים", issue #4993).
-  final bool openCommentaryPane;
+  /// בקשת פתיחה שנצרכת כשהקורא מציג את חלונית המפרשים.
+  final ValueNotifier<bool> commentaryPaneRequest;
+  bool get openCommentaryPane => commentaryPaneRequest.value;
+
+  /// מחיל בחירה מפורשת מפתיחת קישור על הכרטיסייה שמוחזרה.
+  void applyCommentaryOpening(List<String> selection) {
+    commentators = selection;
+    bloc.add(UpdateCommentators.forOpening(selection));
+    commentaryPaneRequest.value = true;
+  }
+
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
 
@@ -223,7 +231,7 @@ class TextBookTab extends OpenedTab {
     this.matchPolicy = SearchMatchPolicy.standard,
     this.initialSearchResultLines,
     this.commentators,
-    this.openCommentaryPane = false,
+    bool openCommentaryPane = false,
     bool openLeftPane = false,
     bool? splitedView,
     bool? showPageShapeView,
@@ -237,6 +245,7 @@ class TextBookTab extends OpenedTab {
     // מהדורה חלופית מקבלת כותרת טאב עם שם המהדורה, להבחנה מהנוסח הממוזג.
   }) : book = book.withCatalogTitle(),
        _index = initialReadingAnchor?.line ?? index,
+       commentaryPaneRequest = ValueNotifier(openCommentaryPane),
        super('') {
     title = _tabTitle(this.book);
     lines = LineScrollController(initialAnchor: initialReadingAnchor);
@@ -346,6 +355,7 @@ class TextBookTab extends OpenedTab {
     _stateSubscription?.cancel();
     currentTitle.dispose();
     toggleCommentatorsPaneNotifier.dispose();
+    commentaryPaneRequest.dispose();
     openNotesTabNotifier.dispose();
     navPreviousSegmentNotifier.dispose();
     navNextSegmentNotifier.dispose();
@@ -461,6 +471,7 @@ class TextReadingSnapshot {
     _pageShapeLayout = tab.pageShapeLayout.localLayout;
     _pageShapeShown = tab.pageShapeLayout.shown;
     _showLeftPane = state.showLeftPane;
+    _openCommentaryPane = tab.openCommentaryPane;
     _commentators = tab.commentators;
     _persistedSplitView = tab._lastSplitView;
     _persistedPageShapeView = tab._lastShowPageShapeView;
@@ -566,6 +577,7 @@ class TextReadingSnapshot {
   late final PageShapeTabLayout? _pageShapeLayout;
   late final PageShapeTabLayout? _pageShapeShown;
   late final bool _showLeftPane;
+  late final bool _openCommentaryPane;
   late final ReadingTabSearchState _search;
   List<String>? _commentators;
   bool? _splitView;
@@ -605,6 +617,7 @@ class TextReadingSnapshot {
       pinpointHighlightSectionIndex: _pinpointHighlightSectionIndex,
       commentators: _commentators == null ? null : List.of(_commentators!),
       openLeftPane: _showLeftPane,
+      openCommentaryPane: _openCommentaryPane,
       splitedView: _splitView,
       showPageShapeView: _pageShapeView,
       isPinned: _isPinned,

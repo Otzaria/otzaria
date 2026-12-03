@@ -166,12 +166,21 @@ class UpdateCommentators extends TextBookEvent {
   /// שינוי סדר תצוגה בלבד, ללא שמירה וטעינה מחודשת של קישורים.
   final bool displayOrderOnly;
 
+  /// בחירה מפעולת פתיחה, שחלה על הטאב בלבד.
+  final bool isOpeningSelection;
+
   const UpdateCommentators(
     this.commentators, {
     this.isUserAction = true,
     this.isRestore = false,
     this.displayOrderOnly = false,
-  });
+  }) : isOpeningSelection = false;
+
+  const UpdateCommentators.forOpening(this.commentators)
+    : isUserAction = false,
+      isRestore = false,
+      displayOrderOnly = false,
+      isOpeningSelection = true;
 
   @override
   List<Object?> get props => [
@@ -179,6 +188,7 @@ class UpdateCommentators extends TextBookEvent {
     isUserAction,
     isRestore,
     displayOrderOnly,
+    isOpeningSelection,
   ];
 }
 
