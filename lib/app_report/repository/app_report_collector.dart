@@ -50,6 +50,7 @@ class AppReportCollector {
     this._appInfoLoader,
     this._currentContext,
     this._searchResults,
+    this._readingSync,
     this._includeCurrentContext = true,
     this._errorLogPath,
     this._shutdownLogPath,
@@ -71,6 +72,7 @@ class AppReportCollector {
   final Future<Map<String, dynamic>> Function()? _appInfoLoader;
   final Map<String, Object?> Function()? _currentContext;
   final Map<String, Object?>? Function()? _searchResults;
+  final Map<String, Object?>? _readingSync;
 
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
@@ -163,6 +165,7 @@ class AppReportCollector {
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
+      if (_includeCurrentContext) 'readingSync': ?_readingSync,
     };
     return _redact(diagnostics);
   }

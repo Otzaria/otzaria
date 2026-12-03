@@ -55,6 +55,7 @@ import 'package:collection/collection.dart';
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:otzaria/app_report/services/page_shape_sync_diagnostics.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -824,6 +825,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           openBookCallback: widget.openBookCallback,
           workspaceId: _activeWorkspaceId,
           selectionSyncController: _selectionSyncController,
+          syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
           onLoadFailed: () => _hideColumn(
             'right',
             showSnack: false,
@@ -1336,6 +1338,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       selectionSyncController: _selectionSyncController,
       onOpenPersonalNote: _openCommentaryPersonalNote,
       mainLines: widget.tab?.lines,
+      syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
       superCommentatorParent: superParent,
       onLoadFailed: () => _hideColumn(column, showSnack: false, persist: false),
     );
@@ -1929,6 +1932,7 @@ class _CommentaryPane extends StatefulWidget {
   final void Function(String bookId, int? categoryId, int lineNumber)?
   onOpenPersonalNote;
   final LineScrollController? mainLines;
+  final PageShapeSyncDiagnostics? syncDiagnostics;
 
   /// כשהטור הוא מפרש-על: המפרש של הספר הראשי שדרכו מסונכרן הטור.
   final String? superCommentatorParent;
@@ -1943,6 +1947,7 @@ class _CommentaryPane extends StatefulWidget {
     this.selectionSyncController,
     this.onOpenPersonalNote,
     this.mainLines,
+    this.syncDiagnostics,
     this.superCommentatorParent,
   });
 
@@ -2048,9 +2053,66 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   Set<int> _highlightedIndices = {}; // אינדקסים להדגשה
   bool _highlightEnabled = false;
 
+  Map<String, Object?> _captureSyncDiagnostics() {
+    if (_isLoading || _content == null) {
+      return {'column': widget.column, 'loading': _isLoading};
+    }
+    final state = context.read<TextBookBloc>().state;
+    final attached = _scrollController.isAttached;
+    return {
+      'column': widget.column,
+      'bookId': _reportBook?.id,
+      if (_reportBook != null)
+        'source': _reportBook!.source.isAttached
+            ? 'attached'
+            : _reportBook!.source.isUser
+            ? 'user'
+            : 'official',
+      'loading': false,
+      'contentLines': _content!.length,
+      'links': _relevantLinks.length,
+      'attached': attached,
+      'observesMainPositions': widget.mainLines != null,
+      'lastRequestedTarget': _lastSyncedIndex,
+      'lastSelectedMainIndex': _lastSyncedMainIndex,
+      'lastReferenceMainIndex': _lastReferenceMainLine,
+      if (state is TextBookLoaded) ...{
+        'selectedMainIndex': state.selectedIndex,
+        'mainVisibleCount': state.visibleIndices.length,
+        'mainVisibleIndices': state.visibleIndices
+            .take(PageShapeSyncDiagnostics.maxPositions)
+            .toList(),
+      },
+      'windowedLoading': _useWindowedLoading,
+      'rangeLoading': _useWindowedLoading && _isLoadingRange,
+      'pendingRangeReload': _useWindowedLoading && _pendingRangeReload,
+      'loadedRangeCount': _loadedRanges.length,
+      'loadedRanges': [
+        for (final range in _loadedRanges.take(
+          PageShapeSyncDiagnostics.maxRanges,
+        ))
+          {'start': range.startLine, 'end': range.endLine},
+      ],
+      if (attached)
+        'positions': [
+          for (final position in _positionsListener.itemPositions.value.take(
+            PageShapeSyncDiagnostics.maxPositions,
+          ))
+            {
+              'index': position.index,
+              if (position.itemLeadingEdge.isFinite)
+                'leading': position.itemLeadingEdge,
+              if (position.itemTrailingEdge.isFinite)
+                'trailing': position.itemTrailingEdge,
+            },
+        ],
+    };
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.syncDiagnostics?.register(this, _captureSyncDiagnostics);
     _positionsListener.itemPositions.addListener(_onPanePositionsChanged);
     widget.mainLines?.positionsListener.itemPositions.addListener(
       _onMainPositionsChanged,
@@ -2217,6 +2279,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   @override
   void didUpdateWidget(_CommentaryPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.syncDiagnostics != widget.syncDiagnostics) {
+      oldWidget.syncDiagnostics?.unregister(this);
+      widget.syncDiagnostics?.register(this, _captureSyncDiagnostics);
+    }
     // אם שם המפרש השתנה, טען מחדש את התוכן
     if (oldWidget.commentatorName != widget.commentatorName ||
         oldWidget.superCommentatorParent != widget.superCommentatorParent) {
@@ -2252,6 +2318,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
   @override
   void dispose() {
+    widget.syncDiagnostics?.unregister(this);
     _loadRetry?.cancel();
     _positionsListener.itemPositions.removeListener(_onPanePositionsChanged);
     widget.mainLines?.positionsListener.itemPositions.removeListener(

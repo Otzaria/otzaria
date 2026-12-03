@@ -2,6 +2,8 @@ import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/app_report/services/page_shape_sync_diagnostics.dart';
+
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
@@ -114,6 +116,9 @@ class TextBookTab extends OpenedTab {
 
   /// גלילת הקורא ומיקומו, בשורות מקור.
   late final LineScrollController lines;
+
+  /// הטורים נרשמים בעת יצירתם; מצבם נקרא רק בהכנת דוח.
+  late final pageShapeSyncDiagnostics = PageShapeSyncDiagnostics();
 
   ReadingAnchor get readingAnchor =>
       lines.captureAnchor() ??
