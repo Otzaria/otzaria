@@ -199,7 +199,10 @@ void main() {
           retryResponse.complete(http.Response('denied', 403));
           await pumpUntil(() => bloc.state is EmptyLibraryError);
           await tester.pumpAndSettle();
-          expect(bloc.state.errorMessage, contains('403'));
+          expect(
+            bloc.state.errorMessage,
+            _baseline ? contains('403') : LibraryMessages.libraryDownloadFailed,
+          );
           expect(tester.takeException(), isNull);
         } finally {
           if (!retryResponse.isCompleted) {
