@@ -27,6 +27,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
@@ -660,8 +661,11 @@ void main() {
       final icon = tester.widget<Icon>(
         find.byIcon(FluentIcons.calendar_24_regular),
       );
-      expect(icon.size, ToolTile.iconSizeFor(100 - AppTokens.spaceXS * 2));
-      expect(icon.size, ToolTile.maxIconSize);
+      expect(
+        icon.size,
+        ToolTileMetrics.iconSizeFor(100 - AppTokens.spaceXS * 2),
+      );
+      expect(icon.size, ToolTileMetrics.maxIconSize);
     });
 
     // בפאנל מצומצם האייקון מתכווץ, אחרת שתי שורות התווית נחתכות.
@@ -672,8 +676,8 @@ void main() {
       final icon = tester.widget<Icon>(
         find.byIcon(FluentIcons.calendar_24_regular),
       );
-      expect(icon.size, lessThan(ToolTile.maxIconSize));
-      expect(icon.size, greaterThanOrEqualTo(ToolTile.minIconSize));
+      expect(icon.size, lessThan(ToolTileMetrics.maxIconSize));
+      expect(icon.size, greaterThanOrEqualTo(ToolTileMetrics.minIconSize));
     });
 
     testWidgets('האייקון והטקסט ממורכזים אופקית בקובייה', (tester) async {
@@ -730,7 +734,10 @@ void main() {
       );
       expect(find.byType(ImageIcon), findsOneWidget);
       final imageIcon = tester.widget<ImageIcon>(find.byType(ImageIcon));
-      expect(imageIcon.size, ToolTile.iconSizeFor(100 - AppTokens.spaceXS * 2));
+      expect(
+        imageIcon.size,
+        ToolTileMetrics.iconSizeFor(100 - AppTokens.spaceXS * 2),
+      );
     });
 
     testWidgets('לחיצה מפעילה את onTap', (tester) async {
@@ -1766,9 +1773,11 @@ void main() {
           matching: find.byIcon(OtzariaIcons.calendar_24_regular),
         ),
       );
-      expect(icon.size, ToolTile.maxIconSize);
+      expect(icon.size, ToolTileMetrics.maxIconSize);
       expect(
-        ToolTile.maxIconSize + AppTokens.spaceXS + ToolTile.labelBlockHeight,
+        ToolTileMetrics.maxIconSize +
+            AppTokens.spaceXS +
+            ToolTileMetrics.labelBlockHeight,
         lessThan(tileHeight - AppTokens.spaceXS * 2),
       );
     });
