@@ -123,6 +123,9 @@ abstract class LibraryMessages {
 
   static const String loadMoreResultsError = 'אירעה שגיאה בטעינת תוצאות נוספות';
 
+  static const String searchResultsExportWriteError =
+      'לא ניתן להעתיק או לשמור את תוצאות החיפוש';
+
   // ===== ניווט =====
   static String bookNotFoundById(Object bookId) =>
       'הספר עם המזהה $bookId לא נמצא בספרייה';

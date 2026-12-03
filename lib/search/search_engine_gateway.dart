@@ -123,10 +123,16 @@ class SearchEngineRequest {
     WordMatchMode? wordMatchMode,
     Object? wordMatchCount = _unset,
     bool? anyOrder,
+    Object? cancelRequestId = _unset,
+    Object? expectedSnapshot = _unset,
   }) {
     return SearchEngineRequest(
-      cancelRequestId: cancelRequestId,
-      expectedSnapshot: expectedSnapshot,
+      cancelRequestId: identical(cancelRequestId, _unset)
+          ? this.cancelRequestId
+          : cancelRequestId as int?,
+      expectedSnapshot: identical(expectedSnapshot, _unset)
+          ? this.expectedSnapshot
+          : expectedSnapshot as String?,
       query: query ?? this.query,
       facets: facets ?? this.facets,
       limit: limit ?? this.limit,

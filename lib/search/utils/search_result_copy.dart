@@ -14,15 +14,34 @@ void copySearchResultText({
   required String titleText,
   required SettingsState settingsState,
 }) {
+  final textToCopy = formatSearchResultText(
+    result: result,
+    rawHtml: rawHtml,
+    titleText: titleText,
+    settingsState: settingsState,
+  );
+  Clipboard.setData(ClipboardData(text: textToCopy));
+  UiSnack.show(UiSnack.textCopied);
+}
+
+String formatSearchResultText({
+  required SearchResult result,
+  required String rawHtml,
+  required String titleText,
+  required SettingsState settingsState,
+  bool includeSource = false,
+}) {
   final plainText =
       SnippetBuilder.annotatedPlainText(rawHtml) ??
       utils.stripHtmlPreservingBreaks(rawHtml);
   final bookName = settingsState.replaceHolyNames
       ? utils.replaceHolyNames(result.title, style: settingsState.holyNameStyle)
       : result.title;
-  final textToCopy = CopyUtils.formatTextWithHeaders(
+  return CopyUtils.formatTextWithHeaders(
     originalText: plainText,
-    copyWithHeaders: settingsState.copyWithHeaders,
+    copyWithHeaders: includeSource
+        ? 'book_and_path'
+        : settingsState.copyWithHeaders,
     copyHeaderFormat: settingsState.copyHeaderFormat,
     bookName: bookName,
     currentPath: CopyUtils.referencePath(
@@ -30,6 +49,4 @@ void copySearchResultText({
       reference: titleText,
     ),
   );
-  Clipboard.setData(ClipboardData(text: textToCopy));
-  UiSnack.show(UiSnack.textCopied);
 }
