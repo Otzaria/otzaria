@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,7 +11,13 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:material_ui/material_ui.dart' as mui;
+import 'package:otzaria/data/data_providers/book_composite_key.dart';
+import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/models/pdf_headings.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
@@ -28,6 +35,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -35,8 +43,16 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_viewer_mounted.dart';
+import '../support/golden_fonts.dart';
+import '../test_helpers/fake_commentary_library_provider.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
+
+class _PageCommentaryProvider extends FakeCommentaryLibraryProvider {
+  @override
+  Future<String> getLinkContent(Link link) async =>
+      link.index2 == 1 ? 'פירוש עמוד ח לבדיקה' : 'פירוש עמוד ט לבדיקה';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -79,8 +95,11 @@ void main() {
   Future<(PdfBookBloc, PdfBookTab)> pumpBook(
     WidgetTester tester, {
     bool mixedWidths = false,
+    ThemeData? theme,
+    TextDirection? direction,
+    Size size = const Size(1600, 1000),
   }) async {
-    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -114,6 +133,13 @@ void main() {
     addTearDown(tour.close);
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
+        builder: direction == null
+            ? null
+            : (_, child) => Directionality(
+                textDirection: direction,
+                child: child!,
+              ),
         localizationsDelegates: const [
           mui.DefaultMaterialLocalizations.delegate,
         ],
@@ -148,6 +174,175 @@ void main() {
     final readerFocus = Focus.of(tester.element(find.byType(PdfViewer)));
     expect(readerFocus.hasFocus, isTrue);
     expect(readerFocus.hasPrimaryFocus, isFalse);
+  }
+
+  final artifacts = Platform.environment['ISSUE4859_SCREENSHOTS'];
+  for (final size in [const Size(360, 900), const Size(1600, 1000)]) {
+    for (final palette
+        in artifacts == null ? ['light'] : ['light', 'dark', 'white']) {
+      testWidgets('הכותרת והמפרשים עוברים רק כשנשאר פס צר בגלילה (#4859) '
+          '${size.width.toInt()} $palette', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final platform = debugDefaultTargetPlatformOverride;
+        ThemeData? theme;
+        if (artifacts != null) {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+          await tester.runAsync(() async {
+            await loadGoldenFonts();
+            await (FontLoader(
+                  'FrankRuhlCLM',
+                )..addFont(rootBundle.load('fonts/FrankRuehlCLM-Medium.ttf')))
+                .load();
+            await (FontLoader('NotoRashiHebrew')..addFont(
+                  rootBundle.load(
+                    'fonts/NotoRashiHebrew-VariableFont_wght.ttf',
+                  ),
+                ))
+                .load();
+          });
+          final seed = palette == 'white'
+              ? AppSeedColors.white
+              : AppSeedColors.defaultLight;
+          final colors = AppThemeData.createColorScheme(
+            seed,
+            palette == 'dark' ? Brightness.dark : Brightness.light,
+          );
+          theme = AppThemeData.light(
+            colors,
+            compactMenuMode: false,
+            variant: AppThemeVariant.ofSeed(seed),
+          );
+        }
+        final repository = DataRepository.instance;
+        final previousLibrary = repository.cachedLibraryFutureForTesting;
+        repository.library = Future.value(Library(categories: []));
+        addTearDown(() {
+          if (previousLibrary == null) {
+            repository.invalidateLibraryCache();
+          } else {
+            repository.library = previousLibrary;
+          }
+        });
+        final (bloc, tab) = await pumpBook(
+          tester,
+          theme: theme,
+          direction: TextDirection.rtl,
+          size: size,
+        );
+        final controller = tab.pdfViewerController;
+        final document = controller.document;
+        final manager = LibraryProviderManager.instance;
+        final provider = _PageCommentaryProvider();
+        manager.seedMappingsForTesting(
+          mapping: {
+            BookCompositeKey.create(
+              title: 'מפרש בדיקה',
+              categoryId: 1,
+              fileType: 'txt',
+            ): provider,
+          },
+          providers: [provider],
+        );
+        Link.clearContentCache();
+        try {
+          tab.outline.value = [
+            for (final (page, title) in [
+              (1, 'דף ח:'),
+              (2, 'דף ט.'),
+              (3, 'דף ט:'),
+            ])
+              PdfOutlineNode(
+                title: title,
+                dest: PdfDest(page, PdfDestCommand.fit, null),
+                children: const [],
+              ),
+          ];
+          tab.pdfHeadings = PdfHeadings(
+            bookTitle: tab.book.title,
+            headingsMap: {
+              'דף ח:': 1,
+              'דף ט.': 201,
+              'דף ט:': 401,
+            },
+          );
+          tab.links = [
+            for (final (line, target, title) in [(1, 1, 'ח:'), (201, 2, 'ט.')])
+              Link(
+                heRef: 'מפרש בדיקה, דף $title',
+                index1: line,
+                path2: 'מפרש בדיקה.txt',
+                index2: target,
+                targetCategoryId: 1,
+                targetFileType: 'txt',
+                connectionType: 'COMMENTARY',
+              ),
+          ];
+          tab.linksAreComplete = true;
+          tab.activeCommentators = {'מפרש בדיקה'};
+          bloc.add(const ToggleRightPane(show: true));
+          await settle(tester);
+          await controller.goToPage(pageNumber: 3, duration: Duration.zero);
+          await settle(tester);
+
+          Future<void> showFrom(double top) async {
+            final first = controller.layout.pageLayouts.first;
+            await controller.goTo(
+              controller.calcMatrixFor(
+                Offset(first.center.dx, top + 300),
+                zoom: controller.viewSize.height / 600,
+              ),
+              duration: Duration.zero,
+            );
+            await settle(tester, rounds: 20);
+          }
+
+          final first = controller.layout.pageLayouts.first;
+          await showFrom(first.top);
+          expect(tab.currentTextLineNumber, 1);
+          expect(find.text('פירוש עמוד ח לבדיקה'), findsOneWidget);
+
+          await showFrom(first.bottom - 200);
+          if (artifacts != null) {
+            await expectLater(
+              find.byType(PdfBookScreen),
+              matchesGoldenFile(
+                '$artifacts/$palette-${size.width.toInt()}.png',
+              ),
+            );
+          }
+          expect(controller.pageNumber, 1);
+          expect(tab.pageNumber, 1);
+          expect(tab.currentTitle.value, 'דף ח:');
+          expect(tab.currentTextLineNumber, 1);
+          expect(find.text('פירוש עמוד ח לבדיקה'), findsOneWidget);
+
+          await showFrom(first.bottom - 40);
+          expect(controller.pageNumber, 2);
+          expect(tab.pageNumber, 2);
+          expect(tab.currentTitle.value, 'דף ט.');
+          expect(tab.currentTextLineNumber, 201);
+          expect(find.text('פירוש עמוד ט לבדיקה'), findsOneWidget);
+          expect(find.text('פירוש עמוד ח לבדיקה'), findsNothing);
+
+          await showFrom(first.bottom - 200);
+          expect(controller.pageNumber, 1);
+          expect(tab.currentTitle.value, 'דף ח:');
+          expect(tab.currentTextLineNumber, 1);
+          expect(find.text('פירוש עמוד ח לבדיקה'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await disposePdfDocument(tester, document);
+          manager.resetForTesting();
+          Link.clearContentCache();
+          debugDefaultTargetPlatformOverride = platform;
+        }
+      });
+    }
   }
 
   testWidgets('חץ אנכי קוטע ניווט פעיל וגולל צעד אחד', (tester) async {

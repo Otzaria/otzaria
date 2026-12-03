@@ -1384,8 +1384,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
       // האחרון של קפיצה הכותרת והניווט היו נשארים על עמוד ביניים.
       onPageChanged: (pageNumber) {
+        if (!mounted ||
+            !pdfController.isReady ||
+            pdfController.pageNumber != pageNumber) {
+          return;
+        }
         _pageNumberNotifier.value = pageNumber;
-        if (mounted) _onPdfViewerControllerUpdate();
+        _onPdfViewerControllerUpdate();
       },
       layoutStrategy: layoutMode.isBookView
           ? BookViewLayout(hasCover: layoutMode.hasCoverPage)
@@ -4258,14 +4263,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     widget.tab.currentTitle.value = _titlesForPage(newPage).display;
 
     _pageMetadataTimer?.cancel();
+    final session = _pdfDocumentSession;
     _pageMetadataTimer = Timer(
       _kPageMetadataDebounce,
-      () => _resolvePageMetadata(newPage),
+      () => _resolvePageMetadata(newPage, session),
     );
   }
 
-  Future<void> _resolvePageMetadata(int page) async {
-    if (!mounted) return;
+  Future<void> _resolvePageMetadata(int page, int session) async {
+    bool isCurrent() =>
+        mounted &&
+        session == _pdfDocumentSession &&
+        page == _lastComputedForPage;
+    if (!isCurrent()) return;
     final tourCubit = context.read<TourCubit>();
     final titles = _titlesForPage(page);
     // ה-outline עשוי להגיע אחרי מעבר העמוד; מחשבים שוב כשהגלילה נרגעת.
@@ -4274,7 +4284,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       page,
       resolvedTitle: titles.single,
     );
-    if (!mounted || page != _lastComputedForPage) return;
+    if (!isCurrent()) return;
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
     unawaited(_refreshLinksWindow());
