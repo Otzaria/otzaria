@@ -32,12 +32,14 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
 /// מאפס מצב runtime מקומי כדי שהאפליקציה תוכל להיבנות מחדש בלי סגירת תהליך.
+/// [requireLibraryDbRelease] כשהקובץ הישן יימחק או יוחלף אחרי ההפעלה מחדש.
 Future<void> resetRuntimeStateForAppRestart({
   String? correctionStorageMoveRequestId,
+  bool requireLibraryDbRelease = false,
 }) async {
   await _prepareLibraryRuntimeReset(
     correctionStorageMoveRequestId: correctionStorageMoveRequestId,
-    forAppRestart: true,
+    requireDbRelease: requireLibraryDbRelease,
   );
   await UserBooksDatabaseHolder.instance.close();
   await AttachedLibraryRegistry.instance.reset();
@@ -58,13 +60,13 @@ Future<void> resetRuntimeStateForAppRestart({
 
 /// מאפס משאבים תלויי מקור ומטמוני ספרייה, בלי לסגור מסדי משתמש עצמאיים.
 Future<void> resetLibraryRuntimeState() async {
-  await _prepareLibraryRuntimeReset();
+  await _prepareLibraryRuntimeReset(requireDbRelease: true);
   _invalidateLibraryRuntimeCaches();
 }
 
 Future<void> _prepareLibraryRuntimeReset({
   String? correctionStorageMoveRequestId,
-  bool forAppRestart = false,
+  required bool requireDbRelease,
 }) async {
   await PluginCorrectionSessionService.instance.prepareForRuntimeReset(
     requestId: correctionStorageMoveRequestId,
@@ -74,8 +76,8 @@ Future<void> _prepareLibraryRuntimeReset({
   try {
     await SqliteDataProvider.instance.dispose();
   } on LibraryDbNotReleased {
-    // הפעלה מחדש אינה מחליפה את הקובץ: ה-worker ייסגר בהתאוששות ויחזור לקרוא.
-    if (!forAppRestart) rethrow;
+    // כשהקובץ נשאר במקומו, ה-worker נסגר בהתאוששות ופותח אותו שוב אחרי ההפעלה.
+    if (requireDbRelease) rethrow;
   }
 }
 

@@ -354,11 +354,12 @@ void main() {
 
     final viaWorker =
         await DbReadWorker.request('bookCatalog', {
-          'dbPath': dbPath,
-        }) as ({
-          List<db_models.Book> books,
-          List<db_models.Category> categories,
-        });
+              'dbPath': dbPath,
+            })
+            as ({
+              List<db_models.Book> books,
+              List<db_models.Category> categories,
+            });
     expect(viaWorker.books, direct.books);
     expect(viaWorker.categories, direct.categories);
   });
@@ -626,14 +627,15 @@ void main() {
 
     final text =
         await DbReadWorker.request(
-          'textRange',
-          textRangeArgs(dbPath, 'בראשית'),
-        ) as ({
-          int startLine,
-          int endLine,
-          int totalLines,
-          List<String> lines,
-        });
+              'textRange',
+              textRangeArgs(dbPath, 'בראשית'),
+            )
+            as ({
+              int startLine,
+              int endLine,
+              int totalLines,
+              List<String> lines,
+            });
     final expected =
         direct.text!
             as ({
@@ -1165,6 +1167,10 @@ void main() {
           resetLibraryRuntimeState(),
           throwsA(isA<LibraryDbNotReleased>()),
         );
+        await expectLater(
+          resetRuntimeStateForAppRestart(requireLibraryDbRelease: true),
+          throwsA(isA<LibraryDbNotReleased>()),
+        );
         await resetRuntimeStateForAppRestart();
       } finally {
         full.release.send(null);
@@ -1411,14 +1417,15 @@ void main() {
     );
     final range =
         await DbReadWorker.request(
-          'textRange',
-          textRangeArgs(dbPath, 'בראשית'),
-        ) as ({
-          int startLine,
-          int endLine,
-          int totalLines,
-          List<String> lines,
-        });
+              'textRange',
+              textRangeArgs(dbPath, 'בראשית'),
+            )
+            as ({
+              int startLine,
+              int endLine,
+              int totalLines,
+              List<String> lines,
+            });
     expect(range.lines, List.filled(3, 'replacement'));
     await DbReadWorker.closeConnectionIfRunning();
     await File(dbPath).delete();
@@ -1691,10 +1698,12 @@ void main() {
 
       final second = await seedDb('replacement');
       await DbReadWorker.resumeAfterExternalWrite();
-      final after = await DbReadWorker.batched(
-        'linkContent',
-        linkArgs(second, 'מפרש', 2),
-      ) as Map;
+      final after =
+          await DbReadWorker.batched(
+                'linkContent',
+                linkArgs(second, 'מפרש', 2),
+              )
+              as Map;
       expect(after['content'], 'פירוש 1');
     },
   );
