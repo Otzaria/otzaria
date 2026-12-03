@@ -839,7 +839,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/responsive"
           echo "Responsive tier: $TIER"
-          flutter test test/design_system/responsive/ -j 4 --dart-define=RESPONSIVE_TIER="$TIER"
+          # Bound the number of resident Flutter engines on the hosted VM.
+          # Keep peak memory in the log when investigating runner shutdowns.
+          /usr/bin/time -v flutter test test/design_system/responsive/ -j 2 --dart-define=RESPONSIVE_TIER="$TIER"
 
       - name: Upload responsive failures
         if: failure()
