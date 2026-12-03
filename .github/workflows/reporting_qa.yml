@@ -121,6 +121,11 @@ jobs:
             --file-reporter json:build/reporting_qa/test-results.json \
             test/reports \
             test/app_report/app_report_service_test.dart \
+            test/app_report/index_report_snapshot_test.dart \
+            test/app_report/app_report_collector_test.dart \
+            test/app_report/session_context_snapshot_test.dart \
+            test/data/data_providers/tantivy_data_provider_init_io_test.dart \
+            test/indexing/bloc/indexing_bloc_test.dart \
             test/app_report/app_report_image_sources_test.dart \
             test/app_report/view/app_report_dialog_test.dart \
             test/app_report/view/app_report_edit_fields_test.dart \

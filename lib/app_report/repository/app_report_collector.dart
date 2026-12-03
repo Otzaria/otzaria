@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/repository/error_log_blocks.dart';
 import 'package:otzaria/app_report/services/input_focus_diagnostics.dart';
+import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
@@ -106,6 +107,9 @@ class AppReportCollector {
     final currentContext = _includeCurrentContext
         ? _currentContext ?? DeveloperDiagnostics.instance.contextProvider
         : null;
+    final indexing = _includeCurrentContext
+        ? await _guard('indexing', () async => collectIndexReportSnapshot())
+        : null;
     final previousRun = _includeCurrentContext
         ? null
         : await _guard(
@@ -162,6 +166,7 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
+      'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
