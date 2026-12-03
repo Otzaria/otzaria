@@ -53,6 +53,7 @@ PluginDatabaseSource buildExternalCatalogPluginSource(String databasePath) {
         'otzar_hahochma': {
           'book_id',
           'title',
+          'volume',
           'authors',
           'places',
           'from_year',
