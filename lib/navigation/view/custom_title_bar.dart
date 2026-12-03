@@ -110,9 +110,9 @@ const double _kWindowCaptionButtonsWidth = 138.0;
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
 const double _kTabMaxWidth = 140.0;
 
-/// מתחת לרוחב הזה כפתור ה-X מופיע רק בטאב הנבחר (כמו כרום), גם לא בריחוף:
-/// בכרטיסיות צפופות לחיצה למעבר נפלה על ה-X שהופיע בריחוף וסגרה (issue #3797).
-/// שאר הטאבים נסגרים בלחיצה אמצעית או בתפריט.
+/// מתחת לרוחב הזה כפתור ה-X מוצג בתוך הכרטיסיה רק בטאב הנבחר (כמו כרום). בטאב
+/// אחר הוא מופיע בריחוף בקצה הטאב, מעל הריפוד, כדי שלחיצה למעבר לא תיפול
+/// עליו ותסגור (issue #3797).
 const double _kTabCloseHideBelowWidth = 80.0;
 
 /// רוחב כפתור ה-X בכרטיסיה. בכרטיסיה צרה הוא מצטמצם (ראו [_kTabCloseMaxShare]).
@@ -1357,6 +1357,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           contentWidth >= _kTabCloseMinExtent;
       final showPaneClose =
           isCombined && closeVisibleByState && paneWidth >= _kTabCloseMinExtent;
+      // בכרטיסיה צרה שאינה נבחרת ה-X מופיע בריחוף בקצה הכרטיסיה, מעל הריפוד
+      // שבצד הסוף, ולא בתוך שורת התוכן: כך הוא מכסה מהכותרת כמה שפחות, ומרכז
+      // הכרטיסיה נשאר לבחירה (issue #3797).
+      final showHoverClose =
+          !isCombined &&
+          !closeVisibleByState &&
+          isTabHovered &&
+          contentWidth >= _kTabCloseMinExtent;
       final closeBudget = showClose
           ? closeExtent
           : (showPaneClose ? 2 * paneCloseExtent : 0);
@@ -1538,7 +1546,24 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         titleWidth: titleWidth,
         titleStyle: titleStyle,
         alwaysShow: isCombined,
-        child: tabRow,
+        child: Stack(
+          children: [
+            tabRow,
+            if (showHoverClose)
+              PositionedDirectional(
+                end: 0,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _tabCloseButton(
+                    tooltip: closeTabTooltip,
+                    width: closeExtent,
+                    onPressed: () => closeTab(tab, context),
+                  ),
+                ),
+              ),
+          ],
+        ),
       );
     }
 
