@@ -5358,13 +5358,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 dbBook.categoryId != targetCategoryId) ||
             (targetFileType != null &&
                 documentFormatFromFileType(targetFileType) != dbBookFormat)) {
-          await logMissingFile();
+          unawaited(logMissingFile());
           return missingFile;
         }
         if (resolvedBook.source.isOfficial) {
           if (_sqliteProvider.isClosedForExternalWrite ||
               !identical(_sqliteProvider.repository, resolvedBook.repository)) {
-            await logMissingFile();
+            unawaited(logMissingFile());
             return [
               (lineIndex: link.index2 - 1, content: 'שגיאה: מאגר לא מאותחל'),
             ];
@@ -5377,7 +5377,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           if (lines == null ||
               lines.isEmpty ||
               lines.any((line) => line.content.startsWith('שגיאה'))) {
-            await logMissingFile();
+            unawaited(logMissingFile());
           }
           return lines ?? missingFile;
         }
@@ -5386,7 +5386,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           uniqueTitle: targetBookId == null ? dbBook.title : null,
           categoryId: targetCategoryId,
         )) {
-          await logMissingFile();
+          unawaited(logMissingFile());
           return missingFile;
         }
         final lines = await linkSourceLinesFromDb(
@@ -5397,7 +5397,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         );
         if (lines.isEmpty ||
             lines.any((line) => line.content.startsWith('שגיאה'))) {
-          await logMissingFile();
+          unawaited(logMissingFile());
         }
         return lines;
       }

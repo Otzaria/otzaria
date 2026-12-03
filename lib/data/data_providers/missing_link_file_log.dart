@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +12,8 @@ class MissingLinkFileLog {
   static final Set<String> _reported = {};
 
   @visibleForTesting
-  static void Function(Map<String, String?> details)? reportForTesting;
+  static FutureOr<void> Function(Map<String, String?> details)?
+  reportForTesting;
 
   @visibleForTesting
   static void resetForTesting() {
@@ -24,14 +26,14 @@ class MissingLinkFileLog {
     required ResolvedDbBookRecord resolved,
     required bool viaLegacyTitle,
   }) async {
-    final book = resolved.book;
-    final key = '${resolved.source.wireKey}|${book.id}';
-    if ((kDebugMode && reportForTesting == null) ||
-        _reported.length >= 20 ||
-        !_reported.add(key)) {
-      return;
-    }
     try {
+      final book = resolved.book;
+      final key = '${resolved.source.wireKey}|${book.id}';
+      if ((kDebugMode && reportForTesting == null) ||
+          _reported.length >= 20 ||
+          !_reported.add(key)) {
+        return;
+      }
       final filePath = book.filePath;
       final parentExists = filePath == null
           ? null
@@ -54,7 +56,7 @@ class MissingLinkFileLog {
       };
       final report = reportForTesting;
       if (report != null) {
-        report(details);
+        await report(details);
       } else {
         ErrorLogFile.appendInBackground(
           title: 'Commentary file missing',

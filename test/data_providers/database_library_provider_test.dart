@@ -2844,7 +2844,11 @@ void main() {
         // ספר רשמי עם filePath חסר ושורות שמורות במסד: גם פתיחת הספר וגם
         // חלונית המפרשים נופלים לשורות שב-DB במקום להחזיר "הקובץ לא נמצא".
         final missingFileReports = <Map<String, String?>>[];
-        MissingLinkFileLog.reportForTesting = missingFileReports.add;
+        var reportArrived = Completer<void>();
+        MissingLinkFileLog.reportForTesting = (details) {
+          missingFileReports.add(details);
+          if (!reportArrived.isCompleted) reportArrived.complete();
+        };
         addTearDown(MissingLinkFileLog.resetForTesting);
         expect(
           await provider.getBookText(
@@ -2875,6 +2879,7 @@ void main() {
           await provider.getLinkContent(officialLink.withTargetRange(3, 4)),
           'שגיאה: אינדקס מחוץ לטווח',
         );
+        await reportArrived.future.timeout(const Duration(seconds: 1));
         expect(
           await provider.getLinkContent(
             Link(
@@ -2890,7 +2895,11 @@ void main() {
 
         MissingLinkFileLog.resetForTesting();
         missingFileReports.clear();
-        MissingLinkFileLog.reportForTesting = missingFileReports.add;
+        reportArrived = Completer<void>();
+        MissingLinkFileLog.reportForTesting = (details) {
+          missingFileReports.add(details);
+          if (!reportArrived.isCompleted) reportArrived.complete();
+        };
 
         // ספר אישי עם filePath וגם שורות שמורות: כשהקובץ קיים הוא קודם;
         // כשהקובץ נמחק, גם חלונית המפרשים נופלת לשורות שבמסד כמו פתיחת הספר.
@@ -2969,11 +2978,39 @@ void main() {
           ),
           'שגיאה: הקובץ לא נמצא',
         );
+        await reportArrived.future.timeout(const Duration(seconds: 1));
         expect(missingFileReports, hasLength(1));
         expect(
           missingFileReports.single,
           containsPair('Resolved source', BookSource.user.wireKey),
         );
+
+        MissingLinkFileLog.resetForTesting();
+        final logStarted = Completer<void>();
+        final logGate = Completer<void>();
+        addTearDown(() {
+          if (!logGate.isCompleted) logGate.complete();
+          MissingLinkFileLog.resetForTesting();
+        });
+        MissingLinkFileLog.reportForTesting = (_) {
+          logStarted.complete();
+          return logGate.future;
+        };
+        final pendingLogResult = provider.getLinkContent(
+          Link(
+            heRef: 'חסר',
+            index1: 1,
+            path2: 'מפרש אישי חסר לגמרי',
+            index2: 1,
+            connectionType: 'commentary',
+            targetSource: BookSource.user,
+          ),
+        );
+        expect(await pendingLogResult, 'שגיאה: הקובץ לא נמצא');
+        await logStarted.future.timeout(const Duration(seconds: 1));
+        expect(logGate.isCompleted, isFalse);
+        logGate.completeError(StateError('diagnostic callback failed'));
+        await Future<void>.delayed(Duration.zero);
       },
     );
 
