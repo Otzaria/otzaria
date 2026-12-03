@@ -1,6 +1,7 @@
 import 'package:otzaria/utils/http_redirect_download.dart';
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/last_request_recorder.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 
 import 'dart:async';
@@ -81,8 +82,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     LibraryPackageImporter? packageImporter,
     ForegroundWork? foregroundWork,
     void Function(String title, Object error, StackTrace stackTrace)? logError,
-  }) : _httpClient = httpClient ?? http.Client(),
-       _logError = logError ?? _appendToErrorLog,
+  }) : _httpClient = LastRequestRecorder(httpClient ?? http.Client()),
+       _logErrorOverride = logError,
        _foregroundWork = foregroundWork ?? ForegroundWork.instance,
        _diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        _accessGate = accessGate ?? LibraryAccessGate.instance,
@@ -118,7 +119,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     add(CheckDiskSpaceRequested());
   }
 
-  final http.Client _httpClient;
+  final LastRequestRecorder _httpClient;
   final Duration downloadConnectTimeout;
   final Future<String?> Function(int? downloadSize)? downloadSpaceChecker;
   final Future<DiskSpaceInfo> Function(String dirPath) _diskSpaceProvider;
@@ -135,16 +136,23 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   final ForegroundWork _foregroundWork;
 
   /// רישום כשל הורדה ל-errors.txt — ההודעה למשתמש קצרה.
-  final void Function(String title, Object error, StackTrace stackTrace)
-  _logError;
+  final void Function(String title, Object error, StackTrace stackTrace)?
+  _logErrorOverride;
 
-  static void _appendToErrorLog(String title, Object error, StackTrace st) {
+  void _logError(String title, Object error, StackTrace st) {
+    final override = _logErrorOverride;
+    if (override != null) {
+      override(title, error, st);
+      return;
+    }
     debugPrint('[EmptyLibrary] $title: $error');
     try {
       ErrorLogFile.appendInBackground(
         title: title,
         error: error,
         stackTrace: st,
+        // שגיאות TLS ורשת של dart:io אינן מציינות את השרת.
+        details: {'Last HTTP request': _httpClient.lastRequestForLog},
       );
     } catch (_) {}
   }
@@ -703,6 +711,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     UpdateLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     final target = event.targetPath;
     emit(EmptyLibraryLoading(selectedPath: target));
     String? backupDir;
@@ -1410,6 +1419,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     DownloadLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     emit(EmptyLibraryLoading(selectedPath: event.targetPath));
     try {
       final libraryPath =
@@ -1447,6 +1457,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
+    if (error is LibraryDbNotReleased) return error.message;
     if (error is LibrarySuspendFailed) return error.message;
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;

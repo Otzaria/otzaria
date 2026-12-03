@@ -3713,7 +3713,7 @@ void main() {
         final state = await failed.timeout(const Duration(seconds: 10));
         await foregroundWork.settled;
         expect(platform.calls, ['start', 'stop']);
-        expect(state.errorMessage, startsWith('שגיאה בהורדה:'));
+        expect(state.errorMessage, LibraryMessages.libraryDownloadFailed);
         expect(
           state.errorMessage,
           isNot(contains(LibraryMessages.downloadPausedResumable)),
