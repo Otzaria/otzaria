@@ -4,7 +4,7 @@
 > **מצב (18.11.2026, אחרי סבב ההשלמה וההכרעות):** המנוע `tool/ui_lint` פועל עם 35 כללים חוסמים ועוד כלל מועמד אחד בדוח בלבד (§3.8). כללים חוסמים נבדקים מול baseline, ורמת Strict (§6) נועלת כלל שהחוב שלו נגמר. כל כלל עבר בדיקת מוטציה על קובץ אמיתי ב־`lib`; מה שהיא לא תופסת מפורט ב־§8. golden tests רצים על Windows (12 משפחות, §5), ו־`responsive_ui` בודק פריסה (§10). המספרים בבלוק הבא נבדקים אוטומטית מול הכלי (`ci_enforcement_catalog_test`), כך שהם לא יתיישנו:
 
 <!-- ui-lint-status -->
-- baseline: 572
+- baseline: 571
 - rules: 35
 - strict: 24
 - allows: 47
@@ -94,7 +94,7 @@ prefix של ייבוא Flutter (`import 'package:flutter/material.dart' as m;`) 
 | UIL-010 | אין `textDirection: TextDirection.rtl` ב־`Text`/`Text.rich`/`SelectableText` | ctor + named arg | חלונות `ContentDirectionality` (פסוקים בעברית במצב אנגלית), עם allow (JX-09) | 0 (5 חריגים ב־allow: ארבעת הציטוטים במסך "אודות" ומסך שגיאת האתחול) | 1 · **חוסם**, נעול (strict) |
 | UIL-011 | אין `TextField(`/`TextFormField(`/`EditableText(` גולמי | ctor | `rtl_text_field.dart` | 0 | 1 · **חוסם**, נעול (strict) |
 | UIL-012 | אין `Card(` גולמי | ctor | `lib/widgets/layout/**` | 0 (ראשון 3). כרטיס הזמן בלוח השנה וכרטיס הארגון בחלון הגיוס הוסבו, וכרטיסי "אודות" עברו ל־`AppCard(tone: inset)` (q10 Q8a) | 2 · **חוסם**, נעול (strict) |
-| UIL-013 | אין `CircularProgressIndicator(` מחוץ ל־`lib/widgets/feedback/` | ctor | `ActionButton` | 45. התקדמות מדודה (`value:`) עוד בלי רכיב משותף. ‏`LinearProgressIndicator` מחוץ להיקף (§8) | 2 · **חוסם** |
+| UIL-013 | אין `CircularProgressIndicator(` מחוץ ל־`lib/widgets/feedback/` | ctor | `ActionButton` | 44. התקדמות מדודה (`value:`) עוד בלי רכיב משותף. ‏`LinearProgressIndicator` מחוץ להיקף (§8) | 2 · **חוסם** |
 | UIL-014 | אין `PopupMenuButton`/`showMenu(`/`MenuAnchor` מחוץ ל־`lib/widgets/misc/` ולחבילה | ctor/invocation | `lib/widgets/misc/**` (מערכת התפריטים המשותפת) | 4 (‏`MenuAnchor` בדיאלוג החיפוש, בסינון המאפיינים, בחלון הפרסומת ובתפריט ההקשר של `RtlTextField`) | 2 · **חוסם** |
 | UIL-015 | אין `Color(0x…)`/`Color.fromARGB`/`Colors.<hue>`/`CupertinoColors.<hue>` מחוץ ל־`lib/theme/`. ההודעה מפנה לתפקיד: כתום/ענבר → `AppSurfaces.warning*`; ירוק "הצלחה" → `secondaryContainer` (DD-24) | ctor/identifier | רק המקרים של DD-24: תוכן (`CustomPainter` שמצייר תוכן, פלטות, מרקר), ייצוא (`pw.*`, ‏`**/export/**`; ‏`lib/printing/**` נאכף, החרגת הנתיב נמחקה ב־18.11), כרום מערכת ההפעלה (`lib/core/windowing/**`); וגם `Colors.transparent`, ו־`Colors.white`/`black` בתוך `BoxShadow` | 0 (ראשון 22). שלושת האחרונים הוסבו ב־q10 Q4.1–Q4.3 | 3 · **חוסם**, נעול (`strict`) |
 | UIL-016 | אין `.withValues(alpha:)`/`.withAlpha(`/`.withOpacity(` על צבע ממשק מחוץ ל־`lib/theme/` | MethodInvocation | `CustomPainter`, ייצוא, כפתורי החלון (`lib/core/windowing`), צבעי CSS של התוכן. צבע בתוך `BoxShadow(...)` נספר ב־UIL-030 | 78 (ראשון 95) | 3 · **חוסם** |

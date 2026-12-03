@@ -3,8 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/settings/settings_exports.dart' hide UpdateFontSize;
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
@@ -16,6 +17,47 @@ double commentatorsFontSizeOf(BuildContext context, SettingsState settings) =>
         state is TextBookLoaded ? state.commentatorsFontSize : null,
       );
     });
+
+/// שינוי בסרגל חל על הכרטיסייה; השמירה לפתיחה הבאה כפופה להגדרת המשתמש.
+Future<void> setBookFontSize(
+  BuildContext context,
+  TextBookBloc bloc,
+  TextBookLoaded state,
+  double size, {
+  TextTarget target = TextTarget.body,
+}) {
+  bloc.add(switch (target) {
+    TextTarget.body => UpdateFontSize(size),
+    TextTarget.commentary => UpdateBookReadingMetrics(
+      commentatorsFontSize: size,
+      inherit: size == context.read<SettingsBloc>().state.commentatorsFontSize,
+    ),
+  });
+  return savePerBookDisplaySettings(
+    context,
+    state,
+    fontSize: target == TextTarget.body ? size : null,
+    commentatorsFontSize: target == TextTarget.commentary ? size : null,
+  );
+}
+
+/// שינוי ברירת המחדל חל גם על כרטיסייה שבה המשתמש כבר שינה את הזום.
+void applyBookFontDefaults(
+  TextBookBloc bloc,
+  SettingsState previous,
+  SettingsState current,
+) {
+  if (previous.fontSize != current.fontSize) {
+    bloc.add(UpdateFontSize(current.fontSize));
+  }
+  if (previous.commentatorsFontSize != current.commentatorsFontSize) {
+    bloc.add(
+      UpdateBookReadingMetrics(
+        commentatorsFontSize: current.commentatorsFontSize,
+      ),
+    );
+  }
+}
 
 /// שמירת שינוי בהגדרות התצוגה של הספר (גופן/ניקוד/פיסוק/פיצול/רצף) פר-ספר.
 ///

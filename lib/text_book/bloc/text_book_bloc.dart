@@ -228,10 +228,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   @visibleForTesting
   int? get pendingHighlightLineForTesting => _pendingHighlight?.line;
 
-  /// גודל גופן שהגיע (דרך `UpdateFontSize`) לפני שהטעינה הסתיימה. בעליית
-  /// התוכנה ההגדרות נטענות מהר יותר מתוכן הספר, כך שעדכון הגופן עלול להגיע
-  /// בזמן `Loading`. נשמר כאן ויוחל ב-`_onLoadContent` במעבר ל-`Loaded`.
-  double? _pendingFontSize;
+  /// עדכוני גופן בזמן טעינה קודמים להעדפות הספר שנקראו מהדיסק.
+  final Map<TextTarget, double?> _pendingFontSizes = {};
   List<String>? _pendingOpeningCommentators;
 
   TextBookBloc({
@@ -267,7 +265,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<UpdateFontSize>(_onUpdateFontSize);
     on<UpdateBookReadingMetrics>((event, emit) {
       final current = state;
-      if (current is! TextBookLoaded) return;
+      if (current is! TextBookLoaded) {
+        if (event.commentatorsFontSize != null) {
+          _pendingFontSizes[TextTarget.commentary] = event.inherit
+              ? null
+              : event.commentatorsFontSize;
+        }
+        return;
+      }
       emit(
         current.copyWith(
           commentatorsFontSize: event.commentatorsFontSize,
@@ -1151,8 +1156,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         availableCommentators: existingAvailableCommentators,
         commentatorsLoaded: existingCommentatorsLoaded,
         tableOfContents: tableOfContents,
-        fontSize: _pendingFontSize ?? event.fontSize,
-        commentatorsFontSize: perBookSettings?.commentatorsFontSize,
+        fontSize: _pendingFontSizes[TextTarget.body] ?? event.fontSize,
+        commentatorsFontSize:
+            _pendingFontSizes.containsKey(TextTarget.commentary)
+            ? _pendingFontSizes[TextTarget.commentary]
+            : event.preserveCommentatorsFontSize && latest is TextBookLoaded
+            ? latest.commentatorsFontSize
+            : perBookSettings?.commentatorsFontSize,
         lineHeight: perBookSettings?.lineHeight,
         showLeftPane: initialShowLeftPane,
         showSplitView: event.showSplitView,
@@ -1234,7 +1244,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       _onReadingPosition();
 
       _pendingPinpoint = null;
-      _pendingFontSize = null;
+      _pendingFontSizes.clear();
 
       _resetLoadedLinksWindow(book);
 
@@ -1315,9 +1325,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         ),
       );
     } else {
-      // האירוע הגיע לפני סיום הטעינה (מרוץ בעליית התוכנה). שומרים כ-pending
-      // כדי שלא יאבד, ומחילים ב-_onLoadContent בבניית מצב ה-Loaded.
-      _pendingFontSize = event.fontSize;
+      _pendingFontSizes[TextTarget.body] = event.fontSize;
     }
   }
 
