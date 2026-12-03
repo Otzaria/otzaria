@@ -867,6 +867,7 @@ class _SemanticSearchResultsScreenState
       vote: state.votes[index],
       isPreviewed: isPreviewed,
       groupIdenticalText: state.options?.groupIdenticalText ?? true,
+      showSource: state.options?.includeLexical ?? true,
       onTap: previewEnabled
           ? () => _togglePreviewOf(index)
           : () => _openItem(index, SearchFeedbackOpenVia.click),
