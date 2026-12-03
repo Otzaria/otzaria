@@ -428,6 +428,46 @@ void main() {
     );
   }
 
+  test('מפרשי ותרגומי ברירת מחדל מה-worker ומה-fallback זהים לישירה', () async {
+    final dbPath = await seedDb('seforim');
+    final db = sqlite3.sqlite3.open(dbPath);
+    try {
+      db.execute(
+        'INSERT INTO default_commentator (bookId, commentatorBookId, '
+        'position) VALUES (1, 3, 1), (1, 2, 0)',
+      );
+      db.execute(
+        'INSERT INTO default_targum (bookId, targumBookId, position) '
+        'VALUES (1, 2, 0)',
+      );
+    } finally {
+      db.close();
+    }
+    final direct = await onDirectConnection(
+      dbPath,
+      (repo) async => (
+        commentators: await repo.database.linkDao.selectDefaultCommentators(1),
+        targums: await repo.database.linkDao.selectDefaultTargums(1),
+      ),
+    );
+    expect(
+      [for (final r in direct.commentators) r['targetBookTitle']],
+      ['מפרש', 'ספר גדול'],
+    );
+    expect([for (final r in direct.targums) r['targetBookTitle']], ['מפרש']);
+
+    final args = {'dbPath': dbPath, 'bookId': 1};
+    void expectSameAsDirect(Object? result) {
+      final rows = result as DefaultCommentatorRows;
+      expect(rows.commentators, direct.commentators);
+      expect(rows.targums, direct.targums);
+    }
+
+    expectSameAsDirect(await DbReadWorker.request('defaultCommentators', args));
+    DbReadWorker.stallTimeout = Duration.zero;
+    expectSameAsDirect(await DbReadWorker.batched('defaultCommentators', args));
+  });
+
   test('ספר שאינו ברשמי מוחזר למסלול הישיר ולא כשגיאה', () async {
     final dbPath = await seedDb('seforim');
     expect(

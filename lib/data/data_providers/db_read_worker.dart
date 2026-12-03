@@ -144,6 +144,23 @@ Future<Map<String, Object?>> _officialLinkContent(
 /// שורה של ספר שכבר נפתר ב-seforim.db, כפי ש-[DbReadWorker.lines] מחזיר.
 typedef BookLineText = ({String content, String? heRef});
 
+typedef DefaultCommentatorRows = ({
+  List<Map<String, dynamic>> commentators,
+  List<Map<String, dynamic>> targums,
+});
+
+Future<DefaultCommentatorRows> _readDefaultCommentators(
+  SeforimRepository repo,
+  Map<String, Object?> args,
+) async {
+  final linkDao = repo.database.linkDao;
+  final bookId = args['bookId'] as int;
+  return (
+    commentators: await linkDao.selectDefaultCommentators(bookId),
+    targums: await linkDao.selectDefaultTargums(bookId),
+  );
+}
+
 /// קריאות שורות לפי `bookId`; רצות ב-worker כדי שהפענוח לא יחסום את ה-UI.
 Future<Object?> _readBookLines(
   SeforimRepository repository,
@@ -304,6 +321,10 @@ Future<List<Map<String, Object?>>> _readBatchOnFreshConnection(
         }
         if (method == 'siblingCommentaryRows') {
           results.add({'result': await _readSiblingCommentaryRows(repo, args)});
+          continue;
+        }
+        if (method == 'defaultCommentators') {
+          results.add({'result': await _readDefaultCommentators(repo, args)});
           continue;
         }
         if (method != 'linkContent') {
@@ -1539,6 +1560,9 @@ void _workerMain(_Bootstrap bootstrap) {
       case 'siblingCommentaryRows':
         final repo = await ensureRepo(args['dbPath'] as String);
         return _readSiblingCommentaryRows(repo, args);
+      case 'defaultCommentators':
+        final repo = await ensureRepo(args['dbPath'] as String);
+        return _readDefaultCommentators(repo, args);
       case 'bookText':
         final repo = await ensureRepo(args['dbPath'] as String);
         return readBookContentText(
