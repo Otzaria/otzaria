@@ -42,7 +42,11 @@ class _FakeProgressProvider extends ShamorZachorProgressProvider {
   Map<String, PageProgress> getProgressForBookById(int bookId) => {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) {
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) {
     return progressById[bookId]?[absoluteIndex.toString()] ?? PageProgress();
   }
 

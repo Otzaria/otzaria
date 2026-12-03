@@ -995,8 +995,11 @@ class _SzProgress extends ShamorZachorProgressProvider {
   Map<String, PageProgress> getProgressForBookById(int bookId) => {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) =>
-      PageProgress();
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) => PageProgress();
 
   @override
   double getLearnProgressPercentageById(int bookId, BookDetails bookDetails) =>

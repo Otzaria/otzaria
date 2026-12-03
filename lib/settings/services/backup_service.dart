@@ -1835,20 +1835,15 @@ class BackupService {
         shamorZachorData,
       );
       counts.shamorZachorBooks += merged.addedBooks;
-      for (final entry in merged.toWrite.entries) {
-        await box.put(entry.key, entry.value);
-      }
+      // שומר את המיזוג המקומי לפני שחלון אחר יכול לפרסם סימון חדש.
+      await box.putAll(merged.toWrite);
       return false;
     }
 
-    for (final entry in shamorZachorData.entries) {
-      final key = entry.key;
-      final value = entry.value;
-
-      if (value == null) continue;
-
-      await box.put(key, value);
-    }
+    await box.putAll({
+      for (final entry in shamorZachorData.entries)
+        if (entry.value != null) entry.key: entry.value,
+    });
     return false;
   }
 
@@ -2215,10 +2210,27 @@ class BackupService {
 
       // Existing books: newly marked or 50% review threshold crossed
       for (final bookId in backupBookIds) {
-        final backupBook =
+        final backupRecord =
             backupProgress[bookId] as Map<String, dynamic>? ?? {};
-        final currentBook =
+        final currentRecord =
             currentProgress[bookId] as Map<String, dynamic>? ?? {};
+        if (backupRecord['format'] != currentRecord['format'] ||
+            backupRecord['source'] != currentRecord['source']) {
+          return true;
+        }
+        if (currentRecord.containsKey('format') &&
+            currentRecord['format'] != 'mishnah-v1') {
+          if (json.encode(backupRecord) != json.encode(currentRecord)) {
+            return true;
+          }
+          continue;
+        }
+        final backupBook = backupRecord['format'] == 'mishnah-v1'
+            ? backupRecord['progress'] as Map<String, dynamic>? ?? {}
+            : backupRecord;
+        final currentBook = currentRecord['format'] == 'mishnah-v1'
+            ? currentRecord['progress'] as Map<String, dynamic>? ?? {}
+            : currentRecord;
 
         int backupLearn = 0, currentLearn = 0;
         int backupR1 = 0, currentR1 = 0;
@@ -2246,7 +2258,9 @@ class BackupService {
         if (backupLearn == 0 && currentLearn > 0) return true;
 
         // Any review cycle crossed the 50% threshold since backup
-        final total = currentBook.length;
+        final total = currentRecord['format'] == 'mishnah-v1'
+            ? (currentRecord['unitReferences'] as Map?)?.length ?? 0
+            : currentBook.length;
         if (total > 0) {
           final half = total * 0.5;
           if (backupR1 < half && currentR1 >= half) return true;
