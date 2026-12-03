@@ -80,8 +80,10 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher =
-    void Function(String pluginId, Map<String, dynamic> payload);
+typedef PluginSearchSubmitLauncher = void Function(
+  String pluginId,
+  Map<String, dynamic> payload,
+);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
