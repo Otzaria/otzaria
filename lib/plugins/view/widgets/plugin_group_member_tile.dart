@@ -7,7 +7,7 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 /// מצב משני של פריט בבורר הקבוצה, לפי סדר העדיפות של סמל המצב בפינה.
 enum PluginGroupMemberStatus { none, inOtherGroup, hidden, disabled }
 
-/// קובייה לבחירה מרובה בעורך הקבוצה, במראה קוביית לוח הכלים, עם וי בפינה.
+/// קובייה לבחירה מרובה בעורך הקבוצה, במראה קוביית לוח הכלים, עם תיבת סימון בפינה.
 class PluginGroupMemberTile extends StatelessWidget {
   const PluginGroupMemberTile({
     super.key,
