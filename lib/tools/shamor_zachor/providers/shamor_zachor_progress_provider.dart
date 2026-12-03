@@ -939,12 +939,9 @@ class ShamorZachorProgressProvider with ChangeNotifier {
         final isNowComplete = isBookCompletedById(bookId, bookDetails);
 
         if (isNowComplete && !wasAlreadyCompleted) {
-          await _progressService.saveCompletionDateById(
-            bookId,
-            DateTime.now().toIso8601String(),
-          );
-          _completionDatesById = await _progressService
-              .loadCompletionDatesById();
+          final date = DateTime.now().toIso8601String();
+          await _progressService.saveCompletionDateById(bookId, date);
+          _completionDatesById[bookId] = date;
         }
       }
 

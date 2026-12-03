@@ -590,27 +590,36 @@ void main() {
     },
   );
 
-  test('completing a chapter book keeps Mishnah completion dates', () async {
-    final p = await provider();
-    final chapters = mishnahBookFixture();
-    await p.enableMishnahTracking(chapters, isCurrent: () => true);
-    final mishnah = p.bookDetailsForTracking(chapters);
-    for (final column in p.getColumnsForBook(42)) {
-      await p.toggleSelectAllForColumnById(42, mishnah, column.id, true);
-    }
-    final completion = p.getCompletionDateSyncById(42);
-    expect(completion, isNotNull);
-    final other = BookDetails(
-      id: 43,
-      contentType: 'text',
-      parts: const [BookPart(name: 'ראשי', startPage: 1, endPage: 1)],
+  for (final bulk in [false, true]) {
+    test(
+      'completing a chapter book keeps Mishnah completion dates (bulk: $bulk)',
+      () async {
+        final p = await provider();
+        final chapters = mishnahBookFixture();
+        await p.enableMishnahTracking(chapters, isCurrent: () => true);
+        final mishnah = p.bookDetailsForTracking(chapters);
+        for (final column in p.getColumnsForBook(42)) {
+          await p.toggleSelectAllForColumnById(42, mishnah, column.id, true);
+        }
+        final completion = p.getCompletionDateSyncById(42);
+        expect(completion, isNotNull);
+        final other = BookDetails(
+          id: 43,
+          contentType: 'text',
+          parts: const [BookPart(name: 'ראשי', startPage: 1, endPage: 1)],
+        );
+        for (final column in p.getColumnsForBook(43)) {
+          if (bulk) {
+            await p.toggleSelectAllForColumnById(43, other, column.id, true);
+          } else {
+            await p.updateProgressById(43, 0, column.id, true, other);
+          }
+        }
+        expect(p.getCompletionDateSyncById(43), isNotNull);
+        expect(p.getCompletionDateSyncById(42), completion);
+      },
     );
-    for (final column in p.getColumnsForBook(43)) {
-      await p.updateProgressById(43, 0, column.id, true, other);
-    }
-    expect(p.getCompletionDateSyncById(43), isNotNull);
-    expect(p.getCompletionDateSyncById(42), completion);
-  });
+  }
 
   test('conversion uses chapter columns saved by another window', () async {
     await seedChapters();
