@@ -80,7 +80,6 @@ import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
-import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
@@ -1666,15 +1665,6 @@ class _CombinedViewState extends State<CombinedView> {
       lineStart: _selectionLineStart,
       lineEnd: _selectionLineEnd,
     );
-    final printSelection = SelectedTextPrintRequest.capture(
-      state: state,
-      content: widget.data,
-      paragraphIndex: paragraphIndex,
-      selectedText: selectedText,
-      lineStart: _selectionLineStart,
-      lineEnd: _selectionLineEnd,
-      source: _sourceSelection,
-    );
 
     // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור
     // באותה פסקה ממוזגת מופרדות ברווח, ולכן הספירה לפי הטקסט לבדו חסרה.
@@ -1721,12 +1711,6 @@ class _CombinedViewState extends State<CombinedView> {
             : null,
       ),
       _copyAsEntry(state, selectedText),
-      if (printSelection != null)
-        AppContextMenuEntry(
-          label: 'הדפסת הבחירה',
-          icon: FluentIcons.print_24_regular,
-          onTap: () => showSelectedTextPrintingScreen(context, printSelection),
-        ),
       const AppContextMenuEntry.divider(),
       AppContextMenuEntry(
         label: menuSelection.hasText

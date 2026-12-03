@@ -15,11 +15,12 @@ import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
-/// תוכן הבחירה ומדיניות הספר נלכדים לפני שהתפריט יכול לשנות את הבחירה.
+/// תוכן הבחירה ומדיניות הספר נשמרים יחד לאורך פעולת ההדפסה.
 class SelectedTextPrintRequest {
   final TextBook book;
   final String html;
   final int? sourceSegments;
+  final int maxMatchingLineCount;
   final BookProtection protection;
   final TextDisplayProfile profile;
 
@@ -27,6 +28,7 @@ class SelectedTextPrintRequest {
     required this.book,
     required this.html,
     required this.sourceSegments,
+    required this.maxMatchingLineCount,
     required this.protection,
     required this.profile,
   });
@@ -39,6 +41,7 @@ class SelectedTextPrintRequest {
     int? lineStart,
     int? lineEnd,
     SourceSelection? source,
+    int maxMatchingLineCount = 0,
   }) {
     if (selectedText == null || selectedText.trim().isEmpty) return null;
     final profile = state.displayProfile(
@@ -77,6 +80,7 @@ class SelectedTextPrintRequest {
       // בטקסט ללא התאמת HTML, סוגריים משולשים הם תוכן ולא תגיות.
       html: html == text ? const HtmlEscape().convert(text) : html,
       sourceSegments: first == null || last == null ? null : last - first + 1,
+      maxMatchingLineCount: maxMatchingLineCount,
       protection: state.protection,
       profile: profile,
     );
@@ -88,7 +92,9 @@ class SelectedTextPrintRequest {
     if (sourceSegments == null) {
       return PdfMessages.printSelectionRangeUnavailable;
     }
-    return sourceSegments! > limit ? PdfMessages.printSelectionTooLong : null;
+    return sourceSegments! > limit || maxMatchingLineCount > limit
+        ? PdfMessages.printSelectionTooLong
+        : null;
   }
 }
 

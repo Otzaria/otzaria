@@ -86,7 +86,6 @@ import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
-import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
@@ -2263,15 +2262,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     );
 
     if (widget.isMainText) {
-      final printSelection = SelectedTextPrintRequest.capture(
-        state: state,
-        content: widget.content,
-        paragraphIndex: index,
-        selectedText: capturedText,
-        lineStart: _selectionLineStart,
-        lineEnd: _selectionLineEnd,
-        source: _sourceSelection,
-      );
       final menuSelection = ReaderMenuSelection(
         sourceText,
         sourceLines: widget.content,
@@ -2314,16 +2304,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         ),
       );
       entries.add(_copyAsEntry(state, capturedText));
-      if (printSelection != null) {
-        entries.add(
-          AppContextMenuEntry(
-            label: 'הדפסת הבחירה',
-            icon: FluentIcons.print_24_regular,
-            onTap: () =>
-                showSelectedTextPrintingScreen(context, printSelection),
-          ),
-        );
-      }
       entries.add(const AppContextMenuEntry.divider());
 
       entries.add(
