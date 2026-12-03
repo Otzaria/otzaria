@@ -98,7 +98,17 @@ void main() {
         companionTitleOf(TextBook(title: 'פלתי על שולחן ערוך יורה דעה')),
         isNull,
       );
+      expect(
+        partnerTitleOf(TextBook(title: 'אורים ותומים, תומים')),
+        'אורים ותומים, אורים',
+      );
+      expect(
+        partnerTitleOf(TextBook(title: 'פלתי על שולחן ערוך יורה דעה')),
+        'כרתי על שולחן ערוך יורה דעה',
+      );
+      expect(companionLabelOf('אורים ותומים, אורים'), 'אורים');
       expect(companionLabelOf('אורים ותומים, תומים'), 'תומים');
+      expect(companionLabelOf('כרתי על שולחן ערוך יורה דעה'), 'כרתי');
       expect(companionLabelOf('פלתי על שולחן ערוך יורה דעה'), 'פלתי');
     });
 
