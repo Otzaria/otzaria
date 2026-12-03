@@ -80,7 +80,7 @@ void main() {
     _traceFixtureStep('setUp: settings');
     await Settings.init(cacheProvider: MemoryCacheProvider());
     await Settings.setValue<String>(
-      SettingsRepository.keyTalmudBavliOpenFormat,
+      'key-talmud-bavli-open-format',
       'text',
     );
     _traceFixtureStep('setUp: create temporary directory');
@@ -301,7 +301,7 @@ void main() {
       }
     });
 
-    testWidgets('$reader: סגירת הקורא בזמן פתרון היעד אינה פותחת ספר', (
+    testWidgets('$reader: יעד טקסט נפתח מיד ואינו ממתין לספריית PDF', (
       tester,
     ) async {
       final harness = await _mount(
@@ -312,19 +312,20 @@ void main() {
       final library = Completer<Library>();
       try {
         await Settings.setValue<String>(
-          SettingsRepository.keyTalmudBavliOpenFormat,
+          'key-talmud-bavli-open-format',
           'pdf',
         );
         DataRepository.instance.library = library.future;
         final text = _linkedText(tester);
         text.onAnchorTap!(_url(text));
         await tester.pump();
-        expect(harness.opened, isEmpty);
+        expect(harness.opened, hasLength(1));
+        expect(harness.opened.single.book.source, BookSource.official);
 
         await tester.pumpWidget(const SizedBox.shrink());
         library.complete(Library(categories: []));
         await tester.pump(const Duration(milliseconds: 450));
-        expect(harness.opened, isEmpty);
+        expect(harness.opened, hasLength(1));
         expect(tester.takeException(), isNull);
       } finally {
         if (!library.isCompleted) library.complete(Library(categories: []));
