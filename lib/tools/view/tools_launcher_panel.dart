@@ -2110,13 +2110,19 @@ class ToolTile extends StatelessWidget {
 
   /// גודל האייקון לגובה הפנוי בקובייה: כל מה שנשאר אחרי שתי שורות התווית.
   /// כך פאנל מצומצם מקטין את האייקון במקום לחתוך את הכתב.
-  static double iconSizeFor(double availableHeight) {
-    if (!availableHeight.isFinite) return maxIconSize;
+  static double iconSizeFor(
+    double availableHeight, {
+    double max = maxIconSize,
+  }) {
+    if (!availableHeight.isFinite) return max;
     return (availableHeight - AppTokens.spaceXS - labelBlockHeight).clamp(
       minIconSize,
-      maxIconSize,
+      max,
     );
   }
+
+  /// ריבוע הקבוצה גדול מאייקון רגיל, כדי שארבעת האייקונים שבו יהיו קריאים.
+  static const double maxGroupIconSize = 52;
 
   final ToolCatalogEntry entry;
   final bool isOpen;
@@ -2183,7 +2189,12 @@ class ToolTile extends StatelessWidget {
                               children: [
                                 _buildIcon(
                                   cs,
-                                  iconSizeFor(constraints.maxHeight),
+                                  iconSizeFor(
+                                    constraints.maxHeight,
+                                    max: folder != null
+                                        ? maxGroupIconSize
+                                        : maxIconSize,
+                                  ),
                                 ),
                                 const SizedBox(height: AppTokens.spaceXS),
                                 Flexible(
