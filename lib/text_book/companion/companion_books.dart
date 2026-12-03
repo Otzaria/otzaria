@@ -80,17 +80,31 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
   return null;
 }
 
-/// The primary and companion panes of [tab], when it is such a pair. The
-/// right pane is the one the reader opened, so it leads.
-({TextBookTab primary, TextBookTab companion})? companionPairOf(OpenedTab tab) {
+/// The leading and following panes of [tab], when it is such a pair. The
+/// [active] pane leads; with neither pane active, the right one.
+({TextBookTab primary, TextBookTab companion})? companionPairOf(
+  OpenedTab tab, {
+  OpenedTab? active,
+}) {
   if (tab is! CombinedTab) return null;
-  final primary = tab.rightTab;
-  final companion = tab.leftTab;
+  final (primary, companion) = identical(active, tab.leftTab)
+      ? (tab.leftTab, tab.rightTab)
+      : (tab.rightTab, tab.leftTab);
   if (primary is TextBookTab && isCompanionOf(companion, primary)) {
     return (primary: primary, companion: companion as TextBookTab);
   }
   return null;
 }
+
+/// Pairs with no commentary links to a shared base text, which follow each
+/// other by their siman and seif headings instead.
+const Set<String> _kHeadingSyncedTitles = {
+  'פרי מגדים משבצות זהב על אורח חיים',
+  'פרי מגדים אשל אברהם על אורח חיים',
+};
+
+bool syncsByHeadings(TextBook book) =>
+    book.source.isOfficial && _kHeadingSyncedTitles.contains(book.title);
 
 /// A new tab of the companion of [primary], or `null` when it has none or the
 /// companion is not in the library.
