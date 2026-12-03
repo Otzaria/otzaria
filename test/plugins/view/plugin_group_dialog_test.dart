@@ -237,8 +237,8 @@ void main() {
       ],
       onSave: (_, ids) async => savedIds = ids,
     );
-    expect(find.textContaining('מושבת'), findsOneWidget);
-    expect(find.textContaining('מוסתר מלוח הכלים'), findsOneWidget);
+    expect(find.byTooltip(RegExp('מושבת')), findsOneWidget);
+    expect(find.byTooltip(RegExp('מוסתר מלוח הכלים')), findsOneWidget);
     await tester.enterText(_name, 'לימוד יומי');
     await tester.tap(find.text('שמור'));
     await tester.pumpAndSettle();
@@ -276,11 +276,128 @@ void main() {
           ),
         );
         await tester.enterText(_name, 'לימוד');
-        await tester.drag(find.byType(ListView), const Offset(0, -1200));
+        await tester.drag(find.byType(GridView), const Offset(0, -1200));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('שמור'), findsOneWidget);
       });
     }
   }
+
+  Finder tile(String id) => find.byKey(ValueKey('group-member-$id'));
+  Finder badge(String id, IconData icon) =>
+      find.descendant(of: tile(id), matching: find.byIcon(icon));
+
+  testWidgets('selected tiles show a filled check, others an empty circle', (
+    tester,
+  ) async {
+    await _openEditor(tester, initialIds: ['a']);
+    expect(badge('a', FluentIcons.checkmark_circle_24_filled), findsOneWidget);
+    expect(badge('a', FluentIcons.circle_24_regular), findsNothing);
+    expect(badge('b', FluentIcons.circle_24_regular), findsOneWidget);
+    expect(badge('b', FluentIcons.checkmark_circle_24_filled), findsNothing);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    expect(badge('b', FluentIcons.checkmark_circle_24_filled), findsOneWidget);
+  });
+
+  testWidgets('tiles expose checked button semantics', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _openEditor(tester, initialIds: ['a']);
+    expect(
+      tester.getSemantics(tile('a')),
+      matchesSemantics(
+        label: 'חזרות',
+        isButton: true,
+        hasCheckedState: true,
+        isChecked: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(tile('b')),
+      matchesSemantics(
+        label: 'כתיבה',
+        isButton: true,
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+    testWidgets('${key.keyLabel} toggles the focused tile', (tester) async {
+      await _openEditor(tester);
+      final inkWell = find.descendant(
+        of: tile('b'),
+        matching: find.byType(InkWell),
+      );
+      Focus.of(tester.element(find.text('כתיבה'))).requestFocus();
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text('כתיבה'))).hasPrimaryFocus,
+        isTrue,
+      );
+      expect(inkWell, findsOneWidget);
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+      expect(
+        badge('b', FluentIcons.checkmark_circle_24_filled),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(find.text('נבחרו 0 תוספים'), findsOneWidget);
+    });
+  }
+
+  testWidgets('tapping a tile while saving does nothing', (tester) async {
+    final completion = Completer<void>();
+    await _openEditor(tester, onSave: (_, _) => completion.future);
+    await tester.enterText(_name, 'לימוד');
+    await tester.tap(tile('a'));
+    await tester.tap(find.text('שמור'));
+    await tester.pump();
+    await tester.tap(tile('b'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+    expect(badge('b', FluentIcons.circle_24_regular), findsOneWidget);
+    completion.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a member of another group says so in its tooltip', (
+    tester,
+  ) async {
+    await _openEditor(
+      tester,
+      groups: [
+        PluginGroup(id: 'other', name: 'עיון', pluginIds: ['b']),
+      ],
+    );
+    final tooltip = tester.widget<Tooltip>(
+      find.descendant(of: tile('b'), matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, contains('בקבוצה: עיון'));
+    expect(tooltip.message, startsWith('כתיבה'));
+    expect(badge('b', FluentIcons.folder_24_regular), findsOneWidget);
+  });
+
+  test('picker columns follow the tool tile width within 3..8', () {
+    expect(pluginGroupPickerColumns(328), 3);
+    expect(pluginGroupPickerColumns(288), 3);
+    expect(pluginGroupPickerColumns(700), 7);
+    expect(pluginGroupPickerColumns(5000), 8);
+  });
 }
