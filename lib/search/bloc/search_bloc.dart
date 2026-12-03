@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
+import 'package:otzaria/search/bloc/search_results_export_cubit.dart';
 import 'package:otzaria/search/models/search_completion.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
@@ -56,6 +57,31 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
   /// תמונת האינדקס שנלכדה לפני הזרם של התוצאות המוצגות.
   String? _searchSnapshot;
+  ({SearchEngineRequest request, int total})? _appliedSearch;
+
+  bool get canExportResults =>
+      !isClosed &&
+      _appliedSearch != null &&
+      _searchSnapshot != null &&
+      !state.isLoading &&
+      !state.isCounting &&
+      state.errorMessage == null &&
+      state.results.isNotEmpty;
+
+  SearchResultsExportCubit? createResultsExport({
+    required Future<String?> Function(SearchResult) formatResult,
+  }) {
+    if (!canExportResults) return null;
+    final applied = _appliedSearch!;
+    return SearchResultsExportCubit(
+      query: state.searchQuery,
+      total: applied.total,
+      request: applied.request.copyWith(expectedSnapshot: _searchSnapshot),
+      repository: _repository,
+      formatResult: formatResult,
+      truncated: state.resultsTruncated,
+    );
+  }
 
   /// חתימת החיפוש שעבורו חושבו ספירות ה-facets שב-state כרגע.
   /// מאפשרת לדלג על ספירת כל-האינדקס (countByBook) כשלחיצה על קטגוריה
@@ -183,6 +209,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _lastCompletion = null;
     _cancelEngineSearch();
     _searchSnapshot = null;
+    _appliedSearch = null;
     final query = event.query;
     final negativeQuery = event.negativeQuery ?? state.negativeQuery;
     final executedQuery = _snapshotFor(event, state.configuration);
@@ -427,6 +454,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               allResults.length < effectiveTotal)
           ? allResults.length
           : effectiveTotal;
+      if (!state.isCounting) {
+        _appliedSearch = (request: request, total: state.totalResults);
+      }
 
       emit(
         state.copyWith(
@@ -1075,7 +1105,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       return false;
     }
 
-    if (!isFacetNarrowing(state.currentFacets, newFacets)) {
+    final applied = _appliedSearch;
+    if ((applied != null && applied.total != state.results.length) ||
+        !isFacetNarrowing(
+          applied?.request.facets ?? state.currentFacets,
+          newFacets,
+        )) {
       return false;
     }
 
@@ -1126,6 +1161,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // מבטל המשכים תלויים של החיפוש הקודם (כמו אירוע הספירות שעוד ממתין) —
     // אחרת הם היו דורסים את totalResults המסונן בספירת ההיקף הרחב.
     _searchRequestId++;
+    if (applied != null) {
+      _appliedSearch = (
+        request: applied.request.copyWith(facets: List.unmodifiable(newFacets)),
+        total: filtered.length,
+      );
+    }
 
     emit(
       state.copyWith(
@@ -1195,6 +1236,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _cancelEngineSearch();
     _facetCountsSignature = null;
     _searchSnapshot = null;
+    _appliedSearch = null;
     _lastUserSearch = null;
     emit(const SearchState());
   }
