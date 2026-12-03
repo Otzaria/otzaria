@@ -28,6 +28,9 @@ class ShortcutValidator {
   /// פתיחת רשימת קיצורי המקשים (הגדרות ← קיצורים), ללא ברירת מחדל.
   static const String openShortcutsListKey = 'key-shortcut-open-shortcuts-list';
 
+  /// חזרה לכרטיסייה האחרונה שנצפתה — אופציונלי, ללא ברירת מחדל.
+  static const String lastViewedTabKey = 'key-shortcut-last-viewed-tab';
+
   /// פתיחת חלון אוצריא נוסף — פעיל רק בפלטפורמה שתומכת בריבוי חלונות.
   static const String openNewWindowKey = 'key-shortcut-open-new-window';
 
@@ -223,6 +226,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab',
     'key-shortcut-close-all-tabs',
     'key-shortcut-restore-closed-tab',
+    lastViewedTabKey,
     'key-shortcut-search-tabs',
     'key-shortcut-open-reading-screen',
     'key-shortcut-open-new-search',
@@ -306,6 +310,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab': 'ctrl+w',
     'key-shortcut-close-all-tabs': 'ctrl+shift+w',
     'key-shortcut-restore-closed-tab': 'ctrl+shift+t',
+    lastViewedTabKey: '',
     'key-shortcut-search-tabs': 'ctrl+shift+a',
     'key-shortcut-open-reading-screen': 'ctrl+r',
     'key-shortcut-open-new-search': 'ctrl+shift+f',
@@ -381,6 +386,7 @@ class ShortcutValidator {
     'key-shortcut-close-tab': 'סגור ספר נוכחי',
     'key-shortcut-close-all-tabs': 'סגור כל הספרים',
     'key-shortcut-restore-closed-tab': 'פתח כרטיסייה אחרונה שנסגרה',
+    lastViewedTabKey: 'חזרה לכרטיסייה האחרונה שנצפתה',
     'key-shortcut-search-tabs': 'חיפוש כרטיסיות',
     'key-shortcut-open-reading-screen': 'עיון',
     'key-shortcut-open-new-search': 'חיפוש חדש בכל הספרים',

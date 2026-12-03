@@ -266,6 +266,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     final restoreClosedTabShortcut = shortcutOf(
       'key-shortcut-restore-closed-tab',
     );
+    final lastViewedTabShortcut = shortcutOf(
+      ShortcutValidator.lastViewedTabKey,
+    );
     final searchTabsShortcut = shortcutOf('key-shortcut-search-tabs');
     final readingScreenShortcut = shortcutOf(
       'key-shortcut-open-reading-screen',
@@ -488,6 +491,13 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (isReadingScreen &&
         ShortcutHelper.matchesShortcut(event, closeAllTabsShortcut)) {
       closeAllTabsWithHistory(context);
+      return KeyEventResult.handled;
+    }
+
+    if (isReadingScreen &&
+        lastViewedTabShortcut.isNotEmpty &&
+        ShortcutHelper.matchesShortcut(event, lastViewedTabShortcut)) {
+      context.read<TabsBloc>().add(NavigateToLastViewedTab());
       return KeyEventResult.handled;
     }
 
