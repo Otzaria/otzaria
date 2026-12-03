@@ -8,6 +8,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 class PdfCommentatorsTab extends OpenedTab {
   final PdfBookTab sourceTab;
   bool applyBookSelection;
+  double? commentatorsFontSize;
   SourceTabOwnership? _sourceTabOwnership;
 
   PdfCommentatorsTab({
@@ -56,21 +57,18 @@ class PdfCommentatorsTab extends OpenedTab {
     }
 
     return PdfCommentatorsTab(
-        sourceTab: sourceTab,
-        applyBookSelection:
-            active == null && sourceTab.activeCommentators.isEmpty,
-        disposeSourceTabOnDispose: true,
-      )
-      ..isPinned = json['isPinned'] ?? false
-      ..commentaryFontSizes.restore(json['commentaryFontSizes']);
+      sourceTab: sourceTab,
+      applyBookSelection:
+          active == null && sourceTab.activeCommentators.isEmpty,
+      disposeSourceTabOnDispose: true,
+    )..isPinned = json['isPinned'] ?? false;
   }
 
   /// לכל שכפול [sourceTab] משלו: [dispose] של אחד משחרר את הבקרים שלו.
   @override
   OpenedTab clone() =>
       PdfCommentatorsTab.of(sourceTab, applyBookSelection: false)
-        ..isPinned = isPinned
-        ..commentaryFontSizes.restore(commentaryFontSizes.toJson());
+        ..isPinned = isPinned;
 
   /// יורש את הבעלות על [sourceTab] כשטאב הספר שהחזיק אותו נסגר.
   ///
@@ -92,7 +90,6 @@ class PdfCommentatorsTab extends OpenedTab {
   Map<String, dynamic> toJson() => {
     'title': title,
     'type': 'PdfCommentatorsTab',
-    'commentaryFontSizes': ?commentaryFontSizes.toJson(),
     'isPinned': isPinned,
     'sourceTab': sourceTab.toJson(),
     // הכותרת שאליה נווט בכרטיסייה; ה-sourceTab שומר רק את העמוד.

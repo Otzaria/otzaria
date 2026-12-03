@@ -1,23 +1,61 @@
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/settings/settings_exports.dart' hide UpdateFontSize;
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 /// גודל גופן המפרשים בספר שב-[context]: מה שנשמר לספר, או הכללי (#2306).
-double commentatorsFontSizeOf(BuildContext context, SettingsState settings) {
-  final inheritedSize = context.select((TextBookBloc bloc) {
-    final state = bloc.state;
-    return settings.commentatorsFontSizeForBook(
-      state is TextBookLoaded ? state.commentatorsFontSize : null,
-    );
+double commentatorsFontSizeOf(BuildContext context, SettingsState settings) =>
+    context.select((TextBookBloc bloc) {
+      final state = bloc.state;
+      return settings.commentatorsFontSizeForBook(
+        state is TextBookLoaded ? state.commentatorsFontSize : null,
+      );
+    });
+
+/// שינוי בסרגל חל על הכרטיסייה; השמירה לפתיחה הבאה כפופה להגדרת המשתמש.
+Future<void> setBookFontSize(
+  BuildContext context,
+  TextBookBloc bloc,
+  TextBookLoaded state,
+  double size, {
+  TextTarget target = TextTarget.body,
+}) {
+  bloc.add(switch (target) {
+    TextTarget.body => UpdateFontSize(size),
+    TextTarget.commentary => UpdateBookReadingMetrics(
+      commentatorsFontSize: size,
+    ),
   });
-  return TabCommentaryFontSizeScope.regularOf(context, inheritedSize);
+  return savePerBookDisplaySettings(
+    context,
+    state,
+    fontSize: target == TextTarget.body ? size : null,
+    commentatorsFontSize: target == TextTarget.commentary ? size : null,
+  );
+}
+
+/// שינוי ברירת המחדל חל גם על כרטיסייה שבה המשתמש כבר שינה את הזום.
+void applyBookFontDefaults(
+  TextBookBloc bloc,
+  SettingsState previous,
+  SettingsState current,
+) {
+  if (previous.fontSize != current.fontSize) {
+    bloc.add(UpdateFontSize(current.fontSize));
+  }
+  if (previous.commentatorsFontSize != current.commentatorsFontSize) {
+    bloc.add(
+      UpdateBookReadingMetrics(
+        commentatorsFontSize: current.commentatorsFontSize,
+      ),
+    );
+  }
 }
 
 /// שמירת שינוי בהגדרות התצוגה של הספר (גופן/ניקוד/פיסוק/פיצול/רצף) פר-ספר.

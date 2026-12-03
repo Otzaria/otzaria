@@ -1,4 +1,3 @@
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -4312,13 +4311,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return TabCommentaryFontSizeScope(
-      sizes: widget.tab.commentaryFontSizes,
-      child: Builder(builder: _buildWithCommentaryFontScope),
-    );
-  }
 
-  Widget _buildWithCommentaryFontScope(BuildContext context) {
     return BlocProvider.value(
       value: _bloc,
       child: BlocListener<TabsBloc, TabsState>(
@@ -5051,36 +5044,24 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       buildWhen: (prev, curr) =>
           prev.textDisplayPolicy != curr.textDisplayPolicy ||
           prev.commentatorsFontSize != curr.commentatorsFontSize,
-      builder: (context, settingsState) {
-        final fontSize = TabCommentaryFontSizeScope.regularOf(
-          context,
-          settingsState.commentatorsFontSize,
-        );
-        return ValueListenableBuilder<int>(
-          valueListenable: _pageDataRevision,
-          builder: (context, _, _) {
-            // חלונית שנסגרה נשארת בעץ; בלי זה כל דפדוף טוען ובונה את מפרשי העמוד.
-            final state = _bloc.state;
-            final isOpen = state is PdfBookLoaded && state.showRightPane;
-            if (!isOpen && _closedCommentaryPanel != null) {
-              return _closedCommentaryPanel!;
-            }
-            return _closedCommentaryPanel = _buildCommentaryPanel(
-              settingsState,
-              fontSize: fontSize,
-            );
-          },
-        );
-      },
+      builder: (context, settingsState) => ValueListenableBuilder<int>(
+        valueListenable: _pageDataRevision,
+        builder: (context, _, _) {
+          // חלונית שנסגרה נשארת בעץ; בלי זה כל דפדוף טוען ובונה את מפרשי העמוד.
+          final state = _bloc.state;
+          final isOpen = state is PdfBookLoaded && state.showRightPane;
+          if (!isOpen && _closedCommentaryPanel != null) {
+            return _closedCommentaryPanel!;
+          }
+          return _closedCommentaryPanel = _buildCommentaryPanel(settingsState);
+        },
+      ),
     );
   }
 
   Widget? _closedCommentaryPanel;
 
-  Widget _buildCommentaryPanel(
-    SettingsState settingsState, {
-    required double fontSize,
-  }) {
+  Widget _buildCommentaryPanel(SettingsState settingsState) {
     // המפרשים אינם תנ"ך, ולכן החרגות התנ"ך אינן חלות עליהם.
     final policy = settingsState.textDisplayPolicy;
     return PdfCommentaryPanel(
@@ -5100,7 +5081,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         insertAdjacent: true,
         navigateToPositionIfReused: true,
       ),
-      fontSize: fontSize,
+      fontSize: settingsState.commentatorsFontSize,
       onClose: () {
         _setRightPaneVisibility(false);
       },

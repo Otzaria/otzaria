@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
-import 'package:otzaria/tabs/models/tab_commentary_font_sizes.dart';
 import 'package:otzaria/settings/widgets/settings_slider_tile.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// מחוון "גודל גופן מפרשים" של צורת הדף, בהגדרה של צורת הדף
-/// ([PageShapeSettingsManager]) ולא בהגדרה הכללית. בתוך קורא הערך שייך
-/// לכרטיסייה; שתי חלוניות ההגדרות שלה מאזינות לאותו בעלים. במסך ברירות
-/// המחדל, ללא בעל כרטיסייה, נשמרת ההגדרה הכללית של צורת הדף.
+/// ([PageShapeSettingsManager]) ולא בהגדרה הכללית. אחד לחלונית צורת הדף
+/// ולחלונית הכללית (#3244): שתיהן מאזינות לאותה שמירה, ולכן שינוי באחת מופיע
+/// בשנייה, גם כששתיהן פתוחות.
 ///
 /// הערך נשמר בסוף הגרירה: כל שמירה בונה מחדש את טורי המפרשים בדף.
 class PageShapeCommentaryFontSizeSlider extends StatefulWidget {
@@ -30,18 +28,13 @@ class PageShapeCommentaryFontSizeSlider extends StatefulWidget {
 
 class _PageShapeCommentaryFontSizeSliderState
     extends State<PageShapeCommentaryFontSizeSlider> {
-  TabCommentaryFontSizes? _tabFonts;
   late double _value = _saved;
 
-  double get _saved =>
-      (_tabFonts?.pageShapeSize(
-                PageShapeSettingsManager.getCommentaryFontSize(),
-              ) ??
-              PageShapeSettingsManager.getCommentaryFontSize())
-          .clamp(
-            PageShapeSettingsManager.minCommentaryFontSize,
-            PageShapeSettingsManager.maxCommentaryFontSize,
-          );
+  static double get _saved =>
+      PageShapeSettingsManager.getCommentaryFontSize().clamp(
+        PageShapeSettingsManager.minCommentaryFontSize,
+        PageShapeSettingsManager.maxCommentaryFontSize,
+      );
 
   @override
   void initState() {
@@ -50,20 +43,7 @@ class _PageShapeCommentaryFontSizeSliderState
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final tabFonts = TabCommentaryFontSizeScope.maybeOf(context);
-    if (!identical(_tabFonts, tabFonts)) {
-      _tabFonts?.removeListener(_reload);
-      _tabFonts = tabFonts;
-      _tabFonts?.addListener(_reload);
-      _value = _saved;
-    }
-  }
-
-  @override
   void dispose() {
-    _tabFonts?.removeListener(_reload);
     PageShapeSettingsManager.commentaryFontSizeChanges.removeListener(_reload);
     super.dispose();
   }
@@ -73,16 +53,8 @@ class _PageShapeCommentaryFontSizeSliderState
   }
 
   Future<void> _save(double value) async {
-    final tabFonts = _tabFonts;
-    if (tabFonts == null) {
-      await PageShapeSettingsManager.saveCommentaryFontSize(value);
-    } else {
-      tabFonts.setPageShape(
-        value,
-        inheritedSize: PageShapeSettingsManager.getCommentaryFontSize(),
-      );
-    }
-    if (mounted) widget.onSaved?.call();
+    await PageShapeSettingsManager.saveCommentaryFontSize(value);
+    widget.onSaved?.call();
   }
 
   @override

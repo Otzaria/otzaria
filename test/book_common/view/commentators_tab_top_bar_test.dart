@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
@@ -38,6 +40,40 @@ class _BookmarksBloc extends Cubit<BookmarkState> implements BookmarkBloc {
 
 void main() {
   setUpAll(() => Settings.init(cacheProvider: MemorySettingsCache()));
+  testWidgets('קיצורי הזום משתמשים באותו צעד של שלוש כמו הסרגל', (
+    tester,
+  ) async {
+    final deltas = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Focus(
+          autofocus: true,
+          onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+            event,
+            onZoom: deltas.add,
+            onPrint: () {},
+            onSearch: () {},
+            onToggleNavPane: () {},
+            onPrevMajor: () {},
+            onPrevMinor: () {},
+            onNextMinor: () {},
+            onNextMajor: () {},
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pump();
+    final modifier = ShortcutHelper.usesMacModifiers
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.sendKeyUpEvent(modifier);
+    expect(deltas, [3, -3]);
+  });
+
   testWidgets('shows the title and runs the screen actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1600, 400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -112,7 +148,7 @@ void main() {
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט'));
     await tester.tap(find.byTooltip('הקטן את גודל הטקסט'));
     await tester.pump();
-    expect(zoomSteps, [2, -2]);
+    expect(zoomSteps, [3, -3]);
     expect(settings.received.whereType<AdjustCommentatorsFontSize>(), isEmpty);
 
     allExpanded.value = false;

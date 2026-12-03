@@ -125,7 +125,6 @@ class CommentatorsTab extends OpenedTab {
         tab.selectedCommentators = List<String>.from(sourceCommentators);
       }
     }
-    tab.commentaryFontSizes.restore(json['commentaryFontSizes']);
     return tab;
   }
 
@@ -144,7 +143,6 @@ class CommentatorsTab extends OpenedTab {
           startIndex: currentIndex,
         )
         ..isPinned = isPinned
-        ..commentaryFontSizes.restore(commentaryFontSizes.toJson())
         ..applyBookSelection = false
         ..selectedCommentators = selectedCommentators == null
             ? null
@@ -198,7 +196,6 @@ class CommentatorsTab extends OpenedTab {
     return {
       'title': title,
       'type': 'CommentatorsTab',
-      'commentaryFontSizes': ?commentaryFontSizes.toJson(),
       'isPinned': isPinned,
       'initialIndex': currentIndex,
       'bookTitle': sourceTab.book.title,

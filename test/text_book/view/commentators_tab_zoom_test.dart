@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,11 +7,16 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/commentators_tab_screen.dart';
@@ -42,121 +47,127 @@ TextBookLoaded _loaded(TextBook book) => TextBookLoaded(
 );
 
 void main() {
-  setUpAll(() async {
+  late Directory root;
+
+  setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
+    root = await Directory.systemTemp.createTemp('commentary_zoom_');
+    AppPaths.debugOverrideDataRootPath(root.path);
   });
 
-  testWidgets('זום משנה רק את כרטיסיית המפרשים, גם בשני טאבים של אותו ספר', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1600, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  tearDown(() async {
+    await PerBookSettings.settle();
+    AppPaths.debugOverrideDataRootPath(null);
+    await root.delete(recursive: true);
+  });
 
-    final book = TextBook(title: 'חולין');
-    final sourceBloc = StubTextBookBloc(_loaded(book));
-    final otherSourceBloc = StubTextBookBloc(_loaded(book));
-    final tabBloc = StubTextBookBloc(_loaded(book));
-    final otherBloc = StubTextBookBloc(_loaded(book));
-    final sourceTab = TextBookTab(
-      book: book,
-      index: 0,
-      blocOverride: sourceBloc,
-    );
-    final otherSourceTab = TextBookTab(
-      book: book,
-      index: 0,
-      blocOverride: otherSourceBloc,
-    );
-    final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc);
-    final other = CommentatorsTab(
-      sourceTab: otherSourceTab,
-      blocOverride: otherBloc,
-    );
-    final repository = MockSettingsRepository();
-    final firstWrite = Completer<void>();
-    final writes = <double>[];
-    when(repository.updateCommentatorsFontSize(any)).thenAnswer((invocation) {
-      writes.add(invocation.positionalArguments.single as double);
-      return writes.length == 1 ? firstWrite.future : Future<void>.value();
-    });
-    final settings = SettingsBloc(repository: repository);
-    final notes = StubPersonalNotesBloc();
-    addTearDown(() async {
-      if (!firstWrite.isCompleted) firstWrite.complete();
-      try {
-        await tester.pumpWidget(const SizedBox.shrink());
-      } finally {
-        try {
-          await _finishCleanup(
-            tester,
-            Future.wait([
-              settings.close(),
-              notes.close(),
-              tabBloc.close(),
-              otherBloc.close(),
-              sourceBloc.close(),
-              otherSourceBloc.close(),
-            ]),
-          );
-        } finally {
-          tab.dispose();
-          other.dispose();
-          sourceTab.dispose();
-          otherSourceTab.dispose();
-        }
-      }
-    });
-
-    Future<void> show(CommentatorsTab active) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MultiBlocProvider(
-            providers: [
-              BlocProvider<SettingsBloc>.value(value: settings),
-              BlocProvider<PersonalNotesBloc>.value(value: notes),
-            ],
-            child: Scaffold(
-              body: CommentatorsTabScreen(
-                key: ObjectKey(active),
-                tab: active,
-                openBookCallback: (_) {},
-              ),
-            ),
+  for (final perBook in [false, true]) {
+    testWidgets('הזום מקומי ונשמר לספר רק כשהשמירה מופעלת: $perBook', (
+      tester,
+    ) async {
+      final fixture = _FontFixture(tester, perBook: perBook);
+      addTearDown(fixture.close);
+      await tester.runAsync(
+        () => TextBookPerBookSettings.mutate(
+          fixture.book,
+          (_) => TextBookPerBookSettings(
+            fontSize: 35,
+            commentatorsFontSize: 30,
+            lineHeight: 2,
           ),
         ),
       );
-      await tester.pump();
-    }
+      await fixture.show(0);
+      expect(fixture.shownSize, 22);
 
-    double shownSize() => tester
-        .widget<CommentaryListBase>(find.byType(CommentaryListBase))
-        .fontSize;
+      await fixture.zoom(larger: true);
+      await fixture.zoom(larger: true);
+      expect(fixture.shownSize, 28);
+      expect(fixture.state(0).commentatorsFontSize, 28);
+      expect(fixture.state(1).commentatorsFontSize, isNull);
+      expect(fixture.sourceState(0).commentatorsFontSize, isNull);
+      expect(fixture.sourceState(0).fontSize, 25);
+      expect(fixture.settings.state.commentatorsFontSize, 22);
+      expect(fixture.globalWrites, isEmpty);
+      await _finishCleanup(tester, PerBookSettings.settle());
+      final saved = (await tester.runAsync(
+        () => TextBookPerBookSettings.load(fixture.book),
+      ))!;
+      expect(saved.commentatorsFontSize, perBook ? 28 : 30);
+      expect(saved.fontSize, 35);
+      expect(saved.lineHeight, 2);
 
-    await show(tab);
-    expect(shownSize(), 22);
-    await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
+      await fixture.show(1);
+      expect(fixture.shownSize, 22);
+      await fixture.zoom(larger: false);
+      expect(fixture.shownSize, 19);
+      expect(fixture.state(0).commentatorsFontSize, 28);
+      await fixture.show(0);
+      expect(fixture.shownSize, 28);
+      expect(fixture.globalWrites, isEmpty);
+    });
+  }
+
+  testWidgets('שינוי ברירת המחדל מחליף זום מקומי בכל כרטיסייה פתוחה', (
+    tester,
+  ) async {
+    final fixture = _FontFixture(tester);
+    addTearDown(fixture.close);
+    await fixture.show(0);
+    await fixture.zoom(larger: true);
+    await fixture.show(1);
+    await fixture.zoom(larger: false);
+    expect(fixture.state(0).commentatorsFontSize, 25);
+    expect(fixture.state(1).commentatorsFontSize, 19);
+
+    fixture.settings.emit(fixture.settings.state.copyWith(lineHeight: 2));
     await tester.pump();
-    await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
-    await tester.pump();
-    expect(shownSize(), 26);
-    expect(tab.commentaryFontSizes.regular, 26);
-    expect(other.commentaryFontSizes.regular, isNull);
-    expect(sourceTab.commentaryFontSizes.regular, isNull);
-    expect(settings.state.commentatorsFontSize, 22);
-    expect(writes, isEmpty);
+    expect(fixture.state(0).commentatorsFontSize, 25);
+    expect(fixture.state(1).commentatorsFontSize, 19);
 
-    await show(other);
-    expect(shownSize(), 22);
-    await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
+    fixture.settings.emit(
+      fixture.settings.state.copyWith(commentatorsFontSize: 29),
+    );
     await tester.pump();
-    expect(shownSize(), 20);
-    expect(other.commentaryFontSizes.regular, 20);
-    expect(tab.commentaryFontSizes.regular, 26);
+    await tester.pump();
+    expect(fixture.state(0).commentatorsFontSize, 29);
+    expect(fixture.state(1).commentatorsFontSize, 29);
+    expect(fixture.shownSize, 29);
+    await fixture.show(0);
+    expect(fixture.shownSize, 29);
+    expect(fixture.globalWrites, isEmpty);
+  });
 
-    await show(tab);
-    expect(shownSize(), 26);
-    expect(writes, isEmpty);
+  testWidgets('הזום נעצר בגבולות וחזרה לברירת המחדל מסירה התאמה שמורה', (
+    tester,
+  ) async {
+    final fixture = _FontFixture(tester, perBook: true);
+    addTearDown(fixture.close);
+    await fixture.show(0);
+    fixture.books[0].emit(fixture.state(0).copyWith(commentatorsFontSize: 39));
+    await tester.pump();
+    await fixture.zoom(larger: true);
+    expect(fixture.shownSize, 40);
+    await fixture.zoom(larger: true);
+    expect(fixture.shownSize, 40);
+
+    fixture.books[0].emit(fixture.state(0).copyWith(commentatorsFontSize: 11));
+    await tester.pump();
+    await fixture.zoom(larger: false);
+    expect(fixture.shownSize, 10);
+    await fixture.zoom(larger: false);
+    expect(fixture.shownSize, 10);
+
+    fixture.books[0].emit(fixture.state(0).copyWith(commentatorsFontSize: 25));
+    await tester.pump();
+    await fixture.zoom(larger: false);
+    expect(fixture.shownSize, 22);
+    await _finishCleanup(tester, PerBookSettings.settle());
+    final saved = await tester.runAsync(
+      () => TextBookPerBookSettings.load(fixture.book),
+    );
+    expect(saved?.commentatorsFontSize, isNull);
+    expect(fixture.globalWrites, isEmpty);
   });
 
   testWidgets('קיצור חלונית הניווט פותח וסוגר אותה בכרטיסיית המפרשים '
@@ -167,15 +178,24 @@ void main() {
     final book = TextBook(title: 'חולין');
     final tabBloc = StubTextBookBloc(_loaded(book));
     final sourceTab = TextBookTab(book: book, index: 0);
-    final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc);
+    final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc)
+      ..applyBookSelection = false;
     final settings = SettingsBloc(repository: MockSettingsRepository());
     final notes = StubPersonalNotesBloc();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
-      await settings.close();
-      await notes.close();
-      await tabBloc.close();
+      final closedBook = tabBloc.stream.drain<void>();
+      tab.dispose();
       sourceTab.dispose();
+      await _finishCleanup(
+        tester,
+        Future.wait([
+          closedBook,
+          settings.close(),
+          notes.close(),
+          PerBookSettings.settle(),
+        ]),
+      );
     });
     await tester.pumpWidget(
       MaterialApp(
@@ -223,15 +243,24 @@ void main() {
     );
     final sourceTab = TextBookTab(book: book, index: 0);
     final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc)
+      ..applyBookSelection = false
       ..selectedCommentators = const [];
     final settings = SettingsBloc(repository: MockSettingsRepository());
     final notes = StubPersonalNotesBloc();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
-      await settings.close();
-      await notes.close();
-      await tabBloc.close();
+      final closedBook = tabBloc.stream.drain<void>();
+      tab.dispose();
       sourceTab.dispose();
+      await _finishCleanup(
+        tester,
+        Future.wait([
+          closedBook,
+          settings.close(),
+          notes.close(),
+          PerBookSettings.settle(),
+        ]),
+      );
     });
     await tester.pumpWidget(
       MaterialApp(
@@ -285,15 +314,24 @@ void main() {
     final tabBloc = StubTextBookBloc(loaded);
     final sourceTab = TextBookTab(book: book, index: 0);
     final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc)
+      ..applyBookSelection = false
       ..selectedCommentators = const [];
     final settings = SettingsBloc(repository: MockSettingsRepository());
     final notes = StubPersonalNotesBloc();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
-      await settings.close();
-      await notes.close();
-      await tabBloc.close();
+      final closedBook = tabBloc.stream.drain<void>();
+      tab.dispose();
       sourceTab.dispose();
+      await _finishCleanup(
+        tester,
+        Future.wait([
+          closedBook,
+          settings.close(),
+          notes.close(),
+          PerBookSettings.settle(),
+        ]),
+      );
     });
     await tester.pumpWidget(
       MaterialApp(
@@ -336,6 +374,134 @@ void main() {
     expect(field().focusNode.hasFocus, isTrue);
     expect(field().controller.text, 'כותרת');
   });
+}
+
+class _FontFixture {
+  _FontFixture(this.tester, {bool perBook = false}) {
+    final repository = MockSettingsRepository();
+    when(repository.updateCommentatorsFontSize(any))
+        .thenAnswer((invocation) async {
+          globalWrites.add(invocation.positionalArguments.single as double);
+        });
+    settings = SettingsBloc(repository: repository);
+    settings.emit(settings.state.copyWith(enablePerBookSettings: perBook));
+    for (var i = 0; i < 2; i++) {
+      final source = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: _bookBloc(),
+      );
+      sources.add(source);
+      final bloc = _bookBloc();
+      books.add(bloc);
+      tabs.add(
+        CommentatorsTab(sourceTab: source, blocOverride: bloc)
+          ..applyBookSelection = false
+          ..selectedCommentators = const [],
+      );
+    }
+  }
+
+  final WidgetTester tester;
+  final book = TextBook(title: 'חולין');
+  final sources = <TextBookTab>[];
+  final tabs = <CommentatorsTab>[];
+  final books = <TextBookBloc>[];
+  final globalWrites = <double>[];
+  final notes = StubPersonalNotesBloc();
+  late final SettingsBloc settings;
+
+  TextBookBloc _bookBloc() => TextBookBloc(
+    repository: _Repository(),
+    initialState: TextBookInitial.named(book, 0, false, const []),
+  )..emit(_loaded(book));
+
+  TextBookLoaded state(int index) => books[index].state as TextBookLoaded;
+  TextBookLoaded sourceState(int index) =>
+      sources[index].blocState as TextBookLoaded;
+
+  double get shownSize => tester
+      .widget<CommentaryListBase>(find.byType(CommentaryListBase))
+      .fontSize;
+
+  Future<void> show(int active) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<PersonalNotesBloc>.value(value: notes),
+          ],
+          child: Scaffold(
+            body: IndexedStack(
+              index: active,
+              children: [
+                for (final tab in tabs)
+                  CommentatorsTabScreen(
+                    key: ObjectKey(tab),
+                    tab: tab,
+                    openBookCallback: (_) {},
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  Future<void> zoom({required bool larger}) async {
+    await tester.tap(
+      find
+          .byTooltip(
+            larger ? 'הגדל את גודל הטקסט' : 'הקטן את גודל הטקסט',
+          )
+          .first,
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Future<void> close() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    final closedBooks = [
+      for (final bloc in books) bloc.stream.drain<void>(),
+      for (final source in sources) source.bloc.stream.drain<void>(),
+    ];
+    for (final tab in tabs) {
+      tab.dispose();
+    }
+    for (final source in sources) {
+      source.dispose();
+    }
+    await _finishCleanup(
+      tester,
+      Future.wait([
+        ...closedBooks,
+        settings.close(),
+        notes.close(),
+        PerBookSettings.settle(),
+      ]),
+    );
+    tester.view.reset();
+  }
+}
+
+class _Repository extends TextBookRepository {
+  _Repository() : super(fileSystem: FileSystemData.instance);
+
+  @override
+  Future<String> getBookContent(TextBook book) async => 'שורה א\nשורה ב';
+
+  @override
+  Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
+
+  @override
+  Future<List<String>> getAvailableCommentators(TextBook book) async =>
+      const [];
 }
 
 Future<void> _finishCleanup<T>(

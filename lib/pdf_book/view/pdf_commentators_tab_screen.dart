@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
@@ -22,6 +21,7 @@ import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/book_common/utils/commentary_type_filter.dart';
+import 'package:otzaria/book_common/utils/reading_font_size.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -167,6 +167,8 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       ? PdfCommentaryVisibility.empty()
       : null;
   StreamSubscription<void>? _hiddenSelectionSubscription;
+  StreamSubscription<SettingsState>? _fontSettingsSubscription;
+  int _fontSizeRevision = 0;
   int _visibilityLoadGeneration = 0;
   final _visibleLinksCache = PdfCommentaryVisibleLinksCache();
 
@@ -234,6 +236,15 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   void initState() {
     super.initState();
     _focus = FocusRepository.of(context);
+    final settingsBloc = context.read<SettingsBloc>();
+    var defaultFontSize = settingsBloc.state.commentatorsFontSize;
+    _fontSettingsSubscription = settingsBloc.stream.listen((settings) {
+      if (settings.commentatorsFontSize == defaultFontSize) return;
+      defaultFontSize = settings.commentatorsFontSize;
+      _fontSizeRevision++;
+      setState(() => widget.tab.commentatorsFontSize = defaultFontSize);
+    });
+    unawaited(_loadCommentaryFontSize());
     _displayOverride.addListener(() => setState(() {}));
     _navTabController = TabController(
       length: 3,
@@ -312,12 +323,58 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   @override
   void didUpdateWidget(covariant PdfCommentatorsTabScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tab, widget.tab)) {
+      unawaited(_loadCommentaryFontSize());
+    }
     if (oldWidget.tab.sourceTab != widget.tab.sourceTab) {
       _headingSelectionVersion++;
       oldWidget.tab.sourceTab.currentTitle.removeListener(_syncWithSourceTab);
       widget.tab.sourceTab.currentTitle.addListener(_syncWithSourceTab);
       _syncWithSourceTab();
     }
+  }
+
+  Future<void> _loadCommentaryFontSize() async {
+    final revision = ++_fontSizeRevision;
+    final tab = widget.tab;
+    if (tab.commentatorsFontSize != null) return;
+    final settings = context.read<SettingsBloc>().state;
+    if (!settings.enablePerBookSettings) {
+      tab.commentatorsFontSize = settings.commentatorsFontSize;
+      return;
+    }
+    final saved = await PdfBookPerBookSettings.load(tab.sourceTab.book);
+    if (!mounted ||
+        revision != _fontSizeRevision ||
+        !identical(tab, widget.tab) ||
+        !context.read<SettingsBloc>().state.enablePerBookSettings) {
+      return;
+    }
+    setState(
+      () => tab.commentatorsFontSize =
+          (saved?.commentatorsFontSize ?? settings.commentatorsFontSize).clamp(
+            10.0,
+            40.0,
+          ),
+    );
+  }
+
+  Future<void> _adjustCommentaryFontSize(double delta) async {
+    final settings = context.read<SettingsBloc>().state;
+    final tab = widget.tab;
+    final next = stepReadingFontSize(
+      tab.commentatorsFontSize ?? settings.commentatorsFontSize,
+      delta,
+      min: 10,
+      max: 40,
+    );
+    _fontSizeRevision++;
+    setState(() => tab.commentatorsFontSize = next);
+    if (!settings.enablePerBookSettings) return;
+    await PdfBookPerBookSettings(commentatorsFontSize: next).save(
+      tab.sourceTab.book,
+      clearCommentatorsFontSize: next == settings.commentatorsFontSize,
+    );
   }
 
   void _initHeadings() {
@@ -623,6 +680,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   void dispose() {
     _navPeek.dispose();
     _hiddenSelectionSubscription?.cancel();
+    _fontSettingsSubscription?.cancel();
     _focus.unregisterTabContentFocusRequester(widget.tab);
     widget.tab.sourceTab.currentTitle.removeListener(_syncWithSourceTab);
     _navTabController.removeListener(_handleTabChanged);
@@ -724,22 +782,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    return TabCommentaryFontSizeScope(
-      sizes: widget.tab.commentaryFontSizes,
-      child: Builder(builder: _buildWithCommentaryFontScope),
-    );
-  }
-
-  void _adjustCommentaryFontSize(double delta) {
-    final settings = context.read<SettingsBloc>().state;
-    final inheritedSize = settings.commentatorsFontSize;
-    final sizes = widget.tab.commentaryFontSizes;
-    final next = (sizes.regularSize(inheritedSize) + delta).clamp(10.0, 40.0);
-    sizes.setRegular(next, inheritedSize: inheritedSize);
-  }
-
-  Widget _buildWithCommentaryFontScope(BuildContext context) {
+    super.build(context); // נדרש ע"י AutomaticKeepAliveClientMixin
     if (_sortedHeadings == null) _initHeadings();
     final paragraphs = _getParagraphs(_selectedHeadingIdx);
     final safeParaIdx = _selectedParagraphIdx == _kAllPara || paragraphs.isEmpty
@@ -835,10 +878,11 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       ),
       openBookCallback: (tab) =>
           openPreparedTab(context, tab, navigateToPositionIfReused: true),
-      fontSize: TabCommentaryFontSizeScope.regularOf(
-        context,
-        context.select((SettingsBloc bloc) => bloc.state.commentatorsFontSize),
-      ),
+      fontSize:
+          widget.tab.commentatorsFontSize ??
+          context.select(
+            (SettingsBloc bloc) => bloc.state.commentatorsFontSize,
+          ),
       externalSearchController: _searchController,
       externalTotalResultsNotifier: _totalResultsNotifier,
       externalCurrentIndexNotifier: _currentIdxNotifier,
@@ -982,7 +1026,6 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       source.book.title,
     );
     return CommentatorsTabTopBar(
-      onZoom: _adjustCommentaryFontSize,
       title: 'מפרשים על $ref',
       titleMaxLines: 1,
       prevMajorTooltip: 'הכותרת הקודמת',
@@ -1009,6 +1052,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         onPressed: _toggleRemoveNikud,
       ),
       onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
+      onZoom: _adjustCommentaryFontSize,
       onSearch: _openSearchPanel,
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),

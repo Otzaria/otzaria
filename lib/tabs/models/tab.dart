@@ -1,4 +1,3 @@
-import 'package:otzaria/tabs/models/tab_commentary_font_sizes.dart';
 /* this is a representation of the tabs that could be open in the app.
 a tab is either a pdf book or a text book, or a full text search window*/
 
@@ -16,9 +15,6 @@ import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
 abstract class OpenedTab {
-  /// This tab owns its commentary sizes, even when another tab shows the same book.
-  final commentaryFontSizes = TabCommentaryFontSizes();
-
   String title;
   bool isPinned;
   final String? dedupeKey;
@@ -37,9 +33,7 @@ abstract class OpenedTab {
 
   /// Called when the tab is being disposed.
   /// Override this method to perform cleanup.
-  void dispose() {
-    commentaryFontSizes.dispose();
-  }
+  void dispose() {}
 
   /// מחזיר עותק עצמאי עם בקרים ומחזור חיים נפרדים.
   OpenedTab clone();
