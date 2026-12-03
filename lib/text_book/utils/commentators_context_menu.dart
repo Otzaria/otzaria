@@ -152,19 +152,27 @@ List<Link> paragraphReferenceLinks({
       ? null
       : sectionLinkPriorities(candidates, sectionState, selection: selection);
   final preferred = priorities?.preferred ?? const <Link>{};
-  final byEntry = <(String, String?, String?, Object), Link>{};
+  final sections = priorities?.sections ?? const <Link>{};
+  final byEntry = <(String, String?, String?, Object), List<Link>>{};
   for (final link in candidates) {
-    byEntry.update(
-      _linkMenuEntryKey(link),
-      (kept) => _precedesInMenu(link, kept, preferred) ? link : kept,
-      ifAbsent: () => link,
+    byEntry.putIfAbsent(_linkMenuEntryKey(link), () => []).add(link);
+  }
+  final representatives = <Link>[];
+  for (final group in byEntry.values) {
+    final covering = group.length > 1
+        ? lastSectionsByCoveringRange(group, sections)
+        : const <Link, Link>{};
+    representatives.add(
+      group
+          .where((link) => !covering.containsKey(link))
+          .reduce(
+            (kept, link) =>
+                _precedesInMenu(link, kept, preferred) ? link : kept,
+          ),
     );
   }
-  final sorted = CommentaryService.sortLinksByEraSync(byEntry.values.toList());
-  return withPreferredFirst(
-    withSectionLinksFirst(sorted, priorities?.sections ?? const <Link>{}),
-    preferred,
-  );
+  final sorted = CommentaryService.sortLinksByEraSync(representatives);
+  return withPreferredFirst(withSectionLinksFirst(sorted, sections), preferred);
 }
 
 bool _precedesInMenu(Link link, Link kept, Set<Link> preferred) {
