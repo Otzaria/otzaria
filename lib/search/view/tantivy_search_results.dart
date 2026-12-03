@@ -329,16 +329,16 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     );
   }
 
-  /// Enter על כרטיס התוצאה שמוצגת עכשיו בתצוגה המקדימה פותח את הספר (Enter
-  /// ראשון על תוצאה אחרת רק מציג אותה, דרך ה-InkWell). רק כשהפוקוס בכרטיס עצמו:
-  /// Enter על כפתור בתוך הכרטיס מפעיל את הכפתור.
-  KeyEventResult _handleCardEnter(
+  /// Enter על הכרטיס שכבר מוצג פותח את הספר. Enter על פקד בכרטיס מפעיל את הפקד.
+  KeyEventResult _handleCardKey(
     FocusNode node,
     KeyEvent event,
     SearchResult result,
+    int index,
   ) {
-    if (event is KeyUpEvent || !_isPlainEnter(event)) {
-      return KeyEventResult.ignored;
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!_isPlainEnter(event)) {
+      return _handleArrowNavKey(node, event, cardIndex: index);
     }
     final target = _shownPreviewTarget();
     if (target == null ||
@@ -354,9 +354,12 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return KeyEventResult.handled;
   }
 
-  /// חיצים מעלה/מטה כשהתצוגה המקדימה פתוחה — מעבר לתוצאה השכנה ברשימה. Enter
-  /// כשהפוקוס ברשימה עצמה (אחרי שתוצאה הוצגה) פותח את הספר שלה.
-  KeyEventResult _handleArrowNavKey(FocusNode node, KeyEvent event) {
+  /// כשהתצוגה פתוחה הרשימה מנווטת לפיה, ובמצב סגור הכרטיס הממוקד קובע את המיקום.
+  KeyEventResult _handleArrowNavKey(
+    FocusNode node,
+    KeyEvent event, {
+    int? cardIndex,
+  }) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (_isPlainEnter(event)) {
       if (!node.hasPrimaryFocus || _shownPreviewTarget() == null) {
@@ -370,25 +373,40 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       return KeyEventResult.ignored;
     }
     final target = widget.tab.previewTarget.value;
-    if (target == null ||
-        !widget.showPreviewPane ||
-        !context.read<SettingsBloc>().state.searchShowPreview) {
+    final isPreviewing =
+        target != null &&
+        widget.showPreviewPane &&
+        context.read<SettingsBloc>().state.searchShowPreview;
+    if (isPreviewing ? cardIndex != null : cardIndex == null) {
       return KeyEventResult.ignored;
     }
     final results = widget.tab.searchBloc.state.results;
     // תוצאה חיצונית (או sibling מאוחד) אינה ברשימה הראשית — אין ממנה ניווט.
-    final currentIndex = results.indexWhere(
-      (r) => target.matchesResult(
-        filePath: r.filePath,
-        segment: r.segment.toInt(),
-        isPdf: r.isPdf,
-      ),
-    );
+    final currentIndex = isPreviewing
+        ? results.indexWhere(
+            (r) => target.matchesResult(
+              filePath: r.filePath,
+              segment: r.segment.toInt(),
+              isPdf: r.isPdf,
+            ),
+          )
+        : cardIndex!;
     if (currentIndex < 0) return KeyEventResult.ignored;
     final nextIndex = currentIndex + (isDown ? 1 : -1);
-    if (nextIndex < 0) return KeyEventResult.handled;
+    // בלי תצוגה מקדימה חץ מעלה מהתוצאה הראשונה יוצא מהרשימה כמו קודם.
+    if (nextIndex < 0) {
+      return isPreviewing ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
     if (nextIndex >= results.length) {
       _maybeLoadMore();
+      return KeyEventResult.handled;
+    }
+    if (!isPreviewing) {
+      _ensureResultVisible(
+        nextIndex,
+        forward: isDown,
+        focusResult: results[nextIndex],
+      );
       return KeyEventResult.handled;
     }
     final next = results[nextIndex];
@@ -431,11 +449,24 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     int index, {
     required bool forward,
     int retriesLeft = 3,
+    SearchResult? focusResult,
   }) {
     if (!_scrollController.hasClients) return;
+    if (focusResult != null) {
+      final results = widget.tab.searchBloc.state.results;
+      if (index >= results.length || !identical(results[index], focusResult)) {
+        return;
+      }
+    }
     final position = _scrollController.position;
-    final renderObject = _resultCardKeys[index]?.currentContext
-        ?.findRenderObject();
+    final cardContext = _resultCardKeys[index]?.currentContext;
+    BuildContext? frameContext;
+    cardContext?.visitAncestorElements((ancestor) {
+      if (ancestor.widget is! ResultCardFrame) return true;
+      frameContext = ancestor;
+      return false;
+    });
+    final renderObject = frameContext?.findRenderObject();
     final viewport = renderObject == null
         ? null
         : RenderAbstractViewport.maybeOf(renderObject);
@@ -455,10 +486,14 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             index,
             forward: forward,
             retriesLeft: retriesLeft - 1,
+            focusResult: focusResult,
           );
         }
       });
       return;
+    }
+    if (focusResult != null) {
+      Focus.of(cardContext!, createDependency: false).requestFocus();
     }
     final revealTop = viewport.getOffsetToReveal(renderObject, 0.0).offset;
     final revealBottom = viewport.getOffsetToReveal(renderObject, 1.0).offset;
@@ -1240,7 +1275,6 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                         isPdf: result.isPdf,
                       );
                   return ResultCardFrame(
-                    key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
                     isPreviewed: isPreviewed,
                     child: child!,
                   );
@@ -1260,7 +1294,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                     canRequestFocus: false,
                     skipTraversal: true,
                     onKeyEvent: (node, event) =>
-                        _handleCardEnter(node, event, result),
+                        _handleCardKey(node, event, result, index),
                     child: InkWell(
                       onTap: () => _handleResultTap(
                         previewEnabled: previewEnabled,
@@ -1285,6 +1319,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                           : null,
                       borderRadius: AppTokens.borderRadiusAll,
                       child: EngineResultCard(
+                        key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
                         result: result,
                         rank: index + 1,
                         titleText: titleText,

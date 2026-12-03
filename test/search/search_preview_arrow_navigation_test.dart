@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -27,6 +29,8 @@ class _StaticSearchBloc extends SearchBloc {
   _StaticSearchBloc(SearchState initialState) {
     emit(initialState);
   }
+
+  void showResults(SearchState state) => emit(state);
 
   @override
   void add(SearchEvent event) {}
@@ -44,6 +48,34 @@ void main() {
   late _MockSettingsBloc settingsBloc;
   late SearchingTab tab;
 
+  List<SearchResult> buildResults(
+    int count, {
+    String Function(int)? snippet,
+  }) => [
+    for (var i = 0; i < count; i++)
+      SearchResult(
+        id: BigInt.from(i + 1),
+        title: 'בראשית',
+        reference: 'בראשית, קטע $i',
+        // טקסט ארוך — כרטיסים גבוהים כמו באפליקציה, כדי שהכרטיס השכן
+        // ייצא מחוץ לחלון (ואף מחוץ ל-cacheExtent) אחרי צעדים ספורים.
+        text:
+            snippet?.call(i) ??
+            List.filled(
+              6,
+              'ידע תדע כי־גר יהיה זרעך בארץ לא להם ועבדום וענו אותם '
+              'ארבע מאות שנה וגם את הגוי אשר יעבדו דן אנכי',
+            ).join('\n'),
+        segment: BigInt.from(100 + i),
+        isPdf: false,
+        filePath: 'id:1',
+        mergedCount: 1,
+        merged: const [],
+        textStatus: TextStatus.ok,
+        continuesToNextLine: false,
+      ),
+  ];
+
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
@@ -57,28 +89,7 @@ void main() {
       SearchState(
         searchQuery: 'תדע',
         totalResults: resultCount,
-        results: [
-          for (var i = 0; i < resultCount; i++)
-            SearchResult(
-              id: BigInt.from(i + 1),
-              title: 'בראשית',
-              reference: 'בראשית, קטע $i',
-              // טקסט ארוך — כרטיסים גבוהים כמו באפליקציה, כדי שהכרטיס השכן
-              // ייצא מחוץ לחלון (ואף מחוץ ל-cacheExtent) אחרי צעדים ספורים.
-              text: List.filled(
-                6,
-                'ידע תדע כי־גר יהיה זרעך בארץ לא להם ועבדום וענו אותם '
-                'ארבע מאות שנה וגם את הגוי אשר יעבדו דן אנכי',
-              ).join('\n'),
-              segment: BigInt.from(100 + i),
-              isPdf: false,
-              filePath: 'id:1',
-              mergedCount: 1,
-              merged: const [],
-              textStatus: TextStatus.ok,
-              continuesToNextLine: false,
-            ),
-        ],
+        results: buildResults(resultCount),
       ),
     );
     settingsBloc = _MockSettingsBloc();
@@ -224,5 +235,172 @@ void main() {
 
     await pressArrow(tester, LogicalKeyboardKey.arrowDown);
     expect(tab.previewTarget.value?.segment, 100);
+  });
+
+  /// הקטע של כרטיס התוצאה שבפוקוס; null כשהפוקוס אינו על כרטיס אחד בדיוק
+  /// (למשל על כפתור ההעתקה שבשורת הכותרת, או על אזור הרשימה כולו).
+  int? focusedCardSegment() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return null;
+    final cards = <EngineResultCard>[];
+    void visit(Element e) {
+      if (e.widget case final EngineResultCard card) {
+        cards.add(card);
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return cards.length == 1 ? cards.single.result.segment.toInt() : null;
+  }
+
+  Future<void> expectOnePressPerResult(WidgetTester tester) async {
+    await pumpResults(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await settle(tester);
+    expect(focusedCardSegment(), 100);
+
+    // כל לחיצה — תוצאה אחת; לא עצירה נוספת בכפתור ההעתקה שבשורת הכותרת.
+    for (var i = 1; i <= 4; i++) {
+      await pressArrow(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedCardSegment(), 100 + i, reason: 'חץ מטה מספר $i');
+    }
+    for (var i = 3; i >= 0; i--) {
+      await pressArrow(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedCardSegment(), 100 + i);
+    }
+    expect(tab.previewTarget.value, isNull);
+  }
+
+  testWidgets(
+    'בלי תצוגה מקדימה פתוחה, חץ מעביר פוקוס בין תוצאות בלחיצה אחת (issue #6559)',
+    expectOnePressPerResult,
+  );
+
+  testWidgets(
+    'כשהתצוגה המקדימה כבויה, חץ מעביר פוקוס בין תוצאות בלחיצה אחת (issue #6559)',
+    (tester) async {
+      whenListen(
+        settingsBloc,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(
+          searchShowPreview: false,
+        ),
+      );
+      await expectOnePressPerResult(tester);
+    },
+  );
+
+  testWidgets('חץ גולל וממקד כרטיס שכן שטרם נבנה', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 320));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    searchBloc.showResults(
+      searchBloc.state.copyWith(
+        results: buildResults(
+          resultCount,
+          snippet: (index) =>
+              index == 0 ? List.filled(26, 'ידע תדע').join('<br>') : 'ידע תדע',
+        ),
+      ),
+    );
+    await pumpResults(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focusedCardSegment(), 100);
+    final nextCard = find.widgetWithText(EngineResultCard, 'בראשית, קטע 1');
+    expect(nextCard, findsNothing);
+
+    await pressArrow(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedCardSegment(), 101);
+    final nextFrame = find.ancestor(
+      of: nextCard,
+      matching: find.byType(ResultCardFrame),
+    );
+    expect(tester.getBottomLeft(nextFrame).dy, closeTo(320, 0.01));
+    expect(tab.previewTarget.value, isNull);
+  });
+
+  testWidgets('Tab ו-Enter עדיין מפעילים העתקה מתוך כרטיס', (tester) async {
+    String? copiedText;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copiedText = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await pumpResults(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focusedCardSegment(), 100);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(copiedText, contains('ידע תדע'));
+    expect(tab.previewTarget.value, isNull);
+    await pressArrow(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedCardSegment(), 101);
+  });
+
+  testWidgets('צומתי פוקוס משוחררים בגלילה ובהחלפת החיפוש', (tester) async {
+    final disposed = <FocusNode>{};
+    void trackDisposals(ObjectEvent event) {
+      if (event is ObjectDisposed && event.object is FocusNode) {
+        disposed.add(event.object as FocusNode);
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(trackDisposals);
+    addTearDown(
+      () => FlutterMemoryAllocations.instance.removeListener(trackDisposals),
+    );
+
+    final results = buildResults(400);
+    searchBloc.showResults(
+      searchBloc.state.copyWith(results: results, totalResults: results.length),
+    );
+    await pumpResults(tester);
+
+    Set<FocusNode> cardNodes() => {
+      for (final card in find.byType(EngineResultCard).evaluate())
+        Focus.of(card),
+    };
+
+    final visited = cardNodes();
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    for (var step = 1; step < 120; step++) {
+      position.jumpTo(position.maxScrollExtent * step / 120);
+      await tester.pump();
+      visited.addAll(cardNodes());
+    }
+
+    final removedByScroll = visited.difference(cardNodes());
+    expect(removedByScroll.length, greaterThan(50));
+    final remainingAfterScroll = removedByScroll.difference(disposed);
+    final retainedContexts = remainingAfterScroll
+        .where(
+          (node) =>
+              node.context is Element && !(node.context! as Element).mounted,
+        )
+        .length;
+
+    searchBloc.showResults(const SearchState(searchQuery: 'חיפוש חדש'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EngineResultCard), findsNothing);
+    expect(
+      (
+        afterScroll: remainingAfterScroll.length,
+        afterReset: visited.difference(disposed).length,
+      ),
+      (afterScroll: 0, afterReset: 0),
+      reason: '$retainedContexts צמתים עדיין מצביעים על Element שפורק',
+    );
   });
 }
