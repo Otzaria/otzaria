@@ -1,5 +1,6 @@
 import 'dart:math' show min;
 
+import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -27,6 +28,7 @@ import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/models/link_target_report.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
@@ -133,6 +135,8 @@ class ContextMenuUtils {
     required VoidCallback onCopySelected,
     VoidCallback? onCopySelectedWithoutNikud,
     void Function(Link link)? onNavigateToLink,
+    LinkTargetReportContext? linkReportContext,
+    AsyncCallback? onReportLinkTarget,
   }) {
     final profile =
         displayProfile ??
@@ -142,6 +146,13 @@ class ContextMenuUtils {
           removePunctuation: removePunctuation,
         );
     final copyProfile = copyDisplayProfile ?? profile;
+    final reportTarget =
+        onReportLinkTarget ??
+        linkTargetReportAction(
+          context: context,
+          linkContext: linkReportContext,
+          fontSize: fontSize,
+        );
     final linksService = TargetLineLinksService.instance;
     final selection = ReaderMenuSelection(savedSelectedText);
     // קישור עומק דורש מזהה מסד; source=user מבחין בספרי משתמש בעלי ID חופף.
@@ -243,8 +254,29 @@ class ContextMenuUtils {
           ),
         ),
       ],
+      if (reportTarget != null) ...[
+        if (!link.targetSource.isOfficial) const AppContextMenuEntry.divider(),
+        AppContextMenuEntry(
+          label: 'דווח על יעד הקישור',
+          icon: FluentIcons.error_circle_24_regular,
+          onTap: reportTarget,
+        ),
+      ],
     ];
   }
+
+  /// Freezes feature-owned report data before handing an action to shared UI.
+  static AsyncCallback? linkTargetReportAction({
+    required BuildContext context,
+    required LinkTargetReportContext? linkContext,
+    required double fontSize,
+  }) => linkContext == null
+      ? null
+      : () => ErrorReportHelper.showLinkTargetReportDialog(
+          context: context,
+          linkContext: linkContext,
+          fontSize: fontSize,
+        );
 
   /// פותח את יעד [link] בכרטיסייה חדשה ברקע (טקסט או PDF, לפי תבנית הפתיחה).
   static Future<void> openLinkTargetInBackground(

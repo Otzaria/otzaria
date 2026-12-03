@@ -711,6 +711,9 @@ jobs:
       - name: Test plugin ZIP extraction paths (Windows)
         run: flutter test test/plugins/services/plugin_archive_extractor_test.dart
 
+      - name: Test report scripts with Windows PowerShell 5.1
+        run: flutter test --no-pub --concurrency=1 --reporter=expanded test/services/link_target_report_script_test.dart test/services/offline_report_script_payload_test.dart
+
   # Golden tests (docs/design-system/CI_ENFORCEMENT.md §5, DD-22): Windows היא
   # פלטפורמת הייחוס, ולכן test/goldens/ מוחרג מה-shards של Linux
   # (tool/ci/test_shards.dart). כשל מעלה את תמונות ההשוואה כ-artifact.

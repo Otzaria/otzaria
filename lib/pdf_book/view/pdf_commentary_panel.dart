@@ -68,6 +68,7 @@ import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
+import 'package:otzaria/models/link_target_report.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -1078,14 +1079,36 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     widget.openBookCallback(tab);
   }
 
+  LinkTargetReportContext? Function(Link) _captureLinkReportContextBuilder(
+    int? readerPage,
+  ) {
+    final tab = widget.tab;
+    final sourceBook = tab.linkSourceBook?.copyWith();
+    final readerReference = readerPage == null
+        ? null
+        : '${tab.book.title}, ${pdfPageRef(tab, readerPage)}';
+    return (link) {
+      if (sourceBook == null || link.index1 < 1 || link.index2 < 1) {
+        return null;
+      }
+      return LinkTargetReportContext(
+        sourceBook: sourceBook,
+        link: link,
+        readerReference: readerReference,
+      );
+    };
+  }
+
   /// בניית תפריט הקשר למפרש ספציפי
   List<AppContextMenuEntry> _buildCommentaryContextMenuEntries(
     BuildContext menuCtx,
-    Link link,
-  ) {
+    Link link, {
+    LinkTargetReportContext? reportContext,
+  }) {
     return ContextMenuUtils.buildCommentaryContextMenu(
       context: menuCtx,
       link: link,
+      linkReportContext: reportContext,
       openBookCallback: widget.openBookCallback,
       fontSize: widget.fontSize,
       displayProfile: widget.displayProfile,
@@ -1658,8 +1681,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                         itemPositionsListener: _itemPositionsListener,
                         listController: _listController,
                         findChildIndexCallback: (key) => _flatIndexByKey[key],
-                        itemBuilder: (context, index) =>
-                            _buildFlatItem(flatItems[index]),
+                        itemBuilder: (context, index) => _buildFlatItem(
+                          flatItems[index],
+                          visibleContent.reportContextForLink,
+                        ),
                       ),
                     ),
                     widget.contentMaxWidth,
@@ -1845,7 +1870,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     ),
   );
 
-  Widget _buildFlatItem(CommentaryFlatItem item) {
+  Widget _buildFlatItem(
+    CommentaryFlatItem item,
+    LinkTargetReportContext? Function(Link) reportContextForLink,
+  ) {
     final group = item.group;
     final link = item.link;
     return BlocBuilder<SettingsBloc, SettingsState>(
@@ -1872,7 +1900,12 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             settingsState: settingsState,
             fontSize: widget.fontSize,
             openBookCallback: widget.openBookCallback,
-            buildContextMenu: _buildCommentaryContextMenuEntries,
+            buildContextMenu: (context, link) =>
+                _buildCommentaryContextMenuEntries(
+                  context,
+                  link,
+                  reportContext: reportContextForLink(link),
+                ),
             getSavedSelectedText: () => _currentSelectedText,
             searchQuery: _searchQuery,
             onSearchResultsCountUpdate: (link, count) =>
@@ -1920,6 +1953,12 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       valueListenable: _selectedLinkTypes,
       builder: (context, selectedLinkTypes, _) => LinksListView(
         links: relevantLinks,
+        reportActionForLink: (menuContext, link) =>
+            ContextMenuUtils.linkTargetReportAction(
+              context: menuContext,
+              linkContext: visibleContent.reportContextForLink(link),
+              fontSize: widget.fontSize,
+            ),
         chipSourceLinks: widget.tab.links,
         openBookTitle: widget.tab.book.title,
         selectedLinkTypes: selectedLinkTypes,
@@ -2014,8 +2053,17 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       commentaryTypes: _selectedCommentaryTypes,
     );
 
+    final tab = widget.tab;
+    final readerPage =
+        widget.lineStartOverride == null &&
+            tab.currentTextLinePageNumber == tab.pageNumber
+        ? tab.pageNumber
+        : null;
     final existingCache = _visibleContentCache;
-    if (existingCache != null && existingCache.cacheKey == cacheKey) {
+    if (existingCache != null &&
+        existingCache.cacheKey == cacheKey &&
+        existingCache.readerPageNumber == readerPage &&
+        identical(existingCache.linkSourceBook, widget.tab.linkSourceBook)) {
       return existingCache;
     }
 
@@ -2099,6 +2147,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
     final cache = _PdfVisibleContentCache(
       cacheKey: cacheKey,
+      linkSourceBook: widget.tab.linkSourceBook,
+      readerPageNumber: readerPage,
+      reportContextForLink: _captureLinkReportContextBuilder(readerPage),
       commentaryLinks: List.unmodifiable(commentaryLinks),
       links: List.unmodifiable(sortedNonCommentaryLinks),
       hasAnyCommentaryLinks: hasAnyCommentaryLinks,
@@ -2169,6 +2220,9 @@ class _PdfVisibleContentCache {
   /// מפרשי הקטע אחרי סינון הסוגים — אלה שמוצגים בפועל.
   final List<Link> commentaryLinks;
   final List<Link> links;
+  final TextBook? linkSourceBook;
+  final int? readerPageNumber;
+  final LinkTargetReportContext? Function(Link) reportContextForLink;
   final bool hasAnyCommentaryLinks;
 
   /// צ׳יפי סוגי המפרשים להצגה, והבחירה האפקטיבית מתוכם (ריקה = הצג הכל).
@@ -2182,6 +2236,9 @@ class _PdfVisibleContentCache {
     required this.cacheKey,
     required this.commentaryLinks,
     required this.links,
+    required this.linkSourceBook,
+    required this.readerPageNumber,
+    required this.reportContextForLink,
     required this.hasAnyCommentaryLinks,
     required this.typeChipKeys,
     required this.effectiveTypes,

@@ -898,7 +898,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
-  Future<({int start, int? end})> _resolveTextLineNumberForPage(
+  Future<({int start, int? end, bool mapped})> _resolveTextLineNumberForPage(
     int pageNumber, {
     String? resolvedTitle,
   }) async {
@@ -913,7 +913,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         isActive: () => mounted,
       );
       if (textRange != null) {
-        return textRange;
+        return (start: textRange.start, end: textRange.end, mapped: true);
       }
     }
 
@@ -927,11 +927,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (widget.tab.pdfHeadings != null && title.isNotEmpty) {
       final lineNumber = widget.tab.pdfHeadings!.getLineNumberForHeading(title);
       if (lineNumber != null) {
-        return (start: lineNumber, end: null);
+        return (start: lineNumber, end: null, mapped: true);
       }
     }
 
-    return (start: range.startPage, end: null);
+    return (start: range.startPage, end: null, mapped: false);
   }
 
   ({
@@ -1549,6 +1549,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             widget.tab.pageNumber;
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
+        widget.tab.currentTextLinePageNumber = null;
         _openingNavPaneSizeDelegate.cancel();
         _pdfNoteNavigationGeneration++;
         _focusedPersonalNoteAnchor = null;
@@ -3887,6 +3888,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (!mounted || !_isPageStillCurrent(targetPage)) return;
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? targetPage : null;
     unawaited(_refreshLinksWindow());
     _pageDataRevision.value++;
   }
@@ -3972,7 +3974,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         } else {
           final loadedLinks = await textBook.links
             ..sort((a, b) => a.index1.compareTo(b.index1));
-          widget.tab.links = loadedLinks;
+          widget.tab.setLinksForSource(loadedLinks, sourceBook: textBook);
           widget.tab.linksAreComplete = true;
           CommentaryService.preloadEras(
             loadedLinks
@@ -3998,6 +4000,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       final currentPage = widget.tab.pdfViewerController.isReady
           ? (widget.tab.pdfViewerController.pageNumber ?? widget.tab.pageNumber)
           : widget.tab.pageNumber;
+      final session = _pdfDocumentSession;
       final currentTitles = _titlesForPage(currentPage);
       if (!mounted) return;
       widget.tab.currentTitle.value = currentTitles.display;
@@ -4006,10 +4009,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         resolvedTitle: currentTitles.single,
       );
       if (!mounted) return;
-      widget.tab.currentTextLineNumber = resolved.start;
-      widget.tab.currentTextLineNumberEnd = resolved.end;
-      await _refreshLinksWindow();
-      if (!mounted) return;
+      if (session == _pdfDocumentSession &&
+          widget.tab.pageNumber == currentPage) {
+        widget.tab.currentTextLineNumber = resolved.start;
+        widget.tab.currentTextLineNumberEnd = resolved.end;
+        widget.tab.currentTextLinePageNumber = resolved.mapped
+            ? currentPage
+            : null;
+        await _refreshLinksWindow();
+        if (!mounted) return;
+      }
 
       if (mounted) {
         _linksLoading = false;
@@ -4201,7 +4210,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
-    widget.tab.links = loaded;
+    widget.tab.setLinksForSource(loaded, sourceBook: textBook);
     _linksWindowStart = window.startLine;
     _linksWindowEnd = window.endLine;
     if (!shownRangeCovered) _pageDataRevision.value++;
@@ -4287,6 +4296,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (!isCurrent()) return;
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? page : null;
     unawaited(_refreshLinksWindow());
     _maybeRegisterPdfCommentaryOpportunity();
     tourCubit.recordInteraction(
@@ -4415,6 +4425,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// נדרש אחרי מעבר בין מצבים, כי הטווח תלוי במצב (ספירייד מול עמוד יחיד)
   /// ואחרת טווח המפרשים המוצג נשאר של המצב הקודם.
   Future<void> _recomputeTextLineRangeForCurrentPage() async {
+    final session = _pdfDocumentSession;
     final currentPage = widget.tab.pdfViewerController.isReady
         ? (widget.tab.pdfViewerController.pageNumber ?? widget.tab.pageNumber)
         : widget.tab.pageNumber;
@@ -4425,9 +4436,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       currentPage,
       resolvedTitle: titles.single,
     );
-    if (!mounted) return;
+    if (!mounted ||
+        session != _pdfDocumentSession ||
+        widget.tab.pageNumber != currentPage) {
+      return;
+    }
     widget.tab.currentTextLineNumber = resolved.start;
     widget.tab.currentTextLineNumberEnd = resolved.end;
+    widget.tab.currentTextLinePageNumber = resolved.mapped ? currentPage : null;
     unawaited(_refreshLinksWindow());
     _pageDataRevision.value++;
   }
