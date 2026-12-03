@@ -2322,6 +2322,20 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       throw Exception('שגיאה בקבלת הרליס האחרון: ${response.statusCode}');
     }
 
+    final page = utf8.decode(response.bodyBytes, allowMalformed: true);
+    if (page.trimLeft().startsWith('<')) {
+      // בדרך כלל דף חסימה של מסנן או פרוקסי; הכותרת והשרת מזהים אותו בדוח.
+      final title = RegExp(
+        r'<title[^>]*>([^<]{0,120})',
+        caseSensitive: false,
+      ).firstMatch(page)?.group(1)?.trim();
+      throw FormatException(
+        'HTML instead of release JSON '
+        '(Content-Type: ${response.headers['content-type']}, '
+        'Server: ${response.headers['server']}, title: $title)',
+        page,
+      );
+    }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       throw Exception('מבנה תשובת GitHub אינו תקין');
