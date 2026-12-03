@@ -1,4 +1,3 @@
-import 'package:otzaria/printing/printing_footer.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
@@ -6,6 +5,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/printing/printing_footer.dart';
 import 'package:flutter/foundation.dart'
     show listEquals, mapEquals, visibleForTesting;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';

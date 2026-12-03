@@ -1,7 +1,7 @@
-import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 
 /// מלבן הכפולה במרחב התצוגה, בלי חיתוך לגבולותיה. גאומטריית הדפדוף נשענת
 /// עליו: מרכזו הוא השדרה, וחצי מרוחבו הוא עמוד אחד.

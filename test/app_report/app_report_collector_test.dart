@@ -192,6 +192,7 @@ void main() {
     final opens = RecentBookOpens.instance = RecentBookOpens(
       stallThreshold: null,
       now: () => now,
+      monotonicElapsed: () => const Duration(milliseconds: 7),
     );
     addTearDown(() => RecentBookOpens.instance = previous);
     opens
@@ -210,7 +211,7 @@ void main() {
         'title': 'בראשית',
         'kind': 'text',
         'outcome': 'loaded',
-        'durationMs': 0,
+        'durationMs': 7,
         'source': 'o',
         'id': 7,
       },
