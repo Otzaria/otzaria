@@ -731,6 +731,37 @@ void main() {
       expect(await db.getPluginGroups(), original);
     });
 
+    test('קבוצות כלים נשמרות עם ההגדרות ולא עם התוספים', () async {
+      final db = PluginSystemDatabase.instance;
+      await db.createPluginGroup('עזרים', [
+        'builtin.calendar',
+        'builtin.gematria',
+      ], section: PluginGroupSection.tools);
+      final original = await db.getPluginGroups();
+      final pluginsBackup = await createPluginsBackup();
+      final pluginsJson =
+          jsonDecode(await File(pluginsBackup.path).readAsString()) as Map;
+      expect(pluginsJson['pluginGroups'], isEmpty);
+      expect(pluginsJson.containsKey('toolGroups'), isFalse);
+
+      final settingsBackup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+      final json =
+          jsonDecode(await File(settingsBackup.path).readAsString()) as Map;
+      expect(json['toolGroups'], original.map((g) => g.toJson()).toList());
+      await db.deletePluginGroup(original.single.id);
+
+      await BackupService.restoreFromBackup(settingsBackup.path);
+      expect(await db.getPluginGroups(), original);
+    });
+
     test(
       'ייבוא קבוצות אינו דורס ארגון מקומי או מכפיל קבוצות בייבוא חוזר',
       () async {
