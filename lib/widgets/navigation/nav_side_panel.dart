@@ -319,7 +319,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
 
   // לשונית בלי טקסט: אייקון גדול יותר ושוליים צרים, כדי שלא תיבלע בשורה.
   static const double _leadingTabWidth =
-      AppTokens.iconLG + 2 * AppTokens.spaceSM;
+      AppTokens.iconLG + 2 * AppTokens.spaceXS;
 
   Tab _tab(NavPanelTab data, bool sel, {bool iconOnly = false}) {
     final iconData = (sel && data.iconFilled != null)
