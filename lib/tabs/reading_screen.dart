@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart' show InheritedCupertinoTheme;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderIgnorePointer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
@@ -699,10 +700,12 @@ class _ReadingScreenState extends State<ReadingScreen>
           child: TextBookViewerBloc(
             openBookCallback: (tab, {int index = 1}) {
               context.read<TabsBloc>().add(
-                OpenOrFocusTab(
-                  tab,
-                  insertAdjacent: true,
-                  navigateToPositionIfReused: true,
+                bookOpeningEvent(
+                  OpenOrFocusTab(
+                    tab,
+                    insertAdjacent: true,
+                    navigateToPositionIfReused: true,
+                  ),
                 ),
               );
             },
@@ -728,10 +731,12 @@ class _ReadingScreenState extends State<ReadingScreen>
           tab: tab,
           openBookCallback: (t, {int index = 1}) {
             context.read<TabsBloc>().add(
-              OpenOrFocusTab(
-                t,
-                insertAdjacent: true,
-                navigateToPositionIfReused: true,
+              bookOpeningEvent(
+                OpenOrFocusTab(
+                  t,
+                  insertAdjacent: true,
+                  navigateToPositionIfReused: true,
+                ),
               ),
             );
           },

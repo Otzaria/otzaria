@@ -26,7 +26,10 @@ class ResolvingTab extends OpenedTab {
   /// מתחיל את הרזולוציה (פעם אחת) ומחזיר את הטאב הסופי.
   /// בכשל מוחזר עותק טרי של טאב היעד החלופי.
   Future<OpenedTab> ensureResolved() =>
-      _resolution ??= _resolveOrFallback().then((tab) => resolvedTab = tab);
+      _resolution ??= _resolveOrFallback().then((tab) {
+        if (historySlot case final slot?) tab.historySlot = slot;
+        return resolvedTab = tab;
+      });
 
   Future<OpenedTab> _resolveOrFallback() async {
     try {
