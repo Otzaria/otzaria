@@ -29,6 +29,12 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   /// הקבלה של ScaleGestureRecognizer (pan slop, ~36px) כדי לנצח אותו.
   static const double _acceptDistance = 6.0;
 
+  /// יחס אופקי/אנכי מינימלי כדי לוותר על המחווה לטובת מעבר בין כרטיסיות.
+  static const double _horizontalSwipeRatio = 1.5;
+
+  /// מרחק מינימלי להכרעת דחייה אופקית (קטן מ-kTouchSlop=18 כדי שמעבר הטאבים יזכה).
+  static const double _horizontalRejectDistance = 12.0;
+
   /// סטיית scale שממנה המחווה מסווגת כ-pinch ונמסרת ל-pdfrx.
   static const double _pinchScaleDeviation = 0.015;
 
@@ -79,8 +85,13 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
           if (_pendingPan.distance < _acceptDistance) {
             return;
           }
-          if (_pendingPan.dx.abs() > _pendingPan.dy.abs() &&
-              !(canPanHorizontally?.call() ?? true)) {
+          final isHorizontalDominant =
+              _pendingPan.dx.abs() >
+              _pendingPan.dy.abs() * _horizontalSwipeRatio;
+          if (isHorizontalDominant && !(canPanHorizontally?.call() ?? true)) {
+            if (_pendingPan.distance < _horizontalRejectDistance) {
+              return;
+            }
             _claim = _PanClaim.rejected;
             resolve(GestureDisposition.rejected);
             return;
