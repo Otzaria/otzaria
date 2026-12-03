@@ -711,6 +711,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     UpdateLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     final target = event.targetPath;
     emit(EmptyLibraryLoading(selectedPath: target));
     String? backupDir;
@@ -1418,6 +1419,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     DownloadLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     emit(EmptyLibraryLoading(selectedPath: event.targetPath));
     try {
       final libraryPath =
@@ -1495,7 +1497,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   ) async {
     _foregroundTimedOut = false;
     _downloadCancelled = false;
-    _httpClient.forget();
     _checkDownloadCancelled();
     _downloadAssets = const [];
     _downloadDir = await _downloadDirFor(libraryPath);
