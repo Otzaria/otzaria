@@ -91,7 +91,8 @@ class NavRailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     final iconColor = isSelected
         ? cs.onSecondaryContainer
@@ -120,18 +121,23 @@ class NavRailItem extends StatelessWidget {
 
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
     if (!tooltipRepeatsLabel(tooltip, label)) {
+      final confineToRail = theme.platform == TargetPlatform.windows;
       final verticalOffset =
           TooltipTheme.of(context).verticalOffset ?? AppTokens.spaceLG;
       iconWidget = Tooltip(
         message: tooltip!,
         preferBelow: false,
-        textAlign: TextAlign.center,
-        constraints: BoxConstraints(maxWidth: railWidth - AppTokens.spaceXS),
-        positionDelegate: (position) => _railTooltipPosition(
-          position,
-          railWidth: railWidth,
-          verticalOffset: verticalOffset,
-        ),
+        textAlign: confineToRail ? TextAlign.center : null,
+        constraints: confineToRail
+            ? BoxConstraints(maxWidth: railWidth - AppTokens.spaceXS)
+            : null,
+        positionDelegate: confineToRail
+            ? (position) => _railTooltipPosition(
+                position,
+                railWidth: railWidth,
+                verticalOffset: verticalOffset,
+              )
+            : null,
         child: iconWidget,
       );
     }
