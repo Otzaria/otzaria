@@ -1529,11 +1529,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       pagePaintCallbacks: textSearcher != null
           ? [textSearcher!.pageTextMatchPaintCallback]
           : null,
-      onDocumentChanged: (document) async {
+      onDocumentChanged: (document) {
+        if (!mounted) return;
         _initialPageNumber ??=
             _pendingPageTurns.lastOrNull?.targetPage ??
-            _inFlightAnimationTarget ??
+            (_isInteractivePageTurn ? null : _inFlightAnimationTarget) ??
             _lastInitiatedTargetPage ??
+            (document == null
+                ? null
+                : _pdfFontReloadViewport.initialPage(
+                    document,
+                    pdfController,
+                  )) ??
             widget.tab.pageNumber;
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
@@ -1550,7 +1557,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         }
         _pdfTextSelectionActions.releaseSelectedTextSnapshot();
         _pdfTextSelectionActions.cancel();
-        if (!mounted) return;
         _pageTurnController.stop(canceled: false);
         _abortInteractivePageTurn();
         _pendingPageTurns.clear();
@@ -1609,6 +1615,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         final restoredViewport = _pdfFontReloadViewport.restore(
           document,
           controller,
+          targetPage: initialTargetPage,
         );
 
         // בטעינה מחדש מספר העמוד עשוי להתעדכן לפני המטריצה.
@@ -2030,7 +2037,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         valueListenable: _verticalCacheExtent,
                         builder: (context, _, _) => PdfViewer(
                           _pdfDocumentRef,
-                          fontManager: PdfFontFallback.fontManager,
                           controller: widget.tab.pdfViewerController,
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
@@ -2636,12 +2642,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _initialPageNumber = pageNumber;
       return;
     }
+    final session = _pdfDocumentSession;
     await _positionPageWithSpreadLock(
       controller,
       pageNumber,
       duration: duration,
     );
-    if (mounted && !_pdfViewFocusNode.hasFocus) {
+    if (mounted &&
+        session == _pdfDocumentSession &&
+        !_pdfViewFocusNode.hasFocus) {
       _pdfViewFocusNode.requestFocus();
     }
   }
@@ -3019,6 +3028,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final progress = _pageTurnController.value;
 
     final commit = shouldCommitPageTurn(velocity: velocity, progress: progress);
+    final token = _interactiveTurnToken;
 
     try {
       if (!commit) {
@@ -3067,8 +3077,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
       }
     } finally {
-      _abortInteractivePageTurn();
-      await _processPendingPageTurnIfNeeded();
+      if (token == _interactiveTurnToken) {
+        _abortInteractivePageTurn();
+        await _processPendingPageTurnIfNeeded();
+      }
     }
   }
 
@@ -4216,15 +4228,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _bloc.add(const pdf_events.SetShowZoomBar(true));
     }
 
-    final newPage = widget.tab.pdfViewerController.pageNumber ?? 1;
+    final newPage = widget.tab.pdfViewerController.pageNumber;
+    if (newPage == null) return;
 
-    // Once the controller's spread catches up to the most recently initiated
-    // target, the staleness window is closed — clear the override so future
-    // clicks read directly from the controller again.
-    if (_lastInitiatedTargetPage != null) {
-      final initiatedSpread = _spreadStartPageFor(_lastInitiatedTargetPage!);
-      final newSpread = _spreadStartPageFor(newPage);
-      if (initiatedSpread == newSpread) {
+    if (_lastInitiatedTargetPage case final target?) {
+      if (target == newPage ||
+          (_isBookViewModeActive() &&
+              _spreadStartPageFor(target) == _spreadStartPageFor(newPage))) {
         _lastInitiatedTargetPage = null;
       }
     }

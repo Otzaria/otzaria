@@ -9,6 +9,7 @@ import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/pdf_non_embedded_hebrew_fixture.dart';
+import '../test_helpers/pdf_document_dispose.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,63 +45,6 @@ void main() {
     );
   });
 
-  testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      await pdfrxFlutterInitialize();
-      await PdfFontFallback.fontManager.prepare();
-      await File('${tempDir.path}/late-font.pdf').writeAsBytes(
-        nonEmbeddedHebrewPdf('OtzariaLateHebrewFace', blankLeadingPages: 8),
-      );
-    });
-    final controller = PdfViewerController();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PdfViewer(
-          PdfFontFallback.documentRef('${tempDir.path}/late-font.pdf'),
-          controller: controller,
-          fontManager: PdfFontFallback.fontManager,
-          params: const PdfViewerParams(
-            behaviorControlParams: PdfViewerBehaviorControlParams(
-              trailingPageLoadingDelay: Duration(hours: 1),
-            ),
-          ),
-        ),
-      ),
-    );
-    for (var i = 0; i < 100 && !controller.isReady; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-    }
-    expect(controller.isReady, isTrue);
-    final original = controller.document;
-    expect(original.pages[8].isLoaded, isFalse);
-    await tester.runAsync(() => original.loadPageMetadata(pageNumbers: [9]));
-    for (var i = 0; i < 100; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      if (controller.isReady && !identical(controller.document, original)) {
-        break;
-      }
-    }
-    expect(controller.isReady, isTrue);
-    expect(controller.document, isNot(same(original)));
-    await tester.runAsync(
-      () => controller.document.loadPageMetadata(pageNumbers: [9]),
-    );
-    final text = await tester.runAsync(
-      () => controller.document.pages[8].loadStructuredText(),
-    );
-    expect(text!.fullText, contains('שלום'));
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(hours: 1));
-  });
-
   testWidgets(
     'גופן עברי שאינו מוטמע: בלי גופן חלופי האותיות נעלמות, ואיתו הן נחלצות',
     (tester) async {
@@ -123,6 +67,66 @@ void main() {
       });
     },
   );
+
+  testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      await File('${tempDir.path}/late-font.pdf').writeAsBytes(
+        nonEmbeddedHebrewPdf('OtzariaLateHebrewFace', blankLeadingPages: 8),
+      );
+    });
+    final controller = PdfViewerController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfViewer(
+          PdfFontFallback.documentRef('${tempDir.path}/late-font.pdf'),
+          controller: controller,
+          params: const PdfViewerParams(
+            behaviorControlParams: PdfViewerBehaviorControlParams(
+              trailingPageLoadingDelay: Duration(hours: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 100 && !controller.isReady; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    expect(controller.isReady, isTrue);
+    final original = controller.document;
+    final listenable = controller.documentRef.resolveListenable();
+    expect(original.pages[8].isLoaded, isFalse);
+    await tester.runAsync(() => original.loadPageMetadata(pageNumbers: [9]));
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      if (controller.isReady && !identical(controller.document, original)) {
+        break;
+      }
+    }
+    expect(controller.isReady, isTrue);
+    expect(controller.document, isNot(same(original)));
+    expect(listenable.revision, 2);
+    await tester.runAsync(
+      () => controller.document.loadPageMetadata(pageNumbers: [9]),
+    );
+    final text = await tester.runAsync(
+      () => controller.document.pages[8].loadStructuredText(),
+    );
+    expect(text!.fullText, contains('שלום'));
+    final replacement = controller.document;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(hours: 1));
+    await disposePdfDocument(tester, replacement);
+    await disposePdfDocument(tester, original);
+  }, timeout: const Timeout(Duration(seconds: 25)));
 
   test('גופן מאוחר מרענן רק את המסמך שלו בלי להמתין לפתיחה אחרת', () async {
     await pdfrxFlutterInitialize();
@@ -269,8 +273,10 @@ void main() {
         fixedPitch: false,
       ),
     );
+    const pageNumbers = [3, 5];
     final refs = [
-      for (var i = 0; i < 2; i++) PdfFontFallback.documentRef(path),
+      for (final page in pageNumbers)
+        PdfFontFallback.documentRef(path, initialPageNumber: page),
     ];
     final listenable = refs.first.resolveListenable();
     final controllers = [for (var i = 0; i < 2; i++) PdfViewerController()];
@@ -299,6 +305,7 @@ void main() {
                 child: PdfViewer(
                   refs[i],
                   controller: controllers[i],
+                  initialPageNumber: pageNumbers[i],
                   params: PdfViewerParams(
                     layoutStrategy: const SequentialPagesLayout(),
                     calculateInitialPageNumber: viewports[i].initialPage,
@@ -314,7 +321,7 @@ void main() {
       ),
     );
     await tester.pump();
-    final pageNumbers = [3, 5];
+    expect(controllers.map((c) => c.pageNumber), pageNumbers);
     final zooms = [1.6, 2.1];
     for (var i = 0; i < 2; i++) {
       final controller = controllers[i];
