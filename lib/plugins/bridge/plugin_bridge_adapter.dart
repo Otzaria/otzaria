@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:provider/provider.dart' show ProviderNotFoundException;
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
@@ -555,6 +556,16 @@ class PluginBridgeDependencies {
   /// [FullscreenHelper] על החלון שבו רץ התוסף.
   final Future<void> Function(bool fullscreen)? setAppFullscreen;
 
+  /// האם מצב סייפר פעיל ומוגדרת סיסמה (`ui.isSaferModeActive`,
+  /// `ui.verifySaferMode`). אופציונלי — ברירת המחדל בודקת מול החלון.
+  final bool Function()? isSaferModeActive;
+
+  /// דיאלוג אימות סייפר השייך למופע התוסף.
+  final Future<bool> Function({String? title, String? hint})? verifySaferMode;
+
+  /// סוגר דיאלוג אישור שנפתח בידי הדף היוצא.
+  final VoidCallback? dismissPageDialog;
+
   /// ה-BLoC של התיקיות האישיות — היעד של `library.refreshUserBooks`. אותה
   /// סריקה שהלחצן „סרוק מחדש תיקיות אישיות” מפעיל, ולכן דרכה ולא בקוד סריקה
   /// משלנו. אופציונלי: כשאינו מסופק (בדיקות), הקריאה מחזירה
@@ -618,6 +629,9 @@ class PluginBridgeDependencies {
     this.capturePluginPagePdf,
     this.hasUserActivation,
     this.setAppFullscreen,
+    this.isSaferModeActive,
+    this.verifySaferMode,
+    this.dismissPageDialog,
     this.customFoldersBloc,
     this.waitForLibraryRefresh,
   });
@@ -1013,6 +1027,7 @@ class PluginBridgeAdapter {
 
   int _fileAccessGeneration = 0;
   int _downloadPageGeneration = 0;
+  Completer<bool>? _cancelSaferModeRequest;
 
   /// מזהה מסמך להצמדת אירועי הורדה לדף שיזם את הפעולה.
   int get downloadPageGeneration => _downloadPageGeneration;
@@ -1072,6 +1087,10 @@ class PluginBridgeAdapter {
     _semantic.release();
     final page = _bookContentPage;
     _bookContentPage = Object();
+    final cancelSaferModeRequest = _cancelSaferModeRequest;
+    _cancelSaferModeRequest = null;
+    cancelSaferModeRequest?.complete(false);
+    _dependencies.dismissPageDialog?.call();
     _clearPendingBookLoads();
     PluginBookContentGate.cancelWaiters(page);
   }
@@ -5512,6 +5531,27 @@ class PluginBridgeAdapter {
             _dependencies.setAppFullscreen ?? _defaultSetAppFullscreen;
         await setter(fullscreen);
         return true;
+      case 'isSaferModeActive':
+        return {'active': _resolveSaferModeActive()};
+      case 'verifySaferMode':
+        final title = _normalizeSaferModeText(
+          args['title'],
+          name: 'title',
+          maxLength: 120,
+          singleLine: true,
+        );
+        final hint = _normalizeSaferModeText(
+          args['hint'],
+          name: 'hint',
+          maxLength: 400,
+          singleLine: false,
+        );
+        final active = _resolveSaferModeActive();
+        if (!active) {
+          return {'verified': true, 'active': false};
+        }
+        final verified = await _runVerifySaferMode(title: title, hint: hint);
+        return {'verified': verified, 'active': true};
       case 'pickFolder':
         // פותח דיאלוג בחירת תיקייה. הנתיב שנבחר נרשם כתיקייה מאושרת לתוסף —
         // מכאן ואילך מותר לו לכתוב/למחוק בתוכה (download.destPath, fs.*).
@@ -5772,17 +5812,20 @@ class PluginBridgeAdapter {
     // הבדיקה לפני שהראשונה סימנה.
     _userDialogOpen = true;
     try {
-      final check =
-          _dependencies.hasUserActivation ?? _defaultHasUserActivation;
-      if (!await check(plugin.pluginId, instanceId)) {
-        throw Exception(
-          'error.forbidden: Requires a user gesture — call it directly from a '
-          'click handler',
-        );
-      }
+      await _requireUserActivation();
       return await action();
     } finally {
       _userDialogOpen = false;
+    }
+  }
+
+  Future<void> _requireUserActivation() async {
+    final check = _dependencies.hasUserActivation ?? _defaultHasUserActivation;
+    if (!await check(plugin.pluginId, instanceId)) {
+      throw Exception(
+        'error.forbidden: Requires a user gesture — call it directly from a '
+        'click handler',
+      );
     }
   }
 
@@ -5858,6 +5901,80 @@ class PluginBridgeAdapter {
       return;
     }
     await FullscreenHelper.toggleFullscreen(context, fullscreen);
+  }
+
+  bool _resolveSaferModeActive() {
+    final context = rpcWindowContext;
+    if (!_disposed) {
+      final override = _dependencies.isSaferModeActive;
+      if (override != null) return override();
+      if (context != null && context.mounted) {
+        try {
+          return shouldRequireSaferModePassword(context);
+        } on ProviderNotFoundException {
+          throw Exception('error.unavailable: Safer Mode settings unavailable');
+        }
+      }
+    }
+    throw Exception('error.unavailable: Safer Mode settings unavailable');
+  }
+
+  Future<bool> _runVerifySaferMode({String? title, String? hint}) async {
+    if (instanceId == PluginInstanceIds.background) {
+      throw Exception(
+        'error.forbidden: Safer Mode verification requires a visible plugin',
+      );
+    }
+    final prompt = _dependencies.verifySaferMode;
+    if (prompt == null || _disposed) return false;
+    if (_cancelSaferModeRequest != null) {
+      throw Exception(
+        'error.conflict: A Safer Mode verification is already open',
+      );
+    }
+
+    final page = pageToken;
+    final cancellation = _cancelSaferModeRequest = Completer<bool>();
+    try {
+      final activated = await Future.any([
+        _requireUserActivation()
+            .timeout(kPluginDefaultRpcTimeout)
+            .then((_) => true),
+        cancellation.future,
+      ]);
+      if (!activated || !isCurrentPage(page)) return false;
+      final verified = await Future.any([
+        prompt(title: title, hint: hint),
+        cancellation.future,
+      ]);
+      return verified && isCurrentPage(page);
+    } finally {
+      if (identical(_cancelSaferModeRequest, cancellation)) {
+        _cancelSaferModeRequest = null;
+      }
+    }
+  }
+
+  String? _normalizeSaferModeText(
+    dynamic value, {
+    required String name,
+    required int maxLength,
+    required bool singleLine,
+  }) {
+    if (value == null) return null;
+    if (value is! String) {
+      throw Exception('error.invalid_params: $name must be string');
+    }
+    var normalized = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    if (singleLine) {
+      normalized = normalized.replaceAll(
+        RegExp(r'[\n\v\f\u0085\u2028\u2029]'),
+        ' ',
+      );
+    }
+    normalized = normalized.trim();
+    if (normalized.isEmpty) return null;
+    return String.fromCharCodes(normalized.runes.take(maxLength));
   }
 
   /// מסך ההדפסה של הקורא מעל חלון הבקשה (`reader.printRange`).

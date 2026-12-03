@@ -17,18 +17,9 @@ class PluginConfirmationDialog {
     bool Function()? onConfirm,
   }) async {
     if (_disposed) return false;
-    if (_route != null) {
-      throw Exception('error.conflict: כבר פתוח דיאלוג אישור של מופע התוסף.');
-    }
-    final navigator = Navigator.of(context, rootNavigator: true);
     final direction = Directionality.of(context);
-    final route = DialogRoute<bool>(
+    return showCustom(
       context: context,
-      barrierColor:
-          DialogTheme.of(context).barrierColor ??
-          Theme.of(context).dialogTheme.barrierColor ??
-          AppSurfaces.scrim(Theme.of(context).colorScheme),
-      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
       builder: (_) => Directionality(
         textDirection: direction,
         child: footer == null
@@ -51,6 +42,29 @@ class PluginConfirmationDialog {
               ),
       ),
     );
+  }
+
+  /// מציג דיאלוג מותאם יחיד שקשור למחזור החיים של מופע התוסף (למשל אימות
+  /// מצב סייפר). קריאה מקבילה נדחית ב-`error.conflict`, וסגירת ה-host מסירה אותו.
+  Future<bool> showCustom({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) async {
+    if (_disposed) return false;
+    if (_route != null) {
+      throw Exception('error.conflict: כבר פתוח דיאלוג אישור של מופע התוסף.');
+    }
+    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    if (navigator == null) return false;
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierColor:
+          DialogTheme.of(context).barrierColor ??
+          Theme.of(context).dialogTheme.barrierColor ??
+          AppSurfaces.scrim(Theme.of(context).colorScheme),
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: builder,
+    );
     _route = route;
     try {
       // השמדת החלון משלימה את completed גם כשה-Future של push נשאר ממתין.
@@ -66,8 +80,14 @@ class PluginConfirmationDialog {
 
   void dispose() {
     _disposed = true;
+    dismiss();
+  }
+
+  /// מסיים את האישור של הדף היוצא ומאפשר לדף הבא להציג אישור משלו.
+  void dismiss() {
     final route = _route;
     if (route == null) return;
+    _route = null;
     // הסרת route בזמן dispose של ה-host תיגע ב-Navigator כשהעץ נעול.
     scheduleMicrotask(() {
       final navigator = route.navigator;

@@ -1228,6 +1228,31 @@ export interface UiSetFullscreenArgs {
   fullscreen: boolean;
 }
 
+/** תוצאת `ui.isSaferModeActive` (מ-0.9.99). */
+export interface UiSaferModeStatusResult {
+  /** `true` כשמצב סייפר פעיל ומוגדרת בו סיסמה. */
+  active: boolean;
+}
+
+/**
+ * ארגומנטים ל-`ui.verifySaferMode` (מ-0.9.99).
+ *
+ * `title` (עד 120 תווים, שורה אחת) ו-`hint` (עד 400 תווים) מחליפים את כותרת
+ * הדיאלוג ואת הודעת ההסבר. שדה חסר או ריק משתמש בברירת המחדל של אוצריא.
+ */
+export interface UiVerifySaferModeArgs {
+  title?: string | null;
+  hint?: string | null;
+}
+
+/** תוצאת `ui.verifySaferMode` (מ-0.9.99). */
+export interface UiVerifySaferModeResult {
+  /** `true` אם מצב סייפר כבוי או שהסיסמה אומתה; `false` בביטול או כשאין חלון. */
+  verified: boolean;
+  /** `true` כשמצב סייפר פעיל ומוגדרת בו סיסמה. */
+  active: boolean;
+}
+
 /** ארגומנטים ל-`bookmarks.add`. הספר מזוהה ב-`id` או ב-`bookId`. */
 export interface BookmarkAddArgs extends BookIdentity {
   index?: number;
@@ -3018,6 +3043,8 @@ export type OtzariaMethod =
   | 'ui.setUnsavedChanges'
   | 'ui.setTabInfo'
   | 'ui.setFullscreen'
+  | 'ui.isSaferModeActive'
+  | 'ui.verifySaferMode'
   | 'fs.extractZip'
   | 'fs.extractZstd'
   | 'fs.deleteFile'
@@ -3358,6 +3385,25 @@ export interface OtzariaGlobal {
     method: 'ui.setTabInfo',
     payload: UiSetTabInfoArgs
   ): Promise<OtzariaResponse<boolean>>;
+
+  /**
+   * Returns whether Safer Mode is active with a password configured.
+   * Since 0.9.99.
+   */
+  call(
+    method: 'ui.isSaferModeActive'
+  ): Promise<OtzariaResponse<UiSaferModeStatusResult>>;
+
+  /**
+   * Prompts for the Safer Mode password when Safer Mode is active, or resolves
+   * immediately with `{ verified: true, active: false }` when inactive.
+   * When active, call directly from a click handler in a visible plugin.
+   * Since 0.9.99.
+   */
+  call(
+    method: 'ui.verifySaferMode',
+    payload?: UiVerifySaferModeArgs
+  ): Promise<OtzariaResponse<UiVerifySaferModeResult>>;
 
   call(
     method: 'feedback.submitBookCorrection',
