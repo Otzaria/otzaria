@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -107,15 +108,16 @@ class BookOpenCoordinator {
         tabsState.currentTab != null &&
         tabsState.currentTab is! CombinedTab &&
         tab is! CombinedTab;
+    final request = OpenOrFocusTab(
+      tab,
+      insertAdjacent: insertAdjacent,
+      navigateToPositionIfReused: navigateToPositionIfReused,
+      matchBookOnly: matchBookOnly,
+    );
     tabsBloc.add(
-      inSidePane && canSplit
-          ? OpenTabInSidePane(tab)
-          : OpenOrFocusTab(
-              tab,
-              insertAdjacent: insertAdjacent,
-              navigateToPositionIfReused: navigateToPositionIfReused,
-              matchBookOnly: matchBookOnly,
-            ),
+      inSidePane
+          ? (canSplit ? OpenTabInSidePane(tab) : request)
+          : bookOpeningEvent(request),
     );
     if (navigate) showReadingScreen();
   }
