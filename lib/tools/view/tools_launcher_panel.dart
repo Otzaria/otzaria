@@ -2122,7 +2122,7 @@ class ToolTile extends StatelessWidget {
   }
 
   /// ריבוע הקבוצה גדול מאייקון רגיל, כדי שארבעת האייקונים שבו יהיו קריאים.
-  static const double maxGroupIconSize = 52;
+  static const double maxGroupIconSize = AppTokens.iconXL;
 
   final ToolCatalogEntry entry;
   final bool isOpen;
