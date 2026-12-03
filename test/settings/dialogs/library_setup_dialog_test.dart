@@ -35,9 +35,12 @@ import 'package:path/path.dart' as p;
 
 import '../../empty_library/library_package_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
 import '../../empty_library/library_release_test_support.dart';
+
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 
 // navigatorKey — כדי ש-UiSnack ימצא Overlay להודעות השגיאה.
@@ -851,7 +854,7 @@ void main() {
       expect(find.text('נמצאו קובצי הספרייה — הפירוט למטה'), findsOneWidget);
       expect(find.text('מה נמצא בתיקייה'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
-      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsOneWidget);
+      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsNothing);
       expect(_actionOnPressed(tester, 'אישור'), isNotNull);
     });
   });
@@ -1065,7 +1068,7 @@ void main() {
       expect(find.text('אינדקס חיפוש'), findsNothing);
       expect(
         find.textContaining(DatabaseConstants.talmudBavliArchiveFileName),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         File(

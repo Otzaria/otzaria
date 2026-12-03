@@ -811,6 +811,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (point != null) _showCopyMenu(point);
   }
 
+  void _onTapUp(TapUpDetails details) {
+    if (details.kind == PointerDeviceKind.touch) {
+      _begin(details.globalPosition);
+      _finish();
+    }
+  }
+
   void _edgeScroll() {
     final box = _readerKey.currentContext?.findRenderObject();
     final global = _dragGlobal;
@@ -991,7 +998,11 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
             color: AppSurfaces.readerBackground(context),
             child: Column(
               children: [
-                if (widget.focusKey == null) _toolbar(),
+                if (widget.focusKey == null)
+                  ListenableBuilder(
+                    listenable: _transform,
+                    builder: (context, _) => _toolbar(),
+                  ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -1228,12 +1239,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           },
           onPointerSignal: _onPointerSignal,
           child: GestureDetector(
-            onTapUp: (d) {
-              if (d.kind == PointerDeviceKind.touch) {
-                _begin(d.globalPosition);
-                _finish();
-              }
-            },
+            onTapUp: _onTapUp,
             onSecondaryTapUp: (d) => _showCopyMenu(d.globalPosition),
             onLongPressStart: (d) => _begin(d.globalPosition, word: true),
             onLongPressMoveUpdate: (d) => _extend(d.globalPosition),
@@ -1296,6 +1302,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         },
         onPointerSignal: _onPointerSignal,
         child: GestureDetector(
+          onTapUp: _onTapUp,
           onSecondaryTapUp: (d) => _showCopyMenu(d.globalPosition),
           onLongPressStart: (d) => _begin(d.globalPosition, word: true),
           onLongPressMoveUpdate: (d) => _extend(d.globalPosition),
