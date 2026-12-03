@@ -169,7 +169,7 @@ Map<String, CalculatedZman> _computeDailyZmanim({
       } else {
         times[def.id] = CalculatedZman(
           label: formatZmanTime(dt, tzLocation),
-          instant: tz.TZDateTime.from(dt, tzLocation),
+          instant: dt,
         );
       }
     }
@@ -182,7 +182,7 @@ Map<String, CalculatedZman> _computeDailyZmanim({
     if (omer != null) {
       times['omerCounting'] = CalculatedZman(
         label: formatZmanTime(omer, tzLocation),
-        instant: tz.TZDateTime.from(omer, tzLocation),
+        instant: omer,
       );
     }
   }
@@ -1050,7 +1050,7 @@ final List<ZmanDefinition> kZmanimRegistry = [
     title: 'מלווה מלכה לכתחילה',
     subtitle: 'סוף שעה רביעית',
     category: 'שבת וחג',
-    explanation: '''סוף הזמן לכתחילה לפי הדעה המובאת בלוח עתים לבינה: ארבע שעות זמניות של הלילה, משקיעת שבת עד הנץ ביום ראשון (שליש הלילה). ראוי להקדים את הסעודה סמוך לצאת השבת; אין זה סוף זמן מוחלט לכל הדעות. מקור ושיטת החישוב: https://itimlabina.co.il/times/43''',
+    explanation: '''סוף שעה רביעית בליל מוצאי שבת הוא אחד הזמנים המובאים לכתחילה לסעודת מלווה מלכה. אוצריא מחשבת שליש מהלילה שבין שקיעת שבת לזריחת יום ראשון ומוסיפה אותו לשקיעה. ראוי להקדים את הסעודה סמוך לצאת השבת. להרחבה על הדעה: https://itimlabina.co.il/times/43''',
     isRelevant: (jc) {
       if (!_isMotzeiShabbos(jc)) return false;
       final tomorrow = jc.clone()..forward();

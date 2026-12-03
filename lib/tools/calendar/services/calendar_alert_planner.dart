@@ -199,14 +199,15 @@ abstract final class CalendarAlertPlanner {
       cityData?['timezone'] as String? ?? 'Asia/Jerusalem',
     );
     final nowInCity = tz.TZDateTime.from(now, location);
-    final today = DateTime(nowInCity.year, nowInCity.month, nowInCity.day);
+    // תאריך לוח של העיר, שאינו תלוי במעברי השעון של המכשיר.
+    final today = DateTime.utc(nowInCity.year, nowInCity.month, nowInCity.day);
 
     for (final entry in alerts.entries) {
       final timeId = entry.key;
       final pref = entry.value;
       // The preceding logical day can still have an upcoming midnight zman.
       for (int i = -1; i <= zmanScheduleDaysAhead; i++) {
-        final d = DateTime(today.year, today.month, today.day + i);
+        final d = DateTime.utc(today.year, today.month, today.day + i);
         final daily = perDayTimes[i + 1] ??= calculateDailyZmanim(
           d,
           city,

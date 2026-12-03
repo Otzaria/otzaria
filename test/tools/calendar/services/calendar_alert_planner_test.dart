@@ -44,6 +44,26 @@ void main() {
       'sunrise': ZmanAlertPreference(minutesBefore: 15, displayName: 'הנץ'),
     };
 
+    test(
+      'civil planning includes dates skipped by the device timezone',
+      () {
+        final plannedDates = <int>{};
+        CalendarAlertPlanner.planZmanAlerts(
+          alerts: alerts,
+          city: 'ירושלים',
+          now: DateTime.utc(2011, 12, 29, 23),
+          dailyZmanimProvider: (date, city, {only}) {
+            if (date.month == 12) plannedDates.add(date.day);
+            return {};
+          },
+        ).toList();
+        expect(plannedDates, containsAll([29, 30, 31]));
+      },
+      skip: DateTime(2011, 12, 30).day == 30
+          ? 'requires TZ=Pacific/Apia'
+          : null,
+    );
+
     test('multiple alert types share one selected calculation per date', () {
       final callsByDay = <int, int>{};
       final selectedIds = <Set<String>>[];

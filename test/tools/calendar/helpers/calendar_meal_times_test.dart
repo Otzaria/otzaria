@@ -347,6 +347,34 @@ void main() {
     },
   );
 
+  test('Helsinki melave malka retains Saturday after civil midnight', () {
+    const city = 'הלסינקי';
+    final helsinki = tz.getLocation('Europe/Helsinki');
+    final saturday = DateTime.utc(2026, 6, 20);
+    final expected = minute(
+      tz.TZDateTime.from(fourthNightHour(saturday, city: city), helsinki),
+    );
+    expect(expected.weekday, DateTime.sunday);
+    final now = tz.TZDateTime(helsinki, 2026, 6, 21, 0, 5);
+    expect(now.isBefore(expected), isTrue);
+
+    final alert = CalendarAlertPlanner.planZmanAlerts(
+      alerts: const {
+        'melaveMalka': ZmanAlertPreference(
+          minutesBefore: 0,
+          displayName: 'מלווה מלכה',
+        ),
+      },
+      city: city,
+      now: now,
+    ).first;
+    expect(alert.eventDate, expected);
+    expect(
+      alert.id,
+      CalendarAlertPlanner.zmanNotificationId('melaveMalka', saturday),
+    );
+  });
+
   test(
     'Melave malka does not leave a midnight alert after its time passed',
     () {
