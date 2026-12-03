@@ -223,14 +223,14 @@ class NavPanelTabHeader extends StatefulWidget {
   final TabController controller;
   final List<NavPanelTab> tabs;
 
-  /// לשונית אייקון צרה בקצה השורה, אחרי [tabs]; התווית שלה עוברת ל-tooltip.
-  final NavPanelTab? trailingTab;
+  /// לשונית אייקון צרה בתחילת השורה, באינדקס 0 לפני [tabs]; התווית ב-tooltip.
+  final NavPanelTab? leadingTab;
 
   const NavPanelTabHeader({
     super.key,
     required this.controller,
     required this.tabs,
-    this.trailingTab,
+    this.leadingTab,
   });
 
   @override
@@ -272,7 +272,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       order: const NumericFocusOrder(1),
       child: SizedBox(
         height: AppTokens.panelTabHeight,
-        child: widget.trailingTab == null
+        child: widget.leadingTab == null
             ? TabBar(
                 controller: widget.controller,
                 splashBorderRadius: AppTokens.borderRadiusAll,
@@ -281,16 +281,16 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
                     _tab(widget.tabs[i], i == sel),
                 ],
               )
-            : LayoutBuilder(builder: _buildWithTrailingTab),
+            : LayoutBuilder(builder: _buildWithLeadingTab),
       ),
     );
   }
 
   // TabBar רגיל נותן לכל הלשוניות רוחב שווה; כאן הרוחבות מחושבים כך שהשורה
-  // עדיין ממלאת את החלונית, והלשונית האחרונה צרה, בקצה ה-end (שמאל ב-RTL).
-  Widget _buildWithTrailingTab(BuildContext context, BoxConstraints box) {
+  // עדיין ממלאת את החלונית, והלשונית הראשונה צרה, בקצה ה-start (ימין ב-RTL).
+  Widget _buildWithLeadingTab(BuildContext context, BoxConstraints box) {
     final sel = widget.controller.index;
-    final tabWidth = (box.maxWidth - _trailingTabWidth) / widget.tabs.length;
+    final tabWidth = (box.maxWidth - _leadingTabWidth) / widget.tabs.length;
     return TabBar(
       controller: widget.controller,
       isScrollable: true,
@@ -299,6 +299,10 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       labelPadding: EdgeInsets.zero,
       splashBorderRadius: AppTokens.borderRadiusAll,
       tabs: [
+        SizedBox(
+          width: _leadingTabWidth,
+          child: _tab(widget.leadingTab!, sel == 0, iconOnly: true),
+        ),
         for (var i = 0; i < widget.tabs.length; i++)
           SizedBox(
             width: tabWidth,
@@ -306,23 +310,15 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTokens.spaceMD,
               ),
-              child: _tab(widget.tabs[i], i == sel),
+              child: _tab(widget.tabs[i], i + 1 == sel),
             ),
           ),
-        SizedBox(
-          width: _trailingTabWidth,
-          child: _tab(
-            widget.trailingTab!,
-            sel == widget.tabs.length,
-            iconOnly: true,
-          ),
-        ),
       ],
     );
   }
 
   // לשונית בלי טקסט: אייקון גדול יותר ושוליים צרים, כדי שלא תיבלע בשורה.
-  static const double _trailingTabWidth =
+  static const double _leadingTabWidth =
       AppTokens.iconLG + 2 * AppTokens.spaceSM;
 
   Tab _tab(NavPanelTab data, bool sel, {bool iconOnly = false}) {

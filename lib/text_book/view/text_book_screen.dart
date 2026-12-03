@@ -374,12 +374,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     // וודא שהמיקום הנוכחי נשמר בטאב
 
-    // אם יש טקסט חיפוש (searchText), נתחיל בלשונית 'חיפוש' (שנמצאת במקום ה-2)
-    // אחרת, נתחיל בלשונית 'ניווט' (שנמצאת במקום ה-0)
+    // עם searchText מתחילים בלשונית 'חיפוש', ואחרת ב'ניווט'.
     // highlightText לא פותח את חלונית החיפוש
-    final int initialIndex = widget.tab.searchText.isNotEmpty ? 2 : 0;
-    _searchTabAutoSelected = initialIndex != 0;
     _watchBookBookmarks();
+    _searchTabAutoSelected = widget.tab.searchText.isNotEmpty;
+    final initialIndex = _searchTabAutoSelected
+        ? _searchTabIndex
+        : _navTabIndex;
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
     tabController = TabController(
@@ -556,7 +557,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final hasAltTitles = structures.isNotEmpty || usableDibburim.isNotEmpty;
       if (hasAltTitles != _hasAltTitles) {
         setState(() {
-          final previousSearchIndex = _hasAltTitles ? 2 : 1;
+          final previousSearchIndex = _searchTabIndex;
           _hasAltTitles = hasAltTitles;
           int newIndex = tabController.index;
           // חיפוש וסימניות נשארים באותה לשונית כשהכותרות הנוספות משתנות.
@@ -571,8 +572,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     }
   }
 
-  int get _bookmarksTabIndex => _hasAltTitles ? 3 : 2;
-  int get _tabCount => _bookmarksTabIndex + (_hasBookmarks ? 1 : 0);
+  // הסימניות באינדקס 0 (ימין ב-RTL) כשהן קיימות, ושאר הלשוניות זזות באחד.
+  int get _navTabIndex => _hasBookmarks ? 1 : 0;
+  int get _searchTabIndex => _navTabIndex + (_hasAltTitles ? 2 : 1);
+  int get _tabCount => _searchTabIndex + 1;
 
   void _replaceTabController(int index) {
     tabController.dispose();
@@ -601,11 +604,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _bookmarksSub = bloc.stream.listen((state) {
       final has = hasAny(state);
       if (!mounted || has == _hasBookmarks) return;
-      final wasShowing =
-          _hasBookmarks && tabController.index == _bookmarksTabIndex;
+      final index = tabController.index;
+      final wasShowing = _hasBookmarks && index == 0;
       setState(() {
         _hasBookmarks = has;
-        _replaceTabController(wasShowing ? 0 : tabController.index);
+        _replaceTabController(
+          wasShowing ? _navTabIndex : index + (has ? 1 : -1),
+        );
       });
       if (wasShowing) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -638,7 +643,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded || !state.showLeftPane) return;
     final index = tabController.index;
-    if (index == (_hasAltTitles ? 2 : 1)) {
+    if (index == _searchTabIndex) {
       textSearchFocusNode.requestFocus();
     } else {
       _searchHost.openCollapsibleSearch(index);
@@ -832,11 +837,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     // טיפול מיוחד לאינדקס 1 - אם זה אמור להיות חיפוש
     // צריך לבדוק אם יש כותרות חלופיות
-    int targetIndex = index;
+    int targetIndex = _navTabIndex + index;
     if (index == 1) {
       // אם מבקשים אינדקס 1, זה יכול להיות חיפוש או כותרות
       // נבדוק אם יש כותרות חלופיות - אם כן, חיפוש הוא באינדקס 2
-      targetIndex = _hasAltTitles ? 2 : 1;
+      targetIndex = _searchTabIndex;
 
       // טקסט מסומן הוא חיפוש חדש: מתחיל מברירות המחדל השמורות.
       if (searchText != null && searchText.trim().isNotEmpty) {
@@ -866,7 +871,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     tabController.index = validIndex;
 
     // אם זה חיפוש, נתן פוקוס לשדה החיפוש
-    if (targetIndex == (_hasAltTitles ? 2 : 1)) {
+    if (targetIndex == _searchTabIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           textSearchFocusNode.requestFocus();
@@ -2842,7 +2847,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               label: 'חיפוש',
             ),
           ],
-          trailingTab: _hasBookmarks
+          leadingTab: _hasBookmarks
               ? (
                   icon: FluentIcons.bookmark_multiple_24_regular,
                   iconFilled: null,
@@ -2854,13 +2859,26 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           child: TabBarView(
             controller: tabController,
             children: [
+              if (_hasBookmarks)
+                NavPanelSearchSlot(
+                  key: const ValueKey('bookmarks-navigation'),
+                  index: 0,
+                  child: BookmarkView(
+                    bookFilter: widget.tab.book,
+                    onOpened: _closeLeftPaneIfCovering,
+                    useNavigationSearch: true,
+                  ),
+                ),
+              // מפתחות: הוספת הסימניות בראש לא תעביר מצב בין הלשוניות.
               NavPanelSearchSlot(
-                index: 0,
+                key: const ValueKey('toc-navigation'),
+                index: _navTabIndex,
                 child: _buildTocViewer(),
               ),
               if (_hasAltTitles)
                 NavPanelSearchSlot(
-                  index: 1,
+                  key: const ValueKey('alt-titles-navigation'),
+                  index: _navTabIndex + 1,
                   child: AltTocSidebarView(
                     book: widget.tab.book,
                     dibburim: _dibburim,
@@ -2877,12 +2895,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     context.read<TextBookBloc>().add(
                       const ToggleLeftPane(true),
                     );
-                    tabController.index = _hasAltTitles ? 2 : 1;
+                    tabController.index = _searchTabIndex;
                     textSearchFocusNode.requestFocus();
                   }
 
                   return NavPanelSearchSlot(
-                    index: _hasAltTitles ? 2 : 1,
+                    index: _searchTabIndex,
                     child: CallbackShortcuts(
                       bindings: <ShortcutActivator, VoidCallback>{
                         LogicalKeySet(
@@ -2900,16 +2918,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   );
                 },
               ),
-              if (_hasBookmarks)
-                NavPanelSearchSlot(
-                  key: const ValueKey('bookmarks-navigation'),
-                  index: _bookmarksTabIndex,
-                  child: BookmarkView(
-                    bookFilter: widget.tab.book,
-                    onOpened: _closeLeftPaneIfCovering,
-                    useNavigationSearch: true,
-                  ),
-                ),
             ],
           ),
         ),

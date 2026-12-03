@@ -109,7 +109,7 @@ void main() {
     expect(_bookmarksIcon(), findsNothing);
     expect(find.byType(BookmarkView), findsNothing);
     final header = _header(tester);
-    expect(header.trailingTab, isNull);
+    expect(header.leadingTab, isNull);
     expect(header.controller.length, header.tabs.length);
   });
 
@@ -133,13 +133,36 @@ void main() {
     expect(find.text('סימנייה חדשה'), findsOneWidget);
   });
 
+  testWidgets('הופעת האייקון והיעלמותו אינן מזיזות את הלשונית הנבחרת', (
+    tester,
+  ) async {
+    final book = TextBook(id: 703, title: 'ספר אחר');
+    await _pumpReader(tester, book: book, searchText: 'שורה');
+    expect(_selectedLabel(tester), 'חיפוש');
+    final bloc = tester
+        .element(find.byType(TextBookViewerBloc))
+        .read<BookmarkBloc>();
+    bloc.addBookmark(ref: 'ספר אחר פרק א', book: book, index: 0);
+    await tester.pumpAndSettle();
+    expect(_bookmarksIcon(), findsOneWidget);
+    expect(_selectedLabel(tester), 'חיפוש');
+    expect(find.byType(TextBookSearchView), findsOneWidget);
+    bloc.removeBookmark(
+      bloc.state.bookmarks.indexWhere((b) => b.book.id == book.id),
+    );
+    await tester.pumpAndSettle();
+    expect(_bookmarksIcon(), findsNothing);
+    expect(_selectedLabel(tester), 'חיפוש');
+    expect(find.byType(TextBookSearchView), findsOneWidget);
+  });
+
   testWidgets('הסימניות מוצגות כאייקון בלבד בקצה שורת הלשוניות', (
     tester,
   ) async {
     await _pumpReader(tester);
     final header = _header(tester);
     expect(header.tabs.map((tab) => tab.label), isNot(contains('סימניות')));
-    expect(header.trailingTab?.label, _bookmarksTooltip);
+    expect(header.leadingTab?.label, _bookmarksTooltip);
     expect(header.controller.length, header.tabs.length + 1);
     expect(
       find.descendant(
@@ -159,7 +182,7 @@ void main() {
   });
 
   for (final width in [1200.0, 360.0]) {
-    testWidgets('אייקון הסימניות בקצה השמאלי של שורת הלשוניות ($width)', (
+    testWidgets('אייקון הסימניות בקצה הימני של שורת הלשוניות ($width)', (
       tester,
     ) async {
       await _pumpReader(tester, width: width);
@@ -167,15 +190,17 @@ void main() {
       final icon = tester.getRect(
         find.ancestor(of: _bookmarksIcon(), matching: find.byType(Tab)),
       );
-      expect(icon.left, moreOrLessEquals(header.left, epsilon: 1));
+      expect(icon.right, moreOrLessEquals(header.right, epsilon: 1));
       for (final label in ['ניווט', 'חיפוש']) {
         final tab = tester.getRect(
           find.ancestor(of: find.text(label), matching: find.byType(Tab)),
         );
-        expect(tab.left, greaterThan(icon.right), reason: label);
+        expect(tab.right, lessThan(icon.left), reason: label);
       }
-      final controller = _header(tester).controller;
-      expect(controller.length - 1, _header(tester).tabs.length);
+      expect(
+        _header(tester).controller.length,
+        _header(tester).tabs.length + 1,
+      );
     });
   }
 
@@ -187,7 +212,7 @@ void main() {
       repository: _BookmarkRepository([_bookmarks.first, _bookmarks[2]]),
     );
     await _openBookmarks(tester);
-    expect(_header(tester).controller.index, _header(tester).tabs.length);
+    expect(_header(tester).controller.index, 0);
     await tester.tap(
       find.descendant(
         of: find.byType(BookmarkView),
@@ -197,9 +222,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(_bookmarksIcon(), findsNothing);
     expect(find.byType(BookmarkView), findsNothing);
-    final header = _header(tester);
-    expect(header.trailingTab, isNull);
-    expect(header.tabs[header.controller.index].label, 'ניווט');
+    expect(_selectedLabel(tester), 'ניווט');
+    expect(_header(tester).leadingTab, isNull);
     expect((fixture.reader.state as TextBookLoaded).showLeftPane, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -296,10 +320,7 @@ void main() {
     'פתיחה מתוצאת חיפוש נשארת בלשונית החיפוש אחרי גילוי שאין כותרות נוספות',
     (tester) async {
       await _pumpReader(tester, searchText: 'שורה');
-      final header = tester.widget<NavPanelTabHeader>(
-        find.byType(NavPanelTabHeader),
-      );
-      expect(header.tabs[header.controller.index].label, 'חיפוש');
+      expect(_selectedLabel(tester), 'חיפוש');
       expect(find.byType(TextBookSearchView), findsOneWidget);
     },
   );
@@ -498,6 +519,13 @@ Future<void> _openBookmarks(WidgetTester tester) async {
 
 NavPanelTabHeader _header(WidgetTester tester) =>
     tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader));
+
+String? _selectedLabel(WidgetTester tester) {
+  final header = _header(tester);
+  final index = header.controller.index;
+  if (header.leadingTab == null) return header.tabs[index].label;
+  return index == 0 ? header.leadingTab!.label : header.tabs[index - 1].label;
+}
 
 Future<_ReaderFixture> _pumpReader(
   WidgetTester tester, {
