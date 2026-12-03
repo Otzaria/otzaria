@@ -19,6 +19,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 KeyEventResult handleCommentatorsTabShortcuts(
   KeyEvent event, {
   required ValueChanged<double> onZoom,
+  required VoidCallback onResetZoom,
   required VoidCallback onPrint,
   required VoidCallback onSearch,
   required VoidCallback onToggleNavPane,
@@ -47,6 +48,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
         ShortcutValidator.zoomOutKey,
         () => onZoom(-readingFontSizeStep),
       ),
+      (ShortcutValidator.zoomResetKey, onResetZoom),
     ],
   ]) {
     if (ShortcutHelper.matchesShortcut(

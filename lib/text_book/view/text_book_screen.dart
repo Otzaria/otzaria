@@ -492,6 +492,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         preserveRemoveNikud: !nikudSettingsChanged,
         preserveRemovePunctuation: !punctuationSettingsChanged,
         preserveContinuousReadingMode: true,
+        preserveCommentatorsFontSize: true,
       ),
     );
   }

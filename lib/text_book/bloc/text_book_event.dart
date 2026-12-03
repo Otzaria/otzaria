@@ -34,6 +34,7 @@ class LoadContent extends TextBookEvent {
   // הצרכן היחיד שצריך true הוא ה-listener על שינוי גופן/ניקוד שלא אמור
   // לכבות מצב רצף שהמשתמש בחר.
   final bool preserveContinuousReadingMode;
+  final bool preserveCommentatorsFontSize;
 
   const LoadContent({
     this.startIndex,
@@ -47,6 +48,7 @@ class LoadContent extends TextBookEvent {
         false, // Default to false for backward compatibility
     this.preserveRemovePunctuation = false,
     this.preserveContinuousReadingMode = false,
+    this.preserveCommentatorsFontSize = false,
   });
 
   @override
@@ -61,6 +63,7 @@ class LoadContent extends TextBookEvent {
     preserveRemoveNikud,
     preserveRemovePunctuation,
     preserveContinuousReadingMode,
+    preserveCommentatorsFontSize,
   ];
 }
 

@@ -727,16 +727,17 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     });
   }
 
-  void _adjustCommentaryFontSize(double delta) {
+  void _changeCommentaryFontSize([double? delta]) {
     final settings = context.read<SettingsBloc>().state;
     final book = widget.tab.blocState;
     if (book is! TextBookLoaded) return;
-    final next = stepReadingFontSize(
-      settings.commentatorsFontSizeForBook(book.commentatorsFontSize),
-      delta,
-      min: 10,
-      max: 40,
+    final current = settings.commentatorsFontSizeForBook(
+      book.commentatorsFontSize,
     );
+    final next = delta == null
+        ? settings.commentatorsFontSize
+        : stepReadingFontSize(current, delta, min: 10, max: 40);
+    if (delta != null && next == current) return;
     unawaited(
       setBookFontSize(
         context,
@@ -821,7 +822,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                 autofocus: true,
                 onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
                   event,
-                  onZoom: _adjustCommentaryFontSize,
+                  onZoom: _changeCommentaryFontSize,
+                  onResetZoom: _changeCommentaryFontSize,
                   onPrint: () =>
                       _commentaryKey.currentState?.printDisplayedCommentaries(),
                   onSearch: _openSearchPane,
@@ -1140,7 +1142,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       ),
     );
     return CommentatorsTabTopBar(
-      onZoom: _adjustCommentaryFontSize,
+      onZoom: _changeCommentaryFontSize,
       title: 'מפרשים על ${_currentTitleRef(state, chapters)}',
       prevMajorTooltip: 'הפרק הקודם',
       nextMajorTooltip: 'הפרק הבא',

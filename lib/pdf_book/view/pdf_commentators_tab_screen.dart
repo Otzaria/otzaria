@@ -359,15 +359,14 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     );
   }
 
-  Future<void> _adjustCommentaryFontSize(double delta) async {
+  Future<void> _changeCommentaryFontSize([double? delta]) async {
     final settings = context.read<SettingsBloc>().state;
     final tab = widget.tab;
-    final next = stepReadingFontSize(
-      tab.commentatorsFontSize ?? settings.commentatorsFontSize,
-      delta,
-      min: 10,
-      max: 40,
-    );
+    final current = tab.commentatorsFontSize ?? settings.commentatorsFontSize;
+    final next = delta == null
+        ? settings.commentatorsFontSize
+        : stepReadingFontSize(current, delta, min: 10, max: 40);
+    if (delta != null && next == current) return;
     _fontSizeRevision++;
     setState(() => tab.commentatorsFontSize = next);
     if (!settings.enablePerBookSettings) return;
@@ -798,7 +797,8 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       autofocus: true,
       onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
         event,
-        onZoom: _adjustCommentaryFontSize,
+        onZoom: _changeCommentaryFontSize,
+        onResetZoom: _changeCommentaryFontSize,
         onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
         onSearch: _openSearchPanel,
         onToggleNavPane: _toggleNavPane,
@@ -1052,7 +1052,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         onPressed: _toggleRemoveNikud,
       ),
       onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
-      onZoom: _adjustCommentaryFontSize,
+      onZoom: _changeCommentaryFontSize,
       onSearch: _openSearchPanel,
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),

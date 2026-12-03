@@ -760,7 +760,12 @@ class PdfBookPerBookSettings {
           ) ??
           copyWith(clearCommentatorsFontSize: clearCommentatorsFontSize);
 
-      await PerBookSettings.saveSettings(key, settingsToSave.toJson());
+      final json = settingsToSave.toJson();
+      if (clearCommentatorsFontSize && json.isEmpty) {
+        await PerBookSettings._clearOrTombstone(key, book.title);
+      } else {
+        await PerBookSettings.saveSettings(key, json);
+      }
     });
   }
 
