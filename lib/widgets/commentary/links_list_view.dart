@@ -336,8 +336,9 @@ class _LinksListViewState extends State<LinksListView> {
   List<Link>? _searchTextsSource;
   List<(String, String)> _searchTexts = const [];
   final Set<String> _linksWithSearchResults = {}; // קישורים עם תוצאות חיפוש
-  List<Link> _filteredLinks = const [];
-  int _currentResult = 0;
+  // null = החיפוש עוד לא הסתיים (או נוקה); -1 = עוד לא נווטה תוצאה.
+  List<Link>? _filteredLinks;
+  int _currentResult = -1;
   // ExpansionTile קורא initiallyExpanded רק בבנייה; מפתח חדש בונה אותו מחדש פתוח.
   final Map<String, int> _forcedOpen = {};
   final FocusNode _searchFocusNode = FocusNode();
@@ -542,6 +543,7 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   Widget _buildSearchField() {
+    final results = _filteredLinks;
     return OtzariaSearchField(
       controller: _searchController,
       focusNode: _searchFocusNode,
@@ -551,14 +553,19 @@ class _LinksListViewState extends State<LinksListView> {
       // השאילתה בהקשה הבאה.
       selectAllOnFocus: false,
       trailingActions: [
-        if (_searchQuery.isNotEmpty && _filteredLinks.length > 1)
+        // issue #6550: כמו בחלונית המפרשים (#6152) — גם 0/1 תוצאות, ומונה
+        // לפני ניווט.
+        if (_searchQuery.isNotEmpty && results != null)
           SearchResultNavigator(
-            current: _currentResult + 1,
-            total: _filteredLinks.length,
+            current: _currentResult >= 0 ? _currentResult + 1 : null,
+            total: results.length,
+            label: _currentResult >= 0
+                ? null
+                : commentarySearchCountText(results.length, -1),
             onPrevious: _currentResult > 0
                 ? () => _goToResult(_currentResult - 1)
                 : null,
-            onNext: _currentResult < _filteredLinks.length - 1
+            onNext: _currentResult < results.length - 1
                 ? () => _goToResult(_currentResult + 1)
                 : null,
           ),
@@ -717,7 +724,7 @@ class _LinksListViewState extends State<LinksListView> {
       // Future חדש רק כשהחיפוש השתנה, גם כשהרשימה עצמה הוחלפה.
       if (_lastSearchKey != searchKey) {
         _lastSearchKey = searchKey;
-        _filteredLinks = const [];
+        _filteredLinks = null;
         _filteredLinksFuture = _filterLinksAsync(
           typeFilteredLinks,
           ++_searchGeneration,
@@ -799,7 +806,7 @@ class _LinksListViewState extends State<LinksListView> {
     _searchGeneration++;
     _lastSearchInputs = null;
     _lastSearchKey = '';
-    _filteredLinks = const [];
+    _filteredLinks = null;
   }
 
   // פונקציה אסינכרונית לסינון הקישורים עם חיפוש בתוכן
@@ -862,13 +869,14 @@ class _LinksListViewState extends State<LinksListView> {
       }
     }
 
-    // התוצאה הנוכחית היא הקישור הראשון עם התאמה בתוכן, ואם אין — הראשון ברשימה.
+    // התוצאה הנוכחית היא הקישור הראשון עם התאמה בתוכן; אם אין — אף אחת,
+    // ו-Enter הראשון מגיע לראשון ברשימה.
     final firstContentHit = filteredLinks.indexWhere(
       (link) =>
           _linksWithSearchResults.contains(buildSelectedLinkInstanceKey(link)),
     );
     _filteredLinks = filteredLinks;
-    _currentResult = firstContentHit < 0 ? 0 : firstContentHit;
+    _currentResult = firstContentHit;
     // הרענון מציג את מונה התוצאות בשדה, שנבנה מחוץ ל-FutureBuilder.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _searchGeneration) return;
@@ -882,8 +890,9 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   void _openResult(int index) {
-    if (index < 0 || index >= _filteredLinks.length) return;
-    final link = _filteredLinks[index];
+    final results = _filteredLinks;
+    if (results == null || index < 0 || index >= results.length) return;
+    final link = results[index];
     final instanceKey = buildSelectedLinkInstanceKey(link);
     final contentKey = buildSelectedLinkContentKey(link);
     if (!_contentCache.containsKey(contentKey) ||
@@ -904,7 +913,7 @@ class _LinksListViewState extends State<LinksListView> {
   }
 
   void _goToResult(int index) {
-    if (index < 0 || index >= _filteredLinks.length) return;
+    if (index < 0 || index >= (_filteredLinks?.length ?? 0)) return;
     _openResult(index);
     final generation = _searchGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
