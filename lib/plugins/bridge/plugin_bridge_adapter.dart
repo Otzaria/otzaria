@@ -560,9 +560,11 @@ class PluginBridgeDependencies {
   /// `ui.verifySaferMode`). אופציונלי — ברירת המחדל בודקת מול החלון.
   final bool Function()? isSaferModeActive;
 
-  /// אימות סיסמת מצב סייפר עם כותרת והסבר מותאמים (`ui.verifySaferMode`).
-  /// אופציונלי — ברירת המחדל מציגה את [verifySaferModePassword] על החלון.
+  /// דיאלוג אימות סייפר השייך למופע התוסף.
   final Future<bool> Function({String? title, String? hint})? verifySaferMode;
+
+  /// סוגר דיאלוג אישור שנפתח בידי הדף היוצא.
+  final VoidCallback? dismissPageDialog;
 
   /// ה-BLoC של התיקיות האישיות — היעד של `library.refreshUserBooks`. אותה
   /// סריקה שהלחצן „סרוק מחדש תיקיות אישיות” מפעיל, ולכן דרכה ולא בקוד סריקה
@@ -629,6 +631,7 @@ class PluginBridgeDependencies {
     this.setAppFullscreen,
     this.isSaferModeActive,
     this.verifySaferMode,
+    this.dismissPageDialog,
     this.customFoldersBloc,
     this.waitForLibraryRefresh,
   });
@@ -1024,6 +1027,7 @@ class PluginBridgeAdapter {
 
   int _fileAccessGeneration = 0;
   int _downloadPageGeneration = 0;
+  Completer<bool>? _cancelSaferModeRequest;
 
   /// מזהה מסמך להצמדת אירועי הורדה לדף שיזם את הפעולה.
   int get downloadPageGeneration => _downloadPageGeneration;
@@ -1083,6 +1087,10 @@ class PluginBridgeAdapter {
     _semantic.release();
     final page = _bookContentPage;
     _bookContentPage = Object();
+    final cancelSaferModeRequest = _cancelSaferModeRequest;
+    _cancelSaferModeRequest = null;
+    cancelSaferModeRequest?.complete(false);
+    _dependencies.dismissPageDialog?.call();
     _clearPendingBookLoads();
     PluginBookContentGate.cancelWaiters(page);
   }
@@ -5804,17 +5812,20 @@ class PluginBridgeAdapter {
     // הבדיקה לפני שהראשונה סימנה.
     _userDialogOpen = true;
     try {
-      final check =
-          _dependencies.hasUserActivation ?? _defaultHasUserActivation;
-      if (!await check(plugin.pluginId, instanceId)) {
-        throw Exception(
-          'error.forbidden: Requires a user gesture — call it directly from a '
-          'click handler',
-        );
-      }
+      await _requireUserActivation();
       return await action();
     } finally {
       _userDialogOpen = false;
+    }
+  }
+
+  Future<void> _requireUserActivation() async {
+    final check = _dependencies.hasUserActivation ?? _defaultHasUserActivation;
+    if (!await check(plugin.pluginId, instanceId)) {
+      throw Exception(
+        'error.forbidden: Requires a user gesture — call it directly from a '
+        'click handler',
+      );
     }
   }
 
@@ -5893,33 +5904,54 @@ class PluginBridgeAdapter {
   }
 
   bool _resolveSaferModeActive() {
-    final override = _dependencies.isSaferModeActive;
-    if (override != null) return override();
-    final context = rpcWindowContext ?? _windowDependencies.context;
-    if (context == null || !context.mounted) return false;
-    try {
-      return shouldRequireSaferModePassword(context);
-    } on ProviderNotFoundException {
-      return false;
+    final context = rpcWindowContext;
+    if (!_disposed) {
+      final override = _dependencies.isSaferModeActive;
+      if (override != null) return override();
+      if (context != null && context.mounted) {
+        try {
+          return shouldRequireSaferModePassword(context);
+        } on ProviderNotFoundException {
+          throw Exception('error.unavailable: Safer Mode settings unavailable');
+        }
+      }
     }
+    throw Exception('error.unavailable: Safer Mode settings unavailable');
   }
 
   Future<bool> _runVerifySaferMode({String? title, String? hint}) async {
-    final override = _dependencies.verifySaferMode;
-    if (override != null) {
-      return override(title: title, hint: hint);
-    }
-    final context = rpcWindowContext ?? _windowDependencies.context;
-    if (context == null || !context.mounted) return false;
-    try {
-      return await verifySaferModePassword(
-        context,
-        title: title,
-        hint: hint,
-        translateTexts: false,
+    if (instanceId == PluginInstanceIds.background) {
+      throw Exception(
+        'error.forbidden: Safer Mode verification requires a visible plugin',
       );
-    } on ProviderNotFoundException {
-      return false;
+    }
+    final prompt = _dependencies.verifySaferMode;
+    if (prompt == null || _disposed) return false;
+    if (_cancelSaferModeRequest != null) {
+      throw Exception(
+        'error.conflict: A Safer Mode verification is already open',
+      );
+    }
+
+    final page = pageToken;
+    final cancellation = _cancelSaferModeRequest = Completer<bool>();
+    try {
+      final activated = await Future.any([
+        _requireUserActivation()
+            .timeout(kPluginDefaultRpcTimeout)
+            .then((_) => true),
+        cancellation.future,
+      ]);
+      if (!activated || !isCurrentPage(page)) return false;
+      final verified = await Future.any([
+        prompt(title: title, hint: hint),
+        cancellation.future,
+      ]);
+      return verified && isCurrentPage(page);
+    } finally {
+      if (identical(_cancelSaferModeRequest, cancellation)) {
+        _cancelSaferModeRequest = null;
+      }
     }
   }
 
@@ -5935,11 +5967,13 @@ class PluginBridgeAdapter {
     }
     var normalized = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     if (singleLine) {
-      normalized = normalized.replaceAll('\n', ' ');
+      normalized = normalized.replaceAll(
+        RegExp(r'[\n\v\f\u0085\u2028\u2029]'),
+        ' ',
+      );
     }
     normalized = normalized.trim();
     if (normalized.isEmpty) return null;
-    if (normalized.runes.length <= maxLength) return normalized;
     return String.fromCharCodes(normalized.runes.take(maxLength));
   }
 

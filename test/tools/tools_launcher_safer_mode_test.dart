@@ -212,6 +212,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> confirmPassword(WidgetTester tester) async {
+    final dialog = find.byType(SaferModePasswordDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(RtlTextField)),
+      '1234',
+    );
+    await tester.tap(find.descendant(of: dialog, matching: find.text('אישור')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('לחיצה רגילה על כלי או תוסף פותחת אותו בלי לבקש סיסמה', (
     tester,
   ) async {
@@ -244,9 +254,7 @@ void main() {
     await tester.tap(find.text('ניהול הרשאות'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(RtlTextField), '1234');
-    await tester.tap(find.text('אישור'));
-    await tester.pumpAndSettle();
+    await confirmPassword(tester);
 
     expect(find.byType(PluginSettingsScreen), findsOneWidget);
   });
@@ -255,6 +263,7 @@ void main() {
     tester,
   ) async {
     final harness = await pumpPanel(tester);
+    final initialEvents = List.of(harness.pluginBloc.recorded);
 
     await openTileMenu(tester, 'תוסף אלף');
     await tester.tap(find.text('השבת'));
@@ -263,15 +272,13 @@ void main() {
     expect(find.byType(SaferModePasswordDialog), findsOneWidget);
     await tester.tap(find.text('ביטול'));
     await tester.pumpAndSettle();
-    expect(harness.pluginBloc.recorded, isEmpty);
+    expect(harness.pluginBloc.recorded, initialEvents);
 
     await openTileMenu(tester, 'תוסף אלף');
     await tester.tap(find.text('השבת'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(RtlTextField), '1234');
-    await tester.tap(find.text('אישור'));
-    await tester.pumpAndSettle();
+    await confirmPassword(tester);
 
     expect(
       harness.pluginBloc.recorded.whereType<DisablePluginRequested>(),
@@ -299,9 +306,7 @@ void main() {
       await tester.tap(find.text('הסתר מהממשק'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(RtlTextField), '1234');
-      await tester.tap(find.text('אישור'));
-      await tester.pumpAndSettle();
+      await confirmPassword(tester);
 
       expect(
         harness.settingsBloc.recorded.whereType<UpdateHiddenBuiltInToolIds>(),
@@ -333,9 +338,7 @@ void main() {
     await tester.tap(find.text('הזז קדימה'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(RtlTextField), '1234');
-    await tester.tap(find.text('אישור'));
-    await tester.pumpAndSettle();
+    await confirmPassword(tester);
 
     expect(
       harness.settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),

@@ -4099,7 +4099,7 @@ Otzaria.on('ui.messageClicked', (data) => {
 **הרשאה:** `ui.feedback`
 
 הצגת דיאלוג אישור. הקריאה ממתינה להחלטת המשתמש ואינה נחתכת בתקרת ה־RPC הכללית של 30 שניות.
-מופע תוסף יכול להציג דיאלוג אישור אחד בכל רגע. ההגבלה חלה גם על אישורים מובנים שאוצריא מציגה בשם התוסף (פתיחת קישור חיצוני, יצירת קיצור דרך, `feedback.report`); בקשה מקבילה מחזירה `error.conflict`. סגירת החלון או המופע מסירה את דיאלוג האישור שלו ומסיימת אותו עם `confirmed: false`.
+מופע תוסף יכול להציג דיאלוג אישור אחד בכל רגע. ההגבלה חלה גם על אישורים מובנים שאוצריא מציגה בשם התוסף (פתיחת קישור חיצוני, יצירת קיצור דרך, `feedback.report`); בקשה מקבילה מחזירה `error.conflict`. החלפת הדף, סגירת החלון או סגירת המופע מסיימות את דיאלוג האישור עם `confirmed: false`.
 
 ```javascript
 const { data } = await Otzaria.call('ui.showConfirm', {
@@ -4378,10 +4378,11 @@ Otzaria.on('ui.fullscreenChanged', ({ fullscreen }) => {
 מחזירה האם מצב סייפר פעיל כרגע ומוגדרת בו סיסמה (`{ active: boolean }`).
 הקריאה אינה מציגה דיאלוג ואינה חושפת את הסיסמה — היא מאפשרת לתוסף להציג חיווי
 (למשל אייקון מנעול) או להסתיר פריטים בממשק שלו בהתאם למצב סייפר.
+אם אי אפשר לקבל את ההגדרות מהחלון, הקריאה מחזירה `error.unavailable`.
 
 ```javascript
-const { data } = await Otzaria.call('ui.isSaferModeActive');
-if (data.active) {
+const { success, data } = await Otzaria.call('ui.isSaferModeActive');
+if (success && data.active) {
   settingsButton.classList.add('locked');
 }
 ```
@@ -4393,7 +4394,15 @@ if (data.active) {
 אם מצב סייפר כבוי (או שלא הוגדרה סיסמה) — הפעולה מאושרת מיד ללא דיאלוג
 (`{ verified: true, active: false }`). אם מצב סייפר פעיל — אוצריא מציגה את
 דיאלוג הסיסמה המובנה ומחזירה `{ verified: true, active: true }` רק לאחר הזנת
-הסיסמה הנכונה, או `{ verified: false, active: true }` בביטול.
+הסיסמה הנכונה. ביטול, החלפת הדף וסגירת החלון מחזירים
+`{ verified: false, active: true }`.
+
+כשהמצב פעיל, קראו למתודה ישירות מתוך מטפל לחיצה במופע תוסף שמוצג למשתמש.
+בקשה ממופע רקע נדחית ב-`error.forbidden`. אם המנוע מזהה פעולות משתמש,
+זהו גם קוד השגיאה של בקשה שלא הגיעה מפעולת משתמש.
+דיאלוג אישור נוסף של אותו מופע נדחה ב-`error.conflict`. כשאין גישה
+להגדרות מצב סייפר, הקריאה מחזירה `error.unavailable`.
+התשובה חלה על הבקשה הזאת בלבד, והסיסמה אינה מועברת לתוסף.
 
 - `title` (אופציונלי, מחרוזת, עד 120 תווים, שורה אחת): כותרת מותאמת לדיאלוג.
   ברירת המחדל: "אמת סיסמה".
@@ -4402,11 +4411,11 @@ if (data.active) {
 
 ```javascript
 async function openPluginSettings() {
-  const { data } = await Otzaria.call('ui.verifySaferMode', {
+  const { success, data } = await Otzaria.call('ui.verifySaferMode', {
     title: 'הגדרות התוסף',
     hint: 'הנך במצב סייפר.\nהזן את הסיסמה כדי לפתוח את הגדרות התוסף.',
   });
-  if (!data.verified) return;
+  if (!success || !data.verified) return;
   showSettingsScreen();
 }
 ```
