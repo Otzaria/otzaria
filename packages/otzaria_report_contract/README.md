@@ -54,3 +54,72 @@ must not be included by queue exporters or offline collectors.
 payload with Hebrew, an animated GIF, a gzip minidump and 200 attachment bytes.
 The same fixture is checked by the website and the offline updater so changes
 to serialization or byte accounting cannot silently diverge.
+
+
+## Link target proposals
+
+Book reports can use `schema_version: 2` and `report_kind: "link_target"`.
+`link_context` is a version-1 captured source/target object; `proposed_target`
+is an editor-facing description of the intended destination (nonblank, at most
+2,000 UTF-16 code units). The proposal is a request for human review. It never
+applies a link automatically and must not enter text-correction verification or
+publication. The initial editorial handoff is a reviewed entry in the linker's
+Git correction registry.
+
+The source retains its real `source_folder`, including Sefaria or Dicta. All
+link-target proposals are routed to Otzaria. `sourceBook.source` and
+`targetBook.source` are database namespaces (`o`, `u`, or `d:<slug>`), not the
+text provider. Book IDs are local to those namespaces and library builds;
+source/target titles, locators, versions and the library version accompany them.
+`targetBook.path` is an application locator and can be only a title for a
+DB-backed book. It is not necessarily a filesystem path.
+
+Source and target line ranges are 1-based and include both endpoints. Anchor
+ranges are half-open UTF-16 offsets. `coordinate_space: "raw_text"` addresses
+the stored HTML-bearing string. `"visible_text_with_notes"` follows the reader's
+logical-line convention: tags have length zero, an HTML entity has length one,
+and note bodies are included. The stored `sourceText` may omit those note
+bodies, so visible offsets must not be bounded by or sliced out of that string.
+No exact evidence is trimmed, normalized or silently truncated. Optional
+legacy hints with smaller limits become null; their exact values remain in
+`link_context` or the top-level source fields.
+
+A merged link can have several source spans. `selectedAnchorIndex` is null
+unless the actual clicked span is known; the current reader always sends null.
+`linkedText` is the displayed label, which may be a reference or book title,
+and must not be treated as an exact quoted occurrence. No source hash from the
+linker is invented by the client. A maintainer must resolve and verify the
+report against the generation inputs before creating a durable correction.
+
+The digest includes `link_context` and `proposed_target` only for `link_target`.
+Legacy `free_text` and `text_correction` fixtures and digest bytes are unchanged.
+`test/fixtures/link_target_report_schema2.json` is shared with the website and
+locks the payload and OCJ-1 digest, including Hebrew, HTML, entities and an
+astral character. Unknown or malformed report kinds are never downgraded to
+free text. Old link drafts containing a JSON-string context are restored as
+proposals with an empty required target; their edited explanation is preserved.
+Existing already-queued free-text reports are not reinterpreted or migrated.
+
+Deploy the compatible website before releasing this client. Success requires
+HTTP 200 and the JSON boolean `link_target_supported: true`. An older or
+incompatible server leaves the proposal available for a manual retry; it is not
+counted as sent and there is no free-text fallback. Transient failures retain
+the exact payload for automatic retry. Unknown queue records remain intact and
+are identified in the UI without hiding valid reports or starving later pages.
+
+New proposals use the protected queue kind
+`error_reports_queue/pending_link_targets`. Released offline collectors that
+know only `error_reports_queue/pending_reports` must not collect them: those
+collectors would decode an unknown kind as free text. Backup version 3 stores
+them separately under `pendingLinkTargets` and restores them into the protected
+kind, including when a legacy backup misplaced them under `pending`. Existing
+queue format version 1 and older report kinds stay unchanged. Drafts remain
+local and are never exported as sendable reports.
+
+Generated Windows and Unix scripts preserve the JSON request bytes and require
+the same explicit acknowledgement. Unix scripts containing link proposals
+require Python 3 for strict JSON parsing and stop before HTTP if it is absent;
+ordinary report scripts acquire no new dependency. Unsupported acknowledgements
+produce a failed summary and nonzero exit status, with the original report
+still available locally. Collection by the offline updater requires a separate
+compatible updater release; generated send scripts are available in the interim.

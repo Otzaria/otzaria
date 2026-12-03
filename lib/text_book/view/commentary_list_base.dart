@@ -13,6 +13,7 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart'
     show buildCorrectionTemplate;
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
@@ -1813,6 +1814,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     return _CommentaryLinkItem(
       key: ValueKey(key),
       link: link,
+      captureReportContext: () => linkTargetReportContextForText(state, link),
       previousLink: previousLink,
       fontSize: widget.fontSize,
       lineHeight: state.lineHeight,

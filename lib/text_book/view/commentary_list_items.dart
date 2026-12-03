@@ -80,6 +80,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
 /// לתצוגה, כך שפתיחת קטע עם המון מפרשים אינה בונה את כולם בבת אחת.
 class _CommentaryLinkItem extends StatefulWidget {
   final Link link;
+  final LinkTargetReportContext? Function()? captureReportContext;
 
   /// הפריט המוצג הקודם באותה קבוצה; כותרת זהה לשלו אינה מוצגת שוב (#4616).
   final Link? previousLink;
@@ -141,6 +142,7 @@ class _CommentaryLinkItem extends StatefulWidget {
   const _CommentaryLinkItem({
     super.key,
     required this.link,
+    this.captureReportContext,
     this.previousLink,
     required this.fontSize,
     this.lineHeight,
@@ -406,6 +408,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                     return ContextMenuUtils.buildCommentaryContextMenu(
                       context: menuCtx,
                       link: link,
+                      linkReportContext: widget.captureReportContext?.call(),
                       openBookCallback: widget.openBookCallback,
                       fontSize: widget.fontSize,
                       displayProfile: widget.displayProfile,
