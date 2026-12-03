@@ -33,13 +33,22 @@ class _Calendar extends Fake implements CalendarCubit {
 class _CalendarDependencies extends Fake implements PluginBridgeDependencies {
   @override
   final calendarCubit = _Calendar();
+
+  int dismissedPageDialogs = 0;
+
+  @override
+  void Function() get dismissPageDialog => () {
+    dismissedPageDialogs++;
+  };
 }
 
 void main() {
   late PluginBridgeAdapter adapter;
+  late _CalendarDependencies dependencies;
 
   setUp(() {
     const id = 'test.calendar';
+    dependencies = _CalendarDependencies();
     adapter = PluginBridgeAdapter(
       InstalledPlugin(
         pluginId: id,
@@ -60,7 +69,7 @@ void main() {
         installedAt: DateTime(2026),
         updatedAt: DateTime(2026),
       ),
-      dependencies: _CalendarDependencies(),
+      dependencies: dependencies,
     );
     addTearDown(adapter.dispose);
   });
@@ -83,6 +92,7 @@ void main() {
         'city': 'ירושלים',
       });
       adapter.releaseBookContentPage();
+      expect(dependencies.dismissedPageDialogs, 1);
 
       await expectLater(
         future,
