@@ -212,6 +212,8 @@ ${fontFaceJson == null ? '' : _fontFaceJs(fontFaceJson)}  var _ls = {};
     var request = { method: method, payload: payload || {}, nonce: $nonceJson };
     if (method === 'network.download' || method === 'network.cancelDownload') {
       request.downloadPage = downloadPage;
+    } else if (method === 'ui.verifySaferMode') {
+      request.pageGeneration = downloadPage;
     }
     return window.flutter_inappwebview.callHandler('otzaria_rpc', request);
   };

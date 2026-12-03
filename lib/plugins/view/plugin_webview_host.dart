@@ -345,6 +345,29 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                 ) ==
                 true;
           },
+      dismissPageDialog: _confirmationDialog.dismiss,
+      verifySaferMode: ({String? title, String? hint}) async {
+        final ctx = adapter.rpcWindowContext;
+        if (ctx == null || !ctx.mounted) return false;
+        final repository = ctx.read<SettingsRepository?>();
+        if (repository == null) return false;
+        final key = (pluginId: plugin.pluginId, instanceId: instanceId);
+        if (!PluginRuntimeDispatcher.instance.isInstanceShown(key)) {
+          throw Exception(
+            'error.forbidden: Safer Mode verification requires a visible plugin',
+          );
+        }
+        return _confirmationDialog.showCustom(
+          context: ctx,
+          builder: buildSaferModePasswordDialogBuilder(
+            ctx,
+            repository: repository,
+            title: title,
+            hint: hint,
+            translateTexts: false,
+          ),
+        );
+      },
       requestPluginInstall: (downloadUrl, {reportContext}) async {
         if (await _verifiedDialogContext() == null) {
           if (reportContext != null) {

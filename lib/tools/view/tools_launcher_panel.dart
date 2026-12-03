@@ -436,12 +436,54 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   bool get _isReorderEnabled =>
       _sortMode == ToolSortMode.personal && _normalizedQuery.isEmpty;
 
+  Future<void> _runGuarded(FutureOr<void> Function() action) async {
+    if (shouldRequireSaferModePassword(context)) {
+      if (!await verifySaferModePassword(context) || !mounted) return;
+    }
+    await action();
+  }
+
   void _reorder({
     required ToolCatalogEntry source,
     required ToolCatalogEntry target,
     required bool placeAfter,
   }) {
     if (!_isReorderEnabled || !canReorderBetween(source, target)) return;
+    if (shouldRequireSaferModePassword(context)) {
+      unawaited(
+        _reorderAfterVerification(
+          source: source,
+          target: target,
+          placeAfter: placeAfter,
+        ),
+      );
+      return;
+    }
+    _dispatchReorder(source: source, target: target, placeAfter: placeAfter);
+  }
+
+  Future<void> _reorderAfterVerification({
+    required ToolCatalogEntry source,
+    required ToolCatalogEntry target,
+    required bool placeAfter,
+  }) async {
+    final groupId = _activeGroupId;
+    final sortModeRevision = _sortModeRevision;
+    if (!await verifySaferModePassword(context) ||
+        !mounted ||
+        !_isReorderEnabled ||
+        groupId != _activeGroupId ||
+        sortModeRevision != _sortModeRevision) {
+      return;
+    }
+    _dispatchReorder(source: source, target: target, placeAfter: placeAfter);
+  }
+
+  void _dispatchReorder({
+    required ToolCatalogEntry source,
+    required ToolCatalogEntry target,
+    required bool placeAfter,
+  }) {
     final pluginBloc = context.read<PluginSystemBloc>();
     final settingsBloc = context.read<SettingsBloc>();
     final groupId = _activeGroupId;
@@ -650,13 +692,19 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           icon: FluentIcons.edit_24_regular,
           label: 'עריכת קבוצה',
           onTap: _groupsLoaded
-              ? () => showPluginGroupEditor(context, group: folder)
+              ? () => unawaited(
+                  _runGuarded(
+                    () => showPluginGroupEditor(context, group: folder),
+                  ),
+                )
               : null,
         ),
         ToolTileAction(
           icon: FluentIcons.folder_open_24_regular,
           label: 'פירוק קבוצה',
-          onTap: _groupsLoaded ? () => _dissolveGroup(folder) : null,
+          onTap: _groupsLoaded
+              ? () => unawaited(_runGuarded(() => _dissolveGroup(folder)))
+              : null,
         ),
       ] else ...[
         if (plugin != null) ...[
@@ -664,7 +712,12 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             icon: FluentIcons.folder_arrow_right_24_regular,
             label: 'העבר לקבוצה',
             onTap: _groupsLoaded
-                ? () => showMovePluginToGroupDialog(context, plugin.pluginId)
+                ? () => unawaited(
+                    _runGuarded(
+                      () =>
+                          showMovePluginToGroupDialog(context, plugin.pluginId),
+                    ),
+                  )
                 : null,
           ),
           if (_groupsByPluginId.containsKey(plugin.pluginId))
@@ -672,7 +725,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
               icon: FluentIcons.subtract_circle_24_regular,
               label: 'הוצא מהקבוצה',
               onTap: _groupsLoaded
-                  ? () => _movePluginToGroup(plugin.pluginId, null)
+                  ? () => unawaited(
+                      _runGuarded(
+                        () => _movePluginToGroup(plugin.pluginId, null),
+                      ),
+                    )
                   : null,
             ),
         ],
@@ -680,7 +737,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           ToolTileAction(
             icon: FluentIcons.shield_24_regular,
             label: 'ניהול הרשאות',
-            onTap: () => showPluginSettingsDialog(context, plugin),
+            onTap: () => unawaited(
+              _runGuarded(() => showPluginSettingsDialog(context, plugin)),
+            ),
           ),
         ToolTileAction(
           icon: _isPinnedToNavRail(entry)
@@ -689,7 +748,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           label: _isPinnedToNavRail(entry)
               ? 'הסר מסרגל הניווט'
               : 'הצמד לסרגל הניווט',
-          onTap: () => _togglePinToNavRail(entry),
+          onTap: () => unawaited(_runGuarded(() => _togglePinToNavRail(entry))),
         ),
         ToolTileAction(
           // תוסף מוצמד לסרגל הניווט נשאר בקטלוג גם כשהוא מוסתר, ולכן התווית
@@ -698,7 +757,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
               ? FluentIcons.eye_off_24_regular
               : FluentIcons.eye_24_regular,
           label: (plugin?.showInTools ?? true) ? 'הסתר מהממשק' : 'הצג בממשק',
-          onTap: () => _hideFromInterface(entry),
+          onTap: () => unawaited(_runGuarded(() => _hideFromInterface(entry))),
         ),
         if (plugin != null)
           ToolTileAction(
@@ -706,7 +765,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                 ? FluentIcons.pause_circle_24_regular
                 : FluentIcons.play_circle_24_regular,
             label: plugin.savedEnabled ? 'השבת' : 'הפעל',
-            onTap: () => togglePluginEnabled(context, plugin),
+            onTap: () => unawaited(
+              _runGuarded(() => togglePluginEnabled(context, plugin)),
+            ),
           ),
         if (plugin != null)
           ToolTileAction(
@@ -714,14 +775,18 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             label: 'איפוס נתוני התוסף',
             isDestructive: true,
             dividerBefore: true,
-            onTap: () => showResetPluginDataDialog(context, plugin),
+            onTap: () => unawaited(
+              _runGuarded(() => showResetPluginDataDialog(context, plugin)),
+            ),
           ),
         if (plugin != null)
           ToolTileAction(
             icon: FluentIcons.delete_24_regular,
             label: 'מחק תוסף',
             isDestructive: true,
-            onTap: () => showDeletePluginDialog(context, plugin),
+            onTap: () => unawaited(
+              _runGuarded(() => showDeletePluginDialog(context, plugin)),
+            ),
           ),
       ],
     ];
@@ -753,12 +818,16 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     _onDragEnded();
     if (!_isReorderEnabled || !_groupsLoaded || source.plugin == null) return;
     if (target is PluginGroupCatalogEntry) {
-      _movePluginToGroup(source.toolId, target.group.id);
+      unawaited(
+        _runGuarded(() => _movePluginToGroup(source.toolId, target.group.id)),
+      );
     } else if (target.plugin != null) {
       unawaited(
-        showPluginGroupEditor(
-          context,
-          initialPluginIds: [target.toolId, source.toolId],
+        _runGuarded(
+          () => showPluginGroupEditor(
+            context,
+            initialPluginIds: [target.toolId, source.toolId],
+          ),
         ),
       );
     }
@@ -919,7 +988,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                                 PluginDevToolsMode.enabled,
                             onInstall: _installPlugin,
                             onCreateGroup: _groupsLoaded
-                                ? () => showPluginGroupEditor(context)
+                                ? () => unawaited(
+                                    _runGuarded(
+                                      () => showPluginGroupEditor(context),
+                                    ),
+                                  )
                                 : null,
                             onLoadFolder: _loadDevPlugin,
                             onLoadLocalhost: _loadLocalhostPlugin,
@@ -1104,7 +1177,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           icon: const Icon(FluentIcons.edit_24_regular),
           tooltip: context.settingsText('עריכת קבוצה'),
           onPressed: _groupsLoaded
-              ? () => showPluginGroupEditor(context, group: group)
+              ? () => unawaited(
+                  _runGuarded(
+                    () => showPluginGroupEditor(context, group: group),
+                  ),
+                )
               : null,
         ),
       ],

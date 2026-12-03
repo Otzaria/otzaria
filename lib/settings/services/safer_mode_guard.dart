@@ -229,41 +229,55 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
 /// פונקציה עוזרת לבדיקה האם צריך אימות סיסמה במצב סייפר
 bool shouldRequireSaferModePassword(BuildContext context) {
   final state = context.read<SettingsBloc>().state;
+  if (!state.protectedModeEnabled) return false;
   final repository = context.read<SettingsRepository>();
-  return state.protectedModeEnabled && repository.hasProtectedModePassword();
+  return repository.hasProtectedModePassword();
 }
 
-/// פונקציה עוזרת לאימות סיסמה לפני ביצוע פעולה מוגנת במצב סייפר
+/// פונקציה עוזרת לאימות סיסמה לפני ביצוע פעולה מוגנת במצב סייפר.
 Future<bool> verifySaferModePassword(BuildContext context) async {
-  if (!shouldRequireSaferModePassword(context)) {
-    return true; // אין הגנה - מאושר
-  }
+  if (!shouldRequireSaferModePassword(context)) return true;
+  return showSaferModePasswordDialog(context);
+}
 
-  return showSaferModePasswordDialog(
+/// בונה את דיאלוג הסיסמה גם לפתיחה דרך route שמנוהל בידי מופע תוסף.
+WidgetBuilder buildSaferModePasswordDialogBuilder(
+  BuildContext context, {
+  required SettingsRepository repository,
+  String? title,
+  String? hint,
+  bool translateTexts = true,
+}) {
+  return settingsDialogBuilder(
     context,
-    title: 'אמת סיסמה',
-    hint: 'הנך במצב סייפר.\nהזן את הסיסמה כדי לבצע פעולה זו',
+    (ctx) => SaferModePasswordDialog(
+      title: title == null || translateTexts
+          ? ctx.settingsText(title ?? 'אמת סיסמה')
+          : title,
+      hint: hint == null || translateTexts
+          ? ctx.settingsText(
+              hint ?? 'הנך במצב סייפר.\nהזן את הסיסמה כדי לבצע פעולה זו',
+            )
+          : hint,
+      onVerify: (password) async =>
+          repository.verifyProtectedModePassword(password),
+    ),
   );
 }
 
 /// מציג את חלון אימות הסיסמה ומחזיר true רק כשהסיסמה אומתה.
-/// [title] ו-[hint] הם מפתחות settingsText, ומתורגמים בשפת הדיאלוג.
 Future<bool> showSaferModePasswordDialog(
   BuildContext context, {
-  required String title,
-  required String hint,
+  String? title,
+  String? hint,
 }) async {
-  final repository = context.read<SettingsRepository>();
   final verified = await showDialogUntilTornDown<bool>(
     context: context,
-    builder: settingsDialogBuilder(
+    builder: buildSaferModePasswordDialogBuilder(
       context,
-      (ctx) => SaferModePasswordDialog(
-        title: ctx.settingsText(title),
-        hint: ctx.settingsText(hint),
-        onVerify: (password) async =>
-            repository.verifyProtectedModePassword(password),
-      ),
+      repository: context.read<SettingsRepository>(),
+      title: title,
+      hint: hint,
     ),
   );
   return verified == true;
