@@ -467,7 +467,6 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הדף/פרק הקודם': 'Previous Daf/Perek',
     'הדף/פרק הקודם (באזור הקריאה)': 'Previous Daf/Perek (Reading Area)',
     'הדפסה': 'Print',
-    'הדפסת הבחירה': 'Print selection',
     'ההגדרה תעודכן, הקבצים יישארו במיקומם הנוכחי': 'The setting will be updated; the files will remain in their current location',
     'ההורדה הושהתה. אפשר להמשיך אותה מאותה נקודה.': 'The download is paused. You can resume it from where it stopped.',
     'ההורדה נכשלה בגלל בעיית רשת. נסו שוב מאוחר יותר.': 'The download failed because of a network problem. Try again later.',

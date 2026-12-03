@@ -22,6 +22,7 @@ SelectedTextPrintRequest? _capture(
   int? end = 0,
   int paragraph = 0,
   SourceSelection? source,
+  int maxMatchingLineCount = 0,
 }) => SelectedTextPrintRequest.capture(
   state: state,
   content: state.content,
@@ -30,6 +31,7 @@ SelectedTextPrintRequest? _capture(
   lineStart: start,
   lineEnd: end,
   source: source,
+  maxMatchingLineCount: maxMatchingLineCount,
 );
 
 void main() {
@@ -193,26 +195,34 @@ void main() {
     },
   );
 
-  test('a selection consisting only of a hidden marker offers no action', () {
-    final source = SourceSelection.strip(
-      shownText: '(א)',
-      lines: [
-        (text: '(א)', blockPrefixLength: 0, markers: [(0, 3)], structural: []),
-      ],
-      startColumn: 0,
-    );
-    expect(
-      _capture(
-        _state(
-          ['text'],
-          export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+  test(
+    'a selection consisting only of a hidden marker has no print content',
+    () {
+      final source = SourceSelection.strip(
+        shownText: '(א)',
+        lines: [
+          (
+            text: '(א)',
+            blockPrefixLength: 0,
+            markers: [(0, 3)],
+            structural: [],
+          ),
+        ],
+        startColumn: 0,
+      );
+      expect(
+        _capture(
+          _state(
+            ['text'],
+            export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+          ),
+          '(א)',
+          source: source,
         ),
-        '(א)',
-        source: source,
-      ),
-      isNull,
-    );
-  });
+        isNull,
+      );
+    },
+  );
 
   test('protected printing accepts exactly the allowed source range', () {
     final request = _capture(
@@ -250,6 +260,36 @@ void main() {
     expect(request.sourceSegments, 2);
     expect(request.denialMessage, isNull);
   });
+
+  test('an ambiguous wider source cannot bypass the publisher print limit', () {
+    final state = _state(
+      ['chosen'],
+      protection: const BookProtection(level: 2),
+    );
+    final request = _capture(
+      state,
+      'chosen',
+      maxMatchingLineCount: 41,
+    )!;
+    expect(request.sourceSegments, 1);
+    expect(request.denialMessage, PdfMessages.printSelectionTooLong);
+    expect(
+      _capture(state, 'chosen', maxMatchingLineCount: 40)!.denialMessage,
+      isNull,
+    );
+  });
+
+  test(
+    'level-one printing does not inherit the publisher copy limit',
+    () {
+      final state = _state(
+        List.generate(41, (i) => 'line $i'),
+        protection: const BookProtection(level: 1),
+      );
+      expect(state.protection.allowsCopyOf(41), isFalse);
+      expect(_capture(state, 'chosen', end: 40)!.denialMessage, isNull);
+    },
+  );
 
   test('unknown or invalid source ranges fail closed for protected books', () {
     final state = _state([
