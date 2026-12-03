@@ -146,20 +146,30 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     // בלי קטלוג תקין אין לאנדקס או לסמן שחזור הסתרות כהצלחה.
     final schemaCheck = SqliteDataProvider.instance.checkUnsupportedDbSchema();
     final schemaBlocked = schemaCheck is bool ? schemaCheck : await schemaCheck;
-    if (event is RunIndexing &&
-        (schemaBlocked ||
-            (_enqueuedAtCancelCount[event] ?? _cancelCount) != _cancelCount)) {
-      // שינוי תוכן מחייב החלפה; שינוי מיקום שיחזור למצבו המקורי דורש בדיקה.
-      try {
-        await _repository.rememberChangedBooks(
-          event.changedBooks,
-          checkBooks: event.check.books,
-          checkLibrary: schemaBlocked || event.check.wholeLibrary,
-        );
-      } catch (e) {
-        debugPrint('⚠️ שמירת ספרים שהשתנו מריצה שבוטלה נכשלה: $e');
+    if (event is RunIndexing) {
+      if (event.isCurrent?.call() == false) return;
+      final enqueuedAt = _enqueuedAtCancelCount[event] ?? _cancelCount;
+      if (!schemaBlocked && enqueuedAt == _cancelCount) {
+        final shouldRun = event.shouldRun?.call();
+        if (shouldRun is Future<bool>) {
+          if (!await shouldRun || event.isCurrent?.call() == false) return;
+        } else if (shouldRun == false) {
+          return;
+        }
       }
-      return;
+      if (schemaBlocked || enqueuedAt != _cancelCount) {
+        // שינוי תוכן מחייב החלפה; שינוי מיקום שיחזור למצבו המקורי דורש בדיקה.
+        try {
+          await _repository.rememberChangedBooks(
+            event.changedBooks,
+            checkBooks: event.check.books,
+            checkLibrary: schemaBlocked || event.check.wholeLibrary,
+          );
+        } catch (e) {
+          debugPrint('⚠️ שמירת ספרים שהשתנו מריצה שבוטלה נכשלה: $e');
+        }
+        return;
+      }
     }
     if (schemaBlocked) {
       if (event is ApplyHiddenIndexDelta) event.onCompleted?.call(false);

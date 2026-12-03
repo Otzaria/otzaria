@@ -1,3 +1,5 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -160,6 +162,7 @@ Future<OpenedTab?> openSearchResultInReader(
     IndexFreshnessWarner.instance.warnIfContentDrifted(
       textBook,
       indexingBloc: context.read<IndexingBloc?>(),
+      window: AppWindowKeys.of(context),
     ),
   );
   return tab;
