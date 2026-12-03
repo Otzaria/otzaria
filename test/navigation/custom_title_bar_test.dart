@@ -968,12 +968,9 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(
-            find.descendant(
-              of: searchTab,
-              matching: find.byIcon(FluentIcons.dismiss_24_regular),
-            ),
-            findsNothing,
-            reason: 'בכרטיסיה צרה שאינה נבחרת אין X גם בריחוף (issue #3797)',
+            find.byTooltip('סגור כרטיסייה'),
+            findsOneWidget,
+            reason: 'הריחוף חושף את ה-X בקצה הכרטיסיה (issue #3797)',
           );
           expectStable();
           expect(tester.takeException(), isNull);
@@ -2414,11 +2411,11 @@ void main() {
       );
     });
 
-    testWidgets('ריחוף על טאב צר שאינו נבחר אינו חושף X, גם אחרי בנייה מחדש', (
+    testWidgets('ה-X של טאב צר תחת ריחוף שורד בנייה מחדש של שורת הטאבים', (
       tester,
     ) async {
-      // בטאב צר שאינו נבחר אין X גם בריחוף: לחיצה למעבר אליו נפלה על ה-X
-      // וסגרה אותו (issue #3797). הוא נסגר בלחיצה אמצעית או בתפריט.
+      // בטאב צר שאינו נבחר ה-X מוצג רק בריחוף, בקצה הטאב (issue #3797). כשמצב
+      // הריחוף לא שרד בנייה מחדש של השורה, ה-X נמחק מתחת לסמן.
       final tabs = List.generate(10, (i) => _makeTextTab('ספר מספר $i'));
       final tabsBloc = _TestTabsBloc(
         TabsState(tabs: tabs, currentTabIndex: 0),
@@ -2453,24 +2450,34 @@ void main() {
         of: find.text('ספר מספר 3'),
         matching: find.byType(Tab),
       );
-      final closeButton = find.descendant(
-        of: hoveredTab,
-        matching: find.byIcon(FluentIcons.dismiss_24_regular),
-      );
+      final closeButton = find.byTooltip('סגור כרטיסייה');
       expect(closeButton, findsNothing, reason: 'בטאב צר לא-נבחר ה-X מוסתר');
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await gesture.addPointer(location: tester.getCenter(hoveredTab));
       addTearDown(gesture.removePointer);
       await tester.pumpAndSettle();
-      expect(closeButton, findsNothing, reason: 'ריחוף אינו חושף X');
+      expect(closeButton, findsOneWidget, reason: 'ריחוף חושף את ה-X');
 
       // בנייה מחדש של השורה מסיבה חיצונית — כמו setState של המסך העוטף.
       tester.element(find.byType(CustomTitleBar)).markNeedsBuild();
       await tester.pumpAndSettle();
 
-      expect(closeButton, findsNothing);
-      expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+      expect(
+        closeButton,
+        findsOneWidget,
+        reason: 'ה-X חייב להישאר תחת הסמן גם אחרי בנייה מחדש',
+      );
+      tester
+          .widget<IconButton>(
+            find.ancestor(of: closeButton, matching: find.byType(IconButton)),
+          )
+          .onPressed!();
+      await tester.pump();
+      expect(
+        tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+        contains(same(tabs[3])),
+      );
     });
 
     testWidgets('בצפיפות הטאב הנבחר שומר רוחב מזערי וכפתור ה-X שלו נשאר', (
@@ -3477,6 +3484,7 @@ void main() {
         const NavigationState(currentScreen: Screen.reading),
       );
       final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      final historyBloc = _TestHistoryBloc();
 
       addTearDown(() async {
         for (final t in tabs) {
@@ -3485,6 +3493,7 @@ void main() {
         await tabsBloc.close();
         await navigationBloc.close();
         await settingsBloc.close();
+        await historyBloc.close();
       });
 
       await _setSurfaceSize(tester, size);
@@ -3493,6 +3502,7 @@ void main() {
         tabsBloc: tabsBloc,
         navigationBloc: navigationBloc,
         settingsBloc: settingsBloc,
+        historyBloc: historyBloc,
       );
       await tester.pumpAndSettle();
       return tabs;
@@ -3519,34 +3529,66 @@ void main() {
           (c) => c.constraints == BoxConstraints.tightFor(width: 1, height: 24),
         );
 
-    // issue #3797: בכרטיסיות צפופות ה-X הופיע בריחוף, ולחיצה כדי לעבור
-    // לכרטיסיה סגרה אותה. מתחת ל-80px ה-X רק בכרטיסיה הנבחרת.
-    group('dense tabs: no X on inactive hover (issue #3797)', () {
-      Finder closeOf(int index) => find.descendant(
-        of: find.byType(Tab).at(index),
-        matching: find.byIcon(FluentIcons.dismiss_24_regular),
-      );
+    // issue #3797: בכרטיסיות צפופות ה-X הופיע בריחוף בתוך הכרטיסיה, ולחיצה
+    // כדי לעבור אליה סגרה אותה. בכרטיסיה צרה שאינה נבחרת הוא מופיע בצד, בקצה
+    // הכרטיסיה, ואינו מגיע למרכזה.
+    group('dense tabs: hover X at the tab end (issue #3797)', () {
+      final hoverClose = find.byTooltip('סגור כרטיסייה');
 
-      testWidgets('20 tabs: hovering an inactive tab shows no X', (
+      testWidgets('20 tabs: the hover X sits at the end edge, off the centre', (
         tester,
       ) async {
         // 20 כרטיסיות ברוחב 900 → ~25px לכרטיסיה, פחות מרוחב ה-X המלא.
-        await pumpTabs(tester, 20);
-        expect(closeOf(0), findsOneWidget, reason: 'בכרטיסיה הנבחרת יש X');
+        final tabs = await pumpTabs(tester, 20);
+        final body = tester.getRect(find.byType(Tab).at(5));
+        final nextBody = tester.getRect(find.byType(Tab).at(6));
+        final title = find.descendant(
+          of: find.byType(Tab).at(5),
+          matching: find.text(tabs[5].title),
+        );
+        final titleBefore = tester.getRect(title);
 
-        await hoverAt(tester, tester.getCenter(find.byType(Tab).at(5)));
-        expect(closeOf(5), findsNothing);
-        expect(closeOf(0), findsOneWidget);
+        await hoverAt(tester, body.center);
+        expect(hoverClose, findsOneWidget);
+        final close = tester.getRect(
+          find.ancestor(of: hoverClose, matching: find.byType(IconButton)),
+        );
+
+        // צד הסוף הוא הצד של הכרטיסיה הבאה, בכל כיוון פריסה.
+        final endIsRight = nextBody.left > body.left;
+        expect(
+          endIsRight
+              ? close.left > body.center.dx
+              : close.right < body.center.dx,
+          isTrue,
+          reason: 'בצד הסוף ולא במרכז',
+        );
+        expect(
+          endIsRight ? close.right > body.right : close.left < body.left,
+          isTrue,
+          reason: 'בקצה, מעל הריפוד',
+        );
+        expect(
+          endIsRight
+              ? close.right <= nextBody.left
+              : close.left >= nextBody.right,
+          isTrue,
+          reason: 'לא על הכרטיסיה השכנה',
+        );
+        expect(
+          tester.getRect(title),
+          titleBefore,
+          reason: 'הכותרת אינה זזה בריחוף',
+        );
       });
 
-      testWidgets('20 tabs: a click right of centre switches, never closes', (
+      testWidgets('20 tabs: a click on the centre switches, the X closes', (
         tester,
       ) async {
-        await pumpTabs(tester, 20);
-        final tabRect = tester.getRect(find.byType(Tab).at(5));
-        final gesture = await hoverAt(tester, tabRect.center);
-        // ה-X נמצא בקצה, משמאל לכותרת בכיוון RTL.
-        await gesture.down(Offset(tabRect.left + 3, tabRect.center.dy));
+        final tabs = await pumpTabs(tester, 20);
+        final body = tester.getRect(find.byType(Tab).at(5));
+        final gesture = await hoverAt(tester, body.center);
+        await gesture.down(body.center);
         await tester.pump();
         await gesture.up();
         await tester.pump();
@@ -3556,14 +3598,27 @@ void main() {
           contains(5),
         );
         expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+
+        // לחיצה על ה-X סוגרת ואינה בוחרת את הכרטיסיה.
+        final selections = tabsBloc.addedEvents.whereType<SetCurrentTab>();
+        final selectionsBefore = selections.length;
+        await gesture.down(tester.getCenter(hoverClose));
+        await tester.pump();
+        await gesture.up();
+        await tester.pump();
+        expect(selections.length, selectionsBefore);
+        expect(
+          tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+          [same(tabs[5])],
+        );
       });
     });
 
     // issue #3276: ה-X של כרטיסיה צרה בריחוף תפס את רוב רוחבה, ולחיצה עליה
     // כדי לעבור אליה סגרה אותה.
     group('לחיצה על כרטיסיה צרה בריחוף בוחרת ולא סוגרת (issue #3276)', () {
-      /// מרחף מעל הכרטיסיה השישית ולוחץ ב-[clickAt]. ה-X של כרטיסיה צרה
-      /// מוצג רק בנבחרת (issue #3797), ולכן גודלו נבדק בכרטיסיה הראשונה.
+      /// מרחף מעל הכרטיסיה השישית ולוחץ ב-[clickAt]. ה-X שבתוך כרטיסיה צרה
+      /// מוצג רק בנבחרת (issue #3797), ולכן גודלו נבדק גם בכרטיסיה הראשונה.
       Future<void> hoverAndClick(
         WidgetTester tester, {
         required int closeButtonCount,
@@ -3572,11 +3627,18 @@ void main() {
         final tab = find.byType(Tab).at(5);
         final tabRect = tester.getRect(tab);
         final gesture = await hoverAt(tester, tabRect.center);
-        expect(
-          find.descendant(of: tab, matching: find.byType(IconButton)),
-          findsNothing,
-          reason: 'בכרטיסיה צרה שאינה נבחרת אין X גם בריחוף (issue #3797)',
+        // בכרטיסיה רגילה ה-X מופיע בריחוף בקצה (issue #3797); בלשונית מפוצלת
+        // ה-X של כל חלונית מוצג רק בנבחרת.
+        final hoverClose = find.ancestor(
+          of: find.byTooltip('סגור כרטיסייה'),
+          matching: find.byType(IconButton),
         );
+        expect(hoverClose, findsNWidgets(closeButtonCount == 1 ? 1 : 0));
+        for (final e in hoverClose.evaluate()) {
+          final r = tester.getRect(find.byWidget(e.widget));
+          expect(r.contains(clickAt(tabRect)), isFalse);
+          expect(r.width, lessThan(tabRect.width / 2));
+        }
         final selected = find.byType(Tab).first;
         final closeButtons = find.descendant(
           of: selected,
