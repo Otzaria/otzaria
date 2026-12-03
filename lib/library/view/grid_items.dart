@@ -704,12 +704,15 @@ class _BookGridTextColumn extends StatelessWidget {
             ),
             if (hasAuthor) ...[
               const SizedBox(height: 3),
+              // ברשת Tab והחיצים עוברים מכרטיס לכרטיס בלבד; הקישורים לעכבר.
               if (authorLinks.isNotEmpty)
-                LibraryRowLinks(
-                  links: authorLinks,
-                  tooltip: context.settingsText('כל ספרי המחבר'),
-                  style: authorStyle,
-                  maxLines: authorLinks.length == 1 ? authorMaxLines : 1,
+                ExcludeFocusTraversal(
+                  child: LibraryRowLinks(
+                    links: authorLinks,
+                    tooltip: context.settingsText('כל ספרי המחבר'),
+                    style: authorStyle,
+                    maxLines: authorLinks.length == 1 ? authorMaxLines : 1,
+                  ),
                 )
               else
                 LibraryOverflowTooltipText(
@@ -734,10 +737,12 @@ class _BookGridTextColumn extends StatelessWidget {
             if (hasTopics) ...[
               const Spacer(),
               if (pathLinks.isNotEmpty)
-                LibraryRowLinks(
-                  links: pathLinks,
-                  tooltip: context.settingsText('עבור לקטגוריה'),
-                  style: topicsStyle,
+                ExcludeFocusTraversal(
+                  child: LibraryRowLinks(
+                    links: pathLinks,
+                    tooltip: context.settingsText('עבור לקטגוריה'),
+                    style: topicsStyle,
+                  ),
                 )
               else
                 LibraryOverflowTooltipText(
