@@ -12,6 +12,7 @@ import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'library_release_test_support.dart';
@@ -139,7 +140,6 @@ void main() {
         'Handshake error in client',
         OSError(
           'CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate',
-          1,
         ),
       );
       final bloc = createBloc(MockClient((_) async => throw certificateError));
@@ -154,6 +154,29 @@ void main() {
       expect(logs.single.$2, same(certificateError));
     },
   );
+
+  test('a certificate failure wrapped by the download retry is recognized', () {
+    const certificateError = HandshakeException(
+      'Handshake error in client',
+      OSError(
+        'CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate',
+      ),
+    );
+    expect(
+      EmptyLibraryBloc.isCertificateRejected(
+        const PatchNetworkException(certificateError),
+      ),
+      isTrue,
+    );
+    expect(
+      EmptyLibraryBloc.isCertificateRejected(
+        const PatchNetworkException(
+          HandshakeException('Connection terminated during handshake'),
+        ),
+      ),
+      isFalse,
+    );
+  });
 
   test('other TLS handshake failures keep the generic message', () async {
     final bloc = createBloc(
