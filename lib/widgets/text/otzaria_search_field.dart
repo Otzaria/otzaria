@@ -322,6 +322,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
   void didUpdateWidget(OtzariaSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
+      _clearWindowBlurSelection();
       _effectiveFocusNode.removeListener(_onFocusChange);
       if (oldWidget.focusNode == null) _effectiveFocusNode.dispose();
       _effectiveFocusNode = widget.focusNode ?? FocusNode();
@@ -329,6 +330,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
       _effectiveFocusNode.addListener(_onFocusChange);
     }
     if (oldWidget.controller != widget.controller) {
+      _clearWindowBlurSelection();
       oldWidget.controller.removeListener(_onTextChange);
       widget.controller.addListener(_onTextChange);
     }
@@ -340,6 +342,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
 
   @override
   void dispose() {
+    _clearWindowBlurSelection();
     _effectiveFocusNode.removeListener(_onFocusChange);
     if (widget.focusNode == null) _effectiveFocusNode.dispose();
     widget.controller.removeListener(_onTextChange);
@@ -347,19 +350,62 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
     super.dispose();
   }
 
+  /// הבחירה בשדה כשהחלון איבד את הפוקוס (Alt+Tab וכד'); בחזרה לחלון היא
+  /// משוחזרת במקום בחירת כל הטקסט, כדי להמשיך להקליד מאותו מקום (#5127).
+  TextSelection? _selectionOnWindowBlur;
+
+  /// החלון חזר והפוקוס הלך לרכיב אחר: לחיצה מאוחרת על השדה תמקם את הסמן
+  /// בעצמה, ואין לדרוס אותה בבחירה הישנה.
+  void _dropWindowBlurSelection() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (identical(primary, FocusManager.instance.rootScope) ||
+        identical(primary, _effectiveFocusNode)) {
+      return;
+    }
+    _clearWindowBlurSelection();
+  }
+
+  void _clearWindowBlurSelection() {
+    _selectionOnWindowBlur = null;
+    FocusManager.instance.removeListener(_dropWindowBlurSelection);
+  }
+
   void _onFocusChange() {
     final hasFocus = _effectiveFocusNode.hasFocus;
-    if (hasFocus &&
-        !_hasFocus &&
-        widget.selectAllOnFocus &&
-        widget.controller.text.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_effectiveFocusNode.hasFocus) return;
-        widget.controller.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: widget.controller.text.length,
-        );
-      });
+    if (!hasFocus && _hasFocus) {
+      // איבוד הפוקוס של החלון (או מצב inactive) "מחנה" את הפוקוס ב-scope
+      // השורש; הסרת פוקוס רגילה בתוך החלון מעבירה אותו ל-scope קרוב.
+      if (identical(
+        FocusManager.instance.primaryFocus,
+        FocusManager.instance.rootScope,
+      )) {
+        _selectionOnWindowBlur = widget.controller.selection;
+        FocusManager.instance.addListener(_dropWindowBlurSelection);
+      }
+    }
+    if (hasFocus && !_hasFocus) {
+      final restored = _selectionOnWindowBlur;
+      _clearWindowBlurSelection();
+      if (restored != null && restored.isValid) {
+        // EditableText בדסקטופ בוחר הכול בקבלת פוקוס; משחזרים אחריו.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_effectiveFocusNode.hasFocus) return;
+          final length = widget.controller.text.length;
+          widget.controller.selection = restored.copyWith(
+            baseOffset: restored.baseOffset.clamp(0, length),
+            extentOffset: restored.extentOffset.clamp(0, length),
+          );
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      } else if (widget.selectAllOnFocus && widget.controller.text.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_effectiveFocusNode.hasFocus) return;
+          widget.controller.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: widget.controller.text.length,
+          );
+        });
+      }
     }
     if (mounted) setState(() => _hasFocus = hasFocus);
   }
