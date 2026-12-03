@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -96,11 +97,18 @@ class CacheDatabaseHolder {
 
   Future<void> _close() async {
     await _initFuture?.then<void>((_) {}, onError: (Object _) {});
-    // כתיבה בחיבור משני מחזיקה את הקובץ; העברת מיקום חייבת לחכות לה.
-    await _database?.backgroundWritesDone;
-    _database?.retire();
+    final database = _database;
     _database = null;
     _repository = null;
     _initFuture = null;
+    await database?.retireCacheInBackground();
+    if (_reopenAfter != null) {
+      // גם ניסיון חוזר אחרי checkpoint שנכשל חייב לוודא שה-WAL נוקז.
+      final path = database?.path ?? await resolveDbPath();
+      final wal = await File('$path-wal').stat();
+      if (wal.type != FileSystemEntityType.notFound && wal.size != 0) {
+        throw StateError('Cache WAL is still active');
+      }
+    }
   }
 }
