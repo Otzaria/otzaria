@@ -30,12 +30,12 @@ environment:
   flutter: ">=3.50.1"
 
 dependencies:
-  sentry_flutter: ^10.6.0
+  sentry_flutter: ^10.7.0
   flutter:
     sdk: flutter
   otzaria_context_menu:
     path: packages/otzaria_context_menu
-  flutter_bloc: ^9.1.1
+  flutter_bloc: ^9.1.2
   bloc: ^9.2.2
   bloc_concurrency: ^0.3.1
   equatable: ^3.0.0
@@ -91,7 +91,7 @@ dependencies:
   package_info_plus: ^10.2.2
   convert: ^3.1.2
   crypto: ^3.0.8
-  meta: ^1.17.0
+  meta: ^1.19.0
   # גופן הסת"ם של "תיקון קוראים"; הגרסה ננעלת ב-pubspec.lock.
   otzaria_ashurit:
     git:
@@ -116,7 +116,7 @@ dependencies:
   win32: ^6.4.0
   win32_registry: ^3.0.3
   googleapis: ^19.0.0
-  googleapis_auth: ^2.3.7
+  googleapis_auth: ^2.4.0
   characters: ^1.4.1
   collection: ^1.19.1
   # semantic.embed מעל #107 (כולל #104); בינאריים חתומים לפי hash ה-crate.
@@ -160,7 +160,7 @@ dependencies:
   super_native_extensions: ^0.10.0-dev.2
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
-  xml: ^7.0.1
+  xml: ^7.1.0
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
   flutter_markdown_plus: ^1.0.12
@@ -413,7 +413,7 @@ dev_dependencies:
   test: ^1.32.0
   yaml: ^3.1.4
   build_runner: ^2.16.2
-  bloc_test: ^10.0.0
+  bloc_test: ^10.0.1
   mockito: ^5.8.1
   mocktail: ^1.0.5
   path_provider_platform_interface: ^2.1.3
