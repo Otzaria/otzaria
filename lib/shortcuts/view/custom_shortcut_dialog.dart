@@ -196,15 +196,14 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
                   children: [
                     Icon(
                       FluentIcons.info_16_regular,
-                      size: 16,
+                      size: AppTokens.iconSM,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppTokens.spaceXS),
                     Expanded(
                       child: Text(
                         'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט',
-                        style: TextStyle(
-                          fontSize: AppTokens.fontSM,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
