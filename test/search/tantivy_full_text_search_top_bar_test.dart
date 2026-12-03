@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,12 +21,15 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
+import 'package:otzaria/search/bloc/search_results_export_cubit.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
+import 'package:otzaria/search/view/search_results_export.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/search/view/tantivy_full_text_search.dart';
@@ -40,6 +46,7 @@ import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -48,6 +55,8 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
+import '../support/golden_fonts.dart';
+import 'search_results_export_test_support.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -65,9 +74,19 @@ class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
 
 class _SearchBloc extends SearchBloc {
-  _SearchBloc(SearchState state) {
+  _SearchBloc(SearchState state, {this.export}) {
     emit(state);
   }
+
+  final SearchResultsExportCubit? export;
+
+  @override
+  bool get canExportResults => export != null;
+
+  @override
+  SearchResultsExportCubit? createResultsExport({
+    required Future<String?> Function(SearchResult) formatResult,
+  }) => export;
 
   void publish(SearchState state) => emit(state);
 
@@ -128,11 +147,16 @@ Future<void> main() async {
   final engineReady = await tryInitSearchEngine();
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
+    await loadGoldenFonts();
+    final roboto = FontLoader('Roboto')
+      ..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'));
+    await roboto.load();
   });
 
   Future<_SearchBloc> pumpSearch(
     WidgetTester tester, {
     required double width,
+    double textScale = 1,
     SearchState state = const SearchState(
       searchQuery: 'בדיקה',
       totalResults: 12,
@@ -141,8 +165,10 @@ Future<void> main() async {
     LibraryState libraryState = const LibraryState(),
     bool showFacetPane = false,
     bool? compactMenuMode,
+    SearchResultsExportCubit? export,
+    Stream<TabsState> tabsChanges = const Stream.empty(),
   }) async {
-    final searchBloc = _SearchBloc(state);
+    final searchBloc = _SearchBloc(state, export: export);
     final settingsBloc = _MockSettingsBloc();
     final tabsBloc = _MockTabsBloc();
     final navigationBloc = _MockNavigationBloc();
@@ -173,13 +199,14 @@ Future<void> main() async {
     );
     whenListen(
       tabsBloc,
-      const Stream<TabsState>.empty(),
+      tabsChanges,
       initialState: TabsState(
         tabs: [tab],
         currentTabIndex: 0,
         rawActivePane: tab,
       ),
     );
+    when(() => tabsBloc.isClosed).thenReturn(false);
     whenListen(
       navigationBloc,
       const Stream<NavigationState>.empty(),
@@ -219,14 +246,19 @@ Future<void> main() async {
                   Brightness.light,
                 ),
                 compactMenuMode: compactMenuMode,
-              ).copyWith(platform: TargetPlatform.android),
-        builder: compactMenuMode == null
+              ).copyWith(
+                platform: TargetPlatform.android,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+              ),
+        builder: compactMenuMode == null && textScale == 1
             ? null
             : (context, child) => Directionality(
                 textDirection: TextDirection.rtl,
                 child: MediaQuery(
                   data: MediaQuery.of(context).copyWith(
-                    textScaler: const TextScaler.linear(1.3),
+                    textScaler: TextScaler.linear(
+                      compactMenuMode == null ? textScale : 1.3,
+                    ),
                   ),
                   child: child!,
                 ),
@@ -246,6 +278,125 @@ Future<void> main() async {
     );
     await tester.pump();
     return searchBloc;
+  }
+
+  for (final width in [360.0, 1400.0]) {
+    testWidgets('פעולת ייצוא זמינה בסרגל גם ברוחב $width', (tester) async {
+      await pumpSearch(tester, width: width, externalProvider: false);
+      expect(find.byTooltip('העתקה וייצוא תוצאות אוצריא'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('ייצוא נשאר בבעלות הטאב בשינוי רוחב ונעצר בסגירתו', (
+    tester,
+  ) async {
+    final tabsChanges = StreamController<TabsState>.broadcast();
+    addTearDown(tabsChanges.close);
+    final page = Completer<List<SearchResult>>();
+    final repository = ExportTestRepository((_) => page.future);
+    final export = SearchResultsExportCubit(
+      query: 'בדיקה',
+      total: 1,
+      request: const SearchEngineRequest(query: 'בדיקה', facets: ['/']),
+      repository: repository,
+      formatResult: (result) async => result.text,
+    );
+    await pumpSearch(
+      tester,
+      width: 1400,
+      externalProvider: false,
+      export: export,
+      tabsChanges: tabsChanges.stream,
+    );
+    final action = find.byTooltip('העתקה וייצוא תוצאות אוצריא');
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 700);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('אסוף תוצאות'));
+    await tester.pump();
+    expect(repository.pages, hasLength(1));
+
+    tabsChanges.add(TabsState.initial());
+    await tester.pumpAndSettle();
+    page.complete([exportResult(1)]);
+    await tester.pumpAndSettle();
+    expect(repository.cancelled, hasLength(1));
+    expect(export.state.collected, 0);
+    expect(export.state.warnings, {SearchResultsExportWarning.cancelled});
+  });
+
+  for (final width in [320.0, 360.0, 599.0, 600.0]) {
+    testWidgets('יעדי מגע ופעולות נגישים ב־RTL וברוחב $width', (tester) async {
+      final registry = PluginSearchDialogRegistry.instance;
+      addTearDown(() => registry.removeAll('export.touch'));
+      registry.registerPayload('export.touch', {
+        'id': 'continue',
+        'type': 'checkbox',
+        'title': 'המשך',
+        'openPluginOnSubmit': true,
+        'resultsAction': 'המשך בתוסף',
+      });
+      await pumpSearch(
+        tester,
+        width: width,
+        compactMenuMode: false,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final query = tester.getRect(find.byType(OtzariaSearchDisplayBar));
+      expect(query.width, greaterThanOrEqualTo(80));
+      final actions = [
+        find.byType(SearchResultsExportAction),
+        find.byType(OrderOfResults),
+        find.byType(GroupingOfResults),
+        find.byType(ExternalResultsPositionControl),
+        _barActions,
+      ];
+      for (final action in actions) {
+        expect(action, findsOneWidget);
+        final rect = tester.getRect(action);
+        if (action == actions.first) {
+          expect(rect.width, greaterThanOrEqualTo(48));
+        }
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(width));
+        if (width < 600) expect(rect.top, greaterThanOrEqualTo(query.bottom));
+      }
+      final topBar = tester.widget<AppTopBar>(find.byType(AppTopBar));
+      expect(topBar.secondaryRow != null, width < 600);
+      await tester.tap(find.byType(OrderOfResults));
+      await tester.pumpAndSettle();
+      expect(find.text('לפי סדר הדורות'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [999.0, 1000.0]) {
+    testWidgets('ייצוא ופעולת תוסף שומרים מקום לשאילתה ברוחב $width', (
+      tester,
+    ) async {
+      final registry = PluginSearchDialogRegistry.instance;
+      addTearDown(() => registry.removeAll('export.topbar'));
+      registry.registerPayload('export.topbar', {
+        'id': 'continue',
+        'type': 'checkbox',
+        'title': 'המשך',
+        'openPluginOnSubmit': true,
+        'resultsAction': 'המשך בתוסף',
+      });
+      await pumpSearch(tester, width: width, textScale: 1.3);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('העתקה וייצוא תוצאות אוצריא'), findsOneWidget);
+      expect(_barActions, findsOneWidget);
+      final query = tester.getRect(find.byType(OtzariaSearchDisplayBar));
+      expect(query.width, greaterThanOrEqualTo(80));
+      expect(query.left, greaterThanOrEqualTo(0));
+      expect(query.right, lessThanOrEqualTo(width));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('ספירה שטרם הושלמה אינה מציגה אפס כספירה סופית', (

@@ -74,6 +74,74 @@ void main() {
       await BookProtectionRepository.instance.forBook(TextBook(title: 'ספר')),
       BookProtection.none,
     );
+    expect(
+      await BookProtectionRepository.instance.forBook(
+        TextBook(title: 'ספר'),
+        requireAvailable: true,
+      ),
+      BookProtection.none,
+      reason: 'מסד ישן שנקרא בהצלחה ללא טבלאות הגנה עדיין מותר לייצוא',
+    );
+  });
+
+  test('ייצוא מחייב מדיניות זמינה ואינו מתיר ספר אחרי כשל קריאה', () async {
+    final service = BookProtectionRepository.instance;
+    service.debugRepositoryFor = (_) async => throw StateError('קריאה נכשלה');
+    final book = TextBook(title: 'ספר');
+    await expectLater(
+      service.forBook(book, requireAvailable: true),
+      throwsStateError,
+    );
+    expect(await service.forBook(book), BookProtection.none);
+  });
+
+  test('מסד חסר אינו מתיר ייצוא, ואינו משנה הגנה של ספר אישי', () async {
+    final service = BookProtectionRepository.instance;
+    service.debugRepositoryFor = (_) async => null;
+    for (final source in [
+      BookSource.official,
+      BookSource.attached('extra'),
+    ]) {
+      await expectLater(
+        service.forBook(
+          TextBook(title: 'ספר', source: source),
+          requireAvailable: true,
+        ),
+        throwsStateError,
+      );
+    }
+    expect(
+      await service.forBook(
+        TextBook(title: 'ספר', source: BookSource.user),
+        requireAvailable: true,
+      ),
+      BookProtection.none,
+    );
+  });
+
+  test('מדיניות ייצוא מוכרעת לפי מזהה הספר באותו מסד', () async {
+    final freeId = await insertBook('ספר');
+    final protectedId = await insertBook('ספר');
+    await createTables();
+    final db = await database.database;
+    db.execute('INSERT INTO book_protection VALUES (?, 1)', [protectedId]);
+
+    final service = BookProtectionRepository.instance;
+    final protected = TextBook(
+      id: protectedId,
+      title: 'שם תצוגה',
+      categoryId: categoryId,
+      versionTitle: 'מהדורה חלופית',
+    );
+    final free = TextBook(id: freeId, title: 'ספר', categoryId: categoryId);
+    expect(
+      (await service.forBook(protected, requireAvailable: true)).isProtected,
+      isTrue,
+    );
+    expect(
+      (await service.forBook(free, requireAvailable: true)).isProtected,
+      isFalse,
+    );
   });
 
   test('טבלאות קיימות — נטענות למפה לפי bookId', () async {

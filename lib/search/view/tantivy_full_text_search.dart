@@ -27,6 +27,7 @@ import 'package:otzaria/search/view/layout_fix_suggestion_banner.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
+import 'package:otzaria/search/view/search_results_export.dart';
 import 'package:otzaria/widgets/feedback/indexing_warning.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -526,6 +527,12 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
 
   /// בוררי המיון, האיחוד ומיקום התוצאות החיצוניות שבסוף הסרגל.
   List<AppTopBarItem> _buildTrailingControls(bool collapseMenus) => [
+    AppTopBarItem(
+      widget: SearchResultsExportAction(
+        tab: widget.tab,
+        compact: collapseMenus,
+      ),
+    ),
     AppTopBarItem(
       dividerBefore: true,
       widget: SearchResultsLayout.animatedBarControl(

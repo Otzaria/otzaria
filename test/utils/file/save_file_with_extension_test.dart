@@ -104,6 +104,26 @@ void main() {
     expect(picker, same(FilePickerPlatform.instance));
   }, skip: Platform.isMacOS);
 
+  test('אובדן בעלות אחרי התחלת שמירה עוצר לפני קריאת הבורר', () async {
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _UnexpectedPicker();
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    var ownerActive = true;
+
+    final save = saveFileWithExtension(
+      fileName: 'test.txt',
+      extension: 'txt',
+      bytes: Uint8List.fromList([1]),
+      canSave: () {
+        final active = ownerActive;
+        ownerActive = false;
+        return active;
+      },
+    );
+
+    expect(await save, isNull);
+  });
+
   group('ensureFileExtension', () {
     test(
       'קובץ בלי סיומת — משנה שם ומחזיר את הנתיב החדש (issue #817)',
@@ -386,3 +406,5 @@ class _FakeSettingsRepo extends Fake implements SettingsRepository {
   @override
   bool verifyProtectedModePassword(String password) => password == '1234';
 }
+
+class _UnexpectedPicker extends FilePickerPlatform {}
