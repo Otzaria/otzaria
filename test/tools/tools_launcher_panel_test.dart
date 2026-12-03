@@ -637,21 +637,20 @@ void main() {
       movePulse: movePulse,
     );
 
-    // אותו כרטיס כמו בקוביות הספרייה — צבע הכרטיס שבערכת הנושא, ומסגרת
-    // outlineVariant בלי צל (DD-12).
-    testWidgets('הקובייה על צבע הכרטיס של הספרייה', (tester) async {
+    testWidgets('כלי מובנה בלי מסגרת, כמו תוסף', (tester) async {
       await tester.pumpWidget(_tileHost(buildTile()));
-      expect(find.byType(AppCard), findsOneWidget);
+      expect(find.byType(AppCard), findsNothing);
 
-      final context = tester.element(find.byType(ToolTile));
       final material = tester.widget<Material>(
-        find.descendant(
-          of: find.byType(AppCard),
-          matching: find.byType(Material),
-        ),
+        find
+            .descendant(
+              of: find.byType(ToolTile),
+              matching: find.byType(Material),
+            )
+            .first,
       );
-      expect(material.color, AppSurfaces.card(context));
-      expect(material.shape, AppCard.shape(Theme.of(context).colorScheme));
+      expect(material.color, Colors.transparent);
+      expect(material.shape, AppTokens.roundedShape);
     });
 
     // סדר גודל של סמל תוכנה: בקובייה רגילה האייקון מגיע לגודלו המרבי.
@@ -992,11 +991,23 @@ void main() {
     });
 
     testWidgets('סימון מקלדת מסמן את הכרטיס כנבחר', (tester) async {
+      Material surface() => tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(ToolTile),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
       await tester.pumpWidget(_tileHost(buildTile()));
-      expect(tester.widget<AppCard>(find.byType(AppCard)).selected, isFalse);
+      expect(surface().color, Colors.transparent);
 
       await tester.pumpWidget(_tileHost(buildTile(isHighlighted: true)));
-      expect(tester.widget<AppCard>(find.byType(AppCard)).selected, isTrue);
+      final context = tester.element(find.byType(ToolTile));
+      expect(
+        surface().color,
+        AppSurfaces.selectedRow(Theme.of(context).colorScheme),
+      );
     });
 
     testWidgets('בלי פעולות אין כפתור ⋯', (tester) async {

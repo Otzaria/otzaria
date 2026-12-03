@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1052,7 +1053,13 @@ void main() {
           await tester.pump();
           await gesture.moveTo(target.center);
           await tester.pump();
-          expect(find.text('שחרר כדי להוסיף לקבוצה'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('plugin-group-drop-indicator')),
+              matching: find.byIcon(FluentIcons.folder_arrow_right_24_regular),
+            ),
+            findsOneWidget,
+          );
           await gesture.up();
           await tester.pumpAndSettle();
           final move = pluginBloc.recorded

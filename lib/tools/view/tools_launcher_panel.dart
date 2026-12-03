@@ -2024,14 +2024,28 @@ class _PluginGroupDropIndicator extends StatelessWidget {
                 width: AppTokens.focusRingWidth,
               ),
             ),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: MetaChip(
+            // סמל במקום תווית: קובייה ברוחב 88 חותכת כל טקסט.
+            child: Center(
+              child: Semantics(
                 label: intoExistingGroup
                     ? context.settingsText('שחרר כדי להוסיף לקבוצה')
                     : context.settingsText('שחרר כדי לקבץ'),
-                size: MetaChipSize.small,
-                tone: MetaChipTone.primary,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: AppTokens.borderRadiusAll,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppTokens.spaceXS),
+                    child: Icon(
+                      intoExistingGroup
+                          ? FluentIcons.folder_arrow_right_24_regular
+                          : FluentIcons.folder_add_24_regular,
+                      size: AppTokens.iconMD,
+                      color: cs.onPrimary,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -2364,18 +2378,21 @@ class ToolTile extends StatelessWidget {
     final folder = entry;
     if (folder is PluginGroupCatalogEntry) {
       final members = folder.members.take(4).toList();
+      // האייקונים גדלים עם הריבוע, כדי שיהיו קריאים כמו אייקון רגיל.
+      final inner = iconSize - 2 * (AppTokens.space2XS + AppTokens.borderThin);
+      final cellSize = (inner - AppTokens.space2XS) / 2;
       Widget cell(int index) {
         if (index >= members.length) {
-          return const SizedBox.square(dimension: AppTokens.iconXS);
+          return SizedBox.square(dimension: cellSize);
         }
         final member = members[index];
         return member.imageIcon != null
             ? ImageIcon(
                 AssetImage(member.imageIcon!),
-                size: AppTokens.iconXS,
+                size: cellSize,
                 color: cs.primary,
               )
-            : Icon(member.icon, size: AppTokens.iconXS, color: cs.primary);
+            : Icon(member.icon, size: cellSize, color: cs.primary);
       }
 
       return SizedBox.square(
@@ -2391,12 +2408,11 @@ class ToolTile extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppTokens.space2XS),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            child: Center(
               child: members.isEmpty
                   ? Icon(
                       FluentIcons.folder_24_regular,
-                      size: AppTokens.iconSM,
+                      size: inner * 0.6,
                       color: cs.onSurfaceVariant,
                     )
                   : Column(
