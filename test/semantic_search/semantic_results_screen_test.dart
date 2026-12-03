@@ -41,6 +41,7 @@ import 'package:otzaria/semantic_search/view/widgets/semantic_facet_filtering.da
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -191,6 +192,7 @@ void main() {
     bool platformSupported = true,
     IndexingBloc? indexingBloc,
     SemanticSearchRepository? semanticRepository,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     if (library != null) {
       DataRepository.instance.library = Future.value(library);
@@ -252,6 +254,8 @@ void main() {
             BlocProvider<IndexingBloc>.value(value: indexingBloc),
         ],
         child: MaterialApp(
+          builder: (context, child) =>
+              SettingsTextScope(language: language, child: child!),
           home: MediaQuery(
             data: const MediaQueryData(size: Size(700, 900)),
             child: Align(
@@ -811,23 +815,56 @@ void main() {
     }
   });
 
-  testWidgets('אהבתי, לחיצה חוזרת מבטלת; לא אהבתי', (tester) async {
-    final harness = await pumpScreen(tester);
+  for (final (language, likeLabel, dislikeLabel) in [
+    (
+      SettingsLanguage.hebrew,
+      'תוצאה רלוונטית לשאלה',
+      'תוצאה לא רלוונטית לשאלה.\nהעדפת תוצאה קדומה יותר אינה סיבה לסימון שלילי.',
+    ),
+    (
+      SettingsLanguage.english,
+      'Relevant to the query',
+      'Not relevant to the query.\nPreferring an earlier result is not a reason for a negative vote.',
+    ),
+  ]) {
+    testWidgets('משוב מציין רלוונטיות ולא העדפת מקור — ${language.code}', (
+      tester,
+    ) async {
+      final harness = await pumpScreen(tester, language: language);
+      final like = find.byKey(const ValueKey('semantic-like-1'));
+      final dislike = find.byKey(const ValueKey('semantic-dislike-2'));
 
-    await tester.tap(find.byKey(const ValueKey('semantic-like-1')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('semantic-like-1')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('semantic-dislike-2')));
-    await settle(tester);
+      expect(
+        find.descendant(of: like, matching: find.byTooltip(likeLabel)),
+        findsOneWidget,
+      );
+      final dislikeTooltip = find.descendant(
+        of: dislike,
+        matching: find.byTooltip(dislikeLabel),
+      );
+      expect(dislikeTooltip, findsOneWidget);
+      await tester.longPress(dislike);
+      await tester.pumpAndSettle();
+      expect(find.text(dislikeLabel), findsOneWidget);
+      expect(harness.recorder.votes, isEmpty);
+      Tooltip.dismissAllToolTips();
+      await tester.pumpAndSettle();
 
-    expect(harness.recorder.votes.map((vote) => vote.vote), [
-      SearchFeedbackVote.like,
-      SearchFeedbackVote.cleared,
-      SearchFeedbackVote.dislike,
-    ]);
-    expect(harness.recorder.votes.last.result.rank, 2);
-  });
+      await tester.tap(like);
+      await settle(tester);
+      await tester.tap(like);
+      await settle(tester);
+      await tester.tap(dislike);
+      await settle(tester);
+
+      expect(harness.recorder.votes.map((vote) => vote.vote), [
+        SearchFeedbackVote.like,
+        SearchFeedbackVote.cleared,
+        SearchFeedbackVote.dislike,
+      ]);
+      expect(harness.recorder.votes.last.result.rank, 2);
+    });
+  }
 
   testWidgets(
     'פתיחה: התאמה לפי עניין בלבד מחפשת את המילים בספר, במקום התוצאה (issue #2508)',

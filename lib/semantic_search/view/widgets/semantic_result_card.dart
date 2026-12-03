@@ -254,7 +254,9 @@ class _VoteButton extends StatelessWidget {
         size: 16,
         color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
       ),
-      tooltip: context.settingsText(isLike ? 'אהבתי' : 'לא אהבתי'),
+      tooltip: context.settingsText(
+        isLike ? 'תוצאה רלוונטית לשאלה' : 'תוצאה לא רלוונטית לשאלה.\nהעדפת תוצאה קדומה יותר אינה סיבה לסימון שלילי.',
+      ),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
