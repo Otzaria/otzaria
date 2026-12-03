@@ -1529,7 +1529,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       pagePaintCallbacks: textSearcher != null
           ? [textSearcher!.pageTextMatchPaintCallback]
           : null,
-      onDocumentChanged: (document) async {
+      onDocumentChanged: (document) {
+        if (!mounted) return;
+        _initialPageNumber ??=
+            _pendingPageTurns.lastOrNull?.targetPage ??
+            (_isInteractivePageTurn ? null : _inFlightAnimationTarget) ??
+            _lastInitiatedTargetPage ??
+            (document == null
+                ? null
+                : _pdfFontReloadViewport.initialPage(
+                    document,
+                    pdfController,
+                  )) ??
+            widget.tab.pageNumber;
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
         _openingNavPaneSizeDelegate.cancel();
@@ -1545,7 +1557,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         }
         _pdfTextSelectionActions.releaseSelectedTextSnapshot();
         _pdfTextSelectionActions.cancel();
-        if (!mounted) return;
         _pageTurnController.stop(canceled: false);
         _abortInteractivePageTurn();
         _pendingPageTurns.clear();
@@ -1598,15 +1609,17 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
-        final initialTargetPage = (replacementPage ?? widget.tab.pageNumber)
-            .clamp(1, totalPages);
+        final initialTargetPage =
+            (_initialPageNumber ?? replacementPage ?? widget.tab.pageNumber)
+                .clamp(1, totalPages);
         final restoredViewport = _pdfFontReloadViewport.restore(
           document,
           controller,
+          targetPage: initialTargetPage,
         );
 
-        // pdfrx כבר הציב את עמוד הפתיחה. מתקנים את עוגן השוליים לפני
-        // פרסום המסמך, כדי ששחזור זום וניווט נוסף יתחילו מהמיקום המעודכן.
+        // בטעינה מחדש מספר העמוד עשוי להתעדכן לפני המטריצה.
+        // מעגנים לפני פרסום המסמך כדי לשמור על זום וניווט עקביים.
         final pageLayouts = controller.layout.pageLayouts;
         if (!restoredViewport && initialTargetPage <= pageLayouts.length) {
           if (!layoutMode.isBookView && initialTargetPage > 1) {
@@ -2625,13 +2638,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     Duration duration = const Duration(milliseconds: 200),
   }) async {
     final controller = widget.tab.pdfViewerController;
-    if (!controller.isReady) return;
+    if (!controller.isReady || controller.pageNumber == null) {
+      _initialPageNumber = pageNumber;
+      return;
+    }
+    final session = _pdfDocumentSession;
     await _positionPageWithSpreadLock(
       controller,
       pageNumber,
       duration: duration,
     );
-    if (mounted && !_pdfViewFocusNode.hasFocus) {
+    if (mounted &&
+        session == _pdfDocumentSession &&
+        !_pdfViewFocusNode.hasFocus) {
       _pdfViewFocusNode.requestFocus();
     }
   }
@@ -3009,6 +3028,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final progress = _pageTurnController.value;
 
     final commit = shouldCommitPageTurn(velocity: velocity, progress: progress);
+    final token = _interactiveTurnToken;
 
     try {
       if (!commit) {
@@ -3057,8 +3077,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
       }
     } finally {
-      _abortInteractivePageTurn();
-      await _processPendingPageTurnIfNeeded();
+      if (token == _interactiveTurnToken) {
+        _abortInteractivePageTurn();
+        await _processPendingPageTurnIfNeeded();
+      }
     }
   }
 
@@ -4206,15 +4228,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _bloc.add(const pdf_events.SetShowZoomBar(true));
     }
 
-    final newPage = widget.tab.pdfViewerController.pageNumber ?? 1;
+    final newPage = widget.tab.pdfViewerController.pageNumber;
+    if (newPage == null) return;
 
-    // Once the controller's spread catches up to the most recently initiated
-    // target, the staleness window is closed — clear the override so future
-    // clicks read directly from the controller again.
-    if (_lastInitiatedTargetPage != null) {
-      final initiatedSpread = _spreadStartPageFor(_lastInitiatedTargetPage!);
-      final newSpread = _spreadStartPageFor(newPage);
-      if (initiatedSpread == newSpread) {
+    if (_lastInitiatedTargetPage case final target?) {
+      if (target == newPage ||
+          (_isBookViewModeActive() &&
+              _spreadStartPageFor(target) == _spreadStartPageFor(newPage))) {
         _lastInitiatedTargetPage = null;
       }
     }
@@ -5076,6 +5096,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> _jumpToPage(int pageNumber) {
     _rememberPdfLocation();
+    if (pdfController.isReady) {
+      _lastInitiatedTargetPage = pageNumber.clamp(1, pdfController.pageCount);
+    }
     return _goToPageWithSpreadLock(pageNumber);
   }
 
