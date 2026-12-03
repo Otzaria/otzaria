@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -19,7 +20,6 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
-import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -193,14 +193,8 @@ class _GroupDestination {
   final bool create;
 }
 
-const int _minPickerColumns = 3;
-const int _maxPickerColumns = 8;
-
-/// מספר העמודות בבורר לרוחב שנשאר לקוביות, במידות קוביית לוח הכלים.
-@visibleForTesting
-int pluginGroupPickerColumns(double width) => (width / kToolTileTargetWidth)
-    .floor()
-    .clamp(_minPickerColumns, _maxPickerColumns);
+/// רוחב קובייה מרבי, קרוב לקוביית לוח הכלים; בחלון רחב נוספות עמודות במקום שהקוביות יגדלו.
+const double _maxPickerTileExtent = 112;
 
 /// פריט שאפשר לבחור לקבוצה — תוסף או כלי מובנה, לפי מקטע הקבוצה.
 class _GroupCandidate {
@@ -365,11 +359,15 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
         policy: ReadingOrderTraversalPolicy(),
         // הרצועה לפס הגלילה באה מ-EdgeScrollbarBehavior של האפליקציה.
         child: GridView.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: pluginGroupPickerColumns(constraints.maxWidth),
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: _maxPickerTileExtent,
             mainAxisSpacing: AppTokens.spaceSM,
             crossAxisSpacing: AppTokens.spaceSM,
-            childAspectRatio: 1.0,
+            // בחלון נמוך שורה שלמה חייבת להיכנס לגובה הרשת, אחרת אי אפשר לגלול אליה.
+            mainAxisExtent: math.min(
+              _maxPickerTileExtent,
+              constraints.maxHeight,
+            ),
           ),
           itemCount: candidates.length,
           itemBuilder: (context, index) {

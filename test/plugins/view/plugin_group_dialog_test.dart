@@ -288,13 +288,16 @@ void main() {
   Finder badge(String id, IconData icon) =>
       find.descendant(of: tile(id), matching: find.byIcon(icon));
 
-  testWidgets('selected tiles show a filled check, others an empty circle', (
+  testWidgets('selected tiles show a checked box, others an empty box', (
     tester,
   ) async {
     await _openEditor(tester, initialIds: ['a']);
     expect(badge('a', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
     expect(badge('a', FluentIcons.checkbox_unchecked_24_regular), findsNothing);
-    expect(badge('b', FluentIcons.checkbox_unchecked_24_regular), findsOneWidget);
+    expect(
+      badge('b', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
     expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsNothing);
     await tester.tap(tile('b'));
     await tester.pump();
@@ -372,7 +375,10 @@ void main() {
     await tester.tap(tile('b'), warnIfMissed: false);
     await tester.pump();
     expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
-    expect(badge('b', FluentIcons.checkbox_unchecked_24_regular), findsOneWidget);
+    expect(
+      badge('b', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
     completion.complete();
     await tester.pumpAndSettle();
   });
@@ -392,12 +398,5 @@ void main() {
     expect(tooltip.message, contains('בקבוצה: עיון'));
     expect(tooltip.message, startsWith('כתיבה'));
     expect(badge('b', FluentIcons.folder_24_regular), findsOneWidget);
-  });
-
-  test('picker columns follow the tool tile width within 3..8', () {
-    expect(pluginGroupPickerColumns(328), 3);
-    expect(pluginGroupPickerColumns(288), 3);
-    expect(pluginGroupPickerColumns(700), 7);
-    expect(pluginGroupPickerColumns(5000), 8);
   });
 }
