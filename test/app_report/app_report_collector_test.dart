@@ -62,6 +62,38 @@ void main() {
   String entry(String title, DateTime at, [String body = '']) =>
       '=== $title ${at.toIso8601String()} ===\nVersion: 1\n$body\n';
 
+  test(
+    'reading sync is only attached to its originating current report',
+    () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      const snapshot = {
+        'windowId': 'window-view-2',
+        'capturedAt': '2026-09-17T09:00:00.000Z',
+        'readers': [
+          {'pane': 0, 'lastRequestedTarget': 42},
+        ],
+      };
+      final diagnostics = await AppReportCollector(
+        redactor: redactor,
+        appInfoLoader: () async => {},
+        readingSync: snapshot,
+      ).collectDiagnostics();
+      expect(diagnostics['readingSync'], snapshot);
+      final unrelated = await AppReportCollector(
+        redactor: redactor,
+        appInfoLoader: () async => {},
+      ).collectDiagnostics();
+      expect(unrelated, isNot(contains('readingSync')));
+      final previousRun = await AppReportCollector(
+        redactor: redactor,
+        includeCurrentContext: false,
+        appInfoLoader: () async => {},
+        readingSync: snapshot,
+      ).collectDiagnostics();
+      expect(previousRun, isNot(contains('readingSync')));
+    },
+  );
+
   test('אבחון: מקטע שנכשל נרשם כשגיאה ושאר המקטעים נאספים ומוסתרים', () async {
     final collector = AppReportCollector(
       redactor: redactor,

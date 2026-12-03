@@ -61,6 +61,37 @@ Map<String, Object?> describeAppContext({
   };
 }
 
+/// תמונת סנכרון מהלשונית הנוכחית בלבד; אינה חלק מהדגימות התקופתיות.
+Map<String, Object?>? describeReadingSync(TabsState tabs) {
+  final current = tabs.currentTab;
+  if (current == null) return null;
+  final readers = <Map<String, Object?>>[];
+  for (final (index, pane) in leafPanes(current).indexed) {
+    if (pane is! TextBookTab) continue;
+    final sync = pane.pageShapeSyncDiagnostics.collect();
+    if (sync['paneCount'] == 0) continue;
+    readers.add({
+      'pane': index,
+      'activePane': identical(pane, tabs.activePane),
+      'bookId': pane.book.id,
+      'source': pane.book.source.isAttached
+          ? 'attached'
+          : pane.book.source.isUser
+          ? 'user'
+          : 'official',
+      'alternateVersion': pane.book.versionTitle != null,
+      ...sync,
+    });
+  }
+  return readers.isEmpty
+      ? null
+      : {
+          'schema': 1,
+          'tabIndex': tabs.currentTabIndex,
+          'readers': readers,
+        };
+}
+
 /// כשל כאן לא יפיל את שאר ההקשר; הודעת השגיאה עלולה להכיל טקסט, ולכן רק הסוג.
 List<Map<String, Object?>> _readersContextOrError(OpenedTab current) {
   try {
