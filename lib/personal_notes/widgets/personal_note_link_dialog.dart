@@ -56,7 +56,8 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
   static bool _isValidPastedLink(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'http' || scheme == 'https') return true;
-    return ExternalUriRouter.parseUri(uri) != null;
+    return (scheme == 'otzaria' || scheme == 'zayit') &&
+        ExternalUriRouter.parseUri(uri) != null;
   }
 
   /// טקסט הקישור שהוקלד, או [fallback] כשהשדה ריק.
@@ -162,6 +163,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
                   RtlTextField(
                     controller: _urlController,
                     autofocus: true,
+                    // ui-lint: allow UIL-040 — כתובת אינטרנט היא LTR תמיד (JX-09)
                     textAlign: TextAlign.left,
                     decoration: InputDecoration(
                       labelText: 'כתובת הקישור',

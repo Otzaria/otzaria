@@ -374,7 +374,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             !PluginRuntimeDispatcher.instance.isInstanceShown(key)) {
           return false;
         }
-        return pickAndInstallPluginArchive(ctx, requestedByPlugin: true);
+        return pickAndInstallPluginArchive(
+          ctx,
+          requestedByPlugin: true,
+          checkRequestAccess: adapter.checkFileRequestActive,
+        );
       },
       pickFolder: ({String? title}) async {
         final ctx = await _verifiedDialogContext();
@@ -386,6 +390,12 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             linuxOptions: kModalLinuxOptions,
             dialogTitle: title,
           ),
+          directoryPurpose: pluginFilePickerPurpose(
+            plugin.pluginId,
+            'open-folder',
+          ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
       },
       onBackgroundInstanceDone: onBackgroundInstanceDone,
@@ -403,6 +413,12 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             type: hasExtensions ? FileType.custom : FileType.any,
             allowedExtensions: hasExtensions ? allowedExtensions : null,
           ),
+          directoryPurpose: pluginFilePickerPurpose(
+            plugin.pluginId,
+            'open-file',
+          ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
         return result?.path;
       },
@@ -414,28 +430,38 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
           }) async {
             final ctx = await _verifiedDialogContext();
             if (ctx == null || !ctx.mounted) return null;
-            final folder = await withFilePickerOwner(
+            return withFilePickerOwner(
               ctx,
-              (picker) => picker.getDirectoryPath(
-                dialogTitle: pluginSaveFolderDialogTitle(title),
-                windowsOptions: modalWindowsOptions(ctx),
-                linuxOptions: kModalLinuxOptions,
+              (picker) async {
+                final folder = await picker.getDirectoryPath(
+                  dialogTitle: pluginSaveFolderDialogTitle(title),
+                  windowsOptions: modalWindowsOptions(ctx),
+                  linuxOptions: kModalLinuxOptions,
+                );
+                if (folder == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
+                final typed = await showInputDialog(
+                  context: ctx,
+                  title: title ?? 'שמירת קובץ',
+                  labelText: 'שם הקובץ',
+                  initialValue: suggestedName,
+                  confirmText: 'שמור',
+                );
+                if (typed == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
+                final fileName = pluginSaveFileName(
+                  typed,
+                  allowedExtensions?.firstOrNull,
+                );
+                return pluginSaveTargetPath(folder: folder, fileName: fileName);
+              },
+              directoryPurpose: pluginFilePickerPurpose(
+                plugin.pluginId,
+                'save-file',
               ),
+              rememberDirectoryOnSuccess: false,
+              checkAccess: adapter.checkFileRequestActive,
             );
-            if (folder == null || !ctx.mounted) return null;
-            final typed = await showInputDialog(
-              context: ctx,
-              title: title ?? 'שמירת קובץ',
-              labelText: 'שם הקובץ',
-              initialValue: suggestedName,
-              confirmText: 'שמור',
-            );
-            if (typed == null) return null;
-            final fileName = pluginSaveFileName(
-              typed,
-              allowedExtensions?.firstOrNull,
-            );
-            return pluginSaveTargetPath(folder: folder, fileName: fileName);
           },
     );
 
@@ -848,12 +874,14 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
       return buildPluginBootScript(
         nonceJson: nonceJson,
         payloadJson: payloadJson,
+        downloadPage: adapter.downloadPageGeneration,
       );
     }
     return buildPluginBootScriptWithFonts(
       nonceJson: nonceJson,
       payloadJson: payloadJson,
       fontFaceJson: fontFaceJson,
+      downloadPage: adapter.downloadPageGeneration,
     );
   }
 

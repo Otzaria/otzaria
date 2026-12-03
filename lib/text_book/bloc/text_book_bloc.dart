@@ -3,8 +3,10 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
+
 import 'dart:async';
 import 'dart:math';
+
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -14,6 +16,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/models/links.dart';
@@ -39,6 +42,7 @@ import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:otzaria/book_common/utils/default_commentators.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/text_book/utils/he_categories_enricher.dart';
@@ -126,6 +130,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   /// מזהה את הניווט הנוכחי כדי לוותר על הדגשה מניווט שהוחלף.
   final ValueListenable<int>? readingNavigationEpoch;
 
+  /// בחירת צורת הדף של הלשונית, שקודמת להגדרות המשותפות בטעינת הקישורים.
+  final TabPageShapeLayout? pageShapeLayout;
+
   /// מזהה הקורא לזיכרון הפריסה ([readingLayoutOf]).
   final Object _readerIdentity = Object();
 
@@ -205,7 +212,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   bool get inlineNotesFullScanDoneForTesting => _inlineNotesFullScanDone;
 
   // pinpoint highlight ממתין להחלה כשה-bloc יגיע ל-Loaded
-  ({String text, int? sectionIndex})? _pendingPinpoint;
+  ({String text, int? sectionIndex, TextHighlightRange? range})?
+  _pendingPinpoint;
 
   // היעד ממתין למדידה של הקורא כדי שלא ייבחר באמצע גלילה.
   int? _pendingLinkSelection;
@@ -224,6 +232,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   /// התוכנה ההגדרות נטענות מהר יותר מתוכן הספר, כך שעדכון הגופן עלול להגיע
   /// בזמן `Loading`. נשמר כאן ויוחל ב-`_onLoadContent` במעבר ל-`Loaded`.
   double? _pendingFontSize;
+  List<String>? _pendingOpeningCommentators;
 
   TextBookBloc({
     required this.repository,
@@ -242,6 +251,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     int? linkSelectedLine,
     this.readingNavigationEpoch,
     HighlightLineWhenVisible? initialBookmarkHighlight,
+    this.pageShapeLayout,
   }) : _pendingLinkSelection = linkSelectedLine,
        _pendingHighlight = initialBookmarkHighlight,
        _quickPreviewLoader =
@@ -809,6 +819,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     String searchText;
     Object? searchTextSource;
     String highlightText = '';
+    TextHighlightRange? highlightRange;
     int? permanentHighlightLine;
     Map<String, Map<String, bool>> searchOptions = {};
     Map<int, List<String>> alternativeWords = {};
@@ -840,6 +851,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       searchText = currentState.searchText;
       searchTextSource = currentState.searchTextSource;
       highlightText = currentState.highlightText;
+      highlightRange = currentState.highlightRange;
       permanentHighlightLine = currentState.permanentHighlightLine;
       searchOptions = currentState.searchOptions;
       alternativeWords = currentState.alternativeWords;
@@ -869,6 +881,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       book = initial.book;
       searchText = initial.searchText;
       highlightText = initial.highlightText;
+      highlightRange = initial.highlightRange;
       permanentHighlightLine = initial.permanentHighlightLine;
       searchOptions = initial.searchOptions;
       alternativeWords = initial.alternativeWords;
@@ -1116,6 +1129,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         commentators = latest.activeCommentators;
         hasExplicitCommentators = latest.hasExplicitCommentators;
       }
+      if (_pendingOpeningCommentators case final selection?) {
+        commentators = selection;
+        hasExplicitCommentators = true;
+      }
       commentators = _withoutHiddenCommentators(commentators);
       existingAvailableCommentators = _withoutHiddenCommentators(
         existingAvailableCommentators,
@@ -1192,6 +1209,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             ? (state as TextBookLoaded).selectedTextEnd
             : null,
         highlightText: _pendingPinpoint?.text ?? highlightText,
+        highlightRange: _pendingPinpoint != null
+            ? _pendingPinpoint!.range
+            : highlightRange,
         permanentHighlightLine: _pendingPinpoint != null
             ? _pendingPinpoint!.sectionIndex
             : permanentHighlightLine,
@@ -1207,6 +1227,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         loadedState = _attachInlineNotesCommentator(loadedState);
       }
 
+      _pendingOpeningCommentators = null;
       emit(loadedState);
       _openAttempt?.finish(BookOpenOutcome.loaded);
       // מיקום שפורסם לפני הטעינה (ניווט לטאב באמצע LoadContent) לא שודר.
@@ -1396,7 +1417,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         return;
       }
 
-      if (!event.isUserAction && currentState.hasExplicitCommentators) {
+      if (!event.isUserAction &&
+          !event.isOpeningSelection &&
+          currentState.hasExplicitCommentators) {
         _loadLinksAfterCommentatorsResolved(currentState.book);
         return;
       }
@@ -1411,7 +1434,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       final updatedState = currentState.copyWith(
         activeCommentators: _withoutHiddenCommentators(event.commentators),
-        hasExplicitCommentators: event.isUserAction || event.isRestore,
+        hasExplicitCommentators:
+            event.isUserAction || event.isRestore || event.isOpeningSelection,
         selectedIndex: currentState.selectedIndex,
       );
       emit(updatedState);
@@ -1421,6 +1445,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         // מפרשי הטורים ולא רק הבחירה מהחלונית (issue #906).
         _loadLinksInBackground(updatedState.book, targetIndices);
       }
+    } else if (event.isOpeningSelection) {
+      _pendingOpeningCommentators = event.commentators;
     }
   }
 
@@ -1789,16 +1815,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       return null;
     }
 
-    final storedConfiguration = PageShapeSettingsManager.loadConfiguration(
-      state.book.title,
-      heCategories: state.book.heCategories,
-      workspaceId: workspaceId,
-    );
-    final columnVisibility = PageShapeSettingsManager.getColumnVisibility(
-      state.book.title,
-      heCategories: state.book.heCategories,
-      workspaceId: workspaceId,
-    );
+    final readerConfiguration =
+        PageShapeSettingsManager.loadReaderConfiguration(
+          state.book.title,
+          heCategories: state.book.heCategories,
+          workspaceId: workspaceId,
+          tabLayout: pageShapeLayout?.localLayout,
+        );
+    final storedConfiguration = readerConfiguration.commentators;
+    final columnVisibility = readerConfiguration.visibility;
     Map<String, String?> configuration;
     if (storedConfiguration != null) {
       configuration = storedConfiguration;
@@ -1816,6 +1841,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       state.book.title,
       state.book.heCategories ?? '',
       workspaceId ?? '',
+      readerConfiguration.key ?? '',
       candidateCommentators.join('||'),
       _serializePageShapeConfiguration(storedConfiguration),
       _serializeColumnVisibility(columnVisibility),
@@ -2179,6 +2205,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       emit(
         currentState.copyWith(
           highlightText: event.highlightText,
+          highlightRange: event.highlightRange,
+          clearHighlightRange: event.highlightRange == null,
           permanentHighlightLine: event.permanentHighlightLine,
           clearPermanentHighlight: event.permanentHighlightLine == null,
           searchText: '',
@@ -2190,6 +2218,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // Initial או Loading — שומרים כ-pending, יוחל ב-_onLoadContent
       _pendingPinpoint = (
         text: event.highlightText,
+        range: event.highlightRange,
         sectionIndex: event.permanentHighlightLine,
       );
     }

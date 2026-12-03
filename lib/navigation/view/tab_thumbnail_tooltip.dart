@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:otzaria/core/windowing/tab_drag_preview.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
+import 'package:otzaria/theme/app_tokens.dart';
+
+class TabThumbnailScope extends InheritedWidget {
+  const TabThumbnailScope({
+    super.key,
+    required this.tab,
+    required this.cache,
+    required super.child,
+  });
+
+  final Object tab;
+  final TabThumbnailCache cache;
+
+  static TabThumbnailScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TabThumbnailScope>();
+
+  @override
+  bool updateShouldNotify(TabThumbnailScope oldWidget) =>
+      !identical(tab, oldWidget.tab) || !identical(cache, oldWidget.cache);
+}
+
+class TabThumbnailTooltip extends StatelessWidget {
+  const TabThumbnailTooltip({
+    super.key,
+    required this.source,
+    required this.message,
+    required this.triggerMode,
+    this.anchorContext,
+    required this.child,
+  });
+
+  final TabThumbnailScope source;
+  final String message;
+  final TooltipTriggerMode triggerMode;
+  final BuildContext? Function()? anchorContext;
+  final Widget child;
+
+  Offset? _anchorTarget(BuildContext context) {
+    final anchor = anchorContext?.call();
+    final render = anchor != null && anchor.mounted
+        ? anchor.findRenderObject()
+        : null;
+    if (render is! RenderBox || !render.hasSize) return null;
+
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (overlay is! RenderBox) return null;
+    return render.localToGlobal(
+      render.size.center(Offset.zero),
+      ancestor: overlay,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TooltipTheme.of(context);
+    if (!TooltipVisibility.of(context)) return child;
+    Offset? overlayAnchor;
+    return RawTooltip(
+      semanticsTooltip: theme.excludeFromSemantics == true ? null : message,
+      triggerMode: triggerMode,
+      hoverDelay: theme.waitDuration ?? Duration.zero,
+      touchDelay: theme.showDuration ?? const Duration(milliseconds: 1500),
+      dismissDelay: theme.exitDuration ?? const Duration(milliseconds: 100),
+      enableFeedback: theme.enableFeedback ?? true,
+      ignorePointer: true,
+      positionDelegate: (position) => positionDependentBox(
+        size: position.overlaySize,
+        childSize: position.tooltipSize,
+        target: overlayAnchor ?? position.target,
+        verticalOffset: theme.verticalOffset ?? AppTokens.spaceLG,
+        preferBelow: theme.preferBelow ?? true,
+      ),
+      tooltipBuilder: (_, animation) {
+        // RawTooltip בונה את התוכן ב־OverlayChildLayoutBuilder, אחרי פריסת העוגן.
+        overlayAnchor = _anchorTarget(context);
+        return FadeTransition(
+          opacity: animation,
+          child: ExcludeSemantics(
+            child: _TabThumbnailBody(
+              tab: source.tab,
+              cache: source.cache,
+              message: message,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _TabThumbnailBody extends StatefulWidget {
+  const _TabThumbnailBody({
+    required this.tab,
+    required this.cache,
+    required this.message,
+  });
+
+  final Object tab;
+  final TabThumbnailCache cache;
+  final String message;
+
+  @override
+  State<_TabThumbnailBody> createState() => _TabThumbnailBodyState();
+}
+
+class _TabThumbnailBodyState extends State<_TabThumbnailBody> {
+  ui.Image? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _image = widget.cache.cloneFor(widget.tab);
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final tab = widget.tab;
+    final cache = widget.cache;
+    try {
+      await cache.refresh(tab);
+    } catch (_) {
+      // צילום הוא תוספת לכותרת; כשל משאיר את השם המלא זמין.
+      return;
+    }
+    if (!mounted ||
+        !identical(tab, widget.tab) ||
+        !identical(cache, widget.cache)) {
+      return;
+    }
+    final image = cache.cloneFor(tab);
+    if (image == null) return;
+    final previous = _image;
+    setState(() => _image = image);
+    previous?.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TabThumbnailBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.tab, oldWidget.tab) ||
+        !identical(widget.cache, oldWidget.cache)) {
+      _image?.dispose();
+      _image = widget.cache.cloneFor(widget.tab);
+      unawaited(_refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TooltipTheme.of(context);
+    final image = _image;
+    return Padding(
+      padding:
+          theme.margin ??
+          const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+      child: DecoratedBox(
+        decoration: theme.decoration ?? const BoxDecoration(),
+        child: Padding(
+          padding: theme.padding ?? const EdgeInsets.all(AppTokens.spaceSM),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMiniPreviewWidth),
+            child: DefaultTextStyle.merge(
+              style: theme.textStyle ?? Theme.of(context).textTheme.bodySmall,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.message,
+                    textAlign: theme.textAlign ?? TextAlign.center,
+                  ),
+                  if (image != null) ...[
+                    const SizedBox(height: AppTokens.spaceSM),
+                    ClipRRect(
+                      borderRadius: AppTokens.borderRadiusAll,
+                      child: RawImage(
+                        image: image,
+                        width: kMiniPreviewWidth,
+                        height: math.min(
+                          kMiniPreviewMaxHeight,
+                          kMiniPreviewWidth * image.height / image.width,
+                        ),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

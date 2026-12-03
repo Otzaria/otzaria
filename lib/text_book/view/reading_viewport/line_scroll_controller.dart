@@ -445,6 +445,25 @@ class LineScrollController {
     );
   }
 
+  /// ממיר את סבילות הסיווג סביב קו העוגן לשבר מגובה שורת מקור.
+  double anchorFractionTolerance(int line) {
+    final segments = _segments;
+    if (segments == null || segments.isEmpty || _external != null) return 0;
+    final item = segments.layout.itemForLine(line);
+    final position = positionsListener.itemPositions.value
+        .where((position) => position.index == item)
+        .firstOrNull;
+    if (position == null) return 0;
+    final edges = lineEdgesInViewport(
+      segments,
+      line,
+      position,
+      measure: itemBoxes.lineExtent,
+    );
+    final height = edges.trailing - edges.leading;
+    return height > 0 ? kReadingAnchorRemnantTolerance / height : 0;
+  }
+
   /// שורת המקור שחוצה את הקו שבגובה [fraction] מהתצוגה; null בלי תצוגה מדודה.
   int? lineCrossingViewport(double fraction) {
     final segments = _segments;

@@ -371,7 +371,7 @@ class AboutSettingsTab extends StatelessWidget {
   Future<void> _openUrl(String url) => _launchUrl(url);
 
   void _openAdPopup(BuildContext context) {
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
       barrierDismissible: true,
       builder: settingsDialogBuilder(
@@ -516,10 +516,16 @@ class _InfoChip extends StatelessWidget {
           else
             Icon(icon, size: 15, color: contentColor),
           const SizedBox(width: 6),
-          Text(name, style: nameStyle),
+          // Flexible: בחלון צר או בהגדלת טקסט שם ארוך נשבר לשורות במקום לגלוש.
+          Flexible(child: Text(name, style: nameStyle)),
           if (description != null && description!.isNotEmpty) ...[
             const SizedBox(width: 4),
-            Text('(${description!})', style: AppTextStyles.settingSubtitle),
+            Flexible(
+              child: Text(
+                '(${description!})',
+                style: AppTextStyles.settingSubtitle,
+              ),
+            ),
           ],
         ],
       ),
@@ -731,10 +737,8 @@ class _MemorialCardsGrid extends StatelessWidget {
           description: context.settingsText('סכום משמעותי לפיתוח התוכנה'),
         ),
         _MemorialCard.donor(
-          title:
-              "לע\"נ ר' משה ב\"ר פרץ ובנו ר' יצחק ב\"ר משה, והאשה הכשרה מרת רחל יהודית בת אליעזר",
-          description:
-              "ולהצלחת דוד ב\"ר יחזקאל ומשפחתו בתורה וביראת שמים\nתרומה גדולה ורבה לפיתוח התוכנה",
+          title: "לע\"נ ר' משה ב\"ר פרץ ובנו ר' יצחק ב\"ר משה, והאשה הכשרה מרת רחל יהודית בת אליעזר",
+          description: "ולהצלחת דוד ב\"ר יחזקאל ומשפחתו בתורה וביראת שמים\nתרומה גדולה ורבה לפיתוח התוכנה",
         ),
         const _MemorialCard.donation(),
       ],
@@ -816,6 +820,12 @@ class _MemorialCard extends StatelessWidget {
             if (showDonateButton) ...[
               const SizedBox(height: 8),
               const _DonationButton(),
+              const SizedBox(height: AppTokens.spaceSM),
+              ActionButton.neutral(
+                icon: FluentIcons.info_24_regular,
+                text: context.settingsText('פרטי תרומה'),
+                onPressed: () => showOfflineDonationDialog(context),
+              ),
             ],
           ],
         ),

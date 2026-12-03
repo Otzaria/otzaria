@@ -17,6 +17,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../support/calendar_alerts_fakes.dart';
 
@@ -65,6 +66,7 @@ void main() {
     bool dedupe = false,
     bool crashes = false,
     ZmanAlertPlanner? zmanPlanner,
+    EventReminderPlanner? eventPlanner,
   }) {
     final created = CalendarAlertsOwner(
       store: store,
@@ -73,6 +75,7 @@ void main() {
       pluginEvents: () async => pluginEvents,
       now: () => now,
       zmanPlanner: zmanPlanner,
+      eventPlanner: eventPlanner,
       dedupeDuplicates: dedupe,
       pluginEventsDelay: const Duration(milliseconds: 200),
     );
@@ -92,11 +95,9 @@ void main() {
   /// מה שהתוכנית דורשת לפי המצב השמור עכשיו.
   Set<int> expectedPlan() {
     final events = [
-      for (final item
-          in jsonDecode(
-                store.values[CalendarAlertsKeys.events] as String,
-              )
-              as List)
+      for (final item in jsonDecode(
+        store.values[CalendarAlertsKeys.events] as String,
+      ) as List)
         CustomEvent.fromJson(item as Map<String, dynamic>),
       ...pluginEvents,
     ];
@@ -242,6 +243,47 @@ void main() {
     expect(notifications.everyIdAtMostOnce, isTrue);
   });
 
+  test('מטמון הזמנים מתחלף בחצות העיר גם כשיום ה-host לא השתנה', () async {
+    now = DateTime.utc(2026, 7, 1, 3, 55);
+    store.values[CalendarAlertsKeys.city] = 'ניו יורק';
+    final starts = <DateTime>[];
+    final o = owner(
+      zmanPlanner:
+          ({
+            required alerts,
+            required city,
+            required now,
+            required twelveHourClock,
+          }) async {
+            expect(city, 'ניו יורק');
+            starts.add(now);
+            return const [];
+          },
+    );
+    await o.execute('setZmanAlert', {
+      'timeId': 'sunset',
+      'pref': const ZmanAlertPreference(
+        minutesBefore: 0,
+        displayName: 'שקיעה',
+      ).toJson(),
+    });
+    await o.idle;
+    final newYork = tz.getLocation('America/New_York');
+    expect(starts, [tz.TZDateTime(newYork, 2026, 6, 30)]);
+
+    now = DateTime.utc(2026, 7, 1, 4, 5);
+    await o.restoreIfNeeded();
+    expect(starts, [
+      tz.TZDateTime(newYork, 2026, 6, 30),
+      tz.TZDateTime(newYork, 2026, 7, 1),
+    ]);
+    await o.execute('setNotificationPrefs', {'sound': false});
+    await o.idle;
+    now = DateTime.utc(2026, 7, 1, 4, 2);
+    await o.restoreIfNeeded();
+    expect(starts, hasLength(2));
+  });
+
   test('תוכנית שמורה מסננת זמנים שחלפו ומאפשרת חזרה בשעון', () async {
     final o = owner();
     store.values[CalendarAlertsKeys.zmanAlerts] = jsonEncode({
@@ -275,6 +317,21 @@ void main() {
         notifications: notifications,
         pluginEvents: () async => [],
         now: () => now,
+        // isolate אמיתי אינו מסתיים בזמן המדומה.
+        eventPlanner:
+            ({
+              required events,
+              required enabled,
+              required defaultMinutes,
+              required soundEnabled,
+              required now,
+            }) async => CalendarAlertPlanner.planEventReminders(
+              events: events,
+              enabled: enabled,
+              defaultMinutes: defaultMinutes,
+              soundEnabled: soundEnabled,
+              now: now,
+            ),
         dedupeDuplicates: false,
       );
       unawaited(o.restoreIfNeeded());
@@ -667,6 +724,46 @@ void main() {
     await o.idle;
 
     expect(notifications.initCalls, 0);
+  });
+
+  test('כיבוי בזמן תכנון אינו מאתחל את שירות ההתראות', () async {
+    final planning = Completer<void>();
+    final finishPlanning = Completer<void>();
+    final o = owner(
+      eventPlanner:
+          ({
+            required events,
+            required enabled,
+            required defaultMinutes,
+            required soundEnabled,
+            required now,
+          }) async {
+            if (enabled && events.isNotEmpty) {
+              planning.complete();
+              await finishPlanning.future;
+            }
+            return CalendarAlertPlanner.planEventReminders(
+              events: events,
+              enabled: enabled,
+              defaultMinutes: defaultMinutes,
+              soundEnabled: soundEnabled,
+              now: now,
+            );
+          },
+    );
+
+    await o.execute('upsertEvent', eventArgs(futureEvent('a')));
+    try {
+      await planning.future.timeout(const Duration(seconds: 2));
+      final ack = await o.execute('setNotificationPrefs', {'enabled': false});
+      expect(ack['ok'], isTrue);
+    } finally {
+      finishPlanning.complete();
+    }
+    await o.idle;
+
+    expect(notifications.initCalls, 0);
+    expect(notifications.scheduled, isEmpty);
   });
 
   test('שער עלייה תקוע: האישור חוזר מיד, והתזמון קורה פעם אחת אחריו', () async {

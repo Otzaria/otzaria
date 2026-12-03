@@ -38,14 +38,28 @@ List<String> _decodeMultiCommentators(String value) {
     return [value];
   }
 
-  final encoded = value.substring(_pageShapeMultiCommentatorsPrefix.length);
-  final decoded = utf8.decode(base64Url.decode(encoded));
-  final parsed = jsonDecode(decoded);
+  final parsed = _decodeMultiCommentatorsPayload(value);
   if (parsed is! List) {
     return const [];
   }
 
   return parsed.whereType<String>().toList();
+}
+
+Object? _decodeMultiCommentatorsPayload(String value) {
+  final encoded = value.substring(_pageShapeMultiCommentatorsPrefix.length);
+  return jsonDecode(utf8.decode(base64Url.decode(encoded)));
+}
+
+/// מאמת את תוכן הבחירה המרובה בפענוח פריסה שמורה.
+bool isValidPageShapeCommentatorSelection(String value) {
+  if (!isPageShapeMultiCommentatorsValue(value)) return true;
+  try {
+    final parsed = _decodeMultiCommentatorsPayload(value);
+    return parsed is List && parsed.every((entry) => entry is String);
+  } on FormatException {
+    return false;
+  }
 }
 
 /// מקודד בחירת מפרשים לשמירה בהגדרות.

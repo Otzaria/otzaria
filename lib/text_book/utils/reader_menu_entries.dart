@@ -10,6 +10,7 @@ import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
 import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
 import 'package:otzaria/utils/text/word_at_position.dart';
 import 'package:otzaria/utils/text/global_search_helper.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
@@ -160,7 +161,8 @@ class ReaderMenuSelection {
   }
 }
 
-/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, הערה וקישור.
+/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, שיתוף (כש-[onShare] ניתן: מובייל),
+/// הערה וקישור.
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
 AppContextMenuEntry buildReaderIconRow({
   required BuildContext context,
@@ -169,9 +171,11 @@ AppContextMenuEntry buildReaderIconRow({
   required int paragraphIndex,
   required String? selectedText,
   required String? sourceSelectedText,
+  TextMarkSelection? markSelection,
   required VoidCallback onCopy,
   required VoidCallback onAddNote,
   BookProtection protection = BookProtection.none,
+  VoidCallback? onShare,
 }) {
   final bookId = book.id;
   return AppContextMenuEntry.iconRow([
@@ -186,6 +190,13 @@ AppContextMenuEntry buildReaderIconRow({
       enabled: selectedText?.trim().isNotEmpty == true,
       onTap: onCopy,
     ),
+    if (onShare != null)
+      AppContextMenuIconAction(
+        label: 'שיתוף',
+        icon: OtzariaIcons.document_share_24_regular,
+        enabled: selectedText?.trim().isNotEmpty == true,
+        onTap: onShare,
+      ),
     AppContextMenuIconAction(
       label: 'הערה',
       icon: FluentIcons.note_add_24_regular,
@@ -200,6 +211,7 @@ AppContextMenuEntry buildReaderIconRow({
           source: book.source,
           index: paragraphIndex,
           selectedText: sourceSelectedText,
+          markSelection: markSelection,
           protection: () async => protection,
         ),
       ),
@@ -226,6 +238,8 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
+/// [displayedSourceLink] is already reachable through the direct source item;
+/// only that exact target, range and library are omitted from this submenu.
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
@@ -234,18 +248,25 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required double maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
+  Link? displayedSourceLink,
 }) {
   if (links.isEmpty) {
     return isLoading
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  final visibleLinks = sourceIdentity == null
+      ? links
+      : links
+            .where((link) => link.contentIdentityKey != sourceIdentity)
+            .toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      const AppContextMenuEntry.divider(),
+      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
     ],
-    for (final link in links)
+    for (final link in visibleLinks)
       buildLinkContextMenuEntry(
         link: link,
         removeNikud: removeNikud,

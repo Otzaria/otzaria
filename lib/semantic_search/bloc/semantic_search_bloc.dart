@@ -32,24 +32,11 @@ class SemanticSearchBloc
     on<SemanticUpdateFrequencyChanged>(
       (event, emit) => repository.setUpdateFrequency(event.frequency),
     );
-    on<SemanticDownloadRequested>(
-      (event, emit) => repository.enableAndDownload(),
-    );
+    on<SemanticDownloadRequested>(_onDownloadRequested);
     on<SemanticDownloadCancelRequested>(
       (event, emit) => repository.cancelDownload(),
     );
     on<SemanticQuantizationChanged>(_onQuantizationChanged);
-    on<SemanticModelChoiceChanged>((event, emit) async {
-      emit(state.copyWith(modelChoice: event.modelChoice));
-      await repository.setModelChoice(event.modelChoice);
-      emit(
-        state.copyWith(
-          modelChoice: repository.modelChoice,
-          activeModelChoice: repository.activeModelChoice,
-          availability: repository.availability,
-        ),
-      );
-    });
     on<SemanticDataRemovalRequested>(_onRemovalRequested);
     on<SemanticAvailabilityUpdated>((event, emit) async {
       emit(
@@ -90,6 +77,18 @@ class SemanticSearchBloc
     final availability = await repository.refresh();
     emit(state.copyWith(availability: availability));
     await _loadCoverageIfWanted(emit);
+  }
+
+  Future<void> _onDownloadRequested(
+    SemanticDownloadRequested event,
+    Emitter<SemanticSearchState> emit,
+  ) async {
+    emit(state.copyWith(isRequestingDownload: true));
+    try {
+      await repository.enableAndDownload();
+    } finally {
+      if (!emit.isDone) emit(state.copyWith(isRequestingDownload: false));
+    }
   }
 
   Future<void> _onQuantizationChanged(

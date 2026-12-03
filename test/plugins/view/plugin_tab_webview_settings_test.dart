@@ -66,6 +66,23 @@ void main() {
       expect(settings.cacheEnabled, isTrue);
     });
 
+    test('רקע ה-WebView שקוף עד שהדף נצבע (בלי הבהוב לבן בכהה)', () {
+      // ה-WebView אטום ולבן כברירת מחדל ומכסה את רקע הלוח שהמארח מצייר
+      // מאחוריו; במצב כהה זה הבהוב לבן בפתיחת תוסף.
+      expect(
+        buildPluginTabWebViewSettings(
+          isDevelopment: false,
+        ).transparentBackground,
+        isTrue,
+      );
+      expect(
+        buildPluginTabWebViewSettings(
+          isDevelopment: true,
+        ).transparentBackground,
+        isTrue,
+      );
+    });
+
     test('התאוששות Android מופעלת עם teardown בטוח בפורק', () {
       final settings = buildPluginTabWebViewSettings(isDevelopment: false);
       expect(settings.useOnRenderProcessGone, isTrue);
@@ -172,6 +189,7 @@ void main() {
       WidgetTester tester, {
       required GlobalKey key,
       required bool loading,
+      bool creationDelayed = false,
       VoidCallback? onTap,
     }) => tester.pumpWidget(
       MaterialApp(
@@ -179,6 +197,7 @@ void main() {
           body: buildPluginTabBody(
             webView: _StateProbe(key: key, onTap: onTap),
             loading: loading,
+            creationDelayed: creationDelayed,
           ),
         ),
       ),
@@ -198,6 +217,30 @@ void main() {
       expect(_StateProbeState.initCount, 1);
       // אין ticker של ספינר מוסתר שממשיך לצייר פריימים.
       expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('הודעת עיכוב שומרת ניסיון יצירה יחיד ונעלמת בהתאוששות', (
+      tester,
+    ) async {
+      final key = GlobalKey<_StateProbeState>();
+      await pumpBody(tester, key: key, loading: true);
+      final state = key.currentState;
+      await pumpBody(
+        tester,
+        key: key,
+        loading: true,
+        creationDelayed: true,
+      );
+      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsOneWidget);
+      expect(find.text('נסה שוב'), findsNothing);
+      expect(key.currentState, same(state));
+      expect(_StateProbeState.initCount, 1);
+      await pumpBody(tester, key: key, loading: true);
+      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsNothing);
+      expect(key.currentState, same(state));
+      await pumpBody(tester, key: key, loading: false);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(_StateProbeState.initCount, 1);
     });
 
     testWidgets('אחרי ההסתרה הלחיצה במרכז מגיעה ל-WebView', (tester) async {

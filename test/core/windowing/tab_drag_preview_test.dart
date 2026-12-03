@@ -279,10 +279,8 @@ void main() {
   });
 
   group('TabContentBoundaries', () {
-    setUp(TabContentBoundaries.instance.debugClear);
-
     test('מפתח יציב לאותה כרטיסיה, ושונה בין כרטיסיות', () {
-      final registry = TabContentBoundaries.instance;
+      final registry = TabContentBoundaries();
       final first = Object();
       final second = Object();
 
@@ -294,7 +292,7 @@ void main() {
       // ⚠️ מסלול הצילום קורא ל-`maybeKeyFor`, והוא נקרא גם לחלונית של
       // כרטיסיה מפוצלת — שאינה יושבת ב-`PageView` בכלל. רישום משם היה
       // מדליף מפתח שלעולם לא ייכנס לעץ ולא ייגרע ממנו.
-      final registry = TabContentBoundaries.instance;
+      final registry = TabContentBoundaries();
       final tab = Object();
 
       expect(registry.maybeKeyFor(tab), isNull);
@@ -303,7 +301,7 @@ void main() {
     });
 
     test('retainOnly גורע כרטיסיה שנסגרה', () {
-      final registry = TabContentBoundaries.instance;
+      final registry = TabContentBoundaries();
       final kept = Object();
       final closed = Object();
       final keptKey = registry.keyFor(kept);
@@ -318,7 +316,7 @@ void main() {
     test('הזהות היא מה שמפריד, ולא השוויון', () {
       // שני ערכים שווים-ולא-זהים הם שתי כרטיסיות שונות של אותו ספר, וכל
       // אחת צריכה גבול משלה.
-      final registry = TabContentBoundaries.instance;
+      final registry = TabContentBoundaries();
       final first = [1, 2, 3];
       final second = [1, 2, 3];
 

@@ -122,6 +122,20 @@ void main() {
     return tab;
   }
 
+  testWidgets('בקשת המפרשים פותחת את חלונית צורת הדף פעם אחת', (
+    tester,
+  ) async {
+    final tab = await pumpScreen(tester);
+    tab.applyCommentaryOpening(const ['מפרש']);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PanelOpenHandle), findsNothing);
+    expect(tab.openCommentaryPane, isFalse);
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(find.byType(PanelOpenHandle), findsOneWidget);
+  });
+
   testWidgets('רגרסיה: יריית ה-notifier פותחת את הסיידבר '
       '(נכשל אם המאזין לא חובר ב-initState)', (tester) async {
     final tab = await pumpScreen(tester);
@@ -170,6 +184,44 @@ void main() {
           'יריית ה-notifier על סיידבר פתוח ("מפרשים") אמורה לסגור — '
           'ידית הפתיחה הצדדית חזרה לסימן שהסיידבר סגור',
     );
+  });
+
+  // #5947: הקיצור פותח וסוגר את החלונית כולה, בלי קשר ללשונית שמוצגת בה.
+  group('קיצור מפרשים כשהסיידבר על לשונית הקישורים', () {
+    int shownTab(WidgetTester tester) => tester
+        .widget<TabbedCommentaryPanel>(find.byType(TabbedCommentaryPanel))
+        .initialTabIndex!;
+
+    Future<TextBookTab> openOnLinksTab(WidgetTester tester) async {
+      final tab = await pumpScreen(tester);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('קישורים'));
+      await tester.pumpAndSettle();
+      expect(shownTab(tester), kLinksTabIndex);
+      return tab;
+    }
+
+    testWidgets('הקיצור סוגר את הסיידבר ולא עובר למפרשים', (tester) async {
+      final tab = await openOnLinksTab(tester);
+
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+    });
+
+    testWidgets('פתיחה חוזרת מציגה את הלשונית שהייתה פתוחה', (tester) async {
+      final tab = await openOnLinksTab(tester);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PanelOpenHandle), findsNothing);
+      expect(shownTab(tester), kLinksTabIndex);
+    });
   });
 }
 

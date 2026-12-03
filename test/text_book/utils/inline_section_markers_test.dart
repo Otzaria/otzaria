@@ -37,6 +37,27 @@ void main() {
     });
   });
 
+  group('lineOpensWithSeifLetter', () {
+    test('אות זהה בראש השורה, גם אחרי תגיות', () {
+      expect(lineOpensWithSeifLetter('(ג) <b>יתעלף.</b>', 'סעיף ג'), isTrue);
+      expect(lineOpensWithSeifLetter(' <b>(יג)</b> טקסט', 'סעיף יג'), isTrue);
+    });
+
+    test('אות שונה, אות באמצע השורה או שורה בלי אות', () {
+      expect(lineOpensWithSeifLetter('(ה) טקסט', 'סעיף ג'), isFalse);
+      expect(lineOpensWithSeifLetter('טקסט (ג) טקסט', 'סעיף ג'), isFalse);
+      expect(
+        lineOpensWithSeifLetter('<b>ובו סעיף אחד:</b>', 'סעיף א'),
+        isFalse,
+      );
+      expect(lineOpensWithSeifLetter(null, 'סעיף א'), isFalse);
+    });
+
+    test('תווית שאינה סעיף (אות מדרש) אינה מושמטת', () {
+      expect(lineOpensWithSeifLetter('(א) טקסט', 'א'), isFalse);
+    });
+  });
+
   group('sectionHeadingsHtml', () {
     test('כל כותרת נכנסת כבלוק h3 עם מחלקת העיצוב, לפי הסדר', () {
       expect(
@@ -215,13 +236,19 @@ void main() {
   });
 
   group('injectsSectionHeadings', () {
-    test('נושאים, פרשות וימי החודש מוזרקים; מבנים אחרים לא', () {
+    test('ספרים וימים מוזרקים רק בתהילים', () {
       expect(injectsSectionHeadings('Topic'), isTrue);
       expect(injectsSectionHeadings('Parasha'), isTrue);
       expect(injectsSectionHeadings(kMonthlyCycleStructureKey), isTrue);
       expect(kMonthlyCycleStructureKey, '30 Day Cycle');
       expect(injectsSectionHeadings('Simanim'), isFalse);
       expect(injectsSectionHeadings('Book'), isFalse);
+      expect(injectsSectionHeadings('7 Day Cycle'), isFalse);
+      expect(injectsSectionHeadings('Book', bookTitle: 'תהלים'), isTrue);
+      expect(
+        injectsSectionHeadings('7 Day Cycle', bookTitle: 'תהילים'),
+        isTrue,
+      );
     });
   });
 }

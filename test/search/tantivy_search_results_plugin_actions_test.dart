@@ -6,6 +6,9 @@ import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
+import 'package:otzaria/search/view/personal_notes_results_section.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -50,6 +53,7 @@ void main() {
     WidgetTester tester,
     SearchState state, {
     VoidCallback? onEditSearch,
+    SettingsState? settings,
   }) async {
     searchBloc = _StaticSearchBloc(state);
     settingsBloc = _MockSettingsBloc();
@@ -57,7 +61,7 @@ void main() {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial(),
+      initialState: settings ?? SettingsState.initial(),
     );
     addTearDown(() async {
       tab.dispose();
@@ -110,6 +114,41 @@ void main() {
     expect(find.text('אין תוצאות'), findsOneWidget);
     expect(find.text('ערוך חיפוש'), findsOneWidget);
     expect(find.text(actionLabel), findsOneWidget);
+    expect(find.byType(PersonalNotesResultsSection), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('שאילתה שבוצעה אך ריקה אינה מאתחלת הערות', (tester) async {
+    await pumpResults(
+      tester,
+      noResults.copyWith(
+        executedQuery: SearchQuerySnapshot(
+          query: '   ',
+          configuration: const SearchConfiguration(),
+        ),
+      ),
+    );
+
+    expect(find.byType(PersonalNotesResultsSection), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('העדפה כבויה אינה מאתחלת הערות גם אחרי חיפוש', (tester) async {
+    await pumpResults(
+      tester,
+      noResults.copyWith(
+        executedQuery: SearchQuerySnapshot(
+          query: 'בדיקה',
+          configuration: const SearchConfiguration(),
+        ),
+      ),
+      settings: SettingsState.initial().copyWith(
+        showPersonalNotesInSearch: false,
+      ),
+    );
+
+    expect(find.byType(PersonalNotesResultsSection), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('אין תוצאות בלי תוסף רשום: רק "ערוך חיפוש"', (tester) async {

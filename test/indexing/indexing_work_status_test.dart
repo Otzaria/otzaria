@@ -1,9 +1,39 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
 
 void main() {
   group('indexingWorkStatusItem', () {
+    test('שלב החזרה מציג מכנה של העמודים הממתינים בלבד', () {
+      final item = indexingWorkStatusItem(
+        const IndexingInProgress(
+          booksProcessed: 7,
+          totalBooks: 12,
+          pdfPagesProcessed: 2,
+          pdfTotalPages: 5,
+          pdfPhase: PdfIndexingPhase.retry,
+        ),
+        onTogglePause: () {},
+        onToggleEconomy: () {},
+      );
+      expect(item.detail, 'התקדמות: 7/12 · ניסיון חוזר לחילוץ PDF: 2/5 עמודים');
+      expect(item.progress, closeTo(7 / 12, 0.001));
+    });
+    test('חיווי PDF מציג עמודים בלי להחליף את התקדמות הספרים', () {
+      final item = indexingWorkStatusItem(
+        const IndexingInProgress(
+          booksProcessed: 7,
+          totalBooks: 12,
+          pdfPagesProcessed: 23,
+          pdfTotalPages: 120,
+        ),
+        onTogglePause: () {},
+        onToggleEconomy: () {},
+      );
+      expect(item.detail, 'התקדמות: 7/12 · חילוץ PDF ברקע: 23/120 עמודים');
+      expect(item.progress, closeTo(7 / 12, 0.001));
+    });
     const running = IndexingInProgress(
       booksProcessed: 25,
       totalBooks: 100,

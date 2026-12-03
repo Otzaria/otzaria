@@ -1,5 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
@@ -11,6 +13,7 @@ void main() {
     required T? value,
     required ValueChanged<T?>? onSelected,
     bool enableSearch = false,
+    List<AppMenuEntry<T>> pinnedEntries = const [],
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -23,6 +26,7 @@ void main() {
                 entries: entries,
                 onSelected: onSelected,
                 enableSearch: enableSearch,
+                pinnedEntries: pinnedEntries,
               ),
             ),
           ),
@@ -386,6 +390,279 @@ void main() {
         lessThanOrEqualTo(120.5),
         reason: 'הכפתור לא אמור להתרחב מעבר למקום שההורה נתן לו',
       );
+    });
+  });
+
+  group('AppDropdownField - פריטים קבועים בראש התפריט', () {
+    const pinned = [
+      AppMenuEntry<String>(
+        value: 'custom',
+        label: 'קבוע ראשון',
+        icon: FluentIcons.keyboard_24_regular,
+      ),
+      AppMenuEntry<String>(
+        value: 'clear',
+        label: 'קבוע שני',
+        icon: FluentIcons.prohibited_24_regular,
+      ),
+    ];
+    final manyEntries = [
+      for (var i = 0; i < 60; i++)
+        AppMenuEntry<String>(value: 'v$i', label: 'פריט $i'),
+    ];
+    const shortEntries = [
+      AppMenuEntry<String>(value: 'a', label: 'אבא'),
+      AppMenuEntry<String>(value: 'b', label: 'בית'),
+      AppMenuEntry<String>(value: 'c', label: 'גמל'),
+    ];
+
+    // הדף עצמו בלי גלילה: SingleChildScrollView הוא הרשימה של התפריט.
+    Finder inMenu(String text) => find.descendant(
+      of: find.byType(SingleChildScrollView),
+      matching: find.text(text),
+    );
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byType(AppDropdownField<String>));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('נבחר עמוק ברשימה ארוכה: גם הקבועים וגם הנבחר גלויים', (
+      tester,
+    ) async {
+      await pumpDropdown<String>(
+        tester,
+        value: 'v50',
+        entries: manyEntries,
+        pinnedEntries: pinned,
+        onSelected: (_) {},
+      );
+      await openMenu(tester);
+
+      expect(find.text('קבוע ראשון').hitTestable(), findsOneWidget);
+      expect(find.text('קבוע שני').hitTestable(), findsOneWidget);
+      expect(inMenu('פריט 50').hitTestable(), findsOneWidget);
+      expect(find.text('פריט 0').hitTestable(), findsNothing);
+    });
+
+    testWidgets('קו מפריד אחד בין הקבועים לרשימה, ואין קו בלי קבועים', (
+      tester,
+    ) async {
+      await pumpDropdown<String>(
+        tester,
+        value: 'a',
+        entries: shortEntries,
+        pinnedEntries: pinned,
+        onSelected: (_) {},
+      );
+      await openMenu(tester);
+      expect(find.byType(PopupMenuDivider), findsOneWidget);
+      final dividerTop = tester.getTopLeft(find.byType(PopupMenuDivider)).dy;
+      expect(
+        tester.getBottomLeft(find.text('קבוע שני')).dy,
+        lessThan(dividerTop),
+      );
+      expect(tester.getTopLeft(inMenu('אבא')).dy, greaterThan(dividerTop));
+
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await pumpDropdown<String>(
+        tester,
+        value: 'a',
+        entries: shortEntries,
+        onSelected: (_) {},
+      );
+      await openMenu(tester);
+      expect(find.byType(PopupMenuDivider), findsNothing);
+    });
+
+    testWidgets('לחיצה על פריט קבוע בוחרת אותו, והוא לא מסומן כנבחר', (
+      tester,
+    ) async {
+      String? selected;
+      await pumpDropdown<String>(
+        tester,
+        value: 'b',
+        entries: shortEntries,
+        pinnedEntries: pinned,
+        onSelected: (v) => selected = v,
+      );
+      await openMenu(tester);
+
+      Color? colorOf(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style?.color;
+      final primary = Theme.of(tester.element(find.text('קבוע שני')))
+          .colorScheme
+          .primary;
+      expect(colorOf(inMenu('בית')), primary);
+      expect(colorOf(find.text('קבוע ראשון')), isNot(primary));
+      expect(colorOf(find.text('קבוע שני')), isNot(primary));
+
+      await tester.tap(find.text('קבוע שני'));
+      await tester.pumpAndSettle();
+      expect(selected, 'clear');
+    });
+
+    testWidgets('גם כשערך השדה שווה לערך של פריט קבוע, הוא לא מסומן', (
+      tester,
+    ) async {
+      await pumpDropdown<String>(
+        tester,
+        value: 'clear',
+        entries: shortEntries,
+        pinnedEntries: pinned,
+        onSelected: (_) {},
+      );
+      await openMenu(tester);
+      final text = find.text('קבוע שני');
+      final primary = Theme.of(tester.element(text)).colorScheme.primary;
+      expect(
+        tester.renderObject<RenderParagraph>(text).text.style?.color,
+        isNot(primary),
+      );
+    });
+
+    testWidgets('חצים עוברים בין הקבוע האחרון לפריט הראשון ברשימה', (
+      tester,
+    ) async {
+      await pumpDropdown<String>(
+        tester,
+        value: 'b',
+        entries: shortEntries,
+        pinnedEntries: pinned,
+        onSelected: (_) {},
+      );
+      await openMenu(tester);
+
+      final lastPinned = Focus.of(tester.element(find.text('קבוע שני')));
+      final firstItem = Focus.of(tester.element(inMenu('אבא')));
+      lastPinned.requestFocus();
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, lastPinned);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, firstItem);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, lastPinned);
+    });
+
+    group('ברשימה ארוכה שנגללה אל הנבחר', () {
+      Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      FocusNode focusOf(WidgetTester tester, Finder text) =>
+          Focus.of(tester.element(text));
+
+      Future<void> openLong(WidgetTester tester) async {
+        await pumpDropdown<String>(
+          tester,
+          value: 'v50',
+          entries: manyEntries,
+          pinnedEntries: pinned,
+          onSelected: (_) {},
+        );
+        await openMenu(tester);
+      }
+
+      testWidgets('החצים לא עוברים לפריטים שנגללו מאחורי האזור הקבוע', (
+        tester,
+      ) async {
+        await openLong(tester);
+        final p1 = focusOf(tester, find.text('קבוע ראשון'));
+        final p2 = focusOf(tester, find.text('קבוע שני'));
+        final viewportTop = tester
+            .getRect(find.byType(SingleChildScrollView))
+            .top;
+        final firstShown = [
+          for (var i = 0; i < 60; i++) focusOf(tester, inMenu('פריט $i')),
+        ].firstWhere((node) => node.rect.top >= viewportTop - 0.5);
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, p1);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, p2);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, firstShown);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(FocusManager.instance.primaryFocus, p2);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(FocusManager.instance.primaryFocus, p1);
+      });
+
+      testWidgets('Tab עובר על הקבועים לפי הסדר ואז לרשימה', (tester) async {
+        await openLong(tester);
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(
+          FocusManager.instance.primaryFocus,
+          focusOf(tester, find.text('קבוע ראשון')),
+        );
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(
+          FocusManager.instance.primaryFocus,
+          focusOf(tester, find.text('קבוע שני')),
+        );
+        await press(tester, LogicalKeyboardKey.tab);
+        final focused = FocusManager.instance.primaryFocus!.context!;
+        expect(Scrollable.maybeOf(focused), isNotNull);
+      });
+    });
+
+    testWidgets('רשימה ריקה עם פריטים קבועים פותחת תפריט', (tester) async {
+      String? selected;
+      await pumpDropdown<String>(
+        tester,
+        value: null,
+        entries: const [],
+        pinnedEntries: pinned,
+        onSelected: (v) => selected = v,
+      );
+      await openMenu(tester);
+
+      expect(find.text('קבוע ראשון'), findsOneWidget);
+      expect(find.byType(PopupMenuDivider), findsNothing);
+      await tester.tap(find.text('קבוע ראשון'));
+      await tester.pumpAndSettle();
+      expect(selected, 'custom');
+    });
+
+    testWidgets('רוחב התפריט מכבד פריט קבוע ארוך והגדלת טקסט', (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const label = 'פריט קבוע בעל כותרת ארוכה';
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                child: AppDropdownField<String>(
+                  value: 'a',
+                  entries: shortEntries,
+                  pinnedEntries: const [
+                    AppMenuEntry(value: 'custom', label: label),
+                  ],
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openMenu(tester);
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(text.didExceedMaxLines, isFalse);
     });
   });
 }

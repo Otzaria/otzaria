@@ -91,11 +91,10 @@ Future<List<_Face>> _faces(String family) async {
     ];
   }
   final faces = await _systemFaces(family);
-  if (faces == null || !await File(faces.regularPath).exists()) {
-    return const [];
-  }
-  final regularPath = faces.regularPath;
-  final boldPath = faces.boldPath;
+  if (faces == null) return const [];
+  final regularPath = await faces.regularPath;
+  if (!await File(regularPath).exists()) return const [];
+  final boldPath = await faces.boldPath;
   return [
     (
       id: _systemId(regularPath),

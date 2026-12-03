@@ -92,12 +92,29 @@ abstract class LibraryMessages {
       'תוכן הספר השתנה מאז עדכון האינדקס — מומלץ לעדכן את אינדקס החיפוש.';
 
   static String indexingCompleted(List<IndexingFailure> failures) {
-    final blocking = failures.where((failure) => failure.preventedIndexing);
-    return blocking.isEmpty
-        ? 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
-              'בודדים מהחיפוש. לחץ לפרטים.'
-        : 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
-              '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
+    if (failures.isEmpty) return 'האינדוקס הושלם.';
+    final blocking = failures
+        .where((failure) => failure.preventedIndexing)
+        .toList();
+    if (blocking.isEmpty) {
+      return 'האינדוקס הושלם. ב-${failures.length} ספרי PDF נשמטו עמודים '
+          'בודדים מהחיפוש. לחץ לפרטים.';
+    }
+    final onlyLocalFileErrors = blocking.every(
+      (failure) =>
+          !failure.isRetryable &&
+          failure.kind != IndexingFailureKind.crashedApp,
+    );
+    if (onlyLocalFileErrors) {
+      return blocking.length == 1
+          ? 'האינדוקס הושלם, מלבד הספר "${blocking.first.bookTitle}" שלא '
+                'אונדקס (קובץ לא קריא או מוגן). לחץ לפרטים.'
+          : 'האינדוקס הושלם, מלבד ${blocking.length} ספרים שלא אונדקסו '
+                '(כגון "${blocking.first.bookTitle}" — קובץ לא קריא או מוגן). '
+                'לחץ לפרטים.';
+    }
+    return 'האינדוקס הסתיים עם ${blocking.length} בעיות; הספר '
+        '"${blocking.first.bookTitle}" לא אונדקס. לחץ לפרטים.';
   }
 
   static const String emptySearchQuery = 'נא להזין טקסט לחיפוש';
@@ -160,16 +177,33 @@ abstract class LibraryMessages {
 
   static const String updateDownloadError = 'שגיאה בהורדת העדכון';
 
+  static const String libraryDownloadFailed = 'הורדת הספרייה נכשלה. נסו שוב.';
+
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
 
   static const String updateDiskSpaceError =
       'אין מספיק מקום פנוי בדיסק לעדכון הספרייה';
+
+  static const String libraryDownloadDiskFull =
+      'אין מספיק מקום פנוי בכונן להשלמת התקנת הספרייה. '
+      'יש לפנות מקום ולנסות שוב.';
 
   static const String libraryDbBusy =
       'מסד הספרייה בשימוש כרגע ולא ניתן לשחרר אותו. יש לנסות שוב בעוד רגע.';
 
   static const String libraryRefreshDbBusy =
       'מסד הספרייה בשימוש כרגע. יש לנסות לרענן את הספרייה בעוד רגע.';
+
+  static const String updateDatabaseBusy =
+      'מסד הספרייה בשימוש, ולכן העדכון לא הושלם';
+
+  static const String updateDatabaseBusyDetail =
+      'אפשר לנסות שוב אחרי סיום הפעולות הפעילות, או להפעיל מחדש את התוכנה. '
+      'קובץ העדכון נשמר ואין צורך להוריד אותו מחדש.';
+
+  static const String refreshDatabaseBusyDetail =
+      'הרענון נכשל כי מסד הספרייה בשימוש. אפשר לרענן שוב אחרי סיום הפעולות '
+      'הפעילות, או להפעיל מחדש את התוכנה.';
 
   static const String updateSavedRefreshFailed =
       'העדכון נשמר, אך רענון הספרייה נכשל';

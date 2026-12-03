@@ -6,18 +6,27 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/adapters/plugin_calendar_adapter.dart';
 import 'package:otzaria/tools/calendar/models/calendar_event.dart';
+import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/models/zman_alert_preference.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alert_planner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
+import 'package:timezone/timezone.dart' as tz;
 
-typedef ZmanAlertPlanner =
-    Future<List<PlannedAlert>> Function({
-      required Map<String, ZmanAlertPreference> alerts,
-      required String city,
-      required DateTime now,
-      required bool twelveHourClock,
-    });
+typedef ZmanAlertPlanner = Future<List<PlannedAlert>> Function({
+  required Map<String, ZmanAlertPreference> alerts,
+  required String city,
+  required DateTime now,
+  required bool twelveHourClock,
+});
+
+typedef EventReminderPlanner = Future<List<PlannedAlert>> Function({
+  required List<CustomEvent> events,
+  required bool enabled,
+  required int defaultMinutes,
+  required bool soundEnabled,
+  required DateTime now,
+});
 
 /// מצב שהבעלים פרסם: [values] בתוקף מ-[revision] של ההפעלה [epoch].
 @immutable
@@ -89,6 +98,7 @@ class CalendarAlertsOwner {
     Future<List<CustomEvent>> Function()? pluginEvents,
     DateTime Function()? now,
     ZmanAlertPlanner? zmanPlanner,
+    EventReminderPlanner? eventPlanner,
     bool? dedupeDuplicates,
     this.pluginEventsDelay = const Duration(milliseconds: 50),
   }) : _notificationsOverride = notifications,
@@ -99,6 +109,8 @@ class CalendarAlertsOwner {
        _now = now ?? DateTime.now,
        _zmanPlanner =
            zmanPlanner ?? CalendarAlertPlanner.planZmanAlertsInBackground,
+       _eventPlanner =
+           eventPlanner ?? CalendarAlertPlanner.planEventRemindersInBackground,
        _dedupeDuplicates =
            dedupeDuplicates ?? defaultTargetPlatform == TargetPlatform.windows;
 
@@ -114,6 +126,7 @@ class CalendarAlertsOwner {
   final Future<List<CustomEvent>> Function() _pluginEvents;
   final DateTime Function() _now;
   final ZmanAlertPlanner _zmanPlanner;
+  final EventReminderPlanner _eventPlanner;
   final bool _dedupeDuplicates;
 
   /// חלון האיחוד של שינויי אירועי תוספים לשידור אחד.
@@ -667,7 +680,7 @@ class CalendarAlertsOwner {
             ...await _pluginEvents(),
           ]
         : const <CustomEvent>[];
-    for (final alert in CalendarAlertPlanner.planEventReminders(
+    for (final alert in await _eventPlanner(
       events: events,
       enabled: enabled,
       defaultMinutes: values[CalendarAlertsKeys.time] as int? ?? 60,
@@ -678,8 +691,18 @@ class CalendarAlertsOwner {
     }
     final zmanAlerts = _decodeZmanAlerts(values[CalendarAlertsKeys.zmanAlerts]);
     // שומרים יום שלם; הסינון להלן מתחשב גם בחזרה בשעון באותו יום.
-    final today = DateTime(now.year, now.month, now.day);
     final city = values[CalendarAlertsKeys.city] as String? ?? 'ירושלים';
+    NotificationService.initializeTimeZones();
+    final location = tz.getLocation(
+      getCityData(city)?['timezone'] as String? ?? 'Asia/Jerusalem',
+    );
+    final nowInCity = tz.TZDateTime.from(now, location);
+    final today = tz.TZDateTime(
+      location,
+      nowInCity.year,
+      nowInCity.month,
+      nowInCity.day,
+    );
     final twelveHourClock = values[CalendarAlertsKeys.twelveHourClock] == true;
     final zmanPlanKey = (
       today,
@@ -706,6 +729,8 @@ class CalendarAlertsOwner {
         plan[alert.id] = alert;
       }
     }
+
+    if (_revision != revision) return;
 
     final refreshDaily =
         plan.isNotEmpty ||

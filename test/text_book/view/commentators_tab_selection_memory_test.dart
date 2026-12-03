@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -93,15 +94,19 @@ void main() {
     ),
   );
 
-  /// קריאת הקבצים וכתיבתם יוצאות לדרך מתוך ה-fake async של הטסט, ולכן
-  /// מקדמים לסירוגין זמן אמיתי ומיקרו-משימות.
+  /// ממתין לתור הקבצים עצמו. ה-I/O מתקדם בזמן אמיתי, והמשכיו נרשמו
+  /// ב-fake async ולכן צריכים pump עד השלמת התור, גם בדיסק איטי.
   Future<void> flushFiles(WidgetTester tester) async {
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
+    var completed = false;
+    final pending = PerBookSettings.settle().whenComplete(
+      () => completed = true,
+    );
+    while (!completed) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
     }
+    await pending;
+    await tester.pump();
   }
 
   /// מציג את [tab], ממתין לקריאות הקבצים ומחזיר את רשימת המפרשים.
@@ -203,6 +208,48 @@ void main() {
     addTearDown(restored.dispose);
     expect(restored.applyBookSelection, isFalse);
     expect(restored.selectedCommentators, isEmpty);
+  });
+
+  testWidgets('טעינת בחירת המפרשים ממתינה לתור קבצים שעדיין לא הסתיים', (
+    tester,
+  ) async {
+    final book = TextBook(title: 'בראשית');
+    await tester.runAsync(
+      () => TextBookPerBookSettings.saveCommentatorsTabSelection(book, _all),
+    );
+
+    // מדמה עבודה קודמת באותו קובץ, שטרם הסתיימה אחרי חלון ה-pump הישן.
+    // הסיום תלוי במספר פריימים מפורש, לא במהירות הדיסק או המכונה.
+    final release = Completer<void>();
+    final held = PerBookSettings.runLockedForKey(
+      PerBookSettings.bookKey(book),
+      () => release.future,
+    );
+    var frames = 0;
+    void releaseAfterFrames(Duration _) {
+      if (release.isCompleted) return;
+      if (++frames == 20) {
+        release.complete();
+      } else {
+        tester.binding.addPostFrameCallback(releaseAfterFrames);
+        tester.binding.scheduleFrame();
+      }
+    }
+
+    tester.binding.addPostFrameCallback(releaseAfterFrames);
+
+    final tab = openTab(book);
+    addTearDown(tab.dispose);
+    try {
+      final list = await show(tester, tab);
+      expect(list.selectedCommentatorsOverride, _all);
+      expect(release.isCompleted, isTrue);
+    } finally {
+      // גם בכשל assertion אין להשאיר את התור נעול לבדיקות הבאות.
+      if (!release.isCompleted) release.complete();
+      await flushFiles(tester);
+      await held;
+    }
   });
 
   test(

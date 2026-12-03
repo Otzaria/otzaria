@@ -12,6 +12,11 @@ try:
 except ImportError:
     from installed_pdf_architecture import MODULES, binary_architecture, validate_bundle
 
+from tool.ci.test_flutter_sdk_identity import measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 COMMIT = "a" * 40
 
 
@@ -53,7 +58,7 @@ class NativeArchitectureTests(unittest.TestCase):
             modules.append({"name": name, "path": str(path), "bytes": len(data),
                             "sha256": hashlib.sha256(data).hexdigest()})
         report = {"status": "passed", "platform": platform, "buildMode": "profile",
-                  "commit": COMMIT, "flutterVersion": "3.47.9", "pid": 123,
+                  "commit": COMMIT, "flutterVersion": SDK["frameworkVersion"], "pid": 123,
                   "runId": "123-fresh", "errors": [], "contractErrors": [],
                   "pdfRuntime": {
                       "status": "passed", "platform": platform,
@@ -66,7 +71,7 @@ class NativeArchitectureTests(unittest.TestCase):
 
     def validate(self, report, executable, platform="linux", architecture="arm64"):
         return validate_bundle(report, executable=executable, platform=platform,
-                               architecture=architecture, commit=COMMIT)
+                               architecture=architecture, commit=COMMIT, sdk=SDK)
 
     def test_real_header_variants_are_distinguished(self):
         for platform in MODULES:

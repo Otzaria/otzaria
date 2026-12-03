@@ -65,8 +65,7 @@ class IndexingWarning extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final message = switch (mode) {
-      IndexingWarningMode.inProgress =>
-        'אינדקס החיפוש בתהליך עדכון. יתכן שחלק מהספרים לא יוצגו בתוצאות החיפוש.',
+      IndexingWarningMode.inProgress => 'אינדקס החיפוש בתהליך עדכון. יתכן שחלק מהספרים לא יוצגו בתוצאות החיפוש.',
       IndexingWarningMode.missing =>
         'אינדקס לא קיים, לא ניתן לבצע חיפוש זה ללא אינדקס.',
     };
@@ -96,7 +95,7 @@ class IndexingWarning extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.start,
               style: TextStyle(color: text),
             ),
           ),
@@ -140,6 +139,7 @@ class IndexingWarningContainer extends StatelessWidget {
           valueListenable: TantivyDataProvider.instance.isIndexingDeferred,
           builder: (context, indexingDeferred, _) {
             return BlocBuilder<IndexingBloc, IndexingState>(
+              buildWhen: IndexingInProgress.bookProgressChanged,
               builder: (context, state) {
                 final mode = resolveIndexingWarningMode(
                   state: state,

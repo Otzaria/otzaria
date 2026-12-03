@@ -209,6 +209,20 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
     () async => (await _engine()).semanticQueryTokens(texts: texts),
   );
 
+  @override
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticCancelHandle cancel,
+  }) => _withToken(
+    cancel,
+    (token) async => (await _engine()).semanticEmbed(
+      texts: texts,
+      asPassage: asPassage,
+      cancellation: token,
+    ),
+  );
+
   /// ממפה את מצב המנוע; מצב שאינו מוכר לאפליקציה הוא [SemanticBackendState.other].
   static SemanticBackendStatus mapStatus(SemanticStatus status) {
     final errorKind = status.errorKind;

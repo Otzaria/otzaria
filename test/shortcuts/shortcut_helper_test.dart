@@ -170,6 +170,21 @@ void main() {
       );
     });
 
+    test('physical normalization retains distinct Control and Meta', () {
+      expect(
+        ShortcutHelper.normalizeShortcut('meta+1', mapMetaToCtrl: false),
+        'meta+1',
+      );
+      expect(
+        ShortcutHelper.normalizeShortcut('ctrl+meta+1', mapMetaToCtrl: false),
+        'ctrl+meta+1',
+      );
+      expect(
+        ShortcutHelper.normalizeShortcut('meta+meta+1', mapMetaToCtrl: false),
+        isNull,
+      );
+    });
+
     test('normalizeShortcut מאחד ctrl ו-meta ל-Cmd יחיד', () {
       expect(ShortcutHelper.normalizeShortcut('meta+l'), 'ctrl+l');
       expect(ShortcutHelper.normalizeShortcut('ctrl+meta+l'), 'ctrl+l');

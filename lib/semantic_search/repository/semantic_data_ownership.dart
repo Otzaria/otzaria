@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../models/semantic_paths.dart';
+
 /// קובץ סימון בתיקייה שהאפליקציה יצרה לחיפוש הסמנטי.
 const String kSemanticOwnerMarker = '.otzaria-semantic';
 
@@ -20,19 +22,62 @@ const List<String> _ownershipSigns = [
 
 /// האם [dir] שייכת לחיפוש הסמנטי: נושאת את הסימון, או שהמנוע מזהה אותה
 /// כסט וקטורים (`CURRENT`/`PREVIOUS`). תיקייה זרה באותו שם אינה נמחקת.
-Future<bool> isSemanticOwnedDirectory(String dir) async {
+Future<bool> isSemanticOwnedDirectory(
+  String dir, {
+  bool allowVectorMarkers = true,
+}) async {
   if (!await Directory(dir).exists()) return false;
+  if (!allowVectorMarkers) {
+    return await FileSystemEntity.type(
+          p.join(dir, kSemanticOwnerMarker),
+          followLinks: false,
+        ) ==
+        FileSystemEntityType.file;
+  }
   for (final name in _ownershipSigns) {
     if (await File(p.join(dir, name)).exists()) return true;
   }
   return false;
 }
 
+/// רשומות הקטלוג שמעבירים לצד המסד כדי לפתוח את הסט במיקום החדש.
+Future<Set<String>> semanticCatalogStorageEntries(
+  String databaseDirectory,
+) async {
+  final entries = <String>{};
+  await for (final entry in Directory(
+    databaseDirectory,
+  ).list(followLinks: false)) {
+    final name = p.basename(entry.path);
+    if (entry is File && name == kSemanticCatalogCacheFileName ||
+        entry is Directory &&
+            name.startsWith(kSemanticCatalogFolderPrefix) &&
+            await isSemanticOwnedDirectory(
+              entry.path,
+              allowVectorMarkers: false,
+            )) {
+      entries.add(name);
+    }
+  }
+  return entries;
+}
+
 /// מוחק את [dir] רק כשהיא שלנו. מחזיר האם נמחקה.
-Future<bool> deleteSemanticOwnedDirectory(String dir) async {
-  if (!await isSemanticOwnedDirectory(dir)) return false;
+Future<bool> deleteSemanticOwnedDirectory(
+  String dir, {
+  bool allowVectorMarkers = true,
+  bool Function()? isCancelled,
+}) async {
+  if (!await isSemanticOwnedDirectory(
+    dir,
+    allowVectorMarkers: allowVectorMarkers,
+  )) {
+    return false;
+  }
   // followLinks של list מגן רק על הילדים, לא על קישור השורש.
-  if (await FileSystemEntity.isLink(dir)) {
+  final isLink = await FileSystemEntity.isLink(dir);
+  if (isCancelled?.call() ?? false) return false;
+  if (isLink) {
     await Link(dir).delete();
     return true;
   }

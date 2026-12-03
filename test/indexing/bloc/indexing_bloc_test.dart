@@ -1,3 +1,5 @@
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -9,9 +11,12 @@ import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
@@ -41,6 +46,241 @@ void main() {
         ]);
   _FakeIndexingRepository repositoryOf(IndexingBloc bloc) =>
       (bloc as _FakeIndexingBloc).repository;
+
+  test('חיווי עמודי PDF נשמר בהשהיה ומתעלם מאירוע אחרי ביטול', () async {
+    final repository = _FakeIndexingRepository()..pdfGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(libraryWithBooks(), onSettled: settled.complete));
+    await repository.pdfReady.future;
+    await pumpEventQueue();
+    final status = WorkStatusCubit();
+    addTearDown(status.close);
+    final subscription = bloc.stream.listen((state) {
+      if (state is IndexingInProgress && shouldShowIndexingWorkStatus(state)) {
+        status.upsert(
+          indexingWorkStatusItem(
+            state,
+            onTogglePause: () {},
+            onToggleEconomy: () {},
+          ),
+        );
+      } else {
+        status.remove(kIndexingWorkStatusId);
+      }
+    });
+    addTearDown(subscription.cancel);
+    final report = repository.reportPdfProgress!;
+    final progress = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfPagesProcessed == 23,
+    );
+    report(const PdfIndexingProgress(processed: 23, total: 120));
+    final displayed = await progress as IndexingInProgress;
+    expect(displayed.pdfTotalPages, 120);
+    expect(
+      IndexingDiagnostics.instance.collect(),
+      containsPair('pdfPagesProcessed', 23),
+    );
+    expect(displayed.isCreatingIndex, isFalse);
+    expect(
+      status.state.items[kIndexingWorkStatusId]?.detail,
+      contains('23/120 עמודים'),
+    );
+    final paused = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.isPaused,
+    );
+    bloc.add(PauseIndexing());
+    expect((await paused as IndexingInProgress).pdfPagesProcessed, 23);
+    final retryState = bloc.stream.firstWhere(
+      (state) =>
+          state is IndexingInProgress &&
+          state.pdfPhase == PdfIndexingPhase.retry,
+    );
+    report(
+      const PdfIndexingProgress(
+        processed: 2,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    expect((await retryState as IndexingInProgress).pdfPagesProcessed, 2);
+    expect(
+      status.state.items[kIndexingWorkStatusId]?.detail,
+      contains('ניסיון חוזר לחילוץ PDF: 2/5'),
+    );
+    bloc.add(
+      const UpdatePdfIndexingProgress(
+        -1,
+        PdfIndexingProgress(
+          processed: 4,
+          total: 5,
+          phase: PdfIndexingPhase.retry,
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfPagesProcessed, 2);
+
+    repository.indexingActive = false;
+    report(
+      const PdfIndexingProgress(
+        processed: 5,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfPagesProcessed, 2);
+
+    report(null);
+    await pumpEventQueue();
+    expect((bloc.state as IndexingInProgress).pdfTotalPages, isNull);
+
+    final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
+    bloc.add(CancelIndexing());
+    await stopped;
+    expect(status.state.items, isEmpty);
+    report(
+      const PdfIndexingProgress(
+        processed: 99,
+        total: 120,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect(bloc.state, isA<IndexingStopped>());
+    repository.pdfGate!.complete();
+    await settled.future;
+    await bloc.close();
+    expect(IndexingDiagnostics.instance.collect()['phase'], 'notCreated');
+  });
+
+  test('דיווח ואיפוס מחילוץ ישן אינם מחליפים חיווי של ריצה חדשה', () async {
+    final firstGate = Completer<void>();
+    final secondGate = Completer<void>();
+    final repository = _FakeIndexingRepository()..pdfGate = firstGate;
+    final bloc = _FakeIndexingBloc(repository);
+    final stopped = bloc.stream.firstWhere((state) => state is IndexingStopped);
+    bloc.add(StartIndexing(libraryWithBooks()));
+    await repository.pdfReady.future;
+    final oldReport = repository.reportPdfProgress!;
+    bloc.add(CancelIndexing());
+    await stopped;
+
+    repository.pdfGate = secondGate;
+    final secondStarted = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.totalBooks == 2,
+    );
+    final secondSettled = Completer<void>();
+    bloc.add(
+      StartIndexing(libraryWithBooks(2), onSettled: secondSettled.complete),
+    );
+    firstGate.complete();
+    await secondStarted;
+    final freshProgress = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfPagesProcessed == 1,
+    );
+    repository.reportPdfProgress!(
+      const PdfIndexingProgress(processed: 1, total: 8),
+    );
+    final beforeLateEvents = await freshProgress;
+    oldReport(null);
+    oldReport(
+      const PdfIndexingProgress(
+        processed: 5,
+        total: 5,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect(bloc.state, beforeLateEvents);
+
+    secondGate.complete();
+    await secondSettled.future;
+    await bloc.close();
+  });
+
+  test('בדיקת מצב ישנה אינה דורסת מוני PDF של ריצה פעילה', () async {
+    final statusGate = Completer<void>();
+    final repository = _FakeIndexingRepository()
+      ..statusGate = statusGate
+      ..pdfGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    addTearDown(bloc.close);
+    final library = libraryWithBooks();
+    bloc.add(CheckIndexStatus(library));
+    await pumpEventQueue();
+    expect(repository.statusChecks, 1);
+
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(library, onSettled: settled.complete));
+    await repository.pdfReady.future;
+    repository.reportPdfProgress!(
+      const PdfIndexingProgress(processed: 1, total: 8),
+    );
+    await pumpEventQueue();
+    final progress = IndexingDiagnostics.instance.collect();
+
+    statusGate.complete();
+    await pumpEventQueue();
+    final afterOldStatus = IndexingDiagnostics.instance.collect();
+    repository.pdfGate!.complete();
+    await settled.future;
+
+    expect(progress, containsPair('pdfPagesProcessed', 1));
+    expect(afterOldStatus, progress);
+  });
+
+  test('null מנקה חיווי retry ואירוע מאוחר אינו חוזר בשלב האיחוד', () async {
+    final repository = _FakeIndexingRepository()
+      ..pdfGate = Completer<void>()
+      ..finalizeGate = Completer<void>();
+    final bloc = _FakeIndexingBloc(repository);
+    final settled = Completer<void>();
+    bloc.add(StartIndexing(libraryWithBooks(), onSettled: settled.complete));
+    await repository.pdfReady.future;
+    await pumpEventQueue();
+    final report = repository.reportPdfProgress!;
+    final retry = bloc.stream.firstWhere(
+      (state) =>
+          state is IndexingInProgress &&
+          state.pdfPhase == PdfIndexingPhase.retry,
+    );
+    report(
+      const PdfIndexingProgress(
+        processed: 1,
+        total: 3,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await retry;
+    final cleared = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.pdfTotalPages == null,
+    );
+    report(null);
+    expect(
+      (await cleared as IndexingInProgress).pdfPhase,
+      PdfIndexingPhase.extraction,
+    );
+    final finalizing = bloc.stream.firstWhere(
+      (state) => state is IndexingInProgress && state.isFinalizing,
+    );
+    repository.pdfGate!.complete();
+    final finalizingState = await finalizing;
+    report(
+      const PdfIndexingProgress(
+        processed: 2,
+        total: 3,
+        phase: PdfIndexingPhase.retry,
+      ),
+    );
+    await pumpEventQueue();
+    expect(bloc.state, finalizingState);
+    expect((bloc.state as IndexingInProgress).pdfTotalPages, isNull);
+    repository.finalizeGate!.complete();
+    await settled.future;
+    await bloc.close();
+  });
 
   group('מקום פנוי בכונן האינדקס', () {
     const mb = 1024 * 1024;
@@ -1341,6 +1581,9 @@ class _FakeIndexingRepository extends IndexingRepository {
 
   /// כשהוא מסופק — כל ריצה ממתינה לו לפני שהיא מתחילה.
   Completer<void>? runGate;
+  Completer<void>? pdfGate;
+  final pdfReady = Completer<void>();
+  void Function(PdfIndexingProgress? progress)? reportPdfProgress;
   int dropOrphanedCalls = 0;
   final compactionRequests = <bool>[];
   int dropHiddenCalls = 0;
@@ -1386,6 +1629,7 @@ class _FakeIndexingRepository extends IndexingRepository {
     bool includePdfBooks = true,
     void Function(int processed, int total)? onScanProgress,
     void Function(int total)? onWorkListReady,
+    void Function(PdfIndexingProgress? progress)? onPdfProgress,
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
@@ -1400,6 +1644,10 @@ class _FakeIndexingRepository extends IndexingRepository {
         ? 0
         : (books ?? library.getIndexableBooks()).length + changedBooks.length;
     if (total > 0) onWorkListReady?.call(total);
+    reportPdfProgress = onPdfProgress;
+    if (!pdfReady.isCompleted) pdfReady.complete();
+    final pdfWait = pdfGate;
+    if (pdfWait != null) await pdfWait.future;
     final gate = finalizeGate;
     final IndexingRunResult runResult;
     if (gate != null) {
@@ -1486,8 +1734,10 @@ class _FakeIndexingRepository extends IndexingRepository {
         library.getIndexableBooks().any((book) => !isBookIndexed(book));
   }
 
+  bool indexingActive = true;
+
   @override
-  bool isIndexing() => true;
+  bool isIndexing() => indexingActive;
 
   @override
   void cancelIndexing() {

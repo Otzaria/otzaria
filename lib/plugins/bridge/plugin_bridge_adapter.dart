@@ -7,6 +7,9 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
+import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
@@ -20,6 +23,8 @@ import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
@@ -29,6 +34,7 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
@@ -79,6 +85,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
+import 'package:otzaria/plugins/services/plugin_android_file_export.dart';
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
@@ -105,6 +112,8 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
@@ -114,8 +123,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
-import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart'
-    as zmanim_helpers;
+import 'package:otzaria/tools/calendar/helpers/zmanim_background.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
@@ -153,6 +161,7 @@ import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 import 'package:otzaria/plugins/services/plugin_file_download_service.dart';
+import 'package:otzaria/plugins/services/plugin_download_cancellation.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -194,6 +203,7 @@ import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/bridge/plugin_jewish_date_payload_builder.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// גופן הממשק שאוצריא מוסרת לתוספים: sans מובנה שנשאר חד ב-11-12px.
 /// גופן הקריאה (`fontFamily`) אינו תחליף לו — הוא מצויר ל-25px,
@@ -231,12 +241,15 @@ Map<String, dynamic> buildThemePayload(BuildContext context) {
 /// נצרך כשמדווחים על שינוי theme בזמן אמת: ה-`MaterialApp` מתעדכן רק ב-frame
 /// הבא, כך ש-`Theme.of(context)` עדיין מחזיר את הצבעים הישנים. בנייה מ-scheme
 /// שמחושב ישירות מההגדרות מבטיחה שהתוסף יקבל את הצבעים הנכונים.
-/// [surfaces] חסר — המשטחים מחושבים מ-[cs], כמו ב-[AppThemeData].
+/// [surfaces] חסר — המשטחים מחושבים מ-[cs] ומ-[variant] (הערכה של הזרע
+/// שממנו נבנתה [cs]), כמו ב-[AppThemeData]. [variant] קובע אם יש קו אזורים
+/// (`regionBorder`, רק ב"לבן" בבהיר).
 Map<String, dynamic> buildThemePayloadFromScheme(
   ColorScheme cs, {
   required bool isDark,
   required AppDensity density,
   AppSurfaceColors? surfaces,
+  AppThemeVariant variant = AppThemeVariant.standard,
 }) {
   String hex(Color c) =>
       '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
@@ -255,7 +268,8 @@ Map<String, dynamic> buildThemePayloadFromScheme(
       22.0;
   final lineHeight =
       Settings.getValue<double>(SettingsRepository.keyLineHeight) ?? 1.5;
-  final surface = surfaces ?? AppSurfaceColors.fromScheme(cs);
+  final surface = surfaces ?? AppSurfaceColors.fromScheme(cs, variant: variant);
+  String? hexOrNull(Color? c) => c == null ? null : hex(c);
 
   return {
     'mode': isDark ? 'dark' : 'light',
@@ -307,6 +321,11 @@ Map<String, dynamic> buildThemePayloadFromScheme(
       'panel': hex(surface.panelBackground),
       'card': hex(surface.card),
       'topBar': hex(surface.topBarBackground),
+      'regionBorder': hexOrNull(surface.regionBorder),
+      'warning': hex(surface.warning),
+      'onWarning': hex(surface.onWarning),
+      'warningContainer': hex(surface.warningContainer),
+      'onWarningContainer': hex(surface.onWarningContainer),
     },
     'radius': AppTokens.radius,
     'spacing': {
@@ -392,9 +411,8 @@ class PluginBridgeDependencies {
   /// מבקשת לפתוח את בורר החבילות של אוצריא. התשובה מציינת אם הבקשה התקבלה.
   final Future<bool> Function()? requestLocalPluginInstall;
 
-  /// פותח דיאלוג בחירת תיקייה ומחזיר את הנתיב שנבחר, או `null` אם המשתמש
-  /// ביטל. אופציונלי — אם לא סופק, האדפטר משתמש ב-[FilePicker.getDirectoryPath].
-  /// קיים בעיקר כדי לאפשר הזרקה בבדיקות (בחירת תיקייה אמיתית אינה זמינה בהן).
+  /// בוחר תיקייה דרך [FilePickerPlatform.getDirectoryPath]; ביטול מחזיר `null`.
+  /// ניתן להזריק מימוש בבדיקות, שבהן דיאלוג המערכת אינו זמין.
   final Future<String?> Function({String? title})? pickFolder;
 
   /// פותח דיאלוג בחירת קובץ ומחזיר את הנתיב שנבחר, או `null` אם המשתמש ביטל.
@@ -511,6 +529,14 @@ class PluginBridgeDependencies {
   })?
   printBookRange;
 
+  /// כתיבת הבחירה לאחר אימות המקור והגבלת המו"ל. הזרקה לבדיקות בלבד;
+  /// ברירת המחדל בונה את אותם פורמטי לוח של ההעתקה הרגילה.
+  final Future<void> Function(
+    ReaderSelectionCopyContent content, {
+    required bool plainTextOnly,
+  })?
+  writeReaderClipboard;
+
   /// מייצר PDF מהדף של מופע התוסף (`ui.exportPdf`). אופציונלי — ברירת המחדל
   /// היא [PluginPrintService] מעל ה-WebView הרשום; קיים להזרקה בבדיקות.
   final Future<Uint8List> Function(
@@ -588,6 +614,7 @@ class PluginBridgeDependencies {
     this.printPluginPage,
     this.printPluginFile,
     this.printBookRange,
+    this.writeReaderClipboard,
     this.capturePluginPagePdf,
     this.hasUserActivation,
     this.setAppFullscreen,
@@ -608,11 +635,10 @@ const int _pluginRawLinksMaxRecords = 10000;
 /// מספר הפריטים המרבי בקריאת `library.getLinkContent` אחת.
 const int _pluginLinkContentMaxItems = 25;
 
-typedef PluginRpcEventSink =
-    Future<void> Function(
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef PluginRpcEventSink = Future<void> Function(
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 class _PluginNetworkRequest {
   final Uri uri;
@@ -670,7 +696,13 @@ class PluginBridgeAdapter {
           'semantic',
           'shortcut',
         }.contains(domain) ||
+        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
+      return action();
+    }
+    if (domain == 'reader' &&
+        rpcAction == 'copySelection' &&
+        instanceId == PluginInstanceIds.background) {
       return action();
     }
     final resolve = windowDependenciesResolver;
@@ -699,6 +731,8 @@ class PluginBridgeAdapter {
   final PluginSearchFieldSessionService _searchFieldSessions;
   final MobilePdfExportService? _mobilePdfExportService;
   MobilePdfExportOperation? _mobilePdfExport;
+  final PluginAndroidFileExport _androidFileExport;
+  final _androidFileExports = <MobilePdfExportOperation>{};
 
   PluginBridgeAdapter(
     this.plugin, {
@@ -722,6 +756,7 @@ class PluginBridgeAdapter {
     DirectErrorReportService? directReportService,
     PluginSearchFieldSessionService? searchFieldSessions,
     this._mobilePdfExportService,
+    this._androidFileExport = PluginAndroidFileExport.instance,
   }) : _pluginRepo = pluginRepository ?? PluginRegistryRepository(),
        _pluginReportService = reportService,
        _pluginBookCorrectionService = bookCorrectionService,
@@ -925,6 +960,7 @@ class PluginBridgeAdapter {
   final Set<String> _pendingSearchCancellations = {};
   final Map<String, Future<void> Function()> _activeNetworkFetchStreams = {};
   final Set<String> _pendingNetworkFetchCancellations = {};
+  final Map<Object, PluginDownloadCancellation> _activeDownloads = {};
   static final _semanticOfficialPaths = Expando<List<String>>();
   late final PluginSemanticBridge _semantic = PluginSemanticBridge(
     books: _semanticBooks,
@@ -952,6 +988,11 @@ class PluginBridgeAdapter {
     return streamId is String && _streamIdPattern.hasMatch(streamId);
   }
 
+  static bool isDownloadCancellationPayload(Map<String, dynamic> args) {
+    final id = args['downloadId'];
+    return args.length == 1 && id is String && _streamIdPattern.hasMatch(id);
+  }
+
   /// ביטול שמגיע לפני תחילת הזרם נשמר ב-[pending], והזרם נעצר כשיתחיל.
   Map<String, dynamic> _cancelStream(
     String streamId,
@@ -971,6 +1012,11 @@ class PluginBridgeAdapter {
   }
 
   int _fileAccessGeneration = 0;
+  int _downloadPageGeneration = 0;
+
+  /// מזהה מסמך להצמדת אירועי הורדה לדף שיזם את הפעולה.
+  int get downloadPageGeneration => _downloadPageGeneration;
+
   bool _disposed = false;
   final _fileAccessScopeKey = Object();
 
@@ -978,11 +1024,17 @@ class PluginBridgeAdapter {
     (Zone.current[_fileAccessScopeKey] as void Function()?)?.call();
   }
 
+  /// מאמת שהבקשה עדיין שייכת לדף ולהרשאה שיזמו אותה.
+  void checkFileRequestActive() => _checkFileAccess();
+
   /// משחרר תרומות ופעולות ממתינות של הדף; המתאם משמש גם את הדף הבא.
   void releaseRuntime({bool removeRegistrations = true}) {
     _fileAccessGeneration++;
     final export = _mobilePdfExport;
     if (export != null) unawaited(_cancelMobilePdfExport(export));
+    for (final operation in _androidFileExports) {
+      unawaited(_cancelMobilePdfExport(operation));
+    }
     // מסיר רק את תרומות המופע הזה — מופע אחר של אותו תוסף ממשיך לתפקד,
     // וה-dedup בציור חושף את העותקים שלו.
     final key = (pluginId: plugin.pluginId, instanceId: instanceId);
@@ -1010,8 +1062,13 @@ class PluginBridgeAdapter {
 
   Object get pageToken => _bookContentPage;
 
-  /// מבטל טעינות ספר ופעולות חיפוש חכם של הדף היוצא.
+  /// מבטל פעולות ששייכות לדף היוצא.
   void releaseBookContentPage() {
+    _downloadPageGeneration++;
+    for (final download in _activeDownloads.values) {
+      download.cancel();
+    }
+    _activeDownloads.clear();
     _semantic.release();
     final page = _bookContentPage;
     _bookContentPage = Object();
@@ -1374,7 +1431,7 @@ class PluginBridgeAdapter {
         }
         return await resolvePluginFontFamilies(families);
       case 'listInstalled':
-        return InstalledFonts.list();
+        return InstalledFonts.listForPlugin();
       default:
         throw Exception('error.not_supported: fonts.$action');
     }
@@ -1596,6 +1653,32 @@ class PluginBridgeAdapter {
     String action,
     Map<String, dynamic> args,
   ) async {
+    // מטא־נתונים שמורים אינם תלויים בטעינת הקטלוג או בפתיחת מסדי הספרים.
+    switch (action) {
+      case 'listAttachedDatabases':
+        return AttachedLibrariesRepository.instance.libraries
+            .map((attached) {
+              final update = AttachedLibraryUpdateService.instance
+                  .statusForMetadata(
+                    attached,
+                  );
+              final bool? updateAvailable = update.offer != null
+                  ? true
+                  : switch (update) {
+                      AttachedUpdateUpToDate() ||
+                      AttachedUpdateInstalled() => false,
+                      _ => null,
+                    };
+              return {
+                'slug': attached.slug,
+                'displayName': attached.displayName,
+                'dbVersion': attached.fingerprint?.dbVersion,
+                'status': attached.status.name,
+                'updateAvailable': updateAvailable,
+              };
+            })
+            .toList(growable: false);
+    }
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;
@@ -2906,11 +2989,23 @@ class PluginBridgeAdapter {
       (byTitle[book.title] ??= []).add(book);
       byUid[PluginBookIdentity.uidOf(book)] = book;
     }
+    for (final book in library.offTreeBooks) {
+      byUid.putIfAbsent(PluginBookIdentity.uidOf(book), () => book);
+    }
     _bookIndexLibrary = library;
     _booksById = byId;
     _booksByTitle = byTitle;
     _booksByUid = byUid;
     _booksByIndexedPath = PluginSearchApi.booksByIndexedFilePath(library);
+  }
+
+  Future<Book?> _catalogBookByUid(String uid) async {
+    final library = await DataRepository.instance.librarySnapshotForRefresh();
+    if (library == null) return null;
+    if (identical(_bookIndexLibrary, library)) return _booksByUid[uid];
+    bool matches(Book book) => PluginBookIdentity.uidOf(book) == uid;
+    return library.getAllBooks().reversed.where(matches).firstOrNull ??
+        library.offTreeBooks.where(matches).firstOrNull;
   }
 
   // ----------------------------------------------------------------
@@ -3728,16 +3823,22 @@ class PluginBridgeAdapter {
         }
       case 'getCurrentState':
         final tabsState = _windowDependencies.tabsBloc.state;
-        final tabs = tabsState.tabs;
-        final panes = tabs.map(_paneForPlugins).toList();
-        // Use the same resolver as getCurrentRef for consistent currentRef values
-        final snapshots = await Future.wait(panes.map(resolveReaderLocation));
-        final openTabs = List.generate(tabs.length, (i) {
+        final panes = tabsState.tabs.map(_paneForPlugins).toList();
+        final currentPane = tabsState.readingPane;
+        final currentPaneIndex = panes.indexWhere(
+          (pane) => identical(pane, currentPane),
+        );
+        final currentIndex = _readerPaneIndex(currentPane);
+        final indices = panes.map(_readerPaneIndex).toList();
+        final snapshots = await Future.wait([
+          ...panes.map(resolveReaderLocation),
+          if (currentPane != null && currentPaneIndex < 0)
+            resolveReaderLocation(currentPane),
+        ]);
+        final openTabs = List.generate(panes.length, (i) {
           final t = panes[i];
-          // טאב שאינו ספר (חיפוש, כלי, תוסף) — id/type = null
-          final tabBook = t is TextBookTab
-              ? t.book
-              : (t is PdfBookTab ? t.book : null);
+          final snapshot = snapshots[i];
+          final title = snapshot?.currentBook ?? t.title;
           return {
             'toolId': t is ToolTab ? t.toolId : null,
             'tabId': t is TextBookTab
@@ -3753,23 +3854,16 @@ class PluginBridgeAdapter {
                 t is ToolTab &&
                 t.toolId == plugin.pluginId &&
                 t.instanceId == instanceId,
-            'id': tabBook?.id,
-            'type': tabBook != null ? PluginBookIdentity.typeOf(tabBook) : null,
-            'source': tabBook != null
-                ? PluginBookIdentity.sourceOf(tabBook)
-                : null,
-            'bookId': t.title,
-            'bookUid': tabBook != null
-                ? PluginBookIdentity.uidOf(tabBook)
-                : null,
-            'book': t.title,
-            'index': t is TextBookTab
-                ? t.index
-                : (t is PdfBookTab ? t.pageNumber : 0),
-            'currentRef': snapshots[i]?.currentRef,
+            'id': snapshot?.currentId,
+            'type': snapshot?.currentType,
+            'source': snapshot?.currentSource,
+            'bookId': title,
+            'bookUid': snapshot?.bookUid,
+            'book': title,
+            'index': indices[i],
+            'currentRef': snapshot?.currentRef,
           };
         });
-        final currentPane = tabsState.readingPane;
         if (currentPane == null) {
           return {
             'currentBook': null,
@@ -3785,12 +3879,11 @@ class PluginBridgeAdapter {
             'openTabs': openTabs,
           };
         }
-        final currentSnapshot = await resolveReaderLocation(currentPane);
-        final currentPaneBook = currentPane is TextBookTab
-            ? currentPane.book
-            : (currentPane is PdfBookTab ? currentPane.book : null);
+        final currentSnapshot =
+            snapshots[currentPaneIndex < 0 ? panes.length : currentPaneIndex];
+        final title = currentSnapshot?.currentBook ?? currentPane.title;
         return {
-          'currentBook': currentPane.title,
+          'currentBook': title,
           'currentTabId': currentPane is TextBookTab
               ? PluginCorrectionSessionService.tabIdFor(currentPane)
               : null,
@@ -3800,20 +3893,12 @@ class PluginBridgeAdapter {
                   PluginCorrectionSessionService.tabIdFor(currentPane),
                 )
               : null,
-          'currentBookId': currentPane.title,
-          'bookUid': currentPaneBook != null
-              ? PluginBookIdentity.uidOf(currentPaneBook)
-              : null,
-          'currentId': currentPaneBook?.id,
-          'currentType': currentPaneBook != null
-              ? PluginBookIdentity.typeOf(currentPaneBook)
-              : null,
-          'currentSource': currentPaneBook != null
-              ? PluginBookIdentity.sourceOf(currentPaneBook)
-              : null,
-          'currentIndex': currentPane is TextBookTab
-              ? currentPane.index
-              : (currentPane is PdfBookTab ? currentPane.pageNumber : 0),
+          'currentBookId': title,
+          'bookUid': currentSnapshot?.bookUid,
+          'currentId': currentSnapshot?.currentId,
+          'currentType': currentSnapshot?.currentType,
+          'currentSource': currentSnapshot?.currentSource,
+          'currentIndex': currentIndex,
           'currentRef': currentSnapshot?.currentRef,
           'openTabs': openTabs,
         };
@@ -3905,12 +3990,16 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
-        final snapshot = await resolveReaderLocation(currentPane);
+        final ref = currentPane is TextBookTab
+            ? await resolveTextReaderRef(currentPane)
+            : null;
         return _buildCurrentSelection(
           currentPane,
-          snapshot?.currentRef,
+          ref,
           rawNames: rawNames,
         );
+      case 'copySelection':
+        return copyReaderSelection(args);
       case 'findTextOccurrences':
         return _findTextOccurrences(args);
       case 'getSectionTextMap':
@@ -4237,6 +4326,132 @@ class PluginBridgeAdapter {
     );
   }
 
+  bool _readerCopyPending = false;
+
+  Future<Map<String, dynamic>> copyReaderSelection(
+    Map<String, dynamic> args, {
+    Future<void> Function()? requireRpcPermission,
+    bool Function()? isRpcCurrent,
+  }) async {
+    if (instanceId == PluginInstanceIds.background) {
+      throw Exception(
+        'error.unsupported_context: A foreground plugin window is required',
+      );
+    }
+    if (_readerCopyPending) {
+      throw Exception('error.forbidden: A reader copy is already pending');
+    }
+    final window = _windowDependencies;
+    final tab = window.tabsBloc.state.readingPane;
+    final state = tab is TextBookTab ? tab.blocState : null;
+    final registration = tab is TextBookTab && state is TextBookLoaded
+        ? ReaderSelectionCopyRegistry.instance.readerFor(
+            tab,
+            state.showPageShapeView
+                ? ReaderSelectionCopySurface.pageShape
+                : ReaderSelectionCopySurface.regular,
+          )
+        : null;
+    // צילום המקור קודם לכל await, לרבות בדיקת ההרשאה של ה־RPC.
+    final selection = registration?.capture();
+    final page = pageToken;
+    final catalog = DataRepository.instance.libraryCacheIdentity;
+    final authorization =
+        PluginRegistryRepository.fileAccessGenerationForPlugin(plugin.pluginId);
+
+    _readerCopyPending = true;
+    try {
+      if (requireRpcPermission != null) await requireRpcPermission();
+      final options = parseReaderSelectionCopyOptions(args);
+      if (tab is! TextBookTab || state is! TextBookLoaded) {
+        throw Exception(
+          'error.unsupported_context: Select main text in a native text reader',
+        );
+      }
+      if (!state.showPageShapeView &&
+          PluginCorrectionSessionService.instance.hasSessionForTab(
+            PluginCorrectionSessionService.knownTabIdFor(tab) ?? '',
+          )) {
+        throw Exception(
+          'error.unsupported_context: Corrected text has no verified source range',
+        );
+      }
+      if (registration == null) {
+        throw Exception(
+          'error.unsupported_context: The native reader is not live',
+        );
+      }
+      void requireCurrent() {
+        if (isRpcCurrent?.call() == false ||
+            !isCurrentPage(page) ||
+            (window.context != null && !window.context!.mounted) ||
+            window.tabsBloc.isClosed ||
+            !identical(window.tabsBloc.state.readingPane, tab) ||
+            !window.tabsBloc.state.tabs
+                .expand(leafPanes)
+                .any(
+                  (candidate) => identical(candidate, tab),
+                ) ||
+            !registration.isCurrent ||
+            !identical(tab.blocState, state) ||
+            !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
+            (selection != null &&
+                (!identical(selection.state, state) ||
+                    !selection.isCurrent()))) {
+          throw Exception(
+            'error.selection_changed: The reader selection changed',
+          );
+        }
+        // ביטול הרשאות פוסל גם בקשה שההרשאה שלה הוענקה שוב בזמן ההמתנה.
+        if (authorization !=
+            PluginRegistryRepository.fileAccessGenerationForPlugin(
+              plugin.pluginId,
+            )) {
+          throw Exception('error.forbidden: Reader authorization changed');
+        }
+      }
+
+      Future<void> requirePermission() async {
+        if (await _pluginRepo.getPermission(plugin.pluginId, 'reader.open') !=
+            true) {
+          throw Exception('error.forbidden: reader.open is required');
+        }
+        requireCurrent();
+      }
+
+      requireCurrent();
+      final activation =
+          _dependencies.hasUserActivation ?? _defaultHasUserActivation;
+      if (!await activation(plugin.pluginId, instanceId)) {
+        throw Exception('error.forbidden: Requires a user gesture');
+      }
+      await requirePermission();
+      if (selection == null) return {'copied': false};
+      final content = await selection.prepare(options);
+      await requirePermission();
+      if (content == null) return {'copied': false};
+      final write =
+          _dependencies.writeReaderClipboard ?? writeReaderSelectionClipboard;
+      try {
+        await write(content, plainTextOnly: options.plainTextOnly);
+      } catch (_) {
+        throw Exception('error.clipboard_write: The clipboard write failed');
+      }
+      if (window.windowKeys != null &&
+          (window.context == null || window.context!.mounted)) {
+        UiSnack.show(
+          options.plainTextOnly
+              ? CommonMessages.plainTextCopied
+              : CommonMessages.formattedTextCopied,
+          window: window.windowKeys,
+        );
+      }
+      return {'copied': true};
+    } finally {
+      _readerCopyPending = false;
+    }
+  }
+
   Future<Map<String, dynamic>> _findTextOccurrences(
     Map<String, dynamic> args,
   ) async {
@@ -4329,10 +4544,8 @@ class PluginBridgeAdapter {
       );
     }
     final uid = bookUid?.trim();
-    // `bookUid` מזהה מדויק; בהיעדרו הזיהוי לפי כותרת.
-    bool matchesBook(Book b) => uid != null && uid.isNotEmpty
-        ? PluginBookIdentity.uidOf(b) == uid
-        : b.title == bookId;
+    final hasUid = uid != null && uid.isNotEmpty;
+    late final catalogBook = _catalogBookByUid(uid!);
     // סריקת חלוניות ולא טאבים: ספר שיושב רק בחלונית של טאב מפוצל לא נמצא,
     // והקריאה נפלה למסלול ה-DB שמאבד את מצב הניקוד החי. החלונית הפעילה
     // ראשונה, כי אותו ספר בשתי חלוניות יכול להיות בהגדרות ניקוד שונות.
@@ -4342,7 +4555,15 @@ class PluginBridgeAdapter {
       ..._windowDependencies.tabsBloc.state.tabs.expand(leafPanes),
     ];
     for (final tab in panes) {
-      if (tab is! TextBookTab || !matchesBook(tab.book)) continue;
+      if (tab is! TextBookTab) continue;
+      final matches = hasUid
+          ? await matchesReaderBookUid(
+              tab.book,
+              uid,
+              findCatalogBook: () => catalogBook,
+            )
+          : tab.book.title == bookId;
+      if (!matches) continue;
       final state = tab.bloc.state;
       if (state is! TextBookLoaded || sectionIndex >= state.content.length) {
         continue;
@@ -4353,10 +4574,10 @@ class PluginBridgeAdapter {
           _restrictedTextMessage,
         );
       }
-      final snapshot =
+      final currentRef =
           identical(tab, _windowDependencies.tabsBloc.state.readingPane) &&
               tab.index == sectionIndex
-          ? await resolveReaderLocation(tab)
+          ? await resolveTextReaderRef(tab)
           : null;
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
@@ -4368,14 +4589,17 @@ class PluginBridgeAdapter {
         settings: RenderSettings.fromProfile(
           rawNames ? PluginDivineNamesDisplay.raw.applyTo(profile) : profile,
         ),
-        currentRef: snapshot?.currentRef,
+        currentRef: currentRef,
       );
     }
 
     final library = await DataRepository.instance.library;
+    final books = hasUid ? library.getIndexableBooks() : library.getAllBooks();
     TextBook? book;
-    for (final candidate in library.getAllBooks().whereType<TextBook>()) {
-      if (matchesBook(candidate)) {
+    for (final candidate in books.whereType<TextBook>()) {
+      if (hasUid
+          ? PluginBookIdentity.uidOf(candidate) == uid
+          : candidate.title == bookId) {
         book = candidate;
         break;
       }
@@ -4985,6 +5209,7 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'getStatus':
       case 'countTokens':
+      case 'embed':
       case 'nearest':
       case 'getCoveredBooks':
         return _semantic.handle(action, args, eventSink: eventSink);
@@ -5306,6 +5531,10 @@ class PluginBridgeAdapter {
         }
         _checkFileAccess();
         _grantedFolders.add(canonical);
+        await FilePickerDirectoryHistory.remember(
+          pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+          path,
+        );
         return {'path': path};
       case 'print':
         final printer = _dependencies.printPluginPage ?? _defaultPrintPage;
@@ -5366,6 +5595,12 @@ class PluginBridgeAdapter {
               return false;
             },
           );
+          if (saved) {
+            await FilePickerDirectoryHistory.remember(
+              pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+              p.dirname(target.path),
+            );
+          }
           // הנתיב עצמו אינו מוחזר — התוסף אינו מקבל גישה למה שנשמר.
           return {
             'saved': saved,
@@ -5434,6 +5669,9 @@ class PluginBridgeAdapter {
         linuxOptions: kModalLinuxOptions,
         dialogTitle: title,
       ),
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+      rememberDirectoryOnSuccess: false,
+      checkAccess: _checkFileAccess,
     );
   }
 
@@ -5639,7 +5877,7 @@ class PluginBridgeAdapter {
       throw Exception('error.unavailable: No window to show the print screen');
     }
     final data = _loadBookRawText(book);
-    final printed = await showDialog<bool>(
+    final printed = await showDialogUntilTornDown<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => PrintingScreen(
@@ -5678,7 +5916,7 @@ class PluginBridgeAdapter {
     if (!context.mounted) {
       throw Exception('error.unavailable: No window to show the print screen');
     }
-    final printed = await showDialog<bool>(
+    final printed = await showDialogUntilTornDown<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => PrintingScreen(
@@ -5880,6 +6118,46 @@ class PluginBridgeAdapter {
   // ----------------------------------------------------------------
   Future<dynamic> _handleFs(String action, Map<String, dynamic> args) async {
     switch (action) {
+      case 'extractZstd':
+        final source = args['srcPath'];
+        final destination = args['destPath'];
+        final digest = args['expectedSha256'];
+        final limit = args['maxOutputBytes'];
+        if (source is! String ||
+            !PluginFsService.isZstdPathValid(source) ||
+            destination is! String ||
+            !PluginFsService.isZstdPathValid(destination) ||
+            (digest != null &&
+                (digest is! String ||
+                    !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(digest))) ||
+            (limit != null &&
+                (limit is! int ||
+                    limit <= 0 ||
+                    limit > PluginFsService.maxZstdOutputBytes)) ||
+            (args['deleteSource'] != null && args['deleteSource'] is! bool) ||
+            (args['overwrite'] != null && args['overwrite'] is! bool)) {
+          throw Exception(
+            'error.invalid_params: invalid zstd extraction arguments',
+          );
+        }
+        if (!PluginFsService.supportsZstdExtraction) {
+          throw Exception(
+            'error.unsupported: atomic zstd extraction requires desktop',
+          );
+        }
+        await _requireInGrantedFolder(source, allowRoot: false);
+        await _requireInGrantedFolder(destination, allowRoot: false);
+        return await _fsService.extractZstd(
+          source,
+          destination,
+          expectedSha256: digest as String?,
+          maxOutputBytes: limit as int?,
+          deleteSource: args['deleteSource'] == true,
+          overwrite: args['overwrite'] == true,
+          checkAccess: _checkFileAccess,
+          checkPath: (path) => _requireInGrantedFolder(path, allowRoot: false),
+          canDeleteSourceFrom: _isPathInGrantedFolder,
+        );
       case 'extractZip':
         final zipPath = args['zipPath'] as String?;
         final destFolder = args['destFolder'] as String?;
@@ -6129,6 +6407,9 @@ class PluginBridgeAdapter {
         type: hasExtensions ? FileType.custom : FileType.any,
         allowedExtensions: hasExtensions ? allowedExtensions : null,
       ),
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'open-file'),
+      rememberDirectoryOnSuccess: false,
+      checkAccess: _checkFileAccess,
     );
     return result?.path;
   }
@@ -6164,12 +6445,18 @@ class PluginBridgeAdapter {
       canonicalPath: canonical,
     );
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
+    final size = await File(canonical).length();
+    _checkFileAccess();
+    await FilePickerDirectoryHistory.remember(
+      pluginFilePickerPurpose(plugin.pluginId, 'open-file'),
+      p.dirname(path),
+    );
     return {
       'cancelled': false,
       'token': registration.token,
       'url': registration.url,
       'name': p.basename(canonical),
-      'size': await File(canonical).length(),
+      'size': size,
       'access': access,
     };
   }
@@ -6229,6 +6516,7 @@ class PluginBridgeAdapter {
         'uploadUrl': ticket.uploadUrl,
         'expiresAt': ticket.expiresAt.toIso8601String(),
         'maxBytes': ticket.maxBytes,
+        'saveAsMode': _androidFileExport.isSupported ? 'document-copy' : 'file',
       };
     } on PluginUploadException catch (e) {
       throw Exception('${e.code}: ${e.message}');
@@ -6237,11 +6525,8 @@ class PluginBridgeAdapter {
 
   /// `fs.commitUserFileWrite` — כותב את ההעלאה לקובץ של המשתמש.
   ///
-  /// שני מסלולים: `targetToken` של קובץ שנפתח עם `access: 'readwrite'` נכתב
-  /// במקום, בלי דיאלוג; בלעדיו נפתח „שמור בשם”. בשני המקרים הכתיבה עוברת
-  /// staging באותה תיקייה ואז rename, ולכן **כשל אינו הורס את הקובץ הקיים** —
-  /// ראו [_atomicWrite] לגבי מה שמובטח ומה תלוי במערכת הקבצים.
-  /// ביטול הדיאלוג מוחק את ה-temp ואינו משנה שום grant.
+  /// נתיב מקומי נכתב דרך staging; ב־Android „שמור בשם” יוצר מסמך דרך SAF.
+  /// בכל מסלול ההעלאה משתחררת רק אחרי תוצאת הסיום.
   Future<Map<String, dynamic>> _commitUserFileWrite(
     Map<String, dynamic> args,
   ) async {
@@ -6300,6 +6585,9 @@ class PluginBridgeAdapter {
         extension,
       );
       rejectPluginExecutable(suggested);
+      if (_androidFileExport.isSupported) {
+        return await _exportAndroidUserFile(upload, writeToken, suggested);
+      }
       final saver = _dependencies.pickSaveLocation ?? _defaultPickSaveLocation;
       final chosen = await saver(
         suggestedName: suggested,
@@ -6319,20 +6607,74 @@ class PluginBridgeAdapter {
         canonicalPath: canonical,
       );
       await _saveUserFileGrant(registration.token, canonical, writable: true);
+      final size = await File(canonical).length();
+      await FilePickerDirectoryHistory.remember(
+        pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
+        p.dirname(chosen),
+      );
       return {
         'cancelled': false,
         'token': registration.token,
         'name': p.basename(canonical),
-        'size': await File(canonical).length(),
+        'size': size,
       };
     } finally {
-      // סוגר את ה-session ומוחק את ה-temp — בכל מסלול: הצלחה, ביטול או שגיאה.
-      // עד לרגע הזה ההעלאה בבעלות השרת, כדי שדיאלוג „שמור בשם” שפתוח לא ישאיר
-      // קובץ יתום.
+      // ההעלאה נשארת בבעלות השרת גם כשהבורר פתוח או כשהביטול עדיין מתבצע.
       await _fileServer.finishCommit(
         pluginId: plugin.pluginId,
         writeToken: writeToken,
       );
+    }
+  }
+
+  Future<Map<String, dynamic>> _exportAndroidUserFile(
+    File upload,
+    String writeToken,
+    String fileName,
+  ) async {
+    _checkFileAccess();
+    final context = rpcWindowContext;
+    if (context == null || !context.mounted) return {'cancelled': true};
+    if (!await verifySaferModePassword(context)) return {'cancelled': true};
+    if (!context.mounted) return {'cancelled': true};
+    final window = AppWindowKeys.of(context);
+    final size = await upload.length();
+    _checkFileAccess();
+    final operation = _androidFileExport.start(
+      writeToken: writeToken,
+      upload: upload,
+      fileName: fileName,
+    );
+    _androidFileExports.add(operation);
+    final stopRevocationListener =
+        PluginRegistryRepository.onPendingFileAccessRevoked(
+          plugin.pluginId,
+          () => unawaited(_cancelMobilePdfExport(operation)),
+        );
+    try {
+      final result = await operation.result;
+      if (result.residualDocument != null) {
+        UiSnack.showWarning(
+          PluginMessages.fileExportIncomplete,
+          window: window,
+        );
+        throw Exception('error.internal: document export cleanup failed');
+      }
+      switch (result.status) {
+        case MobilePdfExportStatus.saved:
+          return {'cancelled': false, 'name': result.displayName, 'size': size};
+        case MobilePdfExportStatus.cancelled:
+          return {'cancelled': true};
+        case MobilePdfExportStatus.failed:
+          debugPrint('Plugin file export failed: ${result.errorCode}');
+          throw Exception(
+            '${result.errorCode == 'forbidden' ? 'error.forbidden' : 'error.internal'}: '
+            'Android document export failed',
+          );
+      }
+    } finally {
+      stopRevocationListener();
+      _androidFileExports.remove(operation);
     }
   }
 
@@ -6385,6 +6727,7 @@ class PluginBridgeAdapter {
         _checkFileAccess();
         return false;
       },
+      directoryPurpose: pluginFilePickerPurpose(plugin.pluginId, 'save-file'),
     );
     if (target == null) return null;
     _checkFileAccess();
@@ -6491,7 +6834,7 @@ class PluginBridgeAdapter {
     try {
       await operation.cancel();
     } catch (error, stack) {
-      debugPrint('Plugin PDF export cancellation failed: $error\n$stack');
+      debugPrint('Plugin file export cancellation failed: $error\n$stack');
     }
   }
 
@@ -6697,6 +7040,143 @@ class PluginBridgeAdapter {
     }
   }
 
+  static String? _parseDownloadId(Object? value, {bool required = false}) {
+    if (value == null && !required) return null;
+    if (value is! String || !_streamIdPattern.hasMatch(value)) {
+      throw Exception(
+        'error.invalid_params: downloadId must contain 1-64 letters, digits, underscores or hyphens',
+      );
+    }
+    return value;
+  }
+
+  Future<Map<String, dynamic>> _runPluginDownload(
+    Map<String, dynamic> args, {
+    PluginRpcEventSink? eventSink,
+  }) async {
+    final id = _parseDownloadId(args['downloadId']);
+    final Object key = id ?? Object();
+    if (_activeDownloads.containsKey(key)) {
+      throw Exception('error.invalid_params: duplicate active downloadId');
+    }
+    final cancellation = PluginDownloadCancellation();
+    final page = pageToken;
+    _activeDownloads[key] = cancellation;
+    final stopRevocationListener =
+        PluginRegistryRepository.onPendingFileAccessRevoked(
+          plugin.pluginId,
+          cancellation.cancel,
+        );
+    final watch = Stopwatch()..start();
+    var lastProgressMs = -100;
+    var receivedBytes = 0;
+    int? totalBytes;
+
+    void checkOwner() {
+      _checkFileAccess();
+      if (!isCurrentPage(page) ||
+          !identical(_activeDownloads[key], cancellation)) {
+        throw Exception(
+          'error.unavailable: download owner is no longer active',
+        );
+      }
+    }
+
+    void check() {
+      checkOwner();
+      cancellation.throwIfCancelled();
+    }
+
+    Future<void> sendProgress(String state) async {
+      check();
+      if (id == null || eventSink == null) return;
+      await eventSink('network.downloadProgress', {
+        'downloadId': id,
+        'receivedBytes': receivedBytes,
+        'totalBytes': totalBytes,
+        'state': state,
+      }).timeout(const Duration(seconds: 30));
+      check();
+    }
+
+    Future<void> onProgress(int received, int? total) async {
+      check();
+      receivedBytes = received;
+      totalBytes = total;
+      final elapsed = watch.elapsedMilliseconds;
+      if (elapsed - lastProgressMs < 100 && received != total) return;
+      lastProgressMs = elapsed;
+      await sendProgress('downloading');
+    }
+
+    Future<bool> isAllowed(Uri uri) async {
+      check();
+      final allowed = await cancellation.wait(_isDownloadHopAllowed(uri));
+      check();
+      return allowed;
+    }
+
+    try {
+      final uri = await cancellation.wait(_requireAllowedNetworkUri(args));
+      check();
+      final progress = id == null || eventSink == null ? null : onProgress;
+      final destPath = args['destPath'] as String?;
+      final PluginFileDownloadResult result;
+      if (destPath != null && destPath.isNotEmpty) {
+        final granted = await cancellation.wait(
+          _isPathInGrantedFolder(destPath),
+        );
+        check();
+        if (!granted) {
+          throw Exception(
+            'error.forbidden: destPath outside a user-selected folder',
+          );
+        }
+        result = await _downloadService.downloadToPath(
+          uri,
+          destPath,
+          isAllowed: isAllowed,
+          isRedirectAllowed: isGithubReleaseRedirectAllowed,
+          resume: args['resume'] == true,
+          cancellation: cancellation,
+          onProgress: progress,
+        );
+      } else {
+        result = await _downloadService.downloadToDownloads(
+          uri,
+          filename: args['filename'] as String?,
+          isAllowed: isAllowed,
+          isRedirectAllowed: isGithubReleaseRedirectAllowed,
+          cancellation: cancellation,
+          onProgress: progress,
+        );
+      }
+      check();
+      try {
+        await sendProgress('completed');
+      } catch (_) {
+        // הקובץ כבר אומת ונסגר. כשל במסירת האירוע האחרון אינו כשל הורדה;
+        // דף שנסגר בינתיים עדיין אינו רשאי לקבל הצלחה מהפעולה הישנה.
+        check();
+      }
+      return {'path': result.path, 'filename': result.filename};
+    } on http.RequestAbortedException {
+      // שלילת גישה או סגירת הדף שומרות את error.unavailable של ה-API הקיים;
+      // error.cancelled מיועד לביטול מפורש של פעולה במופע שעדיין זמין.
+      checkOwner();
+      if (cancellation.isCancelled) {
+        throw Exception('error.cancelled: download cancelled');
+      }
+      rethrow;
+    } finally {
+      stopRevocationListener();
+      cancellation.dispose();
+      if (identical(_activeDownloads[key], cancellation)) {
+        _activeDownloads.remove(key);
+      }
+    }
+  }
+
   /// מסדר את הכתיבות לרשימת ה-grants. כל כתיבה קוראת את כל המפה ושומרת אותה
   /// מחדש, ולכן שתי כתיבות מקבילות (למשל `Promise.all` של כמה
   /// `network.fetchFile`) היו דורסות זו את ה-grant של זו. התור משותף לכל
@@ -6884,6 +7364,10 @@ class PluginBridgeAdapter {
       ));
     }
     _checkFileAccess();
+    await FilePickerDirectoryHistory.remember(
+      pluginFilePickerPurpose(plugin.pluginId, 'open-folder'),
+      picked,
+    );
     return {
       'cancelled': false,
       'folderToken': folderToken,
@@ -7236,7 +7720,7 @@ class PluginBridgeAdapter {
 
     // date (ISO) ומיקום אופציונליים: city מרשימת הלוח או lat+lng (ועוד
     // elevation/timezone/inIsrael). בלי פרמטרים: זמני התאריך והעיר שנבחרו בלוח.
-    Map<String, String> resolveDailyTimes() {
+    Future<Map<String, String>> resolveDailyTimes() async {
       final rawDate = args['date'];
       if (rawDate != null && rawDate is! String) {
         throw Exception(
@@ -7250,6 +7734,27 @@ class PluginBridgeAdapter {
       final cityArg = (args['city'] as String?)?.trim();
       final latArg = args['lat'], lngArg = args['lng'];
       final date = dateArg ?? calendarState.selectedGregorianDate;
+
+      final page = pageToken;
+      final authorization =
+          PluginRegistryRepository.fileAccessGenerationForPlugin(
+            plugin.pluginId,
+          );
+      final clock = Stopwatch()..start();
+      void checkActive() {
+        if (!isCurrentPage(page)) {
+          throw Exception('error.unavailable: the plugin page was closed');
+        }
+        if (authorization !=
+            PluginRegistryRepository.fileAccessGenerationForPlugin(
+              plugin.pluginId,
+            )) {
+          throw Exception('error.permission_denied: calendar access revoked');
+        }
+        if (clock.elapsed >= kPluginDefaultRpcTimeout) {
+          throw TimeoutException('Calendar calculation timed out');
+        }
+      }
 
       if ((latArg == null) != (lngArg == null)) {
         throw Exception('error.invalid_params: Both lat and lng are required');
@@ -7275,13 +7780,14 @@ class PluginBridgeAdapter {
             ? 'Etc/GMT${nominalOffset >= 0 ? '+' : ''}$nominalOffset'
             : tzArg;
         try {
-          return zmanim_helpers.calculateDailyTimesForCoordinates(
+          return await calculateDailyTimesForCoordinatesInBackground(
             date,
             latitude: lat,
             longitude: lng,
             elevation: (args['elevation'] as num?)?.toDouble() ?? 0,
             timeZoneId: tzId,
             inIsrael: args['inIsrael'] as bool? ?? false,
+            checkActive: checkActive,
           );
         } on tz.LocationNotFoundException {
           throw Exception('error.invalid_params: Unknown timezone: $tzId');
@@ -7297,7 +7803,11 @@ class PluginBridgeAdapter {
       if (getCityData(city) == null) {
         throw Exception('error.invalid_params: Unknown city: $city');
       }
-      return zmanim_helpers.calculateDailyTimes(date, city);
+      return calculateDailyTimesInBackground(
+        date,
+        city,
+        checkActive: checkActive,
+      );
     }
 
     switch (action) {
@@ -8377,6 +8887,12 @@ class PluginBridgeAdapter {
     return leafPanes(tab).first;
   }
 
+  static int _readerPaneIndex(OpenedTab? pane) => switch (pane) {
+    TextBookTab(:final index) => index,
+    PdfBookTab(:final pageNumber) => pageNumber,
+    _ => 0,
+  };
+
   /// העוגנים נבנים מול התצוגה שעל המסך; הטקסט המוצג נמסר לפי הגדרת השמות
   /// העדכנית או, עם [rawNames], בלי החלפתם. טקסט המקור נשאר כפי שנשמר.
   Map<String, dynamic>? _buildCurrentSelection(
@@ -8935,41 +9451,15 @@ class PluginBridgeAdapter {
         }
         return _runPluginNetworkFetchStream(args, eventSink: eventSink);
 
+      case 'cancelDownload':
+        final downloadId = _parseDownloadId(
+          args['downloadId'],
+          required: true,
+        )!;
+        return {'cancelled': _activeDownloads[downloadId]?.cancel() ?? false};
+
       case 'download':
-        // הורדה רגילה של קובץ מ-URL מותר אל תיקיית ההורדות של המערכת.
-        // הכל מתבצע בצד Flutter — ה-WebView (origin file://) אינו יכול
-        // לכתוב לדיסק. נדרשת הרשאת רשת לפי היעד (אינטרנט או localhost).
-        final uri = await _requireAllowedNetworkUri(args);
-
-        // destPath אופציונלי: הורדה אל נתיב קובץ מלא שבחר התוסף, במקום
-        // תיקיית ההורדות. הנתיב חייב להיות בתוך תיקייה שהמשתמש אישר דרך
-        // ui.pickFolder — אותו גבול אבטחה של פעולות ה-fs.
-        final destPath = args['destPath'] as String?;
-        final resume = args['resume'] == true;
-        if (destPath != null && destPath.isNotEmpty) {
-          if (!await _isPathInGrantedFolder(destPath)) {
-            throw Exception(
-              'error.forbidden: destPath outside a user-selected folder',
-            );
-          }
-          final result = await _downloadService.downloadToPath(
-            uri,
-            destPath,
-            isAllowed: _isDownloadHopAllowed,
-            isRedirectAllowed: isGithubReleaseRedirectAllowed,
-            resume: resume,
-          );
-          return {'path': result.path, 'filename': result.filename};
-        }
-
-        final filename = args['filename'] as String?;
-        final result = await _downloadService.downloadToDownloads(
-          uri,
-          filename: filename,
-          isAllowed: _isDownloadHopAllowed,
-          isRedirectAllowed: isGithubReleaseRedirectAllowed,
-        );
-        return {'path': result.path, 'filename': result.filename};
+        return _runPluginDownload(args, eventSink: eventSink);
 
       case 'fetchFile':
         return await _fetchRemoteFile(args);

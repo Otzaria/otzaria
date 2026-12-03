@@ -2,6 +2,8 @@
 /// בחירה, הדגשה וחיפוש לשורה בודדת ולשורה שבתוך פסקה ממוזגת.
 library;
 
+import 'package:otzaria/text_book/utils/source_text_highlight.dart';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
@@ -11,6 +13,7 @@ import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -100,6 +103,7 @@ final RegExp _leadingBlockElement = RegExp(
 /// גם שורה ארוכה מאוד: כבלוק היא מוצגת במקטעים ([LongLineChunks]).
 bool isReaderBlockLine(String rawLine) =>
     rawLine.length > kLongLineMinChars ||
+    isStandaloneHadran(rawLine) ||
     isAlignedBlockLine(rawLine) ||
     rawLine.contains(kMarkdownBlockClass) ||
     (rawLine.contains('<') &&
@@ -225,13 +229,22 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
   final main = ctx.isMainText;
   final raw = ctx.lines[lineIndex];
   final yellow = main && state.isHighlightYellowBackground(lineIndex);
+  final range = state.highlightRange;
+  final sourceHighlight = yellow && range != null
+      ? SourceTextHighlight(
+          source: raw,
+          start: lineIndex == range.startLine ? range.startOffset : 0,
+          end: lineIndex == range.endLine ? range.endOffset : null,
+        )
+      : null;
   final settings = RenderSettings.fromProfile(
     ctx.profile,
     searchText: !main
         ? ''
         : yellow
-        ? state.highlightText
+        ? (sourceHighlight == null ? state.highlightText : '')
         : state.searchText,
+    sourceHighlight: sourceHighlight,
     highlightYellowBackground: yellow,
     searchOptions: main ? state.searchOptions : const {},
     alternativeWords: main ? state.alternativeWords : const {},
@@ -353,7 +366,12 @@ ContinuousReadingParagraphLine readerParagraphLine(
     htmlText: html,
     style: AppFonts.taamimSafeStyle(baseStyle, html),
     frameRanges: ranges,
-    background: readerLineBackgroundColor(spec.marks.background, theme),
+    // בפסקה ממוזגת סמן השוליים לבדו אינו מראה איזה פסוק נבחר.
+    background:
+        readerLineBackgroundColor(spec.marks.background, theme) ??
+        (ctx.isMainText && spec.marks.isSelected
+            ? AppSurfaces.selectedReaderLine(theme.colorScheme)
+            : null),
     selected: spec.marks.isSelected,
     heading: readerInlineHeading(spec.sectionHeadings),
   );

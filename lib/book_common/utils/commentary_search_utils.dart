@@ -7,6 +7,13 @@ import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 import 'package:positioned_sliver_list/positioned_list.dart'
     show TargetRectResolver;
 
+/// מצב החיפוש במפרשים במילים; [current] -1 = עוד לא נווטה תוצאה.
+String commentarySearchCountText(int total, int current) => total == 0
+    ? 'אין תוצאות'
+    : current >= 0
+    ? 'תוצאה ${current + 1} מתוך $total'
+    : 'נמצאו $total תוצאות';
+
 /// ספירת התאמות חיפוש בתוכן מפרש.
 ///
 /// הספירה תמיד על טקסט ללא ניקוד — תואמת את ה-regex הגמיש לניקוד של ההדגשה.

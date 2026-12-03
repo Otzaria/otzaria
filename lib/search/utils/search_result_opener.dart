@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
@@ -11,6 +12,7 @@ import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -68,29 +70,40 @@ Future<OpenedTab?> openSearchResultInReader(
   final dedupeKey =
       'search:${isPdf ? 'pdf' : 'text'}|$title|$reference|$segment|$filePath';
 
-  PdfBookTab buildPdfTab(PdfBook book, int page) => PdfBookTab(
-    book: book,
-    pageNumber: page,
-    dedupeKey: dedupeKey,
-    searchText: searchText,
-    searchOrigin: InBookSearchOrigin.globalResult,
+  final search = ReadingTabSearchState(
     searchOptions: searchOptions,
     alternativeWords: alternativeWords,
     spacingValues: spacingValues,
-    searchMode: inBook.searchMode,
-    searchDistance: inBook.distance,
-    matchPolicy: inBook.matchPolicy,
-    openLeftPane: openLeftPane,
-    requiresStableLayout: true,
-    centerSearchMatchPage: page,
-  );
+  ).copy();
+
+  PdfBookTab buildPdfTab(PdfBook book, int page) {
+    final configuration = search.copy();
+    return PdfBookTab(
+      book: book,
+      pageNumber: page,
+      dedupeKey: dedupeKey,
+      searchText: searchText,
+      searchOrigin: InBookSearchOrigin.globalResult,
+      searchOptions: configuration.searchOptions,
+      alternativeWords: configuration.alternativeWords,
+      spacingValues: configuration.spacingValues,
+      searchMode: inBook.searchMode,
+      searchDistance: inBook.distance,
+      matchPolicy: inBook.matchPolicy,
+      openLeftPane: openLeftPane,
+      requiresStableLayout: true,
+      centerSearchMatchPage: page,
+    );
+  }
 
   void open(OpenedTab tab) => tabsBloc.add(
-    OpenOrFocusTab(
-      tab,
-      targetTitle: reference,
-      insertAdjacent: true,
-      inBackground: inBackground,
+    bookOpeningEvent(
+      OpenOrFocusTab(
+        tab,
+        targetTitle: reference,
+        insertAdjacent: true,
+        inBackground: inBackground,
+      ),
     ),
   );
 
@@ -102,27 +115,30 @@ Future<OpenedTab?> openSearchResultInReader(
   }
   final textBook = book as TextBook;
 
-  TextBookTab buildTextTab() => TextBookTab(
-    book: textBook,
-    index: segment,
-    dedupeKey: dedupeKey,
-    searchText: searchText,
-    searchOrigin: InBookSearchOrigin.globalResult,
-    searchOptions: searchOptions,
-    alternativeWords: alternativeWords,
-    spacingValues: spacingValues,
-    searchMode: inBook.searchMode,
-    searchDistance: inBook.distance,
-    matchPolicy: inBook.matchPolicy,
-    initialSearchResultLines: markResultLine
-        ? searchResultLinesFor(
-            segment,
-            continuesToNextLine: continuesToNextLine,
-          )
-        : null,
-    showPageShapeView: PageShapeSettingsManager.getViewModePreference(title),
-    openLeftPane: openLeftPane,
-  );
+  TextBookTab buildTextTab() {
+    final configuration = search.copy();
+    return TextBookTab(
+      book: textBook,
+      index: segment,
+      dedupeKey: dedupeKey,
+      searchText: searchText,
+      searchOrigin: InBookSearchOrigin.globalResult,
+      searchOptions: configuration.searchOptions,
+      alternativeWords: configuration.alternativeWords,
+      spacingValues: configuration.spacingValues,
+      searchMode: inBook.searchMode,
+      searchDistance: inBook.distance,
+      matchPolicy: inBook.matchPolicy,
+      initialSearchResultLines: markResultLine
+          ? searchResultLinesFor(
+              segment,
+              continuesToNextLine: continuesToNextLine,
+            )
+          : null,
+      showPageShapeView: PageShapeSettingsManager.getViewModePreference(title),
+      openLeftPane: openLeftPane,
+    );
+  }
 
   // הגדרת "פורמט פתיחת תלמוד בבלי": תוצאת טקסט של מסכת בבלי נפתחת
   // מיידית כטאב טעינה, ומיפוי העמוד ל-PDF רץ בתוך הטאב עצמו.

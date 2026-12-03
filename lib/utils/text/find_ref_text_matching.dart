@@ -128,9 +128,25 @@ const List<String> responsaUnitWords = ['שאלה', 'תשובה'];
 /// "פרק", "משנה" ו"סימן" אינם כאן: בספרים רבים יש תחתם רמה ממוספרת נוספת.
 const List<Set<String>> _structureWordGroups = [
   {'שער', 'כלל', 'מאמר'},
-  {'סעיף', 'סק'},
+  {'סעיף', 'סק', 'סעי', 'סע'},
   {'הלכה', 'דין', 'אות', 'פסקה'},
 ];
+
+/// שם היחידה בציטוטים של ספר שתוכן העניינים שלו קורא לה אחרת: הש"ך מצטט
+/// "משפטי שבועות שער א" לכותרת "חלק ראשון". המפתח הוא שם הספר המנורמל.
+const Map<String, Map<String, String>> _bookHeadingUnitAliases = {
+  'משפטי שבועות': {'חלק': 'שער'},
+  'משפטי שבועות נוסח כתב היד': {'חלק': 'שער'},
+};
+
+/// טוקני כותרת בספר [bookTitleKey], עם שם היחידה המצוטט כשיש לספר כינוי כזה.
+List<String> withBookHeadingUnitAlias(
+  String bookTitleKey,
+  List<String> tokens,
+) {
+  final alias = _bookHeadingUnitAliases[bookTitleKey]?[tokens.firstOrNull];
+  return alias == null ? tokens : [...tokens, alias];
+}
 
 bool _isSiman(String token) => token == 'סימן' || token == 'סי';
 
@@ -153,7 +169,8 @@ bool matchesOtherStructureWord(String token, List<String> ownTokens) {
 /// מחזיר טוקן + גרסת טרנספוזיציה לאותיות עבריות דו-תווניות.
 /// לדוגמה: "טל" → ["טל", "לט"] (שתי שיטות מניין עבריות ל-39).
 List<String> hebrewTokenAlternatives(String token) {
-  if (token == 'סי') return const ['סי', 'סימן'];
+  final fullName = _structureAbbreviations[token];
+  if (fullName != null) return [token, fullName];
   // "סק" הפוך הוא "קס" (160) — מילת מבנה אינה מספר.
   if (isStructureWord(token)) return [token];
   if (token.length == 2) {
@@ -169,6 +186,154 @@ List<String> hebrewTokenAlternatives(String token) {
     }
   }
   return [token];
+}
+
+/// קיצור של מילת מבנה ושמה המלא ("סעי'" ← "סעיף").
+const Map<String, String> _structureAbbreviations = {
+  'סי': 'סימן',
+  'סעי': 'סעיף',
+  'סע': 'סעיף',
+};
+
+/// כתיב מקובל של מספר בכותרת ("סימן טו"ב" ל-17, "סימן יו"ד" ל-10); רק אחרי מילת מספור,
+/// כי "יום טוב" ו"על יו"ד" אינם מספרים.
+const Map<String, String> _conventionalNumeralSpellings = {
+  'טוב': 'יז',
+  'שדמ': 'שמד',
+  'יוד': 'י',
+};
+
+const Set<String> _numeralSpellingUnitWords = {'סימן', 'סי', 'אות'};
+
+const Map<String, String> _medialLetterForms = {
+  'ך': 'כ',
+  'ם': 'מ',
+  'ן': 'נ',
+  'ף': 'פ',
+  'ץ': 'צ',
+};
+
+String? _conventionalNumeral(String token) {
+  final spelling = _conventionalNumeralSpellings[token];
+  if (spelling != null) return spelling;
+  if (token.length != 2 ||
+      token.codeUnitAt(0) < 0x05D0 ||
+      token.codeUnitAt(0) > 0x05D8) {
+    return null;
+  }
+  final tens = _medialLetterForms[token[1]];
+  return tens == null ? null : '$tens${token[0]}';
+}
+
+/// מילות יחידה שמספר סודר אחריהן ("חלק ראשון") שקול לאות-מספר ("חלק א").
+const Set<String> _ordinalUnitWords = {
+  'פרק',
+  'שער',
+  'חלק',
+  'מאמר',
+  'כלל',
+  'דרך',
+  'נר',
+  'כרך',
+  'מדור',
+  'שורש',
+  'ענף',
+  'קונטרס',
+  'היכל',
+  'בית',
+  'שמעתתא',
+};
+
+const Map<String, String> _ordinalNumerals = {
+  'ראשון': 'א',
+  'ראשונה': 'א',
+  'שני': 'ב',
+  'שניה': 'ב',
+  'שנייה': 'ב',
+  'שלישי': 'ג',
+  'שלישית': 'ג',
+  'רביעי': 'ד',
+  'רביעית': 'ד',
+  'חמישי': 'ה',
+  'חמישית': 'ה',
+  'ששי': 'ו',
+  'שישי': 'ו',
+  'ששית': 'ו',
+  'שישית': 'ו',
+  'שביעי': 'ז',
+  'שביעית': 'ז',
+  'שמיני': 'ח',
+  'שמינית': 'ח',
+  'תשיעי': 'ט',
+  'תשיעית': 'ט',
+  'עשירי': 'י',
+  'עשירית': 'י',
+};
+
+String? _ordinalNumeralAfter(
+  String previous,
+  String token, {
+  bool ordinals = true,
+}) {
+  if (_numeralSpellingUnitWords.contains(previous)) {
+    return _conventionalNumeral(token);
+  }
+  return ordinals ? _ordinalNumeral(previous, token) : null;
+}
+
+String? _ordinalNumeral(String previous, String token) {
+  if (!_ordinalUnitWords.contains(previous)) return null;
+  return _ordinalNumerals[token] ??
+      (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
+}
+
+/// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
+bool findRefHasLiteralToken(List<String> tokens, String token) {
+  for (var i = 0; i < tokens.length; i++) {
+    if (tokens[i] == token &&
+        (i == 0 ||
+            i + 1 == tokens.length ||
+            _ordinalNumeral(tokens[i - 1], tokens[i + 1]) != token)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// טוקני כותרת מנורמלים להתאמה; מספר סודר שפותח את הכותרת או פסוקית בה ("חלק ראשון") מוסיף גם את המספר.
+/// [wholePath] - נתיב מחובר מכמה כותרות, שגבולות הכותרות בו אינם ידועים.
+List<String> findRefHeadingTokens(String text, {bool wholePath = false}) {
+  final tokens = <String>[];
+  for (final clause in wholePath ? [text] : text.split(_headingClauseBreak)) {
+    final clauseTokens = normalizeForFindRefMatch(clause).split(' ')
+      ..removeWhere((t) => t.isEmpty);
+    for (var i = clauseTokens.length - 1; i > 0; i--) {
+      final numeral = _ordinalNumeralAfter(
+        clauseTokens[i - 1],
+        clauseTokens[i],
+        ordinals: wholePath || i == 1,
+      );
+      if (numeral != null) clauseTokens.insert(i, numeral);
+    }
+    tokens.addAll(clauseTokens);
+  }
+  return tokens;
+}
+
+// פוצל אחרי המפריד ולא עליו, כדי שנירמול של "כא:" לסימן עמוד לא ישתנה.
+final RegExp _headingClauseBreak = RegExp(
+  r'(?<=[,;()\[\]–—]|\s-\s)',
+);
+
+/// חלופה לשאילתת תוכן עניינים עם מספר סודר ("פרק שלישי" → "פרק ג").
+/// כשאין מה להמיר מוחזרת הרשימה המקורית.
+List<String> findRefOrdinalsAsNumerals(List<String> tokens) {
+  List<String>? numerals;
+  for (var i = 1; i < tokens.length; i++) {
+    final number = _ordinalNumeral(tokens[i - 1], tokens[i]);
+    if (number != null) (numerals ??= tokens.toList())[i] = number;
+  }
+  return numerals ?? tokens;
 }
 
 /// האם [token] הוא ראשי-תיבות של [words] — כל מילה תורמת תחילית רצופה
@@ -306,8 +471,9 @@ bool tocTextMatchesRef(String tocText, String ref) {
   return true;
 }
 
-List<String> _refMatchTokens(String s) => normalizeForFindRefMatch(s)
-    .split(' ')
-    .map((t) => t == 'עא' ? 'א' : (t == 'עב' ? 'ב' : t))
-    .where((t) => t.isNotEmpty && t != 'דף' && t != 'עמוד')
-    .toList();
+List<String> _refMatchTokens(String s) =>
+    normalizeForFindRefMatch(s)
+        .split(' ')
+        .map((t) => t == 'עא' ? 'א' : (t == 'עב' ? 'ב' : t))
+        .where((t) => t.isNotEmpty && t != 'דף' && t != 'עמוד')
+        .toList();

@@ -9,12 +9,29 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// כתובת דף התרומה של אוצריא בנדרים+.
-const String kNedarimDonationUrl = 'https://nedar.im/ezOd';
+const String _fundName = 'אוצריא - סעיף 46';
+const String _fundNumber = '7019807';
 
-const String _fundName = 'קרן צרכי הרבים - קרנות';
-const String _fundNumber = '7001976';
-const String _fundCategory = 'אוצריא - מאגר תורני חינמי (146)';
+/// כתובת דף התרומה של אוצריא בנדרים+.
+const String kNedarimDonationUrl = 'https://nedar.im/$_fundNumber';
+
+/// מספר הטלפון לתרומות ולהודעות.
+const String kDonationPhoneNumber = '03-7630585';
+
+Future<void> _callDonationPhone() async {
+  try {
+    if (await launchUrl(Uri(scheme: 'tel', path: kDonationPhoneNumber))) return;
+  } catch (e) {
+    debugPrint('Could not launch donation phone: $e');
+  }
+  try {
+    await Clipboard.setData(const ClipboardData(text: kDonationPhoneNumber));
+    UiSnack.show(CommonMessages.textCopied);
+  } catch (e) {
+    debugPrint('Could not copy donation phone: $e');
+    UiSnack.showError(CommonMessages.clipboardCopyError);
+  }
+}
 
 /// בלי canLaunchUrl — באנדרואיד 11+ הוא מחזיר false ל-https ומשתיק את הפתיחה.
 Future<void> _launchDonationPage() async {
@@ -28,10 +45,7 @@ Future<void> _launchDonationPage() async {
   }
 }
 
-/// מציג את הוראות התרומה בנדרים+, לשימוש כשאין חיבור לאינטרנט ולא ניתן
-/// לפתוח את דף התרומה.
-///
-/// [context] - ה-context שממנו נלקחות שפת ההגדרות וכיווניותה.
+/// מציג פרטי תרומה בנדרים+ ובטלפון, גם ללא חיבור לאינטרנט.
 Future<void> showOfflineDonationDialog(BuildContext context) =>
     showSingleActionDialog(
       context: context,
@@ -52,7 +66,7 @@ class _DonationInstructions extends StatelessWidget {
     final details = [
       '${context.settingsText('שם הקופה:')} $_fundName',
       '${context.settingsText('מספר קופה:')} $_fundNumber',
-      '${context.settingsText('קטגוריה:')} $_fundCategory',
+      '${context.settingsText('טלפון לתרומות ולהודעות')}: $kDonationPhoneNumber',
       kNedarimDonationUrl,
     ].join('\n');
     try {
@@ -92,10 +106,30 @@ class _DonationInstructions extends StatelessWidget {
                     title: context.settingsText('מספר קופה:'),
                     value: _fundNumber,
                   ),
-                  DetailsInfoSection(
-                    icon: FluentIcons.folder_24_regular,
-                    title: context.settingsText('קטגוריה:'),
-                    value: _fundCategory,
+                ],
+              ),
+              const SizedBox(height: AppTokens.spaceMD),
+              DetailsCard(
+                title: context.settingsText('תרומה בטלפון'),
+                icon: FluentIcons.call_24_regular,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppTokens.spaceSM,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.settingsText('טלפון לתרומות ולהודעות')),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: ActionButton.inline(
+                            text: kDonationPhoneNumber,
+                            onPressed: _callDonationPhone,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -106,19 +140,13 @@ class _DonationInstructions extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      vertical: AppTokens.spaceSM + 1,
+                      vertical: AppTokens.spaceSMD,
                     ),
-                    child: InkWell(
+                    child: AppInlineLink(
+                      text: kNedarimDonationUrl,
+                      textDirection: TextDirection.ltr,
                       onTap: _launchDonationPage,
-                      child: Text(
-                        kNedarimDonationUrl,
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                          fontSize: AppTokens.fontMD,
-                          color: Theme.of(context).colorScheme.primary,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
+                      style: const TextStyle(fontSize: AppTokens.fontMD),
                     ),
                   ),
                 ],

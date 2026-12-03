@@ -26,6 +26,7 @@
     "events.subscribe:search.completed",
     "events.subscribe:settings.changed",
     "events.subscribe:theme.changed",
+    "events.subscribe:ui.fullscreenChanged",
     "events.subscribe:workspace.changed",
     "feedback.send_email",
     "fonts.local.read",
@@ -69,6 +70,7 @@
   "baselinePermissions": [
     "app.info.read",
     "events.subscribe:theme.changed",
+    "events.subscribe:ui.fullscreenChanged",
     "notifications.send",
     "plugin.storage.read",
     "plugin.storage.write",
@@ -117,6 +119,7 @@
     "fs.deleteFile",
     "fs.deleteFolder",
     "fs.extractZip",
+    "fs.extractZstd",
     "fs.listDir",
     "fs.listUserFolder",
     "fs.makeDir",
@@ -149,6 +152,7 @@
     "library.getLinks",
     "library.getRawLinks",
     "library.getTree",
+    "library.listAttachedDatabases",
     "library.listBookAltStructures",
     "library.listRecentBooks",
     "library.openBookFile",
@@ -158,6 +162,7 @@
     "library.resolveRef",
     "library.setProviderBooks",
     "navigation.goTo",
+    "network.cancelDownload",
     "network.download",
     "network.fetchFile",
     "network.fetchStream",
@@ -191,6 +196,7 @@
     "reader.clearAllHighlights",
     "reader.clearHighlight",
     "reader.closeTab",
+    "reader.copySelection",
     "reader.endCorrectionSession",
     "reader.findTextOccurrences",
     "reader.getActiveCommentators",
@@ -236,6 +242,7 @@
     "search.setFieldActionState",
     "search.setFieldText",
     "semantic.countTokens",
+    "semantic.embed",
     "semantic.getCoveredBooks",
     "semantic.getStatus",
     "semantic.nearest",
@@ -302,6 +309,7 @@
     "fs.abortBinaryWrite": "fs.user_files.write",
     "fs.beginBinaryWrite": "fs.user_files.write",
     "fs.commitUserFileWrite": "fs.user_files.write",
+    "fs.extractZstd": "fs.folder_access",
     "fs.listUserFolder": "fs.user_files.read",
     "fs.openFolderFile": "fs.user_files.read",
     "fs.pickUserFile": "fs.user_files.read",
@@ -328,6 +336,7 @@
     "library.getLinks": "library.links.read",
     "library.getRawLinks": "library.links.read",
     "library.getTree": "library.books.read",
+    "library.listAttachedDatabases": "library.books.read",
     "library.listBookAltStructures": "library.content.read",
     "library.listRecentBooks": "library.books.read",
     "library.openBookFile": "library.content.read",
@@ -369,6 +378,7 @@
     "reader.clearAllHighlights": "reader.highlight",
     "reader.clearHighlight": "reader.highlight",
     "reader.closeTab": "reader.open",
+    "reader.copySelection": "reader.open",
     "reader.endCorrectionSession": "reader.local_edit",
     "reader.findTextOccurrences": "reader.open",
     "reader.getActiveCommentators": "reader.open",
@@ -414,6 +424,7 @@
     "search.setFieldActionState": "search.field_actions",
     "search.setFieldText": "search.field_actions",
     "semantic.countTokens": "search.semantic.read",
+    "semantic.embed": "search.semantic.read",
     "semantic.getCoveredBooks": "search.semantic.read",
     "semantic.getStatus": "search.semantic.read",
     "semantic.nearest": "search.semantic.read",
@@ -478,6 +489,7 @@
     "fs.deleteFile": "0.9.93",
     "fs.deleteFolder": "0.9.98",
     "fs.extractZip": "0.9.93",
+    "fs.extractZstd": "0.9.99",
     "fs.listDir": "0.9.97",
     "fs.listUserFolder": "0.9.98",
     "fs.makeDir": "0.9.97",
@@ -510,6 +522,7 @@
     "library.getLinks": "0.9.97",
     "library.getRawLinks": "0.9.97",
     "library.getTree": "0.9.93",
+    "library.listAttachedDatabases": "0.9.99",
     "library.listBookAltStructures": "0.9.96",
     "library.listRecentBooks": "0.9.89",
     "library.openBookFile": "0.9.98",
@@ -519,6 +532,7 @@
     "library.resolveRef": "0.9.97",
     "library.setProviderBooks": "0.9.98",
     "navigation.goTo": "0.9.89",
+    "network.cancelDownload": "0.9.99",
     "network.download": "0.9.93",
     "network.fetchFile": "0.9.98.1",
     "network.fetchStream": "0.9.97",
@@ -552,6 +566,7 @@
     "reader.clearAllHighlights": "0.9.89",
     "reader.clearHighlight": "0.9.89",
     "reader.closeTab": "0.9.97",
+    "reader.copySelection": "0.9.99",
     "reader.endCorrectionSession": "0.9.98.1",
     "reader.findTextOccurrences": "0.9.95",
     "reader.getActiveCommentators": "0.9.97",
@@ -597,6 +612,7 @@
     "search.setFieldActionState": "0.9.98.1",
     "search.setFieldText": "0.9.98.1",
     "semantic.countTokens": "0.9.99",
+    "semantic.embed": "0.9.99",
     "semantic.getCoveredBooks": "0.9.99",
     "semantic.getStatus": "0.9.99",
     "semantic.nearest": "0.9.99",
@@ -638,6 +654,7 @@
     "findRef.external.requested",
     "library.providerBook.openRequested",
     "navigation.changed",
+    "network.downloadProgress",
     "plugin.boot",
     "plugin.page_opened",
     "plugin.permissions_changed",
@@ -663,6 +680,7 @@
     "search.requested",
     "settings.changed",
     "theme.changed",
+    "ui.fullscreenChanged",
     "ui.messageClicked",
     "workspace.changed"
   ],
@@ -695,6 +713,7 @@
       "sz:"
     ],
     "blockedKeys": [
+      "attached-libraries-portable-migration",
       "key-attached-libraries",
       "key-attached-library-folders",
       "key-attached-library-pending-updates",
@@ -704,6 +723,7 @@
       "key-current-workspace-id",
       "key-custom-folders",
       "key-error-report-sender-email",
+      "key-find-ref-preference-queries",
       "key-find-ref-preference-scores",
       "key-official-adoption-attempts",
       "key-plugin-search-selections",
@@ -723,5 +743,31 @@
   "versions": {
     "whenCondition": "0.9.97",
     "headless": "0.9.98"
+  },
+  "designRules": {
+    "colorKeywords": [
+      "currentcolor",
+      "inherit",
+      "initial",
+      "none",
+      "revert",
+      "transparent",
+      "unset"
+    ],
+    "fontFamilyKeywords": [
+      "inherit",
+      "initial",
+      "system-ui",
+      "unset"
+    ],
+    "topBarSelectorPattern": "top-?bar",
+    "skippedAtRules": [
+      "font-face"
+    ],
+    "hints": {
+      "fontFamily": "חובה var(--font-ui) לממשק, או var(--font-main) לטקסט ספר",
+      "fontSizePx": "חובה var(--text-*) (או em/rem). px מותר רק בכלל שמתייחס לסרגל העליון (ששמו מכיל topbar)",
+      "radiusPx": "חובה var(--radius) (8). אין גלולות"
+    }
   }
 }

@@ -52,12 +52,13 @@ String renderSelectionBlockPrefix(
   return text.isEmpty ? '' : '$text\n';
 }
 
-/// כמו [renderSelectionLine] לשורה שהוזרקו לה ציוני מפרשים: הציונים נשארים
-/// בטקסט כמו על המסך, ותווי סימון זמניים מאתרים אותם אחרי העיבוד.
+/// מרנדר את שורת הבחירה ומאתר את מיקומי הסמנים אחרי העיבוד.
+/// [structuralMarkerPattern] לוכד תג פתיחה, תווית ותג סגירה.
 SelectionLine renderSelectionLineWithMarkers({
   required String rawText,
   required RenderSettings settings,
   List<String> blockHeadings = const [],
+  RegExp? structuralMarkerPattern,
 }) {
   final prefix = renderSelectionBlockPrefix(blockHeadings, settings);
   SelectionLine withPrefix(
@@ -89,7 +90,7 @@ SelectionLine renderSelectionLineWithMarkers({
         (m) => '${m[1]}$open${m[3]}$close${m[4]}',
       )
       .replaceAllMapped(
-        _structuralMarkerElement,
+        structuralMarkerPattern ?? _structuralMarkerElement,
         (m) =>
             '${m[1]}${String.fromCharCode(_structuralOpen)}${m[2]}'
             '${String.fromCharCode(_structuralClose)}${m[3]}',
@@ -337,12 +338,14 @@ SelectionWindow buildSelectionWindow({
 
 /// הטקסט המשוחזר, ומיקומו ב-visibleLines כשההתאמה המדויקת הצליחה.
 /// [ambiguous] — כמה מופעים תואמים; אסור אז ליפול לאינדקס ישן או לברירת מחדל.
+/// [maxMatchingLineCount] — הטווח הרחב ביותר בין ההתאמות המדויקות.
 typedef RestoredSelection = ({
   String text,
   int? startLine,
   int? endLine,
   int? startColumn,
   bool ambiguous,
+  int maxMatchingLineCount,
 });
 
 /// מיקום ידוע → יחסית ל-[baseIndex]; עמימות → null (אינדקס ישן היה משייך
@@ -411,6 +414,7 @@ RestoredSelection restoreSelectedTextLineBreaksDetailed({
     endLine: null,
     startColumn: null,
     ambiguous: false,
+    maxMatchingLineCount: 0,
   );
 
   if (selectedText.isEmpty || visibleLines.isEmpty) {
@@ -572,6 +576,7 @@ RestoredSelection? _restoreExact(
       endLine: null,
       startColumn: null,
       ambiguous: false,
+      maxMatchingLineCount: 0,
     );
   }
 
@@ -691,6 +696,7 @@ RestoredSelection? _restoreExact(
   }
 
   final candidateStarts = <int>[];
+  var maxMatchingLineCount = 0;
   var found = -1;
   for (
     var from = 0;
@@ -699,6 +705,11 @@ RestoredSelection? _restoreExact(
   ) {
     if (isConsistentAt(found)) {
       candidateStarts.add(found);
+      final lineCount =
+          lineOfChar[found + selectedCompact.length - 1] -
+          lineOfChar[found] +
+          1;
+      if (lineCount > maxMatchingLineCount) maxMatchingLineCount = lineCount;
     }
   }
   if (candidateStarts.isEmpty) {
@@ -721,6 +732,7 @@ RestoredSelection? _restoreExact(
       endLine: inText ? lineOfChar[last] : null,
       startColumn: inText ? columnOfChar[first] : null,
       ambiguous: false,
+      maxMatchingLineCount: maxMatchingLineCount,
     );
   }
 
@@ -756,6 +768,7 @@ RestoredSelection? _restoreExact(
     endLine: null,
     startColumn: null,
     ambiguous: true,
+    maxMatchingLineCount: maxMatchingLineCount,
   );
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -12,9 +13,11 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/pre_close_registry.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tabs/view/pane_drop_geometry.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
@@ -50,6 +53,25 @@ class _ClosedTabEntry {
   });
 }
 
+/// רוחב אזור הקריאה לכל [TabsBloc], כפי שמסך הקריאה מדווח בכל בנייה. נשמר
+/// לפי זהות ה-bloc ולא כשדה בו: כל חלון הוא bloc אחר ברוחב אחר, ואין צורך
+/// שכל מחליף של ה-bloc יממש ממשק נוסף.
+final Expando<double> _readingAreaWidths = Expando<double>('readingAreaWidth');
+
+/// מסך הקריאה מדווח את רוחב האזור שלו, לשער הפיצול ([canSplitReadingArea]).
+void reportReadingAreaWidth(TabsBloc bloc, double width) {
+  _readingAreaWidths[bloc] = width;
+}
+
+/// האם באזור הקריאה של [bloc] יש מקום לשתי חלוניות קריאות ([canSplitPane]).
+/// עוד לא דווח רוחב: אין הגבלה. כך פתיחה לצד או "הצג לצד" לא יוצרות שתי
+/// חלוניות בלי מקום קריאה לאף אחת.
+bool canSplitReadingArea(TabsBloc bloc) {
+  final width = _readingAreaWidths[bloc];
+  return width == null ||
+      canSplitPane(Size(width, 0), platform: defaultTargetPlatform);
+}
+
 class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final TabsRepository _repository;
   final PluginSearchCompletedPublisher? _searchCompletedPublisher;
@@ -61,7 +83,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final Future<OpenedTab> Function(OpenedTab tab) _withCompanion;
   final List<_ClosedTabEntry> _recentlyClosedTabs = <_ClosedTabEntry>[];
 
-  /// מתי כל כרטיסיה הוצגה לאחרונה, כדי שסגירת הפעילה תחזור לקודמתה.
+  /// מתי כל כרטיסיה הוצגה לאחרונה, לחזרה לקודמתה ולסגירת הפעילה.
   final Expando<int> _lastViewedAt = Expando<int>();
   int _viewClock = 0;
 
@@ -282,6 +304,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     on<CloseOtherTabs>(_onCloseOtherTabs, transformer: sequential());
     on<CloneTab>(_onCloneTab, transformer: sequential());
     on<MoveTab>(_onMoveTab, transformer: sequential());
+    on<NavigateToLastViewedTab>(
+      _onNavigateToLastViewedTab,
+      transformer: sequential(),
+    );
     on<NavigateToNextTab>(_onNavigateToNextTab, transformer: sequential());
     on<NavigateToPreviousTab>(
       _onNavigateToPreviousTab,
@@ -513,7 +539,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
   Future<void> _onAddTab(AddTab event, Emitter<TabsState> emit) async {
     debugPrint('DEBUG: הוספת טאב חדש - ${event.tab.title}');
-    final tab = await _withCompanion(event.tab);
+    // ספר מלווה נפתח כפיצול, ולכן עובר באותו שער רוחב כמו שאר מסלולי הפיצול.
+    final tab = canSplitReadingArea(this)
+        ? await _withCompanion(event.tab)
+        : event.tab;
     if (!_insertTab(event, tab, emit.call)) _disposeTabLater(tab);
   }
 
@@ -681,11 +710,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         existingTab: matchingTab,
         incomingTab: event.tab,
       );
-      if (!identical(event.tab, matchingTab)) event.tab.dispose();
-      final tabsToSave = state.tabs;
       final readerTarget = incoming is TextBookTab
           ? _resolveTextBookTab(matchingTab, incoming)
           : null;
+      if (incoming case TextBookTab(
+        openCommentaryPane: true,
+        commentators: final selection?,
+      )) {
+        readerTarget?.applyCommentaryOpening(selection);
+      }
+      if (!identical(event.tab, matchingTab)) event.tab.dispose();
+      final tabsToSave = state.tabs;
       // התאמה בחלונית מפוצלת דורשת גם עדכון של החלונית הפעילה.
       emit(
         state.copyWith(
@@ -776,14 +811,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     // pinpoint מקבל קדימות על highlightText/permanentHighlightLine.
     final pinpoint = incomingTab.pinpointHighlight;
     final String effectiveHighlight;
+    final TextHighlightRange? effectiveRange;
     final int? effectiveLine;
     if (pinpoint != null && pinpoint.isNotEmpty) {
       effectiveHighlight = pinpoint;
+      effectiveRange = null;
       effectiveLine =
           incomingTab.pinpointHighlightSectionIndex ?? incomingTab.index;
     } else if (incomingTab.highlightText.isNotEmpty ||
         incomingTab.permanentHighlightLine != null) {
       effectiveHighlight = incomingTab.highlightText;
+      effectiveRange = incomingTab.highlightRange;
       effectiveLine = incomingTab.permanentHighlightLine;
     } else {
       return;
@@ -793,6 +831,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       targetText.bloc.add(
         ApplyMarkHighlight(
           highlightText: effectiveHighlight,
+          highlightRange: effectiveRange,
           permanentHighlightLine: effectiveLine,
         ),
       );
@@ -1413,16 +1452,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (current != null && !removed.contains(current)) {
       return remaining.indexOf(current);
     }
-    var best = -1;
-    var bestViewedAt = 0;
-    for (var i = 0; i < remaining.length; i++) {
-      final viewedAt = _lastViewedAt[remaining[i]];
-      if (viewedAt != null && viewedAt > bestViewedAt) {
-        best = i;
-        bestViewedAt = viewedAt;
-      }
-    }
-    if (best != -1) return best;
+    final lastViewed = _lastViewedTab(remaining);
+    if (lastViewed != null) return remaining.indexOf(lastViewed);
     final removedBefore = state.tabs
         .take(state.currentTabIndex)
         .where(removed.contains)
@@ -1705,6 +1736,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final copy = OpenedTab.from(event.tab)..isPinned = false;
     for (final pane in leafPanes(copy)) {
       pane.isPinned = false;
+      if (pane is TextBookTab) pane.detachPageShapeLayout();
     }
     add(AddTab(copy, insertAdjacent: true));
   }
@@ -1726,6 +1758,33 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       ),
     );
     _scheduleSave(newTabs, targetIndex);
+  }
+
+  OpenedTab? _lastViewedTab(Iterable<OpenedTab> tabs) {
+    OpenedTab? latest;
+    var bestViewedAt = 0;
+    for (final tab in tabs) {
+      final viewedAt = _lastViewedAt[tab];
+      if (viewedAt != null && viewedAt > bestViewedAt) {
+        latest = tab;
+        bestViewedAt = viewedAt;
+      }
+    }
+    return latest;
+  }
+
+  Future<void> _onNavigateToLastViewedTab(
+    NavigateToLastViewedTab event,
+    Emitter<TabsState> emit,
+  ) async {
+    final tabsToSave = state.tabs;
+    final target = _lastViewedTab(
+      tabsToSave.where((tab) => !identical(tab, state.currentTab)),
+    );
+    if (target == null) return;
+    final newIndex = tabsToSave.indexOf(target);
+    emit(state.copyWith(currentTabIndex: newIndex));
+    await _saveCurrentTabIndex(tabsToSave, newIndex);
   }
 
   Future<void> _onNavigateToNextTab(
@@ -1819,6 +1878,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (event.rightTab is CombinedTab || event.leftTab is CombinedTab) return;
     // אותו טאב בשני הצדדים יוצר מפתח חלונית כפול.
     if (identical(event.rightTab, event.leftTab)) return;
+    // אין מקום לשתי חלוניות קריאות: הטאבים נשארים כרטיסיות נפרדות.
+    if (!canSplitReadingArea(this)) return;
 
     // שומרים על זהות החלוניות כדי לשמר את מצב הקריאה.
     final combinedTab = CombinedTab(
@@ -1863,6 +1924,12 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         identical(current, event.tab) ||
         _isSameBook(current, event.tab)) {
       if (!identical(current, event.tab)) _disposeTabLater(event.tab);
+      return;
+    }
+
+    // אין מקום לשתי חלוניות קריאות: הספר נפתח ככרטיסייה, כמו בלי פיצול.
+    if (!canSplitReadingArea(this)) {
+      await _onOpenOrFocusTab(OpenOrFocusTab(event.tab), emit);
       return;
     }
 

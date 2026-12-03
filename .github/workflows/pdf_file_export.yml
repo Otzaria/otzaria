@@ -29,7 +29,13 @@ on:
       - 'fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/pdf_file_export.yml'
+      - '.github/otzaria-sdk.json'
+      - '.github/actions/setup-flutter/**'
+      - 'tool/ci/setup_flutter_sdk.py'
+      - 'tool/ci/flutter_sdk_identity.py'
   workflow_dispatch:
 
 permissions:
@@ -70,10 +76,9 @@ jobs:
       OTZARIA_MOBILE_PDF_UI_ARTIFACT_DIR: mobile-pdf-ui
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Allow long dependency paths on Windows
@@ -82,6 +87,15 @@ jobs:
         run: git config --global core.longpaths true
       - name: Resolve the locked dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Prepare verified SQLite native asset
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export OTZARIA_SQLITE_BASH="$(cygpath -w "$BASH")"
+            python tool/ci/prepare_sqlite.py
+          else
+            python3 tool/ci/prepare_sqlite.py
+          fi
       - name: Record the actual Flutter SDK
         run: flutter --version --machine > pdf-file-export-flutter.json
       - name: Record the tested source and tree

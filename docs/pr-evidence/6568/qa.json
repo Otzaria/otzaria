@@ -1,0 +1,70 @@
+{
+  "issue": 6568,
+  "rootCause": "Progressive metadata discovery found additional missing fonts after the restored PDF was visible. Each successful registration reopened and replaced the visible document. A native restored-page fixture observed three documents for one opening.",
+  "regression": {
+    "openingDocumentsBefore": 3,
+    "openingDocumentsAfter": 1,
+    "layouts": [
+      "regular",
+      "book"
+    ],
+    "hebrewPreserved": true,
+    "restoredPageVisible": true
+  },
+  "validation": {
+    "analyzePassed": true,
+    "focusedPassed": 108,
+    "realConcurrentCases": [
+      {
+        "book": "פסחים",
+        "page": 35,
+        "readyCallbacks": 1,
+        "documentRevision": 1,
+        "hebrewCharacters": 8241,
+        "textSha256": "f5db2d6cfbe0b05c693ce365041f9f94dda277624913d9f46436d639daf41b17",
+        "pixelSha256": "ec575d973ccba30c7011fab0fb225a0d2ed5d226856dfc8ece4c029ead8f1483",
+        "textParity": true,
+        "pixelParity": true,
+        "allPageMetadataReady": true,
+        "testReadyWallMs": 9484
+      },
+      {
+        "book": "עירובין",
+        "page": 35,
+        "readyCallbacks": 1,
+        "documentRevision": 1,
+        "hebrewCharacters": 6290,
+        "textSha256": "1675961aae3047942d7a8bc055cdfd40821b1d87b3dd048cd08b77f3771828a5",
+        "pixelSha256": "1a80ea669524973e4599c5b7fc1801dd0a5c109d1e2667c3604b2b02281bed59",
+        "textParity": true,
+        "pixelParity": true,
+        "allPageMetadataReady": true,
+        "testReadyWallMs": 7802
+      }
+    ],
+    "broadCiFollowup": {
+      "run": 46935172123,
+      "failures": [
+        "Cache extent fixture assumed readiness after 400 ms; it now waits for document publication with a bounded deadline.",
+        "Native book-readiness probe timed out because metadata was ready before spread anchoring. Book opening now anchors the spread before publication even when the logical page number already matches."
+      ],
+      "nativeProbeBefore": "Timed out at the final-image endpoint.",
+      "focusedAfter": {
+        "passed": 12,
+        "includes": [
+          "unchanged native book-readiness probe",
+          "restored fonts in regular/book layouts",
+          "reader positioning",
+          "cache extent"
+        ]
+      },
+      "analyzePassed": true
+    }
+  },
+  "limits": [
+    "Real-file checks use local copies of the reported book titles; byte identity with the reporter files is unknown.",
+    "Real-file startup checks are native Flutter widget tests, not application release performance measurements.",
+    "A PDF reporting missing fonts waits for progressive font discovery before its first correct display; fully embedded documents retain progressive loading.",
+    "The reporter Windows 11 machine was not physically retested."
+  ]
+}

@@ -1,0 +1,98 @@
+name: Signing Guard
+
+# Checks all PRs for private keys. Policy and TEST key checks use the CI gate.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+      - 'feat/signing-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  secrets:
+    name: no private keys in the tree or in the pull request history
+    runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.changes.outputs.signing }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect signing changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- \
+              tool/signing docs/security CODE_SIGNING_POLICY.md \
+              .github/workflows/build-and-announce.yml .github/actions/attest-release-record lib/update/signature \
+              .github/workflows/{signing_guard,signing_key_expiry,ci_gate}.yml; then
+            echo 'signing=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Scan tracked files and pull request commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          args=(--root .)
+          if [ -n "$HEAD_SHA" ]; then
+            args+=(--history "$BASE_SHA..$HEAD_SHA")
+          fi
+          python3 tool/signing/common/secret_guard.py "${args[@]}"
+
+  policy:
+    name: policy, keyring and key expiry
+    needs: [gate, secrets]
+    if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the signing policy and the keyring
+        run: python3 -m signing.common.key_expiry --fail-within 0
+        working-directory: tool
+      - name: Workflow security lint (signing secrets, injection, pull_request_target)
+        run: python3 tool/signing/lint_workflows.py
+
+  tests:
+    name: unit tests (${{ matrix.os }})
+    needs: [gate, secrets]
+    if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tool versions
+        shell: bash
+        run: |
+          python --version
+          gpg --version | head -1 || echo "gpg missing: its tests are skipped"
+          openssl version || true
+      - name: Unit and key-script tests
+        shell: bash   # Git Bash on Windows: the scripts are bash, and its PATH carries gpg/openssl
+        run: python -m unittest discover -s tool/signing/tests -t tool -v

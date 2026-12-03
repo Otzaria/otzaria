@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max, min;
+
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_colors.dart';
+
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -53,6 +55,9 @@ class BookPreviewPanel extends StatefulWidget {
   /// שנבחר נקודתית בתצוגה המקדימה (null = לפי ההגדרה).
   final void Function(int index, {bool? forcePdf})? onOpenInReader;
 
+  /// סגירת התוצאה המוצגת, בלי לשנות את העדפת התצוגה המקדימה.
+  final VoidCallback? onClose;
+
   /// מיקום פתיחה בספר טקסט (אינדקס סעיף) — לתצוגה מקדימה של תוצאת חיפוש.
   /// כשמסופק, גם מסכת בבלי מוצגת כטקסט (ולא במהדורת ה-PDF הנלווית), כדי
   /// שהתצוגה תראה את הקטע שנמצא.
@@ -86,6 +91,7 @@ class BookPreviewPanel extends StatefulWidget {
     super.key,
     this.book,
     this.onOpenInReader,
+    this.onClose,
     this.initialTextIndex,
     this.initialTextContinuesToNextLine = false,
     this.initialTextIsSearchResult = true,
@@ -186,6 +192,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   /// פורמט פתיחה שנבחר נקודתית למסכת המוצגת, גובר על ההגדרה (null = ההגדרה).
   bool? _formatOverride;
   PdfViewerController? _pdfController;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   Completer<void>? _pdfHighlightRequest;
   VoidCallback? _releasePdfHighlightPattern;
   List<PdfTextSearchResult> _pdfHighlights = const [];
@@ -333,6 +340,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
     _currentTextTab?.dispose();
     _currentTextTab = null;
     _companionPdfBook = null;
+    _pdfFontReloadViewport.detach();
     _pdfController = null;
     _isPdfViewerReady = false;
   }
@@ -623,7 +631,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   @override
   Widget build(BuildContext context) {
     if (widget.book == null) {
-      return LayoutBuilder(
+      final empty = LayoutBuilder(
         builder: (context, constraints) => OtzariaEmptyState(
           customIcon: Icon(
             OtzariaIcons.dependent_library_24_regular,
@@ -632,6 +640,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           ),
           title: widget.emptyMessage,
         ),
+      );
+      if (widget.onClose == null) return empty;
+      return Stack(
+        children: [
+          empty,
+          PositionedDirectional(
+            top: AppTokens.spaceSM,
+            end: AppTokens.spaceMD,
+            child: _PreviewCloseButton(onClose: widget.onClose!),
+          ),
+        ],
       );
     }
 
@@ -700,6 +719,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
                   onZoomIn: () => _pdfController?.zoomUp(),
                   onZoomOut: () => _pdfController?.zoomDown(),
                   onOpen: _openCurrentPreviewInReader,
+                  onClose: widget.onClose,
                   showingPdf: true,
                   onToggleFormat: _companionPdfBook != null
                       ? _toggleTalmudPreviewFormat
@@ -794,6 +814,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
                   _currentTextTab?.index ?? 0,
                   forcePdf: _formatOverride,
                 ),
+                onClose: widget.onClose,
                 onToggleFormat: _offersFormatChoice
                     ? _toggleTalmudPreviewFormat
                     : null,
@@ -861,12 +882,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       child: PdfViewer(
         PdfFontFallback.documentRef(
           filePath,
-          passwordProvider: () => passwordDialog(context),
+          initialPageNumber: widget.initialPdfPage ?? 1,
+          passwordProvider: () async =>
+              mounted && identical(_pdfController, controller)
+              ? passwordDialog(context)
+              : null,
         ),
         key: ValueKey('pdf_${widget.book!.title}'),
         initialPageNumber: widget.initialPdfPage ?? 1,
         controller: controller,
         params: PdfViewerParams(
+          calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
           backgroundColor: Theme.of(context).colorScheme.surface,
           maxImageBytesCachedOnMemory: kPdfPreviewImageBudgetBytes,
           imageCacheBudget: pdfSharedImageBudget,
@@ -895,18 +921,22 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
               box is RenderBox
                   ? box.localToGlobal(details.localPosition)
                   : details.localPosition,
+              kind: PointerDeviceKind.touch,
             );
             return true;
           },
           onDocumentChanged: (document) {
-            if (document != null) return;
+            if (!mounted || !identical(_pdfController, controller)) return;
             _clearPdfHighlights();
-            if (!_isPdfViewerReady || !mounted) return;
+            if (document != null) return;
+            _pdfFontReloadViewport.detach();
+            if (!_isPdfViewerReady) return;
             setState(() => _isPdfViewerReady = false);
           },
           onViewerReady: (document, controller) {
-            if (_isPdfViewerReady || !mounted) return;
-            setState(() => _isPdfViewerReady = true);
+            if (!mounted || !identical(controller, _pdfController)) return;
+            _pdfFontReloadViewport.restore(document, controller);
+            if (!_isPdfViewerReady) setState(() => _isPdfViewerReady = true);
             unawaited(_updatePdfHighlights());
           },
           viewerOverlayBuilder: (context, size, handleLinkTap) => [
@@ -1024,6 +1054,7 @@ class _PreviewToolbar extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onOpen;
+  final VoidCallback? onClose;
   final bool compact;
 
   /// החלפת פורמט התצוגה של מסכת בבלי (טקסט/PDF); null = אין בחירה כזו.
@@ -1035,6 +1066,7 @@ class _PreviewToolbar extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onOpen,
+    this.onClose,
     this.compact = false,
     this.onToggleFormat,
     this.showingPdf = false,
@@ -1078,8 +1110,22 @@ class _PreviewToolbar extends StatelessWidget {
             icon: FluentIcons.open_24_regular,
             onPressed: onOpen,
           ),
+          if (onClose != null) _PreviewCloseButton(onClose: onClose!),
         ],
       ),
     );
   }
+}
+
+class _PreviewCloseButton extends StatelessWidget {
+  const _PreviewCloseButton({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => SquareIconButton.toolbar(
+    tooltip: context.settingsText('סגור תצוגה מקדימה'),
+    icon: FluentIcons.dismiss_24_regular,
+    onPressed: onClose,
+  );
 }

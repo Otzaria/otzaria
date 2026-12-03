@@ -53,6 +53,8 @@ import 'package:otzaria/printing/view/slow_preview_hint.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/utils/file/desktop_save_target.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
@@ -72,6 +74,7 @@ import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 
 enum _AnchorKind { header, altHeader, line }
 
@@ -1410,7 +1413,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   /// גופן מחשב שלא נמצא או לא נקרא — נופלים לגופן המובנה הראשון.
   Future<Uint8List> _loadPrintFont(String family) async {
     if (!fonts.containsKey(family)) {
-      final path = AppFonts.systemFamilyFaces(family)?.regularPath;
+      final path = await AppFonts.systemFamilyFaces(family)?.regularPath;
       try {
         if (path != null) return await File(path).readAsBytes();
         debugPrint('[PRINT] system font not found: $family');
@@ -1950,7 +1953,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
       padding: kPrintingRowPadding,
       child: Text(
         text,
-        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -2081,6 +2086,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     try {
       final selectedExtension = selectedFormat.extension;
       final fileName = '${_sanitizeFileName(widget.bookId)}.$selectedExtension';
+      final directoryPurpose = 'printing.export.$selectedExtension';
       if (selectedFormat == _ExportFormat.pdf) {
         await _divineNamesReady;
         if (!mounted || cancellation.isCancelled) return false;
@@ -2096,6 +2102,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             fileName: fileName,
             extension: selectedExtension,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
+            directoryPurpose: directoryPurpose,
           );
           if (target == null || _fileExportCancelled(plan, cancellation)) {
             return false;
@@ -2105,7 +2112,13 @@ class _PrintingScreenState extends State<PrintingScreen> {
             isCancelled: () => _fileExportCancelled(plan, cancellation),
             producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
           );
-          if (saved && mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          if (saved) {
+            await FilePickerDirectoryHistory.remember(
+              directoryPurpose,
+              p.dirname(target.path),
+            );
+            if (mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          }
           return saved;
         }
       }
@@ -2136,6 +2149,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         fileName: fileName,
         extension: selectedExtension,
         bytes: bytes,
+        directoryPurpose: directoryPurpose,
       );
       if (path == null) return false;
       if (mounted) UiSnack.showSuccess(successMessage);
@@ -2586,9 +2600,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
                 totalPages: _totalPdfPages,
                 pagesPerSheet: _pagesPerSheet,
               ),
-              style: TextStyle(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colorScheme.primary,
-                fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -2655,9 +2668,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: Text(
                 '${(_limitPrintEnd(startLine, endLine) - startLine).clamp(0, totalLines)} שורות נבחרו מתוך $totalLines',
-                style: TextStyle(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.primary,
-                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -2963,9 +2975,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
                 children: [
                   Text(
                     'בחר יעד הדפסה',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontSize: 13,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -3018,12 +3029,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
         animation: _preview,
         builder: (context, _) {
           if (_preview.failed) {
-            return Center(
-              child: Icon(
-                FluentIcons.error_circle_24_regular,
-                color: colorScheme.error,
-                size: 48,
-              ),
+            return const OtzariaErrorState(
+              title: 'לא ניתן להכין תצוגה מקדימה',
+              isCompact: true,
             );
           }
 
@@ -3161,9 +3169,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
         const SizedBox(width: 12),
         Text(
           'עמוד',
-          style: TextStyle(
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
-            fontSize: AppTokens.fontMD,
           ),
         ),
         const SizedBox(width: AppTokens.spaceSM),
@@ -3262,8 +3269,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
                       ),
                       Text(
                         '${i + 1}',
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: selected
                               ? colorScheme.primary
                               : colorScheme.onSurfaceVariant,
@@ -3284,13 +3290,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
   Widget _decoratedSheet(Widget child, ColorScheme colorScheme) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.2),
-            blurRadius: 8,
-          ),
-        ],
+        color: AppColors.pageWhite,
+        boxShadow: AppShadows.floating(colorScheme),
       ),
       child: child,
     );
@@ -3362,9 +3363,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
   // שימוש בקבועים מ-AppFonts
   Map<String, String> get fonts => AppFonts.fontPaths;
   Map<String, String> get fontNames {
-    // כולל את כל הגופנים הזמינים, גם מהמערכת.
+    // כולל את כל הגופנים הזמינים, גם מהמערכת, אך לא גופנים לתצוגה בלבד
+    // (iOS): להדפסה צריך את בתי הגופן.
     final Map<String, String> allFonts = {};
-    for (final font in AppFonts.availableFonts) {
+    for (final font in AppFonts.fontsWithFiles) {
       allFonts[font.value] = font.label;
     }
     return allFonts;

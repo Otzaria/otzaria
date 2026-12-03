@@ -35,7 +35,7 @@ class _AppContextMenuPanel extends StatelessWidget {
             colorScheme.surfaceContainer,
         elevation:
             menuStyle?.elevation?.resolve(const <WidgetState>{})?.toDouble() ??
-            3,
+            AppMenuVisuals.panelElevation,
         shape:
             menuStyle?.shape?.resolve(const <WidgetState>{}) ??
             RoundedRectangleBorder(borderRadius: presentation.borderRadius),
@@ -83,13 +83,13 @@ class _HoverableHighlightedRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final primary = colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: AppMenuVisuals.highlightedRowMargin,
       child: InkWell(
         onTap: onTap,
         borderRadius: presentation.borderRadius,
         child: Ink(
           height: metrics.itemHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: AppMenuVisuals.highlightedRowPadding,
           decoration: BoxDecoration(
             border: Border.all(color: primary, width: 1.5),
             borderRadius: presentation.borderRadius,
@@ -107,7 +107,7 @@ class _HoverableHighlightedRow extends StatelessWidget {
               ),
               if (icon != null) ...[
                 const Spacer(),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppMenuVisuals.highlightedRowIconGap),
                 Icon(icon, size: metrics.iconSize, color: primary),
               ],
             ],
@@ -123,12 +123,16 @@ class _AppContextMenuColorRow extends StatelessWidget {
   final AppMenuMetrics metrics;
   final double maxWidth;
   final VoidCallback closeMenu;
+  final _MenuKeyboard keyboard;
+  final String rowId;
 
   const _AppContextMenuColorRow({
     required this.actions,
     required this.metrics,
     required this.maxWidth,
     required this.closeMenu,
+    required this.keyboard,
+    required this.rowId,
   });
 
   @override
@@ -145,48 +149,59 @@ class _AppContextMenuColorRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final action in actions)
-                  Tooltip(
-                    message: action.label,
-                    child: Semantics(
-                      button: true,
-                      selected: action.selected,
-                      label: action.label,
-                      child: InkWell(
-                        key: ValueKey('context-color-${action.id}'),
-                        onTap: action.onTap == null
-                            ? null
-                            : () {
-                                closeMenu();
-                                action.onTap!.call();
-                              },
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox.square(
-                          dimension: 32,
-                          child: Center(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 120),
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                color: action.icon == null
-                                    ? action.color
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: action.selected
-                                      ? colorScheme.primary
-                                      : colorScheme.outlineVariant,
-                                  width: action.selected ? 3 : 1,
+                for (final (i, action) in actions.indexed)
+                  _KbHighlight(
+                    keyboard: keyboard,
+                    id: '$rowId#$i',
+                    borderRadius: BorderRadius.circular(
+                      AppMenuVisuals.swatchTapRadius,
+                    ),
+                    child: Tooltip(
+                      message: action.label,
+                      child: Semantics(
+                        button: true,
+                        selected: action.selected,
+                        label: action.label,
+                        child: InkWell(
+                          key: ValueKey('context-color-${action.id}'),
+                          onTap: action.onTap == null
+                              ? null
+                              : () {
+                                  closeMenu();
+                                  action.onTap!.call();
+                                },
+                          borderRadius: BorderRadius.circular(
+                            AppMenuVisuals.swatchTapRadius,
+                          ),
+                          child: SizedBox.square(
+                            dimension: 32,
+                            child: Center(
+                              child: AnimatedContainer(
+                                duration: AppMenuVisuals.swatchAnimation,
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: action.icon == null
+                                      ? action.color
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    AppMenuVisuals.swatchRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: action.selected
+                                        ? colorScheme.primary
+                                        : colorScheme.outlineVariant,
+                                    width: action.selected ? 3 : 1,
+                                  ),
                                 ),
+                                child: action.icon == null
+                                    ? null
+                                    : Icon(
+                                        action.icon,
+                                        size: metrics.iconSize,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
                               ),
-                              child: action.icon == null
-                                  ? null
-                                  : Icon(
-                                      action.icon,
-                                      size: 18,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
                             ),
                           ),
                         ),
@@ -209,6 +224,8 @@ class _AppContextMenuIconRow extends StatelessWidget {
   final MenuStyle menuStyle;
   final VoidCallback closeMenu;
   final List<MenuController> submenuControllers;
+  final _MenuKeyboard keyboard;
+  final String rowId;
 
   const _AppContextMenuIconRow({
     required this.presentation,
@@ -217,6 +234,8 @@ class _AppContextMenuIconRow extends StatelessWidget {
     required this.menuStyle,
     required this.closeMenu,
     required this.submenuControllers,
+    required this.keyboard,
+    required this.rowId,
   });
 
   @override
@@ -240,6 +259,8 @@ class _AppContextMenuIconRow extends StatelessWidget {
                   menuStyle: menuStyle,
                   closeMenu: closeMenu,
                   submenuController: submenuControllers[i],
+                  keyboard: keyboard,
+                  kbId: '$rowId#$i',
                 ),
             ],
           ),
@@ -256,6 +277,8 @@ class _IconRowButton extends StatelessWidget {
   final MenuStyle menuStyle;
   final VoidCallback closeMenu;
   final MenuController submenuController;
+  final _MenuKeyboard keyboard;
+  final String kbId;
 
   const _IconRowButton({
     required this.presentation,
@@ -264,6 +287,8 @@ class _IconRowButton extends StatelessWidget {
     required this.menuStyle,
     required this.closeMenu,
     required this.submenuController,
+    required this.keyboard,
+    required this.kbId,
   });
 
   @override
@@ -294,7 +319,10 @@ class _IconRowButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   action.label ?? action.tooltip ?? '',
-                  style: TextStyle(fontSize: 11, color: color),
+                  style: TextStyle(
+                    fontSize: AppMenuVisuals.iconRowLabelFontSize,
+                    color: color,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -317,6 +345,8 @@ class _IconRowButton extends StatelessWidget {
         closeMenu: closeMenu,
         controller: submenuController,
         enabled: enabled,
+        keyboard: keyboard,
+        kbId: kbId,
         // minWidth מאפשר גדילה עם textScaler; maxWidth מונע מ-label ארוך/טקסט
         // מוגדל מאוד להרחיב את הכפתורים מעבר לרוחב התפריט (הכיתוב נחתך במקום).
         child: ConstrainedBox(
@@ -332,7 +362,7 @@ class _IconRowButton extends StatelessWidget {
                 action.onTap?.call();
               }
             : null,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppMenuVisuals.iconRowButtonRadius),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 48, maxWidth: 96),
           child: content,
@@ -347,7 +377,12 @@ class _IconRowButton extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: button,
+      child: _KbHighlight(
+        keyboard: keyboard,
+        id: kbId,
+        borderRadius: BorderRadius.circular(AppMenuVisuals.iconRowButtonRadius),
+        child: button,
+      ),
     );
   }
 }
@@ -361,6 +396,8 @@ class _IconRowSubmenu extends StatefulWidget {
   final MenuController controller;
   final bool enabled;
   final Widget child;
+  final _MenuKeyboard keyboard;
+  final String kbId;
 
   const _IconRowSubmenu({
     required this.presentation,
@@ -371,6 +408,8 @@ class _IconRowSubmenu extends StatefulWidget {
     required this.controller,
     required this.enabled,
     required this.child,
+    required this.keyboard,
+    required this.kbId,
   });
 
   @override
@@ -381,6 +420,18 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
   List<AppContextMenuSubAction>? _entries;
 
   @override
+  void initState() {
+    super.initState();
+    widget.keyboard.setOpener(widget.kbId, _openForKeyboard);
+  }
+
+  @override
+  void dispose() {
+    widget.keyboard.clearOpener(widget.kbId, _openForKeyboard);
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(_IconRowSubmenu oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.action != widget.action ||
@@ -388,7 +439,37 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
       _entries = oldWidget.controller.isOpen
           ? widget.action.submenuBuilder!()
           : null;
+      _registerKeyboardLevel();
     }
+  }
+
+  void _registerKeyboardLevel() {
+    final entries = _entries ?? const <AppContextMenuSubAction>[];
+    widget.keyboard.beginLevel(widget.kbId, entries.length);
+    for (final (i, entry) in entries.indexed) {
+      widget.keyboard.register(
+        '${widget.kbId}/$i',
+        entry.enabled ? _KbNode.action(() => _activate(entry)) : null,
+      );
+    }
+  }
+
+  void _activate(AppContextMenuSubAction entry) {
+    widget.closeMenu();
+    entry.onTap?.call();
+  }
+
+  void _open() {
+    // Direct links and other submenu entries can perform work. Build them
+    // when requested, not once for every context-menu opening.
+    final entries = widget.action.submenuBuilder!();
+    setState(() => _entries = entries);
+    _registerKeyboardLevel();
+    widget.controller.open();
+  }
+
+  void _openForKeyboard() {
+    if (widget.enabled && !widget.controller.isOpen) _open();
   }
 
   void _toggle() {
@@ -396,11 +477,7 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
       widget.controller.close();
       return;
     }
-    // Direct links and other submenu entries can perform work. Build them
-    // when requested, not once for every context-menu opening.
-    final entries = widget.action.submenuBuilder!();
-    setState(() => _entries = entries);
-    widget.controller.open();
+    _open();
   }
 
   @override
@@ -409,33 +486,34 @@ class _IconRowSubmenuState extends State<_IconRowSubmenu> {
       controller: widget.controller,
       style: widget.menuStyle,
       menuChildren: [
-        for (final entry in _entries ?? const <AppContextMenuSubAction>[])
-          MenuItemButton(
-            requestFocusOnHover: false,
-            style: buildAppSubmenuItemStyle(
-              context,
-              widget.metrics,
-              presentation: widget.presentation,
-            ),
-            onPressed: entry.enabled
-                ? () {
-                    widget.closeMenu();
-                    entry.onTap?.call();
-                  }
-                : null,
-            child: buildAppMenuRowContent(
-              context,
-              widget.metrics,
-              presentation: widget.presentation,
-              label: entry.label,
-              icon: entry.icon,
-              enabled: entry.enabled,
+        for (final (i, entry)
+            in (_entries ?? const <AppContextMenuSubAction>[]).indexed)
+          _KbHighlight(
+            keyboard: widget.keyboard,
+            id: '${widget.kbId}/$i',
+            borderRadius: widget.presentation.borderRadius,
+            child: MenuItemButton(
+              requestFocusOnHover: false,
+              style: buildAppSubmenuItemStyle(
+                context,
+                widget.metrics,
+                presentation: widget.presentation,
+              ),
+              onPressed: entry.enabled ? () => _activate(entry) : null,
+              child: buildAppMenuRowContent(
+                context,
+                widget.metrics,
+                presentation: widget.presentation,
+                label: entry.label,
+                icon: entry.icon,
+                enabled: entry.enabled,
+              ),
             ),
           ),
       ],
       builder: (context, controller, _) => InkWell(
         onTap: widget.enabled ? _toggle : null,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppMenuVisuals.iconRowButtonRadius),
         child: widget.child,
       ),
     );

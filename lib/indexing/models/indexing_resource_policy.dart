@@ -13,6 +13,17 @@ enum IndexingResourceMode {
   };
 }
 
+enum IndexingResourceReason {
+  explicitEconomy,
+  explicitNormal,
+  mobile,
+  lowCpu,
+  unknownRam,
+  lowRam,
+  lowAvailableRam,
+  normal,
+}
+
 class IndexingResourcePolicy {
   const IndexingResourcePolicy({
     required this.cpuCount,
@@ -26,15 +37,26 @@ class IndexingResourcePolicy {
   final int? totalRamMb;
   final int? availableRamMb;
 
-  bool useEconomy(IndexingResourceMode mode) => switch (mode) {
-    IndexingResourceMode.economy => true,
-    IndexingResourceMode.normal => false,
-    IndexingResourceMode.automatic =>
-      mobile ||
-          cpuCount <= 4 ||
-          totalRamMb == null ||
-          totalRamMb! <= 4096 ||
-          (availableRamMb != null && availableRamMb! < 1024),
+  IndexingResourceReason reason(IndexingResourceMode mode) => switch (mode) {
+    IndexingResourceMode.economy => IndexingResourceReason.explicitEconomy,
+    IndexingResourceMode.normal => IndexingResourceReason.explicitNormal,
+    IndexingResourceMode.automatic when mobile => IndexingResourceReason.mobile,
+    IndexingResourceMode.automatic when cpuCount <= 4 =>
+      IndexingResourceReason.lowCpu,
+    IndexingResourceMode.automatic when totalRamMb == null =>
+      IndexingResourceReason.unknownRam,
+    IndexingResourceMode.automatic when totalRamMb! <= 4096 =>
+      IndexingResourceReason.lowRam,
+    IndexingResourceMode.automatic
+        when availableRamMb != null && availableRamMb! < 1024 =>
+      IndexingResourceReason.lowAvailableRam,
+    IndexingResourceMode.automatic => IndexingResourceReason.normal,
+  };
+
+  bool useEconomy(IndexingResourceMode mode) => switch (reason(mode)) {
+    IndexingResourceReason.explicitNormal ||
+    IndexingResourceReason.normal => false,
+    _ => true,
   };
 
   static IndexingResourcePolicy conservative() => IndexingResourcePolicy(

@@ -1,0 +1,642 @@
+{
+  "issue": 5538,
+  "measurements": {
+    "allSevenRunsPassed": true,
+    "candidateCommit": "b3f110eddb40a550e853c98c72c2cb089cbd2f06",
+    "baselineCommit": "b0f3fc38f569bebdf20621b4c9ad7e3e5ff8f7e2",
+    "comparisons": [
+      {
+        "cacheState": "cold",
+        "source": "generated-600",
+        "scenarios": [
+          {
+            "name": "startup.first_content",
+            "baselineN": 3,
+            "candidateN": 3,
+            "p50": {
+              "baselineMs": 404.619,
+              "candidateMs": 495.562,
+              "changePercent": 22.476206011086973
+            },
+            "p95": {
+              "baselineMs": 478.95,
+              "candidateMs": 820.163,
+              "changePercent": 71.24188328635557
+            },
+            "p99": {
+              "baselineMs": 478.95,
+              "candidateMs": 820.163,
+              "changePercent": 71.24188328635557
+            },
+            "rssPeak": {
+              "baselineBytes": 404803584,
+              "candidateBytes": 409247744,
+              "changePercent": 1.0978558925011983
+            },
+            "rssEndP50": {
+              "baselineBytes": 402989056.0,
+              "candidateBytes": 400629760.0
+            }
+          },
+          {
+            "name": "startup.window_useful",
+            "baselineN": 3,
+            "candidateN": 3,
+            "p50": {
+              "baselineMs": 285.0,
+              "candidateMs": 301.0,
+              "changePercent": 5.6140350877192935
+            },
+            "p95": {
+              "baselineMs": 322.0,
+              "candidateMs": 579.0,
+              "changePercent": 79.81366459627328
+            },
+            "p99": {
+              "baselineMs": 322.0,
+              "candidateMs": 579.0,
+              "changePercent": 79.81366459627328
+            },
+            "rssPeak": {
+              "baselineBytes": null,
+              "candidateBytes": null,
+              "changePercent": null
+            },
+            "rssEndP50": {
+              "baselineBytes": null,
+              "candidateBytes": null
+            }
+          },
+          {
+            "name": "pdf.book_view.open",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 155.586,
+              "candidateMs": 154.157,
+              "changePercent": -0.9184631007931321
+            },
+            "p95": {
+              "baselineMs": 344.25,
+              "candidateMs": 625.291,
+              "changePercent": 81.63863471314454
+            },
+            "p99": {
+              "baselineMs": 344.25,
+              "candidateMs": 625.291,
+              "changePercent": 81.63863471314454
+            },
+            "rssPeak": {
+              "baselineBytes": 527159296,
+              "candidateBytes": 516165632,
+              "changePercent": -2.085453881477217
+            },
+            "rssEndP50": {
+              "baselineBytes": 514498560.0,
+              "candidateBytes": 505745408.0
+            }
+          },
+          {
+            "name": "pdf.book_view.thumbnails_first_image",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 461.804,
+              "candidateMs": 455.641,
+              "changePercent": -1.3345488562247043
+            },
+            "p95": {
+              "baselineMs": 626.028,
+              "candidateMs": 831.458,
+              "changePercent": 32.81482617390914
+            },
+            "p99": {
+              "baselineMs": 626.028,
+              "candidateMs": 831.458,
+              "changePercent": 32.81482617390914
+            },
+            "rssPeak": {
+              "baselineBytes": 540110848,
+              "candidateBytes": 527601664,
+              "changePercent": -2.316040132561825
+            },
+            "rssEndP50": {
+              "baselineBytes": 520105984.0,
+              "candidateBytes": 513523712.0
+            }
+          },
+          {
+            "name": "pdf.book_view.jump_forward",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 285.491,
+              "candidateMs": 339.649,
+              "changePercent": 18.970125152806915
+            },
+            "p95": {
+              "baselineMs": 577.573,
+              "candidateMs": 605.218,
+              "changePercent": 4.786407951895266
+            },
+            "p99": {
+              "baselineMs": 577.573,
+              "candidateMs": 605.218,
+              "changePercent": 4.786407951895266
+            },
+            "rssPeak": {
+              "baselineBytes": 645013504,
+              "candidateBytes": 655978496,
+              "changePercent": 1.6999631685230554
+            },
+            "rssEndP50": {
+              "baselineBytes": 625287168.0,
+              "candidateBytes": 617115648.0
+            }
+          },
+          {
+            "name": "pdf.book_view.jump_backward",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 278.445,
+              "candidateMs": 275.111,
+              "changePercent": -1.1973639318357265
+            },
+            "p95": {
+              "baselineMs": 335.791,
+              "candidateMs": 758.028,
+              "changePercent": 125.7439895649377
+            },
+            "p99": {
+              "baselineMs": 335.791,
+              "candidateMs": 758.028,
+              "changePercent": 125.7439895649377
+            },
+            "rssPeak": {
+              "baselineBytes": 665812992,
+              "candidateBytes": 662921216,
+              "changePercent": -0.4343225552438601
+            },
+            "rssEndP50": {
+              "baselineBytes": 651583488.0,
+              "candidateBytes": 641806336.0
+            }
+          },
+          {
+            "name": "pdf.book_view.prepare_reversals",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 276.936,
+              "candidateMs": 269.949,
+              "changePercent": -2.5229655949388863
+            },
+            "p95": {
+              "baselineMs": 281.277,
+              "candidateMs": 279.287,
+              "changePercent": -0.7074876367424321
+            },
+            "p99": {
+              "baselineMs": 281.277,
+              "candidateMs": 279.287,
+              "changePercent": -0.7074876367424321
+            },
+            "rssPeak": {
+              "baselineBytes": 672272384,
+              "candidateBytes": 668897280,
+              "changePercent": -0.502044123829426
+            },
+            "rssEndP50": {
+              "baselineBytes": 651341824.0,
+              "candidateBytes": 650141696.0
+            }
+          },
+          {
+            "name": "pdf.book_view.rapid_reversals",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 3085.553,
+              "candidateMs": 3077.469,
+              "changePercent": -0.2619951755811645
+            },
+            "p95": {
+              "baselineMs": 3492.31,
+              "candidateMs": 3128.474,
+              "changePercent": -10.418204569468337
+            },
+            "p99": {
+              "baselineMs": 3492.31,
+              "candidateMs": 3128.474,
+              "changePercent": -10.418204569468337
+            },
+            "rssPeak": {
+              "baselineBytes": 676978688,
+              "candidateBytes": 674480128,
+              "changePercent": -0.3690751340166276
+            },
+            "rssEndP50": {
+              "baselineBytes": 650842112.0,
+              "candidateBytes": 656506880.0
+            }
+          },
+          {
+            "name": "pdf.book_view.close",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 37.778,
+              "candidateMs": 35.691,
+              "changePercent": -5.524379268357238
+            },
+            "p95": {
+              "baselineMs": 53.325,
+              "candidateMs": 45.884,
+              "changePercent": -13.954055321143933
+            },
+            "p99": {
+              "baselineMs": 53.325,
+              "candidateMs": 45.884,
+              "changePercent": -13.954055321143933
+            },
+            "rssPeak": {
+              "baselineBytes": 657633280,
+              "candidateBytes": 662990848,
+              "changePercent": 0.8146740992183377
+            },
+            "rssEndP50": {
+              "baselineBytes": 596324352.0,
+              "candidateBytes": 638717952.0
+            }
+          },
+          {
+            "name": "pdf.book_view.idle_after_close",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "p95": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "p99": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "rssPeak": {
+              "baselineBytes": 653303808,
+              "candidateBytes": 658907136,
+              "changePercent": 0.8576910055298592
+            },
+            "rssEndP50": {
+              "baselineBytes": 462245888.0,
+              "candidateBytes": 474836992.0
+            }
+          }
+        ]
+      },
+      {
+        "cacheState": "warm",
+        "source": "generated-600",
+        "scenarios": [
+          {
+            "name": "startup.first_content",
+            "baselineN": 3,
+            "candidateN": 3,
+            "p50": {
+              "baselineMs": 458.913,
+              "candidateMs": 702.213,
+              "changePercent": 53.0165848428787
+            },
+            "p95": {
+              "baselineMs": 828.751,
+              "candidateMs": 852.156,
+              "changePercent": 2.824129322317548
+            },
+            "p99": {
+              "baselineMs": 828.751,
+              "candidateMs": 852.156,
+              "changePercent": 2.824129322317548
+            },
+            "rssPeak": {
+              "baselineBytes": 411914240,
+              "candidateBytes": 412889088,
+              "changePercent": 0.2366628548699845
+            },
+            "rssEndP50": {
+              "baselineBytes": 409899008.0,
+              "candidateBytes": 399171584.0
+            }
+          },
+          {
+            "name": "startup.window_useful",
+            "baselineN": 3,
+            "candidateN": 3,
+            "p50": {
+              "baselineMs": 298.0,
+              "candidateMs": 517.0,
+              "changePercent": 73.48993288590604
+            },
+            "p95": {
+              "baselineMs": 618.0,
+              "candidateMs": 614.0,
+              "changePercent": -0.6472491909385147
+            },
+            "p99": {
+              "baselineMs": 618.0,
+              "candidateMs": 614.0,
+              "changePercent": -0.6472491909385147
+            },
+            "rssPeak": {
+              "baselineBytes": null,
+              "candidateBytes": null,
+              "changePercent": null
+            },
+            "rssEndP50": {
+              "baselineBytes": null,
+              "candidateBytes": null
+            }
+          },
+          {
+            "name": "pdf.book_view.open",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 377.734,
+              "candidateMs": 153.146,
+              "changePercent": -59.45665468292503
+            },
+            "p95": {
+              "baselineMs": 628.82,
+              "candidateMs": 589.886,
+              "changePercent": -6.19159695938426
+            },
+            "p99": {
+              "baselineMs": 628.82,
+              "candidateMs": 589.886,
+              "changePercent": -6.19159695938426
+            },
+            "rssPeak": {
+              "baselineBytes": 529268736,
+              "candidateBytes": 514174976,
+              "changePercent": -2.8518140168400152
+            },
+            "rssEndP50": {
+              "baselineBytes": 512843776.0,
+              "candidateBytes": 493182976.0
+            }
+          },
+          {
+            "name": "pdf.book_view.thumbnails_first_image",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 451.802,
+              "candidateMs": 460.809,
+              "changePercent": 1.9935724056113102
+            },
+            "p95": {
+              "baselineMs": 628.404,
+              "candidateMs": 862.479,
+              "changePercent": 37.2491263582027
+            },
+            "p99": {
+              "baselineMs": 628.404,
+              "candidateMs": 862.479,
+              "changePercent": 37.2491263582027
+            },
+            "rssPeak": {
+              "baselineBytes": 543993856,
+              "candidateBytes": 526626816,
+              "changePercent": -3.1925066447809347
+            },
+            "rssEndP50": {
+              "baselineBytes": 521515008.0,
+              "candidateBytes": 509108224.0
+            }
+          },
+          {
+            "name": "pdf.book_view.jump_forward",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 286.702,
+              "candidateMs": 320.133,
+              "changePercent": 11.660539514897007
+            },
+            "p95": {
+              "baselineMs": 636.137,
+              "candidateMs": 685.046,
+              "changePercent": 7.6884381823412395
+            },
+            "p99": {
+              "baselineMs": 636.137,
+              "candidateMs": 685.046,
+              "changePercent": 7.6884381823412395
+            },
+            "rssPeak": {
+              "baselineBytes": 641757184,
+              "candidateBytes": 653086720,
+              "changePercent": 1.7653929371517663
+            },
+            "rssEndP50": {
+              "baselineBytes": 619753472.0,
+              "candidateBytes": 615940096.0
+            }
+          },
+          {
+            "name": "pdf.book_view.jump_backward",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 276.31,
+              "candidateMs": 277.189,
+              "changePercent": 0.3181209511056382
+            },
+            "p95": {
+              "baselineMs": 340.106,
+              "candidateMs": 335.045,
+              "changePercent": -1.4880654854662945
+            },
+            "p99": {
+              "baselineMs": 340.106,
+              "candidateMs": 335.045,
+              "changePercent": -1.4880654854662945
+            },
+            "rssPeak": {
+              "baselineBytes": 678125568,
+              "candidateBytes": 670396416,
+              "changePercent": -1.139781828724673
+            },
+            "rssEndP50": {
+              "baselineBytes": 647413760.0,
+              "candidateBytes": 640372736.0
+            }
+          },
+          {
+            "name": "pdf.book_view.prepare_reversals",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 271.588,
+              "candidateMs": 273.288,
+              "changePercent": 0.6259481273104717
+            },
+            "p95": {
+              "baselineMs": 281.921,
+              "candidateMs": 283.041,
+              "changePercent": 0.3972744137542117
+            },
+            "p99": {
+              "baselineMs": 281.921,
+              "candidateMs": 283.041,
+              "changePercent": 0.3972744137542117
+            },
+            "rssPeak": {
+              "baselineBytes": 668762112,
+              "candidateBytes": 675454976,
+              "changePercent": 1.0007839678573216
+            },
+            "rssEndP50": {
+              "baselineBytes": 656883712.0,
+              "candidateBytes": 654462976.0
+            }
+          },
+          {
+            "name": "pdf.book_view.rapid_reversals",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 3124.24,
+              "candidateMs": 3081.994,
+              "changePercent": -1.352200855247987
+            },
+            "p95": {
+              "baselineMs": 4427.114,
+              "candidateMs": 3490.404,
+              "changePercent": -21.158479316322097
+            },
+            "p99": {
+              "baselineMs": 4427.114,
+              "candidateMs": 3490.404,
+              "changePercent": -21.158479316322097
+            },
+            "rssPeak": {
+              "baselineBytes": 676982784,
+              "candidateBytes": 678342656,
+              "changePercent": 0.20087246413640347
+            },
+            "rssEndP50": {
+              "baselineBytes": 653709312.0,
+              "candidateBytes": 656629760.0
+            }
+          },
+          {
+            "name": "pdf.book_view.close",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": 41.107,
+              "candidateMs": 39.489,
+              "changePercent": -3.936069282603938
+            },
+            "p95": {
+              "baselineMs": 77.713,
+              "candidateMs": 62.763,
+              "changePercent": -19.23745061958745
+            },
+            "p99": {
+              "baselineMs": 77.713,
+              "candidateMs": 62.763,
+              "changePercent": -19.23745061958745
+            },
+            "rssPeak": {
+              "baselineBytes": 660393984,
+              "candidateBytes": 666820608,
+              "changePercent": 0.9731499916268094
+            },
+            "rssEndP50": {
+              "baselineBytes": 599560192.0,
+              "candidateBytes": 620531712.0
+            }
+          },
+          {
+            "name": "pdf.book_view.idle_after_close",
+            "baselineN": 15,
+            "candidateN": 15,
+            "p50": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "p95": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "p99": {
+              "baselineMs": null,
+              "candidateMs": null,
+              "changePercent": null
+            },
+            "rssPeak": {
+              "baselineBytes": 619134976,
+              "candidateBytes": 665792512,
+              "changePercent": 7.535923152240076
+            },
+            "rssEndP50": {
+              "baselineBytes": 468590592.0,
+              "candidateBytes": 465297408.0
+            }
+          }
+        ]
+      }
+    ],
+    "interpretationLimits": [
+      "Cold means fresh application data; the OS file cache was not flushed.",
+      "All timings are Windows x64 profile runs on this machine under RDP; no claim for other hardware or release timing.",
+      "Fifteen measured samples per full action; nearest-rank p95 and p99 equal the maximum at this sample size.",
+      "The image budget is an estimate and does not cap process RSS.",
+      "Short actions may lack two contiguous CPU samples and therefore have no valid CPU estimate.",
+      "Failed baseline real-book navigation is a correctness failure, not a usable speed comparison.",
+      "No overall speedup or statistical significance is inferred from these measurements."
+    ]
+  },
+  "measurementStage": "Before rebasing onto f88a364827; do not describe these measurements as final PR HEAD results.",
+  "qa": {
+    "printing": "Automated preview/output/progress/cancellation coverage; no physical printer job sent.",
+    "physicalPlatformMatrix": "Not performed; CI builds/tests are not physical-device QA.",
+    "nativeAtomicLimit": "Import/N-up/SaveAsCopy remain atomic to preserve shared resources.",
+    "overallSpeedupClaim": false,
+    "postRebase": {
+      "baseCommit": "f88a36482720",
+      "analyzePassed": true,
+      "focusedPassed": 115,
+      "skipped": 0,
+      "dependencyCommit": "52c80763beea0fa5cab17f69dd386a4d55465751",
+      "dependencyRepository": "Otzaria/pdfrx",
+      "scope": [
+        "indexing timeouts/backpressure/progress",
+        "font fallback",
+        "reader navigation and position",
+        "search submission",
+        "sheet composition",
+        "preview and print output/progress/cancellation"
+      ]
+    },
+    "combined6568": {
+      "fullAnalyzePassed": true,
+      "initialCombinedPassed": 117,
+      "initialCombinedFailed": 1,
+      "resolution": "The late-font regression now places the font on hidden page 9, asserts that it has not been measured, and explicitly measures it before expecting recovery. The 17-case font suite then passed. Other reader/restored-font cases passed in the combined run.",
+      "focusedFontPassedAfterResolution": 17,
+      "physicalPrintSent": false
+    }
+  }
+}

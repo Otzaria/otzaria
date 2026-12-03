@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -8,6 +9,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/shortcuts/view/custom_shortcut_dialog.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// שדה בחירת קיצור דרך שמסנן קיצורים שכבר נמצאים בשימוש.
 class ShortcutDropDownTile extends StatefulWidget {
@@ -43,6 +45,20 @@ class ShortcutDropDownTile extends StatefulWidget {
 }
 
 class _ShortcutDropDownTileState extends State<ShortcutDropDownTile> {
+  // "ללא קיצור" מחזיר את הפעולה לרשימת "הוסף קיצור" ומשחרר את הצירוף.
+  static const _pinnedEntries = [
+    AppMenuEntry<String>(
+      value: '__custom__',
+      label: 'התאמה אישית...',
+      icon: FluentIcons.keyboard_24_regular,
+    ),
+    AppMenuEntry<String>(
+      value: '__clear__',
+      label: 'ללא קיצור',
+      icon: FluentIcons.prohibited_24_regular,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     // האזנה לשינויים בקיצורים — מבטיחה שה-dropdown יציג את הערך החדש
@@ -74,13 +90,6 @@ class _ShortcutDropDownTileState extends State<ShortcutDropDownTile> {
 
     // Filter out shortcuts that are already in use
     final availableShortcuts = <String, String>{};
-
-    // הוספת אופציה להתאמה אישית
-    availableShortcuts['__custom__'] = 'התאמה אישית...';
-
-    // ביטול הקיצור — הפעולה חוזרת לרשימת הפעולות הזמינות להגדרת קיצור,
-    // והצירוף משתחרר לפעולה אחרת.
-    availableShortcuts['__clear__'] = 'ללא קיצור';
 
     for (final entry in widget.allShortcuts.entries) {
       // Include if: it's the current value OR it's not used by others
@@ -115,6 +124,7 @@ class _ShortcutDropDownTileState extends State<ShortcutDropDownTile> {
                     ),
                   )
                   .toList(),
+              pinnedEntries: _pinnedEntries,
               onSelected: _handleSelection,
             ),
           );
@@ -192,7 +202,7 @@ class _ShortcutDropDownTileState extends State<ShortcutDropDownTile> {
     }
 
     if (newValue == '__custom__') {
-      final customShortcut = await showDialog<String>(
+      final customShortcut = await showDialogUntilTornDown<String>(
         context: context,
         builder: (context) => CustomShortcutDialog(
           initialShortcut: currentValue,

@@ -74,6 +74,11 @@ class HiveCache extends CacheProvider {
   }
 
   @override
+  Future<void> flush() async {
+    await _preferences?.flush();
+  }
+
+  @override
   bool? getBool(String key, {bool? defaultValue}) {
     return _preferences?.get(key, defaultValue: defaultValue) ?? defaultValue;
   }

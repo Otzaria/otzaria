@@ -85,6 +85,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'attached-library.import-database',
     );
     if (file?.path case final String path) {
       bloc.add(ImportAttachedLibraryFile(path));
@@ -100,6 +101,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         context,
         (picker) =>
             picker.pickFiles(type: FileType.any, dialogTitle: dialogTitle),
+        directoryPurpose: 'attached-library.import-package',
       );
       if (!mounted || selected == null || selected.isEmpty) return;
       final names = selected
@@ -131,6 +133,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'attached-library.import-package',
     );
     if (file?.path case final String path when mounted) {
       bloc.add(
@@ -151,6 +154,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'attached-library.add-folder',
     );
     if (path != null) bloc.add(AddAttachedLibraryFolder(path));
   }
@@ -159,7 +163,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     final bloc = context.read<AttachedLibrariesBloc>();
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('הסרת תיקיית מסדים'),
+      title: context.settingsText('להסיר את תיקיית המסדים?'),
       content: context.settingsText(
         'המסדים שבתיקייה "{name}" יוסרו מהספרייה. הקבצים עצמם לא יימחקו.',
         args: {'name': p.basename(folder)},
@@ -175,7 +179,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     final isCopy = library.mode == AttachedLibraryMode.copy;
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('הסרת מסד'),
+      title: context.settingsText('להסיר את המסד?'),
       content: isCopy
           ? context.settingsText(
               'המסד "{name}" יוסר מהספרייה, והעותק שלו בתוכנה יימחק.',

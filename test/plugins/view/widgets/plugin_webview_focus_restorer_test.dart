@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// בחזרה לחלון (Alt-Tab) המערכת מוסרת את המקלדת לחלון Flutter ולא ל-WebView
 /// של התוסף. העוטף מבקש שחזור — ורק כשהפוקוס של Flutter יושב בתוך ה-WebView.
@@ -94,6 +95,105 @@ void main() {
 
     expect(restores, 0);
   });
+
+  for (final requestFocus in [true, false]) {
+    testWidgets(
+      'חזרה לחלון כשדיאלוג מעל התוסף: requestFocus=$requestFocus',
+      (tester) async {
+        final inside = FocusNode();
+        final outside = FocusNode();
+        addTearDown(inside.dispose);
+        addTearDown(outside.dispose);
+        var restores = 0;
+
+        await tester.pumpWidget(
+          host(inside: inside, outside: outside, onRestore: () => restores++),
+        );
+        inside.requestFocus();
+        await tester.pump();
+
+        final restorerContext = tester.element(
+          find.byType(PluginWebViewFocusRestorer),
+        );
+        final navigator = Navigator.of(restorerContext);
+        final restorer = tester.state<PluginWebViewFocusRestorerState>(
+          find.byType(PluginWebViewFocusRestorer),
+        );
+        const dialog = Dialog(child: SizedBox(height: 40));
+        if (requestFocus) {
+          showDialogUntilTornDown<void>(
+            context: restorerContext,
+            builder: (_) => dialog,
+          );
+        } else {
+          navigator.push(
+            DialogRoute<void>(
+              context: restorerContext,
+              requestFocus: false,
+              builder: (_) => dialog,
+            ),
+          );
+        }
+        await tester.pumpAndSettle();
+
+        // resumed יכול להגיע לפני שהפוקוס הישן בתוסף הוחלף.
+        inside.requestFocus();
+        await tester.pump();
+        expect(inside.hasPrimaryFocus, isTrue);
+        restorer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        expect(restores, requestFocus ? 0 : 1);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        inside.requestFocus();
+        await tester.pump();
+        restorer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        expect(restores, requestFocus ? 1 : 2);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
+
+  testWidgets(
+    'סגירת דיאלוג מקונן משאירה את המקלדת בדיאלוג שמתחתיו',
+    (tester) async {
+      final inside = FocusNode();
+      final outside = FocusNode();
+      addTearDown(inside.dispose);
+      addTearDown(outside.dispose);
+      var restores = 0;
+
+      await tester.pumpWidget(
+        host(inside: inside, outside: outside, onRestore: () => restores++),
+      );
+      final restorer = tester.state<PluginWebViewFocusRestorerState>(
+        find.byType(PluginWebViewFocusRestorer),
+      );
+      late BuildContext outerContext;
+      showDialogUntilTornDown<void>(
+        context: restorer.context,
+        builder: (context) {
+          outerContext = context;
+          return const Dialog(child: SizedBox(height: 40));
+        },
+      );
+      await tester.pumpAndSettle();
+      showDialogUntilTornDown<void>(
+        context: outerContext,
+        builder: (_) => const Dialog(child: SizedBox(height: 40)),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(outerContext).pop();
+      await tester.pumpAndSettle();
+
+      inside.requestFocus();
+      await tester.pump();
+      expect(inside.hasPrimaryFocus, isTrue);
+      restorer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(restores, 0);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('חזרה נוספת לחלון מבקשת שחזור נוסף', (tester) async {
     final inside = FocusNode();

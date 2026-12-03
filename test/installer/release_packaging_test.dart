@@ -6,6 +6,14 @@ import 'package:otzaria/update/my_update_widget.dart' show pickWindowsAssetUrl;
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+const _innoSigningArgs =
+    r"@(& ./tool/signing/windows/inno_args.ps1 "
+    r"-Required:($env:SIGN_WINDOWS -eq 'true'))";
+
+String _signedInnoCommand(String arguments) =>
+    r'& "$env:ISCC" '
+    '$_innoSigningArgs $arguments';
+
 void main() {
   test('סכמת האינדקס נקראת ממקור המנוע הנעול ב-pubspec.lock', () async {
     final temp = Directory.systemTemp.createTempSync('otzaria_engine_schema_');
@@ -423,7 +431,7 @@ packages:
     test('האשף נבנה עם ה-ISCC הקיים ואינו מפיל את שחרור אוצריא', () {
       expect(
         workflow,
-        contains(r'& "$env:ISCC" installer\download_assistant.iss'),
+        contains(_signedInnoCommand(r'installer\download_assistant.iss')),
       );
       expect(
         workflow,

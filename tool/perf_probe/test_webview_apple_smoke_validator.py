@@ -7,6 +7,11 @@ import unittest
 
 from tool.perf_probe import validate_webview_apple_smoke as subject
 
+from tool.ci.test_flutter_sdk_identity import measured_sdk_fixture
+
+SDK = measured_sdk_fixture()
+
+
 SHA = "a" * 40
 FIXTURE_SHA = "f" * 64
 
@@ -14,7 +19,7 @@ FIXTURE_SHA = "f" * 64
 def valid_wrapper(platform="macos"):
     mode = "profile" if platform == "macos" else "debug"
     records = [{"type": "meta", "os": platform, "buildMode": mode,
-                "appCommit": SHA, "flutterVersion": "3.47.9", "tabs": 3,
+                "appCommit": SHA, "flutterVersion": SDK["frameworkVersion"], "tabs": 3,
                 "idleMs": 3000, "osVersion": "native runner", "runId": "test-run",
                 "fixtureSha256": FIXTURE_SHA}]
     for name, state in subject.EXPECTED.items():
@@ -45,7 +50,7 @@ def valid_wrapper(platform="macos"):
 class AppleNativeSmokeValidatorTests(unittest.TestCase):
     def accept(self, wrapper, platform="macos"):
         mode = "profile" if platform == "macos" else "debug"
-        return subject.validate(wrapper, platform, mode, SHA)
+        return subject.validate(wrapper, platform, mode, SHA, sdk=SDK)
 
     def test_native_macos_fifteen_pass_and_expected_skips(self):
         x = self.accept(valid_wrapper())
@@ -116,17 +121,17 @@ class AppleNativeSmokeValidatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             with self.assertRaisesRegex(ValueError, "one fresh"):
-                subject.validate_directory(root, "macos", "profile", SHA)
+                subject.validate_directory(root, "macos", "profile", SHA, sdk=SDK)
             directory = root / "run-one"
             directory.mkdir()
             (directory / "report.json").write_text(json.dumps(valid_wrapper()), encoding="utf-8")
-            self.assertEqual(subject.validate_directory(root, "macos", "profile", SHA)[
+            self.assertEqual(subject.validate_directory(root, "macos", "profile", SHA, sdk=SDK)[
                 "passedPhases"], 15)
             second = root / "run-two"
             second.mkdir()
             (second / "report.json").write_text(json.dumps(valid_wrapper()), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "one fresh"):
-                subject.validate_directory(root, "macos", "profile", SHA)
+                subject.validate_directory(root, "macos", "profile", SHA, sdk=SDK)
 
 
 if __name__ == "__main__":

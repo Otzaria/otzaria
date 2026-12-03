@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
+
 import 'dart:convert';
 
 class SettingsRepository {
@@ -63,6 +64,8 @@ class SettingsRepository {
   static const String keySidebarWidth = 'key-sidebar-width';
   static const String keyFacetFilteringWidth = 'key-facet-filtering-width';
   static const String keyExternalResultsFirst = 'key-external-results-first';
+  static const String keyShowPersonalNotesInSearch =
+      'key-show-personal-notes-in-search';
   static const String keyCommentaryPaneWidth = 'key-commentary-pane-width';
   static const String keyCalendarType = 'key-calendar-type';
   static const String keyCalendarDayTransition = 'key-calendar-day-transition';
@@ -187,6 +190,8 @@ class SettingsRepository {
   static const String keyAttachedLibraries = 'key-attached-libraries';
   static const String keyAttachedLibraryFolders =
       'key-attached-library-folders';
+  static const String keyAttachedLibraryPortableMigration =
+      'attached-libraries-portable-migration';
   static const String keyAttachedLibraryPendingUpdates =
       'key-attached-library-pending-updates';
   static const String keyLastAttachedLibraryUpdateCheck =
@@ -211,6 +216,8 @@ class SettingsRepository {
       'key-fullscreen-auto-hide-toolbar';
   static const String keyFullscreenToolbarHintShown =
       'key-fullscreen-toolbar-hint-shown';
+
+  static const String keyOpenBooksInNewTab = 'key-open-books-in-new-tab';
 
   /// מיקום רצועת כרטיסיות העיון: `top` בשורת הכותרת, `side` בעמודה אנכית.
   static const String keyReadingTabsPlacement = 'key-reading-tabs-placement';
@@ -248,6 +255,9 @@ class SettingsRepository {
 
   /// CSV של סדר הכלים המובנים שהמשתמש קבע. הסדר משמעותי — אינו ממוין.
   static const String keyBuiltInToolsOrder = 'key-builtin-tools-order';
+
+  /// מצב התצוגה במשגר, בנפרד מסדר הגרירה האישי.
+  static const String keyToolsSortMode = 'key-tools-sort-mode';
 
   // Protected Mode Settings
   static const String keyProtectedModeEnabled = 'key-protected-mode-enabled';
@@ -299,11 +309,12 @@ class SettingsRepository {
       'key-calendar-ics-subscriptions';
   static const String keySettingsLanguage = 'key-settings-language';
 
-  /// כל מפתחות ההגדרות המוצהרים במחלקה זו.
+  /// מפתחות ההגדרות המוצהרים במחלקה זו, ללא יומן ההעברה הפנימי.
   ///
   /// משמש כרשת ביטחון לגיבוי כשלא ניתן לסרוק את ה-Hive box ישירות (ראה
   /// [BackupService.backupSettingsFromKeys]). `settings_repository_all_keys_test`
-  /// נכשל אם מפתח חדש הוגדר כאן ולא נוסף לרשימה — אחרת הוא נשמט מהגיבוי בשקט.
+  /// נכשל אם מפתח הגדרות חדש לא נוסף לרשימה. מצב ההעברה המקומי שב-
+  /// [keyAttachedLibraryPortableMigration] אינו הגדרה ניידת ואינו מגובה.
   static const List<String> allKeys = [
     keyDarkMode,
     keyFollowSystemTheme,
@@ -341,6 +352,7 @@ class SettingsRepository {
     keySidebarWidth,
     keyFacetFilteringWidth,
     keyExternalResultsFirst,
+    keyShowPersonalNotesInSearch,
     keyCommentaryPaneWidth,
     keyCalendarType,
     keyCalendarDayTransition,
@@ -410,6 +422,7 @@ class SettingsRepository {
     keyCompactMenuMode,
     keyFullscreenAutoHideToolbar,
     keyFullscreenToolbarHintShown,
+    keyOpenBooksInNewTab,
     keyReadingTabsPlacement,
     keyReadingTabsColumnWidth,
     keyReadingTabsColumnCollapsed,
@@ -420,6 +433,7 @@ class SettingsRepository {
     keyBundledPluginsUpgradeCheckedVersion,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
+    keyToolsSortMode,
     keyProtectedModeEnabled,
     keyProtectedModePasswordHash,
     keyCalendarNotificationsEnabled,
@@ -572,9 +586,13 @@ class SettingsRepository {
         keyExternalResultsFirst,
         defaultValue: false,
       ),
+      'showPersonalNotesInSearch': _settings.getValue<bool>(
+        keyShowPersonalNotesInSearch,
+        defaultValue: true,
+      ),
       'commentaryPaneWidth': _settings.getValue<double>(
         keyCommentaryPaneWidth,
-        defaultValue: 400,
+        defaultValue: LayoutConstraints.commentaryPaneDefaultWidth,
       ),
       'calendarType': _settings.getValue<String>(
         keyCalendarType,
@@ -698,6 +716,10 @@ class SettingsRepository {
         for (final key in backupSectionKeys)
           key: _settings.getValue<bool>(key, defaultValue: true),
       },
+      'openBooksInNewTab': _settings.getValue<bool>(
+        keyOpenBooksInNewTab,
+        defaultValue: false,
+      ),
       'readingTabsPlacement': _settings.getValue<String>(
         keyReadingTabsPlacement,
         defaultValue: readingTabsPlacementTop,
@@ -970,6 +992,10 @@ class SettingsRepository {
     await _settings.setValue(keyExternalResultsFirst, value);
   }
 
+  Future<void> updateShowPersonalNotesInSearch(bool value) async {
+    await _settings.setValue(keyShowPersonalNotesInSearch, value);
+  }
+
   Future<void> updateCommentaryPaneWidth(double value) async {
     await _settings.setValue(keyCommentaryPaneWidth, value);
   }
@@ -1098,6 +1124,10 @@ class SettingsRepository {
 
   Future<void> updateFullscreenAutoHideToolbar(bool value) async {
     await _settings.setValue(keyFullscreenAutoHideToolbar, value);
+  }
+
+  Future<void> updateOpenBooksInNewTab(bool value) async {
+    await _settings.setValue(keyOpenBooksInNewTab, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {
@@ -1473,12 +1503,18 @@ class SettingsRepository {
     await updateIndexingResourceMode(IndexingResourceMode.automatic);
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
+    await _settings.setValue(keyOpenBooksInNewTab, false);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);
     await _settings.setValue(keyFacetFilteringWidth, 235.0);
     await _settings.setValue(keyExternalResultsFirst, false);
-    await _settings.setValue(keyCommentaryPaneWidth, 400.0);
+    await _settings.setValue(keyShowPersonalNotesInSearch, true);
+    await _settings.setValue(
+      keyCommentaryPaneWidth,
+      LayoutConstraints.commentaryPaneDefaultWidth,
+    );
+
     await _settings.setValue(keyCalendarType, 'combined');
     await _settings.setValue(keyCalendarDayTransition, 'sunset');
     await _settings.setValue(keyCalendarTwelveHourClock, false);

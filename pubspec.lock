@@ -37,11 +37,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_android"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
-    version: "2.1.5"
+    version: "2.2.3-otzaria.1"
   ansicolor:
     dependency: transitive
     description:
@@ -87,8 +87,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: eab19a79d6aff662e135b65c2d95cf6d00c1d600
-      resolved-ref: eab19a79d6aff662e135b65c2d95cf6d00c1d600
+      ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
+      resolved-ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
       url: "https://github.com/Otzaria/bidi"
     source: git
     version: "2.0.13"
@@ -103,12 +103,11 @@ packages:
   bloc_concurrency:
     dependency: "direct main"
     description:
-      path: "packages/bloc_concurrency"
-      ref: "6e4061e34e8062ba3b72f3fb005fbae1278742b4"
-      resolved-ref: "6e4061e34e8062ba3b72f3fb005fbae1278742b4"
-      url: "https://github.com/Otzaria/bloc"
-    source: git
-    version: "0.3.0"
+      name: bloc_concurrency
+      sha256: "31bec79fb7fb1231dd78bb2aa7b482a7567968c1d10015d7b11537c4e63160f2"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.1"
   bloc_test:
     dependency: "direct dev"
     description:
@@ -185,8 +184,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/characters"
-      ref: "3c153cc0a9bd4327331870b4d6ee0ca8a35435f1"
-      resolved-ref: "3c153cc0a9bd4327331870b4d6ee0ca8a35435f1"
+      ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
+      resolved-ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.4.2-wip"
@@ -250,8 +249,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/collection"
-      ref: "3d7579e34b5df0b9fa8ed05d43b370475bb2a2a6"
-      resolved-ref: "3d7579e34b5df0b9fa8ed05d43b370475bb2a2a6"
+      ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
+      resolved-ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.20.0-wip"
@@ -299,8 +298,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/csslib"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
+      resolved-ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "1.0.3-wip"
@@ -316,10 +315,10 @@ packages:
     dependency: transitive
     description:
       name: cupertino_ui
-      sha256: c3eaf7f5bdfee36deb0b14a4cbf7602f1b6b8d8b8576b81f38fc08c25881c94c
+      sha256: e9dfe7fac704028f8928cbe4028a0be5e8a709498e8daf8247de99e99a32aef3
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.7"
+    version: "1.0.2"
   dart_pre_commit:
     dependency: "direct dev"
     description:
@@ -428,48 +427,46 @@ packages:
   file_picker:
     dependency: "direct main"
     description:
-      path: "packages/file_picker"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
-      url: "https://github.com/Otzaria/flutter_file_picker"
-    source: git
-    version: "13.3.2"
+      name: file_picker
+      sha256: "5b99250437a4d34ee2cdc0686924452103540eaa1c248094b63f07f9d7216f6c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "13.4.1"
   file_picker_darwin:
     dependency: "direct main"
     description:
       path: "packages/file_picker_darwin"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
-    version: "2.5.1"
+    version: "2.5.3-otzaria.1"
   file_picker_linux:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_linux"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
-    version: "2.0.4"
+    version: "2.0.6-otzaria.1"
   file_picker_platform_interface:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "packages/file_picker_platform_interface"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
-      url: "https://github.com/Otzaria/flutter_file_picker"
-    source: git
-    version: "4.2.0"
+      name: file_picker_platform_interface
+      sha256: a2ef71c4628f92a4471d424576e3bf7042b40a2683c9f9a0e3033a7fc7f7763c
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.3.0"
   file_picker_web:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_web"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
-    version: "4.2.1"
+    version: "4.2.3-otzaria.1"
   file_selector_linux:
     dependency: transitive
     description:
@@ -700,11 +697,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_local_notifications_windows
-      ref: "0943fb8a6ee58b2aaabc578835d0019e54b3133e"
-      resolved-ref: "0943fb8a6ee58b2aaabc578835d0019e54b3133e"
+      ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
+      resolved-ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
       url: "https://github.com/Otzaria/flutter_local_notifications"
     source: git
-    version: "4.0.0"
+    version: "4.0.1"
   flutter_localizations:
     dependency: "direct main"
     description: flutter
@@ -722,9 +719,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "88f594ee8378f403bf308ce57ca83920d2677f8f"
-      resolved-ref: "88f594ee8378f403bf308ce57ca83920d2677f8f"
-      url: "https://github.com/Otzaria/flutter-quill"
+      ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      resolved-ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      url: "https://github.com/Otzaria/flutter-quill.git"
     source: git
     version: "11.6.0"
   flutter_quill_delta_from_html:
@@ -736,7 +733,7 @@ packages:
     source: hosted
     version: "1.5.3"
   flutter_rust_bridge:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: flutter_rust_bridge
       sha256: ec69331e2335ab4d456c0a9fc700892c2c85b72b9c0cb39df3ecfe8833d5d5c8
@@ -755,12 +752,11 @@ packages:
   flutter_svg:
     dependency: "direct main"
     description:
-      path: "third_party/packages/flutter_svg"
-      ref: "1ffcf4a7842a39cf8d35ea16d39881f8edb8dea9"
-      resolved-ref: "1ffcf4a7842a39cf8d35ea16d39881f8edb8dea9"
-      url: "https://github.com/Otzaria/packages"
-    source: git
-    version: "2.4.0"
+      name: flutter_svg
+      sha256: "5b0dd02de78d110e4acaca042e3be80c9b2ec04c1f41a83ca39a717497c7e2d2"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.5.1"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -775,11 +771,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/core"
-      ref: "57080495ee8b89aeee156a4440b6de1c5e0f7ef2"
-      resolved-ref: "57080495ee8b89aeee156a4440b6de1c5e0f7ef2"
+      ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
+      resolved-ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
       url: "https://github.com/Otzaria/flutter_widget_from_html"
     source: git
-    version: "0.17.4"
+    version: "0.18.0-beta.1"
   freezed_annotation:
     dependency: transitive
     description:
@@ -805,18 +801,18 @@ packages:
     dependency: "direct main"
     description:
       name: fwfh_svg
-      sha256: "2e6bb241179eeeb1a7941e05c8c923b05d332d36a9085233e7bf110ea7deb915"
+      sha256: "2068a5b1bafeb905d971de6ec4df9cda5df5c0457696733eb366b77a784db58c"
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.1"
+    version: "0.17.0-beta.1"
   fwfh_url_launcher:
     dependency: "direct main"
     description:
       name: fwfh_url_launcher
-      sha256: c38aa8fb373fda3a89b951fa260b539f623f6edb45eee7874cb8b492471af881
+      sha256: f38bd25aa6118d3d5364c2b5390738ee48c04b085a4351ab2ef181c1789b6941
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.1"
+    version: "0.16.2-beta.1"
   get_it:
     dependency: transitive
     description:
@@ -901,8 +897,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/html"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
+      resolved-ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "0.15.8-wip"
@@ -979,19 +975,19 @@ packages:
     dependency: "direct overridden"
     description:
       path: "engine_context/dart"
-      ref: "4afdd8dc3ff29d119b9f9c4ddce3b001be961d51"
-      resolved-ref: "4afdd8dc3ff29d119b9f9c4ddce3b001be961d51"
+      ref: f7c3187d7c6ae744ee01ac5e2a409c3c715d6197
+      resolved-ref: f7c3187d7c6ae744ee01ac5e2a409c3c715d6197
       url: "https://github.com/Otzaria/irondash"
     source: git
-    version: "0.5.5"
+    version: "0.6.0-dev.0"
   irondash_message_channel:
     dependency: transitive
     description:
       name: irondash_message_channel
-      sha256: b4101669776509c76133b8917ab8cfc704d3ad92a8c450b92934dd8884a2f060
+      sha256: "247e07d6b8694d9fd2c372832a6c5ef057298aa9a52ed4d74861c064096ee1ab"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.8.0-dev.0"
   is_ios_simulator:
     dependency: transitive
     description:
@@ -1080,6 +1076,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
+  listen:
+    dependency: transitive
+    description:
+      name: listen
+      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   logging:
     dependency: "direct main"
     description:
@@ -1092,8 +1096,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/markdown"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
+      resolved-ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "7.4.1-wip"
@@ -1169,6 +1173,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.19.6"
+  native_toolchain_rust:
+    dependency: transitive
+    description:
+      name: native_toolchain_rust
+      sha256: "17d083e9d2375d9371b7e23f950746d3dfacc512431f4418a5aa953a73af69a8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.1"
   nested:
     dependency: transitive
     description:
@@ -1245,10 +1257,11 @@ packages:
   otzaria_search_engine:
     dependency: "direct main"
     description:
-      name: otzaria_search_engine
-      sha256: "9b844f1a396132bd7d8f91d64ecea35be7d0db867ce8974e256b605ea3b34606"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
+      resolved-ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
+      url: "https://github.com/Otzaria/otzaria_search_engine"
+    source: git
     version: "7.5.3"
   package_config:
     dependency: transitive
@@ -1348,48 +1361,47 @@ packages:
     source: git
     version: "3.13.2"
   pdf_widget_wrapper:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: widget_wrapper
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      resolved-ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      url: "https://github.com/Otzaria/dart_pdf"
-    source: git
-    version: "1.0.5"
+      name: pdf_widget_wrapper
+      sha256: c930860d987213a3d58c7ec3b7ecf8085c3897f773e8dc23da9cae60a5d6d0f5
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.4"
   pdfium_dart:
     dependency: "direct main"
     description:
       path: "packages/pdfium_dart"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
   pdfium_flutter:
     dependency: "direct overridden"
     description:
       path: "packages/pdfium_flutter"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
   pdfrx:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "3.2.0"
   pdfrx_engine:
-    dependency: "direct overridden"
+    dependency: "direct main"
     description:
       path: "packages/pdfrx_engine"
-      ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      resolved-ref: "0ec79a92f9466c64da902acda8c8ed599bf8b7e3"
-      url: "https://github.com/Y-PLONI/pdfrx"
+      ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      resolved-ref: "9de15bf11af63799d54c861abe5adb62dd05e458"
+      url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.10.0"
   petitparser:
@@ -1676,6 +1688,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "10.6.0"
+  share_plus:
+    dependency: "direct main"
+    description:
+      name: share_plus
+      sha256: db40767f130189d53f3ae8a6393c217ff4a492da1baff718a9873679c0c00224
+      url: "https://pub.dev"
+    source: hosted
+    version: "13.3.1"
+  share_plus_platform_interface:
+    dependency: transitive
+    description:
+      name: share_plus_platform_interface
+      sha256: "365ef7379fc22507256adda3385152942ffce08935452bc972c2e52a0bebae41"
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.2.0"
   shared_preferences:
     dependency: "direct main"
     description:
@@ -1845,17 +1873,17 @@ packages:
     dependency: "direct main"
     description:
       name: super_clipboard
-      sha256: e73f3bb7e66cc9260efa1dc507f979138e7e106c3521e2dda2d0311f6d728a16
+      sha256: "9c6a698aa85258a9860123a30802ad5a5c82852008244c5e6c4f589559298da2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.1"
+    version: "0.10.0-dev.2"
   super_native_extensions:
     dependency: "direct main"
     description:
       path: "packages/super_native_extensions"
       relative: true
     source: path
-    version: "0.9.1"
+    version: "0.10.0-dev.2"
   sync_http:
     dependency: transitive
     description:
@@ -1892,35 +1920,43 @@ packages:
     dependency: "direct dev"
     description:
       name: test
-      sha256: ca578dc12bb8b2f40b67b7d3bd2fac4f31c01a6ff7130a14e2597b919934507f
+      sha256: de5d145b0afff7921e5e788a880f52d7e5f3ae24068a202f6fd3b58e4ba26323
       url: "https://pub.dev"
     source: hosted
-    version: "1.31.1"
+    version: "1.32.0"
   test_api:
     dependency: transitive
     description:
       name: test_api
-      sha256: "2a122cbe059f8b610d3a5415f42e255b6c17b1f21eee1d960f31080237fb4f11"
+      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.12"
+    version: "0.7.14"
   test_core:
     dependency: transitive
     description:
       name: test_core
-      sha256: d2e98ec12998368dc59ddd47ab709f2cd55acd6b66dc7db764455a44082f4bc5
+      sha256: "80f3fb49087454e07e7e07c67578cfdd156c8c3a5227d8b3f47c7b2d019c2e93"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.18"
+    version: "0.6.20"
   timezone:
     dependency: "direct main"
     description:
       path: "pkgs/timezone"
-      ref: f48be9ede26c06e433a186bd1aca2876fb4de143
-      resolved-ref: f48be9ede26c06e433a186bd1aca2876fb4de143
+      ref: ce13b740535193182422f29013a5a8463be3db49
+      resolved-ref: ce13b740535193182422f29013a5a8463be3db49
       url: "https://github.com/Otzaria/labs.git"
     source: git
-    version: "0.11.2"
+    version: "0.11.3-wip"
+  toml:
+    dependency: transitive
+    description:
+      name: toml
+      sha256: "35a35f782228656a2af31e8c73d1353cc4ef3d683fd68af1111b44631879c05e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.18.0"
   typed_data:
     dependency: transitive
     description:
@@ -1929,6 +1965,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  tzurat_hadaf:
+    dependency: "direct main"
+    description:
+      name: tzurat_hadaf
+      sha256: "0f17798ec6fd4e52a254b2b7638ba4ffeed2cc8a6d0337a966ddbc080efd8a17"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   url_launcher:
     dependency: "direct main"
     description:
@@ -2133,11 +2177,10 @@ packages:
   windows_file_picker:
     dependency: "direct main"
     description:
-      path: "packages/file_picker_windows"
-      ref: "codex/integrated-fixes"
-      resolved-ref: "71fd72af1417c7ba4f8456689b34f781f6ae116f"
-      url: "https://github.com/Otzaria/flutter_file_picker"
-    source: git
+      name: windows_file_picker
+      sha256: cd1be37ada0abcfaa55bddb7410e8515844e35cd77669c35d9a28a15722299d8
+      url: "https://pub.dev"
+    source: hosted
     version: "2.0.2"
   xdg_directories:
     dependency: transitive
@@ -2151,8 +2194,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "codex/integrated-xml-fixes"
-      resolved-ref: "87a1ea400e1b8f812a8216c6fb99844c57d6d8f1"
+      ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
+      resolved-ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
       url: "https://github.com/Otzaria/dart-xml.git"
     source: git
     version: "7.1.0"
@@ -2237,5 +2280,5 @@ packages:
     source: hosted
     version: "1.5.0"
 sdks:
-  dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.47.9"
+  dart: ">=3.14.0 <4.0.0"
+  flutter: ">=3.50.1"

@@ -5,6 +5,7 @@ import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
 import 'package:otzaria/book_common/view/commentators_side_pane.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -54,7 +55,8 @@ const int _kAllPara = -1;
 
 /// מסך כרטסיית המפרשים של PDF — עצמאי לחלוטין, כמו CommentatorsTabScreen.
 /// רוחב חלונית הניווט בכרטיסיית המפרשים.
-const double _kNavPaneWidth = 320;
+final double _kNavPaneWidth =
+    SidePaneSpecs.pdfCommentatorsTabNav.fixedPaneWidth!;
 
 /// פסקאות (שורות טקסט לא-ריקות) בתוך הכותרת [headingIdx]; לכל היותר [limit].
 @visibleForTesting
@@ -483,7 +485,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
           final loaded = await textBook.links
             ..sort((a, b) => a.index1.compareTo(b.index1));
           if (!mounted) return;
-          tab.links = loaded;
+          tab.setLinksForSource(loaded, sourceBook: textBook);
           tab.linksAreComplete = true;
         }
       } catch (e) {

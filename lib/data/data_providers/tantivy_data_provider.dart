@@ -15,14 +15,9 @@ import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
 
-/// A singleton class that manages search functionality using Tantivy search engine.
-///
-/// This provider handles the search operations for both text-based and PDF books,
-/// maintaining an index for full-text search capabilities.
-///
-/// מצב האינדקס (אילו ספרים מאונדקסים, האם נדרשת בנייה מחדש) נקרא מהאינדקס
-/// עצמו דרך מנוע החיפוש — לא מאחסון חיצוני של האפליקציה.
+/// מנהל את מנוע Tantivy; מצב הספרים המאונדקסים נקרא מהאינדקס עצמו.
 class TantivyDataProvider {
   static const SearchEngineGateway _searchGateway = SearchEngineGateway();
 
@@ -129,6 +124,39 @@ class TantivyDataProvider {
   /// מחזיר את הספק רק אם כבר נוצר; תחזוקת זיכרון אינה פותחת מנוע.
   static TantivyDataProvider? get instanceIfCreated => _instance;
 
+  final _loadDiagnostics = IndexLoadDiagnostics();
+  bool? _indexedBooksLoaded;
+
+  /// תמונה מהזיכרון בלבד; אינה פותחת מנוע או סורקת את האינדקס.
+  Map<String, Object?> collectDiagnostics({bool includeActiveElapsed = true}) {
+    final available = !_engineClosed && isInitialized.value;
+    return {
+      'initialized': available,
+      'closed': _engineClosed,
+      'lifecyclePending': _lifecycleOperation != null,
+      'indexing': isIndexing.value,
+      'deferred': isIndexingDeferred.value,
+      'economy': isEconomyIndexing,
+      if (!_engineClosed) 'temporaryFallback': isTempFallback,
+      'compatibility': _engineClosed
+          ? 'unavailable'
+          : _indexCompatibility?.status ?? 'unknown',
+      if (!_engineClosed && _indexCompatibility != null)
+        'requiresRebuild': requiresManualReindex,
+      'indexedBooksStatus': switch ((_engineClosed, _indexedBooksLoaded)) {
+        (true, _) => 'unavailable',
+        (false, null) => 'notLoaded',
+        (false, true) => 'loaded',
+        (false, false) => 'failed',
+      },
+      if (available && _indexedBooksLoaded == true)
+        'cachedIndexedBooks': indexedFilePaths.length,
+      'load': _loadDiagnostics.collect(
+        includeActiveElapsed: includeActiveElapsed,
+      ),
+    };
+  }
+
   /// תוצאת בדיקת התאימות של האינדקס, כפי שנקראה מהאינדקס עצמו
   /// (otzaria_index_meta.json או meta.json של Tantivy) דרך מנוע החיפוש.
   IndexCompatibility? _indexCompatibility;
@@ -174,6 +202,9 @@ class TantivyDataProvider {
   }
 
   Future<SearchEngine> _createEngine() =>
+      _loadDiagnostics.run(_createEngineImpl);
+
+  Future<SearchEngine> _createEngineImpl() =>
       _createEngineForTesting?.call().then(_restoreEconomyIndexing) ??
       _initAll();
 
@@ -191,10 +222,16 @@ class TantivyDataProvider {
     isInitialized.value = false;
     isTempFallback = false;
     activeIndexPath = null;
+    _indexedBooksLoaded = null;
+    _indexCompatibility = null;
 
     final indexPath = await AppPaths.getIndexPath();
-    await _prepareLibraryLineSource();
-    _indexCompatibility = await _checkIndexCompatibility(indexPath);
+    await _loadDiagnostics.phase('lineSources', _prepareLibraryLineSource);
+    _indexCompatibility = await _loadDiagnostics.phase(
+      'compatibility',
+      () => _checkIndexCompatibility(indexPath),
+      succeeded: (result) => result != null,
+    );
 
     // אינדקס בסכמה לא תואמת אינו נפתח כלל: המנוע נכנס לפאניקה בפתיחתו,
     // והכשל היה נספר בסנטינל ככשל-פתיחה ומזיז אינדקס תקין הצידה כ"פגום".
@@ -207,11 +244,16 @@ class TantivyDataProvider {
     }
     // תקציר התוצאות מגיע עם הניקוד והטעמים; התצוגה מסירה אותם לפי הגדרות הספר.
     setVocalizedSnippets(enabled: true);
-    await _loadIndexedFilePaths(engine);
+    final indexedBooksLoaded = await _loadDiagnostics.phase<bool>(
+      'indexedBooks',
+      () => _loadIndexedFilePaths(engine),
+      succeeded: (result) => result,
+    );
 
     // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
     // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
     await _restoreEconomyIndexing(engine);
+    _indexedBooksLoaded = indexedBooksLoaded;
     isInitialized.value = true;
     return engine;
   }
@@ -438,10 +480,11 @@ class TantivyDataProvider {
         await indexDir.create(recursive: true);
       }
 
-      // Try to open engine
-      // If this CRASHES the process, the sentinel remains for next run.
-      // If it throws an Exception, we catch it below.
-      final engine = await SearchEngine.newInstance(path: indexPath);
+      // קריסה בפתיחה משאירה את הסנטינל להפעלה הבאה.
+      final engine = await _loadDiagnostics.phase(
+        'openIndex',
+        () => SearchEngine.newInstance(path: indexPath!),
+      );
 
       // הפתיחה הנייטיבית הצליחה — האינדקס תקין, הסנטינל מוסר מיד.
       activeIndexPath = indexPath;
@@ -458,15 +501,19 @@ class TantivyDataProvider {
         ),
       );
 
-      // טעינת מילון מורפולוגי לחיפוש המקורב (best-effort, לא חוסם). עותק
-      // ממתין מותקן לפני הטעינה, כשהקובץ עוד אינו פתוח.
-      await MagicDictionaryDownloader.installStagedBeforeAttach(
-        await AppPaths.getMagicDictionaryPath(),
-      );
-      await _attachMagicDictionary(engine);
+      // עותק ממתין מותקן לפני הטעינה, כשהמילון עוד אינו פתוח.
+      await _loadDiagnostics.phase('prepareMagicDictionary', () async {
+        await MagicDictionaryDownloader.installStagedBeforeAttach(
+          await AppPaths.getMagicDictionaryPath(),
+        );
+        await _attachMagicDictionary(engine);
+      });
 
       // מילוני החיפוש המתקדם: תרגום ארמי + ראשי-תיבות (best-effort).
-      await _attachSearchLexicons(engine);
+      await _loadDiagnostics.phase(
+        'prepareSearchLexicons',
+        () => _attachSearchLexicons(engine),
+      );
 
       return engine;
     } catch (e, stackTrace) {
@@ -531,7 +578,10 @@ class TantivyDataProvider {
     final tempDir = await Directory.systemTemp.createTemp(
       'otzaria_temp_index_',
     );
-    final engine = await SearchEngine.newInstance(path: tempDir.path);
+    final engine = await _loadDiagnostics.phase(
+      'openTemporaryIndex',
+      () => SearchEngine.newInstance(path: tempDir.path),
+    );
     await RustSearchEngineOperations.prepareCancellation(engine);
     isTempFallback = true;
     activeIndexPath = tempDir.path;

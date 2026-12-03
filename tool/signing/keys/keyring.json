@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "note": "Public metadata of Otzaria signing keys. Public keys only: private keys never enter this repository. Entries are added when production keys are created (docs/security/key-management.md).",
+  "keys": [
+    {
+      "id": "android-release-2026",
+      "purpose": "android",
+      "fingerprint": "3F8F3260622BCC744645700AD9A0E802BD0AB222E865D51310B82347D23774F3",
+      "notBefore": "2026-01-02",
+      "notAfter": "2053-05-20",
+      "status": "active",
+      "environment": "production",
+      "file": "otzaria-android-release.cer",
+      "subject": "C=IL, ST=Israel, L=Israel, O=Otzaria, OU=Development, CN=Otzaria",
+      "note": "The existing Android release key. Fingerprint read from the public signing block of the official 0.9.98.2 and 0.9.98.3 release APKs (identical in both); never replaced, since replacing it would stop updates for installed users."
+    }
+  ]
+}

@@ -36,4 +36,29 @@ void main() {
       expect(actual.charStyles, reference.charStyles);
     }
   });
+
+  testWidgets('BR סופיים שומרים תיבות שורה נפרדות דרך HtmlWidget', (
+    tester,
+  ) async {
+    for (final html in [
+      '<br>',
+      '<b><br></b>',
+      'שלום<br><br>',
+      'שלום<br> <span style="font-size:150%"><br></span> ',
+    ]) {
+      expect(
+        InlineHtmlDocument.parseLine(html, const TextStyle(fontSize: 20)),
+        isNull,
+        reason: html,
+      );
+      final actual = await renderLine(tester, html, forceHtmlWidget: false);
+      expect(tester.takeException(), isNull);
+      final reference = await renderLine(tester, html, forceHtmlWidget: true);
+      expect(actual.usedHtmlWidget, isTrue, reason: html);
+      expect(actual.text, reference.text, reason: html);
+      expect(actual.size, reference.size, reason: html);
+      expect(actual.paragraphs, reference.paragraphs, reason: html);
+      expect(actual.charStyles, reference.charStyles, reason: html);
+    }
+  });
 }

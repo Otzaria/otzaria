@@ -127,6 +127,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.89',
     hasPermissionHint: true,
   ),
+  'library.listAttachedDatabases': PluginApiMethod(
+    'library.books.read',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'library.getTree': PluginApiMethod(
     'library.books.read',
     '0.9.93',
@@ -216,6 +221,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
   ),
   'semantic.getStatus': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.countTokens': PluginApiMethod('search.semantic.read', '0.9.99'),
+  'semantic.embed': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.nearest': PluginApiMethod('search.semantic.read', '0.9.99'),
   'semantic.getCoveredBooks': PluginApiMethod('search.semantic.read', '0.9.99'),
   'reader.openBook': PluginApiMethod('reader.open', '0.9.89'),
@@ -259,6 +265,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     hasPermissionHint: true,
   ),
   'reader.getSelection': PluginApiMethod('reader.open', '0.9.89'),
+  'reader.copySelection': PluginApiMethod(
+    'reader.open',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'reader.getActiveCommentators': PluginApiMethod(
     'reader.open',
     '0.9.97',
@@ -598,6 +609,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     validationPermission: 'network.access',
     hasPermissionHint: true,
   ),
+  'network.cancelDownload': PluginApiMethod(null, '0.9.99'),
   'network.fetchFile': PluginApiMethod(
     null,
     '0.9.98.1',
@@ -605,6 +617,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     hasPermissionHint: true,
   ),
   'fs.extractZip': PluginApiMethod(null, '0.9.93'),
+  'fs.extractZstd': PluginApiMethod('fs.folder_access', '0.9.99'),
   'fs.deleteFile': PluginApiMethod(null, '0.9.93'),
   'fs.deleteFolder': PluginApiMethod(null, '0.9.98'),
   'fs.moveEntry': PluginApiMethod(null, '0.9.98'),

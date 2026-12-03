@@ -284,6 +284,14 @@ class UpdateExternalResultsFirst extends SettingsEvent {
   List<Object?> get props => [externalResultsFirst];
 }
 
+class UpdateShowPersonalNotesInSearch extends SettingsEvent {
+  const UpdateShowPersonalNotesInSearch(this.visible);
+  final bool visible;
+
+  @override
+  List<Object?> get props => [visible];
+}
+
 class UpdateCommentaryPaneWidth extends SettingsEvent {
   final double commentaryPaneWidth;
 
@@ -532,6 +540,15 @@ class UpdateFullscreenAutoHideToolbar extends SettingsEvent {
 
   @override
   List<Object?> get props => [autoHide];
+}
+
+class UpdateOpenBooksInNewTab extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateOpenBooksInNewTab(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
 }
 
 class UpdateReadingTabsPlacement extends SettingsEvent {

@@ -7,6 +7,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
@@ -1114,6 +1115,71 @@ void main() {
         tester.getTopLeft(find.byType(AppCard)),
         tester.getTopLeft(find.byType(SettingsCard)),
       );
+    });
+  });
+
+  // הפעולות הקבועות נשארות גלויות כשהתפריט נגלל אל הנבחר.
+  group('AppDropdownField.pinnedEntries', () {
+    Future<void> openAt(WidgetTester tester, Alignment alignment) async {
+      await pumpInApp(
+        tester,
+        Align(
+          alignment: alignment,
+          child: SizedBox(
+            width: 240,
+            child: AppDropdownField<String>(
+              value: 'v40',
+              entries: [
+                for (var i = 0; i < 50; i++)
+                  AppMenuEntry<String>(value: 'v$i', label: 'פריט $i'),
+              ],
+              pinnedEntries: const [
+                AppMenuEntry<String>(value: 'pin', label: 'פעולה קבועה'),
+              ],
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(AppDropdownField<String>));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, alignment) in [
+      ('נפתח מתחת', Alignment.topCenter),
+      ('נפתח מעל', Alignment.bottomCenter),
+    ]) {
+      testWidgets('$name: מחוץ לגלילה ובראש התפריט', (tester) async {
+        await openAt(tester, alignment);
+        final pinned = find.text('פעולה קבועה');
+        expect(
+          find.ancestor(
+            of: pinned,
+            matching: find.byType(SingleChildScrollView),
+          ),
+          findsNothing,
+        );
+        expect(pinned.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(pinned).dy,
+          lessThan(tester.getTopLeft(find.byType(SingleChildScrollView)).dy),
+        );
+      });
+    }
+
+    testWidgets('הקו המפריד בגובה AppMenuMetrics.dividerHeight', (
+      tester,
+    ) async {
+      await openAt(tester, Alignment.topCenter);
+      final divider = find.byType(PopupMenuDivider);
+      expect(divider, findsOneWidget);
+      final metrics = Theme.of(tester.element(divider))
+          .extension<AppMenuMetrics>()!;
+      expect(
+        tester.widget<PopupMenuDivider>(divider).height,
+        metrics.dividerHeight,
+      );
+      expect(tester.getSize(divider).height, metrics.dividerHeight);
     });
   });
 }

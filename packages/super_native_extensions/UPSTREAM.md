@@ -1,12 +1,15 @@
 # מקור החבילה והתיקון המקומי
 
-החבילה מבוססת על `super_native_extensions 0.9.1` מ־Pub, תחת רישיון MIT.
-כל 247 הקבצים המקוריים, שני קובצי הרישיון והרשאות ההרצה נשמרו בקומיט
-הייבוא הנפרד. `super_clipboard` נשאר בגרסת Pub ‏0.9.1.
+החבילה מבוססת על `super_native_extensions 0.10.0-dev.2` מ־Pub, תחת רישיון MIT.
+כל 213 קובצי המקור והרשאותיהם נשמרים, למעט ארבעת קובצי המוצר וגרסת Rust
+המפורטים בהמשך.
+`super_clipboard` מגיע מ־Pub באותה גרסה; כל קובצי ה־Dart הציבוריים שלו זהים
+ל־0.9.1. גרסה זו מעבירה את בניית Rust מ־Cargokit ל־native assets.
 
 - מקור: <https://github.com/superlistapp/super_native_extensions>
-- ארכיון: <https://pub.dev/api/archives/super_native_extensions-0.9.1.tar.gz>
-- SHA-256: `b9611dcb68f1047d6f3ef11af25e4e68a21b1a705bbcc3eb8cb4e9f5c3148569`
+- ארכיון: <https://pub.dev/api/archives/super_native_extensions-0.10.0-dev.2.tar.gz>
+- SHA-256: `cb633ce1150acb2c43e3457f2659a06a77f620f125bf73e15b9217483faf9ec3`
+- קומיט השחרור במקור: `7670ae92d78776089291709896a753882cdb62f6`
 
 ## ההבדל המקומי
 
@@ -43,8 +46,10 @@
 ## אימות ובנייה
 
 `python3 tool/verify_super_native_extensions.py` מאמת את הארכיון ואת כל
-הקבצים המנוהלים, ומרשה שינויים רק בארבעת קובצי המוצר שלעיל ובסקריפט ה־Gradle
-של Cargokit (בהמשך). תיקון Dart זה נבדק ב־`flutter analyze packages/super_native_extensions/lib/src/native/drag.dart`
+הקבצים המנוהלים, ומרשה שינויים רק בארבעת קובצי המוצר שלעיל.
+ה־hook וקובצי הבנייה נשארים זהים לארכיון המקור. בקובץ ה־toolchain האימות
+מרשה רק את החלפת גרסת Rust מ־1.97.1 ל־1.99.0; רשימת היעדים נשמרת במדויק.
+תיקון Dart זה נבדק ב־`flutter analyze packages/super_native_extensions/lib/src/native/drag.dart`
 ובבדיקות transport של האפליקציה. שאר קוד Dart
 המקורי מוחרג מה־formatter ומה־analyzer של האפליקציה; קוד האפליקציה ממשיך
 לעבור אותם, וקוד Rust המתוקן עובר rustfmt ובדיקות Windows ב־CI.
@@ -53,20 +58,27 @@
 מתוך `packages/super_native_extensions/rust`, ב־Windows:
 
 ```powershell
-cargo test --locked bitmap_reader_tests -- --test-threads=1 --nocapture
+cargo +1.99.0 test --locked bitmap_reader_tests -- --test-threads=1 --nocapture
 ```
 
 בדיקת החלפת הלוח דורשת לוח ריק, מאמתת זאת לפני כל שינוי ומנקה את נתוני
 הבדיקה גם כשבדיקת הפיקסלים נכשלת. לוח שאינו ריק גורם לכישלון ללא החלפתו.
 
-`cargokit/gradle/plugin.gradle` תוקן עבור AGP 9 ו־Gradle 9: גרסת compileSdk
-מגיעה כ־`android-37.0`, ו־`project.exec` הוסר ב־Gradle 9 (משתמשים ב־`ExecOperations`).
-זה תואם לבעיה הפתוחה superlistapp/super_native_extensions#565; ב־upstream
-Cargokit הוחלף ב־native assets (‏#595), בגרסת 0.10.0-dev בלבד.
+תיקון Cargokit עבור AGP 9 ו־Gradle 9 אינו נדרש: הספרייה נבנית דרך
+`hook/build.dart` המקורי עם `native_toolchain_rust`, ו־Cargokit הוסר במקור
+ב־superlistapp/super_native_extensions#595. החבילה דורשת Flutter ‏3.44 ומעלה;
+אין צורך לשנות את Flutter ‏3.47.9 של האפליקציה.
 
-השינוי במקור Rust משנה את crate hash; בינארי מוכן
-של 0.9.1 המקורית אינו מתאים לו. בהיעדר בינארי חתום תואם, Cargokit בונה
-מהמקור ולכן נדרש Rust toolchain גם בבניות שאר הפלטפורמות.
+ה־hook בונה את Rust מהמקור בכל הפלטפורמות, לרבות `flutter test` ו־`dart run`.
+נדרש Rust toolchain גם כשבדיקת Dart משתמשת בתעבורה מדומה. העותק המקומי מקבע
+Rust ‏1.99.0, לפי [תיקון המקור המוצע #605](https://github.com/superlistapp/super_native_extensions/pull/605):
+Rust ‏1.97.1 עלול להפיק ספריות עם טבלת LINKEDIT לא מיושרת, ש־dyld ב־macOS 27
+וב־iOS 27 מסרב לטעון. התיקון אושר ב־[rust-lang/rust#158410](https://github.com/rust-lang/rust/pull/158410).
+בדיקת `test/dependencies/super_native_extensions_native_assets_test.dart` טוענת
+את הספרייה האמיתית דרך מפת הנכסים ומאתרת את סמל האתחול שלה, בלי לאתחל לוח
+ב־Flutter Tester. היא רצה גם ב־CI של Windows ו־macOS.
+
+ב־Linux נדרשות גם חבילות הפיתוח של GTK 3, המותקנות ב־setup-flutter אם חסרות.
 
 לאחר שחרור חבילה רשמית עם תמיכה זו, אפשר להסיר יחד את ה־override, העותק,
 החרגת הניתוח והאימות הייעודי, ולעדכן את ה־lockfile. יש להריץ שוב את בדיקות

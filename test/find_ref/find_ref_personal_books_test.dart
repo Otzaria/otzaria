@@ -697,15 +697,38 @@ void main() {
     });
 
     test('קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים', () async {
+      const catalogDeadline = Duration(seconds: 37);
       final previous = FindRefRepository.userBooksCatalogTimeout;
       addTearDown(() => FindRefRepository.userBooksCatalogTimeout = previous);
-      FindRefRepository.userBooksCatalogTimeout = Duration.zero;
+      FindRefRepository.userBooksCatalogTimeout = catalogDeadline;
       final repo = _repo(
         books: const [],
         openUserBooksRepository: () async => SeforimRepository(userDb),
       );
       const title = SeforimFixtureIds.rashiTitle;
-      expect(await userRefs(repo, title), isEmpty);
+      var expiredDeadlines = 0;
+      final timedOut = await runZoned(
+        () => userRefs(repo, title),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            final timer = parent.createTimer(zone, duration, callback);
+            if (duration == catalogDeadline) {
+              // Run the catalog's real timeout callback before the next
+              // worker reply, even when that reply is already queued.
+              zone.scheduleMicrotask(() {
+                if (!timer.isActive) return;
+                timer.cancel();
+                expiredDeadlines++;
+                callback();
+              });
+            }
+            return timer;
+          },
+        ),
+      );
+      expect(expiredDeadlines, 1);
+      expect(timedOut, isEmpty);
+      expect(repo.debugUserBooksIndex, isNull);
 
       FindRefRepository.userBooksCatalogTimeout = previous;
       expect(await userRefs(repo, title), contains(title));

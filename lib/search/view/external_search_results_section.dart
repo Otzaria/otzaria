@@ -593,7 +593,9 @@ class _ExternalSearchResultsSectionState
     final access = _bookAccess();
     try {
       final book = (await access.findUniqueBooks([_identityOf(result)])).single;
-      if (!mounted) return;
+      if (!mounted || !identical(widget.tab.previewTarget.value, current)) {
+        return;
+      }
       // ספר שלא הורד הוא קישור לאתר המקור בלבד — אין לו תוכן מקומי להצגה,
       // ולכן לחיצה עליו נשארת פתיחה ישירה גם כשהתצוגה המקדימה פעילה.
       if (book is! PdfBook) {
@@ -662,7 +664,7 @@ class _ExternalSearchResultsSectionState
       externalMatches: matches,
     );
     if (!opened) {
-      UiSnack.show(PluginMessages.externalBookNotFound);
+      UiSnack.showWarning(PluginMessages.externalBookNotFound);
     }
   }
 

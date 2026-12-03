@@ -18,48 +18,58 @@ class _CommentaryGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Row(
-          children: [
-            ExpandingChevron(
-              isExpanded: isExpanded,
-              style: ExpandingChevronStyle.tree,
-              size: 20,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: BlocBuilder<SettingsBloc, SettingsState>(
-                builder: (context, settingsState) {
-                  String displayTitle = bookTitle;
-                  if (settingsState.replaceHolyNames) {
-                    displayTitle = utils.replaceHolyNames(
-                      displayTitle,
-                      style: settingsState.holyNameStyle,
-                    );
-                  }
-                  return Text(
-                    displayTitle,
-                    style: TextStyle(
-                      fontSize: fontSize * 0.85,
-                      fontWeight: FontWeight.bold,
-                      fontVariations: AppFonts.boldFontVariations(
-                        settingsState.commentatorsFontFamily,
-                      ),
-                      fontFamily: AppFonts.renderFontFamily(
-                        settingsState.commentatorsFontFamily,
-                      ),
-                    ),
-                  );
-                },
+      child: ConstrainedBox(
+        // הצמצום לא מוריד את יעד הלחיצה מתחת למינימום הפלטפורמה.
+        constraints: BoxConstraints(
+          minHeight: density.isCompact ? AppDensity.minTapTarget(context) : 0,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: density.spacing(AppTokens.spaceSMD),
+          ),
+          child: Row(
+            children: [
+              ExpandingChevron(
+                isExpanded: isExpanded,
+                style: ExpandingChevronStyle.tree,
+                size: 20,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
               ),
-            ),
-          ],
+              SizedBox(width: density.spacing(AppTokens.spaceSM)),
+              Expanded(
+                child: BlocBuilder<SettingsBloc, SettingsState>(
+                  builder: (context, settingsState) {
+                    String displayTitle = bookTitle;
+                    if (settingsState.replaceHolyNames) {
+                      displayTitle = utils.replaceHolyNames(
+                        displayTitle,
+                        style: settingsState.holyNameStyle,
+                      );
+                    }
+                    return Text(
+                      displayTitle,
+                      style: TextStyle(
+                        fontSize: fontSize * 0.85,
+                        fontWeight: FontWeight.bold,
+                        fontVariations: AppFonts.boldFontVariations(
+                          settingsState.commentatorsFontFamily,
+                        ),
+                        fontFamily: AppFonts.renderFontFamily(
+                          settingsState.commentatorsFontFamily,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -70,6 +80,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
 /// לתצוגה, כך שפתיחת קטע עם המון מפרשים אינה בונה את כולם בבת אחת.
 class _CommentaryLinkItem extends StatefulWidget {
   final Link link;
+  final LinkTargetReportContext? Function()? captureReportContext;
 
   /// הפריט המוצג הקודם באותה קבוצה; כותרת זהה לשלו אינה מוצגת שוב (#4616).
   final Link? previousLink;
@@ -131,6 +142,7 @@ class _CommentaryLinkItem extends StatefulWidget {
   const _CommentaryLinkItem({
     super.key,
     required this.link,
+    this.captureReportContext,
     this.previousLink,
     required this.fontSize,
     this.lineHeight,
@@ -233,14 +245,15 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
   @override
   Widget build(BuildContext context) {
     final link = widget.link;
+    final density = AppDensity.of(context);
     final Widget itemContent = ValueListenableBuilder<String?>(
       valueListenable: widget.savedSelectedTextListenable,
       child: Padding(
         key: widget.itemKeys[widget.getLinkKey(link)],
-        padding: const EdgeInsetsDirectional.only(
+        padding: EdgeInsetsDirectional.only(
           start: 32.0,
           end: 16.0,
-          bottom: 8.0,
+          bottom: density.spacing(AppTokens.spaceSM),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +325,10 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         );
                       });
                       return Padding(
-                        padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
+                        padding: EdgeInsets.only(
+                          top: density.spacing(AppTokens.spaceSM),
+                          bottom: density.spacing(AppTokens.spaceXS),
+                        ),
                         child: Text(
                           displayTitle,
                           key: _titleKey,
@@ -392,6 +408,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                     return ContextMenuUtils.buildCommentaryContextMenu(
                       context: menuCtx,
                       link: link,
+                      linkReportContext: widget.captureReportContext?.call(),
                       openBookCallback: widget.openBookCallback,
                       fontSize: widget.fontSize,
                       displayProfile: widget.displayProfile,
@@ -688,7 +705,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
       isSearchResultLine:
           book?.lineParticipatesInSearchHighlight(widget.reportLineIndex) ??
           false,
-      fontSize: widget.fontSize * 0.85,
+      fontSize: widget.fontSize,
       fontFamily: settingsState.commentatorsFontFamily,
       fontWeight: settingsState.commentatorsFontBold ? FontWeight.bold : null,
       lineHeight: settingsState.lineHeightForBook(widget.state.lineHeight),
@@ -703,6 +720,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settingsState) {
         final renderSettings = _renderSettings(settingsState);
@@ -717,113 +735,119 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
               contextMenuBuilder: (context, _) => const SizedBox.shrink(),
               onSelectionChanged: (selection) =>
                   _onNotesSelectionChanged(selection?.plainText),
-              child: AppContextMenuRegion(
-                // לחיצה ימנית על טקסט מסומן לא תשחרר את הבחירה (ברירת המחדל של
-                // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
-                shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-                  final selected = _selectedText;
-                  if (selected == null || selected.isEmpty) return false;
-                  final root = context.findRenderObject();
-                  if (root == null) return true;
-                  return clickIsOnSelectionWithinArea(
-                        root: root,
-                        globalPosition: globalPosition,
-                        selectedText: selected,
-                      ) ??
-                      true;
-                },
-                menuBuilder: (menuCtx, _) => [
-                  AppContextMenuEntry(
-                    label: 'העתק',
-                    icon: FluentIcons.copy_24_regular,
-                    enabled:
-                        _selectedText != null &&
-                        _selectedText!.trim().isNotEmpty,
-                    onTap: () => ContextMenuUtils.copyFormattedText(
-                      context: menuCtx,
-                      savedSelectedText: _selectedText,
-                      fontSize: widget.fontSize,
-                      protection: widget.state.protection,
-                    ),
-                  ),
-                  if (showCopyWithoutNikud(_selectedText))
+              child: PenSelectionGestures(
+                onSelectionChanged: (selection) =>
+                    _onNotesSelectionChanged(selection?.plainText),
+                child: AppContextMenuRegion(
+                  // לחיצה ימנית על טקסט מסומן לא תשחרר את הבחירה (ברירת המחדל של
+                  // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
+                  shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
+                    final selected = _selectedText;
+                    if (selected == null || selected.isEmpty) return false;
+                    final root = context.findRenderObject();
+                    if (root == null) return true;
+                    return clickIsOnSelectionWithinArea(
+                          root: root,
+                          globalPosition: globalPosition,
+                          selectedText: selected,
+                        ) ??
+                        true;
+                  },
+                  menuBuilder: (menuCtx, _) => [
                     AppContextMenuEntry(
-                      label: 'העתק בלי ניקוד',
-                      icon: OtzariaIcons.alef_eraser_24_filled,
+                      label: 'העתק',
+                      icon: FluentIcons.copy_24_regular,
+                      enabled:
+                          _selectedText != null &&
+                          _selectedText!.trim().isNotEmpty,
                       onTap: () => ContextMenuUtils.copyFormattedText(
                         context: menuCtx,
                         savedSelectedText: _selectedText,
                         fontSize: widget.fontSize,
-                        removeNikud: true,
                         protection: widget.state.protection,
                       ),
                     ),
-                  if (widget.state.book.isOfficialLibraryBook) ...[
-                    const AppContextMenuEntry.divider(),
-                    AppContextMenuEntry(
-                      label: 'דווח על טעות בספר',
-                      icon: FluentIcons.error_circle_24_regular,
-                      enabled:
-                          _selectedText != null &&
-                          _selectedText!.trim().isNotEmpty,
-                      onTap: () => _reportError(menuCtx),
-                    ),
-                  ],
-                ],
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 12.0,
-                        ),
-                        child: Text(
-                          kNotesCommentatorTitle,
-                          style: TextStyle(
-                            fontSize: widget.fontSize * 0.85,
-                            fontWeight: FontWeight.bold,
-                            fontVariations: AppFonts.boldFontVariations(
-                              settingsState.commentatorsFontFamily,
-                            ),
-                            fontFamily: AppFonts.renderFontFamily(
-                              settingsState.commentatorsFontFamily,
-                            ),
-                          ),
+                    if (showCopyWithoutNikud(_selectedText))
+                      AppContextMenuEntry(
+                        label: 'העתק בלי ניקוד',
+                        icon: OtzariaIcons.alef_eraser_24_filled,
+                        onTap: () => ContextMenuUtils.copyFormattedText(
+                          context: menuCtx,
+                          savedSelectedText: _selectedText,
+                          fontSize: widget.fontSize,
+                          removeNikud: true,
+                          protection: widget.state.protection,
                         ),
                       ),
-                      ...widget.notes.indexed.map((entry) {
-                        final (index, note) = entry;
-                        return Padding(
-                          key: widget.noteKeys[index],
-                          padding: const EdgeInsets.only(
-                            right: 32.0,
-                            left: 16.0,
-                            bottom: 12.0,
-                          ),
-                          child: SmartTextWidget(
-                            text: note,
-                            settings: renderSettings.copyWith(
-                              // מונח החיפוש בספר מודגש בכללי הספר, לא בספירה.
-                              currentSearchIndex: widget.searchedBook == null
-                                  ? widget.noteSearchIndex(index)
-                                  : -1,
-                            ),
-                            onOpenBook: (tab) {
-                              if (tab is TextBookTab) {
-                                widget.openBookCallback(tab);
-                              }
-                            },
-                            onAnchorTap: _openAnchor,
-                            onAnchorHover: _previewAnchor,
-                            onAnchorHoverExit: (_) =>
-                                LinkPreviewOverlay.scheduleHide(_previewWindow),
-                          ),
-                        );
-                      }),
-                      const Divider(height: 1),
+                    if (widget.state.book.isOfficialLibraryBook) ...[
+                      const AppContextMenuEntry.divider(),
+                      AppContextMenuEntry(
+                        label: 'דווח על טעות בספר',
+                        icon: FluentIcons.error_circle_24_regular,
+                        enabled:
+                            _selectedText != null &&
+                            _selectedText!.trim().isNotEmpty,
+                        onTap: () => _reportError(menuCtx),
+                      ),
                     ],
+                  ],
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: density.spacing(AppTokens.spaceSMD),
+                          ),
+                          child: Text(
+                            kNotesCommentatorTitle,
+                            style: TextStyle(
+                              fontSize: widget.fontSize * 0.85,
+                              fontWeight: FontWeight.bold,
+                              fontVariations: AppFonts.boldFontVariations(
+                                settingsState.commentatorsFontFamily,
+                              ),
+                              fontFamily: AppFonts.renderFontFamily(
+                                settingsState.commentatorsFontFamily,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ...widget.notes.indexed.map((entry) {
+                          final (index, note) = entry;
+                          return Padding(
+                            key: widget.noteKeys[index],
+                            padding: EdgeInsetsDirectional.only(
+                              start: 32.0,
+                              end: 16.0,
+                              bottom: density.spacing(AppTokens.spaceSMD),
+                            ),
+                            child: SmartTextWidget(
+                              text: note,
+                              settings: renderSettings.copyWith(
+                                // מונח החיפוש בספר מודגש בכללי הספר, לא בספירה.
+                                currentSearchIndex: widget.searchedBook == null
+                                    ? widget.noteSearchIndex(index)
+                                    : -1,
+                              ),
+                              onOpenBook: (tab) {
+                                if (tab is TextBookTab) {
+                                  widget.openBookCallback(tab);
+                                }
+                              },
+                              onAnchorTap: _openAnchor,
+                              onAnchorHover: _previewAnchor,
+                              onAnchorHoverExit: (_) =>
+                                  LinkPreviewOverlay.scheduleHide(
+                                    _previewWindow,
+                                  ),
+                            ),
+                          );
+                        }),
+                        const Divider(height: 1),
+                      ],
+                    ),
                   ),
                 ),
               ),

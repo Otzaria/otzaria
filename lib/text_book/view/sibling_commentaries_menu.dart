@@ -62,21 +62,27 @@ class SiblingCommentariesController {
   }
 
   /// מעבר ישיר למקור, עם ריחוף. כשהשורה בטעינה הפריט מופיע עם קבלת המקור.
+  /// [onSourceResolved] משתף עם יתר התפריט את זהות המקור של הפריט שנוצר,
+  /// גם כשהמקור הגיע אחרי פתיחת התפריט. בקשה שהתיישנה אינה מפעילה אותו.
   AppContextMenuEntry? buildSourceEntry({
     required Link? sourceLink,
     required void Function(Link link) onNavigate,
     Future<List<Link>?>? pendingLinks,
     TextDisplayProfile? displayProfile,
     double? maxFontSize,
+    void Function(Link link)? onSourceResolved,
   }) {
-    AppContextMenuEntry entryFor(Link link) => buildLinkContextMenuEntry(
-      link: link,
-      labelPrefix: 'מעבר למקור: ',
-      icon: FluentIcons.book_open_24_regular,
-      displayProfile: displayProfile,
-      maxFontSize: maxFontSize,
-      onTap: () => onNavigate(link),
-    );
+    AppContextMenuEntry entryFor(Link link) {
+      onSourceResolved?.call(link);
+      return buildLinkContextMenuEntry(
+        link: link,
+        labelPrefix: 'מעבר למקור: ',
+        icon: FluentIcons.book_open_24_regular,
+        displayProfile: displayProfile,
+        maxFontSize: maxFontSize,
+        onTap: () => onNavigate(link),
+      );
+    }
 
     if (sourceLink != null) return entryFor(sourceLink);
     if (pendingLinks == null) return null;
@@ -95,10 +101,12 @@ class SiblingCommentariesController {
   /// בונה את פריט התפריט "מפרשים נוספים על <כתובת המקור>", או null כשאין מקור
   /// (השורה אינה בספר מפרש).
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
+  /// [onOpenAll] מקבל את המקור ואת שמות כל המפרשים ברשימה (issue #4993).
   AppContextMenuEntry? buildEntry({
     required int lineIndex,
     required Link? sourceLink,
     required void Function(Link link) onNavigate,
+    void Function(Link sourceLink, List<String> commentators)? onOpenAll,
     TextDisplayProfile? displayProfile,
     bool? removeNikud,
     bool? removePunctuation,
@@ -124,6 +132,7 @@ class SiblingCommentariesController {
         lineIndex,
         sourceLink,
         onNavigate,
+        onOpenAll,
         displayProfile: displayProfile,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,
@@ -136,7 +145,8 @@ class SiblingCommentariesController {
   List<AppContextMenuEntry> _buildChildren(
     int lineIndex,
     Link sourceLink,
-    void Function(Link link) onNavigate, {
+    void Function(Link link) onNavigate,
+    void Function(Link sourceLink, List<String> commentators)? onOpenAll, {
     TextDisplayProfile? displayProfile,
     bool? removeNikud,
     bool? removePunctuation,
@@ -158,7 +168,17 @@ class SiblingCommentariesController {
       ];
     }
     // הרשימה כבר ממוינת לפי דורות; מוסיפים פס מבדיל בכל מעבר דור.
-    final entries = <AppContextMenuEntry>[];
+    final entries = <AppContextMenuEntry>[
+      if (onOpenAll != null) ...[
+        AppContextMenuEntry(
+          label: 'הצג את כל המפרשים',
+          onTap: () => onOpenAll(sourceLink, [
+            ...{for (final link in cached) utils.getTitleFromPath(link.path2)},
+          ]),
+        ),
+        const AppContextMenuEntry.divider(),
+      ],
+    ];
     CommentaryEra? lastEra;
     for (final link in cached) {
       final era = CommentaryService.getCachedBookEra(

@@ -1,19 +1,22 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart';
-import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:collection';
+
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -57,6 +60,8 @@ import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 
 /// קוד JS שמעדכן בתוסף את רשימת קיצורי התוכנה שהוא מעביר חזרה.
 @visibleForTesting
@@ -97,6 +102,10 @@ InAppWebViewSettings buildPluginTabWebViewSettings({
     // ב-Windows ה-status bar של WebView2 מציג את ה-URI בריחוף על קישור
     // ומאפשר לתוסף לכתוב לשם טקסט חופשי (window.status).
     statusBarEnabled: false,
+    // ה-WebView אטום ולבן עד שהדף נצבע, ומכסה את רקע הלוח שהמארח מצייר
+    // מאחוריו (ColoredBox ב-ToolTabScreen): במצב כהה זה הבהוב לבן בפתיחה.
+    // שקוף, כך שעד הצביעה רואים את רקע הלוח. דף שאינו צובע את הגוף יראה אותו.
+    transparentBackground: true,
     // זום (צביטת מגע / Ctrl+גלגלת) משנה את סקאלת התוסף בלי דרך גלויה
     // לאיפוס — לכן חסום.
     supportZoom: false,
@@ -129,14 +138,24 @@ Set<Factory<OneSequenceGestureRecognizer>>? pluginTabWebViewGestureRecognizers({
 /// ה-WebView ומעליו מחוון טעינה. רשימת הילדים קבועה, כך שהסתרת המחוון אינה
 /// מחליפה את ההורה של ה-WebView — החלפה כזו הורסת אותו וטוענת מאפס.
 @visibleForTesting
-Widget buildPluginTabBody({required Widget webView, required bool loading}) =>
-    Stack(
-      fit: StackFit.passthrough,
-      children: [
-        webView,
-        Visibility(visible: loading, child: const LoadingIndicator()),
-      ],
-    );
+Widget buildPluginTabBody({
+  required Widget webView,
+  required bool loading,
+  bool creationDelayed = false,
+}) => Stack(
+  fit: StackFit.passthrough,
+  children: [
+    webView,
+    Visibility(
+      visible: loading || creationDelayed,
+      child: LoadingIndicator(
+        message: creationDelayed
+            ? 'הפעלת התוסף מתעכבת. אפשר להמשיך להשתמש בשאר התוכנה בזמן ההמתנה.'
+            : null,
+      ),
+    ),
+  ],
+);
 
 class PluginTabPage extends StatefulWidget {
   final InstalledPlugin plugin;
@@ -234,9 +253,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   String? _loadErrorDetails;
   String? _devErrorMessage;
 
-  // כשל יצירה native לא מפעיל אף callback ב-Dart — נשאר רק מסך ריק.
-  // השעון נדרך בבניית ה-WebView ומבוטל ב-onWebViewCreated, כדי לרשום ללוג.
+  // השעון מציג חיווי ורושם ללוג אם onWebViewCreated מתעכב.
   Timer? _creationWatchdog;
+  bool _creationDelayed = false;
 
   // כשל היצירה מגיע מהפלאגין כאירוע גלובלי (אין callback על ה-widget).
   StreamSubscription<WindowsWebViewCreationFailure>? _creationFailureSub;
@@ -607,11 +626,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   @override
   Widget build(BuildContext context) {
     if (!widget.plugin.enabled) {
-      return Center(
-        child: Text(
-          'התוסף כבוי על ידי המשתמש ולא ניתן להציגו.',
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      return const OtzariaEmptyState(
+        icon: FluentIcons.plug_disconnected_24_regular,
+        title: 'התוסף כבוי על ידי המשתמש ולא ניתן להציגו.',
       );
     }
 
@@ -624,11 +641,11 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
 
     if (_hasError) {
       final details = _loadErrorDetails;
-      return Center(
-        child: Text(
-          'שגיאה בטעינת הקובץ: $localHtmlPath'
-          '${details == null ? '' : '\n$details'}',
-        ),
+      // הנתיב בבידוד LTR: נתיב עם מקטע עברי בתוך משפט עברי מתהפך.
+      return OtzariaErrorState(
+        title: 'שגיאה בטעינת הקובץ',
+        details:
+            '\u2066$localHtmlPath\u2069${details == null ? '' : '\n$details'}',
       );
     }
 
@@ -659,10 +676,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           }
           if (snapshot.hasError) {
             debugPrint('WebView prerequisites init error: ${snapshot.error}');
-            return Center(
-              child: Text(
-                'שגיאה באתחול סביבת הדפדפן: ${snapshot.error}',
-              ),
+            return OtzariaErrorState(
+              title: 'שגיאה באתחול סביבת הדפדפן',
+              details: snapshot.error,
             );
           }
           if (snapshot.data == _WebViewPrereqStatus.dataFolderNotWritable) {
@@ -704,9 +720,10 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       navigationAction,
     );
     if (target == null) return;
-    await AppWindowKeys.of(
-      context,
-    ).mainWindowScreen.currentState?.handleInternalDeepLink(
+    final sourceWindow = context
+        .getInheritedWidgetOfExactType<AppWindowScope>()
+        ?.keys;
+    await sourceWindow?.mainWindowScreen.currentState?.handleInternalDeepLink(
       target.toString(),
     );
   }
@@ -743,9 +760,12 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         identical(_crashGuardOwner, crashGuardOwner);
 
     if (_creationWatchdog == null && webViewController == null) {
+      _creationDelayed = false;
       // יצירה ראשונה של WebView2 יכולה לכלול הפעלה קרה של תהליך הדפדפן.
       final timeout = Duration(seconds: Platform.isWindows ? 60 : 20);
       _creationWatchdog = Timer(timeout, () {
+        if (!currentAttempt()) return;
+        setState(() => _creationDelayed = true);
         logPluginWebViewFailure(
           'Plugin WebView never created (silent blank)',
           'onWebViewCreated did not fire within ${timeout.inSeconds}s',
@@ -790,6 +810,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
         if (!currentAttempt()) return;
+        if (_creationDelayed) setState(() => _creationDelayed = false);
         _creationWatchdog?.cancel();
         unawaited(_creationFailureSub?.cancel());
         _creationFailureSub = null;
@@ -837,7 +858,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       shouldOverrideUrlLoading: (controller, navigationAction) =>
           pluginNavigationPolicy(
             navigationAction,
-            onDeepLink: _dispatchPluginDeepLink,
+            onDeepLink: (uri, action) async {
+              if (currentAttempt()) await _dispatchPluginDeepLink(uri, action);
+            },
           ),
       shouldInterceptRequest: (controller, request) =>
           interceptPluginRequest(request),
@@ -1040,6 +1063,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         child: buildPluginTabBody(
           webView: webView,
           loading: _awaitingFirstBoot,
+          creationDelayed: _creationDelayed,
         ),
       ),
     );

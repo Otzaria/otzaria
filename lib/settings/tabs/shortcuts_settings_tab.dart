@@ -239,6 +239,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['סגור הכל', 'ctrl+shift+w', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.last_viewed',
+      title: 'קיצור לחזרה לכרטיסייה האחרונה שנצפתה',
+      subtitle: 'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.lastViewedTabKey,
+      keywords: ['חזרה', 'כרטיסייה קודמת', 'טאב אחרון', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.restore_closed',
       title: 'קיצור לפתיחת כרטיסייה אחרונה שנסגרה',
       subtitle: 'שחזור הכרטיסייה האחרונה שנסגרה',
@@ -1028,6 +1037,15 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
+              settingKey: ShortcutValidator.lastViewedTabKey,
+              label: context.settingsText('חזרה לכרטיסייה האחרונה שנצפתה'),
+              subtitle: context.settingsText(
+                'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+              ),
+              icon: FluentIcons.arrow_swap_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
               settingKey: 'key-shortcut-restore-closed-tab',
               label: context.settingsText('פתח כרטיסייה אחרונה שנסגרה'),
               icon: FluentIcons.arrow_undo_24_regular,
@@ -1095,13 +1113,13 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.findNextKey,
-              label: context.settingsText('תוצאת החיפוש הבאה (PDF)'),
+              label: context.settingsText('תוצאת החיפוש הבאה'),
               icon: FluentIcons.chevron_down_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.findPreviousKey,
-              label: context.settingsText('תוצאת החיפוש הקודמת (PDF)'),
+              label: context.settingsText('תוצאת החיפוש הקודמת'),
               icon: FluentIcons.chevron_up_24_regular,
               allShortcuts: _shortcutsList,
             ),
@@ -1379,7 +1397,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
 
     final selectedKey =
         initialKey ??
-        await showDialog<String>(
+        await showDialogUntilTornDown<String>(
           context: context,
           builder: settingsDialogBuilder(
             context,
@@ -1388,7 +1406,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
         );
     if (selectedKey == null || !context.mounted) return;
 
-    final shortcut = await showDialog<String>(
+    final shortcut = await showDialogUntilTornDown<String>(
       context: context,
       builder: settingsDialogBuilder(
         context,

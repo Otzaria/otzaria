@@ -7,6 +7,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 
 class SettingsState extends Equatable {
@@ -68,6 +69,7 @@ class SettingsState extends Equatable {
   /// מיקום בלוק התוצאות ממקור חיצוני (תוסף) במסך החיפוש: true — קודמות
   /// (בראש הרשימה והעץ), false — מאוחרות (בסופם; ברירת המחדל).
   final bool externalResultsFirst;
+  final bool showPersonalNotesInSearch;
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
@@ -131,6 +133,8 @@ class SettingsState extends Equatable {
 
   bool get backupIncludesAllSections => backupSections.values.every((v) => v);
 
+  final bool openBooksInNewTab;
+
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.
   final String readingTabsPlacement;
   final double readingTabsColumnWidth;
@@ -181,6 +185,7 @@ class SettingsState extends Equatable {
     required this.sidebarWidth,
     required this.facetFilteringWidth,
     required this.externalResultsFirst,
+    this.showPersonalNotesInSearch = true,
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
@@ -211,6 +216,7 @@ class SettingsState extends Equatable {
     this.splitedView = true,
     this.libraryPath = '',
     this.hebrewBooksPath = '',
+    this.openBooksInNewTab = false,
     this.readingTabsPlacement = SettingsRepository.readingTabsPlacementTop,
     this.readingTabsColumnWidth =
         SettingsRepository.defaultReadingTabsColumnWidth,
@@ -255,7 +261,9 @@ class SettingsState extends Equatable {
       sidebarWidth: 300,
       facetFilteringWidth: 235,
       externalResultsFirst: false,
-      commentaryPaneWidth: 400,
+      showPersonalNotesInSearch: true,
+      commentaryPaneWidth: LayoutConstraints.commentaryPaneDefaultWidth,
+
       copyWithHeaders: 'none',
       copyHeaderFormat: 'same_line_after_brackets',
       libraryViewMode: 'grid',
@@ -308,6 +316,7 @@ class SettingsState extends Equatable {
     double? sidebarWidth,
     double? facetFilteringWidth,
     bool? externalResultsFirst,
+    bool? showPersonalNotesInSearch,
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
@@ -338,6 +347,7 @@ class SettingsState extends Equatable {
     bool? splitedView,
     String? libraryPath,
     String? hebrewBooksPath,
+    bool? openBooksInNewTab,
     String? readingTabsPlacement,
     double? readingTabsColumnWidth,
     bool? readingTabsColumnCollapsed,
@@ -401,6 +411,8 @@ class SettingsState extends Equatable {
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
       facetFilteringWidth: facetFilteringWidth ?? this.facetFilteringWidth,
       externalResultsFirst: externalResultsFirst ?? this.externalResultsFirst,
+      showPersonalNotesInSearch:
+          showPersonalNotesInSearch ?? this.showPersonalNotesInSearch,
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
@@ -439,6 +451,7 @@ class SettingsState extends Equatable {
       splitedView: splitedView ?? this.splitedView,
       libraryPath: libraryPath ?? this.libraryPath,
       hebrewBooksPath: hebrewBooksPath ?? this.hebrewBooksPath,
+      openBooksInNewTab: openBooksInNewTab ?? this.openBooksInNewTab,
       readingTabsPlacement: readingTabsPlacement ?? this.readingTabsPlacement,
       readingTabsColumnWidth:
           readingTabsColumnWidth ?? this.readingTabsColumnWidth,
@@ -507,6 +520,7 @@ class SettingsState extends Equatable {
     sidebarWidth,
     facetFilteringWidth,
     externalResultsFirst,
+    showPersonalNotesInSearch,
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
@@ -537,6 +551,7 @@ class SettingsState extends Equatable {
     splitedView,
     libraryPath,
     hebrewBooksPath,
+    openBooksInNewTab,
     readingTabsPlacement,
     readingTabsColumnWidth,
     readingTabsColumnCollapsed,

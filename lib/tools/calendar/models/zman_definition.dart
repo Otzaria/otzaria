@@ -21,6 +21,15 @@ typedef ZmanCompute = DateTime? Function(ZmanComputeContext ctx);
 /// קובעת אם הגדרת הזמן רלוונטית ליום הנתון.
 typedef ZmanRelevance = bool Function(JewishCalendar jc);
 
+/// תוצאת חישוב השומרת גם את התאריך של זמן שעון, לרבות הלילה שאחרי היום.
+/// לזמן המוצג כתאריך עברי אין רגע התראה נקודתי.
+class CalculatedZman {
+  final String label;
+  final DateTime? instant;
+
+  const CalculatedZman({required this.label, this.instant});
+}
+
 /// הגדרת זמן בודד.
 ///
 /// תצוגה:
@@ -61,6 +70,10 @@ class ZmanDefinition {
   /// תצוגת תאריך עברי (ליל-שבוע + יום-חודש) במקום שעה בלבד — לקידוש לבנה.
   final bool showHebrewDate;
 
+  /// שורת לילה המוצגת אחרי זמני היום גם כאשר השעון כבר עבר את 00:00.
+  /// זהו סדר תצוגה בלבד; תאריך ההתראה נשמר בתוצאת החישוב.
+  final bool displayAfterDayTimes;
+
   /// כיוון התאמת זמן-יום עבור זמני קידוש לבנה (רלוונטי רק כש-[showHebrewDate]).
   /// רגע קידוש הלבנה (מולד + ימים) עלול ליפול בשעות היום, שאז אי-אפשר לקדש;
   /// כש-true (תחילת הזמן) הרגע נדחה קדימה לצאת הכוכבים, וכש-false (סוף הזמן)
@@ -85,6 +98,7 @@ class ZmanDefinition {
     this.isHolidaySpecial = false,
     this.defaultEnabled = false,
     this.showHebrewDate = false,
+    this.displayAfterDayTimes = false,
     this.moladPushToTzais = true,
     this.pairId,
     this.pairLabel = '',

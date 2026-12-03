@@ -1,7 +1,9 @@
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/android_update/view/android_update_view.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart'
     show mapEquals, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -367,6 +369,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   BackupStatus? _backupStatus;
   BackupOverview? _backupOverview;
   bool _isRunningMaintenance = false;
+  bool _isCreatingBackup = false;
 
   // ── גרסאות ────────────────────────────────────────────────────────────────
   String? _appVersion;
@@ -896,6 +899,10 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   }
 
   Future<void> _createBackup() async {
+    // הכפתור מושבת בזמן ההרצה (isLoading), אבל קיצור או לחיצה כפולה מהירה
+    // יכולים להגיע לפני הבנייה מחדש; שתי יצירות במקביל כותבות לאותו קובץ.
+    if (_isCreatingBackup) return;
+    setState(() => _isCreatingBackup = true);
     try {
       final result = await BackupService.createBackup(
         includeSettings: _shouldInclude(SettingsRepository.keyBackupSettings),
@@ -953,6 +960,8 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     } catch (e) {
       if (!mounted) return;
       UiSnack.showError(SettingsMessages.backupCreateError(e));
+    } finally {
+      if (mounted) setState(() => _isCreatingBackup = false);
     }
   }
 
@@ -966,6 +975,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         fileName: p.basename(file.path),
         extension: 'json',
         bytes: bytes,
+        directoryPurpose: 'backup.export',
       );
       if (path == null || !mounted) return;
       UiSnack.showSuccess(SettingsMessages.backupExported);
@@ -986,6 +996,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.restore',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1016,6 +1027,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'backup.merge',
     );
     final filePath = result?.path;
     if (filePath == null || !mounted) return;
@@ -1155,7 +1167,8 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     BackupImportMode mode = BackupImportMode.replace,
   }) async {
     try {
-      final result = await BackupService.restoreFromBackup(
+      final result = await BackupRestoreFlow.restoreWithProgress(
+        context,
         filePath,
         mode: mode,
       );
@@ -1235,7 +1248,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     }
     if (!context.mounted) return;
     final settingsBloc = context.read<SettingsBloc>();
-    final result = await showDialog<bool>(
+    final result = await showDialogUntilTornDown<bool>(
       context: context,
       builder: settingsDialogBuilder(
         context,
@@ -1314,6 +1327,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
             ActionButton.recommended(
               icon: FluentIcons.arrow_upload_24_regular,
               text: context.settingsText('צור כעת'),
+              isLoading: _isCreatingBackup,
               onPressed: _createBackup,
             ),
             AppDropdownField<String>(
@@ -1417,6 +1431,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
               SettingsPathTile(
                 icon: FluentIcons.folder_24_regular,
                 title: context.settingsText('תיקיית גיבוי'),
+                directoryPurpose: 'backup.location',
                 currentPath: _resolvedBackupPath,
                 placeholder: context.settingsText(
                   'שימוש בתיקיית ברירת המחדל',
@@ -1425,6 +1440,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                 clearPathEnabled: state.backupPath.isNotEmpty,
                 onFolderChanged: _setBackupPath,
                 requestChangeLocation: makeChangeLocationCallback(
+                  directoryPurpose: 'backup.location',
                   currentPath: _resolvedBackupPath,
                   folderName: _backupFolderName,
                   onPathChanged: _setBackupPath,
@@ -1689,7 +1705,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       changelog = notFoundText;
     }
     if (!context.mounted) return;
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
       builder: settingsDialogBuilder(
         context,
