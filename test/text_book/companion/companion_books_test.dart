@@ -49,6 +49,24 @@ void main() {
       );
     });
 
+    test('Urim and Kreti open with Tumim and Pleti', () {
+      expect(
+        companionTitleOf(TextBook(title: 'אורים ותומים, אורים')),
+        'אורים ותומים, תומים',
+      );
+      expect(companionTitleOf(TextBook(title: 'אורים ותומים, תומים')), isNull);
+      expect(
+        companionTitleOf(TextBook(title: 'כרתי על שולחן ערוך יורה דעה')),
+        'פלתי על שולחן ערוך יורה דעה',
+      );
+      expect(
+        companionTitleOf(TextBook(title: 'פלתי על שולחן ערוך יורה דעה')),
+        isNull,
+      );
+      expect(companionLabelOf('אורים ותומים, תומים'), 'תומים');
+      expect(companionLabelOf('פלתי על שולחן ערוך יורה דעה'), 'פלתי');
+    });
+
     test('long companion titles get a short toolbar label', () {
       expect(companionLabelOf('ביאור הלכה'), 'ביאור הלכה');
       expect(companionLabelOf('חוות דעת ביאורים'), 'ביאורים');
