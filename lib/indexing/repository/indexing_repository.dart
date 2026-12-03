@@ -2762,7 +2762,7 @@ class IndexingRepository {
     final text = source.text;
     final bytes =
         source.bytes ??
-        (text == null || text.isEmpty ? null : utf8.encode(text));
+        (text == null || text.isEmpty ? null : await _utf8EncodeOffFrame(text));
     if (bytes != null && bytes.isNotEmpty) {
       return contentFingerprint(text: bytes);
     }

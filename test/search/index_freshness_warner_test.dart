@@ -489,6 +489,26 @@ Future<void> main() async {
       });
     }
 
+    test('פעולה ישנה אחרי סגירת המנוע אינה מנסה לפתוח אותו', () async {
+      final native = _FakeSearchEngine();
+      var opens = 0;
+      final realProvider = TantivyDataProvider.forTesting(
+        Future.value(native),
+        createEngine: () async {
+          opens++;
+          return native;
+        },
+      );
+      warner.providerResolver = () => realProvider;
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      await realProvider.dispose();
+      actions.single();
+      await Future<void>.delayed(Duration.zero);
+      expect(opens, 0);
+      expect(bloc.runs, isEmpty);
+    });
+
     test('פעולה בזמן אינדוקס אחר נמסרת לתור הקיים', () async {
       await warner.warnIfContentDrifted(book, indexingBloc: bloc);
       await settle();
@@ -976,6 +996,12 @@ class _FakeSearchEngine implements SearchEngine {
   }
 
   @override
+  Future<void> closeIndexWriter() async {}
+
+  @override
+  void dispose() {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -988,6 +1014,10 @@ class _FakeTantivyDataProvider implements TantivyDataProvider {
 
   @override
   late Future<SearchEngine> engine;
+
+  @override
+  bool isCurrentEngine(Future<SearchEngine> generation) =>
+      identical(engine, generation);
 
   @override
   ValueNotifier<bool> isIndexing = ValueNotifier(false);

@@ -32,6 +32,9 @@ class _Provider extends Fake implements TantivyDataProvider {
   @override
   final Future<SearchEngine> engine = Future.value(_Engine());
   @override
+  bool isCurrentEngine(Future<SearchEngine> generation) =>
+      identical(engine, generation);
+  @override
   final ValueNotifier<bool> isIndexing = ValueNotifier(false);
 }
 
@@ -116,7 +119,7 @@ void main() {
                 ),
                 child: child!,
               ),
-              home: const Scaffold(body: Text('ספר בדיקה')),
+              home: const Scaffold(body: TextField(autofocus: true)),
             ),
           );
           await tester.runAsync(
@@ -155,10 +158,16 @@ void main() {
           );
           semantics.dispose();
           if (style == 'light' && width == 360 && scale == 1.3) {
-            Focus.of(
-              tester.element(find.text('עדכן אינדקס')),
-            ).requestFocus();
+            final input = tester.widget<EditableText>(
+              find.byType(EditableText),
+            );
+            expect(input.focusNode.hasPrimaryFocus, isTrue);
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
             await tester.pump();
+            expect(
+              Focus.of(tester.element(find.text('עדכן אינדקס'))).hasFocus,
+              isTrue,
+            );
             await tester.sendKeyEvent(LogicalKeyboardKey.enter);
           } else {
             await tester.tap(action);
