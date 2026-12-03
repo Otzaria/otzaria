@@ -728,24 +728,18 @@ List<int> matchAltTocFlatIndex(
   List<String> queryTokens, {
   int? maxRefTokens,
 }) {
-  List<int> match(List<String> tokens) {
-    // הסינון המוקדם משותף לשני הכתיבים.
-    List<int>? candidates;
-    return altTocFlatMatchesAll(
-      (variants) => _matchAltTocFlatIndex(
-        index,
-        tokens,
-        maxRefTokens: maxRefTokens,
-        variants: variants,
-        candidates: candidates,
-        onCandidates: (found) => candidates = found,
-      ),
-    );
-  }
-
-  return index.hasChapterNumbers
-      ? altTocFlatMatchChapter(queryTokens, match)
-      : match(queryTokens);
+  // הסינון המוקדם אינו תלוי בכתיב: מעבר החלופות עובר רק על מי שעבר אותו.
+  List<int>? candidates;
+  return altTocFlatMatchesAll(
+    (variants) => _matchAltTocFlatIndex(
+      index,
+      queryTokens,
+      maxRefTokens: maxRefTokens,
+      variants: variants,
+      candidates: candidates,
+      onCandidates: (found) => candidates = found,
+    ),
+  );
 }
 
 List<int> _matchAltTocFlatIndex(

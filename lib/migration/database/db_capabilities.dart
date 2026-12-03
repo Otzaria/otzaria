@@ -38,7 +38,6 @@ const Set<String> kKnownSeforimTables = {
   'alt_toc_structure',
   'alt_toc_entry',
   'line_alt_toc',
-  'alt_toc_entry_number',
   'user_alt_toc_structure',
   'user_alt_toc_entry',
   'default_commentator',
@@ -139,12 +138,6 @@ class DbCapabilities {
       has('alt_toc_entry') &&
       has('tocText');
   bool get hasLineAltToc => hasAltToc && has('line_alt_toc');
-
-  /// מספר הפרק של ערכי "Chapters" ("פרק ג" לפרק שידוע רק בשמו).
-  bool get hasAltTocEntryNumber =>
-      hasAltToc &&
-      hasColumn('alt_toc_entry_number', 'altTocEntryId') &&
-      hasColumn('alt_toc_entry_number', 'number');
 
   /// כותרות חלופיות של ספרים אישיים (user_books.db), מקושרות ל-lineIndex.
   bool get hasUserAltToc =>

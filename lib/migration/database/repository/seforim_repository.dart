@@ -3300,15 +3300,9 @@ extension BookAcronymRepository on SeforimRepository {
     );
     final literal = search(tokens);
     final numeralTokens = findRefOrdinalsAsNumerals(tokens);
-    final chapterTokens = altTocChapterQueryTokens(numeralTokens);
-    final hasOrdinals = !identical(numeralTokens, tokens);
-    if ((!hasOrdinals && chapterTokens == null) || literal.isNotEmpty) {
-      return literal;
-    }
-    final numerals = hasOrdinals ? search(numeralTokens) : literal;
-    return chapterTokens == null || (hasOrdinals && numerals.isNotEmpty)
-        ? numerals
-        : search(chapterTokens);
+    return identical(numeralTokens, tokens) || literal.isNotEmpty
+        ? literal
+        : search(numeralTokens);
   }
 
   Iterable<T> _searchAltTocTokens<T>(
@@ -3420,20 +3414,16 @@ extension BookAcronymRepository on SeforimRepository {
     final key = (bookId, false);
     final cached = _altTocCache.remove(key);
     if (cached != null) return _altTocCache[key] = cached;
-    final capabilities = await _capabilities;
-    if (!capabilities.hasAltToc) return const [];
+    if (!(await _capabilities).hasAltToc) return const [];
 
     final db = await _database.database;
-    final numbered = capabilities.hasAltTocEntryNumber;
 
     final rawEntries = db
         .select(
           '''
-        SELECT e.id, t.text, e.level, e.lineId, e.parentId, e.textId,
-          ${numbered ? 'n.number' : 'NULL'} AS number
+        SELECT e.id, t.text, e.level, e.lineId, e.parentId, e.textId
         FROM alt_toc_entry e
         JOIN tocText t ON e.textId = t.id
-        ${numbered ? "LEFT JOIN alt_toc_entry_number n ON n.altTocEntryId = e.id AND typeof(n.number) = 'integer' AND n.number > 0" : ''}
         WHERE e.structureId IN (
             SELECT id FROM alt_toc_structure WHERE bookId = ?
         )
@@ -3468,11 +3458,10 @@ extension BookAcronymRepository on SeforimRepository {
         segment: lineId == null ? 0 : (lineIndexes[lineId] ?? 0),
         level: row['level'] as int,
         dbLineId: lineId ?? 0,
-        ownTokens: withChapterNumber(
-          tokens.ownTokens(row['textId'] as int, row['text'] as String),
-          row['number'] as int?,
+        ownTokens: tokens.ownTokens(
+          row['textId'] as int,
+          row['text'] as String,
         ),
-        chapter: row['number'] as int?,
       );
     }
 
@@ -3588,7 +3577,6 @@ final class AltTocIndexEntry implements _TocSpan {
     required this.level,
     required this.dbLineId,
     required this.ownTokens,
-    this.chapter,
   });
 
   /// `alt_toc_entry.id`.
@@ -3609,11 +3597,6 @@ final class AltTocIndexEntry implements _TocSpan {
   /// טוקני [text] המנורמלים; רשימה אחת לכל טקסט חוזר.
   final List<String> ownTokens;
 
-  /// מספר הפרק מ-`alt_toc_entry_number`; כבר כלול ב-[ownTokens].
-  final int? chapter;
-
-  int? get _pathChapter => chapter ?? parent?._pathChapter;
-
   String get _path {
     final parentPath = parent?._path ?? '';
     return parentPath.isEmpty ? text : '$parentPath $text';
@@ -3629,7 +3612,6 @@ final class AltTocIndexEntry implements _TocSpan {
     'segment': segment,
     'level': level,
     'dbLineId': dbLineId,
-    'chapter': ?_pathChapter,
   };
 }
 
