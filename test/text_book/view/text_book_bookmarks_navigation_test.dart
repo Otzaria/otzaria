@@ -52,6 +52,7 @@ import '../../test_helpers/stub_settings_bloc.dart';
 
 const _baseline = bool.fromEnvironment('ISSUE4453_BASELINE');
 const _screenshots = String.fromEnvironment('ISSUE4453_SCREENSHOTS');
+const _bookmarksTooltip = 'סימניות בספר זה';
 
 final _book = TextBook(id: 701, title: 'ספר הלימוד');
 final _otherEdition = TextBook(id: 702, title: _book.title);
@@ -101,6 +102,85 @@ void main() {
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
+  });
+
+  testWidgets('ספר בלי סימניות אינו מציג את אייקון הסימניות', (tester) async {
+    await _pumpReader(tester, book: TextBook(id: 703, title: 'ספר אחר'));
+    expect(_bookmarksIcon(), findsNothing);
+    expect(find.byType(BookmarkView), findsNothing);
+    final header = _header(tester);
+    expect(header.trailingTab, isNull);
+    expect(header.controller.length, header.tabs.length);
+  });
+
+  testWidgets('סימנייה שנוספת לספר הפתוח מציגה את האייקון מיד', (
+    tester,
+  ) async {
+    final book = TextBook(id: 703, title: 'ספר אחר');
+    await _pumpReader(tester, book: book);
+    expect(_bookmarksIcon(), findsNothing);
+    tester
+        .element(find.byType(TextBookViewerBloc))
+        .read<BookmarkBloc>()
+        .addBookmark(
+          ref: 'ספר אחר פרק א',
+          book: book,
+          index: 0,
+          label: 'סימנייה חדשה',
+        );
+    await tester.pumpAndSettle();
+    await _openBookmarks(tester);
+    expect(find.text('סימנייה חדשה'), findsOneWidget);
+  });
+
+  testWidgets('הסימניות מוצגות כאייקון בלבד בקצה שורת הלשוניות', (
+    tester,
+  ) async {
+    await _pumpReader(tester);
+    final header = _header(tester);
+    expect(header.tabs.map((tab) => tab.label), isNot(contains('סימניות')));
+    expect(header.trailingTab?.label, _bookmarksTooltip);
+    expect(header.controller.length, header.tabs.length + 1);
+    expect(
+      find.descendant(
+        of: find.byType(NavPanelTabHeader),
+        matching: find.textContaining('סימניות'),
+      ),
+      findsNothing,
+      reason: 'אין תווית טקסט; השם מופיע רק ב-tooltip',
+    );
+    final icon = tester.getSize(
+      find.ancestor(of: _bookmarksIcon(), matching: find.byType(Tab)),
+    );
+    final navTab = tester.getSize(
+      find.ancestor(of: find.text('ניווט'), matching: find.byType(Tab)),
+    );
+    expect(icon.width, lessThan(navTab.width));
+  });
+
+  testWidgets('מחיקת הסימנייה האחרונה מסתירה את האייקון וחוזרת לניווט', (
+    tester,
+  ) async {
+    final fixture = await _pumpReader(
+      tester,
+      repository: _BookmarkRepository([_bookmarks.first, _bookmarks[2]]),
+    );
+    await _openBookmarks(tester);
+    expect(_header(tester).controller.index, _header(tester).tabs.length);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BookmarkView),
+        matching: find.byTooltip('מחק'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_bookmarksIcon(), findsNothing);
+    expect(find.byType(BookmarkView), findsNothing);
+    final header = _header(tester);
+    expect(header.trailingTab, isNull);
+    expect(header.tabs[header.controller.index].label, 'ניווט');
+    expect((fixture.reader.state as TextBookLoaded).showLeftPane, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('לשונית סימניות מסננת מהדורה ומקור ופותחת את המיקום המדויק', (
@@ -349,13 +429,7 @@ void main() {
         boundaryKey: boundaryKey,
       );
       if (_baseline) {
-        expect(
-          find.descendant(
-            of: find.byType(NavPanelTabHeader),
-            matching: find.text('סימניות'),
-          ),
-          findsNothing,
-        );
+        expect(_bookmarksIcon(), findsNothing);
       } else {
         await _openBookmarks(tester);
         expect(find.text('תחילת הלימוד').hitTestable(), findsOneWidget);
@@ -386,17 +460,23 @@ void main() {
   }
 }
 
+Finder _bookmarksIcon() => find.descendant(
+  of: find.byType(NavPanelTabHeader),
+  matching: find.byTooltip(_bookmarksTooltip),
+);
+
 Future<void> _openBookmarks(WidgetTester tester) async {
-  final header = find.byType(NavPanelTabHeader);
-  final button = find.descendant(of: header, matching: find.text('סימניות'));
   expect(
-    button,
+    _bookmarksIcon(),
     findsOneWidget,
     reason: 'סימניות הספר זמינות מתוך חלונית הניווט',
   );
-  await tester.tap(button);
+  await tester.tap(_bookmarksIcon());
   await tester.pumpAndSettle();
 }
+
+NavPanelTabHeader _header(WidgetTester tester) =>
+    tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader));
 
 Future<_ReaderFixture> _pumpReader(
   WidgetTester tester, {

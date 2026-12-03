@@ -12,6 +12,9 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/book_common/view/parallel_editions_action.dart';
 import 'package:otzaria/plugins/utils/reader_plugin_toolbar_actions.dart';
@@ -189,6 +192,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   late final StreamSubscription<SettingsState> _settingsSub;
   late final StreamSubscription<TextBookState> _textBookSub;
   StreamSubscription<LibraryState>? _libraryReloadSub;
+  StreamSubscription<BookmarkState>? _bookmarksSub;
   bool _pendingTextDisplayPolicyReload = false;
   bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
@@ -373,10 +377,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // highlightText לא פותח את חלונית החיפוש
     final int initialIndex = widget.tab.searchText.isNotEmpty ? 2 : 0;
     _searchTabAutoSelected = initialIndex != 0;
+    _watchBookBookmarks();
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
     tabController = TabController(
-      length: 4, // ברירת מחדל, יעודכן ב-_checkAltTitles
+      length: _tabCount,
       vsync: this,
       initialIndex: initialIndex,
       animationDuration: AppMotion.tabSwitch,
@@ -551,32 +556,61 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         setState(() {
           final previousSearchIndex = _hasAltTitles ? 2 : 1;
           _hasAltTitles = hasAltTitles;
-
-          // Recreate tab controller with correct length
-          final int newLength = hasAltTitles ? 4 : 3;
           int newIndex = tabController.index;
           // חיפוש וסימניות נשארים באותה לשונית כשהכותרות הנוספות משתנות.
           if (newIndex >= previousSearchIndex) {
             newIndex += hasAltTitles ? 1 : -1;
           }
-          if (newIndex >= newLength) {
-            newIndex = newLength - 1;
-          }
-
-          tabController.dispose();
-          tabController = TabController(
-            length: newLength,
-            vsync: this,
-            initialIndex: newIndex,
-            animationDuration: AppMotion.tabSwitch,
-          );
-          tabController.addListener(_handleTabChange);
-          _syncSearchHostActiveTab();
+          _replaceTabController(newIndex);
         });
       }
     } catch (e) {
       debugPrint('Error checking alt titles: $e');
     }
+  }
+
+  int get _bookmarksTabIndex => _hasAltTitles ? 3 : 2;
+  int get _tabCount => _bookmarksTabIndex + (_hasBookmarks ? 1 : 0);
+
+  void _replaceTabController(int index) {
+    tabController.dispose();
+    tabController = TabController(
+      length: _tabCount,
+      vsync: this,
+      initialIndex: index.clamp(0, _tabCount - 1),
+      animationDuration: AppMotion.tabSwitch,
+    );
+    tabController.addListener(_handleTabChange);
+    _syncSearchHostActiveTab();
+  }
+
+  /// לשונית הסימניות קיימת רק כשיש לספר הזה סימניות.
+  void _watchBookBookmarks() {
+    final BookmarkBloc bloc;
+    try {
+      bloc = context.read<BookmarkBloc>();
+    } on ProviderNotFoundException {
+      return; // בדיקות widget בונות את המסך בלי BookmarkBloc.
+    }
+    final identity = bookIdentity(widget.tab.book);
+    bool hasAny(BookmarkState state) =>
+        state.bookmarks.any((b) => bookIdentity(b.book) == identity);
+    _hasBookmarks = hasAny(bloc.state);
+    _bookmarksSub = bloc.stream.listen((state) {
+      final has = hasAny(state);
+      if (!mounted || has == _hasBookmarks) return;
+      final wasShowing =
+          _hasBookmarks && tabController.index == _bookmarksTabIndex;
+      setState(() {
+        _hasBookmarks = has;
+        _replaceTabController(wasShowing ? 0 : tabController.index);
+      });
+      if (wasShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusActiveTabSearchField();
+        });
+      }
+    });
   }
 
   /// מאזין למעבר בין לשוניות הפאנל הצדדי. מעביר פוקוס לשדה החיפוש של
@@ -711,6 +745,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   bool _hasAltTitles = true; // נניח שיש בהתחלה, נעדכן אחרי בדיקה
+  bool _hasBookmarks = false;
   Map<int, String> _dibburim = const {};
 
   @override
@@ -736,6 +771,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _settingsSub.cancel();
     _textBookSub.cancel();
     _libraryReloadSub?.cancel();
+    _bookmarksSub?.cancel();
     super.dispose();
   }
 
@@ -2584,12 +2620,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               iconFilled: FluentIcons.search_24_filled,
               label: 'חיפוש',
             ),
-            (
-              icon: FluentIcons.bookmark_multiple_24_regular,
-              iconFilled: FluentIcons.bookmark_multiple_24_filled,
-              label: context.settingsText('סימניות'),
-            ),
           ],
+          trailingTab: _hasBookmarks
+              ? (
+                  icon: FluentIcons.bookmark_multiple_24_regular,
+                  iconFilled: FluentIcons.bookmark_multiple_24_filled,
+                  label: context.settingsText('סימניות בספר זה'),
+                )
+              : null,
         ),
         Expanded(
           child: TabBarView(
@@ -2641,15 +2679,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   );
                 },
               ),
-              NavPanelSearchSlot(
-                key: const ValueKey('bookmarks-navigation'),
-                index: _hasAltTitles ? 3 : 2,
-                child: BookmarkView(
-                  bookFilter: widget.tab.book,
-                  onOpened: _closeLeftPaneIfCovering,
-                  useNavigationSearch: true,
+              if (_hasBookmarks)
+                NavPanelSearchSlot(
+                  key: const ValueKey('bookmarks-navigation'),
+                  index: _bookmarksTabIndex,
+                  child: BookmarkView(
+                    bookFilter: widget.tab.book,
+                    onOpened: _closeLeftPaneIfCovering,
+                    useNavigationSearch: true,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
