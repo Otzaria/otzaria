@@ -29,10 +29,8 @@ class ReadingSettingsPanel extends StatelessWidget {
   static bool _isPageShape(TextBookState state) =>
       state is TextBookLoaded && state.showPageShapeView;
 
-  static (double?, double?)? _bookMetrics(TextBookState state) =>
-      state is TextBookLoaded
-      ? (state.commentatorsFontSize, state.lineHeight)
-      : null;
+  static ({double? lineHeight})? _bookMetrics(TextBookState state) =>
+      state is TextBookLoaded ? (lineHeight: state.lineHeight) : null;
 
   @override
   Widget build(BuildContext context) {
@@ -51,8 +49,7 @@ class ReadingSettingsPanel extends StatelessWidget {
                 _isPageShape(previous) != _isPageShape(current) ||
                 _bookMetrics(previous) != _bookMetrics(current),
             builder: (context, textState) {
-              // כשהשמירה לספר מופעלת, גודל המפרשים ומרווח השורות הם של הספר
-              // הפעיל (#2306) ולכן הם נבנים מחדש עמו.
+              // מרווח השורות שייך לספר הפעיל כשהשמירה לספר מופעלת.
               if (context.select(
                 (SettingsBloc bloc) => bloc.state.enablePerBookSettings,
               )) {

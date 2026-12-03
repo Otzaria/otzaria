@@ -1,11 +1,10 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/book_common/utils/reading_font_size.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
@@ -16,13 +15,11 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
-/// צעד הזום של גופן המפרשים — בכפתורי הסרגל ובקיצורי המקלדת.
-const double _zoomStep = 2;
-
 /// קיצורי המקלדת של כרטיסיית מפרשים — אותן פעולות של כפתורי הסרגל.
 KeyEventResult handleCommentatorsTabShortcuts(
   KeyEvent event, {
-  required SettingsBloc settings,
+  required ValueChanged<double> onZoom,
+  required VoidCallback onResetZoom,
   required VoidCallback onPrint,
   required VoidCallback onSearch,
   required VoidCallback onToggleNavPane,
@@ -45,12 +42,13 @@ KeyEventResult handleCommentatorsTabShortcuts(
       ('key-shortcut-next-toc', onNextMajor),
       (
         ShortcutValidator.zoomInKey,
-        () => settings.add(const AdjustCommentatorsFontSize(_zoomStep)),
+        () => onZoom(readingFontSizeStep),
       ),
       (
         ShortcutValidator.zoomOutKey,
-        () => settings.add(const AdjustCommentatorsFontSize(-_zoomStep)),
+        () => onZoom(-readingFontSizeStep),
       ),
+      (ShortcutValidator.zoomResetKey, onResetZoom),
     ],
   ]) {
     if (ShortcutHelper.matchesShortcut(
@@ -90,6 +88,7 @@ class CommentatorsTabTopBar extends StatelessWidget {
     required this.onNextMajor,
     required this.textDisplayAction,
     required this.onPrint,
+    required this.onZoom,
     required this.onSearch,
     required this.allExpanded,
     required this.onToggleAllExpanded,
@@ -111,6 +110,7 @@ class CommentatorsTabTopBar extends StatelessWidget {
   final VoidCallback onNextMajor;
   final ActionButtonData textDisplayAction;
   final VoidCallback onPrint;
+  final ValueChanged<double> onZoom;
   final VoidCallback onSearch;
   final ValueListenable<bool> allExpanded;
   final VoidCallback onToggleAllExpanded;
@@ -150,12 +150,9 @@ class CommentatorsTabTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.read<SettingsBloc>();
     final compact = AppDensity.of(context).isCompact;
-    void onZoomIn() =>
-        settings.add(const AdjustCommentatorsFontSize(_zoomStep));
-    void onZoomOut() =>
-        settings.add(const AdjustCommentatorsFontSize(-_zoomStep));
+    void onZoomIn() => onZoom(readingFontSizeStep);
+    void onZoomOut() => onZoom(-readingFontSizeStep);
     void onShowBookmarks() => showBookBookmarksDialog(context, book);
     // Per build: the centre writes it at layout, and this build's menu reads
     // it when it opens.

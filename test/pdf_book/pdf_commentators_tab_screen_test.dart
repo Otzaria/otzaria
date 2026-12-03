@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -5,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/pdf_headings.dart';
@@ -16,6 +20,7 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -34,6 +39,8 @@ class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
   }
 
   final events = <SettingsEvent>[];
+
+  void push(SettingsState settings) => emit(settings);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -95,7 +102,7 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  testWidgets('זום בכרטיסיית מפרשי PDF שולח צעדים לשני הכיוונים', (
+  testWidgets('זום מפרשי PDF מקומי לכרטיסייה ושינוי ברירת המחדל חל על כולן', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1600, 900);
@@ -106,27 +113,446 @@ void main() {
     final sourceTab = PdfBookTab(
       book: PdfBook(title: 'PDF בדיקה', path: '/tmp/book.pdf'),
       pageNumber: 1,
-    );
+    )..savedZoom = 1.75;
     addTearDown(sourceTab.dispose);
     final settingsBloc = _FakeSettingsBloc();
     addTearDown(settingsBloc.close);
-    final tab = PdfCommentatorsTab(sourceTab: sourceTab);
+    final first = PdfCommentatorsTab.of(sourceTab, applyBookSelection: false);
+    final second = PdfCommentatorsTab.of(sourceTab, applyBookSelection: false);
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    final link = Link(
+      heRef: 'מפרש בדיקה, קטע א',
+      index1: 1,
+      path2: '/tmp/מפרש בדיקה.txt',
+      index2: 1,
+      connectionType: 'COMMENTARY',
+    );
+    for (final tab in [first, second]) {
+      tab.sourceTab
+        ..pdfHeadings = PdfHeadings(
+          bookTitle: sourceTab.book.title,
+          headingsMap: {'פרק א': 1},
+        )
+        ..linksAreComplete = true
+        ..links = [link]
+        ..activeCommentators = {'מפרש בדיקה'};
+    }
+    var active = 0;
+    late StateSetter switchTab;
 
     await tester.pumpWidget(
-      _wrap(PdfCommentatorsTabScreen(tab: tab), settingsBloc: settingsBloc),
-    );
-    await tester.pump();
-    await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
-    await tester.pump();
-    await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
-    await tester.pump();
-
-    expect(
-      settingsBloc.events.whereType<AdjustCommentatorsFontSize>().map(
-        (event) => event.delta,
+      _wrap(
+        StatefulBuilder(
+          builder: (_, setState) {
+            switchTab = setState;
+            return IndexedStack(
+              index: active,
+              children: [
+                PdfCommentatorsTabScreen(key: ObjectKey(first), tab: first),
+                PdfCommentatorsTabScreen(key: ObjectKey(second), tab: second),
+              ],
+            );
+          },
+        ),
+        settingsBloc: settingsBloc,
       ),
-      [2.0, -2.0],
     );
+    await _settle(tester);
+    double fontSize(PdfCommentatorsTab tab) => tester
+        .widget<PdfCommentaryPanel>(
+          find.descendant(
+            of: find.byKey(ObjectKey(tab), skipOffstage: false),
+            matching: find.byType(PdfCommentaryPanel, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .fontSize;
+    Finder zoomButton(String tooltip) => find
+        .descendant(
+          of: find.byKey(ObjectKey(active == 0 ? first : second)),
+          matching: find.byTooltip(tooltip),
+        )
+        .first;
+
+    List<double?> headingSizes(PdfCommentatorsTab tab) => [
+      for (final title in ['מפרש בדיקה', link.fallbackDisplayReference])
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(ObjectKey(tab), skipOffstage: false),
+                matching: find.text(title, skipOffstage: false),
+                skipOffstage: false,
+              ),
+            )
+            .style
+            ?.fontSize,
+    ];
+
+    expect(fontSize(first), 22);
+    expect(fontSize(second), 22);
+    expect(headingSizes(first), [20, 18]);
+    expect(headingSizes(second), [20, 18]);
+    await tester.tap(zoomButton('הגדל את גודל הטקסט'));
+    await tester.pump();
+    expect(fontSize(first), 25);
+    expect(headingSizes(first), [23, 21]);
+    await tester.tap(zoomButton('הגדל את גודל הטקסט'));
+    await tester.pump();
+    expect(fontSize(first), 28);
+    expect(fontSize(second), 22);
+    expect(headingSizes(first), [26, 24]);
+    expect(headingSizes(second), [20, 18]);
+
+    switchTab(() => active = 1);
+    await tester.pump();
+    await tester.tap(zoomButton('הקטן את גודל הטקסט'));
+    await tester.pump();
+    expect(fontSize(second), 19);
+    expect(fontSize(first), 28);
+
+    settingsBloc.push(settingsBloc.state.copyWith(lineHeight: 2));
+    await tester.pump();
+    expect(fontSize(first), 28);
+    expect(fontSize(second), 19);
+    expect(settingsBloc.state.commentatorsFontSize, 22);
+    expect(settingsBloc.events, isEmpty);
+    expect(sourceTab.savedZoom, 1.75);
+
+    settingsBloc.push(settingsBloc.state.copyWith(commentatorsFontSize: 30));
+    await tester.pump();
+    expect(fontSize(first), 30);
+    expect(fontSize(second), 30);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  group('שמירת גודל מפרשי PDF', () {
+    late Directory directory;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('pdf-commentary-font-');
+      AppPaths.debugOverrideDataRootPath(directory.path);
+    });
+
+    tearDown(() async {
+      await PerBookSettings.settle();
+      AppPaths.debugOverrideDataRootPath(null);
+      await directory.delete(recursive: true);
+    });
+
+    PdfCommentatorsTab makeTab(PdfBook book) {
+      final source = PdfBookTab(book: book, pageNumber: 1)
+        ..pdfHeadings = PdfHeadings(
+          bookTitle: book.title,
+          headingsMap: {book.title: 0},
+        )
+        ..linksAreComplete = true;
+      return PdfCommentatorsTab(
+        sourceTab: source,
+        disposeSourceTabOnDispose: true,
+      );
+    }
+
+    double shownSize(WidgetTester tester) => tester
+        .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+        .fontSize;
+
+    Future<void> settleSettings(WidgetTester tester) async {
+      var settled = false;
+      final done = PerBookSettings.settle().then((_) => settled = true);
+      for (var attempt = 0; !settled && attempt < 500; attempt++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump();
+      }
+      expect(settled, isTrue, reason: 'פעולות ההגדרות חייבות להסתיים');
+      await done;
+    }
+
+    for (final enabled in [false, true]) {
+      testWidgets('זום ושחזור מכבדים שמירה פר־ספר: $enabled', (tester) async {
+        tester.view.physicalSize = const Size(1600, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final book = PdfBook(
+          title: 'שמירת גודל',
+          path: '${directory.path}/book.pdf',
+        );
+        await tester.runAsync(
+          () => PdfBookPerBookSettings(
+            zoom: 2.5,
+            commentatorsFontSize: 28,
+            layoutMode: PdfLayoutMode.bookView,
+            activeCommentators: ['רש״י'],
+            commentatorsTabSelection: ['תוספות'],
+          ).save(book),
+        );
+        final settings = _FakeSettingsBloc(
+          SettingsState.initial().copyWith(enablePerBookSettings: enabled),
+        );
+        addTearDown(settings.close);
+        final tab = makeTab(book);
+        addTearDown(tab.dispose);
+        try {
+          await tester.pumpWidget(
+            _wrap(
+              PdfCommentatorsTabScreen(key: ObjectKey(tab), tab: tab),
+              settingsBloc: settings,
+            ),
+          );
+          await settleSettings(tester);
+          expect(shownSize(tester), enabled ? 28 : 22);
+
+          await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
+          await settleSettings(tester);
+          expect(shownSize(tester), enabled ? 31 : 25);
+          final stored = await tester.runAsync(
+            () => PdfBookPerBookSettings.load(book),
+          );
+          expect(stored?.commentatorsFontSize, enabled ? 31 : 28);
+          expect(stored?.zoom, 2.5);
+          expect(stored?.layoutMode, PdfLayoutMode.bookView);
+          expect(stored?.activeCommentators, ['רש״י']);
+          expect(stored?.commentatorsTabSelection, ['תוספות']);
+          expect(settings.events, isEmpty);
+
+          final restored = PdfCommentatorsTab.fromJson(tab.toJson());
+          restored.sourceTab
+            ..pdfHeadings = tab.sourceTab.pdfHeadings
+            ..linksAreComplete = true;
+          addTearDown(restored.dispose);
+          await tester.pumpWidget(
+            _wrap(
+              PdfCommentatorsTabScreen(key: ObjectKey(restored), tab: restored),
+              settingsBloc: settings,
+            ),
+          );
+          await settleSettings(tester);
+          expect(shownSize(tester), enabled ? 31 : 22);
+
+          if (enabled) {
+            for (var i = 0; i < 3; i++) {
+              await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
+              await tester.pump();
+            }
+            await settleSettings(tester);
+            expect(shownSize(tester), 22);
+            final cleared = await tester.runAsync(
+              () => PdfBookPerBookSettings.load(book),
+            );
+            expect(cleared?.commentatorsFontSize, isNull);
+            expect(cleared?.zoom, 2.5);
+            expect(cleared?.layoutMode, PdfLayoutMode.bookView);
+            expect(cleared?.activeCommentators, ['רש״י']);
+            expect(cleared?.commentatorsTabSelection, ['תוספות']);
+          }
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await settleSettings(tester);
+        }
+      });
+    }
+
+    testWidgets('זום חסר השפעה בגבול ואיפוס מקומי של מפרשי PDF', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final book = PdfBook(
+        title: 'גבול זום ואיפוס',
+        path: '${directory.path}/book.pdf',
+      );
+      final settings = _FakeSettingsBloc(
+        SettingsState.initial().copyWith(
+          enablePerBookSettings: true,
+          commentatorsFontSize: 23,
+        ),
+      );
+      final tab = makeTab(book)..commentatorsFontSize = 40;
+      addTearDown(tab.dispose);
+      addTearDown(settings.close);
+      await tester.runAsync(
+        () => PdfBookPerBookSettings(commentatorsFontSize: 31).save(book),
+      );
+      try {
+        await tester.pumpWidget(
+          _wrap(PdfCommentatorsTabScreen(tab: tab), settingsBloc: settings),
+        );
+        await tester.pump();
+        await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
+        await settleSettings(tester);
+        expect(shownSize(tester), 40);
+        final unchanged = await tester.runAsync(
+          () => PdfBookPerBookSettings.load(book),
+        );
+        expect(unchanged?.commentatorsFontSize, 31);
+
+        final modifier = ShortcutHelper.usesMacModifiers
+            ? LogicalKeyboardKey.metaLeft
+            : LogicalKeyboardKey.controlLeft;
+        await tester.sendKeyDownEvent(modifier);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+        await tester.sendKeyUpEvent(modifier);
+        await settleSettings(tester);
+        expect(shownSize(tester), 23);
+        expect(settings.events, isEmpty);
+        expect(
+          await tester.runAsync(() => PdfBookPerBookSettings.load(book)),
+          isNull,
+        );
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settleSettings(tester);
+      }
+    });
+
+    testWidgets('בנייה מחודשת בזמן טעינה משחזרת את גודל המפרשים השמור', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final book = PdfBook(
+        title: 'בנייה מחודשת בזמן טעינה',
+        path: '${directory.path}/book.pdf',
+      );
+      await tester.runAsync(
+        () => PdfBookPerBookSettings(commentatorsFontSize: 30).save(book),
+      );
+      final gate = Completer<void>();
+      final locked = PerBookSettings.runLockedForKey(
+        PerBookSettings.bookKey(book),
+        () => gate.future,
+      );
+      final settings = _FakeSettingsBloc(
+        SettingsState.initial().copyWith(enablePerBookSettings: true),
+      );
+      addTearDown(settings.close);
+      final tab = makeTab(book);
+      addTearDown(tab.dispose);
+      Future<void> mount() => tester.pumpWidget(
+        _wrap(
+          PdfCommentatorsTabScreen(key: ObjectKey(tab), tab: tab),
+          settingsBloc: settings,
+        ),
+      );
+      try {
+        await mount();
+        await tester.pump();
+        expect(shownSize(tester), 22);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await mount();
+        await tester.pump();
+        expect(shownSize(tester), 22);
+
+        gate.complete();
+        await settleSettings(tester);
+        await locked;
+        expect(shownSize(tester), 30);
+        expect(settings.events, isEmpty);
+      } finally {
+        if (!gate.isCompleted) gate.complete();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settleSettings(tester);
+        await locked;
+      }
+    });
+
+    for (final changeDefault in [false, true]) {
+      testWidgets(
+        'טעינה מאוחרת אינה דורסת ${changeDefault ? 'ברירת מחדל חדשה' : 'זום וחזרה לגודל הפתיחה'}',
+        (tester) async {
+          tester.view.physicalSize = const Size(1600, 900);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final book = PdfBook(
+            title: 'טעינה מאוחרת',
+            path: '${directory.path}/book.pdf',
+          );
+          await tester.runAsync(
+            () => PdfBookPerBookSettings(commentatorsFontSize: 34).save(book),
+          );
+          final gate = Completer<void>();
+          final locked = PerBookSettings.runLockedForKey(
+            PerBookSettings.bookKey(book),
+            () => gate.future,
+          );
+          final settings = _FakeSettingsBloc(
+            SettingsState.initial().copyWith(enablePerBookSettings: true),
+          );
+          addTearDown(settings.close);
+          final tab = makeTab(book);
+          addTearDown(tab.dispose);
+          try {
+            await tester.pumpWidget(
+              _wrap(
+                PdfCommentatorsTabScreen(tab: tab),
+                settingsBloc: settings,
+              ),
+            );
+            await tester.pump();
+            expect(shownSize(tester), 22);
+            if (changeDefault) {
+              settings.push(settings.state.copyWith(commentatorsFontSize: 30));
+              await tester.pump();
+            } else {
+              await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
+              await tester.pump();
+              expect(shownSize(tester), 25);
+              await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
+              await tester.pump();
+            }
+            expect(shownSize(tester), changeDefault ? 30 : 22);
+            gate.complete();
+            await settleSettings(tester);
+            await locked;
+            expect(shownSize(tester), changeDefault ? 30 : 22);
+            final stored = await tester.runAsync(
+              () => PdfBookPerBookSettings.load(book),
+            );
+            expect(stored?.commentatorsFontSize, changeDefault ? 34 : null);
+            expect(settings.events, isEmpty);
+          } finally {
+            if (!gate.isCompleted) gate.complete();
+            await tester.pumpWidget(const SizedBox.shrink());
+            await settleSettings(tester);
+            await locked;
+          }
+        },
+      );
+    }
+
+    test('שמירות אחרות ואיפוס בחירת מפרשים משמרים את הגודל', () async {
+      final book = PdfBook(
+        title: 'מיזוג הגדרות',
+        path: '${directory.path}/book.pdf',
+      );
+      await Future.wait([
+        PdfBookPerBookSettings(commentatorsFontSize: 28).save(book),
+        PdfBookPerBookSettings(
+          zoom: 2.5,
+          layoutMode: PdfLayoutMode.bookView,
+          activeCommentators: ['רש״י'],
+          commentatorsTabSelection: ['תוספות'],
+        ).save(book),
+      ]);
+      final saved = await PdfBookPerBookSettings.load(book);
+      expect(saved?.commentatorsFontSize, 28);
+      expect(saved?.zoom, 2.5);
+      expect(saved?.layoutMode, PdfLayoutMode.bookView);
+      await PdfBookPerBookSettings.clearActiveCommentators(book);
+      await PdfBookPerBookSettings.clearCommentatorsTabSelection(book, [
+        'תוספות',
+      ]);
+      final cleared = await PdfBookPerBookSettings.load(book);
+      expect(cleared?.commentatorsFontSize, 28);
+      expect(cleared?.zoom, 2.5);
+      expect(cleared?.layoutMode, PdfLayoutMode.bookView);
+      expect(cleared?.activeCommentators, isNull);
+      expect(cleared?.commentatorsTabSelection, isNull);
+    });
   });
 
   testWidgets('כותרת כרטיסיית מפרשי PDF מציינת את הכותרת הנוכחית '
@@ -587,13 +1013,20 @@ void main() {
         ? LogicalKeyboardKey.metaLeft
         : LogicalKeyboardKey.controlLeft;
     await press(ctrl, LogicalKeyboardKey.equal);
+    expect(
+      tester
+          .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+          .fontSize,
+      25,
+    );
     await press(ctrl, LogicalKeyboardKey.minus);
     expect(
-      settingsBloc.events.whereType<AdjustCommentatorsFontSize>().map(
-        (event) => event.delta,
-      ),
-      [2.0, -2.0],
+      tester
+          .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+          .fontSize,
+      22,
     );
+    expect(settingsBloc.events, isEmpty);
 
     // קיצור בלי modifier אינו פועל בזמן הקלדה בשדה החיפוש.
     final previousShortcut = Settings.getValue<String>(
