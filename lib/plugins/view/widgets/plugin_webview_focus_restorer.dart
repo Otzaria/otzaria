@@ -1,18 +1,16 @@
 import 'package:flutter/widgets.dart';
-import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
 
-/// מסנכרן את פוקוס המקלדת הנייטיבי במעבר בין תוסף לממשק המארח.
+/// מחזיר מקלדת ל-WebView כשהחלון חוזר לחזית והתוסף עדיין ממוקד.
+/// השחזור מוגבל ל-[child] כדי לשמור על הקלדה בחלונית אחרת.
 class PluginWebViewFocusRestorer extends StatefulWidget {
   const PluginWebViewFocusRestorer({
     super.key,
     required this.onRestore,
-    this.onReclaim = returnKeyboardToFlutterWhenItOwnsIt,
     required this.child,
   });
 
   final VoidCallback onRestore;
-  final VoidCallback onReclaim;
   final Widget child;
 
   @override
@@ -22,43 +20,16 @@ class PluginWebViewFocusRestorer extends StatefulWidget {
 
 class PluginWebViewFocusRestorerState extends State<PluginWebViewFocusRestorer>
     with WidgetsBindingObserver {
-  static final _restorers = <PluginWebViewFocusRestorerState>{};
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (_restorers.isEmpty) {
-      FocusManager.instance.addListener(_onFlutterFocusChanged);
-    }
-    _restorers.add(this);
   }
 
   @override
   void dispose() {
-    _restorers.remove(this);
-    if (_restorers.isEmpty) {
-      FocusManager.instance.removeListener(_onFlutterFocusChanged);
-    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  static void _onFlutterFocusChanged() {
-    final focusedContext = FocusManager.instance.primaryFocus?.context;
-    if (focusedContext == null ||
-        !appIsActiveNow() ||
-        !AppWindowKeys.isActiveWindow(focusedContext) ||
-        !flutterOwnsKeyboardNow()) {
-      return;
-    }
-    // כמה מופעי תוסף בחלון חולקים יעד נייטיבי אחד.
-    for (final restorer in _restorers) {
-      if (AppWindowKeys.isActiveWindow(restorer.context)) {
-        restorer.widget.onReclaim();
-        return;
-      }
-    }
   }
 
   bool get _ownsPrimaryFocus =>
@@ -68,7 +39,11 @@ class PluginWebViewFocusRestorerState extends State<PluginWebViewFocusRestorer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !_ownsPrimaryFocus) return;
+    if (state != AppLifecycleState.resumed ||
+        !_ownsPrimaryFocus ||
+        DialogOwner.hasCurrentKeyboardDialog(context)) {
+      return;
+    }
     widget.onRestore();
   }
 
