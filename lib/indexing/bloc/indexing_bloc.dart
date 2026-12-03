@@ -146,6 +146,11 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     // בלי קטלוג תקין אין לאנדקס או לסמן שחזור הסתרות כהצלחה.
     final schemaCheck = SqliteDataProvider.instance.checkUnsupportedDbSchema();
     final schemaBlocked = schemaCheck is bool ? schemaCheck : await schemaCheck;
+    final shouldRun = event is RunIndexing ? event.shouldRun?.call() : null;
+    if (shouldRun != null &&
+        !(shouldRun is bool ? shouldRun : await shouldRun)) {
+      return;
+    }
     if (event is RunIndexing &&
         (schemaBlocked ||
             (_enqueuedAtCancelCount[event] ?? _cancelCount) != _cancelCount)) {

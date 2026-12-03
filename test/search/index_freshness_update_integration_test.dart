@@ -70,6 +70,86 @@ Future<void> main() async {
       await done.future.timeout(const Duration(seconds: 15));
     }
 
+    for (final change in ['library', 'engine', 'same']) {
+      test('פעולה ממתינה בתור מול דור $change', () async {
+        await a.file.writeAsString('<h1>ספר א</h1>\nתוכן חדש בספר הראשון');
+        await warner.warnIfContentDrifted(a, indexingBloc: bloc);
+        await settle();
+        a.reads = 0;
+        final held = Completer<void>();
+        final release = Completer<void>();
+        b.entered = held;
+        b.gate = release;
+        final otherLibrary = Library(categories: [])..books.add(b);
+        bloc.add(RunIndexing(otherLibrary, books: const [], changedBooks: [b]));
+        try {
+          await held.future.timeout(const Duration(seconds: 15));
+          actions.single();
+          if (change == 'library') {
+            DataRepository.instance.library = Future.value(
+              Library(categories: []),
+            );
+          } else if (change == 'engine') {
+            provider.engine = Future.value(engine);
+          }
+        } finally {
+          release.complete();
+        }
+        await settle();
+        expect(
+          a.reads,
+          change == 'same' ? 2 : 0,
+          reason: 'הספר נבדק ונכתב רק אם הדור שעליו התבססה הבקשה עוד בתוקף',
+        );
+      });
+    }
+
+    test('עדכון שכבר טופל בריצה אחרת אינו נכתב שוב', () async {
+      await a.file.writeAsString('<h1>ספר א</h1>\nתוכן חדש בספר הראשון');
+      await warner.warnIfContentDrifted(a, indexingBloc: bloc);
+      await settle();
+      bloc.add(StartIndexing(library));
+      await settle();
+      a.reads = 0;
+      final progress = <IndexingInProgress>[];
+      final listener = bloc.stream
+          .where((state) => state is IndexingInProgress)
+          .cast<IndexingInProgress>()
+          .listen(progress.add);
+      addTearDown(listener.cancel);
+      actions.single();
+      var settledRuns = 0;
+      bloc.add(
+        RunIndexing(
+          library,
+          changedBooks: [a],
+          shouldRun: () => Future.value(false),
+          onSettled: () => settledRuns++,
+        ),
+      );
+      await settle();
+      expect(progress, isEmpty);
+      expect(a.reads, lessThanOrEqualTo(1));
+      expect(settledRuns, 1);
+    });
+
+    test('החלפת ספרייה בזמן אימות חוזר מבטלת את הכתיבה', () async {
+      await a.file.writeAsString('<h1>ספר א</h1>\nתוכן חדש בספר הראשון');
+      await warner.warnIfContentDrifted(a, indexingBloc: bloc);
+      await settle();
+      provider.isIndexing.value = true;
+      provider.isIndexing.value = false;
+      a.reads = 0;
+      a.entered = Completer<void>();
+      a.gate = Completer<void>();
+      actions.single();
+      await a.entered!.future.timeout(const Duration(seconds: 15));
+      DataRepository.instance.library = Future.value(Library(categories: []));
+      a.gate!.complete();
+      await settle();
+      expect(a.reads, 1, reason: 'בוצע אימות ללא כתיבה נוספת');
+    });
+
     void connect() {
       provider = TantivyDataProvider.forTesting(Future.value(engine))
         ..activeIndexPath = indexPath
