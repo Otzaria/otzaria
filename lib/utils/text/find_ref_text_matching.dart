@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'numeral_formats.dart';
+
 String normalizeForFindRefMatch(String input) {
   // שלב 1: כמו removeVolwels — מקף, פסק ו-| לרווח; ניקוד וטעמים נמחקים.
   final units = Uint16List(input.length);
@@ -147,6 +149,13 @@ List<String> withBookHeadingUnitAlias(
   final alias = _bookHeadingUnitAliases[bookTitleKey]?[tokens.firstOrNull];
   return alias == null ? tokens : [...tokens, alias];
 }
+
+/// טוקני פרק שידוע בשמו בלבד ("מי שמתו"), עם "פרק" ומספרו מהספרייה, כדי
+/// ש"פרק ג" יגיע אליו.
+List<String> withChapterNumber(List<String> tokens, int? number) =>
+    number == null || number < 1
+    ? tokens
+    : [...tokens, 'פרק', toHebrewNumeral(number)];
 
 bool _isSiman(String token) => token == 'סימן' || token == 'סי';
 

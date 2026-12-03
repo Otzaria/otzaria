@@ -100,6 +100,101 @@ void main() {
     return bookId;
   }
 
+  /// מסכת שפרקיה בתוכן החלופי ידועים בשמם בלבד; [numbers] ממלא את
+  /// alt_toc_entry_number כמו בספרייה.
+  Future<int> buildTractate({required bool numbers}) async {
+    final catId = await repository.insertCategory(
+      const Category(title: 'תלמוד בבלי', parentId: null, level: 0),
+    );
+    final bookId = await repository.insertExternalContentBook(
+      categoryId: catId,
+      title: 'ברכות',
+      filePath: '/tmp/berakhot.txt',
+      fileType: 'txt',
+      fileSize: 0,
+      lastModified: 0,
+      isPersonal: false,
+    );
+    final db = await database.database;
+    if (numbers) {
+      db.execute(
+        'CREATE TABLE IF NOT EXISTS alt_toc_entry_number '
+        '(altTocEntryId INTEGER PRIMARY KEY NOT NULL, number INTEGER NOT NULL)',
+      );
+    }
+    db.execute(
+      "INSERT INTO alt_toc_structure (bookId, key, title) "
+      "VALUES (?, 'Chapters', 'Berakhot')",
+      [bookId],
+    );
+    final structureId = db.lastInsertRowId;
+    const names = ['מאימתי', 'היה קורא', 'מי שמתו', 'תפלת השחר'];
+    for (var i = 0; i < names.length; i++) {
+      db.execute('INSERT INTO tocText (text) VALUES (?)', [names[i]]);
+      db.execute(
+        'INSERT INTO alt_toc_entry (structureId, parentId, textId, level) '
+        'VALUES (?, NULL, ?, 0)',
+        [structureId, db.lastInsertRowId],
+      );
+      if (numbers) {
+        db.execute('INSERT INTO alt_toc_entry_number VALUES (?, ?)', [
+          db.lastInsertRowId,
+          i + 1,
+        ]);
+      }
+    }
+    return bookId;
+  }
+
+  group('מספר פרק מהספרייה (alt_toc_entry_number)', () {
+    Future<List<Object?>> refs(int bookId, List<String> tokens) async => [
+      for (final r in await repository.getAltTocEntriesForReference(
+        bookId,
+        'ברכות',
+        queryTokens: tokens,
+      ))
+        r['reference'],
+    ];
+
+    Future<void> expectChapters(int bookId) async {
+      expect(await refs(bookId, ['פרק', 'ג']), ['מי שמתו']);
+      expect(await refs(bookId, ['פרק', 'א']), ['מאימתי']);
+      expect(await refs(bookId, ['מי', 'שמתו']), ['מי שמתו']);
+      expect(await refs(bookId, ['פרק', 'ה']), isEmpty);
+      final row = (await repository.getAltTocEntriesForReference(
+        bookId,
+        'ברכות',
+        queryTokens: const ['מי', 'שמתו'],
+      )).single;
+      expect(row['chapter'], 3);
+    }
+
+    test('"פרק ג" מגיע לפרק השלישי לפי שמו', () async {
+      await expectChapters(await buildTractate(numbers: true));
+    });
+
+    test('גם דרך האינדקס השטוח של כל הספרים', () async {
+      final bookId = await buildTractate(numbers: true);
+      final build = repository.beginAltTocFlatIndex();
+      while (!await build.step()) {}
+      final index = build.index;
+      final i = [
+        for (var i = 0; i < index.length; i++)
+          if (index.textOf(i) == 'מי שמתו') i,
+      ].single;
+      // בחיפוש הגלובלי "מי שמתו" נשאר בן שתי מילים.
+      expect(index.refTokenCountOf(i), 2);
+      repository.attachAltTocIndex(index);
+      await expectChapters(bookId);
+    });
+
+    test('בלי הטבלה, "פרק ג" אינו מנחש לפי מיקום', () async {
+      final bookId = await buildTractate(numbers: false);
+      expect(await refs(bookId, ['פרק', 'ג']), isEmpty);
+      expect(await refs(bookId, ['מי', 'שמתו']), ['מי שמתו']);
+    });
+  });
+
   group('SeforimRepository.getAltTocEntriesForReference (flat)', () {
     test('כותרת-משנה נמצאת גם בלי שם החלק — "הלכות הלואה"', () async {
       final bookId = await buildTurWithAltToc();

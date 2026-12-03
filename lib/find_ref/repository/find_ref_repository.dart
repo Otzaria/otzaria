@@ -2433,12 +2433,15 @@ class FindRefRepository {
 
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
+    final citesChapter = remainingTokens.contains('פרק');
     for (final entry in toc.altToc) {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(
-        findRefHeadingTokens(ref, wholePath: true),
+      // מספר הפרק רק עם "פרק", כדי ש"ברכות ג" יישאר דף ג.
+      final refTokens = withChapterNumber(
+        _collapseSmallSeif(findRefHeadingTokens(ref, wholePath: true)).toList(),
+        citesChapter ? entry['chapter'] as int? : null,
       );
       bool matchesToken(String token) =>
           hebrewTokenAlternatives(token).any(refTokens.contains) ||
