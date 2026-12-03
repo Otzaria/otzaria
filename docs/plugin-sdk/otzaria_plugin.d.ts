@@ -282,6 +282,21 @@ export interface BookMeta {
   external?: { provider: 'hebrewbooks' | 'otzar'; id: number | string };
 }
 
+/** מטא־נתונים שמורים בלבד; הקריאה אינה פותחת מסד או בודקת עדכונים. */
+export interface AttachedDatabaseMetadata {
+  /** המזהה השמור. ייחודי בין רשומות במצב ok. */
+  slug: string;
+  displayName: string;
+  /** הגרסה שנקראה לאחרונה מהמסד, או null אם אינה ידועה. */
+  dbVersion: string | null;
+  status: 'ok' | 'unreachable' | 'invalid' | 'duplicateSlug';
+  /**
+   * true: קיימת הצעת עדכון שמורה; false: המסד נמצא מעודכן או שעדכון הותקן;
+   * null: אין מצב שמור התואם למסד ולגרסה, הבדיקה פעילה או כשלה ללא הצעה.
+   */
+  updateAvailable: boolean | null;
+}
+
 /** ארגומנטים ל-`library.resolveRef`. */
 export interface ResolveRefArgs {
   /**
@@ -2922,6 +2937,7 @@ export type OtzariaMethod =
   | 'library.resolveCategoryPaths'
   | 'library.getTree'
   | 'library.listRecentBooks'
+  | 'library.listAttachedDatabases'
   | 'library.getBookContent'
   | 'library.getBookToc'
   | 'library.listBookAltStructures'
@@ -3223,6 +3239,11 @@ export interface OtzariaGlobal {
     method: 'reader.openSearchTab',
     payload: OpenSearchTabArgs
   ): Promise<OtzariaResponse<boolean>>;
+
+  /** צילום מטא־נתונים של המסדים המצורפים, ללא סריקה או רשת (מ-0.9.99). */
+  call(
+    method: 'library.listAttachedDatabases'
+  ): Promise<OtzariaResponse<AttachedDatabaseMetadata[]>>;
 
   /** עץ הספרייה; עם `types` — תת-עץ גזום. `null` כש-`path` לא נמצא. */
   call(

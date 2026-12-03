@@ -279,6 +279,7 @@ if (response.success) {
 | `library.resolveBooks` | 0.9.97 |
 | `library.resolveCategoryPaths` | 0.9.97 |
 | `library.listRecentBooks` | 0.9.89 |
+| `library.listAttachedDatabases` | 0.9.99 |
 | `library.getBookContent` | 0.9.89 |
 | `library.getBookToc` | 0.9.89 |
 | `library.listBookAltStructures` | 0.9.96 |
@@ -1034,6 +1035,30 @@ const { data } = await Otzaria.call('library.resolveCategoryPaths', {
 const { data } = await Otzaria.call('library.listRecentBooks');
 // [{ bookId: "בראשית", title: "בראשית", ref: "פרק א" }, ...]
 ```
+
+### `library.listAttachedDatabases`
+**הרשאה:** `library.books.read` · **מגרסה:** 0.9.99
+
+צילום מטא־נתונים של כל המסדים המצורפים המוגדרים, לפי סדר העדיפות השמור,
+כולל מסדים מוסתרים מעץ הספרייה ומסדים שאינם זמינים כרגע. התשובה כוללת מטא־נתונים בלבד, ללא נתיבים, כתובות עדכון או תוכן ספרים.
+הקריאה אינה פותחת מסד, ממתינה לטעינת הקטלוג, סורקת תיקיות או מתחילה בדיקת עדכון.
+
+```javascript
+const { data } = await Otzaria.call('library.listAttachedDatabases');
+// [{ slug: "my-library", displayName: "הספרייה שלי", dbVersion: "42",
+//    status: "ok", updateAvailable: null }]
+```
+
+| שדה | משמעות |
+|---|---|
+| `slug` | מזהה הספרייה כפי שנשמר בהגדרה. הוא ייחודי בין רשומות במצב `ok` ועשוי להופיע גם ברשומות במצבים אחרים. |
+| `displayName` | השם שמוצג למשתמש. |
+| `dbVersion` | מחרוזת הגרסה מהבדיקה האחרונה של המסד, או `null` אם אינה ידועה. |
+| `status` | המצב האחרון שנבדק: `ok`, `unreachable`, `invalid` או `duplicateSlug`. |
+| `updateAvailable` | מצב העדכון השמור: `true` כשקיימת הצעת עדכון, גם בזמן התקנה או אחרי כשל ששמר את ההצעה; `false` אחרי בדיקה שהמסד מעודכן או אחרי התקנת עדכון מוצלחת; `null` כשלא ידוע — לפני בדיקה, בזמן בדיקה או אחרי כשל ללא הצעה. |
+
+הערכים הם מהבדיקה האחרונה. כשאין מצב עדכון שמור התואם למסד ולגרסה הרשומים, מוחזר `null` (המצב אינו ידוע).
+כל קריאה מקבלת צילום חדש של המצב באותו רגע; אין כאן פעולה לצירוף, עדכון או הסרת מסד.
 
 ### `library.getTree`
 **הרשאה:** `library.books.read`
