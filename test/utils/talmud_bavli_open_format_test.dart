@@ -303,7 +303,11 @@ void main() {
           index2: 3,
           connectionType: LinkTypes.source,
         ),
-        commentators: const ['תוספות יום טוב על משנה מכות', 'ברטנורא'],
+        commentators: const [
+          'תוספות יום טוב על משנה מכות',
+          'ברטנורא',
+          'תוספות יום טוב על משנה מכות',
+        ],
       );
       expect(tab, isA<TextBookTab>());
       final textTab = tab as TextBookTab;

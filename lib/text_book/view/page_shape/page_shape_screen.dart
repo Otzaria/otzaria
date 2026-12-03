@@ -1150,6 +1150,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.sidebarTabNotifier?.value = null;
   }
 
+  void _handleCommentaryPaneRequest() {
+    final request = widget.tab?.commentaryPaneRequest;
+    if (!mounted || request == null || !request.value) return;
+    request.value = false;
+    _openCommentatorsPane();
+  }
+
+  void _listenToCommentaryPaneRequests() {
+    widget.tab?.commentaryPaneRequest.addListener(_handleCommentaryPaneRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleCommentaryPaneRequest();
+    });
+  }
+
   /// קיצור מקלדת: פותח וסוגר את חלונית הצד כולה. הפתיחה מציגה את הלשונית
   /// שהייתה פתוחה בה בפעם הקודמת.
   void _onToggleCommentatorsPaneRequest() {
@@ -1226,6 +1240,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.tab?.toggleCommentatorsPaneNotifier.addListener(
       _onToggleCommentatorsPaneRequest,
     );
+    _listenToCommentaryPaneRequests();
     _tabLayout?.addListener(_onTabLayoutChanged);
     _attachPluginController();
   }
@@ -1250,6 +1265,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       widget.tab?.toggleCommentatorsPaneNotifier.addListener(
         _onToggleCommentatorsPaneRequest,
       );
+      oldWidget.tab?.commentaryPaneRequest.removeListener(
+        _handleCommentaryPaneRequest,
+      );
+      _listenToCommentaryPaneRequests();
       oldWidget.tab?.pageShapePluginController.detach();
       oldWidget.tab?.pageShapeLayout.removeListener(_onTabLayoutChanged);
       _tabLayout?.addListener(_onTabLayoutChanged);
@@ -1266,6 +1285,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     widget.openSettingsNotifier?.removeListener(_handleOpenSettingsRequest);
     widget.tab?.toggleCommentatorsPaneNotifier.removeListener(
       _onToggleCommentatorsPaneRequest,
+    );
+    widget.tab?.commentaryPaneRequest.removeListener(
+      _handleCommentaryPaneRequest,
     );
     widget.tab?.pageShapePluginController.detach();
     _tabLayout?.removeListener(_onTabLayoutChanged);
