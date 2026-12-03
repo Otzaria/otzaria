@@ -1954,5 +1954,16 @@
   "הקובץ שנבחר אינו קובץ גופן (ttf, otf, ttc או otc)": "The selected file is not a font file (ttf, otf, ttc or otc)",
   "בגופן הזה אין אותיות עבריות": "This font has no Hebrew letters",
   "קובץ הגופן גדול מדי": "The font file is too large",
-  "לא ניתן היה להעתיק את הגופן": "Could not copy the font"
+  "לא ניתן היה להעתיק את הגופן": "Could not copy the font",
+  "מעבר למעקב לפי משניות": "Switch to tracking individual Mishnayot",
+  "סימון של פרק יועתק לכל המשניות שבו, בכל עמודות הלימוד והחזרה. סימוני הפרקים והתאריכים המקוריים יישמרו בעותק בתוך הרשומה. לאחר האישור המעקב בספר זה יהיה לפי משניות.": "Each chapter mark will be copied to all of its Mishnayot in every study and review column. A copy of the original chapter marks and dates will be kept in the record. After confirmation, this book will track individual Mishnayot.",
+  "הפעל מעקב לפי משניות": "Enable Mishnah tracking",
+  "לא התקבל אישור לשמירת הסימונים. אפשר לנסות שוב את אותה פעולה או לטעון את הרשומה השמורה.": "Saving the marks has not been confirmed. You can retry the same operation or reload the saved record.",
+  "מעקב לפי משניות פעיל. פתחו פרק כדי לסמן משנה בודדת; אפשר גם לסמן פרק שלם.": "Individual Mishnah tracking is enabled. Expand a chapter to mark one Mishnah, or mark an entire chapter.",
+  "אפשר לעבור למעקב לפי משניות בספר זה. עד לאישור נשמר המעקב הקיים לפי פרקים.": "You can switch this book to individual Mishnah tracking. Chapter tracking remains active until you confirm.",
+  "נסה שוב את השמירה": "Retry saving",
+  "טען את הרשומה השמורה": "Reload the saved record",
+  "מעקב לפי משניות": "Individual Mishnah tracking",
+  "הסימונים השמורים אינם זמינים לספר זה": "Saved marks are unavailable for this book",
+  "הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב.": "The saved record does not match the book currently available. The record has been kept unchanged. You can update the library or reload the record."
 }
