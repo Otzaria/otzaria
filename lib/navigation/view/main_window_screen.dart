@@ -1484,7 +1484,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
     await service.start();
   }
 
-  Future<bool> _handleExternalActivationUriString(String uriString) async {
+  Future<bool> _handleExternalActivationUriString(
+    String uriString, {
+    bool fromSourceWindow = false,
+  }) async {
     if (!mounted) {
       return false;
     }
@@ -1507,10 +1510,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
         return false;
       }
 
-      if (externalActionRaisesWindow(
-        action,
-        canOpenWindows: RunnerWindowChannel.canOpenWindows,
-      )) {
+      // קישור פנימי לכרטיס כבר התקבל בחלון שבו נלחץ.
+      final isLocalCard =
+          fromSourceWindow &&
+          action is OpenSettingsTabAction &&
+          action.cardId != null;
+      if (!isLocalCard &&
+          externalActionRaisesWindow(
+            action,
+            canOpenWindows: RunnerWindowChannel.canOpenWindows,
+          )) {
         await _bringWindowToFront();
       }
       if (!mounted) return false;
@@ -1527,7 +1536,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// ניתן לקרוא לפונקציה זו דרך [MainWindowScreenKeyX.mainWindowScreen]. מחזיר `true` אם הקישור
   /// טופל בהצלחה — שדה החיפוש בספרייה משתמש בערך הזה כדי להחליט אם לנקות.
   Future<bool> handleInternalDeepLink(String uriString) =>
-      _handleExternalActivationUriString(uriString);
+      _handleExternalActivationUriString(uriString, fromSourceWindow: true);
 
   Future<void> _bringWindowToFront() async {
     if (kIsWeb) return;
@@ -1804,15 +1813,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case OpenDonationAction():
         _showDonation();
         return true;
-      case OpenSettingsTabAction(:final tab):
+      case OpenSettingsTabAction(:final tab, :final cardId):
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.settings),
         );
         if (tab != null) {
-          // ה-controller נוצר ב-initState ומועבר ל-MySettingsScreen דרך ה-build.
-          // קריאה ישירה לאחר ה-NavigateToScreen מספיקה כי ה-controller מאזין
-          // ל-ChangeNotifier — והמסך מגיב בקריאה הבאה ל-build.
-          _settingsScreenController.openTab(tab);
+          // הבקר שייך לחלון המקור ושומר את היעד גם לפני שמסך ההגדרות נבנה.
+          _settingsScreenController.openTab(tab, cardId: cardId);
         }
         return true;
     }
