@@ -8,6 +8,8 @@ import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/indexing/utils/book_facet_metadata_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart'
+    show LibraryDbNotReleased;
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
@@ -35,6 +37,7 @@ Future<void> resetRuntimeStateForAppRestart({
 }) async {
   await _prepareLibraryRuntimeReset(
     correctionStorageMoveRequestId: correctionStorageMoveRequestId,
+    forAppRestart: true,
   );
   await UserBooksDatabaseHolder.instance.close();
   await AttachedLibraryRegistry.instance.reset();
@@ -61,13 +64,19 @@ Future<void> resetLibraryRuntimeState() async {
 
 Future<void> _prepareLibraryRuntimeReset({
   String? correctionStorageMoveRequestId,
+  bool forAppRestart = false,
 }) async {
   await PluginCorrectionSessionService.instance.prepareForRuntimeReset(
     requestId: correctionStorageMoveRequestId,
   );
   await const HiddenLibraryStore().resetRuntimeStateForAppRestart();
   await PluginRuntimeDispatcher.instance.prepareForAppRestart();
-  await SqliteDataProvider.instance.dispose();
+  try {
+    await SqliteDataProvider.instance.dispose();
+  } on LibraryDbNotReleased {
+    // הפעלה מחדש אינה מחליפה את הקובץ: ה-worker ייסגר בהתאוששות ויחזור לקרוא.
+    if (!forAppRestart) rethrow;
+  }
 }
 
 void _invalidateLibraryRuntimeCaches() {
