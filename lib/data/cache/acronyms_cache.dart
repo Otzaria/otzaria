@@ -45,6 +45,9 @@ class AcronymsCache {
 
   bool get isLoaded => _isLoaded;
 
+  /// זהות תמונת הכינויים הרשמית, ללא טעינות של מסדים מצורפים.
+  Object get officialSnapshot => _official;
+
   /// Returns all normalized acronyms for a given book ID.
   /// כל ערך כבר עבר [normalizeForFindRefMatch] בעת הטעינה.
   List<String>? getAcronymsForBook(int bookId) =>
@@ -61,6 +64,11 @@ class AcronymsCache {
     UserBookSource() => null,
   };
 
+  /// כללי הכינויים הנגזרים של המסד הראשי; חלים גם על ספרים אישיים ומצורפים.
+  BookAliasRules get aliasRules => _official.aliasRules.isEmpty
+      ? BookAliasRules.legacy
+      : _official.aliasRules;
+
   /// כל הכינויים של ספר לחיפוש — המילוליים של המסד שלו ואחריהם הנגזרים מכותרתו
   /// ([bookAliasesOf]). כך מקבל כינויים גם ספר אישי, ספר בלי מזהה ומסד מצורף
   /// בלי טבלת `book_acronym`.
@@ -68,6 +76,7 @@ class AcronymsCache {
       bookAliasesForTitle(
         bookId == null ? null : acronymsFor(source, bookId),
         title,
+        aliasRules,
       );
 
   /// כל הכינויים של מסד מצורף, או `null` כשלא נטענו. מוחלף בכל טעינה מחדש.
@@ -223,12 +232,16 @@ class AcronymsCache {
   }
 
   @visibleForTesting
-  void setAcronymsForTesting(Map<int, List<String>> rawTermsByBookId) {
+  void setAcronymsForTesting(
+    Map<int, List<String>> rawTermsByBookId, {
+    BookAliasRules aliasRules = BookAliasRules.empty,
+  }) {
     final data = buildAcronymCacheData(
       rawTermsByBookId.entries.expand(
         (entry) => entry.value.map((term) => (entry.key, term)),
       ),
       normalizeForFindRefMatch,
+      aliasRules: aliasRules,
     );
     _official = data;
     _isLoaded = true;
