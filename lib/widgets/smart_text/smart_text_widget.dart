@@ -380,6 +380,7 @@ class SmartTextWidget extends StatelessWidget {
                 fontFamily: fontFamily,
                 linkColorCss: anchorLinkColorCss,
                 headingColorCss: headingColorCss,
+                quoteColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
               final headingCss = smartTextHeadingCss(

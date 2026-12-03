@@ -7,6 +7,7 @@ library;
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/widgets/smart_text/book_body_display.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 
@@ -14,7 +15,8 @@ import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 /// [smartTextHeadingCss] (ועיצוב ה-markdown, שנשאר ב-HtmlWidget בלבד).
 ///
 /// [linkColorCss] ו-[headingColorCss] — ערכי `color` של צבע הקישור וצבע כותרת
-/// הקטע; הם תלויי ערכת נושא, ולכן מועברים מבחוץ.
+/// הקטע; הם תלויי ערכת נושא, ולכן מועברים מבחוץ. [quoteColorCss] — צבע קטע
+/// נטוי שהוא מובאה או מילה מובלטת; null — הקטע נשאר בצבע הטקסט.
 Map<String, String>? smartTextElementCss(
   String? tag,
   Set<String> classes, {
@@ -22,7 +24,27 @@ Map<String, String>? smartTextElementCss(
   required String? fontFamily,
   required String linkColorCss,
   required String headingColorCss,
+  String? quoteColorCss,
 }) {
+  // כתב נטוי לפי תפקידו (book_body_display.dart): אין נטוי גורף.
+  if (tag == 'i' || tag == 'em' || tag == 'cite') {
+    if (classes.contains(kItalicQuoteClass)) {
+      return {'font-style': 'normal', 'color': ?quoteColorCss};
+    }
+    if (classes.contains(kItalicParClass)) {
+      return const {'font-style': 'normal', 'font-size': '0.9em'};
+    }
+    if (classes.contains(kItalicTermClass)) {
+      return const {'font-style': 'normal', 'font-weight': '500'};
+    }
+    if (classes.contains(kItalicBoldClass)) {
+      return const {'font-style': 'normal'};
+    }
+  }
+  // הדגשה במשקל בינוני; סימני הקטעים והמחלקות המיוחדות נשארים כפי שהיו.
+  if ((tag == 'b' || tag == 'strong') && classes.isEmpty) {
+    return const {'font-weight': '500'};
+  }
   if (tag == 'span' && classes.contains('subscript-text')) {
     return const {'font-size': 'smaller'};
   }
