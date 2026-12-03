@@ -1,4 +1,5 @@
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -24,6 +25,7 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
 import '../services/library_access_gate.dart';
+import '../services/library_db_compaction_service.dart';
 import '../services/library_db_locks.dart';
 import '../services/library_runtime_refresh_service.dart';
 import '../services/streaming_patch_downloader.dart';
@@ -67,21 +69,21 @@ class LibraryUpdateProgress {
   });
 }
 
-typedef LibraryUpdateProgressCallback =
-    void Function(LibraryUpdateProgress progress);
+typedef LibraryUpdateProgressCallback = void Function(
+  LibraryUpdateProgress progress,
+);
 
 /// נורה סינכרונית ברגע שבו ה-DB המלא החדש כבר החליף את הישן ואין עוד נקודת
 /// ביטול בטוחה. המאזין חייב לבצע עבודה סינכרונית וקלה בלבד.
 typedef FullDbReplacedCallback = void Function();
 
-typedef FullDbExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputPath, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-      void Function(double progress)? onProgress,
-    });
+typedef FullDbExtractor = Future<void> Function(
+  String archivePath,
+  String outputPath, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+  void Function(double progress)? onProgress,
+});
 
 /// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
 /// תחילת ההורדה.
@@ -231,6 +233,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
 
   /// סוגר את הספרייה בתהליך לפני החלפת קובץ המסד.
   final LibraryAccessGate accessGate;
+  final LibraryDbCompactionService compactionService;
 
   /// ניתנים להזרקה לצורך בדיקות.
   final String Function() dbPathProvider;
@@ -264,6 +267,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     Future<int?> Function(ReleaseAsset)? fullDbSizeProbe,
     bool? isAndroid,
     this.lockPolicy = const LibraryUpdateLockPolicy(),
+    LibraryDbCompactionService? compactionService,
   }) : isAndroid = isAndroid ?? Platform.isAndroid,
        fullDbSizeProbe = fullDbSizeProbe ?? _probeReleaseDbSize,
        dbPathProvider = dbPathProvider ?? DatabaseConstants.getDatabasePath,
@@ -272,6 +276,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
        fullDbExtractor = fullDbExtractor ?? _defaultFullDbExtractor,
        accessGate = accessGate ?? LibraryAccessGate.instance,
        diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
+       compactionService =
+           compactionService ??
+           LibraryDbCompactionService(
+             accessGate: accessGate,
+             diskSpaceProvider: diskSpaceProvider,
+           ),
        applierProvider =
            applierProvider ??
            (() => LibraryUpdateSqliteSetup.instance.prepareApplier()),
@@ -629,6 +639,18 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     );
 
     _throwIfContentDrifted(drifted, result);
+
+    if (result.hasDatabaseChanges) {
+      await compactionService.compactIfNeeded(
+        dbPath,
+        onCompacting: () => onProgress?.call(
+          const LibraryUpdateProgress(
+            phase: LibraryUpdatePhase.applying,
+            stage: 'compact',
+          ),
+        ),
+      );
+    }
 
     onProgress?.call(
       const LibraryUpdateProgress(phase: LibraryUpdatePhase.done),
