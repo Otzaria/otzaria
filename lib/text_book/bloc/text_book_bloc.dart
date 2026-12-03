@@ -4,6 +4,9 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_comme
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
 
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -287,6 +290,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<ToggleLeftPane>(_onToggleLeftPane);
     on<ToggleSplitView>(_onToggleSplitView);
     on<TogglePageShapeView>(_onTogglePageShapeView);
+    on<ToggleFixedPageView>(_onToggleFixedPageView);
     on<UpdateCommentators>(_onUpdateCommentators);
     on<UpdateLinkTypeFilter>(_onUpdateLinkTypeFilter);
     on<ApplyDisplayPatch>(_onApplyDisplayPatch);
@@ -843,6 +847,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     late final List<int> visibleIndices;
 
     bool initialShowPageShapeView = false;
+    bool initialShowFixedPageView = false;
+    bool resolveFixedPageDefault = false;
     int? pinpointHighlightIndex;
     String? pinpointHighlightText;
 
@@ -873,6 +879,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       hasExplicitCommentators = currentState.hasExplicitCommentators;
       visibleIndices = currentState.visibleIndices;
       initialShowPageShapeView = currentState.showPageShapeView;
+      initialShowFixedPageView = currentState.showFixedPageView;
       existingAvailableCommentators = currentState.availableCommentators;
       existingCommentatorGroups = currentState.commentatorGroups;
       existingCommentatorsLoaded = currentState.commentatorsLoaded;
@@ -909,6 +916,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         );
       }
       initialShowPageShapeView = initial.showPageShapeView;
+      initialShowFixedPageView = initial.showFixedPageView;
+      resolveFixedPageDefault = initial.resolveFixedPageDefault;
       pinpointHighlightIndex = initial.pinpointHighlightIndex;
       pinpointHighlightText = initial.pinpointHighlightText;
 
@@ -1126,9 +1135,17 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       const List<Link> emptyLinks = [];
       const List<Link> emptyVisibleLinks = [];
 
+      if (resolveFixedPageDefault) {
+        initialShowFixedPageView = await TalmudDafAvailability.canOpen(
+          book,
+          tableOfContents,
+        );
+      }
       _listenToReadingPosition();
 
-      _setAwaitingInitialPageShapeVisibleSync(initialShowPageShapeView);
+      _setAwaitingInitialPageShapeVisibleSync(
+        initialShowPageShapeView || initialShowFixedPageView,
+      );
 
       final initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
       _openAttempt?.phase('hiddenCommentators');
@@ -1175,7 +1192,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         lineHeight: perBookSettings?.lineHeight,
         showLeftPane: initialShowLeftPane,
         showSplitView: event.showSplitView,
-        showPageShapeView: initialShowPageShapeView,
+        showPageShapeView:
+            initialShowPageShapeView && !initialShowFixedPageView,
+        showFixedPageView: initialShowFixedPageView,
         activeCommentators: commentators,
         hasExplicitCommentators: hasExplicitCommentators,
         commentatorGroups: existingCommentatorGroups,
@@ -1402,6 +1421,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         event.show,
       );
 
+      if (event.show) {
+        unawaited(FixedPagePreferences.save(currentState.book, false));
+      }
       _setAwaitingInitialPageShapeVisibleSync(event.show);
       final updatedState = currentState.copyWith(
         showPageShapeView: event.show,
@@ -1415,6 +1437,25 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         force: true,
       );
     }
+  }
+
+  void _onToggleFixedPageView(
+    ToggleFixedPageView event,
+    Emitter<TextBookState> emit,
+  ) {
+    final current = state;
+    if (current is! TextBookLoaded ||
+        (event.show && !TalmudDafAvailability.supports(current.book))) {
+      return;
+    }
+    unawaited(FixedPagePreferences.save(current.book, event.show));
+    _setAwaitingInitialPageShapeVisibleSync(event.show);
+    final updated = current.copyWith(
+      showFixedPageView: event.show,
+      selectedIndex: current.selectedIndex,
+    );
+    emit(updated);
+    _loadLinksInBackground(updated.book, updated.visibleIndices, force: true);
   }
 
   void _onUpdateCommentators(
@@ -1645,13 +1686,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     if (state is TextBookLoaded) {
       final currentState = state as TextBookLoaded;
 
-      if (_awaitingInitialPageShapeVisibleSync &&
-          currentState.showPageShapeView) {
+      if (_awaitingInitialPageShapeVisibleSync && currentState.isPagedView) {
         final initialSyncClassification =
             _classifyRawPositionsDuringInitialPageShapeVisibleSync(
               awaitingInitialPageShapeVisibleSync:
                   _awaitingInitialPageShapeVisibleSync,
-              showPageShapeView: currentState.showPageShapeView,
+              showPageShapeView: currentState.isPagedView,
               currentVisibleIndices: currentState.visibleIndices,
               selectedIndex: currentState.selectedIndex,
               nextVisibleIndices: event.visibleIndecies,
@@ -1663,13 +1703,16 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _setAwaitingInitialPageShapeVisibleSync(false);
       }
 
-      if (_listsEqual(currentState.visibleIndices, event.visibleIndecies)) {
+      if (_listsEqual(currentState.visibleIndices, event.visibleIndecies) &&
+          (event.currentTitle == null ||
+              event.currentTitle == currentState.currentTitle)) {
         return;
       }
 
-      String? newTitle = currentState.currentTitle;
+      String? newTitle = event.currentTitle ?? currentState.currentTitle;
 
-      if (event.visibleIndecies.isNotEmpty &&
+      if (event.currentTitle == null &&
+          event.visibleIndecies.isNotEmpty &&
           (currentState.visibleIndices.isEmpty ||
               currentState.visibleIndices.first !=
                   event.visibleIndecies.first)) {
@@ -1917,25 +1960,25 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   }
 
   bool _isCommentariesBelowMode(TextBookLoaded state) {
-    return !state.showSplitView && !state.showPageShapeView;
+    return !state.showSplitView && !state.isPagedView;
   }
 
   bool _shouldLoadLinksForState(TextBookLoaded state) {
     return _isCommentariesBelowMode(state) ||
         state.showSplitView ||
-        state.showPageShapeView ||
+        state.isPagedView ||
         state.activeCommentators.isNotEmpty;
   }
 
   bool _shouldLoadLinksForVisibleIndicesChange(TextBookLoaded state) {
     return _isCommentariesBelowMode(state) ||
         state.showSplitView ||
-        state.showPageShapeView ||
+        state.isPagedView ||
         state.showLeftPane;
   }
 
   List<int> _targetIndicesForCommentaryRefresh(TextBookLoaded state) {
-    if (state.showSplitView || state.showPageShapeView) {
+    if (state.showSplitView || state.isPagedView) {
       return state.visibleIndices;
     }
 
@@ -1980,7 +2023,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _classifyRawPositionsDuringInitialPageShapeVisibleSync(
           awaitingInitialPageShapeVisibleSync:
               _awaitingInitialPageShapeVisibleSync,
-          showPageShapeView: currentState.showPageShapeView,
+          showPageShapeView: currentState.isPagedView,
           currentVisibleIndices: currentState.visibleIndices,
           selectedIndex: currentState.selectedIndex,
           nextVisibleIndices: visibleIndicesNow,
@@ -3504,7 +3547,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
       emit(updatedState);
 
-      if (updatedState.showPageShapeView) {
+      if (updatedState.isPagedView) {
         _loadLinksInBackground(updatedState.book, updatedState.visibleIndices);
       }
     }

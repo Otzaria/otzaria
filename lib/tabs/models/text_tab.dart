@@ -1,5 +1,8 @@
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/app_report/services/page_shape_sync_diagnostics.dart';
@@ -207,6 +210,7 @@ class TextBookTab extends OpenedTab {
 
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
+  bool _lastShowFixedPageView = false;
 
   // StreamSubscription לניהול ה-listener
   StreamSubscription<TextBookState>? _stateSubscription;
@@ -235,6 +239,7 @@ class TextBookTab extends OpenedTab {
     bool openLeftPane = false,
     bool? splitedView,
     bool? showPageShapeView,
+    bool? showFixedPageView,
     super.isPinned,
     super.dedupeKey,
     this.pinpointHighlight,
@@ -254,11 +259,25 @@ class TextBookTab extends OpenedTab {
         splitedView ?? (Settings.getValue<bool>('key-splited-view') ?? true);
 
     // כשאין בחירה מפורשת, גם פתיחה מהיסטוריה ומקישורים מכבדת את העדפת הספר.
-    final bool effectiveShowPageShapeView =
+    final savedLegacyView =
         showPageShapeView ??
-        PageShapeSettingsManager.getViewModePreference(this.book.title) ??
-        false;
+        PageShapeSettingsManager.getViewModePreference(this.book.title);
+    final savedFixedView =
+        showFixedPageView ??
+        (showPageShapeView == null
+            ? FixedPagePreferences.get(this.book)
+            : null);
+    final effectiveShowPageShapeView = savedLegacyView ?? false;
+    final effectiveShowFixedPageView =
+        TalmudDafAvailability.isCandidate(this.book) &&
+        (savedFixedView ?? false);
+    final resolveFixedPageDefault =
+        showFixedPageView == null &&
+        savedFixedView == null &&
+        savedLegacyView == null &&
+        TalmudDafAvailability.isCandidate(this.book);
 
+    _lastShowFixedPageView = effectiveShowFixedPageView;
     _lastSplitView = effectiveSplitedView;
     _lastShowPageShapeView = effectiveShowPageShapeView;
 
@@ -279,7 +298,10 @@ class TextBookTab extends OpenedTab {
       matchPolicy: matchPolicy,
       initialSearchResultLines: initialSearchResultLines,
       splitedView: effectiveSplitedView,
-      showPageShapeView: effectiveShowPageShapeView,
+      showPageShapeView:
+          effectiveShowPageShapeView && !effectiveShowFixedPageView,
+      showFixedPageView: effectiveShowFixedPageView,
+      resolveFixedPageDefault: resolveFixedPageDefault,
       highlightText: highlightText,
       highlightRange: highlightRange,
       permanentHighlightLine: permanentHighlightLine,
@@ -326,7 +348,10 @@ class TextBookTab extends OpenedTab {
     _stateSubscription = bloc.stream.listen((state) {
       if (state is TextBookLoaded) {
         _lastSplitView = state.showSplitView;
-        _lastShowPageShapeView = state.showPageShapeView;
+        if (!state.showFixedPageView) {
+          _lastShowPageShapeView = state.showPageShapeView;
+        }
+        _lastShowFixedPageView = state.showFixedPageView;
         // עדכון הכותרת הנוכחית
         if (state.currentTitle != null && state.currentTitle!.isNotEmpty) {
           currentTitle.value = state.currentTitle!;
@@ -427,6 +452,7 @@ class TextBookTab extends OpenedTab {
       commentators: commentators,
       splitedView: splitedView,
       showPageShapeView: json['showPageShapeView'] ?? false,
+      showFixedPageView: json['showFixedPageView'] == true,
       openLeftPane: shouldOpenLeftPane,
       isPinned: json['isPinned'] ?? false,
       searchText: searchState.searchText,
@@ -475,6 +501,7 @@ class TextReadingSnapshot {
     _commentators = tab.commentators;
     _persistedSplitView = tab._lastSplitView;
     _persistedPageShapeView = tab._lastShowPageShapeView;
+    _persistedFixedPageView = tab._lastShowFixedPageView;
     _highlightText = tab.highlightText;
     _highlightRange = tab.highlightRange;
     _permanentHighlightLine = tab.permanentHighlightLine;
@@ -542,6 +569,7 @@ class TextReadingSnapshot {
     if (state is TextBookLoaded) {
       _splitView = state.showSplitView;
       _pageShapeView = state.showPageShapeView;
+      _fixedPageView = state.showFixedPageView;
       _commentators =
           state.activeCommentators.isNotEmpty || state.hasExplicitCommentators
           ? state.activeCommentators
@@ -553,10 +581,14 @@ class TextReadingSnapshot {
       _pinpointHighlight = state.pinpointHighlightText;
       _pinpointHighlightSectionIndex = state.pinpointHighlightIndex;
       _persistedSplitView = state.showSplitView;
-      _persistedPageShapeView = state.showPageShapeView;
+      if (!state.showFixedPageView) {
+        _persistedPageShapeView = state.showPageShapeView;
+      }
+      _persistedFixedPageView = state.showFixedPageView;
     } else if (state is TextBookInitial) {
       _splitView = state.splitedView;
       _pageShapeView = state.showPageShapeView;
+      _fixedPageView = state.showFixedPageView;
     }
     _commentators = _commentators == null ? null : List.of(_commentators!);
     _searchResultLines = _searchResultLines == null
@@ -582,8 +614,10 @@ class TextReadingSnapshot {
   List<String>? _commentators;
   bool? _splitView;
   bool? _pageShapeView;
+  bool? _fixedPageView;
   late bool _persistedSplitView;
   late bool _persistedPageShapeView;
+  late bool _persistedFixedPageView;
   late String _highlightText;
   TextHighlightRange? _highlightRange;
   int? _permanentHighlightLine;
@@ -619,7 +653,10 @@ class TextReadingSnapshot {
       openLeftPane: _showLeftPane,
       openCommentaryPane: _openCommentaryPane,
       splitedView: _splitView,
-      showPageShapeView: _pageShapeView,
+      showPageShapeView: (_fixedPageView ?? _persistedFixedPageView)
+          ? _persistedPageShapeView
+          : _pageShapeView,
+      showFixedPageView: _fixedPageView ?? _persistedFixedPageView,
       isPinned: _isPinned,
       dedupeKey: _dedupeKey,
       markerReference: _markerReference,
@@ -642,6 +679,7 @@ class TextReadingSnapshot {
     if (_commentators?.isEmpty ?? false) 'hasExplicitCommentators': true,
     'splitedView': _persistedSplitView,
     'showPageShapeView': _persistedPageShapeView,
+    'showFixedPageView': _persistedFixedPageView,
     'showLeftPane': _showLeftPane,
     'isPinned': _isPinned,
     'type': 'TextBookTab',

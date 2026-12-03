@@ -73,6 +73,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
   /// לרשימת המפרשים; רלוונטי רק במצב המפוצל, שבו היא בכלל מוצגת כאן.
   final ValueListenable<CommentaryScrollRequest?>? commentaryScrollTarget;
   final bool isPaneOpen;
+  final Widget? commentaryContent;
 
   const TabbedCommentaryPanel({
     super.key,
@@ -97,6 +98,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     this.notesFooter,
     this.commentaryScrollTarget,
     this.isPaneOpen = true,
+    this.commentaryContent,
   });
 
   @override
@@ -224,7 +226,9 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
                 controller: _tabController,
                 children: [
                   // כרטיסייה ראשונה: מפרשים (מצב מפוצל) או הגדרות מפרשים (מצב למטה)
-                  if (widget.showSplitView)
+                  if (widget.commentaryContent != null)
+                    widget.commentaryContent!
+                  else if (widget.showSplitView)
                     BlocBuilder<SettingsBloc, SettingsState>(
                       builder: (context, settingsState) => CommentaryListBase(
                         key: const ValueKey('commentary_list_tabbed'),

@@ -1,3 +1,4 @@
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -82,4 +83,4 @@ class PdfPaneToggleAnchor {
 
 /// המתג עובר לעמוד שלם כשהתצוגה כבר מותאמת לרוחב, ולרוחב בכל מצב אחר.
 bool pdfNextFitIsPage({required double zoom, required double widthZoom}) =>
-    (zoom - widthZoom).abs() <= widthZoom * 0.01;
+    bookViewNextFitIsPage(zoom: zoom, widthZoom: widthZoom);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:otzaria/printing/reader_print_delegate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -110,6 +111,7 @@ mixin ReaderPrintActions<T extends StatefulWidget> on State<T> {
     var commentators = state.activeCommentators;
     var protection = state.protection;
     var useScreenshot = state.showPageShapeView;
+    if (await ReaderPrintDelegate.invoke(readerTab)) return;
     if (state.showPageShapeView) {
       final policy = await resolvePageShapePrintPolicy(
         mainProtection: state.protection,

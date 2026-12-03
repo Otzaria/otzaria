@@ -7,6 +7,24 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show SearchScope;
 
 void main() {
+  test(
+    'fixed page and legacy columns remain exclusive without mutating text size',
+    () {
+      final columns = _loadedState().copyWith(showPageShapeView: true);
+      final fixed = columns.copyWith(showFixedPageView: true);
+      expect(fixed.showFixedPageView, isTrue);
+      expect(fixed.showPageShapeView, isFalse);
+      expect(fixed.isPagedView, isTrue);
+      expect(fixed.fontSize, columns.fontSize);
+      expect(
+        fixed.copyWith(showPageShapeView: true).showFixedPageView,
+        isFalse,
+      );
+      expect(fixed.copyWith(showFixedPageView: false).isPagedView, isFalse);
+      expect(fixed.copyWith(showSplitView: true).showFixedPageView, isTrue);
+    },
+  );
+
   test('דלתת תוכן נשמרת בשינוי UI ונמחקת בהחלפת תוכן לא מוכרת', () {
     final changes = ContentLineChanges(
       fromVersion: 1,
@@ -119,9 +137,7 @@ void main() {
     });
 
     test('changes when spacing values change', () {
-      final withSpacing = _loadedState(
-        spacingValues: const {'0-1': '1'},
-      );
+      final withSpacing = _loadedState(spacingValues: const {'0-1': '1'});
       final withoutSpacing = _loadedState();
 
       expect(withSpacing, isNot(equals(withoutSpacing)));

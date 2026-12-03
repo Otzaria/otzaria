@@ -1,3 +1,4 @@
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:collection/collection.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
@@ -248,6 +249,7 @@ class BookOpenCoordinator {
       commentators: resolvedCommentators,
       openLeftPane: shouldOpenLeftPane,
       showPageShapeView: savedViewMode,
+      showFixedPageView: FixedPagePreferences.get(book),
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: effectivePinpoint,
       pinpointHighlightSectionIndex: effectivePinpoint != null
