@@ -7,6 +7,8 @@ import 'package:otzaria/bookmarks/utils/bookmark_from_tab.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/app_runtime_reset.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/data_providers/book_text_reader.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
@@ -1124,6 +1126,51 @@ void main() {
         isA<DbReadWorkerSuspended>(),
       );
       expect(DbReadWorker.hasPendingReads, isFalse);
+      expect(
+        await DbReadWorker.request('bookText', {
+          'dbPath': dbPath,
+          ...smallBook,
+        }).timeout(const Duration(seconds: 10)),
+        List.generate(5, (i) => 'שורה $i').join('\n'),
+      );
+    },
+  );
+
+  test(
+    'a full control queue fails a library reset with a clear message but '
+    'lets an app restart continue',
+    () async {
+      const smallBook = {'bookId': 1, 'title': 'בראשית'};
+      final lineSource = FakeLineSourceEngine();
+      LibraryLineSource.debugReset(engine: lineSource);
+      addTearDown(LibraryLineSource.debugReset);
+      final dbPath = await seedDb('seforim', bigBookLines: 4097);
+      final full = await pausedBookRead(dbPath);
+      try {
+        for (var i = 0; i < 4; i++) {
+          DbReadWorker.allowReopen();
+        }
+        await expectLater(
+          SqliteDataProvider.instance.dispose(),
+          throwsA(
+            isA<LibraryDbNotReleased>().having(
+              (error) => error.message,
+              'message',
+              LibraryMessages.libraryDbBusy,
+            ),
+          ),
+        );
+        expect(lineSource.depth, 0, reason: 'the line source still closed');
+        await expectLater(
+          resetLibraryRuntimeState(),
+          throwsA(isA<LibraryDbNotReleased>()),
+        );
+        await resetRuntimeStateForAppRestart();
+      } finally {
+        full.release.send(null);
+      }
+      expect(await full.result, isA<DbReadWorkerSuspended>());
+      DbReadWorker.allowReopen();
       expect(
         await DbReadWorker.request('bookText', {
           'dbPath': dbPath,
