@@ -1325,9 +1325,8 @@ Future<T> _runBookLoadInIsolate<T>(
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
 /// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
-/// [headings] — רשומות `Topic` ("הלכות ציצית"), שמות פרשה (`Parasha` ברמה 0,
-/// בלי העליות) וימי החודש בתהלים ("יום ד׳ לחודש"), רק כשאינם כבר גלויים
-/// בטקסט.
+/// [headings] — רשומות `Topic`, פרשות, וימי חלוקה חודשית/שבועית וחמשת הספרים
+/// בתהלים, רק כשאינם כבר גלויים בטקסט.
 InlineSectionMarks _loadInlineSectionMarksInIsolate({
   required ReadOnlyDbTarget target,
   required String bookTitle,
@@ -1407,7 +1406,8 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN line l ON l.id = e.lineId
       LEFT JOIN line_content lc ON lc.id = l.id
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', 'Book', '7 Day Cycle', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       '''
           : '''
@@ -1422,10 +1422,15 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
       JOIN tocText t ON t.id = e.textId
       JOIN line l ON l.id = e.lineId
       WHERE s.bookId = ?
-        AND (s.key = 'Topic' OR (s.key IN ('Parasha', 'Book', '7 Day Cycle', ?) AND e.level = 0))
+        AND (s.key = 'Topic' OR (s.key IN ('Parasha', ?) AND e.level = 0)
+          OR (s.key IN ('Book', '7 Day Cycle') AND e.level = 0 AND ? = 1))
       ORDER BY l.lineIndex, e.level
       ''',
-      [bookId, kMonthlyCycleStructureKey],
+      [
+        bookId,
+        kMonthlyCycleStructureKey,
+        isTehillimBookTitle(bookTitle) ? 1 : 0,
+      ],
     ).toMapList();
 
     // השאילתה מביאה לכל כותרת את שורתה ושתיים שלפניה — חלון הבדיקה כולו.

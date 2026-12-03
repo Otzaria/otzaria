@@ -32,12 +32,22 @@ void main() {
         db.execute('BEGIN');
         db.execute('CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT)');
         db.execute("INSERT INTO book VALUES (1, 'תהלים')");
+        db.execute("INSERT INTO book VALUES (2, 'ילקוט שמעוני על נ\"ך')");
         db.execute(
           'CREATE TABLE line (id INTEGER PRIMARY KEY, bookId INTEGER, '
           'lineIndex INTEGER${splitContent ? '' : ', content TEXT'})',
         );
         if (splitContent) {
           db.execute('CREATE TABLE line_content (id INTEGER, content TEXT)');
+        }
+        db.execute(
+          'INSERT INTO line VALUES (1000, 2, 0${splitContent ? '' : ', ?'})',
+          splitContent ? const [] : ['פתיחת הספר'],
+        );
+        if (splitContent) {
+          db.execute(
+            "INSERT INTO line_content VALUES (1000, 'פתיחת הספר')",
+          );
         }
         for (var chapter = 1; chapter <= 150; chapter++) {
           for (var offset = 0; offset < 2; offset++) {
@@ -63,6 +73,11 @@ void main() {
         );
         db.execute(
           'CREATE TABLE alt_toc_entry (id INTEGER, structureId INTEGER, textId INTEGER, lineId INTEGER, level INTEGER, hasChildren INTEGER)',
+        );
+        db.execute("INSERT INTO tocText VALUES (1000, 'יהושע')");
+        db.execute("INSERT INTO alt_toc_structure VALUES (3, 2, 'Book')");
+        db.execute(
+          'INSERT INTO alt_toc_entry VALUES (1000, 3, 1000, 1000, 0, 0)',
         );
         var id = 0;
         for (final (structure, key, entries) in [
@@ -102,6 +117,13 @@ void main() {
       for (final entry in expected.entries) {
         expect(marks.headings[entry.key], unorderedEquals(entry.value));
       }
+      expect(
+        DatabaseLibraryProvider.loadInlineSectionMarksForTesting(
+          dbPath: dbPath,
+          bookTitle: 'ילקוט שמעוני על נ"ך',
+        ).headings,
+        isEmpty,
+      );
     });
   }
 }
