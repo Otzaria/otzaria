@@ -409,6 +409,60 @@ void main() {
     ]);
   });
 
+  test('קיצור איתור (ברירת מחדל ומותאם) מועבר משדה עריכה תוך שמירת עדיפות התוסף (#6001)', () async {
+    const findRefId = 'key-shortcut-open-find-ref';
+    final defaultShortcuts = PluginHostShortcuts.build({});
+    final defaultOut = await runStub(defaultShortcuts, [
+      {
+        'code': 'KeyO',
+        'key': 'o',
+        'ctrlKey': true,
+        'target': {'tagName': 'TEXTAREA'},
+      },
+    ]);
+    if (defaultOut == null) {
+      markTestSkipped('node אינו מותקן');
+      return;
+    }
+    expect(
+      (defaultOut['calls'] as List).cast<Map<String, dynamic>>().map(
+        (c) => c['arg'],
+      ),
+      [findRefId],
+    );
+
+    final shortcuts = PluginHostShortcuts.build({findRefId: 'ctrl+g'});
+    final out = await runStub(shortcuts, [
+      {
+        'code': 'KeyG',
+        'key': 'g',
+        'ctrlKey': true,
+        'target': {'tagName': 'TEXTAREA'},
+      },
+      {
+        'code': 'KeyG',
+        'key': 'g',
+        'ctrlKey': true,
+        'target': {'tagName': 'INPUT', 'type': 'text'},
+      },
+      {
+        'code': 'KeyG',
+        'key': 'g',
+        'ctrlKey': true,
+        'target': {'tagName': 'DIV', 'isContentEditable': true},
+      },
+      {
+        'code': 'KeyG',
+        'key': 'g',
+        'ctrlKey': true,
+        'pagePrevented': true,
+        'target': {'tagName': 'TEXTAREA'},
+      },
+    ]);
+    final calls = (out!['calls'] as List).cast<Map<String, dynamic>>();
+    expect(calls.map((c) => c['arg']), [findRefId, findRefId, findRefId]);
+  });
+
   test('קיצור שהתוסף טיפל בו בעצמו נשאר שלו (issue #1336)', () async {
     final shortcuts = PluginHostShortcuts.build({});
     final out = await runStub(shortcuts, [

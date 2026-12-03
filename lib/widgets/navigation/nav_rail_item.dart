@@ -116,18 +116,29 @@ class NavRailItem extends StatelessWidget {
             ),
           );
 
+    final railWidth = compact ? compactWidth : width;
+
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
     if (!tooltipRepeatsLabel(tooltip, label)) {
+      final verticalOffset =
+          TooltipTheme.of(context).verticalOffset ?? AppTokens.spaceLG;
       iconWidget = Tooltip(
-        preferBelow: false,
         message: tooltip!,
+        preferBelow: false,
+        textAlign: TextAlign.center,
+        constraints: BoxConstraints(maxWidth: railWidth - AppTokens.spaceXS),
+        positionDelegate: (position) => _railTooltipPosition(
+          position,
+          railWidth: railWidth,
+          verticalOffset: verticalOffset,
+        ),
         child: iconWidget,
       );
     }
 
     return SizedBox(
       key: tourItemKey,
-      width: compact ? compactWidth : width,
+      width: railWidth,
       child: Padding(
         padding: EdgeInsets.symmetric(
           vertical: compact ? AppTokens.space2XS : AppTokens.spaceXS,
@@ -218,4 +229,40 @@ class NavRailItem extends StatelessWidget {
       color: color,
     );
   }
+}
+
+/// ממקם את הטולטיפ בתוך רוחב סרגל הניווט כדי שלא יגלוש לשטח התוסף (WebView HWND).
+Offset _railTooltipPosition(
+  TooltipPositionContext position, {
+  required double railWidth,
+  required double verticalOffset,
+}) {
+  final railLeft = (position.target.dx - railWidth / 2).clamp(
+    0.0,
+    (position.overlaySize.width - railWidth).clamp(0.0, double.infinity),
+  );
+  final railRight = (railLeft + railWidth).clamp(
+    0.0,
+    position.overlaySize.width,
+  );
+  final maxX = (railRight - position.tooltipSize.width).clamp(
+    railLeft,
+    railRight,
+  );
+  final x = (position.target.dx - position.tooltipSize.width / 2).clamp(
+    railLeft,
+    maxX,
+  );
+  final aboveY =
+      position.target.dy - verticalOffset - position.tooltipSize.height;
+  final belowY = position.target.dy + verticalOffset;
+  final fitsAbove = aboveY >= 0;
+  final y = (fitsAbove ? aboveY : belowY).clamp(
+    0.0,
+    (position.overlaySize.height - position.tooltipSize.height).clamp(
+      0.0,
+      double.infinity,
+    ),
+  );
+  return Offset(x, y);
 }
