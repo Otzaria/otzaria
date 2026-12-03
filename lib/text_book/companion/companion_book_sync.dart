@@ -47,6 +47,7 @@ class CompanionBookSync {
       final line = _lastPrimaryLine;
       if (line != null) _schedule(line);
     });
+    _companionLoaded = companion.blocState is TextBookLoaded;
     _companionSubscription = companion.bloc.stream.listen((state) {
       if (state is! TextBookLoaded || _companionLoaded) return;
       _companionLoaded = true;
@@ -64,7 +65,7 @@ class CompanionBookSync {
   Timer? _timer;
   StreamSubscription<TextBookState>? _stateSubscription;
   StreamSubscription<TextBookState>? _companionSubscription;
-  late bool _companionLoaded = companion.blocState is TextBookLoaded;
+  bool _companionLoaded = false;
   int? _lastPrimaryLine;
   int? _lastCompanionLine;
   int _generation = 0;
