@@ -189,7 +189,7 @@ procedure InstReportFailure(const Text, Detail: String; Retry: Boolean);
 begin Failure := Text; end;
 procedure FailExtraction;
 begin
-  if (Scenario = 'extract-aborts') or (Scenario = 'tar-extract-aborts') then
+  if (Scenario = 'extract-aborts') or (Scenario = 'catalog-extract-aborts') then
   begin
     InstReportFailure('ExtractionAborted', '', False);
     Abort;
@@ -200,6 +200,7 @@ procedure ExtractBundledDatabase(const Archive, Database, Target: String);
 begin
   if (Scenario = 'missing-database') and (Database = 'seforim.db') then exit;
   SaveStringToFile(Target + '/' + Database, 'new-library', False);
+  if (Scenario = 'catalog-extract-aborts') and (Database <> 'seforim.db') then FailExtraction;
   if (Database = 'seforim.db') and
      ((Scenario = 'extract-aborts') or (Scenario = 'extract-raises') or
       (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises') or
@@ -209,7 +210,7 @@ procedure ExtractBundledTarArchive(const Archive, Folder, Target: String);
 begin
   ForceDirectories(Target + '/' + Folder);
   SaveStringToFile(Target + '/' + Folder + '/partial-book.txt', 'partial-book', False);
-  if Scenario = 'tar-extract-aborts' then FailExtraction;
+  if Scenario = 'catalog-extract-aborts' then FailExtraction;
 end;
 
 procedure LibraryInstallFailed(const Text, Detail: String);
