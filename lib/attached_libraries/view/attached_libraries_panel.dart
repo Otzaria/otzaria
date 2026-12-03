@@ -346,6 +346,18 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
       },
       builder: (context, state) {
         final libraries = state.libraries;
+        late final separateLabel = context.settingsText(
+          'בנפרד ב׳ספרים אישיים׳',
+        );
+        late final mergeLabel = context.settingsText('מיזוג לעץ הספרייה הכללי');
+        late final placement = (
+          separateLabel: separateLabel,
+          mergeLabel: mergeLabel,
+          sideBySideWidth: _placementSideBySideWidth(context, [
+            separateLabel,
+            mergeLabel,
+          ]),
+        );
         return SettingsCard(
           cardId: 'library.attached_libraries',
           title: context.settingsText('מסדי ספרים אישיים'),
@@ -365,6 +377,9 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
             for (var i = 0; i < libraries.length; i++)
               _AttachedLibraryTile(
                 library: libraries[i],
+                placement: libraries[i].isOk && libraries[i].rootFolder == null
+                    ? placement
+                    : null,
                 isLoading: _repository.isLoading(libraries[i]),
                 linksTooLarge: _links.tooLargeSlugs.value.contains(
                   libraries[i].slug,
@@ -401,6 +416,29 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         );
       },
     );
+  }
+
+  /// רוחב לתוויות המלאות, לאייקונים ולריווח (64 לכל מקטע), ולכותרת,
+  /// לתגיות ולתפריט (360).
+  static double _placementSideBySideWidth(
+    BuildContext context,
+    List<String> labels,
+  ) {
+    final theme = Theme.of(context);
+    final style =
+        theme.segmentedButtonTheme.style?.textStyle?.resolve(const {}) ??
+        theme.textTheme.labelLarge;
+    var width = 360.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      width += painter.width + 64;
+      painter.dispose();
+    }
+    return width;
   }
 
   Widget _buildActionsTile(BuildContext context, AttachedLibrariesState state) {
@@ -506,6 +544,7 @@ enum _MenuAction {
 class _AttachedLibraryTile extends StatelessWidget {
   const _AttachedLibraryTile({
     required this.library,
+    required this.placement,
     required this.isLoading,
     required this.linksTooLarge,
     required this.linksBuilding,
@@ -522,6 +561,8 @@ class _AttachedLibraryTile extends StatelessWidget {
   });
 
   final AttachedLibrary library;
+  final ({String separateLabel, String mergeLabel, double sideBySideWidth})?
+  placement;
   final bool isLoading;
   final bool linksTooLarge;
 
@@ -543,12 +584,11 @@ class _AttachedLibraryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final separateLabel = context.settingsText('בנפרד ב׳ספרים אישיים׳');
-    final mergeLabel = context.settingsText('מיזוג לעץ הספרייה הכללי');
+    final placement = this.placement;
     return SettingsActionTile(
       // הבורר לצד הכותרת, כמו בשורות שמעליו; כשהתוויות המלאות לא משאירות
       // מקום לכותרת ולתגיות — מתחתיה.
-      columnBelowWidth: _sideBySideWidth(context, [separateLabel, mergeLabel]),
+      columnBelowWidth: placement?.sideBySideWidth ?? 620,
       icon: library.hidden
           ? OtzariaIcons.library_database_24_regular
           : OtzariaIcons.library_database_24_filled,
@@ -659,25 +699,23 @@ class _AttachedLibraryTile extends StatelessWidget {
         ),
       ),
       actions: [
-        // המסד הצהיר על תיקייה משלו, ולכן בחירת המיקום אינה חלה עליו.
-        if (library.isOk && library.rootFolder == null)
+        if (placement != null)
           IgnorePointer(
             ignoring: !enabled,
             child: AppSegmentedControl<AttachedLibraryPlacement>(
               currentValue: library.placement,
               onChanged: onPlacementChanged,
-              // בטלפון ובהגדלת טקסט התווית המלאה נשברת לשתי שורות ולא נחתכת.
               maxLabelLines: 2,
               options: [
                 SegmentOption(
                   value: AttachedLibraryPlacement.separateRoot,
-                  label: separateLabel,
+                  label: placement.separateLabel,
                   shortLabel: context.settingsText('בנפרד'),
                   icon: FluentIcons.folder_24_regular,
                 ),
                 SegmentOption(
                   value: AttachedLibraryPlacement.mergeIntoLibrary,
-                  label: mergeLabel,
+                  label: placement.mergeLabel,
                   shortLabel: context.settingsText('ממוזג'),
                   icon: FluentIcons.merge_24_regular,
                 ),
@@ -686,26 +724,6 @@ class _AttachedLibraryTile extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  /// הרוחב שממנו הבורר נכנס לצד הכותרת: התוויות בסגנון המקטע, ולכל מקטע
-  /// אייקון וריווח (64), ועוד הסמל, הריווח, התפריט ומקום לכותרת (360).
-  static double _sideBySideWidth(BuildContext context, List<String> labels) {
-    final theme = Theme.of(context);
-    final style =
-        theme.segmentedButtonTheme.style?.textStyle?.resolve(const {}) ??
-        theme.textTheme.labelLarge;
-    var width = 360.0;
-    for (final label in labels) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      width += painter.width + 64;
-      painter.dispose();
-    }
-    return width;
   }
 
   Widget _statusChip(BuildContext context) {

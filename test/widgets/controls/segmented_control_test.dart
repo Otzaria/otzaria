@@ -240,9 +240,7 @@ void main() {
     expect(find.byTooltip('חיפוש חכם'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // ב-600 (מקטע 150) "חיפוש חכם" עם אייקון (126 ועוד 52) נחתך, ולכן הקצרה;
-    // ב-800 (מקטע 200) המלאה נכנסת.
-    await tester.pumpWidget(at(800));
+    await tester.pumpWidget(at(600));
     expect(find.byIcon(FluentIcons.search_24_regular), findsOneWidget);
     expect(find.text('חיפוש חכם'), findsOneWidget);
     expect(find.text('חכם'), findsNothing);
@@ -312,6 +310,40 @@ void main() {
     for (final p in labels()) {
       expect(p.didExceedMaxLines, isFalse);
     }
+  });
+
+  testWidgets('שתי אפשרויות: קיצור תווית מתחשב בריווח נגישות', (
+    tester,
+  ) async {
+    const label = 'Separate';
+    Widget app(double? spacing) => MaterialApp(
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(letterSpacingOverride: spacing),
+          child: SizedBox(
+            width: 340,
+            child: AppSegmentedControl<int>(
+              options: const [
+                SegmentOption(value: 1, label: label, shortLabel: 'Own'),
+                SegmentOption(value: 2, label: 'Merge'),
+              ],
+              currentValue: 1,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app(null));
+    expect(find.text(label), findsOneWidget);
+    await tester.pumpWidget(app(12));
+    expect(find.text('Own'), findsOneWidget);
+    expect(find.byTooltip(label), findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('Own')).didExceedMaxLines,
+      isFalse,
+    );
   });
 
   // סקירה שלישית 4.11, q-ss7: 2×2 "רק כשממש קטן ויחתך חלק מהטקסט בכפתור".

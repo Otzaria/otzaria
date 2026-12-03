@@ -72,6 +72,7 @@ AttachedLibrary _library(
   AttachedLibraryMode mode = AttachedLibraryMode.link,
   AttachedLibraryStatus status = AttachedLibraryStatus.ok,
   bool hidden = false,
+  String? rootFolder,
   AttachedLibraryPlacement placement = AttachedLibraryPlacement.separateRoot,
 }) => AttachedLibrary(
   slug: name,
@@ -80,6 +81,7 @@ AttachedLibrary _library(
   mode: mode,
   status: status,
   hidden: hidden,
+  rootFolder: rootFolder,
   placement: placement,
   bookCount: 12,
   capabilities: const {AttachedLibraryCapability.toc},
@@ -239,6 +241,30 @@ void main() {
         find.byType(AppSegmentedControl<AttachedLibraryPlacement>),
       );
       expect(control.top, lessThan(title.bottom));
+    });
+
+    testWidgets('מסד שמצהיר על תיקייה נשאר בשורה בלי בורר מיקום', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(700, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpPanel(
+        tester,
+        _FakeRepository([_library('ראשון', rootFolder: 'תיקייה עליונה')]),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.textContaining('ראשון').first,
+          matching: find.byType(ListTile),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(AppSegmentedControl<AttachedLibraryPlacement>),
+        findsNothing,
+      );
     });
 
     // בטלפון התוויות המלאות לא נכנסות בשתי שורות: הקצרות, והמלאות בריחוף —
