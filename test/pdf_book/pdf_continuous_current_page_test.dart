@@ -92,6 +92,20 @@ void main() {
     );
   });
 
+  test('עמוד צר שנחתך אופקית אינו מסתיר את העמוד הבא שנראה בחלון', () {
+    expect(
+      calculate(
+        const Rect.fromLTWH(0, 650, 200, 300),
+        const [
+          Rect.fromLTWH(250, 0, 500, 800),
+          Rect.fromLTWH(0, 808, 1000, 800),
+        ],
+        _PageController(1),
+      ),
+      2,
+    );
+  });
+
   test('שינוי zoom מחשב מחדש את גובה הפס ביחס לחלון הנראה', () {
     var current = 1;
     final actual = <int>[];
@@ -104,6 +118,23 @@ void main() {
       actual.add(current);
     }
     expect(actual, [2, 1, 2]);
+  });
+
+  test('עמוד גבוה בזום נשאר פעיל כל עוד חלק ניכר ממנו בחלון', () {
+    const tallPages = [
+      Rect.fromLTWH(0, 0, 500, 8000),
+      Rect.fromLTWH(0, 8008, 500, 800),
+    ];
+    for (final (top, page) in [(7700.0, 1), (7900.0, 1), (7980.0, 2)]) {
+      expect(
+        calculate(
+          Rect.fromLTWH(0, top, 500, 200),
+          tallPages,
+          _PageController(1),
+        ),
+        page,
+      );
+    }
   });
 
   test('עמוד קצר אינו נחשב לפס צר עד שנקראו תשע עשיריות ממנו', () {
@@ -151,6 +182,20 @@ void main() {
         const [
           Rect.fromLTWH(0, 0, 500, 800),
           Rect.fromLTWH(0, 1400, 500, 800),
+        ],
+        _PageController(1),
+      ),
+      1,
+    );
+  });
+
+  test('פס דק נשאר פעיל כשעמוד ההמשך חתוך כולו אופקית', () {
+    expect(
+      calculate(
+        const Rect.fromLTWH(0, 799.75, 200, 300),
+        const [
+          Rect.fromLTWH(0, 0, 1000, 800),
+          Rect.fromLTWH(250, 808, 500, 800),
         ],
         _PageController(1),
       ),
