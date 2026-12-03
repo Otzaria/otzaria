@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -248,7 +249,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   String? _activeGroupId;
   Map<String, PluginGroup> _groupsById = const {};
   Map<String, PluginGroup> _groupsByPluginId = const {};
+  Map<String, PluginGroup> _groupsByToolId = const {};
   bool _groupsLoaded = false;
+
+  /// הקובייה שנגררת כרגע; בתוך קבוצה היא הופכת את שורת הניווט ליעד הוצאה.
+  ToolCatalogEntry? _draggingEntry;
 
   /// הקובייה המסומנת בניווט מקלדת, כאינדקס ברשימה המסוננת השטוחה.
   /// `-1` = אין סימון, כדי שלא ייראה כאילו הכלי הראשון נבחר.
@@ -517,11 +522,17 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         _pendingPluginOrder = ordered;
         pluginBloc.add(ReorderPluginsRequested(ordered));
       } else {
-        final ordered = reorderedBuiltInToolIds(
+        final base = orderedBuiltInTools(
           _pendingBuiltInOrder ?? settingsBloc.state.builtInToolsOrder,
-          source.toolId,
-          target.toolId,
+        ).map((meta) => meta.toolId).toList();
+        final ordered = reorderPluginLauncherEntries(
+          base,
+          source,
+          target,
           placeAfter: placeAfter,
+          withinGroup: groupId == null
+              ? null
+              : _keyboardEntries.map((entry) => entry.toolId).toList(),
         );
         _pendingBuiltInOrder = ordered;
         settingsBloc.add(UpdateBuiltInToolsOrder(ordered));
@@ -706,32 +717,44 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
               : null,
         ),
       ] else ...[
-        if (plugin != null) ...[
-          ToolTileAction(
-            icon: FluentIcons.folder_arrow_right_24_regular,
-            label: 'העבר לקבוצה',
-            onTap: _groupsLoaded
-                ? () => unawaited(
-                    _runGuarded(
-                      () =>
-                          showMovePluginToGroupDialog(context, plugin.pluginId),
+        ToolTileAction(
+          icon: FluentIcons.folder_arrow_right_24_regular,
+          label: 'העבר לקבוצה',
+          onTap: _groupsLoaded
+              ? () => unawaited(
+                  _runGuarded(
+                    () => showMovePluginToGroupDialog(
+                      context,
+                      entry.toolId,
+                      section: _sectionOf(entry),
                     ),
-                  )
+                  ),
+                )
+              : null,
+        ),
+        ToolTileAction(
+          icon: FluentIcons.folder_add_24_regular,
+          label: 'קבוצה חדשה…',
+          onTap: _groupsLoaded
+              ? () => unawaited(
+                  _runGuarded(
+                    () => showPluginGroupEditor(
+                      context,
+                      section: _sectionOf(entry),
+                      initialPluginIds: [entry.toolId],
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        if (_groupOf(entry) != null)
+          ToolTileAction(
+            icon: FluentIcons.subtract_circle_24_regular,
+            label: 'הוצא מהקבוצה',
+            onTap: _groupsLoaded
+                ? () => unawaited(_runGuarded(() => _moveToGroup(entry, null)))
                 : null,
           ),
-          if (_groupsByPluginId.containsKey(plugin.pluginId))
-            ToolTileAction(
-              icon: FluentIcons.subtract_circle_24_regular,
-              label: 'הוצא מהקבוצה',
-              onTap: _groupsLoaded
-                  ? () => unawaited(
-                      _runGuarded(
-                        () => _movePluginToGroup(plugin.pluginId, null),
-                      ),
-                    )
-                  : null,
-            ),
-        ],
         if (plugin != null)
           ToolTileAction(
             icon: FluentIcons.shield_24_regular,
@@ -791,14 +814,25 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     ];
   }
 
+  PluginGroupSection _sectionOf(ToolCatalogEntry entry) =>
+      entry.isPlugin ? PluginGroupSection.plugins : PluginGroupSection.tools;
+
+  /// מפתח לפי מקטע: תוסף רשאי לשאת מזהה זהה לכלי מובנה.
+  PluginGroup? _groupOf(ToolCatalogEntry entry) =>
+      entry is PluginGroupCatalogEntry
+      ? null
+      : (entry.isPlugin ? _groupsByPluginId : _groupsByToolId)[entry.toolId];
+
   Future<void> _dissolveGroup(PluginGroup group) async {
     final bloc = context.read<PluginSystemBloc>();
     final confirmed = await showTwoActionsDialog(
       context: context,
       title: context.settingsText('פירוק קבוצה'),
-      content: context.settingsText(
-        'התוספים יישארו מותקנים ויחזרו לרשימת הכלים.',
-      ),
+      content: group.isToolsSection
+          ? context.settingsText('הכלים יחזרו לרשימה הראשית.')
+          : context.settingsText(
+              'התוספים יישארו מותקנים ויחזרו לרשימת הכלים.',
+            ),
       confirmText: context.settingsText('פירוק קבוצה'),
       icon: FluentIcons.folder_open_24_regular,
     );
@@ -807,28 +841,85 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     }
   }
 
-  void _movePluginToGroup(String pluginId, String? groupId) {
-    context.read<PluginSystemBloc>().add(
-      MovePluginToGroupRequested(pluginId: pluginId, groupId: groupId),
+  /// מעביר פריט לקבוצה ([target] ריק = מוציא ממנה), ואחרי השמירה מדגיש
+  /// את מקום הנחיתה ומכריז עליו לקורא המסך.
+  Future<void> _moveToGroup(ToolCatalogEntry entry, PluginGroup? target) async {
+    final view = View.of(context);
+    final direction = Directionality.of(context);
+    final itemLabel = _toolLabel(
+      entry,
+      SettingsTextScope.languageOfStatic(context),
     );
+    final announcement = target == null
+        ? context.settingsText(
+            '{item} הוצא מהקבוצה',
+            args: {'item': itemLabel},
+          )
+        : context.settingsText(
+            '{item} נוסף ל{group}',
+            args: {'item': itemLabel, 'group': target.name},
+          );
+    final saved = await movePluginGroupMember(
+      context,
+      memberId: entry.toolId,
+      groupId: target?.id,
+      section: _sectionOf(entry),
+    );
+    if (!saved || !mounted) return;
+    // הקובייה שיצאה מהקבוצה נבנית רק בפריים הבא; פעימה לפני כן לא תיראה.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() {
+      _movedToolId = target == null
+          ? entry.toolId
+          : PluginGroupCatalogEntry.toolIdFor(target);
+      _moveNonce++;
+    });
+    unawaited(SemanticsService.sendAnnouncement(view, announcement, direction));
   }
 
   void _groupDrop(ToolCatalogEntry source, ToolCatalogEntry target) {
     _onDragEnded();
-    if (!_isReorderEnabled || !_groupsLoaded || source.plugin == null) return;
+    if (!_isReorderEnabled ||
+        !_groupsLoaded ||
+        source is PluginGroupCatalogEntry ||
+        !canReorderBetween(source, target)) {
+      return;
+    }
     if (target is PluginGroupCatalogEntry) {
-      unawaited(
-        _runGuarded(() => _movePluginToGroup(source.toolId, target.group.id)),
-      );
-    } else if (target.plugin != null) {
+      unawaited(_runGuarded(() => _moveToGroup(source, target.group)));
+    } else {
       unawaited(
         _runGuarded(
           () => showPluginGroupEditor(
             context,
+            section: _sectionOf(target),
             initialPluginIds: [target.toolId, source.toolId],
           ),
         ),
       );
+    }
+  }
+
+  bool _canDropOutOfGroup(ToolCatalogEntry entry) =>
+      _groupsLoaded &&
+      _activeGroupId != null &&
+      _groupOf(entry)?.id == _activeGroupId;
+
+  void _dropOutOfGroup(ToolCatalogEntry entry) {
+    _onTileDragFinished();
+    if (!_canDropOutOfGroup(entry)) return;
+    _leaveGroup();
+    unawaited(_runGuarded(() => _moveToGroup(entry, null)));
+  }
+
+  void _onTileDragStarted(ToolCatalogEntry entry) {
+    if (_draggingEntry != entry) setState(() => _draggingEntry = entry);
+  }
+
+  void _onTileDragFinished() {
+    if (mounted && _draggingEntry != null) {
+      setState(() => _draggingEntry = null);
     }
   }
 
@@ -878,7 +969,13 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     _groupsById = {for (final group in pluginGroups) group.id: group};
     _groupsByPluginId = {
       for (final group in pluginGroups)
-        for (final pluginId in group.pluginIds) pluginId: group,
+        if (!group.isToolsSection)
+          for (final pluginId in group.pluginIds) pluginId: group,
+    };
+    _groupsByToolId = {
+      for (final group in pluginGroups)
+        if (group.isToolsSection)
+          for (final toolId in group.pluginIds) toolId: group,
     };
     if (!_groupsById.containsKey(_activeGroupId)) _activeGroupId = null;
     final activeGroup = _groupsById[_activeGroupId];
@@ -902,11 +999,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         : activeGroup == null
         ? collapsePluginGroups(allEntries, pluginGroups)
         : allEntries
-              .where(
-                (entry) =>
-                    entry.isPlugin &&
-                    _groupsByPluginId[entry.toolId]?.id == activeGroup.id,
-              )
+              .where((entry) => _groupOf(entry)?.id == activeGroup.id)
               .toList();
     final entries = sortToolEntriesForDisplay(
       visibleEntries,
@@ -986,13 +1079,6 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                                 widget.showDevTools ??
                                 PluginDevToolsMode.enabled,
                             onInstall: _installPlugin,
-                            onCreateGroup: _groupsLoaded
-                                ? () => unawaited(
-                                    _runGuarded(
-                                      () => showPluginGroupEditor(context),
-                                    ),
-                                  )
-                                : null,
                             onLoadFolder: _loadDevPlugin,
                             onLoadLocalhost: _loadLocalhostPlugin,
                           ),
@@ -1122,11 +1208,24 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   }
 
   Widget _buildEmptyState(bool isOfflineMode) {
-    if (_activeGroupId != null) {
+    final activeGroup = _groupsById[_activeGroupId];
+    if (activeGroup != null) {
       return OtzariaEmptyState(
-        icon: FluentIcons.folder_open_24_regular,
-        title: context.settingsText('אין תוספים זמינים בקבוצה'),
-        message: context.settingsText('אפשר לערוך את הקבוצה ולהוסיף תוספים'),
+        icon: FluentIcons.folder_24_regular,
+        title: context.settingsText('הקבוצה ריקה'),
+        message: context.settingsText(
+          'גוררים לכאן פריט מהרשימה הראשית, או מוסיפים בעריכה',
+        ),
+        action: ActionButton.neutral(
+          text: context.settingsText('הוספת פריטים'),
+          onPressed: _groupsLoaded
+              ? () => unawaited(
+                  _runGuarded(
+                    () => showPluginGroupEditor(context, group: activeGroup),
+                  ),
+                )
+              : null,
+        ),
       );
     }
     final hasQuery = _searchController.text.trim().isNotEmpty;
@@ -1144,46 +1243,91 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     );
   }
 
+  /// בזמן גרירה מתוך הקבוצה כל השורה היא יעד שמוציא את הפריט מהקבוצה.
   Widget _buildGroupNavigation(PluginGroup group, int count) {
-    return Row(
-      children: [
-        AppIconButton(
-          icon: const Icon(FluentIcons.arrow_left_24_regular),
-          tooltip: context.settingsText('חזרה לכל הכלים'),
-          onPressed: _leaveGroup,
-        ),
-        const SizedBox(width: AppTokens.spaceXS),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              group.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
+    return DragTarget<ToolCatalogEntry>(
+      onWillAcceptWithDetails: (details) => _canDropOutOfGroup(details.data),
+      onAcceptWithDetails: (details) => _dropOutOfGroup(details.data),
+      builder: (context, candidates, _) {
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
+        final dragged = _draggingEntry;
+        final dragging = dragged != null && _canDropOutOfGroup(dragged);
+        final hovering = dragging && candidates.isNotEmpty;
+        return Semantics(
+          label: dragging ? context.settingsText('הוצאה מהקבוצה') : null,
+          child: DecoratedBox(
+            key: kGroupLeaveDropTargetKey,
+            decoration: BoxDecoration(
+              color: hovering
+                  ? AppSurfaces.hoverRow(cs)
+                  : (dragging ? AppSurfaces.dragTargetHighlight(cs) : null),
+              borderRadius: AppTokens.borderRadiusAll,
+              border: hovering
+                  ? Border.all(
+                      color: cs.primary,
+                      width: AppTokens.focusRingWidth,
+                    )
+                  : null,
+            ),
+            child: Row(
+              children: [
+                AppIconButton(
+                  icon: Icon(
+                    dragging
+                        ? FluentIcons.folder_arrow_up_24_regular
+                        : FluentIcons.arrow_left_24_regular,
+                  ),
+                  tooltip: context.settingsText('חזרה לכל הכלים'),
+                  onPressed: _leaveGroup,
+                ),
+                const SizedBox(width: AppTokens.spaceXS),
+                Expanded(
+                  child: dragging
+                      ? Text(
+                          context.settingsText(
+                            'גרור לכאן כדי להוציא מהקבוצה',
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        )
+                      : Semantics(
+                          header: true,
+                          child: Text(
+                            group.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                ),
+                MetaChip(
+                  label: count.toString(),
+                  size: MetaChipSize.small,
+                  tooltip: context.settingsText(
+                    '{count} פריטים',
+                    args: {'count': count},
+                  ),
+                ),
+                AppIconButton(
+                  icon: const Icon(FluentIcons.edit_24_regular),
+                  tooltip: context.settingsText('עריכת קבוצה'),
+                  onPressed: _groupsLoaded
+                      ? () => unawaited(
+                          _runGuarded(
+                            () => showPluginGroupEditor(context, group: group),
+                          ),
+                        )
+                      : null,
+                ),
+              ],
             ),
           ),
-        ),
-        MetaChip(
-          label: count.toString(),
-          size: MetaChipSize.small,
-          tooltip: context.settingsText(
-            '{count} תוספים',
-            args: {'count': count},
-          ),
-        ),
-        AppIconButton(
-          icon: const Icon(FluentIcons.edit_24_regular),
-          tooltip: context.settingsText('עריכת קבוצה'),
-          onPressed: _groupsLoaded
-              ? () => unawaited(
-                  _runGuarded(
-                    () => showPluginGroupEditor(context, group: group),
-                  ),
-                )
-              : null,
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -1269,12 +1413,38 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
               bottom: AppTokens.spaceSM,
             ),
             sliver: SliverToBoxAdapter(
-              child: Text(
-                context.settingsText(group.label),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.secondary,
-                  fontWeight: FontWeight.bold,
-                ),
+              child: Row(
+                children: [
+                  Text(
+                    context.settingsText(group.label),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.secondary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_activeGroupId == null && _normalizedQuery.isEmpty)
+                    AppIconButton(
+                      size: AppIconButtonSize.small,
+                      icon: const Icon(FluentIcons.folder_add_20_regular),
+                      tooltip: context.settingsText(
+                        'קבוצה חדשה ב{section}',
+                        args: {'section': context.settingsText(group.label)},
+                      ),
+                      onPressed: _groupsLoaded
+                          ? () => unawaited(
+                              _runGuarded(
+                                () => showPluginGroupEditor(
+                                  context,
+                                  section: group.label == kPluginsGroupLabel
+                                      ? PluginGroupSection.plugins
+                                      : PluginGroupSection.tools,
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                ],
               ),
             ),
           ),
@@ -1376,12 +1546,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       onAcceptSource: (source, {required placeAfter}) =>
           _reorder(source: source, target: entry, placeAfter: placeAfter),
       onGroupSource:
-          _isReorderEnabled &&
-              _groupsLoaded &&
-              _activeGroupId == null &&
-              entry.isPlugin
+          _isReorderEnabled && _groupsLoaded && _activeGroupId == null
           ? (source) => _groupDrop(source, entry)
           : null,
+      onDragStarted: () => _onTileDragStarted(entry),
+      onDragFinished: _onTileDragFinished,
       tile: ToolTile(
         entry: entry,
         isOpen: entry is PluginGroupCatalogEntry
@@ -1497,14 +1666,12 @@ class _PluginsFooter extends StatelessWidget {
 class _PluginsToolbar extends StatelessWidget {
   final bool showDevTools;
   final VoidCallback onInstall;
-  final VoidCallback? onCreateGroup;
   final VoidCallback onLoadFolder;
   final VoidCallback onLoadLocalhost;
 
   const _PluginsToolbar({
     required this.showDevTools,
     required this.onInstall,
-    required this.onCreateGroup,
     required this.onLoadFolder,
     required this.onLoadLocalhost,
   });
@@ -1546,13 +1713,6 @@ class _PluginsToolbar extends StatelessWidget {
                   ),
                 );
               },
-            ),
-            const SizedBox(width: AppTokens.spaceXS),
-            AppIconButton(
-              size: AppIconButtonSize.medium,
-              icon: const Icon(FluentIcons.folder_add_24_regular),
-              tooltip: context.settingsText('קבוצה חדשה'),
-              onPressed: onCreateGroup,
             ),
             if (showDevTools) ...[
               const SizedBox(width: AppTokens.spaceXS),
@@ -1596,6 +1756,10 @@ class _ReorderableToolTile extends StatefulWidget {
   /// הגרירה עזבה את הקובייה או הסתיימה — עוצרת את גלילת הקצה.
   final VoidCallback onDragEnded;
 
+  /// גרירת הקובייה הזאת עצמה התחילה או הסתיימה.
+  final VoidCallback onDragStarted;
+  final VoidCallback onDragFinished;
+
   const _ReorderableToolTile({
     super.key,
     required this.entry,
@@ -1604,6 +1768,8 @@ class _ReorderableToolTile extends StatefulWidget {
     required this.showEndIndicator,
     required this.onDragOver,
     required this.onDragEnded,
+    required this.onDragStarted,
+    required this.onDragFinished,
     required this.onAcceptSource,
     this.onGroupSource,
   });
@@ -1630,7 +1796,7 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
     final placeAfter = isRtl ? inLeadingHalf : !inLeadingHalf;
     final groupDrop =
         widget.onGroupSource != null &&
-        source.plugin != null &&
+        source is! PluginGroupCatalogEntry &&
         local.dx > box.size.width * 0.3 &&
         local.dx < box.size.width * 0.7 &&
         local.dy > box.size.height * 0.2 &&
@@ -1650,7 +1816,8 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
         if (!canReorderBetween(details.data, widget.entry)) return false;
         _updateSide(details.data, details.offset);
         return widget.canDrag ||
-            (widget.onGroupSource != null && details.data.plugin != null);
+            (widget.onGroupSource != null &&
+                details.data is! PluginGroupCatalogEntry);
       },
       onMove: (details) {
         _updateSide(details.data, details.offset);
@@ -1676,20 +1843,29 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
                     ? null
                     : _placeAfter),
           child: grouping
-              ? _PluginGroupDropIndicator(child: widget.tile)
+              ? _PluginGroupDropIndicator(
+                  intoExistingGroup: widget.entry is PluginGroupCatalogEntry,
+                  child: widget.tile,
+                )
               : widget.tile,
         );
         if (!widget.canDrag) return tile;
 
         final feedback = _ToolDragFeedback(entry: widget.entry);
         final placeholder = Opacity(opacity: 0.35, child: widget.tile);
+        void onDragEnd(DraggableDetails _) {
+          widget.onDragEnded();
+          widget.onDragFinished();
+        }
+
         return _isTouchPlatform
             ? LongPressDraggable<ToolCatalogEntry>(
                 data: widget.entry,
                 dragAnchorStrategy: pointerDragAnchorStrategy,
                 feedback: feedback,
                 childWhenDragging: placeholder,
-                onDragEnd: (_) => widget.onDragEnded(),
+                onDragStarted: widget.onDragStarted,
+                onDragEnd: onDragEnd,
                 child: tile,
               )
             : _SlopDraggable<ToolCatalogEntry>(
@@ -1697,7 +1873,8 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
                 dragAnchorStrategy: pointerDragAnchorStrategy,
                 feedback: feedback,
                 childWhenDragging: placeholder,
-                onDragEnd: (_) => widget.onDragEnded(),
+                onDragStarted: widget.onDragStarted,
+                onDragEnd: onDragEnd,
                 child: tile,
               );
       },
@@ -1762,6 +1939,7 @@ class _SlopDraggable<T extends Object> extends Draggable<T> {
     super.data,
     super.dragAnchorStrategy,
     super.childWhenDragging,
+    super.onDragStarted,
     super.onDragEnd,
   });
 
@@ -1774,6 +1952,10 @@ class _SlopDraggable<T extends Object> extends Draggable<T> {
 /// מפתח קו ההוספה שמוצג בגרירה, בצד שאליו הקובייה תיפול.
 @visibleForTesting
 const Key kToolDropIndicatorKey = Key('tool-drop-indicator');
+
+/// שורת הניווט בתוך קבוצה — יעד הגרירה שמוציא פריט מהקבוצה.
+@visibleForTesting
+const Key kGroupLeaveDropTargetKey = Key('group-leave-drop-target');
 
 /// קו ההוספה בקצה הקובייה. [placeAfter] ריק = הגרירה אינה מעל הקובייה הזאת.
 class _DropInsertionIndicator extends StatelessWidget {
@@ -1816,9 +1998,13 @@ class _DropInsertionIndicator extends StatelessWidget {
 }
 
 class _PluginGroupDropIndicator extends StatelessWidget {
+  final bool intoExistingGroup;
   final Widget child;
 
-  const _PluginGroupDropIndicator({required this.child});
+  const _PluginGroupDropIndicator({
+    required this.intoExistingGroup,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1841,7 +2027,9 @@ class _PluginGroupDropIndicator extends StatelessWidget {
             child: Align(
               alignment: Alignment.bottomCenter,
               child: MetaChip(
-                label: context.settingsText('שחרר כדי לקבץ'),
+                label: intoExistingGroup
+                    ? context.settingsText('שחרר כדי להוסיף לקבוצה')
+                    : context.settingsText('שחרר כדי לקבץ'),
                 size: MetaChipSize.small,
                 tone: MetaChipTone.primary,
               ),
@@ -1953,6 +2141,13 @@ class ToolTile extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: isHighlighted,
+        label: folder == null
+            ? null
+            : context.settingsText(
+                'קבוצה {name}, {count} פריטים',
+                args: {'name': folder.label, 'count': folder.members.length},
+              ),
+        hint: folder == null ? null : context.settingsText('פתיחה'),
         child: _MenuRevealScope(
           forceVisible: isHighlighted,
           builder: (context, menuVisible, setMenuOpen, menuKey) =>
@@ -1961,37 +2156,41 @@ class ToolTile extends StatelessWidget {
                 child: Stack(
                   children: [
                     // האייקון והכותרת ממורכזים כגוש אחד.
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppTokens.spaceXS),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) => Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              _buildIcon(
-                                cs,
-                                iconSizeFor(constraints.maxHeight),
-                              ),
-                              const SizedBox(height: AppTokens.spaceXS),
-                              Flexible(
-                                child: Text(
-                                  _toolLabel(
-                                    entry,
-                                    SettingsTextScope.languageOf(context),
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontSize: labelFontSize,
-                                    height: labelLineHeight,
-                                    fontWeight: FontWeight.w600,
-                                    color: cs.onSurface,
+                    // בקבוצה תווית ה-Semantics החיצונית כבר מקריאה את שמה.
+                    ExcludeSemantics(
+                      excluding: folder != null,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppTokens.spaceXS),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                _buildIcon(
+                                  cs,
+                                  iconSizeFor(constraints.maxHeight),
+                                ),
+                                const SizedBox(height: AppTokens.spaceXS),
+                                Flexible(
+                                  child: Text(
+                                    _toolLabel(
+                                      entry,
+                                      SettingsTextScope.languageOf(context),
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: labelFontSize,
+                                      height: labelLineHeight,
+                                      fontWeight: FontWeight.w600,
+                                      color: cs.onSurface,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -2028,12 +2227,14 @@ class ToolTile extends StatelessWidget {
                       PositionedDirectional(
                         top: AppTokens.space2XS,
                         start: AppTokens.space2XS,
-                        child: MetaChip(
-                          label: folder.members.length.toString(),
-                          size: MetaChipSize.small,
-                          tooltip: context.settingsText(
-                            '{count} תוספים',
-                            args: {'count': folder.members.length},
+                        child: ExcludeSemantics(
+                          child: MetaChip(
+                            label: folder.members.length.toString(),
+                            size: MetaChipSize.small,
+                            tooltip: context.settingsText(
+                              '{count} פריטים',
+                              args: {'count': folder.members.length},
+                            ),
                           ),
                         ),
                       ),
@@ -2158,43 +2359,58 @@ class ToolTile extends StatelessWidget {
     );
   }
 
+  /// קבוצה מזוהה בריבוע עם מסגרת דקה, כדי שלא תיבלע בערכה בהירה.
   Widget _buildIcon(ColorScheme cs, double iconSize) {
     final folder = entry;
-    if (folder is PluginGroupCatalogEntry && folder.members.isNotEmpty) {
+    if (folder is PluginGroupCatalogEntry) {
       final members = folder.members.take(4).toList();
+      Widget cell(int index) {
+        if (index >= members.length) {
+          return const SizedBox.square(dimension: AppTokens.iconXS);
+        }
+        final member = members[index];
+        return member.imageIcon != null
+            ? ImageIcon(
+                AssetImage(member.imageIcon!),
+                size: AppTokens.iconXS,
+                color: cs.primary,
+              )
+            : Icon(member.icon, size: AppTokens.iconXS, color: cs.primary);
+      }
+
       return SizedBox.square(
         dimension: iconSize,
-        child: FittedBox(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest,
-              borderRadius: AppTokens.borderRadiusAll,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: AppTokens.borderRadiusAll,
+            border: Border.all(
+              color: cs.outlineVariant,
+              width: AppTokens.borderThin,
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppTokens.spaceXS),
-              child: Column(
-                children: [
-                  for (var row = 0; row < 2; row++)
-                    Row(
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppTokens.space2XS),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: members.isEmpty
+                  ? Icon(
+                      FluentIcons.folder_24_regular,
+                      size: AppTokens.iconSM,
+                      color: cs.onSurfaceVariant,
+                    )
+                  : Column(
                       mainAxisSize: MainAxisSize.min,
+                      spacing: AppTokens.space2XS,
                       children: [
-                        for (var column = 0; column < 2; column++)
-                          Padding(
-                            padding: const EdgeInsets.all(AppTokens.space2XS),
-                            child: row * 2 + column < members.length
-                                ? Icon(
-                                    members[row * 2 + column].icon,
-                                    size: AppTokens.iconSM,
-                                    color: cs.primary,
-                                  )
-                                : const SizedBox.square(
-                                    dimension: AppTokens.iconSM,
-                                  ),
+                        for (var row = 0; row < 2; row++)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: AppTokens.space2XS,
+                            children: [cell(row * 2), cell(row * 2 + 1)],
                           ),
                       ],
                     ),
-                ],
-              ),
             ),
           ),
         ),
