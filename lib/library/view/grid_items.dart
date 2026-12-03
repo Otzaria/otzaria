@@ -1668,11 +1668,23 @@ class LibraryRowLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // חלק שווה לכל קישור קוטע מקטע ארוך גם כשהקצרים משאירים מקום; חלוקה
+    // לפי הרוחב הטבעי נותנת לכל אחד את מקומו, ונקטעת באופן יחסי רק כשחסר.
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
     final children = <Widget>[];
     for (final (text, onTap) in links) {
       if (children.isNotEmpty) children.add(Text(', ', style: style));
+      painter
+        ..text = TextSpan(text: text, style: effectiveStyle)
+        ..layout();
       children.add(
         Flexible(
+          flex: max(1, painter.width.ceil()),
           child: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.enter): onTap,
@@ -1700,6 +1712,7 @@ class LibraryRowLinks extends StatelessWidget {
         ),
       );
     }
+    painter.dispose();
     return Row(mainAxisSize: MainAxisSize.min, children: children);
   }
 }
