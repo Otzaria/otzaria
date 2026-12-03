@@ -957,6 +957,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     );
 
     try {
+      _openAttempt?.phase('content');
       final requiresRenderedToc = _requiresWholeBookContent(book);
       final tocFuture = requiresRenderedToc
           ? null
@@ -1044,6 +1045,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       loadedLineFlags ??= _loadedContentFlags;
+      _openAttempt?.phase('toc');
 
       // Markdown מוצג מ-HTML מומר, ולכן ה-TOC שלו נגזר מאותן שורות מוצגות;
       // TOC שמור מתייחס לשורות המקור ולא יוכל לנווט בתוכן הזה.
@@ -1063,6 +1065,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         }
       }
 
+      _openAttempt?.phase('bookInfo');
       final displayPolicy = SettingsRepository().loadTextDisplayPolicy();
       final isTanach = await FileSystemData.instance.isTanachBook(
         book.title,
@@ -1110,6 +1113,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           _supportsContentRangeLoading &&
           !(state is TextBookLoaded && event.preserveState) &&
           visibleIndices.isNotEmpty) {
+        _openAttempt?.phase('initialItems');
         await _loadInitialItemRange(
           book,
           contentLines,
@@ -1126,9 +1130,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       _setAwaitingInitialPageShapeVisibleSync(initialShowPageShapeView);
 
       final initialShowLeftPane = !event.forceCloseLeftPane && showLeftPane;
+      _openAttempt?.phase('hiddenCommentators');
       _hiddenCommentatorTitlesCache = await currentHiddenBookTitles();
+      _openAttempt?.phase('protection');
       final protection = await protectionFuture;
+      _openAttempt?.phase('bookNotes');
       final bookNotes = await bookNotesFuture;
+      _openAttempt?.phase('emit');
       final latest = state;
       if (event.preserveState && latest is TextBookLoaded) {
         commentators = latest.activeCommentators;

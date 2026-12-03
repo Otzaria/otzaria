@@ -139,6 +139,9 @@ class BookOpenAttempt {
   final DateTime startedAt;
   Timer? _stallTimer;
   bool _stalled = false;
+  String? _phase;
+  DateTime? _phaseStartedAt;
+  final Map<String, int> _phaseMs = {};
   BookOpenOutcome? _finalOutcome;
   DateTime? _finishedAt;
 
@@ -156,11 +159,44 @@ class BookOpenAttempt {
 
   bool get isFinished => _finalOutcome != null;
 
+  /// שלב הטעינה שמתחיל עכשיו; תקיעה מדווחת באיזה שלב היא אירעה.
+  void phase(String name) {
+    if (_finalOutcome != null) return;
+    _closePhase();
+    _phase = name;
+    _phaseStartedAt = _owner._now();
+  }
+
+  void _closePhase() {
+    final name = _phase;
+    final startedAt = _phaseStartedAt;
+    if (name == null || startedAt == null) return;
+    _phaseMs[name] =
+        (_phaseMs[name] ?? 0) +
+        _owner._now().difference(startedAt).inMilliseconds;
+    _phase = null;
+    _phaseStartedAt = null;
+  }
+
+  /// משכי השלבים עד כה, כולל השלב הפתוח.
+  Map<String, int> _phaseDurations() {
+    final name = _phase;
+    final startedAt = _phaseStartedAt;
+    return {
+      ..._phaseMs,
+      if (name != null && startedAt != null)
+        name:
+            (_phaseMs[name] ?? 0) +
+            _owner._now().difference(startedAt).inMilliseconds,
+    };
+  }
+
   /// [outcome] הוא loaded, failed או closed; קריאה נוספת אינה עושה דבר.
   void finish(BookOpenOutcome outcome) {
     if (_finalOutcome != null) return;
     _finalOutcome = outcome;
     _finishedAt = _owner._now();
+    _closePhase();
     _stallTimer?.cancel();
     _stallTimer = null;
   }
@@ -177,6 +213,9 @@ class BookOpenAttempt {
     'source': _bookDetails['source'],
     if (_id != null) 'id': _id,
     if (_stalled) 'stalled': true,
+    if (_stalled && _phase != null && _finalOutcome == null) 'phase': _phase,
+    if (_stalled && (_phase != null || _phaseMs.isNotEmpty))
+      'phases': _phaseDurations(),
   };
 
   void _onStall() {
@@ -192,6 +231,11 @@ class BookOpenAttempt {
       details: {
         ..._bookDetails,
         'elapsedMs': elapsed.inMilliseconds.toString(),
+        if (_phase != null) 'phase': _phase,
+        if (_phase != null || _phaseMs.isNotEmpty)
+          'phases': _phaseDurations().entries
+              .map((e) => '${e.key}=${e.value}ms')
+              .join(', '),
       },
     );
   }
