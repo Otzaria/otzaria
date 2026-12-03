@@ -10,13 +10,12 @@ enum BookOpenKind { text, pdf }
 
 enum BookOpenOutcome { pending, loaded, failed, stalled, closed }
 
-typedef BookLoadLogWriter =
-    void Function({
-      required String title,
-      required Object error,
-      StackTrace? stackTrace,
-      Map<String, String?> details,
-    });
+typedef BookLoadLogWriter = void Function({
+  required String title,
+  required Object error,
+  StackTrace? stackTrace,
+  Map<String, String?> details,
+});
 
 /// ניסיונות פתיחת הספרים האחרונים, בזיכרון בלבד, למפתח `recentBookOpens` בדוח;
 /// וגם רשומות `Book Load Error` / `Book Load Stalled` ב-errors.txt.
@@ -25,6 +24,7 @@ class RecentBookOpens {
     this.capacity = 10,
     this.stallThreshold = const Duration(seconds: 20),
     DateTime Function()? now,
+    this.monotonicElapsed,
     BookLoadLogWriter? writeLog,
   }) : _now = now ?? DateTime.now,
        _writeLog = writeLog ?? _defaultWriter();
@@ -48,6 +48,7 @@ class RecentBookOpens {
   /// `null` מכבה את גילוי התקיעות.
   final Duration? stallThreshold;
   final DateTime Function() _now;
+  final Duration Function()? monotonicElapsed;
   final BookLoadLogWriter _writeLog;
   final ListQueue<BookOpenAttempt> _attempts = ListQueue();
 
@@ -58,7 +59,14 @@ class RecentBookOpens {
     BookOpenKind kind, {
     bool detectStall = true,
   }) {
-    final attempt = BookOpenAttempt._(this, book, kind, _now());
+    final stopwatch = monotonicElapsed == null ? (Stopwatch()..start()) : null;
+    final attempt = BookOpenAttempt._(
+      this,
+      book,
+      kind,
+      _now(),
+      monotonicElapsed ?? () => stopwatch!.elapsed,
+    );
     _attempts.addLast(attempt);
     while (_attempts.length > capacity) {
       _attempts.removeFirst();
@@ -125,8 +133,13 @@ class RecentBookOpens {
 }
 
 class BookOpenAttempt {
-  BookOpenAttempt._(this._owner, Book book, this.kind, this.startedAt)
-    : _bookDetails = RecentBookOpens.describeBook(book),
+  BookOpenAttempt._(
+    this._owner,
+    Book book,
+    this.kind,
+    this.startedAt,
+    this._monotonicElapsed,
+  ) : _bookDetails = RecentBookOpens.describeBook(book),
       _title = book.isUserBook ? null : book.title,
       _id = book.id;
 
@@ -137,13 +150,14 @@ class BookOpenAttempt {
   final int? _id;
   final BookOpenKind kind;
   final DateTime startedAt;
+  final Duration Function() _monotonicElapsed;
   Timer? _stallTimer;
   bool _stalled = false;
   String? _phase;
-  DateTime? _phaseStartedAt;
+  Duration? _phaseStartedAt;
   final Map<String, int> _phaseMs = {};
   BookOpenOutcome? _finalOutcome;
-  DateTime? _finishedAt;
+  Duration? _finishedElapsed;
 
   BookOpenOutcome get outcome {
     final finalOutcome = _finalOutcome;
@@ -164,7 +178,7 @@ class BookOpenAttempt {
     if (_finalOutcome != null) return;
     _closePhase();
     _phase = name;
-    _phaseStartedAt = _owner._now();
+    _phaseStartedAt = _monotonicElapsed();
   }
 
   void _closePhase() {
@@ -173,7 +187,7 @@ class BookOpenAttempt {
     if (name == null || startedAt == null) return;
     _phaseMs[name] =
         (_phaseMs[name] ?? 0) +
-        _owner._now().difference(startedAt).inMilliseconds;
+        (_monotonicElapsed() - startedAt).inMilliseconds;
     _phase = null;
     _phaseStartedAt = null;
   }
@@ -187,7 +201,7 @@ class BookOpenAttempt {
       if (name != null && startedAt != null)
         name:
             (_phaseMs[name] ?? 0) +
-            _owner._now().difference(startedAt).inMilliseconds,
+            (_monotonicElapsed() - startedAt).inMilliseconds,
     };
   }
 
@@ -195,7 +209,7 @@ class BookOpenAttempt {
   void finish(BookOpenOutcome outcome) {
     if (_finalOutcome != null) return;
     _finalOutcome = outcome;
-    _finishedAt = _owner._now();
+    _finishedElapsed = _monotonicElapsed();
     _closePhase();
     _stallTimer?.cancel();
     _stallTimer = null;
@@ -207,9 +221,7 @@ class BookOpenAttempt {
     'title': _title,
     'kind': kind.name,
     'outcome': outcome.name,
-    'durationMs': (_finishedAt ?? _owner._now())
-        .difference(startedAt)
-        .inMilliseconds,
+    'durationMs': (_finishedElapsed ?? _monotonicElapsed()).inMilliseconds,
     'source': _bookDetails['source'],
     if (_id != null) 'id': _id,
     if (_stalled) 'stalled': true,
@@ -222,7 +234,7 @@ class BookOpenAttempt {
     _stallTimer = null;
     if (_finalOutcome != null || _stalled) return;
     _stalled = true;
-    final elapsed = _owner._now().difference(startedAt);
+    final elapsed = _monotonicElapsed();
     _owner._write(
       title: 'Book Load Stalled',
       error:
