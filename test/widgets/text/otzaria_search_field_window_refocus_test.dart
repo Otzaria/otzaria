@@ -106,6 +106,30 @@ void main() {
     );
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('חזרה לחלון עם פוקוס ברכיב אחר — מיקוד מאוחר בוחר הכול כרגיל', (
+    tester,
+  ) async {
+    await pumpField(tester);
+    final other = Focus.of(tester.element(find.text('אחר')));
+
+    reportViewFocus(tester, ViewFocusState.unfocused);
+    await tester.pump();
+    // החלון הופעל בלחיצה על רכיב אחר.
+    reportViewFocus(tester, ViewFocusState.focused);
+    other.requestFocus();
+    await tester.pump();
+    expect(focusNode.hasFocus, isFalse);
+
+    focusNode.requestFocus();
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 9),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('חזרה לחלון אחרי שינוי הטקסט מבחוץ — סמן חוקי', (tester) async {
     await pumpField(tester);
 
