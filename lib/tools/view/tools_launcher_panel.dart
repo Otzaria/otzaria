@@ -358,9 +358,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   void _activateHighlighted(List<ToolCatalogEntry> entries) {
     if (entries.isEmpty) return;
-    _activateEntry(
-      entries[_highlightedIndex.clamp(0, entries.length - 1)],
-    );
+    _activateEntry(entries[_highlightedIndex.clamp(0, entries.length - 1)]);
   }
 
   void _activateEntry(ToolCatalogEntry entry) {
@@ -1957,86 +1955,91 @@ class ToolTile extends StatelessWidget {
         selected: isHighlighted,
         child: _MenuRevealScope(
           forceVisible: isHighlighted,
-          builder: (context, menuVisible, setMenuOpen) => _buildSurface(
-            context,
-            child: Stack(
-              children: [
-                // האייקון והכותרת ממורכזים כגוש אחד.
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTokens.spaceXS),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          _buildIcon(cs, iconSizeFor(constraints.maxHeight)),
-                          const SizedBox(height: AppTokens.spaceXS),
-                          Flexible(
-                            child: Text(
-                              _toolLabel(
-                                entry,
-                                SettingsTextScope.languageOf(context),
+          builder: (context, menuVisible, setMenuOpen, menuKey) =>
+              _buildSurface(
+                context,
+                child: Stack(
+                  children: [
+                    // האייקון והכותרת ממורכזים כגוש אחד.
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppTokens.spaceXS),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _buildIcon(
+                                cs,
+                                iconSizeFor(constraints.maxHeight),
                               ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: labelFontSize,
-                                height: labelLineHeight,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
+                              const SizedBox(height: AppTokens.spaceXS),
+                              Flexible(
+                                child: Text(
+                                  _toolLabel(
+                                    entry,
+                                    SettingsTextScope.languageOf(context),
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: labelFontSize,
+                                    height: labelLineHeight,
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                    if (actions.isNotEmpty)
+                      PositionedDirectional(
+                        top: 0,
+                        end: 0,
+                        child: _buildMenuButton(
+                          context,
+                          cs,
+                          visible: menuVisible,
+                          setMenuOpen: setMenuOpen,
+                          menuKey: menuKey,
+                        ),
+                      ),
+                    if (entry.isDevelopment)
+                      PositionedDirectional(
+                        bottom: 2,
+                        start: 4,
+                        child: const PluginDevBadge(),
+                      ),
+                    if (isOpen && folder == null)
+                      PositionedDirectional(
+                        top: 4,
+                        start: 4,
+                        child: Icon(
+                          FluentIcons.checkmark_circle_16_filled,
+                          size: 12,
+                          color: cs.primary,
+                        ),
+                      ),
+                    if (folder != null)
+                      PositionedDirectional(
+                        top: AppTokens.space2XS,
+                        start: AppTokens.space2XS,
+                        child: MetaChip(
+                          label: folder.members.length.toString(),
+                          size: MetaChipSize.small,
+                          tooltip: context.settingsText(
+                            '{count} תוספים',
+                            args: {'count': folder.members.length},
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (actions.isNotEmpty)
-                  PositionedDirectional(
-                    top: 0,
-                    end: 0,
-                    child: _buildMenuButton(
-                      context,
-                      cs,
-                      visible: menuVisible,
-                      setMenuOpen: setMenuOpen,
-                    ),
-                  ),
-                if (entry.isDevelopment)
-                  PositionedDirectional(
-                    bottom: 2,
-                    start: 4,
-                    child: const PluginDevBadge(),
-                  ),
-                if (isOpen && folder == null)
-                  PositionedDirectional(
-                    top: 4,
-                    start: 4,
-                    child: Icon(
-                      FluentIcons.checkmark_circle_16_filled,
-                      size: 12,
-                      color: cs.primary,
-                    ),
-                  ),
-                if (folder != null)
-                  PositionedDirectional(
-                    top: AppTokens.space2XS,
-                    start: AppTokens.space2XS,
-                    child: MetaChip(
-                      label: folder.members.length.toString(),
-                      size: MetaChipSize.small,
-                      tooltip: context.settingsText(
-                        '{count} תוספים',
-                        args: {'count': folder.members.length},
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+              ),
         ),
       ),
     );
@@ -2053,9 +2056,6 @@ class ToolTile extends StatelessWidget {
   }
 
   Widget _buildSurface(BuildContext context, {required Widget child}) {
-    if (!entry.isPlugin || entry is PluginGroupCatalogEntry) {
-      return AppCard(onTap: onTap, selected: isHighlighted, child: child);
-    }
     final cs = Theme.of(context).colorScheme;
     return Material(
       color: isHighlighted ? AppSurfaces.selectedRow(cs) : Colors.transparent,
@@ -2081,6 +2081,7 @@ class ToolTile extends StatelessWidget {
     ColorScheme cs, {
     required bool visible,
     required ValueChanged<bool> setMenuOpen,
+    required GlobalKey menuKey,
   }) {
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
@@ -2089,6 +2090,7 @@ class ToolTile extends StatelessWidget {
         width: menuButtonSize,
         height: menuButtonSize,
         child: AppPopupMenuButton<VoidCallback>(
+          key: menuKey,
           tooltip: context.settingsText('אפשרויות נוספות'),
           icon: Icon(
             FluentIcons.more_vertical_24_regular,
@@ -2218,6 +2220,7 @@ class _MenuRevealScope extends StatefulWidget {
     BuildContext context,
     bool menuVisible,
     ValueChanged<bool> setMenuOpen,
+    GlobalKey menuKey,
   )
   builder;
 
@@ -2229,6 +2232,7 @@ class _MenuRevealScope extends StatefulWidget {
 
 class _MenuRevealScopeState extends State<_MenuRevealScope> {
   final _mouseTracker = RendererBinding.instance.mouseTracker;
+  final _menuKey = GlobalKey();
   bool _hovered = false;
   bool _focused = false;
   bool _menuOpen = false;
@@ -2268,7 +2272,11 @@ class _MenuRevealScopeState extends State<_MenuRevealScope> {
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: widget.builder(context, visible, _setMenuOpen),
+        // לחיצה ימנית פותחת את אותו תפריט ⋯, גם כשהכפתור מוסתר.
+        child: GestureDetector(
+          onSecondaryTap: () => (_menuKey.currentState as dynamic)?.showMenu(),
+          child: widget.builder(context, visible, _setMenuOpen, _menuKey),
+        ),
       ),
     );
   }
