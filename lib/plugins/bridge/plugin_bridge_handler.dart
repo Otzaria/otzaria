@@ -219,6 +219,7 @@ class PluginBridgeHandler {
     final parts = method is String ? method.split('.') : const <String>[];
     final semantic = parts.firstOrNull == 'semantic';
     final extractZstd = method == 'fs.extractZstd';
+    final attachedMetadata = method == 'library.listAttachedDatabases';
     final download =
         method == 'network.download' || method == 'network.cancelDownload';
     if (download &&
@@ -226,8 +227,10 @@ class PluginBridgeHandler {
         first['downloadPage'] != adapter.downloadPageGeneration) {
       return _errorResp('error.unavailable', 'The plugin page was closed');
     }
-    final page = semantic || extractZstd || download ? adapter.pageToken : null;
-    final fileAuthorization = extractZstd
+    final page = semantic || extractZstd || download || attachedMetadata
+        ? adapter.pageToken
+        : null;
+    final revocationGeneration = extractZstd || attachedMetadata
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )
@@ -241,12 +244,16 @@ class PluginBridgeHandler {
       if (page != null && !adapter.isCurrentPage(page)) {
         throw Exception('error.unavailable: the plugin page was closed');
       }
-      if (fileAuthorization != null &&
-          fileAuthorization !=
+      if (revocationGeneration != null &&
+          revocationGeneration !=
               PluginRegistryRepository.fileAccessGenerationForPlugin(
                 plugin.pluginId,
               )) {
-        throw Exception('error.unavailable: file access revoked');
+        throw Exception(
+          attachedMetadata
+              ? 'error.permission_denied: library access revoked'
+              : 'error.unavailable: file access revoked',
+        );
       }
       if (authorization != null &&
           authorization !=

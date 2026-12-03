@@ -7,6 +7,9 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
+import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
@@ -694,6 +697,7 @@ class PluginBridgeAdapter {
           'semantic',
           'shortcut',
         }.contains(domain) ||
+        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
@@ -1650,6 +1654,32 @@ class PluginBridgeAdapter {
     String action,
     Map<String, dynamic> args,
   ) async {
+    // מטא־נתונים שמורים אינם תלויים בטעינת הקטלוג או בפתיחת מסדי הספרים.
+    switch (action) {
+      case 'listAttachedDatabases':
+        return AttachedLibrariesRepository.instance.libraries
+            .map((attached) {
+              final update = AttachedLibraryUpdateService.instance
+                  .statusForMetadata(
+                    attached,
+                  );
+              final bool? updateAvailable = update.offer != null
+                  ? true
+                  : switch (update) {
+                      AttachedUpdateUpToDate() ||
+                      AttachedUpdateInstalled() => false,
+                      _ => null,
+                    };
+              return {
+                'slug': attached.slug,
+                'displayName': attached.displayName,
+                'dbVersion': attached.fingerprint?.dbVersion,
+                'status': attached.status.name,
+                'updateAvailable': updateAvailable,
+              };
+            })
+            .toList(growable: false);
+    }
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;

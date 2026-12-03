@@ -115,6 +115,7 @@ class AttachedLibraryUpdateService {
   static const spaceMargin = 32 * 1024 * 1024;
 
   final _statuses = ValueNotifier<Map<String, AttachedUpdateStatus>>(const {});
+  final _statusOrigins = <String, AttachedLibrary>{};
   final _cancelTokens = <String, AttachedUpdateCancelToken>{};
   bool _pendingRestored = false;
   Future<void> _installQueue = Future.value();
@@ -126,6 +127,32 @@ class AttachedLibraryUpdateService {
 
   AttachedUpdateStatus statusOf(AttachedLibrary library) =>
       _statuses.value[library.path] ?? const AttachedUpdateIdle();
+
+  /// מצב שמור ששייך למסד ולגרסה הרשומים כרגע.
+  AttachedUpdateStatus statusForMetadata(AttachedLibrary library) =>
+      _sameUpdateOrigin(library, _statusOrigins[library.path]) &&
+          isEligible(library)
+      ? statusOf(library)
+      : const AttachedUpdateIdle();
+
+  static bool _sameUpdateOrigin(
+    AttachedLibrary first,
+    AttachedLibrary? second,
+  ) =>
+      second != null &&
+      first.addedAt == second.addedAt &&
+      first.slug == second.slug &&
+      first.fingerprint == second.fingerprint &&
+      first.official == second.official &&
+      sourceOf(first) == sourceOf(second) &&
+      first.updateSourceMismatch == second.updateSourceMismatch;
+
+  bool _isCurrent(AttachedLibrary library) {
+    final current = _repository.libraries
+        .where((entry) => p.equals(entry.path, library.path))
+        .firstOrNull;
+    return current?.isOk == true && _sameUpdateOrigin(library, current);
+  }
 
   static Future<String> _defaultWorkDirectory() async =>
       p.join(await AppPaths.getAttachedLibrariesCopyPath(), '.updates');
@@ -196,10 +223,30 @@ class AttachedLibraryUpdateService {
       return _set(library.path, AttachedUpdateFailed(blocked));
     }
     final source = sourceOf(library)!;
-    _set(library.path, const AttachedUpdateChecking());
+    final checking = AttachedUpdateChecking();
+    _set(library.path, checking, origin: library);
+    bool isCurrent() =>
+        identical(_statuses.value[library.path], checking) &&
+        _isCurrent(library);
+
+    AttachedUpdateStatus finish(
+      AttachedUpdateStatus status, {
+      AttachedLibrary? adopted,
+    }) {
+      if (identical(_statuses.value[library.path], checking)) {
+        final origin = adopted ?? library;
+        if (_isCurrent(origin)) {
+          return _set(library.path, status, origin: origin);
+        }
+        _clearStatus(library.path);
+      }
+      return const AttachedUpdateIdle();
+    }
+
     try {
       final signed = await _fetcher.fetchSignedManifest(source.manifestUrl);
       final offer = await _verify(signed.manifest, signed.signature, source);
+      if (!isCurrent()) return finish(const AttachedUpdateIdle());
       final installed = int.tryParse(library.fingerprint?.dbVersion ?? '');
       if (offer.manifest.libraryId != source.libraryId || installed == null) {
         throw const _UpdateFailure(AttachedUpdateError.notApplicable);
@@ -208,11 +255,11 @@ class AttachedLibraryUpdateService {
       if (library.official case final official?
           when official.dbVersion != installed || !official.verified) {
         await _savePending(library.path, null);
-        if (await adoptIfSignedMatch(library.path, offer) != null) {
-          return _set(library.path, const AttachedUpdateUpToDate());
+        final adopted = await adoptIfSignedMatch(library.path, offer);
+        if (adopted != null) {
+          return finish(const AttachedUpdateUpToDate(), adopted: adopted);
         }
-        return _set(
-          library.path,
+        return finish(
           AttachedUpdateFailed(
             AttachedUpdateError.integrityMismatch,
             offer: offer,
@@ -221,20 +268,19 @@ class AttachedLibraryUpdateService {
       }
       if (offer.dbVersion <= installed) {
         await _savePending(library.path, null);
-        return _set(library.path, const AttachedUpdateUpToDate());
+        return finish(const AttachedUpdateUpToDate());
       }
+      final planned = await _planned(offer, library.path, installed);
+      if (!isCurrent()) return finish(const AttachedUpdateIdle());
       await _savePending(library.path, offer);
-      return _set(
-        library.path,
-        AttachedUpdateAvailable(await _planned(offer, library.path, installed)),
-      );
+      return finish(AttachedUpdateAvailable(planned));
     } catch (e, st) {
       _log(
         'check ${library.slug} (${Uri.tryParse(source.manifestUrl)?.host})',
         e,
         st,
       );
-      return _set(library.path, AttachedUpdateFailed(errorOf(e)));
+      return finish(AttachedUpdateFailed(errorOf(e)));
     }
   }
 
@@ -255,19 +301,29 @@ class AttachedLibraryUpdateService {
     bool forceFull = false,
   }) async {
     final path = requested.path;
-    final offer = statusOf(requested).offer;
-    if (offer == null || statusOf(requested).isRunning) return;
+    final currentStatus = statusOf(requested);
+    final offer = currentStatus.offer;
+    if (offer == null || currentStatus.isRunning) return;
+    AttachedUpdateStatus? activeStatus = currentStatus;
+    bool ownsStatus() =>
+        activeStatus != null && identical(_statuses.value[path], activeStatus);
+
+    void report(AttachedUpdateStatus status) {
+      if (!ownsStatus()) return;
+      activeStatus = status;
+      _set(path, status);
+    }
+
     final library = _repository.libraries
         .where((l) => p.equals(l.path, path))
         .firstOrNull;
-    final blocked = library == null
-        ? AttachedUpdateError.fileMissing
-        : _blockedReason(library);
+    if (library == null || !_sameUpdateOrigin(requested, library)) return;
+    final blocked = _blockedReason(library);
     if (blocked != null) {
       _set(path, AttachedUpdateFailed(blocked, offer: offer));
       return;
     }
-    final source = sourceOf(library!)!;
+    final source = sourceOf(library)!;
     final official = library.official;
     final manifest = offer.manifest;
     // קובץ מקושר של המשתמש לעולם אינו נכתב: העדכון מותקן כעותק מנוהל.
@@ -276,15 +332,24 @@ class AttachedLibraryUpdateService {
     final target = migrate
         ? await _repository.officialPathFor(official.libraryId)
         : path;
+    if (!ownsStatus()) return;
     final cancel = AttachedUpdateCancelToken();
     _cancelTokens[path] = cancel;
-    _set(
-      path,
+    report(
       AttachedUpdateInProgress(offer, phase: AttachedUpdatePhase.download),
     );
     final staged = AttachedUpdateFileSwap.stagedPathFor(target);
     String? combined;
     var keepPartial = false;
+    void settle(AttachedUpdateStatus status) {
+      if (!ownsStatus()) return;
+      if (_isCurrent(library)) {
+        report(status);
+      } else {
+        _clearStatus(path);
+      }
+    }
+
     try {
       // The approved offer is re-verified against the pinned key.
       final verified = await _verify(
@@ -310,16 +375,25 @@ class AttachedLibraryUpdateService {
             verified.manifest.dbVersion < official.dbVersion) {
           throw const _UpdateFailure(AttachedUpdateError.notApplicable);
         }
-        if (await adoptIfSignedMatch(path, verified) != null) {
+        final adopted = await adoptIfSignedMatch(path, verified);
+        if (adopted != null) {
+          if (!ownsStatus()) return;
           await _savePending(path, null);
-          _set(path, AttachedUpdateInstalled(manifest.dbVersion));
+          if (ownsStatus() && _isCurrent(adopted)) {
+            _set(
+              path,
+              AttachedUpdateInstalled(manifest.dbVersion),
+              origin: adopted,
+            );
+          }
           return;
         }
       } else {
         // Already installed (e.g. the file was replaced by hand): nothing to offer.
         if (installed >= verified.manifest.dbVersion) {
+          if (!ownsStatus()) return;
           await _savePending(path, null);
-          _set(path, const AttachedUpdateIdle());
+          report(const AttachedUpdateIdle());
           return;
         }
         verified.manifest.checkApplicable(
@@ -327,8 +401,7 @@ class AttachedLibraryUpdateService {
           installedDbVersion: '$installed',
         );
         if (official != null) {
-          _set(
-            path,
+          report(
             AttachedUpdateInProgress(
               offer,
               phase: AttachedUpdatePhase.assemble,
@@ -339,7 +412,7 @@ class AttachedLibraryUpdateService {
       }
       await Directory(p.dirname(target)).create(recursive: true);
       await _ensureWritable(staged);
-      final reporters = _reporters(path, offer);
+      final reporters = _reporters(offer, report);
       final plan = forceFull
           ? AttachedUpdatePlan(manifest.full)
           : await planner.plan(
@@ -392,10 +465,11 @@ class AttachedLibraryUpdateService {
         );
         installedArtifact = manifest.full;
       }
-      if (cancel.isCancelled) throw const AttachedUpdateCancelled();
+      if (cancel.isCancelled || !ownsStatus()) {
+        throw const AttachedUpdateCancelled();
+      }
       _cancelTokens.remove(path);
-      _set(
-        path,
+      report(
         AttachedUpdateInProgress(offer, phase: AttachedUpdatePhase.install),
       );
 
@@ -422,30 +496,47 @@ class AttachedLibraryUpdateService {
               dbVersion: manifest.dbVersion,
               sha256: installedArtifact.sha256,
             );
+      if (!ownsStatus()) return;
       if (migrate) {
-        await _repository.installOfficial(
+        final updated = await _repository.installOfficial(
           staged,
           official: installedOfficial!,
           accept: accept,
           replacing: library,
           swap: swap,
         );
+        if (!ownsStatus()) return;
         await _savePending(path, null);
-        _statuses.value = {..._statuses.value}..remove(path);
-        _set(target, AttachedUpdateInstalled(manifest.dbVersion));
+        if (!ownsStatus()) return;
+        _clearStatus(path);
+        if (_isCurrent(updated) &&
+            !_sameUpdateOrigin(updated, _statusOrigins[target])) {
+          _set(
+            target,
+            AttachedUpdateInstalled(manifest.dbVersion),
+            origin: updated,
+          );
+        }
         return;
       }
-      await _repository.installUpdate(
+      final updated = await _repository.installUpdate(
         library,
         staged,
         accept: accept,
         swap: swap,
         official: installedOfficial,
       );
+      if (!ownsStatus()) return;
       await _savePending(path, null);
-      _set(path, AttachedUpdateInstalled(manifest.dbVersion));
+      if (ownsStatus() && _isCurrent(updated)) {
+        _set(
+          path,
+          AttachedUpdateInstalled(manifest.dbVersion),
+          origin: updated,
+        );
+      }
     } on AttachedUpdateCancelled {
-      _settle(path, AttachedUpdateAvailable(offer));
+      settle(AttachedUpdateAvailable(offer));
     } catch (e, st) {
       _log('install ${library.slug}', e, st);
       final error = errorOf(e);
@@ -453,9 +544,8 @@ class AttachedLibraryUpdateService {
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
-      if (!stillValid) await _savePending(path, null);
-      _settle(
-        path,
+      if (!stillValid && ownsStatus()) await _savePending(path, null);
+      settle(
         AttachedUpdateFailed(
           error,
           offer: stillValid ? offer : null,
@@ -463,6 +553,7 @@ class AttachedLibraryUpdateService {
         ),
       );
     } finally {
+      activeStatus = null;
       _cancelTokens.remove(path);
       await _deleteQuietly(staged);
       if (combined != null && !keepPartial) await _deleteQuietly(combined);
@@ -481,17 +572,8 @@ class AttachedLibraryUpdateService {
         cancelOfficial(entry.libraryId);
       }
     }
-    _statuses.value = {..._statuses.value}..remove(path);
+    _clearStatus(path);
     await _savePending(path, null);
-  }
-
-  /// עדכון שהסתיים אחרי שהמסד הוסר אינו משאיר מצב.
-  void _settle(String path, AttachedUpdateStatus status) {
-    if (_repository.libraries.any((l) => p.equals(l.path, path))) {
-      _set(path, status);
-    } else {
-      _statuses.value = {..._statuses.value}..remove(path);
-    }
   }
 
   /// מפתח המצב של הצעת הורדה למסד רשמי שאינו מותקן; אינו מתנגש בנתיב.
@@ -600,7 +682,7 @@ class AttachedLibraryUpdateService {
         plan,
       );
       await ensureSpace(manifest.full, staged: staged, combined: combined);
-      final reporters = _reporters(key, offer);
+      final reporters = _reporters(offer, (status) => _set(key, status));
       await downloader.download(
         manifest.full,
         combinedPath: combined,
@@ -1011,7 +1093,7 @@ class AttachedLibraryUpdateService {
         sha256: expected.sha256,
       );
       if (inPlace) {
-        await _repository.installUpdate(
+        final updated = await _repository.installUpdate(
           existing!,
           staged,
           accept: accept,
@@ -1019,16 +1101,24 @@ class AttachedLibraryUpdateService {
           official: official,
         );
         await _savePending(existing.path, null);
-        _set(existing.path, AttachedUpdateInstalled(manifest.dbVersion));
+        _set(
+          existing.path,
+          AttachedUpdateInstalled(manifest.dbVersion),
+          origin: updated,
+        );
       } else {
-        await _repository.installOfficial(
+        final updated = await _repository.installOfficial(
           staged,
           official: official,
           accept: accept,
           replacing: existing,
           swap: swap,
         );
-        _set(target, AttachedUpdateInstalled(manifest.dbVersion));
+        _set(
+          target,
+          AttachedUpdateInstalled(manifest.dbVersion),
+          origin: updated,
+        );
       }
       await _store.setOfficialDeclined(id, declined: false);
       return OfficialPackageResult.installed;
@@ -1157,7 +1247,9 @@ class AttachedLibraryUpdateService {
     for (final library in _repository.libraries) {
       final json = stored[library.path];
       if (json is! Map || !isEligible(library)) continue;
-      if (statusOf(library) is! AttachedUpdateIdle) continue;
+      bool canRestore() =>
+          statusOf(library) is AttachedUpdateIdle && _isCurrent(library);
+      if (!canRestore()) continue;
       try {
         final source = sourceOf(library)!;
         final offer = await _verify(
@@ -1171,14 +1263,12 @@ class AttachedLibraryUpdateService {
           installedDbVersion: installedDbVersion,
         );
         final installed = int.parse(installedDbVersion!.trim());
-        _set(
-          library.path,
-          AttachedUpdateAvailable(
-            await _planned(offer, library.path, installed),
-          ),
-        );
+        final planned = await _planned(offer, library.path, installed);
+        if (canRestore()) {
+          _set(library.path, AttachedUpdateAvailable(planned), origin: library);
+        }
       } catch (e) {
-        await _savePending(library.path, null);
+        if (canRestore()) await _savePending(library.path, null);
       }
     }
   }
@@ -1261,9 +1351,11 @@ class AttachedLibraryUpdateService {
     AttachedUpdateProgress onExtraction,
     void Function() onWaitingForWifi,
   })
-  _reporters(String key, AttachedUpdateOffer offer) => (
-    onProgress: (received, total) => _set(
-      key,
+  _reporters(
+    AttachedUpdateOffer offer,
+    void Function(AttachedUpdateStatus) report,
+  ) => (
+    onProgress: (received, total) => report(
       AttachedUpdateInProgress(
         offer,
         phase: total == 0
@@ -1273,8 +1365,7 @@ class AttachedLibraryUpdateService {
         total: total,
       ),
     ),
-    onExtraction: (written, total) => _set(
-      key,
+    onExtraction: (written, total) => report(
       AttachedUpdateInProgress(
         offer,
         phase: AttachedUpdatePhase.assemble,
@@ -1282,8 +1373,7 @@ class AttachedLibraryUpdateService {
         total: total,
       ),
     ),
-    onWaitingForWifi: () => _set(
-      key,
+    onWaitingForWifi: () => report(
       AttachedUpdateInProgress(
         offer,
         phase: AttachedUpdatePhase.waitingForWifi,
@@ -1388,7 +1478,19 @@ class AttachedLibraryUpdateService {
           _ => AttachedUpdateError.unknown,
         };
 
-  AttachedUpdateStatus _set(String path, AttachedUpdateStatus status) {
+  void _clearStatus(String path) {
+    _statusOrigins.remove(path);
+    _statuses.value = {..._statuses.value}..remove(path);
+  }
+
+  AttachedUpdateStatus _set(
+    String path,
+    AttachedUpdateStatus status, {
+    AttachedLibrary? origin,
+  }) {
+    if (origin != null) {
+      _statusOrigins[path] = origin;
+    }
     _statuses.value = {..._statuses.value, path: status};
     return status;
   }
