@@ -9,6 +9,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/category.dart';
@@ -143,6 +146,20 @@ void main() {
         ]);
       }
     }
+    final chapterId =
+        db.select(
+              'SELECT id FROM alt_toc_entry WHERE structureId = ? ORDER BY id LIMIT 1',
+              [structureId],
+            ).first['id']
+            as int;
+    for (final heading in ['דף ב', 'פסוק ב', 'סימן ב']) {
+      db.execute('INSERT INTO tocText (text) VALUES (?)', [heading]);
+      db.execute(
+        'INSERT INTO alt_toc_entry (structureId, parentId, textId, level) '
+        'VALUES (?, ?, ?, 1)',
+        [structureId, chapterId, db.lastInsertRowId],
+      );
+    }
     return bookId;
   }
 
@@ -186,6 +203,93 @@ void main() {
       expect(index.refTokenCountOf(i), 2);
       repository.attachAltTocIndex(index);
       await expectChapters(bookId);
+    });
+
+    test('מספר פרק לא משמש כמספר דף, פסוק או סימן', () async {
+      final bookId = await buildTractate(numbers: true);
+      final build = repository.beginAltTocFlatIndex();
+      while (!await build.step()) {}
+      final index = build.index;
+
+      for (final unit in ['דף', 'פסוק', 'סימן']) {
+        final query = ['מאימתי', unit, 'א', 'ב'];
+        expect(matchAltTocFlatIndex(index, query), isEmpty, reason: '$query');
+      }
+      expect(matchAltTocFlatIndex(index, ['מאימתי', 'א']), isEmpty);
+      expect(
+        matchAltTocFlatIndex(
+          index,
+          ['פרק', 'ג', 'מאימתי', 'פסוק', 'ב'],
+        ),
+        isEmpty,
+      );
+      expect(
+        matchAltTocFlatIndex(index, [
+          'פרק',
+          'א',
+          'פסוק',
+          'ב',
+        ]).map(index.referenceOf),
+        ['מאימתי פסוק ב'],
+      );
+      expect(matchAltTocFlatIndex(index, ['פרק', 'א', 'פסוק', 'א']), isEmpty);
+
+      for (final useIndex in [false, true]) {
+        if (useIndex) repository.attachAltTocIndex(index);
+        expect(await refs(bookId, ['א']), isEmpty);
+        expect(await refs(bookId, ['מאימתי', 'א']), isEmpty);
+        for (final unit in ['דף', 'פסוק', 'סימן']) {
+          expect(await refs(bookId, [unit, 'א']), isEmpty);
+          expect(
+            await refs(bookId, ['פרק', 'א', unit, 'ב']),
+            ['מאימתי $unit ב'],
+          );
+        }
+      }
+    });
+
+    test('החיפוש הגלובלי המקומי והאינדקס מסכימים על פרק ועל טקסט', () async {
+      await buildTractate(numbers: true);
+      final build = repository.beginAltTocFlatIndex();
+      while (!await build.step()) {}
+      final index = build.index;
+      final finder = FindRefRepository(
+        isReferenceBooksCacheLoaded: () => true,
+        warmUpReferenceBooksCache: () async {},
+        searchReferenceBooks: (query, {int limit = 50}) =>
+            const <ReferenceBookHit>[],
+        getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        getAllAltTocFlatEntries: repository.getAllAltTocFlatEntries,
+      );
+      addTearDown(finder.disposeForTesting);
+
+      for (final (tokens, expected) in [
+        (['ברכות', 'פרק', 'ג'], ['מי שמתו']),
+        (['מי', 'שמתו'], ['מי שמתו']),
+        (['מי', 'שמתו', 'ג'], <String>[]),
+      ]) {
+        expect(
+          matchAltTocFlatIndex(index, tokens).map(index.referenceOf),
+          expected,
+        );
+        expect(
+          (await finder.findRefs(tokens.join(' ')))
+              .where((result) => result.isAltToc)
+              .map((result) => result.reference),
+          [for (final ref in expected) 'ברכות $ref'],
+        );
+      }
+    });
+
+    test('טבלת מספרים מסכמה אחרת אינה משביתה כותרות חלופיות', () async {
+      final bookId = await buildTractate(numbers: false);
+      final db = await database.database;
+      db.execute('CREATE TABLE alt_toc_entry_number (id INTEGER PRIMARY KEY)');
+      expect(await refs(bookId, ['מי', 'שמתו']), ['מי שמתו']);
+      final build = repository.beginAltTocFlatIndex();
+      while (!await build.step()) {}
+      repository.attachAltTocIndex(build.index);
+      expect(await refs(bookId, ['מי', 'שמתו']), ['מי שמתו']);
     });
 
     test('בלי הטבלה, "פרק ג" אינו מנחש לפי מיקום', () async {

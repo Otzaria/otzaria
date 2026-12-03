@@ -96,7 +96,10 @@ final class AltTocFlatIndex {
   /// מספר הפרק של טקסט שהוכפל לפרק ממוספר.
   final Map<int, int> _chapterOfText;
 
+  bool get hasChapterNumbers => _chapterOfText.isNotEmpty;
+
   int? _chapterOf(int i) {
+    if (!hasChapterNumbers) return null;
     for (; i >= 0; i = _parents[i]) {
       if (_chapterOfText[_textOf[i]] case final chapter?) return chapter;
     }
@@ -138,7 +141,7 @@ final class AltTocFlatIndex {
   /// של המערך זולה מקריאה לכל ערך.
   Int64List get refMasks => _refMasks;
 
-  /// `refTokensOf(i).length`, בלי לבנות את הרשימה.
+  /// מספר הטוקנים המילוליים, בלי מספרי פרקים שנשמרים כמפתח פנימי.
   int refTokenCountOf(int i) => _refTokenCounts[i];
 
   /// הטוקן שאחרי ה-"דף" האחרון ב-[refTokensOf] — מספר הדף שבו בודק
@@ -161,8 +164,7 @@ final class AltTocFlatIndex {
 
   List<String> textTokensAt(int slot) => _textTokens[slot];
 
-  /// טוקני [referenceOf] המנורמל: הנרמול אינו חוצה את הרווח שבין הורה לילד,
-  /// ולכן הם שרשור טוקני הטקסטים לאורך השרשרת.
+  /// טוקני [referenceOf] המנורמל ומפתחות הפרקים לאורך שרשרת ההורים.
   List<String> refTokensOf(int i) {
     final parent = _parents[i];
     final own = _textTokens[_textOf[i]];
@@ -194,6 +196,7 @@ final class AltTocFlatIndex {
       'segment': _segments[i],
       'level': _levels[i],
       'dbLineId': _lineIds[i],
+      'chapter': ?_chapterOf(i),
     };
   }
 
@@ -303,7 +306,7 @@ class AltTocFlatIndexBuild {
   final List<List<String>> _textTokens = [];
   Int64List _textMasks = Int64List(0);
 
-  /// פרק ממוספר מקבל טקסט משלו, עם "פרק" ומספרו בטוקנים ([withChapterNumber]).
+  /// ערכי פרק בעלי אותו טקסט ומספר חולקים מפתח חיפוש.
   bool _numbered = false;
   final Map<int, int> _chapterSlotOfEntry = {};
   final Map<int, int> _chapterOfSlot = {};
@@ -466,19 +469,28 @@ class AltTocFlatIndexBuild {
   }
 
   void _addChapterSlots() {
+    final slotsByTextAndNumber = <(int, int), int>{};
     for (final row
         in _db
             .select(
               'SELECT n.altTocEntryId, n.number, e.textId '
               'FROM alt_toc_entry_number n '
-              'JOIN alt_toc_entry e ON e.id = n.altTocEntryId',
+              'CROSS JOIN alt_toc_entry e ON e.id = n.altTocEntryId '
+              "WHERE typeof(n.number) = 'integer' AND n.number > 0",
             )
             .rows) {
       final textSlot = _textSlots[row[2] as int];
       if (textSlot == null) continue;
-      _chapterSlotOfEntry[row[0] as int] = _texts.length;
-      _chapterOfSlot[_texts.length] = row[1] as int;
-      _texts.add(_texts[textSlot]);
+      final number = row[1] as int;
+      _chapterSlotOfEntry[row[0] as int] = slotsByTextAndNumber.putIfAbsent(
+        (textSlot, number),
+        () {
+          final slot = _texts.length;
+          _chapterOfSlot[slot] = number;
+          _texts.add(_texts[textSlot]);
+          return slot;
+        },
+      );
     }
   }
 
@@ -668,7 +680,7 @@ class AltTocFlatIndexBuild {
       if (parent >= 0) resolve(parent);
       final text = _textOf[i];
       masks[i] = (parent < 0 ? 0 : masks[parent]) | _textMasks[text];
-      // "פרק ג" שנוסף אינו נספר: ערך בן מילה אחת נשאר כזה בחיפוש הגלובלי.
+      // מפתח הפרק אינו נספר במגבלת הטוקנים של החיפוש הגלובלי.
       counts[i] =
           (parent < 0 ? 0 : counts[parent]) +
           _textTokens[text].length -
