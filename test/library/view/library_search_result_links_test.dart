@@ -132,6 +132,8 @@ void main() {
     Size viewport = const Size(1400, 900),
     Color seed = AppSeedColors.defaultLight,
     Brightness brightness = Brightness.light,
+    String viewMode = 'list',
+    bool inShelf = false,
   }) async {
     final data = _library();
     final visibleLibrary = hideBook
@@ -149,19 +151,26 @@ void main() {
     final calendarCubit = _StubCalendarCubit(CalendarState.initial());
     // תוצאות איתור: "בית יוסף" ו"ערוך השולחן".
     libraryBloc.emit(
-      LibraryState(
-        library: visibleLibrary,
-        currentCategory: visibleLibrary,
-        searchQuery: 'יוסף',
-        searchResults: multiAuthor
-            ? [data.books[4], data.books[5]]
-            : [data.books[1], data.books[3]],
-      ),
+      inShelf
+          // מדף "טור" בלי איתור: כרטיסי הספרים של המדף עצמו.
+          ? LibraryState(
+              library: visibleLibrary,
+              currentCategory:
+                  visibleLibrary.subCategories.single.subCategories.single,
+            )
+          : LibraryState(
+              library: visibleLibrary,
+              currentCategory: visibleLibrary,
+              searchQuery: 'יוסף',
+              searchResults: multiAuthor
+                  ? [data.books[4], data.books[5]]
+                  : [data.books[1], data.books[3]],
+            ),
     );
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial().copyWith(libraryViewMode: 'list'),
+      initialState: SettingsState.initial().copyWith(libraryViewMode: viewMode),
     );
     whenListen(
       navigationBloc,
@@ -457,6 +466,89 @@ void main() {
         unorderedEquals([data.books[5], data.books[6]]),
       );
       expect(find.text('מחבר: $_teitelbaum'), findsOneWidget);
+    });
+  });
+
+  group('grid cards — author and category links (issue #4231)', () {
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על "טור" בנתיב עוברת לקטגוריה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'טור'));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.tur));
+      expect(libraryBloc.state.searchResults, isNull);
+    });
+
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על "הלכה" עוברת לקטגוריית האב', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'הלכה'));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.halacha));
+    });
+
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על המחבר מציגה את כל ספריו', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'רבי יוסף קארו'));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[1], data.books[2]]),
+      );
+    });
+
+    testWidgets('בכרטיס בתוך מדף: לחיצה על המחבר מציגה את כל ספריו', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', inShelf: true);
+
+      await tester.tap(link('בית יוסף', 'רבי יוסף קארו'));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[1], data.books[2]]),
+      );
+    });
+
+    testWidgets('ספר של שני מחברים בכרטיס רשת: קישור לכל מחבר', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', multiAuthor: true);
+
+      expect(link('ספר ב', _eliyahu), findsOneWidget);
+      expect(link('ספר ב', _teitelbaum), findsOneWidget);
+      await tester.tap(link('ספר ב', _teitelbaum));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, _teitelbaum);
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[5], data.books[6]]),
+      );
+    });
+
+    testWidgets('לחיצה על שם הספר בכרטיס עדיין בוחרת את הספר', (tester) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(find.text('ערוך השולחן'));
+      await settle(tester);
+
+      expect(libraryBloc.state.previewBook, same(data.books[3]));
+      expect(libraryBloc.state.currentCategory, same(data.library));
+      expect(libraryBloc.state.authorFilter, isNull);
     });
   });
 }
