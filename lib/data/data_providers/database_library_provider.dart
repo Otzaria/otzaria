@@ -5304,14 +5304,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
               !await resolvedBook.repository.hasStoredLines(dbBook.id));
       if (readFromFile) {
         final file = File(dbBook.filePath!);
-        if (!await file.exists()) {
-          // כמו בפתיחת הספר (getBookText): אם יש שורות שמורות במסד, נופלים אליהן.
-          if (!await resolvedBook.repository.hasStoredLines(dbBook.id)) {
-            return [
-              (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
-            ];
-          }
-        } else {
+        final fileExists = resolvedBook.source.isAttached
+            ? await file.exists()
+            : await _linkFileExists(file);
+        if (fileExists) {
           // הווריאנט המלא כבר במטמון הקורא; וריאנט נפרד מכפיל את הטקסט
           // ב-cache.db ומחליף את תמונת המפרש בתג תמונה ריק.
           final text =
@@ -5330,6 +5326,44 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           }
           return lines;
         }
+
+        final missingFile = [
+          (lineIndex: link.index2 - 1, content: 'שגיאה: הקובץ לא נמצא'),
+        ];
+        final targetBookId = link.targetBookId;
+        final targetCategoryId = link.targetCategoryId;
+        final targetFileType = link.targetFileType;
+        // קישור בלי קובץ יכול לקרוא רק מהספר שאליו הפנו האינדקסים שלו.
+        if (resolvedBook.source != link.targetSource ||
+            resolvedBook.source.isAttached ||
+            (targetBookId != null && dbBook.id != targetBookId) ||
+            (targetCategoryId != null &&
+                dbBook.categoryId != targetCategoryId) ||
+            (targetFileType != null &&
+                documentFormatFromFileType(targetFileType) != dbBookFormat)) {
+          return missingFile;
+        }
+        if (resolvedBook.source.isOfficial) {
+          if (_sqliteProvider.isClosedForExternalWrite ||
+              !identical(_sqliteProvider.repository, resolvedBook.repository)) {
+            return [
+              (lineIndex: link.index2 - 1, content: 'שגיאה: מאגר לא מאותחל'),
+            ];
+          }
+          return await _officialLinkContentOnWorker(
+                link,
+                dbBook.title,
+                missingFileBookId: dbBook.id,
+              ) ??
+              missingFile;
+        }
+        if (!await resolvedBook.repository.hasStoredLines(
+          dbBook.id,
+          uniqueTitle: targetBookId == null ? dbBook.title : null,
+          categoryId: targetCategoryId,
+        )) {
+          return missingFile;
+        }
       }
 
       return await linkSourceLinesFromDb(
@@ -5346,12 +5380,23 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     }
   }
 
+  static Future<bool> _linkFileExists(File file) async {
+    // File.exists מחזיר false גם כשאין הרשאת גישה לנתיב.
+    try {
+      await file.length();
+      return true;
+    } on PathNotFoundException {
+      return false;
+    }
+  }
+
   /// תוכן קישור לספר ב-seforim.db, מה-[DbReadWorker] במקום על ה-UI isolate.
   /// null — הספר אינו שם או שהוא ספר קבצים: המסלול הישיר ממשיך.
   Future<List<LinkContentLine>?> _officialLinkContentOnWorker(
     Link link,
-    String targetTitle,
-  ) async {
+    String targetTitle, {
+    int? missingFileBookId,
+  }) async {
     final dbPath = _sqliteProvider.dbPath;
     if (!link.targetSource.isOfficial || dbPath.isEmpty) return null;
     try {
@@ -5362,6 +5407,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'index2': link.index2,
         'index2End': link.index2End,
         'includeLines': true,
+        if (missingFileBookId != null) ...{
+          'missingFileBookId': missingFileBookId,
+          'checkUniqueTitle': link.targetBookId == null,
+        },
       }) as Map;
       return (result['lines'] as List?)?.cast<LinkContentLine>();
     } on DbReadWorkerSuspended {
