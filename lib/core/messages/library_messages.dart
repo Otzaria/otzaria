@@ -126,6 +126,12 @@ abstract class LibraryMessages {
   static const String searchResultsExportWriteError =
       'לא ניתן להעתיק או לשמור את תוצאות החיפוש';
 
+  static const String searchResultsPrintOpenError =
+      'לא ניתן לפתוח את תוצאות החיפוש להדפסה';
+
+  static const String searchResultsPrintTooLarge =
+      'פלט ההדפסה גדול מדי. צמצם את החיפוש ונסה שוב.';
+
   // ===== ניווט =====
   static String bookNotFoundById(Object bookId) =>
       'הספר עם המזהה $bookId לא נמצא בספרייה';
