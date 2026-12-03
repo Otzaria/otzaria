@@ -510,14 +510,7 @@ void main() {
       );
     });
 
-    test('every known API method has a required-permission mapping '
-        '(except the runtime-ungated fs ops)', () {
-      // שומר מפני רגרסיה: כל API שנוסף ל-knownApiMethods חייב להופיע גם
-      // ב-methodRequiredPermissions, אלא אם ה-runtime לא דורש עבורו הרשאה.
-      // fs.extractZip/deleteFile מגודרים ע"י ui.pickFolder, לא ע"י manifest.
-      // plugin.backgroundDone הוא ניהול-עצמי של מופע הרקע — נטול הרשאה בכוונה.
-      // feedback.report מגודר בדיאלוג האישור של המשתמש, לא ע"י manifest.
-      // פעולות המרחב הפרטי מגודרות בשורש הפרטי של התוסף, לא ע"י manifest.
+    test('known APIs without a permission mapping match the SDK contract', () {
       const noManifestPermission = {
         'fs.extractZip',
         'fs.deleteFile',
@@ -540,23 +533,20 @@ void main() {
         'ui.setUnsavedChanges',
         'ui.setTabInfo',
         'ui.setFullscreen',
+        // בדיקת מצב סייפר פתוחה, ואימות במצב פעיל דורש לחיצה והזנת סיסמה.
+        'ui.isSaferModeActive',
+        'ui.verifySaferMode',
         'plugin.setRestoreState',
         // הרשאת events.subscribe:<topic> תלויה בנושא ונבדקת באדפטר.
         'events.setOptions',
       };
-      final missing = PluginExtendedValidator.knownApiMethods
-          .where((m) => !noManifestPermission.contains(m))
-          .where(
-            (m) => !PluginExtendedValidator.methodRequiredPermissions
-                .containsKey(m),
-          )
-          .toList();
+      final withoutMapping = PluginExtendedValidator.knownApiMethods.difference(
+        PluginExtendedValidator.methodRequiredPermissions.keys.toSet(),
+      );
       expect(
-        missing,
-        isEmpty,
-        reason:
-            'APIs ללא מיפוי הרשאה — יעברו אריזה אך ייכשלו ב-runtime: '
-            '$missing',
+        withoutMapping,
+        unorderedEquals(noManifestPermission),
+        reason: 'לכל API מחוץ לרשימה המפורשת נדרש מיפוי הרשאה בוולידטור',
       );
     });
 
