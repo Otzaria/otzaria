@@ -130,16 +130,22 @@ const String _hostShortcutsJs = r'''
     }, 0);
   }
   // שלב bubble: קיצור שהתוסף טיפל בו (preventDefault) נשאר שלו. בשדה עריכה
-  // מועברים הקיצורים הקבועים וחיפוש חדש; קיצורי עריכה (Ctrl+K, Ctrl+H) נשארים.
+  // מועברים הקיצורים הקבועים, חיפוש חדש ואיתור; קיצורי עריכה נשארים.
   function _forwardHostShortcut(e) {
     if (!window.flutter_inappwebview || e.key === 'Escape') return;
     if (e.repeat || e.defaultPrevented) return;
     var match = window.__otzariaMatchHostShortcut(e, window.__otzariaHostShortcuts);
     if (!match) return;
+    var isFindRef = match.id === 'key-shortcut-open-find-ref';
+    if (isFindRef && (!e.isTrusted || e.isComposing || e.keyCode === 229)) return;
     if (match.id.indexOf('fixed:') !== 0 &&
         match.id !== 'key-shortcut-open-new-search' &&
         window.__otzariaIsEditableTarget(e)) {
-      return;
+      // כמו בשדה Flutter, Shift לבדו ותווים מ-AltGr נשארים לעריכה.
+      if (!isFindRef || e.getModifierState?.('AltGraph') ||
+          !(match.ctrl || match.meta || match.alt || /^F(?:[1-9]|1[0-2])$/.test(e.key))) {
+        return;
+      }
     }
     e.preventDefault();
     e.stopImmediatePropagation();
