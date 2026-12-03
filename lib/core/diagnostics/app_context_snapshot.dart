@@ -70,9 +70,26 @@ Map<String, Object?>? describeReadingSync(TabsState tabs) {
     if (pane is! TextBookTab) continue;
     final sync = pane.pageShapeSyncDiagnostics.collect();
     if (sync['paneCount'] == 0) continue;
-    readers.add({'pane': index, 'bookId': pane.book.id, ...sync});
+    readers.add({
+      'pane': index,
+      'activePane': identical(pane, tabs.activePane),
+      'bookId': pane.book.id,
+      'source': pane.book.source.isAttached
+          ? 'attached'
+          : pane.book.source.isUser
+          ? 'user'
+          : 'official',
+      'alternateVersion': pane.book.versionTitle != null,
+      ...sync,
+    });
   }
-  return readers.isEmpty ? null : {'readers': readers};
+  return readers.isEmpty
+      ? null
+      : {
+          'schema': 1,
+          'tabIndex': tabs.currentTabIndex,
+          'readers': readers,
+        };
 }
 
 /// כשל כאן לא יפיל את שאר ההקשר; הודעת השגיאה עלולה להכיל טקסט, ולכן רק הסוג.

@@ -62,58 +62,35 @@ void main() {
   String entry(String title, DateTime at, [String body = '']) =>
       '=== $title ${at.toIso8601String()} ===\nVersion: 1\n$body\n';
 
-  test('reading sync is report-only and omitted for previous runs', () async {
-    await Settings.init(cacheProvider: MemorySettingsCache());
-    final previous = DeveloperDiagnostics.instance.readingSyncProvider;
-    addTearDown(
-      () => DeveloperDiagnostics.instance.readingSyncProvider = previous,
-    );
-    var captures = 0;
-    DeveloperDiagnostics.instance.readingSyncProvider = () {
-      captures++;
-      return {
+  test(
+    'reading sync is only attached to its originating current report',
+    () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      const snapshot = {
+        'windowId': 'window-view-2',
+        'capturedAt': '2026-09-17T09:00:00.000Z',
         'readers': [
           {'pane': 0, 'lastRequestedTarget': 42},
         ],
       };
-    };
-    expect(captures, 0);
-    final diagnostics = await AppReportCollector(
-      redactor: redactor,
-      appInfoLoader: () async => {},
-    ).collectDiagnostics();
-    expect(captures, 1);
-    expect(diagnostics['readingSync'], {
-      'readers': [
-        {'pane': 0, 'lastRequestedTarget': 42},
-      ],
-    });
-    final previousRun = await AppReportCollector(
-      redactor: redactor,
-      includeCurrentContext: false,
-      appInfoLoader: () async => {},
-    ).collectDiagnostics();
-    expect(captures, 1);
-    expect(previousRun, isNot(contains('readingSync')));
-  });
-
-  test(
-    'reading sync failure is nonfatal and does not expose its message',
-    () async {
-      await Settings.init(cacheProvider: MemorySettingsCache());
-      final previous = DeveloperDiagnostics.instance.readingSyncProvider;
-      addTearDown(
-        () => DeveloperDiagnostics.instance.readingSyncProvider = previous,
-      );
-      DeveloperDiagnostics.instance.readingSyncProvider = () =>
-          throw StateError('private book text');
       final diagnostics = await AppReportCollector(
         redactor: redactor,
         appInfoLoader: () async => {},
+        readingSync: snapshot,
       ).collectDiagnostics();
-      expect(diagnostics['readingSync'], {'error': 'StateError'});
-      expect(diagnostics, contains('system'));
-      expect(jsonEncode(diagnostics), isNot(contains('private book text')));
+      expect(diagnostics['readingSync'], snapshot);
+      final unrelated = await AppReportCollector(
+        redactor: redactor,
+        appInfoLoader: () async => {},
+      ).collectDiagnostics();
+      expect(unrelated, isNot(contains('readingSync')));
+      final previousRun = await AppReportCollector(
+        redactor: redactor,
+        includeCurrentContext: false,
+        appInfoLoader: () async => {},
+        readingSync: snapshot,
+      ).collectDiagnostics();
+      expect(previousRun, isNot(contains('readingSync')));
     },
   );
 

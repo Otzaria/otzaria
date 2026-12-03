@@ -63,10 +63,15 @@ void main() {
     );
     final tabs = TabsState(tabs: [current, background], currentTabIndex: 0);
     expect(describeReadingSync(tabs), {
+      'schema': 1,
+      'tabIndex': 0,
       'readers': [
         {
           'pane': 0,
+          'activePane': true,
           'bookId': null,
+          'source': 'official',
+          'alternateVersion': false,
           'paneCount': 1,
           'truncated': false,
           'panes': [
