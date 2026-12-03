@@ -6,10 +6,12 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/adapters/plugin_calendar_adapter.dart';
 import 'package:otzaria/tools/calendar/models/calendar_event.dart';
+import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/models/zman_alert_preference.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alert_planner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 typedef ZmanAlertPlanner = Future<List<PlannedAlert>> Function({
   required Map<String, ZmanAlertPreference> alerts,
@@ -689,8 +691,18 @@ class CalendarAlertsOwner {
     }
     final zmanAlerts = _decodeZmanAlerts(values[CalendarAlertsKeys.zmanAlerts]);
     // שומרים יום שלם; הסינון להלן מתחשב גם בחזרה בשעון באותו יום.
-    final today = DateTime(now.year, now.month, now.day);
     final city = values[CalendarAlertsKeys.city] as String? ?? 'ירושלים';
+    NotificationService.initializeTimeZones();
+    final location = tz.getLocation(
+      getCityData(city)?['timezone'] as String? ?? 'Asia/Jerusalem',
+    );
+    final nowInCity = tz.TZDateTime.from(now, location);
+    final today = tz.TZDateTime(
+      location,
+      nowInCity.year,
+      nowInCity.month,
+      nowInCity.day,
+    );
     final twelveHourClock = values[CalendarAlertsKeys.twelveHourClock] == true;
     final zmanPlanKey = (
       today,

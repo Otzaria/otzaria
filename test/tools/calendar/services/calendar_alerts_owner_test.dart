@@ -17,6 +17,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../support/calendar_alerts_fakes.dart';
 
@@ -240,6 +241,47 @@ void main() {
     expect(rejected['ok'], isFalse);
     expect(store.values[CalendarAlertsKeys.twelveHourClock], isTrue);
     expect(notifications.everyIdAtMostOnce, isTrue);
+  });
+
+  test('מטמון הזמנים מתחלף בחצות העיר גם כשיום ה-host לא השתנה', () async {
+    now = DateTime.utc(2026, 7, 1, 3, 55);
+    store.values[CalendarAlertsKeys.city] = 'ניו יורק';
+    final starts = <DateTime>[];
+    final o = owner(
+      zmanPlanner:
+          ({
+            required alerts,
+            required city,
+            required now,
+            required twelveHourClock,
+          }) async {
+            expect(city, 'ניו יורק');
+            starts.add(now);
+            return const [];
+          },
+    );
+    await o.execute('setZmanAlert', {
+      'timeId': 'sunset',
+      'pref': const ZmanAlertPreference(
+        minutesBefore: 0,
+        displayName: 'שקיעה',
+      ).toJson(),
+    });
+    await o.idle;
+    final newYork = tz.getLocation('America/New_York');
+    expect(starts, [tz.TZDateTime(newYork, 2026, 6, 30)]);
+
+    now = DateTime.utc(2026, 7, 1, 4, 5);
+    await o.restoreIfNeeded();
+    expect(starts, [
+      tz.TZDateTime(newYork, 2026, 6, 30),
+      tz.TZDateTime(newYork, 2026, 7, 1),
+    ]);
+    await o.execute('setNotificationPrefs', {'sound': false});
+    await o.idle;
+    now = DateTime.utc(2026, 7, 1, 4, 2);
+    await o.restoreIfNeeded();
+    expect(starts, hasLength(2));
   });
 
   test('תוכנית שמורה מסננת זמנים שחלפו ומאפשרת חזרה בשעון', () async {
