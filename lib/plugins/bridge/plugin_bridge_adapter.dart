@@ -4683,8 +4683,8 @@ class PluginBridgeAdapter {
     final state = tab.bloc.state;
     final reason = state is! TextBookLoaded
         ? 'הספר עדיין לא נטען. נסו שוב לאחר הטעינה.'
-        : state.showPageShapeView
-        ? 'עריכה בתוך הספר אינה נתמכת בצורת הדף. עברו למפרשים בצד או מתחת.'
+        : state.isPagedView
+        ? 'עריכה בתוך הספר אינה נתמכת בתצוגה זו. עברו למפרשים בצד או מתחת.'
         : PluginTextReaderRegistry.instance.usesPlugin(tab)
         ? 'עריכה בתוך הספר אינה נתמכת בקורא שמופעל באמצעות תוסף.'
         : !state.book.isOfficialLibraryBook
@@ -8951,12 +8951,19 @@ class PluginBridgeAdapter {
     final pane = _windowDependencies.tabsBloc.state.readingPane;
     if (pane is TextBookTab) {
       final state = pane.bloc.state;
+      final fixedPage = state is TextBookLoaded && state.showFixedPageView;
       final pageShape = state is TextBookLoaded && state.showPageShapeView;
       return {
-        'surface': pageShape ? 'pageShape' : 'combined',
-        'highlights': true,
-        'selection': true,
-        'contextMenu': const ['mainText', 'commentary'],
+        'surface': fixedPage
+            ? 'fixedPage'
+            : pageShape
+            ? 'pageShape'
+            : 'combined',
+        'highlights': !fixedPage,
+        'selection': !fixedPage,
+        'contextMenu': fixedPage
+            ? const <String>[]
+            : const ['mainText', 'commentary'],
       };
     }
     if (pane is PdfBookTab) {

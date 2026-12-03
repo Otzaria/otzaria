@@ -89,7 +89,6 @@ class SettingsRepository {
 
   /// הבחירה האחרונה במצב היד בצפיין ה-PDF — חלה על כל ספר שנפתח.
   static const String keyPdfHandMode = 'key-pdf-hand-mode';
-  static const String keyTalmudBavliOpenFormat = 'key-talmud-bavli-open-format';
   static const String keyOfflineMode = 'key-offline-mode';
   static const String keyDownloadsWifiOnly = 'key-downloads-wifi-only';
   static const String keyAutoSync = 'key-auto-sync';
@@ -370,7 +369,6 @@ class SettingsRepository {
     keyEnablePerBookSettings,
     keyPdfBookViewByDefault,
     keyPdfHandMode,
-    keyTalmudBavliOpenFormat,
     keyOfflineMode,
     keyDownloadsWifiOnly,
     keyAutoSync,
@@ -647,10 +645,6 @@ class SettingsRepository {
       'pdfBookViewByDefault': _settings.getValue<bool>(
         keyPdfBookViewByDefault,
         defaultValue: false,
-      ),
-      'talmudBavliOpenFormat': _settings.getValue<String>(
-        keyTalmudBavliOpenFormat,
-        defaultValue: 'text',
       ),
       'isOfflineMode': _settings.getValue<bool>(
         keyOfflineMode,
@@ -1054,10 +1048,6 @@ class SettingsRepository {
 
   Future<void> updatePdfBookViewByDefault(bool value) async {
     await _settings.setValue(keyPdfBookViewByDefault, value);
-  }
-
-  Future<void> updateTalmudBavliOpenFormat(String value) async {
-    await _settings.setValue(keyTalmudBavliOpenFormat, value);
   }
 
   Future<void> updateDownloadsWifiOnly(bool value) async {
@@ -1528,7 +1518,6 @@ class SettingsRepository {
     await _settings.setValue(keySearchShowPreview, true);
     await _settings.setValue(keyEnablePerBookSettings, false);
     await _settings.setValue(keyPdfBookViewByDefault, false);
-    await _settings.setValue(keyTalmudBavliOpenFormat, 'text');
     await _settings.setValue(keySoftwareAndBookUpdatesEnabled, true);
     await _settings.setValue(keyErrorReportSenderEmail, '');
     await _settings.setValue(keyQueueErrorReportsWhenOffline, true);

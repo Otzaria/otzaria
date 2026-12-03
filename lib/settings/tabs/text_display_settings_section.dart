@@ -45,12 +45,11 @@ const _generalRoot = (
   slot: TextDisplaySlot.root,
 );
 
-typedef _Text =
-    String Function(
-      String hebrew, {
-      String? context,
-      Map<String, Object?>? args,
-    });
+typedef _Text = String Function(
+  String hebrew, {
+  String? context,
+  Map<String, Object?>? args,
+});
 
 String _caseKey(_Case c) => '${c.bookClass.name}:${c.slot.key}';
 
@@ -112,7 +111,7 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
           header: ExpandableSettingsTile(
             icon: FluentIcons.options_24_regular,
             title: t('התאמות נוספות'),
-            subtitle: t('מפרשים, העתקה, ייצוא והדפסה, צורת הדף ותנ"ך'),
+            subtitle: t('מפרשים, העתקה, ייצוא והדפסה, תצוגת טורים ותנ"ך'),
             isExpanded: _advancedOpen,
             onTap: () => setState(() => _advancedOpen = !_advancedOpen),
           ),
@@ -128,7 +127,7 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
       (OtzariaIcons.book_alef_rashi_24_regular, t('במפרשים')),
       (OtzariaIcons.alef_copy_24_regular, t('בהעתקה')),
       (FluentIcons.print_24_regular, t('בייצוא ובהדפסה')),
-      (OtzariaIcons.book_open_tzurat_hadaf_24_regular, t('בצורת הדף')),
+      (FluentIcons.column_24_regular, t('בתצוגת טורים')),
       (OtzariaIcons.torah_scroll_24_regular, t('בתנ"ך')),
     ];
     final custom = _customCases(policy);
@@ -328,12 +327,12 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
         onChanged: (v) => setState(() => _target = v),
       ),
       SettingsSegmentedTile<TextView>(
-        icon: OtzariaIcons.book_open_tzurat_hadaf_24_regular,
+        icon: FluentIcons.column_24_regular,
         title: t('תצוגה'),
         currentValue: _view,
         options: [
           SegmentOption(value: TextView.regular, label: t('רגילה')),
-          SegmentOption(value: TextView.pageShape, label: t('צורת הדף')),
+          SegmentOption(value: TextView.pageShape, label: t('תצוגת טורים')),
         ],
         onChanged: (v) => setState(() => _view = v),
       ),
@@ -418,7 +417,7 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
       0 => t('במפרשים', context: 'source'),
       1 => t('בהעתקה', context: 'source'),
       2 => t('בייצוא ובהדפסה', context: 'source'),
-      3 => t('בצורת הדף', context: 'source'),
+      3 => t('בתצוגת טורים', context: 'source'),
       4 => t('בתנ"ך', context: 'source'),
       _ => _dimsLabel(t, c),
     };
@@ -430,7 +429,7 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
     final parts = [
       if (c.bookClass == TextDisplayBookClass.tanach) t('תנ"ך'),
       if (slot.target == TextTarget.commentary) t('מפרשים'),
-      if (slot.view == TextView.pageShape) t('צורת הדף'),
+      if (slot.view == TextView.pageShape) t('תצוגת טורים'),
       if (slot.channel == TextChannel.copy) t('העתקה'),
       if (slot.channel == TextChannel.export) t('ייצוא והדפסה'),
     ];

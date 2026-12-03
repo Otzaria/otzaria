@@ -1365,6 +1365,7 @@ begin
 end;
 
 #include "preserve_semantic_model.iss"
+#include "preserve_library_pdfs.iss"
 #include "library_staging_cleanup.iss"
 
 // מחליף את הספרייה רק אחרי חילוץ מלא ושימור המודל; כשל קודם משאיר את המקור שלם.
@@ -1397,11 +1398,6 @@ begin
     ExtractBundledDatabase('otzar-HB_catalog.db.zst', 'otzar-HB_catalog.db',
       StagingBooks);
 
-    WizardForm.StatusLabel.Caption := CustomMessage('StatusTalmud');
-    WizardForm.StatusLabel.Update;
-    ExtractBundledTarArchive('talmud_bavli_latest.tar.zst', 'תלמוד בבלי',
-      StagingBooks);
-
     WizardForm.StatusLabel.Caption := CustomMessage('StatusLexical');
     WizardForm.StatusLabel.Update;
     ExtractBundledDatabase('lexical.db.zst', 'lexical.db', StagingBooks);
@@ -1423,6 +1419,13 @@ begin
     begin
       Log('Staging library is missing seforim.db - aborting swap');
       InstReportFailure(CustomMessage('SeforimMissing'), '', False);
+      Abort;
+    end;
+
+    if DirExists(SelectedBooksPath) and
+      not CopyExistingLibraryPdfs(SelectedBooksPath, StagingBooks) then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
       Abort;
     end;
 
@@ -1913,7 +1916,6 @@ Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPlugin
 ; הארכיונים מועתקים לכונן הספרייה כדי למנוע מילוי של כונן המערכת.
 Source: "library_db\seforim.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "library_db\otzar-HB_catalog.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
-Source: "library_db\talmud_bavli_latest.tar.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "library_db\lexical.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "zstd.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary
 Source: "7za.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary

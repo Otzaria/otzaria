@@ -130,8 +130,8 @@ dependencies:
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
-  # תצוגת צורת הדף (lib/tzurat_hadaf). עדיין לא מחוברת לשום מסך.
-  tzurat_hadaf: ^0.1.0
+  # Database-backed page view (lib/tzurat_hadaf).
+  tzurat_hadaf: ^0.2.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater

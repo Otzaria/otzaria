@@ -1,3 +1,5 @@
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
+import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -96,7 +98,6 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/utils/text/global_search_helper.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -1293,8 +1294,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
   }
 
-  /// פתיחת יעד קישור מתפריט ההקשר. יעד השייך לתלמוד בבלי נפתח כ-PDF
-  /// בדף הממופה בהתאם להגדרת פורמט הפתיחה.
+  /// יעד קישור טקסט נפתח בקורא הטקסט גם כשהמקור הוא PDF.
   Future<void> _openLinkTarget(
     BuildContext menuContext,
     otz_links.Link link,
@@ -1307,21 +1307,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       fileType: link.targetFileType,
     );
     final textIndex = link.index2 - 1;
-    final pdfTarget = await resolveTalmudBavliPdfTarget(textBook, textIndex);
     if (!menuContext.mounted) return;
-    if (pdfTarget != null) {
-      openBook(
-        menuContext,
-        pdfTarget.book,
-        pdfTarget.page,
-        '',
-        ignoreHistory: true,
-        requiresStableLayout: true,
-        insertAdjacent: true,
-        navigateToPositionIfReused: true,
-      );
-      return;
-    }
     openBook(
       menuContext,
       textBook,
@@ -5730,25 +5716,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// בכל שינוי זום: הכפתור מאזין ל-[_nextFitIsPage] בעצמו, והסרגל נבנה מחדש
   /// רק כשההתאמה הבאה מתחלפת (בשביל הפריט בתפריט "עוד").
   ActionButtonData _buildFitModeAction(bool isCompact) {
-    final current = pdfFitButtonVisual(nextIsPage: _nextFitIsPage.value);
-    return ActionButtonData(
-      widget: ValueListenableBuilder<bool>(
-        valueListenable: _nextFitIsPage,
-        builder: (context, nextIsPage, _) {
-          final visual = pdfFitButtonVisual(nextIsPage: nextIsPage);
-          return BarButton.icon(
-            compact: isCompact,
-            tooltip: visual.tooltip,
-            icon: visual.icon,
-            onPressed: _toggleFitMode,
-          );
-        },
-      ),
-      icon: current.icon,
-      tooltip: current.tooltip,
+    return buildBookViewFitAction(
+      nextIsPage: _nextFitIsPage.value,
       onPressed: _toggleFitMode,
-      toolbarWidth: BarButton.toolbarWidth(isCompact),
-      actionId: ToolbarActionId.fitMode,
+      compact: isCompact,
     );
   }
 

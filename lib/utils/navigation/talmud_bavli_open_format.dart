@@ -5,7 +5,6 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -15,10 +14,8 @@ import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/file/page_converter.dart';
 
-/// האם הגדרת פורמט הפתיחה של תלמוד בבלי היא PDF (ברירת המחדל: טקסט).
-bool talmudBavliOpensInPdf() =>
-    Settings.getValue<String>(SettingsRepository.keyTalmudBavliOpenFormat) ==
-    'pdf';
+/// פתיחה רגילה של בבלי נשארת בקורא הטקסט; PDF נבחר רק במפורש.
+bool talmudBavliOpensInPdf() => false;
 
 /// האם [book] הוא מסכת תלמוד בבלי (ולא מפרש או ספר עזר).
 ///
@@ -76,14 +73,13 @@ TextBook? findTextBookByExactCategory(
 /// שלב הזיהוי המהיר של המרת בבלי ל-PDF: איתור מופע הטקסט בעץ ומהדורת
 /// ה-PDF הנלווית, **ללא** מיפוי העמודים הכבד (פתיחת קובץ ה-PDF).
 ///
-/// מחזיר null כשהיעד אינו מסכת בבלי, ההגדרה אינה PDF, או שאין מהדורת PDF.
-/// [forcePdf] גובר על ההגדרה — בחירה נקודתית של פורמט הפתיחה.
+/// מחזיר null בלי בחירת PDF מפורשת, או כשהיעד אינו מסכת בבלי עם PDF נלווה.
 Future<({TextBook textBook, PdfBook pdfBook})?> resolveTalmudBavliPdfBook(
   TextBook textBook, {
   bool? forcePdf,
 }) async {
   if (!textBook.source.isOfficial) return null;
-  if (!(forcePdf ?? talmudBavliOpensInPdf())) return null;
+  if (forcePdf != true) return null;
   try {
     final library = await DataRepository.instance.library;
     // אימות שספר היעד עצמו מסכת בבלי (ולא ספר אחר בעל שם זהה): לפי הנתיב
@@ -99,30 +95,6 @@ Future<({TextBook textBook, PdfBook pdfBook})?> resolveTalmudBavliPdfBook(
     final pdfBook = library.getCompanionBook(resolvedText, PdfBook) as PdfBook?;
     if (pdfBook == null || !isTalmudBavliBook(pdfBook)) return null;
     return (textBook: resolvedText, pdfBook: pdfBook);
-  } catch (_) {
-    return null;
-  }
-}
-
-/// יעד PDF חלופי לפתיחת [textBook] במיקום [textIndex], כאשר הגדרת פורמט
-/// הפתיחה של הבבלי היא PDF.
-///
-/// מחזיר null כשהיעד אינו בבלי, אין מהדורת PDF בספרייה, או שאין מיפוי
-/// עמודים אמין — ואז הקורא פותח את מהדורת הטקסט כרגיל.
-Future<({PdfBook book, int page})?> resolveTalmudBavliPdfTarget(
-  TextBook textBook,
-  int textIndex,
-) async {
-  final target = await resolveTalmudBavliPdfBook(textBook);
-  if (target == null) return null;
-  try {
-    final page = await textToPdfPage(
-      target.textBook,
-      textIndex,
-      pdfBook: target.pdfBook,
-    );
-    if (page == null) return null;
-    return (book: target.pdfBook, page: page);
   } catch (_) {
     return null;
   }
@@ -182,22 +154,7 @@ Future<OpenedTab> buildLinkTargetTab(
     openLeftPane:
         (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
   );
-  // בחירת מפרשים נשמרת רק בטאב טקסט; ב-PDF ההגדרות השמורות של הספר גוברות.
-  final target = commentators == null
-      ? await resolveTalmudBavliPdfBook(textBook)
-      : null;
-  if (target == null) return buildTextTab(null);
-  return buildTalmudBavliResolvingTab(
-    target: target,
-    textIndex: textIndex,
-    buildTextTab: buildTextTab,
-    buildPdfTab: (page, dedupeKey) => PdfBookTab(
-      book: target.pdfBook,
-      pageNumber: page,
-      dedupeKey: dedupeKey,
-      requiresStableLayout: true,
-    ),
-  );
+  return buildTextTab(null);
 }
 
 /// פותח את יעד הקישור ב-[open], אם הווידג'ט עדיין מוצג כשהטאב מוכן.
@@ -221,7 +178,7 @@ Set<String> talmudBavliTextTitles(Category library) => {
 };
 
 /// האם [book] הוא כפילות-תצוגה בספרייה: PDF נלווה של מסכת בבלי שקיימת לה
-/// מהדורת טקסט ב-[textTitles] — המסכת מוצגת פעם אחת, והפתיחה לפי ההגדרה.
+/// מהדורת טקסט ב-[textTitles]; ה-PDF נשאר זמין במעבר מפורש מהספר.
 bool isTalmudBavliPdfLibraryDuplicate(Book book, Set<String> textTitles) =>
     book is PdfBook &&
     book.source.isOfficial &&
@@ -229,8 +186,7 @@ bool isTalmudBavliPdfLibraryDuplicate(Book book, Set<String> textTitles) =>
     textTitles.contains(normalizeBookTitle(book.title)) &&
     isTalmudBavliBook(book);
 
-/// פתיחת ספר ממסך הספרייה בהתאם להגדרת פורמט הבבלי: מסכת טקסט נפתחת
-/// במהדורת ה-PDF כשההגדרה היא PDF. [forcePdf] גובר על ההגדרה.
+/// פותח PDF נלווה רק בבחירה מפורשת עם [forcePdf]; פתיחה רגילה נשארת טקסט.
 /// [navigateToPositionIfReused] מציין יעד מפורש, כולל שורה אפס; ממפים לפני
 /// הפתיחה כדי לזהות את הספר הסופי ולנווט בכרטיסייה קיימת שלו.
 /// מחזיר true אם הפתיחה טופלה כאן.
