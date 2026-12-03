@@ -43,6 +43,7 @@ void main() {
         final now = DateTime(2026);
         final opens = RecentBookOpens(
           now: () => now.add(async.elapsed),
+          monotonicElapsed: () => async.elapsed,
           writeLog: capture,
         );
         final book = _SnapshotBook()..source = source;
@@ -107,30 +108,33 @@ void main() {
   });
 
   test('תוצאה ומשך: נקבעים פעם אחת, בלי לכתוב ללוג', () {
-    var now = DateTime(2026, 11, 17, 10);
-    final opens = RecentBookOpens(
-      stallThreshold: null,
-      now: () => now,
-      writeLog: capture,
-    );
-    final attempt = opens.start(
-      PdfBook(title: 'מסכת', path: '/x.pdf', source: BookSource.user),
-      BookOpenKind.pdf,
-    );
-    now = now.add(const Duration(milliseconds: 250));
-    attempt.finish(BookOpenOutcome.failed);
-    now = now.add(const Duration(seconds: 5));
-    attempt.finish(BookOpenOutcome.loaded);
+    fakeAsync((async) {
+      final now = DateTime(2026, 11, 17, 10);
+      final opens = RecentBookOpens(
+        stallThreshold: null,
+        now: () => now,
+        monotonicElapsed: () => async.elapsed,
+        writeLog: capture,
+      );
+      final attempt = opens.start(
+        PdfBook(title: 'מסכת', path: '/x.pdf', source: BookSource.user),
+        BookOpenKind.pdf,
+      );
+      async.elapse(const Duration(milliseconds: 250));
+      attempt.finish(BookOpenOutcome.failed);
+      async.elapse(const Duration(seconds: 5));
+      attempt.finish(BookOpenOutcome.loaded);
 
-    expect(attempt.describe(), {
-      'at': DateTime(2026, 11, 17, 10).toUtc().toIso8601String(),
-      'title': null,
-      'kind': 'pdf',
-      'outcome': 'failed',
-      'durationMs': 250,
-      'source': 'u',
+      expect(attempt.describe(), {
+        'at': now.toUtc().toIso8601String(),
+        'title': null,
+        'kind': 'pdf',
+        'outcome': 'failed',
+        'durationMs': 250,
+        'source': 'u',
+      });
+      expect(written, isEmpty);
     });
-    expect(written, isEmpty);
   });
 
   test('טעינה שנתקעה נרשמת פעם אחת ונשארת stalled גם כשהלשונית נסגרת', () {
@@ -138,6 +142,7 @@ void main() {
       final opens = RecentBookOpens(
         stallThreshold: const Duration(seconds: 20),
         now: () => DateTime(2026).add(async.elapsed),
+        monotonicElapsed: () => async.elapsed,
         writeLog: capture,
       );
       final attempt = opens.start(
@@ -167,6 +172,7 @@ void main() {
     fakeAsync((async) {
       final opens = RecentBookOpens(
         now: () => DateTime(2026).add(async.elapsed),
+        monotonicElapsed: () => async.elapsed,
         writeLog: capture,
       );
       final attempt = opens.start(
@@ -195,6 +201,7 @@ void main() {
     fakeAsync((async) {
       final opens = RecentBookOpens(
         now: () => DateTime(2026).add(async.elapsed),
+        monotonicElapsed: () => async.elapsed,
         writeLog: capture,
       );
       final attempt = opens.start(TextBook(title: 'בראשית'), BookOpenKind.text)
@@ -216,6 +223,28 @@ void main() {
       ..phase('content');
     attempt.finish(BookOpenOutcome.loaded);
     expect(attempt.describe().containsKey('phases'), isFalse);
+  });
+
+  test('משך התקיעה והשלבים נשארים נכונים כשהשעון זז לאחור', () {
+    fakeAsync((async) {
+      var now = DateTime(2026);
+      final opens = RecentBookOpens(
+        now: () => now,
+        monotonicElapsed: () => async.elapsed,
+        writeLog: capture,
+      );
+      final attempt = opens.start(TextBook(title: 'בראשית'), BookOpenKind.text)
+        ..phase('content');
+
+      async.elapse(const Duration(seconds: 10));
+      now = now.subtract(const Duration(hours: 1));
+      async.elapse(const Duration(seconds: 10));
+
+      expect(written.single.details, containsPair('elapsedMs', '20000'));
+      expect(written.single.details, containsPair('phases', 'content=20000ms'));
+      expect(attempt.describe()['durationMs'], 20000);
+      expect(attempt.describe()['phases'], {'content': 20000});
+    });
   });
 
   test('טעינה שהסתיימה בזמן מבטלת את הטיימר', () {
