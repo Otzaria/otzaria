@@ -636,6 +636,53 @@ void main() {
       expect(result.map((link) => link.path2), ['a.txt', 'b.txt']);
     });
 
+    test('איחוד ללא בחירה שומר סעיף שהפניה כללית מכסה', () {
+      const raw = '<b data-otzaria-tur-seif="true">[סעיף א]</b> גוף';
+      final section = Link(
+        heRef: 'מנחות, לו., ו',
+        index1: 1,
+        path2: 'מנחות',
+        index2: 1324,
+        anchorStart: 1,
+        anchorEnd: 7,
+        connectionType: LinkTypes.linker,
+      );
+
+      for (final (source, end, covers) in [
+        (1, 1325, true),
+        (2, 1325, false),
+        (1, 1323, false),
+      ]) {
+        final general = Link(
+          heRef: 'מנחות, לו., א',
+          heRefEnd: 'מנחות, לו., ז',
+          index1: source,
+          path2: 'מנחות',
+          index2: 1319,
+          index2End: end,
+          connectionType: LinkTypes.related,
+        );
+        expect(
+          general.fallbackDisplayReference,
+          section.fallbackDisplayReference,
+        );
+        for (final candidates in [
+          [general, section],
+          [section, general],
+        ]) {
+          final result = buildCombinedViewContextMenuLinksForParagraph(
+            linksByLine: {1: candidates},
+            paragraphIndex: 0,
+            sectionState: _loadedState().copyWith(content: const [raw, 'ב']),
+          );
+          expect(
+            result.single.index2,
+            covers ? section.index2 : general.index2,
+          );
+        }
+      }
+    });
+
     test('מחזירה רשימה ריקה כשאין קישורים לפסקה', () {
       final result = buildCombinedViewContextMenuLinksForParagraph(
         linksByLine: const <int, List<Link>>{},
