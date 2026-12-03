@@ -29,7 +29,7 @@ import '../test_helpers/memory_cache_provider.dart';
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
 
-Library _library() {
+Library _library({int extraBooks = 0}) {
   final torah = Category(
     title: 'תורה',
     description: '',
@@ -39,6 +39,8 @@ Library _library() {
     books: [
       TextBook(title: 'בראשית', categoryPath: '/תנ״ך/תורה'),
       TextBook(title: 'שמות', categoryPath: '/תנ״ך/תורה'),
+      for (var i = 0; i < extraBooks; i++)
+        TextBook(title: 'ספר $i', categoryPath: '/תנ״ך/תורה'),
     ],
     parent: null,
   );
@@ -71,6 +73,7 @@ Future<void> main() async {
   });
 
   late Set<String> selection;
+  late ValueChanged<Set<String>> changeSelection;
   late GlobalKey captureKey;
 
   Future<void> pumpMenu(
@@ -81,12 +84,13 @@ Future<void> main() async {
     Brightness brightness = Brightness.light,
     bool white = false,
     double scale = 1.3,
+    int extraBooks = 0,
   }) async {
     final bloc = _LibraryBloc();
     whenListen(
       bloc,
       const Stream<LibraryState>.empty(),
-      initialState: LibraryState(library: _library()),
+      initialState: LibraryState(library: _library(extraBooks: extraBooks)),
     );
     addTearDown(bloc.close);
     tester.view.physicalSize = size;
@@ -130,10 +134,14 @@ Future<void> main() async {
                 child: SizedBox(
                   width: 480,
                   child: StatefulBuilder(
-                    builder: (context, setState) => SearchScopeMenuButton(
-                      selected: selection,
-                      onChanged: (next) => setState(() => selection = next),
-                    ),
+                    builder: (context, setState) {
+                      changeSelection = (next) =>
+                          setState(() => selection = next);
+                      return SearchScopeMenuButton(
+                        selected: selection,
+                        onChanged: changeSelection,
+                      );
+                    },
                   ),
                 ),
               ),
@@ -156,9 +164,17 @@ Future<void> main() async {
     await tester.pumpAndSettle();
   }
 
-  Future<void> save(WidgetTester tester, String name) async {
+  Future<void> save(
+    WidgetTester tester,
+    String name, {
+    VoidCallback? whileDialogIsOpen,
+  }) async {
     await tester.tap(find.text('שמור את הבחירה הנוכחית…'));
     await tester.pumpAndSettle();
+    if (whileDialogIsOpen != null) {
+      whileDialogIsOpen();
+      await tester.pump();
+    }
     await tester.enterText(
       find.descendant(
         of: find.byType(InputDialog),
@@ -196,6 +212,22 @@ Future<void> main() async {
       await save(tester, 'תורה וראשונים');
       expect(SearchScopePreferences.loadSavedScopes().single.facets, facets);
       expect(selection, facets);
+    });
+
+    testDesktopWidgets('שומר את הבחירה מרגע פתיחת דיאלוג השם', (tester) async {
+      const original = {'/', '/era/ראשונים'};
+      const updated = {'/תנ״ך/תורה'};
+      await pumpMenu(tester, original);
+      await filter(tester, 'בראשית');
+      await save(
+        tester,
+        'ראשונים בכל הספרייה',
+        whileDialogIsOpen: () {
+          changeSelection(updated);
+        },
+      );
+      expect(selection, updated);
+      expect(SearchScopePreferences.loadSavedScopes().single.facets, original);
     });
 
     testDesktopWidgets(
@@ -255,6 +287,12 @@ Future<void> main() async {
       for (var i = 0; i < 4; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       }
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.byType(InputDialog), findsNothing);
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(field.controller.text, startsWith('אין ספר כזה'));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(InputDialog), findsOneWidget);
@@ -262,6 +300,34 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       expect(SearchScopePreferences.loadSavedScopes(), isEmpty);
       expect(selection, {'/era/ראשונים'});
+    });
+
+    testDesktopWidgets('רווח על נקה הכל משאיר את הבחירה', (tester) async {
+      const facets = {'/era/ראשונים'};
+      await pumpMenu(tester, facets);
+      expect(listText('נקה הכל'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(selection, facets);
+      expect(find.byType(InputDialog), findsNothing);
+    });
+
+    testDesktopWidgets('סיום טעינת העץ שומר את סימון פעולת השמירה', (
+      tester,
+    ) async {
+      const facets = {'/era/ראשונים'};
+      await pumpMenu(tester, facets, extraBooks: 200);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(listText('תנ״ך'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(InputDialog), findsOneWidget);
+      expect(selection, facets);
     });
 
     testDesktopWidgets('רווח מפעיל שמירה כשהשדה ריק והפעולה מסומנת', (

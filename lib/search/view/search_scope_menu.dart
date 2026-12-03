@@ -726,6 +726,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   static const int _minSearchQueryLength = 2;
   static const int _authorSuggestionsLimit = 15;
   static const double _rowHeight = 44;
+  static const int _saveRowIndex = -2;
 
   final ScrollController _scrollController = ScrollController();
 
@@ -961,11 +962,11 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   List<int> _selectableIndices(List<_MenuItem> items) => [
     for (var i = 0; i < items.length; i++)
       if (items[i].isEnabled) i,
+    if (_canSaveCurrent) _saveRowIndex,
   ];
 
   void moveHighlight(int delta) {
-    final items = _currentItems();
-    final selectable = _selectableIndices(items);
+    final selectable = _selectableIndices(_currentContentItems());
     if (selectable.isEmpty) return;
     final pos = selectable.indexOf(_highlight);
     final nextPos = (pos < 0 ? 0 : pos + delta).clamp(0, selectable.length - 1);
@@ -973,10 +974,17 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     _scrollToHighlight();
   }
 
+  _MenuItem? _highlightedItem() {
+    if (_highlight == _saveRowIndex) return _saveItem();
+    final items = _currentContentItems();
+    return _highlight >= 0 && _highlight < items.length
+        ? items[_highlight]
+        : null;
+  }
+
   void activateHighlight() {
-    final items = _currentItems();
-    if (_highlight < 0 || _highlight >= items.length) return;
-    final item = items[_highlight];
+    final item = _highlightedItem();
+    if (item == null) return;
     if (item.isDrill) {
       item.onDrill!();
     } else if (item.check == null && item.onTap != null) {
@@ -987,19 +995,17 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   }
 
   void toggleHighlight() {
-    final items = _currentItems();
-    if (_highlight < 0 || _highlight >= items.length) return;
-    final item = items[_highlight];
-    if (item.onToggle != null) {
-      item.onToggle!(!(item.check ?? false));
-    } else {
+    final item = _highlightedItem();
+    if (item == null) return;
+    if (_highlight == _saveRowIndex) {
       item.onTap?.call();
+    } else {
+      item.onToggle?.call(!(item.check ?? false));
     }
   }
 
   void _scrollToHighlight() {
-    if (!_scrollController.hasClients ||
-        _highlight == _currentItems().length - 1) {
+    if (!_scrollController.hasClients || _highlight == _saveRowIndex) {
       return;
     }
     final target = _highlight * _rowHeight;
@@ -1015,24 +1021,24 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   // ── בניית הפריטים לפי המצב ────────────────────────────────────────────────
 
-  bool get _canSaveCurrent =>
-      _dimensionPart.isNotEmpty ||
-      (_categoryPart.isNotEmpty && !_categoryPart.contains('/'));
+  bool get _canSaveCurrent {
+    final categories = _categoryPart;
+    return _selection.length > categories.length ||
+        (categories.isNotEmpty && !categories.contains('/'));
+  }
 
-  // פעולת השמירה היא השורה האחרונה בניווט המקלדת, אך מוצגת מחוץ לרשימה
-  // הנגללת כדי להישאר זמינה גם בסינון, בתוך תיקייה ובזמן טעינת העץ.
-  List<_MenuItem> _currentItems() => [
-    ..._currentContentItems(),
-    _MenuItem(
+  _MenuItem _saveItem() {
+    final canSave = _canSaveCurrent;
+    return _MenuItem(
       label: context.settingsText('שמור את הבחירה הנוכחית…'),
-      subtitle: _canSaveCurrent
+      subtitle: canSave
           ? ''
           : context.settingsText('בחרו ספרים או מסנן כדי לשמור קבוצה בשם'),
       icon: FluentIcons.save_24_regular,
       check: null,
-      onTap: _canSaveCurrent ? widget.onSaveCurrent : null,
-    ),
-  ];
+      onTap: canSave ? widget.onSaveCurrent : null,
+    );
+  }
 
   List<_MenuItem> _currentContentItems() {
     if (_hasActiveSearch) {
@@ -1252,8 +1258,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _currentItems();
-    final contentCount = items.length - 1;
+    final items = _currentContentItems();
     final waitingForTree =
         (_hasActiveSearch || _view != _View.root) && widget.tree == null;
     final waitingForBaseBooks =
@@ -1277,19 +1282,19 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           Flexible(
             child: waitingForTree || waitingForBaseBooks
                 ? const Center(child: CircularProgressIndicator())
-                : contentCount == 0
+                : items.isEmpty
                 ? _buildEmpty(context)
                 : SuperListView.builder(
                     controller: _scrollController,
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: contentCount,
+                    itemCount: items.length,
                     itemBuilder: (context, index) =>
                         _buildRow(context, items[index], index),
                   ),
           ),
           const Divider(height: 1),
-          _buildRow(context, items.last, contentCount, isFooter: true),
+          _buildRow(context, _saveItem(), _saveRowIndex, isFooter: true),
         ],
       ),
     );
@@ -1398,7 +1403,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   }) {
     if (item.isHeader) return _buildSectionHeader(context, item.label);
     final colorScheme = Theme.of(context).colorScheme;
-    final highlighted = index == _highlight;
+    final highlighted = item.isEnabled && index == _highlight;
     final isFolder =
         item.icon == FluentIcons.folder_24_regular ||
         item.icon == FluentIcons.library_24_regular ||
