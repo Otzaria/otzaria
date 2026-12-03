@@ -818,13 +818,13 @@ void main() {
   for (final (language, likeLabel, dislikeLabel) in [
     (
       SettingsLanguage.hebrew,
-      'התוצאה רלוונטית לשאלה',
-      'התוצאה אינה רלוונטית לשאלה.\nהעדפת מקור קדום יותר אינה סיבה לסימון שלילי.',
+      'תוצאה רלוונטית לשאלה',
+      'תוצאה לא רלוונטית לשאלה.\nהעדפת תוצאה קדומה יותר אינה סיבה לסימון שלילי.',
     ),
     (
       SettingsLanguage.english,
-      'This result is relevant to the query',
-      'This result is not relevant to the query.\nPreferring an earlier source is not a reason for a negative vote.',
+      'Relevant to the query',
+      'Not relevant to the query.\nPreferring an earlier result is not a reason for a negative vote.',
     ),
   ]) {
     testWidgets('משוב מציין רלוונטיות ולא העדפת מקור — ${language.code}', (
