@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +15,9 @@ import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -21,6 +25,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -127,11 +132,14 @@ Matcher _throwsError(String code) => throwsA(
 
 PluginBridgeAdapter _adapter({
   BuildContext? windowContext,
+  String instanceId = 'tab-1',
+  bool userActivated = true,
+  VoidCallback? dismissPageDialog,
   bool Function()? isSaferModeActive,
   Future<bool> Function({String? title, String? hint})? verifySaferMode,
 }) => PluginBridgeAdapter(
   _plugin(),
-  instanceId: 'tab-1',
+  instanceId: instanceId,
   dependencies: PluginBridgeDependencies(
     windowContext: windowContext,
     historyBloc: _History(),
@@ -149,6 +157,8 @@ PluginBridgeAdapter _adapter({
       required content,
       required subtitle,
     }) async => true,
+    hasUserActivation: (_, _) async => userActivated,
+    dismissPageDialog: dismissPageDialog,
     isSaferModeActive: isSaferModeActive,
     verifySaferMode: verifySaferMode,
   ),
@@ -270,6 +280,85 @@ void main() {
       );
     });
 
+    test('הגשר מקבל אימות רק מהדף הנוכחי', () async {
+      final adapter = _adapter(isSaferModeActive: () => false);
+      final handler = PluginBridgeHandler(_plugin(), adapter: adapter);
+      Future<dynamic> request(int generation) => handler.handleRpcForTesting([
+        {'method': 'ui.verifySaferMode', 'pageGeneration': generation},
+      ]);
+      final outgoingPage = adapter.downloadPageGeneration;
+      adapter.releaseBookContentPage();
+
+      final stale = await request(outgoingPage) as Map;
+      expect(stale['error'], containsPair('code', 'error.unavailable'));
+      final current = await request(adapter.downloadPageGeneration) as Map;
+      expect(current['data'], {'verified': true, 'active': false});
+    });
+
+    test('כשמצב סייפר אינו זמין, הגשר מחזיר שגיאה', () async {
+      final adapter = _adapter();
+      for (final action in ['isSaferModeActive', 'verifySaferMode']) {
+        await expectLater(
+          adapter.execute('ui', action, const {}),
+          _throwsError('error.unavailable'),
+        );
+      }
+    });
+
+    for (final instanceId in ['tab-1', PluginInstanceIds.background]) {
+      test('אימות פעיל מחייב מחוות משתמש במופע קדמי: $instanceId', () async {
+        final adapter = _adapter(
+          instanceId: instanceId,
+          userActivated: instanceId == PluginInstanceIds.background,
+          isSaferModeActive: () => true,
+          verifySaferMode: ({title, hint}) async {
+            fail('אין לפתוח דיאלוג ללא מחוות משתמש במופע קדמי');
+          },
+        );
+
+        await expectLater(
+          adapter.execute('ui', 'verifySaferMode', const {}),
+          _throwsError('error.forbidden'),
+        );
+      });
+    }
+
+    test('תוצאת דף ישן אינה מאמתת אותו ואינה משחררת בקשה חדשה', () async {
+      final oldDecision = Completer<bool>();
+      final newDecision = Completer<bool>();
+      final oldPromptShown = Completer<void>();
+      final newPromptShown = Completer<void>();
+      final adapter = _adapter(
+        isSaferModeActive: () => true,
+        verifySaferMode: ({title, hint}) {
+          if (title == 'ישן') {
+            oldPromptShown.complete();
+            return oldDecision.future;
+          }
+          newPromptShown.complete();
+          return newDecision.future;
+        },
+      );
+      final old = adapter.execute('ui', 'verifySaferMode', {'title': 'ישן'});
+      await oldPromptShown.future;
+
+      adapter.releaseBookContentPage();
+      final current = adapter.execute('ui', 'verifySaferMode', {
+        'title': 'חדש',
+      });
+      await newPromptShown.future;
+
+      expect(await old, {'verified': false, 'active': true});
+      oldDecision.complete(true);
+      await expectLater(
+        adapter.execute('ui', 'verifySaferMode', const {}),
+        _throwsError('error.conflict'),
+      );
+
+      newDecision.complete(true);
+      expect(await current, {'verified': true, 'active': true});
+    });
+
     test('כשמצב סייפר פעיל ואין חלון זמין נסגר ב-fail-closed', () async {
       final adapter = _adapter(isSaferModeActive: () => true);
       final result = await adapter.execute('ui', 'verifySaferMode', const {});
@@ -305,7 +394,22 @@ void main() {
           ),
         );
 
-        final adapter = _adapter(windowContext: capturedContext);
+        final dialog = PluginConfirmationDialog();
+        addTearDown(dialog.dispose);
+        final adapter = _adapter(
+          windowContext: capturedContext,
+          dismissPageDialog: dialog.dismiss,
+          verifySaferMode: ({title, hint}) => dialog.showCustom(
+            context: capturedContext,
+            builder: buildSaferModePasswordDialogBuilder(
+              capturedContext,
+              repository: repository,
+              title: title,
+              hint: hint,
+              translateTexts: false,
+            ),
+          ),
+        );
 
         expect(await adapter.execute('ui', 'isSaferModeActive', const {}), {
           'active': true,
@@ -329,12 +433,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(await cancelledFuture, {'verified': false, 'active': true});
 
-        // ניסיון שני — סיסמה נכונה
+        final oldPageFuture = adapter.execute('ui', 'verifySaferMode', {
+          'title': 'בקשה מהדף הקודם',
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('בקשה מהדף הקודם'), findsOneWidget);
+
+        adapter.releaseBookContentPage();
         final verifiedFuture = adapter.execute('ui', 'verifySaferMode', {
           'title': 'פתיחת הגדרות תוסף',
         });
         await tester.pumpAndSettle();
 
+        expect(await oldPageFuture, {'verified': false, 'active': true});
+        expect(find.text('בקשה מהדף הקודם'), findsNothing);
         expect(find.byType(SaferModePasswordDialog), findsOneWidget);
         expect(find.text('פתיחת הגדרות תוסף'), findsOneWidget);
 

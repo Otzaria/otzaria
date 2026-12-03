@@ -15,7 +15,8 @@ class PluginConfirmationDialog {
     required String content,
     Widget? footer,
     bool Function()? onConfirm,
-  }) {
+  }) async {
+    if (_disposed) return false;
     final direction = Directionality.of(context);
     return showCustom(
       context: context,
@@ -53,7 +54,8 @@ class PluginConfirmationDialog {
     if (_route != null) {
       throw Exception('error.conflict: כבר פתוח דיאלוג אישור של מופע התוסף.');
     }
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    if (navigator == null) return false;
     final route = DialogRoute<bool>(
       context: context,
       barrierColor:
@@ -78,8 +80,14 @@ class PluginConfirmationDialog {
 
   void dispose() {
     _disposed = true;
+    dismiss();
+  }
+
+  /// מסיים את האישור של הדף היוצא ומאפשר לדף הבא להציג אישור משלו.
+  void dismiss() {
     final route = _route;
     if (route == null) return;
+    _route = null;
     // הסרת route בזמן dispose של ה-host תיגע ב-Navigator כשהעץ נעול.
     scheduleMicrotask(() {
       final navigator = route.navigator;

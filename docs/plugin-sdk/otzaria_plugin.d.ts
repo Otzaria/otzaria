@@ -3397,6 +3397,7 @@ export interface OtzariaGlobal {
   /**
    * Prompts for the Safer Mode password when Safer Mode is active, or resolves
    * immediately with `{ verified: true, active: false }` when inactive.
+   * When active, call directly from a click handler in a visible plugin.
    * Since 0.9.99.
    */
   call(

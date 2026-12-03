@@ -235,54 +235,12 @@ bool shouldRequireSaferModePassword(BuildContext context) {
 }
 
 /// פונקציה עוזרת לאימות סיסמה לפני ביצוע פעולה מוגנת במצב סייפר.
-/// [title] ו-[hint] אופציונליים להחלפת הכותרת וההסבר; כש-[translateTexts]
-/// הוא `false`, הטקסטים מוצגים כפי שהם (למשל טקסט חופשי מתוסף).
-Future<bool> verifySaferModePassword(
-  BuildContext context, {
-  String? title,
-  String? hint,
-  bool translateTexts = true,
-}) async {
-  if (!shouldRequireSaferModePassword(context)) {
-    return true; // אין הגנה - מאושר
-  }
-
-  final resolved = _resolveSaferModeDialogTexts(
-    title: title,
-    hint: hint,
-    translateTexts: translateTexts,
-  );
-  return showSaferModePasswordDialog(
-    context,
-    title: resolved.title,
-    hint: resolved.hint,
-    translateTitle: resolved.translateTitle,
-    translateHint: resolved.translateHint,
-  );
+Future<bool> verifySaferModePassword(BuildContext context) async {
+  if (!shouldRequireSaferModePassword(context)) return true;
+  return showSaferModePasswordDialog(context);
 }
 
-({String title, String hint, bool translateTitle, bool translateHint})
-_resolveSaferModeDialogTexts({
-  String? title,
-  String? hint,
-  required bool translateTexts,
-}) {
-  final effectiveTitle = title?.trim();
-  final effectiveHint = hint?.trim();
-  final hasCustomTitle = effectiveTitle != null && effectiveTitle.isNotEmpty;
-  final hasCustomHint = effectiveHint != null && effectiveHint.isNotEmpty;
-  return (
-    title: hasCustomTitle ? effectiveTitle : 'אמת סיסמה',
-    hint: hasCustomHint
-        ? effectiveHint
-        : 'הנך במצב סייפר.\nהזן את הסיסמה כדי לבצע פעולה זו',
-    translateTitle: translateTexts || !hasCustomTitle,
-    translateHint: translateTexts || !hasCustomHint,
-  );
-}
-
-/// בונה את ה-builder של דיאלוג אימות סיסמת מצב סייפר, לשימוש ישיר או דרך
-/// [DialogRoute] מנוהל (כגון מופע תוסף).
+/// בונה את דיאלוג הסיסמה גם לפתיחה דרך route שמנוהל בידי מופע תוסף.
 WidgetBuilder buildSaferModePasswordDialogBuilder(
   BuildContext context, {
   required SettingsRepository repository,
@@ -290,20 +248,17 @@ WidgetBuilder buildSaferModePasswordDialogBuilder(
   String? hint,
   bool translateTexts = true,
 }) {
-  final resolved = _resolveSaferModeDialogTexts(
-    title: title,
-    hint: hint,
-    translateTexts: translateTexts,
-  );
   return settingsDialogBuilder(
     context,
     (ctx) => SaferModePasswordDialog(
-      title: resolved.translateTitle
-          ? ctx.settingsText(resolved.title)
-          : resolved.title,
-      hint: resolved.translateHint
-          ? ctx.settingsText(resolved.hint)
-          : resolved.hint,
+      title: title == null || translateTexts
+          ? ctx.settingsText(title ?? 'אמת סיסמה')
+          : title,
+      hint: hint == null || translateTexts
+          ? ctx.settingsText(
+              hint ?? 'הנך במצב סייפר.\nהזן את הסיסמה כדי לבצע פעולה זו',
+            )
+          : hint,
       onVerify: (password) async =>
           repository.verifyProtectedModePassword(password),
     ),
@@ -311,26 +266,18 @@ WidgetBuilder buildSaferModePasswordDialogBuilder(
 }
 
 /// מציג את חלון אימות הסיסמה ומחזיר true רק כשהסיסמה אומתה.
-/// [title] ו-[hint] מתורגמים דרך settingsText אלא אם כן [translateTitle] /
-/// [translateHint] הוגדרו כ-`false`.
 Future<bool> showSaferModePasswordDialog(
   BuildContext context, {
-  required String title,
-  required String hint,
-  bool translateTitle = true,
-  bool translateHint = true,
+  String? title,
+  String? hint,
 }) async {
-  final repository = context.read<SettingsRepository>();
   final verified = await showDialogUntilTornDown<bool>(
     context: context,
-    builder: settingsDialogBuilder(
+    builder: buildSaferModePasswordDialogBuilder(
       context,
-      (ctx) => SaferModePasswordDialog(
-        title: translateTitle ? ctx.settingsText(title) : title,
-        hint: translateHint ? ctx.settingsText(hint) : hint,
-        onVerify: (password) async =>
-            repository.verifyProtectedModePassword(password),
-      ),
+      repository: context.read<SettingsRepository>(),
+      title: title,
+      hint: hint,
     ),
   );
   return verified == true;

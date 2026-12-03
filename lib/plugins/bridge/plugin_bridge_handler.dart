@@ -226,9 +226,11 @@ class PluginBridgeHandler {
         method == 'calendar.getHalachicTimes';
     final download =
         method == 'network.download' || method == 'network.cancelDownload';
-    if (download &&
-        first['downloadPage'] != null &&
-        first['downloadPage'] != adapter.downloadPageGeneration) {
+    if ((download &&
+            first['downloadPage'] != null &&
+            first['downloadPage'] != adapter.downloadPageGeneration) ||
+        (method == 'ui.verifySaferMode' &&
+            first['pageGeneration'] != adapter.downloadPageGeneration)) {
       return _errorResp('error.unavailable', 'The plugin page was closed');
     }
     final page =
