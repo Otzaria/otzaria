@@ -130,9 +130,8 @@ ResolvingTab buildTalmudBavliResolvingTab({
 }
 
 /// בונה טאב לפתיחת יעד קישור (תפריט הקשר, עוגן-מילה, מפרשים אחאים).
-/// יעד השייך לתלמוד בבלי נפתח מיידית כטאב טעינה שמוחלף ב-PDF בדף הממופה.
-/// [commentators] — המפרשים שיוצגו ביעד ("הצג את כל המפרשים", issue #4993);
-/// אז היעד נפתח תמיד כטקסט.
+/// יעד טקסט נפתח בקורא הטקסט גם כאשר נשמרה בעבר העדפת PDF.
+/// [commentators] — המפרשים שיוצגו בלשונית היעד ("הצג את כל המפרשים", issue #4993).
 Future<OpenedTab> buildLinkTargetTab(
   Link link, {
   List<String>? commentators,
