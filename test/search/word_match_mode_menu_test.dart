@@ -182,6 +182,22 @@ void main() {
   });
 
   group('SearchConfiguration — wordMatchMode', () {
+    test('ברירת המחדל, מפת מיון חסרה ומיון מפורש נשמרים', () {
+      expect(const SearchConfiguration().sortBy, ResultsOrder.generation);
+      expect(SearchConfiguration.fromMap({}).sortBy, ResultsOrder.generation);
+      expect(
+        SearchConfiguration.fromMap({'sortBy': null}).sortBy,
+        ResultsOrder.generation,
+      );
+      expect(
+        SearchConfiguration.fromMap({'sortBy': 99}).sortBy,
+        ResultsOrder.generation,
+      );
+
+      const saved = SearchConfiguration(sortBy: ResultsOrder.catalogue);
+      expect(SearchConfiguration.fromMap(saved.toMap()).sortBy, saved.sortBy);
+    });
+
     test('toMap/fromMap משמרים מצב וספירה', () {
       const config = SearchConfiguration(
         wordMatchMode: WordMatchMode.atLeast,

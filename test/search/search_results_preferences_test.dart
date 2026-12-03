@@ -428,6 +428,22 @@ Future<void> main() async {
         expect(engine.lastRequest!.order, ResultsOrder.relevance);
       });
 
+      test('בלי העדפת מיון שמורה ברירת המחדל מגיעה לבקשת המנוע', () async {
+        final engine = RecordingSearchEngine();
+        final bloc = SearchBloc(
+          initialConfiguration: SearchDefaults.withResultPreferences(
+            const SearchConfiguration(currentFacets: ['/']),
+          ),
+          repository: SearchRepository(engineProvider: () async => engine),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(UpdateSearchQuery('בראשית ברא'));
+        await bloc.stream.firstWhere((state) => !state.isLoading);
+
+        expect(engine.lastRequest!.order, ResultsOrder.generation);
+      });
+
       test('"ללא איחוד" שמור אינו מקבץ במנוע', () async {
         SearchDefaults.saveResultGroupingDefault(ResultGroupingMode.none);
         final engine = RecordingSearchEngine();
