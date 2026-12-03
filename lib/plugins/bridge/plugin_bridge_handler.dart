@@ -220,6 +220,9 @@ class PluginBridgeHandler {
     final semantic = parts.firstOrNull == 'semantic';
     final extractZstd = method == 'fs.extractZstd';
     final attachedMetadata = method == 'library.listAttachedDatabases';
+    final calendarTimes =
+        method == 'calendar.getDailyTimes' ||
+        method == 'calendar.getHalachicTimes';
     final download =
         method == 'network.download' || method == 'network.cancelDownload';
     if (download &&
@@ -227,10 +230,12 @@ class PluginBridgeHandler {
         first['downloadPage'] != adapter.downloadPageGeneration) {
       return _errorResp('error.unavailable', 'The plugin page was closed');
     }
-    final page = semantic || extractZstd || download || attachedMetadata
+    final page =
+        semantic || extractZstd || download || attachedMetadata || calendarTimes
         ? adapter.pageToken
         : null;
-    final revocationGeneration = extractZstd || attachedMetadata
+    final revocationGeneration =
+        extractZstd || attachedMetadata || calendarTimes
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )
@@ -252,6 +257,8 @@ class PluginBridgeHandler {
         throw Exception(
           attachedMetadata
               ? 'error.permission_denied: library access revoked'
+              : calendarTimes
+              ? 'error.permission_denied: calendar access revoked'
               : 'error.unavailable: file access revoked',
         );
       }

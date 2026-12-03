@@ -123,8 +123,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
-import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart'
-    as zmanim_helpers;
+import 'package:otzaria/tools/calendar/helpers/zmanim_background.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
@@ -7721,7 +7720,7 @@ class PluginBridgeAdapter {
 
     // date (ISO) ומיקום אופציונליים: city מרשימת הלוח או lat+lng (ועוד
     // elevation/timezone/inIsrael). בלי פרמטרים: זמני התאריך והעיר שנבחרו בלוח.
-    Map<String, String> resolveDailyTimes() {
+    Future<Map<String, String>> resolveDailyTimes() async {
       final rawDate = args['date'];
       if (rawDate != null && rawDate is! String) {
         throw Exception(
@@ -7735,6 +7734,27 @@ class PluginBridgeAdapter {
       final cityArg = (args['city'] as String?)?.trim();
       final latArg = args['lat'], lngArg = args['lng'];
       final date = dateArg ?? calendarState.selectedGregorianDate;
+
+      final page = pageToken;
+      final authorization =
+          PluginRegistryRepository.fileAccessGenerationForPlugin(
+            plugin.pluginId,
+          );
+      final clock = Stopwatch()..start();
+      void checkActive() {
+        if (!isCurrentPage(page)) {
+          throw Exception('error.unavailable: the plugin page was closed');
+        }
+        if (authorization !=
+            PluginRegistryRepository.fileAccessGenerationForPlugin(
+              plugin.pluginId,
+            )) {
+          throw Exception('error.permission_denied: calendar access revoked');
+        }
+        if (clock.elapsed >= kPluginDefaultRpcTimeout) {
+          throw TimeoutException('Calendar calculation timed out');
+        }
+      }
 
       if ((latArg == null) != (lngArg == null)) {
         throw Exception('error.invalid_params: Both lat and lng are required');
@@ -7760,13 +7780,14 @@ class PluginBridgeAdapter {
             ? 'Etc/GMT${nominalOffset >= 0 ? '+' : ''}$nominalOffset'
             : tzArg;
         try {
-          return zmanim_helpers.calculateDailyTimesForCoordinates(
+          return await calculateDailyTimesForCoordinatesInBackground(
             date,
             latitude: lat,
             longitude: lng,
             elevation: (args['elevation'] as num?)?.toDouble() ?? 0,
             timeZoneId: tzId,
             inIsrael: args['inIsrael'] as bool? ?? false,
+            checkActive: checkActive,
           );
         } on tz.LocationNotFoundException {
           throw Exception('error.invalid_params: Unknown timezone: $tzId');
@@ -7782,7 +7803,11 @@ class PluginBridgeAdapter {
       if (getCityData(city) == null) {
         throw Exception('error.invalid_params: Unknown city: $city');
       }
-      return zmanim_helpers.calculateDailyTimes(date, city);
+      return calculateDailyTimesInBackground(
+        date,
+        city,
+        checkActive: checkActive,
+      );
     }
 
     switch (action) {

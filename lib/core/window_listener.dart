@@ -244,7 +244,6 @@ class AppWindowListener extends WindowListener {
     // מתחילים לנקז כתיבות לפני הסגירה הסינכרונית של user_state.
     await Future.wait([
       PluginSystemDatabase.instance.close(),
-      CacheDatabaseHolder.instance.close(),
       Future<void>(UserStateDatabase.instance.close),
     ]);
   }
@@ -549,11 +548,18 @@ class AppWindowListener extends WindowListener {
         timeout: const Duration(seconds: 10),
       );
       // אחרי ה-flush, שכותב ל-user_state.db — אחרת הוא היה פותח אותו מחדש.
-      await _runBestEffortShutdownStep(
-        'closeWritableDatabases',
-        _closeWritableDatabases,
-        timeout: const Duration(seconds: 2),
-      );
+      await Future.wait([
+        _runBestEffortShutdownStep(
+          'closeWritableDatabases',
+          _closeWritableDatabases,
+          timeout: const Duration(seconds: 2),
+        ),
+        _runBestEffortShutdownStep(
+          'closeCacheDatabase',
+          CacheDatabaseHolder.instance.close,
+          timeout: const Duration(seconds: 10),
+        ),
+      ]);
       // ה-exit שבהמשך חותך רשומות לוג שעוד בתור הכתיבה ברקע.
       await ErrorLogFile.flushPending();
 

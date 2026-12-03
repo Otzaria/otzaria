@@ -764,7 +764,8 @@ class PluginSystemDatabase {
     _insertOrUpdatePlugin(db, plugin);
   }
 
-  Future<void> insertOrUpdatePluginWithPermissions(
+  /// מחזיר האם העדכון ביטל לפחות הרשאה אחת שכבר הוענקה.
+  Future<bool> insertOrUpdatePluginWithPermissions(
     InstalledPlugin plugin,
     Map<String, bool> permissions, {
     InstalledPlugin? expectedPlugin,
@@ -772,7 +773,7 @@ class PluginSystemDatabase {
     bool requireNewInstallation = false,
   }) async {
     final db = await database;
-    applyPluginInstall(
+    return applyPluginInstall(
       db,
       plugin,
       permissions,
@@ -783,7 +784,7 @@ class PluginSystemDatabase {
   }
 
   @visibleForTesting
-  static void applyPluginInstall(
+  static bool applyPluginInstall(
     Database db,
     InstalledPlugin plugin,
     Map<String, bool> permissions, {
@@ -791,7 +792,7 @@ class PluginSystemDatabase {
     Map<String, bool> expectedPermissions = const {},
     bool requireNewInstallation = false,
   }) {
-    _inSavepoint(db, 'sp_plugin_install', () {
+    return _inSavepoint(db, 'sp_plugin_install', () {
       if (requireNewInstallation &&
           db
               .select(
@@ -810,6 +811,14 @@ class PluginSystemDatabase {
               .isNotEmpty) {
         throw const PluginInstallIdentityInUse();
       }
+      final previousGrants = {
+        if (!requireNewInstallation)
+          for (final row in db.select(
+            'SELECT permission, granted FROM plugin_permission_grant WHERE plugin_id = ?',
+            [plugin.pluginId],
+          ))
+            row['permission'] as String: row['granted'] == 1,
+      };
       // הבדיקה והכתיבה באותה טרנזקציה: הסרה או החלטת משתמש מבטלות שדרוג אוטומטי.
       if (expectedPlugin != null) {
         final rows = db.select(
@@ -817,12 +826,9 @@ class PluginSystemDatabase {
           [plugin.pluginId],
         );
         final grants = {
-          for (final row in db.select(
-            'SELECT permission, granted FROM plugin_permission_grant WHERE plugin_id = ?',
-            [plugin.pluginId],
-          ))
-            if (expectedPlugin.manifest.permissions.contains(row['permission']))
-              row['permission'] as String: row['granted'] == 1,
+          for (final entry in previousGrants.entries)
+            if (expectedPlugin.manifest.permissions.contains(entry.key))
+              entry.key: entry.value,
         };
         if (rows.isEmpty ||
             !mapEquals(
@@ -859,6 +865,20 @@ class PluginSystemDatabase {
           [plugin.pluginId, pluginNewTabPagePermission],
         );
       }
+      final previouslyGranted = {
+        for (final entry in previousGrants.entries)
+          if (entry.value) entry.key,
+      };
+      if (previouslyGranted.isEmpty) return false;
+
+      final grantedNow = db
+          .select(
+            'SELECT permission FROM plugin_permission_grant WHERE plugin_id = ? AND granted = 1',
+            [plugin.pluginId],
+          )
+          .map((row) => row['permission'] as String)
+          .toSet();
+      return !grantedNow.containsAll(previouslyGranted);
     });
   }
 
