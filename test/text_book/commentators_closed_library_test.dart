@@ -132,13 +132,17 @@ void main() {
     );
   });
 
-  test('חיבור סגור: מפרשי ברירת המחדל נטענים (#3081)', () async {
-    final defaults = await DefaultCommentators.fetchDefaults(bereshit);
+  test('חיבור סגור: מפרשי ברירת המחדל נטענים בבקשת worker אחת', () async {
+    final before = DbReadWorker.sentMessageCount;
+    final defaults = await DefaultCommentators.fetchDefaults(
+      TextBook(title: bereshit.title, categoryId: -1),
+    );
 
     expect(
       defaults.commentators.map((c) => c.title),
       contains(SeforimFixtureIds.rashiTitle),
     );
+    expect(DbReadWorker.sentMessageCount - before, 1);
   });
 
   test('worker מושהה: אין עקיפה לשאילתה על ה-UI', () async {
@@ -221,6 +225,47 @@ void main() {
       (await defaults).commentators.map((c) => c.title),
       contains('מפרש חדש'),
     );
+  });
+
+  test('החלפת נתיב מבטלת טעינת ברירות מחדל של המסד הקודם', () async {
+    final replacementDir = await tempDir.createTemp('replacement-');
+    final replacement = SeforimFixtureDb.create(
+      replacementDir,
+      SeforimFixtureVariant.full,
+    );
+    final db = sqlite3.sqlite3.open(replacement);
+    try {
+      db.execute('UPDATE book SET title = ? WHERE id = ?', [
+        'ספר אחר',
+        SeforimFixtureIds.bereshitId,
+      ]);
+      db.execute('UPDATE book SET title = ? WHERE id = ?', [
+        bereshit.title,
+        SeforimFixtureIds.rashiId,
+      ]);
+      db.execute('INSERT INTO default_commentator VALUES (?, ?, 0)', [
+        SeforimFixtureIds.rashiId,
+        SeforimFixtureIds.bereshitId,
+      ]);
+    } finally {
+      db.close();
+    }
+
+    final provider = SqliteDataProvider.instance;
+    await provider.initialize();
+    final discarded = expectLater(
+      DefaultCommentators.fetchDefaults(bereshit),
+      throwsA(isA<DbReadWorkerSuspended>()),
+    );
+    await provider.dispose();
+    await discarded;
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      replacement,
+    );
+
+    final defaults = await DefaultCommentators.fetchDefaults(bereshit);
+    expect(defaults.commentators, [(title: 'ספר אחר', position: 0)]);
   });
 
   test('ספרייה חסרה אחרי סגירה: שני מסלולי המפרשים מחזירים ריק', () async {
