@@ -909,8 +909,13 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   void _dropOutOfGroup(ToolCatalogEntry entry) {
     _onTileDragFinished();
     if (!_canDropOutOfGroup(entry)) return;
-    _leaveGroup();
-    unawaited(_runGuarded(() => _moveToGroup(entry, null)));
+    unawaited(
+      _runGuarded(() async {
+        if (!_canDropOutOfGroup(entry)) return;
+        _leaveGroup();
+        await _moveToGroup(entry, null);
+      }),
+    );
   }
 
   void _onTileDragStarted(ToolCatalogEntry entry) {

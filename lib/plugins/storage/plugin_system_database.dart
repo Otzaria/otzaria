@@ -697,11 +697,28 @@ class PluginSystemDatabase {
       for (final group in existing)
         if (group.section != mutation.section) group.id,
     };
+    final isToolSnapshot = mutation.section == PluginGroupSection.tools;
+    if (isToolSnapshot &&
+        mutation.groups.any((group) => otherSectionIds.contains(group.id))) {
+      throw const PluginGroupChanged();
+    }
     final table = _memberTable(mutation.section);
     final column = _memberColumn(mutation.section);
     if (!mutation.keepExisting) {
       for (final pluginId in mutation.pluginScope) {
         db.execute('DELETE FROM $table WHERE $column = ?', [pluginId]);
+      }
+      // בהחלפה יוצרים מחדש את תיקיות הכלים בסדר הגיבוי.
+      if (isToolSnapshot) {
+        for (final group in existing) {
+          if (group.isToolsSection &&
+              group.pluginIds.every(mutation.pluginScope.contains)) {
+            db.execute('DELETE FROM plugin_group WHERE group_id = ?', [
+              group.id,
+            ]);
+            names.remove(group.id);
+          }
+        }
       }
     }
     for (final group in mutation.groups) {
