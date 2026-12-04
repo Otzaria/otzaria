@@ -162,6 +162,10 @@ class BackupMerge {
       result['pluginGroups'] = groupSource['pluginGroups'];
       result['pluginGroupScope'] = groupSource['pluginGroupScope'];
     }
+    final toolGroupSource = newer.containsKey('toolGroups') ? newer : older;
+    if (toolGroupSource.containsKey('toolGroups')) {
+      result['toolGroups'] = toolGroupSource['toolGroups'];
+    }
 
     setReportAwareBackupVersion(result);
     return result;

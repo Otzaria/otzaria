@@ -11,6 +11,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -36,6 +37,7 @@ void main() {
 
   tearDown(() async {
     await CalendarAlertsOwner.instance.idle;
+    await PluginSystemDatabase.instance.close();
     await Hive.close();
     UserStateDatabase.instance.close();
     RunnerWindowChannel.debugSupportedOverride = null;
@@ -59,6 +61,7 @@ void main() {
           includeShamorZachor: false,
           includePlugins: false,
         );
+        expect(backup.skippedSections, isEmpty);
         await TocExpansionSettings.saveAutoExpand(!savedAutoExpand);
         await TocExpansionSettings.saveLevel(1);
         final restored = await BackupService.restoreFromBackup(backup.path);
