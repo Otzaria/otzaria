@@ -1,6 +1,7 @@
 import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
@@ -28,10 +29,12 @@ import 'package:otzaria/plugins/view/plugin_tab_page.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
@@ -46,10 +49,7 @@ import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_tabs_bloc.dart';
 
-/// קורא טקסט של תוסף (embedded): המקלדת אצל ה-WebView, ולכן ה-view של
-/// Flutter אינו ממוקד. דיווח מיקום מהתוסף מעדכן את הספר ברקע ואסור לו לבקש
-/// פוקוס ל-view — בקשה כזו היא SetFocus נייטיבי שגונב את המקלדת מה-WebView
-/// (issue #6658).
+/// מדמה מעבר מקלדת ל-WebView ב-Windows ובודק את בקשות המיקוד של Flutter.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -78,7 +78,7 @@ void main() {
   });
 
   testWidgets(
-    'דיווח מיקום מקורא תוסף אינו מבקש פוקוס ל-view של Flutter (issue #6658)',
+    'בקורא תוסף חיפוש וניווט זמינים ודיווח מיקום שומר על המיקוד (issue #6658)',
     (tester) async {
       final book = TextBook(title: 'ספר בדיקה');
       // ה-bloc נוצר לפני הטאב, ולכן המיקום של הטאב מועבר אליו דרך מתווך.
@@ -165,6 +165,26 @@ void main() {
       expect(PluginTextReaderRegistry.instance.usesPlugin(tab), isTrue);
       expect(find.byType(PluginTabPage), findsOneWidget);
 
+      expect((bloc.state as TextBookLoaded).showLeftPane, isFalse);
+      final modifier = ShortcutHelper.usesMacModifiers
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(modifier);
+      await settle(tester);
+      expect(
+        (bloc.state as TextBookLoaded).showLeftPane,
+        isTrue,
+        reason: 'קיצור החיפוש זמין כשהמקלדת עדיין אצל Flutter',
+      );
+      bloc.add(const ToggleLeftPane(false));
+      await settle(tester);
+
+      await tester.tap(find.byTooltip('הדף/פרק הבא'));
+      await settle(tester);
+      expect(tab.index, 20);
+
       // המשתמש לחץ בתוך ה-WebView: המקלדת עברה לחלון הקלט הנייטיבי שלו,
       // ו-Flutter מקבל על ה-view שלו אירוע unfocused.
       tester.binding.handleViewFocusChanged(
@@ -175,11 +195,15 @@ void main() {
         ),
       );
       await settle(tester);
+      expect(
+        FocusManager.instance.primaryFocus,
+        same(FocusManager.instance.rootScope),
+      );
       tester.platformDispatcher.resetFocusedViewTestValues();
 
       // מה שהמטפל של reader.reportTextReaderLocation עושה בטאב.
       tab.lines.reportExternalLine(30);
-      tab.currentTitle.value = 'פרק ב';
+      tab.currentTitle.value = 'פרק ג';
       await settle(tester);
 
       expect(
@@ -188,6 +212,7 @@ void main() {
         reason: 'המיקום מתעדכן ברקע',
       );
       expect(tab.index, 30);
+      expect((bloc.state as TextBookLoaded).currentTitle, 'פרק ג');
       expect(
         tester.platformDispatcher.testFocusEvents,
         isEmpty,
@@ -221,7 +246,11 @@ class _FakeTextBookRepository extends TextBookRepository {
   }) async => null;
 
   @override
-  Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
+  Future<List<TocEntry>> getTableOfContents(TextBook book) async => [
+    TocEntry(text: 'פרק א', index: 0),
+    TocEntry(text: 'פרק ב', index: 20),
+    TocEntry(text: 'פרק ג', index: 30),
+  ];
 
   @override
   Future<List<Link>> getBookLinksInRange(
