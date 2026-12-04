@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/view/custom_shortcut_dialog.dart';
 
@@ -42,11 +43,16 @@ void main() {
     WidgetTester tester, {
     String? initialShortcut,
     bool startRecording = true,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigatorKey,
+        builder: (_, child) => SettingsTextScope(
+          language: language,
+          child: child!,
+        ),
         home: const Scaffold(body: SizedBox(width: 100, height: 100)),
       ),
     );
@@ -468,5 +474,20 @@ void main() {
         expect(find.text(hint), findsNothing);
       },
     );
+
+    testWidgets('מציג את חיווי ההקלדה בשפת ההגדרות', (tester) async {
+      await openDialog(
+        tester,
+        initialShortcut: 't',
+        startRecording: false,
+        language: SettingsLanguage.english,
+      );
+      expect(
+        find.text(
+          'A shortcut without Ctrl/Alt does not work while typing in a text field',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

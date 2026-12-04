@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
@@ -202,7 +203,9 @@ class _CustomShortcutDialogState extends State<CustomShortcutDialog>
                     const SizedBox(width: AppTokens.spaceXS),
                     Expanded(
                       child: Text(
-                        'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט',
+                        context.settingsText(
+                          'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט',
+                        ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
