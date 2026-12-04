@@ -358,6 +358,7 @@ void main() {
             from,
             to,
             movedUserBooksDbPath: movedDatabase,
+            retainedUserBooks: movesDatabase ? null : repository,
           );
 
           if (movedDatabase != null) {

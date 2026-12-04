@@ -1190,10 +1190,16 @@ void main() {
           resetLibraryRuntimeState(),
           throwsA(isA<LibraryDbNotReleased>()),
         );
+        var remapped = false;
         await expectLater(
-          resetRuntimeStateForAppRestart(requireLibraryDbRelease: true),
+          resetRuntimeStateForAppRestart(
+            afterLibraryDbRelease: () async {
+              remapped = true;
+            },
+          ),
           throwsA(isA<LibraryDbNotReleased>()),
         );
+        expect(remapped, isFalse);
         await resetRuntimeStateForAppRestart();
       } finally {
         full.release.send(null);

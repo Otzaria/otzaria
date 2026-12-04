@@ -32,15 +32,16 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
 /// מאפס מצב runtime מקומי כדי שהאפליקציה תוכל להיבנות מחדש בלי סגירת תהליך.
-/// [requireLibraryDbRelease] כשהקובץ הישן יימחק או יוחלף אחרי ההפעלה מחדש.
+/// [afterLibraryDbRelease] פועל אחרי אישור השחרור ולפני איפוס מסדי המשתמש.
 Future<void> resetRuntimeStateForAppRestart({
   String? correctionStorageMoveRequestId,
-  bool requireLibraryDbRelease = false,
+  Future<void> Function()? afterLibraryDbRelease,
 }) async {
   await _prepareLibraryRuntimeReset(
     correctionStorageMoveRequestId: correctionStorageMoveRequestId,
-    requireDbRelease: requireLibraryDbRelease,
+    requireDbRelease: afterLibraryDbRelease != null,
   );
+  if (afterLibraryDbRelease != null) await afterLibraryDbRelease();
   await UserBooksDatabaseHolder.instance.close();
   await AttachedLibraryRegistry.instance.reset();
   await CacheDatabaseHolder.instance.close();
