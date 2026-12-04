@@ -66,7 +66,7 @@ void main() {
                 hasQuery: true,
                 onEditSearch: onEditSearch ?? () {},
                 countsBuilder: (context, collapsed) => const Text('12 תוצאות'),
-                resultsBuilder: (_) => const SizedBox.expand(),
+                results: const SizedBox.expand(),
                 facetPane: const SizedBox.expand(),
               ),
             ),

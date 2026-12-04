@@ -96,10 +96,7 @@ void main() {
               onEditSearch: () {},
               countsBuilder: (context, collapsed) => const Text('1 תוצאות'),
               // כמו במסך החיפוש האמיתי (tantivy_full_text_search.dart).
-              resultsBuilder: (showPreviewPane) => TantivySearchResults(
-                tab: tab,
-                showPreviewPane: showPreviewPane,
-              ),
+              results: TantivySearchResults(tab: tab, showPreviewPane: true),
               facetPane: const SizedBox.expand(),
             ),
           ),
