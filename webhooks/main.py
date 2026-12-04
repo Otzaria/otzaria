@@ -1,4 +1,4 @@
-"""פרסום הכרזה על גרסה חדשה: פורום אוצריא + צינתוק ימות."""
+"""פרסום הכרזה על גרסה חדשה: פורום אוצריא + שלוחת עדכוני התוכנה בקו אוצריא."""
 
 import json
 import os
@@ -17,6 +17,10 @@ CHANGELOG_PATH = Path("assets/יומן שינויים.md")
 FORUM_BASE_URL = "https://otzaria.org/forum"
 FORUM_TOPIC_ID = 1373
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
+# שלוחת עדכוני התוכנה בקו אוצריא, והרשימה שמקבלת עליה צינתוק.
+YEMOT_PATH = "ivr2:/2"
+TZINTUK_LIST = "software update"
+TZINTUK_CALLER_ID = "0773420857"
 
 
 def heb_date(now: datetime | None = None) -> str:
@@ -102,6 +106,31 @@ def build_forum_message(
     return "\n".join(parts).rstrip() + "\n"
 
 
+def spoken_version(version: str) -> str:
+    """'0.9.98.3' → '0 נקודה 9 נקודה 98 נקודה 3', כדי שההקראה לא תבלע את הנקודות."""
+    return " נקודה ".join(version.split("."))
+
+
+def build_yemot_message(version: str, changelog: str) -> tuple[str, str, str]:
+    """(כותרת, תוכן, מזהה) להקראה: אותו "מה חדש" שבפורום, בלי קישורים וקבצים.
+
+    שם השחרור באנגלית ("Otzaria 0.9.98.3+809"), ולכן מוקרא רק מספר הגרסה.
+    המזהה הוא הגרסה, ולא התאריך, שמשתנה בשקיעה בין הרצה להרצה.
+    """
+    from yemot import to_speech
+
+    name = f"אוצריא גרסה {spoken_version(version)}"
+    title = f"עדכון {heb_date()}, {name}"
+    lines = [f"יצאה {name}."]
+    speech = to_speech(changelog)
+    if speech:
+        lines.append("מה חדש:")
+        lines.append(speech)
+    else:
+        lines.append("פרטים על השינויים בפורום אוצריא.")
+    return title, "\n".join(lines), name
+
+
 def main() -> None:
     release_tag = os.getenv("RELEASE_TAG", "Unknown")
     release_name = os.getenv("RELEASE_NAME", "")
@@ -151,16 +180,28 @@ def main() -> None:
             except Exception as error:
                 errors.append(f"Forum logout failed: {error}")
 
-    yemot = Yemot(yemot_token)
+    # צינתוק רק אחרי שההודעה עלתה, כדי שמי שמתקשר ישמע את הגרסה החדשה.
+    from yemot import upload_announcement
+
+    title, speech, key = build_yemot_message(version, changelog)
     try:
-        yemot.run_tzintuk(
-            RunTzintukMethod.TZL,
-            ["software update"],
-            caller_id="0773420857",
-            tzintuk_time_out=16,
-        )
-    except YemotAPIError as error:
-        print(f"Yemot error: {error}")
+        uploaded = upload_announcement(speech, title, key, yemot_token, YEMOT_PATH)
+    except Exception as error:
+        errors.append(f"Yemot upload failed: {error}")
+    else:
+        if not uploaded:
+            print("Yemot announcement already on the line; upload and tzintuk skipped")
+        else:
+            print(f"Yemot announcement uploaded to {YEMOT_PATH}")
+            try:
+                Yemot(yemot_token).run_tzintuk(
+                    RunTzintukMethod.TZL,
+                    [TZINTUK_LIST],
+                    caller_id=TZINTUK_CALLER_ID,
+                    tzintuk_time_out=16,
+                )
+            except YemotAPIError as error:
+                errors.append(f"Yemot tzintuk failed: {error}")
 
     if errors:
         raise RuntimeError("\n".join(errors))
