@@ -612,6 +612,7 @@
   "חיפוש מתקדם": "Advanced Search",
   "קיצור לדיווח על תקלה": "Shortcut to report a software problem",
   "קיצורים קבועים": "Fixed shortcuts",
+  "קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט": "A shortcut without Ctrl/Alt does not work while typing in a text field",
   "תלוי במסך, במיקוד ובהגדרות": "Depends on context and settings",
   "מעבר בין כרטיסיות ומסך מלא": "Switching tabs and full screen",
   "הכרטיסייה הבאה": "Next tab",

@@ -5,6 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/shortcuts/key_map.dart';
 
+typedef _PressedModifiers = ({
+  bool control,
+  bool shift,
+  bool alt,
+  bool altGr,
+  bool effectiveAlt,
+  bool meta,
+});
+
 /// פונקציות עזר לטיפול בקיצורי מקשים.
 ///
 /// מסתמך על [KeyMap] כמקור-האמת היחיד למיפוי שמות מקשים ← [LogicalKeyboardKey].
@@ -37,36 +46,45 @@ class ShortcutHelper {
   static bool shouldIgnoreWhileEditing(
     KeyEvent event, {
     bool preserveModifiedText = false,
+  }) => _shouldIgnoreWhileEditing(
+    event,
+    _resolveModifiers(),
+    preserveModifiedText: preserveModifiedText,
+  );
+
+  static bool _shouldIgnoreWhileEditing(
+    KeyEvent event,
+    _PressedModifiers modifiers, {
+    bool preserveModifiedText = false,
   }) {
-    if (!isEditingText) return false;
-    final keyboard = HardwareKeyboard.instance;
-    if (preserveModifiedText &&
-        ((event.character != null &&
-                !isPlainCtrlOrCmdPressed &&
-                !keyboard.isMetaPressed) ||
-            _isMacControlEditingEvent(event, keyboard))) {
-      return true;
-    }
-    if (keyboard.isControlPressed ||
-        isAltModifierPressed ||
-        keyboard.isMetaPressed) {
-      return false;
-    }
-    return event.logicalKey != LogicalKeyboardKey.escape &&
-        !(event.logicalKey.keyId >= LogicalKeyboardKey.f1.keyId &&
-            event.logicalKey.keyId <= LogicalKeyboardKey.f12.keyId);
+    final isUnmodified =
+        !modifiers.control && !modifiers.effectiveAlt && !modifiers.meta;
+    final isModifiedText =
+        event.character != null &&
+        !modifiers.meta &&
+        (modifiers.altGr || (preserveModifiedText && modifiers.effectiveAlt));
+    return (isModifiedText ||
+            (preserveModifiedText &&
+                _isMacControlEditingEvent(event, modifiers)) ||
+            (isUnmodified && !_isEditingException(event.logicalKey))) &&
+        isEditingText;
   }
+
+  static bool _isEditingException(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.escape ||
+      (key.keyId >= LogicalKeyboardKey.f1.keyId &&
+          key.keyId <= LogicalKeyboardKey.f12.keyId);
 
   // Cocoa מממש Ctrl+D/H רק אחרי שה-framework מחזיר ignored.
   static bool _isMacControlEditingEvent(
     KeyEvent event,
-    HardwareKeyboard keyboard,
+    _PressedModifiers modifiers,
   ) =>
       usesMacModifiers &&
-      keyboard.isControlPressed &&
-      !keyboard.isMetaPressed &&
-      !keyboard.isAltPressed &&
-      !keyboard.isShiftPressed &&
+      modifiers.control &&
+      !modifiers.meta &&
+      !modifiers.alt &&
+      !modifiers.shift &&
       (event.logicalKey == LogicalKeyboardKey.keyD ||
           event.logicalKey == LogicalKeyboardKey.keyH);
 
@@ -124,6 +142,30 @@ class ShortcutHelper {
   static bool get _treatRightAltAsAltGr =>
       isWindowsForTesting ?? (!kIsWeb && Platform.isWindows);
 
+  static _PressedModifiers _resolveModifiers({
+    HardwareKeyboard? keyboard,
+    bool? isControlPressed,
+    bool? isShiftPressed,
+    bool? isAltPressed,
+    bool? isAltGrPressed,
+    bool? isMetaPressed,
+  }) {
+    final kb = keyboard ?? HardwareKeyboard.instance;
+    final control = isControlPressed ?? kb.isControlPressed;
+    final shift = isShiftPressed ?? kb.isShiftPressed;
+    final alt = isAltPressed ?? kb.isAltPressed;
+    final altGr = isAltGrPressed ?? _isAltGrPressed(kb);
+    final meta = isMetaPressed ?? kb.isMetaPressed;
+    return (
+      control: control,
+      shift: shift,
+      alt: alt,
+      altGr: altGr,
+      effectiveAlt: alt || altGr,
+      meta: meta,
+    );
+  }
+
   /// האם לחוץ Alt רגיל או AltGr, גם כשהמערכת מדווחת עליו כ-AltGraph.
   static bool get isAltModifierPressed {
     final keyboard = HardwareKeyboard.instance;
@@ -163,7 +205,6 @@ class ShortcutHelper {
         !(includeRepeats && event is KeyRepeatEvent)) {
       return false;
     }
-
     final normalized = normalizeShortcut(shortcutSetting);
     if (normalized == null || normalized.isEmpty) return false;
     final parts = normalized.split('+');
@@ -183,32 +224,37 @@ class ShortcutHelper {
         : hasMetaToken;
 
     // בדיקת modifiers
-    final keyboard = HardwareKeyboard.instance;
-    final controlPressed = isControlPressed ?? keyboard.isControlPressed;
-    final shiftPressed = isShiftPressed ?? keyboard.isShiftPressed;
-    final altPressed = isAltPressed ?? keyboard.isAltPressed;
-    final altGrPressed = isAltGrPressed ?? _isAltGrPressed(keyboard);
-    final effectiveAltPressed = altPressed || altGrPressed;
-    final metaPressed = isMetaPressed ?? keyboard.isMetaPressed;
+    final modifiers = _resolveModifiers(
+      isControlPressed: isControlPressed,
+      isShiftPressed: isShiftPressed,
+      isAltPressed: isAltPressed,
+      isAltGrPressed: isAltGrPressed,
+      isMetaPressed: isMetaPressed,
+    );
 
     // AltGr עשוי להוסיף Control סינתטי; מדכאים אותו תמיד כדי שהאירוע לא
     // יתאים בו-זמנית גם ל-alt וגם ל-ctrl+alt.
-    final effectiveControlPressed = altGrPressed ? false : controlPressed;
+    final effectiveControlPressed = modifiers.altGr ? false : modifiers.control;
 
     if (requiresCtrl != null && requiresCtrl != effectiveControlPressed) {
       return false;
     }
     // '+' בשורה הראשית נשלח כ-Shift+Equal; קיצור שמור של + או = מקבל אותו.
     final isShiftedPrimaryPlus =
-        shiftPressed &&
+        modifiers.shift &&
         event.physicalKey == PhysicalKeyboardKey.equal &&
         (mainKey == 'equal' || mainKey == 'plus');
-    if (requiresShift != shiftPressed && !isShiftedPrimaryPlus) {
+    if (requiresShift != modifiers.shift && !isShiftedPrimaryPlus) {
       return false;
     }
-    if (requiresAlt != effectiveAltPressed) return false;
-    if (requiresMeta != metaPressed) return false;
+    if (requiresAlt != modifiers.effectiveAlt) return false;
+    if (requiresMeta != modifiers.meta) return false;
 
+    return _matchesMainKey(event, mainKey) &&
+        !_shouldIgnoreWhileEditing(event, modifiers);
+  }
+
+  static bool _matchesMainKey(KeyEvent event, String mainKey) {
     // אות יחידה (a–z) — בודקים לפי physicalKey כדי לתמוך
     // בפריסות מקלדת לא-לטיניות (כגון עברית) שבהן logicalKey שונה.
     if (mainKey.length == 1 &&
@@ -566,23 +612,67 @@ class ShortcutHelper {
     logicalKey ??= KeyMap.keyFor(mainKeyName);
     if (logicalKey == null) return null;
 
-    if (hasAlt) {
-      return _AltAwareShortcutActivator(
-        logicalKey,
-        physicalTrigger: physicalTrigger,
-        control: useControl,
-        shift: hasShift,
-        meta: useMeta,
-      );
-    }
-
-    return SingleActivator(
-      logicalKey,
-      control: useControl,
-      shift: hasShift,
-      meta: useMeta,
-    );
+    final ShortcutActivator activator = hasAlt
+        ? _AltAwareShortcutActivator(
+            logicalKey,
+            physicalTrigger: physicalTrigger,
+            control: useControl,
+            shift: hasShift,
+            meta: useMeta,
+          )
+        : SingleActivator(
+            logicalKey,
+            control: useControl,
+            shift: hasShift,
+            meta: useMeta,
+          );
+    return _EditingAwareShortcutActivator(activator);
   }
+
+  /// האם [shortcut] הוא קיצור ללא `ctrl`/`alt`/`meta` ואינו `escape`/`f1`-`f12`
+  /// (ולכן אינו פועל בזמן שהפוקוס בשדה עריכת טקסט).
+  static bool isBlockedWhileEditing(String shortcut) {
+    final normalized = normalizeShortcut(shortcut);
+    if (normalized == null || normalized.isEmpty) return false;
+    final parts = normalized.split('+');
+    if (parts.contains('ctrl') ||
+        parts.contains('control') ||
+        parts.contains('alt') ||
+        parts.contains('meta')) {
+      return false;
+    }
+    final mainKey = parts.where((p) => !_modifiers.contains(p)).firstOrNull;
+    if (mainKey == null) return false;
+    final key = KeyMap.keyFor(mainKey);
+    return key == null || !_isEditingException(key);
+  }
+}
+
+class _EditingAwareShortcutActivator extends ShortcutActivator {
+  const _EditingAwareShortcutActivator(this._inner);
+
+  final ShortcutActivator _inner;
+
+  @override
+  Iterable<LogicalKeyboardKey>? get triggers => _inner.triggers;
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      _inner.accepts(event, state) &&
+      !ShortcutHelper._shouldIgnoreWhileEditing(
+        event,
+        ShortcutHelper._resolveModifiers(keyboard: state),
+      );
+
+  @override
+  String debugDescribeKeys() => _inner.debugDescribeKeys();
+
+  @override
+  bool operator ==(Object other) =>
+      other is _EditingAwareShortcutActivator && other._inner == _inner;
+
+  @override
+  int get hashCode => _inner.hashCode;
 }
 
 class _AltAwareShortcutActivator extends ShortcutActivator {
