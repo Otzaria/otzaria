@@ -58,6 +58,7 @@ List<CommentatorGroup> buildCommentatorGroups(
   final known = <String>{
     ...?eras['תורה שבכתב'],
     ...?eras['חז"ל'],
+    ...?eras['גאונים'],
     ...?eras['ראשונים'],
     ...?eras['אחרונים'],
     ...?eras['מחברי זמננו'],
@@ -81,6 +82,10 @@ List<CommentatorGroup> buildCommentatorGroups(
     CommentatorGroup(
       title: 'חז"ל',
       commentators: promote(eras['חז"ל'] ?? const []),
+    ),
+    CommentatorGroup(
+      title: 'גאונים',
+      commentators: promote(eras['גאונים'] ?? const []),
     ),
     CommentatorGroup(
       title: 'ראשונים',
