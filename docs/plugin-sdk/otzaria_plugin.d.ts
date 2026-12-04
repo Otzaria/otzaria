@@ -1122,18 +1122,18 @@ export interface ScrollToSectionArgs {
 }
 
 /** משטח הקריאה הנוכחי, כפי ש-`reader.getHighlightCapabilities` מדווח. */
-export type ReaderSurface = 'combined' | 'pageShape' | 'pdf';
+export type ReaderSurface = 'combined' | 'pageShape' | 'fixedPage' | 'pdf';
 
 /** מה נתמך בפועל בהקשר הקריאה הנוכחי. */
 export interface HighlightCapabilities {
   /** null כשאין חלונית קריאה פתוחה. */
   surface: ReaderSurface | null;
-  /** הדגשות מצוירות רק בטור הטקסט הראשי, ולא ב-PDF. */
+  /** הדגשות של תוספים מצוירות בטור הטקסט הראשי בתצוגה רגילה או בתצוגת טורים. */
   highlights: boolean;
-  /** בחירת טקסט אינה נתמכת ב-PDF. */
+  /** יכולת הקריאה של בחירה בידי תוסף. ערך false ב-PDF ובצורת הדף. */
   selection: boolean;
   /** האזורים שבמשטח הנוכחי שבהם פריטי תפריט הקשר של תוספים מוצגים:
-   * `mainText` בספר טקסט, ומ־0.9.98.1 גם `commentary`, ו־`pdf` בספר PDF. */
+   * `mainText` ו-`commentary` בקורא הטקסט הרגיל ובתצוגת טורים, ו-`pdf` בספר PDF. */
   contextMenu: Array<'mainText' | 'commentary' | 'pdf'>;
 }
 

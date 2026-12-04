@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -34,6 +36,45 @@ void main() {
     setUp(() async {
       await Settings.init(cacheProvider: _MemoryCacheProvider());
     });
+
+    test(
+      'restored fixed page without a database falls back to columns',
+      () async {
+        final root = await Directory.systemTemp.createTemp(
+          'missing-fixed-daf-',
+        );
+        AppPaths.debugOverrideDataRootPath(root.path);
+        addTearDown(() async {
+          AppPaths.debugOverrideDataRootPath(null);
+          await root.delete(recursive: true);
+        });
+        final bloc = TextBookBloc(
+          repository: _FakeTextBookRepository(),
+          initialState: TextBookInitial.named(
+            TextBook(title: 'ברכות', categoryPath: 'תלמוד בבלי/סדר זרעים'),
+            10,
+            false,
+            const [],
+            showPageShapeView: true,
+            showFixedPageView: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        final state = await loaded as TextBookLoaded;
+        expect(state.showFixedPageView, isFalse);
+        expect(state.showPageShapeView, isTrue);
+        expect(state.visibleIndices, [10]);
+      },
+    );
 
     group('searchWholeWord נזרע מההעדפה', () {
       tearDown(() => InBookSearchPreferences.saveWholeWord(false));

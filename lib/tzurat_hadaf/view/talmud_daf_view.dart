@@ -1270,11 +1270,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     },
   );
 
+  double _continuousExtent(DafReaderGeometry g, int page) =>
+      (g.pageWidth * (_pageAspects[page] ?? _continuousBaseAspect ?? g.aspect) +
+          2 * g.margin) *
+      _scale;
+
   List<double> _continuousExtents(DafReaderGeometry g) => [
-    for (var i = 0; i < _ready.pages.length; i++)
-      (g.pageWidth * (_pageAspects[i] ?? _continuousBaseAspect ?? g.aspect) +
-              2 * g.margin) *
-          _scale,
+    for (var i = 0; i < _ready.pages.length; i++) _continuousExtent(g, i),
   ];
 
   Widget _buildContinuous(DafReaderGeometry g) => CtrlWheelZoomOptOut(
@@ -1344,7 +1346,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                 maxWidth: g.scene.width * _scale,
                 child: SizedBox(
                   width: g.scene.width * _scale,
-                  height: _continuousExtents(g)[index],
+                  height: _continuousExtent(g, index),
                   child: Padding(
                     padding: EdgeInsets.all(g.margin * _scale),
                     child: _pageSlot(index, g, displayScale: _scale),

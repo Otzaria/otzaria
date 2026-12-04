@@ -40,6 +40,7 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
+import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 
@@ -378,6 +379,23 @@ void main() {
     },
   );
 
+  test(
+    'protected print counts all source lines and rejects unmapped pages',
+    () {
+      final map = TalmudDafIndexMap.fromToc(
+        ['ב-א', 'ב-ב', 'ג-א'],
+        [
+          TocEntry(text: 'דף ב.', index: 0, level: 1),
+          TocEntry(text: 'דף ב:', index: 25, level: 1),
+        ],
+      );
+      expect(talmudDafPrintRangeFitsLimit(map, [0], 41, 40), isTrue);
+      expect(talmudDafPrintRangeFitsLimit(map, [0, 1], 40, 40), isTrue);
+      expect(talmudDafPrintRangeFitsLimit(map, [0, 1], 41, 40), isFalse);
+      expect(talmudDafPrintRangeFitsLimit(map, [2], 41, 40), isFalse);
+    },
+  );
+
   testWidgets(
     'print raster stays white with black letters from a dark reader, and PDF contains the requested sheets',
     (t) async {
@@ -426,8 +444,11 @@ void main() {
           dpi: 36,
         );
         expect(loaded, [1, 2, 3]);
-        expect(latin1.decode(pdf), startsWith('%PDF'));
-        expect(latin1.decode(pdf), contains('/Count 2'));
+        final pdfText = latin1.decode(pdf);
+        expect(pdfText, startsWith('%PDF'));
+        expect(pdfText, contains('/Count 2'));
+        expect(pdfText, matches(r'/Subtype\s*/Image'));
+        expect(pdfText, isNot(contains('/SMask')));
       });
     },
   );
