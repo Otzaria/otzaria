@@ -81,7 +81,7 @@ void main() {
     final restored = TextBookTab.fromJson(saved);
     addTearDown(restored.dispose);
     expect(_initial(restored).showFixedPageView, isTrue);
-    expect(_initial(restored).showPageShapeView, isFalse);
+    expect(_initial(restored).showPageShapeView, isTrue);
     final legacy = TextBookTab.fromJson({...saved, 'showFixedPageView': false});
     addTearDown(legacy.dispose);
     expect(_initial(legacy).showPageShapeView, isTrue);

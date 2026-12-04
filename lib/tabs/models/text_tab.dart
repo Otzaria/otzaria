@@ -298,8 +298,7 @@ class TextBookTab extends OpenedTab {
       matchPolicy: matchPolicy,
       initialSearchResultLines: initialSearchResultLines,
       splitedView: effectiveSplitedView,
-      showPageShapeView:
-          effectiveShowPageShapeView && !effectiveShowFixedPageView,
+      showPageShapeView: effectiveShowPageShapeView,
       showFixedPageView: effectiveShowFixedPageView,
       resolveFixedPageDefault: resolveFixedPageDefault,
       highlightText: highlightText,
