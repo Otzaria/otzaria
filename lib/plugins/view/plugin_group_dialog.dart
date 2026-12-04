@@ -304,6 +304,14 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
         !const SetEquality<String>().equals(_selected, _initialIds.toSet());
   }
 
+  void _toggle(String id) {
+    if (_saving) return;
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+      _updateDirty();
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final name = _name.text.trim();
@@ -395,14 +403,7 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
                   : candidate.disabled
                   ? PluginGroupMemberStatus.disabled
                   : PluginGroupMemberStatus.none,
-              onToggle: _saving
-                  ? null
-                  : () => setState(() {
-                      if (!_selected.remove(candidate.id)) {
-                        _selected.add(candidate.id);
-                      }
-                      _updateDirty();
-                    }),
+              onToggle: _saving ? null : () => _toggle(candidate.id),
             );
           },
         ),
