@@ -793,6 +793,7 @@ void main() {
     await db.createPluginGroup('תוספים', ['a']);
     await db.createPluginGroup('מקומית', [
       calendar,
+      'builtin.future_tool',
     ], section: PluginGroupSection.tools);
     final scope = {calendar, gematria, notes};
 
@@ -813,7 +814,7 @@ void main() {
     final restored = await db.getPluginGroups();
     expect(restored.map((g) => '${g.name}:${g.pluginIds.join(',')}'), [
       'תוספים:a',
-      'מקומית:',
+      'מקומית:builtin.future_tool',
       'משוחזרת:$calendar,$gematria',
     ]);
     expect(restored.last.section, PluginGroupSection.tools);
@@ -833,6 +834,30 @@ void main() {
     );
     expect((await group('ממוזגת')).pluginIds, [notes]);
     expect((await group('משוחזרת')).pluginIds, [calendar, gematria]);
+  });
+
+  test('replacing tool folders restores their saved order', () async {
+    await db.createPluginGroup(
+      'ראשונה מקומית',
+      [],
+      section: PluginGroupSection.tools,
+    );
+    await db.createPluginGroup(
+      'שנייה מקומית',
+      [],
+      section: PluginGroupSection.tools,
+    );
+    final local = await db.getPluginGroups();
+    final backup = local.reversed.toList();
+
+    await db.restorePluginGroups(
+      backup,
+      pluginScope: {calendar, gematria},
+      keepExisting: false,
+      section: PluginGroupSection.tools,
+    );
+
+    expect(await db.getPluginGroups(), backup);
   });
 }
 

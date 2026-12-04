@@ -733,6 +733,8 @@ void main() {
 
     test('קבוצות כלים נשמרות עם ההגדרות ולא עם התוספים', () async {
       final db = PluginSystemDatabase.instance;
+      const order = 'builtin.gematria,builtin.calendar';
+      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, order);
       await db.createPluginGroup('עזרים', [
         'builtin.calendar',
         'builtin.gematria',
@@ -756,10 +758,94 @@ void main() {
       final json =
           jsonDecode(await File(settingsBackup.path).readAsString()) as Map;
       expect(json['toolGroups'], original.map((g) => g.toJson()).toList());
+      expect(
+        (json['settings'] as Map)[SettingsRepository.keyBuiltInToolsOrder],
+        order,
+      );
       await db.deletePluginGroup(original.single.id);
+      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, '');
 
       await BackupService.restoreFromBackup(settingsBackup.path);
       expect(await db.getPluginGroups(), original);
+      expect(
+        Settings.getValue<String>(SettingsRepository.keyBuiltInToolsOrder),
+        order,
+      );
+    });
+
+    test('שחזור קבוצות כלים מבחין בין גיבוי ישן, מיזוג והחלפה', () async {
+      final db = PluginSystemDatabase.instance;
+      await db.createPluginGroup('תוספים מקומיים', []);
+      await db.createPluginGroup('כלים מקומיים', [
+        'builtin.calendar',
+      ], section: PluginGroupSection.tools);
+      await db.createPluginGroup(
+        'תיקייה ריקה',
+        [],
+        section: PluginGroupSection.tools,
+      );
+      final original = await db.getPluginGroups();
+      final file = File(p.join(tempDir.path, 'tool-groups.json'));
+      final manifest = <String, Object>{
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': <String, Object>{},
+      };
+
+      await file.writeAsString(jsonEncode(manifest));
+      await BackupService.restoreFromBackup(file.path);
+      expect(await db.getPluginGroups(), original);
+
+      manifest['toolGroups'] = [];
+      await file.writeAsString(jsonEncode(manifest));
+      await BackupService.restoreFromBackup(
+        file.path,
+        mode: BackupImportMode.merge,
+      );
+      expect(await db.getPluginGroups(), original);
+
+      final result = await BackupService.restoreFromBackup(file.path);
+      expect(result.skippedSections, isEmpty);
+      expect(await db.getPluginGroups(), [original.first]);
+    });
+
+    test('שדה קבוצות כלים פגום מדווח ומשאיר את הקבוצות המקומיות', () async {
+      final db = PluginSystemDatabase.instance;
+      await db.createPluginGroup('תוספים מקומיים', []);
+      await db.createPluginGroup('כלים מקומיים', [
+        'builtin.calendar',
+      ], section: PluginGroupSection.tools);
+      final original = await db.getPluginGroups();
+      final file = File(p.join(tempDir.path, 'invalid-tool-groups.json'));
+      final invalidGroup = PluginGroup(
+        id: 'other-section',
+        name: 'קבוצה בסעיף שגוי',
+        pluginIds: [],
+      );
+      final collidingGroup = PluginGroup(
+        id: original.first.id,
+        name: 'קבוצה עם מזהה תפוס',
+        pluginIds: [],
+        section: PluginGroupSection.tools,
+      );
+
+      for (final invalid in [
+        false,
+        [invalidGroup.toJson()],
+        [collidingGroup.toJson()],
+      ]) {
+        await file.writeAsString(
+          jsonEncode({
+            'version': '1.0',
+            'includes': {'settings': true},
+            'settings': <String, Object>{},
+            'toolGroups': invalid,
+          }),
+        );
+        final result = await BackupService.restoreFromBackup(file.path);
+        expect(result.skippedSections, ['settings']);
+        expect(await db.getPluginGroups(), original);
+      }
     });
 
     for (final automatic in [false, true]) {

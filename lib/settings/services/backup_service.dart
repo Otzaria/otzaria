@@ -1145,13 +1145,17 @@ class BackupService {
     }
 
     // גיבוי ישן אינו נושא קבוצות כלים, ואז הקבוצות המקומיות נשארות.
-    if (includes['settings'] == true && backupData['toolGroups'] is List) {
+    if (includes['settings'] == true && backupData.containsKey('toolGroups')) {
       try {
+        final groups = [
+          for (final group in backupData['toolGroups'] as List)
+            PluginGroup.fromJson((group as Map).cast<String, dynamic>()),
+        ];
+        if (groups.any((group) => !group.isToolsSection)) {
+          throw const FormatException('Invalid tool group section');
+        }
         await PluginRegistryRepository().restorePluginGroups(
-          [
-            for (final group in backupData['toolGroups'] as List)
-              PluginGroup.fromJson((group as Map).cast<String, dynamic>()),
-          ],
+          groups,
           pluginScope: {for (final tool in kBuiltInToolsCatalog) tool.toolId},
           keepExisting: isMerge,
           section: PluginGroupSection.tools,
