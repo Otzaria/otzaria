@@ -1235,6 +1235,102 @@ void main() {
         expect(calls, 1);
       },
     );
+
+    testWidgets('המקש הפיזי של א מפעיל קיצור רק מחוץ לשדה, גם בהחזקה', (
+      tester,
+    ) async {
+      const event = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyT,
+        logicalKey: LogicalKeyboardKey(0x2000000d0),
+        character: 'א',
+        timeStamp: Duration.zero,
+      );
+      final repeat = KeyRepeatEvent(
+        physicalKey: event.physicalKey,
+        logicalKey: event.logicalKey,
+        character: event.character,
+        timeStamp: Duration.zero,
+      );
+
+      for (final editing in [false, true]) {
+        await pumpFocusTarget(tester, editing: editing);
+        expect(ShortcutHelper.isEditingText, editing);
+        expect(ShortcutHelper.matchesShortcut(event, 't'), !editing);
+        expect(
+          ShortcutHelper.matchesShortcut(repeat, 't', includeRepeats: true),
+          !editing,
+        );
+      }
+    });
+
+    testWidgets('AltGraph שמפיק תו נשאר בשדה בכל מסלולי ההתאמה', (
+      tester,
+    ) async {
+      final keyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.altRight,
+            logicalKey: LogicalKeyboardKey.altGraph,
+            timeStamp: Duration.zero,
+          ),
+        );
+      const event = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.digit4,
+        logicalKey: LogicalKeyboardKey.digit4,
+        character: '₪',
+        timeStamp: Duration.zero,
+      );
+      final activator = ShortcutHelper.activatorFromShortcut('alt+4')!;
+
+      for (final editing in [false, true]) {
+        await pumpFocusTarget(tester, editing: editing);
+        expect(ShortcutHelper.isEditingText, editing);
+        expect(
+          ShortcutHelper.matchesShortcut(event, 'alt+4', isAltGrPressed: true),
+          !editing,
+        );
+        expect(activator.accepts(event, keyboard), !editing);
+      }
+    });
+
+    for (final macConvention in [false, true]) {
+      testWidgets(
+        'חיפוש והדפסה זמינים מתוך שדה עריכה עם ${macConvention ? 'Cmd' : 'Ctrl'}',
+        (tester) async {
+          ShortcutHelper.isMacForTesting = macConvention;
+          final calls = <LogicalKeyboardKey>[];
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: CallbackShortcuts(
+                  bindings: {
+                    ShortcutHelper.activatorFromShortcut('ctrl+f')!: () =>
+                        calls.add(LogicalKeyboardKey.keyF),
+                    ShortcutHelper.activatorFromShortcut('ctrl+p')!: () =>
+                        calls.add(LogicalKeyboardKey.keyP),
+                  },
+                  child: const TextField(autofocus: true),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(ShortcutHelper.isEditingText, isTrue);
+          final modifier = ShortcutHelper.usesMacModifiers
+              ? LogicalKeyboardKey.metaLeft
+              : LogicalKeyboardKey.controlLeft;
+          await tester.sendKeyDownEvent(modifier);
+          for (final key in [
+            LogicalKeyboardKey.keyF,
+            LogicalKeyboardKey.keyP,
+          ]) {
+            expect(await tester.sendKeyEvent(key), isTrue);
+          }
+          await tester.sendKeyUpEvent(modifier);
+          expect(calls, [LogicalKeyboardKey.keyF, LogicalKeyboardKey.keyP]);
+        },
+      );
+    }
   });
 }
 
