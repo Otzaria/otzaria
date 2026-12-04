@@ -119,6 +119,13 @@ void main() {
       expect(getCalendarCityNames(), containsAll(['מאנסי', 'מאנראו']));
     });
 
+    test('אנטוורפן שבבלגיה קיימת בלוח עם 18 דק׳ (issue #6649)', () {
+      expect(getCityCountry('אנטוורפן'), 'בלגיה');
+      expect(getCityData('אנטוורפן')?['timezone'], 'Europe/Brussels');
+      expect(getCalendarCityNames(), contains('אנטוורפן'));
+      expect(getCandleLightingMinutes('אנטוורפן'), 18);
+    });
+
     test('מפחית מהשקיעה את מספר הדקות של העיר', () {
       final context = buildZmanimCalendarContext(
         DateTime(2026, 7, 3),
