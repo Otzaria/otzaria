@@ -408,10 +408,24 @@ Future<void> _pressPrint(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> _waitForPrintScreen(WidgetTester tester) async {
+  for (
+    var attempt = 0;
+    attempt < 100 && find.byType(PrintingScreen).evaluate().isEmpty;
+    attempt++
+  ) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+}
+
 PrintingScreen _printing(WidgetTester tester) =>
     tester.widget<PrintingScreen>(find.byType(PrintingScreen));
 
 void _expectExcerpt(PrintingScreen printing) {
+  expect(printing.preservePrebuiltLineBreaks, isTrue);
   expect(printing.prebuiltBlocks, hasLength(1));
   expect(printing.prebuiltBlocks!.single.text, '<b>chosen words</b>');
   expect(printing.book!.title, 'original book');
@@ -489,6 +503,7 @@ void main() {
           isEmpty,
         );
         await _pressPrint(tester, expectOverflow: width == 360);
+        await _waitForPrintScreen(tester);
         final printing = _printing(tester);
         _expectExcerpt(printing);
         expect(await printing.data, isEmpty);
@@ -506,7 +521,7 @@ void main() {
       await tester.sendKeyDownEvent(modifier);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
       await tester.sendKeyUpEvent(modifier);
-      await tester.pump();
+      await _waitForPrintScreen(tester);
       _expectExcerpt(_printing(tester));
     });
 

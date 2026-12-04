@@ -15,18 +15,15 @@ String _plain(SelectedTextPrintRequest request) => html_parser
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-SelectedTextPrintRequest? _capture(
+Future<SelectedTextPrintRequest?> _capture(
   TextBookLoaded state,
   String? text, {
   int? start = 0,
   int? end = 0,
-  int paragraph = 0,
   SourceSelection? source,
   int maxMatchingLineCount = 0,
 }) => SelectedTextPrintRequest.capture(
   state: state,
-  content: state.content,
-  paragraphIndex: paragraph,
   selectedText: text,
   lineStart: start,
   lineEnd: end,
@@ -34,84 +31,93 @@ SelectedTextPrintRequest? _capture(
   maxMatchingLineCount: maxMatchingLineCount,
 );
 
-void main() {
-  test('empty selection does not fall back to the paragraph', () {
+void main() async {
+  test('empty selection does not fall back to the paragraph', () async {
     final state = _state(['entire paragraph']);
     for (final text in <String?>[null, '', ' \n ']) {
-      expect(_capture(state, text), isNull);
+      expect(await _capture(state, text), isNull);
     }
   });
 
-  test('partial selection retains only its matching inline formatting', () {
-    final request = _capture(
-      _state(['before <b>selected words</b> after']),
-      'selected words',
-    )!;
-    expect(_plain(request), 'selected words');
-    expect(request.html, contains('<b>selected words</b>'));
-    expect(request.html, isNot(contains('before')));
-    expect(request.html, isNot(contains('after')));
-  });
+  test(
+    'partial selection retains only its matching inline formatting',
+    () async {
+      final request = (await _capture(
+        _state(['before <b>selected words</b> after']),
+        'selected words',
+      ))!;
+      expect(_plain(request), 'selected words');
+      expect(request.html, contains('<b>selected words</b>'));
+      expect(request.html, isNot(contains('before')));
+      expect(request.html, isNot(contains('after')));
+    },
+  );
 
-  test('selection across paragraphs does not expand either boundary', () {
-    final request = _capture(
+  test('selection across paragraphs does not expand either boundary', () async {
+    final request = (await _capture(
       _state(['before <b>tail</b>', '<i>head</i> after']),
       'tail\nhead',
       end: 1,
-    )!;
+    ))!;
     expect(_plain(request), 'tail head');
     expect(request.sourceSegments, 2);
     expect(request.html, isNot(contains('before')));
     expect(request.html, isNot(contains('after')));
   });
 
-  test('hidden nikud is not reinserted into the selected visible words', () {
-    final request = _capture(_state(['<b>אָב</b>']), 'אב')!;
-    expect(_plain(request), 'אב');
-    expect(request.html, contains('<b>אב</b>'));
-  });
+  test(
+    'hidden nikud is not reinserted into the selected visible words',
+    () async {
+      final request = (await _capture(_state(['<b>אָב</b>']), 'אב'))!;
+      expect(_plain(request), 'אב');
+      expect(request.html, contains('<b>אב</b>'));
+    },
+  );
 
-  test('unmatched literal angle brackets and ampersands remain text', () {
-    final request = _capture(
+  test('unmatched literal angle brackets and ampersands remain text', () async {
+    final request = (await _capture(
       _state(['unrelated source']),
       '<ספר> & chosen',
-    )!;
+    ))!;
     expect(_plain(request), '<ספר> & chosen');
     expect(request.html, contains('&lt;ספר&gt;'));
     expect(request.html, contains('&amp;'));
   });
 
-  test('literal markup selected from encoded source is not executed', () {
-    final request = _capture(
+  test('literal markup selected from encoded source is not executed', () async {
+    final request = (await _capture(
       _state(['<p>&lt;b&gt;chosen&lt;/b&gt;</p>']),
       '<b>chosen</b>',
-    )!;
+    ))!;
     expect(_plain(request), '<b>chosen</b>');
     expect(html_parser.parseFragment(request.html).querySelector('b'), isNull);
   });
 
-  test('ambiguous formatting falls back to exactly the selected text', () {
-    final request = _capture(
-      _state(['<b>same</b> then <i>same</i>']),
-      'same',
-    )!;
-    expect(_plain(request), 'same');
-    expect(request.html, 'same');
-  });
+  test(
+    'ambiguous formatting falls back to exactly the selected text',
+    () async {
+      final request = (await _capture(
+        _state(['<b>same</b> then <i>same</i>']),
+        'same',
+      ))!;
+      expect(_plain(request), 'same');
+      expect(request.html, 'same');
+    },
+  );
 
-  test('selection without verse numbers keeps its visible words', () {
-    final request = _capture(
+  test('selection without verse numbers keeps its visible words', () async {
+    final request = (await _capture(
       _state(['(א) first tail', '<h2>hidden chapter</h2>', '(ב) head last']),
       'tail head',
       end: 2,
-    )!;
+    ))!;
     expect(_plain(request), 'tail head');
     expect(request.sourceSegments, 3);
     expect(request.html, isNot(contains('hidden chapter')));
     expect(request.html, isNot(contains('(ב)')));
   });
 
-  test('the captured book and content survive a later source change', () {
+  test('the captured book and content survive a later source change', () async {
     final content = ['before <b>original</b> after'];
     final book = TextBook(
       title: 'original book',
@@ -121,8 +127,9 @@ void main() {
       versionTitle: 'edition-a',
     );
     final state = _state(content, book: book);
-    final request = _capture(state, 'original')!;
+    final capture = _capture(state, 'original');
     content[0] = 'replacement';
+    final request = (await capture)!;
     final next = state.copyWith(book: TextBook(title: 'other', id: 99));
     expect(next.book.id, 99);
     expect(request.book, isNot(same(book)));
@@ -135,38 +142,41 @@ void main() {
   });
 
   for (final pageShape in [false, true]) {
-    test('export profile is captured independently of copy: $pageShape', () {
-      final state = _state(
-        ['אָב,'],
-        pageShape: pageShape,
-        export: const TextDisplayPatch(
-          nikud: MarkVisibility.hide,
-          punctuation: MarkVisibility.hide,
-        ),
-        copy: const TextDisplayPatch(
-          nikud: MarkVisibility.show,
-          punctuation: MarkVisibility.show,
-        ),
-      );
-      final request = _capture(state, 'אָב,')!;
-      expect(request.profile.removeNikud, isTrue);
-      expect(request.profile.removePunctuation, isTrue);
-      expect(
-        state
-            .displayProfile(
-              target: TextTarget.body,
-              channel: TextChannel.copy,
-            )
-            .removeNikud,
-        isFalse,
-      );
-      expect(_plain(request), 'אָב,');
-    });
+    test(
+      'export profile is captured independently of copy: $pageShape',
+      () async {
+        final state = _state(
+          ['אָב,'],
+          pageShape: pageShape,
+          export: const TextDisplayPatch(
+            nikud: MarkVisibility.hide,
+            punctuation: MarkVisibility.hide,
+          ),
+          copy: const TextDisplayPatch(
+            nikud: MarkVisibility.show,
+            punctuation: MarkVisibility.show,
+          ),
+        );
+        final request = (await _capture(state, 'אָב,'))!;
+        expect(request.profile.removeNikud, isTrue);
+        expect(request.profile.removePunctuation, isTrue);
+        expect(
+          state
+              .displayProfile(
+                target: TextTarget.body,
+                channel: TextChannel.copy,
+              )
+              .removeNikud,
+          isFalse,
+        );
+        expect(_plain(request), 'אָב,');
+      },
+    );
   }
 
   test(
     'marker filtering uses the export channel and retains selected headings',
-    () {
+    () async {
       const shown = 'heading\none (א) two';
       final markerAt = shown.indexOf('(א)');
       final source = SourceSelection.strip(
@@ -182,14 +192,14 @@ void main() {
         startColumn: 0,
       );
       expect(source, isNotNull);
-      final request = _capture(
+      final request = (await _capture(
         _state(
           ['one two'],
           export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
         ),
         shown,
         source: source,
-      )!;
+      ))!;
       expect(_plain(request), 'heading one two');
       expect(request.html, isNot(contains('(א)')));
     },
@@ -197,7 +207,7 @@ void main() {
 
   test(
     'a selection consisting only of a hidden marker has no print content',
-    () {
+    () async {
       final source = SourceSelection.strip(
         shownText: '(א)',
         lines: [
@@ -211,7 +221,7 @@ void main() {
         startColumn: 0,
       );
       expect(
-        _capture(
+        await _capture(
           _state(
             ['text'],
             export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
@@ -224,119 +234,148 @@ void main() {
     },
   );
 
-  test('protected printing accepts exactly the allowed source range', () {
-    final request = _capture(
+  test('protected printing accepts exactly the allowed source range', () async {
+    final request = (await _capture(
       _state(
         List.generate(40, (i) => 'line $i'),
         protection: const BookProtection(level: 2),
       ),
       'chosen',
       end: 39,
-    )!;
+    ))!;
     expect(request.sourceSegments, 40);
     expect(request.denialMessage, isNull);
   });
 
-  test('protected printing refuses a range exceeding the publisher limit', () {
-    final request = _capture(
-      _state(
-        List.generate(41, (i) => 'line $i'),
+  test(
+    'protected printing refuses a range exceeding the publisher limit',
+    () async {
+      final request = (await _capture(
+        _state(
+          List.generate(41, (i) => 'line $i'),
+          protection: const BookProtection(level: 2),
+        ),
+        'chosen',
+        end: 40,
+      ))!;
+      expect(request.sourceSegments, 41);
+      expect(request.denialMessage, PdfMessages.printSelectionTooLong);
+      expect(request.html, isEmpty);
+    },
+  );
+
+  test(
+    'reversed source endpoints have the same protected range count',
+    () async {
+      final request = (await _capture(
+        _state(['first', 'last'], protection: const BookProtection(level: 2)),
+        'first last',
+        start: 1,
+        end: 0,
+      ))!;
+      expect(request.sourceSegments, 2);
+      expect(request.denialMessage, isNull);
+    },
+  );
+
+  test(
+    'an ambiguous wider source cannot bypass the publisher print limit',
+    () async {
+      final state = _state(
+        ['chosen'],
         protection: const BookProtection(level: 2),
-      ),
-      'chosen',
-      end: 40,
-    )!;
-    expect(request.sourceSegments, 41);
-    expect(request.denialMessage, PdfMessages.printSelectionTooLong);
-  });
-
-  test('reversed source endpoints have the same protected range count', () {
-    final request = _capture(
-      _state(['first', 'last'], protection: const BookProtection(level: 2)),
-      'first last',
-      start: 1,
-      end: 0,
-    )!;
-    expect(request.sourceSegments, 2);
-    expect(request.denialMessage, isNull);
-  });
-
-  test('an ambiguous wider source cannot bypass the publisher print limit', () {
-    final state = _state(
-      ['chosen'],
-      protection: const BookProtection(level: 2),
-    );
-    final request = _capture(
-      state,
-      'chosen',
-      maxMatchingLineCount: 41,
-    )!;
-    expect(request.sourceSegments, 1);
-    expect(request.denialMessage, PdfMessages.printSelectionTooLong);
-    expect(
-      _capture(state, 'chosen', maxMatchingLineCount: 40)!.denialMessage,
-      isNull,
-    );
-  });
+      );
+      final request = (await _capture(
+        state,
+        'chosen',
+        maxMatchingLineCount: 41,
+      ))!;
+      expect(request.sourceSegments, 1);
+      expect(request.denialMessage, PdfMessages.printSelectionTooLong);
+      expect(
+        (await _capture(
+          state,
+          'chosen',
+          maxMatchingLineCount: 40,
+        ))!.denialMessage,
+        isNull,
+      );
+    },
+  );
 
   test(
     'level-one printing does not inherit the publisher copy limit',
-    () {
+    () async {
       final state = _state(
         List.generate(41, (i) => 'line $i'),
         protection: const BookProtection(level: 1),
       );
       expect(state.protection.allowsCopyOf(41), isFalse);
-      expect(_capture(state, 'chosen', end: 40)!.denialMessage, isNull);
+      expect((await _capture(state, 'chosen', end: 40))!.denialMessage, isNull);
     },
   );
 
-  test('unknown or invalid source ranges fail closed for protected books', () {
-    final state = _state([
-      'chosen',
-    ], protection: const BookProtection(level: 99));
-    for (final range in <(int?, int?)>[
-      (null, null),
-      (0, null),
-      (-1, 0),
-      (0, 1),
-    ]) {
-      final request = _capture(
-        state,
+  test(
+    'unknown or invalid source ranges fail closed for protected books',
+    () async {
+      final state = _state([
         'chosen',
-        start: range.$1,
-        end: range.$2,
-      )!;
-      expect(request.sourceSegments, isNull);
-      expect(request.denialMessage, PdfMessages.printSelectionRangeUnavailable);
-    }
+      ], protection: const BookProtection(level: 99));
+      for (final range in <(int?, int?)>[
+        (null, null),
+        (0, null),
+        (-1, 0),
+        (0, 1),
+      ]) {
+        final request = (await _capture(
+          state,
+          'chosen',
+          start: range.$1,
+          end: range.$2,
+        ))!;
+        expect(request.sourceSegments, isNull);
+        expect(
+          request.denialMessage,
+          PdfMessages.printSelectionRangeUnavailable,
+        );
+      }
+    },
+  );
+
+  test('unloaded rows do not verify a publisher-limited range', () async {
+    final state = _state(
+      ['first', '', 'last'],
+      protection: const BookProtection(level: 2),
+    ).copyWith(loadedLineFlags: [true, false, true]);
+    final request = (await _capture(state, 'first\nlast', end: 2))!;
+    expect(request.denialMessage, PdfMessages.printSelectionRangeUnavailable);
   });
 
   test(
     'unrestricted books may print exact text without inferred source bounds',
-    () {
-      final request = _capture(
-        _state(['source']),
+    () async {
+      final request = (await _capture(
+        _state(['<i>chosen</i>']),
         'chosen',
         start: null,
         end: null,
-      )!;
-      expect(_plain(request), 'chosen');
+      ))!;
+      expect(request.html, 'chosen');
       expect(request.denialMessage, isNull);
     },
   );
 
   test(
     'the original export restrictions and publisher banner are retained',
-    () {
+    () async {
       const protection = BookProtection(
         level: 2,
         bannerText: 'publisher credit',
       );
-      final request = _capture(
+      final request = (await _capture(
         _state(['chosen'], protection: protection),
         'chosen',
-      )!;
+      ))!;
       expect(request.protection, same(protection));
       expect(request.protection.allowsEditableExport, isFalse);
       expect(request.protection.allowsPdfExport, isFalse);

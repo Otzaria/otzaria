@@ -73,7 +73,10 @@ mixin ReaderPrintActions<T extends StatefulWidget> on State<T> {
   /// צילום תצוגת צורת הדף להדפסה; null כשאין מה לצלם.
   Future<Uint8List?> capturePageShapeViewPng();
 
+  bool _selectionPrintPending = false;
+
   Future<void> handlePrintPress(TextBookLoaded state) async {
+    if (_selectionPrintPending) return;
     context.read<TourCubit>().recordInteraction(
       TourInteraction(type: TourInteractionType.printUsed),
     );
@@ -86,18 +89,21 @@ mixin ReaderPrintActions<T extends StatefulWidget> on State<T> {
         )
         ?.capture();
     if (selection != null) {
-      final request = SelectedTextPrintRequest.capture(
-        state: selection.state,
-        content: selection.state.content,
-        paragraphIndex: selection.lineStart ?? readerTab.index,
-        selectedText: selection.plainText,
-        lineStart: selection.lineStart,
-        lineEnd: selection.lineEnd,
-        source: selection.source,
-        maxMatchingLineCount: selection.maxMatchingLineCount,
-      );
-      if (request != null) {
+      if (!selection.isCurrent()) return;
+      _selectionPrintPending = true;
+      try {
+        final request = await SelectedTextPrintRequest.capture(
+          state: selection.state,
+          selectedText: selection.plainText,
+          lineStart: selection.lineStart,
+          lineEnd: selection.lineEnd,
+          source: selection.source,
+          maxMatchingLineCount: selection.maxMatchingLineCount,
+        );
+        if (!mounted || request == null) return;
         await showSelectedTextPrintingScreen(context, request);
+      } finally {
+        _selectionPrintPending = false;
       }
       return;
     }
