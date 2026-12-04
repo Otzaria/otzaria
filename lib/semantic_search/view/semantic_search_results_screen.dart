@@ -636,10 +636,10 @@ class _SemanticSearchResultsScreenState
                   const _NarrowScopeBanner(),
               ],
               results: LayoutBuilder(
-                builder: (context, constraints) => _wrapWithPreviewPane(
+                builder: (context, constraints) {
                   // לחיצה אינה מעבירה פוקוס ב-Flutter; בלעדיו Escape אינו מגיע
                   // לחלונית הצפה וסוגר אותה (כמו בתוצאות החיפוש הרגיל).
-                  Listener(
+                  final body = Listener(
                     onPointerDown: (_) {
                       if (!_resultsFocusNode.hasFocus) {
                         _resultsFocusNode.requestFocus();
@@ -649,9 +649,10 @@ class _SemanticSearchResultsScreenState
                       focusNode: _resultsFocusNode,
                       child: _buildBody(),
                     ),
-                  ),
-                  constraints,
-                ),
+                  );
+                  if (!searchPreviewAvailable(context)) return body;
+                  return _wrapWithPreviewPane(body, constraints);
+                },
               ),
               facetPane: SemanticFacetFiltering(
                 facetCounts: _facetCounts(state.items, library),
@@ -812,7 +813,8 @@ class _SemanticSearchResultsScreenState
     final itemCount = state.items.length + (state.hasMore ? 1 : 0);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settings) {
-        final previewEnabled = settings.searchShowPreview;
+        final previewEnabled =
+            searchPreviewAvailable(context) && settings.searchShowPreview;
         return ValueListenableBuilder<SearchPreviewTarget?>(
           valueListenable: widget.tab.previewTarget,
           builder: (context, previewTarget, _) => LayoutBuilder(
