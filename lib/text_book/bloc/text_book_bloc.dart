@@ -1135,7 +1135,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       const List<Link> emptyLinks = [];
       const List<Link> emptyVisibleLinks = [];
 
-      if (resolveFixedPageDefault) {
+      if (initialShowFixedPageView || resolveFixedPageDefault) {
         initialShowFixedPageView = await TalmudDafAvailability.canOpen(
           book,
           tableOfContents,
