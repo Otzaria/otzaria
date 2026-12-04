@@ -710,6 +710,73 @@ void main() {
       expect(field.hasFocus, isFalse);
     });
 
+    // מעבר לחלון אחר (Alt+Tab) וחזרה: המנוע שולח איבוד פוקוס של התצוגה ומצב
+    // inactive, ובחזרה את ההפך — בסדר שאינו מובטח, ולכן נבדקים שני הסדרים.
+    for (final resumeFirst in [false, true]) {
+      testWidgets(
+        'מעבר לחלון אחר וחזרה — השדה ממוקד והסמן במקומו'
+        '${resumeFirst ? ' (resumed לפני הפוקוס)' : ''}',
+        (tester) async {
+          await pumpReadingScreen(tester, tabCount: 2);
+          final previous = tester.binding.lifecycleState;
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          addTearDown(
+            () => tester.binding.handleAppLifecycleStateChanged(
+              previous ?? AppLifecycleState.detached,
+            ),
+          );
+          final field = searchFieldOf(tester, tabs[0]);
+          field.requestFocus();
+          await tester.pump();
+          final controller = controllerOf(field);
+          controller.value = const TextEditingValue(
+            text: 'שלום עולם',
+            selection: TextSelection.collapsed(offset: 4),
+          );
+          await tester.pump();
+
+          void reportViewFocus(ViewFocusState state) =>
+              tester.binding.handleViewFocusChanged(
+                ViewFocusEvent(
+                  viewId: tester.view.viewId,
+                  state: state,
+                  direction: ViewFocusDirection.undefined,
+                ),
+              );
+
+          reportViewFocus(ViewFocusState.unfocused);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await tester.pump();
+          expect(field.hasFocus, isFalse);
+
+          if (resumeFirst) {
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+            reportViewFocus(ViewFocusState.focused);
+          } else {
+            reportViewFocus(ViewFocusState.focused);
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+          }
+          await tester.pump();
+          await tester.pump();
+
+          expect(field.hasFocus, isTrue);
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 4),
+          );
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
     testWidgets('חלונית החיפוש נסגרה — החזרה לא ממקדת שדה מוסתר', (
       tester,
     ) async {
