@@ -4484,6 +4484,36 @@ void main() {
       expect(r2, hasLength(2));
     });
 
+    test('"גאונים אמונות" ו-"אמונות גאונים" מזהים את הדור החדש', () async {
+      CommentaryEra? seenEra;
+      List<String>? seenTopic;
+      final repo = buildEraRepo(
+        eraSearch: (era, topic) {
+          seenEra = era;
+          seenTopic = topic;
+          return [_hit(bookId: 31, title: 'האמונות והדעות')];
+        },
+      );
+      for (final query in ['גאונים אמונות', 'אמונות גאונים']) {
+        final results = await repo.findRefs(query);
+        expect(seenEra, CommentaryEra.geonim);
+        expect(seenTopic, ['אמונות']);
+        expect(results.map((result) => result.title), ['האמונות והדעות']);
+      }
+    });
+
+    test('גאונים ללא נושא נשאר במסלול הכותרת הרגיל', () async {
+      var eraCalled = false;
+      final repo = buildEraRepo(
+        eraSearch: (era, topic) {
+          eraCalled = true;
+          return const [];
+        },
+      );
+      await repo.findRefs('גאונים');
+      expect(eraCalled, isFalse);
+    });
+
     test('"מחברי זמננו" (שני טוקנים) מזוהה כדור modern', () async {
       CommentaryEra? seenEra;
       List<String>? seenTopic;

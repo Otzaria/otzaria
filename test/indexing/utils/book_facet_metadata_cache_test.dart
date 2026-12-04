@@ -261,4 +261,49 @@ void main() {
     await BookFacetMetadataCache.instance.warmUp();
     expect(facetsOf(TextBook(id: 5, title: 'ספר')), ['/author/רש"י']);
   });
+
+  test('עדכון דור מהקטלוג מחליף את facet התקופה בלי לשנות מחבר', () async {
+    final writer = sqlite3.open(dbPath);
+    try {
+      writer.execute(
+        'INSERT INTO book (id, categoryId, sourceId, title) '
+        "VALUES (5, 1, 1, 'האמונות והדעות')",
+      );
+      writer.execute(
+        "INSERT INTO generation (id, name) VALUES (90, 'ראשונים')",
+      );
+      writer.execute(
+        'INSERT INTO book_generation (bookId, generationId) VALUES (5, 90)',
+      );
+    } finally {
+      writer.close();
+    }
+    final book = TextBook(id: 5, title: 'האמונות והדעות');
+    final cache = BookFacetMetadataCache.instance;
+    await GenerationCache.instance.warmUp();
+    await cache.warmUp();
+    List<String> extraFacets() =>
+        cache.extraFacetsForBook(book, isFoundational: false);
+    final before = extraFacets();
+    expect(before, contains('/era/ראשונים'));
+    expect(before, isNot(contains('/era/גאונים')));
+
+    final update = sqlite3.open(dbPath);
+    try {
+      update.execute("UPDATE generation SET name = 'גאונים' WHERE id = 90");
+    } finally {
+      update.close();
+    }
+    GenerationCache.instance.clear();
+    cache.clear();
+    await GenerationCache.instance.warmUp();
+    await cache.warmUp();
+    final after = extraFacets();
+    expect(after, contains('/era/גאונים'));
+    expect(after, isNot(contains('/era/ראשונים')));
+    expect(
+      after.where((facet) => !facet.startsWith('/era/')),
+      before.where((facet) => !facet.startsWith('/era/')),
+    );
+  });
 }
