@@ -6,6 +6,7 @@ import '../models/talmud_daf_ref.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -240,32 +241,46 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       }
       selected = [for (var i = range.$1; i <= range.$2; i++) i];
     }
-    final repository = await TalmudDafRepository.acquire(widget.dbPath);
-    try {
-      if (!mounted) return;
-      final state = widget.tab?.bloc.state;
-      await showPrintingScreen(
-        context,
-        PrintingScreen(
-          data: Future.value(''),
-          bookId: widget.book.title,
-          book: widget.book,
-          protection: state is TextBookLoaded ? state.protection : null,
-          createPdfOverride: (format) => buildDafPrintPdf(
-            pages: job.pages,
-            selected: selected,
-            loader: (i) => repository.load(job.pages[i]),
-            style: job.style,
-            layout: job.kind == DafPrintKind.page
-                ? DafBookLayout.single
-                : job.layout,
-            format: format,
-          ),
-        ),
-      );
-    } finally {
-      await repository.release();
+    final state = widget.tab?.bloc.state;
+    final protection = state is TextBookLoaded ? state.protection : null;
+    final limit = protection?.maxPrintSegments;
+    if (limit != null &&
+        !talmudDafPrintRangeFitsLimit(
+          _found!.map,
+          selected,
+          widget.lineCount,
+          limit,
+        )) {
+      UiSnack.show(PdfMessages.printLimitedByPublisher(limit));
+      return;
     }
+    final dbPath = widget.dbPath;
+    await showPrintingScreen(
+      context,
+      PrintingScreen(
+        data: Future.value(''),
+        bookId: widget.book.title,
+        book: widget.book,
+        protection: protection,
+        createPdfOverride: (format) async {
+          final repository = await TalmudDafRepository.acquire(dbPath);
+          try {
+            return await buildDafPrintPdf(
+              pages: job.pages,
+              selected: selected,
+              loader: (i) => repository.load(job.pages[i]),
+              style: job.style,
+              layout: job.kind == DafPrintKind.page
+                  ? DafBookLayout.single
+                  : job.layout,
+              format: format,
+            );
+          } finally {
+            await repository.release();
+          }
+        },
+      ),
+    );
   }
 
   Widget _commentaryPane() => BlocBuilder<SettingsBloc, SettingsState>(
@@ -480,6 +495,25 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       },
     );
   }
+}
+
+/// טווח מוגן דורש מיפוי של כל עמוד לשורות מקור בתוך המכסה.
+@visibleForTesting
+bool talmudDafPrintRangeFitsLimit(
+  TalmudDafIndexMap map,
+  Iterable<int> pages,
+  int lineCount,
+  int limit,
+) {
+  var remaining = limit;
+  for (final page in pages) {
+    final start = map.textIndexOf(page);
+    if (start == null || !start.exact || start.index >= lineCount) return false;
+    final end = map.nextTextIndexAfter(start.index) ?? lineCount;
+    remaining -= end.clamp(start.index, lineCount) - start.index;
+    if (remaining < 0) return false;
+  }
+  return true;
 }
 
 /// שורות הטקסט של העמוד [page], עד העוגן הבא או סוף הספר (עד [maxLines]).

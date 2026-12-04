@@ -1,5 +1,7 @@
 import 'package:otzaria/printing/printing_footer.dart';
 
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -36,9 +38,23 @@ Future<Uint8List> rasterizeDafPrintSheet({
   required DafStyle style,
   int outputWidth = 2480,
 }) async {
+  final image = await _paintDafPrintSheet(pages, style, outputWidth);
+  try {
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (bytes == null) throw StateError('Page image unavailable');
+    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+  } finally {
+    image.dispose();
+  }
+}
+
+Future<ui.Image> _paintDafPrintSheet(
+  List<DafPage?> pages,
+  DafStyle style,
+  int outputWidth,
+) async {
   final loaded = <int, DafPreparedPage>{};
   ui.Picture? picture;
-  ui.Image? image;
   try {
     final paperStyle = style.copyWith(
       // ui-lint: allow UIL-015 — נייר פלט להדפסה, צבע תוכן קבוע (DD-24)
@@ -74,12 +90,8 @@ Future<Uint8List> rasterizeDafPrintSheet({
       );
     }
     picture = recorder.endRecording();
-    image = await picture.toImage(outputWidth, height);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (bytes == null) throw StateError('Page image unavailable');
-    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    return await picture.toImage(outputWidth, height);
   } finally {
-    image?.dispose();
     picture?.dispose();
     for (final page in loaded.values) {
       page.dispose();
@@ -87,7 +99,46 @@ Future<Uint8List> rasterizeDafPrintSheet({
   }
 }
 
-/// כל גיליון מתפנה לפני הכנת הבא; המסמך מחזיק רק תמונות PNG דחוסות.
+Future<Uint8List> _compressOpaqueRgba(Uint8List rgba) => Isolate.run(() {
+  final rgb = Uint8List(rgba.length ~/ 4 * 3);
+  for (var source = 0, target = 0; source < rgba.length; source += 4) {
+    rgb[target++] = rgba[source];
+    rgb[target++] = rgba[source + 1];
+    rgb[target++] = rgba[source + 2];
+  }
+  return Uint8List.fromList(zlib.encode(rgb));
+});
+
+Future<pw.ImageProvider> _makeDafPdfImage(
+  PdfDocument document,
+  List<DafPage?> pages,
+  DafStyle style,
+  int outputWidth,
+) async {
+  final image = await _paintDafPrintSheet(pages, style, outputWidth);
+  final width = image.width, height = image.height;
+  final ByteData? raw;
+  try {
+    raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  } finally {
+    image.dispose();
+  }
+  if (raw == null) throw StateError('Page image unavailable');
+  final bytes = await _compressOpaqueRgba(
+    raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes),
+  );
+  // אותו זרם PDF של תמונת RGB, בסינון Flate ללא אובדן צבע או חדות.
+  final raster = PdfImage.jpegStream(
+    document,
+    width: width,
+    height: height,
+    length: bytes.length,
+    write: (output) => output.putBytes(bytes),
+  )..params['/Filter'] = const PdfName('/FlateDecode');
+  return pw.ImageProxy(raster);
+}
+
+/// כל גיליון נדחס לפני הכנת הבא כדי לשחרר את מערך הפיקסלים.
 Future<Uint8List> buildDafPrintPdf({
   required List<DafPageRef> pages,
   required List<int> selected,
@@ -106,15 +157,12 @@ Future<Uint8List> buildDafPrintPdf({
     for (final i in sheet) {
       data.add(i == null ? null : await loader(i));
     }
-    final png = await rasterizeDafPrintSheet(
-      pages: data,
-      style: style,
-      outputWidth: (format.width / PdfPageFormat.inch * dpi).round().clamp(
-        1,
-        5000,
-      ),
+    final raster = await _makeDafPdfImage(
+      doc.document,
+      data,
+      style,
+      (format.width / PdfPageFormat.inch * dpi).round().clamp(1, 5000),
     );
-    final raster = pw.MemoryImage(png);
     doc.addPage(
       pw.Page(
         pageFormat: format,
