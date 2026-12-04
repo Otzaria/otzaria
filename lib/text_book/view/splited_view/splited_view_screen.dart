@@ -337,7 +337,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
               .state
               .defaultCommentaryOpen,
           isSupportedMode: widget.showSplitView,
-          hasSelectedCommentators: state.activeCommentators.isNotEmpty,
+          selectedCommentators: state.activeCommentators,
+          availableCommentators: state.commentatorsLoaded
+              ? state.availableCommentators
+              : null,
           alreadyAutoOpened: _didAutoOpenCommentary,
           paneAlreadyOpen: _paneOpen,
         )) {
@@ -475,6 +478,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           // טעינה משלימה ניווט שעדיין ממתין לתוכן; בחירה רגילה אינה ניווט חיפוש.
           return current.activeCommentators.length >
                   previous.activeCommentators.length ||
+              previous.commentatorsLoaded != current.commentatorsLoaded ||
               previous.content.length != current.content.length ||
               previous.contentVersion != current.contentVersion ||
               previous.searchResultNavigation !=
