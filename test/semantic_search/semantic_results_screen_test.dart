@@ -1042,6 +1042,65 @@ void main() {
     expect(find.text('ספר 1, א'), findsOneWidget);
     expect(harness.recorder.searches, hasLength(1));
   });
+  for (final width in const [220.0, 360.0]) {
+    testWidgets(
+      'ברוחב $width לחיצה מציגה תצוגה מקדימה צפה, ו-Escape חוזר לתוצאות (issue #6080)',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final harness = await pumpScreen(tester, preview: true);
+
+        await tester.tap(find.text('ספר 1, א'));
+        await settle(tester);
+
+        expect(harness.tab.previewTarget.value, isNotNull);
+        expect(harness.tabs.opened, isEmpty);
+        expect(find.byType(BookPreviewPanel), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabs.opened, isEmpty);
+        expect(
+          find.descendant(
+            of: find.byType(SemanticSearchResultsScreen),
+            matching: find.byWidget(
+              FocusManager.instance.primaryFocus!.context!.widget,
+            ),
+          ),
+          findsWidgets,
+          reason: 'הפוקוס נשאר בתוצאות',
+        );
+        SemanticDwellBinding.resetForTesting();
+      },
+    );
+  }
+
+  testWidgets(
+    'ברוחב 799 לחיצה מציגה תצוגה מקדימה ולא פותחת ספר (issue #6080)',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(799, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final harness = await pumpScreen(tester, preview: true);
+
+      await tester.tap(find.text('ספר 1, א'));
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value, isNotNull);
+      expect(harness.tabs.opened, isEmpty);
+      expect(find.byType(BookPreviewPanel), findsOneWidget);
+      SemanticDwellBinding.resetForTesting();
+    },
+  );
+
   testWidgets('תצוגה מקדימה מושהית מתבטלת כשהחיפוש מתחלף', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;
