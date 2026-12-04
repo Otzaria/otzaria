@@ -4111,6 +4111,12 @@ jobs:
         needs.create_release.result == 'success' &&
         needs.create_release.outputs.is_latest == 'true'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: otzaria-software-announcement
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -4123,7 +4129,7 @@ jobs:
           python-version: '3.15'
 
       - name: Install dependencies for webhook script
-        run: pip install bs4 requests pyluach astral yemot-api
+        run: pip install bs4 requests pyluach astral
 
       - name: Load release assets for a manual run
         if: github.event_name == 'workflow_dispatch'
@@ -4134,8 +4140,22 @@ jobs:
           gh api "repos/${{ github.repository }}/releases/tags/${RELEASE_TAG}" \
             | jq '{release: .}' > "$RUNNER_TEMP/release-event.json"
 
+      # השחזור מוגבל לניסיונות של אותה ריצה. אם ה-runner אבד לפני השמירה, נדרשת בדיקה ידנית.
+      - name: Restore announcement progress
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            | jq -r '[.[].artifacts[] | select((.expired | not) and (.name | startswith("software-announcement-progress-")))] | max_by(.id).name // empty')"
+          if [[ -n "$artifact" ]]; then
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$artifact" -D "$RUNNER_TEMP"
+          fi
+
       - name: Run announcement script (Forum + Yemot)
         env:
+          ANNOUNCEMENT_PROGRESS_PATH: ${{ runner.temp }}/announcement-progress.json
           # פרטי ה-Release נלקחים מאירוע ה-Webhook של GitHub
           RELEASE_TAG: ${{ github.event.release.tag_name || needs.create_release.outputs.tag }}
           RELEASE_NAME: ${{ github.event.release.name || needs.create_release.outputs.title }}
@@ -4150,3 +4170,11 @@ jobs:
           TOKEN_YEMOT: ${{ secrets.TOKEN_YEMOT }}
         run: |
           python webhooks/main.py
+
+      - name: Save announcement progress
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: software-announcement-progress-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/announcement-progress.json
+          if-no-files-found: ignore
