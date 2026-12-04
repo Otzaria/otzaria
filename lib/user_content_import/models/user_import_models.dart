@@ -33,6 +33,7 @@ enum UserImportKind { links, generations, headings, versions }
 const Set<String> kCanonicalEraNames = {
   'תורה שבכתב',
   'חז"ל',
+  'גאונים',
   'ראשונים',
   'אחרונים',
   'מחברי זמננו',

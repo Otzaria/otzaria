@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
@@ -19,6 +20,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/migration/models/pdf_outline_cache_entry.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewer_activity.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
 import 'package:otzaria/services/commentary_service.dart';
@@ -343,7 +345,11 @@ class ReferenceBooksCache {
   final Map<int, String> _categoryPaths = <int, String>{};
 
   // הספרים בקבוצות נשמרים בסדר הקטלוג של הדור שממנו נבנו.
-  ({int booksGeneration, Map<CommentaryEra, List<BookCacheEntry>> buckets})?
+  ({
+    int booksGeneration,
+    int generationsRevision,
+    Map<CommentaryEra, List<BookCacheEntry>> buckets,
+  })?
   _eraBooks;
 
   /// גרסה סינכרונית של [getCategoryPathForBook]: מחזירה `null` אם הערך
@@ -446,6 +452,7 @@ class ReferenceBooksCache {
       const yieldBatch = 1000;
       var processed = 0;
       final booksGeneration = BooksCache.instance.generation;
+      final generationsRevision = GenerationCache.instance.revision;
       final paths = <int, String>{};
       final erasByPath = <String, CommentaryEra>{};
       final buckets = <CommentaryEra, List<BookCacheEntry>>{};
@@ -460,7 +467,11 @@ class ReferenceBooksCache {
         }
       }
       _categoryPaths.addAll(paths);
-      _eraBooks = (booksGeneration: booksGeneration, buckets: buckets);
+      _eraBooks = (
+        booksGeneration: booksGeneration,
+        generationsRevision: generationsRevision,
+        buckets: buckets,
+      );
       return true;
     } catch (e) {
       debugPrint('[ReferenceBooksCache] _prewarmCategoryPaths failed: $e');
@@ -610,15 +621,7 @@ class ReferenceBooksCache {
     _categoryPaths
       ..clear()
       ..addAll(categoryPaths);
-    final erasByPath = <String, CommentaryEra>{};
-    final buckets = <CommentaryEra, List<BookCacheEntry>>{};
-    for (final book in BooksCache.instance.books) {
-      _addEraBook(buckets, erasByPath, book, _categoryPaths[book.id] ?? '');
-    }
-    _eraBooks = (
-      booksGeneration: BooksCache.instance.generation,
-      buckets: buckets,
-    );
+    _eraBooks = null;
     final booksByWord = <String, List<int>>{};
     _official.collectFuzzyWords(booksByWord, normalizedTitles.entries);
     _official.installFuzzyVocabulary(booksByWord);
@@ -715,14 +718,8 @@ class ReferenceBooksCache {
     }
   }
 
-  /// מצב "דור + נושא" של איתור מקורות: מחזיר את כל הספרים שדורם (לפי נתיב
-  /// הקטגוריה) הוא [era] וכותרתם תואמת את כל [topicTokens]. למשל
-  /// `era=ראשונים, topic=["סנהדרין"]` → "חידושי רמב"ן על סנהדרין", "רש"י על
-  /// סנהדרין" וכו'.
-  ///
-  /// אפס שאילתות DB — מסתמך על הכותרות המנורמלות ו-[_categoryPaths] שכבר
-  /// במטמון. ההתאמה בכותרת זהה במהותה ל-[search]: כל טוקן-נושא חייב להופיע
-  /// כתחילית של טוקן כלשהו בכותרת.
+  /// מחפש בקטלוג הרשמי ספרים בדור [era] שכל טוקן נושא מתאים לתחילת מילה בכותרתם.
+  /// הסיווג משלב שיוך גאונים ממטמון הדורות ונתיבי קטגוריות שכבר נטענו.
   List<ReferenceBookHit> searchByEraAndTopic(
     CommentaryEra era,
     List<String> topicTokens, {
@@ -731,22 +728,8 @@ class ReferenceBooksCache {
   }) {
     if (topicTokens.isEmpty) return const <ReferenceBookHit>[];
 
-    final books = BooksCache.instance;
-    final index = _eraBooks;
-    final Iterable<BookCacheEntry> candidates;
-    if (index != null && index.booksGeneration == books.generation) {
-      candidates = index.buckets[era] ?? const [];
-    } else {
-      candidates = books.books.where((book) {
-        final path = _categoryPaths[book.id];
-        return path != null &&
-            path.isNotEmpty &&
-            eraFromCategoryPath(path) == era;
-      });
-    }
-
     final hits = <ReferenceBookHit>[];
-    for (final book in candidates) {
+    for (final book in _eraBuckets()[era] ?? const <BookCacheEntry>[]) {
       if (allowsBook != null &&
           !allowsBook(book.id, book.filePath ?? '', book.fileType)) {
         continue;
@@ -776,22 +759,55 @@ class ReferenceBooksCache {
     return hits;
   }
 
+  Map<CommentaryEra, List<BookCacheEntry>> _eraBuckets() {
+    final books = BooksCache.instance;
+    final revision = GenerationCache.instance.revision;
+    final cached = _eraBooks;
+    if (cached != null &&
+        cached.booksGeneration == books.generation &&
+        cached.generationsRevision == revision) {
+      return cached.buckets;
+    }
+
+    final erasByPath = <String, CommentaryEra>{};
+    final buckets = <CommentaryEra, List<BookCacheEntry>>{};
+    for (final book in books.books) {
+      _addEraBook(buckets, erasByPath, book, _categoryPaths[book.id] ?? '');
+    }
+    _eraBooks = (
+      booksGeneration: books.generation,
+      generationsRevision: revision,
+      buckets: buckets,
+    );
+    return buckets;
+  }
+
   static void _addEraBook(
     Map<CommentaryEra, List<BookCacheEntry>> buckets,
     Map<String, CommentaryEra> erasByPath,
     BookCacheEntry book,
     String path,
   ) {
+    // ספרים ששויכו לגאונים עשויים עדיין לשבת בתיקיית ראשונים.
+    if (GenerationCache.instance.getOrderForBook(
+          book.id,
+          BookSource.official,
+        ) ==
+        CommentaryEra.geonim.order) {
+      (buckets[CommentaryEra.geonim] ??= []).add(book);
+      return;
+    }
     if (path.isEmpty) return;
     final era = erasByPath.putIfAbsent(path, () => eraFromCategoryPath(path));
     (buckets[era] ??= []).add(book);
   }
 
-  /// מסווג ספר לדור לפי segment בנתיב הקטגוריה. מכסה ראשונים/אחרונים/מחברי
-  /// זמננו — אלה היחידים שמופיעים כ-segment בעץ. ספרי-יסוד וקורפוס מקור
+  /// מסווג ספר לדור לפי segment בנתיב: גאונים/ראשונים/אחרונים/מחברי זמננו.
+  /// ספרי-יסוד וקורפוס מקור
   /// (תנ"ך/תלמוד) אינם מתויגים כך ולכן מוחזרים כ-[CommentaryEra.other].
   static CommentaryEra eraFromCategoryPath(String path) {
     final parts = path.split(', ');
+    if (parts.contains('גאונים')) return CommentaryEra.geonim;
     if (parts.contains('ראשונים')) return CommentaryEra.rishonim;
     if (parts.contains('אחרונים')) return CommentaryEra.acharonim;
     if (parts.contains('מחברי זמננו')) return CommentaryEra.modern;

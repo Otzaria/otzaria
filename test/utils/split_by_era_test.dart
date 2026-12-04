@@ -48,9 +48,29 @@ void main() {
       ),
     );
 
+    final gaonId = await repo.insertBook(
+      Book(
+        id: 0,
+        categoryId: catId,
+        sourceId: srcId,
+        title: 'האמונות והדעות',
+        fileType: 'txt',
+      ),
+    );
+    final laterId = await repo.insertBook(
+      Book(
+        id: 0,
+        categoryId: catId,
+        sourceId: srcId,
+        title: 'דברי גאונים',
+        fileType: 'txt',
+      ),
+    );
+
     final db = await seforimDb.database;
     db.execute(
-      "INSERT INTO generation (id, name) VALUES (1, 'ראשונים'), (2, 'אחרונים')",
+      "INSERT INTO generation (id, name) VALUES "
+      "(1, 'ראשונים'), (2, 'אחרונים'), (3, 'גאונים')",
     );
     db.execute(
       'INSERT INTO book_generation (bookId, generationId) VALUES (?, 1)',
@@ -59,6 +79,15 @@ void main() {
     db.execute(
       'INSERT INTO book_generation (bookId, generationId) VALUES (?, 1)',
       [chinuchId],
+    );
+
+    db.execute(
+      'INSERT INTO book_generation (bookId, generationId) VALUES (?, 3)',
+      [gaonId],
+    );
+    db.execute(
+      'INSERT INTO book_generation (bookId, generationId) VALUES (?, 2)',
+      [laterId],
     );
 
     await Settings.setValue<String>(
@@ -122,4 +151,46 @@ void main() {
       expect(third['אחרונים'], contains('רמב"ם'));
     },
   );
+
+  test('גאונים הם דור עצמאי לפי הנתונים, ולא לפי שם הספר', () async {
+    final groups = await splitByEra([
+      'רמב"ם',
+      'האמונות והדעות',
+      'דברי גאונים',
+      'גאונים לא מזוהים',
+    ]);
+    expect(groups['גאונים'], ['האמונות והדעות']);
+    expect(groups['ראשונים'], ['רמב"ם']);
+    expect(groups['אחרונים'], ['דברי גאונים']);
+    expect(groups['מפרשים נוספים'], ['גאונים לא מזוהים']);
+    expect(groups.values.expand((titles) => titles), hasLength(4));
+  });
+
+  test('סינון דור מקבל גאונים ומסרב לשיוך ראשונים הישן', () async {
+    expect(await hasTopic('האמונות והדעות', 'גאונים'), isTrue);
+    expect(await hasTopic('האמונות והדעות', 'ראשונים'), isFalse);
+    expect(await hasTopic('דברי גאונים', 'גאונים'), isFalse);
+    expect(await hasTopic('רמב"ם', 'ראשונים'), isTrue);
+  });
+
+  test('טעינה חוזרת לאחר עדכון הקטלוג מעבירה ספר לגאונים', () async {
+    final before = await splitByEra(['רמב"ם']);
+    expect(before['ראשונים'], ['רמב"ם']);
+    await SqliteDataProvider.instance.dispose();
+    final mutationDb = MyDatabase.withPath(dbPath);
+    try {
+      final db = await mutationDb.database;
+      db.execute(
+        'UPDATE book_generation SET generationId = 3 WHERE bookId = '
+        '(SELECT id FROM book WHERE title = ?)',
+        ['רמב"ם'],
+      );
+    } finally {
+      mutationDb.close();
+    }
+    clearCommentatorOrderCache();
+    final after = await splitByEra(['רמב"ם']);
+    expect(after['גאונים'], ['רמב"ם']);
+    expect(after['ראשונים'], isNot(contains('רמב"ם')));
+  });
 }

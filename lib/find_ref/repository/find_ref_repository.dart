@@ -9,6 +9,7 @@ import 'package:otzaria/attached_libraries/repository/attached_library_registry.
 import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
+import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -495,6 +496,7 @@ class FindRefRepository {
 
   /// מילות-דור של טוקן יחיד שמפעילות את מצב "דור + נושא".
   static const Map<String, CommentaryEra> _singleTokenEras = {
+    'גאונים': CommentaryEra.geonim,
     'ראשונים': CommentaryEra.rishonim,
     'אחרונים': CommentaryEra.acharonim,
   };
@@ -2667,6 +2669,8 @@ class FindRefRepository {
                 )
                 .toList();
     } else {
+      final generations = GenerationCache.instance;
+      if (!generations.isLoaded) await _awaitCurrent(generations.warmUp());
       hits = ReferenceBooksCache.instance.searchByEraAndTopic(
         era,
         topicTokens,
