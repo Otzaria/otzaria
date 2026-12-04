@@ -1,5 +1,6 @@
 // lib/widgets/text/otzaria_search_field.dart
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show cupertinoTextSelectionControls;
@@ -350,53 +351,71 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
     super.dispose();
   }
 
-  /// הבחירה בשדה כשהחלון איבד את הפוקוס (Alt+Tab וכד'); בחזרה לחלון היא
-  /// משוחזרת במקום בחירת כל הטקסט, כדי להמשיך להקליד מאותו מקום (#5127).
   TextSelection? _selectionOnWindowBlur;
 
-  /// החלון חזר והפוקוס הלך לרכיב אחר: לחיצה מאוחרת על השדה תמקם את הסמן
-  /// בעצמה, ואין לדרוס אותה בבחירה הישנה.
+  bool _focusIsOutsideWindow(FocusNode? primary) {
+    // איבוד פוקוס יכול להחנות את הפוקוס בשורש או להעביר אותו ישירות לחלון אחר.
+    if (identical(primary, FocusManager.instance.rootScope)) return true;
+    final otherView = primary?.context?.findAncestorWidgetOfExactType<View>();
+    return otherView != null &&
+        otherView.view != context.findAncestorWidgetOfExactType<View>()?.view;
+  }
+
   void _dropWindowBlurSelection() {
     final primary = FocusManager.instance.primaryFocus;
-    if (identical(primary, FocusManager.instance.rootScope) ||
-        identical(primary, _effectiveFocusNode)) {
+    if (identical(primary, _effectiveFocusNode) ||
+        _focusIsOutsideWindow(primary)) {
       return;
     }
     _clearWindowBlurSelection();
   }
 
   void _clearWindowBlurSelection() {
+    if (_selectionOnWindowBlur == null) return;
     _selectionOnWindowBlur = null;
     FocusManager.instance.removeListener(_dropWindowBlurSelection);
   }
 
+  void _restoreWindowSelection(TextSelection saved) {
+    final controller = widget.controller;
+    final node = _effectiveFocusNode;
+    final value = controller.value;
+    final length = value.text.length;
+    final beforeFocus = value.selection.isValid ? value.selection : saved;
+    final selection = beforeFocus.copyWith(
+      baseOffset: beforeFocus.baseOffset.clamp(0, length),
+      extentOffset: beforeFocus.extentOffset.clamp(0, length),
+    );
+    final selectAll = TextSelection(baseOffset: 0, extentOffset: length);
+    if (selection == selectAll) return;
+
+    // מבטלים את בחירת הכול של EditableText אחרי מאזיני הפוקוס, לפני הקלט הבא.
+    scheduleMicrotask(() {
+      if (!mounted ||
+          !identical(_effectiveFocusNode, node) ||
+          !node.hasPrimaryFocus ||
+          !identical(widget.controller, controller) ||
+          controller.text != value.text ||
+          controller.selection != selectAll) {
+        return;
+      }
+      controller.selection = selection;
+    });
+  }
+
   void _onFocusChange() {
     final hasFocus = _effectiveFocusNode.hasFocus;
-    if (!hasFocus && _hasFocus) {
-      // איבוד הפוקוס של החלון (או מצב inactive) "מחנה" את הפוקוס ב-scope
-      // השורש; הסרת פוקוס רגילה בתוך החלון מעבירה אותו ל-scope קרוב.
-      if (identical(
-        FocusManager.instance.primaryFocus,
-        FocusManager.instance.rootScope,
-      )) {
-        _selectionOnWindowBlur = widget.controller.selection;
-        FocusManager.instance.addListener(_dropWindowBlurSelection);
-      }
+    if (!hasFocus &&
+        _hasFocus &&
+        _focusIsOutsideWindow(FocusManager.instance.primaryFocus)) {
+      _selectionOnWindowBlur = widget.controller.selection;
+      FocusManager.instance.addListener(_dropWindowBlurSelection);
     }
     if (hasFocus && !_hasFocus) {
       final restored = _selectionOnWindowBlur;
       _clearWindowBlurSelection();
       if (restored != null && restored.isValid) {
-        // EditableText בדסקטופ בוחר הכול בקבלת פוקוס; משחזרים אחריו.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_effectiveFocusNode.hasFocus) return;
-          final length = widget.controller.text.length;
-          widget.controller.selection = restored.copyWith(
-            baseOffset: restored.baseOffset.clamp(0, length),
-            extentOffset: restored.extentOffset.clamp(0, length),
-          );
-        });
-        WidgetsBinding.instance.ensureVisualUpdate();
+        _restoreWindowSelection(restored);
       } else if (widget.selectAllOnFocus && widget.controller.text.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_effectiveFocusNode.hasFocus) return;
