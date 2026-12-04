@@ -34,7 +34,7 @@ class SearchResultsLayout extends StatefulWidget {
     required this.hasQuery,
     required this.onEditSearch,
     required this.countsBuilder,
-    required this.resultsBuilder,
+    required this.results,
     required this.facetPane,
     this.onClosePreview,
     this.extraTrailingItems,
@@ -53,8 +53,8 @@ class SearchResultsLayout extends StatefulWidget {
   /// מוני התוצאות בסרגל; [collapsed] כשהסרגל צר.
   final Widget Function(BuildContext context, bool collapsed) countsBuilder;
 
-  /// אזור התוצאות; חלונית התצוגה המקדימה מוצגת רק בפריסה הרחבה.
-  final Widget Function(bool showPreviewPane) resultsBuilder;
+  /// אזור התוצאות, כולל חלונית התצוגה המקדימה (צפה מעליו כשאין לה מקום).
+  final Widget results;
 
   /// עץ הקטגוריות עם הספירות.
   final Widget facetPane;
@@ -178,7 +178,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 Container(
                   clipBehavior: Clip.hardEdge,
                   decoration: _resultsDecoration(context),
-                  child: widget.resultsBuilder(false),
+                  child: widget.results,
                 ),
                 ValueListenableBuilder(
                   valueListenable: widget.tab.isLeftPaneOpen,
@@ -240,7 +240,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                     mainContent: Container(
                       clipBehavior: Clip.hardEdge,
                       decoration: _resultsDecoration(context),
-                      child: widget.resultsBuilder(true),
+                      child: widget.results,
                     ),
                     paneContent: _buildFacetPane(),
                     paneWidth: paneWidth,
