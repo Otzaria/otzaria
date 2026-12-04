@@ -1816,6 +1816,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'קיצור לדף/פרק הבא באזור הקריאה': 'Shortcut for the Next Daf/Perek in the Reading Area',
     'קיצור לדף/פרק הקודם באזור הקריאה': 'Shortcut for the Previous Daf/Perek in the Reading Area',
     'קיצור לחזרה לכרטיסייה האחרונה שנצפתה': 'Shortcut to return to the last viewed tab',
+    'קיצור ללא Ctrl/Alt אינו פועל בזמן הקלדה בשדה טקסט': 'A shortcut without Ctrl/Alt does not work while typing in a text field',
     'קיצור לפעולה שאתה מגדיר בעצמך: שינוי ניקוד/טעמים/פיסוק בכרטיסייה, או העתקה עם תצוגה שונה': 'A shortcut for an action you define yourself: change nekudos/taamim/punctuation in the tab, or copy with a different display',
     'קיצור לקטע הבא באזור הקריאה': 'Shortcut for the Next Section in the Reading Area',
     'קיצור לקטע הקודם באזור הקריאה': 'Shortcut for the Previous Section in the Reading Area',
