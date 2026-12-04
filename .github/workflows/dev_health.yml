@@ -45,14 +45,23 @@ jobs:
           R=$GITHUB_REPOSITORY
           short=${SHA:0:7}
 
-          # כשל ראשון מורץ שוב ב-ci_failure.yml; כאן מטפלים רק בכשל שחזר.
+          # כיבוי runner וסיכום ה-CI אינם הוכחה לרגרסיה; נדרש אותו job עם שלב שנכשל.
+          failed_jobs() {
+            gh api --paginate "repos/$R/actions/runs/$RUN_ID/attempts/$1/jobs" \
+              --jq '.jobs[] | select(.name != "CI result" and .conclusion == "failure")
+                | select(any(.steps[]; .conclusion == "failure"))
+                | select(all(.steps[]; .conclusion != "cancelled" and .conclusion != null))
+                | .name' | LC_ALL=C sort -u
+          }
+          current=$(failed_jobs "$ATTEMPT")
+          [ -n "$current" ] || { echo "No failed steps in the current attempt; not reverting"; exit 0; }
           repeated=0
           for a in $(seq 1 $((ATTEMPT - 1))); do
-            n=$(gh api --paginate "repos/$R/actions/runs/$RUN_ID/attempts/$a/jobs" \
-              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .id' | wc -l)
-            [ "$n" -eq 0 ] || repeated=1
+            previous=$(failed_jobs "$a")
+            common=$(LC_ALL=C comm -12 <(printf '%s\n' "$current") <(printf '%s\n' "$previous"))
+            [ -z "$common" ] || repeated=1
           done
-          [ "$repeated" = 1 ] || { echo "No earlier failed attempt; not a repeated failure"; exit 0; }
+          [ "$repeated" = 1 ] || { echo "No matching earlier failed job; not a repeated failure"; exit 0; }
 
           # הריצה של הקומיט הקודם עשויה עדיין לרוץ (גם היא בהרצה חוזרת); מחכים לה.
           q='[.workflow_runs[] | select(.created_at < $c)][0]
