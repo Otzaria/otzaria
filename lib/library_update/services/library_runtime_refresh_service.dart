@@ -11,7 +11,7 @@ class LibraryRuntimeRefreshService {
   Future<void> refreshAfterDbUpdate() async {
     try {
       await resetLibraryRuntimeState();
-    } on DbReadWorkerBusy catch (_, stackTrace) {
+    } on LibraryDbNotReleased catch (_, stackTrace) {
       Error.throwWithStackTrace(
         LibraryDbNotReleased(LibraryMessages.libraryRefreshDbBusy),
         stackTrace,
