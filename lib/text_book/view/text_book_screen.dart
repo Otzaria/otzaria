@@ -1041,10 +1041,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 if (activePane != null && !identical(activePane, widget.tab)) {
                   return;
                 }
-                // בקורא של תוסף המקלדת אצל ה-WebView (פוקוס נייטיבי, וה-view
-                // של Flutter אינו ממוקד), והעברתה אליו היא של PluginTabPage.
-                // בקשה כאן הייתה מחזירה את המקלדת ל-view בכל עדכון מיקום.
-                if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab)) {
+                // כשהמקלדת עוברת ל-WebView, הפוקוס של Flutter חונה בשורש
+                // העץ. בקשה ממסך הספר במצב הזה תחזיר את המקלדת ל-Flutter.
+                if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab) &&
+                    _bookContentFocusNode.nearestScope?.hasFocus != true) {
                   return;
                 }
 
