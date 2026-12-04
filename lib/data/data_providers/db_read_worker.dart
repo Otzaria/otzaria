@@ -144,20 +144,22 @@ Future<Map<String, Object?>> _officialLinkContent(
 /// שורה של ספר שכבר נפתר ב-seforim.db, כפי ש-[DbReadWorker.lines] מחזיר.
 typedef BookLineText = ({String content, String? heRef});
 
-typedef DefaultCommentatorRows = ({
-  List<Map<String, dynamic>> commentators,
-  List<Map<String, dynamic>> targums,
-});
-
-Future<DefaultCommentatorRows> _readDefaultCommentators(
+Future<DefaultCommentatorRows?> _readDefaultCommentators(
   SeforimRepository repo,
-  Map<String, Object?> args,
+  String title,
+  int? categoryId,
 ) async {
+  final book = await BookDatabaseResolver.findBookInRepository(
+    repo,
+    title,
+    categoryId: categoryId,
+    includeRelations: false,
+  );
+  if (book == null) return null;
   final linkDao = repo.database.linkDao;
-  final bookId = args['bookId'] as int;
   return (
-    commentators: await linkDao.selectDefaultCommentators(bookId),
-    targums: await linkDao.selectDefaultTargums(bookId),
+    commentators: await linkDao.selectDefaultCommentators(book.id),
+    targums: await linkDao.selectDefaultTargums(book.id),
   );
 }
 
@@ -258,6 +260,11 @@ Future<Object?> _readBooks(
     BookReadOperation.byFilePath => dao.getBookByFilePath(
       arguments[0] as String,
     ),
+    BookReadOperation.defaultCommentators => _readDefaultCommentators(
+      repository,
+      arguments[0] as String,
+      arguments[1] as int?,
+    ),
     BookReadOperation.count => dao.countAllBooks(),
   };
 }
@@ -321,10 +328,6 @@ Future<List<Map<String, Object?>>> _readBatchOnFreshConnection(
         }
         if (method == 'siblingCommentaryRows') {
           results.add({'result': await _readSiblingCommentaryRows(repo, args)});
-          continue;
-        }
-        if (method == 'defaultCommentators') {
-          results.add({'result': await _readDefaultCommentators(repo, args)});
           continue;
         }
         if (method != 'linkContent') {
@@ -1560,9 +1563,6 @@ void _workerMain(_Bootstrap bootstrap) {
       case 'siblingCommentaryRows':
         final repo = await ensureRepo(args['dbPath'] as String);
         return _readSiblingCommentaryRows(repo, args);
-      case 'defaultCommentators':
-        final repo = await ensureRepo(args['dbPath'] as String);
-        return _readDefaultCommentators(repo, args);
       case 'bookText':
         final repo = await ensureRepo(args['dbPath'] as String);
         return readBookContentText(

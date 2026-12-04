@@ -7,8 +7,8 @@ import 'package:otzaria/attached_libraries/repository/external_link_repository.d
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
-import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/migration/database/book_read.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -44,28 +44,23 @@ class DefaultCommentators {
     };
     if (repository == null) return empty;
 
-    final dbBook = await BookDatabaseResolver.findBookInRepository(
-      repository,
-      book.title,
-      categoryId: book.categoryId,
-    );
-    if (dbBook == null) return empty;
-
-    final (:commentatorRows, :targumRows) = await _selectDefaultRows(
-      repository,
-      source,
-      dbBook.id,
-    );
+    final rows = source.isOfficial
+        ? await repository.database.readBooks<DefaultCommentatorRows?>(
+            BookReadOperation.defaultCommentators,
+            [book.title, book.categoryId],
+          )
+        : await _selectAttachedDefaultRows(repository, book);
+    if (rows == null) return empty;
 
     final commentators = [
-      for (final row in commentatorRows)
+      for (final row in rows.commentators)
         (
           title: row['targetBookTitle'] as String,
           position: (row['position'] as num).toInt(),
         ),
     ];
     final targums = [
-      for (final row in targumRows) row['targetBookTitle'] as String,
+      for (final row in rows.targums) row['targetBookTitle'] as String,
     ];
     if (AttachedLibraryRegistry.instance.visibleLibraries.isEmpty) {
       return (commentators: commentators, targums: targums);
@@ -129,31 +124,20 @@ class DefaultCommentators {
     return AttachedLibraryProbe.sanitizeSlug(value) == ownSlug;
   }
 
-  /// ב-seforim.db השאילתות רצות ב-worker: על חיבור ה-UI קריאת דיסק איטית
-  /// תוקעת את פתיחת הספר.
-  static Future<
-    ({
-      List<Map<String, dynamic>> commentatorRows,
-      List<Map<String, dynamic>> targumRows,
-    })
-  >
-  _selectDefaultRows(
+  static Future<DefaultCommentatorRows?> _selectAttachedDefaultRows(
     SeforimRepository repository,
-    BookSource source,
-    int bookId,
+    Book book,
   ) async {
-    final dbPath = _provider.dbPath;
-    if (source.isOfficial && dbPath.isNotEmpty) {
-      final rows = await DbReadWorker.batched('defaultCommentators', {
-        'dbPath': dbPath,
-        'bookId': bookId,
-      }) as DefaultCommentatorRows;
-      return (commentatorRows: rows.commentators, targumRows: rows.targums);
-    }
+    final dbBook = await BookDatabaseResolver.findBookInRepository(
+      repository,
+      book.title,
+      categoryId: book.categoryId,
+    );
+    if (dbBook == null) return null;
     final linkDao = repository.database.linkDao;
     return (
-      commentatorRows: await linkDao.selectDefaultCommentators(bookId),
-      targumRows: await linkDao.selectDefaultTargums(bookId),
+      commentators: await linkDao.selectDefaultCommentators(dbBook.id),
+      targums: await linkDao.selectDefaultTargums(dbBook.id),
     );
   }
 
