@@ -4,6 +4,7 @@ library;
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -15,12 +16,22 @@ const Map<String, String> kCompanionBookTitles = {
   'חוות דעת חדושים': 'חוות דעת ביאורים',
   'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+  'פרי מגדים משבצות זהב על אורח חיים': 'פרי מגדים אשל אברהם על אורח חיים',
 };
 
-/// Toolbar labels for companion titles too long for the toggle button.
+/// Toolbar labels for titles too long for the toggle button.
 const Map<String, String> _kCompanionBookLabels = {
+  'חוות דעת חדושים': 'חידושים',
   'חוות דעת ביאורים': 'ביאורים',
+  'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט': 'חידושים',
   'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': 'ביאורים',
+  'פרי מגדים משבצות זהב על אורח חיים': 'משבצות זהב',
+  'פרי מגדים אשל אברהם על אורח חיים': 'אשל אברהם',
+};
+
+final Map<String, String> _kPartnerBookTitles = {
+  ...kCompanionBookTitles,
+  for (final e in kCompanionBookTitles.entries) e.value: e.key,
 };
 
 /// The toolbar label of [companionTitle].
@@ -44,9 +55,14 @@ Future<void> setShowCompanionBookByDefault(bool value) =>
 String? companionTitleOf(TextBook book) =>
     book.source.isOfficial ? kCompanionBookTitles[book.title] : null;
 
-/// Whether [pane] is the companion of [primary].
+/// The other book of [book]'s pair, in either direction, or `null`.
+String? partnerTitleOf(TextBook book) =>
+    book.source.isOfficial ? _kPartnerBookTitles[book.title] : null;
+
+/// Whether [pane] is the other book of [primary]'s pair. The pane the reader
+/// opened is the primary, whichever book of the pair it is.
 bool isCompanionOf(OpenedTab pane, TextBookTab primary) {
-  final title = companionTitleOf(primary.book);
+  final title = partnerTitleOf(primary.book);
   return title != null &&
       pane is TextBookTab &&
       pane.book.source.isOfficial &&
@@ -65,35 +81,58 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
   return null;
 }
 
-/// The primary and companion panes of [tab], when it is such a pair.
-({TextBookTab primary, TextBookTab companion})? companionPairOf(OpenedTab tab) {
+/// The leading and following panes of [tab], when it is such a pair. The
+/// [active] pane leads; with neither pane active, the right one.
+({TextBookTab primary, TextBookTab companion})? companionPairOf(
+  OpenedTab tab, {
+  OpenedTab? active,
+}) {
   if (tab is! CombinedTab) return null;
-  for (final (primary, companion) in [
-    (tab.rightTab, tab.leftTab),
-    (tab.leftTab, tab.rightTab),
-  ]) {
-    if (primary is TextBookTab && isCompanionOf(companion, primary)) {
-      return (primary: primary, companion: companion as TextBookTab);
-    }
+  final (primary, companion) = identical(active, tab.leftTab)
+      ? (tab.leftTab, tab.rightTab)
+      : (tab.rightTab, tab.leftTab);
+  if (primary is TextBookTab && isCompanionOf(companion, primary)) {
+    return (primary: primary, companion: companion as TextBookTab);
   }
   return null;
 }
 
+/// בפרי מגדים הכותרות מזהות סימן וסעיף גם כשקישורי הבסיס חלקיים או מרובים.
+const Set<String> _kHeadingSyncedTitles = {
+  'פרי מגדים משבצות זהב על אורח חיים',
+  'פרי מגדים אשל אברהם על אורח חיים',
+};
+
+bool syncsByHeadings(TextBook book) =>
+    book.source.isOfficial && _kHeadingSyncedTitles.contains(book.title);
+
 /// A new tab of the companion of [primary], or `null` when it has none or the
 /// companion is not in the library.
 Future<TextBookTab?> createCompanionTab(TextBookTab primary) async {
-  final title = companionTitleOf(primary.book);
+  final title = partnerTitleOf(primary.book);
   if (title == null) return null;
   final library = await DataRepository.instance.library;
-  final book = library
-      .getAllBooks()
-      .whereType<TextBook>()
-      .where(
-        (book) => book.title == title && book.source.isOfficial,
-      )
-      .firstOrNull;
-  if (book == null) return null;
-  // The companion starts at the top; the sync moves it to the primary's place.
+  Iterable<TextBook> matchingBooks(Category category) sync* {
+    yield* category.books.whereType<TextBook>().where(
+      (book) =>
+          book.title == title &&
+          book.source.isOfficial &&
+          book.versionTitle == null,
+    );
+    for (final child in category.subCategories) {
+      yield* matchingBooks(child);
+    }
+  }
+
+  final matches = matchingBooks(library).iterator;
+  if (!matches.moveNext()) return null;
+  final book = matches.current;
+  while (matches.moveNext()) {
+    final other = matches.current;
+    if (!identical(book, other) && (book.id == null || other.id != book.id)) {
+      return null;
+    }
+  }
   return TextBookTab(book: book, index: 0);
 }
 
