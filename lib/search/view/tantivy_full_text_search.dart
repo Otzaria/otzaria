@@ -315,7 +315,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                   key: _resultsKey,
                   tab: widget.tab,
                   onEditSearch: _openEditDialog,
-                  showPreviewPane: true,
+                  showPreviewPane: searchPreviewAvailable(context),
                 ),
                 facetPane: facetPane,
               ),
