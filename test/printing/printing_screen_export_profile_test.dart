@@ -31,6 +31,8 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/services/commentary_service.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:pdf/pdf.dart' hide PdfDocument;
 import 'package:pdfrx/pdfrx.dart';
@@ -161,6 +163,7 @@ Future<String> _exportWord(
   TextDisplayProfile profile, {
   List<String> book = _book,
   List<PrintBlock>? blocks,
+  bool preservePrebuiltLineBreaks = false,
   TextDisplayProfile? commentaryProfile,
   List<Link> links = const [],
   List<String> commentators = const [],
@@ -217,6 +220,7 @@ Future<String> _exportWord(
             displayProfile: profile,
             commentaryDisplayProfile: commentaryProfile,
             prebuiltBlocks: blocks,
+            preservePrebuiltLineBreaks: preservePrebuiltLineBreaks,
           ),
         ),
       ),
@@ -244,6 +248,89 @@ Future<String> _exportWord(
   await tester.pumpWidget(const SizedBox());
   await drainPrintingRasterQueue(tester);
   return xml;
+}
+
+Future<SelectedTextPrintRequest> _selectionRequest(
+  List<String> content,
+  String selected, {
+  TextDisplayPatch export = const TextDisplayPatch(),
+  DivineNameSpans? divineNames,
+  int start = 0,
+}) async {
+  final state = TextBookLoaded(
+    divineNames: divineNames,
+    book: TextBook(title: 'selection book'),
+    showLeftPane: false,
+    content: content,
+    fontSize: 18,
+    showSplitView: false,
+    showPageShapeView: false,
+    activeCommentators: const [],
+    commentatorGroups: const [],
+    availableCommentators: const [],
+    links: const [],
+    linksByLine: const {},
+    tableOfContents: const [],
+    visibleIndices: List.generate(content.length, (i) => i),
+    selectedIndex: 0,
+    searchText: '',
+    displayPolicy: TextDisplayPolicy.empty.merged(
+      TextDisplayBookClass.general,
+      const TextDisplaySlot(
+        target: TextTarget.body,
+        view: TextView.regular,
+        channel: TextChannel.export,
+      ),
+      export,
+    ),
+  );
+  return (await SelectedTextPrintRequest.capture(
+    state: state,
+    selectedText: selected,
+    lineStart: start,
+    lineEnd: content.length - 1,
+  ))!;
+}
+
+void _isolateSelectionMetadata() {
+  BookProtectionRepository.instance.debugRepositoryFor = (_) async => null;
+  BookNotesRepository.instance.debugLoader = (
+    title, {
+    categoryId,
+    required source,
+  }) async => BookNotes.empty;
+  DivineNamesRepository.instance.debugLoader = (
+    title, {
+    categoryId,
+    required source,
+  }) async => DivineNameSpans.empty;
+  addTearDown(() {
+    BookProtectionRepository.instance.debugReset();
+    BookNotesRepository.instance
+      ..debugLoader = null
+      ..clear();
+    DivineNamesRepository.instance
+      ..debugLoader = null
+      ..clear();
+  });
+}
+
+Future<String> _selectionPdfText(WidgetTester tester) {
+  final dynamic state = tester.state(find.byType(PrintingScreen));
+  return _settlePrinting(tester, () async {
+    final bytes =
+        await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
+    final document = await PdfDocument.openData(bytes);
+    try {
+      final pages = <String>[];
+      for (final page in document.pages) {
+        pages.add((await page.loadText())!.fullText);
+      }
+      return pages.join('\n');
+    } finally {
+      await document.dispose();
+    }
+  }());
 }
 
 void main() {
@@ -681,4 +768,146 @@ void main() {
       expect(xml, contains('׃'), reason: 'סוף הפסוק חייב להישמר גם ללא ניקוד');
     });
   }
+  testWidgets('selected excerpt keeps partial boundaries in PDF and Word', (
+    tester,
+  ) async {
+    _isolateSelectionMetadata();
+    const content = ['before <b>tail</b>', '<i>head</i> after'];
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(content, 'tail\nhead'),
+    );
+    final xml = await _exportWord(
+      tester,
+      request.profile,
+      book: content,
+      sourceBook: request.book,
+      blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
+      verifyPdf: (tester) async {
+        final text = await _selectionPdfText(tester);
+        expect(text, contains('tail'));
+        expect(text, contains('head'));
+        expect(text, matches(RegExp(r'tail\r?\nhead')));
+        expect(text, isNot(contains('before')));
+        expect(text, isNot(contains('after')));
+      },
+    );
+    final text = XmlDocument.parse(
+      xml,
+    ).findAllElements('w:t').map((node) => node.innerText).join(' ');
+    expect(text, contains('tail'));
+    expect(text, contains('head'));
+    expect(text, isNot(contains('before')));
+    expect(text, isNot(contains('after')));
+    expect(xml, contains('<w:b'));
+    expect(xml, contains('<w:i'));
+  });
+
+  testWidgets('literal selected markup survives PDF and Word export', (
+    tester,
+  ) async {
+    _isolateSelectionMetadata();
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['source without the selected visible representation'],
+        '<literal> & chosen',
+      ),
+    );
+    final xml = await _exportWord(
+      tester,
+      request.profile,
+      sourceBook: request.book,
+      blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
+      verifyPdf: (tester) async {
+        final text = await _selectionPdfText(tester);
+        expect(text, contains('literal'));
+        expect(text, contains('chosen'));
+        expect(text, isNot(contains('source without')));
+      },
+    );
+    final text = XmlDocument.parse(
+      xml,
+    ).findAllElements('w:t').map((node) => node.innerText).join(' ');
+    expect(text, contains('<literal> & chosen'));
+    expect(text, isNot(contains('source without')));
+  });
+
+  testWidgets('selected source names follow the PDF and Word export profile', (
+    tester,
+  ) async {
+    _isolateSelectionMetadata();
+    const line = 'before אלהים after';
+    final names = DivineNameSpansBuilder()
+      ..add(1, 7, 12, DivineNameKind.elohim);
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['first line', line],
+        'אלהים',
+        start: 1,
+        divineNames: names.build(),
+        export: const TextDisplayPatch(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
+      ),
+    );
+    final xml = await _exportWord(
+      tester,
+      request.profile,
+      sourceBook: request.book,
+      blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
+      verifyPdf: (tester) async {
+        final text = await _selectionPdfText(tester);
+        expect(text, contains('אלקים'));
+        expect(text, isNot(contains('אלהים')));
+      },
+    );
+    final text = XmlDocument.parse(
+      xml,
+    ).findAllElements('w:t').map((node) => node.innerText).join(' ');
+    expect(text, contains('אלקים'));
+    expect(text, isNot(contains('אלהים')));
+  });
+
+  testWidgets('selected excerpt applies its captured export profile', (
+    tester,
+  ) async {
+    _isolateSelectionMetadata();
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['before אָב, after'],
+        'אָב,',
+        export: const TextDisplayPatch(
+          nikud: MarkVisibility.hide,
+          punctuation: MarkVisibility.hide,
+        ),
+      ),
+    );
+    final xml = await _exportWord(
+      tester,
+      request.profile,
+      sourceBook: request.book,
+      blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
+      verifyPdf: (tester) async {
+        final text = await _selectionPdfText(tester);
+        expect(text, contains('אב'));
+        expect(text, isNot(contains('אָב')));
+        expect(text, isNot(contains(',')));
+      },
+    );
+    final text = XmlDocument.parse(
+      xml,
+    ).findAllElements('w:t').map((node) => node.innerText).join(' ');
+    expect(text, contains('אב'));
+    expect(text, isNot(contains('אָב')));
+    expect(text, isNot(contains(',')));
+    expect(text, isNot(contains('before')));
+    expect(text, isNot(contains('after')));
+  });
 }
