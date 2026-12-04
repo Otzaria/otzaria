@@ -35,6 +35,7 @@ class _PluginGroupWrite {
   final List<PluginGroup> groups;
   final Set<String> pluginScope;
   final bool keepExisting;
+  final PluginGroupSection section;
 
   const _PluginGroupWrite(
     this.operation, {
@@ -45,6 +46,7 @@ class _PluginGroupWrite {
     this.groups = const [],
     this.pluginScope = const {},
     this.keepExisting = false,
+    this.section = PluginGroupSection.plugins,
   });
 }
 
@@ -239,9 +241,17 @@ class PluginSystemDatabase {
       CREATE TABLE IF NOT EXISTS plugin_group (
         group_id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        sort_order INTEGER NOT NULL
+        sort_order INTEGER NOT NULL,
+        section TEXT NOT NULL DEFAULT 'plugins'
       )
     ''');
+    if (!db
+        .select('PRAGMA table_info(plugin_group)')
+        .any((c) => c['name'] == 'section')) {
+      db.execute(
+        "ALTER TABLE plugin_group ADD COLUMN section TEXT NOT NULL DEFAULT 'plugins'",
+      );
+    }
     db.execute('''
       CREATE TABLE IF NOT EXISTS plugin_group_member (
         plugin_id TEXT PRIMARY KEY,
@@ -253,7 +263,32 @@ class PluginSystemDatabase {
       'CREATE INDEX IF NOT EXISTS plugin_group_members '
       'ON plugin_group_member(group_id, position)',
     );
+    // טבלה נפרדת: תוסף רשאי לשאת מזהה זהה לכלי מובנה, וכל אחד בקבוצה משלו.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS builtin_tool_group_member (
+        tool_id TEXT PRIMARY KEY,
+        group_id TEXT NOT NULL,
+        position INTEGER NOT NULL
+      )
+    ''');
   }
+
+  static String _memberTable(PluginGroupSection section) => switch (section) {
+    PluginGroupSection.plugins => 'plugin_group_member',
+    PluginGroupSection.tools => 'builtin_tool_group_member',
+  };
+
+  static String _memberColumn(PluginGroupSection section) => switch (section) {
+    PluginGroupSection.plugins => 'plugin_id',
+    PluginGroupSection.tools => 'tool_id',
+  };
+
+  /// חבר בקבוצת תוספים חייב להיות מותקן; מזהי כלים מובנים מסוננים לפני הכתיבה.
+  static String _memberSource(PluginGroupSection section) => switch (section) {
+    PluginGroupSection.plugins =>
+      'SELECT plugin_id FROM plugin_installation WHERE plugin_id = ?',
+    PluginGroupSection.tools => 'SELECT ? AS tool_id',
+  };
 
   static void _createSchema(Database db) {
     // 1. plugin_installation
@@ -365,23 +400,33 @@ class PluginSystemDatabase {
 
   static List<PluginGroup> _selectPluginGroups(Database db, Object? _) {
     final names = <String, String>{};
+    final sections = <String, PluginGroupSection>{};
     final members = <String, List<String>>{};
     for (final row in db.select('''
-      SELECT g.group_id, g.name, m.plugin_id
+      SELECT g.group_id, g.name, g.section,
+        COALESCE(p.plugin_id, t.tool_id) AS member_id
       FROM plugin_group g
-      LEFT JOIN plugin_group_member m ON m.group_id = g.group_id
-      ORDER BY g.sort_order, g.group_id, m.position, m.plugin_id
+      LEFT JOIN plugin_group_member p
+        ON p.group_id = g.group_id AND g.section = 'plugins'
+      LEFT JOIN builtin_tool_group_member t
+        ON t.group_id = g.group_id AND g.section = 'tools'
+      ORDER BY g.sort_order, g.group_id,
+        COALESCE(p.position, t.position), member_id
     ''')) {
       final id = row['group_id'] as String;
       names[id] = row['name'] as String;
+      sections[id] =
+          PluginGroupSection.values.asNameMap()[row['section']] ??
+          PluginGroupSection.plugins;
       final ids = members.putIfAbsent(id, () => []);
-      if (row['plugin_id'] case final String pluginId) ids.add(pluginId);
+      if (row['member_id'] case final String memberId) ids.add(memberId);
     }
     return List.unmodifiable([
       for (final entry in names.entries)
         PluginGroup(
           id: entry.key,
           name: entry.value,
+          section: sections[entry.key]!,
           pluginIds: members[entry.key]!,
         ),
     ]);
@@ -389,8 +434,9 @@ class PluginSystemDatabase {
 
   Future<PluginGroupsSnapshot> createPluginGroup(
     String name,
-    List<String> pluginIds,
-  ) {
+    List<String> pluginIds, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) {
     final random = Random.secure();
     final id = List.generate(
       16,
@@ -399,7 +445,12 @@ class PluginSystemDatabase {
     return _enqueuePluginGroupWrite(
       _PluginGroupWrite(
         _PluginGroupOperation.create,
-        group: PluginGroup(id: id, name: name, pluginIds: pluginIds),
+        group: PluginGroup(
+          id: id,
+          name: name,
+          pluginIds: pluginIds,
+          section: section,
+        ),
       ),
     );
   }
@@ -425,12 +476,14 @@ class PluginSystemDatabase {
 
   Future<PluginGroupsSnapshot> movePluginToGroup(
     String pluginId,
-    String? groupId,
-  ) => _enqueuePluginGroupWrite(
+    String? groupId, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) => _enqueuePluginGroupWrite(
     _PluginGroupWrite(
       _PluginGroupOperation.move,
       groupId: groupId,
       pluginId: pluginId,
+      section: section,
     ),
   );
 
@@ -449,17 +502,20 @@ class PluginSystemDatabase {
     return result;
   }
 
-  /// השחזור נוגע רק לתוספים שנכללו ושוחזרו; ייבוא ממזג שומר כל שיוך מקומי.
+  /// השחזור נוגע רק לחברים שנכללו ושוחזרו ולקבוצות של [section];
+  /// ייבוא ממזג שומר כל שיוך מקומי.
   Future<PluginGroupsSnapshot> restorePluginGroups(
     List<PluginGroup> groups, {
     required Set<String> pluginScope,
     required bool keepExisting,
+    PluginGroupSection section = PluginGroupSection.plugins,
   }) => _enqueuePluginGroupWrite(
     _PluginGroupWrite(
       _PluginGroupOperation.restore,
       groups: List.unmodifiable(groups),
       pluginScope: Set.unmodifiable(pluginScope),
       keepExisting: keepExisting,
+      section: section,
     ),
   );
 
@@ -504,6 +560,7 @@ class PluginSystemDatabase {
         final current = existing.where((g) => g.id == group.id).firstOrNull;
         if (mutation.operation == _PluginGroupOperation.update &&
             (current == null ||
+                current.section != group.section ||
                 (mutation.expectedGroup != null &&
                     current != mutation.expectedGroup))) {
           throw const PluginGroupChanged();
@@ -516,17 +573,22 @@ class PluginSystemDatabase {
           throw const PluginGroupNameInUse();
         }
         // ביצירה החבר הראשון הוא יעד ההפלה; בעריכה נשארים העוגנים הקיימים.
-        _appendPluginsToUserOrder(
-          db,
-          current == null
-              ? group.pluginIds.skip(1)
-              : group.pluginIds.where((id) => !current.pluginIds.contains(id)),
-        );
+        // סדר הכלים המובנים שמור בהגדרות, והמשגר מעדכן אותו בעצמו.
+        if (!group.isToolsSection) {
+          _appendPluginsToUserOrder(
+            db,
+            current == null
+                ? group.pluginIds.skip(1)
+                : group.pluginIds.where(
+                    (id) => !current.pluginIds.contains(id),
+                  ),
+          );
+        }
         if (mutation.operation == _PluginGroupOperation.create) {
           db.execute(
-            'INSERT INTO plugin_group (group_id, name, sort_order) '
-            'SELECT ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM plugin_group',
-            [group.id, group.name],
+            'INSERT INTO plugin_group (group_id, name, sort_order, section) '
+            'SELECT ?, ?, COALESCE(MAX(sort_order), -1) + 1, ? FROM plugin_group',
+            [group.id, group.name, group.section.name],
           );
         } else {
           db.execute('UPDATE plugin_group SET name = ? WHERE group_id = ?', [
@@ -534,54 +596,64 @@ class PluginSystemDatabase {
             group.id,
           ]);
         }
-        db.execute('DELETE FROM plugin_group_member WHERE group_id = ?', [
-          group.id,
-        ]);
+        final table = _memberTable(group.section);
+        final column = _memberColumn(group.section);
+        db.execute('DELETE FROM $table WHERE group_id = ?', [group.id]);
         for (var index = 0; index < group.pluginIds.length; index++) {
           db.execute(
-            'INSERT INTO plugin_group_member (plugin_id, group_id, position) '
-            'SELECT plugin_id, ?, ? FROM plugin_installation WHERE plugin_id = ? '
-            'ON CONFLICT(plugin_id) DO UPDATE SET '
+            'INSERT INTO $table ($column, group_id, position) '
+            'SELECT member.$column, ?, ? '
+            'FROM (${_memberSource(group.section)}) member WHERE true '
+            'ON CONFLICT($column) DO UPDATE SET '
             'group_id = excluded.group_id, position = excluded.position',
             [group.id, index, group.pluginIds[index]],
           );
         }
       case _PluginGroupOperation.delete:
-        db.execute('DELETE FROM plugin_group_member WHERE group_id = ?', [
-          mutation.groupId,
-        ]);
+        for (final section in PluginGroupSection.values) {
+          db.execute(
+            'DELETE FROM ${_memberTable(section)} WHERE group_id = ?',
+            [mutation.groupId],
+          );
+        }
         db.execute('DELETE FROM plugin_group WHERE group_id = ?', [
           mutation.groupId,
         ]);
       case _PluginGroupOperation.move:
         final groupId = mutation.groupId;
+        final table = _memberTable(mutation.section);
+        final column = _memberColumn(mutation.section);
         if (groupId == null) {
-          db.execute('DELETE FROM plugin_group_member WHERE plugin_id = ?', [
+          db.execute('DELETE FROM $table WHERE $column = ?', [
             mutation.pluginId,
           ]);
           return;
         }
-        if (db.select('SELECT 1 FROM plugin_group WHERE group_id = ?', [
-          groupId,
-        ]).isEmpty) {
+        if (db.select(
+          'SELECT 1 FROM plugin_group WHERE group_id = ? AND section = ?',
+          [groupId, mutation.section.name],
+        ).isEmpty) {
           throw const PluginGroupChanged();
         }
         // אותו יעד אינו משנה את הסדר כשהמשתמש משחרר שוב על אותה קבוצה.
         if (db.select(
-          'SELECT 1 FROM plugin_group_member WHERE plugin_id = ? AND group_id = ?',
+          'SELECT 1 FROM $table WHERE $column = ? AND group_id = ?',
           [mutation.pluginId, groupId],
         ).isNotEmpty) {
           return;
         }
-        _appendPluginsToUserOrder(db, [mutation.pluginId!]);
+        if (mutation.section == PluginGroupSection.plugins) {
+          _appendPluginsToUserOrder(db, [mutation.pluginId!]);
+        }
         db.execute(
-          'INSERT INTO plugin_group_member (plugin_id, group_id, position) '
-          'SELECT plugin_id, ?, '
-          '(SELECT COALESCE(MAX(position), -1) + 1 FROM plugin_group_member '
-          'WHERE group_id = ?) FROM plugin_installation WHERE plugin_id = ? '
-          'ON CONFLICT(plugin_id) DO UPDATE SET '
+          'INSERT INTO $table ($column, group_id, position) '
+          'SELECT member.$column, ?, '
+          '(SELECT COALESCE(MAX(position), -1) + 1 FROM $table '
+          'WHERE group_id = ?) '
+          'FROM (${_memberSource(mutation.section)}) member WHERE true '
+          'ON CONFLICT($column) DO UPDATE SET '
           'group_id = excluded.group_id, position = excluded.position '
-          'WHERE plugin_group_member.group_id != excluded.group_id',
+          'WHERE $table.group_id != excluded.group_id',
           [groupId, groupId, mutation.pluginId],
         );
       case _PluginGroupOperation.restore:
@@ -619,19 +691,41 @@ class PluginSystemDatabase {
   }
 
   static void _restorePluginGroups(Database db, _PluginGroupWrite mutation) {
-    final names = {
-      for (final group in _selectPluginGroups(db, null)) group.id: group.name,
+    final existing = _selectPluginGroups(db, null);
+    final names = {for (final group in existing) group.id: group.name};
+    final otherSectionIds = {
+      for (final group in existing)
+        if (group.section != mutation.section) group.id,
     };
+    final isToolSnapshot = mutation.section == PluginGroupSection.tools;
+    if (isToolSnapshot &&
+        mutation.groups.any((group) => otherSectionIds.contains(group.id))) {
+      throw const PluginGroupChanged();
+    }
+    final table = _memberTable(mutation.section);
+    final column = _memberColumn(mutation.section);
     if (!mutation.keepExisting) {
       for (final pluginId in mutation.pluginScope) {
-        db.execute('DELETE FROM plugin_group_member WHERE plugin_id = ?', [
-          pluginId,
-        ]);
+        db.execute('DELETE FROM $table WHERE $column = ?', [pluginId]);
+      }
+      // בהחלפה יוצרים מחדש את תיקיות הכלים בסדר הגיבוי.
+      if (isToolSnapshot) {
+        for (final group in existing) {
+          if (group.isToolsSection &&
+              group.pluginIds.every(mutation.pluginScope.contains)) {
+            db.execute('DELETE FROM plugin_group WHERE group_id = ?', [
+              group.id,
+            ]);
+            names.remove(group.id);
+          }
+        }
       }
     }
     for (final group in mutation.groups) {
-      if (group.pluginIds.isNotEmpty &&
-          !group.pluginIds.any(mutation.pluginScope.contains)) {
+      if (group.section != mutation.section ||
+          otherSectionIds.contains(group.id) ||
+          (group.pluginIds.isNotEmpty &&
+              !group.pluginIds.any(mutation.pluginScope.contains))) {
         continue;
       }
       final previousName = names[group.id];
@@ -648,9 +742,9 @@ class PluginSystemDatabase {
         }
         if (previousName == null) {
           db.execute(
-            'INSERT INTO plugin_group (group_id, name, sort_order) '
-            'SELECT ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM plugin_group',
-            [group.id, name],
+            'INSERT INTO plugin_group (group_id, name, sort_order, section) '
+            'SELECT ?, ?, COALESCE(MAX(sort_order), -1) + 1, ? FROM plugin_group',
+            [group.id, name, group.section.name],
           );
         } else {
           db.execute('UPDATE plugin_group SET name = ? WHERE group_id = ?', [
@@ -663,11 +757,12 @@ class PluginSystemDatabase {
       for (final pluginId in group.pluginIds) {
         if (!mutation.pluginScope.contains(pluginId)) continue;
         db.execute(
-          'INSERT INTO plugin_group_member (plugin_id, group_id, position) '
-          'SELECT plugin_id, ?, '
-          '(SELECT COALESCE(MAX(position), -1) + 1 FROM plugin_group_member '
-          'WHERE group_id = ?) FROM plugin_installation WHERE plugin_id = ? '
-          'ON CONFLICT(plugin_id) DO NOTHING',
+          'INSERT INTO $table ($column, group_id, position) '
+          'SELECT member.$column, ?, '
+          '(SELECT COALESCE(MAX(position), -1) + 1 FROM $table '
+          'WHERE group_id = ?) '
+          'FROM (${_memberSource(mutation.section)}) member WHERE true '
+          'ON CONFLICT($column) DO NOTHING',
           [group.id, group.id, pluginId],
         );
       }

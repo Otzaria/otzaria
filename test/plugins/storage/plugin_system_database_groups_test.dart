@@ -637,6 +637,228 @@ void main() {
       expect(after.map((g) => g.id), [before.single.id, 'empty']);
     },
   );
+
+  const calendar = 'builtin.calendar';
+  const gematria = 'builtin.gematria';
+  const notes = 'builtin.notes';
+
+  test(
+    'migrates a legacy group table without a section to plugin groups',
+    () async {
+      await db.createPluginGroup('ישנה', ['a', 'b']);
+      final connection = await db.database;
+      connection.execute('DROP TABLE builtin_tool_group_member');
+      connection.execute(
+        'CREATE TABLE plugin_group_legacy '
+        '(group_id TEXT PRIMARY KEY, name TEXT NOT NULL, '
+        'sort_order INTEGER NOT NULL)',
+      );
+      connection.execute(
+        'INSERT INTO plugin_group_legacy '
+        'SELECT group_id, name, sort_order FROM plugin_group',
+      );
+      connection.execute('DROP TABLE plugin_group');
+      connection.execute(
+        'ALTER TABLE plugin_group_legacy RENAME TO plugin_group',
+      );
+      await db.close();
+
+      final migrated = await db.getPluginGroups();
+      expect(migrated.single.name, 'ישנה');
+      expect(migrated.single.section, PluginGroupSection.plugins);
+      expect(migrated.single.pluginIds, ['a', 'b']);
+      await db.close();
+      expect(await db.getPluginGroups(), migrated);
+
+      final tools = await db.createPluginGroup('כלים', [
+        calendar,
+      ], section: PluginGroupSection.tools);
+      expect(tools.groups.map((g) => g.toJson()).toList(), [
+        {
+          'id': migrated.single.id,
+          'name': 'ישנה',
+          'section': 'plugins',
+          'pluginIds': ['a', 'b'],
+        },
+        {
+          'id': tools.groups.last.id,
+          'name': 'כלים',
+          'section': 'tools',
+          'pluginIds': [calendar],
+        },
+      ]);
+    },
+  );
+
+  test(
+    'tool membership is independent of plugins with the same id',
+    () async {
+      await db.insertOrUpdatePluginWithPermissions(_plugin(calendar), {});
+      await db.createPluginGroup('תוספים', [calendar]);
+      await db.createPluginGroup('כלים', [
+        calendar,
+        gematria,
+      ], section: PluginGroupSection.tools);
+      final orders = (await db.getPluginGroupsSnapshot()).userOrders;
+
+      final groups = await db.getPluginGroups();
+      expect(groups.first.pluginIds, [calendar]);
+      expect(groups.last.pluginIds, [calendar, gematria]);
+      // קבוצת כלים אינה נוגעת בסדר התוספים.
+      expect(orders.values.every((order) => order == null), isTrue);
+
+      await db.movePluginToGroup(
+        calendar,
+        null,
+        section: PluginGroupSection.tools,
+      );
+      final afterRemoval = await db.getPluginGroups();
+      expect(afterRemoval.first.pluginIds, [calendar]);
+      expect(afterRemoval.last.pluginIds, [gematria]);
+    },
+  );
+
+  test(
+    'moves, edits and dissolves tool groups within their section',
+    () async {
+      await db.createPluginGroup('א', [
+        calendar,
+      ], section: PluginGroupSection.tools);
+      await db.createPluginGroup('ב', [
+        gematria,
+      ], section: PluginGroupSection.tools);
+      final first = await group('א');
+      final second = await group('ב');
+
+      await db.movePluginToGroup(
+        gematria,
+        first.id,
+        section: PluginGroupSection.tools,
+      );
+      expect((await group('א')).pluginIds, [calendar, gematria]);
+      expect((await group('ב')).pluginIds, isEmpty);
+
+      await db.updatePluginGroup(
+        PluginGroup(
+          id: first.id,
+          name: 'א',
+          section: PluginGroupSection.tools,
+          pluginIds: [notes, calendar],
+        ),
+        expectedGroup: await group('א'),
+      );
+      expect((await group('א')).pluginIds, [notes, calendar]);
+
+      await db.deletePluginGroup(first.id);
+      expect((await db.getPluginGroups()).map((g) => g.id), [second.id]);
+      final connection = await db.database;
+      expect(
+        connection.select('SELECT * FROM builtin_tool_group_member'),
+        isEmpty,
+      );
+    },
+  );
+
+  test('never mixes a member into a group of the other section', () async {
+    await db.createPluginGroup('תוספים', ['a']);
+    await db.createPluginGroup('כלים', [
+      calendar,
+    ], section: PluginGroupSection.tools);
+    final plugins = await group('תוספים');
+    final tools = await group('כלים');
+
+    await expectLater(
+      db.movePluginToGroup(
+        gematria,
+        plugins.id,
+        section: PluginGroupSection.tools,
+      ),
+      throwsA(isA<PluginGroupChanged>()),
+    );
+    await expectLater(
+      db.movePluginToGroup('b', tools.id),
+      throwsA(isA<PluginGroupChanged>()),
+    );
+    await expectLater(
+      db.updatePluginGroup(
+        PluginGroup(id: tools.id, name: 'כלים', pluginIds: ['a']),
+      ),
+      throwsA(isA<PluginGroupChanged>()),
+    );
+    expect((await group('תוספים')).pluginIds, ['a']);
+    expect((await group('כלים')).pluginIds, [calendar]);
+  });
+
+  test('restoring tool groups leaves plugin groups untouched', () async {
+    await db.createPluginGroup('תוספים', ['a']);
+    await db.createPluginGroup('מקומית', [
+      calendar,
+      'builtin.future_tool',
+    ], section: PluginGroupSection.tools);
+    final scope = {calendar, gematria, notes};
+
+    await db.restorePluginGroups(
+      [
+        PluginGroup(
+          id: 'restored',
+          name: 'משוחזרת',
+          section: PluginGroupSection.tools,
+          pluginIds: [calendar, gematria],
+        ),
+        PluginGroup(id: 'foreign', name: 'זרה', pluginIds: ['b']),
+      ],
+      pluginScope: scope,
+      keepExisting: false,
+      section: PluginGroupSection.tools,
+    );
+    final restored = await db.getPluginGroups();
+    expect(restored.map((g) => '${g.name}:${g.pluginIds.join(',')}'), [
+      'תוספים:a',
+      'מקומית:builtin.future_tool',
+      'משוחזרת:$calendar,$gematria',
+    ]);
+    expect(restored.last.section, PluginGroupSection.tools);
+
+    await db.restorePluginGroups(
+      [
+        PluginGroup(
+          id: 'merged',
+          name: 'ממוזגת',
+          section: PluginGroupSection.tools,
+          pluginIds: [calendar, notes],
+        ),
+      ],
+      pluginScope: scope,
+      keepExisting: true,
+      section: PluginGroupSection.tools,
+    );
+    expect((await group('ממוזגת')).pluginIds, [notes]);
+    expect((await group('משוחזרת')).pluginIds, [calendar, gematria]);
+  });
+
+  test('replacing tool folders restores their saved order', () async {
+    await db.createPluginGroup(
+      'ראשונה מקומית',
+      [],
+      section: PluginGroupSection.tools,
+    );
+    await db.createPluginGroup(
+      'שנייה מקומית',
+      [],
+      section: PluginGroupSection.tools,
+    );
+    final local = await db.getPluginGroups();
+    final backup = local.reversed.toList();
+
+    await db.restorePluginGroups(
+      backup,
+      pluginScope: {calendar, gematria},
+      keepExisting: false,
+      section: PluginGroupSection.tools,
+    );
+
+    expect(await db.getPluginGroups(), backup);
+  });
 }
 
 class _ObservedPluginSystemBloc extends PluginSystemBloc {

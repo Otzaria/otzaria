@@ -731,6 +731,188 @@ void main() {
       expect(await db.getPluginGroups(), original);
     });
 
+    test('קבוצות כלים נשמרות עם ההגדרות ולא עם התוספים', () async {
+      final db = PluginSystemDatabase.instance;
+      const order = 'builtin.gematria,builtin.calendar';
+      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, order);
+      await db.createPluginGroup('עזרים', [
+        'builtin.calendar',
+        'builtin.gematria',
+      ], section: PluginGroupSection.tools);
+      final original = await db.getPluginGroups();
+      final pluginsBackup = await createPluginsBackup();
+      final pluginsJson =
+          jsonDecode(await File(pluginsBackup.path).readAsString()) as Map;
+      expect(pluginsJson['pluginGroups'], isEmpty);
+      expect(pluginsJson.containsKey('toolGroups'), isFalse);
+
+      final settingsBackup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+      final json =
+          jsonDecode(await File(settingsBackup.path).readAsString()) as Map;
+      expect(json['toolGroups'], original.map((g) => g.toJson()).toList());
+      expect(
+        (json['settings'] as Map)[SettingsRepository.keyBuiltInToolsOrder],
+        order,
+      );
+      await db.deletePluginGroup(original.single.id);
+      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, '');
+
+      await BackupService.restoreFromBackup(settingsBackup.path);
+      expect(await db.getPluginGroups(), original);
+      expect(
+        Settings.getValue<String>(SettingsRepository.keyBuiltInToolsOrder),
+        order,
+      );
+    });
+
+    test('שחזור קבוצות כלים מבחין בין גיבוי ישן, מיזוג והחלפה', () async {
+      final db = PluginSystemDatabase.instance;
+      await db.createPluginGroup('תוספים מקומיים', []);
+      await db.createPluginGroup('כלים מקומיים', [
+        'builtin.calendar',
+      ], section: PluginGroupSection.tools);
+      await db.createPluginGroup(
+        'תיקייה ריקה',
+        [],
+        section: PluginGroupSection.tools,
+      );
+      final original = await db.getPluginGroups();
+      final file = File(p.join(tempDir.path, 'tool-groups.json'));
+      final manifest = <String, Object>{
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': <String, Object>{},
+      };
+
+      await file.writeAsString(jsonEncode(manifest));
+      await BackupService.restoreFromBackup(file.path);
+      expect(await db.getPluginGroups(), original);
+
+      manifest['toolGroups'] = [];
+      await file.writeAsString(jsonEncode(manifest));
+      await BackupService.restoreFromBackup(
+        file.path,
+        mode: BackupImportMode.merge,
+      );
+      expect(await db.getPluginGroups(), original);
+
+      final result = await BackupService.restoreFromBackup(file.path);
+      expect(result.skippedSections, isEmpty);
+      expect(await db.getPluginGroups(), [original.first]);
+    });
+
+    test('שדה קבוצות כלים פגום מדווח ומשאיר את הקבוצות המקומיות', () async {
+      final db = PluginSystemDatabase.instance;
+      await db.createPluginGroup('תוספים מקומיים', []);
+      await db.createPluginGroup('כלים מקומיים', [
+        'builtin.calendar',
+      ], section: PluginGroupSection.tools);
+      final original = await db.getPluginGroups();
+      final file = File(p.join(tempDir.path, 'invalid-tool-groups.json'));
+      final invalidGroup = PluginGroup(
+        id: 'other-section',
+        name: 'קבוצה בסעיף שגוי',
+        pluginIds: [],
+      );
+      final collidingGroup = PluginGroup(
+        id: original.first.id,
+        name: 'קבוצה עם מזהה תפוס',
+        pluginIds: [],
+        section: PluginGroupSection.tools,
+      );
+
+      for (final invalid in [
+        false,
+        [invalidGroup.toJson()],
+        [collidingGroup.toJson()],
+      ]) {
+        await file.writeAsString(
+          jsonEncode({
+            'version': '1.0',
+            'includes': {'settings': true},
+            'settings': <String, Object>{},
+            'toolGroups': invalid,
+          }),
+        );
+        final result = await BackupService.restoreFromBackup(file.path);
+        expect(result.skippedSections, ['settings']);
+        expect(await db.getPluginGroups(), original);
+      }
+    });
+
+    for (final automatic in [false, true]) {
+      test(
+        'כשל קריאת קבוצות כלים מדווח בגיבוי ${automatic ? 'אוטומטי' : 'ידני'} '
+        'ושאר ההגדרות משוחזרות',
+        () async {
+          final db = PluginSystemDatabase.instance;
+          await db.createPluginGroup('עזרים', [
+            'builtin.calendar',
+          ], section: PluginGroupSection.tools);
+          final connection = await db.database;
+          connection.execute(
+            'ALTER TABLE builtin_tool_group_member '
+            'RENAME TO unavailable_tool_group_member',
+          );
+          await Settings.setValue<double>(SettingsRepository.keyFontSize, 31);
+
+          late String backupPath;
+          if (automatic) {
+            for (final key in BackupService.sectionSettingKeys) {
+              await Settings.setValue<bool>(
+                key,
+                key == SettingsRepository.keyBackupSettings,
+              );
+            }
+            const previousSuccess = '2020-01-01T00:00:00.000Z';
+            await Settings.setValue('key-last-auto-backup', previousSuccess);
+            await BackupService.performAutoBackup();
+            backupPath =
+                (await BackupService.getAvailableBackups()).single.path;
+            expect(
+              Settings.getValue<String>('key-last-auto-backup'),
+              previousSuccess,
+            );
+            expect(
+              Settings.getValue<String>('key-last-partial-auto-backup'),
+              isNotNull,
+            );
+          } else {
+            final backup = await BackupService.createBackup(
+              includeSettings: true,
+              includeBookmarks: false,
+              includeHistory: false,
+              includeNotes: false,
+              includeWorkspaces: false,
+              includeShamorZachor: false,
+              includePlugins: false,
+            );
+            backupPath = backup.path;
+            expect(backup.skippedSections, ['settings']);
+          }
+          final json = jsonDecode(await File(backupPath).readAsString()) as Map;
+          expect(json['partial_sections'], ['settings']);
+          expect(json.containsKey('toolGroups'), isFalse);
+          expect(json['settingsSource'], 'box');
+          expect((json['settings'] as Map)[SettingsRepository.keyFontSize], 31);
+
+          await Settings.setValue<double>(SettingsRepository.keyFontSize, 21);
+          final restored = await BackupService.restoreFromBackup(backupPath);
+          expect(restored.skippedSections, ['settings']);
+          expect(restored.hasLegacyPartialSettings, isFalse);
+          expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31);
+        },
+      );
+    }
+
     test(
       'ייבוא קבוצות אינו דורס ארגון מקומי או מכפיל קבוצות בייבוא חוזר',
       () async {

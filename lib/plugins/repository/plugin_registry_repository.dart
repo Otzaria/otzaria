@@ -29,20 +29,27 @@ class PluginRegistryRepository {
     List<PluginGroup> groups, {
     required Set<String> pluginScope,
     required bool keepExisting,
+    PluginGroupSection section = PluginGroupSection.plugins,
   }) async {
     await _db.restorePluginGroups(
       groups,
       pluginScope: pluginScope,
       keepExisting: keepExisting,
+      section: section,
     );
     _groupChanges.add(this);
   }
 
   Future<PluginGroupsSnapshot> createPluginGroup(
     String name,
-    List<String> pluginIds,
-  ) async {
-    final groups = await _db.createPluginGroup(name, pluginIds);
+    List<String> pluginIds, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
+    final groups = await _db.createPluginGroup(
+      name,
+      pluginIds,
+      section: section,
+    );
     _groupChanges.add(this);
     return groups;
   }
@@ -67,9 +74,14 @@ class PluginRegistryRepository {
 
   Future<PluginGroupsSnapshot> movePluginToGroup(
     String pluginId,
-    String? groupId,
-  ) async {
-    final groups = await _db.movePluginToGroup(pluginId, groupId);
+    String? groupId, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
+    final groups = await _db.movePluginToGroup(
+      pluginId,
+      groupId,
+      section: section,
+    );
     _groupChanges.add(this);
     return groups;
   }
