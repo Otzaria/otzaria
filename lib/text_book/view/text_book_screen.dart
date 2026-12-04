@@ -1041,6 +1041,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 if (activePane != null && !identical(activePane, widget.tab)) {
                   return;
                 }
+                // כשהמקלדת עוברת ל-WebView, הפוקוס של Flutter חונה בשורש
+                // העץ. בקשה ממסך הספר במצב הזה תחזיר את המקלדת ל-Flutter.
+                if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab) &&
+                    _bookContentFocusNode.nearestScope?.hasFocus != true) {
+                  return;
+                }
 
                 if (!_bookContentFocusNode.hasFocus &&
                     !textSearchFocusNode.hasFocus &&
