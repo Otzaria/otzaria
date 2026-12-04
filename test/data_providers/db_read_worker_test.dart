@@ -17,6 +17,7 @@ import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/migration/database/book_read.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/migration/database/journal_mode.dart';
@@ -427,6 +428,103 @@ void main() {
       },
     );
   }
+
+  test('ברירות המחדל ב-worker וב-fallback זהות לשאילתה הישירה', () async {
+    final dbPath = await seedDb('seforim');
+    final db = sqlite3.sqlite3.open(dbPath);
+    try {
+      db.execute(
+        "INSERT INTO category (id, title, level) VALUES (8, 'אחר', 0)",
+      );
+      db.execute(
+        'INSERT INTO book (id, categoryId, sourceId, title) '
+        "VALUES (4, 8, 1, 'בראשית')",
+      );
+      db.execute(
+        'INSERT INTO default_commentator (bookId, commentatorBookId, '
+        'position) VALUES (1, 3, 3), (1, 2, 0), (4, 3, 2)',
+      );
+      db.execute(
+        'INSERT INTO default_targum (bookId, targumBookId, position) '
+        'VALUES (1, 2, 1), (1, 3, 0)',
+      );
+    } finally {
+      db.close();
+    }
+    Future<DefaultCommentatorRows> direct(int bookId) => onDirectConnection(
+      dbPath,
+      (repo) async => (
+        commentators: await repo.database.linkDao.selectDefaultCommentators(
+          bookId,
+        ),
+        targums: await repo.database.linkDao.selectDefaultTargums(bookId),
+      ),
+    );
+    final first = await direct(1);
+    final otherCategory = await direct(4);
+    expect(
+      first.commentators,
+      [
+        {'targetBookTitle': 'מפרש', 'position': 0},
+        {'targetBookTitle': 'ספר גדול', 'position': 3},
+      ],
+    );
+    expect(
+      first.targums,
+      [
+        {'targetBookTitle': 'ספר גדול', 'position': 0},
+        {'targetBookTitle': 'מפרש', 'position': 1},
+      ],
+    );
+
+    Future<void> verifyDefaults() async {
+      for (final (title, categoryId, expected) in [
+        ('בראשית', 7, first),
+        ('בראשית', 8, otherCategory),
+        ('בראשית', -1, first),
+        ('ספר חסר', 7, null),
+      ]) {
+        final rows = await DbReadWorker.readBooks(
+          dbPath,
+          BookReadOperation.defaultCommentators,
+          [title, categoryId],
+          includeRelations: false,
+        ) as DefaultCommentatorRows?;
+        expect(rows?.commentators, expected?.commentators);
+        expect(rows?.targums, expected?.targums);
+      }
+    }
+
+    await verifyDefaults();
+    DbReadWorker.stallTimeout = Duration.zero;
+    await verifyDefaults();
+  });
+
+  test('ברירות מחדל במסד בלי טבלת מפרשים ובלי עמודת קטגוריה', () async {
+    final dbPath = path.join(tempDir.path, 'minimal-defaults.db');
+    final db = sqlite3.sqlite3.open(dbPath);
+    try {
+      db.execute('CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT)');
+      db.execute("INSERT INTO book VALUES (1, 'בראשית'), (2, 'תרגום')");
+      db.execute(
+        'CREATE TABLE default_targum (bookId INTEGER, targumBookId INTEGER, '
+        'position INTEGER)',
+      );
+      db.execute('INSERT INTO default_targum VALUES (1, 2, 0)');
+    } finally {
+      db.close();
+    }
+    final rows = await DbReadWorker.readBooks(
+      dbPath,
+      BookReadOperation.defaultCommentators,
+      ['בראשית', 7],
+      includeRelations: false,
+    ) as DefaultCommentatorRows;
+    expect(rows.commentators, isEmpty);
+    expect(rows.targums, [
+      {'targetBookTitle': 'תרגום', 'position': 0},
+    ]);
+  });
 
   test('ספר שאינו ברשמי מוחזר למסלול הישיר ולא כשגיאה', () async {
     final dbPath = await seedDb('seforim');

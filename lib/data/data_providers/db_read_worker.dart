@@ -144,6 +144,25 @@ Future<Map<String, Object?>> _officialLinkContent(
 /// שורה של ספר שכבר נפתר ב-seforim.db, כפי ש-[DbReadWorker.lines] מחזיר.
 typedef BookLineText = ({String content, String? heRef});
 
+Future<DefaultCommentatorRows?> _readDefaultCommentators(
+  SeforimRepository repo,
+  String title,
+  int? categoryId,
+) async {
+  final book = await BookDatabaseResolver.findBookInRepository(
+    repo,
+    title,
+    categoryId: categoryId,
+    includeRelations: false,
+  );
+  if (book == null) return null;
+  final linkDao = repo.database.linkDao;
+  return (
+    commentators: await linkDao.selectDefaultCommentators(book.id),
+    targums: await linkDao.selectDefaultTargums(book.id),
+  );
+}
+
 /// קריאות שורות לפי `bookId`; רצות ב-worker כדי שהפענוח לא יחסום את ה-UI.
 Future<Object?> _readBookLines(
   SeforimRepository repository,
@@ -240,6 +259,11 @@ Future<Object?> _readBooks(
             ),
     BookReadOperation.byFilePath => dao.getBookByFilePath(
       arguments[0] as String,
+    ),
+    BookReadOperation.defaultCommentators => _readDefaultCommentators(
+      repository,
+      arguments[0] as String,
+      arguments[1] as int?,
     ),
     BookReadOperation.count => dao.countAllBooks(),
   };
