@@ -141,6 +141,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
   Timer? _debounceTimer;
   Timer? _highlightTimer;
+
+  /// גבול ההמתנה לציוני המפרשים לפני הצגת הטקסט בפתיחה (issue #6610).
+  static const _initialLinksWaitLimit = Duration(seconds: 2);
+  Timer? _initialLinksWaitTimer;
   SearchEngineRequest? _highlightRequest;
   SearchQuerySemantics _highlightSemantics = SearchQuerySemantics.regular;
   VoidCallback? _releaseHighlightPattern;
@@ -310,6 +314,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // אצווה מהירה שהגיעה אחריה, והקישורים שאבדו לא ייטענו שוב (issue #1095).
     on<UpdateLinks>(_onUpdateLinks, transformer: sequential());
     on<SetLinksLoading>(_onSetLinksLoading);
+    on<InitialLinksWaitExpired>((event, emit) {
+      final current = state;
+      if (current is TextBookLoaded && current.awaitingInitialLinks) {
+        emit(current.copyWith(awaitingInitialLinks: false));
+      }
+    });
     on<UpdateAvailableCommentators>(_onUpdateAvailableCommentators);
     on<RefreshCommentatorVisibility>(_onRefreshCommentatorVisibility);
     on<RefreshLinksForCurrentWindow>(_onRefreshLinksForCurrentWindow);
@@ -1243,6 +1253,19 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // _withInlineNotesCommentator).
       if (notes.hasInlineNotes(contentLines, dbNotes: bookNotes)) {
         loadedState = _attachInlineNotesCommentator(loadedState);
+      }
+
+      // ציוני המפרשים מוזרקים לטקסט מהקישורים, שנטענים ברקע. בלי המתנה
+      // הטקסט מוצג, ורגע אחר כך נבנה מחדש עם הציונים וזז (issue #6610).
+      if (!event.preserveState &&
+          loadedState.bodyDisplayProfile.showAnchorMarkers &&
+          book.versionTitle == null) {
+        loadedState = loadedState.copyWith(awaitingInitialLinks: true);
+        _initialLinksWaitTimer?.cancel();
+        _initialLinksWaitTimer = Timer(
+          _initialLinksWaitLimit,
+          () => add(const InitialLinksWaitExpired()),
+        );
       }
 
       _pendingOpeningCommentators = null;
@@ -2640,6 +2663,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   Future<void> close() async {
     _debounceTimer?.cancel();
     _highlightTimer?.cancel();
+    _initialLinksWaitTimer?.cancel();
     _openAttempt?.finish(BookOpenOutcome.closed);
     _highlightRequest = null;
     _releaseHighlightPattern?.call();
@@ -3421,8 +3445,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         linksByLine: processedLinks.linksByLine,
         visibleLinks: processedLinks.visibleLinks,
         linksLoading: false,
+        awaitingInitialLinks: false,
       ),
     );
+    _initialLinksWaitTimer?.cancel();
     _activeLinksTargetBookTitlesSignature =
         event.targetBookTitlesSignature ?? _allTargetBookTitlesSignature;
 
@@ -3447,8 +3473,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     if (state is! TextBookLoaded) return;
     final currentState = state as TextBookLoaded;
-    if (currentState.linksLoading == event.isLoading) return;
-    emit(currentState.copyWith(linksLoading: event.isLoading));
+    // כשל בטעינת הקישורים: מציגים את הטקסט בלי הציונים.
+    final stopWaiting = !event.isLoading && currentState.awaitingInitialLinks;
+    if (currentState.linksLoading == event.isLoading && !stopWaiting) return;
+    emit(
+      currentState.copyWith(
+        linksLoading: event.isLoading,
+        awaitingInitialLinks: stopWaiting ? false : null,
+      ),
+    );
   }
 
   void _onUpdateAvailableCommentators(
