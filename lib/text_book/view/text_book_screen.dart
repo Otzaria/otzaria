@@ -2433,7 +2433,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       mainContent: CtrlWheelZoom(
         onZoom: _zoomFromWheel,
-        child: _buildHTMLViewer(state),
+        // הטקסט נבנה ונגלל כרגיל, אבל מוסתר עד שציוני המפרשים נטענים —
+        // כך הוא מוצג פעם אחת, בלי לזוז (issue #6610).
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Opacity(
+              opacity: state.awaitingInitialLinks ? 0 : 1,
+              child: _buildHTMLViewer(state),
+            ),
+            if (state.awaitingInitialLinks)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: LoadingIndicator(
+                    strokeWidth: 3,
+                    icon: OtzariaIcons.book_open_medium_24_regular,
+                    message: context.settingsText('טוען את הספר'),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
       isResizable: true,
       minPaneWidth: SidePaneSpecs.textReaderNav.minPaneWidth,
@@ -2514,50 +2534,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: passSegmentArrowsToGlobalShortcuts,
-            // הטקסט נבנה ונגלל כרגיל, אבל מוסתר עד שציוני המפרשים נטענים —
-            // כך הוא מוצג פעם אחת, בלי לזוז (issue #6610).
-            child: Stack(
-              fit: StackFit.passthrough,
-              children: [
-                Opacity(
-                  opacity: state.awaitingInitialLinks ? 0 : 1,
-                  child: TextBookScaffold(
-                    content: state.content,
-                    openBookCallback: widget.openBookCallback,
-                    openLeftPaneTab: _openLeftPaneTab,
-                    onSelectedTextChanged: _onSelectedTextChanged,
-                    searchTextController: TextEditingValue(
-                      text: state.searchText,
-                    ),
-                    tab: widget.tab,
-                    initialSidebarTabIndex: _sidebarTabIndex,
-                    onSidebarTabChanged: (index) {
-                      if (_sidebarTabIndex != index) {
-                        setState(() {
-                          _sidebarTabIndex = index;
-                        });
-                      }
-                    },
-                    pageShapeKey: _pageShapeKey,
-                    splitViewKey: _splitViewKey,
-                    pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
-                    pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
-                    pageShapeOpenSettingsNotifier:
-                        _pageShapeOpenSettingsNotifier,
-                    openSearch: _openSearchWithText,
-                  ),
-                ),
-                if (state.awaitingInitialLinks)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: LoadingIndicator(
-                        strokeWidth: 3,
-                        icon: OtzariaIcons.book_open_medium_24_regular,
-                        message: context.settingsText('טוען את הספר'),
-                      ),
-                    ),
-                  ),
-              ],
+            child: TextBookScaffold(
+              content: state.content,
+              openBookCallback: widget.openBookCallback,
+              openLeftPaneTab: _openLeftPaneTab,
+              onSelectedTextChanged: _onSelectedTextChanged,
+              searchTextController: TextEditingValue(text: state.searchText),
+              tab: widget.tab,
+              initialSidebarTabIndex: _sidebarTabIndex,
+              onSidebarTabChanged: (index) {
+                if (_sidebarTabIndex != index) {
+                  setState(() {
+                    _sidebarTabIndex = index;
+                  });
+                }
+              },
+              pageShapeKey: _pageShapeKey,
+              splitViewKey: _splitViewKey,
+              pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
+              pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
+              pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
+              openSearch: _openSearchWithText,
             ),
           ),
         ),
