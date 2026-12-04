@@ -4,6 +4,8 @@
 את המספר הגבוה ביותר, ועליו נתלית הכותרת (``NNN-Title.tts``).
 """
 
+import hashlib
+import json
 import re
 
 BASE_URL = "https://www.call2all.co.il/ym/api/"
@@ -11,9 +13,14 @@ CHUNK_SIZE = 2000
 TIMEOUT = 60
 # 001.tts, וגם 001-Title.tts אם הוא הקובץ האחרון בתיקייה.
 NUMBERED_FILE_RE = re.compile(r"^([0-9]+)(?:-Title)?\.[A-Za-z0-9]+$")
+INLINE_LINK_RE = re.compile(r"(!?)\[([^\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)")
 
 
 class YemotError(RuntimeError):
+    pass
+
+
+class TzintukRejected(YemotError):
     pass
 
 
@@ -24,23 +31,27 @@ def _session(session):
     return requests.Session()
 
 
-def _checked(response, action):
-    # כל קריאה לימות עונה JSON עם responseStatus; כל מה שאינו OK הוא כשל.
+def _checked(response, action, rejected=None):
+    if rejected and response.status_code in (401, 403):
+        raise rejected(f"{action}: HTTP {response.status_code}")
     if response.status_code != 200:
-        raise YemotError(f"{action}: HTTP {response.status_code}: {response.text[:200]!r}")
+        raise YemotError(f"{action}: HTTP {response.status_code}")
     try:
         body = response.json()
     except ValueError:
-        raise YemotError(f"{action}: not JSON: {response.text[:200]!r}") from None
-    if not isinstance(body, dict) or body.get("responseStatus") != "OK":
-        raise YemotError(f"{action}: {body!r}"[:500])
+        raise YemotError(f"{action}: not JSON") from None
+    status = body.get("responseStatus") if isinstance(body, dict) else None
+    if rejected and status in ("ERROR", "FORBIDDEN"):
+        raise rejected(f"{action}: request rejected")
+    if status != "OK":
+        raise YemotError(f"{action}: unsuccessful API response")
     return body
 
 
 def to_speech(markdown: str) -> str:
     """Markdown של יומן השינויים → טקסט להקראה (בלי סימני עיצוב וכתובות)."""
-    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"https?://\S+", "", text)
+    text = INLINE_LINK_RE.sub(lambda link: "" if link[1] else link[2], markdown)
+    text = re.sub(r"<?https?://[^\s<>]+>?", "", text)
     text = re.sub(r"[*`_#]+", "", text)
     lines = []
     for line in text.splitlines():
@@ -80,33 +91,43 @@ def upload_plan(content: str, title: str, base: int) -> list[tuple[str, str]]:
 
 
 def get_file_num(token: str, path: str, session=None) -> int:
-    response = _session(session).get(
-        f"{BASE_URL}GetIVR2DirStats", params={"token": token, "path": path}, timeout=TIMEOUT
+    session = _session(session)
+    response = session.get(
+        f"{BASE_URL}GetIVR2DirStats", params={"path": path},
+        headers={"authorization": token}, timeout=TIMEOUT,
     )
     body = _checked(response, "GetIVR2DirStats")
     # ניחוש של מספר ההתחלה היה דורס את ההודעות שכבר בשלוחה.
     max_file = body.get("maxFile")
-    name = max_file.get("name") if isinstance(max_file, dict) else None
+    if body.get("type") != "playfile":
+        raise YemotError(f"{path} is not configured for file playback")
+    name = max_file.get("name") if isinstance(max_file, dict) and max_file.get("exists") is True else None
     match = NUMBERED_FILE_RE.fullmatch(name) if isinstance(name, str) else None
     if not match:
         raise YemotError(
-            f"GetIVR2DirStats: no numbered file in {path} (maxFile={max_file!r}); refusing to "
-            "guess where numbering continues — an empty folder must be seeded by hand"
+            f"GetIVR2DirStats: no numbered file in {path}; verify the folder before retrying"
         )
     return int(match.group(1))
 
 
-def get_text(token: str, what: str, session=None) -> str | None:
-    """תוכן קובץ טקסט בשלוחה, או None אם אינו קיים."""
-    response = _session(session).get(
-        f"{BASE_URL}GetTextFile", params={"token": token, "what": what}, timeout=TIMEOUT
+def get_text(token, what, session):
+    response = session.get(
+        f"{BASE_URL}GetTextFile", params={"what": what},
+        headers={"authorization": token}, timeout=TIMEOUT,
     )
-    try:
-        body = _checked(response, f"GetTextFile {what}")
-    except YemotError:
-        return None
+    action = f"GetTextFile {what.rsplit('/', 1)[-1]}"
+    body = _checked(response, action)
     contents = body.get("contents")
-    return contents if isinstance(contents, str) else None
+    if not isinstance(contents, str):
+        raise YemotError(f"{action}: missing contents")
+    return contents
+
+
+def check_playback_order(token, path, session):
+    contents = get_text(token, f"{path}/ext.ini", session)
+    order = re.findall(r"^\s*start\s*=([^\r\n]*)", contents, re.MULTILINE)
+    if any(value.strip() != "max" for value in order):
+        raise YemotError(f"{path} is not configured for descending playback")
 
 
 def send_to_yemot(content: str, token: str, path: str, file_name: str, session=None):
@@ -115,16 +136,57 @@ def send_to_yemot(content: str, token: str, path: str, file_name: str, session=N
     _checked(response, f"UploadTextFile {file_name}")
 
 
-def upload_announcement(content: str, title: str, key: str, token: str, path: str,
-                        session=None) -> bool:
-    """מעלה את ההודעה לשלוחה. מחזיר False אם כותרת ההודעה האחרונה כבר מסתיימת ב-
-    `key` (הרצה חוזרת של אותה גרסה), כדי שלא תעלה הודעה כפולה ולא יישלח צינתוק שני."""
+def upload_announcement(content, title, token, path, progress, save, session=None):
+    """ממשיך תוכנית העלאה שנשמרה בניסיון הקודם של אותה ריצה."""
     session = _session(session)
-    base = get_file_num(token, path, session)
-    last_title = get_text(token, f"{path}/{str(base).zfill(3)}-Title.tts", session)
-    # הכותרת מסתיימת בגרסה, כך ש-0.9.9 אינו נחשב כפילות של 0.9.98.
-    if last_title is not None and last_title.strip().endswith(key):
-        return False
-    for file_name, text in upload_plan(content, title, base):
+    highest = get_file_num(token, path, session)
+    check_playback_order(token, path, session)
+    if "base" not in progress:
+        progress.update(base=highest, uploaded=0, title=False)
+    base = progress["base"]
+    plan = upload_plan(content, title, base)
+    uploaded = progress["uploaded"]
+    if type(uploaded) is not int or not 0 <= uploaded < len(plan):
+        raise YemotError("invalid upload progress")
+    if progress["title"] and uploaded != len(plan) - 1:
+        raise YemotError("saved title is missing completed audio")
+    digest = hashlib.sha256(json.dumps(plan).encode()).hexdigest()
+    if progress.get("plan", digest) != digest:
+        raise YemotError("saved upload plan differs from this announcement")
+    # גם אם תשובת ההעלאה אבדה, רק הקובץ הבא עשוי להופיע מעבר למונה השמור.
+    if not base + uploaded <= highest <= base + min(uploaded + 1, len(plan) - 1):
+        raise YemotError("line contents changed; check the numbered files before retrying")
+    if highest > base + uploaded:
+        name, text = plan[uploaded]
+        if get_text(token, f"{path}/{name}.tts", session) != text:
+            raise YemotError(f"new file {name}.tts does not match the saved plan")
+        uploaded += 1
+        progress["uploaded"] = uploaded
+    progress["plan"] = digest
+    save()
+    title_name, title_text = plan[-1]
+    if progress["title"]:
+        if get_text(token, f"{path}/{title_name}.tts", session) != title_text:
+            raise YemotError("line title no longer matches the saved announcement")
+        return
+    for file_name, text in plan[uploaded:-1]:
         send_to_yemot(text, token, path, file_name, session)
-    return True
+        progress["uploaded"] += 1
+        save()
+    send_to_yemot(title_text, token, path, title_name, session)
+    progress["title"] = True
+    save()
+
+
+def send_tzintuk(token, list_name, caller_id, session=None):
+    response = _session(session).post(
+        f"{BASE_URL}RunTzintuk", timeout=TIMEOUT,
+        json={"token": token, "phones": "tzl:", "tzintukLists": [list_name],
+              "callerId": caller_id, "TzintukTimeOut": 16},
+    )
+    result = _checked(response, "RunTzintuk", rejected=TzintukRejected)
+    count = result.get("callsCount")
+    if type(count) is int and count == 0:
+        raise TzintukRejected("RunTzintuk: no calls were placed")
+    if type(count) is not int or count < 0 or result.get("errors") not in ({}, []):
+        raise YemotError("RunTzintuk: partial or unconfirmed result")
