@@ -1,20 +1,30 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/companion/companion_book_sync.dart';
 import 'package:otzaria/text_book/companion/companion_books.dart';
+import 'package:otzaria/text_book/view/text_book_screen.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/reader_screen_rig.dart';
+import '../../test_helpers/stub_tabs_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -244,6 +254,21 @@ void main() {
       expect(CompanionBookSync.sameSimanLine(zahav, 26, eshel), 200);
     });
 
+    test('כותרת משנה בתוך סעיף שומרת את הסעיף עד לסימן הבא', () {
+      final source = toc('משבצות זהב', {
+        'סימן א': [('סעיף ב', 11)],
+        'סימן ב': [('סעיף א', 21)],
+      });
+      final seif = source.single.children.first.children.single;
+      seif.children.add(
+        TocEntry(text: 'ביאור', index: 13, level: 4, parent: seif),
+      );
+
+      expect(CompanionBookSync.sameSimanLine(source, 19, eshel), 101);
+      expect(CompanionBookSync.sameSimanLine(source, 20, eshel), 200);
+      expect(CompanionBookSync.sameSimanLine(eshel, 101, source), 11);
+    });
+
     test('a line before any siman does not move the companion', () {
       expect(CompanionBookSync.sameSimanLine(zahav, 3, eshel), isNull);
     });
@@ -306,6 +331,57 @@ void main() {
   });
 
   group('opening a book', () {
+    testWidgets('מעבר כרטיסייה בזמן איתור בן הזוג מבטל את הפתיחה', (
+      tester,
+    ) async {
+      await setShowCompanionBookByDefault(false);
+      final library = Completer<Library>();
+      DataRepository.instance.library = library.future;
+      final rig = ReaderRig.create(title: 'משנה ברורה');
+      final other = textTab('ספר אחר');
+      final bloc = _RecordingTabsBloc(
+        TabsState(tabs: [rig.tab, other], currentTabIndex: 0),
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+        await rig.dispose();
+        other.dispose();
+      });
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        rig.wrap(
+          MaterialApp(
+            home: BlocProvider<TabsBloc>.value(
+              value: bloc,
+              child: TextBookViewerBloc(
+                tab: rig.tab,
+                isInCombinedView: false,
+                openBookCallback: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('הצג את ביאור הלכה לצד הספר'));
+      await tester.pump();
+      bloc.switchTo(1);
+      await tester.pump();
+      library.complete(
+        Library(categories: [])..books.add(TextBook(title: 'ביאור הלכה')),
+      );
+      await tester.pump();
+
+      expect(bloc.openRequests, isEmpty);
+      expect(bloc.state.currentTabIndex, 1);
+      expect(bloc.state.activePane, same(other));
+      expect(showCompanionBookByDefault, isFalse);
+    });
+
     Future<TabsBloc> openWith(
       OpenedTab tab,
       Future<OpenedTab> Function(OpenedTab) withCompanion,
@@ -341,16 +417,31 @@ void main() {
 
     test('the toggle opens the companion on a third of the width', () async {
       final mb = textTab('משנה ברורה');
-      final bloc = await openWith(mb, (tab) async => tab);
+      final bh = textTab('ביאור הלכה');
+      final bloc = await openWith(bh, (tab) async => tab);
 
       bloc.add(
-        OpenTabInSidePane(textTab('ביאור הלכה'), splitRatio: kPrimaryPaneShare),
+        OpenTabInSidePane(mb, fromTab: bh, splitRatio: kPrimaryPaneShare),
       );
       await bloc.stream.firstWhere((s) => s.tabs.single is CombinedTab);
 
       expect((bloc.state.tabs.single as CombinedTab).splitRatio, 2 / 3);
+      expect(bloc.state.activePane, same(bh));
 
       await bloc.close();
+    });
+
+    test('גרירת זוג נלווה משאירה את הספר שכבר נקרא בחלונית הפעילה', () async {
+      final mb = textTab('משנה ברורה');
+      final bh = textTab('ביאור הלכה');
+      final bloc = TabsBloc(repository: _FakeTabsRepository());
+      addTearDown(bloc.close);
+      bloc.add(ReplaceAllTabs([mb, bh], 0));
+      await bloc.stream.first;
+      bloc.add(CreateCombinedTab(rightTab: bh, leftTab: mb));
+      await bloc.stream.firstWhere((s) => s.tabs.singleOrNull is CombinedTab);
+
+      expect(bloc.state.activePane, same(mb));
     });
 
     test('a book without a companion opens alone', () async {
@@ -386,4 +477,18 @@ class _FakeTabsRepository extends TabsRepository {
 
   @override
   Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+}
+
+class _RecordingTabsBloc extends StubTabsBloc {
+  _RecordingTabsBloc(super.initialState);
+
+  final openRequests = <OpenTabInSidePane>[];
+
+  void switchTo(int index) => emit(state.copyWith(currentTabIndex: index));
+
+  @override
+  void add(TabsEvent event) {
+    if (event is OpenTabInSidePane) openRequests.add(event);
+    super.add(event);
+  }
 }

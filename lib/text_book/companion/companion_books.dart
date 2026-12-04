@@ -4,6 +4,7 @@ library;
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -96,8 +97,7 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
   return null;
 }
 
-/// Pairs with no commentary links to a shared base text, which follow each
-/// other by their siman and seif headings instead.
+/// בפרי מגדים הכותרות מזהות סימן וסעיף גם כשקישורי הבסיס חלקיים או מרובים.
 const Set<String> _kHeadingSyncedTitles = {
   'פרי מגדים משבצות זהב על אורח חיים',
   'פרי מגדים אשל אברהם על אורח חיים',
@@ -112,15 +112,27 @@ Future<TextBookTab?> createCompanionTab(TextBookTab primary) async {
   final title = partnerTitleOf(primary.book);
   if (title == null) return null;
   final library = await DataRepository.instance.library;
-  final book = library
-      .getAllBooks()
-      .whereType<TextBook>()
-      .where(
-        (book) => book.title == title && book.source.isOfficial,
-      )
-      .firstOrNull;
-  if (book == null) return null;
-  // The companion starts at the top; the sync moves it to the primary's place.
+  Iterable<TextBook> matchingBooks(Category category) sync* {
+    yield* category.books.whereType<TextBook>().where(
+      (book) =>
+          book.title == title &&
+          book.source.isOfficial &&
+          book.versionTitle == null,
+    );
+    for (final child in category.subCategories) {
+      yield* matchingBooks(child);
+    }
+  }
+
+  final matches = matchingBooks(library).iterator;
+  if (!matches.moveNext()) return null;
+  final book = matches.current;
+  while (matches.moveNext()) {
+    final other = matches.current;
+    if (!identical(book, other) && (book.id == null || other.id != book.id)) {
+      return null;
+    }
+  }
   return TextBookTab(book: book, index: 0);
 }
 
