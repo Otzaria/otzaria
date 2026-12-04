@@ -383,6 +383,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('saving blocks a tile tap before the disabled frame', (
+    tester,
+  ) async {
+    final completion = Completer<void>();
+    List<String>? savedIds;
+    await _openEditor(
+      tester,
+      initialIds: ['a'],
+      onSave: (_, ids) {
+        savedIds = ids;
+        return completion.future;
+      },
+    );
+    await tester.enterText(_name, 'לימוד');
+    await tester.tap(find.text('שמור'));
+    await tester.tap(tile('b'));
+    await tester.pump();
+    expect(savedIds, ['a']);
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+    completion.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a member of another group says so in its tooltip', (
     tester,
   ) async {
