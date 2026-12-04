@@ -2012,6 +2012,7 @@ bool _shouldLoadCsvCache() =>
 const List<String> _eraCategories = [
   'תורה שבכתב',
   'חז"ל',
+  'גאונים',
   'ראשונים',
   'אחרונים',
   'מחברי זמננו',

@@ -185,4 +185,51 @@ void main() {
       containsAll(commentators),
     );
   });
+
+  test('גאונים נשארים בקבוצה עצמאית בין חז"ל לראשונים', () {
+    final groups = buildCommentatorGroups(
+      {
+        'חז"ל': ['ברכות'],
+        'גאונים': ['האמונות והדעות', 'אגרת רב שרירא גאון'],
+        'ראשונים': ['רמב"ם'],
+      },
+      ['רמב"ם', 'האמונות והדעות', 'ברכות', 'אגרת רב שרירא גאון'],
+    );
+    expect(
+      groups
+          .where((group) => group.commentators.isNotEmpty)
+          .map(
+            (group) => group.title,
+          ),
+      ['חז"ל', 'גאונים', 'ראשונים'],
+    );
+    expect(groupNamed(groups, 'גאונים'), [
+      'האמונות והדעות',
+      'אגרת רב שרירא גאון',
+    ]);
+    expect(groupNamed(groups, 'שאר מפרשים'), isEmpty);
+  });
+
+  test('הקדמת בסיס ועיגון הערות נשמרים גם בקבוצת הגאונים', () {
+    final groups = buildCommentatorGroups(
+      {
+        'גאונים': ['ספר אחר', 'האמונות והדעות'],
+        'אחרונים': ['דברי גאונים'],
+      },
+      [
+        'ספר אחר',
+        'האמונות והדעות',
+        'הערות על האמונות והדעות',
+        'דברי גאונים',
+      ],
+      baseCommentators: ['האמונות והדעות'],
+    );
+    expect(groupNamed(groups, 'גאונים'), [
+      'האמונות והדעות',
+      'הערות על האמונות והדעות',
+      'ספר אחר',
+    ]);
+    expect(groupNamed(groups, 'אחרונים'), ['דברי גאונים']);
+    expect(groupNamed(groups, 'שאר מפרשים'), isEmpty);
+  });
 }

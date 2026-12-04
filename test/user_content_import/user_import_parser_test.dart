@@ -60,6 +60,31 @@ void main() {
     });
   });
 
+  group('דור הגאונים בייבוא אישי', () {
+    test('מקבל דור עצמאי ומשמר את זהות הספר והמחבר', () {
+      const csv =
+          'ספר,דור,מחבר\n'
+          'האמונות והדעות,גאונים,רב סעדיה גאון\n'
+          'ספר ראשונים,ראשונים,מחבר אחר\n';
+      final result = UserImportParser.parseGenerations(csv);
+      expect(result.errors, isEmpty);
+      expect(result.rows, hasLength(2));
+      expect(result.rows.first.bookTitle, 'האמונות והדעות');
+      expect(result.rows.first.eraName, 'גאונים');
+      expect(result.rows.first.author, 'רב סעדיה גאון');
+      expect(result.rows.last.eraName, 'ראשונים');
+      expect(kCanonicalEraNames, contains('גאונים'));
+    });
+
+    test('דור דומה שלא הוגדר אינו מתקבל כגאונים', () {
+      const csv = 'ספר,דור\nספר א,גאונים\nספר ב,דור הגאונים\n';
+      final result = UserImportParser.parseGenerations(csv);
+      expect(result.rows, hasLength(1));
+      expect(result.rows.single.eraName, 'גאונים');
+      expect(result.errors.single.lineNumber, 3);
+    });
+  });
+
   group('UserImportParser.parseLinks', () {
     test('מפענח קישור עם סוג עברי וממפה ל-connection_type', () {
       const csv =
