@@ -29,6 +29,7 @@ import '../test_helpers/memory_cache_provider.dart';
 /// issue #6080: כשאזור התוצאות צר מ-800 (למשל רשימת כרטיסיות וחלונית ניווט
 /// פתוחות במסך רחב) והתצוגה המקדימה מופעלת, לחיצה על תוצאה פותחת תצוגה
 /// מקדימה — כשכבה כשאין מקום לצד התוצאות — ולא את הספר כולו.
+/// במסך טלפון (צר מ-600, כמו בספרייה) לחיצה אחת ממשיכה לפתוח את הספר.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,12 +45,13 @@ void main() {
 
   Future<({SearchingTab tab, _RecordingTabsBloc tabsBloc})> pumpLayout(
     WidgetTester tester, {
-    required double width,
+    double? width,
+    double screenWidth = 1400,
     bool searchShowPreview = true,
     double textScale = 1,
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, 700);
+    tester.view.physicalSize = Size(screenWidth, 700);
     final searchBloc = _StaticSearchBloc(_searchState());
     final settingsBloc = _MockSettingsBloc();
     whenListen(
@@ -90,14 +92,28 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
           ],
           child: Scaffold(
-            body: SearchResultsLayout(
-              tab: tab,
-              hasQuery: true,
-              onEditSearch: () {},
-              countsBuilder: (context, collapsed) => const Text('1 תוצאות'),
-              // כמו במסך החיפוש האמיתי (tantivy_full_text_search.dart).
-              results: TantivySearchResults(tab: tab, showPreviewPane: true),
-              facetPane: const SizedBox.expand(),
+            // אזור התוצאות ברוחב [width] בתוך מסך ברוחב [screenWidth], כמו
+            // כשרשימת הכרטיסיות וחלונית הניווט תופסות את שאר המסך.
+            body: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(
+                width: width,
+                child: Builder(
+                  builder: (context) => SearchResultsLayout(
+                    tab: tab,
+                    hasQuery: true,
+                    onEditSearch: () {},
+                    countsBuilder: (context, collapsed) =>
+                        const Text('1 תוצאות'),
+                    // כמו במסך החיפוש האמיתי (tantivy_full_text_search.dart).
+                    results: TantivySearchResults(
+                      tab: tab,
+                      showPreviewPane: searchPreviewAvailable(context),
+                    ),
+                    facetPane: const SizedBox.expand(),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -132,83 +148,128 @@ void main() {
   );
 
   for (final width in const [220.0, 320.0, 360.0, 799.0, 800.0, 1200.0]) {
-    testWidgets('ברוחב $width לחיצה מציגה תצוגה מקדימה ולא פותחת ספר', (
+    testWidgets(
+      'אזור תוצאות ברוחב $width במסך רחב: לחיצה מציגה תצוגה מקדימה ולא פותחת ספר',
+      (tester) async {
+        final harness = await pumpLayout(tester, width: width);
+
+        await singleTap(tester);
+
+        expect(harness.tab.previewTarget.value?.segment, 389);
+        expect(harness.tabsBloc.openedTabs, isEmpty);
+        expect(previewPane(tester).isOpen, isTrue);
+        expect(find.byType(BookPreviewPanel), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  // מסך ברוחב 600 ומעלה מציג תצוגה מקדימה גם כשהאזור תופס את כולו.
+  for (final screenWidth in const [600.0, 799.0]) {
+    testWidgets('במסך ברוחב $screenWidth לחיצה מציגה תצוגה מקדימה', (
       tester,
     ) async {
-      final harness = await pumpLayout(tester, width: width);
+      final harness = await pumpLayout(tester, screenWidth: screenWidth);
 
       await singleTap(tester);
 
       expect(harness.tab.previewTarget.value?.segment, 389);
       expect(harness.tabsBloc.openedTabs, isEmpty);
-      expect(previewPane(tester).isOpen, isTrue);
       expect(find.byType(BookPreviewPanel), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
-  for (final width in const [360.0, 799.0, 1200.0]) {
-    testWidgets('ברוחב $width כשהתצוגה המקדימה כבויה לחיצה פותחת את הספר', (
+  // בטלפון התצוגה המקדימה הייתה מכסה את התוצאות, ואין בסרגל הצר כפתור
+  // לכבות אותה — לחיצה אחת פותחת את הספר, כמו לפני #6080 (35eb20a22).
+  for (final screenWidth in const [360.0, 599.0]) {
+    testWidgets('במסך טלפון ברוחב $screenWidth לחיצה פותחת את הספר', (
       tester,
     ) async {
-      final harness = await pumpLayout(
-        tester,
-        width: width,
-        searchShowPreview: false,
-      );
+      final harness = await pumpLayout(tester, screenWidth: screenWidth);
 
       await singleTap(tester);
 
-      expect(harness.tab.previewTarget.value, isNull);
       expect(harness.tabsBloc.openedTabs, hasLength(1));
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(find.byType(BookPreviewPanel), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   }
 
+  for (final width in const [360.0, 799.0, 1200.0]) {
+    testWidgets(
+      'אזור ברוחב $width כשהתצוגה המקדימה כבויה לחיצה פותחת את הספר',
+      (
+        tester,
+      ) async {
+        final harness = await pumpLayout(
+          tester,
+          width: width,
+          searchShowPreview: false,
+        );
+
+        await singleTap(tester);
+
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabsBloc.openedTabs, hasLength(1));
+      },
+    );
+  }
+
   for (final width in const [220.0, 360.0]) {
-    testWidgets('ברוחב $width התצוגה צפה מעל התוצאות ו-Escape חוזר אליהן', (
-      tester,
-    ) async {
-      final harness = await pumpLayout(tester, width: width, textScale: 1.3);
+    testWidgets(
+      'אזור ברוחב $width: התצוגה צפה מעל התוצאות ו-Escape חוזר אליהן',
+      (
+        tester,
+      ) async {
+        final harness = await pumpLayout(tester, width: width, textScale: 1.3);
 
-      await singleTap(tester);
-      expect(previewPane(tester).isOpen, isTrue);
-      // אין מקום לצד התוצאות — החלונית צפה מעליהן עם הצללה.
-      expect(
-        tester.getSize(find.byType(BookPreviewPanel)).width,
-        lessThanOrEqualTo(width),
-      );
-      expect(tester.takeException(), isNull);
+        await singleTap(tester);
+        expect(previewPane(tester).isOpen, isTrue);
+        // אין מקום לצד התוצאות — החלונית צפה מעליהן עם הצללה.
+        expect(
+          tester.getSize(find.byType(BookPreviewPanel)).width,
+          lessThanOrEqualTo(width),
+        );
+        expect(tester.takeException(), isNull);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await settle(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
 
-      expect(harness.tab.previewTarget.value, isNull);
-      expect(harness.tabsBloc.openedTabs, isEmpty);
-      final focused = FocusManager.instance.primaryFocus?.context;
-      expect(focused, isNotNull);
-      expect(
-        find.descendant(
-          of: find.byType(TantivySearchResults),
-          matching: find.byWidget(focused!.widget),
-        ),
-        findsWidgets,
-        reason: 'הפוקוס חוזר לרשימת התוצאות',
-      );
-    });
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabsBloc.openedTabs, isEmpty);
+        final focused = FocusManager.instance.primaryFocus?.context;
+        expect(focused, isNotNull);
+        expect(
+          find.descendant(
+            of: find.byType(TantivySearchResults),
+            matching: find.byWidget(focused!.widget),
+          ),
+          findsWidgets,
+          reason: 'הפוקוס חוזר לרשימת התוצאות',
+        );
+      },
+    );
   }
 
   testWidgets('שינוי רוחב אחרי בחירת תוצאה שומר את התצוגה ואת ההעדפה', (
     tester,
   ) async {
-    final harness = await pumpLayout(tester, width: 1200);
+    final harness = await pumpLayout(tester, screenWidth: 1200);
     await singleTap(tester);
     expect(previewPane(tester).isOpen, isTrue);
 
-    for (final width in const [799.0, 360.0, 1200.0]) {
+    for (final width in const [799.0, 600.0, 360.0, 1200.0]) {
       tester.view.physicalSize = Size(width, 700);
       await settle(tester);
       expect(harness.tab.previewTarget.value?.segment, 389);
-      expect(previewPane(tester).isOpen, isTrue, reason: 'רוחב $width');
+      // בטלפון החלונית אינה מוצגת; בחזרה למסך רחב היא חוזרת לאותה תוצאה.
+      expect(
+        find.byType(BookPreviewPanel),
+        width < 600 ? findsNothing : findsOneWidget,
+        reason: 'רוחב $width',
+      );
       expect(tester.takeException(), isNull);
     }
     expect(harness.tabsBloc.openedTabs, isEmpty);
