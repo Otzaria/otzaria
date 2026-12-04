@@ -18,8 +18,6 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/db_read_worker.dart'
-    show LibraryDbNotReleased;
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_bloc.dart';
@@ -571,9 +569,9 @@ class _LibrarySetupDialogContentState
     var dbReleased = true;
     try {
       await SqliteDataProvider.instance.dispose();
-    } on LibraryDbNotReleased {
+    } catch (_) {
       dbReleased = false;
-    } catch (_) {}
+    }
     try {
       await TantivyDataProvider.instance.reopenIndex();
     } catch (_) {}

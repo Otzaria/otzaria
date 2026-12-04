@@ -204,20 +204,10 @@ void main() {
     return (result: result, release: await checkpoint.first as SendPort);
   }
 
-  Future<void> waitForSentMessages(int count) async {
-    for (var i = 0; i < 500 && DbReadWorker.sentMessageCount < count; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-    expect(DbReadWorker.sentMessageCount, count);
-  }
-
-  /// שולח פקודת התאוששות ועוצר את תשובתה: ספר שלם שבתור ה-worker מתחיל
-  /// אחרי ארבע פקודות הבקרה ונעצר, וה-lifecycleState נשלח מאחוריו.
   Future<
     ({
-      Future<Object?> firstBook,
-      Future<Object?> secondBook,
       Future<void> firstRecovery,
+      StreamIterator<dynamic> checkpoints,
       SendPort releaseRecovery,
       int sentAfterRecovery,
     })
@@ -228,34 +218,28 @@ void main() {
     final checkpoints = StreamIterator<dynamic>(port);
     addTearDown(port.close);
     addTearDown(checkpoints.cancel);
-    DbReadWorker.bookReadCheckpointPort = port.sendPort;
-    Future<Object?> bigBook() => DbReadWorker.request('bookTextBytes', {
-      'dbPath': dbPath,
-      'bookId': 3,
-      'title': 'ספר גדול',
-    }).then<Object?>((value) => value, onError: (Object error) => error);
+    DbReadWorker.lifecycleRecoveryCheckpointPort = port.sendPort;
 
-    final firstBook = bigBook();
-    expect(await checkpoints.moveNext().timeout(timeout), isTrue);
-    final releaseFirst = checkpoints.current as SendPort;
+    final held = await pausedBookRead(dbPath).timeout(timeout);
     final start = DbReadWorker.sentMessageCount;
-    final secondBook = bigBook();
-    await waitForSentMessages(start + 1);
-    for (var i = 0; i < 4; i++) {
-      DbReadWorker.allowReopen();
+    late final Future<void> firstRecovery;
+    try {
+      for (var i = 0; i < 4; i++) {
+        DbReadWorker.allowReopen();
+      }
+      firstRecovery = DbReadWorker.resumeAfterExternalWrite();
+      expect(DbReadWorker.sentMessageCount, start + 4);
+    } finally {
+      held.release.send(null);
     }
-    await waitForSentMessages(start + 5);
-    final firstRecovery = DbReadWorker.resumeAfterExternalWrite();
-    expect(DbReadWorker.sentMessageCount, start + 5);
-    releaseFirst.send(null);
+    expect(await held.result.timeout(timeout), isA<TransferableBookContent>());
     expect(await checkpoints.moveNext().timeout(timeout), isTrue);
-    await waitForSentMessages(start + 6);
+    expect(DbReadWorker.sentMessageCount, start + 5);
     return (
-      firstBook: firstBook,
-      secondBook: secondBook,
       firstRecovery: firstRecovery,
+      checkpoints: checkpoints,
       releaseRecovery: checkpoints.current as SendPort,
-      sentAfterRecovery: start + 6,
+      sentAfterRecovery: start + 5,
     );
   }
 
@@ -354,12 +338,11 @@ void main() {
 
     final viaWorker =
         await DbReadWorker.request('bookCatalog', {
-              'dbPath': dbPath,
-            })
-            as ({
-              List<db_models.Book> books,
-              List<db_models.Category> categories,
-            });
+          'dbPath': dbPath,
+        }) as ({
+          List<db_models.Book> books,
+          List<db_models.Category> categories,
+        });
     expect(viaWorker.books, direct.books);
     expect(viaWorker.categories, direct.categories);
   });
@@ -627,15 +610,14 @@ void main() {
 
     final text =
         await DbReadWorker.request(
-              'textRange',
-              textRangeArgs(dbPath, 'בראשית'),
-            )
-            as ({
-              int startLine,
-              int endLine,
-              int totalLines,
-              List<String> lines,
-            });
+          'textRange',
+          textRangeArgs(dbPath, 'בראשית'),
+        ) as ({
+          int startLine,
+          int endLine,
+          int totalLines,
+          List<String> lines,
+        });
     final expected =
         direct.text!
             as ({
@@ -1050,58 +1032,66 @@ void main() {
     },
   );
 
-  test(
-    'a lifecycle change and a read after the recovery was sent wait for '
-    'the next recovery and keep mustClose',
-    () async {
-      const timeout = Duration(seconds: 10);
-      const smallBook = {'bookId': 1, 'title': 'בראשית'};
-      final smallText = List.generate(5, (i) => 'שורה $i').join('\n');
-      final dbPath = await seedDb('seforim', bigBookLines: 4097);
-      final held = await holdSentLifecycleRecovery(dbPath);
-      var firstRecovered = false;
-      unawaited(held.firstRecovery.then((_) => firstRecovered = true));
+  test('a read waits for two separately acknowledged recoveries', () async {
+    const timeout = Duration(seconds: 10);
+    final dbPath = await seedDb('seforim', bigBookLines: 4097);
+    final held = await holdSentLifecycleRecovery(dbPath);
+    final reading = DbReadWorker.request('bookText', {
+      'dbPath': dbPath,
+      'bookId': 1,
+      'title': 'בראשית',
+    });
+    // הקריאה כבר ממתינה לתשובה הראשונה לפני שנוצר מצב דחוי נוסף.
+    await Future<void>.delayed(Duration.zero);
+    final secondRecovery = DbReadWorker.resumeAfterExternalWrite();
+    DbReadWorker.allowReopen();
+    expect(DbReadWorker.sentMessageCount, held.sentAfterRecovery);
 
-      final reading = DbReadWorker.request('bookText', {
+    held.releaseRecovery.send(null);
+    await held.firstRecovery.timeout(timeout);
+    expect(await held.checkpoints.moveNext().timeout(timeout), isTrue);
+    expect(
+      DbReadWorker.sentMessageCount,
+      held.sentAfterRecovery + 1,
+      reason: 'only the second lifecycleState was sent, never the read',
+    );
+
+    (held.checkpoints.current as SendPort).send(null);
+    await secondRecovery.timeout(timeout);
+    expect(
+      await reading.timeout(timeout),
+      List.generate(5, (i) => 'שורה $i').join('\n'),
+    );
+  });
+
+  test('the second recovery honors mustClose and the last open', () async {
+    const timeout = Duration(seconds: 10);
+    final dbPath = await seedDb('seforim', bigBookLines: 4097);
+    final held = await holdSentLifecycleRecovery(dbPath);
+    await expectLater(
+      DbReadWorker.closeConnectionIfRunning().timeout(timeout),
+      throwsA(isA<DbReadWorkerBusy>()),
+    );
+    DbReadWorker.allowReopen();
+    final secondRecovery = DbReadWorker.resumeAfterExternalWrite();
+    expect(DbReadWorker.sentMessageCount, held.sentAfterRecovery);
+
+    held.releaseRecovery.send(null);
+    await held.firstRecovery.timeout(timeout);
+    expect(await held.checkpoints.moveNext().timeout(timeout), isTrue);
+    (held.checkpoints.current as SendPort).send(null);
+    await secondRecovery.timeout(timeout);
+    expect(DbReadWorker.sentMessageCount, held.sentAfterRecovery + 1);
+    expect(await DbReadWorker.shrinkMemoryIfRunning(), isFalse);
+    expect(
+      await DbReadWorker.request('bookText', {
         'dbPath': dbPath,
-        ...smallBook,
-      }).then<Object?>((value) => value, onError: (Object error) => error);
-      await expectLater(
-        DbReadWorker.closeConnectionIfRunning().timeout(timeout),
-        throwsA(isA<DbReadWorkerBusy>()),
-      );
-      DbReadWorker.allowReopen();
-      expect(DbReadWorker.sentMessageCount, held.sentAfterRecovery);
-      expect(firstRecovered, isFalse);
-
-      held.releaseRecovery.send(null);
-      await held.firstRecovery.timeout(timeout);
-      expect(await reading.timeout(timeout), isA<DbReadWorkerSuspended>());
-      expect(await held.firstBook, isA<TransferableBookContent>());
-      expect(
-        await held.secondBook.timeout(timeout),
-        isA<DbReadWorkerSuspended>(),
-      );
-      for (var i = 0; i < 500 && DbReadWorker.hasPendingReads; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(DbReadWorker.hasPendingReads, isFalse);
-      expect(
-        DbReadWorker.sentMessageCount,
-        held.sentAfterRecovery + 1,
-        reason: 'only the second lifecycleState was sent, never the read',
-      );
-      // הפתיחה האחרונה גוברת, אבל ה-close שנדחה עדיין סגר את החיבור.
-      expect(await DbReadWorker.shrinkMemoryIfRunning(), isFalse);
-      expect(
-        await DbReadWorker.request('bookText', {
-          'dbPath': dbPath,
-          ...smallBook,
-        }).timeout(timeout),
-        smallText,
-      );
-    },
-  );
+        'bookId': 1,
+        'title': 'בראשית',
+      }).timeout(timeout),
+      List.generate(5, (i) => 'שורה $i').join('\n'),
+    );
+  });
 
   test(
     'teardown after the recovery was sent releases every waiter once',
@@ -1110,21 +1100,28 @@ void main() {
       const smallBook = {'bookId': 1, 'title': 'בראשית'};
       final dbPath = await seedDb('seforim', bigBookLines: 4097);
       final held = await holdSentLifecycleRecovery(dbPath);
-      final reading = DbReadWorker.request('bookText', {
+      Future<Object?> read() => DbReadWorker.request('bookText', {
         'dbPath': dbPath,
         ...smallBook,
       }).then<Object?>((value) => value, onError: (Object error) => error);
+
+      final beforeSecondRecovery = read();
+      await Future<void>.delayed(Duration.zero);
       final secondRecovery = DbReadWorker.resumeAfterExternalWrite();
       DbReadWorker.allowReopen();
+      final afterSecondRecovery = read();
+      await Future<void>.delayed(Duration.zero);
       expect(DbReadWorker.sentMessageCount, held.sentAfterRecovery);
 
       DbReadWorker.disposeForTesting();
       await held.firstRecovery.timeout(timeout);
       await secondRecovery.timeout(timeout);
-      expect(await reading.timeout(timeout), isA<DbReadWorkerSuspended>());
-      expect(await held.firstBook, isA<TransferableBookContent>());
       expect(
-        await held.secondBook.timeout(timeout),
+        await beforeSecondRecovery.timeout(timeout),
+        isA<DbReadWorkerSuspended>(),
+      );
+      expect(
+        await afterSecondRecovery.timeout(timeout),
         isA<DbReadWorkerSuspended>(),
       );
       expect(DbReadWorker.hasPendingReads, isFalse);
@@ -1137,6 +1134,30 @@ void main() {
       );
     },
   );
+
+  test('dispose requires an acknowledgement from a held worker', () async {
+    const timeout = Duration(seconds: 10);
+    final dbPath = await seedDb('seforim', bigBookLines: 4097);
+    final held = await pausedBookRead(dbPath).timeout(timeout);
+    final previousTimeout = DbReadWorker.lifecycleCommandTimeout;
+    DbReadWorker.lifecycleCommandTimeout = const Duration(milliseconds: 50);
+    final sent = DbReadWorker.sentMessageCount;
+    try {
+      await expectLater(
+        SqliteDataProvider.instance.dispose().timeout(timeout),
+        throwsA(isA<LibraryDbNotReleased>()),
+      );
+      expect(DbReadWorker.sentMessageCount, sent + 1);
+      expect(DbReadWorker.resourceUsage.activeWorkerReads, 1);
+    } finally {
+      DbReadWorker.lifecycleCommandTimeout = previousTimeout;
+      held.release.send(null);
+      await held.result.timeout(timeout);
+    }
+
+    await SqliteDataProvider.instance.dispose().timeout(timeout);
+    expect(await DbReadWorker.shrinkMemoryIfRunning(), isFalse);
+  });
 
   test(
     'a full control queue fails a library reset with a clear message but '
@@ -1162,7 +1183,9 @@ void main() {
             ),
           ),
         );
-        expect(lineSource.depth, 0, reason: 'the line source still closed');
+        expect(lineSource.suspends, 1);
+        expect(lineSource.resumes, 1);
+        expect(lineSource.depth, 0);
         await expectLater(
           resetLibraryRuntimeState(),
           throwsA(isA<LibraryDbNotReleased>()),
@@ -1417,15 +1440,14 @@ void main() {
     );
     final range =
         await DbReadWorker.request(
-              'textRange',
-              textRangeArgs(dbPath, 'בראשית'),
-            )
-            as ({
-              int startLine,
-              int endLine,
-              int totalLines,
-              List<String> lines,
-            });
+          'textRange',
+          textRangeArgs(dbPath, 'בראשית'),
+        ) as ({
+          int startLine,
+          int endLine,
+          int totalLines,
+          List<String> lines,
+        });
     expect(range.lines, List.filled(3, 'replacement'));
     await DbReadWorker.closeConnectionIfRunning();
     await File(dbPath).delete();
@@ -1698,12 +1720,10 @@ void main() {
 
       final second = await seedDb('replacement');
       await DbReadWorker.resumeAfterExternalWrite();
-      final after =
-          await DbReadWorker.batched(
-                'linkContent',
-                linkArgs(second, 'מפרש', 2),
-              )
-              as Map;
+      final after = await DbReadWorker.batched(
+        'linkContent',
+        linkArgs(second, 'מפרש', 2),
+      ) as Map;
       expect(after['content'], 'פירוש 1');
     },
   );
