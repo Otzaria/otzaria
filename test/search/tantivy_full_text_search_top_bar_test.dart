@@ -1050,4 +1050,26 @@ Future<void> main() async {
       greaterThanOrEqualTo(80),
     );
   });
+
+  // issue #6080: התצוגה המקדימה זמינה לפי רוחב המסך (כמו בספרייה) ולא לפי
+  // הפריסה הצרה; בטלפון לחיצה אחת ממשיכה לפתוח את הספר.
+  for (final (width, available) in [
+    (360.0, false),
+    (599.0, false),
+    (600.0, true),
+    (700.0, true),
+    (1400.0, true),
+  ]) {
+    testWidgets('תצוגה מקדימה זמינה במסך החיפוש האמיתי ברוחב $width: '
+        '$available (issue #6080)', (tester) async {
+      await pumpSearch(tester, width: width, externalProvider: false);
+
+      expect(
+        tester
+            .widget<TantivySearchResults>(find.byType(TantivySearchResults))
+            .showPreviewPane,
+        available,
+      );
+    });
+  }
 }
