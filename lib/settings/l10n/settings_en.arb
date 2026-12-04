@@ -1843,6 +1843,7 @@
   "אל תשאל שוב": "Do not ask again",
   "הדיווח נקלט אצל {target}, אך השרת עדיין אינו תומך בהצעת תיקון מובנית. ההצעה נשלחה כטקסט בתוך פירוט הטעות ונשמרה בהיסטוריית הדיווחים.": "The report was received by {target}, but the server does not yet support structured corrections. The proposal was included in the description and retained in report history.",
   "הדיווח גדול מדי לשליחה (הגבול הוא {limit}KB). יש לקצר את הפירוט או את ההצעה — הטקסט לא ייחתך.": "The report exceeds the sending limit of {limit}KB. Shorten the description or proposal; the text will not be truncated.",
+  "הטקסט המסומן מופיע {count} פעמים בקטע. יש לסמן גם כמה מילים סביבו, כדי שיהיה ברור באיזה מקום הטעות.": "The selected text appears {count} times in this passage. Also select a few words around it so it is clear where the error is.",
   "דיווח זהה לזה כבר נשלח ל{target} בעבר, ולכן לא נשלחה הודעה נוספת. הדיווח נקלט במערכת.": "An identical report was already sent to {target}, so no additional message was sent. The report is recorded in the system.",
   "שגיאה בשליחת הדיווח: {error}": "Could not send the report: {error}",
   "אין כרגע חיבור. הדיווח נשמר ויישלח אוטומטית ל{target} כשהתוכנה תחזור להיות מקוונת. ניתן לנהל את הדיווחים השמורים בהגדרות.": "There is no connection now. The report was queued and will be sent to {target} when Otzaria is online. You can manage queued reports in Settings.",

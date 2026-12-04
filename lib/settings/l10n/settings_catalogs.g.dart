@@ -558,6 +558,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הטיוטה נשמרה. היא תיפתח שוב בפעם הבאה שתפתחו את טופס הדיווח.': 'The draft was saved. It will reopen next time you open the report form.',
     'הטיוטות נשמרות במחשב הזה בלבד ואינן נשלחות או מיוצאות.': 'Drafts stay on this computer and are not sent or exported.',
     'הטקסט הועתק': 'Text copied',
+    'הטקסט המסומן מופיע {count} פעמים בקטע. יש לסמן גם כמה מילים סביבו, כדי שיהיה ברור באיזה מקום הטעות.': 'The selected text appears {count} times in this passage. Also select a few words around it so it is clear where the error is.',
     'הטקסט יועתק ללא כותרות': 'The text is copied without Mareh Mekomos',
     'הטקסט יועתק עם שם הספר בלבד': 'The text is copied with the name of the sefer.',
     'הטקסט יועתק עם שם הספר ונתיב הטקסט': 'The text is copied with the full Mareh Makom',
