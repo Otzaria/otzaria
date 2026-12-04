@@ -19,10 +19,11 @@ const _anchoredLine = 10;
 /// ספר שבשורה [_anchoredLine] יש ציון מפרש (עוגן-מילה), כמו בשולחן ערוך.
 /// רשימת המפרשים והקישורים נטענות מהמסד, אחרי התוכן.
 class _Repository extends TextBookRepository {
-  _Repository({this.failLinks = false})
+  _Repository({this.failLinks = false, this.noCommentators = false})
     : super(fileSystem: FileSystemData.instance);
 
   final bool failLinks;
+  final bool noCommentators;
 
   final _lines = List.generate(40, (i) => 'שורה $i');
 
@@ -55,7 +56,10 @@ class _Repository extends TextBookRepository {
     TextBook book,
   ) async {
     await Future<void>.delayed(const Duration(milliseconds: 40));
-    return (all: const [_commentator], rare: const <String>{});
+    return (
+      all: noCommentators ? const <String>[] : const [_commentator],
+      rare: const <String>{},
+    );
   }
 
   @override
@@ -168,6 +172,31 @@ void main() {
     await shown.timeout(
       const Duration(milliseconds: 1500),
       onTimeout: () => fail('הקורא נשאר מוסתר אחרי כשל בטעינת הקישורים'),
+    );
+  });
+
+  test('ספר בלי מפרשים מוצג בלי להמתין לגבול ההמתנה (issue #6610)', () async {
+    final book = TextBook(title: 'ספר בדיקה', source: BookSource.user);
+    final bloc = TextBookBloc(
+      repository: _Repository(noCommentators: true),
+      initialState: TextBookInitial.named(book, _anchoredLine, false, const []),
+    );
+    addTearDown(bloc.close);
+
+    final shown = bloc.stream
+        .where((s) => s is TextBookLoaded && !s.awaitingInitialLinks)
+        .first;
+    bloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+        loadCommentators: true,
+      ),
+    );
+    await shown.timeout(
+      const Duration(milliseconds: 1500),
+      onTimeout: () => fail('ספר בלי מפרשים המתין לגבול ההמתנה'),
     );
   });
 }
