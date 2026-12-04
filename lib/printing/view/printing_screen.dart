@@ -209,6 +209,9 @@ class PrintingScreen extends StatefulWidget {
   /// מדפיס אותם ישירות, ללא בחירת טווח שורות/כותרות והכללת מפרשים.
   final List<PrintBlock>? prebuiltBlocks;
 
+  /// שומר מעברי שורה מכוונים בתוך בלוק מוכן בפלט PDF.
+  final bool preservePrebuiltLineBreaks;
+
   /// כותרת המסמך (שם הספר) כשמשתמשים ב-[prebuiltBlocks].
   final String? documentTitle;
 
@@ -237,6 +240,7 @@ class PrintingScreen extends StatefulWidget {
     this.isBookView = false,
     this.pdfOutline = const [],
     this.prebuiltBlocks,
+    this.preservePrebuiltLineBreaks = false,
     this.documentTitle,
     this.protection,
   }) : assert(createPdfOverride == null || pdfFilePath == null);
@@ -546,6 +550,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
         oldWidget.createPdfOverride != widget.createPdfOverride ||
         (!_isPdfSource && oldWidget.data != widget.data) ||
         oldWidget.prebuiltBlocks != widget.prebuiltBlocks ||
+        oldWidget.preservePrebuiltLineBreaks !=
+            widget.preservePrebuiltLineBreaks ||
         oldWidget.bookId != widget.bookId ||
         oldWidget.documentTitle != widget.documentTitle ||
         commentatorsChanged) {
@@ -1062,6 +1068,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     return [
       identityHashCode(_dataFuture),
       identityHashCode(widget.prebuiltBlocks),
+      widget.preservePrebuiltLineBreaks,
       widget.bookId,
       widget.documentTitle,
       source.width,
@@ -1289,6 +1296,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       bookName: bookName,
       pageMargin: pageMargin,
       fontSize: fontSize,
+      preserveLineBreaks: widget.preservePrebuiltLineBreaks,
       outputPath: outputPath,
     );
   }
@@ -1384,6 +1392,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   /// ממיר בלוקים מוכנים לייצוג הפנימי, תוך החלת הסרת ניקוד/טעמים ושמות קודש.
   List<Map<String, String>> _mapPrebuiltBlocks(List<PrintBlock> source) {
+    final stripHtml = widget.preservePrebuiltLineBreaks
+        ? stripHtmlPreservingBreaks
+        : stripHtmlIfNeeded;
     final result = <Map<String, String>>[];
     for (final block in source) {
       switch (block.kind) {
@@ -1394,7 +1405,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         case PrintBlockKind.commentary:
           result.add({
             'kind': 'commentary',
-            'text': stripHtmlIfNeeded(
+            'text': stripHtml(
               _applyTextTransforms(block.text, commentary: true),
             ),
           });
@@ -1402,7 +1413,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         case PrintBlockKind.text:
           result.add({
             'kind': 'text',
-            'text': stripHtmlIfNeeded(_applyTextTransforms(block.text)),
+            'text': stripHtml(_applyTextTransforms(block.text)),
           });
       }
     }
@@ -1433,6 +1444,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     required String bookName,
     required double pageMargin,
     required double fontSize,
+    bool preserveLineBreaks = false,
     String? outputPath,
   }) async {
     final primaryBytes = await _loadPrintFont(fontName);
@@ -1513,7 +1525,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
                 return blocks.expand((b) {
                   final kind = b['kind'];
                   final title = b['title'];
-                  final text = (b['text'] ?? '').replaceAll('\n', '');
+                  final rawText = b['text'] ?? '';
+                  final text = preserveLineBreaks
+                      ? rawText
+                      : rawText.replaceAll('\n', '');
 
                   if (kind == 'commentaryTitle') {
                     return [

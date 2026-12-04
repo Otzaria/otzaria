@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/printing/print_content_models.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
@@ -20,7 +24,7 @@ class SelectedTextPrintRequest {
   final TextBook book;
   final String html;
   final int? sourceSegments;
-  final int maxMatchingLineCount;
+  final String? denialMessage;
   final BookProtection protection;
   final TextDisplayProfile profile;
 
@@ -28,21 +32,19 @@ class SelectedTextPrintRequest {
     required this.book,
     required this.html,
     required this.sourceSegments,
-    required this.maxMatchingLineCount,
+    required this.denialMessage,
     required this.protection,
     required this.profile,
   });
 
-  static SelectedTextPrintRequest? capture({
+  static Future<SelectedTextPrintRequest?> capture({
     required TextBookLoaded state,
-    required List<String> content,
-    required int paragraphIndex,
     String? selectedText,
     int? lineStart,
     int? lineEnd,
     SourceSelection? source,
     int maxMatchingLineCount = 0,
-  }) {
+  }) async {
     if (selectedText == null || selectedText.trim().isEmpty) return null;
     final profile = state.displayProfile(
       target: TextTarget.body,
@@ -53,49 +55,93 @@ class SelectedTextPrintRequest {
         : SourceSelection.forCopy(source, selectedText);
     if (text.trim().isEmpty) return null;
 
+    final content = state.content;
     int? first;
     int? last;
     if (lineStart != null && lineEnd != null) {
       final start = lineStart < lineEnd ? lineStart : lineEnd;
       final end = lineStart < lineEnd ? lineEnd : lineStart;
-      if (start >= 0 && end < content.length) {
+      final loaded = state.loadedLineFlags;
+      if (start >= 0 &&
+          end < content.length &&
+          !(loaded?.skip(start).take(end - start + 1).contains(false) ??
+              false)) {
         first = start;
         last = end;
       }
     }
-    final html = resolveHtmlTextForSelection(
-      plainText: text,
-      selectedIndex: paragraphIndex,
-      sourceContent: content,
-      selectionLineStart: first,
-      selectionLineEnd: last,
-      divineNames:
-          identical(content, state.content) &&
-              state.bodyDisplayProfile.substituteDivineNames
-          ? state.divineNames
-          : null,
-    );
+
+    final book = state.book.copyWith();
+    final protection = state.protection;
+    final limit = protection.maxPrintSegments;
+    final sourceSegments = first == null ? null : last! - first + 1;
+    final denialMessage = switch ((limit, sourceSegments)) {
+      (final int max, final int count)
+          when count > max || maxMatchingLineCount > max =>
+        PdfMessages.printSelectionTooLong,
+      (int(), null) => PdfMessages.printSelectionRangeUnavailable,
+      _ => null,
+    };
+    final html = denialMessage == null
+        ? await compute(_formatSelectionHtml, (
+            text: text,
+            lines: first == null
+                ? <String>[]
+                : content.sublist(first, last! + 1),
+            firstLine: first ?? 0,
+            names: first == null ? DivineNameSpans.empty : state.divineNames,
+            namesAlreadySubstituted:
+                state.bodyDisplayProfile.substituteDivineNames,
+          ))
+        : '';
     return SelectedTextPrintRequest._(
-      book: state.book.copyWith(),
-      // בטקסט ללא התאמת HTML, סוגריים משולשים הם תוכן ולא תגיות.
-      html: html == text ? const HtmlEscape().convert(text) : html,
-      sourceSegments: first == null || last == null ? null : last - first + 1,
-      maxMatchingLineCount: maxMatchingLineCount,
-      protection: state.protection,
+      book: book,
+      html: html,
+      sourceSegments: sourceSegments,
+      denialMessage: denialMessage,
+      protection: protection,
       profile: profile,
     );
   }
+}
 
-  String? get denialMessage {
-    final limit = protection.maxPrintSegments;
-    if (limit == null) return null;
-    if (sourceSegments == null) {
-      return PdfMessages.printSelectionRangeUnavailable;
-    }
-    return sourceSegments! > limit || maxMatchingLineCount > limit
-        ? PdfMessages.printSelectionTooLong
-        : null;
+String _formatSelectionHtml(
+  ({
+    String text,
+    List<String> lines,
+    int firstLine,
+    DivineNameSpans names,
+    bool namesAlreadySubstituted,
+  })
+  selection,
+) {
+  final (:text, :lines, :firstLine, :names, :namesAlreadySubstituted) =
+      selection;
+  if (lines.isEmpty) {
+    return const HtmlEscape(HtmlEscapeMode.element).convert(text);
   }
+  if (!names.isEmpty) {
+    for (var index = 0; index < lines.length; index++) {
+      final marked = injectDivineNameMarkers(
+        lines[index],
+        names,
+        firstLine + index,
+      );
+      lines[index] = namesAlreadySubstituted
+          ? resolveDivineNameMarkers(marked, substituteOtherNames: true)
+          : marked;
+    }
+  }
+  final html = resolveHtmlTextForSelection(
+    plainText: text,
+    selectedIndex: 0,
+    sourceContent: lines,
+    selectionLineStart: 0,
+    selectionLineEnd: lines.length - 1,
+  );
+  return html == text
+      ? const HtmlEscape(HtmlEscapeMode.element).convert(text)
+      : html;
 }
 
 /// משתמש במסך ההדפסה הקיים בלי להרחיב את הקטע לשורות או לכותרות שלמות.
@@ -124,6 +170,7 @@ Future<void> showSelectedTextPrintingScreen(
       protection: request.protection,
       displayProfile: request.profile,
       documentTitle: request.book.title,
+      preservePrebuiltLineBreaks: true,
       prebuiltBlocks: [
         PrintBlock(kind: PrintBlockKind.text, text: request.html),
       ],

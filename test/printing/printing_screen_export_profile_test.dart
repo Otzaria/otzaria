@@ -163,6 +163,7 @@ Future<String> _exportWord(
   TextDisplayProfile profile, {
   List<String> book = _book,
   List<PrintBlock>? blocks,
+  bool preservePrebuiltLineBreaks = false,
   TextDisplayProfile? commentaryProfile,
   List<Link> links = const [],
   List<String> commentators = const [],
@@ -219,6 +220,7 @@ Future<String> _exportWord(
             displayProfile: profile,
             commentaryDisplayProfile: commentaryProfile,
             prebuiltBlocks: blocks,
+            preservePrebuiltLineBreaks: preservePrebuiltLineBreaks,
           ),
         ),
       ),
@@ -248,12 +250,15 @@ Future<String> _exportWord(
   return xml;
 }
 
-SelectedTextPrintRequest _selectionRequest(
+Future<SelectedTextPrintRequest> _selectionRequest(
   List<String> content,
   String selected, {
   TextDisplayPatch export = const TextDisplayPatch(),
-}) {
+  DivineNameSpans? divineNames,
+  int start = 0,
+}) async {
   final state = TextBookLoaded(
+    divineNames: divineNames,
     book: TextBook(title: 'selection book'),
     showLeftPane: false,
     content: content,
@@ -279,14 +284,12 @@ SelectedTextPrintRequest _selectionRequest(
       export,
     ),
   );
-  return SelectedTextPrintRequest.capture(
+  return (await SelectedTextPrintRequest.capture(
     state: state,
-    content: content,
-    paragraphIndex: 0,
     selectedText: selected,
-    lineStart: 0,
+    lineStart: start,
     lineEnd: content.length - 1,
-  )!;
+  ))!;
 }
 
 void _isolateSelectionMetadata() {
@@ -770,17 +773,22 @@ void main() {
   ) async {
     _isolateSelectionMetadata();
     const content = ['before <b>tail</b>', '<i>head</i> after'];
-    final request = _selectionRequest(content, 'tail\nhead');
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(content, 'tail\nhead'),
+    );
     final xml = await _exportWord(
       tester,
       request.profile,
       book: content,
       sourceBook: request.book,
       blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
       verifyPdf: (tester) async {
         final text = await _selectionPdfText(tester);
         expect(text, contains('tail'));
         expect(text, contains('head'));
+        expect(text, matches(RegExp(r'tail\r?\nhead')));
         expect(text, isNot(contains('before')));
         expect(text, isNot(contains('after')));
       },
@@ -800,15 +808,19 @@ void main() {
     tester,
   ) async {
     _isolateSelectionMetadata();
-    final request = _selectionRequest(
-      ['source without the selected visible representation'],
-      '<literal> & chosen',
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['source without the selected visible representation'],
+        '<literal> & chosen',
+      ),
     );
     final xml = await _exportWord(
       tester,
       request.profile,
       sourceBook: request.book,
       blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
       verifyPdf: (tester) async {
         final text = await _selectionPdfText(tester);
         expect(text, contains('literal'));
@@ -823,16 +835,23 @@ void main() {
     expect(text, isNot(contains('source without')));
   });
 
-  testWidgets('selected excerpt applies its captured export profile', (
+  testWidgets('selected source names follow the PDF and Word export profile', (
     tester,
   ) async {
     _isolateSelectionMetadata();
-    final request = _selectionRequest(
-      ['before אָב, after'],
-      'אָב,',
-      export: const TextDisplayPatch(
-        nikud: MarkVisibility.hide,
-        punctuation: MarkVisibility.hide,
+    const line = 'before אלהים after';
+    final names = DivineNameSpansBuilder()
+      ..add(1, 7, 12, DivineNameKind.elohim);
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['first line', line],
+        'אלהים',
+        start: 1,
+        divineNames: names.build(),
+        export: const TextDisplayPatch(
+          divineNames: DivineNamesDisplay.substitute,
+        ),
       ),
     );
     final xml = await _exportWord(
@@ -840,6 +859,41 @@ void main() {
       request.profile,
       sourceBook: request.book,
       blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
+      verifyPdf: (tester) async {
+        final text = await _selectionPdfText(tester);
+        expect(text, contains('אלקים'));
+        expect(text, isNot(contains('אלהים')));
+      },
+    );
+    final text = XmlDocument.parse(
+      xml,
+    ).findAllElements('w:t').map((node) => node.innerText).join(' ');
+    expect(text, contains('אלקים'));
+    expect(text, isNot(contains('אלהים')));
+  });
+
+  testWidgets('selected excerpt applies its captured export profile', (
+    tester,
+  ) async {
+    _isolateSelectionMetadata();
+    final request = await _settlePrinting(
+      tester,
+      _selectionRequest(
+        ['before אָב, after'],
+        'אָב,',
+        export: const TextDisplayPatch(
+          nikud: MarkVisibility.hide,
+          punctuation: MarkVisibility.hide,
+        ),
+      ),
+    );
+    final xml = await _exportWord(
+      tester,
+      request.profile,
+      sourceBook: request.book,
+      blocks: [PrintBlock(kind: PrintBlockKind.text, text: request.html)],
+      preservePrebuiltLineBreaks: true,
       verifyPdf: (tester) async {
         final text = await _selectionPdfText(tester);
         expect(text, contains('אב'));
