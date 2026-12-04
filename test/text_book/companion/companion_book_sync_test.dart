@@ -168,6 +168,46 @@ void main() {
     },
   );
 
+  test('טעינת קישורים אחרי החלפת מוביל אינה מגלילה את החלונית הקודמת', () {
+    fakeAsync((async) {
+      final repository = _Repository();
+      final book = TextBook(title: 'משנה ברורה');
+      final bloc = TextBookBloc(
+        repository: repository,
+        initialState: TextBookInitial.named(book, 0, false, const []),
+      )..emit(_loaded(book, const {}));
+      final primary = TextBookTab(book: book, index: 0, blocOverride: bloc);
+      final companion = TextBookTab(
+        book: TextBook(title: 'ביאור הלכה'),
+        index: 3,
+      );
+      final sync = CompanionBookSync(
+        primary: primary,
+        companion: companion,
+        alignNow: false,
+      );
+      addTearDown(() {
+        sync.dispose();
+        primary.dispose();
+        companion.dispose();
+      });
+      bloc.emit(
+        _loaded(book, {
+          1: [_source(0, 10)],
+          5: [_source(4, 20)],
+        }),
+      );
+      async.elapse(const Duration(milliseconds: 400));
+
+      expect(companion.index, 3);
+      expect(repository.requested, isEmpty);
+
+      primary.lines.jumpToLine(4);
+      async.elapse(const Duration(milliseconds: 400));
+      expect(companion.index, 20);
+    });
+  });
+
   test('following the primary adds no return points (issue #3909)', () {
     fakeAsync((async) {
       final primary = TextBookTab(
@@ -246,6 +286,38 @@ void main() {
       expect(companion?.book, same(official));
     },
   );
+
+  test('לא נבחר ספר נלווה מתוך שני ספרים רשמיים בעלי אותו שם', () async {
+    final library = Library(categories: []);
+    library.books.addAll([
+      TextBook(title: 'ביאור הלכה', id: 1, categoryId: 10),
+      TextBook(title: 'ביאור הלכה', id: 2, categoryId: 11),
+    ]);
+    DataRepository.instance.library = Future.value(library);
+    final primary = TextBookTab(book: TextBook(title: 'משנה ברורה'), index: 0);
+    addTearDown(primary.dispose);
+
+    final companion = await createCompanionTab(primary);
+    if (companion != null) addTearDown(companion.dispose);
+    expect(companion, isNull);
+  });
+
+  test('שני עותקים של אותו מזהה אינם שתי אפשרויות נפרדות', () async {
+    final book = TextBook(title: 'ביאור הלכה', id: 1);
+    final library = Library(categories: []);
+    library.books.addAll([
+      book.copyWith(versionTitle: 'מהדורה חלופית'),
+      book,
+      book.copyWith(),
+    ]);
+    DataRepository.instance.library = Future.value(library);
+    final primary = TextBookTab(book: TextBook(title: 'משנה ברורה'), index: 0);
+    addTearDown(primary.dispose);
+
+    final companion = await createCompanionTab(primary);
+    if (companion != null) addTearDown(companion.dispose);
+    expect(companion?.book, same(book));
+  });
 
   group('exact base line', () {
     late Directory dir;

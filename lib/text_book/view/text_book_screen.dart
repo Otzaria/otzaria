@@ -2250,18 +2250,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   /// choice for the next time it is opened.
   Future<void> _toggleCompanionBook(TextBookTab? open) async {
     final tabsBloc = context.read<TabsBloc>();
-    final remember = companionTitleOf(widget.tab.book) != null;
+    final tab = widget.tab;
+    final remember = companionTitleOf(tab.book) != null;
     if (open != null) {
       tabsBloc.add(ClosePane(open));
       if (remember) await setShowCompanionBookByDefault(false);
       return;
     }
-    final companion = await createCompanionTab(widget.tab);
-    if (companion == null || !mounted) return;
-    tabsBloc
-      ..add(OpenTabInSidePane(companion, splitRatio: kPrimaryPaneShare))
-      // Reading goes on in this book; the companion follows it.
-      ..add(SetActivePane(widget.tab));
+    final companion = await createCompanionTab(tab);
+    if (companion == null) return;
+    if (!mounted ||
+        tabsBloc.isClosed ||
+        !identical(tabsBloc.state.currentTab, tab)) {
+      companion.dispose();
+      return;
+    }
+    tabsBloc.add(
+      OpenTabInSidePane(companion, fromTab: tab, splitRatio: kPrimaryPaneShare),
+    );
     if (remember) await setShowCompanionBookByDefault(true);
   }
 

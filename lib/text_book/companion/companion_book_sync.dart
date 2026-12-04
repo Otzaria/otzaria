@@ -34,26 +34,27 @@ class CompanionBookSync {
       if (alignNow) _onPrimaryPosition();
       return;
     }
-    final initialState = primary.blocState;
-    var linksByLine = initialState is TextBookLoaded
-        ? initialState.linksByLine
+    final byHeadings = syncsByHeadings(primary.book);
+    Object? syncData(TextBookState state) => state is TextBookLoaded
+        ? (byHeadings ? state.tableOfContents : state.linksByLine)
         : null;
+
+    var lastData = syncData(primary.blocState);
     _stateSubscription = primary.bloc.stream.listen((state) {
-      if (state is! TextBookLoaded ||
-          identical(linksByLine, state.linksByLine)) {
-        return;
-      }
-      linksByLine = state.linksByLine;
-      final line = _lastPrimaryLine;
-      if (line != null) _schedule(line);
+      final data = syncData(state);
+      if (identical(lastData, data)) return;
+      lastData = data;
+      if (data != null) _retryCurrentLine();
     });
-    _companionLoaded = companion.blocState is TextBookLoaded;
-    _companionSubscription = companion.bloc.stream.listen((state) {
-      if (state is! TextBookLoaded || _companionLoaded) return;
-      _companionLoaded = true;
-      final line = _lastPrimaryLine;
-      if (line != null) _schedule(line);
-    });
+    if (byHeadings) {
+      var lastCompanionToc = syncData(companion.blocState);
+      _companionSubscription = companion.bloc.stream.listen((state) {
+        final toc = syncData(state);
+        if (identical(lastCompanionToc, toc)) return;
+        lastCompanionToc = toc;
+        if (toc != null) _retryCurrentLine();
+      });
+    }
     if (alignNow) _onPrimaryPosition();
   }
 
@@ -65,14 +66,13 @@ class CompanionBookSync {
   Timer? _timer;
   StreamSubscription<TextBookState>? _stateSubscription;
   StreamSubscription<TextBookState>? _companionSubscription;
-  bool _companionLoaded = false;
   int? _lastPrimaryLine;
   int? _lastCompanionLine;
   int _generation = 0;
   bool _disposed = false;
 
   /// Base line to companion line; `null` marks a base line with no companion.
-  final Map<String, int?> _companionByBase = {};
+  final Map<(String, int), int?> _companionByBase = {};
 
   int get _primaryLine =>
       primary.lines.position.value?.topLine ?? primary.index;
@@ -88,6 +88,11 @@ class CompanionBookSync {
     _timer?.cancel();
     final generation = ++_generation;
     _timer = Timer(debounce, () => _syncTo(line, generation));
+  }
+
+  void _retryCurrentLine() {
+    // אחרי החלפת מוביל ממתינים לתנועה הראשונה גם אם קישורים הגיעו בינתיים.
+    if (_generation != 0) _schedule(_lastPrimaryLine!);
   }
 
   Future<void> _syncTo(int primaryLine, int generation) async {
@@ -126,7 +131,7 @@ class CompanionBookSync {
 
     final baseLink = baseLinkNear(state.linksByLine, primaryLine);
     if (baseLink == null) return null;
-    final baseKey = '${baseLink.path2}:${baseLink.index2}';
+    final baseKey = (baseLink.targetIdentityKey, baseLink.index2);
     if (_companionByBase.containsKey(baseKey)) return _companionByBase[baseKey];
 
     final siblings = await primary.bloc.repository.getSiblingCommentaries(
@@ -139,10 +144,14 @@ class CompanionBookSync {
       currentBookSource: state.book.source,
       requireExactLine: true,
     );
+    final target = companion.book;
     int? line;
     for (final link in siblings) {
       if (utils.getTitleFromPath(link.path2) == companionTitle &&
-          link.targetSource.isOfficial) {
+          link.targetSource == target.source &&
+          (target.id == null || link.targetBookId == target.id) &&
+          (target.categoryId == null ||
+              link.targetCategoryId == target.categoryId)) {
         line = link.index2 - 1;
         break;
       }
@@ -177,32 +186,16 @@ class CompanionBookSync {
     int line,
     List<TocEntry> companionToc,
   ) {
-    TocEntry? heading;
-    for (final entry in flattenToc(primaryToc)) {
-      if (entry.index > line) break;
-      // A heading with no line has index 0 and is never the nearest one.
-      if (entry.index >= (heading?.index ?? 0)) heading = entry;
-    }
-    final path = heading == null ? null : _simanPath(heading);
+    final path = _simanIndex(primaryToc).locationAt(line);
     if (path == null) return null;
-    final byPath = <String, int>{};
-    for (final entry in flattenToc(companionToc)) {
-      final key = _simanPath(entry);
-      if (key != null) byPath.putIfAbsent(key.join('/'), () => entry.index);
-    }
-    return byPath[path.join('/')] ?? byPath[path.first];
+    final lines = _simanIndex(companionToc).linesByLocation;
+    return lines[path] ?? lines[(path.$1, null)];
   }
 
-  /// The headings from the nearest siman down to [entry], or `null` when it
-  /// is not under a siman.
-  static List<String>? _simanPath(TocEntry entry) {
-    final path = <String>[];
-    for (TocEntry? e = entry; e != null; e = e.parent) {
-      path.insert(0, e.text.trim());
-      if (path.first.startsWith('סימן ')) return path;
-    }
-    return null;
-  }
+  static final _simanIndexes = Expando<_SimanIndex>();
+
+  static _SimanIndex _simanIndex(List<TocEntry> toc) =>
+      _simanIndexes[toc] ??= _SimanIndex(toc);
 
   void dispose() {
     _disposed = true;
@@ -210,6 +203,53 @@ class CompanionBookSync {
     _stateSubscription?.cancel();
     _companionSubscription?.cancel();
     primary.lines.position.removeListener(_onPrimaryPosition);
+  }
+}
+
+class _SimanIndex {
+  _SimanIndex(List<TocEntry> toc)
+    : _headings = flattenToc(toc)
+        ..sort((a, b) {
+          final order = a.index.compareTo(b.index);
+          return order == 0 ? a.level.compareTo(b.level) : order;
+        });
+
+  final List<TocEntry> _headings;
+  late final linesByLocation = _indexLines();
+
+  Map<(String, String?), int> _indexLines() {
+    final lines = <(String, String?), int>{};
+    for (final entry in _headings) {
+      final label = entry.text.trim();
+      if (!label.startsWith('סימן ') && !label.startsWith('סעיף ')) continue;
+      final location = _locationOf(entry);
+      if (location != null) lines.putIfAbsent(location, () => entry.index);
+    }
+    return lines;
+  }
+
+  (String, String?)? locationAt(int line) {
+    var low = 0;
+    var high = _headings.length;
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (_headings[mid].index <= line) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low == 0 ? null : _locationOf(_headings[low - 1]);
+  }
+
+  static (String, String?)? _locationOf(TocEntry heading) {
+    String? seif;
+    for (TocEntry? entry = heading; entry != null; entry = entry.parent) {
+      final label = entry.text.trim();
+      if (label.startsWith('סימן ')) return (label, seif);
+      if (label.startsWith('סעיף ')) seif ??= label;
+    }
+    return null;
   }
 }
 
@@ -261,8 +301,14 @@ class _CompanionBookSyncScopeState extends State<CompanionBookSyncScope> {
 
   @override
   Widget build(BuildContext context) {
-    // The pane the reader works in leads; clicking the other one hands it over.
-    _update(context.select<TabsBloc, OpenedTab?>((b) => b.state.activePane));
+    final active = companionPairOf(widget.tab) == null
+        ? null
+        : context.select<TabsBloc, OpenedTab?>(
+            (bloc) => identical(bloc.state.currentTab, widget.tab)
+                ? bloc.state.activePane
+                : null,
+          );
+    _update(active ?? _sync?.primary);
     return widget.child;
   }
 }

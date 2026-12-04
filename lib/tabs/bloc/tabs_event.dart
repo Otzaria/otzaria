@@ -330,13 +330,16 @@ class CreateCombinedTab extends TabsEvent {
 class OpenTabInSidePane extends TabsEvent {
   final OpenedTab tab;
 
+  /// בפתיחה מתוך קריאה, הטאב חייב להישאר פעיל עד לפיצול.
+  final OpenedTab? fromTab;
+
   /// The current tab's share of the width.
   final double splitRatio;
 
-  const OpenTabInSidePane(this.tab, {this.splitRatio = 0.5});
+  const OpenTabInSidePane(this.tab, {this.fromTab, this.splitRatio = 0.5});
 
   @override
-  List<Object?> get props => [tab, splitRatio];
+  List<Object?> get props => [tab, fromTab, splitRatio];
 }
 
 /// פירוק טאב מפוצל לשתי כרטיסיות עצמאיות.
