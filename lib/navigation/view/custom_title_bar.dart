@@ -161,6 +161,9 @@ double _tabContentWidth(double tabWidth, int index, {required bool selected}) {
 /// (null — הכרטיסיה כולה).
 typedef _HoverCloseSlot = ({double end, double width, OpenedTab? pane});
 
+/// רוחב ההדרגה שבה הכותרת נעלמת לפני ה-X שבריחוף.
+const double _kTabHoverCloseFade = 4.0;
+
 /// מידת אייקון סוג הכרטיסיה שלצד הכותרת, כולל הרווח שאחריו. הנעץ מחושב לפי
 /// רוחב הכרטיסיה ([_tabPinGaps]).
 const double _kTabLeadingIconExtent = 18.0;
@@ -1483,74 +1486,78 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   ),
                   // התוכן נשאר בגובה הכרטיסיה וממורכז, כדי שהגבהת ה-widget
                   // לא תזיז את הכותרת והאייקונים.
-                  child: Center(
-                    child: SizedBox(
-                      height: _tabBodyHeight,
-                      child: Tab(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: innerPad),
-                          child: DefaultTextStyle(
-                            style: titleStyle,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                if (isSelected) const SizedBox(width: 4),
-                                if (showPin)
-                                  _buildPinIconInline(
-                                    context,
-                                    tab,
-                                    gaps: pinGaps,
-                                  ),
-                                if (showPdfIcon)
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      end: 4,
+                  child: _maskUnderHoverClose(
+                    hoverCloseSlots,
+                    endInset: outerPad,
+                    child: Center(
+                      child: SizedBox(
+                        height: _tabBodyHeight,
+                        child: Tab(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: innerPad),
+                            child: DefaultTextStyle(
+                              style: titleStyle,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (isSelected) const SizedBox(width: 4),
+                                  if (showPin)
+                                    _buildPinIconInline(
+                                      context,
+                                      tab,
+                                      gaps: pinGaps,
                                     ),
-                                    child: Icon(
-                                      OtzariaIcons.document_pdf_24_regular,
-                                      size: 14,
-                                      color: colorScheme.onSurface,
+                                  if (showPdfIcon)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 4,
+                                      ),
+                                      child: Icon(
+                                        OtzariaIcons.document_pdf_24_regular,
+                                        size: 14,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  if (contentIconData != null)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 4,
+                                      ),
+                                      child: tab is SearchingTab
+                                          ? SearchTabLeading(
+                                              tab: tab,
+                                              size: 14,
+                                              color: colorScheme.onSurface,
+                                            )
+                                          : Icon(
+                                              contentIconData,
+                                              size: 14,
+                                              color: colorScheme.onSurface,
+                                            ),
+                                    ),
+                                  if (toolIcon != null)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 4,
+                                      ),
+                                      child: toolIcon,
+                                    ),
+                                  Expanded(
+                                    child: buildTabContent(
+                                      shownTitle,
+                                      titleLocation: titleLocation,
+                                      paneCloseExtent: paneCloseExtent,
+                                      showPaneClose: showPaneClose,
                                     ),
                                   ),
-                                if (contentIconData != null)
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      end: 4,
+                                  if (showClose)
+                                    _tabCloseButton(
+                                      tooltip: closeTabTooltip,
+                                      width: closeExtent,
+                                      onPressed: () => closeTab(tab, context),
                                     ),
-                                    child: tab is SearchingTab
-                                        ? SearchTabLeading(
-                                            tab: tab,
-                                            size: 14,
-                                            color: colorScheme.onSurface,
-                                          )
-                                        : Icon(
-                                            contentIconData,
-                                            size: 14,
-                                            color: colorScheme.onSurface,
-                                          ),
-                                  ),
-                                if (toolIcon != null)
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      end: 4,
-                                    ),
-                                    child: toolIcon,
-                                  ),
-                                Expanded(
-                                  child: buildTabContent(
-                                    shownTitle,
-                                    titleLocation: titleLocation,
-                                    paneCloseExtent: paneCloseExtent,
-                                    showPaneClose: showPaneClose,
-                                  ),
-                                ),
-                                if (showClose)
-                                  _tabCloseButton(
-                                    tooltip: closeTabTooltip,
-                                    width: closeExtent,
-                                    onPressed: () => closeTab(tab, context),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1711,6 +1718,56 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       tabWidth,
       selected: index == state.currentTabIndex,
     ).any((s) => fromEnd >= s.end && fromEnd <= s.end + s.width);
+  }
+
+  /// מסתיר את תוכן הכרטיסיה שמתחת ל-X שבריחוף, ומעט לפניו, כדי שה-X לא
+  /// יצויר על הכותרת. הכותרת עצמה לא זזה. [endInset] — המרחק מקצה הסוף של
+  /// הכרטיסיה לקצה התוכן (issue #3797).
+  Widget _maskUnderHoverClose(
+    List<_HoverCloseSlot> slots, {
+    required double endInset,
+    required Widget child,
+  }) {
+    if (slots.isEmpty) return child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _hoverCloseHeld,
+      child: child,
+      builder: (context, held, child) => held
+          ? child!
+          : ShaderMask(
+              key: const ValueKey('tab-hover-close-mask'),
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) {
+                const shown = Color(0xFFFFFFFF), hidden = Color(0x00FFFFFF);
+                final stops = <double>[0], colors = <Color>[shown];
+                // המרחקים נמדדים מקצה הסוף, לכן ההדרגה מהסוף להתחלה.
+                for (final s in slots.reversed) {
+                  final from = (s.end - endInset) / bounds.width;
+                  final to = (s.end - endInset + s.width) / bounds.width;
+                  final fade = to + _kTabHoverCloseFade / bounds.width;
+                  for (final (stop, color) in [
+                    (from, shown),
+                    (from, hidden),
+                    (to, hidden),
+                    (fade, shown),
+                  ]) {
+                    stops.add(stop.clamp(stops.last, 1.0));
+                    colors.add(color);
+                  }
+                }
+                return LinearGradient(
+                  begin: AlignmentDirectional.centerEnd,
+                  end: AlignmentDirectional.centerStart,
+                  stops: stops,
+                  colors: colors,
+                ).createShader(
+                  bounds,
+                  textDirection: Directionality.of(context),
+                );
+              },
+              child: child,
+            ),
+    );
   }
 
   bool _atClosePress(Offset position) {
