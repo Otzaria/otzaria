@@ -23,6 +23,7 @@ inline void AppendIncidentContext(uint32_t state, std::string* report) {
       "notes",    "tikkunKorim", "gematria",     "aramaicDictionary",
       "acronyms", "biographies", "",             "",
       "",         "",            "builtin",      "plugin"};
+  static_assert(ARRAYSIZE(tools) == 16, "Every 4-bit tool code needs a name");
   const uint32_t tool = (state >> 25) & 0xfu;
   char tool_field[48] = "";
   if (tools[tool][0] != '\0') {

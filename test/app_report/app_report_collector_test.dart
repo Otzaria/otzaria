@@ -588,6 +588,15 @@ void main() {
       final text = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);
       addTearDown(text.dispose);
       expect(contextOf(text).containsKey('currentTool'), isFalse);
+      expect(
+        contextOf(
+          CombinedTab(
+            rightTab: text,
+            leftTab: ToolTab(toolId: 'builtin.gematria', title: 'גימטריה'),
+          ),
+        )['currentTool'],
+        'builtin.gematria',
+      );
     });
 
     test('חלונית מפוצלת: התוסף שבחלונית מדווח', () {
