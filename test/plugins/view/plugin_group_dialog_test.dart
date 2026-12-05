@@ -276,7 +276,10 @@ void main() {
           ),
         );
         await tester.enterText(_name, 'לימוד');
-        await tester.drag(find.byType(GridView), const Offset(0, -1200));
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -1200),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('שמור'), findsOneWidget);
