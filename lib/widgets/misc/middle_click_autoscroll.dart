@@ -32,6 +32,14 @@ class MiddleClickAutoScroll extends StatefulWidget {
 
   final Widget child;
 
+  /// מפעיל או עוצר גלילה נעולה מהמיקום האחרון של הסמן, למי שאין לו גלגלת
+  /// (#3975). מחזיר false כשאין מתחת לסמן מה לגלול.
+  static bool toggleAtPointer(BuildContext context) =>
+      context
+          .findAncestorStateOfType<_MiddleClickAutoScrollState>()
+          ?._toggleAtHover() ??
+      false;
+
   @override
   State<MiddleClickAutoScroll> createState() => _MiddleClickAutoScrollState();
 }
@@ -73,6 +81,9 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
   int? _pointerId;
   int _viewId = 0;
 
+  Offset? _hoverPosition;
+  int _hoverViewId = 0;
+
   /// ציר הגלילה של האזור שנתפס, לציור החיצים ולנטרול הציר השני.
   Axis? _axis;
 
@@ -113,14 +124,29 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
     }
     if (event.kind != PointerDeviceKind.mouse) return;
     if (event.buttons != kMiddleMouseButton) return;
-
-    final result = HitTestResult();
-    GestureBinding.instance.hitTestInView(result, event.position, event.viewId);
-    final target = _resolveTarget(result);
-    if (target == null) return;
+    if (!_start(event.position, event.viewId)) return;
 
     // הגרירה שולטת בגלילה האוטומטית, ואסור שתזיז גם את התוכן שמתחתיה.
-    final entry = GestureBinding.instance.gestureArena.add(event.pointer, this);
+    _pointerId = event.pointer;
+    GestureBinding.instance.gestureArena
+        .add(event.pointer, this)
+        .resolve(GestureDisposition.accepted);
+  }
+
+  bool _toggleAtHover() {
+    if (_isActive) {
+      _stop();
+      return true;
+    }
+    final position = _hoverPosition;
+    return position != null && _start(position, _hoverViewId);
+  }
+
+  bool _start(Offset position, int viewId) {
+    final result = HitTestResult();
+    GestureBinding.instance.hitTestInView(result, position, viewId);
+    final target = _resolveTarget(result);
+    if (target == null) return false;
 
     final box = context.findRenderObject();
     _origin = box is RenderBox && box.hasSize
@@ -128,17 +154,16 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
         : Offset.zero;
     _hitTest = result;
     _liveness = target.liveness;
-    _pointerId = event.pointer;
-    _viewId = event.viewId;
-    _pointer = event.position;
+    _viewId = viewId;
+    _pointer = position;
     _lastTick = null;
     HardwareKeyboard.instance.addHandler(_onKey);
     _ticker.start();
     setState(() {
-      _anchor = event.position;
+      _anchor = position;
       _axis = target.axis;
     });
-    entry.resolve(GestureDisposition.accepted);
+    return true;
   }
 
   void _onPointerMove(PointerMoveEvent event) {
@@ -324,6 +349,10 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: _onPointerDown,
+      onPointerHover: (event) {
+        _hoverPosition = event.position;
+        _hoverViewId = event.viewId;
+      },
       onPointerMove: _onPointerMove,
       onPointerUp: _onPointerUp,
       onPointerCancel: (event) {

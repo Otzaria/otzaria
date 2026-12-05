@@ -1,6 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:otzaria/widgets/misc/touch_pinch_scale_recognizer.dart';
 
+/// מחווה בלוח מגע שהתחילה אנכית ולכן אינה מעבר טאב. ההחלקה והחוסם האנכי
+/// מוותרים עליה באותו עדכון, כדי שהגלילה תזכה מיד ולא תבלע את תחילתה (#3975).
+bool isVerticalTrackpadPan(Offset pan) =>
+    pan.distance >= 3 && pan.dy.abs() > pan.dx.abs();
+
 /// החלקה בין כרטיסיות בלוח מגע, שזוכרת גם את התזוזה האנכית של המחווה.
 class TrackpadTabSwipeRecognizer extends HorizontalDragGestureRecognizer {
   TrackpadTabSwipeRecognizer({super.debugOwner})
@@ -52,6 +57,10 @@ class TrackpadTabSwipeRecognizer extends HorizontalDragGestureRecognizer {
       }
       // localPan כולל גם את הזזת הרכיב; דלתאות שומרות רק את התנועה.
       _pan += event.localPanDelta;
+      if (!_accepted && isVerticalTrackpadPan(_pan)) {
+        resolve(GestureDisposition.rejected);
+        return;
+      }
     }
     super.handleEvent(event);
   }

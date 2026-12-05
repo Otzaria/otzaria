@@ -265,23 +265,28 @@ void main() {
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
                     const SizedBox.expand(),
-                    RawGestureDetector(
-                      gestures: {
-                        TouchPinchScaleRecognizer:
-                            GestureRecognizerFactoryWithHandlers<
-                              TouchPinchScaleRecognizer
-                            >(
-                              TouchPinchScaleRecognizer.new,
-                              (r) => r.onUpdate = (_) => pinchUpdates.value++,
-                            ),
-                      },
-                      child: ListView.builder(
-                        controller: scrollController,
-                        physics: physics,
-                        itemCount: 300,
-                        itemBuilder: (_, i) => SizedBox(
-                          height: 40,
-                          child: Text('שורה $i'),
+                    TrackpadPinchListener(
+                      onStart: () {},
+                      onUpdate: (_) => pinchUpdates.value++,
+                      onEnd: () {},
+                      child: RawGestureDetector(
+                        gestures: {
+                          TouchPinchScaleRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                TouchPinchScaleRecognizer
+                              >(
+                                TouchPinchScaleRecognizer.new,
+                                (r) => r.onUpdate = (_) => pinchUpdates.value++,
+                              ),
+                        },
+                        child: ListView.builder(
+                          controller: scrollController,
+                          physics: physics,
+                          itemCount: 300,
+                          itemBuilder: (_, i) => SizedBox(
+                            height: 40,
+                            child: Text('שורה $i'),
+                          ),
                         ),
                       ),
                     ),
@@ -354,6 +359,72 @@ void main() {
           expect(secondLegDistance, greaterThan(singleDistance));
         },
       );
+
+      testWidgets('גלילה אנכית בלוח מגע זזה מתחילת המחווה (#3975)', (
+        tester,
+      ) async {
+        // בלי סף התנועה של Bouncing, כדי למדוד רק את הכרעת הזירה.
+        final h = await pumpTextReaderHarness(
+          tester,
+          physics: const ClampingScrollPhysics(),
+        );
+        final center = tester.getCenter(find.byType(ListView));
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await gesture.panZoomStart(center, timeStamp: Duration.zero);
+        final offsets = <double>[];
+        for (var i = 1; i <= 8; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, -4.0 * i),
+            timeStamp: Duration(milliseconds: i * 16),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+          offsets.add(h.scrollController.offset);
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 144));
+        await tester.pumpAndSettle();
+
+        // רק העדכון הראשון, שבו הוכרע הכיוון, יכול להיבלע.
+        expect(offsets[1], greaterThan(0.0), reason: '$offsets');
+        expect(offsets.last, greaterThanOrEqualTo(28.0), reason: '$offsets');
+        expect(h.bloc.state.currentTabIndex, 1);
+      });
+
+      testWidgets('צביטה מאוחרת אחרי שהגלילה זכתה עדיין משנה גודל', (
+        tester,
+      ) async {
+        final h = await pumpTextReaderHarness(tester);
+        final center = tester.getCenter(find.byType(ListView));
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await gesture.panZoomStart(center, timeStamp: Duration.zero);
+        for (var i = 1; i <= 8; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, -6.0 * i),
+            timeStamp: Duration(milliseconds: i * 16),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(h.scrollController.offset, greaterThan(30.0));
+        for (var i = 1; i <= 3; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: const Offset(0, -48),
+            scale: 1 + 0.05 * i,
+            timeStamp: Duration(milliseconds: 128 + i * 16),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        expect(h.pinchUpdates.value, greaterThan(0));
+        expect(h.bloc.state.currentTabIndex, 1);
+      });
 
       testWidgets('צביטה מוקדמת בלוח מגע מנצחת מיד', (tester) async {
         final h = await pumpTextReaderHarness(tester);
@@ -535,6 +606,63 @@ void main() {
     final entry = TabSwipeLog.panZoomOf(bloc).last;
     expect(entry['swiped'], isTrue);
     expect(entry['tab'], 'PdfBookTab');
+  });
+
+  testWidgets('גלילה אנכית בלוח מגע מעל תוכן בלי גלילת Flutter לא מזיזה טאב', (
+    tester,
+  ) async {
+    final tabs = [
+      for (var i = 0; i < 3; i++)
+        PdfBookTab(
+          book: PdfBook(title: '$i', path: '/tmp/$i.pdf'),
+          pageNumber: 1,
+        ),
+    ];
+    final bloc = TabsBloc(repository: _FakeTabsRepository());
+    addTearDown(bloc.close);
+    bloc.emit(TabsState(tabs: tabs, currentTabIndex: 1));
+    final controller = PageController(initialPage: 1);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: bloc,
+          child: TabSwipeDetector(
+            controller: controller,
+            onActiveChanged: (_) {},
+            tabContentIsWebView: () => true,
+            child: PageView(
+              controller: controller,
+              physics: const NeverScrollableScrollPhysics(),
+              children: const [
+                SizedBox.expand(),
+                SizedBox.expand(),
+                SizedBox.expand(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final center = tester.getCenter(find.byType(PageView));
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    await gesture.panZoomStart(center, timeStamp: Duration.zero);
+    for (var i = 1; i <= 6; i++) {
+      await gesture.panZoomUpdate(
+        center,
+        pan: Offset(i.isEven ? 2 : -2, -10.0 * i),
+        timeStamp: Duration(milliseconds: i * 16),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.page, 1);
+    }
+    await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 112));
+    await tester.pumpAndSettle();
+
+    expect(bloc.state.currentTabIndex, 1);
+    expect(TabSwipeLog.of(bloc), isEmpty);
   });
 }
 
