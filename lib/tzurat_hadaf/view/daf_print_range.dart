@@ -13,8 +13,9 @@ import 'package:otzaria/theme/app_tokens.dart';
 Future<(int, int)?> showDafPrintRange(
   BuildContext context,
   List<DafPageRef> pages,
-  int current,
-) {
+  int current, {
+  String? Function(int)? labelForPage,
+}) {
   var first = current, last = current;
   return showDialogUntilTornDown<(int, int)>(
     context: context,
@@ -51,6 +52,7 @@ Future<(int, int)?> showDafPrintRange(
                     AppMenuEntry(
                       value: i,
                       label:
+                          labelForPage?.call(i) ??
                           TalmudDafPosition.fromStem(pages[i].page)?.tocLabel ??
                           pages[i].page,
                     ),
@@ -69,6 +71,7 @@ Future<(int, int)?> showDafPrintRange(
                     AppMenuEntry(
                       value: i,
                       label:
+                          labelForPage?.call(i) ??
                           TalmudDafPosition.fromStem(pages[i].page)?.tocLabel ??
                           pages[i].page,
                     ),

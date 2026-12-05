@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'daf_source_coverage.dart';
+import '../utils/fixed_page_source_index.dart';
 
 import 'package:otzaria/utils/file/native_sha256.dart';
 
@@ -43,10 +44,26 @@ abstract interface class TalmudDafPageSource {
   Future<DafPage> load(DafPageRef ref);
 }
 
+/// מקפיא את הפניות העמודים לפני המתנה, כדי שניווט לכרך אחר לא ישנה את הפלט.
+DafPageLoader fixedPageSnapshotLoader(
+  TalmudDafPageSource source,
+  List<DafPageRef> pages,
+) {
+  final snapshot = List<DafPageRef>.unmodifiable(pages);
+  return (index) => source.load(snapshot[index]);
+}
+
+/// מיפוי מקורות מאושר נוסף לממשק העמודים; מקורות בדיקה ישנים אינם נדרשים לו.
+abstract interface class DafSourceIndexedPages {
+  DafSourceCoverage? get coverage;
+  FixedPageSourceIndex? get sourceIndex;
+}
+
 typedef _DafIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
   DafSourceCoverage? coverage,
+  FixedPageSourceIndex? sourceIndex,
 });
 
 /// גישה לקריאה בלבד למסד `tzurat_hadaf.db`.
@@ -55,15 +72,20 @@ typedef _DafIndex = ({
 /// חיבור RO ב-isolate של ה-UI לקריאת עמוד בודד (שאילתה אחת, פחות ממילישנייה);
 /// פירוק ה-JSON רץ מחוץ ל-UI isolate.
 /// חיבור אחד לכל נתיב, משותף לכל התצוגות: [acquire] / [release].
-class TalmudDafRepository implements TalmudDafPageSource {
+class TalmudDafRepository
+    implements TalmudDafPageSource, DafSourceIndexedPages {
   TalmudDafRepository._(this.path, this._db, _DafIndex index)
     : tracts = index.tracts,
       _pages = index.pages,
-      coverage = index.coverage;
+      coverage = index.coverage,
+      sourceIndex = index.sourceIndex;
 
   final String path;
   final DafDatabase _db;
+  @override
   final DafSourceCoverage? coverage;
+  @override
+  final FixedPageSourceIndex? sourceIndex;
   @override
   final List<DafTract> tracts;
   final Map<String, List<DafPageRef>> _pages;
@@ -175,6 +197,11 @@ class TalmudDafRepository implements TalmudDafPageSource {
       return (
         tracts: tracts,
         coverage: coverage,
+        sourceIndex: coverage == null
+            ? null
+            : FixedPageSourceIndex(coverage, [
+                for (final refs in pages.values) ...refs,
+              ]),
         pages: {
           for (final e in pages.entries)
             e.key: List<DafPageRef>.unmodifiable(e.value),

@@ -125,7 +125,7 @@ class TalmudDafBookView extends StatefulWidget {
 }
 
 class _TalmudDafBookViewState extends State<TalmudDafBookView> {
-  late final Future<TalmudDafLocation?> _location = _locate();
+  late Future<TalmudDafLocation?> _location = _locate();
 
   /// החיבור שנפתח לאיתור העמוד נשמר עד שהמסך נסגר, כך ש-[TalmudDafView]
   /// מקבל את אותו חיבור פתוח ואינו קורא ומאמת את המסד שוב.
@@ -139,6 +139,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   int _paneIndex = 0;
   List<int> _pageLines = const [];
   String? _visibleTitle;
+  int _visibleRequest = 0, _navigationRequest = 0;
   List<DafTextSource> _sources = const [];
   Set<String> _linkTypes = const {};
   Future<List<Link>>? _commentaryLinks;
@@ -193,13 +194,39 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _commentaryLinks!.ignore();
   }
 
-  void _visiblePages(List<TalmudDafRef> refs) {
+  Future<void> _visiblePages(List<TalmudDafRef> refs) async {
+    final request = ++_visibleRequest;
     final location = _found;
-    if (location == null) return;
+    if (location == null || refs.any((r) => r.tract != location.tract)) return;
     final lines = <int>{};
+    if (location.map.hasSourceRanges) {
+      final held = _held;
+      if (held == null) return;
+      try {
+        for (final ref in refs) {
+          final pages = held.pages(ref.tract);
+          final page = pages.where((p) => p.page == ref.stem).firstOrNull;
+          if (page == null) throw StateError('Visible source page unavailable');
+          lines.addAll(
+            await verifiedFixedPageSourceLines(widget.book, page, held),
+          );
+        }
+      } catch (_) {
+        if (mounted && request == _visibleRequest) {
+          UiSnack.showError(CommonMessages.loadFailed);
+        }
+        return;
+      }
+      if (!mounted ||
+          request != _visibleRequest ||
+          _disposed ||
+          !identical(_found, location)) {
+        return;
+      }
+    }
     for (final ref in refs) {
       final i = location.map.stems.indexOf(ref.stem);
-      if (i >= 0) {
+      if (i >= 0 && !location.map.hasSourceRanges) {
         lines.addAll(
           talmudDafPageLines(
             location.map,
@@ -213,7 +240,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final ordered = lines.toList()..sort();
     final title = refs
         .map(
-          (ref) => TalmudDafPosition.fromStem(ref.stem)?.tocLabel ?? ref.stem,
+          (ref) =>
+              location.map.labelForPage(location.map.stems.indexOf(ref.stem)) ??
+              TalmudDafPosition.fromStem(ref.stem)?.tocLabel ??
+              ref.stem,
         )
         .join('–');
     if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
@@ -232,14 +262,24 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (_paneOpen && _segmentScope) _refreshCommentary();
   }
 
-  Future<void> _print(DafPrintJob job) async {
+  Future<void> _print(DafPrintJob job, TalmudDafLocation location) async {
+    final map = location.map;
+    if (!listEquals(map.stems, [for (final page in job.pages) page.page]) ||
+        job.pages.any((page) => page.tract != location.tract)) {
+      throw StateError('Print location changed');
+    }
     var selected = switch (job.kind) {
       DafPrintKind.page => [job.current],
       DafPrintKind.spread => job.spread.whereType<int>().toList(),
       DafPrintKind.range => <int>[],
     };
     if (job.kind == DafPrintKind.range) {
-      final range = await showDafPrintRange(context, job.pages, job.current);
+      final range = await showDafPrintRange(
+        context,
+        job.pages,
+        job.current,
+        labelForPage: map.labelForPage,
+      );
       if (range == null || !mounted) {
         return;
       }
@@ -253,7 +293,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final limit = protection?.maxPrintSegments;
     if (limit != null &&
         !talmudDafPrintRangeFitsLimit(
-          _found!.map,
+          map,
           selected,
           widget.lineCount,
           limit,
@@ -261,9 +301,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       UiSnack.show(PdfMessages.printLimitedByPublisher(limit));
       return;
     }
-    final sourcePolicy = await _printPolicy(job, selected);
+    final sourcePolicy = await _printPolicy(job, selected, map: map);
     if (!mounted) return;
-    final combinedProtection = (protection ?? BookProtection.none).strictest(
+    final combinedProtection = combineDafOutputProtection(
+      protection ?? BookProtection.none,
       sourcePolicy.protection,
     );
     final dbPath = widget.dbPath;
@@ -284,6 +325,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             final checked = await _printPolicy(
               job,
               selected,
+              map: map,
               repository: repository,
               loaded: loaded,
             );
@@ -291,7 +333,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                 combinedProtection.allowsPdfExport) {
               throw StateError('Source export policy changed');
             }
-            return await buildDafPrintPdf(
+            final bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
               loader: (i) async => loaded[i]!,
@@ -300,7 +342,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                   ? DafBookLayout.single
                   : job.layout,
               format: format,
+              sourceAttribution: combineDafOutputProtection(
+                protection ?? BookProtection.none,
+                checked.protection,
+              ).bannerText,
             );
+            checked.assertCurrentLibrary();
+            return bytes;
           } finally {
             await repository.release();
           }
@@ -312,6 +360,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   Future<DafOutputPolicy> _printPolicy(
     DafPrintJob job,
     List<int> selected, {
+    required TalmudDafIndexMap map,
     TalmudDafRepository? repository,
     Map<int, DafPage>? loaded,
   }) async {
@@ -321,14 +370,38 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       throw StateError('Embedded content coverage unavailable');
     }
     final policy = DafOutputPolicy(coverage);
+    await policy.includeSelectedBook(widget.book);
+    final selectedLimit = policy.selectedProtection.maxPrintSegments;
+    if (selectedLimit != null &&
+        !talmudDafPrintRangeFitsLimit(
+          map,
+          selected,
+          widget.lineCount,
+          selectedLimit,
+        )) {
+      throw StateError('Print exceeds current selected book limit');
+    }
     for (final i in selected.toSet()) {
       await policy.include(loaded?[i] ?? await source.load(job.pages[i]));
     }
-    policy.requirePrint();
+    policy.requirePrint(
+      selectedBookSegments: {
+        for (final page in selected)
+          ...talmudDafPageLines(
+            map,
+            page,
+            lineCount: widget.lineCount,
+            maxLines: widget.lineCount,
+          ),
+      }.length,
+    );
     return policy;
   }
 
-  Future<String> _copyText(DafSelectionController selection) async {
+  Future<String> _copyText(
+    DafSelectionController selection,
+    TalmudDafLocation location,
+  ) async {
     final source = _held!;
     final coverage = source.coverage;
     if (coverage == null) {
@@ -338,10 +411,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (widget.tab != null && state is! TextBookLoaded) {
       throw StateError('Base book protection unavailable');
     }
+    final loader = fixedPageSnapshotLoader(
+      source,
+      source.pages(location.tract),
+    );
     return coveredDafSelectionText(
       selection,
-      (i) => source.load(source.pages(_found!.tract)[i]),
+      loader,
       coverage,
+      selectedBook: widget.book,
       baseProtection: state is TextBookLoaded
           ? state.protection
           : BookProtection.none,
@@ -430,10 +508,34 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   /// ניווט לשורת טקסט: לעמוד שבו היא נמצאת.
   Future<void> _navigate(int line) async {
-    final location = _found;
-    final page = location?.map.pageAt(line);
-    if (location == null || page == null) return;
-    _navigator.goTo(location.map.stems[page]);
+    final request = ++_navigationRequest;
+    final held = _held;
+    if (held == null) return;
+    final location = await locateTalmudDaf(
+      widget.book,
+      line,
+      held,
+      toc: widget.tableOfContents,
+    );
+    if (location == null ||
+        _disposed ||
+        !mounted ||
+        request != _navigationRequest) {
+      return;
+    }
+    if (location.tract != _found?.tract) {
+      ++_visibleRequest;
+      _pageLines = const [];
+      _visibleTitle = null;
+      _sources = const [];
+      setState(() {
+        _found = location;
+        _location = Future.value(location);
+      });
+    } else {
+      _found = location;
+      _navigator.goTo(location.ref.stem);
+    }
   }
 
   Future<TalmudDafLocation?> _locate() async {
@@ -530,8 +632,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           focusKey: widget.focusKey,
           settingsKey: widget.settingsKey,
           commands: _commands,
-          onPrint: widget.tab == null ? null : _print,
-          copyText: _copyText,
+          onPrint: widget.tab == null ? null : (job) => _print(job, location),
+          copyText: (selection) => _copyText(selection, location),
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onVisiblePagesChanged: _visiblePages,
@@ -572,6 +674,17 @@ bool talmudDafPrintRangeFitsLimit(
   int lineCount,
   int limit,
 ) {
+  if (map.hasSourceRanges) {
+    final selected = <int>{};
+    for (final page in pages) {
+      final lines = map.sourceLinesOf(page)!;
+      if (lines.isEmpty || lines.any((i) => i < 0 || i >= lineCount)) {
+        return false;
+      }
+      selected.addAll(lines);
+    }
+    return selected.length <= limit;
+  }
   var remaining = limit;
   for (final page in pages) {
     final start = map.textIndexOf(page);
@@ -592,6 +705,13 @@ List<int> talmudDafPageLines(
   required int lineCount,
   int maxLines = 200,
 }) {
+  final explicit = map.sourceLinesOf(page);
+  if (explicit != null) {
+    return explicit
+        .where((i) => i >= 0 && i < lineCount)
+        .take(maxLines)
+        .toList();
+  }
   final start = map.textIndexOf(page);
   if (start == null || start.index < 0 || start.index >= lineCount) {
     return const [];
