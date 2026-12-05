@@ -1732,42 +1732,45 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return ValueListenableBuilder<bool>(
       valueListenable: _hoverCloseHeld,
       child: child,
-      builder: (context, held, child) => held
-          ? child!
-          : ShaderMask(
-              key: const ValueKey('tab-hover-close-mask'),
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) {
-                // ui-lint: allow UIL-015 — מסכת השקיפות של ShaderMask (dstIn); הצבע עצמו לא מצויר
-                const shown = Colors.white, hidden = Colors.transparent;
-                final stops = <double>[0], colors = <Color>[shown];
-                // המרחקים נמדדים מקצה הסוף, לכן ההדרגה מהסוף להתחלה.
-                for (final s in slots.reversed) {
-                  final from = (s.end - endInset) / bounds.width;
-                  final to = (s.end - endInset + s.width) / bounds.width;
-                  final fade = to + _kTabHoverCloseFade / bounds.width;
-                  for (final (stop, color) in [
-                    (from, shown),
-                    (from, hidden),
-                    (to, hidden),
-                    (fade, shown),
-                  ]) {
-                    stops.add(stop.clamp(stops.last, 1.0));
-                    colors.add(color);
-                  }
-                }
-                return LinearGradient(
-                  begin: AlignmentDirectional.centerEnd,
-                  end: AlignmentDirectional.centerStart,
-                  stops: stops,
-                  colors: colors,
-                ).createShader(
-                  bounds,
-                  textDirection: Directionality.of(context),
-                );
-              },
-              child: child,
-            ),
+      builder: (context, held, child) {
+        if (held) return child!;
+        // המסכה (dstIn) לוקחת מהצבע רק את השקיפות: כל צבע אטום מתאים.
+        final shown = Theme.of(context).colorScheme.onSurface;
+        final direction = Directionality.of(context);
+        return ShaderMask(
+          key: const ValueKey('tab-hover-close-mask'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            const hidden = Colors.transparent;
+            final stops = <double>[0], colors = <Color>[shown];
+            // המרחקים נמדדים מקצה הסוף, לכן ההדרגה מהסוף להתחלה.
+            for (final s in slots.reversed) {
+              final from = (s.end - endInset) / bounds.width;
+              final to = (s.end - endInset + s.width) / bounds.width;
+              final fade = to + _kTabHoverCloseFade / bounds.width;
+              for (final (stop, color) in [
+                (from, shown),
+                (from, hidden),
+                (to, hidden),
+                (fade, shown),
+              ]) {
+                stops.add(stop.clamp(stops.last, 1.0));
+                colors.add(color);
+              }
+            }
+            return LinearGradient(
+              begin: AlignmentDirectional.centerEnd,
+              end: AlignmentDirectional.centerStart,
+              stops: stops,
+              colors: colors,
+            ).createShader(
+              bounds,
+              textDirection: direction,
+            );
+          },
+          child: child,
+        );
+      },
     );
   }
 
