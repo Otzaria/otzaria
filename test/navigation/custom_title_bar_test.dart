@@ -3622,6 +3622,8 @@ void main() {
     group('dense tabs: hover X placement and entry (issue #3797)', () {
       final hoverClose = find.byTooltip('סגור כרטיסייה');
       final paneClose = find.byTooltip('סגור חלונית');
+      // הכותרת שמתחת ל-X שבריחוף מוסתרת, כדי שה-X לא יצויר עליה.
+      final closeMask = find.byKey(const ValueKey('tab-hover-close-mask'));
 
       Rect buttonRect(WidgetTester tester, Finder tooltip) => tester.getRect(
         find.ancestor(of: tooltip, matching: find.byType(IconButton)),
@@ -3702,6 +3704,11 @@ void main() {
                   'slot=${slot.width}',
             );
             expect(tester.getRect(title), titleBefore, reason: 'הכותרת יציבה');
+            expect(
+              find.descendant(of: closeMask, matching: title),
+              findsOneWidget,
+              reason: 'הכותרת לא נראית מתחת ל-X',
+            );
           });
         }
 
@@ -3724,6 +3731,7 @@ void main() {
             await gesture.moveTo(close.center);
             await tester.pumpAndSettle();
             expect(hoverClose, findsNothing, reason: 'לא מתחת לסמן שנכנס');
+            expect(closeMask, findsNothing, reason: 'בלי X הכותרת שלמה');
 
             // לחיצה מיד בכניסה בוחרת ואינה סוגרת.
             await gesture.down(close.center);
@@ -3808,6 +3816,10 @@ void main() {
 
           final gesture = await hoverAt(tester, startOf(slot, ltr));
           expect(paneClose, findsNWidgets(2), reason: 'X לכל חלונית');
+          expect(
+            find.descendant(of: closeMask, matching: find.text('שמאל')),
+            findsOneWidget,
+          );
           expect(hoverClose, findsNothing);
           final rects =
               [
