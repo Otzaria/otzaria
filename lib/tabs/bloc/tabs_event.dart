@@ -301,10 +301,13 @@ class SetPluginTabInfo extends TabsEvent {
 class TogglePinTab extends TabsEvent {
   final OpenedTab tab;
 
-  const TogglePinTab(this.tab);
+  /// בחירה מרובה ש-[tab] בתוכה: כולן מקבלות את המצב החדש של [tab].
+  final List<OpenedTab> group;
+
+  const TogglePinTab(this.tab, {this.group = const []});
 
   @override
-  List<Object?> get props => [tab];
+  List<Object?> get props => [tab, group];
 }
 
 /// מיזוג שני טאבים פתוחים לטאב אחד המציג אותם זה לצד זה.

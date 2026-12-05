@@ -190,14 +190,15 @@ Future<void> closeAllTabsWithHistory(BuildContext context) async {
   tabsBloc.add(CloseAllTabs());
 }
 
-/// סוגר את כל הכרטיסיות מלבד [keepTab] והמוצמדות.
+/// סוגר את כל הכרטיסיות מלבד [keepTab], [alsoKeep] והמוצמדות.
 Future<void> closeOtherTabsConfirmed(
   BuildContext context,
-  OpenedTab keepTab,
-) async {
+  OpenedTab keepTab, {
+  List<OpenedTab> alsoKeep = const [],
+}) async {
   final tabsBloc = context.read<TabsBloc>();
   final closing = tabsBloc.state.tabs
-      .where((t) => t != keepTab && !t.isPinned)
+      .where((t) => t != keepTab && !alsoKeep.contains(t) && !t.isPinned)
       .toSet();
   if (!await confirmCloseTabs(context, closing)) return;
   tabsBloc.add(CloseOtherTabs(keepTab, confirmedTabs: closing));
@@ -235,10 +236,11 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
   final tabIndex = state.tabs.indexOf(tab);
   final hasClosableAfter =
       tabIndex != -1 && state.tabs.skip(tabIndex + 1).any((t) => !t.isPinned);
-  // על טאב שנכלל בבחירה מרובה "סגור" ו"העבר לשולחן עבודה" חלים על כל
-  // הקבוצה (כמו בדפדפן).
+  // על טאב שנכלל בבחירה מרובה הצמדה, "סגור", "סגור את האחרים" ו"העבר
+  // לשולחן עבודה" חלים על כל הקבוצה (כמו בדפדפן).
   final inSelection =
       state.selectedTabs.length > 1 && state.selectedTabs.contains(tab);
+  final group = inSelection ? state.selectedTabs : const <OpenedTab>[];
   final transferTargets = RunnerWindowChannel.canOpenWindows
       ? _transferTargets(context)
       : const <WindowPeer>[];
@@ -247,7 +249,8 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
       label: tab.isPinned
           ? context.settingsText('בטל הצמדת כרטיסייה')
           : context.settingsText('הצמד כרטיסייה'),
-      onTap: () => context.read<TabsBloc>().add(TogglePinTab(tab)),
+      onTap: () =>
+          context.read<TabsBloc>().add(TogglePinTab(tab, group: group)),
     ),
     if (inSelection)
       AppContextMenuEntry(
@@ -268,7 +271,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
     ),
     AppContextMenuEntry(
       label: context.settingsText('סגור את האחרים'),
-      onTap: () => closeOtherTabsConfirmed(context, tab),
+      onTap: () => closeOtherTabsConfirmed(context, tab, alsoKeep: group),
     ),
     if (hasClosableAfter)
       AppContextMenuEntry(
