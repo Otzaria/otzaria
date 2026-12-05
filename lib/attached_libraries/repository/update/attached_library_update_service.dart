@@ -577,22 +577,29 @@ class AttachedLibraryUpdateService {
     }
     _clearStatus(path);
     await _savePending(path, null);
-    await _deleteQuietly(AttachedUpdateFileSwap.localDownloadPathFor(path));
-    await _pruneKeptDownloads(library.slug);
+    // ההורדות שנשמרו לניסיון חוזר נמחקות ברקע, בלי לעכב את ההסרה.
+    unawaited(
+      _deleteQuietly(AttachedUpdateFileSwap.localDownloadPathFor(path)),
+    );
+    unawaited(_pruneKeptDownloads(library.slug));
   }
 
   /// מוחק הורדות של [slug] שנשמרו לניסיון חוזר, חוץ מזו של גרסה [keep].
   Future<void> _pruneKeptDownloads(String slug, {int? keep}) async {
-    final directory = Directory(await _workDirectory());
-    if (!await directory.exists()) return;
     final kept = RegExp(
       '^${RegExp.escape(slug)}-(\\d+)(?:-from\\d+)?\\.download\$',
     );
-    await for (final entity in directory.list()) {
-      final version = kept.firstMatch(p.basename(entity.path))?[1];
-      if (version != null && int.parse(version) != keep) {
-        await _deleteQuietly(entity.path);
+    try {
+      final directory = Directory(await _workDirectory());
+      if (!await directory.exists()) return;
+      await for (final entity in directory.list()) {
+        final version = kept.firstMatch(p.basename(entity.path))?[1];
+        if (version != null && int.parse(version) != keep) {
+          await _deleteQuietly(entity.path);
+        }
       }
+    } catch (e) {
+      debugPrint('[AttachedUpdates] could not prune downloads of $slug: $e');
     }
   }
 

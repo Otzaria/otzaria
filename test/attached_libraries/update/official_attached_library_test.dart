@@ -348,31 +348,28 @@ void main() {
     } catch (_) {}
   });
 
-  test(
-    'the built-in entry: name, release manifest URL, active with its key',
-    () {
-      OfficialAttachedLibraries.catalogForTesting = null;
-      final builtIn = OfficialAttachedLibraries.byId(_id)!;
-      expect(builtIn.displayName, 'מחברי זמננו');
+  test('the built-in entry: name, release manifest URL, active with its key', () {
+    OfficialAttachedLibraries.catalogForTesting = null;
+    final builtIn = OfficialAttachedLibraries.byId(_id)!;
+    expect(builtIn.displayName, 'מחברי זמננו');
+    expect(
+      builtIn.manifestUrl,
+      'https://github.com/Otzaria/zmanenu-library/releases/latest/download/manifest.json',
+    );
+    expect(
+      builtIn.releaseManifestUrlFor(3),
+      'https://github.com/Otzaria/zmanenu-library/releases/download/v3/manifest.json',
+    );
+    expect(builtIn.offlinePackageName, 'zmanenu-offline.tar.zst');
+    expect(builtIn.offlineDatabaseName, 'zmanenu.db');
+    expect(builtIn.isActive, zmanenuPublicKey.isNotEmpty);
+    if (!builtIn.isActive) {
       expect(
-        builtIn.manifestUrl,
-        'https://github.com/Otzaria/zmanenu-library/releases/latest/download/manifest.json',
+        AttachedLibraryUpdateService.notInstalledOfficial(const []),
+        isEmpty,
       );
-      expect(
-        builtIn.releaseManifestUrlFor(3),
-        'https://github.com/Otzaria/zmanenu-library/releases/download/v3/manifest.json',
-      );
-      expect(builtIn.offlinePackageName, 'zmanenu-offline.tar.zst');
-      expect(builtIn.offlineDatabaseName, 'zmanenu.db');
-      expect(builtIn.isActive, zmanenuPublicKey.isNotEmpty);
-      if (!builtIn.isActive) {
-        expect(
-          AttachedLibraryUpdateService.notInstalledOfficial(const []),
-          isEmpty,
-        );
-      }
-    },
-  );
+    }
+  });
 
   group('trust comes from the signature, not from the file', () {
     test('a copied id and key do not make a file official', () async {
