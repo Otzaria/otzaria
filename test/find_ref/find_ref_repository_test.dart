@@ -3877,6 +3877,48 @@ void main() {
     );
 
     test(
+      'חיבור שפוצל לכרכים רבים אינו דוחק חיבור אחר מתקרת ה-TOC (#6733)',
+      () async {
+        final hits = <ReferenceBookHit>[
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'חידושי רבי עקיבא איגר על מסכת $i',
+              matchRank: 2,
+            ),
+          _hit(bookId: 5807, title: 'תשובות רבי עקיבא איגר', matchRank: 2),
+        ];
+
+        final repo = FindRefRepository(
+          dataRepository: MockDataRepository(),
+          isReferenceBooksCacheLoaded: () => true,
+          warmUpReferenceBooksCache: () async {},
+          searchReferenceBooks: (query, {int limit = 50}) =>
+              query == 'עקיבא איגר' ? hits : const <ReferenceBookHit>[],
+          getTocEntriesForReference: (bookId, title, {queryTokens}) async =>
+              bookId == 5807
+              ? [
+                  {
+                    'reference': 'תשובות רבי עקיבא איגר סימן קל',
+                    'segment': 100,
+                    'level': 1,
+                    'dbLineId': 1,
+                  },
+                ]
+              : const <Map<String, dynamic>>[],
+          getCategoryPath: (_) async => '',
+          getCategoryPathSync: (_) => null,
+        );
+
+        final refs = (await repo.findRefs(
+          'עקיבא איגר קל',
+        )).map((r) => r.reference);
+
+        expect(refs, contains('תשובות רבי עקיבא איגר סימן קל'));
+      },
+    );
+
+    test(
       'outline ריק + remainingTokens לא ריק — מחזיר ריק (כמו ספר DB ללא TOC match)',
       () async {
         final repo = buildPdfRepo(outlineBuilder: (_) => []);
