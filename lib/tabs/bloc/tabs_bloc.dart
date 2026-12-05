@@ -613,6 +613,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       state.copyWith(
         tabs: newTabs,
         currentTabIndex: currentIndex,
+        // פתיחה בחזית משחררת בחירה מרובה, כמו בסייר הקבצים (#6738).
+        selectedTabs: keepCurrent ? null : const <OpenedTab>[],
         // The book the user opened stays the active pane beside its companion.
         activePane: identical(tab, event.tab) || keepCurrent
             ? const ActivePaneUpdate.unchanged()
@@ -740,6 +742,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       emit(
         state.copyWith(
           currentTabIndex: matchingIndex,
+          selectedTabs: const <OpenedTab>[],
           // ניווט בספר שכבר פעיל חייב להגיע גם ל-WebView: ערך index
           // משתנה בתוך הכרטיסייה ואינו נכלל בהשוואת TabsState.
           forceUpdate:
