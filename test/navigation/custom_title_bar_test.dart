@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:otzaria/work_status/work_status_cubit.dart';
@@ -51,6 +52,7 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
@@ -3911,6 +3913,317 @@ void main() {
       }
     });
 
+    // PR #5672, סקירה שלישית: ברוחבים הקיצוניים ה-X שבריחוף נעלם (כרטיסיה
+    // מתחת ל-12, לשונית מפוצלת מתחת ל-20) או בלע את כל אזור הבחירה (12–13,
+    // ולשונית מפוצלת של 20 — שם הוא גם לא הופיע לעולם). בכל רוחב: אפשר לבחור
+    // בלחיצה, ואפשר לסגור בלי לבחור קודם.
+    group('dense tabs: hover X at extreme widths (issue #3797)', () {
+      final hoverClose = find.byTooltip('סגור כרטיסייה');
+      final paneClose = find.byTooltip('סגור חלונית');
+
+      /// כל שטח הכרטיסיה [index] — גם כרטיסיה זעירה, שאין בה [Tab].
+      Rect slotAt(WidgetTester tester, int index) =>
+          tester.getRect(find.byType(TabActivationRegion).at(index));
+
+      List<Rect> buttonRects(WidgetTester tester, Finder tooltip) => [
+        for (final e in tooltip.evaluate())
+          tester.getRect(
+            find.ancestor(
+              of: find.byWidget(e.widget),
+              matching: find.byType(IconButton),
+            ),
+          ),
+      ];
+
+      /// טוען כרטיסיות כך שהכרטיסיה השישית (לא נבחרת) ברוחב [target] בדיוק.
+      Future<Rect> pumpAtWidth(
+        WidgetTester tester,
+        double target, {
+        required TextDirection direction,
+        OpenedTab Function(int index)? makeTab,
+        _TestTabsBloc Function(TabsState state) makeBloc = _TestTabsBloc.new,
+      }) async {
+        // רצועת הכרטיסיות נמתחת עם החלון עד ~900 בבדיקה; מתחת לזה הכרטיסיות
+        // שאינן נבחרות מתחלקות שווה ביתרה, ולכן רוחבן לינארי ברוחב החלון.
+        const probe = Size(850, 800);
+        final count = (420 / target).floor() + 1;
+        await pumpTabs(
+          tester,
+          count,
+          size: probe,
+          textDirection: direction,
+          makeTab: makeTab,
+          makeBloc: makeBloc,
+        );
+        final measured = slotAt(tester, 5).width;
+        await _setSurfaceSize(
+          tester,
+          // חצי אלפית מעל היעד, כדי שעיגול לא יפיל את הכרטיסיה מתחת לסף.
+          Size(probe.width + (target + 0.0005 - measured) * (count - 1), 800),
+        );
+        await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
+        final slot = slotAt(tester, 5);
+        expect(slot.width, closeTo(target, 0.01));
+        return slot;
+      }
+
+      /// החלק של [region] שה-X אינו מכסה: הרוחב הכולל, ונקודה באמצע הקטע
+      /// הגדול שבו.
+      (double, Offset) freePart(Rect region, Rect close) {
+        final before = math.max(0.0, close.left - region.left);
+        final after = math.max(0.0, region.right - close.right);
+        final x = before >= after
+            ? region.left + before / 2
+            : close.right + after / 2;
+        return (before + after, Offset(x, region.center.dy));
+      }
+
+      /// החלונית [i] מתוך [count] — חלק שווה מהכרטיסיה, מצד ההתחלה.
+      Rect paneRegion(Rect slot, int i, int count, bool ltr) {
+        final share = slot.width / count;
+        return ltr
+            ? Rect.fromLTWH(slot.left + i * share, slot.top, share, slot.height)
+            : Rect.fromLTWH(
+                slot.right - (i + 1) * share,
+                slot.top,
+                share,
+                slot.height,
+              );
+      }
+
+      Future<void> click(TestGesture gesture, Offset at, WidgetTester t) async {
+        await gesture.moveTo(at);
+        await t.pumpAndSettle();
+        await gesture.down(at);
+        await t.pump();
+        await gesture.up();
+        await t.pumpAndSettle();
+      }
+
+      for (final direction in TextDirection.values) {
+        final ltr = direction == TextDirection.ltr;
+        final dir = ltr ? 'LTR' : 'RTL';
+        // רבע פיקסל פנימה מקצה ההתחלה — רחוק מה-X שבצד הסוף.
+        Offset startEdge(Rect slot) =>
+            Offset(ltr ? slot.left + 0.25 : slot.right - 0.25, slot.center.dy);
+
+        for (final width in [3.0, 11.0, 12.0, 13.0]) {
+          testWidgets(
+            '$dir ${width}px tab: the hover X shows, keeps a selection '
+            'part, and closes without selecting',
+            (tester) async {
+              final slot = await pumpAtWidth(
+                tester,
+                width,
+                direction: direction,
+              );
+              final pressed = tabsBloc.state.tabs[5];
+
+              final gesture = await hoverAt(tester, startEdge(slot));
+              expect(hoverClose, findsOneWidget, reason: 'יש X בכל רוחב');
+              final close = buttonRects(tester, hoverClose).single;
+              expect(close.left, greaterThanOrEqualTo(slot.left - 0.01));
+              expect(
+                close.right,
+                lessThanOrEqualTo(slot.right + 0.01),
+                reason: 'בתוך הכרטיסיה, לא על השכנה',
+              );
+              final (free, selectAt) = freePart(slot, close);
+              expect(
+                free,
+                greaterThanOrEqualTo(slot.width / 2 - 0.01),
+                reason: 'לפחות חצי הכרטיסיה נשאר לבחירה (free=$free)',
+              );
+
+              // נכנסים ישירות למקום ה-X: הוא מוסתר, וזז ממנו — הוא מופיע.
+              await gesture.moveTo(const Offset(5, 400));
+              await tester.pumpAndSettle();
+              await gesture.moveTo(close.center);
+              await tester.pumpAndSettle();
+              expect(hoverClose, findsNothing, reason: 'לא מתחת לסמן שנכנס');
+              await gesture.moveTo(selectAt);
+              await tester.pumpAndSettle();
+              expect(hoverClose, findsOneWidget, reason: 'משתחרר באזור הבחירה');
+              expect(buttonRects(tester, hoverClose).single, close);
+
+              // לחיצה באזור הבחירה בוחרת.
+              await click(gesture, selectAt, tester);
+              expect(
+                tabsBloc.addedEvents.whereType<SetCurrentTab>().map(
+                  (e) => e.index,
+                ),
+                [5],
+              );
+              expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+
+              // ה-X אינו מתחמק מהסמן, ולחיצה עליו סוגרת בלי לבחור.
+              await gesture.moveTo(close.center);
+              await tester.pumpAndSettle();
+              expect(buttonRects(tester, hoverClose).single, close);
+              await click(gesture, close.center, tester);
+              expect(
+                tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+                [same(pressed)],
+              );
+              expect(
+                tabsBloc.addedEvents.whereType<SetCurrentTab>(),
+                hasLength(1),
+              );
+            },
+          );
+        }
+
+        for (final width in [3.0, 19.0, 20.0, 21.0]) {
+          testWidgets(
+            '$dir ${width}px split tab: an X per pane, each pane keeps '
+            'a selection part, each X closes only its pane',
+            (tester) async {
+              late CombinedTab combined;
+              final slot = await pumpAtWidth(
+                tester,
+                width,
+                direction: direction,
+                makeTab: (i) => i == 5
+                    ? combined = CombinedTab(
+                        rightTab: _makeTextTab('ימין'),
+                        leftTab: _makeTextTab('שמאל'),
+                      )
+                    : _makeTextTab('ספר מספר $i'),
+              );
+              final panes = [combined.rightTab, combined.leftTab];
+
+              final gesture = await hoverAt(tester, startEdge(slot));
+              expect(paneClose, findsNWidgets(2), reason: 'X לכל חלונית');
+              expect(hoverClose, findsNothing);
+              final rects = buttonRects(tester, paneClose);
+              final closes = <Rect>[];
+              final selects = <Offset>[];
+              for (var i = 0; i < 2; i++) {
+                final region = paneRegion(slot, i, 2, ltr);
+                final close = rects.singleWhere(
+                  (r) =>
+                      r.left >= region.left - 0.01 &&
+                      r.right <= region.right + 0.01,
+                );
+                final (free, selectAt) = freePart(region, close);
+                expect(
+                  free,
+                  greaterThanOrEqualTo(region.width / 2 - 0.01),
+                  reason: 'חלונית $i שומרת חלק לבחירה (free=$free)',
+                );
+                closes.add(close);
+                selects.add(selectAt);
+              }
+
+              // נכנסים ישירות ל-X של החלונית הראשונה: מוסתר עד שזזים ממנו.
+              await gesture.moveTo(const Offset(5, 400));
+              await tester.pumpAndSettle();
+              await gesture.moveTo(closes[0].center);
+              await tester.pumpAndSettle();
+              expect(paneClose, findsNothing);
+              await gesture.moveTo(selects[0]);
+              await tester.pumpAndSettle();
+              expect(
+                paneClose,
+                findsNWidgets(2),
+                reason: 'משתחרר באזור הבחירה',
+              );
+
+              await click(gesture, selects[0], tester);
+              expect(
+                tabsBloc.addedEvents.whereType<SetCurrentTab>().map(
+                  (e) => e.index,
+                ),
+                [5],
+              );
+              for (var i = 0; i < 2; i++) {
+                await gesture.moveTo(closes[i].center);
+                await tester.pumpAndSettle();
+                expect(
+                  buttonRects(tester, paneClose),
+                  contains(closes[i]),
+                  reason: 'ה-X אינו מתחמק מהסמן',
+                );
+                await click(gesture, closes[i].center, tester);
+                expect(
+                  tabsBloc.addedEvents.whereType<ClosePane>().map(
+                    (e) => e.pane,
+                  ),
+                  [for (final p in panes.take(i + 1)) same(p)],
+                  reason: 'כל X סוגר רק את החלונית שלו',
+                );
+              }
+              expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+              expect(
+                tabsBloc.addedEvents.whereType<SetCurrentTab>(),
+                hasLength(1),
+              );
+            },
+          );
+        }
+
+        // עם TabsBloc אמיתי: הסגירה מעדכנת את ה-state, והכרטיסיה הפעילה —
+        // אותו אובייקט — נשארת פעילה.
+        testWidgets('$dir closing an inactive 12px tab with the hover X keeps '
+            'the active tab (real TabsBloc)', (tester) async {
+          final slot = await pumpAtWidth(
+            tester,
+            12,
+            direction: direction,
+            makeTab: (i) => _PlainTab('כרטיסיה $i'),
+            makeBloc: _RealStateTabsBloc.new,
+          );
+          final active = tabsBloc.state.currentTab;
+          final closing = tabsBloc.state.tabs[5];
+          final count = tabsBloc.state.tabs.length;
+
+          final gesture = await hoverAt(tester, startEdge(slot));
+          final close = buttonRects(tester, hoverClose).single;
+          await click(gesture, close.center, tester);
+
+          expect(tabsBloc.state.tabs, hasLength(count - 1));
+          expect(tabsBloc.state.tabs, isNot(contains(closing)));
+          expect(tabsBloc.state.currentTab, same(active));
+          expect(tabsBloc.state.currentTabIndex, 0);
+        });
+
+        testWidgets(
+          '$dir closing each pane of an inactive 20px split tab keeps '
+          'the active tab (real TabsBloc)',
+          (tester) async {
+            late CombinedTab combined;
+            final slot = await pumpAtWidth(
+              tester,
+              20,
+              direction: direction,
+              makeTab: (i) => i == 5
+                  ? combined = CombinedTab(
+                      rightTab: _PlainTab('ימין'),
+                      leftTab: _PlainTab('שמאל'),
+                    )
+                  : _PlainTab('כרטיסיה $i'),
+              makeBloc: _RealStateTabsBloc.new,
+            );
+            final active = tabsBloc.state.currentTab;
+            final count = tabsBloc.state.tabs.length;
+
+            final gesture = await hoverAt(tester, startEdge(slot));
+            final first = buttonRects(tester, paneClose).singleWhere(
+              (r) => paneRegion(slot, 0, 2, ltr).contains(r.center),
+            );
+            await click(gesture, first.center, tester);
+
+            // החלונית השנייה נשארת ככרטיסיה רגילה במקום הלשונית המפוצלת.
+            expect(tabsBloc.state.tabs, hasLength(count));
+            expect(tabsBloc.state.tabs[5], same(combined.leftTab));
+            expect(tabsBloc.state.currentTab, same(active));
+            expect(tabsBloc.state.currentTabIndex, 0);
+          },
+        );
+      }
+    });
+
     // issue #3276: ה-X של כרטיסיה צרה בריחוף תפס את רוב רוחבה, ולחיצה עליה
     // כדי לעבור אליה סגרה אותה.
     group('לחיצה על כרטיסיה צרה בריחוף בוחרת ולא סוגרת (issue #3276)', () {
@@ -4636,4 +4949,66 @@ Future<void> _setSurfaceSize(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+/// כרטיסיה בלי מצב — ה-TabsBloc האמיתי משחרר אותה בסגירה, והבדיקה שוב בסיום.
+class _PlainTab extends OpenedTab {
+  _PlainTab(super.title);
+
+  @override
+  OpenedTab clone() => this;
+
+  @override
+  Map<String, dynamic> toJson() => {'type': '_PlainTab', 'title': title};
+}
+
+/// מחזיר את הכרטיסיות שנמסרו לו, בלי אחסון.
+class _ListTabsRepository extends TabsRepository {
+  _ListTabsRepository(this._state);
+
+  final TabsState _state;
+
+  @override
+  List<OpenedTab> loadTabs({bool newRuntime = false}) => _state.tabs;
+
+  @override
+  int loadCurrentTabIndex() => _state.currentTabIndex;
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {}
+
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+}
+
+/// מעביר כל event ל-[TabsBloc] אמיתי ומשקף את ה-state שלו, כך שהבדיקה רואה
+/// את עדכון המצב האמיתי ולא רק את ה-event.
+class _RealStateTabsBloc extends _TestTabsBloc {
+  _RealStateTabsBloc(super.initialState) {
+    _real = TabsBloc(
+      repository: _ListTabsRepository(state),
+      disposeDelay: Duration.zero,
+    );
+    _subscription = _real.stream.listen(emit);
+    _real.add(LoadTabs());
+  }
+
+  late final TabsBloc _real;
+  late final StreamSubscription<TabsState> _subscription;
+
+  @override
+  void add(TabsEvent event) {
+    super.add(event);
+    _real.add(event);
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription.cancel();
+    await _real.close();
+    await super.close();
+  }
 }
