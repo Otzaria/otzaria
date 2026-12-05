@@ -119,7 +119,8 @@ const double _kTabCloseHideBelowWidth = 80.0;
 const double _kTabCloseExtent = 25.0;
 
 /// הרוחב המזערי של אזור הלחיצה של ה-X. מתחתיו ה-X אינו מוצג בשורת הכרטיסיה
-/// (ה-X שבריחוף מוצג בצד גם בכרטיסיה הזעירה ביותר).
+/// (ה-X שבריחוף מוצג בצד גם בכרטיסיה הזעירה ביותר, ושם הוא מצטמצם עד חצי
+/// מהחלונית — ראו [_CustomTitleBarState._hoverCloseSlots]).
 ///
 /// ⚠️ נשאר 10 גם כשהאייקון 12 ([_kTabCloseIconSize]): הגליף גולש פיקסל לכל צד
 /// בכרטיסיה הצרה ביותר, אבל אזור הסגירה לא גדל. אזור גדול יותר היה הופך לחיצה
@@ -1224,6 +1225,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final isSelected = index == state.currentTabIndex;
     final showLeadingDivider = _showLeadingDivider(state, index);
     final isTabHovered = identical(_hoveredTab.value, tab);
+    final hoverCloseSlots = isTabHovered
+        ? _hoverCloseSlots(tab, index, tabWidth, selected: isSelected)
+        : const <_HoverCloseSlot>[];
 
     return _wrapWithTabPointer(
       context,
@@ -1234,54 +1238,62 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       child: AppContextMenuRegion(
         menuBuilder: (menuCtx, _) =>
             _buildTabContextMenuEntries(menuCtx, tab, state),
-        child: MouseRegion(
-          onEnter: (_) => _setHoveredTab(tab),
-          onExit: (_) => _clearHoveredTab(tab),
+        child: _tabHoverRegion(
+          context,
+          tab,
+          index,
+          state,
+          tabWidth,
           // אין כאן כותרת כלל, ולכן ה-tooltip הוא הדרך היחידה לזהות את
           // הכרטיסיה — ומוצג בכל שטחה.
           child: Tooltip(
             message: tabTooltipOf(tab),
-            child: Row(
+            child: Stack(
               children: [
-                Container(
-                  // ברוחב שברירי המפריד עצמו רחב מהכרטיסיה כולה, וקו קבוע
-                  // של 1 היה גולש ממנה.
-                  width: math.min(1.0, tabWidth),
-                  height: 24,
-                  margin: const EdgeInsets.only(top: 6, bottom: 6),
-                  color: showLeadingDivider
-                      ? Theme.of(context).colorScheme.outlineVariant
-                      : null,
-                ),
-                Expanded(
-                  // ⚠️ גובה **הסרגל** ולא גובה הכרטיסיה — ראו
-                  // [_topBarHeight]. הצייר ממרכז את הכרטיסיה בתוכו.
-                  child: SizedBox(
-                    height: _topBarHeight,
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        end: 3,
-                        start: index == 0 ? 0 : 3,
-                      ),
-                      // הגובה מפורש: ל-CustomPaint ללא ילד אין גודל טבעי,
-                      // והוא היה מתכווץ לאפס — גם הציור וגם שטח הלחיצה.
-                      child: CustomPaint(
-                        size: Size.fromHeight(_topBarHeight),
-                        painter: _tabBackgroundPainter(
-                          context,
-                          tab,
-                          state,
-                          isSelected: isSelected,
-                        ),
-                        foregroundPainter: _tabHoverPainter(
-                          context,
-                          isHovered: isTabHovered,
-                          isSelected: isSelected,
+                Row(
+                  children: [
+                    Container(
+                      // ברוחב שברירי המפריד עצמו רחב מהכרטיסיה כולה, וקו קבוע
+                      // של 1 היה גולש ממנה.
+                      width: math.min(1.0, tabWidth),
+                      height: 24,
+                      margin: const EdgeInsets.only(top: 6, bottom: 6),
+                      color: showLeadingDivider
+                          ? Theme.of(context).colorScheme.outlineVariant
+                          : null,
+                    ),
+                    Expanded(
+                      // ⚠️ גובה **הסרגל** ולא גובה הכרטיסיה — ראו
+                      // [_topBarHeight]. הצייר ממרכז את הכרטיסיה בתוכו.
+                      child: SizedBox(
+                        height: _topBarHeight,
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            end: 3,
+                            start: index == 0 ? 0 : 3,
+                          ),
+                          // הגובה מפורש: ל-CustomPaint ללא ילד אין גודל טבעי,
+                          // והוא היה מתכווץ לאפס — גם הציור וגם שטח הלחיצה.
+                          child: CustomPaint(
+                            size: Size.fromHeight(_topBarHeight),
+                            painter: _tabBackgroundPainter(
+                              context,
+                              tab,
+                              state,
+                              isSelected: isSelected,
+                            ),
+                            foregroundPainter: _tabHoverPainter(
+                              context,
+                              isHovered: isTabHovered,
+                              isSelected: isSelected,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
+                ..._hoverCloseButtons(context, tab, hoverCloseSlots),
               ],
             ),
           ),
@@ -1583,26 +1595,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         child: Stack(
           children: [
             tabRow,
-            for (final slot in hoverCloseSlots)
-              PositionedDirectional(
-                end: slot.end,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _hoverCloseHeld,
-                    builder: (_, held, _) => held
-                        ? const SizedBox.shrink()
-                        : slot.pane == null
-                        ? _tabCloseButton(
-                            tooltip: closeTabTooltip,
-                            width: slot.width,
-                            onPressed: () => closeTab(tab, context),
-                          )
-                        : paneCloseButton(slot.pane!, slot.width),
-                  ),
-                ),
-              ),
+            ..._hoverCloseButtons(context, tab, hoverCloseSlots),
           ],
         ),
       );
@@ -1624,48 +1617,97 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       child: AppContextMenuRegion(
         menuBuilder: (menuCtx, _) =>
             _buildTabContextMenuEntries(menuCtx, tab, state),
-        child: MouseRegion(
-          onEnter: (event) {
-            // סמן שנכנס היישר למקום ה-X אינו מקבל אותו מתחתיו: לחיצה שם בוחרת.
-            // ה-X מופיע כשהסמן זז ממקומו, ואז נשאר במקום. אחרי סגירה ב-X הבאה
-            // נכנסת מתחת לסמן העומד, וה-X שלה מוצג מיד (סגירה רצופה).
-            _hoverCloseHeld.value =
-                !_atClosePress(event.position) &&
-                _onHoverClose(context, tab, index, state, tabWidth, event);
-            _setHoveredTab(tab);
-          },
-          onHover: (event) {
-            _closePressPosition = null;
-            if (_hoverCloseHeld.value &&
-                !_onHoverClose(context, tab, index, state, tabWidth, event)) {
-              _hoverCloseHeld.value = false;
-            }
-          },
-          onExit: (_) => _clearHoveredTab(tab),
+        child: _tabHoverRegion(
+          context,
+          tab,
+          index,
+          state,
+          tabWidth,
           child: buildLiveTabAppearance(),
         ),
       ),
     );
   }
 
+  /// ריחוף על כרטיסיה: מסמן אותה כמרוחפת ומנהל את ה-X שבריחוף.
+  Widget _tabHoverRegion(
+    BuildContext context,
+    OpenedTab tab,
+    int index,
+    TabsState state,
+    double tabWidth, {
+    required Widget child,
+  }) {
+    return MouseRegion(
+      onEnter: (event) {
+        // סמן שנכנס היישר למקום ה-X אינו מקבל אותו מתחתיו: לחיצה שם בוחרת.
+        // ה-X מופיע כשהסמן זז ממקומו, ואז נשאר במקום. אחרי סגירה ב-X הבאה
+        // נכנסת מתחת לסמן העומד, וה-X שלה מוצג מיד (סגירה רצופה).
+        _hoverCloseHeld.value =
+            !_atClosePress(event.position) &&
+            _onHoverClose(context, tab, index, state, tabWidth, event);
+        _setHoveredTab(tab);
+      },
+      onHover: (event) {
+        _closePressPosition = null;
+        if (_hoverCloseHeld.value &&
+            !_onHoverClose(context, tab, index, state, tabWidth, event)) {
+          _hoverCloseHeld.value = false;
+        }
+      },
+      onExit: (_) => _clearHoveredTab(tab),
+      child: child,
+    );
+  }
+
+  /// ה-X שבריחוף, מעל שורת הכרטיסיה ולא בתוכה — כדי שהכותרת לא תזוז.
+  List<Widget> _hoverCloseButtons(
+    BuildContext context,
+    OpenedTab tab,
+    List<_HoverCloseSlot> slots,
+  ) => [
+    for (final slot in slots)
+      PositionedDirectional(
+        end: slot.end,
+        top: 0,
+        bottom: 0,
+        child: Center(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _hoverCloseHeld,
+            builder: (_, held, _) => held
+                ? const SizedBox.shrink()
+                : slot.pane == null
+                // ה-X שבריחוף מוצג רק בכרטיסיה שאינה פעילה, ולכן בלי הקיצור.
+                ? _tabCloseButton(
+                    tooltip: context.settingsText('סגור כרטיסייה'),
+                    width: slot.width,
+                    onPressed: () => closeTab(tab, context),
+                  )
+                : _tabCloseButton(
+                    tooltip: context.settingsText('סגור חלונית'),
+                    width: slot.width,
+                    onPressed: () => closePane(slot.pane!, context),
+                  ),
+          ),
+        ),
+      ),
+  ];
+
   void _setHoveredTab(OpenedTab tab) => _hoveredTab.value = tab;
 
   /// ה-X שמופיעים בריחוף על כרטיסיה צרה שאינה נבחרת (בלשונית מפוצלת — X לכל
   /// חלונית). כל X עומד כמה שיותר בתוך הכרטיסיה, בסוף התוכן שלו, ונדחק לעבר
   /// הקצה רק כמה שצריך כדי להשאיר לפניו [_kTabHoverCloseMinSelectWidth] לבחירה.
-  /// בכרטיסיה הזעירה ביותר הוא בצד, בקצה הכרטיסיה. ה-X של חלונית שאינה
-  /// האחרונה אינו עובר לחלונית שאחריה (issue #3797).
+  /// בכרטיסיה הזעירה ביותר הוא בצד, בקצה הכרטיסיה, ומצטמצם כך שחצי מהחלונית
+  /// נשאר לבחירה. ה-X של חלונית שאינה האחרונה אינו עובר לחלונית שאחריה
+  /// (issue #3797).
   List<_HoverCloseSlot> _hoverCloseSlots(
     OpenedTab tab,
     int index,
     double tabWidth, {
     required bool selected,
   }) {
-    if (selected ||
-        tabWidth >= _kTabCloseHideBelowWidth ||
-        tabWidth < _kTabContentMinWidth) {
-      return const [];
-    }
+    if (selected || tabWidth >= _kTabCloseHideBelowWidth) return const [];
     final pads = _tabPads(tabWidth);
     final contentEnd = pads.outer + pads.inner;
     final panes = tab is CombinedTab ? leafPanes(tab) : null;
@@ -1673,14 +1715,19 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final paneWidth =
         math.max(0.0, _tabContentWidth(tabWidth, index, selected: false)) /
         count;
-    final width = (paneWidth * _kTabCloseMaxShare).clamp(
-      _kTabCloseMinExtent,
-      _kTabCloseExtent,
-    );
     // כל חלונית מקבלת חלק שווה מהכרטיסיה, כמו בלחיצת הגלגלת ([_paneAtDx]),
-    // וה-X שלה אינו יוצא ממנו.
+    // וה-X שלה אינו יוצא ממנו. הוא תופס לכל היותר חצי מהחלק: החצי השני נשאר
+    // לבחירה, וממנו הסמן שנכנס היישר ל-X משחרר אותו. בחלק צר מדי ה-X
+    // מצטמצם במקום להיעלם.
     final share = tabWidth / count;
-    if (share < width) return const [];
+    final width = math.min(
+      (paneWidth * _kTabCloseMaxShare).clamp(
+        _kTabCloseMinExtent,
+        _kTabCloseExtent,
+      ),
+      share / 2,
+    );
+    if (width <= 0) return const [];
     return [
       for (var i = 0; i < count; i++)
         () {
@@ -1794,7 +1841,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       child: TabCloseButton(
         tooltip: tooltip,
         size: Size(width, _kTabCloseExtent),
-        iconSize: _kTabCloseIconSize,
+        // X זעיר (בכרטיסיה הצרה ביותר) אינו גולש מחוץ לכרטיסיה.
+        iconSize: width < _kTabCloseMinExtent ? width : _kTabCloseIconSize,
         preferBelow: false,
         onPressed: onPressed,
       ),
