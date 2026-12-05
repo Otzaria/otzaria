@@ -33,6 +33,7 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
 
 /// מספר התווים המרבי בתיאור קצר המוצג בכרטיס ספר, כולל שלוש הנקודות.
 const kBookCardDescriptionMaxCharacters = 120;
@@ -431,11 +432,17 @@ class BookGridItem extends StatelessWidget {
   final FocusNode? focusNode;
   final VoidCallback? onFocused;
 
+  /// קישורי המחבר ותיקיות הנתיב (issue #4231); ריק — טקסט בלבד.
+  final List<(String, VoidCallback)> authorLinks;
+  final List<(String, VoidCallback)> pathLinks;
+
   const BookGridItem({
     super.key,
     required this.book,
     required this.onBookClickCallback,
     this.showTopics = false,
+    this.authorLinks = const [],
+    this.pathLinks = const [],
     this.isSelected = false,
     this.isChecked = false,
     this.onBookDeleted,
@@ -462,6 +469,8 @@ class BookGridItem extends StatelessWidget {
                 child: _BookGridTextColumn(
                   book: book,
                   showTopics: showTopics,
+                  authorLinks: authorLinks,
+                  pathLinks: pathLinks,
                 ),
               ),
               const SizedBox(width: 18),
@@ -609,10 +618,14 @@ class _PersonalSourceBadge extends StatelessWidget {
 class _BookGridTextColumn extends StatelessWidget {
   final Book book;
   final bool showTopics;
+  final List<(String, VoidCallback)> authorLinks;
+  final List<(String, VoidCallback)> pathLinks;
 
   const _BookGridTextColumn({
     required this.book,
     required this.showTopics,
+    required this.authorLinks,
+    required this.pathLinks,
   });
 
   @override
@@ -666,7 +679,8 @@ class _BookGridTextColumn extends StatelessWidget {
         final pathText = (book.categoryPath ?? '').trim().isNotEmpty
             ? book.categoryPath!.trim()
             : book.topics.trim();
-        final hasTopics = showTopics && pathText.isNotEmpty;
+        final hasTopics =
+            showTopics && (pathLinks.isNotEmpty || pathText.isNotEmpty);
         final topicsMaxLines = !hasTopics
             ? 0
             : constraints.maxHeight < 110
@@ -690,12 +704,23 @@ class _BookGridTextColumn extends StatelessWidget {
             ),
             if (hasAuthor) ...[
               const SizedBox(height: 3),
-              LibraryOverflowTooltipText(
-                text: book.author!,
-                maxLines: authorMaxLines,
-                textAlign: TextAlign.start,
-                style: authorStyle,
-              ),
+              // ברשת Tab והחיצים עוברים מכרטיס לכרטיס בלבד; הקישורים לעכבר.
+              if (authorLinks.isNotEmpty)
+                ExcludeFocusTraversal(
+                  child: LibraryRowLinks(
+                    links: authorLinks,
+                    tooltip: context.settingsText('כל ספרי המחבר'),
+                    style: authorStyle,
+                    maxLines: authorLinks.length == 1 ? authorMaxLines : 1,
+                  ),
+                )
+              else
+                LibraryOverflowTooltipText(
+                  text: book.author!,
+                  maxLines: authorMaxLines,
+                  textAlign: TextAlign.start,
+                  style: authorStyle,
+                ),
             ],
             // if (hasShortDescription) ...[
             //   const SizedBox(height: 4),
@@ -711,12 +736,21 @@ class _BookGridTextColumn extends StatelessWidget {
             // ],
             if (hasTopics) ...[
               const Spacer(),
-              LibraryOverflowTooltipText(
-                text: pathText,
-                maxLines: topicsMaxLines,
-                textAlign: TextAlign.start,
-                style: topicsStyle,
-              ),
+              if (pathLinks.isNotEmpty)
+                ExcludeFocusTraversal(
+                  child: LibraryRowLinks(
+                    links: pathLinks,
+                    tooltip: context.settingsText('עבור לקטגוריה'),
+                    style: topicsStyle,
+                  ),
+                )
+              else
+                LibraryOverflowTooltipText(
+                  text: pathText,
+                  maxLines: topicsMaxLines,
+                  textAlign: TextAlign.start,
+                  style: topicsStyle,
+                ),
             ],
           ],
         );
@@ -1611,5 +1645,74 @@ Future<void> _deleteBook(Book book) async {
     UiSnack.show(LibraryMessages.bookDeletedFromLibrary(book.title));
   } catch (e) {
     UiSnack.showError(LibraryMessages.bookDeleteError(e));
+  }
+}
+
+/// קישורים בשורת ספר (מחבר, תיקיות הנתיב): לחיצה, Enter או רווח מפעילים
+/// אותם ולא את השורה או הכרטיס. Tab מהשורה מגיע אליהם — זו הדרך היחידה אליהם במקלדת.
+class LibraryRowLinks extends StatelessWidget {
+  const LibraryRowLinks({
+    super.key,
+    required this.links,
+    required this.tooltip,
+    required this.style,
+    this.maxLines = 1,
+  });
+
+  final List<(String, VoidCallback)> links;
+  final String tooltip;
+  final TextStyle? style;
+
+  /// שורות לקישור יחיד (כרטיס רשת נותן למחבר יחיד עד שתי שורות).
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    // חלק שווה לכל קישור קוטע מקטע ארוך גם כשהקצרים משאירים מקום; חלוקה
+    // לפי הרוחב הטבעי נותנת לכל אחד את מקומו, ונקטעת באופן יחסי רק כשחסר.
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    final children = <Widget>[];
+    for (final (text, onTap) in links) {
+      if (children.isNotEmpty) children.add(Text(', ', style: style));
+      painter
+        ..text = TextSpan(text: text, style: effectiveStyle)
+        ..layout();
+      children.add(
+        Flexible(
+          flex: max(1, painter.width.ceil()),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.enter): onTap,
+              const SingleActivator(LogicalKeyboardKey.numpadEnter): onTap,
+              const SingleActivator(LogicalKeyboardKey.space): onTap,
+            },
+            child: Semantics(
+              link: true,
+              child: Tooltip(
+                message: tooltip,
+                child: InkWell(
+                  onTap: onTap,
+                  mouseCursor: SystemMouseCursors.click,
+                  borderRadius: AppTokens.borderRadiusAll,
+                  child: Text(
+                    text,
+                    maxLines: maxLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    painter.dispose();
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
   }
 }
