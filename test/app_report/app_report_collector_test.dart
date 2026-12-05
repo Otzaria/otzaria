@@ -440,6 +440,7 @@ void main() {
         'currentTabIndex': 0,
         'tabsByType': {'ToolTab': 1},
         'currentTab': 'ToolTab',
+        'currentTool': 'plugin',
         'currentTitle': r'%USERPROFILE%\Demo',
         'pluginResources': {
           'registered': 0,
@@ -572,6 +573,31 @@ void main() {
       tabs: TabsState(tabs: [tab], currentTabIndex: 0),
       pluginState: PluginSystemLoaded([plugin()]),
     );
+
+    test('כרטיסיית כלי: מזהה כלי מובנה, ותוסף רק כ-plugin', () {
+      expect(
+        contextOf(
+          ToolTab(toolId: 'builtin.acronyms_dictionary', title: 'ראשי תיבות'),
+        )['currentTool'],
+        'builtin.acronyms_dictionary',
+      );
+      expect(
+        contextOf(ToolTab(toolId: 'demo.plugin', title: 'Demo'))['currentTool'],
+        'plugin',
+      );
+      final text = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);
+      addTearDown(text.dispose);
+      expect(contextOf(text).containsKey('currentTool'), isFalse);
+      expect(
+        contextOf(
+          CombinedTab(
+            rightTab: text,
+            leftTab: ToolTab(toolId: 'builtin.gematria', title: 'גימטריה'),
+          ),
+        )['currentTool'],
+        'builtin.gematria',
+      );
+    });
 
     test('חלונית מפוצלת: התוסף שבחלונית מדווח', () {
       final text = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);

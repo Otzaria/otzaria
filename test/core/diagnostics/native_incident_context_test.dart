@@ -21,4 +21,19 @@ void main() {
     expect(word, 4 | (8 << 4) | (0xffff << 9));
     expect(NativeIncidentContext.encode({}, false), 0);
   });
+
+  test('כלי מובנה מזוהה; תוסף מסומן בלי המזהה שלו', () {
+    int toolOf(Object? tool) =>
+        NativeIncidentContext.encode({
+          'screen': 'reading',
+          'currentTab': 'ToolTab',
+          'tabs': 1,
+          'currentTool': tool,
+        }, false) >>
+        25;
+    expect(toolOf(null), 0);
+    expect(toolOf('builtin.acronyms_dictionary'), 8);
+    expect(toolOf('plugin'), 15);
+    expect(toolOf('builtin.future_tool'), 14);
+  });
 }
