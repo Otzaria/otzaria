@@ -40,8 +40,9 @@ class AttachedUpdateDownloader {
 
   /// Downloads [artifact] into [combinedPath] (resuming a partial file) and
   /// assembles the verified database at [outputPath]. [combinedPath] is left
-  /// for the caller, which keeps it when the install itself fails. A `zstd-patch` artifact
-  /// needs [basePath] — the installed database, which is only read.
+  /// for the caller, which keeps it when the install itself fails. A
+  /// `zstd-patch` artifact needs [basePath] — the installed database, which is
+  /// only read.
   Future<void> download(
     AttachedUpdateArtifact artifact, {
     required String combinedPath,
