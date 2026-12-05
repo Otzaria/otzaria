@@ -562,7 +562,9 @@ void main() {
         'ברכות': ['ב-א', 'ב-ב'],
       });
       TalmudDafRepository? held;
+      addTearDown(() => TalmudDafRepository.debugApprovedCoverage = null);
       await t.runAsync(() async {
+        await trustTestDb(path);
         held = await TalmudDafRepository.acquire(
           path,
           decompressor: identityDecompressor,
