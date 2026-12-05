@@ -3,24 +3,28 @@ import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_order.dart';
 
-/// תיקייה במשגר בלבד; קטלוג הכלים ופתיחת הכרטיסיות נשארים ברמת התוסף.
+/// תיקייה במשגר בלבד; קטלוג הכלים ופתיחת הכרטיסיות נשארים ברמת החבר.
 class PluginGroupCatalogEntry extends ToolCatalogEntry {
   final PluginGroup group;
   final List<ToolCatalogEntry> members;
 
   PluginGroupCatalogEntry({required this.group, required this.members})
     : super(
-        toolId: 'plugin-group:${group.id}',
+        toolId: toolIdFor(group),
         label: group.name,
         order: members.isEmpty ? 0 : members.first.order,
         icon: FluentIcons.folder_24_regular,
       );
 
+  static String toolIdFor(PluginGroup group) => 'plugin-group:${group.id}';
+
+  /// התיקייה שייכת למקטע של חבריה, ולכן נסדרת רק בין פריטי אותו מקטע.
   @override
-  bool get isPlugin => true;
+  bool get isPlugin => !group.isToolsSection;
 }
 
-/// מציב כל קבוצה במקום החבר הראשון, בלי לשנות סדר או לחשוף תוספים מוסתרים.
+/// מציב כל קבוצה במקום החבר הראשון, בלי לשנות סדר או לחשוף פריטים מוסתרים.
+/// קבוצה ריקה נוספת בסוף המקטע שלה.
 List<ToolCatalogEntry> collapsePluginGroups(
   List<ToolCatalogEntry> entries,
   List<PluginGroup> groups,
@@ -28,17 +32,25 @@ List<ToolCatalogEntry> collapsePluginGroups(
   if (groups.isEmpty) return entries;
   final groupForPlugin = <String, PluginGroup>{
     for (final group in groups)
-      for (final id in group.pluginIds) id: group,
+      if (!group.isToolsSection)
+        for (final id in group.pluginIds) id: group,
   };
+  final groupForTool = <String, PluginGroup>{
+    for (final group in groups)
+      if (group.isToolsSection)
+        for (final id in group.pluginIds) id: group,
+  };
+  PluginGroup? groupOf(ToolCatalogEntry entry) =>
+      (entry.isPlugin ? groupForPlugin : groupForTool)[entry.toolId];
   final members = <String, List<ToolCatalogEntry>>{};
   for (final entry in entries) {
-    final group = entry.isPlugin ? groupForPlugin[entry.toolId] : null;
+    final group = groupOf(entry);
     if (group != null) (members[group.id] ??= []).add(entry);
   }
   final emitted = <String>{};
   final result = <ToolCatalogEntry>[];
   for (final entry in entries) {
-    final group = entry.isPlugin ? groupForPlugin[entry.toolId] : null;
+    final group = groupOf(entry);
     if (group == null) {
       result.add(entry);
     } else if (emitted.add(group.id)) {
@@ -47,11 +59,15 @@ List<ToolCatalogEntry> collapsePluginGroups(
       );
     }
   }
+  final emptyTools = <ToolCatalogEntry>[];
   for (final group in groups) {
     if (emitted.add(group.id)) {
-      result.add(PluginGroupCatalogEntry(group: group, members: const []));
+      final folder = PluginGroupCatalogEntry(group: group, members: const []);
+      (group.isToolsSection ? emptyTools : result).add(folder);
     }
   }
+  final pluginsStart = result.indexWhere((entry) => entry.isPlugin);
+  result.insertAll(pluginsStart < 0 ? result.length : pluginsStart, emptyTools);
   return result;
 }
 

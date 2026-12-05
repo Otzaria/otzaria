@@ -256,16 +256,16 @@ void main() {
         true,
       );
       await Settings.setValue<String>(
-        SettingsRepository.keyGoogleCalendarClientId,
-        'client-123',
+        SettingsRepository.keyGoogleCalendarSelectedIds,
+        'primary,work',
       );
 
       final settings = await backupSettingsSection();
 
       expect(settings[SettingsRepository.keyGoogleCalendarEnabled], isTrue);
       expect(
-        settings[SettingsRepository.keyGoogleCalendarClientId],
-        'client-123',
+        settings[SettingsRepository.keyGoogleCalendarSelectedIds],
+        'primary,work',
       );
     });
 

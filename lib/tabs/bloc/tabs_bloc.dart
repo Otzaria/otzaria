@@ -1908,9 +1908,19 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       _activeLibraryTab = combinedTab;
     }
 
-    final newCurrentIndex = insertIndex;
-
-    _emitAndSaveTabs(emit, newTabs, currentTabIndex: newCurrentIndex);
+    final active = state.activePane;
+    final keepReading =
+        active != null &&
+        combinedTab.sibling(active) != null &&
+        companionPairOf(combinedTab) != null;
+    _emitAndSaveTabs(
+      emit,
+      newTabs,
+      currentTabIndex: insertIndex,
+      activePane: keepReading
+          ? ActivePaneUpdate.set(active)
+          : const ActivePaneUpdate.unchanged(),
+    );
   }
 
   Future<void> _onOpenTabInSidePane(
@@ -1924,7 +1934,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     }
     final current = state.tabs[index];
     // פיצול הוא לשתי חלוניות בלבד, ואותו ספר בשני הצדדים יוצר כפילות.
-    if (current is CombinedTab ||
+    if ((event.fromTab != null && !identical(current, event.fromTab)) ||
+        current is CombinedTab ||
         event.tab is CombinedTab ||
         identical(current, event.tab) ||
         _isSameBook(current, event.tab)) {
@@ -1953,12 +1964,11 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     _inheritViewTime(current, combinedTab);
     if (event.tab.openedFromLibrary) _activeLibraryTab = combinedTab;
 
-    // החלונית החדשה היא זו שהמשתמש ביקש לקרוא בה.
     _emitAndSaveTabs(
       emit,
       newTabs,
       currentTabIndex: index,
-      activePane: ActivePaneUpdate.set(event.tab),
+      activePane: ActivePaneUpdate.set(event.fromTab ?? event.tab),
     );
   }
 
@@ -2039,7 +2049,14 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     );
 
     _inheritViewTime(current, newTabs[tabIndex]);
-    _emitAndSaveTabs(emit, newTabs);
+    final active = tabIndex == state.currentTabIndex ? state.activePane : null;
+    _emitAndSaveTabs(
+      emit,
+      newTabs,
+      activePane: active == null
+          ? const ActivePaneUpdate.unchanged()
+          : ActivePaneUpdate.set(active),
+    );
   }
 
   void _onSetActivePane(SetActivePane event, Emitter<TabsState> emit) {

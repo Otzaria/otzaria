@@ -1,5 +1,5 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -225,22 +225,65 @@ void main() {
     });
 
     test('activatorFromShortcut: ctrl+f ממופה ל-meta:true ב-Mac', () {
-      final activator =
-          ShortcutHelper.activatorFromShortcut('ctrl+f')! as SingleActivator;
-      expect(activator.meta, isTrue);
-      expect(activator.control, isFalse);
-      expect(activator.trigger, LogicalKeyboardKey.keyF);
+      final activator = ShortcutHelper.activatorFromShortcut('ctrl+f')!;
+      final metaKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.metaLeft,
+            logicalKey: LogicalKeyboardKey.metaLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      final ctrlKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.controlLeft,
+            logicalKey: LogicalKeyboardKey.controlLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      const fEvent = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyF,
+        logicalKey: LogicalKeyboardKey.keyF,
+        character: 'f',
+        timeStamp: Duration.zero,
+      );
+
+      expect(activator.triggers, contains(LogicalKeyboardKey.keyF));
+      expect(activator.accepts(fEvent, metaKeyboard), isTrue);
+      expect(activator.accepts(fEvent, ctrlKeyboard), isFalse);
     });
 
     test('activatorFromShortcut יכול לשמר Control פיזי ב-Mac', () {
-      final activator =
-          ShortcutHelper.activatorFromShortcut(
-                'ctrl+f',
-                mapCtrlToMeta: false,
-              )!
-              as SingleActivator;
-      expect(activator.control, isTrue);
-      expect(activator.meta, isFalse);
+      final activator = ShortcutHelper.activatorFromShortcut(
+        'ctrl+f',
+        mapCtrlToMeta: false,
+      )!;
+      final ctrlKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.controlLeft,
+            logicalKey: LogicalKeyboardKey.controlLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      final metaKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.metaLeft,
+            logicalKey: LogicalKeyboardKey.metaLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      const fEvent = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyF,
+        logicalKey: LogicalKeyboardKey.keyF,
+        character: 'f',
+        timeStamp: Duration.zero,
+      );
+
+      expect(activator.accepts(fEvent, ctrlKeyboard), isTrue);
+      expect(activator.accepts(fEvent, metaKeyboard), isFalse);
     });
   });
 
@@ -280,10 +323,32 @@ void main() {
     );
 
     test('activatorFromShortcut: ctrl+f ממופה ל-control:true', () {
-      final activator =
-          ShortcutHelper.activatorFromShortcut('ctrl+f')! as SingleActivator;
-      expect(activator.control, isTrue);
-      expect(activator.meta, isFalse);
+      final activator = ShortcutHelper.activatorFromShortcut('ctrl+f')!;
+      final ctrlKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.controlLeft,
+            logicalKey: LogicalKeyboardKey.controlLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      final metaKeyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.metaLeft,
+            logicalKey: LogicalKeyboardKey.metaLeft,
+            timeStamp: Duration.zero,
+          ),
+        );
+      const fEvent = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyF,
+        logicalKey: LogicalKeyboardKey.keyF,
+        character: 'f',
+        timeStamp: Duration.zero,
+      );
+
+      expect(activator.accepts(fEvent, ctrlKeyboard), isTrue);
+      expect(activator.accepts(fEvent, metaKeyboard), isFalse);
     });
   });
 
@@ -973,6 +1038,299 @@ void main() {
       expect(ShortcutHelper.isPlainCtrlOrCmdPressed, isTrue);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     });
+  });
+
+  group('אכיפת עריכת טקסט ב-matchesShortcut וב-activatorFromShortcut', () {
+    const tEvent = KeyDownEvent(
+      physicalKey: PhysicalKeyboardKey.keyT,
+      logicalKey: LogicalKeyboardKey.keyT,
+      character: 't',
+      timeStamp: Duration.zero,
+    );
+    const f3Event = KeyDownEvent(
+      physicalKey: PhysicalKeyboardKey.f3,
+      logicalKey: LogicalKeyboardKey.f3,
+      timeStamp: Duration.zero,
+    );
+    const escapeEvent = KeyDownEvent(
+      physicalKey: PhysicalKeyboardKey.escape,
+      logicalKey: LogicalKeyboardKey.escape,
+      timeStamp: Duration.zero,
+    );
+
+    Future<void> pumpFocusTarget(
+      WidgetTester tester, {
+      required bool editing,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: editing
+                ? const TextField(autofocus: true)
+                : const Focus(
+                    autofocus: true,
+                    child: SizedBox(width: 100, height: 100),
+                  ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets(
+      'matchesShortcut חוסם אות בודדת ו-shift+אות בשדה טקסט ומאפשר ctrl/alt/f3/escape',
+      (tester) async {
+        await pumpFocusTarget(tester, editing: true);
+        expect(ShortcutHelper.isEditingText, isTrue);
+
+        expect(ShortcutHelper.matchesShortcut(tEvent, 't'), isFalse);
+        expect(
+          ShortcutHelper.matchesShortcut(
+            tEvent,
+            'shift+t',
+            isShiftPressed: true,
+          ),
+          isFalse,
+        );
+        expect(
+          ShortcutHelper.matchesShortcut(
+            tEvent,
+            'ctrl+t',
+            isControlPressed: true,
+          ),
+          isTrue,
+        );
+        expect(
+          ShortcutHelper.matchesShortcut(tEvent, 'alt+t', isAltPressed: true),
+          isTrue,
+        );
+        expect(ShortcutHelper.matchesShortcut(f3Event, 'f3'), isTrue);
+        expect(ShortcutHelper.matchesShortcut(escapeEvent, 'escape'), isTrue);
+
+        await pumpFocusTarget(tester, editing: false);
+        expect(ShortcutHelper.isEditingText, isFalse);
+
+        expect(ShortcutHelper.matchesShortcut(tEvent, 't'), isTrue);
+        expect(
+          ShortcutHelper.matchesShortcut(
+            tEvent,
+            'shift+t',
+            isShiftPressed: true,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'activatorFromShortcut ו-activatorsFromShortcut חוסמים מקש רגיל בשדה טקסט',
+      (tester) async {
+        await pumpFocusTarget(tester, editing: true);
+        expect(ShortcutHelper.isEditingText, isTrue);
+
+        final tActivator = ShortcutHelper.activatorFromShortcut('t')!;
+        final shiftTActivator = ShortcutHelper.activatorFromShortcut(
+          'shift+t',
+        )!;
+        final ctrlTActivator = ShortcutHelper.activatorFromShortcut('ctrl+t')!;
+        final altTActivator = ShortcutHelper.activatorFromShortcut('alt+t')!;
+        final f3Activator = ShortcutHelper.activatorFromShortcut('f3')!;
+        final escapeActivators = ShortcutHelper.activatorsFromShortcut(
+          'escape',
+        );
+
+        final plainKeyboard = HardwareKeyboard();
+        final shiftKeyboard = HardwareKeyboard()
+          ..handleKeyEvent(
+            const KeyDownEvent(
+              physicalKey: PhysicalKeyboardKey.shiftLeft,
+              logicalKey: LogicalKeyboardKey.shiftLeft,
+              timeStamp: Duration.zero,
+            ),
+          );
+        final ctrlKeyboard = HardwareKeyboard()
+          ..handleKeyEvent(
+            const KeyDownEvent(
+              physicalKey: PhysicalKeyboardKey.controlLeft,
+              logicalKey: LogicalKeyboardKey.controlLeft,
+              timeStamp: Duration.zero,
+            ),
+          );
+        final altKeyboard = HardwareKeyboard()
+          ..handleKeyEvent(
+            const KeyDownEvent(
+              physicalKey: PhysicalKeyboardKey.altLeft,
+              logicalKey: LogicalKeyboardKey.altLeft,
+              timeStamp: Duration.zero,
+            ),
+          );
+
+        expect(tActivator.accepts(tEvent, plainKeyboard), isFalse);
+        expect(shiftTActivator.accepts(tEvent, shiftKeyboard), isFalse);
+        expect(ctrlTActivator.accepts(tEvent, ctrlKeyboard), isTrue);
+        expect(altTActivator.accepts(tEvent, altKeyboard), isTrue);
+        expect(f3Activator.accepts(f3Event, plainKeyboard), isTrue);
+        expect(
+          escapeActivators.any((a) => a.accepts(escapeEvent, plainKeyboard)),
+          isTrue,
+        );
+
+        await pumpFocusTarget(tester, editing: false);
+        expect(ShortcutHelper.isEditingText, isFalse);
+
+        expect(tActivator.accepts(tEvent, plainKeyboard), isTrue);
+        expect(shiftTActivator.accepts(tEvent, shiftKeyboard), isTrue);
+
+        const tRepeatEvent = KeyRepeatEvent(
+          physicalKey: PhysicalKeyboardKey.keyT,
+          logicalKey: LogicalKeyboardKey.keyT,
+          character: 't',
+          timeStamp: Duration.zero,
+        );
+        expect(tActivator.accepts(tRepeatEvent, plainKeyboard), isTrue);
+
+        await pumpFocusTarget(tester, editing: true);
+        expect(tActivator.accepts(tRepeatEvent, plainKeyboard), isFalse);
+      },
+    );
+
+    testWidgets(
+      'CallbackShortcuts אמיתי עם activatorFromShortcut חוסם מקש בודד ב-TextField ומפעיל אותו מחוץ לו',
+      (tester) async {
+        var calls = 0;
+        final activator = ShortcutHelper.activatorFromShortcut('t')!;
+        final nonFieldFocus = FocusNode();
+        addTearDown(nonFieldFocus.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: CallbackShortcuts(
+                bindings: {activator: () => calls++},
+                child: Column(
+                  children: [
+                    const TextField(key: Key('field')),
+                    Focus(
+                      focusNode: nonFieldFocus,
+                      child: const SizedBox(width: 50, height: 50),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byKey(const Key('field')));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+        await tester.pump();
+        expect(calls, 0);
+
+        nonFieldFocus.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+        await tester.pump();
+        expect(calls, 1);
+      },
+    );
+
+    testWidgets('המקש הפיזי של א מפעיל קיצור רק מחוץ לשדה, גם בהחזקה', (
+      tester,
+    ) async {
+      const event = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyT,
+        logicalKey: LogicalKeyboardKey(0x2000000d0),
+        character: 'א',
+        timeStamp: Duration.zero,
+      );
+      final repeat = KeyRepeatEvent(
+        physicalKey: event.physicalKey,
+        logicalKey: event.logicalKey,
+        character: event.character,
+        timeStamp: Duration.zero,
+      );
+
+      for (final editing in [false, true]) {
+        await pumpFocusTarget(tester, editing: editing);
+        expect(ShortcutHelper.isEditingText, editing);
+        expect(ShortcutHelper.matchesShortcut(event, 't'), !editing);
+        expect(
+          ShortcutHelper.matchesShortcut(repeat, 't', includeRepeats: true),
+          !editing,
+        );
+      }
+    });
+
+    testWidgets('AltGraph שמפיק תו נשאר בשדה בכל מסלולי ההתאמה', (
+      tester,
+    ) async {
+      final keyboard = HardwareKeyboard()
+        ..handleKeyEvent(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.altRight,
+            logicalKey: LogicalKeyboardKey.altGraph,
+            timeStamp: Duration.zero,
+          ),
+        );
+      const event = KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.digit4,
+        logicalKey: LogicalKeyboardKey.digit4,
+        character: '₪',
+        timeStamp: Duration.zero,
+      );
+      final activator = ShortcutHelper.activatorFromShortcut('alt+4')!;
+
+      for (final editing in [false, true]) {
+        await pumpFocusTarget(tester, editing: editing);
+        expect(ShortcutHelper.isEditingText, editing);
+        expect(
+          ShortcutHelper.matchesShortcut(event, 'alt+4', isAltGrPressed: true),
+          !editing,
+        );
+        expect(activator.accepts(event, keyboard), !editing);
+      }
+    });
+
+    for (final macConvention in [false, true]) {
+      testWidgets(
+        'חיפוש והדפסה זמינים מתוך שדה עריכה עם ${macConvention ? 'Cmd' : 'Ctrl'}',
+        (tester) async {
+          ShortcutHelper.isMacForTesting = macConvention;
+          final calls = <LogicalKeyboardKey>[];
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: CallbackShortcuts(
+                  bindings: {
+                    ShortcutHelper.activatorFromShortcut('ctrl+f')!: () =>
+                        calls.add(LogicalKeyboardKey.keyF),
+                    ShortcutHelper.activatorFromShortcut('ctrl+p')!: () =>
+                        calls.add(LogicalKeyboardKey.keyP),
+                  },
+                  child: const TextField(autofocus: true),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(ShortcutHelper.isEditingText, isTrue);
+          final modifier = ShortcutHelper.usesMacModifiers
+              ? LogicalKeyboardKey.metaLeft
+              : LogicalKeyboardKey.controlLeft;
+          await tester.sendKeyDownEvent(modifier);
+          for (final key in [
+            LogicalKeyboardKey.keyF,
+            LogicalKeyboardKey.keyP,
+          ]) {
+            expect(await tester.sendKeyEvent(key), isTrue);
+          }
+          await tester.sendKeyUpEvent(modifier);
+          expect(calls, [LogicalKeyboardKey.keyF, LogicalKeyboardKey.keyP]);
+        },
+      );
+    }
   });
 }
 

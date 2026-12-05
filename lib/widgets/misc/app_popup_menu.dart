@@ -70,6 +70,9 @@ class AppPopupMenuButton<T> extends StatefulWidget {
   /// ובריחוף יוצג צבע מוגבר — שימושי לכפתורי מצב פעיל (כמו מיון).
   final bool highlighted;
 
+  /// נקרא כשהתפריט נפתח (בעכבר, במגע או במקלדת).
+  final VoidCallback? onMenuOpened;
+
   /// נקרא גם בבחירה וגם בביטול, ומאפשר למארח להחזיר את הפוקוס לרכיב הפותח.
   final VoidCallback? onMenuClosed;
 
@@ -89,6 +92,7 @@ class AppPopupMenuButton<T> extends StatefulWidget {
     this.initialValue,
     this.iconData,
     this.highlighted = false,
+    this.onMenuOpened,
     this.onMenuClosed,
   });
 
@@ -150,6 +154,7 @@ class _AppPopupMenuButtonState<T> extends State<AppPopupMenuButton<T>> {
     if (anchorContext == null) return;
 
     setState(() => _isMenuOpen = true);
+    widget.onMenuOpened?.call();
     final selected = await showAnchoredAppMenu<T>(
       context: context,
       anchorContext: anchorContext,

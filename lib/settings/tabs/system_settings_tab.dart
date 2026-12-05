@@ -1720,14 +1720,18 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
             // Markdown הגלילתי אומד את היקף התוכן מהפריטים הבנויים בלבד
             // והאגודל "רוקד" בגלילה; היקף מדויק דרך SingleChildScrollView.
             child: AppCard(
+              // RepaintBoundary: הגלילה מזיזה את ציור היומן השמור במקום
+              // לצייר מחדש את כל מאות הפסקאות בכל פריים (issue #6694).
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                child: MarkdownBody(
-                  data: changelog,
-                  styleSheet: changelogMarkdownStyle(Theme.of(ctx)),
-                  onTapLink: (text, href, title) {
-                    if (href != null) launchUrl(Uri.parse(href));
-                  },
+                child: RepaintBoundary(
+                  child: MarkdownBody(
+                    data: changelog,
+                    styleSheet: changelogMarkdownStyle(Theme.of(ctx)),
+                    onTapLink: (text, href, title) {
+                      if (href != null) launchUrl(Uri.parse(href));
+                    },
+                  ),
                 ),
               ),
             ),

@@ -64,12 +64,18 @@ class _FakeRepository implements PluginRegistryRepository {
   @override
   Future<PluginGroupsSnapshot> createPluginGroup(
     String name,
-    List<String> pluginIds,
-  ) async {
+    List<String> pluginIds, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
     await _write('create');
     groups = [
       ...groups,
-      PluginGroup(id: 'group-${nextId++}', name: name, pluginIds: pluginIds),
+      PluginGroup(
+        id: 'group-${nextId++}',
+        name: name,
+        section: section,
+        pluginIds: pluginIds,
+      ),
     ];
     return _snapshot();
   }
@@ -97,19 +103,24 @@ class _FakeRepository implements PluginRegistryRepository {
   @override
   Future<PluginGroupsSnapshot> movePluginToGroup(
     String pluginId,
-    String? groupId,
-  ) async {
+    String? groupId, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
     await _write('move');
     groups = [
       for (final group in groups)
-        PluginGroup(
-          id: group.id,
-          name: group.name,
-          pluginIds: [
-            ...group.pluginIds.where((id) => id != pluginId),
-            if (group.id == groupId) pluginId,
-          ],
-        ),
+        if (group.section != section)
+          group
+        else
+          PluginGroup(
+            id: group.id,
+            name: group.name,
+            section: group.section,
+            pluginIds: [
+              ...group.pluginIds.where((id) => id != pluginId),
+              if (group.id == groupId) pluginId,
+            ],
+          ),
     ];
     return _snapshot();
   }
@@ -213,6 +224,54 @@ void main() {
       expect(repository.groupReads, 1);
       expect(loaded.groups, repository.groups);
       expect(() => loaded.groups.clear(), throwsUnsupportedError);
+    },
+  );
+
+  test(
+    'tool groups keep their section and accept only catalog tools',
+    () async {
+      await loadPlugins();
+      await loadGroups();
+      final created = Completer<void>();
+      bloc.add(
+        CreatePluginGroupRequested(
+          name: 'עזרים',
+          pluginIds: const ['builtin.calendar', 'com.test.plugin'],
+          section: PluginGroupSection.tools,
+          completion: created,
+        ),
+      );
+      await created.future;
+      final group = (bloc.state as PluginSystemLoaded).groups.single;
+      expect(group.section, PluginGroupSection.tools);
+      expect(group.pluginIds, ['builtin.calendar']);
+
+      final moved = Completer<void>();
+      bloc.add(
+        MovePluginToGroupRequested(
+          pluginId: 'builtin.gematria',
+          groupId: group.id,
+          section: PluginGroupSection.tools,
+          completion: moved,
+        ),
+      );
+      await moved.future;
+      expect((bloc.state as PluginSystemLoaded).groups.single.pluginIds, [
+        'builtin.calendar',
+        'builtin.gematria',
+      ]);
+
+      final rejected = Completer<void>();
+      bloc.add(
+        MovePluginToGroupRequested(
+          pluginId: 'com.test.plugin',
+          groupId: group.id,
+          section: PluginGroupSection.tools,
+          completion: rejected,
+        ),
+      );
+      await expectLater(rejected.future, throwsArgumentError);
+      expect(repository.calls, ['create', 'move']);
     },
   );
 

@@ -352,6 +352,26 @@ void main() {
     expect(find.text(kSemanticSourceLexicalLabel), findsOneWidget);
   });
 
+  testWidgets('חיפוש לפי עניין בלבד אינו מסמן כל כרטיס כהתאמה לפי עניין '
+      '(issue #6608)', (tester) async {
+    await pumpScreen(
+      tester,
+      initialOptions: const SemanticQueryOptions(
+        query: 'כבוד אב',
+        includeLexical: false,
+      ),
+      injectedSource: FakeResultsSource(
+        items: [
+          for (var i = 1; i <= 3; i++)
+            resultItem(i, source: SemanticResultSource.semantic),
+        ],
+      ),
+    );
+
+    expect(find.byType(SemanticResultCard), findsNWidgets(3));
+    expect(find.text(kSemanticSourceSemanticLabel), findsNothing);
+  });
+
   testWidgets('כותרת הכרטיס מקבלת את הרוחב שהתווית לא תופסת, לא חצי שורה', (
     tester,
   ) async {

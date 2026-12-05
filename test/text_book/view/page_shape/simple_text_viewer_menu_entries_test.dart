@@ -45,6 +45,8 @@ void main() {
     TextBook? book,
     List<String> availableCommentators = const [],
     bool isMainText = true,
+    List<CommentatorGroup>? commentatorGroups,
+    ValueChanged<String>? onSwitchCommentator,
     TextBook? reportBook,
     List<String> content = const ['שורה א'],
     Map<int, List<Link>> anchorLinksByLine = const {},
@@ -58,6 +60,7 @@ void main() {
       _loadedState(
         book: book ?? TextBook(title: 'ספר בדיקה'),
         availableCommentators: availableCommentators,
+        commentatorGroups: commentatorGroups,
       ),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -83,6 +86,7 @@ void main() {
                 fontSize: 18,
                 openBookCallback: (_) {},
                 isMainText: isMainText,
+                onSwitchCommentator: onSwitchCommentator,
                 bookTitle: isMainText ? null : 'רש"י על ספר בדיקה',
                 reportBook: reportBook,
                 anchorLinksByLine: anchorLinksByLine,
@@ -298,6 +302,54 @@ void main() {
     );
   }
 
+  testWidgets('commentary switching places geonim before rishonim', (
+    tester,
+  ) async {
+    late List<AppContextMenuEntry> entries;
+    String? switchedTo;
+    await menuFor(
+      tester,
+      isMainText: false,
+      availableCommentators: const [
+        'רמב"ם',
+        'האמונות והדעות',
+        'ספר לא מסווג',
+        'ברכות',
+      ],
+      commentatorGroups: const [
+        CommentatorGroup(title: 'חז"ל', commentators: ['ברכות']),
+        CommentatorGroup(
+          title: 'גאונים',
+          commentators: ['האמונות והדעות'],
+        ),
+        CommentatorGroup(title: 'ראשונים', commentators: ['רמב"ם']),
+      ],
+      onSwitchCommentator: (title) => switchedTo = title,
+      onMenu: (menu) => entries = menu,
+    );
+    final children = entries
+        .singleWhere(
+          (entry) => entry.label == 'החלף מפרש',
+        )
+        .children!;
+    expect(children.map((entry) => entry.label), [
+      'ברכות',
+      null,
+      'האמונות והדעות',
+      null,
+      'רמב"ם',
+      null,
+      'ספר לא מסווג',
+    ]);
+    children
+        .singleWhere(
+          (entry) => entry.label == 'האמונות והדעות',
+        )
+        .onTap!();
+    expect(switchedTo, 'האמונות והדעות');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a commentary column gives reader-commentary items its line', (
     tester,
   ) async {
@@ -339,6 +391,7 @@ Link _commentaryLink(String title) => Link(
 TextBookLoaded _loadedState({
   required TextBook book,
   required List<String> availableCommentators,
+  List<CommentatorGroup>? commentatorGroups,
 }) => TextBookLoaded(
   book: book,
   showLeftPane: false,
@@ -347,10 +400,15 @@ TextBookLoaded _loadedState({
   showSplitView: false,
   showPageShapeView: true,
   activeCommentators: const [],
-  commentatorGroups: [
-    if (availableCommentators.isNotEmpty)
-      CommentatorGroup(title: 'ראשונים', commentators: availableCommentators),
-  ],
+  commentatorGroups:
+      commentatorGroups ??
+      [
+        if (availableCommentators.isNotEmpty)
+          CommentatorGroup(
+            title: 'ראשונים',
+            commentators: availableCommentators,
+          ),
+      ],
   availableCommentators: availableCommentators,
   links: const [],
   visibleLinks: const [],

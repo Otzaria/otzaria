@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart'
     show ValueNotifier, debugPrint, kDebugMode, visibleForTesting;
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/book_text_reader.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart'
@@ -143,6 +144,25 @@ Future<Map<String, Object?>> _officialLinkContent(
 /// שורה של ספר שכבר נפתר ב-seforim.db, כפי ש-[DbReadWorker.lines] מחזיר.
 typedef BookLineText = ({String content, String? heRef});
 
+Future<DefaultCommentatorRows?> _readDefaultCommentators(
+  SeforimRepository repo,
+  String title,
+  int? categoryId,
+) async {
+  final book = await BookDatabaseResolver.findBookInRepository(
+    repo,
+    title,
+    categoryId: categoryId,
+    includeRelations: false,
+  );
+  if (book == null) return null;
+  final linkDao = repo.database.linkDao;
+  return (
+    commentators: await linkDao.selectDefaultCommentators(book.id),
+    targums: await linkDao.selectDefaultTargums(book.id),
+  );
+}
+
 /// קריאות שורות לפי `bookId`; רצות ב-worker כדי שהפענוח לא יחסום את ה-UI.
 Future<Object?> _readBookLines(
   SeforimRepository repository,
@@ -239,6 +259,11 @@ Future<Object?> _readBooks(
             ),
     BookReadOperation.byFilePath => dao.getBookByFilePath(
       arguments[0] as String,
+    ),
+    BookReadOperation.defaultCommentators => _readDefaultCommentators(
+      repository,
+      arguments[0] as String,
+      arguments[1] as int?,
     ),
     BookReadOperation.count => dao.countAllBooks(),
   };
@@ -390,6 +415,10 @@ class DbReadWorker {
   @visibleForTesting
   static SendPort? bookReadCheckpointPort;
 
+  /// שער בדיקה לפני העברת תשובת ההתאוששות ל-isolate הקורא.
+  @visibleForTesting
+  static SendPort? lifecycleRecoveryCheckpointPort;
+
   /// רץ ראשון בכל isolate של ה-worker; בדיקות טוענות בו את libzstd.
   @visibleForTesting
   static void Function()? workerSetUpForTesting;
@@ -458,6 +487,7 @@ class DbReadWorker {
           bookReadCheckpointPort: identical(slot, _books)
               ? bookReadCheckpointPort
               : null,
+          lifecycleRecoveryCheckpointPort: lifecycleRecoveryCheckpointPort,
           setUpForTesting: workerSetUpForTesting,
           cacheKib: identical(slot, _books) ? 8000 : null,
         ),
@@ -954,7 +984,7 @@ class DbReadWorker {
 
   /// סוגר את החיבור עד [allowReopen]. נקרא כשהחיבור הראשי נסגר,
   /// כדי שה-worker לא יחזיק את הקובץ אחרי שה-provider שחרר אותו.
-  /// [wait] כבוי ביציאה מהתוכנה: סיום התהליך משחרר את הקובץ ממילא.
+  /// [wait] דורש אישור מכל worker ומכל קריאה זמנית. ביציאה הוא כבוי.
   static Future<void> closeConnectionIfRunning({bool wait = true}) async {
     _closedUntilReopen = true;
     _generation++;
@@ -965,14 +995,20 @@ class DbReadWorker {
       final closing = service._send('close', const {});
       if (wait && rejected) {
         closings.add(closing);
-      } else if (!wait || service._stalled) {
+      } else if (!wait) {
         closing.ignore();
       } else {
         closings.add(service._awaitLifecycle(closing, 'close'));
       }
     }
     if (wait) {
-      await Future.wait<Object?>([...closings, _waitForOneShotReads()]);
+      final released = await Future.wait<Object?>([
+        ...closings,
+        _waitForOneShotReads(),
+      ]);
+      if (released.any((value) => value != true)) {
+        throw DbReadWorkerNotReleased(LibraryMessages.libraryDbBusy);
+      }
     }
   }
 
@@ -1016,6 +1052,7 @@ class DbReadWorker {
   static void disposeForTesting() {
     _closedUntilReopen = false;
     bookReadCheckpointPort = null;
+    lifecycleRecoveryCheckpointPort = null;
     _generation++;
     _failQueuedReads();
     for (final slot in _slots) {
@@ -1346,6 +1383,7 @@ class _Bootstrap {
     required this.mainSendPort,
     required this.queryCache,
     this.bookReadCheckpointPort,
+    this.lifecycleRecoveryCheckpointPort,
     this.setUpForTesting,
     this.cacheKib,
   });
@@ -1353,6 +1391,7 @@ class _Bootstrap {
   final SendPort mainSendPort;
   final Map<String, Map<String, String>> queryCache;
   final SendPort? bookReadCheckpointPort;
+  final SendPort? lifecycleRecoveryCheckpointPort;
   final void Function()? setUpForTesting;
 
   // קריאת ספר שלם נוגעת בכל דף פעם אחת; מטמון גדול רק מחזיק זיכרון.
@@ -1447,16 +1486,19 @@ void _workerMain(_Bootstrap bootstrap) {
     if (suspended || closed) throw const _Suspended();
   }
 
+  Future<void> waitForCheckpoint(SendPort checkpointPort) async {
+    final release = ReceivePort();
+    try {
+      checkpointPort.send(release.sendPort);
+      await release.first;
+    } finally {
+      release.close();
+    }
+  }
+
   Future<void> bookReadCheckpoint() async {
-    final checkpointPort = bootstrap.bookReadCheckpointPort;
-    if (checkpointPort != null) {
-      final release = ReceivePort();
-      try {
-        checkpointPort.send(release.sendPort);
-        await release.first;
-      } finally {
-        release.close();
-      }
+    if (bootstrap.bookReadCheckpointPort case final port?) {
+      await waitForCheckpoint(port);
     }
     await yieldToControls();
   }
@@ -1589,10 +1631,15 @@ void _workerMain(_Bootstrap bootstrap) {
         final message = controls.isNotEmpty
             ? controls.removeAt(0)
             : queue.removeAt(0);
+        final method = message['method'] as String;
         final reply = await runItem(
-          message['method'] as String,
+          method,
           (message['args'] as Map).cast<String, Object?>(),
         );
+        final checkpointPort = bootstrap.lifecycleRecoveryCheckpointPort;
+        if (method == 'lifecycleState' && checkpointPort != null) {
+          await waitForCheckpoint(checkpointPort);
+        }
         bootstrap.mainSendPort.send({'id': message['id'], ...reply});
       }
     } finally {

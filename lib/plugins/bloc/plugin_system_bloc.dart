@@ -38,6 +38,7 @@ import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
+import 'package:otzaria/tools/built_in_tools_catalog.dart' show isBuiltInToolId;
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_plugin_host_service.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -441,6 +442,14 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     }
   }
 
+  /// קבוצת כלים מקבלת רק כלים מהקטלוג; תוספים מסוננים במסד מול ההתקנות.
+  static List<String> _knownMembers(
+    PluginGroupSection section,
+    List<String> ids,
+  ) => section == PluginGroupSection.tools
+      ? ids.where(isBuiltInToolId).toList()
+      : ids;
+
   Future<void> _onPluginGroupsEvent(
     PluginGroupsEvent event,
     Emitter<PluginSystemState> emit,
@@ -459,23 +468,29 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
         case CreatePluginGroupRequested():
           saved = await repository.createPluginGroup(
             event.name,
-            event.pluginIds,
+            _knownMembers(event.section, event.pluginIds),
+            section: event.section,
           );
         case UpdatePluginGroupRequested():
           saved = await repository.updatePluginGroup(
             PluginGroup(
               id: event.groupId,
               name: event.name,
-              pluginIds: event.pluginIds,
+              section: event.section,
+              pluginIds: _knownMembers(event.section, event.pluginIds),
             ),
             expectedGroup: event.expectedGroup,
           );
         case DeletePluginGroupRequested():
           saved = await repository.deletePluginGroup(event.groupId);
         case MovePluginToGroupRequested():
+          if (_knownMembers(event.section, [event.pluginId]).isEmpty) {
+            throw ArgumentError.value(event.pluginId, 'pluginId');
+          }
           saved = await repository.movePluginToGroup(
             event.pluginId,
             event.groupId,
+            section: event.section,
           );
       }
       if (saved != null) {

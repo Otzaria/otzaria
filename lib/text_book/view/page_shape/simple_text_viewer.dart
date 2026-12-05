@@ -4031,12 +4031,14 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final groups = state.commentatorGroups;
     final tanachGroup = CommentatorGroup.groupByTitle(groups, 'תורה שבכתב');
     final chazalGroup = CommentatorGroup.groupByTitle(groups, 'חז"ל');
+    final geonimGroup = CommentatorGroup.groupByTitle(groups, 'גאונים');
     final rishonimGroup = CommentatorGroup.groupByTitle(groups, 'ראשונים');
     final acharonimGroup = CommentatorGroup.groupByTitle(groups, 'אחרונים');
     final modernGroup = CommentatorGroup.groupByTitle(groups, 'מחברי זמננו');
     final allGrouped = [
       ...tanachGroup.commentators,
       ...chazalGroup.commentators,
+      ...geonimGroup.commentators,
       ...rishonimGroup.commentators,
       ...acharonimGroup.commentators,
       ...modernGroup.commentators,
@@ -4065,6 +4067,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         const AppContextMenuEntry.divider(),
       ...buildGroup(chazalGroup.commentators),
       if (chazalGroup.commentators.isNotEmpty &&
+          (geonimGroup.commentators.isNotEmpty ||
+              rishonimGroup.commentators.isNotEmpty))
+        const AppContextMenuEntry.divider(),
+      ...buildGroup(geonimGroup.commentators),
+      if (geonimGroup.commentators.isNotEmpty &&
           rishonimGroup.commentators.isNotEmpty)
         const AppContextMenuEntry.divider(),
       ...buildGroup(rishonimGroup.commentators),
@@ -4078,6 +4085,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ...buildGroup(modernGroup.commentators),
       if ((tanachGroup.commentators.isNotEmpty ||
               chazalGroup.commentators.isNotEmpty ||
+              geonimGroup.commentators.isNotEmpty ||
               rishonimGroup.commentators.isNotEmpty ||
               acharonimGroup.commentators.isNotEmpty ||
               modernGroup.commentators.isNotEmpty) &&

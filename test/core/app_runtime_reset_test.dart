@@ -2,6 +2,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/toc_expansion_settings.dart';
 import 'package:otzaria/core/app_runtime_reset.dart';
+import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
@@ -208,6 +209,24 @@ void main() {
     expect(DataRepository.instance.cachedLibraryFutureForTesting, isNull);
     expect(DataRepository.instance.lastSuccessfulLibrary, isNull);
   });
+
+  test(
+    'כשל במיפוי נתיבים עוצר את האיפוס לפני פתיחה מחדש של מצב המשתמש',
+    () async {
+      final userState = await UserStateDatabase.instance.database;
+      final error = StateError('מיפוי נתיבים נכשל');
+      await expectLater(
+        resetRuntimeStateForAppRestart(
+          afterLibraryDbRelease: () async {
+            expect(UserStateDatabase.instance.openDatabase, same(userState));
+            throw error;
+          },
+        ),
+        throwsA(same(error)),
+      );
+      expect(UserStateDatabase.instance.openDatabase, same(userState));
+    },
+  );
 
   test('איפוס אחרי העברת מסדים שומר את נעילת ההכנה הקיימת', () async {
     final corrections = PluginCorrectionSessionService.instance;

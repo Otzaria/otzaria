@@ -1,5 +1,6 @@
 // lib/widgets/text/otzaria_search_field.dart
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show cupertinoTextSelectionControls;
@@ -322,6 +323,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
   void didUpdateWidget(OtzariaSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
+      _clearWindowBlurSelection();
       _effectiveFocusNode.removeListener(_onFocusChange);
       if (oldWidget.focusNode == null) _effectiveFocusNode.dispose();
       _effectiveFocusNode = widget.focusNode ?? FocusNode();
@@ -329,6 +331,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
       _effectiveFocusNode.addListener(_onFocusChange);
     }
     if (oldWidget.controller != widget.controller) {
+      _clearWindowBlurSelection();
       oldWidget.controller.removeListener(_onTextChange);
       widget.controller.addListener(_onTextChange);
     }
@@ -340,6 +343,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
 
   @override
   void dispose() {
+    _clearWindowBlurSelection();
     _effectiveFocusNode.removeListener(_onFocusChange);
     if (widget.focusNode == null) _effectiveFocusNode.dispose();
     widget.controller.removeListener(_onTextChange);
@@ -347,19 +351,80 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
     super.dispose();
   }
 
+  TextSelection? _selectionOnWindowBlur;
+
+  bool _focusIsOutsideWindow(FocusNode? primary) {
+    // איבוד פוקוס יכול להחנות את הפוקוס בשורש או להעביר אותו ישירות לחלון אחר.
+    if (identical(primary, FocusManager.instance.rootScope)) return true;
+    final otherView = primary?.context?.findAncestorWidgetOfExactType<View>();
+    return otherView != null &&
+        otherView.view != context.findAncestorWidgetOfExactType<View>()?.view;
+  }
+
+  void _dropWindowBlurSelection() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (identical(primary, _effectiveFocusNode) ||
+        _focusIsOutsideWindow(primary)) {
+      return;
+    }
+    _clearWindowBlurSelection();
+  }
+
+  void _clearWindowBlurSelection() {
+    if (_selectionOnWindowBlur == null) return;
+    _selectionOnWindowBlur = null;
+    FocusManager.instance.removeListener(_dropWindowBlurSelection);
+  }
+
+  void _restoreWindowSelection(TextSelection saved) {
+    final controller = widget.controller;
+    final node = _effectiveFocusNode;
+    final value = controller.value;
+    final length = value.text.length;
+    final beforeFocus = value.selection.isValid ? value.selection : saved;
+    final selection = beforeFocus.copyWith(
+      baseOffset: beforeFocus.baseOffset.clamp(0, length),
+      extentOffset: beforeFocus.extentOffset.clamp(0, length),
+    );
+    final selectAll = TextSelection(baseOffset: 0, extentOffset: length);
+    if (selection == selectAll) return;
+
+    // מבטלים את בחירת הכול של EditableText אחרי מאזיני הפוקוס, לפני הקלט הבא.
+    scheduleMicrotask(() {
+      if (!mounted ||
+          !identical(_effectiveFocusNode, node) ||
+          !node.hasPrimaryFocus ||
+          !identical(widget.controller, controller) ||
+          controller.text != value.text ||
+          controller.selection != selectAll) {
+        return;
+      }
+      controller.selection = selection;
+    });
+  }
+
   void _onFocusChange() {
     final hasFocus = _effectiveFocusNode.hasFocus;
-    if (hasFocus &&
-        !_hasFocus &&
-        widget.selectAllOnFocus &&
-        widget.controller.text.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_effectiveFocusNode.hasFocus) return;
-        widget.controller.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: widget.controller.text.length,
-        );
-      });
+    if (!hasFocus &&
+        _hasFocus &&
+        _focusIsOutsideWindow(FocusManager.instance.primaryFocus)) {
+      _selectionOnWindowBlur = widget.controller.selection;
+      FocusManager.instance.addListener(_dropWindowBlurSelection);
+    }
+    if (hasFocus && !_hasFocus) {
+      final restored = _selectionOnWindowBlur;
+      _clearWindowBlurSelection();
+      if (restored != null && restored.isValid) {
+        _restoreWindowSelection(restored);
+      } else if (widget.selectAllOnFocus && widget.controller.text.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_effectiveFocusNode.hasFocus) return;
+          widget.controller.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: widget.controller.text.length,
+          );
+        });
+      }
     }
     if (mounted) setState(() => _hasFocus = hasFocus);
   }

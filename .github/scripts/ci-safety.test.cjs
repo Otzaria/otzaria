@@ -75,6 +75,8 @@ if (args[0] === 'api') {
     if (query.has('head_sha')) runs = runs.filter(run => run.head_sha === query.get('head_sha'));
     if (query.has('status')) runs = runs.filter(run => run.status === query.get('status'));
     value = { workflow_runs: runs };
+  } else if (route.includes('/attempts/') && route.endsWith('/jobs')) {
+    value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
   } else if (route.includes('/actions/runs?')) value = { workflow_runs: data.workflowRuns };
   else if (route.includes('/check-runs?')) value = { check_runs: data.checks };
   else if (route.endsWith('/status')) value = { total_count: 0, state: 'pending' };
@@ -529,6 +531,42 @@ test('PR searches coalesce per head and never share the merge lock', () => {
 
 test('flaky records are separate comments and are not serialized behind busy runners', () => {
   assert.equal(jobConcurrency('ci_failure.yml', 'flaky'), undefined);
+});
+
+function failedJob(name, step = 'failure', conclusion = 'failure') {
+  return { name, conclusion, steps: [{ name: 'Run tests', conclusion: step }] };
+}
+
+for (const [name, first, second, shouldRevert] of [
+  ['same test fails twice', [failedJob('Test shard 3/5')], [failedJob('Test shard 3/5')], true],
+  ['different tests fail', [failedJob('Test shard 3/5')], [failedJob('Responsive (UI)')], false],
+  ['runner shutdown after a flaky test', [failedJob('Test shard 3/5'), failedJob('Responsive (UI)', null, 'cancelled')],
+    [failedJob('Responsive (UI)', 'cancelled')], false],
+  ['runner shutdown twice', [failedJob('Responsive (UI)', 'cancelled')],
+    [failedJob('Responsive (UI)', 'cancelled')], false],
+  ['only CI summary fails', [failedJob('CI result')], [failedJob('CI result')], false],
+  ['timeout without a failed step', [failedJob('Responsive (UI)', null, 'timed_out')],
+    [failedJob('Responsive (UI)', null, 'timed_out')], false],
+  ['test fails alongside runner shutdown', [failedJob('Responsive (UI)', 'cancelled'), failedJob('Test shard 3/5')],
+    [failedJob('Responsive (UI)', 'cancelled'), failedJob('Test shard 3/5')], true],
+]) {
+  test(`dev health: ${name}`, t => {
+    const s = fixture(t, { attemptJobs: { 1: first, 2: second } });
+    const guard = revertScript.slice(0, revertScript.indexOf("q='[.workflow_runs[]"));
+    s.execute(`${guard}\ntouch "$RUNNER_TEMP/repeated-failure"`, { RUN_ID: '123', ATTEMPT: '2', SHA: 'abc1234' });
+    assert.equal(existsSync(path.join(s.dir, 'repeated-failure')), shouldRevert);
+  });
+}
+
+test('dev health compares the current attempt with every earlier attempt', t => {
+  const s = fixture(t, { attemptJobs: {
+    1: [failedJob('Test shard 3/5')],
+    2: [failedJob('Responsive (UI)')],
+    3: [failedJob('Test shard 3/5')],
+  } });
+  const guard = revertScript.slice(0, revertScript.indexOf("q='[.workflow_runs[]"));
+  s.execute(`${guard}\ntouch "$RUNNER_TEMP/repeated-failure"`, { RUN_ID: '123', ATTEMPT: '3', SHA: 'abc1234' });
+  assert.equal(existsSync(path.join(s.dir, 'repeated-failure')), true);
 });
 
 function git(cwd, ...args) {

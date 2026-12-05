@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
@@ -58,7 +60,9 @@ class _RecordingPluginSystemBloc
     extends Bloc<PluginSystemEvent, PluginSystemState>
     implements PluginSystemBloc {
   _RecordingPluginSystemBloc(super.initialState) {
-    on<PluginSystemEvent>((event, emit) {});
+    on<PluginSystemEvent>((event, emit) {
+      if (event is MovePluginToGroupRequested) event.completion?.complete();
+    });
   }
 
   final List<PluginSystemEvent> recorded = [];
@@ -141,7 +145,7 @@ void main() {
       List<ToolCatalogEntry> opened,
     })
   >
-  pumpPanel(WidgetTester tester) async {
+  pumpPanel(WidgetTester tester, {List<PluginGroup> groups = const []}) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -151,9 +155,13 @@ void main() {
       SettingsState.initial().copyWith(protectedModeEnabled: true),
     );
     final pluginBloc = _RecordingPluginSystemBloc(
-      PluginSystemLoaded([
-        _plugin('test.alpha', 'תוסף אלף'),
-      ], groupsLoaded: true),
+      PluginSystemLoaded(
+        [
+          _plugin('test.alpha', 'תוסף אלף'),
+        ],
+        groups: groups,
+        groupsLoaded: true,
+      ),
     );
     final tabsBloc = _TestTabsBloc();
     addTearDown(settingsBloc.close);
@@ -227,7 +235,14 @@ void main() {
   ) async {
     final harness = await pumpPanel(tester);
 
-    await tester.tap(find.text('תוסף אלף').first);
+    // ראש הקובייה: תחתיתה עלולה להיות מתחת לסרגל הצף של ההתקנה.
+    final tile = tester.getRect(
+      find.ancestor(
+        of: find.text('תוסף אלף').first,
+        matching: find.byType(ToolTile),
+      ),
+    );
+    await tester.tapAt(tile.topCenter + const Offset(0, 12));
     await tester.pumpAndSettle();
 
     expect(find.byType(SaferModePasswordDialog), findsNothing);
@@ -345,4 +360,57 @@ void main() {
       hasLength(1),
     );
   });
+
+  testWidgets(
+    'ביטול אימות לאחר גרירה החוצה משאיר את התיקייה פתוחה',
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+    (tester) async {
+      final harness = await pumpPanel(
+        tester,
+        groups: [
+          PluginGroup(
+            id: 'helpers',
+            name: 'עזרים',
+            pluginIds: ['builtin.calendar'],
+            section: PluginGroupSection.tools,
+          ),
+        ],
+      );
+      await tester.tap(find.text('עזרים'));
+      await tester.pumpAndSettle();
+      final navigation = find.byKey(kGroupLeaveDropTargetKey);
+
+      Future<void> dragOut() async {
+        final tile = find.ancestor(
+          of: find.text('לוח שנה'),
+          matching: find.byType(ToolTile),
+        );
+        final gesture = await tester.startGesture(
+          tester.getCenter(tile),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump();
+        await gesture.moveTo(tester.getCenter(navigation));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await dragOut();
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      final moves = harness.pluginBloc.recorded
+          .whereType<MovePluginToGroupRequested>();
+      expect(moves, isEmpty);
+      expect(navigation, findsOneWidget);
+
+      await dragOut();
+      await confirmPassword(tester);
+      expect(moves.single.pluginId, 'builtin.calendar');
+      expect(moves.single.groupId, isNull);
+      expect(navigation, findsNothing);
+    },
+  );
 }

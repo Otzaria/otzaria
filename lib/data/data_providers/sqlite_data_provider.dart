@@ -215,9 +215,17 @@ class SqliteDataProvider {
       _repositoryChanges.value = null;
     }
     // ה-worker פותח לפי הנתיב של החיבור הזה, ולכן לא יחזיק את הקובץ אחריו.
-    await DbReadWorker.closeConnectionIfRunning(wait: waitForWorker);
-    // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
-    if (waitForWorker) await LibraryLineSource.closeNow();
+    try {
+      await DbReadWorker.closeConnectionIfRunning(wait: waitForWorker);
+    } on DbReadWorkerBusy catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        LibraryDbNotReleased(LibraryMessages.libraryDbBusy),
+        stackTrace,
+      );
+    } finally {
+      // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
+      if (waitForWorker) await LibraryLineSource.closeNow();
+    }
   }
 
   /// מספר ה-write-sessions הפעילים. כשהוא > 0 חיבור ה-RO סגור ו-[initialize]

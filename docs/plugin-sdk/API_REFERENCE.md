@@ -2094,7 +2094,7 @@ const { data } = await Otzaria.call('search.getOptions', {});
 //     advanced: ['קידומות', 'ראשי תיבות', ...],
 //     vocalized: ['ניקוד', 'טעמים']
 //   },
-//   eras: ['חז"ל', 'ראשונים', 'אחרונים', 'מחברי זמננו'],
+//   eras: ['חז"ל', 'גאונים', 'ראשונים', 'אחרונים', 'מחברי זמננו'],
 //   maxLimit: 500, maxResultWindow: 10000,
 //   fuzzyMaxDistance: 2, defaultLimit: 50
 // }

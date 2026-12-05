@@ -33,6 +33,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -167,6 +168,20 @@ class BackupService {
         backupData['settingsSource'] = skippedSections.contains('settings')
             ? 'declared-keys'
             : 'box';
+        // קבוצות הכלים המובנים נשמרות לצד סדר הכלים שבהגדרות.
+        try {
+          final snapshot = await PluginSystemDatabase.instance
+              .getPluginGroupsSnapshot();
+          backupData['toolGroups'] = [
+            for (final group in snapshot.groups)
+              if (group.isToolsSection) group.toJson(),
+          ];
+        } catch (error) {
+          _logger.warning('Skipping tool groups backup: $error');
+          if (!skippedSections.contains('settings')) {
+            skippedSections.add('settings');
+          }
+        }
         final perBookSettings = await _backupPerBookSettings();
         backupData['perBookSettings'] = perBookSettings.files;
         if (perBookSettings.hadFailures) {
@@ -214,8 +229,9 @@ class BackupService {
           }
           backupData['pluginGroups'] = [
             for (final group in snapshot.groups)
-              if (group.pluginIds.isEmpty ||
-                  group.pluginIds.any(scope.contains))
+              if (!group.isToolsSection &&
+                  (group.pluginIds.isEmpty ||
+                      group.pluginIds.any(scope.contains)))
                 {
                   ...group.toJson(),
                   'pluginIds': group.pluginIds.where(scope.contains).toList(),
@@ -1125,6 +1141,30 @@ class BackupService {
         await _restoreOpenTabs(
           (backupData['openTabs'] as Map?)?.cast<String, dynamic>(),
         );
+      }
+    }
+
+    // גיבוי ישן אינו נושא קבוצות כלים, ואז הקבוצות המקומיות נשארות.
+    if (includes['settings'] == true && backupData.containsKey('toolGroups')) {
+      try {
+        final groups = [
+          for (final group in backupData['toolGroups'] as List)
+            PluginGroup.fromJson((group as Map).cast<String, dynamic>()),
+        ];
+        if (groups.any((group) => !group.isToolsSection)) {
+          throw const FormatException('Invalid tool group section');
+        }
+        await PluginRegistryRepository().restorePluginGroups(
+          groups,
+          pluginScope: {for (final tool in kBuiltInToolsCatalog) tool.toolId},
+          keepExisting: isMerge,
+          section: PluginGroupSection.tools,
+        );
+      } catch (error) {
+        _logger.warning('Failed to restore tool groups: $error');
+        if (!runtimeSkipped.contains('settings')) {
+          runtimeSkipped.add('settings');
+        }
       }
     }
 

@@ -15,6 +15,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/shortcuts/key_map.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -317,6 +318,7 @@ SingleActivator? menuShortcutActivator(String? shortcut) =>
 
 SingleActivator? _toActivator(String? shortcut) {
   if (shortcut == null || shortcut.isEmpty) return null;
+  if (ShortcutHelper.isBlockedWhileEditing(shortcut)) return null;
   var meta = false;
   var shift = false;
   var alt = false;

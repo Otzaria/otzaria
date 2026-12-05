@@ -1041,6 +1041,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 if (activePane != null && !identical(activePane, widget.tab)) {
                   return;
                 }
+                // כשהמקלדת עוברת ל-WebView, הפוקוס של Flutter חונה בשורש
+                // העץ. בקשה ממסך הספר במצב הזה תחזיר את המקלדת ל-Flutter.
+                if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab) &&
+                    _bookContentFocusNode.nearestScope?.hasFocus != true) {
+                  return;
+                }
 
                 if (!_bookContentFocusNode.hasFocus &&
                     !textSearchFocusNode.hasFocus &&
@@ -2210,7 +2216,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     BuildContext context,
     TextBookLoaded state,
   ) {
-    final title = companionTitleOf(state.book);
+    final title = partnerTitleOf(state.book);
     if (title == null) return null;
     final open = context.select<TabsBloc, TextBookTab?>(
       (bloc) => openCompanionPane(bloc.state.tabs, widget.tab),
@@ -2240,22 +2246,29 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  /// Opens or closes the companion pane, and keeps the choice for the next
-  /// time the book is opened.
+  /// Opens or closes the companion pane. From a primary book, keeps the
+  /// choice for the next time it is opened.
   Future<void> _toggleCompanionBook(TextBookTab? open) async {
     final tabsBloc = context.read<TabsBloc>();
+    final tab = widget.tab;
+    final remember = companionTitleOf(tab.book) != null;
     if (open != null) {
       tabsBloc.add(ClosePane(open));
-      await setShowCompanionBookByDefault(false);
+      if (remember) await setShowCompanionBookByDefault(false);
       return;
     }
-    final companion = await createCompanionTab(widget.tab);
-    if (companion == null || !mounted) return;
-    tabsBloc
-      ..add(OpenTabInSidePane(companion, splitRatio: kPrimaryPaneShare))
-      // Reading goes on in this book; the companion follows it.
-      ..add(SetActivePane(widget.tab));
-    await setShowCompanionBookByDefault(true);
+    final companion = await createCompanionTab(tab);
+    if (companion == null) return;
+    if (!mounted ||
+        tabsBloc.isClosed ||
+        !identical(tabsBloc.state.currentTab, tab)) {
+      companion.dispose();
+      return;
+    }
+    tabsBloc.add(
+      OpenTabInSidePane(companion, fromTab: tab, splitRatio: kPrimaryPaneShare),
+    );
+    if (remember) await setShowCompanionBookByDefault(true);
   }
 
   ActionButtonData _buildTurShulchanAruchAction(

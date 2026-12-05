@@ -566,12 +566,20 @@ class _LibrarySetupDialogContentState
             p.join(_targetRoot!, 'books'),
           )
         : null;
+    var dbReleased = true;
     try {
       await SqliteDataProvider.instance.dispose();
-    } catch (_) {}
+    } catch (_) {
+      dbReleased = false;
+    }
     try {
       await TantivyDataProvider.instance.reopenIndex();
     } catch (_) {}
+    // מסד שלא שוחרר נשאר במקומו; מחיקתו תיכשל או תשאיר ספרייה חלקית.
+    if (!dbReleased) {
+      UiSnack.showWarning(leftoverWarning);
+      return;
+    }
     final leftover = await deleteMovedEntries(
       oldBooks,
       includeOnly: DatabaseConstants.libraryManagedEntryNames(),

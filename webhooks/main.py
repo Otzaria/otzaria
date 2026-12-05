@@ -1,4 +1,4 @@
-"""פרסום הכרזה על גרסה חדשה: פורום אוצריא + צינתוק ימות."""
+"""פרסום הכרזה על גרסה חדשה: פורום אוצריא + שלוחת עדכוני התוכנה בקו אוצריא."""
 
 import json
 import os
@@ -17,6 +17,10 @@ CHANGELOG_PATH = Path("assets/יומן שינויים.md")
 FORUM_BASE_URL = "https://otzaria.org/forum"
 FORUM_TOPIC_ID = 1373
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
+# שלוחת עדכוני התוכנה בקו אוצריא, והרשימה שמקבלת עליה צינתוק.
+YEMOT_PATH = "ivr2:/2"
+TZINTUK_LIST = "software update"
+TZINTUK_CALLER_ID = "0773420857"
 
 
 def heb_date(now: datetime | None = None) -> str:
@@ -51,7 +55,7 @@ def load_asset_links(event_path: str | None) -> list[str]:
 
 def extract_version(tag: str) -> str:
     """מחלץ את הגרסה מתוך תג ('0.9.92+631' → '0.9.92', '0.9.97.2' → '0.9.97.2')."""
-    match = re.match(r"(\d+\.\d+\.\d+(?:\.\d+)?)", tag)
+    match = re.match(r"v?(\d+\.\d+\.\d+(?:\.\d+)?)", tag)
     return match.group(1) if match else tag
 
 
@@ -82,11 +86,12 @@ def build_forum_message(
     release_url: str,
     changelog: str,
     assets: list[str],
+    date: str,
 ) -> str:
     title = release_name.strip() if release_name.strip() else f"גרסה {version}"
     parts = [
         f"## {title}",
-        f"_עדכון {heb_date()}_",
+        f"_עדכון {date}_",
         "",
     ]
     if changelog:
@@ -100,6 +105,99 @@ def build_forum_message(
         parts.append("### קבצים להורדה")
         parts.extend(f"* {asset}" for asset in assets)
     return "\n".join(parts).rstrip() + "\n"
+
+
+def spoken_version(version: str) -> str:
+    """'0.9.98.3' → '0 נקודה 9 נקודה 98 נקודה 3', כדי שההקראה לא תבלע את הנקודות."""
+    return " נקודה ".join(version.split("."))
+
+
+def build_yemot_message(version: str, changelog: str, date: str) -> tuple[str, str]:
+    """כותרת ותוכן להקראה של אותו "מה חדש" שבפורום."""
+    from yemot import to_speech
+
+    name = f"אוצריא גרסה {spoken_version(version)}"
+    title = f"עדכון {date}, {name}"
+    lines = [f"יצאה {name}."]
+    speech = to_speech(changelog)
+    if speech:
+        lines.append("מה חדש:")
+        lines.append(speech)
+    else:
+        lines.append("פרטים על השינויים בפורום אוצריא.")
+    return title, "\n".join(lines)
+
+
+def load_progress(path, run_id, release_id):
+    identity = {"run_id": run_id, "release_id": release_id}
+    progress = json.loads(path.read_text(encoding="utf-8")) if path.exists() else identity.copy()
+    if not isinstance(progress, dict) or any(progress.get(k) != v for k, v in identity.items()):
+        raise RuntimeError("Announcement progress belongs to a different run or release")
+
+    def save():
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(progress), encoding="utf-8")
+        temporary.replace(path)
+
+    return progress, save
+
+
+def send_once(progress, save, key, send, rejected, recovery):
+    state = progress.get(key)
+    if state == "sent":
+        return
+    if state is not None:
+        raise RuntimeError(recovery)
+    progress[key] = "pending"
+    save()
+    try:
+        send()
+    except rejected:
+        del progress[key]
+        save()
+        raise
+    except Exception as error:
+        raise RuntimeError(f"{recovery} ({type(error).__name__})") from None
+    progress[key] = "sent"
+    save()
+    print(f"{key}: sent")
+
+
+def announce(content, title, speech, username, password, token, progress, save):
+    from forum import ForumRejected, NodeBBClient
+    from yemot import TzintukRejected, send_tzintuk, upload_announcement
+
+    errors = []
+    client = None
+    try:
+        if progress.get("forum") not in ("sent", "pending"):
+            client = NodeBBClient(FORUM_BASE_URL, username.replace(" ", "+"), password)
+            client.login()
+        send_once(
+            progress, save, "forum", lambda: client.send_post(content, FORUM_TOPIC_ID),
+            ForumRejected, "Forum publication unconfirmed; check the topic before sending manually",
+        )
+    except Exception as error:
+        errors.append(f"Forum announcement failed: {error}")
+    finally:
+        if client is not None:
+            try:
+                client.logout()
+            except Exception as error:
+                errors.append(f"Forum logout failed: {error}")
+
+    try:
+        if progress.get("tzintuk") not in ("sent", "pending"):
+            upload_announcement(speech, title, token, YEMOT_PATH, progress, save)
+        send_once(
+            progress, save, "tzintuk", lambda: send_tzintuk(token, TZINTUK_LIST, TZINTUK_CALLER_ID),
+            TzintukRejected, "Tzintuk unconfirmed; check Yemot's campaign log before sending manually",
+        )
+    except Exception as error:
+        errors.append(f"Yemot announcement failed: {error}")
+
+    if errors:
+        raise RuntimeError("\n".join(errors))
 
 
 def main() -> None:
@@ -116,11 +214,9 @@ def main() -> None:
         print("Release is not Latest; announcement skipped")
         return
 
-    from yemot_api.yemot_api import Yemot
-    from yemot_api.input_types import RunTzintukMethod
-    from yemot_api.exceptions import YemotAPIError
-    from forum import NodeBBClient
-
+    progress, save = load_progress(
+        Path(require_env("ANNOUNCEMENT_PROGRESS_PATH")), require_env("GITHUB_RUN_ID"), release["id"],
+    )
     username = require_env("USER_NAME")
     password = require_env("PASSWORD")
     yemot_token = require_env("TOKEN_YEMOT")
@@ -130,40 +226,12 @@ def main() -> None:
     if not changelog:
         print(f"Warning: no changelog section found for version {version}")
     asset_links = load_asset_links(event_path)
+    date = heb_date(datetime.fromisoformat(release["published_at"]).astimezone(ISRAEL_TZ))
     content = build_forum_message(
-        version, release_name, release_url, changelog, asset_links
+        version, release_name, release_url, changelog, asset_links, date
     )
-
-    errors: list[str] = []
-
-    client: NodeBBClient | None = None
-    try:
-        client = NodeBBClient(FORUM_BASE_URL, username.replace(" ", "+"), password)
-        client.login()
-        client.send_post(content, FORUM_TOPIC_ID)
-        print(f"Forum announcement posted to topic {FORUM_TOPIC_ID}")
-    except Exception as error:
-        errors.append(f"Forum announcement failed: {error}")
-    finally:
-        if client is not None:
-            try:
-                client.logout()
-            except Exception as error:
-                errors.append(f"Forum logout failed: {error}")
-
-    yemot = Yemot(yemot_token)
-    try:
-        yemot.run_tzintuk(
-            RunTzintukMethod.TZL,
-            ["software update"],
-            caller_id="0773420857",
-            tzintuk_time_out=16,
-        )
-    except YemotAPIError as error:
-        print(f"Yemot error: {error}")
-
-    if errors:
-        raise RuntimeError("\n".join(errors))
+    title, speech = build_yemot_message(version, changelog, date)
+    announce(content, title, speech, username, password, yemot_token, progress, save)
 
 
 if __name__ == "__main__":

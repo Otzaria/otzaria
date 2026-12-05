@@ -1159,6 +1159,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       'קבלה',
       'ספרי מוסר',
       'שות',
+      'גאונים',
       'ראשונים',
       'אחרונים',
       'מחברי זמננו',

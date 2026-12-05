@@ -8,6 +8,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/migration/database/book_read.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -43,26 +44,23 @@ class DefaultCommentators {
     };
     if (repository == null) return empty;
 
-    final dbBook = await BookDatabaseResolver.findBookInRepository(
-      repository,
-      book.title,
-      categoryId: book.categoryId,
-    );
-    if (dbBook == null) return empty;
-
-    final linkDao = repository.database.linkDao;
-    final commentatorRows = await linkDao.selectDefaultCommentators(dbBook.id);
-    final targumRows = await linkDao.selectDefaultTargums(dbBook.id);
+    final rows = source.isOfficial
+        ? await repository.database.readBooks<DefaultCommentatorRows?>(
+            BookReadOperation.defaultCommentators,
+            [book.title, book.categoryId],
+          )
+        : await _selectAttachedDefaultRows(repository, book);
+    if (rows == null) return empty;
 
     final commentators = [
-      for (final row in commentatorRows)
+      for (final row in rows.commentators)
         (
           title: row['targetBookTitle'] as String,
           position: (row['position'] as num).toInt(),
         ),
     ];
     final targums = [
-      for (final row in targumRows) row['targetBookTitle'] as String,
+      for (final row in rows.targums) row['targetBookTitle'] as String,
     ];
     if (AttachedLibraryRegistry.instance.visibleLibraries.isEmpty) {
       return (commentators: commentators, targums: targums);
@@ -124,6 +122,23 @@ class DefaultCommentators {
     if (value.isEmpty) return true;
     if (value.toLowerCase() == kExternalTargetOfficial) return ownSlug == null;
     return AttachedLibraryProbe.sanitizeSlug(value) == ownSlug;
+  }
+
+  static Future<DefaultCommentatorRows?> _selectAttachedDefaultRows(
+    SeforimRepository repository,
+    Book book,
+  ) async {
+    final dbBook = await BookDatabaseResolver.findBookInRepository(
+      repository,
+      book.title,
+      categoryId: book.categoryId,
+    );
+    if (dbBook == null) return null;
+    final linkDao = repository.database.linkDao;
+    return (
+      commentators: await linkDao.selectDefaultCommentators(dbBook.id),
+      targums: await linkDao.selectDefaultTargums(dbBook.id),
+    );
   }
 
   static SqliteDataProvider get _provider => SqliteDataProvider.instance;

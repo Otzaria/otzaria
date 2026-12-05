@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -58,6 +59,29 @@ class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
 
 class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
+
+class _EmptyBookIndex extends Fake implements TantivyDataProvider {
+  @override
+  final ValueNotifier<bool> isInitialized = ValueNotifier(true);
+  @override
+  final ValueNotifier<bool> isIndexingDeferred = ValueNotifier(false);
+  @override
+  final Set<String> indexedFilePaths = {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #countByBook) {
+      return Future<Map<String, int>>.value(const {});
+    }
+    return super.noSuchMethod(invocation);
+  }
+
+  @override
+  Future<void> dispose() async {
+    isInitialized.dispose();
+    isIndexingDeferred.dispose();
+  }
+}
 
 class _CountingSearchRepository extends SearchRepository {
   _CountingSearchRepository({required super.engineProvider});
@@ -194,6 +218,7 @@ PersonalNote searchFixtureNote(
 class PersonalNotesSearchHost {
   final database = PersonalNotesDatabase.instance;
   final engine = RecordingSearchEngine();
+  final _index = _EmptyBookIndex();
   final boundaryKey = GlobalKey();
   late Directory root;
   late SearchBloc search;
@@ -214,6 +239,8 @@ class PersonalNotesSearchHost {
 
   Future<void> initialize() async {
     tracePersonalNotesHost('initialize:start');
+    // גם באנר האינדקס וספירות ה-facets פונים לספק הגלובלי.
+    TantivyDataProvider.instance = _index;
     expect(
       AppPaths.debugProfileDataRootPath,
       startsWith(p.join(Directory.systemTemp.path, 'otzaria_test_data_')),
@@ -445,6 +472,7 @@ class PersonalNotesSearchHost {
       tracePersonalNotesHost('dispose:unmountedDatabase:start');
       await _drainPersonalNotesFuture(tester, database.close());
     }
+    await _index.dispose();
     tracePersonalNotesHost('dispose:root:start');
     AppPaths.debugOverrideDataRootPath(null);
     await _drainPersonalNotesFuture(

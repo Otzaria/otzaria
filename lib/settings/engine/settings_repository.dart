@@ -291,10 +291,6 @@ class SettingsRepository {
   static const String keyGoogleCalendarEnabled = 'key-google-calendar-enabled';
   static const String keyGoogleCalendarSelectedIds =
       'key-google-calendar-selected-ids';
-  static const String keyGoogleCalendarClientId =
-      'key-google-calendar-client-id';
-  static const String keyGoogleCalendarClientSecret =
-      'key-google-calendar-client-secret';
   static const String keyGoogleCalendarCredentialsJson =
       'key-google-calendar-credentials-json';
   static const String keyGoogleCalendarSyncPastDays =
@@ -445,8 +441,6 @@ class SettingsRepository {
     keyCalendarEventDuplicatesCleaned,
     keyGoogleCalendarEnabled,
     keyGoogleCalendarSelectedIds,
-    keyGoogleCalendarClientId,
-    keyGoogleCalendarClientSecret,
     keyGoogleCalendarCredentialsJson,
     keyGoogleCalendarSyncPastDays,
     keyGoogleCalendarSyncFutureDays,
@@ -795,14 +789,6 @@ class SettingsRepository {
       'googleCalendarSelectedIds': _settings.getValue<String>(
         keyGoogleCalendarSelectedIds,
         defaultValue: 'primary',
-      ),
-      'googleCalendarClientId': _settings.getValue<String>(
-        keyGoogleCalendarClientId,
-        defaultValue: '',
-      ),
-      'googleCalendarClientSecret': _settings.getValue<String>(
-        keyGoogleCalendarClientSecret,
-        defaultValue: '',
       ),
       'googleCalendarCredentialsJson': _settings.getValue<String>(
         keyGoogleCalendarCredentialsJson,
@@ -1549,8 +1535,6 @@ class SettingsRepository {
     // Google Calendar integration defaults
     await _settings.setValue(keyGoogleCalendarEnabled, false);
     await _settings.setValue(keyGoogleCalendarSelectedIds, 'primary');
-    await _settings.setValue(keyGoogleCalendarClientId, '');
-    await _settings.setValue(keyGoogleCalendarClientSecret, '');
     await _settings.setValue(keyGoogleCalendarCredentialsJson, '');
     await _settings.setValue(keyGoogleCalendarSyncPastDays, 60);
     await _settings.setValue(keyGoogleCalendarSyncFutureDays, 365);

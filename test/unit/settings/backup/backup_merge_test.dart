@@ -666,6 +666,23 @@ void main() {
     expect(merge({}, {}).containsKey('pluginGroups'), isFalse);
   });
 
+  test('ארכיון שומר snapshot של קבוצות הכלים מהגיבוי החדש', () {
+    final older = {
+      'toolGroups': [
+        {
+          'id': 't',
+          'name': 'עזרים',
+          'section': 'tools',
+          'pluginIds': ['builtin.calendar'],
+        },
+      ],
+    };
+    final newer = {'toolGroups': <Object>[]};
+    expect(merge(older, newer)['toolGroups'], isEmpty);
+    expect(merge(older, {})['toolGroups'], older['toolGroups']);
+    expect(merge({}, {}).containsKey('toolGroups'), isFalse);
+  });
+
   group('תוספים', () {
     Map<String, dynamic> plugin(String id, String version) => {
       'installation': {'plugin_id': id, 'version': version},
