@@ -442,10 +442,13 @@ void main() {
           layout: DafBookLayout.cover,
           format: PdfPageFormat.a4,
           dpi: 36,
+          sourceAttribution: 'Selected credit\nEmbedded credit',
         );
         expect(loaded, [1, 2, 3]);
         final pdfText = latin1.decode(pdf);
         expect(pdfText, startsWith('%PDF'));
+        expect(pdfText, contains('Selected credit'));
+        expect(pdfText, contains('Embedded credit'));
         expect(pdfText, contains('/Count 2'));
         expect(pdfText, matches(r'/Subtype\s*/Image'));
         expect(pdfText, isNot(contains('/SMask')));

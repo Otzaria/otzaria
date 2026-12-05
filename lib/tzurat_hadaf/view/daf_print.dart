@@ -1,4 +1,6 @@
 import 'package:otzaria/printing/printing_footer.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show stripHtmlPreservingBreaks;
 
 import 'dart:io';
 import 'dart:isolate';
@@ -147,8 +149,10 @@ Future<Uint8List> buildDafPrintPdf({
   required DafBookLayout layout,
   required PdfPageFormat format,
   double dpi = 300,
+  String? sourceAttribution,
 }) async {
-  final doc = pw.Document();
+  final credit = stripHtmlPreservingBreaks(sourceAttribution ?? '').trim();
+  final doc = pw.Document(subject: credit.isEmpty ? null : credit);
   final footerFont = await loadOtzariaPrintFooterFont();
   final sheets = dafPrintSheets(selected, pages.length, layout);
   for (var sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
@@ -175,12 +179,23 @@ Future<Uint8List> buildDafPrintPdf({
             ),
             pw.Padding(
               padding: const pw.EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: buildOtzariaPrintFooter(
-                context,
-                topMargin: 4,
-                fontSize: 8,
-                pageNumber: sheetIndex + 1,
-                pagesCount: sheets.length,
+              child: pw.Column(
+                children: [
+                  if (credit.isNotEmpty)
+                    pw.Text(
+                      credit,
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.center,
+                      style: const pw.TextStyle(fontSize: 8),
+                    ),
+                  buildOtzariaPrintFooter(
+                    context,
+                    topMargin: 4,
+                    fontSize: 8,
+                    pageNumber: sheetIndex + 1,
+                    pagesCount: sheets.length,
+                  ),
+                ],
               ),
             ),
           ],
