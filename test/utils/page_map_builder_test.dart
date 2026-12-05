@@ -612,9 +612,11 @@ void main() {
       expect(m.textToPdf(90), 5);
       expect(m.textToPdf(135), 6);
 
-      // Midpoint interpolation: index 22 is halfway between 0 and 45
-      expect(m.textToPdf(22), 3); // still on page 3 (rounds down)
-      expect(m.textToPdf(23), 4); // crosses to page 4 (rounds up)
+      // Every line of an amud stays on its page until the next anchor
+      // (issue #6728: rounding sent the second half to the next amud).
+      expect(m.textToPdf(22), 3);
+      expect(m.textToPdf(23), 3);
+      expect(m.textToPdf(44), 3);
 
       expect(m.pdfToText(3), 0);
       expect(m.pdfToText(4), 45);

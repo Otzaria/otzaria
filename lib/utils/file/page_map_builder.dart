@@ -19,12 +19,17 @@ class PageMap {
       pdfPages.length >= 2 && textIndices.length >= 2;
 
   /// Converts a PDF page to a text index via binary search + linear interpolation.
-  int? pdfToText(int page) => _interpolate(pdfPages, textIndices, page);
+  /// A page maps to the first line that starts on it (ceil), the inverse of
+  /// [textToPdf].
+  int? pdfToText(int page) => _interpolate(pdfPages, textIndices, page)?.ceil();
 
   /// Converts a text index to a PDF page via binary search + linear interpolation.
-  int? textToPdf(int index) => _interpolate(textIndices, pdfPages, index);
+  /// A line belongs to the page it starts on (floor): an anchor marks the top of
+  /// its page, so a line past the middle of an amud stays on that amud.
+  int? textToPdf(int index) =>
+      _interpolate(textIndices, pdfPages, index)?.floor();
 
-  static int? _interpolate(List<int> from, List<int> to, int x) {
+  static num? _interpolate(List<int> from, List<int> to, int x) {
     if (from.isEmpty) return null;
     final i = _lowerBound(from, x);
     if (i == 0) return to.first;
@@ -32,7 +37,7 @@ class PageMap {
     final fromA = from[i - 1], fromB = from[i];
     final toA = to[i - 1], toB = to[i];
     if (fromB == fromA) return toA;
-    return toA + ((x - fromA) * (toB - toA) / (fromB - fromA)).round();
+    return toA + (x - fromA) * (toB - toA) / (fromB - fromA);
   }
 
   static int _lowerBound(List<int> a, int x) {
