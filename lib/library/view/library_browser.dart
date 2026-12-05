@@ -165,6 +165,14 @@ LibraryEmptyStateAction libraryEmptyStateAction({
       : LibraryEmptyStateAction.resetSearch;
 }
 
+/// ספר ששמו כשם התיקייה שלו ("מורה נבוכים" לצד תת-התיקייה "מפרשים") מוצג
+/// לפני תתי-התיקיות; בלי תתי-תיקיות או בלי ספר כזה אין שינוי (#6232).
+@visibleForTesting
+Book? leadingBaseBook(Category category, Iterable<Book> books) =>
+    category.subCategories.any((c) => c.hasBooks)
+    ? books.where((b) => b.title == category.title).firstOrNull
+    : null;
+
 enum FlatLibraryRowKind { categoryHeader, book, rootBook, showMore }
 
 /// שורה בעץ הספרייה המשוטח. דגלי הקצוות משחזרים את מראה הכרטיס של
@@ -213,6 +221,18 @@ List<FlatLibraryRow> buildFlatLibraryRows({
           ..sort((a, b) => a.order.compareTo(b.order));
     final subs = current.subCategories.where((c) => c.hasBooks).toList()
       ..sort(SearchCatalogueOrderHelper.subCategoryOrder(current));
+    void addBook(Book book) => rows.add(
+      FlatLibraryRow(
+        kind: level == 0
+            ? FlatLibraryRowKind.rootBook
+            : FlatLibraryRowKind.book,
+        book: book,
+        level: level,
+        parentPath: current.path,
+      ),
+    );
+    final baseBook = leadingBaseBook(current, books);
+    if (baseBook != null && books.remove(baseBook)) addBook(baseBook);
 
     for (final sub in subs) {
       rows.add(
@@ -233,16 +253,7 @@ List<FlatLibraryRow> buildFlatLibraryRows({
     }
 
     for (int i = 0; i < books.length && i < _kCategoryBooksCap; i++) {
-      rows.add(
-        FlatLibraryRow(
-          kind: level == 0
-              ? FlatLibraryRowKind.rootBook
-              : FlatLibraryRowKind.book,
-          book: books[i],
-          level: level,
-          parentPath: current.path,
-        ),
-      );
+      addBook(books[i]);
     }
     if (books.length > _kCategoryBooksCap) {
       rows.add(
@@ -1894,21 +1905,34 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     );
   }
 
-  /// תתי-התיקיות והספרים של [category], מסוננים וממוינים לתצוגה.
-  ({List<Category> subCategories, List<Book> books}) _displayedContent(
-    Category category,
-  ) {
+  /// תתי-התיקיות והספרים של [category], מסוננים וממוינים לתצוגה; ספר הבסיס
+  /// ([leadingBaseBook]) ראשון ב-books ומוצג לפני תתי-התיקיות.
+  ({List<Category> subCategories, List<Book> books, int leadingBooks})
+  _displayedContent(Category category) {
     final filteredBooks = _visibleBooks(category.books)
       ..sort((a, b) => a.order.compareTo(b.order));
     final filteredSubCategories =
         category.subCategories.where((c) => c.hasBooks).toList()
           ..sort(SearchCatalogueOrderHelper.subCategoryOrder(category));
-    return (subCategories: filteredSubCategories, books: filteredBooks);
+    final baseBook = leadingBaseBook(category, filteredBooks);
+    if (baseBook != null && filteredBooks.remove(baseBook)) {
+      filteredBooks.insert(0, baseBook);
+    }
+    return (
+      subCategories: filteredSubCategories,
+      books: filteredBooks,
+      leadingBooks: baseBook == null ? 0 : 1,
+    );
   }
 
   Widget _buildCategoryContent(Category category) {
-    final (subCategories: filteredSubCategories, books: filteredBooks) =
-        _displayedContent(category);
+    final (
+      subCategories: filteredSubCategories,
+      books: filteredBooks,
+      :leadingBooks,
+    ) = _displayedContent(
+      category,
+    );
     final categoryCount = filteredSubCategories.length;
     final tourBookTitle = _tourPreviewBook?.title;
     // בוחרים לפי סדר התצוגה גם כשהגלילה בונה קודם ספר בעל שם זהה בהמשך.
@@ -1922,15 +1946,16 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       itemBuilder: (_, index) {
         // הפריט הראשון ברשת מקבל את צומת הפוקוס לכניסה מהחיפוש.
         final focusNode = index == 0 ? _firstGridItemFocusNode : null;
-        if (index < categoryCount) {
-          final subCategory = filteredSubCategories[index];
+        final categoryIndex = index - leadingBooks;
+        if (categoryIndex >= 0 && categoryIndex < categoryCount) {
+          final subCategory = filteredSubCategories[categoryIndex];
           return KeyedSubtree(
             key: _tourCategoryKeys.putIfAbsent(subCategory.path, GlobalKey.new),
             child: _buildCategoryGridItem(subCategory, focusNode: focusNode),
           );
         }
 
-        final bookIndex = index - categoryCount;
+        final bookIndex = categoryIndex < 0 ? index : index - categoryCount;
         final item = _buildBookItem(
           filteredBooks[bookIndex],
           focusNode: focusNode,
@@ -1941,7 +1966,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       },
       // בחלון קטן (AppDensity.isSmallWindow: טלפון, או מחשב צר או נמוך)
       // כרטיסי התיקייה נמוכים מכרטיסי הספר (q12 Q8, ss4).
-      leadingCategoryCount: AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
+      leadingCategoryCount:
+          leadingBooks == 0 &&
+              AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
           ? categoryCount
           : 0,
       onExitTop: () => _refocusSearchBar(selectAll: true),
@@ -2494,8 +2521,16 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   List<Widget> _buildCategoryTree(Category category, int level) {
     final List<Widget> widgets = [];
-    final (subCategories: filteredSubs, books: filteredBooks) =
+    final (subCategories: filteredSubs, books: filteredBooks, :leadingBooks) =
         _displayedContent(category);
+    Widget bookItem(Book book) => _buildListBookItem(
+      book,
+      level,
+      itemStyle: level == 0
+          ? _LibraryListItemStyle.root
+          : _LibraryListItemStyle.grouped,
+    );
+    widgets.addAll(filteredBooks.take(leadingBooks).map(bookItem));
     for (final sub in filteredSubs) {
       final isExpanded = _expandedCategories.contains(sub.path);
       final subChildren = isExpanded
@@ -2517,19 +2552,10 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         );
       }
     }
-    for (int i = 0; i < filteredBooks.length && i < _kCategoryBooksCap; i++) {
-      widgets.add(
-        _buildListBookItem(
-          filteredBooks[i],
-          level,
-          itemStyle: level == 0
-              ? _LibraryListItemStyle.root
-              : _LibraryListItemStyle.grouped,
-        ),
-      );
-    }
-    if (filteredBooks.length > _kCategoryBooksCap) {
-      widgets.add(_buildShowMoreRow(filteredBooks, level));
+    final restBooks = filteredBooks.sublist(leadingBooks);
+    widgets.addAll(restBooks.take(_kCategoryBooksCap).map(bookItem));
+    if (restBooks.length > _kCategoryBooksCap) {
+      widgets.add(_buildShowMoreRow(restBooks, level));
     }
     return widgets;
   }
@@ -3210,8 +3236,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   /// מחזיר את הספר הראשון שיוצג בפועל בקטגוריה, לפי אותו סדר תצוגה כמו _buildCategoryContent
   Book? _getFirstDisplayedBook(Category category) {
-    final books = _visibleBooks(category.books)
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final books = _displayedContent(category).books;
     if (books.isNotEmpty) return books.first;
 
     final subs = category.subCategories.toList()
