@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:otzaria/models/books.dart';
+
 import 'package:crypto/crypto.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -120,11 +122,82 @@ Future<BookProtection> resolveDafSourceProtection(
   );
 }
 
+/// Preserve every required source credit when combining output policies.
+BookProtection combineDafOutputProtection(BookProtection a, BookProtection b) {
+  final banners = <String>{};
+  for (final value in [a.bannerText, b.bannerText]) {
+    if (value != null) {
+      banners.addAll(
+        value.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty),
+      );
+    }
+  }
+  return BookProtection(
+    level: a.effectiveLevel >= b.effectiveLevel ? a.level : b.level,
+    bannerText: banners.isEmpty ? null : banners.join('\n'),
+  );
+}
+
 class DafOutputPolicy {
-  DafOutputPolicy(this.coverage, {DafSourceProtectionResolver? resolve})
-    : resolve = resolve ?? resolveDafSourceProtection;
+  DafOutputPolicy(
+    this.coverage, {
+    DafSourceProtectionResolver? resolve,
+    SeforimRepository? Function()? currentLibrary,
+  }) : _currentLibrary = resolve == null
+           ? (currentLibrary ?? (() => SqliteDataProvider.instance.repository))
+           : null {
+    _repository = _currentLibrary?.call();
+    this.resolve =
+        resolve ??
+        ((source) => resolveDafSourceProtection(
+          source,
+          officialRepository: _repository,
+        ));
+  }
   final DafSourceCoverage coverage;
-  final DafSourceProtectionResolver resolve;
+  late final DafSourceProtectionResolver resolve;
+  final SeforimRepository? Function()? _currentLibrary;
+  late final SeforimRepository? _repository;
+
+  void assertCurrentLibrary() {
+    if (_currentLibrary != null &&
+        (_repository == null || !identical(_repository, _currentLibrary()))) {
+      throw StateError('Official library changed during output verification');
+    }
+  }
+
+  Future<BookProtection> verifySource(DafCoveredSource source) async {
+    assertCurrentLibrary();
+    final policy = await resolve(source);
+    assertCurrentLibrary();
+    return policy;
+  }
+
+  BookProtection selectedProtection = BookProtection.none;
+
+  Future<void> includeSelectedBook(TextBook book) async {
+    assertCurrentLibrary();
+    final repository = _repository;
+    if (repository == null ||
+        !book.isOfficialLibraryBook ||
+        book.versionTitle != null ||
+        book.id == null) {
+      throw StateError('Selected official book unavailable');
+    }
+    final db = await repository.database.database;
+    final books = db.select('SELECT title FROM book WHERE id=?', [book.id!]);
+    if (books.length != 1 || books.single['title'] != book.title) {
+      throw StateError('Selected book identity changed');
+    }
+    final tables = await repository.getBookProtectionTables();
+    assertCurrentLibrary();
+    selectedProtection = BookProtection(
+      level: tables.levels[book.id!] ?? 0,
+      bannerText: tables.banners[book.id!],
+    );
+    protection = combineDafOutputProtection(protection, selectedProtection);
+  }
+
   final _lines = <int, Set<int>>{};
   final _policies = <int, BookProtection>{};
   final _resolved = <(int, String, int, int, String), BookProtection>{};
@@ -132,6 +205,7 @@ class DafOutputPolicy {
   BookProtection protection = BookProtection.none;
 
   Future<void> include(DafPage page, {Map<int, (int, int)>? ranges}) async {
+    assertCurrentLibrary();
     final records = coverage.verify(page);
     for (final entry in records) {
       final source = entry.source;
@@ -162,10 +236,12 @@ class DafOutputPolicy {
         source.lastLine,
         source.contentSha256,
       );
-      final policy = _resolved[key] ??= await resolve(source);
+      assertCurrentLibrary();
+      final policy = _resolved[key] ??= await verifySource(source);
+      assertCurrentLibrary();
       _policies[source.bookId] =
           (_policies[source.bookId] ?? BookProtection.none).strictest(policy);
-      protection = protection.strictest(policy);
+      protection = combineDafOutputProtection(protection, policy);
       (_lines[source.bookId] ??= {}).addAll([
         for (var i = source.firstLine; i <= source.lastLine; i++) i,
       ]);
@@ -178,7 +254,10 @@ class DafOutputPolicy {
       _decorations.length;
 
   void requireCopy({BookProtection baseProtection = BookProtection.none}) {
-    if (!baseProtection.allowsCopyOf(baseCopySegments)) {
+    assertCurrentLibrary();
+    if (!baseProtection
+        .strictest(selectedProtection)
+        .allowsCopyOf(baseCopySegments)) {
       throw StateError('Copy exceeds base book limit');
     }
     for (final entry in _lines.entries) {
@@ -188,7 +267,14 @@ class DafOutputPolicy {
     }
   }
 
-  void requirePrint() {
+  void requirePrint({int? selectedBookSegments}) {
+    assertCurrentLibrary();
+    final selectedLimit = selectedProtection.maxPrintSegments;
+    if (selectedLimit != null &&
+        (selectedBookSegments == null ||
+            selectedBookSegments > selectedLimit)) {
+      throw StateError('Print exceeds selected book limit');
+    }
     for (final entry in _lines.entries) {
       final limit = _policies[entry.key]!.maxPrintSegments;
       if (limit != null && entry.value.length > limit) {
@@ -205,10 +291,13 @@ Future<String> coveredDafSelectionText(
   DafSourceCoverage coverage, {
   DafSourceProtectionResolver? resolve,
   BookProtection baseProtection = BookProtection.none,
+  TextBook? selectedBook,
 }) async {
   final ends = selection.ordered;
   if (ends == null || !selection.hasSelection) return '';
   final (a, b) = ends;
+  final policy = DafOutputPolicy(coverage, resolve: resolve);
+  if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
   final loaded = <int, DafPage>{};
   for (var p = a.page; p <= b.page; p++) {
     loaded[p] = await loader(p);
@@ -217,7 +306,6 @@ Future<String> coveredDafSelectionText(
     length: selection.length,
     loader: (i) async => loaded[i]!,
   );
-  final policy = DafOutputPolicy(coverage, resolve: resolve);
   try {
     // Endpoints first: ranges uses logical ranks, not physical element indices.
     snapshot.register(a.page, loaded[a.page]!);
@@ -230,7 +318,9 @@ Future<String> coveredDafSelectionText(
       await policy.include(page, ranges: snapshot.ranges(p));
     }
     policy.requireCopy(baseProtection: baseProtection);
-    return await snapshot.selectedText();
+    final text = await snapshot.selectedText();
+    policy.assertCurrentLibrary();
+    return text;
   } finally {
     snapshot.dispose();
   }
