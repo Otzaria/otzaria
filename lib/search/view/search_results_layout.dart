@@ -25,6 +25,13 @@ const double _kMenusCollapseWidth = 900;
 
 const double _kQuerySecondRowBelow = 600;
 
+/// האם חלונית התצוגה המקדימה של תוצאות החיפוש זמינה. הסף לפי רוחב המסך ולא
+/// לפי אזור התוצאות, כמו בספרייה ([LayoutBreakpoints.compact]): בטלפון לחיצה
+/// אחת על תוצאה ממשיכה לפתוח את הספר, ואזור תוצאות צר במסך רחב מציג את
+/// התצוגה המקדימה (issue #6080).
+bool searchPreviewAvailable(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= LayoutBreakpoints.compact;
+
 /// פריסת מסך תוצאות החיפוש, משותפת לחיפוש הרגיל ולחיפוש החכם: סרגל עליון
 /// עם מילות החיפוש והמונים, חלונית הקטגוריות והתוצאות.
 class SearchResultsLayout extends StatefulWidget {
@@ -34,7 +41,7 @@ class SearchResultsLayout extends StatefulWidget {
     required this.hasQuery,
     required this.onEditSearch,
     required this.countsBuilder,
-    required this.resultsBuilder,
+    required this.results,
     required this.facetPane,
     this.extraTrailingItems,
     this.additionalToolbarWidth = 0,
@@ -51,8 +58,9 @@ class SearchResultsLayout extends StatefulWidget {
   /// מוני התוצאות בסרגל; [collapsed] כשהסרגל צר.
   final Widget Function(BuildContext context, bool collapsed) countsBuilder;
 
-  /// אזור התוצאות; חלונית התצוגה המקדימה מוצגת רק בפריסה הרחבה.
-  final Widget Function(bool showPreviewPane) resultsBuilder;
+  /// אזור התוצאות, כולל חלונית התצוגה המקדימה (צפה מעליו כשאין לה מקום;
+  /// ראו [searchPreviewAvailable]).
+  final Widget results;
 
   /// עץ הקטגוריות עם הספירות.
   final Widget facetPane;
@@ -176,7 +184,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 Container(
                   clipBehavior: Clip.hardEdge,
                   decoration: _resultsDecoration(context),
-                  child: widget.resultsBuilder(false),
+                  child: widget.results,
                 ),
                 ValueListenableBuilder(
                   valueListenable: widget.tab.isLeftPaneOpen,
@@ -238,7 +246,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                     mainContent: Container(
                       clipBehavior: Clip.hardEdge,
                       decoration: _resultsDecoration(context),
-                      child: widget.resultsBuilder(true),
+                      child: widget.results,
                     ),
                     paneContent: _buildFacetPane(),
                     paneWidth: paneWidth,

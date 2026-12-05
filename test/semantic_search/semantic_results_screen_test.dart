@@ -189,6 +189,7 @@ void main() {
     Library? library,
     Stream<LibraryState> libraryStates = const Stream.empty(),
     double? paneWidth,
+    Size screenSize = const Size(700, 900),
     bool platformSupported = true,
     IndexingBloc? indexingBloc,
     SemanticSearchRepository? semanticRepository,
@@ -257,7 +258,7 @@ void main() {
           builder: (context, child) =>
               SettingsTextScope(language: language, child: child!),
           home: MediaQuery(
-            data: const MediaQueryData(size: Size(700, 900)),
+            data: MediaQueryData(size: screenSize),
             child: Align(
               child: SizedBox(
                 width: paneWidth,
@@ -1040,6 +1041,101 @@ void main() {
     expect(find.text('ספר 1, א'), findsOneWidget);
     expect(harness.recorder.searches, hasLength(1));
   });
+  // issue #6080: אזור תוצאות צר במסך רחב (רשימת כרטיסיות וחלונית ניווט).
+  Future<void> useWideScreen(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  for (final width in const [220.0, 360.0]) {
+    testWidgets(
+      'אזור ברוחב $width במסך רחב: לחיצה מציגה תצוגה מקדימה צפה, ו-Escape חוזר לתוצאות (issue #6080)',
+      (tester) async {
+        await useWideScreen(tester);
+        final harness = await pumpScreen(
+          tester,
+          preview: true,
+          paneWidth: width,
+          screenSize: const Size(1400, 900),
+        );
+
+        await tester.tap(find.text('ספר 1, א'));
+        await settle(tester);
+
+        expect(harness.tab.previewTarget.value, isNotNull);
+        expect(harness.tabs.opened, isEmpty);
+        expect(find.byType(BookPreviewPanel), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabs.opened, isEmpty);
+        expect(
+          find.descendant(
+            of: find.byType(SemanticSearchResultsScreen),
+            matching: find.byWidget(
+              FocusManager.instance.primaryFocus!.context!.widget,
+            ),
+          ),
+          findsWidgets,
+          reason: 'הפוקוס נשאר בתוצאות',
+        );
+        SemanticDwellBinding.resetForTesting();
+      },
+    );
+  }
+
+  testWidgets(
+    'אזור ברוחב 799 במסך רחב: לחיצה מציגה תצוגה מקדימה ולא פותחת ספר (issue #6080)',
+    (tester) async {
+      await useWideScreen(tester);
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        paneWidth: 799,
+        screenSize: const Size(1400, 900),
+      );
+
+      await tester.tap(find.text('ספר 1, א'));
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value, isNotNull);
+      expect(harness.tabs.opened, isEmpty);
+      expect(find.byType(BookPreviewPanel), findsOneWidget);
+      SemanticDwellBinding.resetForTesting();
+    },
+  );
+
+  // בטלפון (מסך צר מ-600, כמו בספרייה) לחיצה אחת ממשיכה לפתוח את הספר.
+  for (final width in const [360.0, 599.0]) {
+    testWidgets('במסך טלפון ברוחב $width לחיצה פותחת את הספר (issue #6080)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        screenSize: Size(width, 900),
+      );
+
+      await tester.tap(find.text('ספר 1, א'));
+      await settle(tester);
+
+      expect(harness.tabs.opened, hasLength(1));
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(find.byType(BookPreviewPanel), findsNothing);
+      expect(tester.takeException(), isNull);
+      SemanticDwellBinding.resetForTesting();
+    });
+  }
+
   testWidgets('תצוגה מקדימה מושהית מתבטלת כשהחיפוש מתחלף', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
     tester.view.devicePixelRatio = 1;

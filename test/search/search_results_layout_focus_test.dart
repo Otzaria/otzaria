@@ -128,7 +128,7 @@ void main() {
                     hasQuery: false,
                     onEditSearch: () {},
                     countsBuilder: (_, _) => const SizedBox.shrink(),
-                    resultsBuilder: (_) => paintProbe
+                    results: paintProbe
                         ? const ColoredBox(
                             key: _paintResults,
                             color: _resultsColor,
