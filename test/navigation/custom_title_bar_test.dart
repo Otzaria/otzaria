@@ -2199,6 +2199,66 @@ void main() {
       expect(tabsBloc.state.currentTabIndex, 1);
     });
 
+    // issue #6732: לחיצה בעכבר שזז כמה פיקסלים מתחילה גרירה; בשחרור במקום
+    // הכרטיסיה נבחרת — כמו בדפדפן — ולא נשארים על הכרטיסיה הקודמת.
+    for (final dx in [6.0, 12.0]) {
+      testWidgets(
+        'לחיצה עם תזוזה של $dx פיקסלים בוחרת את הכרטיסיה (issue #6732)',
+        (
+          tester,
+        ) async {
+          final first = _makeTextTab('ספר א');
+          final second = _makeTextTab('ספר ב');
+          final tabsBloc = _TestTabsBloc(
+            TabsState(tabs: [first, second], currentTabIndex: 0),
+          );
+          final navigationBloc = _TestNavigationBloc(
+            const NavigationState(currentScreen: Screen.reading),
+          );
+          final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+
+          addTearDown(() async {
+            first.dispose();
+            second.dispose();
+            await tabsBloc.close();
+            await navigationBloc.close();
+            await settingsBloc.close();
+          });
+
+          await _setSurfaceSize(tester, const Size(1200, 800));
+          await _pumpTitleBar(
+            tester,
+            tabsBloc: tabsBloc,
+            navigationBloc: navigationBloc,
+            settingsBloc: settingsBloc,
+          );
+          await tester.pumpAndSettle();
+
+          final start = tester.getCenter(find.text('ספר ב'));
+          final gesture = await tester.startGesture(
+            start,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+          await gesture.moveTo(start + Offset(dx, 0));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          final events = tabsBloc.addedEvents;
+          final selectsPressed =
+              events.whereType<SetCurrentTab>().any((e) => e.index == 1) ||
+              events.whereType<MoveTab>().any((e) => identical(e.tab, second));
+          expect(
+            selectsPressed,
+            isTrue,
+            reason: 'לחיצה על כרטיסיה בוחרת אותה גם כשהעכבר זז מעט בזמן הלחיצה',
+          );
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
     testWidgets('השהייה מעל כרטיסיה בגרירה פותחת אותה', (tester) async {
       final first = _makeTextTab('ספר א');
       final second = _makeTextTab('ספר ב');
