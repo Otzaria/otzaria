@@ -10,6 +10,9 @@ import 'package:otzaria/models/books.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'talmud_daf_repository.dart';
+
+import 'package:otzaria/utils/file/native_sha256.dart';
+
 import '../utils/talmud_daf_locator.dart';
 
 class TalmudDafAvailability {
@@ -54,8 +57,12 @@ class TalmudDafAvailability {
     if (_loaded) return;
     if (_loading != null) return _loading!;
     final generation = _generation;
+    final trusted = TalmudDafRepository.trustedCoverage;
     final job =
-        Isolate.run(() {
+        Isolate.run(() async {
+          if (!trusted.containsKey(await sha256OfFileFast(path))) {
+            return <String>{};
+          }
           final db = DafDatabase.open(path);
           try {
             return {

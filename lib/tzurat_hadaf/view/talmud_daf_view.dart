@@ -52,6 +52,7 @@ class TalmudDafView extends StatelessWidget {
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
+    this.copyText,
     this.commands,
   }) : createBloc = null;
 
@@ -68,6 +69,7 @@ class TalmudDafView extends StatelessWidget {
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
+    this.copyText,
     this.commands,
   }) : dbPath = '',
        tract = '',
@@ -90,6 +92,7 @@ class TalmudDafView extends StatelessWidget {
   final ValueChanged<List<TalmudDafRef>>? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
 
   final TalmudDafBloc Function()? createBloc;
@@ -121,6 +124,7 @@ class TalmudDafView extends StatelessWidget {
           onVisiblePagesChanged: onVisiblePagesChanged,
           onToggleCommentary: onToggleCommentary,
           onPrint: onPrint,
+          copyText: copyText,
           commands: commands,
           onPageChanged: onPageChanged,
         ),
@@ -227,6 +231,7 @@ class TalmudDafPager extends StatefulWidget {
     this.onVisiblePagesChanged,
     this.onToggleCommentary,
     this.onPrint,
+    this.copyText,
     this.commands,
     this.onPageChanged,
   });
@@ -238,6 +243,7 @@ class TalmudDafPager extends StatefulWidget {
   final ValueChanged<List<TalmudDafRef>>? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
 
   final ValueChanged<TalmudDafRef>? onPageChanged;
@@ -445,16 +451,20 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   Future<void> _requestPrint(DafPrintKind kind) async {
     final print = widget.onPrint;
     if (print == null) return;
-    await print(
-      DafPrintJob(
-        pages: _ready.pages,
-        current: _ready.index,
-        spread: List.unmodifiable(_spread),
-        style: _cache.style,
-        layout: _mode,
-        kind: kind,
-      ),
-    );
+    try {
+      await print(
+        DafPrintJob(
+          pages: _ready.pages,
+          current: _ready.index,
+          spread: List.unmodifiable(_spread),
+          style: _cache.style,
+          layout: _mode,
+          kind: kind,
+        ),
+      );
+    } catch (_) {
+      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+    }
   }
 
   void _reportVisiblePages() {
@@ -684,7 +694,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   Future<void> _copy() async {
     try {
-      final text = await selection.selectedText();
+      final text =
+          await (widget.copyText?.call(selection) ?? selection.selectedText());
       if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
     } catch (_) {
       if (mounted) UiSnack.showError(CommonMessages.loadFailed);

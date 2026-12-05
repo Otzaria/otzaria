@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'daf_source_coverage.dart';
+
+import 'package:otzaria/utils/file/native_sha256.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -42,6 +46,7 @@ abstract interface class TalmudDafPageSource {
 typedef _DafIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
+  DafSourceCoverage? coverage,
 });
 
 /// גישה לקריאה בלבד למסד `tzurat_hadaf.db`.
@@ -53,15 +58,23 @@ typedef _DafIndex = ({
 class TalmudDafRepository implements TalmudDafPageSource {
   TalmudDafRepository._(this.path, this._db, _DafIndex index)
     : tracts = index.tracts,
-      _pages = index.pages;
+      _pages = index.pages,
+      coverage = index.coverage;
 
   final String path;
   final DafDatabase _db;
+  final DafSourceCoverage? coverage;
   @override
   final List<DafTract> tracts;
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
+
+  @visibleForTesting
+  static Map<String, DafSourceCoverage>? debugApprovedCoverage;
+  static Map<String, DafSourceCoverage> get trustedCoverage => kDebugMode
+      ? debugApprovedCoverage ?? approvedDafCoverage
+      : approvedDafCoverage;
 
   static final Map<String, Future<TalmudDafRepository>> _open = {};
   static final _replacing = <String, Completer<void>>{};
@@ -123,7 +136,10 @@ class TalmudDafRepository implements TalmudDafPageSource {
     if (!await File(path).exists()) throw TalmudDafMissingDataException(path);
     final _DafIndex index;
     try {
-      index = await Isolate.run(() => _readIndex(path));
+      final trusted = Map<String, DafSourceCoverage>.unmodifiable(
+        trustedCoverage,
+      );
+      index = await Isolate.run(() => _readIndex(path, trusted));
     } on DafFormatException catch (e) {
       throw TalmudDafInvalidDataException(e.message);
     } catch (e) {
@@ -138,7 +154,11 @@ class TalmudDafRepository implements TalmudDafPageSource {
     return TalmudDafRepository._(path, db, index);
   }
 
-  static _DafIndex _readIndex(String path) {
+  static Future<_DafIndex> _readIndex(
+    String path,
+    Map<String, DafSourceCoverage> trusted,
+  ) async {
+    final coverage = trusted[await sha256OfFileFast(path)];
     final db = DafDatabase.open(path);
     try {
       final tracts = db.tracts;
@@ -154,8 +174,10 @@ class TalmudDafRepository implements TalmudDafPageSource {
       }
       return (
         tracts: tracts,
+        coverage: coverage,
         pages: {
-          for (final e in pages.entries) e.key: List.unmodifiable(e.value),
+          for (final e in pages.entries)
+            e.key: List<DafPageRef>.unmodifiable(e.value),
         },
       );
     } finally {

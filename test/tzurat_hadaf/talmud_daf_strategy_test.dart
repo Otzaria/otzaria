@@ -28,7 +28,7 @@ void main() {
   late Directory dir;
   late String path;
 
-  setUp(() {
+  setUp(() async {
     // הגופנים נטענים פעם אחת לתהליך; טעינה שהתחילה בזמן המדומה של בדיקה
     // קודמת לא תסתיים בבדיקה הבאה.
     TalmudDafFontLoader.debugReset();
@@ -37,8 +37,10 @@ void main() {
     writeTestDb(path, {
       'ברכות': ['ב-א', 'ב-ב'],
     });
+    await trustTestDb(path);
   });
   tearDown(() async {
+    TalmudDafRepository.debugApprovedCoverage = null;
     await TalmudDafRepository.debugCloseAll();
     try {
       dir.deleteSync(recursive: true);
@@ -140,6 +142,7 @@ void main() {
       for (final (label, index) in [('דף ב.', 1), ('דף ב:', 5), ('דף ג.', 9)])
         TocEntry(text: label, index: index, level: 1, parent: root),
     ];
+    await tester.runAsync(() => trustTestDb(navDb));
     final fixtureSource = await tester.runAsync(
       () => TalmudDafRepository.acquire(
         navDb,

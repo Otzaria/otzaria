@@ -2,6 +2,10 @@ import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 
 import 'dart:async';
 
+import '../repository/daf_source_coverage.dart';
+
+import 'package:otzaria/book_protection/models/book_protection.dart';
+
 import '../models/talmud_daf_ref.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
@@ -242,6 +246,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       selected = [for (var i = range.$1; i <= range.$2; i++) i];
     }
     final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
     final protection = state is TextBookLoaded ? state.protection : null;
     final limit = protection?.maxPrintSegments;
     if (limit != null &&
@@ -254,6 +261,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       UiSnack.show(PdfMessages.printLimitedByPublisher(limit));
       return;
     }
+    final sourcePolicy = await _printPolicy(job, selected);
+    if (!mounted) return;
+    final combinedProtection = (protection ?? BookProtection.none).strictest(
+      sourcePolicy.protection,
+    );
     final dbPath = widget.dbPath;
     await showPrintingScreen(
       context,
@@ -261,14 +273,28 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         data: Future.value(''),
         bookId: widget.book.title,
         book: widget.book,
-        protection: protection,
+        protection: combinedProtection,
         createPdfOverride: (format) async {
           final repository = await TalmudDafRepository.acquire(dbPath);
           try {
+            final loaded = <int, DafPage>{
+              for (final i in selected.toSet())
+                i: await repository.load(job.pages[i]),
+            };
+            final checked = await _printPolicy(
+              job,
+              selected,
+              repository: repository,
+              loaded: loaded,
+            );
+            if (!checked.protection.allowsPdfExport &&
+                combinedProtection.allowsPdfExport) {
+              throw StateError('Source export policy changed');
+            }
             return await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
-              loader: (i) => repository.load(job.pages[i]),
+              loader: (i) async => loaded[i]!,
               style: job.style,
               layout: job.kind == DafPrintKind.page
                   ? DafBookLayout.single
@@ -280,6 +306,45 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           }
         },
       ),
+    );
+  }
+
+  Future<DafOutputPolicy> _printPolicy(
+    DafPrintJob job,
+    List<int> selected, {
+    TalmudDafRepository? repository,
+    Map<int, DafPage>? loaded,
+  }) async {
+    final source = repository ?? _held!;
+    final coverage = source.coverage;
+    if (coverage == null) {
+      throw StateError('Embedded content coverage unavailable');
+    }
+    final policy = DafOutputPolicy(coverage);
+    for (final i in selected.toSet()) {
+      await policy.include(loaded?[i] ?? await source.load(job.pages[i]));
+    }
+    policy.requirePrint();
+    return policy;
+  }
+
+  Future<String> _copyText(DafSelectionController selection) async {
+    final source = _held!;
+    final coverage = source.coverage;
+    if (coverage == null) {
+      throw StateError('Embedded content coverage unavailable');
+    }
+    final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
+    return coveredDafSelectionText(
+      selection,
+      (i) => source.load(source.pages(_found!.tract)[i]),
+      coverage,
+      baseProtection: state is TextBookLoaded
+          ? state.protection
+          : BookProtection.none,
     );
   }
 
@@ -378,6 +443,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       return null;
     }
     _held = repository;
+    if (repository.coverage == null) return null;
     final location = await locateTalmudDaf(
       widget.book,
       widget.textIndex,
@@ -465,6 +531,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           settingsKey: widget.settingsKey,
           commands: _commands,
           onPrint: widget.tab == null ? null : _print,
+          copyText: _copyText,
           onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onVisiblePagesChanged: _visiblePages,
