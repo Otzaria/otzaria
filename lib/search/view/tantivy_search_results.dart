@@ -39,6 +39,7 @@ import 'package:otzaria/search/utils/title_break_opportunities.dart';
 import 'package:otzaria/search/view/external_search_results_section.dart';
 import 'package:otzaria/search/view/personal_notes_results_section.dart';
 import 'package:otzaria/search/view/search_result_source_tag.dart';
+import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -122,6 +123,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// מפתחות לכרטיסי התוצאות — לגלילת התוצאה שנבחרה בחיצים אל תחום הנראה.
   final Map<int, GlobalKey> _resultCardKeys = {};
+
+  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
+  late final SelectedResultAnchor _anchor;
 
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
@@ -207,6 +211,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    _anchor = SelectedResultAnchor(
+      _scrollController,
+      (index) => _cardFrameRenderObject(_resultCardKeys[index]?.currentContext),
+    );
     // אתחול החתימה מה-state הנוכחי כדי שהשינוי הראשון (למשל טעינת המשך בטאב
     // חיפוש משוחזר) לא ייחשב בטעות ל"חיפוש חדש" ויאפס את הגלילה.
     final searchState = context.read<SearchBloc>().state;
@@ -275,6 +283,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _anchor.dispose();
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
     super.dispose();
@@ -443,6 +452,37 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return KeyEventResult.handled;
   }
 
+  /// מסגרת הכרטיס ([ResultCardFrame]) שמעל [cardContext]; null כשלא נבנה.
+  static RenderObject? _cardFrameRenderObject(BuildContext? cardContext) {
+    BuildContext? frameContext;
+    cardContext?.visitAncestorElements((ancestor) {
+      if (ancestor.widget is! ResultCardFrame) return true;
+      frameContext = ancestor;
+      return false;
+    });
+    return frameContext?.findRenderObject();
+  }
+
+  /// שומר את מקום התוצאה [target] בחלון לפני שהתצוגה המקדימה נפתחת או נסגרת.
+  void _anchorResult(SearchPreviewTarget target) {
+    _anchor.keep(
+      widget.tab.searchBloc.state.results.indexWhere(
+        (r) => target.matchesResult(
+          filePath: r.filePath,
+          segment: r.segment.toInt(),
+          isPdf: r.isPdf,
+        ),
+      ),
+    );
+  }
+
+  /// סגירה בידי המשתמש (כפתור הסגירה, Esc) — התוצאה נשארת במקומה.
+  void _closePreview() {
+    final target = widget.tab.previewTarget.value;
+    if (target != null) _anchorResult(target);
+    _clearPreview();
+  }
+
   /// גולל את הכרטיס שנבחר אל תחום הנראה: גלילה מינימלית, ובלבד שראש
   /// הכרטיס (הכותרת) נראה גם כשהכרטיס גבוה מהחלון.
   void _ensureResultVisible(
@@ -460,13 +500,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     }
     final position = _scrollController.position;
     final cardContext = _resultCardKeys[index]?.currentContext;
-    BuildContext? frameContext;
-    cardContext?.visitAncestorElements((ancestor) {
-      if (ancestor.widget is! ResultCardFrame) return true;
-      frameContext = ancestor;
-      return false;
-    });
-    final renderObject = frameContext?.findRenderObject();
+    final renderObject = _cardFrameRenderObject(cardContext);
     final viewport = renderObject == null
         ? null
         : RenderAbstractViewport.maybeOf(renderObject);
@@ -634,6 +668,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           segment: segment,
           isPdf: isPdf,
         )) {
+      _anchorResult(current);
       widget.tab.previewTarget.value = null;
       return;
     }
@@ -659,7 +694,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
     }
-    widget.tab.previewTarget.value = SearchPreviewTarget(
+    final target = SearchPreviewTarget(
       book: searchResultBook(resolution.book, title, filePath, isPdf: isPdf),
       title: title,
       reference: reference,
@@ -669,6 +704,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       matchedDimensionFacets: dimensions,
       continuesToNextLine: continuesToNextLine,
     );
+    // החלונית נפתחת לצד הרשימה ומצמצמת אותה; בתצוגה פתוחה הרוחב אינו משתנה.
+    if (widget.tab.previewTarget.value == null) _anchorResult(target);
+    widget.tab.previewTarget.value = target;
     _syncFilteredOutPreview(widget.tab.searchBloc.state);
     // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה החיצים לא מגיעים לאזור.
     _arrowNavFocusNode.requestFocus();
@@ -813,7 +851,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: shown?.book,
-                onClose: _clearPreview,
+                onClose: _closePreview,
                 initialTextIndex: shown != null && !shown.isPdf
                     ? shown.segment
                     : null,
@@ -840,7 +878,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: _clearPreview,
+              onClose: _closePreview,
             );
           },
         );
@@ -873,6 +911,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   Widget _buildListenerArea() {
     return LayoutBuilder(
       builder: (context, constrains) {
+        _anchor.onWidth(constrains.maxWidth);
         return BlocListener<SearchBloc, SearchState>(
           listenWhen: (previous, current) =>
               previous.isLoading != current.isLoading ||

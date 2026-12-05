@@ -28,6 +28,7 @@ import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
+import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
@@ -115,6 +116,9 @@ class _SemanticSearchResultsScreenState
   /// התוצאה שבתצוגה המקדימה; קובע אם להדגיש מילים בספר.
   SemanticResultItem? _previewItem;
 
+  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
+  late final SelectedResultAnchor _anchor;
+
   SemanticResultsBloc get _bloc => widget.tab.resultsBloc;
 
   bool get _platformSupported =>
@@ -128,6 +132,7 @@ class _SemanticSearchResultsScreenState
     super.initState();
     final options = widget.tab.options;
     _scrollController.addListener(_handleScroll);
+    _anchor = SelectedResultAnchor(_scrollController, _cardRenderObject);
     if (widget.tab.runOnFirstShow &&
         _platformSupported &&
         _bloc.state.status == SemanticResultsStatus.initial &&
@@ -138,6 +143,7 @@ class _SemanticSearchResultsScreenState
 
   @override
   void dispose() {
+    _anchor.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -298,6 +304,33 @@ class _SemanticSearchResultsScreenState
         });
   }
 
+  /// הכרטיס של התוצאה [index] ברשימה, כשהוא בנוי.
+  RenderObject? _cardRenderObject(int index) {
+    if (!_scrollController.hasClients) return null;
+    final key = ValueKey('semantic-result-$index');
+    RenderObject? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element.widget.key == key) {
+        found = element.findRenderObject();
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    _scrollController.position.context.notificationContext?.visitChildElements(
+      visit,
+    );
+    return found;
+  }
+
+  /// סגירה בידי המשתמש (כפתור הסגירה, Esc) — התוצאה נשארת במקומה.
+  void _closePreview() {
+    final item = _previewItem;
+    if (item != null) _anchor.keep(_bloc.state.items.indexOf(item));
+    _clearPreview();
+  }
+
   void _clearPreview() {
     _previewRequestId++;
     _previewItem = null;
@@ -433,7 +466,7 @@ class _SemanticSearchResultsScreenState
           segment: segment,
           isPdf: isPdf,
         )) {
-      _clearPreview();
+      _closePreview();
       return;
     }
     final resolution = await widget.tab.searchBloc.resolveBookForIndexedPath(
@@ -448,6 +481,10 @@ class _SemanticSearchResultsScreenState
     if (resolution.isStale) {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
+    }
+    // החלונית נפתחת לצד הרשימה ומצמצמת אותה; בתצוגה פתוחה הרוחב אינו משתנה.
+    if (widget.tab.previewTarget.value == null) {
+      _anchor.keep(_bloc.state.items.indexOf(item));
     }
     _previewItem = item;
     widget.tab.previewTarget.value = SearchPreviewTarget(
@@ -743,20 +780,25 @@ class _SemanticSearchResultsScreenState
         final previewEnabled = showPreview && settings.searchShowPreview;
         return ValueListenableBuilder<SearchPreviewTarget?>(
           valueListenable: widget.tab.previewTarget,
-          builder: (context, previewTarget, _) => ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(16),
-            itemCount: itemCount,
-            itemBuilder: (context, index) {
-              if (index == state.items.length) {
-                return _buildLoadMore(state);
-              }
-              return _buildCard(
-                state,
-                index,
-                settings,
-                previewEnabled: previewEnabled,
-                previewTarget: previewTarget,
+          builder: (context, previewTarget, _) => LayoutBuilder(
+            builder: (context, listConstraints) {
+              _anchor.onWidth(listConstraints.maxWidth);
+              return ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.all(16),
+                itemCount: itemCount,
+                itemBuilder: (context, index) {
+                  if (index == state.items.length) {
+                    return _buildLoadMore(state);
+                  }
+                  return _buildCard(
+                    state,
+                    index,
+                    settings,
+                    previewEnabled: previewEnabled,
+                    previewTarget: previewTarget,
+                  );
+                },
               );
             },
           ),
@@ -934,7 +976,7 @@ class _SemanticSearchResultsScreenState
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: target?.book,
-                onClose: _clearPreview,
+                onClose: _closePreview,
                 initialTextIndex: target != null && !target.isPdf
                     ? target.segment
                     : null,
@@ -969,7 +1011,7 @@ class _SemanticSearchResultsScreenState
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: _clearPreview,
+              onClose: _closePreview,
             );
           },
         );
