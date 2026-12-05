@@ -1145,6 +1145,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
   required String title,
   required int categoryId,
   required String fileType,
+  int? exactBookId,
   required int startLineIndex,
   required int endLineIndex,
   required List<String>? targetBookTitles,
@@ -1161,12 +1162,24 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
     final capabilities = connection?.capabilities ?? DbCapabilities.probe(db);
     if (!capabilities.hasLinks) return const [];
 
-    final bookId = _selectBookId(
-      db,
-      capabilities,
-      title,
-      categoryId: categoryId,
-    );
+    final bookId =
+        exactBookId ??
+        _selectBookId(
+          db,
+          capabilities,
+          title,
+          categoryId: categoryId,
+        );
+    if (exactBookId != null) {
+      final verified = db.select(
+        'SELECT id FROM book WHERE id = ? AND title = ?'
+        '${capabilities.hasBookCategories ? ' AND categoryId = ?' : ''}',
+        [exactBookId, title, if (capabilities.hasBookCategories) categoryId],
+      );
+      if (verified.length != 1) {
+        throw StateError('Exact commentary source book is unavailable');
+      }
+    }
     if (bookId == null) return const [];
     if (incoming) {
       return _loadIncomingLinkRows(
@@ -1712,6 +1725,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
   required String title,
   required int categoryId,
   required String fileType,
+  int? exactBookId,
   required int startLineIndex,
   required int endLineIndex,
   List<String>? targetBookTitles,
@@ -1727,6 +1741,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
       title: title,
       categoryId: categoryId,
       fileType: fileType,
+      exactBookId: exactBookId,
       startLineIndex: startLineIndex,
       endLineIndex: endLineIndex,
       targetBookTitles: targetBookTitles,
@@ -1918,6 +1933,7 @@ Object? runRangeRequestOnConnection(
       title: args['title'] as String,
       categoryId: args['categoryId'] as int,
       fileType: args['fileType'] as String,
+      exactBookId: args['exactBookId'] as int?,
       startLineIndex: args['startLineIndex'] as int,
       endLineIndex: args['endLineIndex'] as int,
       targetBookTitles: (args['targetBookTitles'] as List?)?.cast<String>(),
@@ -2666,6 +2682,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     required String title,
     required int categoryId,
     required String fileType,
+    int? exactBookId,
     required int startLineIndex,
     required int endLineIndex,
     List<String>? targetBookTitles,
@@ -2676,6 +2693,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       title: title,
       categoryId: categoryId,
       fileType: fileType,
+      exactBookId: exactBookId,
       startLineIndex: startLineIndex,
       endLineIndex: endLineIndex,
       targetBookTitles: targetBookTitles,
@@ -5019,6 +5037,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     String title,
     int categoryId,
     String fileType, {
+    int? exactBookId,
     required int startLineIndex,
     required int endLineIndex,
     Iterable<String>? targetBookTitles,
@@ -5051,6 +5070,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       'linksRange',
       {
         'title': title,
+        'exactBookId': ?exactBookId,
         'categoryId': categoryId,
         'fileType': fileType,
         'startLineIndex': startLineIndex,
@@ -5067,6 +5087,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         title: title,
         categoryId: categoryId,
         fileType: fileType,
+        exactBookId: exactBookId,
         startLineIndex: startLineIndex,
         endLineIndex: endLineIndex,
         targetBookTitles: normalizedTargetBookTitles,

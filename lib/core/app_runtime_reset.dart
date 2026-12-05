@@ -1,3 +1,4 @@
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -83,6 +84,7 @@ Future<void> _prepareLibraryRuntimeReset({
 }
 
 void _invalidateLibraryRuntimeCaches() {
+  TalmudDafAvailability.invalidate();
   ExternalLinkRepository.instance.resetRuntime();
   FileSystemData.instance.clearBookCache();
   LibraryProviderManager.instance.resetRuntimeState();

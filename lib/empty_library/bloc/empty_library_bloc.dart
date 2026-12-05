@@ -992,6 +992,61 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static String get dbBackupDirPath =>
       path.join(_tempRoot, 'otzaria_db_backup');
 
+  /// משלים החלפת PDF ישנה גם כשאין עוד ארכיון PDF בזרימת ההורדה.
+  static Future<void> _recoverLegacyTalmudReplacement(
+    String libraryPath,
+  ) async {
+    final target = path.join(
+      libraryPath,
+      DatabaseConstants.talmudBavliFolderName,
+    );
+    final previous = '$target.replaced';
+    final previousType = await FileSystemEntity.type(
+      previous,
+      followLinks: false,
+    );
+    if (previousType == FileSystemEntityType.notFound) return;
+    if (previousType != FileSystemEntityType.directory) {
+      throw FileSystemException(
+        'Legacy PDF backup is not a directory',
+        previous,
+      );
+    }
+    final targetType = await FileSystemEntity.type(target, followLinks: false);
+    if (targetType == FileSystemEntityType.notFound) {
+      await Directory(previous).rename(target);
+      return;
+    }
+    if (targetType != FileSystemEntityType.directory) {
+      throw FileSystemException('PDF target is not a directory', target);
+    }
+    await _restoreMissingLegacyEntries(previous, target);
+    await Directory(previous).delete(recursive: true);
+  }
+
+  static Future<void> _restoreMissingLegacyEntries(
+    String from,
+    String to,
+  ) async {
+    await for (final entity in Directory(from).list(followLinks: false)) {
+      final destination = path.join(to, path.basename(entity.path));
+      final type = await FileSystemEntity.type(destination, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        await entity.rename(destination);
+      } else if (entity is Directory &&
+          type == FileSystemEntityType.directory) {
+        await _restoreMissingLegacyEntries(entity.path, destination);
+      } else if (!((entity is File && type == FileSystemEntityType.file) ||
+          (entity is Link && type == FileSystemEntityType.link))) {
+        throw FileSystemException(
+          'Legacy PDF backup conflicts with target type',
+          destination,
+        );
+      }
+      // פריט מאותו סוג שכבר קיים ביעד הוא הגרסה הפעילה; אין לדרוס אותו.
+    }
+  }
+
   /// מטפל בגיבויים יתומים מריצות שנהרגו (השם הקבוע וגם שמות ישנים עם
   /// timestamp): אם בספרייה [dir] אין seforim.db — מחזיר אותו מהגיבוי שבו
   /// הקובץ החדש ביותר; כל שאר הגיבויים נמחקים. נקרא בעלייה ולפני כל גיבוי חדש.
@@ -1012,6 +1067,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     bool onlyIfDbMissing = false,
   }) async {
     final dbName = DatabaseConstants.databaseFileName;
+    await _recoverLegacyTalmudReplacement(dir);
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
     // וכך גם תיקיית הביניים של ייבוא שנקטע.
     await _deleteDbFamily(_dbTempPathFor(path.join(dir, dbName)));
@@ -1200,6 +1256,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
                   missing: {
                     for (final component in LibraryComponent.values)
                       if (component != LibraryComponent.searchIndex &&
+                          component != LibraryComponent.talmudBavli &&
                           !imported.contains(component) &&
                           !present!.contains(component))
                         component,
@@ -1427,6 +1484,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           _defaultLibraryPathOverride ??
           await AppPaths.getDefaultLibraryPath();
       await _withLibraryOperationLocks(libraryPath, () async {
+        await _recoverLegacyTalmudReplacement(libraryPath);
         if (await File(_dbPathIn(libraryPath)).exists()) {
           // A retry may target an existing installation even from the setup
           // screen. Retain its full SQLite family until every asset succeeds.
@@ -1526,23 +1584,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     try {
       final latestAsset = await _fetchLatestDatabaseAsset();
 
-      // ה-release האחרון של otzaria-library לא תמיד מכיל את התלמוד (יש בו גם
-      // releases של fordb) — מאתרים דרך ה-API, עם fallback לכתובת ה-latest.
-      TalmudRelease? talmudRelease;
-      var talmudAssetMissing = false;
-      try {
-        talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
-          _httpClient,
-        );
-      } on TalmudAssetNotFoundException catch (e) {
-        // הנכס אינו קיים באף release — גם כתובת ה-latest לא תכיל אותו; מדלגים,
-        // ובדיקת העדכון תתקין את התלמוד כשיפורסם מחדש.
-        debugPrint('$e');
-        talmudAssetMissing = true;
-      } catch (e) {
-        debugPrint('איתור release של התלמוד נכשל: $e');
-      }
-
       // ה-API מוסר את הנכס המועדף ואת ה-digest שלו; בכשל — כתובת ה-latest.
       MagicDictionaryRelease? lexicalRelease;
       try {
@@ -1568,15 +1609,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           split: latestAsset.split,
           sha256: latestAsset.sha256,
         ),
-        _DownloadAsset(
-          url: talmudRelease?.assetUrl ?? 'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
-          measuredSize: measuredTalmudArchive,
-          tempFileName: 'otzaria_talmud_bavli.tar.zst',
-          downloadTitle: 'מוריד את התלמוד הבבלי',
-          extractTitle: 'מחלץ את התלמוד הבבלי',
-          isTar: true,
-          sha256: talmudRelease?.sha256,
-        )..skipped = talmudAssetMissing,
         _DownloadAsset(
           url: 'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
           measuredSize: measuredCatalogArchive,

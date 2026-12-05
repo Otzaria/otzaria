@@ -1,0 +1,180 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+import 'daf_reader_geometry.dart';
+
+enum DafPrintKind { page, spread, range }
+
+class DafPrintJob {
+  const DafPrintJob({
+    required this.pages,
+    required this.current,
+    required this.spread,
+    required this.style,
+    required this.layout,
+    required this.kind,
+  });
+  final List<DafPageRef> pages;
+  final int current;
+  final List<int?> spread;
+  final DafStyle style;
+  final DafBookLayout layout;
+  final DafPrintKind kind;
+}
+
+/// פקודות הקורא הפעיל, לשימוש בסרגל ובקיצורי המקלדת של הלשונית.
+class DafReaderCommands extends ChangeNotifier {
+  static final ValueNotifier<int> registry = ValueNotifier(0);
+  static final Map<Object, DafReaderCommands> _readers = Map.identity();
+  static bool _registryPending = false;
+
+  static DafReaderCommands? forTab(Object tab) => _readers[tab];
+
+  static void _registryChanged() {
+    if (_registryPending) return;
+    _registryPending = true;
+    scheduleMicrotask(() {
+      _registryPending = false;
+      registry.value++;
+    });
+  }
+
+  Object? _tab;
+  bool _disposed = false, _reportPending = false;
+  Future<void> Function(DafPrintKind)? _print;
+  VoidCallback? _zoomIn, _zoomOut, _fitWidth, _fitHeight;
+  ValueChanged<DafBookLayout>? _setLayout;
+  DafBookLayout _layout = DafBookLayout.single;
+  double _scale = 1;
+  bool _nextFitIsPage = false;
+  VoidCallback? _first, _previous, _next, _last;
+  int? _sidebarTab;
+  int? get sidebarTab => _sidebarTab;
+  void attachNavigation({
+    required VoidCallback first,
+    required VoidCallback previous,
+    required VoidCallback next,
+    required VoidCallback last,
+  }) {
+    _first = first;
+    _previous = previous;
+    _next = next;
+    _last = last;
+  }
+
+  void detachNavigation() {
+    _first = null;
+    _previous = null;
+    _next = null;
+    _last = null;
+  }
+
+  void firstPage() => _first?.call();
+  void previousPage() => _previous?.call();
+  void nextPage() => _next?.call();
+  void lastPage() => _last?.call();
+  void reportSidebar(int? tab) {
+    if (_sidebarTab == tab) return;
+    _sidebarTab = tab;
+    _scheduleReport();
+  }
+
+  bool get ready => _setLayout != null;
+  DafBookLayout get layout => _layout;
+  double get scale => _scale;
+  bool get nextFitIsPage => _nextFitIsPage;
+
+  void register(Object tab) {
+    unregister();
+    _tab = tab;
+    _readers[tab] = this;
+    _registryChanged();
+  }
+
+  void unregister() {
+    final tab = _tab;
+    if (tab != null && identical(_readers[tab], this)) {
+      _readers.remove(tab);
+      _registryChanged();
+    }
+    _tab = null;
+  }
+
+  void attach(Future<void> Function(DafPrintKind) action) => _print = action;
+
+  void detach(Future<void> Function(DafPrintKind) action) {
+    if (_print == action) _print = null;
+  }
+
+  void attachViewport({
+    required VoidCallback zoomIn,
+    required VoidCallback zoomOut,
+    required VoidCallback fitWidth,
+    required VoidCallback fitHeight,
+    required ValueChanged<DafBookLayout> setLayout,
+  }) {
+    _zoomIn = zoomIn;
+    _zoomOut = zoomOut;
+    _fitWidth = fitWidth;
+    _fitHeight = fitHeight;
+    _setLayout = setLayout;
+    _registryChanged();
+  }
+
+  void detachViewport() {
+    _zoomIn = _zoomOut = _fitWidth = _fitHeight = null;
+    _setLayout = null;
+    _registryChanged();
+  }
+
+  void report({
+    required DafBookLayout layout,
+    required double scale,
+    bool? nextFitIsPage,
+  }) {
+    final nextFit = nextFitIsPage ?? _nextFitIsPage;
+    if (_layout == layout && _scale == scale && _nextFitIsPage == nextFit) {
+      return;
+    }
+    _nextFitIsPage = nextFit;
+    _layout = layout;
+    _scale = scale;
+    _scheduleReport();
+  }
+
+  void _scheduleReport() {
+    if (_reportPending) return;
+    _reportPending = true;
+    scheduleMicrotask(() {
+      _reportPending = false;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
+  void zoomIn() => _zoomIn?.call();
+  void zoomOut() => _zoomOut?.call();
+  void toggleFit() => _nextFitIsPage ? fitHeight() : fitWidth();
+  void fitWidth() => _fitWidth?.call();
+  void fitHeight() => _fitHeight?.call();
+  void setLayout(DafBookLayout layout) => _setLayout?.call(layout);
+  void toggleBook() => setLayout(
+    _layout == DafBookLayout.single
+        ? DafBookLayout.cover
+        : DafBookLayout.single,
+  );
+
+  Future<void> print([DafPrintKind kind = DafPrintKind.page]) async {
+    final action = _print;
+    if (action == null) throw StateError('Reader is not ready');
+    await action(kind);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unregister();
+    super.dispose();
+  }
+}

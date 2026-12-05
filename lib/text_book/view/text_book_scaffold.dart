@@ -6,6 +6,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_book/view/strategies/strategies.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
+import 'package:otzaria/tzurat_hadaf/view/fixed_page_strategy.dart';
 
 /// Scaffold for text book viewing that uses Strategy Pattern
 /// to select the appropriate view mode.
@@ -74,7 +75,7 @@ class TextBookScaffold extends StatelessWidget {
 
         return _withCorrectionBanner(
           strategy.buildView(context, config),
-          pageShape: state.showPageShapeView,
+          pageShape: state.isPagedView,
         );
       },
     );
@@ -98,6 +99,9 @@ class TextBookScaffold extends StatelessWidget {
   /// Selects the appropriate view strategy based on the current state
   TextBookViewStrategy _selectStrategy(dynamic state) {
     // Check for page shape view first (highest priority)
+    if (state.showFixedPageView) {
+      return FixedPageStrategyImpl();
+    }
     if (state.showPageShapeView) {
       return PageShapeStrategyImpl();
     }

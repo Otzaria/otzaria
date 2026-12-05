@@ -1,13 +1,11 @@
 import 'dart:math';
 
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/pdf_book/utils/pdf_render_scale.dart';
 import 'package:otzaria/pdf_book/utils/pdf_spread_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewport_geometry.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/shortcuts/shortcut_helper.dart';
-import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 /// תקציב מטמון התמונות של טאב PDF, המתחלק בין חלוניותיו.
@@ -45,18 +43,7 @@ double pdfPreviewRenderingScaleFor(
 ({IconData icon, String tooltip}) pdfFitButtonVisual({
   required bool nextIsPage,
 }) {
-  final label = nextIsPage ? 'התאם לעמוד שלם' : 'התאם לרוחב';
-  final shortcut = ShortcutValidator.getShortcutValue(
-    ShortcutValidator.fitPdfViewKey,
-  );
-  return (
-    icon: nextIsPage
-        ? FluentIcons.arrow_autofit_height_24_regular
-        : FluentIcons.arrow_autofit_width_24_regular,
-    tooltip: shortcut == null || shortcut.isEmpty
-        ? label
-        : '$label (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
-  );
+  return bookViewFitButtonVisual(nextIsPage: nextIsPage);
 }
 
 /// מחזיר את מדיניות שינוי גודל ה-PDF לפי מצב התצוגה.

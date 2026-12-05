@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:sqlite3/sqlite3.dart' as sq;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -111,3 +113,41 @@ Future<Uint8List> identityDecompressor(Uint8List frame) async => frame;
 
 /// תיקייה זמנית לקובץ בדיקה.
 Directory tempDir() => Directory.systemTemp.createTempSync('talmud_daf_test_');
+
+/// מאשר במפורש תוכן בדיקה ידוע, ללא השפעה על רשימת הנכסים בייצור.
+Future<void> trustTestDb(String path) async {
+  final db = sq.sqlite3.open(path, mode: sq.OpenMode.readOnly);
+  final pages = <String, List<DafCoveredRun>>{};
+  try {
+    for (final row in db.select('SELECT tract, page, data FROM page')) {
+      final page = jsonDecode(
+        utf8.decode(row['data'] as List<int>),
+      ) as Map<String, dynamic>;
+      final elements = page['els'] as List<dynamic>;
+      pages[DafSourceCoverage.pageKey(
+        row['tract'] as String,
+        row['page'] as String,
+      )] = [
+        for (var e = 0; e < elements.length; e++)
+          for (
+            var r = 0;
+            r < (elements[e]['runs'] as List<dynamic>).length;
+            r++
+          )
+            if ((elements[e]['runs'][r][0] as String).isNotEmpty)
+              DafCoveredRun(
+                e,
+                r,
+                DafSourceCoverage.textHash(elements[e]['runs'][r][0] as String),
+                reviewedUnrestricted: true,
+              ),
+      ];
+    }
+  } finally {
+    db.close();
+  }
+  TalmudDafRepository.debugApprovedCoverage = {
+    ...?TalmudDafRepository.debugApprovedCoverage,
+    await sha256OfFileFast(path): DafSourceCoverage(pages),
+  };
+}

@@ -32,10 +32,12 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/reading_toc.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 void main() {
@@ -47,6 +49,7 @@ void main() {
 
   Widget buildPanel({
     int? initialTabIndex,
+    Widget? commentaryContent,
     Function(int)? onTabChanged,
     bool showSplitView = true,
     TextBookTab? tab,
@@ -81,6 +84,7 @@ void main() {
             openBookCallback: (_) {},
             fontSize: 18,
             showSearch: true,
+            commentaryContent: commentaryContent,
             initialTabIndex: initialTabIndex,
             onTabChanged: onTabChanged,
             showSplitView: showSplitView,
@@ -169,6 +173,23 @@ void main() {
       isFalse,
       reason: 'שינוי אמיתי במפרשים הפעילים כן בונה מחדש',
     );
+  });
+
+  testWidgets('custom page commentary keeps shared links and notes tabs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildPanel(commentaryContent: const Text('exact page commentary')),
+    );
+    await tester.pump();
+    expect(find.text('exact page commentary'), findsOneWidget);
+    expect(find.text('מפרשים'), findsOneWidget);
+    expect(find.text('קישורים'), findsOneWidget);
+    expect(find.text('הערות'), findsOneWidget);
+    await tester.tap(find.text('הערות'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PersonalNotesSidebar), findsOneWidget);
   });
 
   testWidgets('מציג את שלושת הכרטיסיות', (tester) async {
