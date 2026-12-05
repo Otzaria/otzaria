@@ -993,6 +993,47 @@ void main() {
       return (svc, library);
     }
 
+    // #6740: הורדה שנשמרה לניסיון חוזר לא נשארת אחרי שההצעה התחלפה או
+    // שהמסד הוסר.
+    test('a kept download of another version is pruned (#6740)', () async {
+      final (svc, library) = await offered();
+      final work = Directory(p.join(temp.path, 'work'))
+        ..createSync(recursive: true);
+      final stale = File(p.join(work.path, '${library.slug}-5.download'))
+        ..writeAsBytesSync([1]);
+      final other = File(p.join(work.path, 'other-5.download'))
+        ..writeAsBytesSync([1]);
+      await svc.install(library);
+      expect(svc.statusOf(library), const AttachedUpdateInstalled(2));
+      expect(stale.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+    });
+
+    test('removing a library deletes its kept downloads (#6740)', () async {
+      final (svc, library) = await offered();
+      final work = Directory(p.join(temp.path, 'work'))
+        ..createSync(recursive: true);
+      final kept = File(p.join(work.path, '${library.slug}-2-from1.download'))
+        ..writeAsBytesSync([1]);
+      final local = File(
+        AttachedUpdateFileSwap.localDownloadPathFor(library.path),
+      )..writeAsBytesSync([1]);
+      final other = File(p.join(work.path, 'other-2.download'))
+        ..writeAsBytesSync([1]);
+      await svc.forget(library);
+      // הניקוי רץ ברקע.
+      for (
+        var i = 0;
+        i < 200 && (kept.existsSync() || local.existsSync());
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(kept.existsSync(), isFalse);
+      expect(local.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+    });
+
     test(
       'the smaller delta is downloaded against the installed file',
       () async {
