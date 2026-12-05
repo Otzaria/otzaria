@@ -188,6 +188,36 @@ void main() {
     await checkOpenAndClose(tester);
   });
 
+  testWidgets('סגירה בכפתור הסגירה משאירה את התוצאה במקומה', (tester) async {
+    await pumpResults(tester);
+    final before = await scrollToMiddle(tester, 6);
+    await tester.tap(titleOf(6));
+    await settle(tester);
+    expectInPlace(tester, 6, before);
+
+    await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+    await settle(tester);
+    expect(tab.previewTarget.value, isNull);
+    expectInPlace(tester, 6, before);
+  });
+
+  testWidgets('גלילה של המשתמש אחרי הפתיחה אינה נדרסת', (tester) async {
+    await pumpResults(tester);
+    await scrollToMiddle(tester, 6);
+    await tester.tap(titleOf(6));
+    await settle(tester);
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    // שינוי רוחב שאינו קשור לבחירה (גרירת חלון) — הגלילה נשארת בראש.
+    tester.view.physicalSize = const Size(1200, viewportHeight);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+  });
+
   testWidgets('גם משמאל לימין', (tester) async {
     await pumpResults(tester, direction: TextDirection.ltr);
     await checkOpenAndClose(tester);
