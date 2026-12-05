@@ -1730,7 +1730,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       state.copyWith(
         tabs: newTabs,
         currentTabIndex: newIndex,
-        selectedTabs: const <OpenedTab>[],
+        // "סגור את האחרים" מתוך בחירה מרובה שומר את הקבוצה (issue #6739).
+        selectedTabs: state.selectedTabs.contains(event.keepTab)
+            ? _normalizedSelection(newTabs)
+            : const <OpenedTab>[],
       ),
     );
     _scheduleSave(newTabs, newIndex);
@@ -1828,8 +1831,11 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final tabIndex = state.tabs.indexOf(event.tab);
     if (tabIndex == -1) return;
 
-    // החלפת מצב ההצמדה
-    event.tab.isPinned = !event.tab.isPinned;
+    // החלפת מצב ההצמדה; קבוצה מקבלת את מצב הכרטיסיה שנלחצה (כמו בדפדפן).
+    final pinned = !event.tab.isPinned;
+    for (final tab in [event.tab, ...event.group.where(state.tabs.contains)]) {
+      tab.isPinned = pinned;
+    }
 
     debugPrint(
       'DEBUG: הצמדת טאב ${event.tab.title} - isPinned: ${event.tab.isPinned}',
