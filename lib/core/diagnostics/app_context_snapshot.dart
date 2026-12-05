@@ -43,6 +43,8 @@ Map<String, Object?> describeAppContext({
     if (tabs.hasOpenTabs) 'currentTabIndex': tabs.currentTabIndex,
     'tabsByType': tabsByType,
     'currentTab': current?.runtimeType.toString(),
+    if (current is ToolTab)
+      'currentTool': current.isBuiltIn ? current.toolId : 'plugin',
     'currentTitle': current == null || leafPanes(current).any(_isPrivateTitle)
         ? null
         : current.title,
