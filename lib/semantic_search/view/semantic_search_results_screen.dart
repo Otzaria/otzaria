@@ -100,9 +100,6 @@ class _SemanticSearchResultsScreenState
   static const double _previewMinWidth = 800;
 
   final ScrollController _scrollController = ScrollController();
-
-  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
-  late final SelectedResultAnchor _anchor;
   final Map<String, List<InlineSpan>> _snippetCache = {};
   double? _previewPaneWidthOverride;
 
@@ -118,6 +115,9 @@ class _SemanticSearchResultsScreenState
 
   /// התוצאה שבתצוגה המקדימה; קובע אם להדגיש מילים בספר.
   SemanticResultItem? _previewItem;
+
+  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
+  late final SelectedResultAnchor _anchor;
 
   SemanticResultsBloc get _bloc => widget.tab.resultsBloc;
 
