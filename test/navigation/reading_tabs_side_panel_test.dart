@@ -188,6 +188,37 @@ void main() {
     expect(selected.single.index, 1);
   });
 
+  testWidgets('לחיצת עכבר שזז מעט בוחרת את הכרטיסיה (issue #6732)', (
+    tester,
+  ) async {
+    // תזוזה של כמה פיקסלים בזמן הלחיצה מתחילה גרירה; שחרור במקום הכרטיסיה
+    // חייב לבחור אותה, כמו בדפדפן.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+
+    await pumpPanel(tester);
+
+    final start = tester.getCenter(find.text('ספר ב'));
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+      buttons: kPrimaryMouseButton,
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(start + const Offset(0, 8));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final events = tabsBloc.addedEvents;
+    debugDefaultTargetPlatformOverride = null;
+    expect(
+      events.whereType<SetCurrentTab>().any((e) => e.index == 1) ||
+          events.whereType<MoveTab>().any((e) => identical(e.tab, tabs[1])),
+      isTrue,
+      reason: 'לחיצה על כרטיסיה בוחרת אותה גם כשהעכבר זז מעט',
+    );
+  });
+
   testWidgets('ריחוף מציג שם מלא לכותרת קצרה ולכותרת חתוכה', (tester) async {
     await pumpPanel(tester, width: 300);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
