@@ -96,6 +96,7 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
@@ -1749,10 +1750,14 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     // אם יש מצב מעורב, לא משנים את _allExpanded
   }
 
+  /// שמות הקבוצות לתצוגה (בלי " על <הספר הנלמד>"), לפי הקבוצות שנבנו עכשיו.
+  Map<String, String> _groupDisplayTitles = const {};
+
   Widget _buildGroupHeader(CommentaryGroup group) {
     return _CommentaryGroupHeader(
       key: _headerKeys.putIfAbsent(group.bookTitle, GlobalKey.new),
       bookTitle: group.bookTitle,
+      displayTitle: _groupDisplayTitles[group.bookTitle],
       fontSize: widget.fontSize,
       isExpanded: _expansionStates[group.bookTitle] ?? _allExpanded,
       onTap: () => _toggleGroupExpansion(group),
@@ -2320,6 +2325,10 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               () => _allExpanded,
                             );
                           }
+                          _groupDisplayTitles = commentaryGroupDisplayTitles(
+                            groups.map((group) => group.bookTitle),
+                            commentedBookTitle: _bookTitle(state),
+                          );
                           final flatItems = _buildFlatItems(groups);
                           // מפת היעדים מתעדכנת רק אחרי שהקבוצות מוכנות.
                           if (_pendingScrollTarget != null) {
