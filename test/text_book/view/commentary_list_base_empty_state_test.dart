@@ -17,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -94,6 +95,44 @@ void main() {
       },
     );
   });
+
+  for (final useAvailableCommentators in [false, true]) {
+    testWidgets(
+      'סיום טעינת קישורים ללא שינוי ברשימה מרענן את המצב '
+      '(${useAvailableCommentators ? 'כרטיסייה' : 'חלונית'})',
+      (tester) async {
+        final initial = _stateWithoutLinks().copyWith(
+          commentatorsLoaded: true,
+          linksLoading: true,
+        );
+        final bloc = EmittingStubTextBookBloc(initial);
+        addTearDown(bloc.close);
+        final settingsBloc = StubSettingsBloc(SettingsState.initial());
+        addTearDown(settingsBloc.close);
+
+        await _pump(
+          tester,
+          textBookBloc: bloc,
+          settingsBloc: settingsBloc,
+          useAvailableCommentators: useAvailableCommentators,
+        );
+        expect(find.text('טוען מפרשים...'), findsOneWidget);
+
+        // כמו SetLinksLoading(false) במסלול כשל: הקישורים עצמם לא השתנו.
+        bloc.emitState(initial.copyWith(linksLoading: false));
+        await tester.pumpAndSettle();
+        expect(find.text('טוען מפרשים...'), findsNothing);
+        expect(find.text('לא נמצאו מפרשים לקטע הנבחר'), findsOneWidget);
+
+        // גם ניסיון טעינה נוסף צריך להציג את המצב העדכני.
+        bloc.emitState(initial);
+        await tester.pumpAndSettle();
+        expect(find.text('טוען מפרשים...'), findsOneWidget);
+        expect(find.text('לא נמצאו מפרשים לקטע הנבחר'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   // רגרסיה #5225: ספר בלי מפרשים הציג ספינר אינסופי בכרטיסיית המפרשים.
   group('CommentaryListBase - כרטיסיית מפרשים בספר ללא מפרשים', () {
