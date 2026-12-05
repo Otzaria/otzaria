@@ -1,4 +1,5 @@
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:io';
@@ -38,7 +39,8 @@ class AttachedUpdateDownloader {
   final Duration progressInterval;
 
   /// Downloads [artifact] into [combinedPath] (resuming a partial file) and
-  /// assembles the verified database at [outputPath]. A `zstd-patch` artifact
+  /// assembles the verified database at [outputPath]. [combinedPath] is left
+  /// for the caller, which keeps it when the install itself fails. A `zstd-patch` artifact
   /// needs [basePath] — the installed database, which is only read.
   Future<void> download(
     AttachedUpdateArtifact artifact, {
@@ -165,8 +167,6 @@ class AttachedUpdateDownloader {
       }
       AttachedUpdateArtifactBuilder.checkCancelled(cancel);
       if (stopRequested) throw const AttachedUpdateCancelled();
-      final input = File(combinedPath);
-      if (await input.exists()) await input.delete();
     } catch (_) {
       if (completed) {
         try {

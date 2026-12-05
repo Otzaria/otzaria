@@ -540,7 +540,10 @@ class AttachedLibraryUpdateService {
     } catch (e, st) {
       _log('install ${library.slug}', e, st);
       final error = errorOf(e);
-      keepPartial = error == AttachedUpdateError.network;
+      // נעילה מתגלה רק אחרי הורדה שאומתה; הניסיון החוזר ממשיך ממנה (#6740).
+      keepPartial =
+          error == AttachedUpdateError.network ||
+          error == AttachedUpdateError.fileLocked;
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
@@ -574,6 +577,23 @@ class AttachedLibraryUpdateService {
     }
     _clearStatus(path);
     await _savePending(path, null);
+    await _deleteQuietly(AttachedUpdateFileSwap.localDownloadPathFor(path));
+    await _pruneKeptDownloads(library.slug);
+  }
+
+  /// מוחק הורדות של [slug] שנשמרו לניסיון חוזר, חוץ מזו של גרסה [keep].
+  Future<void> _pruneKeptDownloads(String slug, {int? keep}) async {
+    final directory = Directory(await _workDirectory());
+    if (!await directory.exists()) return;
+    final kept = RegExp(
+      '^${RegExp.escape(slug)}-(\\d+)(?:-from\\d+)?\\.download\$',
+    );
+    await for (final entity in directory.list()) {
+      final version = kept.firstMatch(p.basename(entity.path))?[1];
+      if (version != null && int.parse(version) != keep) {
+        await _deleteQuietly(entity.path);
+      }
+    }
   }
 
   /// מפתח המצב של הצעת הורדה למסד רשמי שאינו מותקן; אינו מתנגש בנתיב.
@@ -723,7 +743,10 @@ class AttachedLibraryUpdateService {
     } catch (e, st) {
       _log('install official ${entry.libraryId}', e, st);
       final error = errorOf(e);
-      keepPartial = error == AttachedUpdateError.network;
+      // נעילה מתגלה רק אחרי הורדה שאומתה; הניסיון החוזר ממשיך ממנה (#6740).
+      keepPartial =
+          error == AttachedUpdateError.network ||
+          error == AttachedUpdateError.fileLocked;
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
@@ -1336,6 +1359,8 @@ class AttachedLibraryUpdateService {
     }
     final directory = await _workDirectory();
     await Directory(directory).create(recursive: true);
+    // הורדה שנשמרה להצעה קודמת לא תשמש עוד.
+    await _pruneKeptDownloads(slug, keep: manifest.dbVersion);
     // שם נפרד לכל מקור דלתא: הורדה חלקית של תיקון אינה קלט תקף לאחר.
     final suffix = plan.delta == null
         ? ''
