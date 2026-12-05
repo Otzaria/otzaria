@@ -499,8 +499,8 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     // תיאום לקונבנציית הסרה-ואז-הכנסה: אחרי הסרת הכרטיסיה כל מיקום שאחריה
     // נסוג באחד. בלי זה גרירה ימינה הייתה נוחתת כרטיסיה אחת רחוק מדי.
     final target = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
-    if (target == oldIndex) return;
-
+    // גם שחרור במקום המקורי עובר ל-onReorder: לחיצה שהעכבר זז בה מעט כבר
+    // נחשבת גרירה, ו-MoveTab הוא שבוחר את הכרטיסיה (issue #6732).
     widget.onReorder(tab, target);
   }
 
