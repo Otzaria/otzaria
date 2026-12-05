@@ -579,4 +579,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(anchor(), findsNothing);
   });
+
+  testWidgets('הפעלה מהסמן בלי גלגלת גוללת לפי תזוזת הסמן (#3975)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+    final center = tester.getCenter(find.byType(ListView));
+    final context = tester.element(find.byType(ListView));
+
+    // בלי מיקום סמן ידוע אין עוגן.
+    expect(MiddleClickAutoScroll.toggleAtPointer(context), isFalse);
+    expect(anchor(), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: center - const Offset(0, 1));
+    await mouse.moveTo(center);
+    expect(MiddleClickAutoScroll.toggleAtPointer(context), isTrue);
+    await tester.pump();
+    expect(anchor(), findsOneWidget);
+
+    await mouse.moveTo(center + const Offset(0, 120));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    final scrolled = controller.offset;
+    expect(scrolled, greaterThan(0.0));
+
+    expect(MiddleClickAutoScroll.toggleAtPointer(context), isTrue);
+    await tester.pump();
+    expect(anchor(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.offset, scrolled);
+
+    // לחיצה רגילה עוצרת גם הפעלה מהמקלדת.
+    MiddleClickAutoScroll.toggleAtPointer(context);
+    await tester.pump();
+    expect(anchor(), findsOneWidget);
+    await tester.tapAt(center);
+    await tester.pump();
+    expect(anchor(), findsNothing);
+    await mouse.removePointer();
+  });
+
+  testWidgets('הפעלה מהסמן מעל אזור שאינו גליל אינה מפעילה', (tester) async {
+    await tester.pumpWidget(
+      buildApp(child: const Center(child: Text('אין כאן רשימה'))),
+    );
+    final text = find.text('אין כאן רשימה');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(text));
+    expect(
+      MiddleClickAutoScroll.toggleAtPointer(tester.element(text)),
+      isFalse,
+    );
+    await tester.pump();
+    expect(anchor(), findsNothing);
+    await mouse.removePointer();
+  });
 }

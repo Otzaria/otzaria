@@ -1,10 +1,17 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 /// צביטת מגע שמנצחת גלילה כבר בשינוי קטן במרחק בין שתי אצבעות,
 /// כל עוד השינוי גובר על התזוזה המשותפת שלהן (גלילה או החלקת כרטיסיות).
+///
+/// לוח מגע אינו נכנס לזירה: חבר נוסף בה מעכב את תחילת הגלילה (#3975).
+/// צביטה בלוח מגע מטופלת ב-[TrackpadPinchListener].
 class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
   TouchPinchScaleRecognizer({super.debugOwner});
+
+  @override
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) => false;
 
   /// רעש scale של DirectManipulation בגלילה רגילה נשאר מתחת לסף.
   static const double trackpadScaleSlop = 0.001;
@@ -38,11 +45,6 @@ class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
   @override
   void handleEvent(PointerEvent event) {
     super.handleEvent(event);
-    // DirectManipulation שולח רעש scale גם בגלילה; מסננים אותו לפני קבלת צביטה.
-    if (event is PointerPanZoomUpdateEvent &&
-        (event.scale - 1).abs() > trackpadScaleSlop) {
-      resolve(GestureDisposition.accepted);
-    }
     if (!_touches.containsKey(event.pointer)) return;
     if (event is PointerMoveEvent) {
       _touches[event.pointer] = event.position;
@@ -96,5 +98,63 @@ class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
     _touches.clear();
     _resetStart();
     super.didStopTrackingLastPointer(pointer);
+  }
+}
+
+/// צביטה בלוח מגע מחוץ לזירת המחוות, גם אחרי שהגלילה כבר זכתה בה.
+/// [onUpdate] מקבל את היחס מתחילת המחווה.
+class TrackpadPinchListener extends StatefulWidget {
+  const TrackpadPinchListener({
+    super.key,
+    required this.onStart,
+    required this.onUpdate,
+    required this.onEnd,
+    required this.child,
+  });
+
+  /// סטייה שממנה מחווה נחשבת צביטה; רעש DirectManipulation קטן ממנה בהרבה.
+  static const double pinchStartDeviation = 0.01;
+
+  final VoidCallback onStart;
+  final ValueChanged<double> onUpdate;
+  final VoidCallback onEnd;
+  final Widget child;
+
+  @override
+  State<TrackpadPinchListener> createState() => _TrackpadPinchListenerState();
+}
+
+class _TrackpadPinchListenerState extends State<TrackpadPinchListener> {
+  int? _pointer;
+  bool _pinching = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerPanZoomStart: (event) {
+        _pointer = event.pointer;
+        _pinching = false;
+      },
+      onPointerPanZoomUpdate: (event) {
+        if (event.pointer != _pointer) return;
+        if (!_pinching) {
+          if ((event.scale - 1).abs() <=
+              TrackpadPinchListener.pinchStartDeviation) {
+            return;
+          }
+          _pinching = true;
+          widget.onStart();
+        }
+        widget.onUpdate(event.scale);
+      },
+      onPointerPanZoomEnd: (event) {
+        if (event.pointer != _pointer) return;
+        _pointer = null;
+        if (!_pinching) return;
+        _pinching = false;
+        widget.onEnd();
+      },
+      child: widget.child,
+    );
   }
 }

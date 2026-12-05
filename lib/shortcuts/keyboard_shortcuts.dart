@@ -40,6 +40,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
@@ -431,6 +432,15 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
         navNotifier.value++;
         return KeyEventResult.handled;
       }
+    }
+
+    final autoScrollShortcut = shortcutOf(
+      ShortcutValidator.toggleAutoScrollKey,
+    );
+    if (autoScrollShortcut.isNotEmpty &&
+        ShortcutHelper.matchesShortcut(event, autoScrollShortcut) &&
+        MiddleClickAutoScroll.toggleAtPointer(context)) {
+      return KeyEventResult.handled;
     }
 
     if (ShortcutHelper.matchesShortcut(event, libraryShortcut)) {
