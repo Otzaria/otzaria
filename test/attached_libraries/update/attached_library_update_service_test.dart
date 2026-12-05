@@ -132,6 +132,48 @@ class _FakeDownloader extends AttachedUpdateDownloader {
   }
 }
 
+/// The real fetcher, with the published part URLs served from loopback.
+class _LoopbackPartsFetcher extends AttachedUpdateFetcher {
+  _LoopbackPartsFetcher(this.port)
+    : super(policy: AttachedUpdateHostPolicy.allowLoopbackForTesting({port}));
+
+  final int port;
+
+  @override
+  Future<void> downloadParts(
+    List<AttachedUpdatePart> parts,
+    String targetPath, {
+    void Function(int received, int total)? onProgress,
+    AttachedUpdateCancelToken? cancel,
+  }) => super.downloadParts(
+    [
+      for (final part in parts)
+        AttachedUpdatePart(
+          url:
+              'http://127.0.0.1:$port/${Uri.parse(part.url).pathSegments.last}',
+          size: part.size,
+          sha256: part.sha256,
+        ),
+    ],
+    targetPath,
+    onProgress: onProgress,
+    cancel: cancel,
+  );
+}
+
+/// Another program holds the database for the first [locks] swaps.
+class _LockedSwap extends AttachedUpdateFileSwap {
+  _LockedSwap(this.locks) : super(lockRetries: 1);
+
+  int locks;
+
+  @override
+  Future<void> swapIn(String target, String staged) async {
+    if (locks-- > 0) throw AttachedUpdateFileLocked(target);
+    return super.swapIn(target, staged);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
@@ -151,13 +193,15 @@ void main() {
   AttachedLibraryUpdateService service({
     AttachedUpdateArtifactPlanner planner =
         const AttachedUpdateArtifactPlanner(),
+    AttachedUpdateDownloader? realDownloader,
+    AttachedUpdateFileSwap swap = const AttachedUpdateFileSwap(lockRetries: 1),
   }) => AttachedLibraryUpdateService(
     repository: repository,
     planner: planner,
     fetcher: fetcher,
-    downloader: downloader,
+    downloader: realDownloader ?? downloader,
     probe: (path) async => AttachedLibraryProbe.probeSync(path),
-    swap: const AttachedUpdateFileSwap(lockRetries: 1),
+    swap: swap,
     diskSpace: (_) async => DiskSpaceInfo(volumeId: 'V', freeBytes: freeBytes),
     workDirectory: () async => p.join(temp.path, 'work'),
     isOfflineMode: () => offline,
@@ -718,6 +762,58 @@ void main() {
       );
       expect(repository.libraries.single.fingerprint!.dbVersion, '1');
     });
+
+    // #6740: הנעילה מתגלה רק אחרי שההורדה הושלמה ואומתה; ניסיון חוזר אחרי
+    // שהתוכנה האחרת נסגרה משתמש בהורדה ששמורה ולא מוריד הכול מחדש.
+    test(
+      'locked by another program ⇒ the retry installs without downloading again (#6740)',
+      () async {
+        final newDb = database(version: '2');
+        final library = await attach(database());
+        publish(newDb);
+        var requests = 0;
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((request) async {
+          requests++;
+          final bytes = File(newDb).readAsBytesSync();
+          request.response.contentLength = bytes.length;
+          request.response.add(bytes);
+          await request.response.close();
+        });
+        final svc = service(
+          realDownloader: AttachedUpdateDownloader(
+            fetcher: _LoopbackPartsFetcher(server.port),
+            certificates: () async => const [],
+          ),
+          swap: _LockedSwap(1),
+        );
+        expect(await svc.check(library), isA<AttachedUpdateAvailable>());
+
+        await svc.install(library);
+        expect(
+          svc.statusOf(library),
+          isA<AttachedUpdateFailed>().having(
+            (s) => s.error,
+            'error',
+            AttachedUpdateError.fileLocked,
+          ),
+        );
+        expect(requests, 1);
+
+        await svc.install(library);
+        expect(svc.statusOf(library), isA<AttachedUpdateInstalled>());
+        expect(repository.libraries.single.fingerprint!.dbVersion, '2');
+        expect(requests, 1);
+        expect(
+          File(
+            AttachedUpdateFileSwap.localDownloadPathFor(library.path),
+          ).existsSync(),
+          isFalse,
+        );
+        expectNoLeftovers(library.path);
+      },
+    );
   });
 
   group('swap and crash recovery', () {
