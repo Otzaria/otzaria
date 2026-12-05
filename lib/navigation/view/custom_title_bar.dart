@@ -1738,7 +1738,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               key: const ValueKey('tab-hover-close-mask'),
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) {
-                const shown = Color(0xFFFFFFFF), hidden = Color(0x00FFFFFF);
+                // ui-lint: allow UIL-015 — מסכת השקיפות של ShaderMask (dstIn); הצבע עצמו לא מצויר
+                const shown = Colors.white, hidden = Colors.transparent;
                 final stops = <double>[0], colors = <Color>[shown];
                 // המרחקים נמדדים מקצה הסוף, לכן ההדרגה מהסוף להתחלה.
                 for (final s in slots.reversed) {
