@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -82,6 +84,117 @@ void main() {
         ? _RetiringRepository(database)
         : SeforimRepository(database);
   }
+
+  DafPage outputPage(String stem, DafCoveredSource covered) => DafPage(
+    tract: 'volume',
+    page: stem,
+    width: 100,
+    height: 150,
+    boldEm: 1,
+    leadEm: 1,
+    elements: [
+      DafElement(classes: ['line'], runs: [DafRun(stem, const [])]),
+    ],
+  );
+  test('an output operation cannot mix library snapshots across sources or release after replacement', () async {
+    final first = await fixture(level: 0);
+    final replacement = await fixture(level: 2);
+    SeforimRepository? current = first;
+    final a = outputPage('a', source(first: 4, last: 4));
+    final b = outputPage('b', source(first: 5, last: 5));
+    final coverage = DafSourceCoverage({
+      for (final page in [a, b])
+        DafSourceCoverage.pageKey(page.tract, page.page): [
+          DafCoveredRun(
+            0,
+            0,
+            DafSourceCoverage.textHash(page.page),
+            source: source(
+              first: page == a ? 4 : 5,
+              last: page == a ? 4 : 5,
+              digest: DafSourceCoverage.textHash(
+                jsonEncode([rows[page == a ? 0 : 1]]),
+              ),
+            ),
+          ),
+        ],
+    });
+    final policy = DafOutputPolicy(coverage, currentLibrary: () => current);
+    await policy.include(a);
+    policy.requireCopy();
+    policy.requirePrint();
+    current = replacement;
+    await expectLater(policy.include(b), throwsStateError);
+    expect(policy.requireCopy, throwsStateError);
+    expect(policy.requirePrint, throwsStateError);
+    expect(policy.assertCurrentLibrary, throwsStateError);
+  });
+
+  test('current selected-book protection overrides stale unrestricted state and verifies identity', () async {
+    final repository = await fixture(level: 2);
+    final selected = TextBook(
+      id: 1,
+      title: 'Covered source',
+      categoryPath: 'Commentary',
+    );
+    final policy = DafOutputPolicy(
+      const DafSourceCoverage({}),
+      currentLibrary: () => repository,
+    );
+    await policy.includeSelectedBook(selected);
+    expect(policy.protection.level, 2);
+    for (final count in [40, 41]) {
+      final page = DafPage(
+        tract: 'volume',
+        page: 'decorations',
+        width: 100,
+        height: 150,
+        boldEm: 1,
+        leadEm: 1,
+        elements: [
+          for (var i = 0; i < count; i++)
+            DafElement(classes: ['line'], runs: [DafRun('text', const [])]),
+        ],
+      );
+      final coverage = DafSourceCoverage({
+        DafSourceCoverage.pageKey(page.tract, page.page): [
+          for (var i = 0; i < count; i++)
+            DafCoveredRun(
+              i,
+              0,
+              DafSourceCoverage.textHash('text'),
+              reviewedUnrestricted: true,
+            ),
+        ],
+      });
+      final copy = DafOutputPolicy(coverage, currentLibrary: () => repository);
+      await copy.includeSelectedBook(selected);
+      await copy.include(page);
+      if (count == 40) {
+        copy.requireCopy();
+      } else {
+        expect(copy.requireCopy, throwsStateError);
+      }
+    }
+    policy.requirePrint(selectedBookSegments: 40);
+    expect(
+      () => policy.requirePrint(selectedBookSegments: 41),
+      throwsStateError,
+    );
+    expect(() => policy.requirePrint(), throwsStateError);
+    await expectLater(
+      policy.includeSelectedBook(
+        TextBook(id: 1, title: 'Wrong title', categoryPath: 'Commentary'),
+      ),
+      throwsStateError,
+    );
+    await expectLater(
+      policy.includeSelectedBook(
+        TextBook(id: 2, title: 'Covered source', categoryPath: 'Commentary'),
+      ),
+      throwsStateError,
+    );
+  });
 
   tearDown(BookProtectionRepository.instance.debugReset);
 
