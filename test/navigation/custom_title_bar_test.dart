@@ -3474,12 +3474,14 @@ void main() {
       int count, {
       Size size = const Size(900, 800),
       OpenedTab Function(int index)? makeTab,
+      TextDirection textDirection = TextDirection.ltr,
+      _TestTabsBloc Function(TabsState state) makeBloc = _TestTabsBloc.new,
     }) async {
       final tabs = List.generate(
         count,
         makeTab ?? (i) => _makeTextTab('ספר מספר $i'),
       );
-      tabsBloc = _TestTabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));
+      tabsBloc = makeBloc(TabsState(tabs: tabs, currentTabIndex: 0));
       final navigationBloc = _TestNavigationBloc(
         const NavigationState(currentScreen: Screen.reading),
       );
@@ -3503,6 +3505,7 @@ void main() {
         navigationBloc: navigationBloc,
         settingsBloc: settingsBloc,
         historyBloc: historyBloc,
+        textDirection: textDirection,
       );
       await tester.pumpAndSettle();
       return tabs;
@@ -3612,6 +3615,288 @@ void main() {
           [same(tabs[5])],
         );
       });
+    });
+
+    // PR #5672, סקירה שנייה: ה-X שבריחוף כמה שיותר בתוך הכרטיסיה, לא מופיע
+    // מתחת לסמן שנכנס, מופיע גם בכרטיסיה הזעירה ביותר ובלשונית מפוצלת צרה.
+    group('dense tabs: hover X placement and entry (issue #3797)', () {
+      final hoverClose = find.byTooltip('סגור כרטיסייה');
+      final paneClose = find.byTooltip('סגור חלונית');
+
+      Rect buttonRect(WidgetTester tester, Finder tooltip) => tester.getRect(
+        find.ancestor(of: tooltip, matching: find.byType(IconButton)),
+      );
+
+      /// כל שטח הכרטיסיה [index], כולל הריפוד והמפריד.
+      Rect slotOf(WidgetTester tester, int index) => tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(Tab).at(index),
+              matching: find.byType(TabActivationRegion),
+            )
+            .first,
+      );
+
+      /// הנקודה שבתחילת הכרטיסיה, רחוק מצד הסוף שבו ה-X.
+      Offset startOf(Rect slot, bool ltr) =>
+          Offset(ltr ? slot.left + 2 : slot.right - 2, slot.center.dy);
+
+      for (final direction in TextDirection.values) {
+        final ltr = direction == TextDirection.ltr;
+        final dir = ltr ? 'LTR' : 'RTL';
+
+        for (final count in [10, 12, 14, 16, 20, 24, 30, 40]) {
+          testWidgets('$dir $count tabs: X as far inside as the width allows', (
+            tester,
+          ) async {
+            final tabs = await pumpTabs(
+              tester,
+              count,
+              textDirection: direction,
+            );
+            final slot = slotOf(tester, 5);
+            final body = tester.getRect(find.byType(Tab).at(5));
+            final title = find.descendant(
+              of: find.byType(Tab).at(5),
+              matching: find.text(tabs[5].title),
+            );
+            final titleBefore = tester.getRect(title);
+            expect(slot.width, lessThan(80), reason: 'כרטיסיה צרה');
+
+            await hoverAt(tester, startOf(slot, ltr));
+            expect(hoverClose, findsOneWidget, reason: 'ה-X מופיע בריחוף');
+            final close = buttonRect(tester, hoverClose);
+
+            // אזור הבחירה: מתחילת הכרטיסיה ועד ה-X.
+            final selectArea = ltr
+                ? close.left - slot.left
+                : slot.right - close.right;
+            final insideBody = ltr
+                ? close.right <= body.right + 0.01
+                : close.left >= body.left - 0.01;
+            final atSlotEdge = ltr
+                ? (close.right - slot.right).abs() < 0.01
+                : (close.left - slot.left).abs() < 0.01;
+            expect(
+              close.left >= slot.left - 0.01 &&
+                  close.right <= slot.right + 0.01,
+              isTrue,
+              reason: 'ה-X בתוך שטח הכרטיסיה ולא על השכנה',
+            );
+            // כשה-X נכנס בתוך הכרטיסיה ומשאיר לפניו אזור בחירה של 25 —
+            // הוא בתוכה.
+            final roomInside =
+                (ltr ? body.right - slot.left : slot.right - body.left) -
+                close.width;
+            if (roomInside >= 25) {
+              expect(insideBody, isTrue, reason: 'יש מקום — ה-X בתוך הכרטיסיה');
+            }
+            expect(
+              (insideBody && selectArea >= 25 - 0.01) ||
+                  (selectArea - 25).abs() < 0.01 ||
+                  atSlotEdge,
+              isTrue,
+              reason:
+                  'ה-X נדחק החוצה רק כדי לשמור אזור בחירה של 25 '
+                  '(או עד הקצה) — selectArea=$selectArea, '
+                  'slot=${slot.width}',
+            );
+            expect(tester.getRect(title), titleBefore, reason: 'הכותרת יציבה');
+          });
+        }
+
+        for (final count in [12, 20, 40]) {
+          testWidgets('$dir $count tabs: entering on the X spot shows no X; '
+              'it appears after moving away and stays put', (tester) async {
+            final tabs = await pumpTabs(
+              tester,
+              count,
+              textDirection: direction,
+            );
+            final slot = slotOf(tester, 5);
+            final gesture = await hoverAt(tester, startOf(slot, ltr));
+            expect(hoverClose, findsOneWidget);
+            final close = buttonRect(tester, hoverClose);
+
+            // יוצאים מהשורה ונכנסים ישירות למקום ה-X.
+            await gesture.moveTo(const Offset(450, 400));
+            await tester.pumpAndSettle();
+            await gesture.moveTo(close.center);
+            await tester.pumpAndSettle();
+            expect(hoverClose, findsNothing, reason: 'לא מתחת לסמן שנכנס');
+
+            // לחיצה מיד בכניסה בוחרת ואינה סוגרת.
+            await gesture.down(close.center);
+            await tester.pump();
+            await gesture.up();
+            await tester.pump();
+            expect(
+              tabsBloc.addedEvents.whereType<SetCurrentTab>().map(
+                (e) => e.index,
+              ),
+              [5],
+            );
+            expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+
+            // אחרי שהסמן זז מהמקום ה-X מופיע, באותו מקום, ונשאר כשחוזרים אליו.
+            await gesture.moveTo(startOf(slot, ltr));
+            await tester.pumpAndSettle();
+            expect(hoverClose, findsOneWidget);
+            expect(buttonRect(tester, hoverClose), close);
+            await gesture.moveTo(close.center);
+            await tester.pumpAndSettle();
+            expect(hoverClose, findsOneWidget, reason: 'אינו מתחמק מהסמן');
+            expect(buttonRect(tester, hoverClose), close);
+            await gesture.down(close.center);
+            await tester.pump();
+            await gesture.up();
+            await tester.pump();
+            expect(
+              tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+              [same(tabs[5])],
+            );
+          });
+        }
+
+        testWidgets('$dir tiny tab (< 23 px): the hover X shows at the side', (
+          tester,
+        ) async {
+          final tabs = await pumpTabs(tester, 30, textDirection: direction);
+          final slot = slotOf(tester, 5);
+          expect(slot.width, inExclusiveRange(12, 23));
+
+          final gesture = await hoverAt(tester, startOf(slot, ltr));
+          expect(hoverClose, findsOneWidget, reason: 'גם בכרטיסיה הזעירה');
+          final close = buttonRect(tester, hoverClose);
+          expect(close.left, greaterThanOrEqualTo(slot.left - 0.01));
+          expect(close.right, lessThanOrEqualTo(slot.right + 0.01));
+          expect(
+            close.contains(startOf(slot, ltr)),
+            isFalse,
+            reason: 'נשאר מקום לבחירה',
+          );
+
+          await gesture.moveTo(close.center);
+          await tester.pumpAndSettle();
+          await gesture.down(close.center);
+          await tester.pump();
+          await gesture.up();
+          await tester.pump();
+          expect(
+            tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+            [same(tabs[5])],
+          );
+        });
+
+        testWidgets('$dir narrow inactive split tab: hover X per pane', (
+          tester,
+        ) async {
+          late CombinedTab combined;
+          await pumpTabs(
+            tester,
+            20,
+            textDirection: direction,
+            makeTab: (i) => i == 5
+                ? combined = CombinedTab(
+                    rightTab: _makeTextTab('ימין'),
+                    leftTab: _makeTextTab('שמאל'),
+                  )
+                : _makeTextTab('ספר מספר $i'),
+          );
+          final slot = slotOf(tester, 5);
+          expect(paneClose, findsNothing, reason: 'בלי ריחוף אין X');
+
+          final gesture = await hoverAt(tester, startOf(slot, ltr));
+          expect(paneClose, findsNWidgets(2), reason: 'X לכל חלונית');
+          expect(hoverClose, findsNothing);
+          final rects =
+              [
+                for (final e in paneClose.evaluate())
+                  tester.getRect(
+                    find.ancestor(
+                      of: find.byWidget(e.widget),
+                      matching: find.byType(IconButton),
+                    ),
+                  ),
+              ]..sort(
+                (a, b) =>
+                    ltr ? a.left.compareTo(b.left) : b.left.compareTo(a.left),
+              );
+          final half = slot.width / 2;
+          // ה-X של החלונית הראשונה בחצי הראשון, של השנייה בחצי השני.
+          final firstHalf = ltr
+              ? Rect.fromLTRB(
+                  slot.left,
+                  slot.top,
+                  slot.left + half,
+                  slot.bottom,
+                )
+              : Rect.fromLTRB(
+                  slot.right - half,
+                  slot.top,
+                  slot.right,
+                  slot.bottom,
+                );
+          final secondHalf = ltr
+              ? Rect.fromLTRB(
+                  slot.left + half,
+                  slot.top,
+                  slot.right,
+                  slot.bottom,
+                )
+              : Rect.fromLTRB(
+                  slot.left,
+                  slot.top,
+                  slot.right - half,
+                  slot.bottom,
+                );
+          expect(rects.first.left, greaterThanOrEqualTo(firstHalf.left - 0.01));
+          expect(rects.first.right, lessThanOrEqualTo(firstHalf.right + 0.01));
+          expect(rects.last.left, greaterThanOrEqualTo(secondHalf.left - 0.01));
+          expect(rects.last.right, lessThanOrEqualTo(secondHalf.right + 0.01));
+
+          await gesture.moveTo(rects.first.center);
+          await tester.pumpAndSettle();
+          await gesture.down(rects.first.center);
+          await tester.pump();
+          await gesture.up();
+          await tester.pump();
+          expect(
+            tabsBloc.addedEvents.whereType<ClosePane>().map((e) => e.pane),
+            [same(combined.rightTab)],
+            reason: 'נסגרת רק החלונית הראשונה',
+          );
+          expect(tabsBloc.addedEvents.whereType<RemoveTab>(), isEmpty);
+        });
+
+        testWidgets('$dir consecutive closing with the hover X', (
+          tester,
+        ) async {
+          final tabs = await pumpTabs(
+            tester,
+            20,
+            textDirection: direction,
+            makeBloc: _ClosingTabsBloc.new,
+          );
+          final slot = slotOf(tester, 5);
+          final gesture = await hoverAt(tester, startOf(slot, ltr));
+          final close = buttonRect(tester, hoverClose);
+          await gesture.moveTo(close.center);
+          await tester.pumpAndSettle();
+          for (final expected in [tabs[5], tabs[6], tabs[7]]) {
+            expect(hoverClose, findsOneWidget, reason: 'ה-X של הבאה תחת הסמן');
+            expect(buttonRect(tester, hoverClose), close);
+            await gesture.down(close.center);
+            await tester.pump();
+            await gesture.up();
+            await tester.pumpAndSettle();
+            expect(
+              tabsBloc.addedEvents.whereType<RemoveTab>().last.tab,
+              same(expected),
+            );
+          }
+        });
+      }
     });
 
     // issue #3276: ה-X של כרטיסיה צרה בריחוף תפס את רוב רוחבה, ולחיצה עליה
@@ -4123,6 +4408,7 @@ Future<void> _pumpTitleBar(
   AppWindowRole? role,
   AppWindowController? controller,
   bool captionScope = false,
+  TextDirection? textDirection,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -4161,8 +4447,11 @@ Future<void> _pumpTitleBar(
           home: Scaffold(
             body: SizedBox(
               width: 900,
-              child: CustomTitleBar(
-                onReadingSettingsPressed: () {},
+              child: Directionality(
+                textDirection: textDirection ?? TextDirection.ltr,
+                child: CustomTitleBar(
+                  onReadingSettingsPressed: () {},
+                ),
               ),
             ),
           ),
