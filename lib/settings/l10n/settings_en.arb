@@ -1714,6 +1714,7 @@
   "שדה העריכה מציג את קוד המקור, כולל תגיות העיצוב. \"כמו בספר\" מראה איך השורה והשינוי ייראו בספר.": "The edit field shows the source, including formatting tags. \"As in the book\" shows how the line and the change will look in the book.",
   "לא נשלח ערך": "No value is sent",
   "דיווח על טעות בספר": "Report a book error",
+  "דיווח על בעיה בספרייה": "Report a library problem",
   "שמירת הטיוטה נכשלה. התוכן עדיין בטופס; נסו שוב.": "The draft could not be saved. Your content is still in the form; please try again.",
   "השלכת הטיוטה נכשלה. נסו שוב.": "The draft could not be discarded. Please try again.",
   "לחץ כאן על מנת לתקן את הספר בעצמך": "Edit the book yourself",
