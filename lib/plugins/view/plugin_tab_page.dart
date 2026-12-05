@@ -58,6 +58,8 @@ import 'package:otzaria/plugins/services/plugin_webview_settings_updater.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/utils/tab_swipe_hold.dart';
+import 'package:otzaria/tabs/view/tab_swipe_detector.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -137,15 +139,41 @@ Set<Factory<OneSequenceGestureRecognizer>>? pluginTabWebViewGestureRecognizers({
 
 /// ה-WebView ומעליו מחוון טעינה. רשימת הילדים קבועה, כך שהסתרת המחוון אינה
 /// מחליפה את ההורה של ה-WebView — החלפה כזו הורסת אותו וטוענת מאפס.
+///
+/// ב-Windows וב-Linux ה-WebView מקבל את הגלילה דרך Listener ולא מתחרה בזירת
+/// המחוות, ולכן החלקת הכרטיסיות זכתה גם בגלילה אופקית בתוך התוסף (issue #3640).
+/// בתחילת כל מחווה נשאל הדף ([scrollsHorizontallyAt]) אם מתחת לנקודה יש אלמנט
+/// שנגלל לרוחב, וההחלקה ממתינה לתשובה על המחווה הזו. כן — המזהה כאן זוכה
+/// במקומה, כמו רכיב Flutter שנגלל לרוחב; לא — ההחלקה עוברת כרטיסייה כרגיל.
 @visibleForTesting
 Widget buildPluginTabBody({
   required Widget webView,
   required bool loading,
   bool creationDelayed = false,
+  Future<bool> Function(Offset position)? scrollsHorizontallyAt,
 }) => Stack(
   fit: StackFit.passthrough,
   children: [
-    webView,
+    switch ((defaultTargetPlatform, scrollsHorizontallyAt)) {
+      (TargetPlatform.windows || TargetPlatform.linux, final query?) => Builder(
+        builder: (context) {
+          final hold = TabSwipeDetector.maybeHoldOf(context);
+          return RawGestureDetector(
+            gestures: {
+              _PluginHorizontalScrollRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    _PluginHorizontalScrollRecognizer
+                  >(
+                    () => _PluginHorizontalScrollRecognizer(query, hold),
+                    (recognizer) => recognizer.onStart = (_) {},
+                  ),
+            },
+            child: webView,
+          );
+        },
+      ),
+      _ => webView,
+    },
     Visibility(
       visible: loading || creationDelayed,
       child: LoadingIndicator(
@@ -156,6 +184,83 @@ Widget buildPluginTabBody({
     ),
   ],
 );
+
+class _PluginHorizontalScrollRecognizer
+    extends HorizontalDragGestureRecognizer {
+  _PluginHorizontalScrollRecognizer(this.scrollsHorizontallyAt, this.hold)
+    : super(
+        supportedDevices: const {
+          PointerDeviceKind.trackpad,
+          PointerDeviceKind.touch,
+        },
+      );
+
+  final Future<bool> Function(Offset position) scrollsHorizontallyAt;
+  final TabSwipeHold? hold;
+
+  /// התשובה לכל מצביע של המחווה הנוכחית; `null` = עוד לא הגיעה. תשובה
+  /// שמגיעה אחרי שהמחווה הסתיימה אינה נמצאת כאן ונזרקת.
+  final Map<int, bool?> _answers = {};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    _ask(event.pointer, event.localPosition);
+  }
+
+  @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    super.addAllowedPointerPanZoom(event);
+    _ask(event.pointer, event.localPosition);
+  }
+
+  void _ask(int pointer, Offset position) {
+    _answers[pointer] = null;
+    hold?.hold(pointer);
+    scrollsHorizontallyAt(position).then(
+      (scrolls) => _answered(pointer, scrolls),
+      onError: (_) => _answered(pointer, false),
+    );
+  }
+
+  void _answered(int pointer, bool scrolls) {
+    if (!_answers.containsKey(pointer) || _answers[pointer] != null) return;
+    _answers[pointer] = scrolls;
+    if (scrolls) return;
+    hold?.release(pointer);
+    resolvePointer(pointer, GestureDisposition.rejected);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      _answers.containsValue(true) &&
+      super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      );
+
+  void _releaseAll() {
+    for (final pointer in _answers.keys) {
+      hold?.release(pointer);
+    }
+    _answers.clear();
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _releaseAll();
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
+  void dispose() {
+    _releaseAll();
+    super.dispose();
+  }
+}
 
 class PluginTabPage extends StatefulWidget {
   final InstalledPlugin plugin;
@@ -217,6 +322,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   late String localHtmlPath;
+
+  /// מונה המסמכים שנטענו ב-WebView, לשיוך תשובות הדף למסמך שנשאל.
+  int _document = 0;
 
   /// נבדק פעם אחת, אסינכרונית (null עד לתשובה): existsSync על דיסק איטי עוצר את
   /// ה-UI לשניות, וכשל חולף בכל build היה מפיל את ה-WebView.
@@ -868,6 +976,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         if (!currentAttempt()) return;
         _loadGeneration.invalidate();
         adapter.releaseBookContentPage();
+        _document++;
       },
       onLoadStop: (controller, url) async {
         if (!currentAttempt()) return;
@@ -1064,9 +1173,23 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           webView: webView,
           loading: _awaitingFirstBoot,
           creationDelayed: _creationDelayed,
+          scrollsHorizontallyAt: _scrollsHorizontallyAt,
         ),
       ),
     );
+  }
+
+  /// שואל את הדף אם בנקודה יש אלמנט שנגלל לרוחב (issue #3640). תשובה מדף
+  /// שהחליף את זה שבו התחילה המחווה אינה שלה.
+  Future<bool> _scrollsHorizontallyAt(Offset position) async {
+    final controller = webViewController;
+    if (controller == null) return false;
+    final document = _document;
+    final scrolls = await controller.evaluateJavascript(
+      source:
+          'window.__otzariaScrollsXAt?.(${position.dx}, ${position.dy}) === true',
+    );
+    return scrolls == true && _document == document;
   }
 
   static bool get _needsWebViewPrerequisites {
