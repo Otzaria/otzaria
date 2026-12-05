@@ -3809,14 +3809,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _didAutoOpenCommentary = false;
 
   /// פותח אוטומטית את פאנל המפרשים (right pane) בפתיחת ספר, אם ההגדרה דולקת
-  /// ויש מפרשים נבחרים. פעם אחת בלבד, כדי לא להיאבק עם סגירה ידנית של המשתמש.
-  void _maybeAutoOpenCommentaryPane() {
+  /// ואחד המפרשים הנבחרים נמצא ב-[available] של הספר. פעם אחת בלבד, כדי לא
+  /// להיאבק עם סגירה ידנית של המשתמש.
+  void _maybeAutoOpenCommentaryPane(Set<String> available) {
     if (!mounted) return;
     final pdfState = _bloc.state;
     if (!shouldAutoOpenCommentaryPane(
       settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
       isSupportedMode: true,
-      hasSelectedCommentators: widget.tab.activeCommentators.isNotEmpty,
+      selectedCommentators: widget.tab.activeCommentators,
+      availableCommentators: available,
       alreadyAutoOpened: _didAutoOpenCommentary,
       paneAlreadyOpen: pdfState is PdfBookLoaded && pdfState.showRightPane,
     )) {
@@ -3835,7 +3837,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // ודא שבחירה שמורה הוחלה לפני קביעת ברירת מחדל והפתיחה האוטומטית.
     await _loadActiveCommentators();
     await _applyDefaultCommentatorsIfNeeded(commentatorsSet.toList());
-    _maybeAutoOpenCommentaryPane();
+    _maybeAutoOpenCommentaryPane(commentatorsSet);
     final groups = await groupCommentatorsByEra(
       commentatorsSet.toList(),
       source: widget.tab.book.source,
