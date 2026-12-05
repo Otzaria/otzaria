@@ -188,6 +188,7 @@ void main() {
         blockPrefixLength: 0,
         markers: [(0, 3)],
         structural: <(int, int)>[],
+        notes: <(int, int)>[],
       );
       final source = SourceSelection.strip(
         shownText: '(א)',
