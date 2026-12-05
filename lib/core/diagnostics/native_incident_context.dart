@@ -30,7 +30,7 @@ abstract final class NativeIncidentContext {
     );
   }
 
-  /// שלושה שדות מתחום ערכים קבוע, ודגל נגישות. אין כאן מחרוזות משתמש.
+  /// ארבעה שדות מתחום ערכים קבוע, ודגל נגישות. אין כאן מחרוזות משתמש.
   @visibleForTesting
   static int encode(Map<String, Object?> context, bool semanticsEnabled) {
     final screen = switch (context['screen']) {
@@ -53,8 +53,26 @@ abstract final class NativeIncidentContext {
       'CombinedTab' => 7,
       _ => 8,
     };
+    final tool = switch (context['currentTool']) {
+      null => 0,
+      'builtin.calendar' => 1,
+      'builtin.shamor_zachor' => 2,
+      'builtin.measurements' => 3,
+      'builtin.notes' => 4,
+      'builtin.tikkun_korim' => 5,
+      'builtin.gematria' => 6,
+      'builtin.aramaic_dictionary' => 7,
+      'builtin.acronyms_dictionary' => 8,
+      'builtin.biographies' => 9,
+      'plugin' => 15,
+      _ => 14,
+    };
     final tabs = context['tabs'];
     final count = tabs is int ? tabs.clamp(0, 0xffff) : 0;
-    return screen | (tab << 4) | (semanticsEnabled ? 1 << 8 : 0) | (count << 9);
+    return screen |
+        (tab << 4) |
+        (semanticsEnabled ? 1 << 8 : 0) |
+        (count << 9) |
+        (tool << 25);
   }
 }

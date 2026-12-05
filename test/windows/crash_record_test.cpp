@@ -127,6 +127,23 @@ void TestLoaderPriority() {
           "The loader stack must be written first when the log budget is tight");
 }
 
+void TestIncidentContextTool() {
+  const uint32_t base = 3u | (6u << 4) | (5u << 9);
+  std::string line;
+  AppendIncidentContext(base | (8u << 25), &line);
+  Require(line == "Context: screen=reading; tabs=5; tab=tool; tool=acronyms; "
+                  "semantics=off\n",
+          "A built-in tool must be named in the context line");
+  line.clear();
+  AppendIncidentContext(base | (15u << 25), &line);
+  Require(line.find("; tool=plugin;") != std::string::npos,
+          "A plugin tab must be marked without its id");
+  line.clear();
+  AppendIncidentContext(base | (11u << 25), &line);
+  Require(line.find("tool=") == std::string::npos,
+          "An unassigned tool code must be omitted");
+}
+
 void TestNativePeerCapture() {
   const HWND window = CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
                                     nullptr, nullptr, nullptr, nullptr);
@@ -264,6 +281,7 @@ int wmain(int argc, wchar_t** argv) {
           "A legacy runner must produce a report without the optional word");
   TestLoaderPriority();
   TestNativePeerCapture();
+  TestIncidentContextTool();
   CloseHandle(crash_record::g_crash_event);
   CloseHandle(crash_record::g_done_event);
   FreeLibrary(module);
