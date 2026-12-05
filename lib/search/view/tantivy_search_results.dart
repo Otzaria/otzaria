@@ -123,6 +123,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// מפתחות לכרטיסי התוצאות — לגלילת התוצאה שנבחרה בחיצים אל תחום הנראה.
   final Map<int, GlobalKey> _resultCardKeys = {};
 
+  /// התוצאה שנבחרה כשהתצוגה המקדימה נפתחה או נסגרה, ומרחק ראשה מראש החלון.
+  /// הרשימה משנה רוחב והכרטיסים מתארכים או מתקצרים — והגלילה מחזירה את
+  /// התוצאה למקומה, עד שהמשתמש גולל בעצמו (issue #6716).
+  ({int index, double offset})? _anchor;
+  double? _lastResultsWidth;
+  bool _restoringAnchor = false;
+
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
     SearchResult result, {
@@ -207,6 +214,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
+    _scrollController.addListener(_dropAnchorOnScroll);
     // אתחול החתימה מה-state הנוכחי כדי שהשינוי הראשון (למשל טעינת המשך בטאב
     // חיפוש משוחזר) לא ייחשב בטעות ל"חיפוש חדש" ויאפס את הגלילה.
     final searchState = context.read<SearchBloc>().state;
@@ -275,6 +283,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _scrollController.removeListener(_dropAnchorOnScroll);
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
     super.dispose();
@@ -443,6 +452,75 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return KeyEventResult.handled;
   }
 
+  /// מסגרת הכרטיס ([ResultCardFrame]) שמעל [cardContext]; null כשלא נבנה.
+  static RenderObject? _cardFrameRenderObject(BuildContext? cardContext) {
+    BuildContext? frameContext;
+    cardContext?.visitAncestorElements((ancestor) {
+      if (ancestor.widget is! ResultCardFrame) return true;
+      frameContext = ancestor;
+      return false;
+    });
+    return frameContext?.findRenderObject();
+  }
+
+  /// היסט הגלילה שבו ראש הכרטיס [index] בראש החלון; null כשאינו בנוי.
+  double? _cardRevealTop(int index) {
+    final renderObject = _cardFrameRenderObject(
+      _resultCardKeys[index]?.currentContext,
+    );
+    if (renderObject == null) return null;
+    return RenderAbstractViewport.maybeOf(
+      renderObject,
+    )?.getOffsetToReveal(renderObject, 0.0).offset;
+  }
+
+  /// שומר את מקום התוצאה [target] בחלון לפני שהתצוגה המקדימה נפתחת או נסגרת.
+  void _anchorResult(SearchPreviewTarget target) {
+    _anchor = null;
+    if (!_scrollController.hasClients) return;
+    final index = widget.tab.searchBloc.state.results.indexWhere(
+      (r) => target.matchesResult(
+        filePath: r.filePath,
+        segment: r.segment.toInt(),
+        isPdf: r.isPdf,
+      ),
+    );
+    final revealTop = index < 0 ? null : _cardRevealTop(index);
+    if (revealTop == null) return;
+    _anchor = (
+      index: index,
+      offset: _scrollController.position.pixels - revealTop,
+    );
+  }
+
+  /// אחרי שינוי רוחב הרשימה: מחזיר את התוצאה שנבחרה למקומה בחלון.
+  void _restoreAnchor() {
+    final anchor = _anchor;
+    if (!mounted || anchor == null || !_scrollController.hasClients) return;
+    final revealTop = _cardRevealTop(anchor.index);
+    if (revealTop == null) return;
+    final position = _scrollController.position;
+    final target = (revealTop + anchor.offset).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target == position.pixels) return;
+    _restoringAnchor = true;
+    position.jumpTo(target);
+    _restoringAnchor = false;
+  }
+
+  void _dropAnchorOnScroll() {
+    if (!_restoringAnchor) _anchor = null;
+  }
+
+  /// סגירה בידי המשתמש (כפתור הסגירה, Esc) — התוצאה נשארת במקומה.
+  void _closePreview() {
+    final target = widget.tab.previewTarget.value;
+    if (target != null) _anchorResult(target);
+    _clearPreview();
+  }
+
   /// גולל את הכרטיס שנבחר אל תחום הנראה: גלילה מינימלית, ובלבד שראש
   /// הכרטיס (הכותרת) נראה גם כשהכרטיס גבוה מהחלון.
   void _ensureResultVisible(
@@ -460,13 +538,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     }
     final position = _scrollController.position;
     final cardContext = _resultCardKeys[index]?.currentContext;
-    BuildContext? frameContext;
-    cardContext?.visitAncestorElements((ancestor) {
-      if (ancestor.widget is! ResultCardFrame) return true;
-      frameContext = ancestor;
-      return false;
-    });
-    final renderObject = frameContext?.findRenderObject();
+    final renderObject = _cardFrameRenderObject(cardContext);
     final viewport = renderObject == null
         ? null
         : RenderAbstractViewport.maybeOf(renderObject);
@@ -634,6 +706,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           segment: segment,
           isPdf: isPdf,
         )) {
+      _anchorResult(current);
       widget.tab.previewTarget.value = null;
       return;
     }
@@ -659,7 +732,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
     }
-    widget.tab.previewTarget.value = SearchPreviewTarget(
+    final target = SearchPreviewTarget(
       book: searchResultBook(resolution.book, title, filePath, isPdf: isPdf),
       title: title,
       reference: reference,
@@ -669,6 +742,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       matchedDimensionFacets: dimensions,
       continuesToNextLine: continuesToNextLine,
     );
+    // החלונית נפתחת לצד הרשימה ומצמצמת אותה; בתצוגה פתוחה הרוחב אינו משתנה.
+    if (widget.tab.previewTarget.value == null) _anchorResult(target);
+    widget.tab.previewTarget.value = target;
     _syncFilteredOutPreview(widget.tab.searchBloc.state);
     // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה החיצים לא מגיעים לאזור.
     _arrowNavFocusNode.requestFocus();
@@ -813,7 +889,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: shown?.book,
-                onClose: _clearPreview,
+                onClose: _closePreview,
                 initialTextIndex: shown != null && !shown.isPdf
                     ? shown.segment
                     : null,
@@ -840,7 +916,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: _clearPreview,
+              onClose: _closePreview,
             );
           },
         );
@@ -873,6 +949,15 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   Widget _buildListenerArea() {
     return LayoutBuilder(
       builder: (context, constrains) {
+        if (_lastResultsWidth != constrains.maxWidth) {
+          _lastResultsWidth = constrains.maxWidth;
+          // הכרטיסים נפרסים מחדש ברוחב החדש רק בהמשך הפריים.
+          if (_anchor != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _restoreAnchor(),
+            );
+          }
+        }
         return BlocListener<SearchBloc, SearchState>(
           listenWhen: (previous, current) =>
               previous.isLoading != current.isLoading ||
