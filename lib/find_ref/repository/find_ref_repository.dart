@@ -3548,6 +3548,9 @@ class FindRefRepository {
     final significant = _significantTokens(queryTokens);
     if (hits.length <= maxTocLookups || significant.length < 2) return hits;
 
+    // חיבור שפוצל לספר לכל מסכת לא יתפוס את כל המכסה: בשוויון, אחרי 10 כרכים
+    // תורם של חיבורים אחרים ("עקיבא איגר קל" — התשובות אחרי 40 כרכי החידושים).
+    final volumesSeen = <String, int>{};
     final indexed =
         [
           for (var i = 0; i < hits.length; i++)
@@ -3555,9 +3558,18 @@ class FindRefRepository {
               index: i,
               hit: hits[i],
               score: _nameCoverage(hits[i], significant),
+              volumeRound:
+                  volumesSeen.update(
+                    hits[i].title.split(' על ').first,
+                    (n) => n + 1,
+                    ifAbsent: () => 0,
+                  ) ~/
+                  10,
             ),
         ]..sort((a, b) {
-          final c = b.score.compareTo(a.score);
+          var c = b.score.compareTo(a.score);
+          if (c == 0) c = a.hit.matchRank.compareTo(b.hit.matchRank);
+          if (c == 0) c = a.volumeRound.compareTo(b.volumeRound);
           return c != 0 ? c : a.index.compareTo(b.index);
         });
     return [for (final e in indexed) e.hit];
