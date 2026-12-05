@@ -76,6 +76,9 @@ class PluginGroupMemberTile extends StatelessWidget {
                       builder: (context, constraints) {
                         final size = ToolTileMetrics.iconSizeFor(
                           constraints.maxHeight,
+                          labelHeight: ToolTileMetrics.labelBlockHeightFor(
+                            MediaQuery.textScalerOf(context),
+                          ),
                         );
                         return Column(
                           mainAxisSize: MainAxisSize.min,
