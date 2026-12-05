@@ -141,6 +141,29 @@ void main() {
     });
   });
 
+  group('צאת הכוכבים בעלזא', () {
+    final definition = kZmanimRegistry.singleWhere((d) => d.id == 'tzeitBelz');
+
+    for (final date in [summerDate, DateTime(2026, 12, 15)]) {
+      test('50 דקות שוות אחרי השקיעה ב-$date', () {
+        final context = buildZmanimCalendarContext(date, city)!;
+        final sunset = context.zmanimCalendar.getSunset()!;
+        final expected = sunset.add(const Duration(minutes: 50));
+
+        expect(
+          calculateDailyTimes(date, city)[definition.id],
+          formatZmanTime(expected, context.tzLocation),
+        );
+      });
+    }
+
+    test('מוצג רק בזמנים נוספים, בשם "צאת הכוכבים בעלזא"', () {
+      expect(definition.defaultEnabled, isFalse);
+      expect('${definition.title} ${definition.subtitle}', 'צאת הכוכבים בעלזא');
+      expect(definition.explanation, contains('50 דקות שוות'));
+    });
+  });
+
   group('calculateDailyTimes — מפתחות עיקריים', () {
     test('מחזיר את כל וריאנטי עלות השחר (מעלות / שוות / זמניות, 72/90)', () {
       final times = calculateDailyTimes(summerDate, city);
