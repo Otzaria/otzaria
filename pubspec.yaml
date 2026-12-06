@@ -343,27 +343,34 @@ dependency_overrides:
       path: flutter_inappwebview_android
 
   # Retain platform behavior still missing from the stable upstream packages.
-  # Android URI/filter/sampling, Darwin/Linux errors, and Web lazy reads.
+  # Android URI/filter/sampling, Darwin/Linux errors, Web lazy reads, and
+  # Windows dialogs kept out of the recent list (Jump List, #4036).
   android_file_picker:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       path: packages/file_picker_android
   file_picker_darwin:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       path: packages/file_picker_darwin
   file_picker_linux:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       path: packages/file_picker_linux
   file_picker_web:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       path: packages/file_picker_web
+  # TODO: back to pub.dev after vicajilau/flutter_file_picker#2372 is released.
+  windows_file_picker:
+    git:
+      url: https://github.com/Otzaria/flutter_file_picker
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      path: packages/file_picker_windows
 
   # מבוסס על renggli/dart-xml@07f5ea6 עם תאימות Dart 3.13 ושיפור הסריקה #219.
   # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 והתאמת גרסת ה-SDK.
