@@ -337,6 +337,22 @@ void main() {
     expect(tab.createdResultsBloc, isNull);
   });
 
+  testWidgets('לחיצה על סמל החיפוש בשדה החכם מתחילה חיפוש', (tester) async {
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.enterText(_queryField, 'השבת אבדה');
+    await tester.tap(find.byKey(const ValueKey('semantic-query-search')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.query, 'השבת אבדה');
+  });
+
   for (final lock in <String?>[null, '/הלכה/id:7']) {
     testWidgets(
       'semantic history: menu restores typed options and scope ($lock)',
