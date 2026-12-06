@@ -112,6 +112,7 @@ class _SemanticSearchResultsScreenState
   Future<void> _freshnessChecks = Future.value();
   int _freshnessResultCount = 0;
   int _previewRequestId = 0;
+  bool? _previewAvailable;
 
   /// צמצום שממתין לספרים המכוסים מוחלף בצמצום שאחריו.
   int _narrowRequestId = 0;
@@ -142,6 +143,18 @@ class _SemanticSearchResultsScreenState
         options.query.trim().isNotEmpty) {
       _bloc.add(SemanticSearchSubmitted(options));
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // בקשת תצוגה שעוד ממתינה לפתרון הספר שייכת למצב התצוגה שבו נלחצה: מעבר
+    // סף התצוגה (גם הלוך וחזור) מבטל אותה, והתצוגה נפתחת רק מלחיצה במצב הנוכחי.
+    final previewAvailable = searchPreviewAvailable(context);
+    if (_previewAvailable != null && _previewAvailable != previewAvailable) {
+      _previewRequestId++;
+    }
+    _previewAvailable = previewAvailable;
   }
 
   @override
