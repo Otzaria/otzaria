@@ -12,18 +12,24 @@ class TabThumbnailScope extends InheritedWidget {
     super.key,
     required this.tab,
     required this.cache,
+    this.selected = false,
     required super.child,
   });
 
   final Object tab;
   final TabThumbnailCache cache;
 
+  /// תוכן הכרטיסייה הפעילה כבר מוצג, ולכן אין לה תמונה ממוזערת.
+  final bool selected;
+
   static TabThumbnailScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<TabThumbnailScope>();
 
   @override
   bool updateShouldNotify(TabThumbnailScope oldWidget) =>
-      !identical(tab, oldWidget.tab) || !identical(cache, oldWidget.cache);
+      !identical(tab, oldWidget.tab) ||
+      !identical(cache, oldWidget.cache) ||
+      selected != oldWidget.selected;
 }
 
 class TabThumbnailTooltip extends StatelessWidget {
