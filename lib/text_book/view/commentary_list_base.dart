@@ -2178,18 +2178,26 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                     }
                     // אם יש מפרשים זמינים אבל לא נבחרו בכלל - פתח אוטומטית את מסך הבחירה
                     // (לא במצב useAvailableCommentators — שם מוצג הכל אוטומטית)
-                    if (widget.showSearch &&
+                    if (widget.isPaneOpen &&
+                        widget.showSearch &&
                         !widget.useAvailableCommentators &&
                         hasAnyCommentaryLinks &&
                         selectedCommentators.isEmpty &&
                         !_showCommentatorsFilter) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          setState(() {
-                            _showCommentatorsFilter = true;
-                            _filterWasAutoOpened = true;
-                          });
+                        if (!mounted || !widget.isPaneOpen) return;
+                        final currentBlocState = this.context
+                            .read<TextBookBloc>()
+                            .state;
+                        if (currentBlocState is! TextBookLoaded ||
+                            _selectedCommentators(currentBlocState)
+                                .isNotEmpty) {
+                          return;
                         }
+                        setState(() {
+                          _showCommentatorsFilter = true;
+                          _filterWasAutoOpened = true;
+                        });
                       });
                       return const Center(child: CircularProgressIndicator());
                     }
