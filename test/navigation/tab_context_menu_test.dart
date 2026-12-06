@@ -253,6 +253,31 @@ void main() {
         '{"page":4}',
       );
     });
+
+    testWidgets('שיכפול תוסף בתוך בחירה משאיר את המיקום קשור למקור', (
+      tester,
+    ) async {
+      final tab = ToolTab(toolId: 'com.example.plugin', title: 'תוסף');
+      final selected = [tab, _StubTab('ספר אחר')];
+      final entries = await buildEntries(
+        tester,
+        tab: tab,
+        state: TabsState(
+          tabs: selected,
+          currentTabIndex: 1,
+          selectedTabs: selected,
+        ),
+        pluginState: PluginSystemLoaded([plugin(true)]),
+      );
+      entryOf(entries, 'שיכפול').onTap!();
+      await tester.pump();
+      final event = tabsBloc.addedEvents.whereType<AddTab>().singleWhere(
+        (event) => event.tab is ToolTab,
+      );
+      addTearDown(event.tab.dispose);
+      expect(event.insertAfter, same(tab));
+      expect(event.inBackground, isFalse);
+    });
   });
 
   /// ריבוי תצוגות: היעדים הם חלונות ה-Dart והראשי, וההעברה ישירה בלי אפיק.

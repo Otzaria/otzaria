@@ -77,12 +77,14 @@ bool pluginToolAllowsMultipleInstances(
 /// המקור). הוא נקבע בפתיחה ואינו משתנה אחריה.
 ///
 /// [inBackground]: הכרטיסיה החדשה אינה נעשית פעילה (שיכפול של בחירה מרובה).
+/// [anchorClone]: בשיכפול קבוצה, מיקום המקור נקבע בעת ההכנסה.
 String? openPluginToolInstanceById(
   BuildContext context,
   String pluginId, {
   ToolTab? cloneOf,
   String? title,
   bool inBackground = false,
+  bool anchorClone = false,
 }) {
   final settingsState = context.read<SettingsBloc>().state;
   final result = lookupTool(
@@ -137,6 +139,7 @@ String? openPluginToolInstanceById(
     tab,
     adjacentTo: cloneOf,
     inBackground: inBackground,
+    anchorClone: anchorClone,
   );
   reserved.add(instanceId);
   unawaited(
@@ -170,6 +173,7 @@ String _dispatchInstanceTab(
   ToolTab tab, {
   ToolTab? adjacentTo,
   bool inBackground = false,
+  bool anchorClone = false,
 }) {
   final tabsBloc = context.read<TabsBloc>();
   if (adjacentTo == null) {
@@ -178,7 +182,8 @@ String _dispatchInstanceTab(
     tabsBloc.add(
       AddTab(
         tab,
-        insertAfter: adjacentTo,
+        index: anchorClone ? null : tabsBloc.state.tabs.indexOf(adjacentTo) + 1,
+        insertAfter: anchorClone ? adjacentTo : null,
         inBackground: inBackground,
       ),
     );

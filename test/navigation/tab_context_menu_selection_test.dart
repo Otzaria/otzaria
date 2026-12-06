@@ -23,6 +23,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/navigation/view/reading_tabs_side_panel.dart';
+import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -305,6 +306,68 @@ void main() {
       InProcessTabDrops.debugOverride = null;
       MultiViewMode.debugOverride = false;
       RunnerWindowChannel.debugSupportedOverride = null;
+    });
+
+    testWidgets('חריגה בהעברה לחלון קיים משאירה רק כרטיסיות שלא אושרו', (
+      tester,
+    ) async {
+      final windows = FakeViewWindows(tester);
+      final target = windows.registry.open(size: const Size(800, 600))!;
+      final drops = InProcessTabDrops(registry: windows.registry);
+      InProcessTabDrops.debugOverride = drops;
+      final accepted = <OpenedTab>[];
+      final failure = StateError('העברת כרטיסיה שנייה נכשלה');
+      final dragState = ExternalTabDragState();
+      drops.register(
+        target.id,
+        InProcessTabDropTarget(
+          dragState: dragState,
+          devicePixelRatio: () => 1,
+          receive: (tab, _) {
+            if (accepted.isNotEmpty) {
+              tab.dispose();
+              throw failure;
+            }
+            accepted.add(tab);
+            return true;
+          },
+        ),
+      );
+      addTearDown(() {
+        for (final tab in accepted) {
+          tab.dispose();
+        }
+        dragState.drag.dispose();
+        dragState.dropIndex.dispose();
+      });
+
+      final bloc = await _pumpStrip(tester, onSide: false);
+      await _ctrlClick(tester, 'ספר ב');
+      final context = tester.element(find.text('ספר ב'));
+      final state = bloc.state;
+      final menu = buildTabContextMenuEntries(
+        context,
+        state.tabs[1],
+        state,
+        onCloseTab: (_) {},
+        onCloseSelectedTabs: () {},
+      );
+      final send = menu
+          .singleWhere((entry) => entry.label == 'העבר לחלון קיים')
+          .children!
+          .single
+          .onTap!;
+      final reported = <Object>[];
+      runZonedGuarded(send, (error, _) => reported.add(error));
+      await tester.pumpAndSettle();
+
+      expect(reported, [same(failure)]);
+      expect(accepted.map((tab) => tab.title), ['ספר א']);
+      expect(bloc.state.tabs.map((tab) => tab.title), [
+        'ספר ב',
+        'ספר ג',
+        'ספר ד',
+      ]);
     });
 
     for (final onSide in [false, true]) {
