@@ -264,7 +264,7 @@ void main() {
     });
   }
 
-  testWidgets('trackpad pinch does not join the arena', (tester) async {
+  testWidgets('trackpad pinch leaves zooming to the listener', (tester) async {
     await tester.pumpWidget(buildHarness());
     final pad = TestPointer(1, PointerDeviceKind.trackpad);
     const position = Offset(300, 250);

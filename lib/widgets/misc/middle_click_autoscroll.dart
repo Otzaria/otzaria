@@ -27,6 +27,8 @@ const int kAutoScrollSyntheticDevice = -0xA5C;
 ///
 /// כדי לשמור לחיצת גלגל לשימוש אחר באזור מסוים (למשל סגירת לשונית), יש
 /// לעטוף אותו ב-[AutoScrollBarrier].
+///
+/// בלי גלגלת, [toggleAtPointer] מפעיל את אותו מצב נעול מהמיקום של הסמן.
 class MiddleClickAutoScroll extends StatefulWidget {
   const MiddleClickAutoScroll({super.key, required this.child});
 
@@ -358,29 +360,34 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
       onPointerCancel: (event) {
         if (event.pointer == _pointerId) _stop();
       },
-      // passthrough מעביר לילד את האילוצים המקוריים, כך שהעטיפה אינה משנה
-      // את הפריסה של האפליקציה שמתחתיה.
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          if (_anchor != null)
-            Positioned.fill(
-              child: MouseRegion(
-                cursor: SystemMouseCursors.allScroll,
-                opaque: true,
-                onHover: (event) => _pointer = event.position,
-                onExit: (_) => _stop(),
-                child: CustomPaint(
-                  painter: _AutoScrollAnchorPainter(
-                    center: _anchor! - _origin,
-                    axis: _axis,
-                    colors: Theme.of(context).colorScheme,
+      // סמן מחוץ לחלון אינו עוגן: כניסה רחוקה ממנו הייתה גוללת מיד במהירות.
+      child: MouseRegion(
+        opaque: false,
+        onExit: (_) => _hoverPosition = null,
+        // passthrough מעביר לילד את האילוצים המקוריים, כך שהעטיפה אינה משנה
+        // את הפריסה של האפליקציה שמתחתיה.
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            widget.child,
+            if (_anchor != null)
+              Positioned.fill(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.allScroll,
+                  opaque: true,
+                  onHover: (event) => _pointer = event.position,
+                  onExit: (_) => _stop(),
+                  child: CustomPaint(
+                    painter: _AutoScrollAnchorPainter(
+                      center: _anchor! - _origin,
+                      axis: _axis,
+                      colors: Theme.of(context).colorScheme,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
