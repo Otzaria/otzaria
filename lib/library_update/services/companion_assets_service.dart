@@ -366,6 +366,7 @@ class CompanionAssetsService {
     for (final d in dirs) {
       // תיקייה שאינה נגישה לקריאה (הרשאות, אחסון חיצוני) נחשבת כלא קיימת.
       try {
+        if (await _hasLegacyTalmudBackup(d)) return false;
         await _recoverDirectory(d);
         final dir = Directory(d);
         if (await dir.exists() &&
@@ -490,6 +491,7 @@ class CompanionAssetsService {
         if (cancelled()) throw PatchDownloadCancelled();
         onStatus?.call('מתקין את התלמוד הבבלי', CompanionAssetPhase.applying);
         if (cancelled()) throw PatchDownloadCancelled();
+        if (await _hasLegacyTalmudBackup(targetDir)) return false;
         await _replaceDirectory(extracted, Directory(targetDir));
       } catch (e) {
         // ארכיון פגום שנשאר שלם יחזיר 416 (דילוג הורדה) ולולאה — מוחקים; כשל
@@ -511,6 +513,10 @@ class CompanionAssetsService {
       client.close();
     }
   }
+
+  static Future<bool> _hasLegacyTalmudBackup(String target) async =>
+      await FileSystemEntity.type('$target.replaced', followLinks: false) !=
+      FileSystemEntityType.notFound;
 
   static Future<void> _recoverDirectory(String path) async {
     final target = Directory(path);

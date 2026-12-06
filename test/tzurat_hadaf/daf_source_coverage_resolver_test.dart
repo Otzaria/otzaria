@@ -51,6 +51,7 @@ void main() {
     bool missingLastLine = false,
     bool retireAfterLines = false,
     bool legacyUnrestricted = false,
+    bool wal = false,
   }) async {
     final root = await Directory.systemTemp.createTemp(
       'daf-coverage-resolver-',
@@ -59,6 +60,7 @@ void main() {
     final path = '${root.path}/seforim.db';
     final db = sqlite3.open(path);
     try {
+      if (wal) db.execute('PRAGMA journal_mode=WAL');
       db.execute(
         'CREATE TABLE book(id INTEGER PRIMARY KEY, title TEXT, categoryId INTEGER)',
       );
@@ -75,6 +77,12 @@ void main() {
           'CREATE TABLE book_protection(bookId INTEGER PRIMARY KEY, level INTEGER)',
         );
         db.execute('INSERT INTO book_protection VALUES(1, ?)', [level]);
+        db.execute('CREATE TABLE banner(id INTEGER PRIMARY KEY, text TEXT)');
+        db.execute(
+          'CREATE TABLE book_banner(bookId INTEGER PRIMARY KEY, bannerId INTEGER)',
+        );
+        db.execute("INSERT INTO banner VALUES(1, 'original credit')");
+        db.execute('INSERT INTO book_banner VALUES(1, 1)');
       }
     } finally {
       db.close();
@@ -219,6 +227,59 @@ void main() {
       policy.requirePrint(
         selectedBookSegments: 40,
         baseProtection: const BookProtection(level: 2),
+      );
+    },
+  );
+
+  test(
+    'a WAL commit retires an active policy and refreshes both policy reads',
+    () async {
+      final repository = await fixture(level: 0, wal: true);
+      final writer = sqlite3.open(repository.database.path);
+      addTearDown(writer.close);
+      final cached = await repository.getBookProtectionTables();
+      expect(cached.levels[1], 0);
+      expect(cached.banners[1], 'original credit');
+
+      final book = TextBook(
+        id: 1,
+        title: 'Covered source',
+        categoryPath: 'Commentary',
+      );
+      DafOutputPolicy newPolicy() => DafOutputPolicy(
+        const DafSourceCoverage({}),
+        currentLibrary: () => repository,
+      );
+      final generating = newPolicy();
+      await generating.includeSelectedBook(book);
+      expect((await generating.verifySource(source())).level, 0);
+      generating.assertCurrentLibrary();
+
+      writer.execute('BEGIN');
+      writer.execute('UPDATE book_protection SET level=2 WHERE bookId=1');
+      writer.execute("UPDATE banner SET text='updated credit' WHERE id=1");
+      writer.execute('COMMIT');
+
+      expect(generating.assertCurrentLibrary, throwsStateError);
+      await expectLater(generating.verifySource(source()), throwsStateError);
+      final fresh = newPolicy();
+      await fresh.includeSelectedBook(book);
+      const updated = BookProtection(level: 2, bannerText: 'updated credit');
+      expect(fresh.selectedProtection, updated);
+      expect(await fresh.verifySource(source()), updated);
+      expect(
+        await resolveDafSourceProtection(
+          source(),
+          officialRepository: repository,
+        ),
+        updated,
+      );
+      fresh.assertCurrentLibrary();
+
+      writer.execute("UPDATE banner SET text='final credit' WHERE id=1");
+      expect(
+        () => fresh.requirePrint(selectedBookSegments: 1),
+        throwsStateError,
       );
     },
   );

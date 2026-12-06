@@ -232,6 +232,7 @@ void main() {
     WidgetTester tester,
     Future<Uint8List> Function(PdfPageFormat) create, {
     PrintPdfOverrideCache cache = PrintPdfOverrideCache.reusable,
+    Future<void Function()> Function()? captureValidity,
   }) async {
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
@@ -267,6 +268,7 @@ void main() {
                   bookId: 'pending-print',
                   createPdfOverride: source,
                   pdfOverrideCache: cache,
+                  capturePdfOutputValidity: captureValidity,
                 );
               },
             ),
@@ -486,6 +488,37 @@ void main() {
       await finishPendingPrint(tester, screen.platform);
     }
   });
+
+  testWidgets(
+    'PDF prepared on an older library version is withheld from the printer',
+    (tester) async {
+      final pending = Completer<Uint8List>();
+      var version = 0;
+      final screen = await startPendingPrint(
+        tester,
+        (_) => pending.future,
+        cache: PrintPdfOverrideCache.perRequest,
+        captureValidity: () async {
+          final captured = version;
+          return () {
+            if (captured != version) throw StateError('Library changed');
+          };
+        },
+      );
+      try {
+        final output = Future.value(
+          screen.platform.onLayout!(PdfPageFormat.a4),
+        ).then<Object>((bytes) => bytes, onError: (Object error) => error);
+        await tester.pump();
+        final bytes = await tester.runAsync(_fivePagePdf);
+        pending.complete(bytes!);
+        scheduleMicrotask(() => version++);
+        expect(await _settle(tester, output), isA<StateError>());
+      } finally {
+        await finishPendingPrint(tester, screen.platform);
+      }
+    },
+  );
 
   testWidgets('override formats stay independent when completed out of order', (
     tester,

@@ -89,7 +89,7 @@ class TalmudDafView extends StatelessWidget {
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
-  final ValueChanged<List<TalmudDafRef>>? onVisiblePagesChanged;
+  final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<void> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
@@ -240,7 +240,7 @@ class TalmudDafPager extends StatefulWidget {
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<DafTextSource>>? onTextSources;
-  final ValueChanged<List<TalmudDafRef>>? onVisiblePagesChanged;
+  final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
   final VoidCallback? onToggleCommentary;
   final Future<void> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
@@ -469,16 +469,17 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   void _reportVisiblePages() {
     final indices = _visiblePages;
-    final signature = indices.join(',');
+    final signature = '${_ready.index}:${indices.join(',')}';
     if (_reportedPages == signature) return;
     _reportedPages = signature;
+    final current = _ready.current;
     final refs = [
       for (final i in indices)
         TalmudDafRef(_ready.pages[i].tract, _ready.pages[i].page),
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _reportedPages == signature) {
-        widget.onVisiblePagesChanged?.call(refs);
+        widget.onVisiblePagesChanged?.call(current, refs);
       }
     });
   }

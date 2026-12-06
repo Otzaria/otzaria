@@ -13,6 +13,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
@@ -351,6 +352,34 @@ void main() {
       verifySource: verified,
     );
     expect(overlap?.ref.stem, 'page-one');
+    const saved = TalmudDafRef('volume-a', 'page-two');
+    final restored = await locateTalmudDaf(
+      book(11, rashi),
+      10,
+      source,
+      preferredPage: saved,
+      verifySource: verified,
+    );
+    expect(restored?.ref, saved);
+    expect(restored?.sourceLine, 10);
+    for (final invalid in [
+      const TalmudDafRef('missing', 'page-two'),
+      const TalmudDafRef('volume-a', 'missing'),
+      const TalmudDafRef('volume-b', 'arbitrary-page'),
+      saved,
+    ]) {
+      final fallback = await locateTalmudDaf(
+        book(11, rashi),
+        10,
+        source,
+        preferredPage: invalid,
+        verifySource: (entry) async {
+          if (entry.firstLine == 10) throw StateError('Source changed');
+          return verified(entry);
+        },
+      );
+      expect(fallback?.ref, overlap?.ref);
+    }
     final other = await locateTalmudDaf(
       book(11, rashi),
       55,

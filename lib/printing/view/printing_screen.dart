@@ -178,6 +178,9 @@ class PrintingScreen extends StatefulWidget {
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
   final PrintPdfOverrideCache pdfOverrideCache;
 
+  /// מצלם גרסת נתונים לפלט ובודק אותה לפני מסירה למדפסת או ליעד השמירה.
+  final Future<void Function()> Function()? capturePdfOutputValidity;
+
   /// קובץ קיים נפתח ישירות; בתים מלאים נקראים רק כשיעד הפלט דורש אותם.
   final String? pdfFilePath;
   final MobilePdfExportService? mobileExportService;
@@ -227,6 +230,7 @@ class PrintingScreen extends StatefulWidget {
     required this.data,
     this.createPdfOverride,
     this.pdfOverrideCache = PrintPdfOverrideCache.reusable,
+    this.capturePdfOutputValidity,
     this.pdfFilePath,
     this.mobileExportService,
     required this.bookId,
@@ -918,8 +922,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
       totalPages: _totalPdfPages,
     );
 
+    final captureValidity = widget.capturePdfOutputValidity;
+    final validate = captureValidity == null ? null : await captureValidity();
     final base = await _createBasePdf(format);
-    return withPdfFileCleanup(() async {
+    final bytes = await withPdfFileCleanup(() async {
       if (pagesPerSheet <= 1 && !hasPageRange) {
         return base.source.readBytes();
       }
@@ -943,6 +949,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
         rethrow;
       }
     }, base.dispose);
+    validate?.call();
+    return bytes;
   }
 
   String _exportSignature(PdfPageFormat format) =>
@@ -2120,9 +2128,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
           if (target == null || _fileExportCancelled(plan, cancellation)) {
             return false;
           }
+          final captureValidity = widget.capturePdfOutputValidity;
+          final validate = captureValidity == null
+              ? null
+              : await captureValidity();
           final saved = await publishFileAtomically(
             target: target,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
+            checkTarget: validate == null ? null : (_) async => validate(),
             producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
           );
           if (saved) {
@@ -2209,7 +2222,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
     try {
       operation = service.start(
         fileName: fileName,
-        producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
+        producer: (path) async {
+          final captureValidity = widget.capturePdfOutputValidity;
+          final validate = captureValidity == null
+              ? null
+              : await captureValidity();
+          await _writeOutputPdfToFile(plan, cancellation, path);
+          validate?.call();
+        },
         onCancelRequested: cancellation.cancel,
       );
       _mobileExport = operation;

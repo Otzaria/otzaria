@@ -517,22 +517,90 @@ void main() {
           );
           await backedUp.parent.create(recursive: true);
           await backedUp.writeAsString('personal backup');
-          await expectLater(
-            EmptyLibraryBloc.recoverOrphanedDbBackup(
-              target.path,
-              onlyIfDbMissing: missingDb,
-            ),
-            throwsA(
-              isA<FileSystemException>().having(
-                (error) => error.path,
-                'conflicting PDF path',
-                active.path,
-              ),
-            ),
+          await EmptyLibraryBloc.recoverOrphanedDbBackup(
+            target.path,
+            onlyIfDbMissing: missingDb,
           );
           expect(await backedUp.readAsString(), 'personal backup');
           expect(await active.readAsString(), 'active file');
           expect(await db.readAsString(), 'original db');
+        },
+      );
+    }
+
+    for (final download in [false, true]) {
+      test(
+        'PDF backup conflict leaves both trees intact during ${download ? 'download' : 'import'}',
+        () async {
+          await Settings.init(cacheProvider: MemoryCacheProvider());
+          final target = await Directory.systemTemp.createTemp('pdf-conflict-');
+          addTearDown(() => target.delete(recursive: true));
+          final db = File(path.join(target.path, 'seforim.db'));
+          await db.writeAsString('old db');
+          final name = DatabaseConstants.talmudBavliFolderName;
+          final active = Directory(path.join(target.path, name));
+          final backup = Directory('${active.path}.replaced');
+          await active.create();
+          await backup.create();
+          final activeNotes = File(path.join(active.path, 'notes'));
+          await activeNotes.writeAsString('active');
+          final backupNotes = File(
+            path.join(backup.path, download ? 'notes' : 'notes/personal.pdf'),
+          );
+          await backupNotes.parent.create(recursive: true);
+          await backupNotes.writeAsString('backup');
+          final backupOnly = File(path.join(backup.path, 'backup-only.pdf'));
+          await backupOnly.writeAsString('preserve in backup');
+
+          if (download) {
+            var extractedTalmud = false;
+            final bloc = EmptyLibraryBloc(
+              verifyDatabase: verifyFixtureDatabase,
+              httpClient: fakeLibraryReleaseClient(() => 'new db'),
+              defaultLibraryPathOverride: target.path,
+              extractCompressedDatabase: copyAsExtracted,
+              extractTarArchive:
+                  (_, _, _, {required maxOutputBytes, isCancelled}) async {
+                    extractedTalmud = true;
+                  },
+            );
+            addTearDown(bloc.close);
+            final finished = bloc.stream
+                .where(
+                  (s) =>
+                      s is EmptyLibraryDirectorySelected ||
+                      s is EmptyLibraryError,
+                )
+                .first;
+            bloc.add(DownloadLibraryRequested());
+            expect(
+              await finished.timeout(const Duration(seconds: 10)),
+              isA<EmptyLibraryDirectorySelected>(),
+            );
+            expect(extractedTalmud, isFalse);
+          } else {
+            final staging = await target.createTemp('staging-');
+            await File(path.join(staging.path, 'seforim.db'))
+                .writeAsString('new db');
+            final imported = File(path.join(staging.path, name, 'notes'));
+            await imported.parent.create(recursive: true);
+            await imported.writeAsString('imported');
+            expect(
+              await EmptyLibraryBloc.promoteStagedImport(
+                staging.path,
+                target.path,
+              ),
+              isFalse,
+            );
+          }
+          expect(await db.readAsString(), 'new db');
+          expect(await activeNotes.readAsString(), 'active');
+          expect(await backupNotes.readAsString(), 'backup');
+          expect(await backupOnly.readAsString(), 'preserve in backup');
+          expect(
+            await File(path.join(active.path, 'backup-only.pdf')).exists(),
+            isFalse,
+          );
         },
       );
     }

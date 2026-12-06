@@ -84,6 +84,22 @@ typedef DafSourceProtectionResolver = Future<BookProtection> Function(
   DafCoveredSource,
 );
 
+/// ממשיך לבדוק את גרסת הספרייה גם לאחר יצירת ה-PDF.
+Future<void Function()> captureDafLibraryVersion() async {
+  final repository = SqliteDataProvider.instance.repository;
+  if (repository == null) throw StateError('Official library unavailable');
+  final assertDataVersion = await repository.captureDataVersion();
+  void validate() {
+    if (!identical(repository, SqliteDataProvider.instance.repository)) {
+      throw StateError('Official library changed during output verification');
+    }
+    assertDataVersion();
+  }
+
+  validate();
+  return validate;
+}
+
 /// מאמת ספר ושורות במסד הפעיל; שגיאת זהות או הגנה אינה היתר לפלט.
 Future<BookProtection> resolveDafSourceProtection(
   DafCoveredSource source, {
@@ -92,6 +108,27 @@ Future<BookProtection> resolveDafSourceProtection(
   final repository =
       officialRepository ?? SqliteDataProvider.instance.repository;
   if (repository == null) throw StateError('Official library unavailable');
+  final assertDataVersion = await repository.captureDataVersion();
+  await _verifyDafSource(source, repository);
+  final tables = await repository.readFreshBookProtectionTables();
+  if (officialRepository == null &&
+      !identical(repository, SqliteDataProvider.instance.repository)) {
+    throw StateError('Official library changed during output verification');
+  }
+  assertDataVersion();
+  return _bookProtection(source.bookId, tables);
+}
+
+BookProtection _bookProtection(int bookId, BookProtectionTables tables) =>
+    BookProtection(
+      level: tables.levels[bookId] ?? 0,
+      bannerText: tables.banners[bookId],
+    );
+
+Future<void> _verifyDafSource(
+  DafCoveredSource source,
+  SeforimRepository repository,
+) async {
   final db = await repository.database.database;
   final books = db.select('SELECT title FROM book WHERE id=?', [source.bookId]);
   if (books.length != 1 || books.single['title'] != source.title) {
@@ -111,15 +148,6 @@ Future<BookProtection> resolveDafSourceProtection(
           source.contentSha256) {
     throw StateError('Covered source content changed');
   }
-  final tables = await repository.getBookProtectionTables();
-  if (officialRepository == null &&
-      !identical(repository, SqliteDataProvider.instance.repository)) {
-    throw StateError('Official library changed during output verification');
-  }
-  return BookProtection(
-    level: tables.levels[source.bookId] ?? 0,
-    bannerText: tables.banners[source.bookId],
-  );
 }
 
 /// Preserve every required source credit when combining output policies.
@@ -143,32 +171,46 @@ class DafOutputPolicy {
     this.coverage, {
     DafSourceProtectionResolver? resolve,
     SeforimRepository? Function()? currentLibrary,
-  }) : _currentLibrary = resolve == null
+  }) : _resolve = resolve,
+       _currentLibrary = resolve == null
            ? (currentLibrary ?? (() => SqliteDataProvider.instance.repository))
            : null {
     _repository = _currentLibrary?.call();
-    this.resolve =
-        resolve ??
-        ((source) => resolveDafSourceProtection(
-          source,
-          officialRepository: _repository,
-        ));
   }
   final DafSourceCoverage coverage;
-  late final DafSourceProtectionResolver resolve;
+  final DafSourceProtectionResolver? _resolve;
   final SeforimRepository? Function()? _currentLibrary;
   late final SeforimRepository? _repository;
+  void Function()? _assertDataVersion;
+  Future<BookProtectionTables>? _tables;
 
   void assertCurrentLibrary() {
     if (_currentLibrary != null &&
         (_repository == null || !identical(_repository, _currentLibrary()))) {
       throw StateError('Official library changed during output verification');
     }
+    _assertDataVersion?.call();
+  }
+
+  Future<BookProtectionTables> _readTables(SeforimRepository repository) async {
+    _assertDataVersion = await repository.captureDataVersion();
+    assertCurrentLibrary();
+    return repository.readFreshBookProtectionTables();
   }
 
   Future<BookProtection> verifySource(DafCoveredSource source) async {
     assertCurrentLibrary();
-    final policy = await resolve(source);
+    final repository = _repository;
+    final resolve = _resolve;
+    final BookProtection policy;
+    if (resolve != null) {
+      policy = await resolve(source);
+    } else {
+      final active = repository!;
+      final tables = await (_tables ??= _readTables(active));
+      await _verifyDafSource(source, active);
+      policy = _bookProtection(source.bookId, tables);
+    }
     assertCurrentLibrary();
     return policy;
   }
@@ -184,17 +226,14 @@ class DafOutputPolicy {
         book.id == null) {
       throw StateError('Selected official book unavailable');
     }
+    final tables = await (_tables ??= _readTables(repository));
     final db = await repository.database.database;
     final books = db.select('SELECT title FROM book WHERE id=?', [book.id!]);
     if (books.length != 1 || books.single['title'] != book.title) {
       throw StateError('Selected book identity changed');
     }
-    final tables = await repository.getBookProtectionTables();
     assertCurrentLibrary();
-    selectedProtection = BookProtection(
-      level: tables.levels[book.id!] ?? 0,
-      bannerText: tables.banners[book.id!],
-    );
+    selectedProtection = _bookProtection(book.id!, tables);
     protection = combineDafOutputProtection(protection, selectedProtection);
   }
 
