@@ -6,8 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/history/bloc/history_event.dart';
+import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/hidden/hidden_library_filter.dart';
@@ -25,6 +30,9 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
@@ -40,6 +48,12 @@ class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
 class _MockLibraryUpdateBloc
     extends MockBloc<LibraryUpdateEvent, LibraryUpdateState>
     implements LibraryUpdateBloc {}
+
+class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
+    implements HistoryBloc {}
+
+class _MockTabsBloc extends MockBloc<TabsEvent, TabsState>
+    implements TabsBloc {}
 
 class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
   _StubCalendarCubit(super.initialState);
@@ -123,6 +137,7 @@ void main() {
   });
 
   late LibraryBloc libraryBloc;
+  late _MockNavigationBloc navigationBloc;
 
   Future<({Library library, Category halacha, Category tur, List<Book> books})>
   pump(
@@ -134,6 +149,7 @@ void main() {
     Brightness brightness = Brightness.light,
     String viewMode = 'list',
     bool inShelf = false,
+    List<Book>? searchResults,
   }) async {
     final data = _library();
     final visibleLibrary = hideBook
@@ -146,7 +162,9 @@ void main() {
         : data.library;
     libraryBloc = LibraryBloc(repository: _Repository());
     final settingsBloc = _MockSettingsBloc();
-    final navigationBloc = _MockNavigationBloc();
+    navigationBloc = _MockNavigationBloc();
+    final historyBloc = _MockHistoryBloc();
+    final tabsBloc = _MockTabsBloc();
     final updateBloc = _MockLibraryUpdateBloc();
     final calendarCubit = _StubCalendarCubit(CalendarState.initial());
     // תוצאות איתור: "בית יוסף" ו"ערוך השולחן".
@@ -162,9 +180,11 @@ void main() {
               library: visibleLibrary,
               currentCategory: visibleLibrary,
               searchQuery: 'יוסף',
-              searchResults: multiAuthor
-                  ? [data.books[4], data.books[5]]
-                  : [data.books[1], data.books[3]],
+              searchResults:
+                  searchResults ??
+                  (multiAuthor
+                      ? [data.books[4], data.books[5]]
+                      : [data.books[1], data.books[3]]),
             ),
     );
     whenListen(
@@ -182,6 +202,16 @@ void main() {
       const Stream<LibraryUpdateState>.empty(),
       initialState: const LibraryUpdateState(),
     );
+    whenListen(
+      historyBloc,
+      const Stream<HistoryState>.empty(),
+      initialState: HistoryInitial(),
+    );
+    whenListen(
+      tabsBloc,
+      const Stream<TabsState>.empty(),
+      initialState: TabsState.initial(),
+    );
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = viewport;
@@ -194,6 +224,8 @@ void main() {
       await navigationBloc.close();
       await updateBloc.close();
       await calendarCubit.close();
+      await historyBloc.close();
+      await tabsBloc.close();
     });
 
     final cs = AppThemeData.createColorScheme(seed, brightness);
@@ -212,6 +244,8 @@ void main() {
             BlocProvider<LibraryBloc>.value(value: libraryBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
+            BlocProvider<HistoryBloc>.value(value: historyBloc),
+            BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<LibraryUpdateBloc>.value(value: updateBloc),
             BlocProvider<CalendarCubit>.value(value: calendarCubit),
             BlocProvider<CustomFoldersBloc>(
@@ -470,6 +504,143 @@ void main() {
   });
 
   group('grid cards — author and category links (issue #4231)', () {
+    testWidgets('לחיצה כפולה על קישור מחבר אינה פותחת את הספר', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+
+      await tester.tap(author);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(author);
+      await settle(tester);
+
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+    });
+
+    testWidgets('לחיצות סמוכות על הכותרת והמחבר מפעילות את הקישור', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+
+      final title = find.text('בית יוסף');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      expect(
+        (tester.getCenter(title) - tester.getCenter(author)).distance,
+        lessThan(kDoubleTapSlop),
+      );
+      await tester.tap(title);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(author);
+      await settle(tester);
+
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+    });
+
+    testWidgets('לחיצה כפולה על הכותרת פותחת את הספר בקורא', (tester) async {
+      await pump(tester, viewMode: 'grid');
+
+      final title = find.text('בית יוסף');
+      await tester.tap(title);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(title);
+      await settle(tester);
+
+      verify(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      ).called(1);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('לחיצות סמוכות על המחבר והקטגוריה מפעילות את שני הקישורים', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      final category = link('בית יוסף', 'הלכה');
+      Offset startOf(Finder link) =>
+          tester.getRect(link).centerRight.translate(-2, 0);
+      expect(
+        (startOf(author) - startOf(category)).distance,
+        lessThan(kDoubleTapSlop),
+      );
+
+      await tester.tapAt(startOf(author));
+      await tester.pump(kDoubleTapMinTime);
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      await tester.tapAt(startOf(category));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.halacha));
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
+    testWidgets('לחיצה ארוכה במגע על קישור פותחת את תפריט הספר', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+
+      await tester.longPress(author);
+      await settle(tester);
+
+      expect(find.text('הוסף לבחירה'), findsOneWidget);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('לחיצה ימנית על קישור פותחת את תפריט הספר', (tester) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(author));
+      await tester.pumpAndSettle();
+      expect(find.text('כל ספרי המחבר'), findsOneWidget);
+      await mouse.removePointer();
+
+      await tester.tap(
+        author,
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+
+      expect(find.text('הוסף לבחירה'), findsOneWidget);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('PDF מקומי מקטלוג היברובוקס אינו מקשר לספרי המחבר באוצריא', (
+      tester,
+    ) async {
+      final results = FileSystemData.mapHebrewBooksToLocal(
+        [
+          ExternalLibraryBook(
+            id: 42,
+            title: 'בית יוסף מהיברובוקס',
+            author: 'רבי יוסף קארו',
+            topics: 'הלכה, טור',
+            externalLibraryId: 'hb:42',
+            link: 'https://hebrewbooks.org/42',
+          ),
+        ],
+        {'42.pdf': '/hebrewbooks/42.pdf'},
+      );
+      expect(results.single, isA<PdfBook>());
+      await pump(tester, viewMode: 'grid', searchResults: results);
+
+      expect(link('בית יוסף מהיברובוקס', 'רבי יוסף קארו'), findsOneWidget);
+      expect(link('בית יוסף מהיברובוקס', 'הלכה, טור'), findsOneWidget);
+      expect(find.byTooltip('כל ספרי המחבר'), findsNothing);
+      expect(find.byTooltip('עבור לקטגוריה'), findsNothing);
+    });
+
     testWidgets('בכרטיס תוצאה ברשת: לחיצה על "טור" בנתיב עוברת לקטגוריה', (
       tester,
     ) async {
