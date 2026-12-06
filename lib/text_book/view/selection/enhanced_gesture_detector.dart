@@ -47,6 +47,7 @@ class EnhancedGestureDetector extends StatefulWidget {
 
 class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   Offset? _tapDownPosition;
+  double _mouseDragDistance = 0;
   int? _tapDownButtons;
   static final _pendingTaps = Expando<_EnhancedGestureDetectorState>();
   ScrollPosition? _scrollPosition;
@@ -57,6 +58,15 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   int _tapCount = 0;
   static const int _multiTapTimeout = 300; // זמן מקסימלי בין לחיצות רצופות
   static const double _dragThreshold = 5.0;
+
+  // בחירת עכבר ב-SelectableRegion מתחילה לפי סף המצביע המדויק של Flutter.
+  static double _pointerDragThreshold(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.mouse ? kPrecisePointerPanSlop : _dragThreshold;
+
+  static Offset _pointerPosition(PointerEvent event) =>
+      event.kind == PointerDeviceKind.mouse
+      ? event.position
+      : event.localPosition;
 
   @override
   void didChangeDependencies() {
@@ -81,6 +91,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     _tapTimer = null;
     _tapCount = 0;
     _tapDownPosition = null;
+    _mouseDragDistance = 0;
     _tapDownButtons = null;
     _tapPointer = null;
     final position = _scrollPosition;
@@ -150,7 +161,8 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     }
     if (event.buttons != kPrimaryMouseButton) _cancelPendingTap();
     _tapPointer = event.pointer;
-    _tapDownPosition = event.localPosition;
+    _tapDownPosition = _pointerPosition(event);
+    _mouseDragDistance = 0;
     _tapDownButtons = event.buttons;
 
     if (event.buttons == kSecondaryMouseButton) {
@@ -165,8 +177,15 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
 
   void _handlePointerMove(PointerMoveEvent event) {
     if (_tapDownPosition != null && _tapDownButtons == kPrimaryMouseButton) {
-      final distance = (event.localPosition - _tapDownPosition!).distance;
-      if (distance > _dragThreshold) {
+      final double distance;
+      if (event.kind == PointerDeviceKind.mouse) {
+        // TapAndPanGestureRecognizer סוכם את תנועת העכבר גם כשהיא משנה כיוון.
+        _mouseDragDistance += event.delta.distance;
+        distance = _mouseDragDistance;
+      } else {
+        distance = (event.localPosition - _tapDownPosition!).distance;
+      }
+      if (distance > _pointerDragThreshold(event.kind)) {
         widget.onDragSelectionStart?.call();
         _cancelPendingTap();
       }
@@ -183,8 +202,8 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
       return;
     }
 
-    final distance = (event.localPosition - _tapDownPosition!).distance;
-    if (distance > _dragThreshold) {
+    final distance = (_pointerPosition(event) - _tapDownPosition!).distance;
+    if (distance > _pointerDragThreshold(event.kind)) {
       _cancelPendingTap();
       return;
     }
@@ -218,6 +237,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     if (_tapCount == 2) widget.onDoubleTap?.call();
 
     _tapDownPosition = null;
+    _mouseDragDistance = 0;
     _tapDownButtons = null;
   }
 }
