@@ -414,81 +414,59 @@ class AttachedLibraryUpdateService {
       }
       await Directory(p.dirname(target)).create(recursive: true);
       await _ensureWritable(staged);
-      final reporters = _reporters(offer, report);
       final full = AttachedUpdatePlan(verified.manifest.full);
-      final plan = forceFull
-          ? full
-          : await planner.plan(
-              verified.manifest,
-              installedPath: path,
-              installedDbVersion: installed,
-            );
-      var installedArtifact = plan.artifact;
-      Future<String> preparePlan(AttachedUpdatePlan selected) async {
-        final inputPath = await _combinedPathFor(
-          target,
-          library.slug,
-          manifest,
-          selected,
-        );
-        combined = inputPath;
-        await ensureSpace(
-          selected.artifact,
-          staged: staged,
-          combined: inputPath,
-        );
-        return inputPath;
-      }
-
-      Future<void> downloadPlan(
-        AttachedUpdatePlan selected,
-        String inputPath, {
-        AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
-      }) async {
-        await downloader.download(
-          selected.artifact,
-          combinedPath: inputPath,
-          outputPath: staged,
-          basePath: selected.isDelta ? path : null,
-          input: input,
-          cancel: cancel,
-          onProgress: reporters.onProgress,
-          onExtractionProgress: reporters.onExtraction,
-          onWaitingForWifi: reporters.onWaitingForWifi,
-        );
-        installedArtifact = selected.artifact;
-      }
-
-      if (plan.isDelta) {
-        final cachedPath = await _combinedPathName(
-          target,
-          library.slug,
-          manifest,
-          full,
-        );
-        final stat = await FileStat.stat(cachedPath);
-        if (stat.type == FileSystemEntityType.file &&
-            stat.size == full.artifact.compressedSize) {
-          await ensureSpace(
-            full.artifact,
-            staged: staged,
-            combined: cachedPath,
-          );
-          try {
-            await downloadPlan(
-              full,
-              cachedPath,
-              input: AttachedUpdateInput.cacheOnly,
-            );
-            combined = cachedPath;
-          } on AttachedUpdateCacheMiss {
-            // ייתכן שהקובץ נשמר למהדורה אחרת עם אותו מספר גרסה.
-          } on AttachedUpdateArtifactMismatch {
-            // הארטיפקט המלא תאם לחלקים, אבל הפלט לא אומת. עדיין אפשר לנסות דלתא.
-          }
-        }
-      }
+      var installedArtifact = full.artifact;
+      combined = await _downloadCachedFull(
+        target,
+        library.slug,
+        verified.manifest,
+        staged: staged,
+        cancel: cancel,
+        offer: offer,
+        report: report,
+      );
       if (combined == null) {
+        final plan = forceFull
+            ? full
+            : await planner.plan(
+                verified.manifest,
+                installedPath: path,
+                installedDbVersion: installed,
+              );
+        final reporters = _reporters(offer, report);
+        Future<String> preparePlan(AttachedUpdatePlan selected) async {
+          final inputPath = await _combinedPathFor(
+            target,
+            library.slug,
+            manifest,
+            selected,
+          );
+          combined = inputPath;
+          await ensureSpace(
+            selected.artifact,
+            staged: staged,
+            combined: inputPath,
+          );
+          return inputPath;
+        }
+
+        Future<void> downloadPlan(
+          AttachedUpdatePlan selected,
+          String inputPath,
+        ) async {
+          await downloader.download(
+            selected.artifact,
+            combinedPath: inputPath,
+            outputPath: staged,
+            basePath: selected.isDelta ? path : null,
+            cancel: cancel,
+            onProgress: reporters.onProgress,
+            onExtractionProgress: reporters.onExtraction,
+            onWaitingForWifi: reporters.onWaitingForWifi,
+          );
+          installedArtifact = selected.artifact;
+        }
+
         final inputPath = await preparePlan(plan);
         try {
           await downloadPlan(plan, inputPath);
@@ -752,24 +730,39 @@ class AttachedLibraryUpdateService {
       await Directory(p.dirname(target)).create(recursive: true);
       staged = AttachedUpdateFileSwap.stagedPathFor(target);
       await _ensureWritable(staged);
-      final plan = AttachedUpdatePlan(manifest.full);
-      combined = await _combinedPathFor(
+      void report(AttachedUpdateStatus status) {
+        _set(key, status);
+      }
+
+      combined = await _downloadCachedFull(
         target,
         entry.libraryId,
         manifest,
-        plan,
-      );
-      await ensureSpace(manifest.full, staged: staged, combined: combined);
-      final reporters = _reporters(offer, (status) => _set(key, status));
-      await downloader.download(
-        manifest.full,
-        combinedPath: combined,
-        outputPath: staged,
+        staged: staged,
         cancel: cancel,
-        onProgress: reporters.onProgress,
-        onExtractionProgress: reporters.onExtraction,
-        onWaitingForWifi: reporters.onWaitingForWifi,
+        offer: offer,
+        report: report,
       );
+      if (combined == null) {
+        final plan = AttachedUpdatePlan(manifest.full);
+        combined = await _combinedPathFor(
+          target,
+          entry.libraryId,
+          manifest,
+          plan,
+        );
+        await ensureSpace(manifest.full, staged: staged, combined: combined);
+        final reporters = _reporters(offer, report);
+        await downloader.download(
+          manifest.full,
+          combinedPath: combined,
+          outputPath: staged,
+          cancel: cancel,
+          onProgress: reporters.onProgress,
+          onExtractionProgress: reporters.onExtraction,
+          onWaitingForWifi: reporters.onWaitingForWifi,
+        );
+      }
       if (cancel.isCancelled) throw const AttachedUpdateCancelled();
       _cancelTokens.remove(key);
       _set(
@@ -1404,6 +1397,43 @@ class AttachedLibraryUpdateService {
       installedDbVersion: installedDbVersion,
     );
     return offer.withPlannedDownloadSize(plan.artifact.compressedSize);
+  }
+
+  /// הורדה מלאה שאומתה בדיסק זמינה גם כשאין רשת או כשהבסיס לדלתא אינו זמין.
+  Future<String?> _downloadCachedFull(
+    String target,
+    String slug,
+    AttachedUpdateManifest manifest, {
+    required String staged,
+    required AttachedUpdateCancelToken cancel,
+    required AttachedUpdateOffer offer,
+    required void Function(AttachedUpdateStatus) report,
+  }) async {
+    final full = AttachedUpdatePlan(manifest.full);
+    final path = await _combinedPathName(target, slug, manifest, full);
+    final stat = await FileStat.stat(path);
+    if (stat.type != FileSystemEntityType.file ||
+        stat.size != full.artifact.compressedSize) {
+      return null;
+    }
+    await ensureSpace(full.artifact, staged: staged, combined: path);
+    final reporters = _reporters(offer, report);
+    try {
+      await downloader.download(
+        full.artifact,
+        combinedPath: path,
+        outputPath: staged,
+        input: AttachedUpdateInput.cacheOnly,
+        cancel: cancel,
+        onProgress: reporters.onProgress,
+        onExtractionProgress: reporters.onExtraction,
+      );
+      return path;
+    } on AttachedUpdateCacheMiss {
+      return null;
+    } on AttachedUpdateArtifactMismatch {
+      return null;
+    }
   }
 
   Future<String> _combinedPathFor(
