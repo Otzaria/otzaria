@@ -294,6 +294,8 @@ class DeveloperDiagnostics {
   /// A sample started in an earlier collection is dropped when it lands.
   int _session = 0;
   String? _probeRunId;
+  int? _collectionStartUs;
+  int? get collectionStartUs => _collectionStartUs;
 
   bool get isCollecting => _running;
   int? get collectionSession => _running ? _session : null;
@@ -392,6 +394,7 @@ class DeveloperDiagnostics {
   void _start() {
     _running = true;
     _session++;
+    _collectionStartUs = DateTime.now().microsecondsSinceEpoch;
     _clock = Stopwatch()..start();
     _slowTotal = 0;
     _peakRss = 0;
@@ -639,7 +642,12 @@ class DeveloperDiagnostics {
     }
     await _sampleProcesses();
     final processesAt = _processesAt;
-    final searchEngine = await searchEngineSnapshot?.call();
+    Map<String, dynamic>? searchEngine;
+    try {
+      searchEngine = await searchEngineSnapshot?.call();
+    } catch (error) {
+      debugPrint('Search engine diagnostics unavailable: $error');
+    }
     final record = {
       'type': 'snapshot',
       'searchEngine': ?searchEngine,
@@ -773,6 +781,8 @@ class DeveloperDiagnostics {
     _lastEstimates = Expando();
     contextProvider = null;
     searchResultsProvider = null;
+    searchEngineSnapshot = null;
+    _collectionStartUs = null;
     osVersionForTesting = displayOsVersion;
     _lastOsVersion = null;
     errorLogWriter = ErrorLogFile.appendText;

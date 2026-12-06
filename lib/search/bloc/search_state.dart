@@ -27,6 +27,9 @@ class SearchState {
   // מידע על ספירות לכל facet - מתעדכן עם כל חיפוש
   final Map<String, int> facetCounts;
 
+  /// הספירה הכוללת עשויה להיות סופית כשהמיפוי לעץ הספרייה עדיין ממתין.
+  final bool facetCountsPending;
+
   // הגדרות החיפוש מרוכזות במחלקה נפרדת
   final SearchConfiguration configuration;
 
@@ -51,6 +54,7 @@ class SearchState {
     this.totalGroups,
     this.filterQuery,
     this.facetCounts = const {},
+    this.facetCountsPending = false,
     this.configuration = const SearchConfiguration(),
     this.errorMessage,
     this.resultsTruncated = false,
@@ -67,6 +71,7 @@ class SearchState {
     Object? totalGroups = _unset,
     String? filterQuery,
     Map<String, int>? facetCounts,
+    bool? facetCountsPending,
     SearchConfiguration? configuration,
     Object? errorMessage = _unset,
     bool? resultsTruncated,
@@ -86,6 +91,7 @@ class SearchState {
           : totalGroups as int?,
       filterQuery: filterQuery,
       facetCounts: facetCounts ?? this.facetCounts,
+      facetCountsPending: facetCountsPending ?? this.facetCountsPending,
       configuration: configuration ?? this.configuration,
       errorMessage: identical(errorMessage, _unset)
           ? this.errorMessage

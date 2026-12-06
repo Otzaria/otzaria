@@ -401,7 +401,8 @@ class _SemanticSearchResultsScreenState
     bool inBackground = false,
     MergedSibling? sibling,
   }) async {
-    final state = _bloc.state;
+    final bloc = _bloc;
+    final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
     final searchId = state.searchId;
@@ -415,12 +416,15 @@ class _SemanticSearchResultsScreenState
       marksResultLine: _marksResultLine(item),
       inBackground: inBackground,
     );
-    if (opened == null || !mounted || searchId != _bloc.state.searchId) {
+    if (opened == null ||
+        !mounted ||
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId) {
       return;
     }
-    final bloc = _bloc;
     final searchContext = await bloc.feedbackContextFor(searchId);
     if (!mounted ||
+        !identical(bloc, _bloc) ||
         searchContext == null ||
         (sibling == null && bloc.isUserBookAt(index))) {
       return;

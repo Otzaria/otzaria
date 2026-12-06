@@ -61,6 +61,17 @@ Future<void> main() async {
       await root.delete(recursive: true);
     });
     final engine = await provider.engine;
+    expect(
+      await provider.highlightPatternStatsIfReady(),
+      containsPair('started', 0),
+    );
+    final beforeDictionaryDownload = await engine.searchSnapshot();
+    var installed = false;
+    await provider.replaceMagicDictionaryDetached(() async {
+      installed = true;
+    });
+    expect(installed, isTrue);
+    expect(await engine.searchSnapshot(), beforeDictionaryDownload);
     const repository = SearchRepository();
     await repository.searchTexts(
       const SearchEngineRequest(query: 'אב', facets: [], limit: 1),
