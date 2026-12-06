@@ -245,3 +245,37 @@ class RealGhTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExportNamingTest(unittest.TestCase):
+    """`gh attestation download` names its file after the digest, and the name differs between gh versions and
+    systems (`sha256:<hex>.jsonl`, `sha256-<hex>.jsonl`). The export must find it whatever it is called."""
+
+    def export(self, written_name, returncode=0):
+        from unittest import mock
+        import subprocess as sp
+        record = Path(tempfile.mkdtemp()) / "uploaded-assets.json"
+        record.write_text('[{"name":"a","size":1,"sha256":"00"}]', encoding="utf-8")
+        digest = hashlib.sha256(record.read_bytes()).hexdigest()
+        out = Path(tempfile.mkdtemp()) / "bundles"
+
+        def fake_run(args, **kwargs):
+            if written_name:
+                (Path(kwargs["cwd"]) / written_name.format(digest=digest)).write_text("{}", encoding="utf-8")
+            return sp.CompletedProcess(args, returncode, b"", b"")
+
+        with mock.patch("signing.release.github_api.subprocess.run", fake_run):
+            return GitHub("o/r", "1").export_attestations(record, out), digest
+
+    def test_the_canonical_name_is_kept(self):
+        path, digest = self.export("sha256-{digest}.jsonl")
+        self.assertEqual(path.name, bundle_file_name(digest))
+
+    def test_another_spelling_of_the_name_is_renamed_to_the_canonical_one(self):
+        path, digest = self.export("sha256_{digest}.jsonl")
+        self.assertEqual(path.name, bundle_file_name(digest))
+        self.assertTrue(path.is_file())
+
+    def test_a_missing_file_is_an_error(self):
+        with self.assertRaises(SigningError):
+            self.export(None)

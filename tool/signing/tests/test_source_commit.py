@@ -47,7 +47,7 @@ class VersionBumpReproductionTest(unittest.TestCase):
         interpreter = sys.executable.replace(chr(92), "/")
         with open(shim / "python3", "w", newline="\n") as handle:
             handle.write("#!/bin/sh\nexec \"" + interpreter + "\" \"$@\"\n")
-        self.env = {**os.environ, **ENV, "PATH": str(shim) + os.pathsep + os.environ.get("PATH", "")}
+        self.env = {**os.environ, **ENV, "PATH": os.pathsep.join([str(shim), str(Path(BASH).parent), os.environ.get("PATH", "")])}
         repo = self.repo = self.tmp / "repo"
         (repo / "tool" / "version").mkdir(parents=True)
         shutil.copy(REPO_ROOT / "tool" / "version" / "update_version.sh", repo / "tool" / "version" / "update_version.sh")
