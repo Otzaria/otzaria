@@ -52,9 +52,9 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -4008,6 +4008,29 @@ void main() {
         Offset startEdge(Rect slot) =>
             Offset(ltr ? slot.left + 0.25 : slot.right - 0.25, slot.center.dy);
 
+        testWidgets('$dir hover close preserves focused pin', (tester) async {
+          await pumpTabs(
+            tester,
+            8,
+            textDirection: direction,
+            makeTab: (i) => _makeTextTab('ספר מספר $i')..isPinned = i == 5,
+          );
+          final slot = slotAt(tester, 5);
+          expect(slot.width, inInclusiveRange(40, 79));
+          final pin = find.byIcon(FluentIcons.pin_24_filled);
+          final pinFocus = Focus.of(tester.element(pin));
+          pinFocus.requestFocus();
+          await tester.pumpAndSettle();
+          expect(FocusManager.instance.primaryFocus, same(pinFocus));
+          final mouse = await hoverAt(tester, startEdge(slot));
+          expect(pin, findsOneWidget);
+          expect(FocusManager.instance.primaryFocus, same(pinFocus));
+
+          await mouse.moveTo(const Offset(5, 400));
+          await tester.pumpAndSettle();
+          expect(FocusManager.instance.primaryFocus, same(pinFocus));
+        });
+
         for (final width in [3.0, 11.0, 12.0, 13.0]) {
           testWidgets(
             '$dir ${width}px tab: the hover X shows, keeps a selection '
@@ -4188,39 +4211,44 @@ void main() {
           expect(tabsBloc.state.currentTabIndex, 0);
         });
 
-        testWidgets(
-          '$dir closing each pane of an inactive 20px split tab keeps '
-          'the active tab (real TabsBloc)',
-          (tester) async {
-            late CombinedTab combined;
-            final slot = await pumpAtWidth(
-              tester,
-              20,
-              direction: direction,
-              makeTab: (i) => i == 5
-                  ? combined = CombinedTab(
-                      rightTab: _PlainTab('ימין'),
-                      leftTab: _PlainTab('שמאל'),
-                    )
-                  : _PlainTab('כרטיסיה $i'),
-              makeBloc: _RealStateTabsBloc.new,
-            );
-            final active = tabsBloc.state.currentTab;
-            final count = tabsBloc.state.tabs.length;
+        for (final paneIndex in [0, 1]) {
+          testWidgets(
+            '$dir closing pane $paneIndex of an inactive 20px split tab keeps '
+            'the active tab (real TabsBloc)',
+            (tester) async {
+              late CombinedTab combined;
+              final slot = await pumpAtWidth(
+                tester,
+                20,
+                direction: direction,
+                makeTab: (i) => i == 5
+                    ? combined = CombinedTab(
+                        rightTab: _PlainTab('ימין'),
+                        leftTab: _PlainTab('שמאל'),
+                      )
+                    : _PlainTab('כרטיסיה $i'),
+                makeBloc: _RealStateTabsBloc.new,
+              );
+              final active = tabsBloc.state.currentTab;
+              final count = tabsBloc.state.tabs.length;
 
-            final gesture = await hoverAt(tester, startEdge(slot));
-            final first = buttonRects(tester, paneClose).singleWhere(
-              (r) => paneRegion(slot, 0, 2, ltr).contains(r.center),
-            );
-            await click(gesture, first.center, tester);
+              final gesture = await hoverAt(tester, startEdge(slot));
+              final first = buttonRects(tester, paneClose).singleWhere(
+                (r) => paneRegion(slot, paneIndex, 2, ltr).contains(r.center),
+              );
+              await click(gesture, first.center, tester);
 
-            // החלונית השנייה נשארת ככרטיסיה רגילה במקום הלשונית המפוצלת.
-            expect(tabsBloc.state.tabs, hasLength(count));
-            expect(tabsBloc.state.tabs[5], same(combined.leftTab));
-            expect(tabsBloc.state.currentTab, same(active));
-            expect(tabsBloc.state.currentTabIndex, 0);
-          },
-        );
+              // החלונית השנייה נשארת ככרטיסיה רגילה במקום הלשונית המפוצלת.
+              expect(tabsBloc.state.tabs, hasLength(count));
+              expect(
+                tabsBloc.state.tabs[5],
+                same(paneIndex == 0 ? combined.leftTab : combined.rightTab),
+              );
+              expect(tabsBloc.state.currentTab, same(active));
+              expect(tabsBloc.state.currentTabIndex, 0);
+            },
+          );
+        }
       }
     });
 
