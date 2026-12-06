@@ -75,15 +75,41 @@ void main() {
 
     test('only a primary opens with its companion', () {
       expect(
-        companionTitleOf(
-          TextBook(title: 'פרי מגדים משבצות זהב על אורח חיים'),
-        ),
+        companionTitleOf(TextBook(title: 'פרי מגדים משבצות זהב על אורח חיים')),
         'פרי מגדים אשל אברהם על אורח חיים',
       );
       expect(
         companionTitleOf(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
         isNull,
       );
+    });
+
+    test('Urim and Kreti open with Tumim and Pleti', () {
+      expect(
+        companionTitleOf(TextBook(title: 'אורים ותומים, אורים')),
+        'אורים ותומים, תומים',
+      );
+      expect(companionTitleOf(TextBook(title: 'אורים ותומים, תומים')), isNull);
+      expect(
+        companionTitleOf(TextBook(title: 'כרתי על שולחן ערוך יורה דעה')),
+        'פלתי על שולחן ערוך יורה דעה',
+      );
+      expect(
+        companionTitleOf(TextBook(title: 'פלתי על שולחן ערוך יורה דעה')),
+        isNull,
+      );
+      expect(
+        partnerTitleOf(TextBook(title: 'אורים ותומים, תומים')),
+        'אורים ותומים, אורים',
+      );
+      expect(
+        partnerTitleOf(TextBook(title: 'פלתי על שולחן ערוך יורה דעה')),
+        'כרתי על שולחן ערוך יורה דעה',
+      );
+      expect(companionLabelOf('אורים ותומים, אורים'), 'אורים');
+      expect(companionLabelOf('אורים ותומים, תומים'), 'תומים');
+      expect(companionLabelOf('כרתי על שולחן ערוך יורה דעה'), 'כרתי');
+      expect(companionLabelOf('פלתי על שולחן ערוך יורה דעה'), 'פלתי');
     });
 
     test('long companion titles get a short toolbar label', () {
@@ -98,17 +124,11 @@ void main() {
         companionLabelOf('פרי מגדים משבצות זהב על אורח חיים'),
         'משבצות זהב',
       );
-      expect(
-        companionLabelOf('פרי מגדים אשל אברהם על אורח חיים'),
-        'אשל אברהם',
-      );
+      expect(companionLabelOf('פרי מגדים אשל אברהם על אורח חיים'), 'אשל אברהם');
     });
 
     test('a personal book with the same title has no companion', () {
-      final book = TextBook(
-        title: 'משנה ברורה',
-        source: BookSource.user,
-      );
+      final book = TextBook(title: 'משנה ברורה', source: BookSource.user);
       expect(companionTitleOf(book), isNull);
     });
 
