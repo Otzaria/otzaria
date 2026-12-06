@@ -3436,7 +3436,7 @@ class PluginBridgeAdapter {
       case 'openBook':
         // spec: openBook({ id?, bookId?, type?, index?, searchQuery?,
         //   markText?, markSection?, navigateToPositionIfReused?, matchPages?,
-        //   matchedTerms? })
+        //   matchedTerms?, reader?: 'native'|'plugin' })
         // also accepts legacy 'title' for back-compat; all supplied identity fields must match.
         {
           final index = (args['index'] as num?)?.toInt() ?? 0;
@@ -3473,8 +3473,18 @@ class PluginBridgeAdapter {
                   args,
                 );
           if (book == null) return false;
-          if (args['reader'] == 'native' && book is TextBook) {
+          final reader = args['reader'];
+          if ((reader == 'native' || reader == 'plugin') && book is TextBook) {
             final registry = PluginTextReaderRegistry.instance;
+            if (reader == 'plugin' &&
+                registry.activePlugin?.pluginId != plugin.pluginId) {
+              throw Exception(
+                'error.forbidden: Plugin is not the active text reader',
+              );
+            }
+            final use = reader == 'native'
+                ? registry.useNative
+                : registry.usePlugin;
             final coordinator = _windowDependencies.bookOpenCoordinator;
             final tab = coordinator.buildTab(
               book,
@@ -3484,14 +3494,14 @@ class PluginBridgeAdapter {
               markSection: markSection,
               markText: markText,
             );
-            if (tab is TextBookTab) registry.useNative(tab);
+            if (tab is TextBookTab) use(tab);
             for (final existing
                 in _windowDependencies.tabsBloc.state.tabs
                     .expand(leafPanes)
                     .whereType<TextBookTab>()) {
               if (PluginBookIdentity.uidOf(existing.book) ==
                   PluginBookIdentity.uidOf(book)) {
-                registry.useNative(existing);
+                use(existing);
               }
             }
             coordinator.openTab(
