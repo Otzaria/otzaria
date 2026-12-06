@@ -458,7 +458,11 @@ class TextBookPerBookSettings {
     this.pageShapeBottomLeftWidth,
   });
 
-  Map<String, dynamic> toJson() => {
+  // מיגרציה לפי כותרת עלולה להעתיק לספר אישי בחירה ממקור אחר.
+  static String _activeCommentatorsKey(bool forUserBook) =>
+      forUserBook ? 'userBookActiveCommentators' : 'activeCommentators';
+
+  Map<String, dynamic> toJson({bool forUserBook = false}) => {
     if (fontSize != null) 'fontSize': fontSize,
     if (commentatorsFontSize != null)
       'commentatorsFontSize': commentatorsFontSize,
@@ -471,7 +475,8 @@ class TextBookPerBookSettings {
       'display': displayLayer!.toJson(),
     if (continuousReadingMode != null)
       'continuousReadingMode': continuousReadingMode,
-    if (activeCommentators != null) 'activeCommentators': activeCommentators,
+    if (activeCommentators != null)
+      _activeCommentatorsKey(forUserBook): activeCommentators,
     if (commentatorsTabSelection != null)
       'commentatorsTabSelection': commentatorsTabSelection,
     if (pageShapeLeftWidth != null) 'pageShapeLeftWidth': pageShapeLeftWidth,
@@ -482,7 +487,10 @@ class TextBookPerBookSettings {
       'pageShapeBottomLeftWidth': pageShapeBottomLeftWidth,
   };
 
-  factory TextBookPerBookSettings.fromJson(Map<String, dynamic> json) {
+  factory TextBookPerBookSettings.fromJson(
+    Map<String, dynamic> json, {
+    bool forUserBook = false,
+  }) {
     return TextBookPerBookSettings(
       fontSize: json['fontSize'] as double?,
       commentatorsFontSize: (json['commentatorsFontSize'] as num?)?.toDouble(),
@@ -497,8 +505,9 @@ class TextBookPerBookSettings {
             )
           : null,
       continuousReadingMode: json['continuousReadingMode'] as bool?,
-      activeCommentators: (json['activeCommentators'] as List<dynamic>?)
-          ?.cast<String>(),
+      activeCommentators:
+          (json[_activeCommentatorsKey(forUserBook)] as List<dynamic>?)
+              ?.cast<String>(),
       commentatorsTabSelection:
           (json['commentatorsTabSelection'] as List<dynamic>?)?.cast<String>(),
       pageShapeLeftWidth: (json['pageShapeLeftWidth'] as num?)?.toDouble(),
@@ -581,12 +590,16 @@ class TextBookPerBookSettings {
       final existingJson = await PerBookSettings.loadSettings(key);
       final existing = existingJson == null
           ? null
-          : TextBookPerBookSettings.fromJson(existingJson);
+          : TextBookPerBookSettings.fromJson(
+              existingJson,
+              forUserBook: book.isUserBook,
+            );
       final updated = await transform(existing);
-      if (updated == null || updated.toJson().isEmpty) {
+      final updatedJson = updated?.toJson(forUserBook: book.isUserBook);
+      if (updatedJson == null || updatedJson.isEmpty) {
         await PerBookSettings._clearOrTombstone(key, book.title);
       } else {
-        await PerBookSettings.saveSettings(key, updated.toJson());
+        await PerBookSettings.saveSettings(key, updatedJson);
       }
     });
   }
@@ -632,7 +645,10 @@ class TextBookPerBookSettings {
       await PerBookSettings._migrateLegacyFile(key, book.title);
       final json = await PerBookSettings.loadSettings(key);
       if (json == null) return null;
-      return TextBookPerBookSettings.fromJson(json);
+      return TextBookPerBookSettings.fromJson(
+        json,
+        forUserBook: book.isUserBook,
+      );
     });
   }
 

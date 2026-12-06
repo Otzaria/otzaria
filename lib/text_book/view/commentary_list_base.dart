@@ -684,6 +684,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   Widget _trackHeaderScroll(Widget child) => Listener(
     onPointerDown: (_) => _cancelPendingNavigation(),
+    onPointerPanZoomStart: (_) => _cancelPendingNavigation(),
     onPointerSignal: (_) => _cancelPendingNavigation(),
     child: NotificationListener<ScrollStartNotification>(
       onNotification: (notification) {

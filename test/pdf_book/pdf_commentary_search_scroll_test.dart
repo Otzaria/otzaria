@@ -23,6 +23,7 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/widgets/commentary/commentary_content.dart';
+import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/search_engine_test_init.dart';
@@ -152,6 +153,74 @@ Future<void> main() async {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('גלילת משטח מגע מחזירה את המפרש הבא לפעולה', (
+      tester,
+    ) async {
+      Link.clearContentCache();
+      tester.view.physicalSize = const Size(360, 300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final tab = _tab(index2: 61832);
+      final titles = [for (var i = 1; i <= 8; i++) _title(i)];
+      tab.activeCommentators = titles.toSet();
+      addTearDown(tab.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      await tester.pumpWidget(
+        _wrap(
+          PdfCommentaryPanel(
+            tab: tab,
+            linksCount: tab.links.length,
+            openBookCallback: (_) {},
+            fontSize: 18,
+            commentaryGroupsLoader: (links) async => [
+              for (final link in links)
+                LinkGroup(
+                  bookTitle: link.path2.replaceAll('.txt', ''),
+                  links: [link],
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final next = find.byTooltip('המפרש הבא');
+      for (final _ in titles.skip(1)) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      final button = find.ancestor(of: next, matching: find.byType(IconButton));
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+
+      final list = find.byType(ScrollablePositionedList);
+      final positions = tester
+          .widget<ScrollablePositionedList>(list)
+          .itemPositionsListener!;
+      bool firstHeaderIsVisible() => positions.itemPositions.value.any(
+        (item) =>
+            item.index == 0 &&
+            item.itemTrailingEdge > 0 &&
+            item.itemLeadingEdge < 1,
+      );
+      expect(firstHeaderIsVisible(), isFalse);
+
+      final at = tester.getCenter(list);
+      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await pad.panZoomStart(at);
+      for (var step = 1; step <= 20; step++) {
+        await pad.panZoomUpdate(
+          at,
+          pan: Offset(0, 50.0 * step),
+          timeStamp: Duration(milliseconds: 16 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 336));
+      await tester.pumpAndSettle();
+
+      expect(firstHeaderIsVisible(), isTrue);
+      expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+    });
   });
 
   group('חיפוש חיצוני לאחר שינוי קטע המפרשים', () {

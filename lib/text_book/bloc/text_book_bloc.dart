@@ -1521,7 +1521,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadLinksAfterCommentatorsResolved(currentState.book);
         return;
       }
-      if (event.isUserAction && !currentState.book.isUserBook) {
+      if (event.isUserAction) {
         unawaited(
           _saveActiveCommentatorsPerBook(
             currentState.book,
@@ -3841,7 +3841,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final loaded = state as TextBookLoaded;
 
       // מפרסמים זמינות יחד עם הבחירה השמורה, כדי שלא לפתוח על בחירה זמנית.
-      final saved = !loaded.hasExplicitCommentators && !book.isUserBook
+      final saved = !loaded.hasExplicitCommentators
           ? await TextBookPerBookSettings.load(book)
                 .onError<Object>((error, stackTrace) {
                   _logCommentatorsFailure(book, error, stackTrace);
