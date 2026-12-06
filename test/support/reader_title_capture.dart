@@ -15,7 +15,7 @@ import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
-import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:path/path.dart' as p;
 
 import 'golden_fonts.dart';
@@ -102,7 +102,7 @@ void registerReaderTitleCaptures(CaptureTitlePump pump) {
           expect(tester.takeException(), isNull);
           expect(headingPathFromTocList(0, toc), headings);
           final title = find.descendant(
-            of: find.byType(AppSelectionArea),
+            of: find.byType(AppTopBarTitle),
             matching: find.byType(Text),
           );
           final titleWidgets = tester.widgetList<Text>(title).toList();
