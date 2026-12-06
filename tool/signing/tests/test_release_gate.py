@@ -415,6 +415,14 @@ class PureChecksTest(unittest.TestCase):
         # a validation run uses throw-away keys that differ per job: it cannot know them, and says so by opting out
         self.assertEqual(G.check_native_signatures([exe], evidence, {}, require_authorized=False), [])
 
+    def test_evidence_for_another_signature_method_is_not_accepted(self):
+        # an .exe whose evidence claims an rpm signature by a key that IS authorised for rpm must not pass
+        exe = A.Asset("otzaria-1.0-windows.exe", 5, "e" * 64)
+        evidence = {exe.name: {"name": exe.name, "sha256": exe.sha256, "method": "rpm", "verified": True, "signer": "BB"}}
+        findings = G.check_native_signatures([exe], evidence, {"authenticode": set(), "rpm": {"BB"}})
+        self.assertEqual([f.check for f in findings], ["native-signature"])
+        self.assertIn("authenticode", findings[0].message)
+
     def test_conflicting_evidence_for_one_file_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             one, two = Path(tmp) / "one", Path(tmp) / "two"

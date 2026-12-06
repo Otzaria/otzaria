@@ -193,6 +193,18 @@ class RevocationAndRotationWithRealKeysTest(unittest.TestCase):
         with self.assertRaisesRegex(SigningError, "revoked signing subkey"):
             self.verify(0, [one["primary"]], revoked=[one["subkey"]])
 
+    def test_the_release_folder_check_of_the_gate_applies_the_keyrings_revoked_subkeys(self):
+        """`gate` verifies the downloaded SHA256SUMS through verify_release_folder: the keyring's revokedSubkeys
+        must reach it, or a stale public key in the draft would still be accepted."""
+        from signing.release.cli import verify_release_folder
+        self.file.write_text("0" * 64 + "  a.zip" + chr(10))
+        self.sign(0)
+        one = self.sets[0]
+        key_file = one["dir"] / "otzaria-release-signing-key.asc"
+        self.assertEqual(verify_release_folder(self.work, one["primary"], key_file=key_file), [])
+        problems = verify_release_folder(self.work, one["primary"], key_file=key_file, revoked_subkeys=[one["subkey"]])
+        self.assertTrue(any("revoked signing subkey" in problem for problem in problems), problems)
+
     def test_a_subkey_revoked_in_the_key_itself_is_refused_by_gnupg(self):
         """Revocation published inside the public key bundle: REVKEYSIG is rejected."""
         self.sign(0)

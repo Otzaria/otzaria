@@ -477,7 +477,10 @@ def check_native_signatures(
         if entry.get("verified") is not True:
             findings.append(Finding("native-signature", f"{name}: the {method} signature did not verify"))
             continue
-        accepted = authorized.get(method) or authorized.get(str(entry.get("method"))) or set()
+        if str(entry.get("method")) != method:
+            findings.append(Finding("native-signature", f"{name}: the evidence is for a {entry.get('method')} signature, the asset needs {method}"))
+            continue
+        accepted = authorized.get(method) or set()
         signer = str(entry.get("signer", "")).upper()
         if not accepted:
             if require_authorized:

@@ -97,6 +97,16 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertNotIn("Stage zstd for small updates (x64)", x64, "zstd is staged only through the pinned third-party step")
         self.assertIn(r'Compress-Archive -Path "build\windows\x64\runner\Release\*"', x64["Zip Windows build"])
 
+    def test_the_installer_job_verifies_each_tree_with_the_key_that_signed_it(self):
+        # signing_validation: build_windows, build_windows_arm64 and build_windows_installer each create their own
+        # throw-away key, so the installer job cannot expect ITS key on a tree another job signed
+        for job in ("build_windows", "build_windows_arm64"):
+            self.assertIn("validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}", self.jobs[job], job)
+        body = dict(steps(self.jobs["build_windows_installer"]))["Verify the signed trees the installers are built from"]
+        self.assertIn("X64_TREE_SIGNER", body)
+        self.assertIn("ARM64_TREE_SIGNER", body)
+        self.assertNotIn("-ExpectedSha256 $env:WINDOWS_SIGNING_SHA256", body)
+
     def test_the_patched_engine_is_pinned_in_the_verification(self):
         # flutter_windows.dll is not signed by Otzaria (components.json: class "engine"); the verifier
         # compares it with the hash the build pinned instead of skipping it.
