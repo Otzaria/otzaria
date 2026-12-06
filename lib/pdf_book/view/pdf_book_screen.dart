@@ -1701,6 +1701,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
         if (!currentSession()) return;
         if (replacementPage == null) {
+          await _initialCommentators;
+          if (!currentSession()) return;
           if (widget.tab.showLeftPane.value) {
             _setLeftPaneVisibility(true);
           } else {
