@@ -381,6 +381,7 @@ class _Str {
 /// סימן מוסכם בערכי CSS של [smartTextElementCss] לצבע שתלוי בערכת הנושא.
 const String _kLinkColorToken = 'otzaria-reader-link';
 const String _kHeadingColorToken = 'otzaria-section-heading';
+const String _kQuoteColorToken = 'otzaria-reader-quote';
 
 class _Unsupported implements Exception {
   const _Unsupported();
@@ -602,6 +603,7 @@ class _InlineBuilder {
       fontFamily: null,
       linkColorCss: _kLinkColorToken,
       headingColorCss: _kHeadingColorToken,
+      quoteColorCss: _kQuoteColorToken,
     );
     final declarations = map == null || map.isEmpty
         ? const <css.Declaration>[]
@@ -950,6 +952,8 @@ class _InlineBuilder {
         _kLinkColorToken => const _CssColor.role(InlineColorRole.readerLink),
         // צבע כותרת הקטע שייך ל-h3 בלבד, שאינו נתמך כאן.
         _kHeadingColorToken => throw const _Unsupported(),
+        // צבע מובאה נטויה תלוי בערכת הנושא, ומחושב רק במסלול ה-HtmlWidget.
+        _kQuoteColorToken => throw const _Unsupported(),
         _ => null,
       };
     }
