@@ -120,7 +120,10 @@ void main() {
       // Only a signing_validation run (never published, never a tag) is marked as a prerelease.
       expect(run, contains(r'-F prerelease="$PRERELEASE"'));
       expect(
-        step('prepare_release', 'Create the draft release')['env']['PRERELEASE'],
+        step(
+          'prepare_release',
+          'Create the draft release',
+        )['env']['PRERELEASE'],
         r'${{ env.SIGNING_VALIDATION }}',
       );
       expect(run, contains(r'select(.tag_name == \"$RELEASE_TAG\")'));

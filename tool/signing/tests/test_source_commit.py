@@ -15,9 +15,10 @@ import unittest
 from pathlib import Path
 
 from signing.release import gate as G
+from signing.tests.shell import usable_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BASH = shutil.which("bash")
+BASH = usable_bash()
 GIT = shutil.which("git")
 
 ENV = {

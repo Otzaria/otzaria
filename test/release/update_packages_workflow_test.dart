@@ -43,7 +43,10 @@ void main() {
           r'-Destination "build\windows\x64\runner\Release" -Tool zstd.exe',
         ),
       );
-      expect(workflowStep('Stage pinned third-party tools (x64)'), isNot(contains('continue-on-error')));
+      expect(
+        workflowStep('Stage pinned third-party tools (x64)'),
+        isNot(contains('continue-on-error')),
+      );
       expect(stage, greaterThan(-1));
       // אין הורדה של zstd ב-workflow או בסקריפט המשותף של המתקין: רק הקיבוע ב-components.json.
       final x64Job = workflow.substring(
@@ -57,7 +60,8 @@ void main() {
         isNot(contains('zstd-*-win64.zip')),
         reason: 'מקור ההורדה היחיד הוא הקיבוע ב-components.json',
       );
-      final policy = File('tool/signing/windows/components.json').readAsStringSync();
+      final policy = File('tool/signing/windows/components.json')
+          .readAsStringSync();
       expect(policy, contains('zstd-v1.5.7-win64.zip'));
       expect(policy, isNot(contains('/releases/latest')));
     });
@@ -88,9 +92,14 @@ void main() {
       );
       expect(
         signStep,
-        contains(r'./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release"'),
+        contains(
+          r'./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release"',
+        ),
       );
-      expect(signStep, contains(r'-EngineSha256 $env:PATCHED_FLUTTER_DLL_SHA256'));
+      expect(
+        signStep,
+        contains(r'-EngineSha256 $env:PATCHED_FLUTTER_DLL_SHA256'),
+      );
       // המתקין נבנה אחרי ההעתקה ואורז את אותה תיקייה.
       expect(stage, lessThan(indexOfStep('Build Inno Setup installer')));
       expect(
