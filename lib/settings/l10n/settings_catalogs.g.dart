@@ -373,6 +373,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'דיווח אחרי קריסה או תקיעה': 'Report after a crash or hang',
     'דיווח זהה לזה כבר נשלח ל{target} בעבר, ולכן לא נשלחה הודעה נוספת. הדיווח נקלט במערכת.': 'An identical report was already sent to {target}, so no additional message was sent. The report is recorded in the system.',
     'דיווח חופשי': 'Free-text report',
+    'דיווח על בעיה בספרייה': 'Report a library problem',
     'דיווח על טעות בספר': 'Report a book error',
     'דיווח על תקלה בתוכנה': 'Report a software problem',
     'דיווח על תקלות בתוכנה עצמה. הדיווח נפתח כדיווח ציבורי ב-GitHub, וקובצי האבחון גלויים למפתחי אוצריא בלבד.': 'Report problems with Otzaria itself. A public GitHub issue is opened; the diagnostic files are visible to Otzaria developers only.',

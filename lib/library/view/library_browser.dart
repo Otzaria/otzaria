@@ -32,6 +32,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_history_navigation.dart';
+import 'package:otzaria/library/view/library_problem_report.dart';
 import 'package:otzaria/library/models/library_book_selection.dart';
 import 'package:otzaria/library/view/library_selection_bar.dart';
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
@@ -1570,6 +1571,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           actionId: ToolbarActionId.refresh,
           onPressed: isLibraryEmpty ? null : _refreshWithPersonalFolders,
         ),
+      _buildProblemReportAction(context, compact: compact),
     ];
   }
 
@@ -1621,7 +1623,35 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           actionId: ToolbarActionId.refresh,
           onPressed: isLibraryEmpty ? null : _refreshWithPersonalFolders,
         ),
+      _buildProblemReportAction(context, compact: compact),
     ];
+  }
+
+  ActionButtonData _buildProblemReportAction(
+    BuildContext context, {
+    required bool compact,
+  }) => ActionButtonData.simple(
+    compact: compact,
+    tooltip: context.settingsText('דיווח על בעיה בספרייה'),
+    icon: FluentIcons.comment_error_24_regular,
+    onPressed: () => openLibraryProblemReport(
+      context,
+      book: _bookForProblemReport(context),
+    ),
+  );
+
+  Book? _bookForProblemReport(BuildContext context) {
+    if (_selection.isNotEmpty) {
+      return _selection.length == 1 ? _selection.books.single : null;
+    }
+    final state = context.read<LibraryBloc>().state;
+    final settings = context.read<SettingsBloc>().state;
+    if (state.searchResults != null ||
+        state.isSearching ||
+        _searchDebounce != null) {
+      return _markedSearchResult(state, settings);
+    }
+    return _isPreviewPanelVisible(settings) ? state.previewBook : null;
   }
 
   /// [keepSearchQuery] — הטקסט בתיבה נשאר לשימוש, ולכן אינו מסומן כולו
