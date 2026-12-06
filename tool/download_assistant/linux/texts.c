@@ -190,6 +190,20 @@ static const char *const hebrew[S_COUNT] = {
     [S_ERR_DAMAGED] = "אחד הקבצים שהורדו נמצא פגום ולא נשמר.",
     [S_ERR_WRITE_JOINED] = "לא ניתן היה לכתוב את הקובץ המאוחד. ייתכן שאין מספיק מקום "
                            "פנוי.",
+    [S_CHECKING_SIGNED] = "בודק את החתימה הדיגיטלית של הקבצים שירדו",
+    [S_UNVERIFIED_BODY] = "מטעמי בטיחות לא נשמר ולא נמסר שום קובץ. אפשר לנסות שוב מאוחר "
+                          "יותר, או להוריד את אוצריא מעמוד ההורדות הרשמי ולאמת אותה לפי "
+                          "ההוראות שבו.",
+    [S_ERR_VERIFY_UNSIGNED] = "השחרור אינו חתום כנדרש (חסר קובץ חתימה), ולכן ההורדה "
+                              "נעצרה.",
+    [S_ERR_VERIFY_SIGNATURE] = "החתימה הדיגיטלית של השחרור אינה תקינה או שאינה של "
+                               "מפתח החתימה של אוצריא, ולכן ההורדה נעצרה.",
+    [S_ERR_VERIFY_MISMATCH] = "תוכן הקבצים אינו תואם לרשימה החתומה של השחרור, ולכן "
+                              "ההורדה נעצרה.",
+    [S_ERR_VERIFY_RELEASE] = "החתימה שייכת לשחרור או למוצר אחר, או שהיא של גרסה "
+                             "ישנה יותר, ולכן ההורדה נעצרה.",
+    [S_ERR_VERIFY_TOOL] = "לא ניתן להפעיל את בודק החתימות של אוצריא, ולכן ההורדה "
+                          "נעצרה.",
     [S_OUTPUT_SUBFOLDER] = "אוצריא להתקנה ל-%1",
     [S_TIME_LEFT_FEW] = "עוד כמה שניות",
     [S_TIME_LEFT_WORD] = "נותרו כ%1",
@@ -408,6 +422,21 @@ static const char *const english_texts[S_COUNT] = {
     [S_ERR_DAMAGED] = "One of the downloaded files was damaged, so it wasn't saved.",
     [S_ERR_WRITE_JOINED] = "Couldn't write the joined file. There may not be enough "
                            "free space.",
+    [S_CHECKING_SIGNED] = "Checking the digital signature of the downloaded files",
+    [S_UNVERIFIED_BODY] = "For your safety no file was saved or handed over. You can "
+                          "try again later, or download Otzaria from the official "
+                          "downloads page and verify it as described there.",
+    [S_ERR_VERIFY_UNSIGNED] = "The release is not signed as required (a signature "
+                              "file is missing), so the download was stopped.",
+    [S_ERR_VERIFY_SIGNATURE] = "The release's digital signature is invalid or is not "
+                               "from the Otzaria signing key, so the download was "
+                               "stopped.",
+    [S_ERR_VERIFY_MISMATCH] = "The files do not match the release's signed list, so "
+                              "the download was stopped.",
+    [S_ERR_VERIFY_RELEASE] = "The signature belongs to another release or product, "
+                             "or to an older version, so the download was stopped.",
+    [S_ERR_VERIFY_TOOL] = "Otzaria's signature checker could not be run, so the "
+                          "download was stopped.",
     [S_OUTPUT_SUBFOLDER] = "Otzaria setup for %1",
     [S_TIME_LEFT_FEW] = "a few seconds left",
     [S_TIME_LEFT_WORD] = "about %1 left",
@@ -480,7 +509,9 @@ const char *otz_tr_message(const char *message) {
   static const OtzString known[] = {
       S_ERR_FILE_UNAVAILABLE, S_ERR_CANNOT_CONNECT, S_ERR_CANNOT_READ_LIST,
       S_ERR_CANNOT_PREPARE,   S_ERR_COPY,           S_ERR_SAVE,
-      S_ERR_DAMAGED,          S_ERR_WRITE_JOINED,
+      S_ERR_DAMAGED,          S_ERR_WRITE_JOINED,    S_ERR_VERIFY_UNSIGNED,
+      S_ERR_VERIFY_SIGNATURE, S_ERR_VERIFY_MISMATCH, S_ERR_VERIFY_RELEASE,
+      S_ERR_VERIFY_TOOL,
   };
   for (gsize i = 0; message != NULL && i < G_N_ELEMENTS(known); i++) {
     if (strcmp(message, hebrew[known[i]]) == 0) return otz_tr(known[i]);

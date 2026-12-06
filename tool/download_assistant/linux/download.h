@@ -5,6 +5,7 @@
 
 #include "manifest.h"
 #include "selection.h"
+#include "texts.h"
 #include "zmanenu.h"
 
 #define OTZ_MAX_CONNECTIONS 3
@@ -15,6 +16,7 @@ typedef enum {
   OTZ_PHASE_ASSEMBLE,
   OTZ_PHASE_VERIFY_ASSEMBLY,
   OTZ_PHASE_PLACE,    /* link or copy into the chosen folder */
+  OTZ_PHASE_VERIFY_SIGNATURE, /* the bundled verifier checks the downloaded files */
   OTZ_PHASE_DONE,
 } OtzPhase;
 
@@ -26,6 +28,7 @@ typedef enum {
   OTZ_FAILURE_CACHE,       /* cannot write the cache */
   OTZ_FAILURE_ASSEMBLE,    /* cannot write the joined file */
   OTZ_FAILURE_PLACE,       /* cannot write the chosen folder */
+  OTZ_FAILURE_UNVERIFIED,  /* the signature check of the downloads failed */
   OTZ_FAILURE_CANCELLED,
 } OtzFailure;
 
@@ -58,6 +61,15 @@ OtzJob *otz_job_new_with_zmanenu(const OtzManifest *manifest, GPtrArray *selecte
                                  const char *base_dir, const char *subfolder_name,
                                  const OtzZmanenuOffer *zmanenu,
                                  const char *zmanenu_dir, GError **error);
+/* Signature check of the downloads (verify.h): borrowed, set by
+ * otz_job_new_with_zmanenu from the manifest, NULL = not enforced and the job
+ * is exactly what it was before. Before anything is assembled or placed, the
+ * cache files of the release the verification belongs to (repository and tag)
+ * are checked, parts one by one, against the signed SHA256SUMS; a negative
+ * verdict deletes them. Files of other repositories or tags are not covered. */
+void otz_job_set_verification(OtzJob *job, OtzVerification *verification);
+/* After OTZ_FAILURE_UNVERIFIED: the sentence (Hebrew key) to show. */
+OtzString otz_job_verify_text(OtzJob *job);
 void otz_job_free(OtzJob *job);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(OtzJob, otz_job_free)
 

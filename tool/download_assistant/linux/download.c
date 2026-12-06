@@ -10,6 +10,7 @@
 #include "assemble.h"
 #include "http.h"
 #include "otz_common.h"
+#include "verify.h"
 
 #define IO_BUFFER (256 * 1024)
 #define MAX_RETRIES 3
@@ -19,6 +20,8 @@ typedef struct {
   char *url;
   char *sha256; /* "": not verified, never taken from the cache or resumed */
   gint64 size;  /* 0: unknown until the reply */
+  char *repository;  /* "owner/repo" of the release it comes from, NULL: not a release asset */
+  char *release_tag; /* "" like repository */
   char *cache_path;
   char *partial_path; /* <name>.<sha12>.download: bound to this exact file */
   gboolean cached; /* verified in the cache */
@@ -61,6 +64,9 @@ struct OtzJob {
   GError *worker_error;
   OtzFailure worker_failure;
   GCancellable *inner;
+
+  OtzVerification *verification; /* borrowed from the manifest; NULL: not enforced */
+  OtzString verify_text;
 };
 
 static void free_item(gpointer data) {
@@ -68,6 +74,8 @@ static void free_item(gpointer data) {
   g_free(item->name);
   g_free(item->url);
   g_free(item->sha256);
+  g_free(item->repository);
+  g_free(item->release_tag);
   g_free(item->cache_path);
   g_free(item->partial_path);
   g_free(item);
@@ -199,7 +207,12 @@ static Item *get_item_at(OtzJob *job, const char *url, const char *name,
 static Item *get_item(OtzJob *job, const OtzAsset *asset, const char *name,
                       gint64 size, const char *sha256, GError **error) {
   g_autofree char *url = otz_asset_url(asset, name);
-  return get_item_at(job, url, name, size, sha256, error);
+  Item *item = get_item_at(job, url, name, size, sha256, error);
+  if (item != NULL && item->repository == NULL) {
+    item->repository = g_strdup(asset->repository);
+    item->release_tag = g_strdup(asset->release_tag);
+  }
+  return item;
 }
 
 static Output *add_output(OtzJob *job, const char *dir, gboolean assemble,
@@ -314,6 +327,7 @@ OtzJob *otz_job_new_with_zmanenu(const OtzManifest *manifest, GPtrArray *selecte
       g_ptr_array_add(job->output_files, g_strdup(g_ptr_array_index(names, i)));
   }
   job->output_notes = otz_planned_output_notes(manifest, selected_ids);
+  job->verification = manifest->verification;
   g_autofree char *subfolder =
       otz_planned_output_subfolder(job->output_files, target->platform);
   if (*subfolder != '\0' && subfolder_name != NULL) {
@@ -990,6 +1004,58 @@ static gboolean place_outputs(OtzJob *job, GError **error) {
   return TRUE;
 }
 
+/* ----------------------------------------------------------- signatures */
+
+void otz_job_set_verification(OtzJob *job, OtzVerification *verification) {
+  job->verification = verification;
+}
+
+OtzString otz_job_verify_text(OtzJob *job) { return job->verify_text; }
+
+/* The verifier's negative verdicts: the files are not to be trusted, so they
+ * go. A verifier that could not run (or could not read) keeps them for a retry. */
+static gboolean verdict_deletes_files(int status) {
+  return status >= OTZ_VERIFY_UNSIGNED && status <= OTZ_VERIFY_ROLLBACK;
+}
+
+/* Before anything is assembled or placed: the cache files of the verified
+ * release, parts included, against the signed SHA256SUMS. The assembled file
+ * is later checked by otz_assemble against the whole-file digest of the very
+ * manifest copy that was verified. */
+static gboolean verify_signed_items(OtzJob *job, GError **error) {
+  if (job->verification == NULL) return TRUE;
+  const char *repository = otz_verification_repository(job->verification);
+  const char *tag = otz_verification_tag(job->verification);
+  g_autoptr(GPtrArray) checked = g_ptr_array_new();
+  g_autoptr(GPtrArray) paths = g_ptr_array_new();
+  for (guint i = 0; i < job->items->len; i++) {
+    Item *item = g_ptr_array_index(job->items, i);
+    if (item->skip || item->repository == NULL || item->release_tag == NULL) continue;
+    if (strcmp(item->repository, repository) != 0 || strcmp(item->release_tag, tag) != 0)
+      continue;
+    g_ptr_array_add(checked, item);
+    g_ptr_array_add(paths, item->cache_path);
+  }
+  if (checked->len == 0) return TRUE;
+
+  set_phase(job, OTZ_PHASE_VERIFY_SIGNATURE, NULL, 0);
+  if (otz_verification_check_files(job->verification, paths, job->inner, error))
+    return TRUE;
+  if (g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return FALSE;
+  int status = otz_verification_status(job->verification);
+  job->failure = OTZ_FAILURE_UNVERIFIED;
+  job->verify_text = otz_verify_status_text(status);
+  if (verdict_deletes_files(status)) {
+    for (guint i = 0; i < checked->len; i++) {
+      Item *item = g_ptr_array_index(checked, i);
+      g_autofree char *marker = g_strconcat(item->cache_path, ".sha256", NULL);
+      g_unlink(item->cache_path);
+      g_unlink(marker);
+    }
+  }
+  return FALSE;
+}
+
 /* A failed or cancelled run leaves no <name>.tmp behind. */
 static gboolean produce_outputs(OtzJob *job, GError **error) {
   if (place_outputs(job, error)) return TRUE;
@@ -1027,6 +1093,7 @@ gboolean otz_job_run(OtzJob *job, GCancellable *cancellable, GError **error) {
   }
   plan_post_work(job);
   if (!download_missing(job, error)) goto out;
+  if (!verify_signed_items(job, error)) goto out;
   if (!produce_outputs(job, error)) goto out;
   set_phase(job, OTZ_PHASE_DONE, NULL, 0);
   ok = TRUE;

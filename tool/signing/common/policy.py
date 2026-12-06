@@ -14,26 +14,34 @@ from .provider import SigningError
 POLICY_PATH = Path(__file__).resolve().parent.parent / "policy.json"
 
 PLATFORMS = ("windows", "macos", "linux", "android", "release_manifest")
-# Providers the pipeline knows today, per platform. A future provider is added
-# here together with its implementation (docs/security/certificate-migration.md).
-KNOWN_PROVIDERS = {
-    "windows": {"self_signed"},
-    "macos": {"self_signed"},
-    "linux": {"openpgp"},
-    "android": {"existing_keystore"},
-    "release_manifest": {"openpgp"},
-}
+# The providers a policy may select are the ones REGISTERED for that platform (tool/signing/providers): a provider
+# exists when its module is there, so there is no second list to forget to update
+# (docs/security/certificate-migration.md). A name that is only planned (a commercial service before its
+# adapter is written) is refused here, never silently replaced by another provider.
 ENFORCEMENT_MODES = ("report", "enforce")
 
 
-def load_policy(path: Path = POLICY_PATH) -> dict[str, Any]:
+def load_policy(path: Path = POLICY_PATH, require_implemented: bool = True) -> dict[str, Any]:
+    """Read and validate the policy. With `require_implemented` (the default) every provider it selects
+    must also EXIST in this checkout: a name that is planned but not built (a commercial provider before its
+    adapter exists) is refused with a clear message instead of failing in the middle of a release. Readers that
+    only need non-signing fields (the key-expiry check, the release gate) pass False."""
     try:
         with open(path, "r", encoding="utf-8") as handle:
             policy = json.load(handle)
     except (OSError, ValueError) as error:
         raise SigningError(f"cannot read signing policy {path}: {error}") from error
-    validate_policy(policy)
+    validate_policy(policy, require_implemented=require_implemented)
     return policy
+
+
+def _implemented(platform: str) -> list[str]:
+    from .. import providers  # importing registers every provider module
+
+    providers.load_all()
+    from .provider import registered_providers
+
+    return registered_providers(platform)
 
 
 def _section(policy: dict[str, Any], name: str, problems: list[str]) -> dict[str, Any]:
@@ -44,7 +52,7 @@ def _section(policy: dict[str, Any], name: str, problems: list[str]) -> dict[str
     return {}
 
 
-def validate_policy(policy: dict[str, Any]) -> None:
+def validate_policy(policy: dict[str, Any], require_implemented: bool = True) -> None:
     if not isinstance(policy, dict):
         raise SigningError("invalid signing policy: the document must be an object")
     problems: list[str] = []
@@ -64,9 +72,13 @@ def validate_policy(policy: dict[str, Any]) -> None:
             problems.append(f"signing.{platform} is missing")
             continue
         provider = entry.get("provider")
-        if not isinstance(provider, str) or provider not in KNOWN_PROVIDERS[platform]:
+        if not isinstance(provider, str) or not provider:
+            problems.append(f"signing.{platform}.provider is missing")
+        elif require_implemented and provider not in (implemented := _implemented(platform)):
             problems.append(
-                f"signing.{platform}.provider {provider!r} is not one of {sorted(KNOWN_PROVIDERS[platform])}"
+                f"signing.{platform}.provider {provider!r} is planned but not implemented here "
+                f"(implemented for {platform}: {', '.join(implemented) or 'none'}); "
+                "refusing to fall back to another provider"
             )
         # Windows and macOS identities are named; Android keeps its existing key.
         identity = entry.get("identity")

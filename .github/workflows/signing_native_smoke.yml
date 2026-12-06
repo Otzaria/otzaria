@@ -49,7 +49,7 @@ jobs:
       matrix:
         os: [windows-latest, windows-11-arm]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -103,24 +103,31 @@ jobs:
           Copy-Item "$env:WINDIR\System32\whoami.exe" "$bin\vendor.exe"
           Get-ChildItem $bin | Select-Object Name, Length
 
-      - name: Sign the tree (vendor signature kept, patched engine excluded)
+      - name: Sign the tree by the component policy (vendor signature kept, patched engine left alone)
         shell: pwsh
         run: |
+          $policy = Join-Path $PWD 'tool\signing\tests\fixtures\components.smoke.json'
+          "FIXTURE_POLICY=$policy" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $engine = (Get-FileHash .signing-smoke\bin\flutter_windows.dll -Algorithm SHA256).Hash.ToLowerInvariant()
+          "ENGINE_SHA256=$engine" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           $before = (Get-AuthenticodeSignature .signing-smoke\bin\vendor.exe).SignerCertificate.Thumbprint
-          ./tool/signing/windows/sign_tree.ps1 -Root .signing-smoke\bin -Exclude flutter_windows.dll
+          ./tool/signing/windows/sign_tree.ps1 -Root .signing-smoke\bin -PolicyFile $policy
           if ((Get-AuthenticodeSignature .signing-smoke\bin\vendor.exe).SignerCertificate.Thumbprint -ne $before) { throw 'a vendor signature was overridden' }
-          if ((Get-AuthenticodeSignature .signing-smoke\bin\flutter_windows.dll).Status -ne 'NotSigned') { throw 'the excluded engine DLL was signed' }
+          if ((Get-AuthenticodeSignature .signing-smoke\bin\flutter_windows.dll).Status -ne 'NotSigned') { throw 'the engine DLL was signed' }
+          foreach ($n in 'otzaria.exe', 'plugin.dll') {
+            if ((Get-AuthenticodeSignature ".signing-smoke\bin\$n").SignerCertificate.Thumbprint -ne $env:WINDOWS_SIGNING_THUMBPRINT) { throw "$n was not signed by the test certificate" }
+          }
 
       - name: Verify (positive, with temporary trust on this isolated runner)
         shell: pwsh
         run: |
           ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 `
-            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures -TrustCertificate $env:TEST_CER
+            -PolicyFile $env:FIXTURE_POLICY -EngineSha256 $env:ENGINE_SHA256 -TrustCertificate $env:TEST_CER
           if ($LASTEXITCODE -ne 0) { throw 'verification of correctly signed files failed' }
           if (Test-Path "Cert:\LocalMachine\Root\$((Get-PfxCertificate $env:TEST_CER).Thumbprint)") { throw 'the temporary trust was not removed' }
           # without trust, the self-signed chain's only problem is the untrusted root: still accepted
           ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 `
-            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
+            -PolicyFile $env:FIXTURE_POLICY -EngineSha256 $env:ENGINE_SHA256
           if ($LASTEXITCODE -ne 0) { throw 'self-signed identity without trust must be accepted by fingerprint' }
 
       - name: Verify (negative cases must all FAIL)
@@ -131,7 +138,7 @@ jobs:
             if ($LASTEXITCODE -eq 0) { throw "NOT REJECTED: $name" }
             Write-Host "rejected as required: $name"
           }
-          $args0 = @{ ExpectedSha256 = $env:TEST_SHA256; AllowUnsigned = 'flutter_windows.dll'; AllowVendorSignatures = $true }
+          $args0 = @{ ExpectedSha256 = $env:TEST_SHA256; PolicyFile = $env:FIXTURE_POLICY; EngineSha256 = $env:ENGINE_SHA256 }
           # 1. one byte changed after signing
           Copy-Item .signing-smoke\bin .signing-smoke\tampered -Recurse
           $f = '.signing-smoke\tampered\otzaria.exe'
@@ -143,9 +150,21 @@ jobs:
           Copy-Item .signing-smoke\bin\flutter_windows.dll .signing-smoke\unsigned\plugin.dll -Force
           Expect-Failure 'required file unsigned' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\unsigned @args0 }
           # 3. signed by a key that is not the expected one
-          Expect-Failure 'unexpected signing key' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 ('AB' * 32) -AllowUnsigned flutter_windows.dll -AllowVendorSignatures }
-          # 4. vendor signatures are not accepted unless allowed
-          Expect-Failure 'vendor signature not allowed' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 -AllowUnsigned flutter_windows.dll }
+          Expect-Failure 'unexpected signing key' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 ('AB' * 32) -PolicyFile $env:FIXTURE_POLICY -EngineSha256 $env:ENGINE_SHA256 }
+          # 4. a vendor's valid signature is NOT accepted for an Otzaria-owned component
+          Copy-Item .signing-smoke\bin .signing-smoke\vendor-as-ours -Recurse
+          Copy-Item "$env:WINDIR\System32\whoami.exe" .signing-smoke\vendor-as-ours\otzaria.exe -Force
+          Expect-Failure 'vendor signature on an Otzaria-owned file' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\vendor-as-ours @args0 }
+          # 4b. a PE file the policy does not list, a corrupt .dll, a tampered engine
+          Copy-Item .signing-smoke\bin .signing-smoke\rogue -Recurse
+          Copy-Item "$env:WINDIR\System32\whoami.exe" .signing-smoke\rogue\rogue.dll -Force
+          Expect-Failure 'unlisted PE file' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\rogue @args0 }
+          Copy-Item .signing-smoke\bin .signing-smoke\corrupt -Recurse
+          Set-Content .signing-smoke\corrupt\plugin.dll 'this is not a PE file'
+          Expect-Failure 'corrupt .dll' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\corrupt @args0 }
+          Copy-Item .signing-smoke\bin .signing-smoke\engine -Recurse
+          Add-Content .signing-smoke\engine\flutter_windows.dll 'x'
+          Expect-Failure 'tampered patched engine' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\engine @args0 }
           # 5. no expected fingerprint at all
           $threw = $false; try { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 @() } catch { $threw = $true }
           if (-not $threw) { throw 'verification without an expected key must fail' }
@@ -236,7 +255,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -400,7 +419,7 @@ jobs:
           $SUDO apt-get update -qq
           $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rpm gnupg git ca-certificates python3 >/dev/null
           rpm --version; gpg --version | head -1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Create a TEST RPM signing key and a package
@@ -475,7 +494,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Create a TEST keystore and sign a fixture APK
