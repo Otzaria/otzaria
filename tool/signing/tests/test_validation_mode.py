@@ -145,7 +145,9 @@ class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCa
             ("someone/fork", False, "off", "true", False),       # a fork without the feature may turn it off
             ("someone/fork", False, "", "true", True),
             ("someone/fork", True, "off", "true", True),         # a validation run needs REAL attestations anywhere
-            ("Otzaria/otzaria", False, "", "false", False),      # an unsigned draft has nothing to attest
+            ("Otzaria/otzaria", False, "", "false", True),       # transition: no signing keys yet, provenance is still produced
+            ("Otzaria/otzaria", False, "off", "false", True),    # and cannot be switched off in the official repository
+            ("someone/fork", True, "", "false", True),           # a validation run attests with or without signing
         )
         for name, step in steps:
             for repo, validation, off, signed, expected in cases:
@@ -154,7 +156,10 @@ class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCa
                 ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "5", "sign_release": signed}}}
                 ctx["steps"] = {"publish_updates": {"outputs": {"uploaded": "true"}}}
                 ctx["env"]["SIGN_RELEASE"] = signed
-                self.assertEqual(X.condition(step["if"], ctx), expected,
+                # the signed manifests and verification files exist only when signing is active; every other
+                # attestation (build assets, update packages, AAB) is provenance and does not depend on signing
+                wanted = expected and (signed == "true" if step["name"].startswith("Attest the signed manifests") else True)
+                self.assertEqual(X.condition(step["if"], ctx), wanted,
                                  f"{name}: {step['name']} in {repo} validation={validation} ATTESTATIONS={off!r} signed={signed}")
 
 

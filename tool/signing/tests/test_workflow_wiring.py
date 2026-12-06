@@ -182,7 +182,8 @@ class WorkflowWiringTest(unittest.TestCase):
             attest = [t for n, t in steps(block) if n == "Attest the uploaded release assets"]
             self.assertEqual(len(attest), 1, name)
             self.assertIn("records: release-record", attest[0])
-            self.assertIn("needs.prepare_release.outputs.sign_release == 'true'", attest[0])
+            # provenance is independent of the signing keys: no signing key, no condition on sign_release
+            self.assertNotIn("sign_release", attest[0], name)
             self.assertIn("github.repository == 'Otzaria/otzaria' || env.SIGNING_VALIDATION == 'true'", attest[0])
             self.assertNotIn("continue-on-error", attest[0], name)
             order = [n for n, _ in steps(block)]

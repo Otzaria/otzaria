@@ -521,7 +521,7 @@ class PureChecksTest(unittest.TestCase):
 
         argv = ["gate", "--repository", REPO, "--release-id", "42", "--tag", TAG, "--trigger-commit", TRIGGER,
                 "--source-commit", SOURCE, "--run-id", RUN, "--ref", REF, "--records", "a", "b", "--mode", "enforce",
-                "--signing-enabled", "false", "--validation", "true", "--windows-arm64", "false", "--repository-id", REPO_ID,
+                "--signing-enabled", "false", "--provenance", "false", "--validation", "true", "--windows-arm64", "false", "--repository-id", REPO_ID,
                 "--run-attempt", "3", "--bundle-dir", "bundles", "--trusted-root", "root.jsonl", "--verified-out", "v.json",
                 "--workflow-path", ".github/workflows/x.yml", "--required-records", "a", "b"]
         with patch.object(release_cli, "run_gate", fake_run_gate), patch("signing.release.github_api.GitHub", RecordingGitHub),                 contextlib.redirect_stdout(io.StringIO()):
@@ -529,6 +529,7 @@ class PureChecksTest(unittest.TestCase):
         self.assertEqual(captured["github_args"][:2], (REPO, "42"))
         self.assertEqual({k: str(v) for k, v in captured["github_args"][2].items()}, {"bundle_dir": "bundles", "trusted_root": "root.jsonl"})
         self.assertEqual((captured["validation"], captured["signing_enabled"], captured["windows_arm64"]), (True, False, False))
+        self.assertIs(captured["provenance"], False)
         self.assertEqual((captured["repository_id"], captured["run_attempt"], captured["workflow_path"]), (REPO_ID, 3, ".github/workflows/x.yml"))
         self.assertEqual((captured["mode"], captured["required_records"], str(captured["verified_out"])), ("enforce", ["a", "b"], "v.json"))
         self.assertEqual(captured["native_fingerprints"], {}, "a validation run cannot know its per-job throw-away signers")
@@ -966,8 +967,36 @@ class GateScenarioTest(unittest.TestCase):
         github = self.github()
         code, lines = self.gate(github, mode="report", signing_enabled=False)
         self.assertEqual(code, 0)
-        self.assertTrue(any("release signing was disabled" in l for l in lines))
+        self.assertTrue(any("[signing-disabled]" in l for l in lines))
         self.assertEqual(self.gate(github, signing_enabled=False)[0], 1)
+
+    def test_provenance_is_verified_even_when_release_signing_is_off(self):
+        """Transition mode: no production keys yet, but the release can already be proven to come from this workflow.
+        The attestation check must run (an unattested asset is found) and `signing-disabled` must stay visible:
+        a verified attestation is not a signature."""
+        github = self.github()
+        code, lines = self.gate(github, mode="report", signing_enabled=False)
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertFalse(any("[attestation-missing]" in l or "no verified attestation" in l for l in lines), "\n".join(lines))
+        self.assertTrue(any(l.startswith("coverage: provenance verified for ") and "NOT active (transition: provenance only)" in l for l in lines),
+                        "\n".join(lines))
+        # remove the verification of the attestations: with signing off the gate still notices it
+        github.verified.clear()
+        self.assertBlocked(self.gate(github, mode="enforce", signing_enabled=False), "no verified attestation")
+        code, lines = self.gate(github, mode="report", signing_enabled=False)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("no verified attestation" in l for l in lines))
+
+    def test_switching_provenance_off_is_its_own_finding_and_does_not_skip_the_signing_checks(self):
+        github = self.github()
+        code, lines = self.gate(github, mode="report", provenance=False)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("[attestation-missing]" in l and "switched off" in l for l in lines))
+        self.assertTrue(any(l.startswith("coverage: provenance OFF; release signing active") for l in lines))
+        self.assertEqual(self.gate(github, provenance=False)[0], 1)
+        # signing checks still run: a missing signature file is found
+        github.assets = [a for a in github.assets if a["name"] != "SHA256SUMS.asc"]
+        self.assertBlocked(self.gate(github, provenance=False), "SHA256SUMS.asc")
 
     def test_missing_signature_material_never_crashes_the_gate(self):
         github = self.github()

@@ -217,6 +217,7 @@ def run_gate(
     today: date,
     workdir: Path,
     signing_enabled: bool = True,
+    provenance: bool = True,
     repository_id: str = "",
     workflow_path: str | None = None,
     validation: bool = False,
@@ -288,7 +289,11 @@ def run_gate(
             draft_assets[name] = assets_mod.Asset(name, int(asset.get("size", 0) or 0), digest[len("sha256:"):])
     verified: dict[str, str] = {}
     attested_dirs: set[Path] = set()
-    if signing_enabled:
+    # Build provenance (GitHub attestations) and release signing (native signatures, OpenPGP-signed manifests) are two
+    # separate layers. Provenance is verified whenever it is expected, with or without signing keys, so a release
+    # can already be proven to come from this workflow before the production keys exist. It is never a substitute
+    # for a signature: with signing off the gate still reports `signing-disabled`, which blocks in `enforce` mode.
+    if provenance:
         findings += G.check_attestations(
             assets_mod.record_files(record_dirs), github.verify_attestations,
             repository=repository, ref=ref, trigger_commit=trigger_commit, run_id=run_id,
@@ -298,7 +303,12 @@ def run_gate(
             verified_dirs=attested_dirs, verified=verified,
         )
     else:
-        findings.append(G.Finding("attestation-missing", "release signing was disabled for this draft"))
+        findings.append(G.Finding("attestation-missing", "build-provenance attestations are switched off for this run"))
+    if not signing_enabled:
+        findings.append(G.Finding(
+            "signing-disabled",
+            "native and OpenPGP release signing is not active for this draft: provenance attestations alone do not replace signatures",
+        ))
     # The native-signature evidence counts only from a build job whose record (evidence file included) was
     # covered by a verified attestation: otherwise anyone able to edit a record could claim a signature.
     trusted_dirs = sorted(attested_dirs)
@@ -314,6 +324,10 @@ def run_gate(
                        indent=2, sort_keys=True) + "\n",
             encoding="utf-8", newline="\n",
         )
+    lines.append(
+        f"coverage: provenance {'verified for %d of %d assets' % (len(verified), len(draft_assets)) if provenance else 'OFF'}; "
+        f"release signing {'active' if signing_enabled else 'NOT active (transition: provenance only)'}"
+    )
     lines.append(
         f"release gate ({mode} mode): {len(findings)} finding(s), "
         + ("publication allowed" if allowed else "PUBLICATION BLOCKED")
@@ -363,6 +377,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
             today=date.today(),
             workdir=Path(workdir),
             signing_enabled=args.signing_enabled == "true",
+            provenance=args.provenance == "true",
             repository_id=args.repository_id,
             workflow_path=args.workflow_path,
             validation=validation,
@@ -555,7 +570,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref", required=True)
     p.add_argument("--records", nargs="+", required=True)
     p.add_argument("--mode", choices=("report", "enforce"), help="default: enforcement.mode of policy.json")
-    p.add_argument("--signing-enabled", choices=("true", "false"), default="true")
+    p.add_argument("--signing-enabled", choices=("true", "false"), default="true",
+                   help="are native signatures and the OpenPGP-signed manifests expected? (independent of --provenance)")
+    p.add_argument("--provenance", choices=("true", "false"), default="true",
+                   help="are build-provenance attestations expected and verified? (independent of --signing-enabled)")
     p.add_argument("--validation", default="false", choices=("true", "false"), help="signing-validation run (any branch/tag, test keys)")
     p.add_argument("--workflow-path", help="default: the release workflow")
     p.add_argument("--repository-id", default="", help="numeric GITHUB_REPOSITORY_ID the attestations must name")

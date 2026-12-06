@@ -116,6 +116,16 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 כל Attestation כולל את רשומת `uploaded-assets.json`, את נכסיה ואת קובץ ראיות החתימה של ה-job. השער מאמת כל רשומה עם GitHub CLI,
 מצליב את הריצה שבתעודה המאומתת ומשווה שם וגיבוב של כל נכס מול הנושאים באותה הוכחה. הנכסים הגדולים נבדקים מול גיבוב הטיוטה ש-GitHub מחשב.
 
+**מצב מעבר: provenance בלי חתימה עצמאית.** Attestations (מקור הבנייה) ו"חתימת ההפצה" (חתימות טבעיות, מניפסטים חתומים ב-OpenPGP) הן שתי שכבות נפרדות,
+והשער מדווח על כל אחת בנפרד. בשורת הסיכום: `coverage: provenance verified for N of M assets; release signing active | NOT active (transition: provenance only)`.
+
+* Attestation לכל נכס נוצר ומאומת בכל שחרור רשמי, בכל ריצת `signing_validation`, ובפורק שלא כיבה אותו, גם כשאין מפתחות production
+  (`sign_release=false`). המשתנה `vars.ATTESTATIONS=off` מתעלמים ממנו ב-`Otzaria/otzaria` ובריצת בדיקה.
+* כשהחתימה אינה פעילה השער מוסיף ממצא `signing-disabled` (חוסם ב-`enforce`, אזהרה ב-`report`). Attestation אינו מחליף חתימת Authenticode או OpenPGP,
+  ולכן הוא לעולם לא מנקה את הממצא הזה.
+* הממצא `attestation-missing` נשמר רק עבור הפעלה שבה ה-provenance כובה במפורש (`--provenance false`), וגם הוא נפרד מהחתימה.
+* רק הקבצים שקיימים אך ורק בשחרור חתום (מניפסטים חתומים, `VERIFY.md`) מקבלים Attestation בתנאי `SIGN_RELEASE`.
+
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
 על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply`) לא ניתן לשנות נכס או תג אחרי הפרסום.
 
