@@ -613,8 +613,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       state.copyWith(
         tabs: newTabs,
         currentTabIndex: currentIndex,
-        // פתיחה בחזית משחררת בחירה מרובה, כמו בסייר הקבצים (#6738).
-        selectedTabs: keepCurrent ? null : const <OpenedTab>[],
+        // פתיחת כרטיסיה בכל דרך משחררת בחירה מרובה (#6738).
+        selectedTabs: const <OpenedTab>[],
         // The book the user opened stays the active pane beside its companion.
         activePane: identical(tab, event.tab) || keepCurrent
             ? const ActivePaneUpdate.unchanged()
@@ -1611,7 +1611,12 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       _recentlyClosedTabs.remove(closedEntry);
       closedEntry.tab.dispose();
       final tabsToSave = state.tabs;
-      emit(state.copyWith(currentTabIndex: existingIndex));
+      emit(
+        state.copyWith(
+          currentTabIndex: existingIndex,
+          selectedTabs: const <OpenedTab>[],
+        ),
+      );
       await _saveCurrentTabIndex(tabsToSave, existingIndex);
       return;
     }
@@ -1629,6 +1634,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       state.copyWith(
         tabs: restoredTabs,
         currentTabIndex: restoreIndex,
+        selectedTabs: const <OpenedTab>[],
       ),
     );
     _scheduleSave(restoredTabs, restoreIndex);
