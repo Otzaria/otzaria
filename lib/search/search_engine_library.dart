@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/utils/file/windows_library_preload.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -9,11 +11,29 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 abstract final class SearchEngineLibrary {
   static Future<void>? _loading;
 
+  static bool _loaded = false;
+
+  /// Reading a report must never open an index or initialize Rust.
+  static Map<String, dynamic>? get loadedBuildInfo =>
+      _loaded ? jsonDecode(nativeBuildInfo()) as Map<String, dynamic> : null;
+
+  static void _bindDiagnostics() {
+    _loaded = true;
+    final diagnostics = DeveloperDiagnostics.instance;
+    void updateTracing() => setEngineTracing(enabled: diagnostics.isCollecting);
+    diagnostics.collectionState.addListener(updateTracing);
+    if (diagnostics.isCollecting) updateTracing();
+    diagnostics.searchEngineSnapshot = () async => {
+      'build': loadedBuildInfo,
+      'requests': jsonDecode(await takeEngineTraces()),
+    };
+  }
+
   /// מאתחל את [RustLib] פעם אחת לתהליך; כל הקוראים חולקים אותו Future.
   static Future<void> ensureLoaded() => _loading ??= loadWith(
     preload: _preloadOnHelperIsolate,
     init: RustLib.init,
-  );
+  ).then((_) => _bindDiagnostics());
 
   /// טוען את ה-DLL ב-isolate עזר ואז מאתחל; כשל בטעינה המוקדמת אינו סופי.
   @visibleForTesting

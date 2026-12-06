@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
@@ -1007,7 +1008,7 @@ bool _highlightCacheValid = false;
 final LinkedHashMap<String, _CompiledHighlightPattern> _primedHighlightCache =
     LinkedHashMap();
 const int _maxPrimedHighlightEntries = 8;
-final Set<String> _primedHighlightInFlight = <String>{};
+final Map<String, Future<void>> _primedHighlightInFlight = {};
 final Map<String, int> _retainedHighlightPatterns = <String, int>{};
 
 void _trimPrimedHighlightCache() {
@@ -1107,6 +1108,8 @@ Future<void> primeHighlightPattern({
   required bool isFuzzy,
   bool anyOrder = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
+  // קורא גלוי שמצטרף להכנה של חיפוש אחר מנסה בעצמו אם הבעלים המקורי בוטל.
+  bool Function()? retryIfWaiting,
   required Future<HighlightPattern?> Function() fetch,
 }) async {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
@@ -1123,10 +1126,16 @@ Future<void> primeHighlightPattern({
     anyOrder,
     querySemantics,
   );
-  if (_primedHighlightCache.containsKey(key) ||
-      !_primedHighlightInFlight.add(key)) {
-    return;
+  if (_primedHighlightCache.containsKey(key)) return;
+  var pending = _primedHighlightInFlight[key];
+  while (pending != null) {
+    if (retryIfWaiting == null) return;
+    await pending;
+    if (_primedHighlightCache.containsKey(key) || !retryIfWaiting()) return;
+    pending = _primedHighlightInFlight[key];
   }
+  final done = Completer<void>();
+  _primedHighlightInFlight[key] = done.future;
   try {
     final pattern = await fetch();
     final compiled = _compileHighlightPattern(pattern);
@@ -1142,6 +1151,7 @@ Future<void> primeHighlightPattern({
     debugPrint('primeHighlightPattern failed: $error');
   } finally {
     _primedHighlightInFlight.remove(key);
+    done.complete();
   }
 }
 

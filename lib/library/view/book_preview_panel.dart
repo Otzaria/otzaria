@@ -21,6 +21,9 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/reader_highlight_pattern.dart';
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchEngineRequest;
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
@@ -354,38 +357,38 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   void _onHighlightPatternChanged() {
     if (_pdfController?.isReady == true &&
         widget.searchText?.trim().isNotEmpty == true) {
-      unawaited(_updatePdfHighlights());
+      unawaited(_updatePdfHighlights(retainPattern: false));
     }
   }
 
   /// Only the selected result page is needed in the preview. Loading it through
   /// pdfrx's shared cache avoids scanning the book and retaining page geometry.
-  Future<void> _updatePdfHighlights() async {
+  Future<void> _updatePdfHighlights({bool retainPattern = true}) async {
     final controller = _pdfController;
     final query = widget.searchText ?? '';
     final pageNumber = widget.initialPdfPage;
-    final isFuzzy = widget.searchMode == SearchMode.fuzzy;
-    final previousRelease = _releasePdfHighlightPattern;
-    _releasePdfHighlightPattern =
-        controller?.isReady == true &&
-            query.trim().isNotEmpty &&
-            pageNumber != null
-        ? text_utils.retainHighlightPattern(
-            searchQuery: query,
-            searchOptions: widget.searchOptions,
-            alternativeWords: isFuzzy
-                ? widget.alternativeWords
-                : text_utils.withHolyNameAlternatives(
-                    query,
-                    widget.alternativeWords,
-                  ),
-            spacingValues: widget.spacingValues,
-            searchDistance: widget.searchDistance,
-            isFuzzy: isFuzzy,
-            anyOrder: widget.matchPolicy.anyOrder && !isFuzzy,
-          )
-        : null;
-    previousRelease?.call();
+    if (retainPattern) {
+      final previous = _releasePdfHighlightPattern;
+      _releasePdfHighlightPattern =
+          controller?.isReady == true && pageNumber != null
+          ? retainReaderHighlightPattern(
+              SearchEngineRequest(
+                query: query,
+                facets: const [],
+                searchMode: widget.searchMode,
+                searchOptions: widget.searchOptions,
+                alternativeWords: widget.alternativeWords,
+                customSpacing: widget.spacingValues,
+                distance: widget.searchDistance,
+                anyOrder:
+                    widget.matchPolicy.anyOrder &&
+                    widget.searchMode != SearchMode.fuzzy,
+              ),
+              widget.matchPolicy.querySemantics,
+            )
+          : null;
+      previous?.call();
+    }
     _clearPdfHighlights();
     final request = _pdfHighlightRequest = Completer<void>();
     if (controller == null || !controller.isReady) return;

@@ -772,7 +772,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       return await widget.searchRepository.preparePdfWordHighlightPattern(
         inBookSearchRequest(
           query: query,
-          bookPath: _bookPath!,
+          bookPath: _bookPath,
+          bookRange: _indexedFilePath.isEmpty
+              ? null
+              : BookLineRange(filePath: _indexedFilePath, start: 0),
           settings: _settings,
           cancelRequestId: requestId,
         ),
@@ -816,7 +819,9 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     _isSearching =
         !_isSimpleSearch &&
         searchableInBookQuery(widget.searchController.text) != null;
-    _initializeBookPath();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initializeBookPath();
+    });
   }
 
   @override
@@ -896,7 +901,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
 
   Future<void> _initializeBookPath() async {
     final title = widget.bookTitle?.trim();
-    if (title != null && title.isNotEmpty) {
+    if (title != null && title.isNotEmpty && _indexedFilePath.isEmpty) {
       try {
         await _resolveBookPath(title);
       } catch (e, st) {
@@ -1297,7 +1302,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       return;
     }
 
-    if (searchable != null && !_isSimpleSearch && _bookPath == null) {
+    if (searchable != null &&
+        !_isSimpleSearch &&
+        (widget.bookTitle?.trim().isNotEmpty != true ||
+            (_indexedFilePath.isEmpty && _bookPath == null))) {
       // _initializeBookPath runs the search again once the path is resolved.
       _pendingSimpleSearchScrollFor = null;
       _lastAdvancedHighlightPattern = null;
@@ -1371,16 +1379,20 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
 
     try {
       final requestId = _engineSearch.next();
+      final indexedFilePath = _indexedFilePath;
       final rawResults = await searchBookWithEngine(
         widget.searchRepository,
         query: query,
-        bookPath: _bookPath!,
-        limit: kInBookEngineFetchLimit,
+        bookPath: _bookPath,
+        // A PDF without a stable key still uses the older facet-prefix search.
+        limit: indexedFilePath.isEmpty ? 5000 : kInBookEngineFetchLimit,
+        bookRange: indexedFilePath.isEmpty
+            ? null
+            : BookLineRange(filePath: indexedFilePath, start: 0),
         settings: _settings,
         cancelRequestId: requestId,
       );
 
-      final indexedFilePath = _indexedFilePath;
       final sorted =
           rawResults
               .where((r) {

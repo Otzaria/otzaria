@@ -72,59 +72,61 @@ Future<void> main() async {
       }
     });
 
-    test(
-      'סנטינל של שני כשלונות: האינדקס מוזז הצידה ונפתח מחדש בלי קריאה סינכרונית',
-      () async {
-        // הסינגלטון פותח מנוע כבר ביצירתו — ממתינים לו לפני הכנת הסנטינל.
-        final provider = TantivyDataProvider.instance;
-        await provider.engine;
-        final sentinel = File(p.join(root.path, '.engine_init_started'));
-        sentinel.writeAsStringSync('2');
-        final spy = _SyncIoSpy(root.path);
+    test('סנטינל של שני כשלונות: האינדקס מוזז הצידה ונפתח מחדש בלי קריאה סינכרונית', () async {
+      // הסינגלטון פותח מנוע כבר ביצירתו — ממתינים לו לפני הכנת הסנטינל.
+      final provider = TantivyDataProvider.instance;
+      await provider.engine;
+      final sentinel = File(p.join(root.path, '.engine_init_started'));
+      sentinel.writeAsStringSync('2');
+      final spy = _SyncIoSpy(root.path);
 
-        await IOOverrides.runWithIOOverrides(
-          () => provider.reopenIndex(force: true),
-          spy,
-        );
-        await provider.engine;
+      await IOOverrides.runWithIOOverrides(
+        () => provider.reopenIndex(force: true),
+        spy,
+      );
+      await provider.engine;
 
-        expect(spy.unsupported, isEmpty);
-        expect(spy.syncCalls, isEmpty);
-        expect(provider.isTempFallback, isFalse);
-        expect(provider.activeIndexPath, indexDir.path);
-        final diagnostics = provider.collectDiagnostics();
-        expect(diagnostics['indexedBooksStatus'], 'loaded');
-        expect(diagnostics['cachedIndexedBooks'], 0);
-        final load = diagnostics['load'] as Map;
-        expect(load['active'], isEmpty);
-        expect(
-          (load['last'] as Map).keys,
-          containsAll([
-            'initialize',
-            'lineSources',
-            'compatibility',
-            'openIndex',
-            'prepareMagicDictionary',
-            'prepareSearchLexicons',
-            'indexedBooks',
-          ]),
-        );
-        expect(sentinel.existsSync(), isFalse);
-        expect(
-          spy.asyncCalls,
-          containsAll(<String>['readAsString', 'rename', 'create']),
-          reason: 'הטסט חייב לעבור במסלולי הסנטינל וההסגר',
-        );
-        await provider.dispose();
-        final closed = provider.collectDiagnostics();
-        expect(closed['closed'], isTrue);
-        expect(closed['indexedBooksStatus'], 'unavailable');
-        expect(closed, isNot(contains('cachedIndexedBooks')));
-        expect(closed['compatibility'], 'unavailable');
-        expect((closed['load'] as Map)['active'], isEmpty);
-      },
-      skip: engineReady ? false : searchEngineSkipReason,
-    );
+      expect(spy.unsupported, isEmpty);
+      expect(spy.syncCalls, isEmpty);
+      expect(provider.isTempFallback, isFalse);
+      expect(provider.activeIndexPath, indexDir.path);
+      final diagnostics = provider.collectDiagnostics();
+      expect(diagnostics['indexedBooksStatus'], 'loaded');
+      expect(diagnostics['cachedIndexedBooks'], 0);
+      final load = diagnostics['load'] as Map;
+      expect(load['active'], isEmpty);
+      expect(
+        (load['last'] as Map).keys,
+        containsAll([
+          'initialize',
+          'lineSources',
+          'compatibility',
+          'openIndex',
+          'indexedBooks',
+        ]),
+      );
+      expect(
+        (load['last'] as Map).keys,
+        isNot(contains('prepareMagicDictionary')),
+      );
+      expect(
+        (load['last'] as Map).keys,
+        isNot(contains('prepareSearchLexicons')),
+      );
+      expect(sentinel.existsSync(), isFalse);
+      expect(
+        spy.asyncCalls,
+        containsAll(<String>['readAsString', 'rename', 'create']),
+        reason: 'הטסט חייב לעבור במסלולי הסנטינל וההסגר',
+      );
+      await provider.dispose();
+      final closed = provider.collectDiagnostics();
+      expect(closed['closed'], isTrue);
+      expect(closed['indexedBooksStatus'], 'unavailable');
+      expect(closed, isNot(contains('cachedIndexedBooks')));
+      expect(closed['compatibility'], 'unavailable');
+      expect((closed['load'] as Map)['active'], isEmpty);
+    }, skip: engineReady ? false : searchEngineSkipReason);
 
     for (final loggerFails in [false, true]) {
       test(

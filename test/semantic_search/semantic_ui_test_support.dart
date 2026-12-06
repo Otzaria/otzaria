@@ -181,6 +181,11 @@ class FakeResultsSource implements SemanticResultsSource {
   @override
   void cancel() => cancels++;
 
+  int endedSessions = 0;
+
+  @override
+  Future<void> endSession() async => endedSessions++;
+
   /// הקריאות לסימון, לפי הסדר; [highlighter] `null` = אין סימון.
   final List<({String query, List<SemanticResultItem> items})> highlightCalls =
       [];

@@ -296,6 +296,11 @@ class DeveloperDiagnostics {
   String? _probeRunId;
 
   bool get isCollecting => _running;
+  int? get collectionSession => _running ? _session : null;
+
+  /// Registered once the native search library is loaded. Taking a snapshot
+  /// drains its bounded trace buffer without polling during normal searches.
+  Future<Map<String, dynamic>> Function()? searchEngineSnapshot;
 
   /// מודיע כשהאיסוף מתחיל או נפסק, גם בלי הצגת חלונית האבחון.
   ValueListenable<bool> get collectionState => _collectionState;
@@ -493,9 +498,7 @@ class DeveloperDiagnostics {
   Future<void> _runProcessSample() async {
     final session = _session;
     try {
-      final sample = await processSampler().timeout(
-        const Duration(seconds: 2),
-      );
+      final sample = await processSampler().timeout(const Duration(seconds: 2));
       if (!_running || session != _session || sample == null) return;
       _processes = sample;
       _processesAt = DateTime.now();
@@ -636,8 +639,10 @@ class DeveloperDiagnostics {
     }
     await _sampleProcesses();
     final processesAt = _processesAt;
+    final searchEngine = await searchEngineSnapshot?.call();
     final record = {
       'type': 'snapshot',
+      'searchEngine': ?searchEngine,
       'osVersion': osVersionForTesting(),
       't': _elapsedMs,
       'time': DateTime.now().toIso8601String(),

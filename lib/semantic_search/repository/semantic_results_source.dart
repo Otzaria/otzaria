@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -44,6 +45,9 @@ abstract interface class SemanticResultsSource {
   });
 
   void cancel();
+
+  /// Drop the snapshot of a list that will no longer be paged.
+  Future<void> endSession();
 
   /// הקטע הקרוב ל-[query] בשורה של כל אחד מ-[items], בסדרם; זורק בכשל.
   Future<List<SemanticPassageHighlight>> passageHighlights(
@@ -106,6 +110,7 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
     void Function()? onSearching,
   }) async {
     if (offset == 0) {
+      unawaited(endSession());
       _paginationSessionId = base64Url.encode(
         List.generate(16, (_) => _paginationIdRandom.nextInt(256)),
       );
@@ -122,6 +127,7 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
         paginationSessionId: _paginationSessionId,
         lexicalMode: kSmartSearchLexicalMode,
         fuzzyMaxDistance: kSmartSearchFuzzyMaxDistance,
+        lexicalCount: options.includeLexical,
         retrievalMode: options.includeLexical
             ? SemanticRetrievalMode.hybrid
             : SemanticRetrievalMode.semanticOnly,
@@ -168,7 +174,9 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
       fallbackKind: fallbackKind?.name,
       latencyMs: response.latencyMs.toInt(),
       totalCount: response.totalCount,
-      lexicalTotalCount: response.lexicalTotalCount,
+      lexicalTotalCount: response.lexicalCountSkipped
+          ? null
+          : response.lexicalTotalCount,
       groupCount: response.groupCount,
       countsAreExact: response.countsAreExact,
       truncated: response.truncated,
@@ -178,6 +186,13 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
 
   @override
   void cancel() => _repository.cancelSearch(session: _session);
+
+  @override
+  Future<void> endSession() async {
+    final id = _paginationSessionId;
+    _paginationSessionId = null;
+    if (id != null) await _repository.endResultSession(id);
+  }
 
   @override
   Future<List<SemanticPassageHighlight>> passageHighlights(
@@ -260,6 +275,9 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
 
   @override
   void cancel() => _generation++;
+
+  @override
+  Future<void> endSession() async {}
 
   /// בתצוגה המקדימה אין מודל, ולכן אין מה לסמן.
   @override
