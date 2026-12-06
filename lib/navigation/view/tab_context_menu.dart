@@ -439,8 +439,6 @@ List<WindowPeer> _transferTargets(BuildContext context) =>
     InProcessTabDrops.current.transferTargets(AppWindowKeys.of(context).id);
 
 /// משכפל כל כרטיסיה ב-[tabs] אל מיד אחריה, והעותק של [clicked] הוא הפעיל.
-/// מהסוף להתחלה: מקום ההכנסה נקרא מהמצב הנוכחי, ועותק נכנס רק אחרי מקורו,
-/// כך שהמקומות של המקורות שלפניו אינם זזים.
 void _duplicateTabs(
   BuildContext context,
   OpenedTab clicked,
@@ -460,7 +458,7 @@ void _duplicateTabs(
       tabsBloc.add(
         AddTab(
           TabsBloc.duplicateTab(tab),
-          index: tabsBloc.state.tabs.indexOf(tab) + 1,
+          insertAfter: tab,
           inBackground: inBackground,
         ),
       );

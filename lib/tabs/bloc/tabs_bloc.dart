@@ -595,11 +595,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     OpenedTab tab,
     void Function(TabsState) publish,
   ) {
+    var index = event.index;
+    if (event.insertAfter case final source?) {
+      final sourceIndex = state.tabs.indexOf(source);
+      if (sourceIndex == -1) return false;
+      index = sourceIndex + 1;
+    }
     if (!_hasRoomForPluginTabs([tab], state.tabs)) return false;
     _separateHistorySlots([tab]);
     final newTabs = List<OpenedTab>.from(state.tabs);
     final newIndex =
-        event.index?.clamp(0, newTabs.length) ??
+        index?.clamp(0, newTabs.length) ??
         (event.insertAdjacent
             ? min(state.currentTabIndex + 1, newTabs.length)
             : newTabs.length);

@@ -32,6 +32,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
@@ -211,6 +212,83 @@ void main() {
       expect(bloc.state.currentTabIndex, 1);
     });
   }
+
+  testWidgets('שיכפול בחירה מוצא את המקור אחרי שפתיחה מושהית הזיזה אותו', (
+    tester,
+  ) async {
+    final pending = _StubTab('פתיחה מושהית');
+    final release = Completer<OpenedTab>();
+    final bloc = await _pumpStrip(
+      tester,
+      onSide: false,
+      withCompanion: (tab) async =>
+          identical(tab, pending) ? await release.future : tab,
+    );
+    final originals = List.of(bloc.state.tabs);
+    await _ctrlClick(tester, 'ספר ב');
+
+    bloc.add(AddTab(pending, index: 0, inBackground: true));
+    try {
+      await tester.pump();
+      await _menuAction(tester, 'ספר ב', 'שיכפול');
+    } finally {
+      release.complete(pending);
+    }
+    await tester.pumpAndSettle();
+
+    final tabs = bloc.state.tabs;
+    expect(tabs.map((tab) => tab.title), [
+      'פתיחה מושהית',
+      'ספר א',
+      'ספר א',
+      'ספר ב',
+      'ספר ב',
+      'ספר ג',
+      'ספר ד',
+    ]);
+    expect(tabs[1], same(originals[0]));
+    expect(tabs[3], same(originals[1]));
+    expect(bloc.state.currentTab, same(tabs[4]));
+  });
+
+  testWidgets('שיכפול בחירה מדלג על מקור שהפך לחלונית לפני ההכנסה', (
+    tester,
+  ) async {
+    final pending = _StubTab('פתיחה מושהית');
+    final release = Completer<OpenedTab>();
+    final bloc = await _pumpStrip(
+      tester,
+      onSide: false,
+      withCompanion: (tab) async =>
+          identical(tab, pending) ? await release.future : tab,
+    );
+    final originals = List.of(bloc.state.tabs);
+    await _ctrlClick(tester, 'ספר ב');
+
+    bloc.add(AddTab(pending, index: 0, inBackground: true));
+    try {
+      await tester.pump();
+      await _menuAction(tester, 'ספר ב', 'שיכפול');
+      bloc.add(
+        CreateCombinedTab(rightTab: originals[1], leftTab: originals[2]),
+      );
+      await tester.pump();
+    } finally {
+      release.complete(pending);
+    }
+    await tester.pumpAndSettle();
+
+    final tabs = bloc.state.tabs;
+    expect(tabs.map((tab) => tab.title), [
+      'פתיחה מושהית',
+      'ספר א',
+      'ספר א',
+      'משולב: ספר ב | ספר ג',
+      'ספר ד',
+    ]);
+    expect((tabs[3] as CombinedTab).rightTab, same(originals[1]));
+    expect(bloc.state.currentTab, same(tabs[3]));
+  });
 
   group('העברת בחירה מרובה לחלון', () {
     late _GroupWindowOpener opener;
@@ -397,6 +475,7 @@ Future<TabsBloc> _pumpStrip(
   required bool onSide,
   Set<String> pinned = const {},
   List<OpenedTab>? tabs,
+  Future<OpenedTab> Function(OpenedTab)? withCompanion,
 }) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -412,6 +491,7 @@ Future<TabsBloc> _pumpStrip(
   final tabsBloc = TabsBloc(
     repository: _MemoryTabsRepository(initialTabs),
     disposeDelay: Duration.zero,
+    withCompanion: withCompanion ?? ((tab) async => tab),
   )..add(LoadTabs());
   await tabsBloc.stream.firstWhere((s) => s.tabs.length == initialTabs.length);
 

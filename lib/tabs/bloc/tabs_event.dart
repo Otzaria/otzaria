@@ -21,6 +21,9 @@ class AddTab extends TabsEvent {
   /// מיקום מפורש ברצועה, למשל בהעברה מחלון אחר.
   final int? index;
 
+  /// מוסיף אחרי המקור בעת ההכנסה. אם המקור נסגר, העותק לא ייפתח.
+  final OpenedTab? insertAfter;
+
   /// פתיחה ברקע ("פתח בכרטיסייה חדשה"): הטאב נוסף אך המשתמש נשאר על הנוכחי.
   final bool inBackground;
 
@@ -29,10 +32,17 @@ class AddTab extends TabsEvent {
     this.insertAdjacent = false,
     this.inBackground = false,
     this.index,
-  });
+    this.insertAfter,
+  }) : assert(index == null || insertAfter == null);
 
   @override
-  List<Object?> get props => [tab, insertAdjacent, inBackground, index];
+  List<Object?> get props => [
+    tab,
+    insertAdjacent,
+    inBackground,
+    index,
+    insertAfter,
+  ];
 }
 
 class OpenOrFocusTab extends TabsEvent {
