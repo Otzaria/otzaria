@@ -41,7 +41,7 @@ void main() {
               entry.id != 'shortcuts.reset' && entry.id != 'shortcuts.fixed',
         )
         .toList();
-    expect(entries, hasLength(54));
+    expect(entries, hasLength(55));
     expect(
       entries.map((entry) => entry.expandSection).toSet(),
       hasLength(entries.length),
@@ -102,5 +102,19 @@ void main() {
         contains(entry),
       );
     }
+  });
+
+  test('חיפוש גלילה אוטומטית באנגלית מפנה לקיצור', () {
+    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
+      (entry) => entry.id == 'shortcuts.book.autoscroll',
+    );
+    const language = SettingsLanguage.english;
+    expect(entry.expandSection, ShortcutValidator.toggleAutoScrollKey);
+    expect(entry.titleIn(language), 'Auto-scroll shortcut');
+    expect(entry.subtitleIn(language), contains('trackpad'));
+    expect(
+      SettingsSearchIndex.search('auto-scroll', language: language),
+      contains(entry),
+    );
   });
 }
