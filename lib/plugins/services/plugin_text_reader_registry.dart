@@ -140,6 +140,12 @@ class PluginTextReaderRegistry extends ChangeNotifier {
     notifyListeners();
   }
 
+  void usePlugin(TextBookTab tab) {
+    if (_nativeTabs[tab] != true) return;
+    _nativeTabs[tab] = null;
+    notifyListeners();
+  }
+
   void remove(String pluginId) {
     if (selectedPluginId != pluginId) return;
     _revision++;

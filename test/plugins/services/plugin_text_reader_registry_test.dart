@@ -109,6 +109,34 @@ void main() {
   );
 
   test(
+    'plugin choice returns one native tab to the plugin reader and leaves the others native',
+    () async {
+      final registry = PluginTextReaderRegistry(saveSelection: (_) async {});
+      addTearDown(registry.dispose);
+      final book = TextBook(title: 'בראשית', id: 12);
+      final a = TextBookTab(book: book, index: 30),
+          b = TextBookTab(book: book, index: 50);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      await registry.select(plugin(), true);
+      var notifications = 0;
+      registry.addListener(() => notifications++);
+      registry.usePlugin(a);
+      expect(notifications, 0);
+      registry.useNative(a);
+      registry.useNative(b);
+      notifications = 0;
+      registry.usePlugin(a);
+      expect(notifications, 1);
+      expect(registry.usesPlugin(a), true);
+      expect(registry.usesPlugin(b), false);
+      registry.useNative(a);
+      expect(registry.usesPlugin(a), false);
+      expect(registry.selectedPluginId, 'test.columns');
+    },
+  );
+
+  test(
     'safe mode, uninstall and deselection fall back without corrupting saved choice',
     () async {
       final registry = PluginTextReaderRegistry(saveSelection: (_) async {});
