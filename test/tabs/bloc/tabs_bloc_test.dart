@@ -2473,6 +2473,31 @@ void main() {
 
       await _closeBlocAndAllowDeferredDispose(bloc);
     });
+
+    test(
+      'TogglePinTab על קבוצה מחיל את מצב הכרטיסיה על כולן בעדכון אחד (#6739)',
+      () async {
+        final tabs = [
+          _createTextTab('ספר א', categoryId: 1),
+          _createTextTab('ספר ב', categoryId: 2),
+          _createTextTab('ספר ג', categoryId: 3),
+        ];
+        tabs[0].isPinned = true;
+        final bloc = await createBlocWithTabs(tabs);
+        final emitted = <TabsState>[];
+        final sub = bloc.stream.listen(emitted.add);
+
+        bloc.add(TogglePinTab(tabs[1], group: tabs));
+        await bloc.stream.first;
+        await Future<void>.delayed(Duration.zero);
+
+        expect(tabs.map((t) => t.isPinned), [true, true, true]);
+        expect(emitted, hasLength(1));
+
+        await sub.cancel();
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      },
+    );
   });
 
   group('TabsBloc restore closed tab', () {

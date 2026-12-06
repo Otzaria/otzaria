@@ -190,14 +190,15 @@ Future<void> closeAllTabsWithHistory(BuildContext context) async {
   tabsBloc.add(CloseAllTabs());
 }
 
-/// סוגר את כל הכרטיסיות מלבד [keepTab] והמוצמדות.
+/// סוגר את כל הכרטיסיות מלבד [keepTab], [alsoKeep] והמוצמדות.
 Future<void> closeOtherTabsConfirmed(
   BuildContext context,
-  OpenedTab keepTab,
-) async {
+  OpenedTab keepTab, {
+  List<OpenedTab> alsoKeep = const [],
+}) async {
   final tabsBloc = context.read<TabsBloc>();
   final closing = tabsBloc.state.tabs
-      .where((t) => t != keepTab && !t.isPinned)
+      .where((t) => t != keepTab && !alsoKeep.contains(t) && !t.isPinned)
       .toSet();
   if (!await confirmCloseTabs(context, closing)) return;
   tabsBloc.add(CloseOtherTabs(keepTab, confirmedTabs: closing));
@@ -235,10 +236,26 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
   final tabIndex = state.tabs.indexOf(tab);
   final hasClosableAfter =
       tabIndex != -1 && state.tabs.skip(tabIndex + 1).any((t) => !t.isPinned);
-  // על טאב שנכלל בבחירה מרובה "סגור" ו"העבר לשולחן עבודה" חלים על כל
-  // הקבוצה (כמו בדפדפן).
+  // על טאב שנכלל בבחירה מרובה הצמדה, "סגור", "סגור את האחרים", "שיכפול",
+  // העברה לחלון ו"העבר לשולחן עבודה" חלים על כל הקבוצה (כמו בדפדפן).
   final inSelection =
       state.selectedTabs.length > 1 && state.selectedTabs.contains(tab);
+  final group = inSelection ? state.selectedTabs : const <OpenedTab>[];
+  // הקבוצה לפי הסדר ברצועה.
+  final actionTabs = inSelection
+      ? state.tabs.where(state.selectedTabs.contains).toList()
+      : [tab];
+  final duplicable = actionTabs
+      .where(
+        (t) =>
+            t is! ToolTab ||
+            t.isBuiltIn ||
+            pluginToolAllowsMultipleInstances(
+              context.read<PluginSystemBloc>().state,
+              t.toolId,
+            ),
+      )
+      .toList();
   final transferTargets = RunnerWindowChannel.canOpenWindows
       ? _transferTargets(context)
       : const <WindowPeer>[];
@@ -247,7 +264,8 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
       label: tab.isPinned
           ? context.settingsText('בטל הצמדת כרטיסייה')
           : context.settingsText('הצמד כרטיסייה'),
-      onTap: () => context.read<TabsBloc>().add(TogglePinTab(tab)),
+      onTap: () =>
+          context.read<TabsBloc>().add(TogglePinTab(tab, group: group)),
     ),
     if (inSelection)
       AppContextMenuEntry(
@@ -268,7 +286,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
     ),
     AppContextMenuEntry(
       label: context.settingsText('סגור את האחרים'),
-      onTap: () => closeOtherTabsConfirmed(context, tab),
+      onTap: () => closeOtherTabsConfirmed(context, tab, alsoKeep: group),
     ),
     if (hasClosableAfter)
       AppContextMenuEntry(
@@ -279,16 +297,13 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
             : context.settingsText('סגור כרטיסיות מימין'),
         onTap: () => closeTabsAfterWithHistory(context, tab),
       ),
-    if (tab is! ToolTab ||
-        tab.isBuiltIn ||
-        pluginToolAllowsMultipleInstances(
-          context.read<PluginSystemBloc>().state,
-          tab.toolId,
-        ))
+    if (duplicable.isNotEmpty)
       AppContextMenuEntry(
         label: context.settingsText('שיכפול'),
         onTap: () {
-          if (tab is ToolTab && tab.isPlugin) {
+          if (inSelection) {
+            _duplicateTabs(context, tab, duplicable);
+          } else if (tab is ToolTab && tab.isPlugin) {
             openPluginToolInstanceById(context, tab.toolId, cloneOf: tab);
           } else {
             context.read<TabsBloc>().add(CloneTab(tab));
@@ -301,7 +316,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
     if (RunnerWindowChannel.canOpenWindows)
       AppContextMenuEntry(
         label: context.settingsText('העבר לחלון חדש'),
-        onTap: () => _moveTabToNewWindow(context, tab),
+        onTap: () => _moveTabsToNewWindow(context, tab, actionTabs),
       ),
     // תת-תפריט של החלונות הפתוחים האחרים, בדיוק כמו "הצג לצד". מופיע רק
     // כשיש לאן להעביר — פריט מושבת לא היה מוסיף מידע.
@@ -314,7 +329,12 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
               label: peer.tabCount > 1
                   ? WindowMessages.peerWithTabs(peer.title, peer.tabCount)
                   : peer.title,
-              onTap: () => _moveTabToExistingWindow(context, tab, peer.slot),
+              onTap: () => _moveTabsToExistingWindow(
+                context,
+                tab,
+                actionTabs,
+                peer.slot,
+              ),
             ),
         ],
       ),
@@ -408,12 +428,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
       ),
       childrenRefreshStream: context.read<TabsBloc>().stream,
     ),
-    _buildMoveToWorkspaceMenuEntry(
-      context,
-      inSelection
-          ? state.tabs.where(state.selectedTabs.contains).toList()
-          : [tab],
-    ),
+    _buildMoveToWorkspaceMenuEntry(context, actionTabs),
   ]);
 
   return entries;
@@ -423,17 +438,61 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
 List<WindowPeer> _transferTargets(BuildContext context) =>
     InProcessTabDrops.current.transferTargets(AppWindowKeys.of(context).id);
 
-/// בדיקות משותפות ל"העבר לחלון חדש" ול"העבר לחלון קיים": כרטיסיה שאינה
-/// ניתנת להעברה, ומצב ה-JS של תוסף שאובד בהעברה.
-Future<bool> _confirmTabTransfer(BuildContext context, OpenedTab tab) async {
-  if (!RunnerWindowChannel.canTransfer(tab)) {
-    UiSnack.showError(WindowMessages.cannotTransferTab);
-    return false;
+/// משכפל כל כרטיסיה ב-[tabs] אל מיד אחריה, והעותק של [clicked] הוא הפעיל.
+void _duplicateTabs(
+  BuildContext context,
+  OpenedTab clicked,
+  List<OpenedTab> tabs,
+) {
+  final tabsBloc = context.read<TabsBloc>();
+  for (final tab in tabs.reversed) {
+    final inBackground = tab != clicked;
+    if (tab is ToolTab && tab.isPlugin) {
+      openPluginToolInstanceById(
+        context,
+        tab.toolId,
+        cloneOf: tab,
+        inBackground: inBackground,
+        anchorClone: true,
+      );
+    } else {
+      tabsBloc.add(
+        AddTab(
+          TabsBloc.duplicateTab(tab),
+          insertAfter: tab,
+          inBackground: inBackground,
+        ),
+      );
+    }
   }
-  return confirmCloseTabs(context, [tab]);
 }
 
-Future<void> _moveTabToNewWindow(BuildContext context, OpenedTab tab) async {
+/// בדיקות משותפות ל"העבר לחלון חדש" ול"העבר לחלון קיים": כרטיסיות שאינן
+/// ניתנות להעברה נשארות כאן (הודעה אחת), ואישור אחד על מצב ה-JS של תוספים
+/// שאובד בהעברה. מחזיר את הכרטיסיות שיועברו.
+Future<List<OpenedTab>> _confirmTabsTransfer(
+  BuildContext context,
+  List<OpenedTab> tabs,
+) async {
+  final movable = tabs.where(RunnerWindowChannel.canTransfer).toList();
+  if (movable.length < tabs.length) {
+    UiSnack.showError(WindowMessages.cannotTransferTab);
+  }
+  if (movable.isEmpty || !await confirmCloseTabs(context, movable)) {
+    return const [];
+  }
+  return movable;
+}
+
+TabsEvent _removeMoved(List<OpenedTab> tabs) =>
+    tabs.length == 1 ? RemoveTab(tabs.single) : RemoveTabs(tabs);
+
+/// [tabs] עוברות יחד לחלון חדש אחד, ו-[clicked] פעילה בו.
+Future<void> _moveTabsToNewWindow(
+  BuildContext context,
+  OpenedTab clicked,
+  List<OpenedTab> tabs,
+) async {
   final tabsBloc = context.read<TabsBloc>();
   // ⚠️ נבדק **לפני** הפעולה ולא בדיעבד: `openWindow` ממתין עד 20 שניות,
   // והמשתמש היה מקבל "אפשר לפתוח עד N חלונות" רק בסופן.
@@ -442,38 +501,65 @@ Future<void> _moveTabToNewWindow(BuildContext context, OpenedTab tab) async {
     return;
   }
   if (!context.mounted) return;
-  if (!await _confirmTabTransfer(context, tab)) {
-    return;
-  }
+  final moving = await _confirmTabsTransfer(context, tabs);
+  if (moving.isEmpty) return;
 
-  final opened = await WindowOpener.current.openWindow(tab: tab);
+  final opened = await WindowOpener.current.openWindow(
+    tab: moving.contains(clicked) ? clicked : moving.first,
+    tabs: moving.length > 1 ? moving : const [],
+  );
   if (opened) {
-    tabsBloc.add(RemoveTab(tab));
+    if (!tabsBloc.isClosed) tabsBloc.add(_removeMoved(moving));
   } else {
     await WindowOpener.current.reportOpenWindowFailure();
   }
 }
 
-Future<void> _moveTabToExistingWindow(
+/// [tabs] עוברות לפי הסדר לחלון [slot], ו-[clicked] פעילה בו.
+Future<void> _moveTabsToExistingWindow(
   BuildContext context,
-  OpenedTab tab,
+  OpenedTab clicked,
+  List<OpenedTab> tabs,
   int slot,
 ) async {
   final tabsBloc = context.read<TabsBloc>();
-  if (!await _confirmTabTransfer(context, tab)) {
-    return;
-  }
+  final self = AppWindowKeys.of(context).id;
+  final moving = await _confirmTabsTransfer(context, tabs);
+  if (moving.isEmpty) return;
 
-  // ⚠️ ההסרה רק אחרי אישור מהיעד. הרשימה עשויה להיות מעט לא-עדכנית, וחלון
-  // שנסגר בדיוק עכשיו לא יאשר — ואז הכרטיסיה נשארת כאן במקום להיעלם משני
-  // הצדדים.
-  final sent = await InProcessTabDrops.current.sendTabToWindow(slot, tab);
-  if (sent == true) {
-    tabsBloc.add(RemoveTab(tab));
-    return;
+  final drops = InProcessTabDrops.current;
+  // היעד מפעיל כל כרטיסיה שהוא קולט, ולכן [clicked] נשלחת אחרונה — אל
+  // מקומה בין חברותיה, אחרי הכרטיסיות שכבר היו ביעד.
+  final last = moving.contains(clicked) ? clicked : moving.last;
+  final baseCount = drops
+      .transferTargets(self)
+      .firstWhereOrNull((peer) => peer.slot == slot)
+      ?.tabCount;
+  final lastPosition = moving.indexOf(last);
+  final moved = <OpenedTab>[];
+  var refused = false;
+  try {
+    for (final tab in [...moving.where((t) => t != last), last]) {
+      final before = moved.where((t) => moving.indexOf(t) < lastPosition);
+      final sent = await drops.sendTabToWindow(
+        slot,
+        tab,
+        index: tab == last && moving.length > 1 && baseCount != null
+            ? baseCount + before.length
+            : null,
+      );
+      if (sent == true) moved.add(tab);
+      if (sent == false) refused = true;
+    }
+  } finally {
+    // יעד שכבר אישר העברה שומר את העותק גם אם ההעברה הבאה נכשלה.
+    if (moved.isNotEmpty && !tabsBloc.isClosed) {
+      tabsBloc.add(_removeMoved(moved));
+    }
   }
+  if (moved.length == moving.length) return;
   UiSnack.showError(
-    sent == false
+    refused
         ? WindowMessages.transferFailed
         : WindowMessages.transferUnconfirmed,
   );

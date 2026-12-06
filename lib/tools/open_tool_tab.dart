@@ -75,11 +75,16 @@ bool pluginToolAllowsMultipleInstances(
 ///
 /// [title] קובע את כותרת הכרטיסיה החדשה בלבד (לא של שכפול, שנושא את כותרת
 /// המקור). הוא נקבע בפתיחה ואינו משתנה אחריה.
+///
+/// [inBackground]: הכרטיסיה החדשה אינה נעשית פעילה (שיכפול של בחירה מרובה).
+/// [anchorClone]: בשיכפול קבוצה, מיקום המקור נקבע בעת ההכנסה.
 String? openPluginToolInstanceById(
   BuildContext context,
   String pluginId, {
   ToolTab? cloneOf,
   String? title,
+  bool inBackground = false,
+  bool anchorClone = false,
 }) {
   final settingsState = context.read<SettingsBloc>().state;
   final result = lookupTool(
@@ -129,7 +134,13 @@ String? openPluginToolInstanceById(
     );
     return null;
   }
-  final instanceId = _dispatchInstanceTab(context, tab, adjacentTo: cloneOf);
+  final instanceId = _dispatchInstanceTab(
+    context,
+    tab,
+    adjacentTo: cloneOf,
+    inBackground: inBackground,
+    anchorClone: anchorClone,
+  );
   reserved.add(instanceId);
   unawaited(
     tabsBloc.stream
@@ -161,13 +172,20 @@ String _dispatchInstanceTab(
   BuildContext context,
   ToolTab tab, {
   ToolTab? adjacentTo,
+  bool inBackground = false,
+  bool anchorClone = false,
 }) {
   final tabsBloc = context.read<TabsBloc>();
   if (adjacentTo == null) {
     tabsBloc.add(OpenOrFocusTab(tab, insertAdjacent: true));
   } else {
     tabsBloc.add(
-      AddTab(tab, index: tabsBloc.state.tabs.indexOf(adjacentTo) + 1),
+      AddTab(
+        tab,
+        index: anchorClone ? null : tabsBloc.state.tabs.indexOf(adjacentTo) + 1,
+        insertAfter: anchorClone ? adjacentTo : null,
+        inBackground: inBackground,
+      ),
     );
   }
   context.read<NavigationBloc>().add(
