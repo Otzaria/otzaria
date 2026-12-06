@@ -17,6 +17,7 @@ import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
@@ -106,6 +107,7 @@ List<SemanticModelFile> _offlineModelFiles(SemanticModelRelease model) => [
     model.tokenizer,
     model.identity,
     model.license,
+    if (model.notice != null) model.notice!,
     if (model.passageGraph != null) model.passageGraph!,
   ])
     file.zipped ?? file,
@@ -272,7 +274,7 @@ Future<List<Map<String, Object?>>> resolveSemanticComponents({
           libraryTag: libraryTag,
           candidates: [
             (
-              family: SemanticVectorsFamily.anchor,
+              family: release.family ?? SemanticVectorsFamily.anchor,
               modelFamilyId: identity.familyId,
               chunkingIdentity: identity.chunkingIdentity,
             ),
@@ -442,8 +444,13 @@ Future<void> main(List<String> args) async {
     exitCode = 2;
     return;
   }
-  final identityPath =
-      _option(args, 'model-identity') ?? kSemanticModelBundledIdentity;
+  final identityPath = _option(args, 'model-identity');
+  final catalogFile = File(
+    _option(args, 'catalog') ?? 'assets/semantic/catalog.json',
+  );
+  final preferred = identityPath == null && catalogFile.existsSync()
+      ? SemanticModelCatalog.parse(catalogFile.readAsStringSync()).preferred
+      : null;
   final token =
       Platform.environment['GH_TOKEN'] ?? Platform.environment['GITHUB_TOKEN'];
 
@@ -451,7 +458,11 @@ Future<void> main(List<String> args) async {
   try {
     components = await resolveSemanticComponents(
       libraryTag: tag,
-      modelIdentityJson: File(identityPath).readAsStringSync(),
+      modelIdentityJson:
+          preferred?.identity.rawJson ??
+          File(identityPath ?? kSemanticModelBundledIdentity)
+              .readAsStringSync(),
+      model: preferred?.release,
       clientFactory: () => _GithubApiClient(token),
     );
     print(

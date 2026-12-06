@@ -50,7 +50,7 @@ on:
   # טריגר לפרסום בלבד. published נשלח גם על prerelease —
   # הוספת prereleased לרשימה גורמת להרצה כפולה (שני פוסטים בפורום)
   release:
-    types: [published]
+    types: [published, edited]
 
 jobs:
   # שדות new_version ו-hotfix בהרצה ידנית: מריצים את סקריפט הגרסה, דוחפים
@@ -3641,6 +3641,7 @@ jobs:
         id: release_manifest
         continue-on-error: true
         env:
+          LIBRARY_TAG: ${{ needs.bump_version.outputs.library_tag }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare_release.outputs.version }}
         run: |
@@ -3657,6 +3658,9 @@ jobs:
             --assets "$RUNNER_TEMP/release-assets.json" \
             --out release-files/otzaria-release-manifest.json \
             "${external[@]}"
+          jq --arg tag "$LIBRARY_TAG" '. + {libraryReleaseTag: $tag}' \
+            release-files/otzaria-release-manifest.json > "$RUNNER_TEMP/pinned-manifest.json"
+          mv "$RUNNER_TEMP/pinned-manifest.json" release-files/otzaria-release-manifest.json
           cat release-files/otzaria-release-manifest.json
 
       - name: Warn when the release manifest is missing
@@ -4148,7 +4152,7 @@ jobs:
     needs: [bump_version, create_release]
     if: >-
       always() &&
-      (github.event_name == 'release' ||
+      ((github.event_name == 'release' && github.event.action == 'published') ||
        (github.event_name == 'workflow_dispatch' && inputs.announce_release &&
         needs.create_release.result == 'success' &&
         needs.create_release.outputs.is_latest == 'true'))
