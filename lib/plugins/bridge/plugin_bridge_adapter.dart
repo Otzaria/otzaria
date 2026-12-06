@@ -3436,7 +3436,7 @@ class PluginBridgeAdapter {
       case 'openBook':
         // spec: openBook({ id?, bookId?, type?, index?, searchQuery?,
         //   markText?, markSection?, navigateToPositionIfReused?, matchPages?,
-        //   matchedTerms? })
+        //   matchedTerms?, reader?: 'native'|'plugin', tabId? })
         // also accepts legacy 'title' for back-compat; all supplied identity fields must match.
         {
           final index = (args['index'] as num?)?.toInt() ?? 0;
@@ -3450,8 +3450,44 @@ class PluginBridgeAdapter {
               args['navigateToPositionIfReused'] as bool? ?? false;
           final openInSidePane = args['openInSidePane'] as bool? ?? false;
           final externalMatches = _parseExternalMatches(args, searchQuery);
+          final reader = args['reader'];
           if (args['external'] == null) _requireBookIdentity(args);
-          if (args['external'] != null && args['reader'] != 'native') {
+          if (reader == 'plugin') {
+            final target = await _findPluginReaderTarget(args);
+            final registry = PluginTextReaderRegistry.instance;
+            if (registry.activePlugin?.pluginId != plugin.pluginId) {
+              throw Exception(
+                'error.forbidden: Plugin is not the active text reader',
+              );
+            }
+            final tabsBloc = _windowDependencies.tabsBloc;
+            if (target == null ||
+                tabsBloc.isClosed ||
+                !tabsBloc.state.tabs
+                    .expand(leafPanes)
+                    .any(
+                      (pane) => identical(pane, target),
+                    )) {
+              return false;
+            }
+            final coordinator = _windowDependencies.bookOpenCoordinator;
+            final request = coordinator.buildTab(
+              target.book,
+              index,
+              searchQuery,
+              ignoreHistory: true,
+              markSection: markSection,
+              markText: markText,
+            );
+            registry.usePlugin(target);
+            coordinator.openTab(
+              request,
+              navigateToPositionIfReused: true,
+              targetPane: target,
+            );
+            return true;
+          }
+          if (args['external'] != null && reader != 'native') {
             final access = DeclarativeLibraryBookAccess.otzaria(
               _windowDependencies.bookOpenCoordinator,
             );
@@ -3473,7 +3509,7 @@ class PluginBridgeAdapter {
                   args,
                 );
           if (book == null) return false;
-          if (args['reader'] == 'native' && book is TextBook) {
+          if (reader == 'native' && book is TextBook) {
             final registry = PluginTextReaderRegistry.instance;
             final coordinator = _windowDependencies.bookOpenCoordinator;
             final tab = coordinator.buildTab(
@@ -4275,6 +4311,66 @@ class PluginBridgeAdapter {
           'error.unknown_method: Unknown action in reader: $action',
         );
     }
+  }
+
+  Future<TextBookTab?> _findPluginReaderTarget(
+    Map<String, dynamic> args,
+  ) async {
+    final tabId = args['tabId'];
+    if (tabId != null && (tabId is! String || tabId.isEmpty)) {
+      throw Exception('error.invalid_params: tabId must be a nonempty string');
+    }
+    if (args['external'] != null) return null;
+
+    final state = _windowDependencies.tabsBloc.state;
+    final panes = state.tabs.expand(leafPanes).whereType<TextBookTab>();
+    final uid = (args['bookUid'] as String?)?.trim();
+    final id = PluginBookIdentity.parseId(args['id']);
+
+    Future<bool> matches(TextBookTab tab) async {
+      final book = tab.book;
+      if (PluginBookIdentity.typeOf(book) != 'text' ||
+          !PluginBookIdentity.matches(
+            book,
+            bookId: (args['bookId'] ?? args['title']) as String?,
+            type: args['type'] as String?,
+            source: args['source'] as String?,
+          )) {
+        return false;
+      }
+      if (id != null &&
+          id != (book.id ?? (await resolveReaderLocation(tab))?.currentId)) {
+        return false;
+      }
+      return uid == null ||
+          uid.isEmpty ||
+          await matchesReaderBookUid(
+            book,
+            uid,
+            findCatalogBook: () => _catalogBookByUid(uid),
+          );
+    }
+
+    if (tabId != null) {
+      final pane = panes.firstWhereOrNull(
+        (tab) => PluginCorrectionSessionService.knownTabIdFor(tab) == tabId,
+      );
+      return pane != null && await matches(pane) ? pane : null;
+    }
+
+    for (final pane in {
+      readerTab,
+      state.readingPane,
+    }.whereType<TextBookTab>()) {
+      if (panes.contains(pane) && await matches(pane)) return pane;
+    }
+    TextBookTab? match;
+    for (final pane in panes) {
+      if (!await matches(pane)) continue;
+      if (match != null) return null;
+      match = pane;
+    }
+    return match;
   }
 
   /// טאב הספר שבו התוסף הזה מוצג כרגע כקורא הטקסט.

@@ -658,7 +658,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     OpenOrFocusTab event,
     Emitter<TabsState> emit,
   ) async {
-    if (event.inBackground) {
+    final targetPane = event.targetPane;
+    if (event.inBackground && targetPane == null) {
       await _onAddTab(
         AddTab(
           event.tab,
@@ -673,6 +674,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         event.matchBookOnly || event.navigateToPositionIfReused;
     // צריך כותרת (ולפעמים TOC) רק כשמשווים מיקומים באותו ספר.
     final needsTitle =
+        targetPane == null &&
         !ignoreLocation &&
         (!event.matchHistorySlot || event.tab.historySlot == null) &&
         state.tabs
@@ -684,21 +686,25 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
             explicitTitle: event.targetTitle,
           )
         : null;
-    final matchingIndex = await _findMatchingTopLevelTabIndex(
-      event.tab,
-      targetTitle,
-      ignoreLocation: ignoreLocation,
-      matchHistorySlot: event.matchHistorySlot,
-    );
+    final matchingIndex = targetPane == null
+        ? await _findMatchingTopLevelTabIndex(
+            event.tab,
+            targetTitle,
+            ignoreLocation: ignoreLocation,
+            matchHistorySlot: event.matchHistorySlot,
+          )
+        : _topLevelIndexOfPane(targetPane);
 
     if (matchingIndex != null) {
-      final matchingPane = await _matchingPaneIn(
-        state.tabs[matchingIndex],
-        event.tab,
-        targetTitle,
-        ignoreLocation: ignoreLocation,
-        matchHistorySlot: event.matchHistorySlot,
-      );
+      final matchingPane =
+          targetPane ??
+          await _matchingPaneIn(
+            state.tabs[matchingIndex],
+            event.tab,
+            targetTitle,
+            ignoreLocation: ignoreLocation,
+            matchHistorySlot: event.matchHistorySlot,
+          );
       final matchingTab = matchingPane ?? state.tabs[matchingIndex];
       _propagateSearchToExistingTab(
         existingTab: matchingTab,
@@ -724,6 +730,13 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           existingTab: matchingTab,
           incomingTab: incoming,
         );
+      }
+      final focusIndex = targetPane == null
+          ? matchingIndex
+          : _topLevelIndexOfPane(targetPane);
+      if (focusIndex == null) {
+        event.tab.dispose();
+        return;
       }
       // ההדגשה מדייקת את היעד בתוך השורה, אחרי הניווט למיקום המפורש.
       _propagatePinpointHighlightToExistingTab(
@@ -754,7 +767,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       // התאמה בחלונית מפוצלת דורשת גם עדכון של החלונית הפעילה.
       emit(
         state.copyWith(
-          currentTabIndex: matchingIndex,
+          currentTabIndex: focusIndex,
           selectedTabs: const <OpenedTab>[],
           // ניווט בספר שכבר פעיל חייב להגיע גם ל-WebView: ערך index
           // משתנה בתוך הכרטיסייה ואינו נכלל בהשוואת TabsState.
@@ -768,17 +781,28 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
               : ActivePaneUpdate.set(matchingPane),
         ),
       );
-      _scheduleSave(tabsToSave, matchingIndex);
+      _scheduleSave(tabsToSave, focusIndex);
       if (event.tab.openedFromLibrary) {
         _activeLibraryTab = state.currentTab;
       }
       return;
     }
 
+    if (targetPane != null) {
+      event.tab.dispose();
+      return;
+    }
     await _onAddTab(
       AddTab(event.tab, insertAdjacent: event.insertAdjacent),
       emit,
     );
+  }
+
+  int? _topLevelIndexOfPane(OpenedTab pane) {
+    final index = state.tabs.indexWhere(
+      (tab) => leafPanes(tab).any((leaf) => identical(leaf, pane)),
+    );
+    return index < 0 ? null : index;
   }
 
   Future<void> _onReplaceTab(ReplaceTab event, Emitter<TabsState> emit) async {

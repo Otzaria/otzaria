@@ -39,6 +39,7 @@ import 'package:otzaria/plugins/services/plugin_book_content_gate.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
@@ -86,8 +87,10 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
@@ -110,6 +113,17 @@ class _StubTabsBloc extends Mock implements TabsBloc {
   TabsState get state => currentState;
 }
 
+class _ReaderTabsRepository extends TabsRepository {
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {}
+}
+
 /// לוכד את ה-events ששולח ה-bridge אל TabsBloc (בעיקר AddTab) כדי שנוכל
 /// לבחון את הטאב שנפתח על ידי `reader.openSearchTab`.
 class _CapturingTabsBloc extends Cubit<TabsState> implements TabsBloc {
@@ -127,6 +141,11 @@ class _CapturingTabsBloc extends Cubit<TabsState> implements TabsBloc {
 }
 
 class _MockNavigationBloc extends Mock implements NavigationBloc {}
+
+class _ReaderNavigationBloc extends _MockNavigationBloc {
+  @override
+  NavigationState get state => NavigationState.initial(true);
+}
 
 class _StubCalendarCubit extends Mock implements CalendarCubit {
   _StubCalendarCubit(this.currentState);
@@ -231,6 +250,7 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    OpenedTab? targetPane,
   }) {
     opened = tab;
     // הפרמטר navigate מסתיר את השדה באותו שם.
@@ -5760,6 +5780,7 @@ Future<void> main() async {
       int currentTabIndex = 0,
       SearchRepository? searchRepository,
       BookOpenCoordinator? readerCoordinator,
+      TabsBloc? readerTabsBloc,
       Future<BookProtection> Function(Book)? bookProtectionResolver,
     }) {
       tabsBloc = _StubTabsBloc();
@@ -5789,7 +5810,7 @@ Future<void> main() async {
         ),
         dependencies: PluginBridgeDependencies(
           historyBloc: _MockHistoryBloc(),
-          tabsBloc: tabsBloc,
+          tabsBloc: readerTabsBloc ?? tabsBloc,
           navigationBloc: _MockNavigationBloc(),
           calendarCubit: _StubCalendarCubit(
             _buildCalendarState(DateTime(2026, 1, 1), inIsrael: true),
@@ -6350,6 +6371,188 @@ Future<void> main() async {
         expect(registry.usesPlugin(bound), false);
         expect(registry.usesPlugin(official), true);
         expect(registry.selectedPluginId, selected.pluginId);
+      },
+    );
+
+    test(
+      'reader: plugin ממקד חלונית מזוהה מבין עותקים של אותו ספר',
+      () async {
+        final registry = PluginTextReaderRegistry.instance;
+        final selected = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+        );
+        await registry.select(selected, true);
+        addTearDown(() => registry.select(selected, false));
+        const setting = SettingsRepository.keyOpenBooksInNewTab;
+        final previous = Settings.getValue<bool>(setting) ?? false;
+        await Settings.setValue(setting, true);
+        addTearDown(() => Settings.setValue(setting, previous));
+
+        final book = TextBook(
+          id: 10,
+          title: 'בראשית',
+          source: BookSource.attached('test-library'),
+        );
+        final first = TextBookTab(book: book, index: 3);
+        final target = TextBookTab(book: book, index: 5);
+        final official = TextBookTab(
+          book: TextBook(id: 10, title: 'בראשית'),
+          index: 2,
+        );
+        final split = CombinedTab(rightTab: official, leftTab: target);
+        final bloc = TabsBloc(
+          repository: _ReaderTabsRepository(),
+          disposeDelay: Duration.zero,
+        );
+        addTearDown(bloc.close);
+        final navigation = _ReaderNavigationBloc();
+        final adapter = buildAdapter(
+          books: [book, official.book],
+          readerTabsBloc: bloc,
+          readerCoordinator: BookOpenCoordinator(
+            tabsBloc: bloc,
+            historyBloc: _ReaderHistoryBloc(),
+            navigationBloc: navigation,
+          ),
+        );
+        final installed = bloc.stream.first;
+        bloc.add(ReplaceAllTabs([first, split], 1, activePane: 'left'));
+        await installed;
+        for (final tab in [first, target, official]) {
+          registry.useNative(tab);
+        }
+        final state =
+            await adapter.execute('reader', 'getCurrentState', {}) as Map;
+        final args = {
+          'bookUid': state['bookUid'],
+          'index': 42,
+          'reader': 'plugin',
+        };
+        final tabId = state['currentTabId'];
+        expect(tabId, isA<String>());
+        expect(args['bookUid'], PluginBookIdentity.uidOf(book));
+
+        final firstFocused = bloc.stream.first;
+        bloc.add(const SetCurrentTab(0));
+        expect((await firstFocused).activePane, same(first));
+        final focused = bloc.stream.first;
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'tabId': tabId,
+            'openInSidePane': true,
+          }),
+          isTrue,
+        );
+        final afterSwitch = await focused;
+        expect(afterSwitch.tabs, orderedEquals([first, split]));
+        expect(afterSwitch.activePane, same(target));
+        expect(target.index, 42);
+        expect(first.index, 3);
+        expect(official.index, 2);
+        expect(registry.usesPlugin(target), true);
+        expect(registry.usesPlugin(first), false);
+        expect(registry.usesPlugin(official), false);
+
+        registry.useNative(target);
+        final legacyFocus = bloc.stream.first;
+        expect(
+          await adapter.execute('reader', 'openBook', {...args, 'index': 0}),
+          isTrue,
+        );
+        expect((await legacyFocus).activePane, same(target));
+        expect(target.index, 0);
+        expect(first.index, 3);
+        expect(registry.usesPlugin(target), true);
+        expect(registry.usesPlugin(first), false);
+
+        final officialFocused = bloc.stream.first;
+        bloc.add(SetCurrentTab(1, pane: official));
+        expect((await officialFocused).activePane, same(official));
+        registry.useNative(target);
+        expect(await adapter.execute('reader', 'openBook', args), isFalse);
+        expect(bloc.state.activePane, same(official));
+        expect(registry.usesPlugin(target), false);
+      },
+    );
+
+    test(
+      'reader: plugin דוחה זהות ספר שגויה, מזהה סגור ותוסף שאינו הקורא הפעיל',
+      () async {
+        final registry = PluginTextReaderRegistry.instance;
+        final selected = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+        );
+        await registry.select(selected, true);
+        addTearDown(() => registry.select(selected, false));
+        final book = TextBook(id: 10, title: 'בראשית');
+        final attached = TextBook(
+          id: 10,
+          title: 'בראשית',
+          source: BookSource.attached('test-library'),
+        );
+        final first = TextBookTab(book: book, index: 3);
+        final target = TextBookTab(book: book, index: 4);
+        addTearDown(first.dispose);
+        addTearDown(target.dispose);
+        final adapter = buildAdapter(
+          books: [book, attached],
+          tabs: [first, target],
+        );
+        final state =
+            await adapter.execute('reader', 'getCurrentState', {}) as Map;
+        final openTabs = state['openTabs'] as List;
+        final tabId = (openTabs[1] as Map)['tabId'];
+        expect(tabId, isA<String>());
+        final args = {
+          'bookUid': PluginBookIdentity.uidOf(book),
+          'index': 42,
+          'reader': 'plugin',
+          'tabId': tabId,
+        };
+        registry.useNative(first);
+        registry.useNative(target);
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'bookUid': PluginBookIdentity.uidOf(attached),
+          }),
+          isFalse,
+        );
+        expect(
+          await adapter.execute('reader', 'openBook', {
+            ...args,
+            'bookId': 'שמות',
+          }),
+          isFalse,
+        );
+        final other = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+          pluginId: 'other.reader',
+        );
+        await registry.select(other, true);
+        addTearDown(() => registry.select(other, false));
+        registry.useNative(target);
+        await expectLater(
+          adapter.execute('reader', 'openBook', args),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('error.forbidden'),
+            ),
+          ),
+        );
+        expect(registry.usesPlugin(target), false);
+
+        await registry.select(selected, true);
+        registry.useNative(first);
+        tabsBloc.currentState = TabsState(tabs: [first], currentTabIndex: 0);
+        expect(await adapter.execute('reader', 'openBook', args), isFalse);
+        expect(first.index, 3);
+        expect(target.index, 4);
+        expect(registry.usesPlugin(first), false);
+        verifyZeroInteractions(mockCoordinator);
       },
     );
 
