@@ -129,8 +129,27 @@ class CompanionBookSync {
       );
     }
 
-    final baseLink = baseLinkNear(state.linksByLine, primaryLine);
-    if (baseLink == null) return null;
+    final baseLinks = baseLinksNear(
+      state.linksByLine,
+      primaryLine,
+      includeAlternates: triesAlternateBaseLinks(state.book),
+    );
+    for (final baseLink in baseLinks) {
+      final line = await _companionLineForBase(
+        baseLink,
+        state.book,
+        companionTitle,
+      );
+      if (line != null) return line;
+    }
+    return null;
+  }
+
+  Future<int?> _companionLineForBase(
+    Link baseLink,
+    TextBook primaryBook,
+    String companionTitle,
+  ) async {
     final baseKey = (baseLink.targetIdentityKey, baseLink.index2);
     if (_companionByBase.containsKey(baseKey)) return _companionByBase[baseKey];
 
@@ -139,9 +158,9 @@ class CompanionBookSync {
       sourceCategoryId: baseLink.targetCategoryId,
       sourceBookSource: baseLink.targetSource,
       sourceLineIndex: baseLink.index2 - 1,
-      currentBookTitle: state.book.title,
-      currentCategoryId: state.book.categoryId,
-      currentBookSource: state.book.source,
+      currentBookTitle: primaryBook.title,
+      currentCategoryId: primaryBook.categoryId,
+      currentBookSource: primaryBook.source,
       requireExactLine: true,
     );
     final target = companion.book;
@@ -160,22 +179,37 @@ class CompanionBookSync {
     return line;
   }
 
-  /// The base text link of [line], or of the nearest line above it that has
-  /// one. [linksByLine] is keyed by one-based line numbers.
+  /// קישורי הבסיס בדרגה הגבוהה ביותר בשורה הקרובה ביותר.
+  /// [linksByLine] ממופה לפי מספרי שורות מבוססי 1.
   @visibleForTesting
-  static Link? baseLinkNear(Map<int, List<Link>> linksByLine, int line) {
+  static Iterable<Link> baseLinksNear(
+    Map<int, List<Link>> linksByLine,
+    int line, {
+    required bool includeAlternates,
+  }) sync* {
     for (var i = line; i >= 0 && i >= line - _maxLookBack; i--) {
+      final links = linksByLine[i + 1];
+      if (links == null) continue;
       Link? best;
-      for (final link in linksByLine[i + 1] ?? const <Link>[]) {
+      for (final link in links) {
         if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
         // The declared base relation wins over a citation stored in reverse.
         if (best == null || link.baseProvenance > best.baseProvenance) {
           best = link;
         }
       }
-      if (best != null) return best;
+      if (best == null) continue;
+      yield best;
+      if (!includeAlternates) return;
+      for (final link in links) {
+        if (!identical(link, best) &&
+            link.baseProvenance == best.baseProvenance &&
+            LinkTypes.isVirtualSource(link.connectionType)) {
+          yield link;
+        }
+      }
+      return;
     }
-    return null;
   }
 
   /// The companion line of the siman and seif heading that [line] is under,

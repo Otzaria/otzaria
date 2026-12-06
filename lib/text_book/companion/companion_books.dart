@@ -10,6 +10,11 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 
+const Map<String, String> _kCompanionsWithAlternateBaseLinks = {
+  'אורים ותומים, אורים': 'אורים ותומים, תומים',
+  'כרתי על שולחן ערוך יורה דעה': 'פלתי על שולחן ערוך יורה דעה',
+};
+
 /// Primary book title to companion book title.
 const Map<String, String> kCompanionBookTitles = {
   'משנה ברורה': 'ביאור הלכה',
@@ -17,6 +22,7 @@ const Map<String, String> kCompanionBookTitles = {
   'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
   'פרי מגדים משבצות זהב על אורח חיים': 'פרי מגדים אשל אברהם על אורח חיים',
+  ..._kCompanionsWithAlternateBaseLinks,
 };
 
 /// Toolbar labels for titles too long for the toggle button.
@@ -27,6 +33,10 @@ const Map<String, String> _kCompanionBookLabels = {
   'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט': 'ביאורים',
   'פרי מגדים משבצות זהב על אורח חיים': 'משבצות זהב',
   'פרי מגדים אשל אברהם על אורח חיים': 'אשל אברהם',
+  'אורים ותומים, אורים': 'אורים',
+  'אורים ותומים, תומים': 'תומים',
+  'כרתי על שולחן ערוך יורה דעה': 'כרתי',
+  'פלתי על שולחן ערוך יורה דעה': 'פלתי',
 };
 
 final Map<String, String> _kPartnerBookTitles = {
@@ -105,6 +115,12 @@ const Set<String> _kHeadingSyncedTitles = {
 
 bool syncsByHeadings(TextBook book) =>
     book.source.isOfficial && _kHeadingSyncedTitles.contains(book.title);
+
+/// האם הסנכרון בודק גם קישורי בסיס שווי דרגה כשהקישור הראשון חסר התאמה.
+bool triesAlternateBaseLinks(TextBook book) =>
+    book.source.isOfficial &&
+    (_kCompanionsWithAlternateBaseLinks.containsKey(book.title) ||
+        _kCompanionsWithAlternateBaseLinks.containsValue(book.title));
 
 /// A new tab of the companion of [primary], or `null` when it has none or the
 /// companion is not in the library.
