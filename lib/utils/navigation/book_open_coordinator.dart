@@ -101,6 +101,7 @@ class BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    OpenedTab? targetPane,
   }) {
     final tabsState = tabsBloc.state;
     tab.openedFromLibrary =
@@ -116,12 +117,15 @@ class BookOpenCoordinator {
         tab is! CombinedTab;
     final request = OpenOrFocusTab(
       tab,
+      targetPane: targetPane,
       insertAdjacent: insertAdjacent,
       navigateToPositionIfReused: navigateToPositionIfReused,
       matchBookOnly: matchBookOnly,
     );
     tabsBloc.add(
-      inSidePane
+      targetPane != null
+          ? request
+          : inSidePane
           ? (canSplit ? OpenTabInSidePane(tab) : request)
           : bookOpeningEvent(request),
     );
