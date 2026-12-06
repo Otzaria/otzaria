@@ -256,7 +256,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
 
   Future<void> _resolveStorageRestore() async {
     final source = await PluginFileOriginStorageMigration.instance
-        .restoreScriptFor(plugin.pluginId);
+        .restoreScriptFor(plugin.pluginId, installedAt: plugin.installedAt);
     if (!mounted) return;
     setState(
       () => _storageRestore = (

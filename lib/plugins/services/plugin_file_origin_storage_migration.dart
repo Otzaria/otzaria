@@ -47,13 +47,22 @@ class PluginFileOriginStorageMigration {
   Future<void> _writes = Future<void>.value();
 
   /// סקריפט השחזור ל-[pluginId], או `null` כשאין מה לשחזר או שכבר שוחזר.
-  Future<String?> restoreScriptFor(String pluginId) async {
+  /// תוסף שהותקן ([installedAt]) אחרי הלכידה מעולם לא רץ ב-`file://`:
+  /// מפתחות של תוספים אחרים רק היו מתנגשים עם שלו.
+  Future<String?> restoreScriptFor(
+    String pluginId, {
+    required DateTime installedAt,
+  }) async {
     try {
       if ((await (_restored ??= _loadRestored())).contains(pluginId)) {
         return null;
       }
       final snapshot = await (_snapshot ??= _loadOrCapture());
       if (snapshot == null || snapshot.isEmpty) return null;
+      final capturedAt = await File(
+        p.join(await directory(), snapshotFileName),
+      ).lastModified();
+      if (!installedAt.isBefore(capturedAt)) return null;
       return buildFileOriginRestoreScript(snapshot);
     } catch (e) {
       debugPrint('PluginFileOriginStorageMigration [$pluginId]: $e');
