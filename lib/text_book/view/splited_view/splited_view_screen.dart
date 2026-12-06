@@ -221,9 +221,6 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       widget.tab.commentaryPaneRequest.addListener(
         _maybeAutoOpenCommentaryPane,
       );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _maybeAutoOpenCommentaryPane();
-      });
       oldWidget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
       widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
       _didAutoOpenCommentary = false;
@@ -359,10 +356,11 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
 
   /// פותח את החלונית מבקשה מפורשת, או פעם אחת לפי הגדרת הפתיחה האוטומטית.
   void _maybeAutoOpenCommentaryPane() {
-    if (!mounted || widget.tab.commentaryPaneOpen != null) return;
+    if (!mounted) return;
+    final request = widget.tab.commentaryPaneRequest;
+    if (!request.value && widget.tab.commentaryPaneOpen != null) return;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
-    final request = widget.tab.commentaryPaneRequest;
     if (!request.value &&
         !shouldAutoOpenCommentaryPane(
           settingEnabled: context
