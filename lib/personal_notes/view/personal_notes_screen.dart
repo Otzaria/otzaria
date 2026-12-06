@@ -42,13 +42,10 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
-import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -1876,44 +1873,17 @@ class _PersonalNotesManagerScreenState
     }
 
     final lineIndex = ((linkedLine ?? note.lineNumber!) - 1).clamp(0, 1 << 30);
-    final tabsBloc = context.read<TabsBloc>();
-    final previousSidebarTab = Settings.getValue<int>(
-      'key-sidebar-tab-index-combined',
-    );
-    Settings.setValue<int>('key-sidebar-tab-index-combined', 2);
-    Settings.setValue<int>('key-sidebar-tab-index-pending', 2);
-
-    openBook(
-      context,
+    final coordinator = bookOpenCoordinatorOf(context);
+    final tab = coordinator.buildTab(
       book,
       lineIndex,
       '',
       ignoreHistory: true,
-      requiresStableLayout: true,
-    );
-
-    Future.delayed(const Duration(milliseconds: 350), () {
-      if (!mounted) return;
-      final tabsState = tabsBloc.state;
-      if (tabsState.tabs.isEmpty) return;
-      // החלונית הפעילה ולא הטאב: בטאב מפוצל הצומת העוטף אינו ספר, ולחיצה על
-      // הערה לא הדגישה את השורה ולא פתחה את הסרגל.
-      final currentTab = tabsState.activePane;
-      if (currentTab is TextBookTab) {
-        currentTab.bloc.add(UpdateSelectedIndex(lineIndex));
-        currentTab.bloc.add(HighlightLine(lineIndex));
-        currentTab.bloc.add(const ToggleSplitView(true));
-      }
-
-      if (previousSidebarTab != null) {
-        Settings.setValue<int>(
-          'key-sidebar-tab-index-combined',
-          previousSidebarTab,
-        );
-      } else {
-        Settings.setValue<int>('key-sidebar-tab-index-combined', 0);
-      }
-    });
+      selectLine: true,
+    ) as TextBookTab;
+    tab.highlightLineWhenVisible(lineIndex);
+    tab.requestPersonalNotesPane();
+    coordinator.openTab(tab);
   }
 }
 

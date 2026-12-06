@@ -18,6 +18,7 @@ class TextBookScaffold extends StatelessWidget {
   final TextEditingValue searchTextController;
   final TextBookTab tab;
   final int? initialSidebarTabIndex;
+  final bool openInitialSidebarTab;
   final Key? pageShapeKey; // מפתח עבור PageShapeScreen
   final Key? splitViewKey;
   final GlobalKey? pageShapePrintBoundaryKey; // מפתח עבור צילום למסמך הדפסה
@@ -27,6 +28,7 @@ class TextBookScaffold extends StatelessWidget {
   final ValueNotifier<int>? pageShapeOpenSettingsNotifier;
   final ValueChanged<String?>? openSearch;
   final ValueChanged<int>? onSidebarTabChanged;
+  final VoidCallback? onSidebarPaneClosed;
 
   const TextBookScaffold({
     super.key,
@@ -37,6 +39,7 @@ class TextBookScaffold extends StatelessWidget {
     required this.searchTextController,
     required this.tab,
     this.initialSidebarTabIndex,
+    this.openInitialSidebarTab = true,
     this.pageShapeKey,
     this.splitViewKey,
     this.pageShapePrintBoundaryKey,
@@ -44,6 +47,7 @@ class TextBookScaffold extends StatelessWidget {
     this.pageShapeOpenSettingsNotifier,
     this.openSearch,
     this.onSidebarTabChanged,
+    this.onSidebarPaneClosed,
   });
 
   @override
@@ -63,6 +67,7 @@ class TextBookScaffold extends StatelessWidget {
           searchTextController: searchTextController,
           tab: tab,
           initialSidebarTabIndex: initialSidebarTabIndex,
+          openInitialSidebarTab: openInitialSidebarTab,
           pageShapeKey: pageShapeKey,
           splitViewKey: splitViewKey,
           pageShapePrintBoundaryKey: pageShapePrintBoundaryKey,
@@ -70,6 +75,7 @@ class TextBookScaffold extends StatelessWidget {
           pageShapeOpenSettingsNotifier: pageShapeOpenSettingsNotifier,
           openSearch: openSearch,
           onSidebarTabChanged: onSidebarTabChanged,
+          onSidebarPaneClosed: onSidebarPaneClosed,
         );
 
         return _withCorrectionBanner(

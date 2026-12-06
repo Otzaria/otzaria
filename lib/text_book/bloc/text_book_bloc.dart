@@ -836,7 +836,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     var searchOrigin = InBookSearchOrigin.inBook;
     InBookSearchTemplate? searchTemplate;
     Set<int>? searchResultLines;
-    ({int line, int requestId})? searchResultNavigation;
+    ({int line, int requestId, bool isInitial})? searchResultNavigation;
     bool showLeftPane;
     List<String> commentators;
     bool hasExplicitCommentators;
@@ -906,6 +906,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         searchResultNavigation = (
           line: visibleIndices.first,
           requestId: ++_searchResultRequestId,
+          isInitial: true,
         );
       }
       initialShowPageShapeView = initial.showPageShapeView;
@@ -2123,7 +2124,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     emit(
       currentState.copyWith(
         searchResultNavigation: event is SelectSearchResult
-            ? (line: event.index!, requestId: ++_searchResultRequestId)
+            ? (
+                line: event.index!,
+                requestId: ++_searchResultRequestId,
+                isInitial: false,
+              )
             : null,
         clearSearchResultNavigation: event is! SelectSearchResult,
         linkSelectionRequestId: linkSelectionRequestId,

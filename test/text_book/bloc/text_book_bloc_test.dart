@@ -1047,7 +1047,7 @@ void main() {
     );
 
     test(
-      'חיפוש ראשוני יוצר בקשה מפורשת וטעינה חוזרת אינה מחדשת אותה',
+      'חיפוש ראשוני יוצר בקשת אתחול וטעינה חוזרת אינה מחדשת אותה',
       () async {
         final bloc = _createBloc(
           repository: _FakeTextBookRepository(),
@@ -1070,6 +1070,7 @@ void main() {
         );
         final initial = bloc.state as TextBookLoaded;
         expect(initial.searchResultNavigation!.line, 12);
+        expect(initial.searchResultNavigation!.isInitial, isTrue);
         bloc.add(const UpdateSelectedIndex(5));
         await _waitFor(
           () => (bloc.state as TextBookLoaded).selectedIndex == 5,
@@ -1174,6 +1175,7 @@ void main() {
       );
       final first = loaded().searchResultNavigation!;
       expect(first.line, 12);
+      expect(first.isInitial, isFalse);
       expect(loaded().selectedIndex, 12);
       expect(loaded().selectedIndices, {12});
       bloc.add(const SelectSearchResult(12));

@@ -193,6 +193,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   bool _pendingNikudSettingsReload = false;
   bool _pendingPunctuationSettingsReload = false;
   int? _sidebarTabIndex; // אינדקס הכרטיסייה בסרגל הצדי
+  // נפרד מהבחירה הזכורה: סגירה מבטלת בקשה, אך שומרת את הלשונית לפתיחה חוזרת.
+  bool _sidebarOpenRequested = false;
   // עוקב אחרי מצב הפאנל הצדדי כדי לבקש פוקוס לשדה החיפוש רק ברגע שהפאנל
   // נפתח (false→true) ולא בכל rebuild - אחרת היה גונב פוקוס מתוכן הספר.
   bool _wasLeftPaneShown = false;
@@ -358,12 +360,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       // בדיקות widget בונות את המסך בלי LibraryBloc.
     }
 
-    final pendingSidebarTab = Settings.getValue<int>(
-      'key-sidebar-tab-index-pending',
-    );
-    if (pendingSidebarTab != null && pendingSidebarTab >= 0) {
-      _sidebarTabIndex = pendingSidebarTab;
-    }
+    widget.tab.personalNotesPaneRequest.addListener(_schedulePersonalNotesPane);
+    _schedulePersonalNotesPane();
 
     // וודא שהמיקום הנוכחי נשמר בטאב
 
@@ -718,6 +716,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     widget.tab.navNextSegmentNotifier.removeListener(_onNavNextSegment);
     widget.tab.navPreviousTocNotifier.removeListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.removeListener(_onNavNextToc);
+    widget.tab.personalNotesPaneRequest.removeListener(
+      _schedulePersonalNotesPane,
+    );
 
     tabController.dispose();
     _searchHost.dispose();
@@ -734,6 +735,21 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     super.dispose();
   }
 
+  void _schedulePersonalNotesPane() {
+    if (!widget.tab.personalNotesPaneRequest.value) return;
+    // ממתינים לתצוגה המעודכנת, למשל כשהבקשה מגיעה תוך כדי מעבר לצורת הדף.
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<TextBookBloc>().state;
+      if (state is TextBookLoaded &&
+          widget.tab.takePersonalNotesPaneRequest()) {
+        _openPersonalNotesForCurrentView(state);
+      }
+    });
+    binding.ensureVisualUpdate();
+  }
+
   void _openPersonalNotesForCurrentView(TextBookLoaded state) {
     if (state.showPageShapeView) {
       _pageShapeSidebarTabNotifier.value = kNotesTabIndex;
@@ -742,6 +758,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     setState(() {
       _sidebarTabIndex = kNotesTabIndex;
+      _sidebarOpenRequested = true;
     });
     // Fire the notifier directly so SplitedViewScreen always opens the panel,
     // even when showSplitView is already true and the bloc won't emit a new state
@@ -917,36 +934,23 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   widget.tab.lines.keepViewAcrossRelayout();
                 }
               }
-              final pendingSidebarTab = Settings.getValue<int>(
-                'key-sidebar-tab-index-pending',
-              );
-              if (pendingSidebarTab != null && pendingSidebarTab >= 0) {
-                if (_sidebarTabIndex != pendingSidebarTab) {
-                  setState(() {
-                    _sidebarTabIndex = pendingSidebarTab;
-                  });
-                }
-                if (state.showSplitView) {
-                  Settings.setValue<int>('key-sidebar-tab-index-pending', -1);
-                }
-              } else if (!state.showSplitView && _sidebarTabIndex != null) {
+              if (!state.showSplitView && _sidebarTabIndex != null) {
                 setState(() {
                   _sidebarTabIndex = null;
+                  _sidebarOpenRequested = false;
                 });
               }
+              _schedulePersonalNotesPane();
             }
           },
           builder: (context, state) {
             if (state is TextBookInitial) {
-              // איפוס אינדקס הכרטיסייה כשטוענים ספר חדש
-              final pendingSidebarTab = Settings.getValue<int>(
-                'key-sidebar-tab-index-pending',
-              );
-              if (_sidebarTabIndex != null &&
-                  (pendingSidebarTab == null || pendingSidebarTab < 0)) {
+              if (_sidebarTabIndex != null) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
                   setState(() {
                     _sidebarTabIndex = null;
+                    _sidebarOpenRequested = false;
                   });
                 });
               }
@@ -2542,6 +2546,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               searchTextController: TextEditingValue(text: state.searchText),
               tab: widget.tab,
               initialSidebarTabIndex: _sidebarTabIndex,
+              openInitialSidebarTab: _sidebarOpenRequested,
+              onSidebarPaneClosed: () {
+                if (_sidebarOpenRequested) {
+                  setState(() => _sidebarOpenRequested = false);
+                }
+              },
               onSidebarTabChanged: (index) {
                 if (_sidebarTabIndex != index) {
                   setState(() {
