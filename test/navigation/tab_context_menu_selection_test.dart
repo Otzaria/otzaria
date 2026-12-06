@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
+import 'package:otzaria/core/windowing/external_tab_drag.dart';
+import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
+import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
+import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -25,6 +33,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
@@ -33,6 +42,7 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/fake_view_window.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 /// תפריט ההקשר על כרטיסיה שבתוך בחירה מרובה: הצמדה ו"סגור את האחרים" חלים
@@ -129,7 +139,232 @@ void main() {
       expect(bloc.state.tabs.map((t) => t.title), ['ספר ג', 'ספר ד']);
       expect(bloc.state.selectedTabs, isEmpty);
     });
+
+    testWidgets('$strip: "שיכפול" משכפל כל נבחרת מיד אחריה', (tester) async {
+      final bloc = await _pumpStrip(tester, onSide: onSide, pinned: {'ספר א'});
+      final originals = List.of(bloc.state.tabs);
+      await _ctrlClick(tester, 'ספר ב');
+      await _ctrlClick(tester, 'ספר ד');
+
+      await _menuAction(tester, 'ספר ב', 'שיכפול');
+
+      final tabs = bloc.state.tabs;
+      expect(tabs.map((t) => t.title), [
+        'ספר א',
+        'ספר א',
+        'ספר ב',
+        'ספר ב',
+        'ספר ג',
+        'ספר ד',
+        'ספר ד',
+      ]);
+      expect(tabs[0], same(originals[0]));
+      expect(tabs[2], same(originals[1]));
+      expect(tabs[5], same(originals[3]));
+      for (final copy in [tabs[1], tabs[3], tabs[6]]) {
+        expect(originals, isNot(contains(copy)));
+        expect(copy.isPinned, isFalse);
+      }
+      // העותק של הכרטיסיה שנלחצה הוא הפעיל.
+      expect(bloc.state.currentTab, same(tabs[3]));
+    });
+
+    testWidgets('$strip: "שיכפול" מדלג על תוסף שאינו ניתן לשכפול', (
+      tester,
+    ) async {
+      final plugin = ToolTab(toolId: 'plugin.single', title: 'תוסף');
+      final bloc = await _pumpStrip(
+        tester,
+        onSide: onSide,
+        tabs: [_StubTab('ספר א'), plugin, _StubTab('ספר ג')],
+      );
+      await _ctrlClick(tester, 'ספר ג');
+      bloc.add(ToggleTabSelection(plugin));
+      await tester.pumpAndSettle();
+      expect(bloc.state.selectedTabs, hasLength(3));
+
+      await _menuAction(tester, 'ספר ג', 'שיכפול');
+
+      expect(bloc.state.tabs.map((t) => t.title), [
+        'ספר א',
+        'ספר א',
+        'תוסף',
+        'ספר ג',
+        'ספר ג',
+      ]);
+      expect(bloc.state.currentTabIndex, 4);
+    });
+
+    testWidgets('$strip: "שיכפול" בלי בחירה מרובה — כמו קודם', (tester) async {
+      final bloc = await _pumpStrip(tester, onSide: onSide);
+
+      await _menuAction(tester, 'ספר ג', 'שיכפול');
+
+      // העותק נכנס אחרי הכרטיסיה הפעילה, כמו לפני התיקון.
+      expect(bloc.state.tabs.map((t) => t.title), [
+        'ספר א',
+        'ספר ג',
+        'ספר ב',
+        'ספר ג',
+        'ספר ד',
+      ]);
+      expect(bloc.state.currentTabIndex, 1);
+    });
   }
+
+  group('העברת בחירה מרובה לחלון', () {
+    late _GroupWindowOpener opener;
+
+    setUp(() {
+      RunnerWindowChannel.debugSupportedOverride = true;
+      MultiViewMode.debugOverride = true;
+      opener = _GroupWindowOpener();
+      WindowOpener.debugOverride = opener;
+    });
+
+    tearDown(() {
+      WindowOpener.debugOverride = null;
+      InProcessTabDrops.debugOverride = null;
+      MultiViewMode.debugOverride = false;
+      RunnerWindowChannel.debugSupportedOverride = null;
+    });
+
+    for (final onSide in [false, true]) {
+      final strip = onSide ? 'עמודה בצד' : 'רצועה עליונה';
+
+      for (final accepted in [true, false]) {
+        testWidgets(
+          '$strip: "העבר לחלון חדש" פותח חלון אחד לכל הקבוצה ($accepted)',
+          (tester) async {
+            opener.openResult = Completer<bool>();
+            final bloc = await _pumpStrip(tester, onSide: onSide);
+            final originals = List.of(bloc.state.tabs);
+            await _ctrlClick(tester, 'ספר ב');
+            await _ctrlClick(tester, 'ספר ד');
+
+            await _menuAction(tester, 'ספר ב', 'העבר לחלון חדש');
+
+            expect(opener.calls, ['canOpenAnotherWindow', 'openWindow']);
+            expect(opener.activeTabs.single, same(originals[1]));
+            expect(opener.groups.single, [
+              originals[0],
+              originals[1],
+              originals[3],
+            ]);
+            // הכרטיסיות נשארות כאן עד שהחלון החדש נפתח.
+            expect(bloc.state.tabs, originals);
+
+            opener.openResult!.complete(accepted);
+            await tester.pumpAndSettle();
+
+            if (accepted) {
+              expect(bloc.state.tabs.map((t) => t.title), ['ספר ג']);
+            } else {
+              expect(bloc.state.tabs, originals);
+              expect(opener.calls.last, 'reportOpenWindowFailure');
+            }
+          },
+        );
+      }
+
+      testWidgets(
+        '$strip: "העבר לחלון חדש" משאיר כרטיסיה שאינה ניתנת להעברה, עם הודעה אחת',
+        (tester) async {
+          final bloc = await _pumpStrip(
+            tester,
+            onSide: onSide,
+            tabs: [
+              _StubTab('ספר א'),
+              _StubTab('ספר ב', transferable: false),
+              _StubTab('ספר ג', transferable: false),
+              _StubTab('ספר ד'),
+            ],
+          );
+          final originals = List.of(bloc.state.tabs);
+          await _ctrlClick(tester, 'ספר ב');
+          await _ctrlClick(tester, 'ספר ג');
+
+          await _menuAction(tester, 'ספר ג', 'העבר לחלון חדש');
+
+          expect(opener.groups.single, [originals[0]]);
+          expect(find.text(WindowMessages.cannotTransferTab), findsOneWidget);
+          expect(bloc.state.tabs.map((t) => t.title), [
+            'ספר ב',
+            'ספר ג',
+            'ספר ד',
+          ]);
+          await _dismissSnack(tester);
+        },
+      );
+
+      testWidgets(
+        '$strip: "העבר לחלון חדש" בלי כרטיסיה ניתנת להעברה — הודעה בלבד',
+        (tester) async {
+          final bloc = await _pumpStrip(
+            tester,
+            onSide: onSide,
+            tabs: [
+              _StubTab('ספר א', transferable: false),
+              _StubTab('ספר ב', transferable: false),
+              _StubTab('ספר ג'),
+            ],
+          );
+          await _ctrlClick(tester, 'ספר ב');
+
+          await _menuAction(tester, 'ספר א', 'העבר לחלון חדש');
+
+          expect(opener.calls, isNot(contains('openWindow')));
+          expect(find.text(WindowMessages.cannotTransferTab), findsOneWidget);
+          expect(bloc.state.tabs, hasLength(3));
+          await _dismissSnack(tester);
+        },
+      );
+
+      testWidgets(
+        '$strip: "העבר לחלון קיים" מעביר את הקבוצה לפי הסדר, הנלחצת פעילה',
+        (tester) async {
+          final windows = FakeViewWindows(tester);
+          final a = windows.registry.open(size: const Size(800, 600))!;
+          final drops = InProcessTabDrops(registry: windows.registry);
+          InProcessTabDrops.debugOverride = drops;
+          final received = <(String, int?)>[];
+          drops.register(
+            a.id,
+            InProcessTabDropTarget(
+              dragState: ExternalTabDragState(),
+              devicePixelRatio: () => 1,
+              receive: (tab, index) {
+                received.add((tab.title, index));
+                return tab.title != 'ספר ד';
+              },
+              describe: () =>
+                  (title: 'חלון א', tabCount: 2, activeWorkspaceId: null),
+            ),
+          );
+          final bloc = await _pumpStrip(tester, onSide: onSide);
+          await _ctrlClick(tester, 'ספר ב');
+          await _ctrlClick(tester, 'ספר ד');
+
+          await _menuAction(tester, 'ספר ב', 'העבר לחלון קיים');
+          await tester.tap(find.text(WindowMessages.peerWithTabs('חלון א', 2)));
+          await tester.pumpAndSettle();
+
+          // הנלחצת נשלחת אחרונה (ולכן פעילה ביעד) אל מקומה בין חברותיה.
+          expect(received, [('ספר א', null), ('ספר ד', null), ('ספר ב', 3)]);
+          // רק מה שהיעד אישר יוצא מכאן; השאר נשאר, עם הודעה אחת.
+          expect(bloc.state.tabs.map((t) => t.title), ['ספר ג', 'ספר ד']);
+          expect(find.text(WindowMessages.transferFailed), findsOneWidget);
+          await _dismissSnack(tester);
+        },
+      );
+    }
+  });
+}
+
+/// ההודעה נעלמת מעצמה; בלעדיה הטיימר שלה נשאר פתוח בסוף הבדיקה.
+Future<void> _dismissSnack(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 10));
+  await tester.pumpAndSettle();
 }
 
 List<String> _pinned(TabsBloc bloc) =>
@@ -161,16 +396,19 @@ Future<TabsBloc> _pumpStrip(
   WidgetTester tester, {
   required bool onSide,
   Set<String> pinned = const {},
+  List<OpenedTab>? tabs,
 }) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
-  final initialTabs = [
-    for (final letter in ['א', 'ב', 'ג', 'ד'])
-      _StubTab('ספר $letter')..isPinned = pinned.contains('ספר $letter'),
-  ];
+  final initialTabs =
+      tabs ??
+      [
+        for (final letter in ['א', 'ב', 'ג', 'ד'])
+          _StubTab('ספר $letter')..isPinned = pinned.contains('ספר $letter'),
+      ];
   final tabsBloc = TabsBloc(
     repository: _MemoryTabsRepository(initialTabs),
     disposeDelay: Duration.zero,
@@ -256,10 +494,19 @@ class _MemoryWorkspaceRepository extends WorkspaceRepository {
 }
 
 class _StubTab extends OpenedTab {
-  _StubTab(super.title);
+  _StubTab(super.title, {this.transferable = true});
+
+  /// כרטיסיה שאינה שורדת העברה לחלון אחר (`RunnerWindowChannel.canTransfer`).
+  final bool transferable;
 
   @override
-  OpenedTab clone() => _StubTab(title)..isPinned = isPinned;
+  OpenedTab clone() =>
+      _StubTab(title, transferable: transferable)..isPinned = isPinned;
+
+  @override
+  Map<String, dynamic> toTransferJson() => transferable
+      ? {'type': 'ToolTab', 'toolId': 'builtin.calendar', 'title': title}
+      : {'type': 'NoSuchTab'};
 
   @override
   Map<String, dynamic> toJson() => {
@@ -321,4 +568,46 @@ class _StubPluginSystemBloc extends Cubit<PluginSystemState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// [WindowOpener] מדומה שזוכר עם אילו כרטיסיות נפתח כל חלון.
+class _GroupWindowOpener implements WindowOpener {
+  final List<String> calls = [];
+  final List<OpenedTab?> activeTabs = [];
+  final List<List<OpenedTab>> groups = [];
+  Completer<bool>? openResult;
+
+  @override
+  Future<bool> openWindow({
+    OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
+    ({int x, int y})? origin,
+    ({int left, int top, int width, int height})? bounds,
+    bool inheritPlacement = true,
+  }) async {
+    calls.add('openWindow');
+    activeTabs.add(tab);
+    groups.add(tabs.isEmpty ? [?tab] : List.of(tabs));
+    return openResult?.future ?? true;
+  }
+
+  @override
+  Future<bool> openEmptyWindow() async => true;
+
+  @override
+  Future<bool> restoreLastClosedWindow() async => true;
+
+  @override
+  Future<bool> canOpenAnotherWindow() async {
+    calls.add('canOpenAnotherWindow');
+    return true;
+  }
+
+  @override
+  Future<({int count, int max})?> windowCount() async => (count: 1, max: 4);
+
+  @override
+  Future<void> reportOpenWindowFailure() async {
+    calls.add('reportOpenWindowFailure');
+  }
 }
