@@ -3,6 +3,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'dart:async';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1128,6 +1129,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       query: state.searchQuery,
     );
 
+    final trace = widget.tab.searchBloc.paintTrace;
     return SliverPadding(
       padding: const EdgeInsets.all(16),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
@@ -1196,7 +1198,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             );
           }
           final result = state.results[index];
-          return BlocBuilder<SettingsBloc, SettingsState>(
+          final card = BlocBuilder<SettingsBloc, SettingsState>(
             builder: (context, settingsState) {
               final colorScheme = Theme.of(context).colorScheme;
               final previewEnabled =
@@ -1369,6 +1371,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               );
             },
           );
+          return index == 0 && trace != null
+              ? SearchResultPaintProbe(trace: trace, child: card)
+              : card;
         },
       ),
     );

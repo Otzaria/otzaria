@@ -142,6 +142,10 @@ class FakeBackend implements SemanticEngineBackend {
   final List<SemanticInstallRequest> installRequests = [];
   final List<SemanticCancelHandle> searchHandles = [];
   final List<SemanticSearchRequest> searchRequests = [];
+  final List<String> endedSessions = [];
+
+  @override
+  Future<void> endResultSession(String id) async => endedSessions.add(id);
 
   /// התשובה לחיפוש; `null` = [emptyResponse].
   SemanticSearchResponse? response;

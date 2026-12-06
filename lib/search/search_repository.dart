@@ -37,17 +37,27 @@ class SearchRepository {
     this._engineProvider,
   });
 
-  Future<SearchEngineOperations> _engine() async {
+  Future<SearchEngineOperations> _engine({
+    SearchEngineRequest? request,
+    bool morphology = false,
+  }) async {
     final provider = _engineProvider;
     if (provider != null) return provider();
 
-    final engine = await TantivyDataProvider.instance.engine;
+    final owner = TantivyDataProvider.instance;
+    final engine = await (morphology
+        ? owner.engineForMorphology()
+        : request == null
+        ? owner.engine
+        : owner.engineForSearch(request));
     await AttachedLibraryRegistry.instance.engineSourcesSettled;
     return RustSearchEngineOperations(engine);
   }
 
-  Future<SemanticSearchEngineOperations> _semanticEngine() async {
-    final engine = await _engine();
+  Future<SemanticSearchEngineOperations> _semanticEngine({
+    bool searching = false,
+  }) async {
+    final engine = await _engine(morphology: searching);
     if (engine case final SemanticSearchEngineOperations semanticEngine) {
       return semanticEngine;
     }
@@ -58,7 +68,10 @@ class SearchRepository {
   Future<SemanticSearchResponse> searchSemantic(
     SemanticSearchRequest request,
   ) async {
-    return _gateway.searchSemantic(await _semanticEngine(), request);
+    return _gateway.searchSemantic(
+      await _semanticEngine(searching: true),
+      request,
+    );
   }
 
   /// פותח session סמנטי. המודל נטען עצלנית בתחילת האינדוקס.
@@ -127,7 +140,7 @@ class SearchRepository {
   }
 
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    final engine = await _engine();
+    final engine = await _engine(request: request);
     final expected = request.expectedSnapshot;
     if (expected != null) await _verifySnapshot(engine, expected);
     final results = await _gateway.search(engine, request);
@@ -145,7 +158,7 @@ class SearchRepository {
             !TantivyDataProvider.instance.isInitialized.value)) {
       return null;
     }
-    final engine = await _engine();
+    final engine = await _engine(request: request);
     return engine is RustSearchEngineOperations
         ? engine.preparePdfWordHighlightPattern(
             request,
@@ -172,7 +185,7 @@ class SearchRepository {
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.
   Future<List<SearchResult>> searchSmartLexical(
     SearchEngineRequest request,
-  ) async => (await _engine()).searchSmartLexical(request);
+  ) async => (await _engine(request: request)).searchSmartLexical(request);
 
   /// Performs a combined search + count in a single engine pass.
   /// Returns total hit count alongside paged results, without streaming.
@@ -181,7 +194,7 @@ class SearchRepository {
   /// Returns a Future containing [SearchPageResult] with results and totalCount
   Future<SearchPageResult> searchTextsAndCount(
     SearchEngineRequest request,
-  ) async => _gateway.searchAndCount(await _engine(), request);
+  ) async => _gateway.searchAndCount(await _engine(request: request), request);
 
   /// עוצר במנוע את קריאות החיפוש שנשאו את [requestId] (זרם, ספירות, `/…/`).
   /// לא נוגע במנוע שעוד לא נפתח.
@@ -200,7 +213,7 @@ class SearchRepository {
     SearchEngineRequest request, {
     int chunkSize = 50,
   }) async* {
-    final engine = await _engine();
+    final engine = await _engine(request: request);
     String? snapshot = engine is SearchSnapshotEngineOperations
         ? await (engine as SearchSnapshotEngineOperations).searchSnapshot()
         : null;

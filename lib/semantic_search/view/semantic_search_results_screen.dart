@@ -21,6 +21,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/search_result_opener.dart';
@@ -329,10 +330,10 @@ class _SemanticSearchResultsScreenState
     bool inBackground = false,
     MergedSibling? sibling,
   }) async {
-    final state = _bloc.state;
+    final bloc = _bloc;
+    final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
-    final searchContext = _bloc.searchContext;
     final searchId = state.searchId;
     final item = sibling == null ? parent : parent.forSibling(sibling);
     final opened = await _openLocation(
@@ -346,15 +347,17 @@ class _SemanticSearchResultsScreenState
     );
     if (opened == null ||
         !mounted ||
-        searchId != _bloc.state.searchId ||
-        !identical(searchContext, _bloc.searchContext)) {
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId) {
       return;
     }
-    if (searchContext == null ||
-        (sibling == null && _bloc.isUserBookAt(index))) {
+    final searchContext = await bloc.feedbackContextFor(searchId);
+    if (!mounted ||
+        !identical(bloc, _bloc) ||
+        searchContext == null ||
+        (sibling == null && bloc.isUserBookAt(index))) {
       return;
     }
-    final bloc = _bloc;
     final openId = bloc.recordOpen(
       index,
       via,
@@ -424,8 +427,9 @@ class _SemanticSearchResultsScreenState
     MergedSibling? recordSibling,
   }) async {
     final requestId = ++_previewRequestId;
-    final searchId = _bloc.state.searchId;
-    final searchContext = _bloc.searchContext;
+    final bloc = _bloc;
+    final searchId = bloc.state.searchId;
+    final searchContext = bloc.searchContext;
     final current = widget.tab.previewTarget.value;
     if (current != null &&
         current.matchesResult(
@@ -442,7 +446,8 @@ class _SemanticSearchResultsScreenState
     );
     if (!mounted ||
         requestId != _previewRequestId ||
-        searchId != _bloc.state.searchId) {
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId) {
       return;
     }
     if (resolution.isStale) {
@@ -460,7 +465,7 @@ class _SemanticSearchResultsScreenState
     );
     if (recordIndex != null) {
       unawaited(
-        _bloc.recordOpen(
+        bloc.recordOpen(
           recordIndex,
           SearchFeedbackOpenVia.preview,
           sibling: recordSibling,
@@ -751,13 +756,17 @@ class _SemanticSearchResultsScreenState
               if (index == state.items.length) {
                 return _buildLoadMore(state);
               }
-              return _buildCard(
+              final card = _buildCard(
                 state,
                 index,
                 settings,
                 previewEnabled: previewEnabled,
                 previewTarget: previewTarget,
               );
+              final trace = _bloc.paintTrace;
+              return trace != null && trace.searchId == state.searchId
+                  ? SearchResultPaintProbe(trace: trace, child: card)
+                  : card;
             },
           ),
         );

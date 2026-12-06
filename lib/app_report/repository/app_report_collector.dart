@@ -27,6 +27,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_book_content_gate.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
+import 'package:otzaria/search/search_engine_library.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -166,6 +167,7 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
+      'searchEngineBuild': ?SearchEngineLibrary.loadedBuildInfo,
       'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
@@ -205,10 +207,7 @@ class AppReportCollector {
               })
               .join('\n');
           if (text.isNotEmpty) {
-            final bounded = AppReport.keepTailBytes(
-              text,
-              maxShutdownLogBytes,
-            );
+            final bounded = AppReport.keepTailBytes(text, maxShutdownLogBytes);
             parts.add(
               '=== ${ErrorLogReader.shutdownLogFileName} ===\n$bounded',
             );

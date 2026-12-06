@@ -50,6 +50,30 @@ Future<void> main() async {
       if (!Platform.isWindows) await temporary.delete(recursive: true);
     });
 
+    test(
+      'semantic-only can skip the lexical count without changing fallback',
+      () async {
+        Future<SemanticSearchResponse> search(bool count) =>
+            repository.searchSemantic(
+              SemanticSearchRequest(
+                query: 'מרקחת',
+                facets: const ['/'],
+                limit: 10,
+                retrievalMode: SemanticRetrievalMode.semanticOnly,
+                lexicalCount: count,
+              ),
+            );
+        final counted = await search(true);
+        final skipped = await search(false);
+        expect(counted.lexicalCountSkipped, isFalse);
+        expect(counted.lexicalTotalCount, books.length);
+        expect(skipped.lexicalCountSkipped, isTrue);
+        expect(skipped.results, counted.results);
+        expect(skipped.executedMode, counted.executedMode);
+        expect(skipped.fallbackKind, counted.fallbackKind);
+      },
+    );
+
     for (final mode in SemanticLexicalMode.values) {
       test('השליפה מכבדת את הבחירה ואינה מתרחבת לכל הספרייה: $mode', () async {
         for (final selection in [

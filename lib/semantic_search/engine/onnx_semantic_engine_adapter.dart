@@ -16,9 +16,12 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
     Future<SearchEngine> Function()? engine,
     SemanticCancellationToken Function()? tokenFactory,
   }) : _engine = engine ?? (() => TantivyDataProvider.instance.engine),
+       _searchEngine =
+           engine ?? (() => TantivyDataProvider.instance.engineForMorphology()),
        _newToken = tokenFactory ?? SemanticCancellationToken.new;
 
   final Future<SearchEngine> Function() _engine;
+  final Future<SearchEngine> Function() _searchEngine;
   final SemanticCancellationToken Function() _newToken;
 
   @override
@@ -150,27 +153,34 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
   Future<void> disable() async => (await _engine()).disableSemantic();
 
   @override
+  Future<void> endResultSession(String id) => _guard(
+    () async => (await _engine()).endSemanticSession(paginationSessionId: id),
+  );
+
+  @override
   Future<SemanticSearchOutcome> search(
     SemanticSearchRequest request, {
     required SemanticCancelHandle cancel,
     SemanticRankingConfig? ranking,
   }) => _withToken(cancel, (token) async {
-    final response = await (await _engine()).searchSemantic(
-      query: request.query,
-      facets: request.facets,
-      limit: request.limit,
-      offset: request.offset,
-      lexicalMode: request.lexicalMode,
-      fuzzyMaxDistance: request.effectiveFuzzyMaxDistance,
-      retrievalMode: request.retrievalMode,
-      grouping: request.grouping,
-      matchNikud: request.matchNikud,
-      matchTaamim: request.matchTaamim,
-      ranking: ranking == null ? null : mapRanking(ranking),
-      votes: request.votes,
-      paginationSessionId: request.paginationSessionId,
-      cancellation: token,
-    );
+    final response = await (await _searchEngine())
+        .searchSemanticWithLexicalCount(
+          lexicalCount: request.lexicalCount,
+          query: request.query,
+          facets: request.facets,
+          limit: request.limit,
+          offset: request.offset,
+          lexicalMode: request.lexicalMode,
+          fuzzyMaxDistance: request.effectiveFuzzyMaxDistance,
+          retrievalMode: request.retrievalMode,
+          grouping: request.grouping,
+          matchNikud: request.matchNikud,
+          matchTaamim: request.matchTaamim,
+          ranking: ranking == null ? null : mapRanking(ranking),
+          votes: request.votes,
+          paginationSessionId: request.paginationSessionId,
+          cancellation: token,
+        );
     final fallback = response.fallbackKind;
     return SemanticSearchOutcome(
       response: response,
@@ -187,7 +197,7 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
     required SemanticCancelHandle cancel,
   }) => _withToken(
     cancel,
-    (token) async => (await _engine()).semanticPassageHighlights(
+    (token) async => (await _searchEngine()).semanticPassageHighlights(
       query: query,
       targets: targets,
       cancellation: token,

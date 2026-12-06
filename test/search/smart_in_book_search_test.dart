@@ -274,6 +274,49 @@ Future<void> main() async {
       expect(results.map((hit) => hit.segment.toInt()), [7]);
     });
 
+    test('זהות המקור וגבולות השורות מסוננים לפני הגבול בכל מסלול', () async {
+      // Same title and parent facet, different sources. Only a late line of
+      // the second source belongs in this page of one result.
+      await engine.addDocumentsBatch(
+        docs: [
+          for (final path in ['id:121', 'db:other:121'])
+            for (var i = 0; i < 4; i++)
+              DocumentInput(
+                ordinal: i,
+                title: 'זהות',
+                reference: 'שורה $i',
+                topics: '/range/book',
+                text: 'שלום',
+                segment: BigInt.from(i),
+                isPdf: false,
+                filePath: path,
+              ),
+        ],
+      );
+      await engine.commit();
+      for (final configuration in [
+        const InBookSearchSettings(searchMode: SearchMode.exact),
+        const InBookSearchSettings(searchMode: SearchMode.advanced),
+        const InBookSearchSettings(searchMode: SearchMode.fuzzy),
+        settings,
+      ]) {
+        final hits = await searchBookWithEngine(
+          repository,
+          query: 'שלום',
+          bookPath: '/range',
+          bookRange: const BookLineRange(
+            filePath: 'db:other:121',
+            start: 2,
+            end: 3,
+          ),
+          limit: 1,
+          settings: configuration,
+        );
+        expect(hits.single.filePath, 'db:other:121');
+        expect(hits.single.segment, BigInt.two);
+      }
+    });
+
     test('הקטלוג ממוין לפי מקום השורה גם כשמספרי השורות בסדר אחר', () async {
       await engine.addDocumentsBatch(
         docs: [
@@ -389,7 +432,7 @@ Future<void> main() async {
         repository,
         query: '"ברא אלהים" "הארץ"',
         bookPath: '/large',
-        limit: kInBookEngineFetchLimit,
+        limit: 5000,
         settings: settings,
       );
       expect(results, hasLength(5000));

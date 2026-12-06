@@ -33,11 +33,10 @@ import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
-import 'package:otzaria/search/book_facet.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/search/utils/search_query_sync.dart';
@@ -129,9 +128,6 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   String? _searchErrorMessage;
   List<String>? _content;
   Future<List<String>>? _contentFuture;
-  String? _bookPath;
-  String? _bookTitle;
-  Future<void>? _bookPathFuture;
   InBookSearchSettings _settings = const InBookSearchSettings();
 
   final _query = InBookSearchQueryState();
@@ -286,8 +282,6 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       if (!mounted) return;
       if (searchTextController.text.isNotEmpty) {
         _searchTextUpdated();
-      } else {
-        unawaited(_ensureBookPath());
       }
     });
   }
@@ -352,58 +346,6 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         }
       });
     }
-  }
-
-  /// מזהה את הספר לחיפוש המנוע פעם אחת ושומר את הזיהוי. זיהוי שלא הצליח —
-  /// למשל כשהספר עדיין נטען — אינו נשמר, כדי שהחיפוש הבא ינסה שוב במקום
-  /// להיתקע. האיפוס אחרי ה-await ולא ב-[_resolveBookPath], כי כשל לפני
-  /// ה-await הראשון קורה עוד לפני שהשדה קיבל את ה-Future.
-  Future<void> _ensureBookPath() async {
-    final existing = _bookPathFuture;
-    if (existing != null) return existing;
-    final future = _resolveBookPath();
-    _bookPathFuture = future;
-    try {
-      await future;
-    } finally {
-      if (_bookPath == null || _bookTitle == null) {
-        _bookPathFuture = null;
-      }
-    }
-  }
-
-  Future<void> _resolveBookPath() async {
-    if (!mounted) return;
-    final state = context.read<TextBookBloc>().state;
-    if (state is! TextBookLoaded) return;
-
-    final bookTitle = state.book.title;
-
-    final topics = await BookFacet.resolveTopics(
-      title: bookTitle,
-      initialTopics: state.book.topics,
-      type: TextBook,
-      categoryPath: state.book.categoryPath,
-      externalLibraryId: state.book.externalLibraryId,
-      bookId: state.book.id,
-      source: state.book.source,
-      fileType: state.book.fileType,
-      filePath: state.book.filePath,
-    );
-
-    if (!mounted) return;
-
-    _bookTitle = bookTitle;
-    _bookPath = BookFacet.buildFacetPath(
-      title: bookTitle,
-      topics: topics,
-      bookId: state.book.id,
-      source: state.book.source,
-      externalLibraryId: state.book.externalLibraryId,
-      categoryPath: state.book.categoryPath,
-      fileType: state.book.fileType,
-      filePath: state.book.filePath,
-    );
   }
 
   /// טוען את תוכן הספר פעם אחת ושומר אותו עד לשחרור. כישלון — או שחרור בזמן
@@ -541,13 +483,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     }
 
     try {
-      // ממתינים לזיהוי הספר במקום לבדוק אותו מקדימה, ובתוך ה-try — כך חיפוש
-      // שנשלח לפני שהזיהוי הסתיים אינו מציג "אין תוצאות" ואינו נתקע ב"מחפש".
-      await _ensureBookPath();
-      if (!mounted || requestId != _activeSearchRequestId) {
-        return;
-      }
-      if (_bookPath == null || _bookTitle == null) {
+      final bookState = context.read<TextBookBloc>().state;
+      if (bookState is! TextBookLoaded) {
         setState(() {
           searchResults = [];
           _isSearching = false;
@@ -556,47 +493,52 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         return;
       }
 
-      // The facet filter is a prefix filter in the underlying engine, so when a
-      // book is a parent facet (e.g. /.../ספר הזהר) it may also match child
-      // facets like commentaries. We therefore post-filter by exact title.
-
-      final List<SearchResult> rawResults;
-      rawResults = await searchBookWithEngine(
+      // A spanning match is anchored on its first line. Let the engine inspect
+      // the following line, then exclude anchors at the section's end below.
+      final end = section?.end;
+      final includeContinuation =
+          _matchPolicy.proximityScope == SearchScope.wordDistance &&
+          (_searchMode != SearchMode.fuzzy ||
+              _matchPolicy.querySemantics == SearchQuerySemantics.smart);
+      final rawResults = await searchBookWithEngine(
         widget.searchRepository,
         query: query,
-        bookPath: _bookPath!,
         limit: kInBookEngineFetchLimit,
+        bookRange: BookLineRange(
+          filePath: BookIdentity.indexedFilePath(bookState.book),
+          start: section?.start ?? 0,
+          end: end == null || !includeContinuation
+              ? end
+              : (end == 0xFFFFFFFF ? null : end + 1),
+        ),
         settings: _settings,
         cancelRequestId: _engineSearch.next(),
       );
 
-      final expectedTitle = _bookTitle!.trim();
+      final expectedTitle = bookState.book.title.trim();
 
-      final filtered = rawResults
-          .where((r) => !r.isPdf && r.title.trim() == expectedTitle)
-          .where((r) {
-            if (section == null) return true;
-            final line = r.segment.toInt();
-            final end = section.end;
-            return line >= section.start && (end == null || line < end);
-          })
-          .toList(growable: false);
+      final sorted =
+          rawResults
+              .where((r) => !r.isPdf && r.title.trim() == expectedTitle)
+              .where((r) {
+                if (section == null) return true;
+                final line = r.segment.toInt();
+                final end = section.end;
+                return line >= section.start && (end == null || line < end);
+              })
+              .toList(growable: true)
+            ..sort((a, b) {
+              final sa = a.segment.toInt();
+              final sb = b.segment.toInt();
+              if (sa != sb) return sa.compareTo(sb);
 
-      // In-book search should be presented in reading order (by segment/line),
-      // not by relevance.
-      final sorted = filtered.toList(growable: true)
-        ..sort((a, b) {
-          final sa = a.segment.toInt();
-          final sb = b.segment.toInt();
-          if (sa != sb) return sa.compareTo(sb);
+              final ra = a.reference;
+              final rb = b.reference;
+              final rc = ra.compareTo(rb);
+              if (rc != 0) return rc;
 
-          final ra = a.reference;
-          final rb = b.reference;
-          final rc = ra.compareTo(rb);
-          if (rc != 0) return rc;
-
-          return a.text.compareTo(b.text);
-        });
+              return a.text.compareTo(b.text);
+            });
 
       final (shown: results, :truncated) = limitInBookResults(sorted);
 

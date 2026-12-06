@@ -743,6 +743,15 @@ class SemanticSearchRepository {
   void cancelSearch({SemanticSearchSession? session}) =>
       (session ?? _defaultSession).cancel();
 
+  Future<void> endResultSession(String id) async {
+    if (_openQuantization == null) return;
+    try {
+      await _backend.endResultSession(id);
+    } catch (error, stackTrace) {
+      _log('endResultSession', error, stackTrace);
+    }
+  }
+
   void _cancelAllSearches() {
     for (final handle in [..._activeSearches, ..._backgroundCalls]) {
       handle.cancel();
@@ -1087,6 +1096,7 @@ class SemanticSearchRepository {
       await _backend.search(
         const SemanticSearchRequest(
           query: kSemanticWarmUpQuery,
+          lexicalCount: false,
           facets: [kSemanticWarmUpFacet],
           limit: 1,
           retrievalMode: SemanticRetrievalMode.semanticOnly,
