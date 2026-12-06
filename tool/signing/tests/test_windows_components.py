@@ -108,8 +108,30 @@ class PolicyFileTest(unittest.TestCase):
         for cls, entry in all_entries(load_policy()):
             if entry.get("installedOnly"):
                 continue
+            if entry.get("addedAfterPublished"):
+                # a file that a later dependency update added; see the dedicated test below
+                continue
             for arch in ("x64", "arm64"):
                 self.assertIn(entry["path"], published[arch], f"{entry['path']} ({cls}) is not in the published {arch} tree")
+
+    def test_files_added_after_the_published_release_are_explicit_otzaria_owned_and_not_in_the_old_trees(self):
+        # The published 0.9.98.3 trees are the evidence for every other entry. A file a later dependency update
+        # added is allowed only with the explicit flag and a note, must be Otzaria-owned (a new vendor-signed or
+        # pinned file needs its own evidence) and must not be in the old trees (otherwise the flag is stale).
+        published = json.loads(PUBLISHED.read_text(encoding="utf-8"))
+        flagged = []
+        for cls, entry in all_entries(load_policy()):
+            if not entry.get("addedAfterPublished"):
+                continue
+            flagged.append(entry["path"])
+            self.assertEqual(cls, "otzaria", entry["path"])
+            self.assertTrue(entry.get("note"), entry["path"])
+            for arch in ("x64", "arm64"):
+                self.assertNotIn(entry["path"], published[arch], f"{entry['path']} is in the published tree: drop the flag")
+        self.assertEqual(
+            sorted(flagged),
+            ["otzaria_crash_wer.dll", "share_plus_plugin.dll", "super_native_extensions_native.dll"],
+        )
 
 
 class WorkflowOrderTest(unittest.TestCase):

@@ -2050,7 +2050,13 @@ jobs:
           # 1. הרץ את פקודת הבנייה הבעייתית, ותפוס את הכישלון
           echo "Attempting to build with flutter_distributor, expecting it to fail..."
           # --skip-clean: ראה ההסבר בשלב ה-deb — בלעדיו זו בנייה מלאה נוספת.
+          # The distributor must fail once so the broken spec stays in dist/: it only does that with an EMPTY
+          # requires list, so it gets a stripped config; the real list is restored for patch_rpm_spec.sh below.
+          RPM_MAKE_CONFIG_ORIGINAL="$RUNNER_TEMP/rpm_make_config.original.yaml"
+          cp linux/packaging/rpm/make_config.yaml "$RPM_MAKE_CONFIG_ORIGINAL"
+          bash tool/signing/linux/strip_rpm_requires.sh "$RPM_MAKE_CONFIG_ORIGINAL" > linux/packaging/rpm/make_config.yaml
           flutter_distributor release --name=production --jobs=release-linux-rpm --skip-clean || true
+          cp "$RPM_MAKE_CONFIG_ORIGINAL" linux/packaging/rpm/make_config.yaml
 
           # 2. מצא את קובץ ה-spec הפגום שהכלי יצר
           SPEC_FILE=$(find dist -type f -name "*.spec" | head -n 1)
@@ -2097,7 +2103,7 @@ jobs:
           # תלויות: הספריות הפרטיות שבחבילה לא מתפרסמות כ-Provides של המערכת ולא נדרשות ממנה, וגם לא
           # הדרישה ל-libcurl עם גרסת סמלים של Debian (בלי זה dnf ב-Fedora מסרב להתקין; נבדק ב-
           # signing_install_linux.yml). אחרי rpmbuild בודקים שהמסנן אכן עבד.
-          bash tool/signing/linux/patch_rpm_spec.sh "$SPEC_FILE" "$(dirname "$RPM_LIB_SO")/.."
+          RPM_MAKE_CONFIG="$RPM_MAKE_CONFIG_ORIGINAL" bash tool/signing/linux/patch_rpm_spec.sh "$SPEC_FILE" "$(dirname "$RPM_LIB_SO")/.."
 
           echo "Re-packaging using absolute top directory: $RPM_TOP_DIR_ABS"
           rpmbuild --define "_topdir $RPM_TOP_DIR_ABS" -bb "$SPEC_FILE"
@@ -2798,6 +2804,10 @@ jobs:
 
       - name: Create Android FULL bundle
         shell: bash
+        env:
+          # signing_validation: the public fingerprint of the throw-away key build_android created (empty in any other run).
+          # verify-android-zip below checks the APK in the bundle against the authorised signers.
+          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ needs.build_android.outputs.validation_android_fingerprint }}
         run: |
           set -euo pipefail
           BUNDLE_ROOT="full_installer/otzaria-android-full"
