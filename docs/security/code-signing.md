@@ -78,4 +78,6 @@ tool/signing/
   tests/               # unittest
 ```
 
+בדיקת ה-workflows דורשת PyYAML. התקינו אותו בסביבת ה-Python שבה תריצו את הבדיקות באמצעות `python3 -m pip install PyYAML==6.0.2`.
+
 הרצת הבדיקות מהשורש: `python3 -m unittest discover -s tool/signing/tests -t tool -v`.
