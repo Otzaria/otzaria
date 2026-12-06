@@ -276,14 +276,16 @@ void main() {
         vertical: layout.vertical,
         collapsed: layout.collapsed,
       );
+      host.currentState!.select(1);
+      await tester.pumpAndSettle();
       await _hover(tester, tabs[0]);
       final image = await _shownImage(tester);
       expect(await _centerColor(tester, image), _colors[0]);
       expect(image.width, lessThanOrEqualTo(240));
       expect(image.height, lessThanOrEqualTo(170));
       expect(find.text('הספר א'), findsOneWidget);
-      expect(host.currentState!.selected, 0);
-      expect(host.currentState!.activations, 0);
+      expect(host.currentState!.selected, 1);
+      expect(host.currentState!.activations, 1);
       expect(tester.takeException(), isNull);
     });
   }
@@ -297,8 +299,8 @@ void main() {
       final host = await mount(tester, tabs, {});
       await tester.tap(_tab(tabs[1]));
       await tester.pumpAndSettle();
-      final mouse = await _hover(tester, tabs[1]);
-      expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
+      final mouse = await _hover(tester, tabs[0]);
+      expect(await _centerColor(tester, await _shownImage(tester)), _colors[0]);
       await mouse.moveTo(const Offset(5, 700));
       await tester.pumpAndSettle();
       await tester.tap(_tab(tabs[0]));
@@ -379,6 +381,8 @@ void main() {
   ) async {
     final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
     final host = await mount(tester, tabs, {});
+    host.currentState!.select(1);
+    await tester.pumpAndSettle();
     await _hover(tester, tabs[0]);
     final image = await _shownImage(tester);
     host.currentState!.remove(tabs[0]);
@@ -400,12 +404,14 @@ void main() {
         if (!preview.image.debugDisposed) preview.image.dispose();
       }
     });
-    await mount(
+    final host = await mount(
       tester,
       tabs,
       {},
       onSnapshot: (_, preview, _) => snapshots.add(preview),
     );
+    host.currentState!.select(1);
+    await tester.pumpAndSettle();
     final mouse = await _hover(tester, tabs[0]);
     final before = await _shownImage(tester);
     expect(await _centerColor(tester, before), _colors[0]);
