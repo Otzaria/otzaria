@@ -17,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -93,6 +94,87 @@ void main() {
         expect(find.byType(ErrorWidget), findsNothing);
       },
     );
+  });
+
+  for (final useAvailableCommentators in [false, true]) {
+    testWidgets(
+      'סיום טעינת קישורים ללא שינוי ברשימה מרענן את המצב '
+      '(${useAvailableCommentators ? 'כרטיסייה' : 'חלונית'})',
+      (tester) async {
+        final initial = _stateWithoutLinks().copyWith(
+          commentatorsLoaded: true,
+          linksLoading: true,
+        );
+        final bloc = EmittingStubTextBookBloc(initial);
+        addTearDown(bloc.close);
+        final settingsBloc = StubSettingsBloc(SettingsState.initial());
+        addTearDown(settingsBloc.close);
+
+        await _pump(
+          tester,
+          textBookBloc: bloc,
+          settingsBloc: settingsBloc,
+          useAvailableCommentators: useAvailableCommentators,
+          settle: false,
+        );
+        expect(find.text('טוען מפרשים...'), findsOneWidget);
+
+        // כמו SetLinksLoading(false) במסלול כשל: הקישורים עצמם לא השתנו.
+        bloc.emitState(initial.copyWith(linksLoading: false));
+        await tester.pumpAndSettle();
+        expect(find.text('טוען מפרשים...'), findsNothing);
+        expect(find.text('לא נמצאו מפרשים לקטע הנבחר'), findsOneWidget);
+
+        // גם ניסיון טעינה נוסף צריך להציג את המצב העדכני.
+        bloc.emitState(initial);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('טוען מפרשים...'), findsOneWidget);
+        expect(find.text('לא נמצאו מפרשים לקטע הנבחר'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('שינוי מצב טעינת קישורים לא בונה מחדש רשימה עם קישורים', (
+    tester,
+  ) async {
+    final link = Link(
+      heRef: 'בראשית א',
+      index1: 1,
+      path2: 'מפרש בדיקה.txt',
+      index2: 1,
+      connectionType: 'COMMENTARY',
+      targetCategoryId: 1,
+      targetFileType: 'txt',
+    );
+    final initial = _stateWithoutLinks().copyWith(
+      links: [link],
+      linksByLine: {
+        1: [link],
+      },
+    );
+    final bloc = EmittingStubTextBookBloc(initial);
+    addTearDown(bloc.close);
+    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    addTearDown(settingsBloc.close);
+
+    await _pump(tester, textBookBloc: bloc, settingsBloc: settingsBloc);
+    expect(find.textContaining('זהו פירוש לבדיקה'), findsOneWidget);
+
+    var builds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is BlocBuilder<TextBookBloc, TextBookState>) builds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    bloc.emitState(initial.copyWith(linksLoading: true));
+    await tester.pump();
+    bloc.emitState(initial);
+    await tester.pump();
+
+    expect(builds, 0);
+    expect(find.text('טוען מפרשים...'), findsNothing);
   });
 
   // רגרסיה #5225: ספר בלי מפרשים הציג ספינר אינסופי בכרטיסיית המפרשים.
