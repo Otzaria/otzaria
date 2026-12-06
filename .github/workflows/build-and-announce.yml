@@ -300,6 +300,8 @@ jobs:
       - name: Pack library and search index assets
         shell: bash
         env:
+          BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
+          SEFORIM_LIBRARY_TAG: ${{ needs.bump_version.outputs.library_tag }}
           SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
           PREBUILT_LIBRARY_INDEX_BASE_URL: https://github.com/Otzaria/SeforimLibrary/releases/download/${{ needs.bump_version.outputs.library_tag }}
         run: |
@@ -315,8 +317,8 @@ jobs:
           # בלי marker של bundle: המתקין פורס את books לנתיב הספרייה, ו-marker צמוד
           # לאפליקציה היה גורם לנתיב להיחשב לא-ידני בעלייה הבאה.
           bash tool/release/stage_bundled_library.sh full_installer/library_db "$LIBRARY_ROOT/books"
-          # סכמת מנוע חדשה (יציאה 3): האינדקס נבנה מהקומיט של הריצה הזו, ואז
-          # מריצים שוב את המשימות שנכשלו.
+          # אינדקס חסר או לא תואם לסכמת המנוע: בונים לקומיט של הבנייה, שעשוי
+          # להיות שונה מהקומיט שהפעיל את הריצה בעקבות העלאת גרסה.
           rebuild_tag_file="$RUNNER_TEMP/prebuilt-index-rebuild-tag"
           fetch_status=0
           PREBUILT_INDEX_REBUILD_TAG_FILE="$rebuild_tag_file" \
@@ -326,11 +328,11 @@ jobs:
               pubspec.lock || fetch_status=$?
           if [ "$fetch_status" = 3 ]; then
             rebuild_tag=$(cat "$rebuild_tag_file")
-            rebuild_hint="build-library-index.yml in Otzaria/SeforimLibrary (release_tag=$rebuild_tag, otzaria_run_id=$GITHUB_RUN_ID)"
+            rebuild_hint="build-library-index.yml in Otzaria/SeforimLibrary (release_tag=$rebuild_tag, otzaria_ref=$BUILD_SHA)"
             if [ -z "$SEFORIM_LIBRARY_DISPATCH_TOKEN" ]; then
               echo "::warning::SEFORIM_LIBRARY_DISPATCH_TOKEN is not set — dispatch $rebuild_hint manually, then rerun the failed jobs"
-            elif jq -nc --arg tag "$rebuild_tag" --arg run "$GITHUB_RUN_ID" --arg ref "$GITHUB_REF_NAME" \
-                '{ref: "otzaria", inputs: {release_tag: $tag, otzaria_run_id: $run, otzaria_ref: $ref}}' \
+            elif jq -nc --arg tag "$rebuild_tag" --arg ref "$BUILD_SHA" \
+                '{ref: "otzaria", inputs: {release_tag: $tag, otzaria_ref: $ref}}' \
               | curl -fsS -X POST \
                   -H "Authorization: Bearer $SEFORIM_LIBRARY_DISPATCH_TOKEN" \
                   -H "Accept: application/vnd.github+json" \
@@ -4103,14 +4105,8 @@ jobs:
 
   # האינדקס והווקטורים שמתפרסמים למשתמשים נבנים לגרסה שפורסמה כ-Latest, לא ל-dev.
   # כאן משגרים את build-library-index.yml שב-SeforimLibrary לקומיט שזה עתה הפך ל-Latest:
-  # - ריצת שחרור (workflow_dispatch) שפרסמה Latest: קומיט הבנייה, ו-otzaria_run_id
-  #   של הריצה הזו (הבנייה שם לוקחת ממנה את otzaria-index-inputs). אותו שער כמו בפריסה לחנויות.
-  # - אירוע release: published (פרסום או פרסום חוזר ידני, כמו ב-809): רק אם ה-release
-  #   הוא Latest עכשיו, לקומיט שלו (target_commitish, ואם אינו SHA — הקומיט של התג).
-  # release_tag ריק = ה-DB release האחרון. SeforimLibrary מזהה בעצמו קומיט ששוחרר ובונה
-  # אותו לשמות הקבועים של האינדקס; בנייה חוזרת לאותו קומיט ולאותו DB מדלגת, ולכן
-  # שיגור כפול אינו מזיק. אין קשר ליציאה 3 שב-build_library_assets: זו בונה מראש את
-  # האינדקס של הריצה (candidate, -s<schema>) כדי שהאריזה תמצא אותו.
+  # ריצת שחרור שולחת את קומיט הבנייה. באירוע published השיגור רץ מגרסת ה-workflow
+  # בתג ורק אם השחרור הוא Latest. ב-SeforimLibrary תג DB ריק בוחר את המסד האחרון.
   dispatch_library_index:
     needs: [bump_version, create_release]
     if: >-
@@ -4124,8 +4120,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      # בלי needs.bump_version.outputs.sha: ב-release זה הקומיט של התג, ובריצת
-      # שחרור הסקריפט זהה בשני הקומיטים.
       - name: Checkout the dispatch script
         uses: actions/checkout@v7.0.1
         with:
@@ -4146,7 +4140,7 @@ jobs:
           if [ "$EVENT_NAME" = release ]; then
             python3 tool/release/dispatch_library_index.py --published-tag "$PUBLISHED_TAG"
           else
-            python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA" --run-id "$GITHUB_RUN_ID"
+            python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA"
           fi
 
   # --- הכרזה על גרסה שפורסמה ---

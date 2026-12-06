@@ -57,7 +57,7 @@ ENV = {
 
 
 def args(**values):
-    return argparse.Namespace(**{"otzaria_sha": None, "published_tag": None, "run_id": "", **values})
+    return argparse.Namespace(**{"otzaria_sha": None, "published_tag": None, **values})
 
 
 class DispatchTest(unittest.TestCase):
@@ -73,11 +73,12 @@ class DispatchTest(unittest.TestCase):
     def run_with(self, github, namespace, env=ENV):
         return dli.run(namespace, env, opener=github, sleep=self.sleeps.append)
 
-    def test_release_run_dispatches_build_commit_and_run_without_release_tag(self):
+    def test_release_run_dispatches_only_the_build_commit(self):
         github = FakeGithub({DISPATCH: None})
-        self.run_with(github, args(otzaria_sha=BUILD_SHA, run_id="41518475322"))
+        with unittest.mock.patch.dict("os.environ", {"GITHUB_SHA": TAG_SHA, "GITHUB_RUN_ID": "41518475322"}):
+            self.run_with(github, args(otzaria_sha=BUILD_SHA))
         self.assertEqual(github.dispatches(), [
-            {"ref": "otzaria", "inputs": {"otzaria_ref": BUILD_SHA, "otzaria_run_id": "41518475322"}},
+            {"ref": "otzaria", "inputs": {"otzaria_ref": BUILD_SHA}},
         ])
         self.assertEqual(github.requests[0][3], "Bearer dispatch-token")
         self.assertIn("Dispatched", self.summary.read_text(encoding="utf-8"))
@@ -91,8 +92,7 @@ class DispatchTest(unittest.TestCase):
             LATEST: {"tag_name": "0.9.98.3+809", "target_commitish": BUILD_SHA},
             DISPATCH: None,
         })
-        self.run_with(github, args(published_tag="0.9.98.3+809", run_id="999"))
-        # ריצת אירוע release אינה מעבירה run id: אין בה ארטיפקטים של בנייה.
+        self.run_with(github, args(published_tag="0.9.98.3+809"))
         self.assertEqual(github.dispatches(), [{"ref": "otzaria", "inputs": {"otzaria_ref": BUILD_SHA}}])
         self.assertEqual(github.requests[0][3], "Bearer read-token")
 

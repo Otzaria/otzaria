@@ -33,7 +33,7 @@ void main() {
     expect(job['permissions'], {'contents': 'read'});
   });
 
-  test('קומיט הבנייה והריצה עוברים ל-SeforimLibrary, בלי release_tag', () {
+  test('קומיט הבנייה עובר ל-SeforimLibrary בלי מזהה ריצה או תג מסד', () {
     expect(env['BUILD_SHA'], r'${{ needs.bump_version.outputs.sha }}');
     expect(
       env['SEFORIM_LIBRARY_DISPATCH_TOKEN'],
@@ -42,11 +42,9 @@ void main() {
     expect(env['PUBLISHED_TAG'], r'${{ github.event.release.tag_name }}');
     expect(
       run,
-      contains(
-        'dispatch_library_index.py --otzaria-sha "\$BUILD_SHA" '
-        '--run-id "\$GITHUB_RUN_ID"',
-      ),
+      contains(r'dispatch_library_index.py --otzaria-sha "$BUILD_SHA"'),
     );
+    expect(run, isNot(contains('GITHUB_RUN_ID')));
     expect(
       run,
       contains('dispatch_library_index.py --published-tag "\$PUBLISHED_TAG"'),
@@ -63,20 +61,27 @@ void main() {
     );
   });
 
-  test('השיגור של יציאה 3 באריזה נשאר כמו שהוא', () {
+  test('יציאה 3 משגרת את קומיט הבנייה ואת תג המסד שנארז', () {
     final packaging = (jobs['build_library_assets']['steps'] as YamlList)
         .cast<YamlMap>()
         .firstWhere(
           (step) => step['name'] == 'Pack library and search index assets',
         );
     final script = packaging['run'] as String;
+    final packagingEnv = packaging['env'] as YamlMap;
+    expect(packagingEnv['BUILD_SHA'], r'${{ needs.bump_version.outputs.sha }}');
+    expect(
+      packagingEnv['SEFORIM_LIBRARY_TAG'],
+      r'${{ needs.bump_version.outputs.library_tag }}',
+    );
     expect(script, contains('if [ "\$fetch_status" = 3 ]; then'));
     expect(
       script,
       contains(
-        "'{ref: \"otzaria\", inputs: {release_tag: \$tag, "
-        "otzaria_run_id: \$run, otzaria_ref: \$ref}}'",
+        "'{ref: \"otzaria\", inputs: {release_tag: \$tag, otzaria_ref: \$ref}}'",
       ),
     );
+    expect(script, contains(r'--arg ref "$BUILD_SHA"'));
+    expect(script, isNot(contains('otzaria_run_id')));
   });
 }

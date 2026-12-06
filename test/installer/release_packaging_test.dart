@@ -415,6 +415,7 @@ packages:
       return (result.stdout as String).split(RegExp(r'\s+')).first;
     }
 
+    const libraryTag = 'v42-20261206004418';
     final dist = Directory(p.join(temp.path, 'dist'))..createSync();
     final database = File(p.join(temp.path, 'seforim.db.zst'))
       ..writeAsBytesSync(List<int>.generate(64, (index) => index));
@@ -471,7 +472,7 @@ packages:
       File(p.join(dist.path, '$prefix.provenance.json')).writeAsStringSync(
         jsonEncode({
           'schemaVersion': 1,
-          'libraryReleaseTag': 'v42-20261206004418',
+          'libraryReleaseTag': libraryTag,
           'seforimDbZstSha256': database ?? databaseSha256,
           'indexArchive': '$prefix.tar.zst',
           'indexArchiveSha256': await sha256Of(archive),
@@ -500,7 +501,10 @@ packages:
         );
     final rebuildTagFile = File(p.join(temp.path, 'rebuild-tag'));
     var runs = 0;
-    Future<(ProcessResult, String)> fetch(int requiredSchema) async {
+    Future<(ProcessResult, String)> fetch(
+      int requiredSchema, {
+      String? baseUrl,
+    }) async {
       engineSource.writeAsStringSync(
         'const INDEX_FORMAT: &str = "otzaria-search-index";\n'
         'pub(crate) const INDEX_SCHEMA_VERSION: u32 = $requiredSchema;\n',
@@ -516,14 +520,33 @@ packages:
           lock.path,
         ],
         environment: {
-          'PREBUILT_LIBRARY_INDEX_BASE_URL': 'file://${dist.path}',
+          'PREBUILT_LIBRARY_INDEX_BASE_URL': baseUrl ?? 'file://${dist.path}',
           'PREBUILT_INDEX_REBUILD_TAG_FILE': rebuildTagFile.path,
+          'SEFORIM_LIBRARY_TAG': libraryTag,
           'LC_ALL': 'C',
         },
       );
       final slot = File(p.join(installed, 'slot'));
       return (result, slot.existsSync() ? slot.readAsStringSync() : '');
     }
+
+    final emptyRelease = await fetch(12);
+    expect(emptyRelease.$1.exitCode, 3, reason: '${emptyRelease.$1.stderr}');
+    expect(rebuildTagFile.readAsStringSync().trim(), libraryTag);
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      final socket = await request.response.detachSocket(writeHeaders: false);
+      socket.destroy();
+    });
+    final networkError = await fetch(
+      12,
+      baseUrl: 'http://127.0.0.1:${server.port}',
+    );
+    expect(networkError.$1.exitCode, 1);
+    expect(networkError.$1.stderr, contains('curl exit'));
+    expect(rebuildTagFile.existsSync(), isFalse);
 
     // שני האינדקסים על אותו DB release: released לסכמה 10 (האפליקציה שפורסמה),
     // candidate לסכמה 12 (dev), עם השדות שה-provenance החדש מוסיף.
@@ -558,7 +581,7 @@ packages:
     // סכמה שאין לה משבצת: השער נשאר — יציאה 3 ותג ה-release לשיגור.
     final missing = await fetch(11);
     expect(missing.$1.exitCode, 3, reason: '${missing.$1.stderr}');
-    expect(rebuildTagFile.readAsStringSync().trim(), 'v42-20261206004418');
+    expect(rebuildTagFile.readAsStringSync().trim(), libraryTag);
 
     // provenance שמצהיר על סכמה אחרת נדחה לפני הורדת הארכיון.
     await publish(
@@ -575,12 +598,36 @@ packages:
     final wrongDatabase = await fetch(10);
     expect(wrongDatabase.$1.exitCode, 1);
     expect(wrongDatabase.$1.stderr, contains('build-library-index.yml'));
+    expect(rebuildTagFile.existsSync(), isFalse);
+
+    // בזמן קידום, החלקים עלולים לעבור למשבצת released לפני ה-provenance.
+    File(p.join(dist.path, 'otzaria-library-index-s12.tar.zst.part-000'))
+        .deleteSync();
+    final missingPart = await fetch(12);
+    expect(missingPart.$1.exitCode, 3, reason: '${missingPart.$1.stderr}');
+    expect(rebuildTagFile.readAsStringSync().trim(), libraryTag);
+
+    File(p.join(dist.path, 'otzaria-library-index-s12.tar.zst.manifest.json'))
+        .deleteSync();
+    final missingManifest = await fetch(12);
+    expect(
+      missingManifest.$1.exitCode,
+      3,
+      reason: '${missingManifest.$1.stderr}',
+    );
+    expect(rebuildTagFile.readAsStringSync().trim(), libraryTag);
 
     // candidate שלם, בלי חלקים ובלי מניפסט.
     await publish('otzaria-library-index-s14', 14, split: false);
     final whole = await fetch(14);
     expect(whole.$1.exitCode, 0, reason: '${whole.$1.stderr}');
     expect(whole.$2, 'otzaria-library-index-s14');
+    File(p.join(dist.path, 'otzaria-library-index-s14.tar.zst'))
+        .writeAsStringSync('corrupt');
+    final wrongHash = await fetch(14);
+    expect(wrongHash.$1.exitCode, 1);
+    expect(wrongHash.$1.stderr, contains('hashes'));
+    expect(rebuildTagFile.existsSync(), isFalse);
 
     // מניפסט שה-archive שבו נושא שם של המשבצת השנייה (נכס שקודם בשינוי שם):
     // שם הקובץ המחובר נקבע כאן, לא במניפסט.

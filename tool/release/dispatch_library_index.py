@@ -3,8 +3,9 @@
 האינדקס והווקטורים שמתפרסמים למשתמשים נבנים תמיד לגרסה האחרונה שפורסמה
 (GET /releases/latest). שני מצבים:
 
-  --otzaria-sha <sha> [--run-id <id>]
-      ריצת שחרור שזה עתה פרסמה Latest: משגר לקומיט הבנייה ולריצה הזו.
+  --otzaria-sha <sha>
+      ריצת שחרור שזה עתה פרסמה Latest: משגר לקומיט הבנייה.
+      ה-head_sha של הריצה יכול להיות מוקדם מקומיט הבנייה, אם הועלתה גרסה.
   --published-tag <tag>
       אירוע release: published (פרסום ידני): משגר רק אם התג הוא Latest עכשיו,
       לקומיט שלו — target_commitish כשהוא SHA מלא, ואחרת הקומיט שהתג מצביע עליו.
@@ -83,10 +84,8 @@ def released_commit(release, *, token, repository, **request):
     return sha
 
 
-def dispatch(sha, run_id, *, token, **request):
+def dispatch(sha, *, token, **request):
     inputs = {"otzaria_ref": sha}
-    if run_id:
-        inputs["otzaria_run_id"] = str(run_id)
     api(
         f"repos/{TARGET_REPOSITORY}/actions/workflows/{TARGET_WORKFLOW}/dispatches",
         token=token, method="POST", data={"ref": TARGET_REF, "inputs": inputs}, **request,
@@ -120,15 +119,13 @@ def run(args, env, **request):
         sha = args.otzaria_sha
         if not _SHA.fullmatch(sha or ""):
             raise DispatchError(f"--otzaria-sha must be a full commit SHA, got {sha!r}")
-        lines.append(f"- Build commit `{sha}`" + (f", run {args.run_id}" if args.run_id else ""))
+        lines.append(f"- Build commit `{sha}`")
     if not dispatch_token:
         raise DispatchError(
             f"SEFORIM_LIBRARY_DISPATCH_TOKEN is not set — dispatch {TARGET_WORKFLOW} in {TARGET_REPOSITORY} "
             f"manually with otzaria_ref={sha}"
         )
-    # ריצת אירוע release אינה בונה דבר, ולכן אין לה ארטיפקטים לתת לבנייה שם.
-    run_id = None if args.published_tag else args.run_id
-    inputs = dispatch(sha, run_id, token=dispatch_token, **request)
+    inputs = dispatch(sha, token=dispatch_token, **request)
     shown = ", ".join(f"{key}={value}" for key, value in inputs.items())
     print(f"::notice::Dispatched {TARGET_WORKFLOW} in {TARGET_REPOSITORY} ({shown}): {WORKFLOW_URL}")
     lines += [
@@ -144,7 +141,6 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--otzaria-sha")
     mode.add_argument("--published-tag")
-    parser.add_argument("--run-id", default="")
     args = parser.parse_args(argv)
     try:
         run(args, os.environ)
