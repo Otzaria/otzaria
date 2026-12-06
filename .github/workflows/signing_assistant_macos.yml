@@ -1,0 +1,230 @@
+name: Signing Assistant macOS
+
+# Proof in real CI that the macOS download assistant verifies releases with the bundled
+# otzaria_verify (tool/verify/otzaria_verify.dart):
+#   verifier  - compiles BOTH slices (arm64 natively, x86_64 with the x64 Dart SDK under Rosetta) on one
+#               Apple silicon runner with tool/download_assistant/macos/build_verifier.sh;
+#   tests     - the whole Swift package test suite on Apple silicon and Intel, including the end-to-end
+#               tests that run the REAL compiled verifier against the signed fixtures
+#               (OTZARIA_REQUIRE_E2E=1: a skipped end-to-end test is a failure);
+#   app       - build_app.sh with and without pinned fingerprints: empty = no verifier, strict = the two
+#               signed slices inside Contents/Resources; the bundled slices run on the fixtures.
+# Throw-away test keys only (test/update/signature/fixtures/release); no secret is used.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-agent-updateflow-macos'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-assistant-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Verifier slices (arm64 + x86_64)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Dart (arm64)
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          architecture: arm64
+
+      - name: Remember the arm64 SDK
+        shell: bash
+        run: echo "DART_ARM64=$DART_HOME/bin/dart" >> "$GITHUB_ENV"
+
+      - name: Set up Dart (x64, runs under Rosetta)
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          architecture: x64
+
+      - name: Compile both slices
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/download_assistant/macos/build_verifier.sh "$RUNNER_TEMP/slices" "$DART_ARM64" "$DART_HOME/bin/dart"
+          file "$RUNNER_TEMP"/slices/*
+
+      - name: Both slices verify the signed fixtures and refuse the forged ones
+        shell: bash
+        run: |
+          set -euo pipefail
+          F=test/update/signature/fixtures/release
+          FP="$(cat $F/key.fingerprint)"
+          for pair in "otzaria_verify-arm64:" "otzaria_verify-x86_64:arch -x86_64"; do
+            bin="$RUNNER_TEMP/slices/${pair%%:*}"; pre="${pair#*:}"
+            echo "== ${pair%%:*}"
+            $pre "$bin" verify --fingerprint "$FP" --sums $F/SHA256SUMS --sums-sig $F/SHA256SUMS.asc --key $F/otzaria-release-signing-key.asc --manifest $F/otzaria-release-assets.json --manifest-sig $F/otzaria-release-assets.json.asc --legacy-manifest $F/otzaria-release-manifest.json --tag 1.0.0+5 --file $F/otzaria-library.part-001 --file $F/otzaria-library.part-002
+            set +e
+            $pre "$bin" verify --fingerprint "$FP" --sums $F/SHA256SUMS --sums-sig $F/SHA256SUMS.attacker.asc --key $F/otzaria-release-signing-key.asc
+            code=$?
+            set -e
+            echo "attacker signature -> exit $code"
+            [ "$code" = 11 ] || { echo "::error::expected exit 11 for the attacker signature, got $code"; exit 1; }
+          done
+
+      - name: Upload the slices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verifier-slices
+          path: ${{ runner.temp }}/slices
+          if-no-files-found: error
+
+  tests:
+    name: Swift tests (${{ matrix.os }})
+    needs: verifier
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the slices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verifier-slices
+          path: ${{ runner.temp }}/slices
+
+      - name: The screenshot tool still builds (it drives the same model)
+        shell: bash
+        working-directory: tool/download_assistant/macos
+        run: swift build --product AssistantSnapshots
+
+      - name: swift test (with the real verifier)
+        shell: bash
+        working-directory: tool/download_assistant/macos
+        run: |
+          set -euo pipefail
+          uname -m
+          swift --version
+          slice="$RUNNER_TEMP/slices/otzaria_verify-$(uname -m)"
+          chmod +x "$slice"
+          export OTZARIA_VERIFY_BIN="$slice"
+          export OTZARIA_REQUIRE_E2E=1
+          swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+          grep -E "Executed [0-9]+ tests?, with" "$RUNNER_TEMP/swift-test.log" | tail -3
+          # An end-to-end test that was skipped proves nothing.
+          if grep -E "Executed [0-9]+ tests?, with [0-9]+ tests? skipped" "$RUNNER_TEMP/swift-test.log" | tail -1 | grep -vq "with 0 tests skipped"; then
+            echo "::error::some tests were skipped"
+            exit 1
+          fi
+          grep -E "RealVerifierTests.*(passed|failed|skipped)" "$RUNNER_TEMP/swift-test.log" | sed 's/^.*Test Case//' | sort | uniq -c | head -40
+
+  app:
+    name: App bundle (pins empty vs strict)
+    needs: verifier
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the slices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verifier-slices
+          path: ${{ runner.temp }}/slices
+
+      - name: The pin list in the repository is empty today
+        shell: bash
+        run: |
+          set -euo pipefail
+          pins="$(bash tool/verify/pinned_fingerprints.sh)"
+          echo "pinned: '$pins'"
+
+      - name: Build with an empty pin list (production state today)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x "$RUNNER_TEMP"/slices/*
+          bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/app-off" 2>&1 | tee "$RUNNER_TEMP/off.log"
+          grep -q "Signature verification: OFF" "$RUNNER_TEMP/off.log"
+          app="$RUNNER_TEMP/app-off/Otzaria-Download-Assistant.app"
+          ls -l "$app/Contents/Resources"
+          if ls "$app/Contents/Resources" | grep -q otzaria_verify; then
+            echo "::error::an assistant without pinned fingerprints must not ship a verifier"
+            exit 1
+          fi
+          codesign --verify --verbose "$app"
+          git diff --exit-code -- tool/download_assistant/macos/Sources/DownloadAssistant/BuildInfo.generated.swift
+
+      - name: Build with an empty pin list but the slices supplied (they ship, nothing is enforced)
+        shell: bash
+        run: |
+          set -euo pipefail
+          OTZARIA_VERIFY_SLICES_DIR="$RUNNER_TEMP/slices" bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/app-off-slices" 2>&1 | tee "$RUNNER_TEMP/off2.log"
+          grep -q "Signature verification: OFF" "$RUNNER_TEMP/off2.log"
+          ls "$RUNNER_TEMP/app-off-slices/Otzaria-Download-Assistant.app/Contents/Resources" | grep otzaria_verify
+
+      - name: Strict build needs the verifier, and a malformed pin list is refused
+        shell: bash
+        run: |
+          set -euo pipefail
+          FP="$(cat test/update/signature/fixtures/release/key.fingerprint)"
+          set +e
+          OTZARIA_ASSISTANT_PINNED_FINGERPRINTS="$FP" bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/app-bad1" > "$RUNNER_TEMP/bad1.log" 2>&1
+          c1=$?
+          OTZARIA_ASSISTANT_PINNED_FINGERPRINTS="not-hex" OTZARIA_VERIFY_SLICES_DIR="$RUNNER_TEMP/slices" bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/app-bad2" > "$RUNNER_TEMP/bad2.log" 2>&1
+          c2=$?
+          set -e
+          echo "strict build without slices -> $c1"; tail -3 "$RUNNER_TEMP/bad1.log"
+          echo "malformed pins -> $c2"; tail -3 "$RUNNER_TEMP/bad2.log"
+          if [ "$c1" = 0 ] || ! grep -q "must ship the verifier" "$RUNNER_TEMP/bad1.log"; then
+            echo "::error::a strict build without the verifier slices must fail"
+            exit 1
+          fi
+          if [ "$c2" = 0 ] || ! grep -q "malformed" "$RUNNER_TEMP/bad2.log"; then
+            echo "::error::a malformed pin list must fail the build"
+            exit 1
+          fi
+          git diff --exit-code -- tool/download_assistant/macos/Sources/DownloadAssistant/BuildInfo.generated.swift
+
+      - name: Build strict (the test key is pinned) and inspect the bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          FP="$(cat test/update/signature/fixtures/release/key.fingerprint)"
+          OTZARIA_ASSISTANT_PINNED_FINGERPRINTS="$FP" OTZARIA_VERIFY_SLICES_DIR="$RUNNER_TEMP/slices" \
+            bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/app-strict" 2>&1 | tee "$RUNNER_TEMP/strict.log"
+          grep -q "Signature verification: ENFORCED (1 pinned fingerprint" "$RUNNER_TEMP/strict.log"
+          app="$RUNNER_TEMP/app-strict/Otzaria-Download-Assistant.app"
+          res="$app/Contents/Resources"
+          ls -l "$res"
+          for arch in arm64 x86_64; do
+            [ "$(lipo -archs "$res/otzaria_verify-$arch")" = "$arch" ]
+            codesign --verify --verbose "$res/otzaria_verify-$arch"
+          done
+          codesign --verify --strict --verbose=2 "$app"
+          # The fingerprint is embedded in the assistant binary (as the Swift string constant).
+          lipo -archs "$app/Contents/MacOS/DownloadAssistant"
+          grep -aq "$FP" "$app/Contents/MacOS/DownloadAssistant"
+          # The shipped zip is what the release uploads: unzip it and run the slices from there.
+          rm -rf "$RUNNER_TEMP/unzipped" && mkdir "$RUNNER_TEMP/unzipped"
+          ditto -x -k "$RUNNER_TEMP/app-strict/Otzaria-Download-Assistant-macos.zip" "$RUNNER_TEMP/unzipped"
+          codesign --verify --strict --verbose=2 "$RUNNER_TEMP/unzipped/Otzaria-Download-Assistant.app"
+          F=test/update/signature/fixtures/release
+          for pair in "otzaria_verify-arm64:" "otzaria_verify-x86_64:arch -x86_64"; do
+            bin="$RUNNER_TEMP/unzipped/Otzaria-Download-Assistant.app/Contents/Resources/${pair%%:*}"; pre="${pair#*:}"
+            echo "== bundled ${pair%%:*}"
+            $pre "$bin" verify --fingerprint "$FP" --sums $F/SHA256SUMS --sums-sig $F/SHA256SUMS.asc --key $F/otzaria-release-signing-key.asc --manifest $F/otzaria-release-assets.json --manifest-sig $F/otzaria-release-assets.json.asc --legacy-manifest $F/otzaria-release-manifest.json --tag 1.0.0+5 --file $F/otzaria-library.part-001
+          done
+          git diff --exit-code -- tool/download_assistant/macos/Sources/DownloadAssistant/BuildInfo.generated.swift

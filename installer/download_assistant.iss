@@ -24,6 +24,17 @@
   #define TagVersionPart Copy(TagVersionPart, 1, Pos("+", TagVersionPart) - 1)
 #endif
 
+; אימות חתימות (tool/verify/otzaria_verify.dart): הטביעות המקובעות של מפתחות החתימה, מופרדות
+; ברווח או בפסיק (tool/verify/pinned_fingerprints.sh מדפיס אותן). ריק, כמו בייצור היום:
+; המסייע מתנהג בדיוק כמו קודם ואינו דורש את המאמת. לא ריק: מצב מחמיר והמאמת נארז בתוך המסייע.
+; כמו תג ה-release, מגיע ממשתנה סביבה: /D של ערך עם רווחים מגיע מ-pwsh עטוף במרכאות.
+#ifndef PinnedFingerprints
+  #define PinnedFingerprints GetEnv("OTZARIA_PINNED_FINGERPRINTS")
+#endif
+#ifndef VerifierExe
+  #define VerifierExe AddBackslash(SourcePath) + "..\tool\verify\otzaria_verify.exe"
+#endif
+
 [Setup]
 AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}
 AppName={cm:AppTitle}
@@ -411,9 +422,44 @@ hebrew.WorkTitle=הכנת ההתקנה
 hebrew.WorkDesc=רגע, מכינים את הקבצים.
 hebrew.CheckingCached=בודק קבצים שכבר הורדו
 
+; אימות חתימות. מוצגות רק כשהמסייע נבנה עם PinnedFingerprints, ובכישלון של tool/verify/otzaria_verify.dart
+; (הטבלה VerifierMessageKey ב-download_assistant_verify.iss, שנבדקת מול קודי היציאה שלו).
+english.CheckingSignatures=Checking the signatures of the downloaded files
+english.VerifyUnsigned=This release isn't signed: a signature file is missing, so nothing was downloaded.
+english.VerifyBadSignature=The signature of this release is invalid, so nothing was downloaded.
+english.VerifyUntrusted=This release was signed with a key that Otzaria doesn't trust, so nothing was downloaded.
+english.VerifyMismatch=A file doesn't match the signed list of this release, so it was rejected.
+english.VerifyWrongRelease=The signed list belongs to a different release or product, so nothing was downloaded.
+english.VerifyMalformed=The signed list of this release is malformed, so nothing was downloaded.
+english.VerifyRollback=This release is older than the one already installed, so nothing was downloaded.
+english.VerifyUnreadable=Can't read the signature files of this release, so nothing was downloaded.
+english.VerifyFailed=Can't verify the signature of this release, so nothing was downloaded.
+hebrew.CheckingSignatures=בודק את חתימות הקבצים שהורדו
+hebrew.VerifyUnsigned=הגרסה אינה חתומה: חסר קובץ חתימה, ולכן לא הורד דבר.
+hebrew.VerifyBadSignature=חתימת הגרסה אינה תקינה, ולכן לא הורד דבר.
+hebrew.VerifyUntrusted=הגרסה נחתמה במפתח שאוצריא אינה סומכת עליו, ולכן לא הורד דבר.
+hebrew.VerifyMismatch=קובץ אינו תואם לרשימה החתומה של הגרסה, ולכן נדחה.
+hebrew.VerifyWrongRelease=הרשימה החתומה שייכת לגרסה או למוצר אחר, ולכן לא הורד דבר.
+hebrew.VerifyMalformed=הרשימה החתומה של הגרסה פגומה, ולכן לא הורד דבר.
+hebrew.VerifyRollback=הגרסה ישנה מזו שכבר מותקנת, ולכן לא הורד דבר.
+hebrew.VerifyUnreadable=לא ניתן לקרוא את קובצי החתימה של הגרסה, ולכן לא הורד דבר.
+hebrew.VerifyFailed=לא ניתן לאמת את חתימת הגרסה, ולכן לא הורד דבר.
+
 ; שכבת התצוגה המשותפת לאוצריא: העיצוב ([Files]) והליבה, לפני כל הקוד שמשתמש בהם.
 #include "otzaria_ui_art.iss"
 #include "otzaria_ui_core.iss"
+
+#if PinnedFingerprints != ""
+  #if !FileExists(VerifierExe)
+    #error "PinnedFingerprints אינו ריק אבל המאמת חסר. יש לבנות אותו: cd tool/verify; dart compile exe otzaria_verify.dart -o otzaria_verify.exe (Verifier missing)"
+  #endif
+  #if ExtractFileName(VerifierExe) != "otzaria_verify.exe"
+    #error "שם הקובץ של VerifierExe חייב להיות otzaria_verify.exe (VerifierExe must be named otzaria_verify.exe)"
+  #endif
+[Files]
+; המאמת נארז רק במצב מחמיר. נשלף ל-tmp בזמן ריצה בלבד ואינו מותקן.
+Source: "{#VerifierExe}"; DestDir: "{tmp}"; Flags: dontcopy
+#endif
 
 [Code]
 type
@@ -542,7 +588,7 @@ var
   ZmanenuTag: String;
   ZmanenuName, ZmanenuSha, ZmanenuUrl: TArrayOfString;
   ZmanenuSize: TInt64Array;
-  { חלקים: מניפסט החלקים ({tmp}\ZmanenuPartsFile) נכתב אחריהם. }
+  { חלקים: מניפסט החלקים (הקובץ ZmanenuPartsFile בתיקיית tmp) נכתב אחריהם. אסור לכתוב כאן סוגריים מסולסלים: הם סוגרים את ההערה. }
   ZmanenuSplit: Boolean;
   ZmanenuChecked: Boolean;
   { השורה בעמוד ההצעות, -1 כשאינה מוצגת. }
@@ -1018,6 +1064,12 @@ end;
 
 function CacheDir(): String;
 begin
+#ifdef DevVerifyDump
+  { פיתוח בלבד (/DDevVerifyDump): מטמון בתיקייה שנקבעת ב-/DevCache. }
+  Result := ExpandConstant('{param:DevCache|}');
+  if Result <> '' then
+    exit;
+#endif
   Result := ExpandConstant('{localappdata}\Otzaria\DownloadAssistant\cache');
 end;
 
@@ -1491,6 +1543,10 @@ begin
     LoadErrorTech := 'cannot read ' + FileName;
 end;
 
+{ אימות חתימות ה-release (ריק כש-PinnedFingerprints ריק): ReadVerifiedManifest, והבדיקות
+  מחדש של הקבצים. }
+#include "download_assistant_verify.iss"
+
 { התג ננעל לכל הריצה — release שמתעדכן באמצע היה מערבב גרסאות. latest מדלג
   על prerelease, ולכן הוא גובר על התג המוטבע רק כשגרסתו גבוהה יותר. }
 function LoadReleaseManifest(): Boolean;
@@ -1507,9 +1563,9 @@ begin
 #ifdef DevManifestFile
   { פיתוח בלבד (/DDevManifestFile=<path>): ה-CI לעולם אינו מגדיר את זה. }
   Log('DownloadAssistant: DEV manifest from {#DevManifestFile}');
-  if LoadStringFromFile('{#DevManifestFile}', ManifestRaw) then
+  if ReadVerifiedManifest('{#DevManifestFile}', ManifestRaw) then
     Result := ParseManifest(ManifestRaw)
-  else
+  else if LoadErrorTech = '' then
     LoadErrorTech := 'cannot read {#DevManifestFile}';
   exit;
 #endif
@@ -1575,9 +1631,11 @@ begin
     exit;
   end;
   ManifestPath := ExpandConstant('{tmp}\manifest.json');
-  if not LoadStringFromFile(ManifestPath, ManifestRaw) then
+  { במצב מחמיר הבתים שמנותחים הם אלה שהמאמת אישר, מההעתק הפרטי שלו. }
+  if not ReadVerifiedManifest(ManifestPath, ManifestRaw) then
   begin
-    LoadErrorTech := 'cannot read manifest.json';
+    if LoadErrorTech = '' then
+      LoadErrorTech := 'cannot read manifest.json';
     exit;
   end;
   Result := ParseManifest(ManifestRaw);
@@ -1836,6 +1894,13 @@ function RunInstaller(): Boolean;
 var
   ErrorCode: Integer;
 begin
+  { במצב מחמיר מתקין שלא עבר אימות מול הרשימה החתומה אינו מופעל לעולם. }
+  if not StrictVerifyRunTarget() then
+  begin
+    Result := False;
+    Log('DownloadAssistant: refusing to run ' + RunAfterExe + ': ' + LoadErrorTech);
+    exit;
+  end;
   Result := ShellExec('', RunAfterExe, '', ExtractFileDir(RunAfterExe),
     SW_SHOWNORMAL, ewNoWait, ErrorCode);
   if not Result then
@@ -4120,6 +4185,9 @@ begin
 
   WorkPage.Show;
   try
+    { במצב מחמיר: הקבצים שבמטמון נבדקים מול הרשימה החתומה לפני שמשתמשים בהם. }
+    if not StrictVerifyCache() then
+      exit;
     for C := 0 to GetArrayLength(CompId) - 1 do
     begin
       if not CompSelected[C] then
@@ -4217,6 +4285,13 @@ begin
     end;
   finally
     WorkPage.Hide;
+  end;
+
+  { במצב מחמיר: אין דיווח הצלחה ואין כפתור התקנה לפני שהקבצים שהונחו נבדקו שוב. }
+  if not StrictVerifyOutput() then
+  begin
+    RunAfterExe := '';
+    exit;
   end;
 
   { הניסוח נגזר ממה שנוצר בפועל, ולא מהרכיב שנבחר. }
@@ -4352,6 +4427,10 @@ begin
 #ifdef DevSelectionDump
   if LoadReleaseManifest() then
     DumpSelections();
+  Result := False;
+#endif
+#ifdef DevVerifyDump
+  DevVerifyRun();
   Result := False;
 #endif
 end;

@@ -62,12 +62,23 @@ class PolicyTest(unittest.TestCase):
         self.assertIn("freebsd", str(ctx.exception))
 
     def test_commercial_providers_require_a_workflow_implementation(self):
-        for platform, provider in (("windows", "trusted_cloud"), ("windows", "trusted_local"),
-                                   ("macos", "apple_developer_id")):
+        for platform, provider in (("windows", "trusted_cloud"), ("windows", "trusted_local")):
             policy = self._policy()
             policy["signing"][platform]["provider"] = provider
             with self.assertRaisesRegex(SigningError, f"signing.{platform}.provider"):
                 validate_policy(policy)
+
+    def test_the_macos_providers_the_workflow_dispatches_on_are_accepted(self):
+        """ad_hoc and apple_developer_id are implemented AND wired into the macOS job (it dispatches on the policy
+        provider), so the policy may select them; any other macOS name is still refused."""
+        for provider in ("self_signed", "ad_hoc", "apple_developer_id"):
+            policy = self._policy()
+            policy["signing"]["macos"]["provider"] = provider
+            validate_policy(policy)
+        policy = self._policy()
+        policy["signing"]["macos"]["provider"] = "trusted_cloud"
+        with self.assertRaisesRegex(SigningError, "signing.macos.provider"):
+            validate_policy(policy)
 
 
 class FakeProvider(SigningProvider):
@@ -130,7 +141,7 @@ class ProviderContractTest(unittest.TestCase):
             Partial({})
 
     def test_unknown_provider_is_an_error_not_a_fallback(self):
-        with self.assertRaisesRegex(SigningError, "unknown signing provider 'nope'"):
+        with self.assertRaisesRegex(SigningError, "signing provider 'nope' is not implemented"):
             create_provider("nope", {})
 
     def test_sign_verify_roundtrip_and_one_byte_tamper(self):

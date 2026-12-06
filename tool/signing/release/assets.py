@@ -87,6 +87,30 @@ def load_records(record_dirs: Iterable[Path]) -> list[Asset]:
     return sorted(merged.values(), key=lambda a: a.name)
 
 
+RECORD_PREFIX = "otzaria-release-record-"
+
+
+def record_names(record_dirs: Iterable[Path]) -> set[str]:
+    """Names of the build jobs that reported (the directory of each uploaded-assets.json)."""
+    names: set[str] = set()
+    for directory in record_dirs:
+        for path in Path(directory).rglob(RECORD_FILE):
+            names.add(path.parent.name)
+    return names
+
+
+def required_records(*, windows_arm64: bool) -> list[str]:
+    """The build jobs of an official release, as `otzaria-release-record-<target>`; one source of
+    truth for the workflow's draft check and for the release gate."""
+    targets = ["library", "windows", "windows-installer", "android", "android-full", "macos"]
+    for kind in ("deb", "rpm", "raw", "full"):
+        for arch in ("x86_64", "aarch64"):
+            targets.append(f"linux-{kind}-{arch}")
+    if windows_arm64:
+        targets.append("windows-arm64")
+    return [RECORD_PREFIX + t for t in targets]
+
+
 # --- classification --------------------------------------------------------------------
 def classify(name: str) -> dict[str, str]:
     """platform / architecture / kind / native signature, from the asset name alone."""

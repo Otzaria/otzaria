@@ -31,18 +31,24 @@ void main() {
   }
 
   group('zstd לעדכון המצומצם', () {
-    test('מועתק מההורדה הקיימת לתיקיית הבנייה, בלי הורדה שנייה', () {
-      final stage = indexOfStep('Stage zstd for small updates (x64)');
-      // הבינארי כבר ירד בשביל המתקין המלא — השלב מעתיק אותו בלבד.
+    // zstd.exe נארז לעץ ההפצה לפני החתימה, מהמקור המקובע (exact version ו-SHA-256) שב-
+    // tool/signing/windows/components.json, באמצעות הסקריפט המשותף. כך אותו בינארי נכנס למתקין,
+    // ל-ZIP ולמניפסט, בלי הורדת "latest" ובלי הורדה שנייה.
+    test('מאורגן מהמקור המקובע, בסקריפט משותף ולפני החתימה', () {
+      final stage = indexOfStep('Stage pinned third-party tools (x64)');
       expect(
-        workflow.indexOf('- name: Download library assets for full installer'),
-        lessThan(stage),
+        workflowStep('Stage pinned third-party tools (x64)'),
+        contains(
+          r'./tool/signing/windows/stage_third_party.ps1 '
+          r'-Destination "build\windows\x64\runner\Release" -Tool zstd.exe',
+        ),
       );
       expect(
-        workflow.substring(stage, stage + 900),
-        contains(r'Copy-Item installer\zstd.exe'),
+        workflowStep('Stage pinned third-party tools (x64)'),
+        isNot(contains('continue-on-error')),
       );
-      // מקור ההורדה היחיד הוא הסקריפט המשותף שה-job של x64 מריץ.
+      expect(stage, greaterThan(-1));
+      // אין הורדה של zstd ב-workflow או בסקריפט המשותף של המתקין: רק הקיבוע ב-components.json.
       final x64Job = workflow.substring(
         0,
         workflow.indexOf('\n  build_windows_arm64:'),
@@ -50,27 +56,18 @@ void main() {
       expect('zstd-*-win64.zip'.allMatches(x64Job), isEmpty);
       expect(x64Job, contains('download_full_installer_assets.ps1'));
       expect(
-        'zstd-*-win64.zip'
-            .allMatches(
-              File(
-                'installer/download_full_installer_assets.ps1',
-              ).readAsStringSync(),
-            )
-            .length,
-        1,
-        reason: 'ב-job של x64 יש מקור הורדה אחד ל-zstd',
+        File('installer/download_full_installer_assets.ps1').readAsStringSync(),
+        isNot(contains('zstd-*-win64.zip')),
+        reason: 'מקור ההורדה היחיד הוא הקיבוע ב-components.json',
       );
+      final policy = File('tool/signing/windows/components.json')
+          .readAsStringSync();
+      expect(policy, contains('zstd-v1.5.7-win64.zip'));
+      expect(policy, isNot(contains('/releases/latest')));
     });
 
     test('נכנס גם למתקין וגם ל-ZIP, ולכן גם למניפסט', () {
-      final stage = indexOfStep('Stage zstd for small updates (x64)');
-      expect(
-        workflowStep('Stage zstd for small updates (x64)'),
-        contains(
-          r'Copy-Item installer\zstd.exe '
-          r'build\windows\x64\runner\Release\zstd.exe -Force',
-        ),
-      );
+      final stage = indexOfStep('Stage pinned third-party tools (x64)');
       final sign = indexOfStep('Sign the Windows binaries (x64)');
       final zip = indexOfStep('Zip Windows build');
       expect(sign, greaterThan(stage));
@@ -82,12 +79,26 @@ void main() {
           '-DestinationPath otzaria-windows.zip',
         ),
       );
+      // What is signed and what is left alone is decided per file by the component policy
+      // (tool/signing/windows/components.json): the patched flutter_windows.dll is the "engine" class,
+      // pinned by hash and never signed, so no -Exclude is needed; the verifier enforces the pin.
+      final signStep = workflowStep('Sign the Windows binaries (x64)');
       expect(
-        workflowStep('Sign the Windows binaries (x64)'),
+        signStep,
         contains(
           r'./tool/signing/windows/sign_tree.ps1 '
-          r'-Root "build\windows\x64\runner\Release" -Exclude flutter_windows.dll',
+          r'-Root "build\windows\x64\runner\Release"',
         ),
+      );
+      expect(
+        signStep,
+        contains(
+          r'./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release"',
+        ),
+      );
+      expect(
+        signStep,
+        contains(r'-EngineSha256 $env:PATCHED_FLUTTER_DLL_SHA256'),
       );
       // המתקין נבנה אחרי ההעתקה ואורז את אותה תיקייה.
       expect(stage, lessThan(indexOfStep('Build Inno Setup installer')));
@@ -99,19 +110,24 @@ void main() {
 
     test('ARM64 מקבל את אותו בינארי x64, לפני האריזה', () {
       // אין zstd ל-Windows ARM64 בשחרורי facebook/zstd, ו-Windows on ARM
-      // מריץ x64 באמולציה — כמה מגה-בתים לעדכון, האטה חסרת משמעות.
+      // מריץ x64 באמולציה — כמה מגה-בתים לעדכון, האטה חסרת משמעות. הקיבוע ב-components.json
+      // הוא של הבינארי הזה, ולכן ARM64 מקבל אותו בייט-לבייט.
       // הגדרת ה-job, לא הקלט שנושא את אותו שם ב-workflow_dispatch.
       final arm64Job = workflow.substring(
         workflow.indexOf('\n  build_windows_arm64:'),
         workflow.indexOf('\n  build_linux:'),
       );
-      expect(arm64Job, contains('zstd-*-win64.zip'));
+      expect('zstd-*-win64.zip'.allMatches(arm64Job), isEmpty);
       expect(
-        arm64Job,
-        contains(r'build\windows\arm64\runner\Release\zstd.exe'),
+        workflowStep('Stage pinned third-party tools (ARM64)'),
+        contains(
+          r'./tool/signing/windows/stage_third_party.ps1 '
+          r'-Destination "build\windows\arm64\runner\Release" -Tool zstd.exe',
+        ),
       );
 
-      final stage = indexOfStep('Stage zstd for small updates (ARM64)');
+      final stage = indexOfStep('Stage pinned third-party tools (ARM64)');
+      expect(stage, lessThan(indexOfStep('Sign the Windows binaries (ARM64)')));
       expect(stage, lessThan(indexOfStep('Zip Windows ARM64 build')));
       expect(
         stage,

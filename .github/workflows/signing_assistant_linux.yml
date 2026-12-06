@@ -1,0 +1,205 @@
+name: Signing - Linux download assistant
+
+# Proves the signature verification of the Linux download assistant on real Linux
+# runners, x64 and arm64: the unit tests (fake verifiers for every exit code, the
+# argument vector, the private directory, enforcement off), the end-to-end tests with
+# the REAL compiled tool/verify/otzaria_verify on the signed test fixtures, the build
+# with a pinned key, and the tarball. No secrets; the keys are the throw-away fixture
+# keys under test/update/signature/fixtures/release.
+#
+# The second job builds in debian:bookworm-slim like build_linux in
+# build-and-announce.yml does, with exactly the steps that file needs to add.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-agent-updateflow-linux'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-assistant-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assistant:
+    name: assistant tests (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      OTZARIA_SIGNED_FIXTURES: ${{ github.workspace }}/test/update/signature/fixtures/release
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner context is not available in a job-level env.
+      - name: Where the compiled verifier goes
+        run: echo "OTZARIA_VERIFY_BIN=$RUNNER_TEMP/otzaria_verify" >> "$GITHUB_ENV"
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config \
+            libgtk-3-dev xvfb xauth fonts-noto-core adwaita-icon-theme
+
+      - name: Compile the verifier
+        working-directory: tool/verify
+        run: |
+          dart pub get
+          dart compile exe otzaria_verify.dart -o "$OTZARIA_VERIFY_BIN"
+          file "$OTZARIA_VERIFY_BIN"
+          rc=0
+          "$OTZARIA_VERIFY_BIN" verify || rc=$?
+          test "$rc" -eq 2
+
+      - name: Unit tests (with the end-to-end signature tests)
+        working-directory: tool/download_assistant/linux
+        run: |
+          set -o pipefail
+          make test 2>&1 | tee "$RUNNER_TEMP/make-test.log"
+          grep -E '^ok [0-9]+ /verify' "$RUNNER_TEMP/make-test.log"
+          # The end-to-end tests must run, not be skipped.
+          if grep -E '^ok [0-9]+ /verify-e2e.*SKIP' "$RUNNER_TEMP/make-test.log"; then
+            echo "an end-to-end test was skipped"; exit 1
+          fi
+          test "$(grep -cE '^ok [0-9]+ /verify-e2e' "$RUNNER_TEMP/make-test.log")" -eq 3
+          if grep -E '^not ok' "$RUNNER_TEMP/make-test.log"; then exit 1; fi
+
+      - name: Skipped without the verifier (the message is explicit)
+        working-directory: tool/download_assistant/linux
+        run: |
+          env -u OTZARIA_VERIFY_BIN -u OTZARIA_SIGNED_FIXTURES build/test_runner -p /verify-e2e 2>&1 \
+            | tee "$RUNNER_TEMP/skip.log"
+          test "$(grep -c 'SKIP' "$RUNNER_TEMP/skip.log")" -eq 3
+
+      - name: Unit tests under AddressSanitizer and UBSan
+        working-directory: tool/download_assistant/linux
+        run: make test-asan 2>&1 | tail -n 30
+
+      - name: Build the assistant and check what it links
+        working-directory: tool/download_assistant/linux
+        run: |
+          make
+          make check-needed
+          xvfb-run -a ./build/Otzaria-Download-Assistant --self-test
+
+      - name: UI tests
+        working-directory: tool/download_assistant/linux
+        run: make test-ui
+
+      - name: Tarball without a pinned key
+        working-directory: tool/download_assistant/linux
+        run: |
+          # No key is pinned today: the verifier is optional, and shipped when given.
+          test -z "$(bash ../../verify/pinned_fingerprints.sh)"
+          env -u OTZARIA_VERIFY_BIN make dist DIST_ARCH=${{ matrix.arch }}
+          tar -tzf build/Otzaria-Download-Assistant-linux-${{ matrix.arch }}.tar.gz | tee "$RUNNER_TEMP/tar-without.txt"
+          if grep -q otzaria_verify "$RUNNER_TEMP/tar-without.txt"; then
+            echo "the tarball holds a verifier although none was given"; exit 1
+          fi
+          make dist DIST_ARCH=${{ matrix.arch }}
+          tar -tzf build/Otzaria-Download-Assistant-linux-${{ matrix.arch }}.tar.gz | tee "$RUNNER_TEMP/tar-with.txt"
+          grep -qx 'Otzaria-Download-Assistant/otzaria_verify' "$RUNNER_TEMP/tar-with.txt"
+          grep -qx 'Otzaria-Download-Assistant/Otzaria-Download-Assistant' "$RUNNER_TEMP/tar-with.txt"
+
+      - name: Build and package with a pinned key (the test key)
+        working-directory: tool/download_assistant/linux
+        run: |
+          pins="$RUNNER_TEMP/pins.sh"
+          printf '#!/bin/sh\ncat "%s/key.fingerprint"\n' "$OTZARIA_SIGNED_FIXTURES" > "$pins"
+          # Once a key is pinned, a build without the verifier must fail.
+          if env -u OTZARIA_VERIFY_BIN make BUILD=build-pinned PINNED_SCRIPT="$pins" dist DIST_ARCH=${{ matrix.arch }}; then
+            echo "make dist accepted a pinned key without OTZARIA_VERIFY_BIN"; exit 1
+          fi
+          make BUILD=build-pinned PINNED_SCRIPT="$pins" dist DIST_ARCH=${{ matrix.arch }}
+          grep -F "OTZ_PINNED_FINGERPRINTS \"$(tr -d '\r\n' < "$OTZARIA_SIGNED_FIXTURES/key.fingerprint")\"" build-pinned/build_info.h
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf build-pinned/Otzaria-Download-Assistant-linux-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP/unpacked"
+          ls -l "$RUNNER_TEMP/unpacked/Otzaria-Download-Assistant"
+          # The packaged verifier is the one that was compiled, and it runs.
+          cmp "$OTZARIA_VERIFY_BIN" "$RUNNER_TEMP/unpacked/Otzaria-Download-Assistant/otzaria_verify"
+          rc=0
+          "$RUNNER_TEMP/unpacked/Otzaria-Download-Assistant/otzaria_verify" verify > "$RUNNER_TEMP/usage.json" || rc=$?
+          cat "$RUNNER_TEMP/usage.json"
+          test "$rc" -eq 2
+          # An enforced assistant refuses a local manifest instead of trusting it.
+          code=0
+          xvfb-run -a "$RUNNER_TEMP/unpacked/Otzaria-Download-Assistant/Otzaria-Download-Assistant" \
+            --dev-manifest ../fixtures/release-manifest.json --dev-auto-preset basic \
+            --dev-output "$RUNNER_TEMP/out" > "$RUNNER_TEMP/enforced.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/enforced.txt"
+          test "$code" -eq 1
+          grep -q 'refused while signature verification is enforced' "$RUNNER_TEMP/enforced.txt"
+
+  bookworm:
+    # The container of build_linux (debian:bookworm-slim, glibc 2.36): the verifier is
+    # compiled there, next to the assistant, and shipped in the tarball.
+    name: bookworm container (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    container:
+      image: debian:bookworm-slim
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev \
+            xvfb xauth ca-certificates curl unzip git file
+
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+
+      - name: Build, test and package the assistant with the verifier
+        shell: bash
+        env:
+          OTZARIA_SIGNED_FIXTURES: ${{ github.workspace }}/test/update/signature/fixtures/release
+        run: |
+          set -euo pipefail
+          verifier="$RUNNER_TEMP/otzaria_verify"
+          (cd tool/verify && dart pub get && dart compile exe otzaria_verify.dart -o "$verifier")
+          export OTZARIA_VERIFY_BIN="$verifier"
+          cd tool/download_assistant/linux
+          make test 2>&1 | tee "$RUNNER_TEMP/make-test.log"
+          if grep -E '^ok [0-9]+ /verify-e2e.*SKIP' "$RUNNER_TEMP/make-test.log"; then
+            echo "an end-to-end test was skipped"; exit 1
+          fi
+          test "$(grep -cE '^ok [0-9]+ /verify-e2e' "$RUNNER_TEMP/make-test.log")" -eq 3
+          make
+          make check-needed
+          xvfb-run -a ./build/Otzaria-Download-Assistant --self-test
+          make dist DIST_ARCH=${{ matrix.arch }}
+          # Listed to a file first: `grep -q` closing the pipe early would SIGPIPE tar (141).
+          tar -tzf build/Otzaria-Download-Assistant-linux-${{ matrix.arch }}.tar.gz > "$RUNNER_TEMP/tar.txt"
+          cat "$RUNNER_TEMP/tar.txt"
+          grep -qx 'Otzaria-Download-Assistant/otzaria_verify' "$RUNNER_TEMP/tar.txt"

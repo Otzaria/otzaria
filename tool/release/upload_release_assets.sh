@@ -33,8 +33,9 @@ file_sha256() {
   fi | awk '{print $1}'
 }
 
+# Bounded: a validation run once sat for an hour on a stalled API connection of a Windows runner.
 github_api() { # github_api <method> <url>
-  curl -fsSL --retry 3 --retry-delay 5 -X "$1" \
+  curl -fsSL --connect-timeout 30 --max-time 300 --retry 3 --retry-delay 5 -X "$1" \
     -H "Authorization: Bearer $GH_TOKEN" \
     -H "Accept: application/vnd.github+json" "$2"
 }
@@ -71,7 +72,7 @@ upload() { # upload <path> <name> <size> <sha256>
     done
     # '+' (DEB/RPM build numbers) would turn into a space unencoded.
     name_enc=$(jq -rn --arg name "$2" '$name|@uri' | tr -d '\r')
-    if curl -fsS -X POST --speed-limit 1024 --speed-time 120 \
+    if curl -fsS -X POST --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
       -H "Authorization: Bearer $GH_TOKEN" \
       -H "Accept: application/vnd.github+json" \
       -H "Content-Type: application/octet-stream" \

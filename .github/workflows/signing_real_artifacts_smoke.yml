@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Download the latest published APK
@@ -90,7 +90,7 @@ jobs:
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rpm gnupg git ca-certificates python3 curl >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Download the latest published x86_64 RPM
@@ -131,7 +131,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Create a TEST certificate and import it
@@ -170,7 +170,7 @@ jobs:
           $before = @{}
           Get-ChildItem .real\tree -Recurse -File | Where-Object { '.exe', '.dll' -contains $_.Extension.ToLower() } | ForEach-Object {
             $s = Get-AuthenticodeSignature $_.FullName; $before[$_.FullName] = "$($s.Status)|$($s.SignerCertificate.Thumbprint)" }
-          ./tool/signing/windows/sign_tree.ps1 -Root .real\tree -Exclude flutter_windows.dll
+          ./tool/signing/windows/sign_tree.ps1 -Root .real\tree
           Write-Host "--- unsigned third-party files now carrying the Otzaria signature:"
           $mine = 0
           Get-ChildItem .real\tree -Recurse -File | Where-Object { $before.ContainsKey($_.FullName) } | ForEach-Object {
@@ -180,8 +180,10 @@ jobs:
           }
           Write-Host "files signed by Otzaria: $mine"
           if ($mine -lt 1) { throw 'nothing was signed in a real install tree' }
+          # the engine hash a release build pins is not known here: the published file's own hash stands in for it
+          $engine = (Get-FileHash .real\tree\flutter_windows.dll -Algorithm SHA256).Hash
           ./tool/signing/windows/verify_signatures.ps1 -Root .real\tree -ExpectedSha256 $env:TEST_SHA256 `
-            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures -TrustCertificate $env:TEST_CER
+            -EngineSha256 $engine -TrustCertificate $env:TEST_CER
           if ($LASTEXITCODE -ne 0) { throw 'verification of the signed real tree failed' }
           if ((Get-AuthenticodeSignature .real\tree\flutter_windows.dll).Status -ne 'NotSigned') { Write-Host '(flutter_windows.dll carries an upstream signature: kept)' }
       - name: The signed otzaria.exe still starts
@@ -203,7 +205,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Download and unpack the latest published app

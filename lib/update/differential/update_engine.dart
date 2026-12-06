@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:path/path.dart' as p;
 
+import '../signed_app_files.dart';
 import 'managed_paths.dart';
 import 'swap_plan.dart';
 import 'tree_fs.dart';
@@ -135,11 +136,16 @@ Future<SwapPlan> fullPackageSwapPlan({
   required String toReleaseTag,
   String? relaunchExecutable,
   int? waitForPid,
+  Map<String, String>? signedFileHashes,
 }) async {
   final install = installRoot.path;
   final staging = stagingRoot.path;
   // מאות מגה-בתים: הגיבוב מחוץ ל-isolate הראשי כדי שהממשק לא ייתקע.
-  final files = await Isolate.run(() => _changedFiles(install, staging));
+  // [signedFileHashes] (מניפסט קובצי האפליקציה החתום): כל קובץ בעץ שחולץ חייב להופיע בו עם
+  // אותו גיבוב; בלעדיו התוכנית נבנית ממה שנמצא בדיסק, ועץ ששונה אחרי החילוץ היה מאושר.
+  final files = await Isolate.run(
+    () => _changedFiles(install, staging, signedFileHashes),
+  );
   return SwapPlan(
     platform: platform,
     architecture: architecture,
@@ -158,6 +164,7 @@ Future<SwapPlan> fullPackageSwapPlan({
 Future<List<SwapFile>> _changedFiles(
   String installRoot,
   String stagingRoot,
+  Map<String, String>? signedFileHashes,
 ) async {
   final listing = await const LocalTreeFileSystem().list(stagingRoot);
   final files = <SwapFile>[];
@@ -166,6 +173,9 @@ Future<List<SwapFile>> _changedFiles(
     final file = File(p.join(stagingRoot, path));
     final size = await file.length();
     final hash = await sha256OfFile(file);
+    if (signedFileHashes != null) {
+      requireStagedTreeMatchesSignedFiles({path: hash}, signedFileHashes);
+    }
     // קובץ זהה נשאר בחוץ: crashpad_handler.exe עלול עוד לרוץ ולחסום את ההחלפה.
     final installed = File(p.join(installRoot, path));
     if (await installed.exists() &&
@@ -212,7 +222,12 @@ class DifferentialUpdateEngine {
     this.preparedRoot,
     this.treeFs = const LocalTreeFileSystem(),
     this.allowUnmanagedFiles = false,
+    this.expectedToReleaseTag,
   });
+
+  /// התג שאליו מעדכנים (ושאומת מול הרשימה החתומה). חבילה שהמניפסט שלה מצהיר על תג יעד אחר
+  /// — חבילה חתומה אמיתית של גרסה אחרת שהוגשה במקום הנכונה — נדחית.
+  final String? expectedToReleaseTag;
 
   /// לחבילת עץ בלבד: היעד של עותק ההתקנה. חייב לשבת באותו כרך כמו
   /// ההתקנה, כדי שההחלפה תהיה שינוי שם ולא העתקה.
@@ -262,6 +277,14 @@ class DifferentialUpdateEngine {
         UpdateAbortReason.targetMismatch,
         'the package targets ${manifest.platform}/${manifest.architecture} '
         'but the install is $platform/$architecture',
+      );
+    }
+    final expectedTo = expectedToReleaseTag;
+    if (expectedTo != null && manifest.toReleaseTag != expectedTo) {
+      throw DifferentialUpdateUnavailable(
+        UpdateAbortReason.targetMismatch,
+        'the package upgrades to ${manifest.toReleaseTag} but $expectedTo '
+        'was verified',
       );
     }
     if (manifest.fromReleaseTag != installedReleaseTag) {

@@ -1,0 +1,316 @@
+name: Signing Install Windows
+
+# Real Windows installers, signed with a throw-away TEST certificate and then INSTALLED:
+#   - installer/download_assistant.iss compiles unsigned and signed;
+#   - the REAL published 0.9.98.3 install tree is signed with the release scripts (the pinned zstd
+#     staged first), verified against tool/signing/windows/components.json, then wrapped by the REAL
+#     installer/otzaria.iss and installer/otzaria_full.iss (stand-in library payload, real script),
+#     installed silently (regular and portable), verified on disk, and removed by the signed uninstaller.
+# No repository secret is used (test keys are generated on the fly), so it also runs for forks.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/windows/**'
+      - 'tool/signing/tests/**'
+      - 'installer/**'
+      - '.github/workflows/signing_install_windows.yml'
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/windows/**'
+      - 'tool/signing/tests/**'
+      - 'installer/**'
+      - '.github/workflows/signing_install_windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-install-windows-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # the published release whose Windows tree is the real-world input
+  PUBLISHED_TAG: '0.9.98.3+809'
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  assistant:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: download_assistant.iss compiles (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Inno Setup and fetch the pinned UI art
+        shell: pwsh
+        run: |
+          .\installer\install_inno_setup.ps1
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw 'ISCC.exe not found' }
+          "ISCC=$iscc" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          ./tool/release/fetch_assistant_art.ps1
+      - name: Compile the Download Assistant (unsigned)
+        shell: pwsh
+        run: |
+          $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'
+          & $env:ISCC installer\download_assistant.iss
+          if ($LASTEXITCODE -ne 0) { throw "download_assistant.iss does not compile (ISCC exit $LASTEXITCODE)" }
+      - name: Create and import a TEST certificate
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'keys'
+          & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test
+          $global:LASTEXITCODE = 0
+          $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+          $b64 = Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw
+          $pw = Get-Content "$out\test.password" -Raw
+          Write-Host "::add-mask::$b64"
+          Write-Host "::add-mask::$pw"
+          $env:WINDOWS_SIGNING_PFX_BASE64 = $b64
+          $env:WINDOWS_SIGNING_PFX_PASSWORD = $pw
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $sha
+          "TEST_SHA256=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TEST_CER=$out\otzaria-windows-signing.cer" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGNING_THUMBPRINT=$env:WINDOWS_SIGNING_THUMBPRINT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Remove-Item "$out\test.password", "$out\WINDOWS_SIGNING_PFX_BASE64.txt", "$out\otzaria-windows-signing.pfx" -Force
+      - name: Compile the Download Assistant (signed)
+        shell: pwsh
+        run: |
+          $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'
+          Remove-Item installer\Otzaria-Download-Assistant-windows.exe -Force
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
+          & $env:ISCC @signArgs installer\download_assistant.iss
+          if ($LASTEXITCODE -ne 0) { throw "download_assistant.iss does not compile with the signing flags (ISCC exit $LASTEXITCODE)" }
+          ./tool/signing/windows/verify_signatures.ps1 -Path installer\Otzaria-Download-Assistant-windows.exe -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the signed Download Assistant does not verify' }
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: ./tool/signing/windows/remove_certificate.ps1
+
+  install:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: install and uninstall (${{ matrix.os }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, asset: otzaria-windows.zip }
+          - { os: windows-11-arm, arch: arm64, asset: otzaria-windows_arm64.zip }
+    env:
+      APP_ARCH: ${{ matrix.arch }}
+      RELEASE_ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Inno Setup and fetch the pinned UI art
+        shell: pwsh
+        run: |
+          .\installer\install_inno_setup.ps1
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw 'ISCC.exe not found' }
+          "ISCC=$iscc" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          ./tool/release/fetch_assistant_art.ps1
+
+      - name: Create and import a TEST certificate
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'keys'
+          & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test
+          $global:LASTEXITCODE = 0
+          $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+          $b64 = Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw
+          $pw = Get-Content "$out\test.password" -Raw
+          Write-Host "::add-mask::$b64"
+          Write-Host "::add-mask::$pw"
+          $env:WINDOWS_SIGNING_PFX_BASE64 = $b64
+          $env:WINDOWS_SIGNING_PFX_PASSWORD = $pw
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $sha
+          "TEST_SHA256=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TEST_CER=$out\otzaria-windows-signing.cer" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGNING_THUMBPRINT=$env:WINDOWS_SIGNING_THUMBPRINT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Remove-Item "$out\test.password", "$out\WINDOWS_SIGNING_PFX_BASE64.txt", "$out\otzaria-windows-signing.pfx" -Force
+
+      - name: Download the published Windows tree (the real input)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path .real | Out-Null
+          gh release download $env:PUBLISHED_TAG --repo Otzaria/otzaria --pattern $env:RELEASE_ASSET --dir .real
+          if ($LASTEXITCODE -ne 0) { throw 'download of the published tree failed' }
+          $release = "build\windows\$env:APP_ARCH\runner\Release"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Expand-Archive -LiteralPath ".real\$env:RELEASE_ASSET" -DestinationPath $release -Force
+          Remove-Item "$release\portable.marker" -Force -ErrorAction SilentlyContinue
+          "RELEASE_DIR=$release" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          # the published engine's own hash stands in for the one a release build pins
+          $engine = (Get-FileHash "$release\flutter_windows.dll" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "ENGINE_SHA256=$engine" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $published = (Get-FileHash "$release\zstd.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "PUBLISHED_ZSTD_SHA256=$published" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "tree: $((Get-ChildItem $release -Recurse -File).Count) files; engine $engine; zstd.exe $published"
+
+      - name: The unsigned published tree fails the policy (and names every unsigned Otzaria file)
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Root $env:RELEASE_DIR -ExpectedSha256 $env:TEST_SHA256 -EngineSha256 $env:ENGINE_SHA256
+          if ($LASTEXITCODE -eq 0) { throw 'an unsigned tree passed the verification' }
+          $global:LASTEXITCODE = 0
+
+      - name: Stage the pinned zstd into the tree (it must equal what was published)
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/stage_third_party.ps1 -Destination $env:RELEASE_DIR -Tool zstd.exe
+          $now = (Get-FileHash "$env:RELEASE_DIR\zstd.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($now -ne $env:PUBLISHED_ZSTD_SHA256) { throw "the pinned zstd.exe ($now) is not the published one ($env:PUBLISHED_ZSTD_SHA256)" }
+
+      - name: Sign the tree by the component policy, then verify it (the tree that will be packed)
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/sign_tree.ps1 -Root $env:RELEASE_DIR
+          ./tool/signing/windows/verify_signatures.ps1 -Root $env:RELEASE_DIR -ExpectedSha256 $env:TEST_SHA256 `
+            -EngineSha256 $env:ENGINE_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the signed tree does not satisfy components.json' }
+          # signing again changes nothing and a second verification agrees
+          ./tool/signing/windows/sign_tree.ps1 -Root $env:RELEASE_DIR
+          ./tool/signing/windows/verify_signatures.ps1 -Root $env:RELEASE_DIR -ExpectedSha256 $env:TEST_SHA256 -EngineSha256 $env:ENGINE_SHA256
+          if ($LASTEXITCODE -ne 0) { throw 'the tree does not verify after a second signing run' }
+          Remove-Item -LiteralPath "$env:RUNNER_TEMP\signed-tree" -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item -LiteralPath $env:RELEASE_DIR -Destination "$env:RUNNER_TEMP\signed-tree" -Recurse
+          "SIGNED_TREE=$env:RUNNER_TEMP\signed-tree" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Stage the pinned installer tools and a stand-in library payload
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/stage_third_party.ps1 -Destination installer -Tool zstd.exe, 7za.exe
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile installer\MicrosoftEdgeWebview2Setup.exe -UseBasicParsing
+          $lib = 'installer\library_db'
+          New-Item -ItemType Directory -Force -Path $lib | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP 'library-src'
+          New-Item -ItemType Directory -Force -Path "$work\talmud" | Out-Null
+          Set-Content "$work\seforim.db" 'stand-in seforim database'
+          Set-Content "$work\otzar-HB_catalog.db" 'stand-in catalog database'
+          Set-Content "$work\lexical.db" 'stand-in lexical database'
+          Set-Content "$work\talmud\stand-in.txt" 'stand-in talmud'
+          foreach ($n in 'seforim', 'otzar-HB_catalog', 'lexical') {
+            & installer\zstd.exe -q -f "$work\$n.db" -o "$lib\$n.db.zst"
+            if ($LASTEXITCODE -ne 0) { throw "zstd failed for $n" }
+          }
+          # bsdtar of Windows itself: a GNU tar earlier in PATH (Git for Windows) reads "D:\..." as a remote host
+          & "$env:SystemRoot\System32\tar.exe" -cf "$work\talmud.tar" -C $work talmud
+          if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
+          & installer\zstd.exe -q -f "$work\talmud.tar" -o "$lib\talmud_bavli_latest.tar.zst"
+          if ($LASTEXITCODE -ne 0) { throw 'zstd failed for the talmud archive' }
+          Get-ChildItem $lib | Select-Object Name, Length | Format-Table | Out-Host
+
+      - name: Compile the REAL installers with signing (regular, FULL, Download Assistant)
+        shell: pwsh
+        run: |
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
+          $archArgs = @()
+          if ($env:APP_ARCH -eq 'arm64') { $archArgs += '/DAppArch=arm64' }
+          $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'
+          foreach ($script in 'otzaria.iss', 'otzaria_full.iss') {
+            Write-Host "=== ISCC $script"
+            & $env:ISCC @signArgs @archArgs "installer\$script"
+            if ($LASTEXITCODE -ne 0) { throw "$script did not compile with the signing flags (ISCC exit $LASTEXITCODE)" }
+          }
+          Write-Host '=== ISCC download_assistant.iss'
+          & $env:ISCC @signArgs installer\download_assistant.iss
+          if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile with the signing flags' }
+          Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-|Otzaria-Download)' | Select-Object Name, Length | Format-Table | Out-Host
+
+      - name: Verify the signed installers
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-.*-windows|Otzaria-Download-Assistant-windows)' | ForEach-Object FullName)
+          if ($installers.Count -ne 3) { throw "expected 3 installers, found $($installers.Count)" }
+          ./tool/signing/windows/verify_signatures.ps1 -Path $installers -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'an installer is not signed correctly' }
+          $regular = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          $full = Get-ChildItem installer\otzaria-*-windows*-full.exe | Select-Object -First 1
+          "REGULAR_SETUP=$($regular.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FULL_SETUP=$($full.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install the regular installer silently, verify the installed tree, run the signed uninstaller
+        shell: pwsh
+        run: |
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          $dir = Join-Path $env:RUNNER_TEMP 'regular-install'
+          Invoke-Setup -Exe $env:REGULAR_SETUP -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', "/DIR=$dir")
+          Assert-InstalledTree -Dir $dir -SignedTree $env:SIGNED_TREE -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER -EngineSha256 $env:ENGINE_SHA256
+          Assert-Uninstalled -Dir $dir
+
+      - name: Install the FULL installer silently (stand-in library), verify, uninstall
+        shell: pwsh
+        run: |
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          $dir = Join-Path $env:RUNNER_TEMP 'full-install'
+          Invoke-Setup -Exe $env:FULL_SETUP -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', "/DIR=$dir") -TimeoutSec 1200
+          Stop-AppUnder -Dir $dir
+          Assert-InstalledTree -Dir $dir -SignedTree $env:SIGNED_TREE -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER -EngineSha256 $env:ENGINE_SHA256
+          Assert-Uninstalled -Dir $dir
+
+      - name: Portable install (regular and FULL), verify, then removal is deleting the folder
+        shell: pwsh
+        run: |
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          foreach ($setup in $env:REGULAR_SETUP, $env:FULL_SETUP) {
+            $dir = Join-Path $env:RUNNER_TEMP ('portable-' + [IO.Path]::GetFileNameWithoutExtension($setup))
+            Invoke-Setup -Exe $setup -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', '/PORTABLE', "/DIR=$dir") -TimeoutSec 1200
+            Stop-AppUnder -Dir $dir
+            Assert-InstalledTree -Dir $dir -SignedTree $env:SIGNED_TREE -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER -EngineSha256 $env:ENGINE_SHA256 -Portable
+            Remove-Item -LiteralPath $dir -Recurse -Force
+          }
+
+      - name: A tampered installed file is caught by the same verification
+        shell: pwsh
+        run: |
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          $dir = Join-Path $env:RUNNER_TEMP 'tamper-install'
+          Invoke-Setup -Exe $env:REGULAR_SETUP -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', '/PORTABLE', "/DIR=$dir")
+          $bytes = [IO.File]::ReadAllBytes("$dir\sentry.dll"); $bytes[2048] = $bytes[2048] -bxor 0xFF
+          [IO.File]::WriteAllBytes("$dir\sentry.dll", $bytes)
+          ./tool/signing/windows/verify_signatures.ps1 -Root $dir -ExpectedSha256 $env:TEST_SHA256 -EngineSha256 $env:ENGINE_SHA256
+          if ($LASTEXITCODE -eq 0) { throw 'a modified signed DLL passed the verification' }
+          # an extra, unlisted PE file dropped into the install folder (the DLL itself is restored first)
+          $bytes[2048] = $bytes[2048] -bxor 0xFF
+          [IO.File]::WriteAllBytes("$dir\sentry.dll", $bytes)
+          Copy-Item "$env:WINDIR\System32\whoami.exe" "$dir\extra.dll"
+          ./tool/signing/windows/verify_signatures.ps1 -Root $dir -ExpectedSha256 $env:TEST_SHA256 -EngineSha256 $env:ENGINE_SHA256
+          if ($LASTEXITCODE -eq 0) { throw 'an unlisted PE file passed the verification' }
+          $global:LASTEXITCODE = 0
+          Remove-Item -LiteralPath $dir -Recurse -Force
+
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/remove_certificate.ps1
+          if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -like '*otzaria.org*') { throw 'the signing certificate is still in the store' }

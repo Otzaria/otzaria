@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "description": "Which signature every PE file of the Windows distribution tree (build\\windows\\<arch>\\runner\\Release, and what the installers install from it) must carry. Derived from the real published 0.9.98.3 x64 and ARM64 trees (39 PE files each, identical names). A PE file in none of these lists, a listed file with another signature, or a file that has an executable extension but is not a PE fails tool/signing/windows/verify_signatures.ps1. Add a new native library here in the same pull request that adds it to the build.",
+  "peExtensions": [".exe", ".dll", ".sys", ".ocx", ".pyd", ".node", ".scr", ".cpl", ".drv", ".ax", ".mui", ".efi", ".winmd", ".com"],
+  "otzariaOwned": [
+    { "path": "otzaria.exe", "kind": "app", "required": true },
+    { "path": "otzaria_launcher.exe", "kind": "helper" },
+    { "path": "otzaria_updater.exe", "kind": "helper", "note": "differential updater; built with dart compile, optional" },
+    { "path": "crashpad_handler.exe", "kind": "helper" },
+    { "path": "crashpad_wer.dll", "kind": "native" },
+    { "path": "otzaria_crash_wer.dll", "kind": "native", "addedAfterPublished": true, "note": "added by a dependency update after 0.9.98.3 (found by the signing validation run)" },
+    { "path": "sentry.dll", "kind": "native" },
+    { "path": "dartjni.dll", "kind": "native" },
+    { "path": "file_selector_windows_plugin.dll", "kind": "plugin" },
+    { "path": "flutter_inappwebview_windows_plugin.dll", "kind": "plugin" },
+    { "path": "flutter_local_notifications_windows.dll", "kind": "plugin" },
+    { "path": "irondash_engine_context_plugin.dll", "kind": "plugin" },
+    { "path": "printing_plugin.dll", "kind": "plugin" },
+    { "path": "screen_retriever_windows_plugin.dll", "kind": "plugin" },
+    { "path": "share_plus_plugin.dll", "kind": "plugin", "addedAfterPublished": true, "note": "added by a dependency update after 0.9.98.3 (found by the signing validation run)" },
+    { "path": "super_native_extensions_plugin.dll", "kind": "plugin" },
+    { "path": "super_native_extensions.dll", "kind": "native" },
+    { "path": "super_native_extensions_native.dll", "kind": "native", "addedAfterPublished": true, "note": "added by a dependency update after 0.9.98.3 (found by the signing validation run)" },
+    { "path": "url_launcher_windows_plugin.dll", "kind": "plugin" },
+    { "path": "window_manager_plugin.dll", "kind": "plugin" },
+    { "path": "zstandard_windows_plugin.dll", "kind": "plugin" },
+    { "path": "zstandard_windows.dll", "kind": "native" },
+    { "path": "search_engine.dll", "kind": "native" },
+    { "path": "opentype_shaper.dll", "kind": "native" },
+    { "path": "pdfrx_pdfium_gate.dll", "kind": "native" },
+    { "path": "pdfium_printing.dll", "kind": "native" },
+    { "path": "pdfium.dll", "kind": "native", "note": "upstream binary that ships unsigned; shipped under the Otzaria signature so any change to it is detectable" },
+    { "path": "sqlite3.dll", "kind": "native", "note": "upstream binary that ships unsigned; shipped under the Otzaria signature" },
+    { "path": "unins000.exe", "kind": "uninstaller", "installedOnly": true, "note": "written by Inno Setup (SignedUninstaller); only exists in an installed tree" }
+  ],
+  "thirdParty": {
+    "vendorSigned": [
+      { "path": "concrt140.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "msvcp140.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "msvcp140_1.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "msvcp140_2.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "msvcp140_atomic_wait.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "msvcp140_codecvt_ids.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "vccorlib140.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "vcruntime140.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "vcruntime140_1.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "vcruntime140_threads.dll", "vendor": "microsoft-vc-runtime", "allowedSubjects": ["microsoft-windows", "microsoft-windows-compat", "microsoft-corporation"] },
+      { "path": "WebView2Loader.dll", "vendor": "microsoft-webview2", "allowedSubjects": ["microsoft-corporation"] },
+      { "path": "onnxruntime/onnxruntime.dll", "vendor": "microsoft-onnxruntime", "allowedSubjects": ["microsoft-corporation"] }
+    ],
+    "subjects": {
+      "microsoft-windows": { "commonName": "Microsoft Windows", "organization": "Microsoft Corporation" },
+      "microsoft-windows-compat": { "commonName": "Microsoft Windows Software Compatibility Publisher", "organization": "Microsoft Corporation" },
+      "microsoft-corporation": { "commonName": "Microsoft Corporation", "organization": "Microsoft Corporation" }
+    },
+    "pinnedUnsigned": [
+      {
+        "path": "zstd.exe",
+        "sha256": "8076aae03feac7c66b319579e82172eed168deed2a3f25e5e2d3c60f55e84111",
+        "version": "1.5.7",
+        "note": "x64 build of facebook/zstd, used on ARM64 too (emulation). Stays byte-identical to the vendor file: it is hash-pinned, not re-signed, so the differential update does not re-ship it on every release. Staged by tool/signing/windows/stage_third_party.ps1 BEFORE the tree is signed and verified."
+      }
+    ],
+    "installerPayload": [
+      {
+        "name": "zstd.exe",
+        "version": "1.5.7",
+        "archive": { "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip", "sha256": "acb4e8111511749dc7a3ebedca9b04190e37a17afeb73f55d4425dbf0b90fad9", "member": "zstd-v1.5.7-win64/zstd.exe" },
+        "sha256": "8076aae03feac7c66b319579e82172eed168deed2a3f25e5e2d3c60f55e84111"
+      },
+      {
+        "name": "7za.exe",
+        "version": "26.05",
+        "bootstrap": { "url": "https://github.com/ip7z/7zip/releases/download/26.05/7zr.exe", "sha256": "9bf582b894dfa665f852d7e9112b02290a1c303c2d95a21fcdc41ffcb03143b7" },
+        "archive": { "url": "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-extra.7z", "sha256": "f27a8f103c84785026edcba1f67faf1357225df9d19ddb0b7760d55947141bc7", "member": "7za.exe" },
+        "sha256": "357929ec748d00728c64dd2e7aa0069258f40847c1410014bb60d22eb9ec75d5"
+      }
+    ]
+  },
+  "engine": {
+    "path": "flutter_windows.dll",
+    "required": true,
+    "sha256FromEnv": "PATCHED_FLUTTER_DLL_SHA256",
+    "note": "the patched Flutter engine: excluded from Otzaria signing; its SHA-256 is pinned per build by .github/actions/patched-flutter-engine and passed to the verifier with -EngineSha256"
+  },
+  "releaseAssets": [
+    "otzaria-*-windows.exe",
+    "otzaria-*-windows_arm64.exe",
+    "otzaria-*-windows-full.exe",
+    "otzaria-*-windows_arm64-full.exe",
+    "Otzaria-Download-Assistant-windows.exe"
+  ]
+}

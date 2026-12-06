@@ -12,6 +12,7 @@
 #include "release.h"
 #include "selection.h"
 #include "texts.h"
+#include "verify.h"
 #include "widgets.h"
 #include "zmanenu.h"
 
@@ -35,6 +36,7 @@ typedef enum {
   FAIL_RUN,     /* download, joining or copying failed */
   FAIL_STOPPED, /* the user stopped: calm, not an error */
   FAIL_TLS,     /* glib-networking is missing */
+  FAIL_UNVERIFIED, /* the release signature check failed: nothing is handed over */
 } Failure;
 
 typedef enum { MODE_THIS, MODE_OTHER } Mode;
@@ -1258,6 +1260,7 @@ static void update_working(Ui *ui) {
     case OTZ_PHASE_ASSEMBLE: caption = otz_trf(S_JOINING_FILES, name, NULL); break;
     case OTZ_PHASE_VERIFY_ASSEMBLY: caption = otz_trf(S_CHECKING_JOINED, name, NULL); break;
     case OTZ_PHASE_PLACE: caption = otz_trf(S_COPYING_TO, name, NULL); break;
+    case OTZ_PHASE_VERIFY_SIGNATURE: caption = g_strdup(otz_tr(S_CHECKING_SIGNED)); break;
     default: caption = g_strdup(otz_tr(S_PREPARING)); break;
   }
   otz_label_set(ui->w_caption, caption);
@@ -1519,6 +1522,7 @@ static char *failure_body(Ui *ui) {
     case FAIL_LOAD: return g_strdup(otz_tr(S_LOAD_FAILED_BODY));
     case FAIL_RUN: return g_strdup(otz_tr(S_RUN_FAILED_BODY));
     case FAIL_STOPPED: return g_strdup(otz_tr(S_STOPPED_BODY));
+    case FAIL_UNVERIFIED: return g_strdup(otz_tr(S_UNVERIFIED_BODY));
     case FAIL_TLS: {
       g_autofree char *command = otz_ltr("sudo apt install glib-networking");
       return otz_trf(S_TLS_BODY, command, NULL);
@@ -1699,8 +1703,17 @@ static void load_in_thread(GTask *task, gpointer source, gpointer task_data,
   LoadResult *result = g_new0(LoadResult, 1);
   if (dev_manifest != NULL && *dev_manifest != '\0') {
     result->user_message = "לא ניתן לקרוא את רשימת הקבצים של אוצריא.";
-    result->manifest = otz_load_manifest_file(dev_manifest, &result->error);
-    if (result->manifest != NULL) result->tag = g_strdup(result->manifest->release_tag);
+    if (otz_verify_enforced(otz_pinned_fingerprints())) {
+      /* A local file is not a signed release: no way around the verification. */
+      result->user_message = otz_tr_hebrew(S_ERR_VERIFY_UNSIGNED);
+      g_set_error_literal(&result->error, OTZ_ERROR, OTZ_ERROR_VERIFY,
+                          "--dev-manifest is refused while signature verification "
+                          "is enforced");
+    } else {
+      result->manifest = otz_load_manifest_file(dev_manifest, &result->error);
+      if (result->manifest != NULL)
+        result->tag = g_strdup(result->manifest->release_tag);
+    }
   } else {
     result->manifest = otz_load_release_manifest(&result->tag, &result->user_message,
                                                  cancellable, &result->error);
@@ -1798,8 +1811,9 @@ static void on_manifest_loaded(GObject *source, GAsyncResult *async, gpointer da
   if (error == NULL) error = g_error_new_literal(OTZ_ERROR, OTZ_ERROR_PARSE, "no manifest");
   if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
   ui->failed_while_loading = TRUE;
-  show_failure(ui, otz_error_is_offline(error) ? FAIL_OFFLINE : FAIL_LOAD, message,
-               error->message);
+  Failure kind = otz_error_is_offline(error) ? FAIL_OFFLINE : FAIL_LOAD;
+  if (g_error_matches(error, OTZ_ERROR, OTZ_ERROR_VERIFY)) kind = FAIL_UNVERIFIED;
+  show_failure(ui, kind, message, error->message);
   auto_report_failure(ui, error->message);
 }
 
@@ -1996,6 +2010,9 @@ static void on_job_done(GObject *source, GAsyncResult *result, gpointer data) {
     show_page(ui);
   } else if (otz_job_failure(ui->job) == OTZ_FAILURE_CANCELLED) {
     show_failure(ui, FAIL_STOPPED, NULL, NULL);
+  } else if (otz_job_failure(ui->job) == OTZ_FAILURE_UNVERIFIED) {
+    show_failure(ui, FAIL_UNVERIFIED, otz_tr_hebrew(otz_job_verify_text(ui->job)),
+                 error != NULL ? error->message : NULL);
   } else {
     const char *hebrew_message = otz_tr_hebrew(failure_message(otz_job_failure(ui->job)));
     show_failure(ui, FAIL_RUN, hebrew_message, error != NULL ? error->message : NULL);

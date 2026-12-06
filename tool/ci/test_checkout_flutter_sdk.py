@@ -128,10 +128,24 @@ class CheckoutFlutterSdkTests(unittest.TestCase):
                     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
                     self.assertEqual((values["version"], values["source"]), (version, source))
 
-            for action_source, uses in (("manifest", "./.github/actions/setup-flutter"),
-                                        ("legacy-workflow", "subosito/flutter-action@v2")):
+            def uses_action(block, name, tag):
+                # The external action may be referenced by its tag or, as the supply-chain policy of the release
+                # workflows requires (tool/signing/tests/test_supply_chain.py), by a 40-character commit SHA with
+                # the version in a comment; both are the same step.
+                for line in block.splitlines():
+                    stripped = line.strip()
+                    if stripped == f"uses: {name}":
+                        return tag is None
+                    if tag is not None and stripped.startswith(f"uses: {name}@"):
+                        ref = stripped[len(f"uses: {name}@"):].split(" # ")[0]
+                        if ref == tag or re.fullmatch("[0-9a-f]{40}", ref):
+                            return True
+                return False
+
+            for action_source, name, tag in (("manifest", "./.github/actions/setup-flutter", None),
+                                             ("legacy-workflow", "subosito/flutter-action", "v2")):
                 matching_step = next(block for block in workflow.split("\n      - name:")
-                                     if f"uses: {uses}\n" in block)
+                                     if uses_action(block, name, tag))
                 self.assertIn(f"steps.release-sdk.outputs.source == '{action_source}'", matching_step)
                 self.assertIn("flutter-version: ${{ steps.release-sdk.outputs.version }}", matching_step)
 

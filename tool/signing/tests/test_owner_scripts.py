@@ -38,7 +38,7 @@ class AddKeyringEntryTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
         self.keyring = self.dir / "keyring.json"
-        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keys": []}))
+        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keyringVersion": 1, "keys": []}))
         self.entry = self.dir / "entry.json"
         self.entry.write_text(json.dumps(ENTRY))
 
@@ -91,7 +91,7 @@ class PinReleaseKeyTest(unittest.TestCase):
         self.keyring = self.dir / "keyring.json"
 
     def write_keyring(self, *keys):
-        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keys": list(keys)}))
+        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keyringVersion": 1, "keys": list(keys)}))
 
     def run_script(self, *extra):
         return pin.main(["--keyring", str(self.keyring), "--dart", str(self.dart), *extra])
@@ -141,7 +141,7 @@ class PinReleaseKeyTest(unittest.TestCase):
         self.write_keyring(ENTRY)
         self.assertEqual(self.run_script(), 0)
         before = self.dart.read_bytes()
-        for keys in ((), ({**ENTRY, "status": "revoked"},), ({**ENTRY, "notAfter": "2001-01-01"},)):
+        for keys in ((), ({**ENTRY, "status": "revoked", "revokedAt": "2026-01-01"},), ({**ENTRY, "notAfter": "2001-01-01"},)):
             self.write_keyring(*keys)
             for args in ((), ("--check",)):
                 with self.subTest(keys=keys, args=args), redirect_stderr(io.StringIO()) as errors:

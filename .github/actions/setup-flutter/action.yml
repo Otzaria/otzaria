@@ -50,21 +50,21 @@ runs:
 
     - name: Cache the dedicated SDK
       if: inputs.cache == 'true' && github.event_name != 'pull_request'
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.sdk.outputs.cache_path }}
         key: ${{ steps.sdk.outputs.sdk_cache_key }}
 
     - name: Restore the dedicated SDK for a pull request
       if: inputs.cache == 'true' && github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.sdk.outputs.cache_path }}
         key: ${{ steps.sdk.outputs.sdk_cache_key }}
 
     - name: Cache pub packages
       if: inputs.cache == 'true' && github.event_name != 'pull_request'
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.sdk.outputs.pub_cache_path }}
         key: ${{ steps.sdk.outputs.pub_cache_key }}-${{ hashFiles('**/pubspec.lock') }}
@@ -72,7 +72,7 @@ runs:
 
     - name: Restore pub packages for a pull request
       if: inputs.cache == 'true' && github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.sdk.outputs.pub_cache_path }}
         key: ${{ steps.sdk.outputs.pub_cache_key }}-${{ hashFiles('**/pubspec.lock') }}

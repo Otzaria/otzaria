@@ -5,9 +5,16 @@
 #   make                 build/Otzaria-Download-Assistant (fetches the pinned art once)
 #   make test            unit tests (fixtures, JSON, HTTP, markers, assembly, texts, ETA)
 #   make check-needed    fail when the binary links anything unexpected
-#   make dist DIST_ARCH=x64|arm64
+#   make dist DIST_ARCH=x64|arm64 [OTZARIA_VERIFY_BIN=/path/to/otzaria_verify]
 #
-# The release tag is embedded from $OTZARIA_ASSISTANT_RELEASE_TAG only.
+# The release tag is embedded from $OTZARIA_ASSISTANT_RELEASE_TAG only. The pinned
+# signing-key fingerprints are embedded from tool/verify/pinned_fingerprints.sh
+# (empty today: the assistant then never verifies signatures). Once a key is
+# pinned, `make dist` refuses to run without OTZARIA_VERIFY_BIN: the compiled
+# tool/verify/otzaria_verify for this architecture, shipped in the tarball next to
+# the binary, where the assistant looks for it. `make test` also uses
+# OTZARIA_VERIFY_BIN and OTZARIA_SIGNED_FIXTURES (test/update/signature/fixtures/
+# release) for its end-to-end signature tests, which are skipped without them.
 
 CC ?= cc
 PKG_CONFIG ?= pkg-config
@@ -27,7 +34,7 @@ override CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter \
 override LDFLAGS += -Wl,--as-needed
 
 CORE := otz_common.c json.c manifest.c selection.c http.c release.c paths.c \
-  download.c assemble.c texts.c eta.c zmanenu.c
+  download.c assemble.c texts.c eta.c zmanenu.c verify.c
 APP := $(CORE) widgets.c ui.c main.c
 HEADERS := $(wildcard *.h)
 
@@ -35,11 +42,16 @@ BIN := $(BUILD)/Otzaria-Download-Assistant
 TEST_BIN := $(BUILD)/test_runner
 UI_TEST_BIN := $(BUILD)/ui_test_runner
 FIXTURES := $(abspath ../fixtures)
+# What build_info.h embeds as the pinned keys; only the tests of gen_build_info.sh
+# pass another script.
+PINNED_SCRIPT ?= ../../verify/pinned_fingerprints.sh
+PINNED := $(shell bash $(PINNED_SCRIPT))
+OTZARIA_VERIFY_BIN ?=
 
 all: $(BIN)
 
 $(BUILD)/build_info.h: FORCE
-	@sh gen_build_info.sh $@
+	@sh gen_build_info.sh $@ $(PINNED_SCRIPT)
 
 $(BUILD)/core/%.o: %.c $(HEADERS) $(BUILD)/build_info.h
 	@mkdir -p $(dir $@)
@@ -83,7 +95,11 @@ $(BUILD)/core/test_main.o: tests/test_main.c $(HEADERS) $(BUILD)/build_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(GIO_CFLAGS) -DOTZ_FIXTURES_DIR='"$(FIXTURES)"' -c $< -o $@
 
-$(TEST_BIN): $(CORE:%.c=$(BUILD)/core/%.o) $(BUILD)/core/test_main.o
+$(BUILD)/core/test_verify.o: tests/test_verify.c $(HEADERS) $(BUILD)/build_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(GIO_CFLAGS) -c $< -o $@
+
+$(TEST_BIN): $(CORE:%.c=$(BUILD)/core/%.o) $(BUILD)/core/test_main.o $(BUILD)/core/test_verify.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(GIO_LIBS) -lm
 
 test: $(TEST_BIN) test-build-info
@@ -112,6 +128,7 @@ test-build-info:
 	@if OTZARIA_ASSISTANT_RELEASE_TAG='0.10.3"x' sh gen_build_info.sh \
 	  $(BUILD)/tag_test/bad.h 2>/dev/null; then \
 	  echo "gen_build_info.sh accepted a quote"; exit 1; fi
+	@sh tests/test_build_info_pins.sh $(BUILD)/pins_test
 	@echo "build info: ok"
 
 ALLOWED_NEEDED := ^(libgtk-3|libgdk-3|libpango-1\.0|libpangocairo-1\.0|libcairo|libcairo-gobject|libgdk_pixbuf-2\.0|libgio-2\.0|libgobject-2\.0|libglib-2\.0|libc|libm|libpthread|libdl|librt|ld-linux[-a-z0-9_]*)\.so
@@ -126,6 +143,17 @@ dist: $(BIN)
 	rm -rf $(BUILD)/dist
 	mkdir -p $(BUILD)/dist/Otzaria-Download-Assistant
 	install -s -m 755 $(BIN) $(BUILD)/dist/Otzaria-Download-Assistant/Otzaria-Download-Assistant
+	@if [ -n "$(OTZARIA_VERIFY_BIN)" ]; then \
+	  test -f "$(OTZARIA_VERIFY_BIN)" && test -x "$(OTZARIA_VERIFY_BIN)" \
+	    || { echo "OTZARIA_VERIFY_BIN is not an executable file: $(OTZARIA_VERIFY_BIN)"; exit 1; }; \
+	  install -m 755 "$(OTZARIA_VERIFY_BIN)" \
+	    $(BUILD)/dist/Otzaria-Download-Assistant/otzaria_verify; \
+	elif [ -n "$(PINNED)" ]; then \
+	  echo "a signing key is pinned: set OTZARIA_VERIFY_BIN to the compiled tool/verify/otzaria_verify"; \
+	  exit 1; \
+	else \
+	  echo "no key is pinned and no verifier given: building without otzaria_verify"; \
+	fi
 	tar -C $(BUILD)/dist -czf $(BUILD)/Otzaria-Download-Assistant-linux-$(DIST_ARCH).tar.gz \
 	  Otzaria-Download-Assistant
 

@@ -93,7 +93,7 @@ def entry(**over):
 
 
 def ring(*keys):
-    return {"schemaVersion": 1, "keys": list(keys)}
+    return {"schemaVersion": 1, "keyringVersion": 1, "keys": list(keys)}
 
 
 class KeyringLifecycleTest(unittest.TestCase):

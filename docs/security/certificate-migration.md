@@ -14,8 +14,9 @@
 
 ## צעדים
 
-1. מממשים את הספק ומחברים אותו לשלב החתימה ב-workflow. מוסיפים את שמו ל-`KNOWN_PROVIDERS`
-   ב-`common/policy.py` יחד עם הבדיקות.
+1. מממשים את הספק כקובץ ב-`tool/signing/providers/` שקורא ל-`register_provider(שם, מפעל, [פלטפורמות])` (ספק שירות מרוחק: מרחיבים את `RemoteSigningClient`
+   ב-`providers/remote.py`; ראו `test_provider_swap.py`), ומחברים אותו לשלב החתימה ב-workflow (`tool/signing/sign.py` בוחר ספק לפי ה-policy). הרישום הוא המקור
+   היחיד: `validate_policy` מקבלת רק ספק שרשום בפועל לפלטפורמה, ושם שמתוכנן בלבד נדחה בלי נסיגה לספק אחר. אין עוד רשימה לעדכן.
 2. שומרים את הטביעה החדשה ב-`keyring.json` (`tool/signing/scripts/add_keyring_entry.py`) ומוסיפים אותה לרשימת התעודות המורשות
    **לצד** הישנה לתקופת המעבר (אימות מקבל כל טביעה `active`). מפתח הפצה חדש: `pin_release_key.py` מקבע את שתי הטביעות באפליקציה
    (גרסה שמכילה את החדש חייבת לצאת **לפני** שחותמים בו).

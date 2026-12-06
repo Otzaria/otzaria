@@ -1,0 +1,249 @@
+name: "Signing E2E Validation"
+
+# End-to-end proof of the release-signing chain on a REAL GitHub run, with throw-away TEST keys
+# and nothing that users can see:
+#
+#   draft release (unique tag, never published) -> assets uploaded -> REAL Artifact Attestations
+#   (Sigstore) -> signed manifests and SHA256SUMS (the production script) -> the release gate
+#   in `enforce` mode, which has the GitHub CLI verify every attestation (`gh attestation verify`) -> negative cases
+#   (tampered asset, wrong workflow, wrong commit) that the gate must refuse -> the draft is
+#   deleted. At no point is a release published, a tag created, a store or the forum contacted.
+#
+# Manual only in Otzaria/otzaria (workflow_dispatch). In a throw-away test repository it also
+# runs on pushes to feat/signing-* branches. Needs no secrets: the signing keys are generated
+# inside the run and die with it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - '.github/workflows/signing_e2e_validation.yml'
+      - '.github/actions/attest-release-record/**'
+      - 'tool/signing/release/**'
+      - 'tool/signing/providers/openpgp.py'
+      - 'tool/signing/scripts/new_openpgp_keys.sh'
+      - 'tool/signing/common/**'
+      - 'tool/release/upload_release_assets.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # The official repository only runs this on purpose, never from a push.
+    if: github.repository != 'Otzaria/otzaria' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write        # create and delete the DRAFT release of this run
+      id-token: write        # Sigstore keyless signing of the attestations
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_ENVIRONMENT: test
+      SIGNING_VALIDATION: 'true'
+      WORKFLOW_PATH: .github/workflows/signing_e2e_validation.yml
+      RELEASE_TAG: signing-validation-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # Throw-away TEST keys, generated here and never stored.
+      - name: Create throw-away test signing keys
+        run: |
+          set -euo pipefail
+          keys="$RUNNER_TEMP/test-keys"
+          bash tool/signing/scripts/new_openpgp_keys.sh --test --out "$keys"
+          fpr=$(awk '/primary key/ {print $3; exit}' "$keys/fingerprints.txt")
+          [ -n "$fpr" ] || { echo "::error::no primary fingerprint"; exit 1; }
+          while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done < "$keys/release-signing-subkey.secret.asc"
+          {
+            echo "RELEASE_GPG_PRIVATE_SUBKEY<<E2E_KEY_END"
+            cat "$keys/release-signing-subkey.secret.asc"
+            echo "E2E_KEY_END"
+            echo "RELEASE_GPG_PASSPHRASE="
+            echo "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST=$fpr"
+            echo "PUBLIC_KEY_FILE=$keys/otzaria-release-signing-key.asc"
+            echo "VERIFY_FINGERPRINT=$fpr"
+          } >> "$GITHUB_ENV"
+
+      - name: Create the draft release of this run (never published)
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --method POST \
+            -f tag_name="$RELEASE_TAG" -f name="signing validation $GITHUB_RUN_ID (draft, deleted at the end)" \
+            -F draft=true -F prerelease=true -f target_commitish="$GITHUB_SHA" --jq .id)
+          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" = true ] || { echo "::error::the release is not a draft"; exit 1; }
+
+      - name: Upload sample assets and write the build records
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/assets"; mkdir -p "$work"
+          head -c 400000 /dev/urandom > "$work/otzaria-e2e-linux-x86_64.tar.gz"
+          head -c 300000 /dev/urandom > "$work/otzaria-e2e-windows.zip"
+          head -c 200000 /dev/urandom > "$work/otzaria-e2e-library.tar.zst.part-001"
+          printf '{"tag":"%s","note":"signing validation sample"}\n' "$RELEASE_TAG" > "$work/otzaria-release-manifest.json"
+          mkdir -p "$RUNNER_TEMP/rec"
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/rec/e2e-a" \
+            "$work/otzaria-e2e-linux-x86_64.tar.gz" "$work/otzaria-e2e-windows.zip"
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/rec/e2e-b" \
+            "$work/otzaria-e2e-library.tar.zst.part-001"
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/manifest-record" \
+            "$work/otzaria-release-manifest.json"
+
+      - name: Attest the sample assets (REAL Sigstore attestations)
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: |
+            ${{ runner.temp }}/rec/e2e-a
+            ${{ runner.temp }}/rec/e2e-b
+            ${{ runner.temp }}/manifest-record
+
+      - name: Sign the manifests and publish the verification files (the production script)
+        env:
+          RECORDS: ${{ runner.temp }}/rec/e2e-a ${{ runner.temp }}/rec/e2e-b ${{ runner.temp }}/manifest-record
+          LEGACY_MANIFEST: ${{ runner.temp }}/assets/otzaria-release-manifest.json
+          SOURCE_COMMIT: ${{ github.sha }}
+          TRIGGER_COMMIT: ${{ github.sha }}
+        run: bash tool/signing/release/sign_and_upload.sh
+
+      - name: Attest the signed manifests and verification files
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: |
+            ${{ runner.temp }}/signing-record-1
+            ${{ runner.temp }}/signing-record-2
+
+      - name: Release gate in enforce mode (must pass)
+        run: |
+          set -euo pipefail
+          python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$GITHUB_SHA" --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path "$WORKFLOW_PATH" --repository-id "$GITHUB_REPOSITORY_ID" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 \
+            --verified-out "$RUNNER_TEMP/verified-assets.json" | tee "$RUNNER_TEMP/gate-pass.txt"
+          grep -q "publication allowed" "$RUNNER_TEMP/gate-pass.txt"
+          echo "verified assets:"; cat "$RUNNER_TEMP/verified-assets.json"
+
+      # Offline audit of the same release: the attestations are exported (`gh attestation download`) and the gate
+      # verifies them again from the stored bundles against the Sigstore trusted root, with no attestation lookup.
+      - name: Offline audit from exported bundles (must pass)
+        run: |
+          set -euo pipefail
+          bundles="$RUNNER_TEMP/exported-bundles"
+          python tool/signing/release/cli.py export-attestations --repository "$GITHUB_REPOSITORY" --out "$bundles" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2"
+          gh attestation trusted-root > "$RUNNER_TEMP/trusted_root.jsonl"
+          python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$GITHUB_SHA" --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path "$WORKFLOW_PATH" --repository-id "$GITHUB_REPOSITORY_ID" \
+            --bundle-dir "$bundles" --trusted-root "$RUNNER_TEMP/trusted_root.jsonl" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 | tee "$RUNNER_TEMP/gate-offline.txt"
+          grep -q "publication allowed" "$RUNNER_TEMP/gate-offline.txt"
+
+      # The fixtures of tool/signing/tests/test_attestation_gh.py: a REAL bundle, the trusted root of the time, the file.
+      - name: Keep a real bundle and the trust root as fixtures
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fixtures"
+          cp "$RUNNER_TEMP/release-signing/SHA256SUMS" "$RUNNER_TEMP/fixtures/SHA256SUMS"
+          digest=$(sha256sum "$RUNNER_TEMP/fixtures/SHA256SUMS" | cut -d' ' -f1)
+          # the records exported above do not include SHA256SUMS itself; gh names the file after the digest (sha256:<hex> or sha256-<hex>)
+          mkdir -p "$RUNNER_TEMP/sums-bundle"
+          (cd "$RUNNER_TEMP/sums-bundle" && gh attestation download "$RUNNER_TEMP/fixtures/SHA256SUMS" --repo "$GITHUB_REPOSITORY" >/dev/null)
+          bundle=$(find "$RUNNER_TEMP/sums-bundle" -name "*$digest*.jsonl" | head -1)
+          [ -n "$bundle" ] || { echo "::error::no attestation bundle for SHA256SUMS"; exit 1; }
+          cp "$bundle" "$RUNNER_TEMP/fixtures/bundle.jsonl"
+          cp "$RUNNER_TEMP/trusted_root.jsonl" "$RUNNER_TEMP/fixtures/trusted_root.jsonl"
+          printf '{"repository":"%s","workflow":"%s","ref":"%s","commit":"%s","runId":"%s","repositoryId":"%s"}\n' \
+            "$GITHUB_REPOSITORY" "$WORKFLOW_PATH" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY_ID" \
+            > "$RUNNER_TEMP/fixtures/expected.json"
+          ls -la "$RUNNER_TEMP/fixtures"
+
+      - name: Negative case - the gate refuses a different workflow identity
+        run: |
+          set -uo pipefail
+          if python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$GITHUB_SHA" --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path ".github/workflows/not-the-release-workflow.yml" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 > "$RUNNER_TEMP/neg-workflow.txt"; then
+            cat "$RUNNER_TEMP/neg-workflow.txt"; echo "::error::the gate accepted an attestation made by another workflow"; exit 1
+          fi
+          grep -q "attestation-invalid" "$RUNNER_TEMP/neg-workflow.txt"
+          echo "refused as expected:"; grep -m3 "attestation-invalid" "$RUNNER_TEMP/neg-workflow.txt" | cut -c1-260
+
+      - name: Negative case - the gate refuses a different source commit
+        run: |
+          set -uo pipefail
+          if python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "0000000000000000000000000000000000000000" --source-commit "0000000000000000000000000000000000000000" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path "$WORKFLOW_PATH" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 > "$RUNNER_TEMP/neg-commit.txt"; then
+            cat "$RUNNER_TEMP/neg-commit.txt"; echo "::error::the gate accepted attestations of another commit"; exit 1
+          fi
+          grep -q "attestation-invalid" "$RUNNER_TEMP/neg-commit.txt"
+          echo "refused as expected"
+
+      - name: Negative case - an asset replaced after attestation is refused
+        run: |
+          set -uo pipefail
+          victim=otzaria-e2e-windows.zip
+          asset_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq ".[] | select(.name==\"$victim\") | .id")
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+          head -c 300000 /dev/urandom > "$RUNNER_TEMP/$victim"
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/rec/replaced" "$RUNNER_TEMP/$victim"
+          if python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$GITHUB_SHA" --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path "$WORKFLOW_PATH" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 > "$RUNNER_TEMP/neg-replaced.txt"; then
+            cat "$RUNNER_TEMP/neg-replaced.txt"; echo "::error::the gate accepted a replaced asset"; exit 1
+          fi
+          grep -q "$victim" "$RUNNER_TEMP/neg-replaced.txt"
+          echo "refused as expected:"; grep -m3 "$victim" "$RUNNER_TEMP/neg-replaced.txt" | cut -c1-260
+
+      - name: Proof that nothing was published
+        run: |
+          set -euo pipefail
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .draft)
+          [ "$draft" = true ] || { echo "::error::the validation release is not a draft"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::a tag $RELEASE_TAG exists: something published"; exit 1
+          fi
+          echo "the release is still a draft and no tag $RELEASE_TAG exists"
+
+      - name: Upload fixtures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-attestation-fixtures
+          path: ${{ runner.temp }}/fixtures
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Delete the draft release
+        if: always()
+        run: |
+          [ -z "${RELEASE_ID:-}" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" || true

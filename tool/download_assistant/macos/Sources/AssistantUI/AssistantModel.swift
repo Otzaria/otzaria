@@ -95,13 +95,24 @@ public final class AssistantModel: ObservableObject {
     private var loader: ReleaseLoader?
     private var zmanenuLoader: ZmanenuLoader?
     private var loadGeneration = 0
-    private var runner: PreparationRunner?
+    private var runner: PreparationRunning?
+    private let verificationPolicy: VerificationPolicy
+    /// ההעתק שאומת של ה-release הנוכחי (nil — אין אכיפה). נמחק ביציאה ובטעינה חוזרת.
+    private var verification: ReleaseVerification?
+    /// נקודת החלפה לבדיקות: ההרצה האמיתית אינה נוגעת ברשת בבדיקת ממשק.
+    var makeRunner: (PreparationPlan, URL, ReleaseVerification?) -> PreparationRunning = {
+        PreparationRunner(plan: $0, outputBase: $1, verification: $2)
+    }
     private var lastPlan: PreparationPlan?
     private var failedWhileLoading = true
 
-    public init(language: UILanguage, embeddedTag: String, bundleURL: URL = Bundle.main.bundleURL) {
+    public init(
+        language: UILanguage, embeddedTag: String, bundleURL: URL = Bundle.main.bundleURL,
+        verification: VerificationPolicy = .disabled
+    ) {
         strings = Strings(language)
         self.embeddedTag = embeddedTag
+        verificationPolicy = verification
         let location = OutputLocation.defaultBase(
             bundleURL: bundleURL, fallback: OutputLocation.fallbackBase(english: language.isEnglish)
         )
@@ -220,24 +231,30 @@ public final class AssistantModel: ObservableObject {
         loadGeneration += 1
         let generation = loadGeneration
         page = .connecting
-        let loader = ReleaseLoader()
+        let loader = ReleaseLoader(verification: verificationPolicy)
         self.loader = loader
         loader.load(embeddedTag: embeddedTag) { [weak self] result in
-            guard let self = self, generation == self.loadGeneration else { return }
+            guard let self = self, generation == self.loadGeneration else {
+                // טעינה שבוטלה: התיקייה הפרטית שלה אינה נחוצה עוד.
+                if case .success(let release) = result { release.verification?.bundle.remove() }
+                return
+            }
             self.loader = nil
             switch result {
             case .failure(let error):
                 self.failedWhileLoading = true
                 self.showFailure(error.offline ? .offline : .load, error)
             case .success(let release):
-                self.loaded(release.manifest)
+                self.loaded(release.manifest, verification: release.verification)
                 // כאן ולא ב-loaded: הבדיקות וצילומי המסך טוענים מניפסט בלי רשת.
                 self.loadZmanenu()
             }
         }
     }
 
-    func loaded(_ manifest: ReleaseManifest) {
+    func loaded(_ manifest: ReleaseManifest, verification: ReleaseVerification? = nil) {
+        self.verification?.bundle.remove()
+        self.verification = verification
         self.manifest = manifest
         otherTargets = Self.computeOtherTargets(manifest)
         history = [.welcome]
@@ -543,7 +560,7 @@ public final class AssistantModel: ObservableObject {
         page = .working
         status = nil
         error = nil
-        let runner = PreparationRunner(plan: plan, outputBase: outputBase)
+        let runner = makeRunner(plan, outputBase, verification)
         self.runner = runner
         runner.start(update: { [weak self] status in
             self?.status = status
@@ -603,6 +620,8 @@ public final class AssistantModel: ObservableObject {
     }
 
     var failureBody: String {
+        // עצירה באימות חתימה אינה תקלת רשת, ו"הורד ידנית" אינו הפתרון: הקבצים לא נשמרו.
+        if error?.signature == true, failure == .load || failure == .run { return strings(.verifyFailedBody) }
         switch failure {
         case .offline: return strings(.offlineBody)
         case .load: return strings(.loadFailedBody)
@@ -626,7 +645,14 @@ public final class AssistantModel: ObservableObject {
         return false
     }
 
+    /// מוחק את ההעתק הפרטי של קובצי החתימה. נקרא ביציאה.
+    public func cleanup() {
+        verification?.bundle.remove()
+        verification = nil
+    }
+
     func quit() {
+        cleanup()
         quitConfirmed = true
         NSApplication.shared.terminate(nil)
     }

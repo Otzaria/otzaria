@@ -17,6 +17,8 @@ void otz_set_allowed_owner(const char *owner) {
 
 const char *otz_embedded_release_tag(void) { return OTZ_EMBEDDED_RELEASE_TAG; }
 
+const char *otz_pinned_fingerprints(void) { return OTZ_PINNED_FINGERPRINTS; }
+
 char *otz_human_size(gint64 bytes) {
   if (bytes >= G_GINT64_CONSTANT(1073741824)) {
     gint64 tenths = (bytes * 10) / G_GINT64_CONSTANT(1073741824);

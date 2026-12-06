@@ -31,12 +31,13 @@ void main() {
   });
 
   test('כל job שמוריד את המסד מקבל את התג המוצמד', () {
-    for (final (name, next) in const [
-      ('build_library_assets', 'build_windows'),
-      ('build_windows', 'build_windows_arm64'),
-      ('build_windows_arm64', 'build_linux'),
-      ('build_linux', 'build_android'),
-      ('build_macos', 'build_windows_installer'),
+    for (final (name, next, extraNeed) in const [
+      ('build_library_assets', 'build_windows', ''),
+      ('build_windows', 'build_windows_arm64', ''),
+      ('build_windows_arm64', 'build_linux', ''),
+      ('build_linux', 'build_android', ''),
+      // build_macos also waits for the verifier that is compiled on its own runner (signing).
+      ('build_macos', 'build_windows_installer', ', build_macos_verifier'),
     ]) {
       final body = job(name, next);
       expect(
@@ -46,7 +47,7 @@ void main() {
       );
       expect(
         body,
-        contains('needs: [bump_version, prepare_release]'),
+        contains('needs: [bump_version, prepare_release$extraNeed]'),
         reason: name,
       );
     }

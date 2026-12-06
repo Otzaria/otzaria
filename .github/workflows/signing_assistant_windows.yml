@@ -1,0 +1,242 @@
+name: Signing - Windows download assistant
+
+# Proves the signature verification of the Windows download assistant (installer/download_assistant.iss
+# + download_assistant_verify.iss) with the REAL tools: Inno Setup compiles the script, the standalone
+# verifier (tool/verify/otzaria_verify.dart, compiled with dart) is bundled into it, and the compiled
+# assistant is driven through its dev seam (DevVerifyDump) against throw-away signed fixtures.
+# No secrets: keys are generated inside the fixtures job (tool/verify/windows_assistant/make_assistant_fixtures.py,
+# temporary GNUPGHOME deleted at the end) and only public material is uploaded.
+# Nothing here is a release workflow: it never signs, publishes or touches build-and-announce.yml.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-agent-updateflow-windows'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-assistant-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    name: signed throw-away fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate a signed fake release (test keys only)
+        run: |
+          set -euo pipefail
+          python3 -I tool/verify/windows_assistant/make_assistant_fixtures.py "$RUNNER_TEMP/fx"
+          ls -l "$RUNNER_TEMP/fx"
+          # public material only: no secret key may ever be uploaded
+          if grep -rl "PRIVATE KEY" "$RUNNER_TEMP/fx"; then echo "::error::private key material in the fixtures"; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assistant-fixtures
+          path: ${{ runner.temp }}/fx
+          retention-days: 1
+          if-no-files-found: error
+
+  # The shipped assistant is ONE exe built on an x64 runner (ArchitecturesAllowed=x64compatible or arm64),
+  # so the verifier inside it is the x64 build; on Windows ARM it runs under x64 emulation.
+  verifier_x64:
+    name: x64 verifier (as bundled in the shipped assistant)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: 3.13.7
+      - name: Build the standalone verifier
+        shell: pwsh
+        working-directory: tool/verify
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\verifier-x64" | Out-Null
+          dart pub get
+          if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
+          dart compile exe otzaria_verify.dart -o "$env:RUNNER_TEMP\verifier-x64\otzaria_verify.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verifier-x64
+          path: ${{ runner.temp }}/verifier-x64/otzaria_verify.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  assistant:
+    name: assistant on ${{ matrix.os }}
+    needs: [fixtures, verifier_x64]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assistant-fixtures
+          path: ${{ runner.temp }}/fx
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.os == 'windows-11-arm'
+        with:
+          name: verifier-x64
+          path: ${{ runner.temp }}/verifier-x64-download
+
+      - name: The exit-code table of the assistant matches the verifier
+        run: |
+          ./tool/verify/windows_assistant/check_exit_codes.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'exit-code table mismatch' }
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: 3.13.7
+
+      - name: Build the standalone verifier for this runner
+        working-directory: tool/verify
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\verifier" | Out-Null
+          dart pub get
+          if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
+          dart compile exe otzaria_verify.dart -o "$env:RUNNER_TEMP\verifier\otzaria_verify.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+          Get-Item "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" | Format-List Name, Length
+
+      - name: The real verifier accepts the fixtures and rejects the attacker signature
+        run: |
+          $fx = "$env:RUNNER_TEMP\fx"
+          $pin = (Get-Content "$fx\key.fingerprint" -Raw).Trim()
+          $v = "$env:RUNNER_TEMP\verifier\otzaria_verify.exe"
+          & $v verify --fingerprint $pin --sums "$fx\SHA256SUMS" --sums-sig "$fx\SHA256SUMS.asc" --key "$fx\key.asc" `
+            --manifest "$fx\otzaria-release-assets.json" --manifest-sig "$fx\otzaria-release-assets.json.asc" `
+            --legacy-manifest "$fx\otzaria-release-manifest.json" --tag '1.0.0+5' --file "$fx\otzaria-windows.exe"
+          if ($LASTEXITCODE -ne 0) { throw "good fixtures: verifier exit $LASTEXITCODE, expected 0" }
+          & $v verify --fingerprint $pin --sums "$fx\SHA256SUMS" --sums-sig "$fx\SHA256SUMS.attacker.asc" --key "$fx\key.asc"
+          if ($LASTEXITCODE -ne 11) { throw "attacker signature: verifier exit $LASTEXITCODE, expected 11" }
+          $global:LASTEXITCODE = 0
+
+      - name: Install Inno Setup (as the release workflow does)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\installer\install_inno_setup.ps1
+          $iscc = (Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" -Recurse -ErrorAction SilentlyContinue |
+                   Select-Object -First 1 -ExpandProperty FullName)
+          if (-not $iscc) { throw 'ISCC.exe not found after installation' }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "ISCC resolved to: $iscc"
+
+      - name: Fetch the pinned assistant art (as the release workflow does)
+        run: ./tool/release/fetch_assistant_art.ps1
+
+      - name: Compile the assistant - empty pin (production today), strict pin, and the dev builds
+        env:
+          OTZARIA_ASSISTANT_RELEASE_TAG: '0.9.98+1'   # the release workflow sets this before ISCC
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'assistants'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $fx = Join-Path $env:RUNNER_TEMP 'fx'
+          $pin = (Get-Content (Join-Path $fx 'key.fingerprint') -Raw).Trim()
+          $defaultVerifier = Join-Path $PWD 'tool\verify\otzaria_verify.exe'   # where the script looks for it
+
+          function Invoke-Iscc([string]$BaseName, [string[]]$Extra, [switch]$ExpectFailure) {
+            Write-Host "::group::ISCC $BaseName"
+            # The compile command stays a line of its own, as in the release workflow: test/installer/installer_scripts_test.dart
+            # recognises compilations of the assistant by that shape and requires the art fetch above to precede each.
+            & "$env:ISCC" "/O$out" "/F$BaseName" @Extra installer\download_assistant.iss 2>&1 | Tee-Object -Variable rawLines | Out-Null
+            $code = $LASTEXITCODE
+            $lines = @($rawLines | ForEach-Object { "$_" })
+            $lines | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
+            Write-Host "::endgroup::"
+            if ($ExpectFailure) { return [pscustomobject]@{ Code = $code; Text = ($lines -join "`n") } }
+            if ($code -ne 0) { $lines | Select-Object -Last 15 | ForEach-Object { Write-Host $_ }; throw "ISCC failed for $BaseName (exit $code)" }
+            $exe = Join-Path $out "$BaseName.exe"
+            if (-not (Test-Path $exe)) { throw "ISCC reported success but $exe is missing" }
+            Write-Host ("{0}: {1:N0} bytes" -f $BaseName, (Get-Item $exe).Length)
+          }
+
+          # 1. empty pin = production today: compiles WITHOUT the verifier exe (it must not exist yet)
+          if (Test-Path $defaultVerifier) { Remove-Item $defaultVerifier -Force }
+          $env:OTZARIA_PINNED_FINGERPRINTS = ''
+          Invoke-Iscc 'empty-prod' @()
+          Invoke-Iscc 'empty-dev' @('/DDevVerifyDump=1')
+
+          # 2. a non-empty pin without the verifier is a build error that says so, not a silent weak build
+          $env:OTZARIA_PINNED_FINGERPRINTS = $pin
+          $negative = Invoke-Iscc 'strict-no-verifier' @() -ExpectFailure
+          if ($negative.Code -eq 0) { throw 'a pinned build without the verifier must not compile' }
+          if ($negative.Text -notmatch 'Verifier missing') { throw "the error does not name the missing verifier:`n$($negative.Text)" }
+          Write-Host "ok: strict build without the verifier is refused (ISCC exit $($negative.Code))"
+
+          # 3. a non-empty pin with a (dummy) verifier compiles, and the file is bundled into the setup
+          $dummy = New-Object byte[] 2097152   # random bytes: they do not compress, so the growth is measurable
+          [System.Security.Cryptography.RandomNumberGenerator]::Fill($dummy)
+          [IO.File]::WriteAllBytes($defaultVerifier, $dummy)
+          Invoke-Iscc 'strict-prod-dummy' @()
+          $growth = (Get-Item (Join-Path $out 'strict-prod-dummy.exe')).Length - (Get-Item (Join-Path $out 'empty-prod.exe')).Length
+          Write-Host "strict build with the dummy verifier is $growth bytes larger than the empty-pin build"
+          if ($growth -lt 1000000) { throw 'the verifier was not embedded in the strict build' }
+
+          # 4. the strict dev build carries the REAL verifier
+          Copy-Item "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" $defaultVerifier -Force
+          Invoke-Iscc 'strict-dev' @('/DDevVerifyDump=1')
+          Remove-Item $defaultVerifier -Force
+
+      - name: Drive the compiled assistants against the signed fixtures
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'assistants'
+          ./tool/verify/windows_assistant/run_dev_verify.ps1 `
+            -StrictExe (Join-Path $out 'strict-dev.exe') -EmptyExe (Join-Path $out 'empty-dev.exe') `
+            -Fixtures (Join-Path $env:RUNNER_TEMP 'fx') -Work (Join-Path $env:RUNNER_TEMP 'assistant-work')
+          if ($LASTEXITCODE -ne 0) { throw 'assistant verification scenarios failed' }
+
+      - name: The x64-built verifier inside the assistant, run on this runner (on ARM64 under x64 emulation)
+        if: matrix.os == 'windows-11-arm'
+        env:
+          OTZARIA_ASSISTANT_RELEASE_TAG: '0.9.98+1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Get-PeMachine([string]$Path) {
+            $b = [IO.File]::ReadAllBytes($Path)
+            $pe = [BitConverter]::ToInt32($b, 0x3C)
+            '0x{0:X4}' -f [BitConverter]::ToUInt16($b, $pe + 4)
+          }
+          $x64 = Join-Path $env:RUNNER_TEMP 'verifier-x64-download'
+          $native = "$env:RUNNER_TEMP\verifier\otzaria_verify.exe"
+          Write-Host "native verifier PE machine: $(Get-PeMachine $native)  (0xAA64 = arm64)"
+          Write-Host "x64 verifier PE machine:    $(Get-PeMachine "$x64\otzaria_verify.exe")  (0x8664 = x64)"
+          if ((Get-PeMachine "$x64\otzaria_verify.exe") -ne '0x8664') { throw 'the downloaded verifier is not an x64 build' }
+          $out = Join-Path $env:RUNNER_TEMP 'assistants'
+          $env:OTZARIA_PINNED_FINGERPRINTS = (Get-Content (Join-Path $env:RUNNER_TEMP 'fx\key.fingerprint') -Raw).Trim()
+          Copy-Item "$x64\otzaria_verify.exe" tool\verify\otzaria_verify.exe -Force
+          & $env:ISCC "/O$out" '/Fstrict-dev-x64verifier' /DDevVerifyDump=1 installer\download_assistant.iss | Select-Object -Last 3
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed for the x64-verifier build' }
+          Remove-Item tool\verify\otzaria_verify.exe -Force
+          ./tool/verify/windows_assistant/run_dev_verify.ps1 `
+            -StrictExe (Join-Path $out 'strict-dev-x64verifier.exe') -EmptyExe (Join-Path $out 'empty-dev.exe') `
+            -Fixtures (Join-Path $env:RUNNER_TEMP 'fx') -Work (Join-Path $env:RUNNER_TEMP 'assistant-work-x64')
+          if ($LASTEXITCODE -ne 0) { throw 'scenarios failed with the x64 verifier' }
+
+      - name: Production pins today (information)
+        shell: bash
+        run: |
+          pins=$(bash tool/verify/pinned_fingerprints.sh)
+          echo "pinned_fingerprints.sh prints: '${pins}' (empty = the assistants stay in the unchanged, non-verifying mode)"

@@ -15,6 +15,7 @@ Rules (each a finding that fails the check):
   continue         a signing / verification step is never continue-on-error
   trace            no shell tracing or echo of secret variables in signing steps
   key-artifact     no artifact or cache path that can hold key material
+  pin              every external action of a release-critical workflow is pinned to a full commit SHA
 """
 from __future__ import annotations
 
@@ -28,14 +29,30 @@ from pathlib import Path
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 SECRET_NAME = r"(?:WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
 SIGNING_SECRET = re.compile(rf"\bsecrets(?:\s*\.\s*{SECRET_NAME}|\s*\[\s*'{SECRET_NAME}'\s*\])", re.I)
+# The only way a secret may appear outside a signing script's env: a presence test (`SIGN_X: ${{ secrets.X != '' }}`),
+# optionally for a manual run and optionally OR-ed with the signing-validation switch (whose keys are not secrets).
 SECRET_PRESENCE = re.compile(
     rf"(?: {{6}}| {{10}})(?:SIGN|HAVE)_[A-Z_]+: \$\{{\{{ (?:github\.event_name == 'workflow_dispatch' && )?"
-    rf"secrets\.{SECRET_NAME} != '' \}}\}}"
+    rf"(?:secrets\.{SECRET_NAME} != ''|\(inputs\.signing_validation == true \|\| secrets\.{SECRET_NAME} != ''\)) \}}\}}"
 )
-SECRET_FILES = {"build-and-announce.yml"}
+# build-and-announce.yml builds, signs and publishes. library-release-sync.yml re-signs the assistant metadata of an
+# already published release with the production release key (tool/release/refresh_release_metadata.py).
+SECRET_FILES = {"build-and-announce.yml", "library-release-sync.yml"}
+SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
+# Workflows that exist to exercise signing with throw-away TEST keys generated inside the run (never secrets).
+TEST_KEY_WORKFLOW_WORDS = ("smoke", "e2e", "install", "validation", "verify")
+EXTERNAL_USES = re.compile(r"^\s*(?:-\s+)?uses:\s+(?P<action>[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@(?P<ref>[A-Za-z0-9_.\-/]+)\s*(?:#.*)?$")
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _release_critical(name: str) -> bool:
+    """Workflows that build, sign, publish or deploy (and the signing workflows themselves)."""
+    return name in SECRET_FILES or name.startswith("deploy-") or name.startswith("signing_")
+
+
 TRACE = re.compile(r"(set\s+-[a-z]*x|-o\s+xtrace|Set-PSDebug\s+-Trace|ACTIONS_STEP_DEBUG)")
 SECRET_ECHO = re.compile(r"(echo|printf|Write-Host|Write-Output)[^\n]*(PFX|P12|PASSPHRASE|PASSWORD|SUBKEY|SIGNING_KEY)", re.I)
 # Expressions with restricted values are safe to interpolate into a script.
@@ -67,7 +84,7 @@ def split_steps(text: str) -> list[tuple[str, str]]:
 
 
 def _is_signing_step(body: str) -> bool:
-    return "tool/signing" in body or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
+    return any(s.rstrip("/") in body for s in SIGNING_SCRIPTS) or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
 
 
 def _run_section(body: str) -> str:
@@ -80,6 +97,13 @@ def lint_text(name: str, text: str) -> list[Finding]:
     uses_secret = SIGNING_SECRET.search(text) is not None
     on_pr = re.search(r"^  pull_request:", text, re.M) or re.search(r"^  pull_request_target:", text, re.M)
     on_run = re.search(r"^  workflow_run:", text, re.M)
+
+    if _release_critical(name):
+        # an action pinned to a tag or a branch can be changed by its owner under a run that holds the keys
+        for number, line in enumerate(text.splitlines(), 1):
+            m = EXTERNAL_USES.match(line)
+            if m and not FULL_SHA.match(m.group("ref")):
+                findings.append(Finding("pin", name, f"line {number}: {m.group('action')}@{m.group('ref')} is not pinned to a commit SHA (tool/signing/scripts/pin_actions.py)"))
 
     if uses_secret and name not in SECRET_FILES:
         findings.append(Finding("secret-scope", name, "uses a signing secret but is not an approved release workflow"))
@@ -96,7 +120,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
     for step_name, body in split_steps(text):
         label = f"step '{step_name}'"
         run = _run_section(body)
-        if "tool/signing/" in run:
+        if any(s in run for s in SIGNING_SCRIPTS):
             env = re.search(r"^        env:\s*\n((?: {10}[^\n]*\n)*)", body, re.M)
             if env:
                 allowed_secrets.update(line for line in env[1].splitlines() if SIGNING_SECRET.search(line))
@@ -110,7 +134,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
             if re.search(r"continue-on-error:\s*true", header) and not re.search(r"^        id:", header, re.M):
                 findings.append(Finding("continue", name, f"{label} is continue-on-error"))
             traced = [l for l in run.splitlines() if "::add-mask::" not in l]
-            smoke = name.startswith("signing_") and name.endswith("smoke.yml")  # throw-away TEST keys only
+            smoke = name.startswith("signing_") and any(k in name for k in TEST_KEY_WORKFLOW_WORDS)  # throw-away TEST keys only
             if TRACE.search(run) or (not smoke and SECRET_ECHO.search(chr(10).join(traced))):
                 findings.append(Finding("trace", name, f"{label} traces the shell or echoes a secret variable"))
         if re.search(r"(upload-artifact|actions/cache)", body):

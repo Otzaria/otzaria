@@ -1,8 +1,13 @@
 import AppKit
+import AssistantCore
 import AssistantUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let model = AssistantModel(language: UILanguage.detect(), embeddedTag: embeddedReleaseTag)
+    // רשימת הטביעות ריקה (המצב של היום) = בלי אימות; מלאה = אכיפה קשיחה עם המאמת שב-Resources.
+    private let model = AssistantModel(
+        language: UILanguage.detect(), embeddedTag: embeddedReleaseTag,
+        verification: VerificationPolicy.production(pinned: embeddedPinnedFingerprints)
+    )
     private var controller: AssistantWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -13,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
         controller.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.cleanup()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

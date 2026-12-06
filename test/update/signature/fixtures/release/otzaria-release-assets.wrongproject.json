@@ -1,0 +1,94 @@
+{
+  "assets": [
+    {
+      "architecture": "any",
+      "kind": "manifest",
+      "name": "otzaria-library.manifest.json",
+      "nativeSignature": "none",
+      "platform": "shared",
+      "sha256": "6459bfe7219bc1a591a9a6145bcfb7cf921f3ed014408c4bce3c703798aee55c",
+      "signatureType": "signed-manifest",
+      "size": 12
+    },
+    {
+      "architecture": "any",
+      "kind": "split-part",
+      "name": "otzaria-library.part-001",
+      "nativeSignature": "none",
+      "platform": "shared",
+      "sha256": "2b4d1ac7cba0f6450774c95b31428ef386959cf6370e8ef0a03c9d3444670ed6",
+      "signatureType": "signed-manifest",
+      "size": 16
+    },
+    {
+      "architecture": "any",
+      "kind": "split-part",
+      "name": "otzaria-library.part-002",
+      "nativeSignature": "none",
+      "platform": "shared",
+      "sha256": "ddabd318d0ba637bc5500c639be68548adc6e6d3a02fabaaad4dd88baafad8b0",
+      "signatureType": "signed-manifest",
+      "size": 16
+    },
+    {
+      "architecture": "arm64",
+      "kind": "installer",
+      "name": "otzaria-linux-arm64.deb",
+      "nativeSignature": "none",
+      "platform": "linux",
+      "sha256": "145ced455ab6084df8b9163e3e57e69dac24b3baf746beea9b069191a002fdb0",
+      "signatureType": "signed-manifest",
+      "size": 21
+    },
+    {
+      "architecture": "any",
+      "kind": "manifest",
+      "name": "otzaria-release-manifest.json",
+      "nativeSignature": "none",
+      "platform": "shared",
+      "sha256": "4909ace0614779a31a7f9089dcb2aef43672e1a62d368e71ad853bc4aacb4287",
+      "signatureType": "signed-manifest",
+      "size": 1602
+    },
+    {
+      "architecture": "x64",
+      "kind": "update-package",
+      "name": "otzaria-update-windows-x64-0_9_0-to-1_0_0-5.zip",
+      "nativeSignature": "none",
+      "platform": "windows",
+      "sha256": "84f02b08f11c834383845d7f89dfdfb902b462df824863bcc9d758c35e859805",
+      "signatureType": "signed-manifest",
+      "size": 31
+    },
+    {
+      "architecture": "x64",
+      "kind": "installer",
+      "name": "otzaria-windows.exe",
+      "nativeSignature": "authenticode",
+      "platform": "windows",
+      "sha256": "9bff33c5a23fa0058750aed49bee699ca867589d357d9ffea6ec4fbbbe6913cd",
+      "signatureType": "signed-manifest",
+      "size": 27
+    },
+    {
+      "architecture": "arm64",
+      "kind": "installer",
+      "name": "otzaria-windows_arm64.exe",
+      "nativeSignature": "authenticode",
+      "platform": "windows",
+      "sha256": "5bb5418162670e3e8f7f3cc9d2d8d40452c49158f0c49f4d640fa05f5d6e468f",
+      "signatureType": "signed-manifest",
+      "size": 29
+    }
+  ],
+  "project": "SomethingElse",
+  "publisher": "otzaria.org",
+  "releaseTag": "1.0.0+5",
+  "repository": "Otzaria/otzaria",
+  "schemaVersion": 1,
+  "signingPolicy": "test",
+  "sourceCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "triggerCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "workflowRef": "Otzaria/otzaria/.github/workflows/build-and-announce.yml@refs/heads/dev",
+  "workflowRunId": "1"
+}

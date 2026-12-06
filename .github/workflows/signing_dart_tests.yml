@@ -1,0 +1,70 @@
+name: "Signing Dart Tests"
+
+# The in-app update verification (lib/update/**: pure-Dart OpenPGP, ReleaseVerifier, the download and
+# install flow) is security code, so its tests run on every change to it -- independently of the `run-ci`
+# label that gates the general Flutter test suite (flutter_tests.yml / ci_gate.yml). Only the update
+# tests run here: format, analyze and `flutter test test/update` on three operating systems.
+
+on:
+  pull_request:
+    paths:
+      - 'lib/update/**'
+      - 'test/update/**'
+      - 'tool/verify/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/signing_dart_tests.yml'
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'lib/update/**'
+      - 'test/update/**'
+      - 'tool/verify/**'
+      - '.github/workflows/signing_dart_tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-dart-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-tests:
+    name: update verification tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Tool versions
+        shell: bash
+        run: |
+          flutter --version
+          gpg --version | head -1 || echo "gpg missing: the tests that compare with GnuPG are skipped, loudly"
+
+      - name: Fetch dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # format first, analyze after: the curly-braces lint only shows up on formatted code
+      - name: Format
+        shell: bash
+        run: dart format --output=none --set-exit-if-changed lib/update test/update
+
+      - name: Analyze
+        run: flutter analyze lib/update test/update
+
+      - name: Test
+        run: flutter test test/update --reporter expanded

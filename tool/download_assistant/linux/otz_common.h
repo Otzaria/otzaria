@@ -17,6 +17,7 @@ typedef enum {
   OTZ_ERROR_CORRUPT,     /* size or sha256 mismatch */
   OTZ_ERROR_IO,
   OTZ_ERROR_RATE_LIMITED, /* 403/429 — the GitHub API limit, often a shared IP */
+  OTZ_ERROR_VERIFY,       /* the release signature could not be verified */
 } OtzErrorCode;
 
 /* The GitHub organization every URL must belong to. Only a dev-only CLI flag
@@ -26,6 +27,11 @@ void otz_set_allowed_owner(const char *owner);
 
 /* Release tag baked in at build time ("" for a local build). */
 const char *otz_embedded_release_tag(void);
+
+/* Primary-key fingerprints pinned at build time (tool/verify/pinned_fingerprints.sh),
+ * space separated; "" = signature verification is not enforced and the assistant
+ * behaves as it did before it existed. */
+const char *otz_pinned_fingerprints(void);
 
 /* "1.8 GB", "40 MB", "1 KB" with a no-break space — the units of the app and
  * the other assistants. */

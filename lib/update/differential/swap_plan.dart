@@ -3,6 +3,9 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart' as crypto;
 
 import 'managed_paths.dart';
 
@@ -22,6 +25,12 @@ const String kSwapBackupDirName = 'backup';
 /// המעדכן כותב אותו לצד התוכנית כשאוצריא לא יצאה בזמן שהוקצב. אוצריא,
 /// שעדיין רצה, מזהה אותו ומחזירה את העדכון למצב "מוכן להתקנה".
 const String kSwapGaveUpFileName = 'updater-gave-up';
+
+/// האם בתים של תוכנית תואמים ל-SHA-256 ש-[expectedHex] מצהיר עליו. `null` = אין גיבוב מחייב
+/// (שיגור ישן, או שחזור): התוכנית נקראת כמות שהיא, כמו קודם.
+bool swapPlanMatchesDigest(Uint8List bytes, String? expectedHex) =>
+    expectedHex == null ||
+    crypto.sha256.convert(bytes).toString() == expectedHex.toLowerCase();
 
 /// תוכנית שאינה תקפה. תמיד עוצרת לפני שנגעו בהתקנה.
 class SwapPlanException implements Exception {

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "description": "Policy for the tiny fixture tree of signing_native_smoke.yml (not the real components.json).",
+  "peExtensions": [
+    ".exe",
+    ".dll"
+  ],
+  "otzariaOwned": [
+    {
+      "path": "otzaria.exe",
+      "required": true
+    },
+    {
+      "path": "plugin.dll"
+    }
+  ],
+  "thirdParty": {
+    "vendorSigned": [
+      {
+        "path": "vendor.exe",
+        "allowedSubjects": [
+          "microsoft-windows",
+          "microsoft-corporation",
+          "microsoft-windows-compat"
+        ]
+      }
+    ],
+    "subjects": {
+      "microsoft-windows": {
+        "commonName": "Microsoft Windows",
+        "organization": "Microsoft Corporation"
+      },
+      "microsoft-corporation": {
+        "commonName": "Microsoft Corporation",
+        "organization": "Microsoft Corporation"
+      },
+      "microsoft-windows-compat": {
+        "commonName": "Microsoft Windows Software Compatibility Publisher",
+        "organization": "Microsoft Corporation"
+      }
+    },
+    "pinnedUnsigned": [],
+    "installerPayload": []
+  },
+  "engine": {
+    "path": "flutter_windows.dll",
+    "required": true,
+    "sha256FromEnv": "PATCHED_FLUTTER_DLL_SHA256"
+  }
+}

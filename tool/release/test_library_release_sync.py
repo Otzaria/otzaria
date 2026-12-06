@@ -121,6 +121,49 @@ class Metadata(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'another application release'):
             metadata.prepare(self.release, self.work)
 
+    def run_main(self, uploads_fail=False):
+        import io
+        import contextlib
+        from unittest import mock
+
+        # a manifest that names this release, as the real one does
+        original = self.work / (metadata.MANIFEST + '.original')
+        if self.path.read_bytes() != original.read_bytes():
+            original.write_text('{"releaseTag": "0.9.98.3+809", "components": []}\n')
+            self.path.write_text('{"releaseTag": "0.9.98.3+809", "components": [{"id": "vectors"}]}\n')
+        data = original.read_bytes()
+        release = dict(self.release, id=7, tag_name='0.9.98.3+809')
+        release['assets'] = [{'name': metadata.MANIFEST, 'size': len(data), 'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}]
+        release_file = self.work / 'release.json'
+        release_file.write_text(json.dumps(release))
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            if uploads_fail:
+                raise RuntimeError('upload failed')
+
+        with mock.patch.object(metadata.subprocess, 'check_output', lambda *a, **k: json.dumps(release)),                 mock.patch.object(metadata.subprocess, 'run', fake_run),                 mock.patch.object(sys, 'argv', ['refresh', str(release_file), str(self.work)]),                 contextlib.redirect_stdout(io.StringIO()):
+            try:
+                metadata.main()
+            except RuntimeError:
+                pass
+        return calls
+
+    def test_the_replaced_files_are_listed_so_that_the_workflow_can_attest_them(self):
+        listing = self.work / metadata.UPLOADED_LIST
+        calls = self.run_main()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(listing.read_text(), metadata.MANIFEST + '\n')
+
+    def test_nothing_is_listed_when_the_upload_failed_or_nothing_changed(self):
+        listing = self.work / metadata.UPLOADED_LIST
+        self.run_main(uploads_fail=True)
+        self.assertFalse(listing.exists())
+        self.path.write_bytes((self.work / (metadata.MANIFEST + '.original')).read_bytes())
+        self.assertEqual(self.run_main(), [])
+        self.assertFalse(listing.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

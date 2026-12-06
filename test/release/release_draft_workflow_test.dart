@@ -32,7 +32,8 @@ void main() {
 
   group('prepare_release', () {
     test('רץ בכל ריצת בנייה, כדי שהבניות התלויות בו לא ידלגו', () {
-      expect(needs('prepare_release'), ['bump_version']);
+      // signing_preflight decides once, where the secrets are visible, whether the release is signed.
+      expect(needs('prepare_release'), ['signing_preflight', 'bump_version']);
       expect(job('prepare_release')['if'], "github.event_name != 'release'");
       for (final name in uploaders) {
         expect(needs(name), contains('prepare_release'), reason: name);
@@ -116,7 +117,15 @@ void main() {
       final run = step('prepare_release', 'Create the draft release')['run'];
       expect(run, contains('-F draft=true'));
       expect(run, contains(r'-f target_commitish="$BUILD_SHA"'));
-      expect(run, contains('-F prerelease=false'));
+      // Only a signing_validation run (never published, never a tag) is marked as a prerelease.
+      expect(run, contains(r'-F prerelease="$PRERELEASE"'));
+      expect(
+        step(
+          'prepare_release',
+          'Create the draft release',
+        )['env']['PRERELEASE'],
+        r'${{ env.SIGNING_VALIDATION }}',
+      );
       expect(run, contains(r'select(.tag_name == \"$RELEASE_TAG\")'));
       // שחרור באותו תג שאינו טיוטה כבר פורסם.
       expect(
@@ -172,16 +181,29 @@ void main() {
         expect(attest['uses'], './.github/actions/attest-release-record');
         expect(attest['with']['records'], 'release-record');
         expect(attest['continue-on-error'], isNull, reason: name);
+        // Provenance does not depend on signing: an unsigned release is attested too. The repository
+        // variable may switch attestations off only in a fork, and never in the official repository
+        // or in a signing_validation run.
         for (final signed in [true, false]) {
           for (final policy in ['', 'on', 'off']) {
-            expect(
-              _evaluate(attest['if'] as String, {
-                'needs.prepare_release.outputs.sign_release': '$signed',
-                'vars.ATTESTATIONS': policy,
-              }),
-              signed && policy != 'off',
-              reason: '$name: signed=$signed, attestations=$policy',
-            );
+            for (final repository in ['Otzaria/otzaria', 'someone/fork']) {
+              for (final validation in ['true', 'false']) {
+                expect(
+                  _evaluate(attest['if'] as String, {
+                    'needs.prepare_release.outputs.sign_release': '$signed',
+                    'vars.ATTESTATIONS': policy,
+                    'github.repository': repository,
+                    'env.SIGNING_VALIDATION': validation,
+                  }),
+                  policy != 'off' ||
+                      repository == 'Otzaria/otzaria' ||
+                      validation == 'true',
+                  reason:
+                      '$name: signed=$signed, attestations=$policy, '
+                      '$repository, validation=$validation',
+                );
+              }
+            }
           }
         }
       }
@@ -285,7 +307,17 @@ void main() {
       for (var i = 1; i < order.length; i++) {
         expect(order[i], greaterThan(order[i - 1]));
       }
-      expect(names.last, 'Publish the release');
+      // Only a signing_validation run has anything after the publication step: it proves that nothing was
+      // published and deletes its own temporary draft.
+      expect(names.last, 'Delete the validation draft');
+      expect(
+        step('create_release', 'Delete the validation draft')['if'],
+        contains("env.SIGNING_VALIDATION == 'true'"),
+      );
+      expect(
+        step('create_release', 'Publish the release')['if'],
+        contains("env.SIGNING_VALIDATION != 'true'"),
+      );
     });
 
     // published של GITHUB_TOKEN אינו מפעיל workflow: אחרת ה-release:published
@@ -311,6 +343,15 @@ void main() {
           'github.event.action': 'published',
         }),
         isTrue,
+      );
+      // A release of a signing_validation run is never announced, even if one is ever published.
+      expect(
+        _evaluate(announcement, {
+          'github.event_name': 'release',
+          'github.event.action': 'published',
+          'github.event.release.tag_name': 'signing-validation-123-1',
+        }),
+        isFalse,
       );
       expect(
         _evaluate(announcement, {
@@ -374,17 +415,23 @@ void main() {
 /// כל `inputs.*` אמת, ו-[values] נותן את ערכי ה-`needs` (חסר = 'success').
 bool _evaluate(String condition, Map<String, String> values) {
   final tokens = RegExp(
-    r"\s*(!cancelled\(\)|always\(\)|&&|\|\||==|!=|!|\(|\)|'[^']*'|[A-Za-z_][\w.-]*)",
+    r"\s*(!cancelled\(\)|always\(\)|&&|\|\||==|!=|!|\(|\)|,|'[^']*'|[A-Za-z_][\w.-]*)",
   ).allMatches(condition).map((m) => m[1]!).toList();
   var at = 0;
 
   Object? value(String token) {
     if (token == '!cancelled()' || token == 'always()') return true;
+    if (token == 'true') return true;
+    if (token == 'false') return false;
     if (token.startsWith("'")) return token.substring(1, token.length - 1);
     if (token == 'github.event_name') {
       return values[token] ?? 'workflow_dispatch';
     }
     if (token == 'github.event.action') return values[token] ?? '';
+    // The official repository unless a test says otherwise; env.* is empty unless given.
+    if (token == 'github.repository') return values[token] ?? 'Otzaria/otzaria';
+    if (token == 'github.event.release.tag_name') return values[token] ?? '';
+    if (token.startsWith('env.')) return values[token] ?? '';
     if (token.startsWith('inputs.')) return true;
     if (token.startsWith('needs.')) return values[token] ?? 'success';
     if (token.startsWith('vars.')) return values[token] ?? '';
@@ -397,6 +444,14 @@ bool _evaluate(String condition, Map<String, String> values) {
   Object? unary() {
     final token = tokens[at++];
     if (token == '!') return !truthy(unary());
+    if (token == 'startsWith') {
+      at++; // (
+      final text = '${or()}';
+      at++; // ,
+      final prefix = '${or()}';
+      at++; // )
+      return text.startsWith(prefix);
+    }
     if (token == '(') {
       final inner = or();
       at++;

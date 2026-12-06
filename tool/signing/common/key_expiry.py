@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fail-within", type=int, default=0)
     args = parser.parse_args(argv)
     keyring = load_keyring(Path(args.keyring))  # a malformed keyring fails the run
-    windows = load_policy()["expiryWarningDays"]
+    windows = load_policy(require_implemented=False)["expiryWarningDays"]
     messages, failed = evaluate(
         keyring.get("keys", []), date.fromisoformat(args.today), windows, args.fail_within
     )
