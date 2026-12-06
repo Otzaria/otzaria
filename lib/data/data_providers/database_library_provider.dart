@@ -1467,8 +1467,13 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
   }
 }
 
+/// פרשה והפניה לשורה הנוכחית, כשהמסד מספק הפניה ברמת שורה.
+typedef SearchParashaLabel = ({String label, String? lineReference});
+
+const _searchParashaBatchSize = 400;
+
 /// שמות פרשות לשורות המבוקשות בלבד, באותו ספר ובאותו מבנה חלופי.
-Map<int, String> _loadSearchParashaLabels({
+Map<int, SearchParashaLabel> _loadSearchParashaLabels({
   required ReadOnlyDbTarget target,
   required int bookId,
   required String bookTitle,
@@ -1490,16 +1495,23 @@ Map<int, String> _loadSearchParashaLabels({
     final structureId = structures.first['id'] as int?;
     if (structureId == null) return const {};
     final indices = lineIndices.where((index) => index >= 0).toSet().toList();
-    final labels = <int, String>{};
-    for (var start = 0; start < indices.length; start += 400) {
-      final limit = start + 400;
+    final lineReference = capabilities.hasColumn('line', 'heRef')
+        ? 'l.heRef'
+        : 'NULL';
+    final labels = <int, SearchParashaLabel>{};
+    for (
+      var start = 0;
+      start < indices.length;
+      start += _searchParashaBatchSize
+    ) {
+      final limit = start + _searchParashaBatchSize;
       final end = limit < indices.length ? limit : indices.length;
       final chunk = indices.sublist(start, end);
       final placeholders = List.filled(chunk.length, '?').join(',');
       final rows = db.select(
         '''
-        WITH RECURSIVE ancestors(lineIndex, id, parentId, level, textId) AS (
-          SELECT l.lineIndex, e.id, e.parentId, e.level, e.textId
+        WITH RECURSIVE ancestors(lineIndex, lineReference, id, parentId, level, textId) AS (
+          SELECT l.lineIndex, $lineReference, e.id, e.parentId, e.level, e.textId
           FROM line l
           JOIN line_alt_toc a ON a.lineId = l.id
           JOIN alt_toc_entry e ON e.id = a.altTocEntryId
@@ -1507,12 +1519,12 @@ Map<int, String> _loadSearchParashaLabels({
           WHERE l.bookId = ? AND e.structureId = ?
             AND l.lineIndex IN ($placeholders)
           UNION
-          SELECT a.lineIndex, e.id, e.parentId, e.level, e.textId
+          SELECT a.lineIndex, a.lineReference, e.id, e.parentId, e.level, e.textId
           FROM ancestors a
           JOIN alt_toc_entry e ON e.id = a.parentId
           WHERE e.structureId = ?
         )
-        SELECT a.lineIndex, t.text FROM ancestors a
+        SELECT a.lineIndex, a.lineReference, t.text FROM ancestors a
         JOIN tocText t ON t.id = a.textId
         WHERE a.level = 0
         ORDER BY a.lineIndex, a.id
@@ -1522,7 +1534,11 @@ Map<int, String> _loadSearchParashaLabels({
       for (final row in rows) {
         final label = parashaHeadingLabel(row['text'] as String);
         if (label != null) {
-          labels.putIfAbsent(row['lineIndex'] as int, () => label);
+          labels.putIfAbsent(
+            row['lineIndex'] as int,
+            () =>
+                (label: label, lineReference: row['lineReference'] as String?),
+          );
         }
       }
     }
@@ -1532,7 +1548,7 @@ Map<int, String> _loadSearchParashaLabels({
   }
 }
 
-Future<Map<int, String>> _runSearchParashaLabelsInIsolate({
+Future<Map<int, SearchParashaLabel>> _runSearchParashaLabelsInIsolate({
   required ReadOnlyDbTarget target,
   required int bookId,
   required String bookTitle,
@@ -2712,7 +2728,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   }
 
   @visibleForTesting
-  static Map<int, String> loadSearchParashaLabelsForTesting({
+  static Map<int, SearchParashaLabel> loadSearchParashaLabelsForTesting({
     required String dbPath,
     required int bookId,
     required String bookTitle,
@@ -5717,7 +5733,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   }
 
   /// שם הפרשה במיקום תוצאת החיפוש, בלי לשנות את המראה־מקום המקורי.
-  Future<Map<int, String>> getSearchParashaLabels(
+  Future<Map<int, SearchParashaLabel>> getSearchParashaLabels(
     TextBook book,
     Iterable<int> lineIndices,
   ) async {
@@ -5732,11 +5748,41 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         title: book.title,
       );
       if (resolvedId == null) return const {};
-      return reader.parashaLabelsForLines(resolvedId, indices);
+      final labels = await reader.parashaLabelsForLines(resolvedId, indices);
+      if (labels.isEmpty) return const {};
+      final db = await repository.database.database;
+      final references = <int, String?>{};
+      if ((await repository.database.capabilities).hasColumn('line', 'heRef')) {
+        final labelledIndices = labels.keys.toList();
+        for (
+          var start = 0;
+          start < labelledIndices.length;
+          start += _searchParashaBatchSize
+        ) {
+          final chunk = labelledIndices
+              .getRange(start, labelledIndices.length)
+              .take(_searchParashaBatchSize)
+              .toList();
+          final placeholders = List.filled(chunk.length, '?').join(',');
+          for (final row in db.select(
+            'SELECT lineIndex, heRef FROM line '
+            'WHERE bookId = ? AND lineIndex IN ($placeholders)',
+            [resolvedId, ...chunk],
+          )) {
+            references[row['lineIndex'] as int] = row['heRef'] as String?;
+          }
+        }
+      }
+      return {
+        for (final label in labels.entries)
+          label.key: (label: label.value, lineReference: references[label.key]),
+      };
     }
     final target = _isolateTargetFor(book.source);
     if (target == null) {
-      throw const DbReadWorkerUnavailable('Search parasha database is not open');
+      throw const DbReadWorkerUnavailable(
+        'Search parasha database is not open',
+      );
     }
     return _loadOnReadWorker(
       target,

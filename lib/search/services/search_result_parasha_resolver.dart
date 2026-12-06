@@ -11,10 +11,12 @@ typedef _LocationKey = ({String path, String title, int segment});
 class SearchResultParashaResolver {
   SearchResultParashaResolver({
     required this._resolveBook,
-    Future<Map<int, String>> Function(TextBook, Iterable<int>)? loadLabels,
+    Future<Map<int, SearchParashaLabel>> Function(TextBook, Iterable<int>)?
+    loadLabels,
     int Function()? catalogGeneration,
   }) : _loadLabels =
-           loadLabels ?? DatabaseLibraryProvider.instance.getSearchParashaLabels,
+           loadLabels ??
+           DatabaseLibraryProvider.instance.getSearchParashaLabels,
        _catalogGeneration =
            catalogGeneration ??
            (() => DatabaseLibraryProvider.instance.catalogGeneration);
@@ -24,10 +26,11 @@ class SearchResultParashaResolver {
     required String indexedTitle,
   })
   _resolveBook;
-  final Future<Map<int, String>> Function(TextBook, Iterable<int>) _loadLabels;
+  final Future<Map<int, SearchParashaLabel>> Function(TextBook, Iterable<int>)
+  _loadLabels;
   final int Function() _catalogGeneration;
   final Map<_BookKey, TextBook?> _books = {};
-  final Map<_LocationKey, String?> _labels = {};
+  final Map<_LocationKey, SearchParashaLabel?> _labels = {};
   int? _generation;
   int _request = 0;
   bool _disposed = false;
@@ -57,12 +60,29 @@ class SearchResultParashaResolver {
     required String title,
     required int segment,
     required String reference,
+    required TextStatus? textStatus,
     bool isPdf = false,
   }) {
     if (_disposed || isPdf || !isCatalogCurrent) return reference;
-    final label = _labels[(path: path, title: title, segment: segment)];
-    if (label == null || label.isEmpty) return reference;
+    if (textStatus != null && textStatus != TextStatus.ok) return reference;
+    final entry = _labels[(path: path, title: title, segment: segment)];
+    if (entry == null || entry.label.isEmpty) return reference;
+    // לאחות אין סטטוס טקסט; כותרת פרק לבדה יכולה לחצות גבול פרשה.
+    if (textStatus == null &&
+        !_matchesLineReference(reference, entry.lineReference)) {
+      return reference;
+    }
+    final label = entry.label;
     return reference.isEmpty ? label : '$reference · $label';
+  }
+
+  static final _referenceSeparators = RegExp(r'[\s,:]+');
+
+  static bool _matchesLineReference(String indexed, String? current) {
+    if (current == null) return false;
+    final reference = indexed.replaceAll(_referenceSeparators, ' ').trim();
+    return reference.isNotEmpty &&
+        reference == current.replaceAll(_referenceSeparators, ' ').trim();
   }
 
   Future<bool> load(List<SearchResult> results) async {
@@ -71,9 +91,7 @@ class SearchResultParashaResolver {
     final generation = _generation;
     final request = ++_request;
     bool isCurrent() =>
-        !_disposed &&
-        request == _request &&
-        generation == _catalogGeneration();
+        !_disposed && request == _request && generation == _catalogGeneration();
     final groups = <_BookKey, Set<int>>{};
     void include(String path, String title, int segment, bool isPdf) {
       if (isPdf || segment < 0) return;
@@ -81,12 +99,14 @@ class SearchResultParashaResolver {
     }
 
     for (final result in results) {
-      include(
-        result.filePath,
-        result.title,
-        result.segment.toInt(),
-        result.isPdf,
-      );
+      if (result.textStatus == TextStatus.ok) {
+        include(
+          result.filePath,
+          result.title,
+          result.segment.toInt(),
+          result.isPdf,
+        );
+      }
       for (final sibling in result.merged) {
         include(
           sibling.filePath,
@@ -131,7 +151,7 @@ class SearchResultParashaResolver {
         }
         final book = _books[key];
         final labels = book == null
-            ? const <int, String>{}
+            ? const <int, SearchParashaLabel>{}
             : await _loadLabels(book, missing);
         if (!isCurrent()) return false;
         for (final segment in missing) {

@@ -18,6 +18,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
@@ -109,6 +111,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
   late SearchResultParashaResolver _parashaResolver;
+  StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
   bool _loadingParashaLabels = false;
 
@@ -222,6 +225,26 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     _lastSearchSignature = _searchSignature(searchState);
     _lastFacets = searchState.currentFacets.join('|');
     _initializeParashaResolver();
+    final libraryBloc = context.read<LibraryBloc?>();
+    if (libraryBloc != null) {
+      var previous = libraryBloc.state;
+      _parashaCatalogSubscription = libraryBloc.stream.listen((state) {
+        final completed =
+            LibraryState.reloadCompleted(previous, state) ||
+            !identical(previous.library, state.library);
+        previous = state;
+        if (!mounted ||
+            !completed ||
+            state.isLoading ||
+            state.error != null ||
+            state.library == null ||
+            _parashaResolver.isCatalogCurrent) {
+          return;
+        }
+        setState(() {});
+        _queueParashaLabels(context.read<SearchBloc>().state.results);
+      });
+    }
     _queueParashaLabels(searchState.results);
   }
 
@@ -328,6 +351,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   @override
   void dispose() {
+    unawaited(_parashaCatalogSubscription?.cancel());
     _pendingParashaResults = null;
     _parashaResolver.dispose();
     _scrollController.removeListener(_handleScroll);
@@ -1276,6 +1300,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                 title: result.title,
                 segment: result.segment.toInt(),
                 reference: result.reference,
+                textStatus: result.textStatus,
                 isPdf: result.isPdf,
               );
               if (settingsState.replaceHolyNames) {
@@ -1417,6 +1442,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                             title: sibling.title,
                             segment: sibling.segment.toInt(),
                             reference: sibling.reference,
+                            textStatus: null,
                             isPdf: sibling.isPdf,
                           );
                           return settingsState.replaceHolyNames

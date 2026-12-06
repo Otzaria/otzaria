@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_event.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
@@ -30,26 +33,29 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
+String _referenceForSegment(int segment) => switch (segment) {
+  152 => 'בראשית ו:ח',
+  153 => 'בראשית ו:ט',
+  _ => 'בראשית ו:י',
+};
+
 SearchResult _result(
   int segment, {
   bool isPdf = false,
+  TextStatus textStatus = TextStatus.ok,
   bool continuesToNextLine = false,
   List<MergedSibling> merged = const [],
 }) => SearchResult(
   id: BigInt.from(segment),
   title: 'בראשית',
-  reference: switch (segment) {
-    152 => 'בראשית ו:ח',
-    153 => 'בראשית ו:ט',
-    _ => 'בראשית ו:י',
-  },
+  reference: _referenceForSegment(segment),
   text: 'נח מצא חן',
   segment: BigInt.from(segment),
   isPdf: isPdf,
   filePath: 'id:1',
   mergedCount: merged.length + 1,
   merged: merged,
-  textStatus: TextStatus.ok,
+  textStatus: textStatus,
   continuesToNextLine: continuesToNextLine,
 );
 
@@ -74,6 +80,20 @@ class _SearchBloc extends SearchBloc {
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
+class _LibraryBloc extends Bloc<LibraryEvent, LibraryState>
+    implements LibraryBloc {
+  _LibraryBloc() : super(LibraryState(library: Library(categories: const [])));
+
+  void startRefresh() => emit(state.copyWith(isLoading: true));
+
+  void completeRefresh() => emit(
+    state.copyWith(library: Library(categories: const []), isLoading: false),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _TabsBloc extends Bloc<TabsEvent, TabsState> implements TabsBloc {
   _TabsBloc() : super(TabsState.initial()) {
     on<TabsEvent>((event, emit) {
@@ -91,6 +111,7 @@ typedef _Harness = ({
   SearchingTab tab,
   _SearchBloc search,
   _TabsBloc tabs,
+  _LibraryBloc library,
   VoidCallback rebuild,
 });
 
@@ -143,14 +164,22 @@ void main() {
     );
     final tab = SearchingTab('חיפוש', 'נח מצא חן', searchBloc: search);
     final tabs = _TabsBloc();
+    final library = _LibraryBloc();
     final resolver = SearchResultParashaResolver(
       resolveBook: search.resolveBookForIndexedPath,
-      loadLabels:
-          loadLabels ??
-          (book, indices) async => {
-            for (final i in indices)
-              i: i < 153 ? 'פרשת בראשית' : 'פרשת נח',
-          },
+      loadLabels: (book, indices) async {
+        final labels = loadLabels == null
+            ? {
+                for (final i in indices) i: i < 153 ? 'פרשת בראשית' : 'פרשת נח',
+              }
+            : await loadLabels(book, indices);
+        return labels.map(
+          (segment, label) => MapEntry(
+            segment,
+            (label: label, lineReference: _referenceForSegment(segment)),
+          ),
+        );
+      },
       catalogGeneration: generation ?? () => 1,
     );
     late StateSetter rebuildHost;
@@ -174,6 +203,7 @@ void main() {
                 BlocProvider<SearchBloc>.value(value: search),
                 BlocProvider<SettingsBloc>.value(value: settings),
                 BlocProvider<TabsBloc>.value(value: tabs),
+                BlocProvider<LibraryBloc>.value(value: library),
               ],
               child: Scaffold(
                 body: TantivySearchResults(
@@ -196,12 +226,14 @@ void main() {
       await search.close();
       await settings.close();
       await tabs.close();
+      await library.close();
     });
     await pumpLabels(tester);
     return (
       tab: tab,
       search: search,
       tabs: tabs,
+      library: library,
       rebuild: () => rebuildHost(() {}),
     );
   }
@@ -251,6 +283,74 @@ void main() {
     ]);
   });
 
+  testWidgets('תוצאות מיושנות ולא זמינות שומרות את מראה המקום המקורי', (
+    tester,
+  ) async {
+    final requests = <List<int>>[];
+    await pumpResults(
+      tester,
+      results: [
+        _result(152, textStatus: TextStatus.stale),
+        _result(153, textStatus: TextStatus.unavailable),
+        _result(154),
+      ],
+      loadLabels: (book, indices) async {
+        requests.add(indices.toList());
+        return {for (final i in indices) i: 'פרשת נח'};
+      },
+    );
+    expect(requests, [
+      [154],
+    ]);
+    expect(find.text('בראשית ו:ח'), findsOneWidget);
+    expect(find.text('בראשית ו:ט'), findsOneWidget);
+    expect(find.text('בראשית ו:י · פרשת נח'), findsOneWidget);
+  });
+
+  testWidgets('השלמת רענון מעדכנת את הטאב הפתוח ושומרת גלילה', (tester) async {
+    var generation = 1;
+    var calls = 0;
+    final next = Completer<Map<int, String>>();
+    final harness = await pumpResults(
+      tester,
+      results: List.generate(20, (i) => _result(153 + i)),
+      generation: () => generation,
+      loadLabels: (book, indices) {
+        calls++;
+        return calls == 1
+            ? Future.value({for (final i in indices) i: 'פרשת נח'})
+            : next.future;
+      },
+    );
+    final results = harness.search.state.results;
+    final scroll = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!;
+    scroll.jumpTo(250);
+    await pumpLabels(tester);
+    final offset = scroll.offset;
+    expect(offset, greaterThan(0));
+    expect(find.textContaining('· פרשת נח'), findsWidgets);
+
+    harness.library.startRefresh();
+    await pumpLabels(tester);
+    expect(calls, 1);
+    generation++;
+    harness.library.completeRefresh();
+    await pumpLabels(tester);
+    expect(calls, 2);
+    expect(find.textContaining('· פרשת נח'), findsNothing);
+    expect(scroll.offset, offset);
+
+    next.complete({
+      for (final result in results) result.segment.toInt(): 'פרשת לך לך',
+    });
+    await pumpLabels(tester);
+    expect(find.textContaining('· פרשת לך לך'), findsWidgets);
+    expect(scroll.offset, offset);
+    expect(harness.search.state.results, same(results));
+  });
+
   testWidgets('החלפת קטלוג עם אותו results טוענת תווית מעודכנת', (
     tester,
   ) async {
@@ -263,9 +363,7 @@ void main() {
       generation: () => generation,
       loadLabels: (book, indices) {
         calls++;
-        return calls == 1
-            ? Future.value({153: 'פרשת נח'})
-            : second.future;
+        return calls == 1 ? Future.value({153: 'פרשת נח'}) : second.future;
       },
     );
     final results = harness.search.state.results;
@@ -294,9 +392,7 @@ void main() {
       generation: () => generation,
       loadLabels: (book, indices) {
         calls++;
-        return calls == 1
-            ? first.future
-            : Future.value({153: 'פרשת שמות'});
+        return calls == 1 ? first.future : Future.value({153: 'פרשת שמות'});
       },
     );
     generation++;
@@ -412,13 +508,24 @@ void main() {
       isPdf: false,
       filePath: 'id:1',
     );
+    final moved = MergedSibling(
+      id: BigInt.from(6173025),
+      title: 'בראשית',
+      reference: 'בראשית ו:יא',
+      segment: BigInt.from(154),
+      isPdf: false,
+      filePath: 'id:1',
+    );
     final harness = await pumpResults(
       tester,
-      results: [_result(152, merged: [sibling])],
+      results: [
+        _result(152, merged: [sibling, moved]),
+      ],
     );
-    await tester.tap(find.text('נמצאו 2 תוצאות בטווח זה'));
+    await tester.tap(find.text('נמצאו 3 תוצאות בטווח זה'));
     await tester.pump();
     expect(find.text('בראשית — בראשית ו:ט · פרשת נח'), findsOneWidget);
+    expect(find.text('בראשית — בראשית ו:יא'), findsOneWidget);
     await tester.tap(find.text('בראשית — בראשית ו:ט · פרשת נח'));
     final deadline = Stopwatch()..start();
     while (harness.tabs.opened.isEmpty &&
@@ -447,37 +554,40 @@ void main() {
 
   for (final appearance in ['light', 'dark', 'white']) {
     for (final width in [360.0, 1000.0]) {
-      testWidgets('תווית הפרשה נפרשת ב־RTL, $appearance, רוחב $width, טקסט1.3', (
-        tester,
-      ) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = Size(width, 800);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
-        final brightness = appearance == 'dark'
-            ? Brightness.dark
-            : Brightness.light;
-        final seed = appearance == 'white' ? Colors.white : Colors.blue;
-        final theme = AppThemeData.light(
-          AppThemeData.createColorScheme(seed, brightness),
-          compactMenuMode: false,
-          variant: appearance == 'white'
-              ? AppThemeVariant.white
-              : AppThemeVariant.standard,
-        );
-        await pumpResults(
+      testWidgets(
+        'תווית הפרשה נפרשת ב־RTL, $appearance, רוחב $width, טקסט1.3',
+        (
           tester,
-          results: [_result(153)],
-          theme: theme,
-          textScale: 1.3,
-        );
-        final label = find.text('בראשית ו:ט · פרשת נח');
-        expect(label, findsOneWidget);
-        expect(tester.getSize(label).width, lessThan(width));
-        expect(tester.widget<Text>(label).maxLines, 2);
-        expect(Directionality.of(tester.element(label)), TextDirection.rtl);
-        expect(tester.takeException(), isNull);
-      });
+        ) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 800);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          final brightness = appearance == 'dark'
+              ? Brightness.dark
+              : Brightness.light;
+          final seed = appearance == 'white' ? Colors.white : Colors.blue;
+          final theme = AppThemeData.light(
+            AppThemeData.createColorScheme(seed, brightness),
+            compactMenuMode: false,
+            variant: appearance == 'white'
+                ? AppThemeVariant.white
+                : AppThemeVariant.standard,
+          );
+          await pumpResults(
+            tester,
+            results: [_result(153)],
+            theme: theme,
+            textScale: 1.3,
+          );
+          final label = find.text('בראשית ו:ט · פרשת נח');
+          expect(label, findsOneWidget);
+          expect(tester.getSize(label).width, lessThan(width));
+          expect(tester.widget<Text>(label).maxLines, 2);
+          expect(Directionality.of(tester.element(label)), TextDirection.rtl);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 }
