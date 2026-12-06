@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
@@ -13,7 +14,7 @@ import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_blo
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/settings/panels/custom_folders_panel.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
-import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
@@ -23,24 +24,28 @@ import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 
 import '../../../helpers/memory_settings_cache.dart';
+import '../../../support/golden_fonts.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const folderPath = 'C:/personal-books';
 
+  setUpAll(loadGoldenFonts);
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
 
-  CustomFoldersBloc buildBloc() {
+  CustomFoldersBloc buildBloc({bool empty = false}) {
     return CustomFoldersBloc(
       addLibraryEvent: (_) {},
-      loadFolders: () => [
-        CustomFolder(
-          path: folderPath,
-          addToDatabase: true,
-          addedAt: DateTime(2026, 5, 7),
-        ),
-      ],
+      loadFolders: () => empty
+          ? []
+          : [
+              CustomFolder(
+                path: folderPath,
+                addToDatabase: true,
+                addedAt: DateTime(2026, 5, 7),
+              ),
+            ],
       saveFolders: (_) async {},
       syncFolders: (_, {String? onlyFolderPath}) async =>
           const FileSyncResult(),
@@ -48,9 +53,15 @@ void main() {
     )..add(const LoadCustomFolders());
   }
 
-  Future<void> pumpTile(WidgetTester tester, CustomFoldersBloc bloc) async {
+  Future<void> pumpTile(
+    WidgetTester tester,
+    CustomFoldersBloc bloc, {
+    bool expand = true,
+    TransitionBuilder? appBuilder,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: appBuilder,
         home: Scaffold(
           body: BlocProvider.value(
             value: bloc,
@@ -60,6 +71,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    if (!expand) return;
     // פתיחת ה-ExpandableSection כדי לחשוף את שורות התיקיות.
     await tester.tap(find.text('הוסף תיקייה').first);
     await tester.pumpAndSettle();
@@ -68,6 +80,98 @@ void main() {
   Future<void> openFolderMenu(WidgetTester tester) async {
     await tester.tap(find.byIcon(FluentIcons.more_vertical_24_regular));
     await tester.pumpAndSettle();
+  }
+
+  for (final language in SettingsLanguage.values) {
+    for (final empty in [true, false]) {
+      testWidgets(
+        'הסבר האחסון גלוי לפני הוספת תיקייה: ${language.code}, ריק=$empty',
+        (
+          tester,
+        ) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(360, 850);
+          addTearDown(tester.view.reset);
+          final bloc = buildBloc(empty: empty);
+          addTearDown(bloc.close);
+          await pumpTile(
+            tester,
+            bloc,
+            expand: false,
+            appBuilder: (context, child) => SettingsTextScope(
+              language: language,
+              child: Theme(
+                data: AppThemeData.light(
+                  AppThemeData.createColorScheme(Colors.blue, Brightness.light),
+                  compactMenuMode: false,
+                ).copyWith(platform: goldenPlatform),
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(1.3),
+                  ),
+                  child: Directionality(
+                    textDirection: language.textDirection,
+                    child: child!,
+                  ),
+                ),
+              ),
+            ),
+          );
+          final hint = find.textContaining(
+            language == SettingsLanguage.hebrew
+                ? 'עוד שטח לאינדקס'
+                : 'More index space',
+          );
+          expect(hint, findsOneWidget);
+          expect(
+            tester.widget<Text>(hint).textSpan!.toPlainText(),
+            contains(
+              language == SettingsLanguage.hebrew
+                  ? 'בלי ספרים אישיים'
+                  : 'No personal',
+            ),
+          );
+          expect(
+            find.byIcon(FluentIcons.more_vertical_24_regular),
+            findsNothing,
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: hint, matching: find.byType(RichText)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse);
+          final note = language == SettingsLanguage.hebrew
+              ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
+              : 'More index space is needed. “No personal” skips it.';
+          final paragraphText = paragraph.text.toPlainText();
+          final noteStart = paragraphText.indexOf(note);
+          expect(noteStart, isNonNegative);
+          final noteLines = paragraph
+              .getBoxesForSelection(
+                TextSelection(
+                  baseOffset: noteStart,
+                  extentOffset: noteStart + note.length,
+                ),
+              )
+              .map((box) => box.top)
+              .toSet();
+          expect(noteLines.length, lessThanOrEqualTo(2));
+          final emphasized = (tester.widget<Text>(hint).textSpan! as TextSpan)
+              .children!
+              .whereType<TextSpan>()
+              .firstWhere(
+                (span) =>
+                    span.text ==
+                    (language == SettingsLanguage.hebrew
+                        ? 'עוד שטח לאינדקס'
+                        : 'More index space'),
+              );
+          expect(emphasized.style?.fontWeight, FontWeight.bold);
+          expect(tester.getRect(hint).bottom, lessThan(850));
+          expect(tester.takeException(), isNull);
+        },
+        variant: TargetPlatformVariant.only(goldenPlatform),
+      );
+    }
   }
 
   testWidgets('שורת התיקייה מציגה כפתור תפריט ולא כפתור מחיקה ישיר', (
