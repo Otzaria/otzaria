@@ -37,12 +37,19 @@ Map<String, Object?> describeAppContext({
   final readers = current == null
       ? const <Map<String, Object?>>[]
       : _readersContextOrError(current);
+  final activePane = tabs.activePane;
+  final tool = activePane is ToolTab
+      ? activePane
+      : current == null
+      ? null
+      : leafPanes(current).whereType<ToolTab>().firstOrNull;
   return {
     'screen': screen.name,
     'tabs': tabs.tabs.length,
     if (tabs.hasOpenTabs) 'currentTabIndex': tabs.currentTabIndex,
     'tabsByType': tabsByType,
     'currentTab': current?.runtimeType.toString(),
+    if (tool != null) 'currentTool': tool.isBuiltIn ? tool.toolId : 'plugin',
     'currentTitle': current == null || leafPanes(current).any(_isPrivateTitle)
         ? null
         : current.title,

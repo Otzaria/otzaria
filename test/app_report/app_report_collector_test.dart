@@ -440,6 +440,7 @@ void main() {
         'currentTabIndex': 0,
         'tabsByType': {'ToolTab': 1},
         'currentTab': 'ToolTab',
+        'currentTool': 'plugin',
         'currentTitle': r'%USERPROFILE%\Demo',
         'pluginResources': {
           'registered': 0,
@@ -573,6 +574,31 @@ void main() {
       pluginState: PluginSystemLoaded([plugin()]),
     );
 
+    test('כרטיסיית כלי: מזהה כלי מובנה, ותוסף רק כ-plugin', () {
+      expect(
+        contextOf(
+          ToolTab(toolId: 'builtin.acronyms_dictionary', title: 'ראשי תיבות'),
+        )['currentTool'],
+        'builtin.acronyms_dictionary',
+      );
+      expect(
+        contextOf(ToolTab(toolId: 'demo.plugin', title: 'Demo'))['currentTool'],
+        'plugin',
+      );
+      final text = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);
+      addTearDown(text.dispose);
+      expect(contextOf(text).containsKey('currentTool'), isFalse);
+      expect(
+        contextOf(
+          CombinedTab(
+            rightTab: text,
+            leftTab: ToolTab(toolId: 'builtin.gematria', title: 'גימטריה'),
+          ),
+        )['currentTool'],
+        'builtin.gematria',
+      );
+    });
+
     test('חלונית מפוצלת: התוסף שבחלונית מדווח', () {
       final text = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);
       addTearDown(text.dispose);
@@ -592,6 +618,23 @@ void main() {
           'enabled': true,
         },
       ]);
+    });
+
+    test('חלונית מפוצלת עם שני כלים: מדווח הכלי שבחלונית הפעילה', () {
+      final right = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+      final left = ToolTab(toolId: 'builtin.gematria', title: 'גימטריה');
+      final combined = CombinedTab(rightTab: right, leftTab: left);
+      addTearDown(combined.dispose);
+      final context = describeAppContext(
+        screen: Screen.reading,
+        tabs: TabsState(
+          tabs: [combined],
+          currentTabIndex: 0,
+          rawActivePane: left,
+        ),
+        pluginState: const PluginSystemLoaded([]),
+      );
+      expect(context['currentTool'], 'builtin.gematria');
     });
 
     test('ספר אישי: הכותרת, שהיא לרוב שם הקובץ, לא נכנסת', () {

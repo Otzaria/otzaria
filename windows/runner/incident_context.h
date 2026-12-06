@@ -18,10 +18,21 @@ inline void AppendIncidentContext(uint32_t state, std::string* report) {
   const uint32_t tab = (state >> 4) & 0xfu;
   if (screen == 0 || screen >= ARRAYSIZE(screens) || tab >= ARRAYSIZE(tabs))
     return;
-  char line[128];
+  constexpr const char* tools[] = {
+      "",         "calendar",    "shamorZachor", "measurements",
+      "notes",    "tikkunKorim", "gematria",     "aramaicDictionary",
+      "acronyms", "biographies", "",             "",
+      "",         "",            "builtin",      "plugin"};
+  static_assert(ARRAYSIZE(tools) == 16, "Every 4-bit tool code needs a name");
+  const uint32_t tool = (state >> 25) & 0xfu;
+  char tool_field[48] = "";
+  if (tools[tool][0] != '\0') {
+    snprintf(tool_field, sizeof(tool_field), "; tool=%s", tools[tool]);
+  }
+  char line[160];
   snprintf(line, sizeof(line),
-           "Context: screen=%s; tabs=%u; tab=%s; semantics=%s\n",
-           screens[screen], (state >> 9) & 0xffffu, tabs[tab],
+           "Context: screen=%s; tabs=%u; tab=%s%s; semantics=%s\n",
+           screens[screen], (state >> 9) & 0xffffu, tabs[tab], tool_field,
            (state & 0x100u) != 0 ? "on" : "off");
   *report += line;
 }
