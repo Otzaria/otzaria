@@ -4,24 +4,42 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 
 import '../models/semantic_model_catalog.dart';
 
-/// Only this repository's reviewed metadata can select executable model assets.
-const kSemanticCatalogUrl =
-    'https://raw.githubusercontent.com/Otzaria/otzaria/dev/assets/semantic/catalog.json';
+const _catalogAsset = 'assets/semantic/catalog.json';
 
 class SemanticCatalogClient {
-  SemanticCatalogClient({http.Client Function()? clientFactory})
-    : _clientFactory = clientFactory ?? http.Client.new;
+  SemanticCatalogClient({
+    http.Client Function()? clientFactory,
+    this.revision = const String.fromEnvironment('OTZARIA_BUILD_COMMIT'),
+    Future<String> Function()? bundledCatalog,
+  }) : _clientFactory = clientFactory ?? http.Client.new,
+       _bundledCatalog =
+           bundledCatalog ?? (() => rootBundle.loadString(_catalogAsset));
   final http.Client Function() _clientFactory;
+  final String revision;
+  final Future<String> Function() _bundledCatalog;
+  Future<String> bundled() => _bundledCatalog();
 
   Future<String> fetch() async {
+    // בלי קומיט בנייה משתמשים בנכס המצורף, שגם הוא שייך בדיוק לגרסה הזאת.
+    if (revision.isEmpty) return _bundledCatalog();
+    if (!RegExp(r'^[0-9a-f]{12,40}$').hasMatch(revision)) {
+      throw const FormatException('Invalid catalogue revision');
+    }
     final client = _clientFactory();
     try {
       return await (() async {
         final response = await client.send(
-          http.Request('GET', Uri.parse(kSemanticCatalogUrl)),
+          http.Request(
+            'GET',
+            Uri.https(
+              'raw.githubusercontent.com',
+              '/Otzaria/otzaria/$revision/$_catalogAsset',
+            ),
+          ),
         );
         if (response.statusCode != 200) {
           throw http.ClientException('Catalogue HTTP ${response.statusCode}');
@@ -48,6 +66,9 @@ class SemanticCatalogStore {
   final File file;
   final SemanticCatalogClient client;
   SemanticModelCatalog? current;
+  String? _sourceRevision;
+  bool get hasCurrentSource =>
+      current != null && _sourceRevision == client.revision;
   int migrationRevision = 0;
   ({DateTime modified, DateTime changed, int size})? _loadedFile;
   final Map<String, Map<String, dynamic>> _history = {};
@@ -86,7 +107,8 @@ class SemanticCatalogStore {
         json['catalogue'] is! String ||
         json['history'] is! List ||
         (json['history'] as List).length > 64 ||
-        json['migrationRevision'] is! int) {
+        json['migrationRevision'] is! int ||
+        (json['sourceRevision'] != null && json['sourceRevision'] is! String)) {
       throw const FormatException('Invalid catalogue cache');
     }
     final catalog = SemanticModelCatalog.parse(json['catalogue'] as String);
@@ -104,14 +126,15 @@ class SemanticCatalogStore {
     _checkHistory(catalog, history);
     if (catalog.revision < (current?.revision ?? 0)) return;
     current = catalog;
+    _sourceRevision = json['sourceRevision'] as String?;
     migrationRevision = json['migrationRevision'] as int;
     _history.addAll(history);
     _index();
     _loadedFile = signature;
   }
 
-  Future<void> refresh() async {
-    final raw = await client.fetch();
+  Future<void> refresh({String? rawJson}) async {
+    final raw = rawJson ?? await client.fetch();
     final catalog = SemanticModelCatalog.parse(raw);
     await _locked(() async {
       try {
@@ -119,7 +142,7 @@ class SemanticCatalogStore {
       } on FormatException {
         // A valid trusted response can repair a corrupt cache; keep in-memory history.
       }
-      final previous = current;
+      final previous = hasCurrentSource ? current : null;
       if (previous != null &&
           (catalog.revision < previous.revision ||
               (catalog.revision == previous.revision &&
@@ -134,8 +157,11 @@ class SemanticCatalogStore {
       if (history.length > 64) {
         throw const FormatException('Catalogue history capacity exceeded');
       }
-      await _write(catalog, history, migrationRevision);
+      final migration = hasCurrentSource ? migrationRevision : 0;
+      await _write(catalog, history, migration);
       current = catalog;
+      _sourceRevision = client.revision;
+      migrationRevision = migration;
       _history
         ..clear()
         ..addAll(history);
@@ -220,6 +246,7 @@ class SemanticCatalogStore {
       'catalogue': catalog.rawJson,
       'history': history.values.toList(),
       'migrationRevision': migration,
+      'sourceRevision': client.revision,
     });
     if (utf8.encode(encoded).length > 1048576) {
       throw const FormatException('Catalogue cache too large');

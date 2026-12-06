@@ -34,10 +34,13 @@ String catalogue({int revision = 1, bool empty = false}) => jsonEncode({
 });
 
 class CatalogClient extends SemanticCatalogClient {
+  CatalogClient({super.revision});
   String value = catalogue();
   int calls = 0;
   bool fail = false;
   Completer<void>? gate;
+  @override
+  Future<String> bundled() async => value;
   @override
   Future<String> fetch() async {
     calls++;
@@ -205,10 +208,51 @@ void main() {
       await expectLater(store.refresh(), throwsA(isA<http.ClientException>()));
       expect(await file.readAsBytes(), before);
       final client = SemanticCatalogClient(
+        revision: 'a' * 40,
         clientFactory: () =>
             MockClient((_) async => http.Response('x' * 262145, 200)),
       );
       await expectLater(client.fetch(), throwsFormatException);
+    },
+  );
+  test('catalogue follows the build commit and never dev', () async {
+    final commit = 'b' * 40;
+    final client = SemanticCatalogClient(
+      revision: commit,
+      clientFactory: () => MockClient((request) async {
+        expect(
+          request.url.path,
+          '/Otzaria/otzaria/$commit/assets/semantic/catalog.json',
+        );
+        return http.Response.bytes(utf8.encode(catalogue()), 200);
+      }),
+    );
+    expect(await client.fetch(), catalogue());
+    final bundled = SemanticCatalogClient(
+      revision: '',
+      bundledCatalog: () async => catalogue(),
+      clientFactory: () =>
+          throw StateError('Bundled catalogue requires no network'),
+    );
+    expect(await bundled.fetch(), catalogue());
+  });
+  test(
+    'a new build replaces a newer cached dev catalogue with its own policy',
+    () async {
+      final file = File('${root.path}/catalogue.json');
+      final dev = CatalogClient(revision: 'a' * 40)
+        ..value = catalogue(revision: 9);
+      await SemanticCatalogStore(file, dev).refresh();
+      final released = CatalogClient(revision: 'b' * 40)
+        ..value = catalogue(revision: 2);
+      final store = SemanticCatalogStore(file, released);
+      await store.load();
+      expect(store.hasCurrentSource, isFalse);
+      await store.refresh(rawJson: await released.bundled());
+      expect(store.current!.revision, 2);
+      expect(store.hasCurrentSource, isTrue);
+      expect(store.migrationRevision, 0);
+      expect(released.calls, 0);
     },
   );
   test(

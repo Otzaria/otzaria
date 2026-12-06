@@ -303,7 +303,22 @@ void main() {
       );
       expect(needs('announce_release'), contains('create_release'));
       final on = (loadYaml(workflow) as YamlMap)['on'] as YamlMap;
-      expect(on['release']['types'], ['published']);
+      expect(on['release']['types'], ['published', 'edited']);
+      final announcement = job('announce_release')['if'] as String;
+      expect(
+        _evaluate(announcement, {
+          'github.event_name': 'release',
+          'github.event.action': 'published',
+        }),
+        isTrue,
+      );
+      expect(
+        _evaluate(announcement, {
+          'github.event_name': 'release',
+          'github.event.action': 'edited',
+        }),
+        isFalse,
+      );
     });
 
     test('חבילות העדכון מחייבות הצלחה רק בשחרור חתום', () {
@@ -359,14 +374,17 @@ void main() {
 /// כל `inputs.*` אמת, ו-[values] נותן את ערכי ה-`needs` (חסר = 'success').
 bool _evaluate(String condition, Map<String, String> values) {
   final tokens = RegExp(
-    r"\s*(!cancelled\(\)|&&|\|\||==|!=|!|\(|\)|'[^']*'|[A-Za-z_][\w.-]*)",
+    r"\s*(!cancelled\(\)|always\(\)|&&|\|\||==|!=|!|\(|\)|'[^']*'|[A-Za-z_][\w.-]*)",
   ).allMatches(condition).map((m) => m[1]!).toList();
   var at = 0;
 
   Object? value(String token) {
-    if (token == '!cancelled()') return true;
+    if (token == '!cancelled()' || token == 'always()') return true;
     if (token.startsWith("'")) return token.substring(1, token.length - 1);
-    if (token == 'github.event_name') return 'workflow_dispatch';
+    if (token == 'github.event_name') {
+      return values[token] ?? 'workflow_dispatch';
+    }
+    if (token == 'github.event.action') return values[token] ?? '';
     if (token.startsWith('inputs.')) return true;
     if (token.startsWith('needs.')) return values[token] ?? 'success';
     if (token.startsWith('vars.')) return values[token] ?? '';

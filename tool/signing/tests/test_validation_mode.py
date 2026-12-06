@@ -35,7 +35,7 @@ def context(*, validation=False, create_release=True, announce=True, builds=True
         "build_macos": builds, "create_release": create_release, "announce_release": announce,
         "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
     }
-    ctx = {"github": {"event_name": event, "ref": ref, "repository": repository, "event": {"release": {"tag_name": "1.0.0+1"}}},
+    ctx = {"github": {"event_name": event, "ref": ref, "repository": repository, "event": {"action": "published", "release": {"tag_name": "1.0.0+1"}}},
            "inputs": inputs if event == "workflow_dispatch" else {}, "matrix": {"target": target, "arch": "x86_64"},
            "vars": {"MSSTORE_PRODUCT_ID": "123", "SIGNING_USE_PRODUCTION_ENVIRONMENT": use_environment}, "env": {}}
     top = {k: X.render(v, ctx) for k, v in DOC["env"].items()}

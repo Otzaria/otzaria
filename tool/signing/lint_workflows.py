@@ -35,7 +35,10 @@ SECRET_PRESENCE = re.compile(
     rf"(?: {{6}}| {{10}})(?:SIGN|HAVE)_[A-Z_]+: \$\{{\{{ (?:github\.event_name == 'workflow_dispatch' && )?"
     rf"(?:secrets\.{SECRET_NAME} != ''|\(inputs\.signing_validation == true \|\| secrets\.{SECRET_NAME} != ''\)) \}}\}}"
 )
-SECRET_FILES = {"build-and-announce.yml"}
+# build-and-announce.yml builds, signs and publishes. library-release-sync.yml re-signs the assistant metadata of an
+# already published release with the production release key (tool/release/refresh_release_metadata.py).
+SECRET_FILES = {"build-and-announce.yml", "library-release-sync.yml"}
+SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
@@ -47,7 +50,7 @@ FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 def _release_critical(name: str) -> bool:
     """Workflows that build, sign, publish or deploy (and the signing workflows themselves)."""
-    return name == "build-and-announce.yml" or name.startswith("deploy-") or name.startswith("signing_")
+    return name in SECRET_FILES or name.startswith("deploy-") or name.startswith("signing_")
 
 
 TRACE = re.compile(r"(set\s+-[a-z]*x|-o\s+xtrace|Set-PSDebug\s+-Trace|ACTIONS_STEP_DEBUG)")
@@ -81,7 +84,7 @@ def split_steps(text: str) -> list[tuple[str, str]]:
 
 
 def _is_signing_step(body: str) -> bool:
-    return "tool/signing" in body or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
+    return any(s.rstrip("/") in body for s in SIGNING_SCRIPTS) or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
 
 
 def _run_section(body: str) -> str:
@@ -117,7 +120,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
     for step_name, body in split_steps(text):
         label = f"step '{step_name}'"
         run = _run_section(body)
-        if "tool/signing/" in run:
+        if any(s in run for s in SIGNING_SCRIPTS):
             env = re.search(r"^        env:\s*\n((?: {10}[^\n]*\n)*)", body, re.M)
             if env:
                 allowed_secrets.update(line for line in env[1].splitlines() if SIGNING_SECRET.search(line))
