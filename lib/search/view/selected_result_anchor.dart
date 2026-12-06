@@ -1,5 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show ListController;
+
+/// זהות הכרטיס ומיקומו ברשימה העצלנית.
+typedef SelectedResultCard = ({
+  ListController list,
+  int index,
+  RenderObject? Function() findRenderObject,
+  bool Function() isCurrent,
+});
+
+/// מוצא כרטיס שכבר נבנה, בלי לגרום לרשימה לבנות פריטים נוספים.
+RenderObject? findMountedResultCard(BuildContext? root, Key key) {
+  RenderObject? found;
+  void visit(Element element) {
+    if (found != null) return;
+    if (element.widget.key == key) {
+      found = element.findRenderObject();
+      return;
+    }
+    element.visitChildren(visit);
+  }
+
+  root?.visitChildElements(visit);
+  return found;
+}
 
 /// משאיר את התוצאה שנבחרה באותו מקום בחלון כשרוחב רשימת התוצאות משתנה.
 /// גלילה של המשתמש מבטלת את העיגון.
@@ -10,21 +38,24 @@ class SelectedResultAnchor {
 
   final ScrollController _controller;
 
-  ({RenderObject card, double top, bool Function() isCurrent})? _anchor;
+  ({SelectedResultCard card, double top, bool Function() isCurrent})? _anchor;
   double? _lastWidth;
   bool _restoring = false;
   bool _restoreScheduled = false;
 
   /// שומר את ראש הכרטיס הנראה, כל עוד [isCurrent] מאשר את זהות הבחירה.
-  void keep(RenderObject? card, {required bool Function() isCurrent}) {
+  void keep(SelectedResultCard card, {required bool Function() isCurrent}) {
     clear();
-    if (card == null) return;
-    final top = _topInViewport(card, visibleOnly: true);
+    if (!_controller.hasClients || !card.isCurrent()) return;
+    final top = _topInViewport(card.findRenderObject(), visibleOnly: true);
     if (top == null) return;
     _anchor = (card: card, top: top, isCurrent: isCurrent);
   }
 
-  void clear() => _anchor = null;
+  void clear() {
+    _anchor?.card.list.cancelPositioning();
+    _anchor = null;
+  }
 
   /// נקרא בבניית הרשימה עם הרוחב שלה; אחרי הפריסה מחזיר את התוצאה למקומה.
   void onWidth(double width) {
@@ -38,10 +69,20 @@ class SelectedResultAnchor {
     _controller.removeListener(_dropOnScroll);
   }
 
-  double? _topInViewport(RenderObject card, {bool visibleOnly = false}) {
-    if (!_controller.hasClients || !card.attached) return null;
+  double? _topInViewport(RenderObject? card, {bool visibleOnly = false}) {
+    if (card == null || !card.attached) return null;
     final viewport = RenderAbstractViewport.maybeOf(card);
     if (viewport == null) return null;
+    for (
+      RenderObject? node = card;
+      node != null && node != viewport;
+      node = node.parent
+    ) {
+      final data = node.parentData;
+      if (data is SliverMultiBoxAdaptorParentData && data.keptAlive) {
+        return null;
+      }
+    }
     final transform = card.getTransformTo(viewport);
     final top = MatrixUtils.transformPoint(transform, Offset.zero).dy;
     if (!top.isFinite) return null;
@@ -55,8 +96,7 @@ class SelectedResultAnchor {
     return top;
   }
 
-  /// הכרטיסים נפרסים ברוחב החדש רק בהמשך הפריים, ולכן המדידה אחריו. בקשה
-  /// אחת לפריים: מדידה שנייה לפני הפריסה הבאה הייתה רואה מיקום ישן.
+  // מודדים פעם אחת לפריים, אחרי שהכרטיסים נפרסו ברוחב החדש.
   void _scheduleRestore([int checksLeft = 3]) {
     if (_restoreScheduled) return;
     _restoreScheduled = true;
@@ -69,18 +109,21 @@ class SelectedResultAnchor {
   void _restore(int checksLeft) {
     final anchor = _anchor;
     if (anchor == null) return;
-    if (!anchor.isCurrent()) {
-      clear();
-      return;
-    }
-    final top = _topInViewport(anchor.card);
-    if (top == null) {
+    final card = anchor.card;
+    if (!_controller.hasClients || !anchor.isCurrent() || !card.isCurrent()) {
       clear();
       return;
     }
     final position = _controller.position;
     if (position.isScrollingNotifier.value) {
       clear();
+      return;
+    }
+    final top = _topInViewport(card.findRenderObject());
+    if (top == null) {
+      if (card.list.isAttached) {
+        unawaited(card.list.jumpToIndex(card.index, offset: anchor.top));
+      }
       return;
     }
     final target = (position.pixels + top - anchor.top).clamp(

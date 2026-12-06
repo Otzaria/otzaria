@@ -36,6 +36,7 @@ class SearchResultsLayout extends StatefulWidget {
     required this.countsBuilder,
     required this.resultsBuilder,
     required this.facetPane,
+    this.onClosePreview,
     this.extraTrailingItems,
     this.additionalToolbarWidth = 0,
     this.header,
@@ -47,6 +48,7 @@ class SearchResultsLayout extends StatefulWidget {
   final SearchingTab tab;
   final bool hasQuery;
   final VoidCallback onEditSearch;
+  final VoidCallback? onClosePreview;
 
   /// מוני התוצאות בסרגל; [collapsed] כשהסרגל צר.
   final Widget Function(BuildContext context, bool collapsed) countsBuilder;
@@ -392,10 +394,15 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           selected: showPreview,
           onPressed: () {
             final next = !showPreview;
-            context.read<SettingsBloc>().add(UpdateSearchShowPreview(next));
             if (!next) {
-              widget.tab.previewTarget.value = null;
+              final closePreview = widget.onClosePreview;
+              if (closePreview != null) {
+                closePreview();
+              } else {
+                widget.tab.previewTarget.value = null;
+              }
             }
+            context.read<SettingsBloc>().add(UpdateSearchShowPreview(next));
           },
         );
       },

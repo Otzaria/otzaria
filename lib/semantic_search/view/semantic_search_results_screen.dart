@@ -10,6 +10,8 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show ListController, SuperListView;
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -100,6 +102,7 @@ class _SemanticSearchResultsScreenState
   static const double _previewMinWidth = 800;
 
   final ScrollController _scrollController = ScrollController();
+  final ListController _listController = ListController();
   final Map<String, List<InlineSpan>> _snippetCache = {};
   double? _previewPaneWidthOverride;
 
@@ -144,6 +147,7 @@ class _SemanticSearchResultsScreenState
   @override
   void dispose() {
     _anchor.dispose();
+    _listController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -307,21 +311,10 @@ class _SemanticSearchResultsScreenState
   /// הכרטיס של התוצאה [index] ברשימה, כשהוא בנוי.
   RenderObject? _cardRenderObject(int index) {
     if (!_scrollController.hasClients) return null;
-    final key = ValueKey('semantic-result-$index');
-    RenderObject? found;
-    void visit(Element element) {
-      if (found != null) return;
-      if (element.widget.key == key) {
-        found = element.findRenderObject();
-        return;
-      }
-      element.visitChildren(visit);
-    }
-
-    _scrollController.position.context.notificationContext?.visitChildElements(
-      visit,
+    return findMountedResultCard(
+      _scrollController.position.context.notificationContext,
+      ValueKey('semantic-result-$index'),
     );
-    return found;
   }
 
   static bool _containsCard(
@@ -337,14 +330,18 @@ class _SemanticSearchResultsScreenState
   ) {
     final bloc = _bloc;
     final searchId = bloc.state.searchId;
-    if (!_containsCard(bloc.state, index, item)) return;
     _anchor.keep(
-      _cardRenderObject(index),
+      (
+        list: _listController,
+        index: index,
+        findRenderObject: () => _cardRenderObject(index),
+        isCurrent: () =>
+            identical(bloc, _bloc) &&
+            bloc.state.searchId == searchId &&
+            _containsCard(bloc.state, index, item),
+      ),
       isCurrent: () =>
-          identical(bloc, _bloc) &&
-          bloc.state.searchId == searchId &&
-          identical(widget.tab.previewTarget.value, expectedTarget) &&
-          _containsCard(bloc.state, index, item),
+          identical(widget.tab.previewTarget.value, expectedTarget),
     );
   }
 
@@ -628,6 +625,7 @@ class _SemanticSearchResultsScreenState
               hasQuery: widget.tab.options.query.trim().isNotEmpty,
               query: widget.tab.options.query.trim(),
               onEditSearch: _openEditDialog,
+              onClosePreview: _closePreview,
               countsBuilder: (context, collapsed) =>
                   _buildResultCounts(context, state, collapsed: collapsed),
               banners: [
@@ -812,22 +810,28 @@ class _SemanticSearchResultsScreenState
           builder: (context, previewTarget, _) => LayoutBuilder(
             builder: (context, listConstraints) {
               _anchor.onWidth(listConstraints.maxWidth);
-              return ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(16),
-                itemCount: itemCount,
-                itemBuilder: (context, index) {
-                  if (index == state.items.length) {
-                    return _buildLoadMore(state);
-                  }
-                  return _buildCard(
-                    state,
-                    index,
-                    settings,
-                    previewEnabled: previewEnabled,
-                    previewTarget: previewTarget,
-                  );
-                },
+              return Listener(
+                onPointerDown: (_) => _anchor.clear(),
+                onPointerSignal: (_) => _anchor.clear(),
+                onPointerPanZoomStart: (_) => _anchor.clear(),
+                child: SuperListView.builder(
+                  controller: _scrollController,
+                  listController: _listController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: itemCount,
+                  itemBuilder: (context, index) {
+                    if (index == state.items.length) {
+                      return _buildLoadMore(state);
+                    }
+                    return _buildCard(
+                      state,
+                      index,
+                      settings,
+                      previewEnabled: previewEnabled,
+                      previewTarget: previewTarget,
+                    );
+                  },
+                ),
               );
             },
           ),
