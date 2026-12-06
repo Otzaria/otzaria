@@ -1,7 +1,14 @@
 name: Library index schema trigger
 
-# Rebuild the stored SeforimLibrary index when dev changes the engine schema,
+# Build a SeforimLibrary index for dev's engine schema when dev changes it,
 # before release packaging encounters an incompatible index.
+#
+# dev is never the released app, so SeforimLibrary files this build in the
+# candidate slot of its schema (otzaria-library-index-s<schema>.*) on the
+# latest DB release. It never replaces the released slot (the fixed names),
+# which stays built for the app that is GitHub Latest; publishing an app
+# release refreshes that slot (dispatch_library_index in build-and-announce.yml).
+# fetch_prebuilt_library_index.sh takes the candidate of its own schema first.
 
 on:
   push:
@@ -22,7 +29,7 @@ concurrency:
 jobs:
   check:
     name: Detect an engine index schema transition
-    # A dev of a fork, or another branch, would rebuild the shared index from its own commit.
+    # A dev of a fork, or another branch, would rebuild the shared candidate slot from its own commit.
     if: github.repository == 'Otzaria/otzaria' && github.ref_name == 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -49,7 +56,8 @@ jobs:
               exit 0
             fi
           fi
-          # Use the same release as build-and-announce.yml.
+          # Use the same release as build-and-announce.yml. The channel (candidate for
+          # dev) is decided by build-library-index.yml, not by this request.
           release=$(gh api repos/Otzaria/SeforimLibrary/releases/latest)
           tag=$(jq -er '.tag_name' <<< "$release")
           # Resolve dev inside the builder: event order need not match queue order.

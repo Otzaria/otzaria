@@ -4,9 +4,16 @@
 #
 #   fetch_prebuilt_library_index.sh <index-dir> <seforim.db.zst> <pubspec.lock>
 #
-# Exit 3 = only the engine's index schema differs, so an index built from THIS
-# run fixes it; the library release tag is then written to
-# $PREBUILT_INDEX_REBUILD_TAG_FILE when set. Any other failure exits 1.
+# Exit 3 = a compatible index is missing or must be built for this schema.
+# $PREBUILT_INDEX_REBUILD_TAG_FILE receives the database release tag when set.
+# SEFORIM_LIBRARY_TAG pins the database release even when no provenance exists.
+#
+# Two slots can sit on one database release (see build-library-index.yml there):
+#   otzaria-library-index-s<schema>.*  candidate: built for an unreleased commit
+#                                      (dev, a release run before it publishes)
+#   otzaria-library-index.*            released: built for the app that is Latest
+# The candidate of THIS engine's schema is taken first, then the released slot.
+# Both go through the same checks below; only the asset names differ.
 #
 # רקע: בעבר כל בנייה הריצה `otzaria build-release-index` על כל הספרייה —
 # 118 דקות מול 12 דקות לאותה חבילה בלי האינדקס (ריצה 34779834547), ושני jobs
@@ -23,11 +30,19 @@ pubspec_lock=${3:?$usage}
 # The same release the database itself is taken from. Overridable so the
 # packaging test can serve a fixture instead of the network.
 base_url=${PREBUILT_LIBRARY_INDEX_BASE_URL:-https://github.com/Otzaria/SeforimLibrary/releases/latest/download}
-provenance_name=otzaria-library-index.provenance.json
-archive_name=otzaria-library-index.tar.zst
-manifest_name="$archive_name.manifest.json"
+pinned_library_tag=${SEFORIM_LIBRARY_TAG:-}
+legacy_prefix=otzaria-library-index
 
 fail() { echo "::error::$*" >&2; exit 1; }
+
+rebuild() {
+  local tag=$1
+  shift
+  [[ "$tag" =~ ^v[0-9]+-[0-9]{14}$ ]] || fail "$* — no database release tag for rebuilding"
+  [ -z "${PREBUILT_INDEX_REBUILD_TAG_FILE:-}" ] || printf '%s\n' "$tag" > "$PREBUILT_INDEX_REBUILD_TAG_FILE"
+  echo "::error::$* — rerun build-library-index.yml in Otzaria/SeforimLibrary with release_tag=$tag and otzaria_ref set to the build commit" >&2
+  exit 3
+}
 
 [ -f "$database_archive" ] || fail "database archive not found: $database_archive"
 [ -f "$pubspec_lock" ] || fail "pubspec.lock not found: $pubspec_lock"
@@ -40,36 +55,24 @@ mkdir -p "$(dirname "$index_dir")"
 work=$(mktemp -d "$(dirname "$index_dir")/.prebuilt-index.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-fetch() { # fetch <name>
-  curl -fsSL --retry 3 --retry-delay 5 -o "$work/$1" "$base_url/$1" \
-    || fail "cannot download $1 from $base_url — has build-library-index.yml run for this database release yet?"
+# probe <name>: 0 = downloaded, 1 = the release has no such asset. Any other
+# failure stops here: a network error must not silently pick the other slot.
+probe() {
+  local code status=0
+  code=$(curl -sL --retry 3 --retry-delay 5 -o "$work/$1" -w '%{http_code}' "$base_url/$1") || status=$?
+  case "$status:$code" in
+    0:200 | 0:000) return 0 ;; # 000: file:// (the packaging test) has no HTTP status
+    0:404 | 37:000) rm -f "$work/$1"; return 1 ;; # 37: file:// with no such file
+  esac
+  fail "cannot download $1 from $base_url (curl exit $status, HTTP $code)"
 }
 
 hash_file() { sha256sum "$1" | awk '{print $1}'; }
 hash_stdin() { sha256sum | awk '{print $1}'; }
 
-fetch "$provenance_name"
-read_provenance() { # read_provenance <jq-path>
-  jq -er "$1" "$work/$provenance_name" \
-    || fail "$provenance_name has no $1 — it was written by an older build-library-index.yml"
-}
-
-schema=$(read_provenance '.schemaVersion')
-[ "$schema" = 1 ] || fail "$provenance_name is schemaVersion $schema; this build reads 1"
-
-library_tag=$(read_provenance '.libraryReleaseTag')
-
-# 1. האינדקס נבנה בדיוק מה-DB שנארז כאן. seforim.db.zst מגיע מ-
-# releases/latest/download, ו-"latest" עלול להתחלף בין שתי ההורדות — ההשוואה
-# הזו היא מה שהופך את הזוג לאטומי.
-expected_database=$(read_provenance '.seforimDbZstSha256')
-actual_database=$(hash_file "$database_archive")
-[ "$expected_database" = "$actual_database" ] || fail \
-  "the stored index was built from seforim.db.zst $expected_database (release $library_tag) but this build packages $actual_database — rerun build-library-index.yml in Otzaria/SeforimLibrary for the current database release"
-
-# 2. סכמת האינדקס של המנוע שנפתר כאן. זו אותה השוואה שהאפליקציה עושה אצל
-# המשתמש — גרסת חבילה שונה בלי שינוי סכמה אינה פוסלת (ה-lock אינו ב-git ו-^ נפתר מחדש).
-expected_engine=$(read_provenance '.searchEngineVersion')
+# סכמת האינדקס של המנוע שנפתר כאן. נקראת ראשונה, כי היא בוחרת את המשבצת
+# (-s<schema>), ונבדקת מול האינדקס בהמשך (2). זו אותה השוואה שהאפליקציה עושה אצל
+# המשתמש — גרסת חבילה שונה בלי שינוי סכמה אינה פוסלת.
 package_config="$(dirname "$pubspec_lock")/.dart_tool/package_config.json"
 [ -f "$package_config" ] || fail "package_config.json not found next to $pubspec_lock — run flutter pub get first"
 engine_root=$(jq -er '.packages[] | select(.name == "otzaria_search_engine") | .rootUri' "$package_config") \
@@ -85,23 +88,79 @@ required_schema=$(engine_const INDEX_SCHEMA_VERSION)
 [ -n "$required_format" ] && [ -n "$required_schema" ] \
   || fail "cannot read INDEX_FORMAT / INDEX_SCHEMA_VERSION from $engine_source"
 
+candidate_prefix="$legacy_prefix-s$required_schema"
+if probe "$candidate_prefix.provenance.json"; then
+  prefix=$candidate_prefix
+elif probe "$legacy_prefix.provenance.json"; then
+  prefix=$legacy_prefix
+else
+  rebuild "$pinned_library_tag" "neither $candidate_prefix.provenance.json nor $legacy_prefix.provenance.json is on $base_url"
+fi
+provenance_name="$prefix.provenance.json"
+archive_name="$prefix.tar.zst"
+manifest_name="$archive_name.manifest.json"
+echo "Prebuilt index slot: $prefix ($([ "$prefix" = "$legacy_prefix" ] && echo released || echo "candidate for schema $required_schema"))"
+read_provenance() { # read_provenance <jq-path>
+  jq -er "$1" "$work/$provenance_name" \
+    || fail "$provenance_name has no $1 — it was written by an older build-library-index.yml"
+}
+
+schema=$(read_provenance '.schemaVersion')
+[ "$schema" = 1 ] || fail "$provenance_name is schemaVersion $schema; this build reads 1"
+
+library_tag=$(read_provenance '.libraryReleaseTag')
+[ -z "$pinned_library_tag" ] || [ "$library_tag" = "$pinned_library_tag" ] || fail \
+  "$provenance_name names release $library_tag but this build packages $pinned_library_tag"
+
+# 1. האינדקס נבנה בדיוק מה-DB שנארז כאן. seforim.db.zst מגיע מ-
+# releases/latest/download, ו-"latest" עלול להתחלף בין שתי ההורדות — ההשוואה
+# הזו היא מה שהופך את הזוג לאטומי.
+expected_database=$(read_provenance '.seforimDbZstSha256')
+actual_database=$(hash_file "$database_archive")
+[ "$expected_database" = "$actual_database" ] || fail \
+  "the stored index was built from seforim.db.zst $expected_database (release $library_tag) but this build packages $actual_database — rerun build-library-index.yml in Otzaria/SeforimLibrary for the current database release"
+
+expected_engine=$(read_provenance '.searchEngineVersion')
+
+# 2. סכמת המנוע. provenance חדש מצהיר לאיזו סכמה נבנה, ואז אי-התאמה ידועה לפני
+# הורדה של כמה GiB. המטא-דאטה שבתוך הארכיון עדיין נבדקת בסוף, כמו קודם.
+declared_format=$(jq -r '.indexFormat // empty' "$work/$provenance_name")
+declared_schema=$(jq -r '.indexSchemaVersion // empty' "$work/$provenance_name")
+if { [ -n "$declared_format" ] && [ "$declared_format" != "$required_format" ]; } \
+    || { [ -n "$declared_schema" ] && [ "$declared_schema" != "$required_schema" ]; }; then
+  rebuild "$library_tag" "$provenance_name declares ${declared_format:-an unnamed format} schema ${declared_schema:-unknown} (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema"
+fi
+
 echo "Prebuilt index: release $library_tag, engine $expected_engine, $(jq -r '.catalogueBooks // "an unreported number of"' "$work/$provenance_name") books in the catalogue"
 
+fetch_archive_asset() {
+  if ! probe "$1"; then
+    # קידום יכול להזיז את הארכיון או חלק ממנו לפני הסרת ה-provenance.
+    if [ "$prefix" = "$candidate_prefix" ]; then
+      rebuild "$library_tag" "$1 is missing from the candidate slot"
+    fi
+    fail "$1 is missing from $base_url"
+  fi
+}
+
 # שלם כשהוא נכנס בנכס אחד; חלקים ומניפסט רק מעל המגבלה של GitHub.
-if ! curl -fsSL --retry 3 --retry-delay 5 -o "$work/$archive_name" "$base_url/$archive_name" 2>/dev/null; then
-  rm -f "$work/$archive_name"
-  fetch "$manifest_name"
+if ! probe "$archive_name"; then
+  fetch_archive_asset "$manifest_name"
   parts=$(jq -er '.parts[].name' "$work/$manifest_name") \
     || fail "$manifest_name lists no parts"
   [ -n "$parts" ] || fail "$manifest_name lists no parts"
   while IFS= read -r part; do
     [ "$part" = "$(basename "$part")" ] || fail "unsafe part name in manifest: $part"
-    fetch "$part"
+    fetch_archive_asset "$part"
   done <<< "$parts"
 
   # assemble_split_asset.sh verifies every part and the reassembled archive
-  # against the manifest; the provenance check below pins the manifest itself.
-  bash "$(dirname "$0")/assemble_split_asset.sh" "$work/$manifest_name"
+  # against the manifest; the check below compares the archive with provenance.
+  # The output is named here: the manifest's own .archive may still carry the
+  # other slot's name.
+  bash "$(dirname "$0")/assemble_split_asset.sh" "$work/$manifest_name" "$work/$archive_name"
+  # The parts are no longer needed and are the same size again as the archive.
+  while IFS= read -r part; do rm -f "$work/$part"; done <<< "$parts"
 fi
 expected_archive=$(read_provenance '.indexArchiveSha256')
 actual_archive=$(hash_file "$work/$archive_name")
@@ -109,8 +168,6 @@ actual_archive=$(hash_file "$work/$archive_name")
   "$archive_name hashes $actual_archive but $provenance_name records $expected_archive"
 
 mkdir -p "$work/extract"
-# The parts are no longer needed and are the same size again as the archive.
-rm -f "$work/$archive_name".part-*
 zstd -d -c "$work/$archive_name" | tar -C "$work/extract" -xf -
 rm -f "$work/$archive_name"
 [ -d "$work/extract/index" ] || fail "$archive_name does not contain an index/ directory"
@@ -119,9 +176,7 @@ index_meta="$work/extract/index/otzaria_index_meta.json"
 found_format=$(jq -er '.format' "$index_meta") || fail "otzaria_index_meta.json has no format"
 found_schema=$(jq -er '.schema_version' "$index_meta") || fail "otzaria_index_meta.json has no schema_version"
 if [ "$found_format" != "$required_format" ] || [ "$found_schema" != "$required_schema" ]; then
-  [ -z "${PREBUILT_INDEX_REBUILD_TAG_FILE:-}" ] || printf '%s\n' "$library_tag" > "$PREBUILT_INDEX_REBUILD_TAG_FILE"
-  echo "::error::the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema — rerun build-library-index.yml in Otzaria/SeforimLibrary with otzaria_run_id set to a build of this revision" >&2
-  exit 3
+  rebuild "$library_tag" "the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema"
 fi
 mv "$work/extract/index" "$index_dir"
 [ -n "$(find "$index_dir" -mindepth 1 -maxdepth 1 -print -quit)" ] \

@@ -252,7 +252,7 @@ class SemanticSearchRepository {
     _catalog = store;
     _catalogLoad = () async {
       try {
-        await store.load();
+        await store.refresh(rawJson: await _catalogClient.bundled());
       } on FormatException catch (error, stack) {
         _log('catalog cache', error, stack);
       } on FileSystemException catch (error, stack) {
