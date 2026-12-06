@@ -221,6 +221,7 @@ class ViewWindowOpener implements WindowOpener {
   @override
   Future<bool> openWindow({
     OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
     ({int x, int y})? origin,
     PhysicalBounds? bounds,
     bool inheritPlacement = true,
@@ -246,9 +247,14 @@ class ViewWindowOpener implements WindowOpener {
         source.normal.height.toDouble(),
       );
     }
+    final copies = [
+      for (final t in tabs.isEmpty ? [?tab] : tabs)
+        OpenedTab.fromJson(t.toTransferJson()),
+    ];
     return _open(
       slot: slot,
-      tab: tab == null ? null : OpenedTab.fromJson(tab.toTransferJson()),
+      tab: tab == null ? null : copies[tabs.isEmpty ? 0 : tabs.indexOf(tab)],
+      group: tabs.isEmpty ? const [] : copies,
       origin: origin,
       bounds: target,
       size: size,
@@ -408,6 +414,7 @@ class ViewWindowOpener implements WindowOpener {
   Future<bool> _open({
     required int slot,
     OpenedTab? tab,
+    List<OpenedTab> group = const [],
     ({int x, int y})? origin,
     PhysicalBounds? bounds,
     Size? size,
@@ -417,6 +424,7 @@ class ViewWindowOpener implements WindowOpener {
     final entry = registry.open(
       size: _defaultSize(),
       initialTab: tab,
+      initialGroup: group,
       slot: slot,
     );
     final log = WindowEventLog.instance;
@@ -433,7 +441,9 @@ class ViewWindowOpener implements WindowOpener {
       },
     });
     if (entry == null) {
-      tab?.dispose();
+      for (final t in group.isEmpty ? [?tab] : group) {
+        t.dispose();
+      }
       return false;
     }
     final watch = Stopwatch()..start();
@@ -461,7 +471,11 @@ class ViewWindowOpener implements WindowOpener {
         'ms': watch.elapsedMilliseconds,
       });
       entry.endSession();
-      entry.takeInitialTab()?.dispose();
+      final initial = entry.takeInitialTab();
+      final initialGroup = entry.takeInitialGroup();
+      for (final t in initialGroup.isEmpty ? [?initial] : initialGroup) {
+        t.dispose();
+      }
       entry.handle.destroy();
       if (deleteRowOnTimeout) await _store.delete(slot);
       return false;

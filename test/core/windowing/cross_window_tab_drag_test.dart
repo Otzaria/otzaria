@@ -1454,6 +1454,7 @@ class _RunnerOpener implements WindowOpener {
   @override
   Future<bool> openWindow({
     OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
     ({int x, int y})? origin,
     ({int left, int top, int width, int height})? bounds,
     bool inheritPlacement = true,

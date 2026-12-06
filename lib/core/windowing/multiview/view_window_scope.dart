@@ -57,6 +57,7 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     with WidgetsBindingObserver {
   late final ViewWindowEntry _entry = widget.entry;
   late final OpenedTab? _initialTab;
+  late final List<OpenedTab> _initialGroup;
   late final ViewWindowCloseFlow _closeFlow = widget.closeFlow(_entry);
   late final HistoryRepository _history =
       widget.historyRepository ?? HistoryRepository();
@@ -77,6 +78,7 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     super.initState();
     _viewId = _entry.handle.view.viewId;
     _initialTab = _entry.takeInitialTab();
+    _initialGroup = _entry.takeInitialGroup();
     _entry.closeHandler = _close;
     WindowTitleSync.bind(_entry.keys, _titleSync);
     _entry.handle.changes.addListener(_onWindowChanged);
@@ -139,6 +141,7 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     child: WindowScopeProviders(
       historyRepository: _history,
       initialTab: _initialTab,
+      initialGroup: _initialGroup,
       tabsSession: _entry.tabsSession,
       duties: ViewWindowScope.duties,
       initialFullscreen: _entry.handle.isFullscreen,

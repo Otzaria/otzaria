@@ -286,6 +286,35 @@ void main() {
     text.dispose();
   });
 
+  testWidgets('openWindow עם קבוצה: עותקים לפי הסדר, והפעילה ביניהם', (
+    tester,
+  ) async {
+    final opener = makeOpener(tester);
+    await pumpHost(tester);
+    final group = [
+      for (final title in ['א', 'ב', 'ג'])
+        ToolTab(toolId: 'calendar', title: title),
+    ];
+
+    expect(
+      await settle(tester, opener.openWindow(tab: group[1], tabs: group)),
+      isTrue,
+    );
+    final entry = windows.registry.windows.single;
+    final active = entry.takeInitialTab();
+    final copies = entry.takeInitialGroup();
+
+    expect(copies.map((t) => t.title), ['א', 'ב', 'ג']);
+    for (var i = 0; i < group.length; i++) {
+      expect(copies[i], isNot(same(group[i])));
+    }
+    expect(active, same(copies[1]));
+    expect(entry.takeInitialGroup(), isEmpty, reason: 'נצרכת פעם אחת');
+    for (final tab in [...group, ...copies]) {
+      tab.dispose();
+    }
+  });
+
   testWidgets('מיקום לפני הפריים הראשון: מסגרת, מסגרת קטנה מדי, פינה', (
     tester,
   ) async {
