@@ -480,6 +480,7 @@ class _TocViewerState extends State<TocViewer>
             },
             child: NavTreeTile.heading(
               title: title,
+              titleTooltipTriggerMode: TooltipTriggerMode.manual,
               // בחיפוש הפוקוס נשאר בשדה, והחיצים מדפדפים משם.
               focusOnTap: !showFullText,
               level: level,

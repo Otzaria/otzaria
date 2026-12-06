@@ -10,6 +10,10 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../test_helpers/toc_target_menu_harness.dart';
 
+const _longCaption =
+    'כותרת ארוכה לתוכן העניינים של הספר הסרוק בחלונית הניווט הצרה '
+    'עם המשך הכותרת מעבר לגבולות השורה';
+
 class _PageController extends PdfViewerController {
   final goToPageRequests = <int>[];
 
@@ -45,6 +49,7 @@ void main() {
     int target, {
     bool withBook = true,
     bool withNavigationCallback = true,
+    String targetCaption = 'יעד אחר',
   }) async {
     final book = PdfBook(title: 'ספר סרוק', path: '/fixtures/source-book.pdf');
     harness = await TocTargetMenuHarness.create(
@@ -66,7 +71,7 @@ void main() {
           title: book.title,
           outline: [
             _node('תחילת הספר', 1),
-            _node('יעד אחר', 4),
+            _node(targetCaption, 4),
             _node('כותרת ללא יעד', null),
             _node('מקום הקריאה', 7),
           ],
@@ -181,6 +186,17 @@ void main() {
   ) async {
     await mount(tester, 4);
     await tester.longPress(row(4));
+    await tester.pumpAndSettle();
+    expect(find.text('פתח בכרטיסייה חדשה'), findsOneWidget);
+    expectNoNavigation();
+  });
+
+  testWidgets('PDF outline long press on a truncated caption opens actions', (
+    tester,
+  ) async {
+    await mount(tester, 4, targetCaption: _longCaption);
+    expect(find.byTooltip(_longCaption), findsOneWidget);
+    await tester.longPress(find.text(_longCaption));
     await tester.pumpAndSettle();
     expect(find.text('פתח בכרטיסייה חדשה'), findsOneWidget);
     expectNoNavigation();

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +20,10 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../../test_helpers/toc_target_menu_harness.dart';
 
+const _longCaption =
+    'כותרת ארוכה לתוכן העניינים של ספר הבדיקה בחלונית הניווט הצרה '
+    'עם המשך הכותרת מעבר לגבולות השורה';
+
 class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
   _TextBookBloc(super.initialState);
@@ -36,6 +41,7 @@ void main() {
     WidgetTester tester,
     int target, {
     bool splitSource = false,
+    String targetCaption = 'יעד אחר',
     Future<OpenedTab> Function(OpenedTab)? withCompanion,
   }) async {
     final book = TextBook(
@@ -65,7 +71,7 @@ void main() {
         linksByLine: const {},
         tableOfContents: [
           TocEntry(text: 'תחילת הספר', index: 0, level: 1),
-          TocEntry(text: 'יעד אחר', index: 3, level: 1),
+          TocEntry(text: targetCaption, index: 3, level: 1),
           TocEntry(text: 'מקום הקריאה', index: 7, level: 1),
         ],
         removeNikud: false,
@@ -253,6 +259,33 @@ void main() {
     expect(find.text('פתח בכרטיסייה חדשה'), findsOneWidget);
     expect(lines.navigationEpoch.value, epoch);
     expect(closeRequests, 0);
+  });
+
+  testWidgets('text TOC long press on a truncated caption opens actions', (
+    tester,
+  ) async {
+    await mount(tester, 3, targetCaption: _longCaption);
+    expect(find.byTooltip(_longCaption), findsOneWidget);
+    final epoch = lines.navigationEpoch.value;
+    await tester.longPress(find.text(_longCaption));
+    await tester.pumpAndSettle();
+    expect(find.text('פתח בכרטיסייה חדשה'), findsOneWidget);
+    expect(lines.navigationEpoch.value, epoch);
+    expect(closeRequests, 0);
+  });
+
+  testWidgets('text TOC truncated caption still shows its tooltip on hover', (
+    tester,
+  ) async {
+    await mount(tester, 3, targetCaption: _longCaption);
+    final caption = find.text(_longCaption, findRichText: true);
+    expect(caption, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(caption));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(caption, findsNWidgets(2));
   });
 
   testWidgets('text TOC hides new-window action without window capability', (
