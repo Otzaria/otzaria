@@ -21,14 +21,16 @@ class PdfIndexingDocumentCloseFailure implements Exception {
 final _pendingCloses = <Future<void>>{};
 
 /// משאירה את הסגירה בבעלות המנוע אם הוא עדיין משתמש במסמך.
+/// סגירה איטית אינה כשל של הספר: אחרי [timeout] היא נרשמת ביומן ונשארת
+/// ב-[_pendingCloses], והפתיחה הבאה ממתינה לה.
 Future<void> closeIndexingPdf(
   PdfDocument document, {
   Duration timeout = const Duration(seconds: 5),
 }) async {
   var timedOut = false;
-  late final Future<void> boundedClose;
-  boundedClose = Future<void>.sync(document.dispose)
-      .whenComplete(() => _pendingCloses.remove(boundedClose))
+  late final Future<void> close;
+  close = Future<void>.sync(document.dispose)
+      .whenComplete(() => _pendingCloses.remove(close))
       .catchError((Object error, StackTrace stackTrace) {
         if (!timedOut) {
           Error.throwWithStackTrace(
@@ -36,28 +38,36 @@ Future<void> closeIndexingPdf(
             stackTrace,
           );
         }
-        try {
-          ErrorLogFile.appendInBackground(
-            title: 'PDF indexing: late document cleanup failed',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        } catch (_) {
-          // שגיאת הסגירה כבר דווחה דרך מגבלת הזמן.
-        }
-      })
-      .timeout(
-        timeout,
-        onTimeout: () {
-          timedOut = true;
-          throw PdfIndexingWorkerTimeout(
-            'PDF indexing: document close timed out',
-            timeout,
-          );
-        },
+        _logInBackground(
+          'PDF indexing: late document cleanup failed',
+          error,
+          stackTrace,
+        );
+      });
+  _pendingCloses.add(close);
+  await close.timeout(
+    timeout,
+    onTimeout: () {
+      timedOut = true;
+      _logInBackground(
+        'PDF indexing: document close timed out',
+        PdfIndexingWorkerTimeout('document close still pending', timeout),
+        StackTrace.current,
       );
-  _pendingCloses.add(boundedClose);
-  await boundedClose;
+    },
+  );
+}
+
+void _logInBackground(String title, Object error, StackTrace stackTrace) {
+  try {
+    ErrorLogFile.appendInBackground(
+      title: title,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  } catch (_) {
+    // רישום ביומן לא יכשיל את האינדוקס.
+  }
 }
 
 /// פתיחה מוגבלת בזמן שבעלותה נשמרת עד שהמסמך נמסר לצרכן או נסגר.
@@ -69,7 +79,16 @@ Future<PdfDocument?> openIndexingPdf({
 }) async {
   if (isCancelled()) return null;
   while (_pendingCloses.isNotEmpty) {
-    await Future.wait(_pendingCloses, eagerError: true);
+    // כשל סגירה שייך למסמך הקודם וכבר דווח לו.
+    await Future.wait([
+      for (final close in _pendingCloses) close.catchError((Object _) {}),
+    ]).timeout(
+      timeout,
+      onTimeout: () => throw PdfIndexingWorkerTimeout(
+        'PDF indexing: previous document close timed out',
+        timeout,
+      ),
+    );
     if (isCancelled()) return null;
   }
   var abandoned = false;
