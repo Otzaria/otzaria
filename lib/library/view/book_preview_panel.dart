@@ -707,27 +707,29 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       return Builder(
         builder: (context) {
           final compact = AppDensity.of(context).isCompact;
-          return Stack(
-            children: [
-              _buildPdfViewer(displayedPdf.path),
-              Positioned(
-                top: compact ? 6 : 8,
-                left: compact ? 20 : 24,
-                right: 0,
-                child: _PreviewToolbar(
-                  key: _pdfPreviewToolbarKey,
-                  compact: compact,
-                  onZoomIn: () => _pdfController?.zoomUp(),
-                  onZoomOut: () => _pdfController?.zoomDown(),
-                  onOpen: _openCurrentPreviewInReader,
-                  onClose: widget.onClose,
-                  showingPdf: true,
-                  onToggleFormat: _companionPdfBook != null
-                      ? _toggleTalmudPreviewFormat
-                      : null,
+          return LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                _buildPdfViewer(displayedPdf.path),
+                Positioned(
+                  top: compact ? 6 : 8,
+                  left: compact ? 20 : 24,
+                  child: _PreviewToolbar(
+                    key: _pdfPreviewToolbarKey,
+                    compact: compact,
+                    maxWidth: constraints.maxWidth - (compact ? 20 : 24),
+                    onZoomIn: () => _pdfController?.zoomUp(),
+                    onZoomOut: () => _pdfController?.zoomDown(),
+                    onOpen: _openCurrentPreviewInReader,
+                    onClose: widget.onClose,
+                    showingPdf: true,
+                    onToggleFormat: _companionPdfBook != null
+                        ? _toggleTalmudPreviewFormat
+                        : null,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       );
@@ -742,87 +744,89 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       buildWhen: (p, c) => p.textDisplayPolicy != c.textDisplayPolicy,
       builder: (context, settingsState) {
         final compact = AppDensity.of(context).isCompact;
-        return Stack(
-          children: [
-            GestureDetector(
-              onDoubleTap: _openCurrentPreviewInReader,
-              child: BlocProvider.value(
-                value: _currentTextTab!.bloc,
-                child: BlocBuilder<TextBookBloc, TextBookState>(
-                  bloc: _currentTextTab!.bloc,
-                  // גלילה משדרת visibleIndices; בלי הסינון כל הקורא נבנה מחדש.
-                  buildWhen: shouldRebuildReader,
-                  builder: (context, state) {
-                    if (state is TextBookInitial) {
-                      _currentTextTab!.bloc.add(
-                        LoadContent(
-                          fontSize: _fontSize,
-                          showSplitView: false,
-                          removeNikud: settingsState.defaultRemoveNikud,
-                          loadCommentators: false,
-                        ),
-                      );
-                      return _buildSkeletonLoading();
-                    }
-                    if (state is TextBookLoading) {
-                      return _buildSkeletonLoading();
-                    }
-                    if (state is TextBookError) {
-                      return Center(
-                        child: Text(
-                          'שגיאה: ${state.message}',
-                        ),
-                      );
-                    }
-                    if (state is TextBookLoaded) {
-                      // key לפי הטאב: החלפת יעד (ספר/מיקום) בונה רשימה
-                      // טרייה שנפתחת ב-initialScrollIndex של היעד החדש.
-                      return CombinedView(
-                        key: ObjectKey(_currentTextTab),
-                        data: state.content,
-                        textSize: _fontSize,
-                        openBookCallback: (tab) =>
-                            openPreparedTab(context, tab),
-                        openLeftPaneTab: (index, {String? searchText}) {},
-                        showCommentaryAsExpansionTiles: false,
-                        tab: _currentTextTab!,
-                        isPreviewMode: true,
-                      );
-                    }
-                    return const SizedBox.shrink();
+        return LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            children: [
+              GestureDetector(
+                onDoubleTap: _openCurrentPreviewInReader,
+                child: BlocProvider.value(
+                  value: _currentTextTab!.bloc,
+                  child: BlocBuilder<TextBookBloc, TextBookState>(
+                    bloc: _currentTextTab!.bloc,
+                    // גלילה משדרת visibleIndices; בלי הסינון כל הקורא נבנה מחדש.
+                    buildWhen: shouldRebuildReader,
+                    builder: (context, state) {
+                      if (state is TextBookInitial) {
+                        _currentTextTab!.bloc.add(
+                          LoadContent(
+                            fontSize: _fontSize,
+                            showSplitView: false,
+                            removeNikud: settingsState.defaultRemoveNikud,
+                            loadCommentators: false,
+                          ),
+                        );
+                        return _buildSkeletonLoading();
+                      }
+                      if (state is TextBookLoading) {
+                        return _buildSkeletonLoading();
+                      }
+                      if (state is TextBookError) {
+                        return Center(
+                          child: Text(
+                            'שגיאה: ${state.message}',
+                          ),
+                        );
+                      }
+                      if (state is TextBookLoaded) {
+                        // key לפי הטאב: החלפת יעד (ספר/מיקום) בונה רשימה
+                        // טרייה שנפתחת ב-initialScrollIndex של היעד החדש.
+                        return CombinedView(
+                          key: ObjectKey(_currentTextTab),
+                          data: state.content,
+                          textSize: _fontSize,
+                          openBookCallback: (tab) =>
+                              openPreparedTab(context, tab),
+                          openLeftPaneTab: (index, {String? searchText}) {},
+                          showCommentaryAsExpansionTiles: false,
+                          tab: _currentTextTab!,
+                          isPreviewMode: true,
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                top: compact ? 10 : 14,
+                left: compact ? 16 : 20,
+                child: _PreviewToolbar(
+                  compact: compact,
+                  maxWidth: constraints.maxWidth - (compact ? 16 : 20),
+                  onZoomIn: () {
+                    setState(() {
+                      _fontSize = (_fontSize + 2).clamp(10.0, 50.0);
+                    });
+                    _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
                   },
+                  onZoomOut: () {
+                    setState(() {
+                      _fontSize = (_fontSize - 2).clamp(10.0, 50.0);
+                    });
+                    _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
+                  },
+                  onOpen: () => widget.onOpenInReader?.call(
+                    _currentTextTab?.index ?? 0,
+                    forcePdf: _formatOverride,
+                  ),
+                  onClose: widget.onClose,
+                  onToggleFormat: _offersFormatChoice
+                      ? _toggleTalmudPreviewFormat
+                      : null,
                 ),
               ),
-            ),
-            Positioned(
-              top: compact ? 10 : 14,
-              left: compact ? 16 : 20,
-              right: 0,
-              child: _PreviewToolbar(
-                compact: compact,
-                onZoomIn: () {
-                  setState(() {
-                    _fontSize = (_fontSize + 2).clamp(10.0, 50.0);
-                  });
-                  _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
-                },
-                onZoomOut: () {
-                  setState(() {
-                    _fontSize = (_fontSize - 2).clamp(10.0, 50.0);
-                  });
-                  _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
-                },
-                onOpen: () => widget.onOpenInReader?.call(
-                  _currentTextTab?.index ?? 0,
-                  forcePdf: _formatOverride,
-                ),
-                onClose: widget.onClose,
-                onToggleFormat: _offersFormatChoice
-                    ? _toggleTalmudPreviewFormat
-                    : null,
-              ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -1059,6 +1063,9 @@ class _PreviewToolbar extends StatelessWidget {
   final VoidCallback? onClose;
   final bool compact;
 
+  /// הרוחב שנשאר לסרגל עד קצה התצוגה; מעבר לו הכפתורים יורדים לשורה נוספת.
+  final double maxWidth;
+
   /// החלפת פורמט התצוגה של מסכת בבלי (טקסט/PDF); null = אין בחירה כזו.
   final VoidCallback? onToggleFormat;
   final bool showingPdf;
@@ -1070,6 +1077,7 @@ class _PreviewToolbar extends StatelessWidget {
     required this.onOpen,
     this.onClose,
     this.compact = false,
+    required this.maxWidth,
     this.onToggleFormat,
     this.showingPdf = false,
   });
@@ -1079,8 +1087,8 @@ class _PreviewToolbar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     // כשאין לסרגל מקום בשורה אחת (חלונית צרה) הכפתורים יורדים לשורה נוספת,
     // ולא נחתכים מחוץ לתצוגה (issue #6080).
-    return Align(
-      alignment: Alignment.topLeft,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth < 0 ? 0 : maxWidth),
       child: Material(
         color: cs.surfaceContainerHigh,
         shape: AppTokens.roundedShape,
