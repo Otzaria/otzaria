@@ -178,7 +178,7 @@ String _dispatchInstanceTab(
     tabsBloc.add(
       AddTab(
         tab,
-        index: tabsBloc.state.tabs.indexOf(adjacentTo) + 1,
+        insertAfter: adjacentTo,
         inBackground: inBackground,
       ),
     );
