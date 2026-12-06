@@ -132,6 +132,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   TalmudDafRepository? _held;
   bool _disposed = false;
   TalmudDafLocation? _found;
+  int? _locatedEpoch;
   final _navigator = TalmudDafNavigator();
   final _commands = DafReaderCommands();
   DafCommentaryRepository? _commentaries;
@@ -194,11 +195,21 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _commentaryLinks!.ignore();
   }
 
-  Future<void> _visiblePages(List<TalmudDafRef> refs) async {
+  Future<void> _visiblePages(
+    TalmudDafRef current,
+    List<TalmudDafRef> refs,
+  ) async {
     final request = ++_visibleRequest;
     final location = _found;
-    if (location == null || refs.any((r) => r.tract != location.tract)) return;
+    final epoch = widget.lines?.navigationEpoch.value;
+    if (location == null ||
+        epoch != _locatedEpoch ||
+        current.tract != location.tract ||
+        refs.any((r) => r.tract != location.tract)) {
+      return;
+    }
     final lines = <int>{};
+    int? currentLine;
     if (location.map.hasSourceRanges) {
       final held = _held;
       if (held == null) return;
@@ -207,9 +218,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           final pages = held.pages(ref.tract);
           final page = pages.where((p) => p.page == ref.stem).firstOrNull;
           if (page == null) throw StateError('Visible source page unavailable');
-          lines.addAll(
-            await verifiedFixedPageSourceLines(widget.book, page, held),
+          final verified = await verifiedFixedPageSourceLines(
+            widget.book,
+            page,
+            held,
           );
+          if (ref == current) currentLine = verified.firstOrNull;
+          lines.addAll(verified);
         }
       } catch (_) {
         if (mounted && request == _visibleRequest) {
@@ -220,6 +235,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       if (!mounted ||
           request != _visibleRequest ||
           _disposed ||
+          epoch != widget.lines?.navigationEpoch.value ||
           !identical(_found, location)) {
         return;
       }
@@ -227,14 +243,14 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     for (final ref in refs) {
       final i = location.map.stems.indexOf(ref.stem);
       if (i >= 0 && !location.map.hasSourceRanges) {
-        lines.addAll(
-          talmudDafPageLines(
-            location.map,
-            i,
-            lineCount: widget.lineCount,
-            maxLines: widget.lineCount,
-          ),
+        final mapped = talmudDafPageLines(
+          location.map,
+          i,
+          lineCount: widget.lineCount,
+          maxLines: widget.lineCount,
         );
+        if (ref == current) currentLine = mapped.firstOrNull;
+        lines.addAll(mapped);
       }
     }
     final ordered = lines.toList()..sort();
@@ -246,11 +262,17 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               ref.stem,
         )
         .join('–');
+    widget.tab?.reportFixedPage(currentLine == null ? null : current);
+    if (ordered.isNotEmpty) {
+      widget.lines?.reportExternalLine(
+        currentLine ?? ordered.first,
+        visibleLines: ordered,
+      );
+    }
     if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
     _visibleTitle = title;
     _pageLines = ordered;
     if (ordered.isNotEmpty) {
-      widget.lines?.reportExternalLine(ordered.first, visibleLines: ordered);
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
     }
@@ -316,14 +338,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         book: widget.book,
         protection: combinedProtection,
         pdfOverrideCache: PrintPdfOverrideCache.perRequest,
+        capturePdfOutputValidity: captureDafLibraryVersion,
         createPdfOverride: (format) async {
           final repository = await TalmudDafRepository.acquire(dbPath);
+          final Uint8List bytes;
+          final DafOutputPolicy checked;
+          final DafOutputPolicy current;
           try {
             final loaded = <int, DafPage>{
               for (final i in selected.toSet())
                 i: await repository.load(job.pages[i]),
             };
-            final checked = await _printPolicy(
+            checked = await _printPolicy(
               job,
               selected,
               map: map,
@@ -334,7 +360,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                 combinedProtection.allowsPdfExport) {
               throw StateError('Source export policy changed');
             }
-            final bytes = await buildDafPrintPdf(
+            bytes = await buildDafPrintPdf(
               pages: job.pages,
               selected: selected,
               loader: (i) async => loaded[i]!,
@@ -346,7 +372,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               sourceAttribution: checked.protection.bannerText,
             );
             checked.assertCurrentLibrary();
-            final current = await _printPolicy(
+            current = await _printPolicy(
               job,
               selected,
               map: map,
@@ -358,10 +384,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                 'Output protection changed during PDF generation',
               );
             }
-            return bytes;
           } finally {
             await repository.release();
           }
+          checked.assertCurrentLibrary();
+          current.assertCurrentLibrary();
+          return bytes;
         },
       ),
     );
@@ -545,17 +573,27 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     final request = ++_navigationRequest;
     final held = _held;
     if (held == null) return;
+    final epoch = widget.lines?.navigationEpoch.value;
+    final savedPage = widget.tab?.fixedPage;
+    // חיבור הנווט מוסר גם את עוגן השורה שכבר שימש לפתיחת העמוד.
+    if (savedPage != null && savedPage == _found?.ref) return;
     final location = await locateTalmudDaf(
       widget.book,
       line,
       held,
       toc: widget.tableOfContents,
     );
-    if (_disposed || !mounted || request != _navigationRequest) return;
+    if (_disposed ||
+        !mounted ||
+        request != _navigationRequest ||
+        epoch != widget.lines?.navigationEpoch.value) {
+      return;
+    }
     if (location == null) {
       _fallBackToText(line);
       return;
     }
+    _locatedEpoch = epoch;
     if (location.tract != _found?.tract) {
       ++_visibleRequest;
       _pageLines = const [];
@@ -589,9 +627,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     _held = repository;
     TalmudDafLocation? location;
+    int? epoch;
     if (repository.coverage != null) {
       final lines = widget.lines;
-      int? epoch;
       do {
         epoch = lines?.navigationEpoch.value;
         final position = lines?.position.value;
@@ -600,6 +638,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           position?.isTarget == true ? position!.topLine : widget.textIndex,
           repository,
           toc: widget.tableOfContents,
+          preferredPage: widget.tab?.fixedPage,
         );
       } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
     }
@@ -609,8 +648,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     if (!_disposed && mounted) {
       _found = location;
+      _locatedEpoch = epoch;
       final tab = widget.tab;
       if (tab != null) {
+        if (tab.fixedPage != location.ref) tab.reportFixedPage(null);
         tab.toggleCommentatorsPaneNotifier.addListener(_toggleCommentary);
         ReaderPrintDelegate.register(tab, _printCurrent);
         _paneOpen =

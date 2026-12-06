@@ -1536,6 +1536,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(bloc.receivedEvents.whereType<ToggleFixedPageView>(), isEmpty);
         expect(bloc.receivedEvents.whereType<TogglePageShapeView>(), isEmpty);
+
+        bloc.emitStateForTest(
+          _loadedState(book).copyWith(
+            showPageShapeView: true,
+            visibleIndices: [0, 1, 2],
+            selectedIndex: 2,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(viewModeButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('מפרשים מתחת'));
+        await tester.pumpAndSettle();
+        expect(
+          bloc.receivedEvents.whereType<TogglePageShapeView>(),
+          hasLength(1),
+        );
+        expect(tab.lines.hasPendingTarget, isTrue);
+        expect(tab.lines.captureAnchor()?.line, 2);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );

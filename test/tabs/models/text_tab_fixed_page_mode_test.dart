@@ -6,6 +6,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
@@ -75,6 +76,9 @@ void main() {
       showFixedPageView: true,
     );
     addTearDown(original.dispose);
+    const page = TalmudDafRef('כרך ב', 'עמוד 12');
+    original.reportFixedPage(page);
+    original.lines.reportExternalLine(10);
     final saved = original.toJson();
     expect(saved['showPageShapeView'], isTrue);
     expect(saved['showFixedPageView'], isTrue);
@@ -82,9 +86,27 @@ void main() {
     addTearDown(restored.dispose);
     expect(_initial(restored).showFixedPageView, isTrue);
     expect(_initial(restored).showPageShapeView, isTrue);
+    expect(restored.fixedPage, page);
+    expect(restored.readingAnchor.line, 10);
+    final clone = restored.clone() as TextBookTab;
+    addTearDown(clone.dispose);
+    expect(clone.fixedPage, page);
+    expect(clone.readingAnchor.line, 10);
+    restored.lines.scrollToLineOnNextAttach(20);
+    expect(restored.fixedPage, isNull);
+    expect(restored.toJson().containsKey('fixedPage'), isFalse);
+    expect(restored.readingAnchor.line, 20);
+    final malformed = TextBookTab.fromJson({
+      ...saved,
+      'fixedPage': {'tract': 2, 'stem': 'עמוד 12'},
+    });
+    addTearDown(malformed.dispose);
+    expect(malformed.fixedPage, isNull);
+    expect(malformed.readingAnchor.line, 10);
     final legacy = TextBookTab.fromJson({...saved, 'showFixedPageView': false});
     addTearDown(legacy.dispose);
     expect(_initial(legacy).showPageShapeView, isTrue);
+    expect(legacy.fixedPage, isNull);
   });
 
   test(
