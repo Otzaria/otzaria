@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -15,9 +17,11 @@ import 'package:otzaria/settings/services/custom_folders/android_folder_import_c
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/settings/services/custom_folders/personal_books_import_service.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../support/golden_fonts.dart';
 
 /// Fake בזיכרון — IO אמיתי בתוך testWidgets נתקע באזור ה-FakeAsync,
 /// ולוגיקת הקבצים האמיתית מכוסה ב-personal_books_import_service_test.
@@ -140,6 +144,7 @@ void main() {
   late List<LibraryEvent> libraryEvents;
 
   setUpAll(() async {
+    await loadGoldenFonts();
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
@@ -190,10 +195,12 @@ void main() {
     AndroidFolderImportChannel? folderImport,
     bool showFolderImport = false,
     GlobalKey<NavigatorState>? snackHost,
+    TransitionBuilder? appBuilder,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: snackHost,
+        builder: appBuilder,
         home: Scaffold(
           body: BlocProvider<CustomFoldersBloc>.value(
             value: bloc,
@@ -305,7 +312,7 @@ void main() {
     await settle(tester);
 
     expect(
-      find.text('נמצאו 2 קבצי ספרים (3.0 MB). להעתיק אותם לספרייה?'),
+      find.textContaining('נמצאו 2 קבצי ספרים (3.0 MB). להעתיק אותם לספרייה?'),
       findsOneWidget,
     );
     await tester.tap(find.text('ייבא'));
@@ -318,6 +325,101 @@ void main() {
     expect(service.fileNames, ['מסילת ישרים.txt']);
     expect(syncCalls, hasLength(1));
   });
+
+  for (final language in SettingsLanguage.values) {
+    testWidgets(
+      'אישור ייבוא תיקייה מסביר אחסון לפני ההעתקה: ${language.code}',
+      (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 850);
+        addTearDown(tester.view.reset);
+        final syncCalls = <List<CustomFolder>>[];
+        final bloc = buildBloc(folderRegistered: true, syncCalls: syncCalls);
+        final folderImport = _FakeFolderImport();
+        await pumpPanel(
+          tester,
+          bloc: bloc,
+          folderImport: folderImport,
+          showFolderImport: true,
+          appBuilder: (context, child) => SettingsTextScope(
+            language: language,
+            child: Theme(
+              data: AppThemeData.light(
+                AppThemeData.createColorScheme(Colors.blue, Brightness.light),
+                compactMenuMode: false,
+              ).copyWith(platform: goldenPlatform),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.3),
+                ),
+                child: Directionality(
+                  textDirection: language.textDirection,
+                  child: child!,
+                ),
+              ),
+            ),
+          ),
+        );
+        final context = tester.element(find.byType(PersonalBooksImportPanel));
+        await tester.tap(find.text(context.settingsText('ייבוא תיקייה')));
+        await settle(tester);
+        final hint = find.textContaining(
+          language == SettingsLanguage.hebrew
+              ? 'עוד שטח לאינדקס'
+              : 'More index space',
+        );
+        expect(hint, findsOneWidget);
+        expect(
+          tester.widget<Text>(hint).textSpan!.toPlainText(),
+          contains('3.0 MB'),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: hint, matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final note = language == SettingsLanguage.hebrew
+            ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
+            : 'More index space is needed. “No personal” skips it.';
+        final paragraphText = paragraph.text.toPlainText();
+        final noteStart = paragraphText.indexOf(note);
+        expect(noteStart, isNonNegative);
+        final noteLines = paragraph
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: noteStart,
+                extentOffset: noteStart + note.length,
+              ),
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(noteLines.length, lessThanOrEqualTo(2));
+        final emphasis = (tester.widget<Text>(hint).textSpan! as TextSpan)
+            .children!
+            .whereType<TextSpan>()
+            .expand((span) => span.children ?? const <InlineSpan>[])
+            .whereType<TextSpan>()
+            .firstWhere(
+              (span) =>
+                  span.text ==
+                  (language == SettingsLanguage.hebrew
+                      ? 'עוד שטח לאינדקס'
+                      : 'More index space'),
+            )
+            .style;
+        expect(emphasis?.fontWeight, FontWeight.bold);
+        expect(folderImport.copiedTo, isNull);
+        expect(syncCalls, isEmpty);
+        await tester.tap(find.text(context.settingsText('ביטול')));
+        await settle(tester);
+        expect(folderImport.copiedTo, isNull);
+        expect(syncCalls, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(goldenPlatform),
+    );
+  }
 
   testWidgets('בטל ייבוא עוצר את ההעתקה ומשאיר את מה שכבר הועתק', (
     tester,

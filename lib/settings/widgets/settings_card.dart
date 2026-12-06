@@ -6,6 +6,7 @@ import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/search/settings_anchor.dart';
+import 'package:otzaria/settings/widgets/emphasized_settings_text.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -20,6 +21,7 @@ import 'package:otzaria/widgets/misc/rtl_icon.dart';
 class SettingsCard extends StatelessWidget {
   final dynamic title; // String או Widget
   final String? subtitle;
+  final String? subtitleEmphasis;
   final List<Widget> children;
   final String? cardId;
 
@@ -27,6 +29,7 @@ class SettingsCard extends StatelessWidget {
     super.key,
     this.title,
     this.subtitle,
+    this.subtitleEmphasis,
     required this.children,
     this.cardId,
   });
@@ -72,12 +75,19 @@ class SettingsCard extends StatelessWidget {
                 ),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            subtitleEmphasis == null
+                ? Text(
+                    subtitle!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : Text.rich(
+                    emphasizedSettingsText(subtitle!, subtitleEmphasis!),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
           ],
         ],
       ),
@@ -121,14 +131,26 @@ class _SettingTitle extends StatelessWidget {
   }
 }
 
-Widget _settingSubtitle(String text, {Color? color, bool ltr = false}) => Text(
-  text,
-  style: color != null
+Widget _settingSubtitle(
+  String text, {
+  String? emphasis,
+  Color? color,
+  bool ltr = false,
+}) {
+  final style = color != null
       ? AppTextStyles.settingSubtitle.copyWith(color: color)
-      : AppTextStyles.settingSubtitle,
-  textDirection: ltr ? TextDirection.ltr : null,
-  textAlign: ltr ? TextAlign.end : null,
-);
+      : AppTextStyles.settingSubtitle;
+  final direction = ltr ? TextDirection.ltr : null;
+  final align = ltr ? TextAlign.end : null;
+  return emphasis == null
+      ? Text(text, style: style, textDirection: direction, textAlign: align)
+      : Text.rich(
+          emphasizedSettingsText(text, emphasis),
+          style: style,
+          textDirection: direction,
+          textAlign: align,
+        );
+}
 
 Widget? _buildSettingIcon(IconData? icon, IconData? rtlIcon, Color? iconColor) {
   if (rtlIcon != null) return RtlIcon(rtlIcon, color: iconColor);
@@ -335,6 +357,7 @@ class SettingsActionTile extends StatelessWidget {
     this.iconColor,
     required String title,
     String? subtitle,
+    String? subtitleEmphasis,
     bool subtitleLtr = false,
     Color? subtitleColor,
     this.actions = const [],
@@ -349,12 +372,21 @@ class SettingsActionTile extends StatelessWidget {
          icon == null || rtlIcon == null,
          'העבר icon או rtlIcon — לא שניהם יחד',
        ),
+       assert(
+         subtitleEmphasis == null ||
+             (subtitle != null && subtitle.contains(subtitleEmphasis)),
+       ),
        columnBelowWidth = null,
        _rawTitle = title,
        _rawSubtitle = subtitle,
        title = _settingTitle(title),
        subtitle = subtitle != null
-           ? _settingSubtitle(subtitle, color: subtitleColor, ltr: subtitleLtr)
+           ? _settingSubtitle(
+               subtitle,
+               emphasis: subtitleEmphasis,
+               color: subtitleColor,
+               ltr: subtitleLtr,
+             )
            : null;
 
   /// שורת בחירה (radio) — עיגול רדיו כ-leading במקום אייקון, כותרת/תת-כותרת,
@@ -906,6 +938,14 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
     subtitleOf: (o) => o.subtitle,
   );
 
+  String? get _resolvedSubtitleEmphasis {
+    if (widget.subtitle != null) return null;
+    for (final option in widget.options) {
+      if (option.value == widget.currentValue) return option.subtitleEmphasis;
+    }
+    return null;
+  }
+
   @override
   void dispose() {
     _focusNode.dispose();
@@ -982,6 +1022,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
               rtlIcon: _leadingIcons.rtlIcon,
               title: widget.title,
               subtitle: _resolvedSubtitle,
+              subtitleEmphasis: _resolvedSubtitleEmphasis,
               actions: [
                 SizedBox(width: groupWidth, child: control),
               ],
@@ -1006,7 +1047,10 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                 ),
                 title: _settingTitle(widget.title),
                 subtitle: _resolvedSubtitle != null
-                    ? _settingSubtitle(_resolvedSubtitle!)
+                    ? _settingSubtitle(
+                        _resolvedSubtitle!,
+                        emphasis: _resolvedSubtitleEmphasis,
+                      )
                     : null,
               ),
               Padding(

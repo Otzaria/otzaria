@@ -24,6 +24,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/settings/panels/settings_panels_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/widgets/dialogs/zip_extraction_progress_dialog.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
@@ -677,6 +678,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         bloc.state.libraries,
       ).map((library) => library.slug).join(','),
     );
+    final storageNote = personalBooksStorageNote(context);
     return [
       SettingsSegmentedTile<IndexUpdateMode>(
         icon: FluentIcons.arrow_clockwise_24_regular,
@@ -685,7 +687,8 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           SegmentOption(
             value: IndexUpdateMode.all,
             label: context.settingsText('כל הספרים'),
-            subtitle: context.settingsText('אינדקס החיפוש יתעדכן אוטומטית'),
+            subtitle: storageNote.text,
+            subtitleEmphasis: storageNote.emphasis,
           ),
           SegmentOption(
             value: IndexUpdateMode.libraryOnly,

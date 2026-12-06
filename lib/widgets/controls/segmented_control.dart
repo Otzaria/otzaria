@@ -34,6 +34,9 @@ class SegmentOption<T> {
   /// [SettingsSegmentedTile] כשלא סופק subtitle מפורש.
   final String? subtitle;
 
+  /// קטע מודגש בתת-הכותרת של האפשרות, אם יש כזה.
+  final String? subtitleEmphasis;
+
   const SegmentOption({
     required this.value,
     required this.label,
@@ -43,6 +46,7 @@ class SegmentOption<T> {
     this.shortLabel,
     this.labelKey,
     this.subtitle,
+    this.subtitleEmphasis,
   }) : assert(
          icon == null || rtlIcon == null,
          'העבר icon או rtlIcon — לא שניהם יחד',
