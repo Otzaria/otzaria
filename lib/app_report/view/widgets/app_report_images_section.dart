@@ -309,7 +309,7 @@ class _AppReportImagesSectionState extends State<AppReportImagesSection>
         const SizedBox(height: 4),
         Text(
           context.settingsText(
-            'עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד.',
+            'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.',
           ),
           style: theme.textTheme.bodySmall,
         ),

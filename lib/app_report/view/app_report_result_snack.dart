@@ -69,7 +69,7 @@ String appReportInvalidFieldMessage(
     'attachments.minidump' ||
     'attachments.diagnostics' ||
     'attachments.errorLog' ||
-    'attachments' => 'עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד.',
+    'attachments' => 'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.',
     'draftLoad' => 'לא ניתן לטעון את הטיוטה. יש לסגור ולנסות לפתוח אותה שוב; התוכן השמור לא שונה.',
     'draftSave' => 'לא ניתן לשמור את הטיוטה. הטופס נשאר פתוח; נסו שוב.',
     'draftFinalize' => 'הדיווח נמסר, אך הסרת הטיוטה לא הושלמה. לחצו על סיום השמירה המקומית כדי לנסות שוב בלי לשלוח שוב.',
