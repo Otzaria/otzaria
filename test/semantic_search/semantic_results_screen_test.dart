@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/services.dart";
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
@@ -192,6 +193,8 @@ void main() {
     Stream<LibraryState> libraryStates = const Stream.empty(),
     double? paneWidth,
     Size screenSize = const Size(700, 900),
+    ValueListenable<Size>? screenSizes,
+    ValueListenable<double?>? paneWidths,
     bool platformSupported = true,
     IndexingBloc? indexingBloc,
     SemanticSearchRepository? semanticRepository,
@@ -259,11 +262,17 @@ void main() {
         child: MaterialApp(
           builder: (context, child) =>
               SettingsTextScope(language: language, child: child!),
-          home: MediaQuery(
-            data: MediaQueryData(size: screenSize),
+          home: ValueListenableBuilder<Size>(
+            valueListenable: screenSizes ?? ValueNotifier(screenSize),
+            builder: (context, screenSize, child) => MediaQuery(
+              data: MediaQueryData(size: screenSize),
+              child: child!,
+            ),
             child: Align(
-              child: SizedBox(
-                width: paneWidth,
+              child: ValueListenableBuilder<double?>(
+                valueListenable: paneWidths ?? ValueNotifier(paneWidth),
+                builder: (context, paneWidth, child) =>
+                    SizedBox(width: paneWidth, child: child),
                 child: SemanticSearchResultsScreen(
                   tab: tab,
                   platformSupported: platformSupported,
@@ -1137,6 +1146,107 @@ void main() {
       SemanticDwellBinding.resetForTesting();
     });
   }
+
+  // Y-PLONI ב-#6727: Escape אינו סוגר אחרי שינוי רוחב מפריסה מוצמדת לשכבה.
+  testWidgets(
+    'תצוגה מוצמדת שהפכה לשכבה בצמצום: Escape סוגר וחוזר לתוצאות (issue #6080)',
+    (tester) async {
+      await useWideScreen(tester);
+      final paneWidths = ValueNotifier<double?>(1200);
+      addTearDown(paneWidths.dispose);
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        paneWidths: paneWidths,
+        screenSize: const Size(1400, 900),
+      );
+      await tester.tap(find.text('ספר 1, א'));
+      await settle(tester);
+      expect(harness.tab.previewTarget.value, isNotNull);
+      // מוצמדת: התצוגה לצד התוצאות ואינה מכסה אותן.
+      expect(
+        tester
+            .getRect(find.byType(BookPreviewPanel))
+            .overlaps(tester.getRect(find.text('ספר 1, א'))),
+        isFalse,
+      );
+
+      paneWidths.value = 360;
+      await settle(tester);
+      expect(harness.tab.previewTarget.value, isNotNull);
+      expect(find.byType(BookPreviewPanel), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(harness.tabs.opened, isEmpty);
+      final focused = FocusManager.instance.primaryFocus?.context?.widget;
+      expect(focused, isNotNull);
+      expect(
+        find.descendant(
+          of: find.byType(SemanticSearchResultsScreen),
+          matching: find.byWidget(focused!),
+        ),
+        findsWidgets,
+        reason: 'הפוקוס חוזר לתוצאות',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(BookPreviewPanel),
+          matching: find.byWidget(focused),
+        ),
+        findsNothing,
+      );
+      SemanticDwellBinding.resetForTesting();
+    },
+  );
+
+  // Y-PLONI ב-#6727: בקשת איתור מושהית פותחת תצוגה אחרי שהרוחב ירד מתחת לסף
+  // וחזר אליו.
+  testWidgets(
+    'בקשת תצוגה מושהית מתבטלת כשהמסך יורד מתחת ל-600 וחוזר (issue #6080)',
+    (tester) async {
+      await useWideScreen(tester);
+      final screenSizes = ValueNotifier(const Size(1400, 900));
+      addTearDown(screenSizes.dispose);
+      final library = Library(categories: const [])
+        ..books.add(TextBook(id: 1, title: 'ספר 1'));
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        library: library,
+        paneWidth: 799,
+        screenSizes: screenSizes,
+      );
+      final pending = Completer<Library>();
+      addTearDown(() {
+        if (!pending.isCompleted) pending.complete(library);
+      });
+      DataRepository.instance.library = pending.future;
+
+      await tester.tap(find.text('ספר 1, א'));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(harness.tab.previewTarget.value, isNull);
+
+      screenSizes.value = const Size(500, 900);
+      await settle(tester);
+      screenSizes.value = const Size(1400, 900);
+      await settle(tester);
+
+      pending.complete(library);
+      await settle(tester);
+
+      expect(
+        harness.tab.previewTarget.value,
+        isNull,
+        reason: 'בקשה שהתחילה לפני מעבר הסף אינה פותחת תצוגה אחריו',
+      );
+      expect(find.byType(BookPreviewPanel), findsNothing);
+      expect(harness.tabs.opened, isEmpty);
+      SemanticDwellBinding.resetForTesting();
+    },
+  );
 
   testWidgets('תצוגה מקדימה מושהית מתבטלת כשהחיפוש מתחלף', (tester) async {
     tester.view.physicalSize = const Size(1000, 900);
