@@ -273,6 +273,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   void performLayout() {
     super.performLayout();
     _hardBreakShifts = null;
+    _textBoxes = null;
     final pending = _pendingRegistrar;
     if (pending != null) {
       _pendingRegistrar = null;
@@ -492,19 +493,24 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     return const [];
   }
 
-  /// בחירה מבקשת מיקום בפינת הפסקה, ובשורה שמתחילה ברצף בכיוון ההפוך זו אינה
-  /// תחילת הטקסט. TODO: להסיר כש-flutter#196327 יתוקן.
+  /// בחירה מבקשת מיקום בפינת המלבן של תיבות הטקסט, ובשורה שמתחילה ברצף בכיוון
+  /// ההפוך זו אינה תחילת הטקסט. ה-strut של הקורא מוריד את ראש התיבות מתחת ל-0,
+  /// ולכן הפינה נמדדת מול התיבות ולא מול גבולות הפסקה.
+  /// TODO: להסיר כש-https://github.com/flutter/flutter/issues/196327 יתוקן.
   @override
   TextPosition getPositionForOffset(Offset offset) {
     if (textDirection != TextDirection.rtl) {
       return super.getPositionForOffset(offset);
     }
-    if (offset.dy <= 0) return const TextPosition(offset: 0);
-    if (offset.dy >= size.height) {
-      return TextPosition(
-        offset: text.toPlainText(includeSemanticsLabels: false).length,
-        affinity: TextAffinity.upstream,
-      );
+    final length = text.toPlainText(includeSemanticsLabels: false).length;
+    final boxes = _textBoxes ??= getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: length),
+    );
+    if (offset.dy <= (boxes.firstOrNull?.top ?? 0)) {
+      return const TextPosition(offset: 0);
+    }
+    if (offset.dy >= (boxes.lastOrNull?.bottom ?? size.height)) {
+      return TextPosition(offset: length, affinity: TextAffinity.upstream);
     }
     final dx = _shiftAt(offset.dy)?.dx ?? 0;
     return super.getPositionForOffset(offset.translate(dx, 0));
@@ -550,6 +556,8 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     final dx = rtl ? edge - caretPrototype.width : edge;
     return Offset(dx.clamp(0, size.width), offset.dy);
   }
+
+  List<ui.TextBox>? _textBoxes;
 
   List<ui.TextBox> _glyphBoxesForSelection(TextSelection selection) =>
       _unshiftBoxes(super.getBoxesForSelection(selection));
