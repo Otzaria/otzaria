@@ -600,6 +600,7 @@ class ContextMenuUtils {
     required String plainText,
     required double fontSize,
     Link? link,
+    TextDisplayProfile? copyProfile,
     Future<CommentaryCopyGuard?> Function()? guard,
   }) {
     if (plainText.trim().isEmpty) return null;
@@ -630,6 +631,7 @@ class ContextMenuUtils {
             ? settingsState.copyWith(copyWithHeaders: 'none')
             : settingsState,
         headerBookOverride: link == null ? null : _targetBookFromLink(link),
+        copyProfile: copyProfile,
         copyTarget: TextTarget.commentary,
       );
       if (content == null) return null;
