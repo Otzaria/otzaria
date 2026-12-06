@@ -620,6 +620,23 @@ void main() {
       ]);
     });
 
+    test('חלונית מפוצלת עם שני כלים: מדווח הכלי שבחלונית הפעילה', () {
+      final right = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+      final left = ToolTab(toolId: 'builtin.gematria', title: 'גימטריה');
+      final combined = CombinedTab(rightTab: right, leftTab: left);
+      addTearDown(combined.dispose);
+      final context = describeAppContext(
+        screen: Screen.reading,
+        tabs: TabsState(
+          tabs: [combined],
+          currentTabIndex: 0,
+          rawActivePane: left,
+        ),
+        pluginState: const PluginSystemLoaded([]),
+      );
+      expect(context['currentTool'], 'builtin.gematria');
+    });
+
     test('ספר אישי: הכותרת, שהיא לרוב שם הקובץ, לא נכנסת', () {
       final pdf = PdfBookTab(
         book: PdfBook(
