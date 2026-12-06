@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -1175,6 +1176,75 @@ void main() {
     expect(harness.tab.previewTarget.value, isNull);
     expect(harness.recorder.opens, hasLength(1));
     expect(harness.tabs.opened, isEmpty);
+  });
+
+  testWidgets('לחיצה על תוצאה באמצע הרשימה משאירה אותה במקומה (issue #6716)', (
+    tester,
+  ) async {
+    const height = 900.0;
+    tester.view.physicalSize = const Size(1280, height);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // קטע ארוך — ברוחב המצומצם שליד התצוגה המקדימה הכרטיס מתארך.
+    final longHtml = List.filled(
+      6,
+      'ידע תדע כי גר יהיה זרעך בארץ לא להם ועבדום וענו אותם ארבע מאות שנה',
+    ).join(' ');
+    final library = Library(categories: const []);
+    for (var i = 1; i <= 20; i++) {
+      library.books.add(TextBook(id: i, title: 'ספר $i'));
+    }
+    final harness = await pumpScreen(
+      tester,
+      preview: true,
+      library: library,
+      injectedSource: FakeResultsSource(
+        items: [for (var i = 1; i <= 20; i++) resultItem(i, html: longHtml)],
+      ),
+    );
+    final title = find.text('ספר 7, א');
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      title,
+      200,
+      scrollable: list,
+    );
+    await settle(tester);
+    final position = tester.state<ScrollableState>(list).position;
+    position.jumpTo(position.pixels + tester.getRect(title).top - height / 2);
+    await settle(tester);
+    // הכרטיס עצמו נשאר במקומו; בתוכו הכותרת עשויה לרדת שורה ברוחב הצר.
+    final card = find.byKey(const ValueKey('semantic-result-6'));
+    final before = tester.getRect(card).top;
+    void expectInPlace() {
+      expect(tester.getRect(card).top, closeTo(before, 2));
+      expect(tester.getRect(title).bottom, lessThanOrEqualTo(height));
+    }
+
+    await tester.tap(title);
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(harness.tab.previewTarget.value?.filePath, 'id:7');
+    expectInPlace();
+
+    // סגירת החלונית (כפתור הסגירה ו-Esc קוראים לאותו onClose).
+    tester
+        .widget<AdaptiveSidePane>(
+          find.byWidgetPredicate(
+            (w) => w is AdaptiveSidePane && w.paneContent is BookPreviewPanel,
+          ),
+        )
+        .onClose();
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(harness.tab.previewTarget.value, isNull);
+    expectInPlace();
   });
 
   testWidgets('פתיחה מושהית אינה מיוחסת לתוצאה מהחיפוש החדש', (tester) async {
