@@ -35,31 +35,22 @@ void main() {
         'ראשונים': ['מוקדם ב', 'מאוחר', 'מוקדם א', 'לא ידוע'],
         'אחרונים': ['הערות על מוקדם ב', 'אחרון'],
       },
-      [
-        'מוקדם ב',
-        'מאוחר',
-        'מוקדם א',
-        'לא ידוע',
-        'הערות על מוקדם ב',
-        'אחרון',
-      ],
+      ['מוקדם ב', 'מאוחר', 'מוקדם א', 'לא ידוע', 'הערות על מוקדם ב', 'אחרון'],
       baseCommentators: ['מאוחר'],
-      deathYears: {
-        ...years,
-        'אחרון': 1700,
-      },
+      deathYears: {...years, 'אחרון': 1700},
     );
-    expect(groups[2].commentators.first, 'מאוחר');
+    final rishonim = groups.singleWhere((group) => group.title == 'ראשונים');
+    expect(rishonim.commentators.first, 'מאוחר');
     final ordered = orderCommentatorGroups(groups, BookSortOrder.chronological);
-    expect(ordered[2].commentators, [
-      'מוקדם ב',
-      'הערות על מוקדם ב',
-      'מוקדם א',
-      'מאוחר',
-      'לא ידוע',
-    ]);
-    expect(ordered[3].commentators, ['אחרון']);
-    expect(groups[2].commentators.first, 'מאוחר');
+    expect(
+      ordered.singleWhere((group) => group.title == 'ראשונים').commentators,
+      ['מוקדם ב', 'הערות על מוקדם ב', 'מוקדם א', 'מאוחר', 'לא ידוע'],
+    );
+    expect(
+      ordered.singleWhere((group) => group.title == 'אחרונים').commentators,
+      ['אחרון'],
+    );
+    expect(rishonim.commentators.first, 'מאוחר');
     expect(orderCommentatorGroups(groups, BookSortOrder.catalog), same(groups));
   });
 
@@ -101,12 +92,8 @@ void main() {
       ['הערות על חסר', 'ידוע', 'לא ידוע'],
       deathYears: {'ידוע': 1600},
     );
-    expect(
-      orderCommentatorGroups(
-        groups,
-        BookSortOrder.chronological,
-      )[3].commentators,
-      ['ידוע', 'הערות על חסר', 'לא ידוע'],
-    );
+    final ordered = orderCommentatorGroups(groups, BookSortOrder.chronological);
+    final acharonim = ordered.singleWhere((group) => group.title == 'אחרונים');
+    expect(acharonim.commentators, ['ידוע', 'הערות על חסר', 'לא ידוע']);
   });
 }
