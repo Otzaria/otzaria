@@ -172,7 +172,10 @@ Finder _targetParagraph() => find.byWidgetPredicate(
   (widget) => widget is RichText && widget.text.toPlainText().contains(_target),
 );
 
-({Offset start, Offset end}) _shortDragPoints(WidgetTester tester) {
+({Offset start, Offset end}) _shortDragPoints(
+  WidgetTester tester, {
+  double halfDistance = 2,
+}) {
   final paragraph = tester.renderObject<RenderParagraph>(_targetParagraph());
   final offset = paragraph.text.toPlainText().indexOf(_target);
   final box = paragraph
@@ -181,8 +184,8 @@ Finder _targetParagraph() => find.byWidgetPredicate(
       )
       .single
       .toRect();
-  final start = box.center + const Offset(2, 0);
-  final end = box.center - const Offset(2, 0);
+  final start = box.center + Offset(halfDistance, 0);
+  final end = box.center - Offset(halfDistance, 0);
   expect(paragraph.getPositionForOffset(start).offset, offset);
   expect(paragraph.getPositionForOffset(end).offset, offset + 1);
   return (
@@ -212,6 +215,36 @@ void main() {
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
+
+  testWidgets(
+    'short mouse selection survives a reversal within the pan slop',
+    (tester) async {
+      final bloc = await _mount(tester, _Reader.side, continuous: false);
+      final points = _shortDragPoints(tester, halfDistance: 0.875);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+
+      await mouse.down(points.start);
+      await tester.pump();
+      await mouse.moveTo(points.start + const Offset(1.5, 0));
+      await tester.pump();
+      await mouse.moveTo(points.start - const Offset(1.5, 0));
+      await tester.pump();
+      await mouse.moveTo(points.end);
+      await tester.pump();
+      expect(_selectedText(tester), 'ס');
+      expect(_savedSelectedText(tester), 'ס');
+
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(_selectedText(tester), 'ס');
+      expect(_savedSelectedText(tester), 'ס');
+      expect(bloc.paragraphTaps, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   for (final reader in _Reader.values) {
     for (final continuous in [false, true]) {
