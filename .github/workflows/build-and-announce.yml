@@ -498,6 +498,9 @@ jobs:
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows)"
     needs: [bump_version, prepare_release]
+    outputs:
+      # signing_validation: the public fingerprint of the throw-away key that signed this tree (empty in any other run)
+      validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}
     runs-on: windows-2025
     permissions:
       contents: write
@@ -774,6 +777,7 @@ jobs:
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (windows)
+        id: validation_windows_key
         if: env.SIGNING_VALIDATION == 'true'
         uses: ./.github/actions/validation-test-keys
         with:
@@ -1056,6 +1060,7 @@ jobs:
           mkdir -p release-record
           shopt -s nullglob
           for f in installer/otzaria-*-windows-full.exe installer/Otzaria-Download-Assistant-windows.exe; do
+            [ -f "$f" ] || continue
             python tool/signing/release/cli.py evidence --record-dir release-record --file "$f" --method authenticode --signer "$WINDOWS_SIGNING_SHA256"
           done
 
@@ -1109,6 +1114,9 @@ jobs:
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64)"
     needs: [bump_version, prepare_release]
+    outputs:
+      # signing_validation: the public fingerprint of the throw-away key that signed this tree (empty in any other run)
+      validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}
     runs-on: windows-11-arm
     permissions:
       contents: write
@@ -1286,6 +1294,7 @@ jobs:
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (windows)
+        id: validation_windows_key
         if: env.SIGNING_VALIDATION == 'true'
         uses: ./.github/actions/validation-test-keys
         with:
@@ -3667,15 +3676,18 @@ jobs:
         shell: pwsh
         env:
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
+          # signing_validation: every job made its own throw-away key, so a tree is checked against the key of the job that signed it
+          X64_TREE_SIGNER: ${{ needs.build_windows.outputs.validation_windows_fingerprint || env.WINDOWS_SIGNING_SHA256 }}
+          ARM64_TREE_SIGNER: ${{ needs.build_windows_arm64.outputs.validation_windows_fingerprint || env.WINDOWS_SIGNING_SHA256 }}
         run: |
           $pin = (Get-Content installer-inputs\engine-pins\engine-sha256-x64.txt -Raw).Trim()
           ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release" `
-            -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -EngineSha256 $pin
+            -ExpectedSha256 $env:X64_TREE_SIGNER -EngineSha256 $pin
           if ($LASTEXITCODE -ne 0) { throw 'the x64 tree the installers are built from does not verify' }
           if ($env:ARM64_RESULT -eq 'success') {
             $pin = (Get-Content installer-inputs\engine-pins\engine-sha256-arm64.txt -Raw).Trim()
             ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\arm64\runner\Release" `
-              -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -EngineSha256 $pin
+              -ExpectedSha256 $env:ARM64_TREE_SIGNER -EngineSha256 $pin
             if ($LASTEXITCODE -ne 0) { throw 'the ARM64 tree the installers are built from does not verify' }
           }
 

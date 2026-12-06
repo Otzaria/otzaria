@@ -11,8 +11,8 @@ inputs:
     required: true
 outputs:
   fingerprint:
-    description: Public fingerprint of the Android test key (for the jobs that verify the APK); empty for other kinds.
-    value: ${{ steps.android.outputs.fingerprint }}
+    description: Public fingerprint of the Android or Windows test key (for the jobs that verify what it signed); empty for other kinds.
+    value: ${{ steps.android.outputs.fingerprint || steps.windows.outputs.fingerprint }}
 runs:
   using: composite
   steps:
@@ -23,6 +23,7 @@ runs:
           echo "::error::test keys are only created in a signing-validation run"; exit 1; }
 
     - name: Windows test certificate
+      id: windows
       if: inputs.kind == 'windows'
       shell: pwsh
       run: |
@@ -36,6 +37,7 @@ runs:
         "VALIDATION_WINDOWS_PFX_BASE64=$b64" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
         "VALIDATION_WINDOWS_PFX_PASSWORD=$pw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
         "SIGNING_TEST_FINGERPRINTS_WINDOWS=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+        "fingerprint=$sha" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
         Remove-Item -Recurse -Force "$out\*.pfx", "$out\test.password", "$out\WINDOWS_SIGNING_PFX_BASE64.txt"
         exit 0
 

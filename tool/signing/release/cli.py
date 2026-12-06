@@ -23,6 +23,7 @@ from typing import Iterable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from signing.common.keyring import load_keyring, revoked_subkeys  # noqa: E402
 from signing.common.provider import SigningError, normalize_fingerprint  # noqa: E402
 from signing.providers.openpgp import OpenPgpProvider  # noqa: E402
 from signing.release import assets as assets_mod  # noqa: E402
@@ -112,6 +113,7 @@ def cmd_sign(args: argparse.Namespace) -> int:
     provider = OpenPgpProvider(
         {
             "authorizedFingerprints": sorted(authorized),
+            "revokedSubkeys": sorted(revoked_subkeys(load_keyring(), "release-manifest")),
             "secretKey": key,
             "passphrase": os.environ.get("RELEASE_GPG_PASSPHRASE", ""),
         }
@@ -129,7 +131,10 @@ def cmd_sign(args: argparse.Namespace) -> int:
     return 0
 
 
-def verify_release_folder(directory: Path, fingerprint: "str | Iterable[str]", key_file: Path | None = None) -> list[str]:
+def verify_release_folder(
+    directory: Path, fingerprint: "str | Iterable[str]", key_file: Path | None = None,
+    revoked_subkeys: Iterable[str] = (),
+) -> list[str]:
     """Problems found in a downloaded release folder; empty list = everything verifies.
 
     `fingerprint` is the pinned primary-key fingerprint, or several during a key migration."""
@@ -142,7 +147,8 @@ def verify_release_folder(directory: Path, fingerprint: "str | Iterable[str]", k
     if not key.is_file():
         return [f"public key {key.name} not found: download it, or pass --key-file"]
     provider = OpenPgpProvider(
-        {"authorizedFingerprints": [normalize_fingerprint(f) for f in pinned], "publicKeyFile": str(key)}
+        {"authorizedFingerprints": [normalize_fingerprint(f) for f in pinned], "publicKeyFile": str(key),
+         "revokedSubkeys": sorted(revoked_subkeys)}
     )
     try:
         identity = provider.verify(sums_path)
@@ -262,7 +268,8 @@ def run_gate(
             if not fingerprints:
                 findings.append(G.Finding("signature", "no authorized release key in the keyring"))
             else:
-                findings += [G.Finding("signature", p) for p in verify_release_folder(workdir, fingerprints)]
+                findings += [G.Finding("signature", p) for p in verify_release_folder(
+                    workdir, fingerprints, revoked_subkeys=revoked_subkeys(keyring, "release-manifest"))]
             sums_text = (workdir / assets_mod.SUMS_NAME).read_text(encoding="utf-8")
         except (ValueError, OSError, SigningError) as error:
             findings.append(G.Finding("signature", str(error)))
