@@ -190,9 +190,11 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
   final _scroll = ScrollController();
   List<ExternalLibraryBook> _otzarBooks = const [];
   List<Biography> _authorBiographies = const [];
+  final _biographies = BiographiesRepository.instance;
 
   @override
   void dispose() {
+    _biographies.removeListener(_refreshAuthorBiographies);
     _scroll.dispose();
     super.dispose();
   }
@@ -204,7 +206,8 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     _informationFuture = information != null
         ? Future.value(information)
         : BookDetailsService().getBookInformation(widget.book);
-    _informationFuture.then(_loadAuthorBiographies, onError: (Object _) {});
+    _biographies.addListener(_refreshAuthorBiographies);
+    _refreshAuthorBiographies();
     // המיפוי ממופתח במזהי seforim.db; מזהה של מסד אחר חופף להם ואינו אותו ספר.
     final otzariaId = widget.book.isOfficialLibraryBook ? widget.book.id : null;
     if (otzariaId != null) {
@@ -218,15 +221,20 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     }
   }
 
+  void _refreshAuthorBiographies() {
+    _informationFuture.then(_loadAuthorBiographies, onError: (Object _) {});
+  }
+
   Future<void> _loadAuthorBiographies(BookInformation information) async {
+    final revision = _biographies.revision;
     final names = information.catalogAuthorNames;
     if (!mounted || names.isEmpty) return;
     try {
-      final found = await BiographiesRepository.instance.forCatalogAuthors(
-        names,
-      );
+      final found = await _biographies.forCatalogAuthors(names);
       final authors = found.values.toSet().toList();
-      if (mounted && authors.isNotEmpty) {
+      if (mounted &&
+          revision == _biographies.revision &&
+          (authors.isNotEmpty || _authorBiographies.isNotEmpty)) {
         setState(() => _authorBiographies = authors);
       }
     } catch (e) {

@@ -46,6 +46,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
   final ItemScrollController _itemScrollController = ItemScrollController();
   final ScrollController _eraScroll = ScrollController();
   BiographiesBundle? _bundle;
+  int? _displayedRevision;
   Map<String, Biography> _byId = const {};
   Map<String, Book> _libraryBooks = const {};
   Object? _libraryIdentity;
@@ -65,7 +66,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
   ToolQueryInbox? get toolQueryInbox => widget.queryInbox;
 
   @override
-  bool get canApplyToolQuery => _bundle != null;
+  bool get canApplyToolQuery => _displayedRevision == _repository.revision;
 
   @override
   void applyToolQuery(ToolQuery query) {
@@ -87,6 +88,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
   @override
   void initState() {
     super.initState();
+    _repository.addListener(_loadBiographies);
     _loadBiographies();
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchFocusNode.requestFocus(),
@@ -95,6 +97,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
 
   @override
   void dispose() {
+    _repository.removeListener(_loadBiographies);
     _searchController.dispose();
     _searchFocusNode.dispose();
     _eraScroll.dispose();
@@ -102,28 +105,39 @@ class _BiographiesScreenState extends State<BiographiesScreen>
   }
 
   Future<void> _loadBiographies() async {
-    if (!_isLoading) {
+    if (!_isLoading && (_bundle == null || _loadFailed)) {
       setState(() {
         _isLoading = true;
         _loadFailed = false;
       });
     }
+    final revision = _repository.revision;
     try {
       final bundle = await _repository.loadBundle();
-      if (!mounted) return;
+      if (!mounted || revision != _repository.revision) return;
       setState(() {
         _bundle = bundle;
+        _displayedRevision = revision;
         _byId = {for (final bio in bundle.entries) bio.id: bio};
+        if (_era != null && !bundle.presentEras.any((era) => era.key == _era)) {
+          _era = null;
+        }
+        final opened = [
+          for (final old in _opened)
+            if (_byId[old.id] case final Biography current) current,
+        ];
+        _opened
+          ..clear()
+          ..addAll(opened);
+        _filteredResults = _filterResults(_searchController.text);
         _isLoading = false;
       });
-      // השדה גלוי גם בטעינה, ומה שהוקלד בה מסנן עכשיו את הרשימה הטעונה.
-      _performSearch(_searchController.text);
       _hasMappedWorks = bundle.entries.any(
         (bio) => bio.works.any((w) => w.books.isNotEmpty),
       );
       _refreshLibraryBooks(context.read<LibraryBloc?>()?.state);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || revision != _repository.revision) return;
       setState(() {
         _isLoading = false;
         _loadFailed = true;
@@ -189,13 +203,17 @@ class _BiographiesScreenState extends State<BiographiesScreen>
         initiallyExpanded: expanded,
       );
 
-  void _performSearch(String query) {
+  List<Biography> _filterResults(String query) {
     final inEra = _era == null
         ? _allBiographies
         : _allBiographies.where((bio) => bio.era == _era).toList();
+    return BiographiesRepository.filter(inEra, query);
+  }
+
+  void _performSearch(String query) {
     setState(() {
       _opened.clear();
-      _filteredResults = BiographiesRepository.filter(inEra, query);
+      _filteredResults = _filterResults(query);
     });
   }
 

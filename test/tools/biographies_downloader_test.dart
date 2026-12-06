@@ -4,8 +4,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/data/biographies_downloader.dart';
+import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+
+import 'biographies_codec_test.dart' show encodeBundle, samplePayload;
 
 void main() {
   late Directory tempDir;
@@ -78,6 +82,40 @@ void main() {
     await expectLater(downloader.refreshAuthorLinks(), throwsFormatException);
     expect(await linksFile.readAsString(), mapping);
   });
+
+  test(
+    'an installed release refreshes the already loaded repository',
+    () async {
+      AppPaths.debugOverrideDataRootPath(tempDir.path);
+      addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+      final repo = BiographiesRepository.instance;
+      addTearDown(repo.invalidateBundle);
+      final before = samplePayload()..['release'] = 'old';
+      await File(dest).writeAsBytes(encodeBundle(before));
+      expect((await repo.loadBundle()).release, 'old');
+
+      final after = samplePayload()
+        ..['release'] = 'bio-1'
+        ..['entries'] = [
+          {'id': 'retained', 'era': 'tannaim', 'name': 'מחבר מעודכן'},
+        ];
+      final client = downloader(() => Stream.value(encodeBundle(after)));
+      addTearDown(client.dispose);
+      expect(await client.ensureLatest(), isTrue);
+      expect(await File('$dest.version').readAsString(), 'bio-1');
+      expect((await repo.loadAll()).map((e) => e.id), ['retained']);
+      final loaded = repo.loadBundle();
+      expect(await client.ensureLatest(), isTrue);
+      expect(repo.loadBundle(), same(loaded));
+
+      final offline = downloader(
+        () => Stream.error(const SocketException('offline')),
+      );
+      addTearDown(offline.dispose);
+      expect(await offline.ensureLatest(force: true), isTrue);
+      expect(repo.loadBundle(), same(loaded));
+    },
+  );
 
   test('follows the redirect and installs the streamed file', () async {
     final ok = await downloader(
