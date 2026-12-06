@@ -342,6 +342,68 @@ class SigningModeTest(unittest.TestCase):
             self.assertEqual(X.render(step["continue-on-error"], ctx), sign != "true")
 
 
+class LibraryTagOverrideTest(unittest.TestCase):
+    """`library_tag` pins the SeforimLibrary release for a validation run only; a real release always uses Latest."""
+
+    @classmethod
+    def setUpClass(cls):
+        step = next(s for s in JOBS["bump_version"]["steps"] if s.get("id") == "library_release")
+        cls.script = step["run"]
+        cls.env_expr = step["env"]["LIBRARY_TAG"]
+
+    def run_step(self, *, library_tag, validation):
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            stub = tmp / "gh"
+            stub.write_text(
+                "#!/bin/sh\n"
+                'case "$2" in\n'
+                "  */releases/latest) echo v42-20261206004418 ;;\n"
+                '  */releases/tags/*) echo "${2##*/}" ;;\n'
+                "esac\n",
+                encoding="utf-8", newline="\n",
+            )
+            out = tmp / "output"
+            out.write_text("", encoding="utf-8")
+            env = dict(os.environ, PATH=f"{tmp.as_posix()}{os.pathsep}{os.environ['PATH']}", GH_TOKEN="x",
+                       LIBRARY_TAG=library_tag, SIGNING_VALIDATION="true" if validation else "false", GITHUB_OUTPUT=str(out))
+            result = subprocess.run([bash, "-c", self.script], env=env, capture_output=True, text=True, encoding="utf-8")
+            return result.returncode, out.read_text(encoding="utf-8").strip(), result.stdout + result.stderr
+
+    def test_the_input_only_reaches_the_step_from_a_manual_run(self):
+        self.assertIn("github.event_name == 'workflow_dispatch'", self.env_expr)
+        self.assertIn("inputs.library_tag", self.env_expr)
+
+    def test_without_a_pin_the_latest_library_release_is_used(self):
+        for validation in (False, True):
+            code, output, log = self.run_step(library_tag="", validation=validation)
+            self.assertEqual((code, output), (0, "tag=v42-20261206004418"), log)
+
+    def test_a_validation_run_can_pin_a_library_release(self):
+        code, output, log = self.run_step(library_tag="v41-20261126162443", validation=True)
+        self.assertEqual((code, output), (0, "tag=v41-20261126162443"), log)
+
+    def test_a_real_release_refuses_a_pinned_library_release(self):
+        code, output, log = self.run_step(library_tag="v41-20261126162443", validation=False)
+        self.assertNotEqual(code, 0, log)
+        self.assertEqual(output, "")
+        self.assertIn("only allowed in a signing_validation run", log)
+
+    def test_a_malformed_pin_is_refused(self):
+        for bad in ("latest", "v41", "v41-20261126162443; rm -rf /", "../v41-20261126162443"):
+            code, output, log = self.run_step(library_tag=bad, validation=True)
+            self.assertNotEqual(code, 0, bad)
+            self.assertEqual(output, "", bad)
+
+
 class ExpressionEvaluatorTest(unittest.TestCase):
     """The evaluator is itself test infrastructure: pin its semantics to the documentation."""
 

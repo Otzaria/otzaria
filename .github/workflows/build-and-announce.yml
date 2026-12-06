@@ -53,6 +53,10 @@ on:
         description: "מספר תיקון חירום לגרסה שהוזנה (0–99)"
         type: string
         default: "0"
+      library_tag:
+        description: "signing_validation בלבד: תג של SeforimLibrary לשימוש במקום ה-Latest (למשל כשהמהדורה האחרונה עוד בלי רשומת האינדקס). בכל ריצה אחרת חייב להיות ריק"
+        type: string
+        default: ""
       signing_validation:
         description: "בדיקת חתימה בלבד: בונה וחותם במפתחות test זמניים שנוצרים בריצה, יוצר Attestations אמיתיים ומריץ את שער האימות על טיוטה זמנית שנמחקת בסוף. אינו מפרסם, אינו יוצר תג, אינו משנה גרסה (new_version חייב להיות ריק), אינו מפעיל חנויות, פורום או שליחה חיצונית, ואינו נוגע במפתחות production. יש לבטל את create_release ו-announce_release"
         type: boolean
@@ -139,8 +143,19 @@ jobs:
         id: library_release
         env:
           GH_TOKEN: ${{ github.token }}
+          LIBRARY_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.library_tag || '' }}
         run: |
           set -euo pipefail
+          # a pinned library release exists only to test the pipeline against a known-good database; a real release
+          # always builds from the current Latest
+          if [ -n "$LIBRARY_TAG" ]; then
+            [ "$SIGNING_VALIDATION" = true ] || { echo "::error::library_tag is only allowed in a signing_validation run"; exit 1; }
+            printf '%s' "$LIBRARY_TAG" | grep -Eq '^v[0-9]+-[0-9]+$' || { echo "::error::library_tag must look like v41-20261126162443"; exit 1; }
+            gh api "repos/Otzaria/SeforimLibrary/releases/tags/$LIBRARY_TAG" --jq .tag_name > /dev/null
+            echo "SeforimLibrary release for this validation run (pinned): $LIBRARY_TAG"
+            echo "tag=$LIBRARY_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           for attempt in 1 2 3; do
             tag=$(gh api repos/Otzaria/SeforimLibrary/releases/latest --jq .tag_name) && [ -n "$tag" ] && break
             [ "$attempt" = 3 ] && { echo "::error::cannot resolve the latest SeforimLibrary release"; exit 1; }
