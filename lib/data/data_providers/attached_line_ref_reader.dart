@@ -1,26 +1,56 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
-import 'package:otzaria/migration/database/untrusted_database.dart';
 
 /// כתובת שורה: `heRef` או נתיב הכותרות.
 typedef LineRefRequest = ({int bookId, int lineIndex, bool heRef});
+
+typedef _BatchTarget = ({
+  String path,
+  bool immutable,
+  String version,
+  int generation,
+});
 
 /// כתובות שורות ממסד מצורף, ב-[AttachedFindRefWorker] ולא על ה-UI. בקשות מאותו
 /// סבב (כל המפרשים שנבנו באותו פריים) נשלחות כעבודה אחת לכל מסד.
 class AttachedLineRefReader {
   AttachedLineRefReader._();
 
-  static final Map<ReadOnlyDbTarget, List<(LineRefRequest, Completer<String?>)>>
+  static final Map<_BatchTarget, List<(LineRefRequest, Completer<String?>)>>
   _pending = {};
 
   @visibleForTesting
   static int workerRuns = 0;
 
-  static Future<String?> read(ReadOnlyDbTarget target, LineRefRequest request) {
+  static Future<String?> readForSlug(
+    String slug,
+    LineRefRequest request,
+  ) async {
+    final worker = AttachedFindRefWorker.instance;
+    final generation = worker.generation;
+    await AttachedLibraryRegistry.startupGate();
+    await AttachedLibraryRegistry.waitForPortablePaths();
+    if (generation != worker.generation) return null;
+    final library = AttachedLibraryRegistry.instance.libraryFor(slug);
+    return library == null ? null : await read(library, request);
+  }
+
+  @visibleForTesting
+  static Future<String?> read(AttachedLibrary library, LineRefRequest request) {
+    final fingerprint = library.fingerprint;
+    final target = (
+      path: library.path,
+      immutable: library.immutable,
+      version: fingerprint == null
+          ? ''
+          : '${fingerprint.size}:${fingerprint.modifiedMs}',
+      generation: AttachedFindRefWorker.instance.generation,
+    );
     final completer = Completer<String?>();
     if (_pending.isEmpty) scheduleMicrotask(_flush);
     (_pending[target] ??= []).add((request, completer));
@@ -34,15 +64,22 @@ class AttachedLineRefReader {
   }
 
   static Future<void> _runBatch(
-    ReadOnlyDbTarget target,
+    _BatchTarget target,
     List<(LineRefRequest, Completer<String?>)> batch,
   ) async {
+    final worker = AttachedFindRefWorker.instance;
+    if (target.generation != worker.generation) {
+      for (final (_, completer) in batch) {
+        completer.complete(null);
+      }
+      return;
+    }
     try {
       workerRuns++;
-      final results = await AttachedFindRefWorker.instance.run(
+      final results = await worker.run(
         target.path,
         immutable: target.immutable,
-        version: _version(target.path),
+        version: target.version,
         calls: batch.length,
         job: _lineRefsJob([for (final (request, _) in batch) request]),
       );
@@ -54,16 +91,6 @@ class AttachedLineRefReader {
         completer.completeError(error, stackTrace);
       }
     }
-  }
-
-  static String _version(String path) {
-    final fingerprint = AttachedLibraryRegistry.instance.libraries
-        .where((library) => library.path == path)
-        .firstOrNull
-        ?.fingerprint;
-    return fingerprint == null
-        ? ''
-        : '${fingerprint.size}:${fingerprint.modifiedMs}';
   }
 }
 

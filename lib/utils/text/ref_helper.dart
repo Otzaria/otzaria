@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/data/data_providers/attached_line_ref_reader.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
@@ -51,12 +50,17 @@ Future<String?> _lineRefFromDb(
   final bookId = book.id;
   if (bookId == null) return null;
   try {
-    final repository = switch (book.source) {
-      OfficialBookSource() => SqliteDataProvider.instance.repository,
-      UserBookSource() => await UserBooksDatabaseHolder.instance.repository,
-      AttachedBookSource(:final slug) =>
-        await AttachedLibraryRegistry.instance.repositoryFor(slug),
-    };
+    final source = book.source;
+    if (source case AttachedBookSource(:final slug)) {
+      return await AttachedLineRefReader.readForSlug(slug, (
+        bookId: bookId,
+        lineIndex: index,
+        heRef: heRef,
+      ));
+    }
+    final repository = source.isOfficial
+        ? SqliteDataProvider.instance.repository
+        : await UserBooksDatabaseHolder.instance.repository;
     if (repository == null) return null;
     final dbPath = SqliteDataProvider.instance.dbPath;
     if (book.source.isOfficial && dbPath.isNotEmpty) {
@@ -65,14 +69,6 @@ Future<String?> _lineRefFromDb(
         'bookId': bookId,
         'lineIndex': index,
       }) as String?;
-    }
-    final database = repository.database;
-    if (database.isUntrusted) {
-      return await AttachedLineRefReader.read(database.readOnlyTarget, (
-        bookId: bookId,
-        lineIndex: index,
-        heRef: heRef,
-      ));
     }
     return await direct(repository, bookId);
   } catch (_) {

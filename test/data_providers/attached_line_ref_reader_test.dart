@@ -21,6 +21,7 @@ void main() {
   late String dbPath;
   late AttachedLibraryRegistry previousRegistry;
   late AttachedLibraryRegistry registry;
+  late Future<bool> Function(String, bool) previousOpenCheck;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('otzaria-attached-ref-');
@@ -52,6 +53,7 @@ void main() {
     db.close();
 
     previousRegistry = AttachedLibraryRegistry.instance;
+    previousOpenCheck = AttachedLibraryRegistry.openCheck;
     registry = AttachedLibraryRegistry(idleTimeout: null)
       ..update([
         AttachedLibrary(
@@ -73,6 +75,7 @@ void main() {
   });
 
   tearDown(() async {
+    AttachedLibraryRegistry.openCheck = previousOpenCheck;
     AttachedLibraryRegistry.instance = previousRegistry;
     await registry.closeAll();
     await AttachedFindRefWorker.instance.reset();
@@ -94,6 +97,30 @@ void main() {
 
     expect(results, ['פרק לב, פסוק יא', 'פרק לב', 'ישעיהו לב, יא', isNull]);
     expect(AttachedLineRefReader.workerRuns, 1);
+  });
+
+  test('קריאה ראשונה אינה פותחת חיבור דרך ה-registry', () async {
+    var registryOpens = 0;
+    AttachedLibraryRegistry.openCheck = (_, _) async {
+      registryOpens++;
+      return false;
+    };
+
+    expect(await refFromDbLine(book(), 11), 'פרק לב, פסוק יא');
+    expect(registryOpens, 0);
+  });
+
+  test('reset מבטל גם בקשה שעדיין לא נשלחה ל-worker', () async {
+    final pending = AttachedLineRefReader.read(registry.libraries.single, (
+      bookId: 1,
+      lineIndex: 11,
+      heRef: true,
+    ));
+    await AttachedFindRefWorker.instance.reset();
+
+    expect(await pending, isNull);
+    expect(AttachedLineRefReader.workerRuns, 0);
+    expect(await heRefFromDbLine(book(), 11), 'ישעיהו לב, יא');
   });
 
   test('אחרי reset של ה-worker הקובץ משוחרר להחלפה', () async {
