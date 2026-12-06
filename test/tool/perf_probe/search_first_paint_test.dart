@@ -9,14 +9,13 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -34,19 +33,34 @@ class _Settings extends MockBloc<SettingsEvent, SettingsState>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final output = Platform.environment['OTZARIA_SEARCH_PROBE_OUTPUT'];
-  if (output == null) return;
+  if (output == null) {
+    test(
+      'search first-paint performance probe',
+      () {},
+      skip: 'Run via tool/perf_probe/run_search_matrix.py',
+    );
+    return;
+  }
 
   const query = 'שלום';
   const title = 'ספר בדיקה';
   const count = 48;
-  late Directory dir;
-  late SearchEngine engine;
   final samples = <Map<String, Object>>[];
   setUpAll(() async {
     expect(await tryInitSearchEngine(), isTrue, reason: searchEngineSkipReason);
     await Settings.init(cacheProvider: MemoryCacheProvider());
-    dir = await Directory.systemTemp.createTemp('otz-search-probe-');
-    engine = await SearchEngine.newInstance(path: dir.path);
+    final dir = await Directory.systemTemp.createTemp('otz-search-probe-');
+    addTearDown(() async {
+      await dir.delete(recursive: true);
+    });
+    final engine = await SearchEngine.newInstance(path: dir.path);
+    final original = TantivyDataProvider.instance;
+    final provider = TantivyDataProvider.forTesting(Future.value(engine));
+    TantivyDataProvider.instance = provider;
+    addTearDown(() async {
+      TantivyDataProvider.instance = original;
+      await provider.dispose();
+    });
     await engine.addTextBook(
       title: title,
       topics: '/בדיקה',
@@ -55,10 +69,6 @@ void main() {
       textStorage: TextStorage.inIndex,
     );
     await engine.commit();
-  });
-  tearDownAll(() async {
-    engine.dispose();
-    if (!Platform.isWindows) await dir.delete(recursive: true);
   });
 
   // The delay is a controlled cold catalogue, never reported as engine time.
@@ -79,10 +89,9 @@ void main() {
       );
       // Create the native stream listener in the real async zone.
       await tester.runAsync(() async {
-        bloc = SearchBloc(
-          repository: SearchRepository(
-            engineProvider: () async => RustSearchEngineOperations(engine),
-          ),
+        tab = SearchingTab(
+          'חיפוש',
+          query,
           initialConfiguration: const SearchConfiguration(
             searchMode: SearchMode.exact,
             sortBy: ResultsOrder.catalogue,
@@ -90,63 +99,77 @@ void main() {
             resultGrouping: ResultGroupingMode.none,
           ),
         );
-        tab = SearchingTab('חיפוש', query, searchBloc: bloc);
+        bloc = tab.searchBloc;
       });
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MultiBlocProvider(
-            providers: [
-              BlocProvider<SearchBloc>.value(value: bloc),
-              BlocProvider<SettingsBloc>.value(value: settings),
-            ],
-            child: Scaffold(body: TantivySearchResults(tab: tab)),
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<SearchBloc>.value(value: bloc),
+                BlocProvider<SettingsBloc>.value(value: settings),
+              ],
+              child: Scaffold(body: TantivySearchResults(tab: tab)),
+            ),
           ),
-        ),
-      );
-      final watch = Stopwatch()..start();
-      final catalog = Completer<Library>();
-      await tester.runAsync(() async {
-        DataRepository.instance.library = catalog.future;
-        Timer(Duration(milliseconds: delayMs), () => catalog.complete(library));
-        bloc.add(UpdateSearchQuery(query));
-      });
-      int? firstFrame;
-      final cards = find.byType(EngineResultCard).hitTestable();
-      while (watch.elapsed < const Duration(seconds: 20)) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 2)),
         );
-        await tester.pump();
-        if (cards.evaluate().isNotEmpty)
-          firstFrame ??= watch.elapsedMicroseconds;
-        if (firstFrame != null && !bloc.state.isLoading) break;
+        final watch = Stopwatch();
+        await tester.runAsync(() async {
+          DataRepository.instance.library = delayMs == 0
+              ? Future.value(library)
+              : Future<Library>.delayed(
+                  Duration(milliseconds: delayMs),
+                  () => library,
+                );
+          watch.start();
+          bloc.add(UpdateSearchQuery(query));
+        });
+        int? firstFrame;
+        final cards = find.byType(EngineResultCard).hitTestable();
+        while (watch.elapsed < const Duration(seconds: 20)) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 2)),
+          );
+          await tester.pump();
+          if (firstFrame == null && cards.evaluate().isNotEmpty) {
+            firstFrame = watch.elapsedMicroseconds;
+          }
+          if (firstFrame != null &&
+              !bloc.state.isLoading &&
+              bloc.state.facetCounts['/'] == count) {
+            break;
+          }
+        }
+        expect(firstFrame, isNotNull);
+        expect(bloc.state.isLoading, isFalse);
+        expect(bloc.state.totalResults, count);
+        expect(bloc.state.facetCounts['/'], count);
+        expect(bloc.state.results, hasLength(count));
+        final rows = [
+          for (final r in bloc.state.results)
+            [r.filePath, r.segment.toString(), r.text],
+        ];
+        samples.add({
+          'catalogDelayMs': delayMs,
+          'firstFrameUs': firstFrame!,
+          'count': count,
+          'digest': sha256.convert(utf8.encode(jsonEncode(rows))).toString(),
+        });
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          final closed = bloc.stream.drain<void>();
+          tab.dispose();
+          await closed;
+        });
+        await settings.close();
+        DataRepository.instance.invalidateLibraryCache();
       }
-      expect(firstFrame, isNotNull);
-      expect(bloc.state.isLoading, isFalse);
-      expect(bloc.state.totalResults, count);
-      expect(bloc.state.results, hasLength(count));
-      final rows = [
-        for (final r in bloc.state.results)
-          [r.filePath, r.segment.toString(), r.text],
-      ];
-      samples.add({
-        'catalogDelayMs': delayMs,
-        'firstFrameUs': firstFrame!,
-        'count': count,
-        'digest': sha256.convert(utf8.encode(jsonEncode(rows))).toString(),
-      });
-      await tester.runAsync(() async {
-        await catalog.future;
-      });
-      await tester.pumpWidget(const SizedBox.shrink());
-      tab.dispose();
-      await settings.close();
-      DataRepository.instance.invalidateLibraryCache();
     });
   }
   tearDownAll(() async {
-    final binary = File(searchEngineLoadedLibraryPath!);
     if (samples.length == 2) {
+      final binary = File(searchEngineLoadedLibraryPath!);
       await File(output).writeAsString(
         jsonEncode({
           'mode': 'flutter_test',

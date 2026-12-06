@@ -265,12 +265,11 @@ Future<List<SearchResult>> searchBookWithEngine(
 }
 
 List<String> _inBookFacets(String? path, BookLineRange? range) {
-  // A stable key is sufficient and seeds the native query from this book's
-  // postings. Avoid waiting for the catalogue to reconstruct a redundant facet.
-  if (range != null) return const [];
-  if (path == null || path.isEmpty)
-    throw ArgumentError('Missing book identity');
-  return [path];
+  // Some PDFs share a filesystem path across catalogue entries. Preserve
+  // their identifying facet as well as the exact native range.
+  if (path != null && path.isNotEmpty) return [path];
+  if (range == null) throw ArgumentError('Missing book identity');
+  return const [];
 }
 
 SearchEngineRequest inBookSearchRequest({

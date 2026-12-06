@@ -70,6 +70,7 @@ Future<void> main() async {
     Future<List<TextSearchResult>> Function(List<String>, String)?
     simpleSearchRunner,
     String bookTitle = 'ספר בדיקה',
+    int? bookId,
     bool removeNikud = false,
   }) async {
     final textBookBloc = _TestTextBookBloc(
@@ -77,6 +78,7 @@ Future<void> main() async {
           ? _loadedState(
               content: content,
               bookTitle: bookTitle,
+              bookId: bookId,
               removeNikud: removeNikud,
             )
           : TextBookInitial.named(
@@ -174,6 +176,7 @@ Future<void> main() async {
     final harness = await pumpSearchView(
       tester,
       searchRepository: repository,
+      bookId: 1,
       initialQuery: 'תדע זרעך',
       searchDistance: 3,
       bookTitle: 'בראשית',
@@ -960,6 +963,7 @@ Future<void> main() async {
     final harness = await pumpSearchView(
       tester,
       searchRepository: repository,
+      bookId: 1,
       initialQuery: 'תדע זרעך',
       searchDistance: 2,
     );
@@ -994,6 +998,7 @@ Future<void> main() async {
     final harness = await pumpSearchView(
       tester,
       searchRepository: repository,
+      bookId: 1,
       initialQuery: 'תדע זרעך',
       searchDistance: 2,
     );
@@ -1622,10 +1627,11 @@ class _RecordingSearchRepository extends SearchRepository {
 TextBookLoaded _loadedState({
   List<String> content = const ['שורה א'],
   String bookTitle = 'ספר בדיקה',
+  int? bookId,
   bool removeNikud = false,
 }) {
   return TextBookLoaded(
-    book: TextBook(id: 1, title: bookTitle),
+    book: TextBook(id: bookId, title: bookTitle),
     showLeftPane: true,
     content: content,
     fontSize: 18,

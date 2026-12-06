@@ -81,7 +81,11 @@ class SemanticSearchPaintTrace implements ResultPaintTrace {
 
 /// Lazy list builders also build offstage items. Record only a real paint.
 class SearchResultPaintProbe extends SingleChildRenderObjectWidget {
-  const SearchResultPaintProbe({required this.trace, required super.child});
+  const SearchResultPaintProbe({
+    super.key,
+    required this.trace,
+    required super.child,
+  });
 
   final ResultPaintTrace trace;
 
@@ -91,9 +95,9 @@ class SearchResultPaintProbe extends SingleChildRenderObjectWidget {
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _PaintProbe renderObject,
+    covariant RenderProxyBox renderObject,
   ) {
-    renderObject.trace = trace;
+    (renderObject as _PaintProbe).trace = trace;
   }
 }
 

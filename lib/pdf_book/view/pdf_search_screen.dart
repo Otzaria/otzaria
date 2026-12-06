@@ -468,6 +468,12 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     bookId: widget.bookId,
   );
 
+  // The native key for an ordinary PDF is its path; two catalogue entries
+  // can point to the same file. Their facets still distinguish those entries.
+  bool get _needsCatalogueFacet =>
+      widget.externalLibraryId?.isNotEmpty != true &&
+      !(widget.source.isAttached && widget.bookId != null);
+
   /// החלפת מצב ההתאמה: הסריקה של pdfrx רצה מחדש עם התבנית המתאימה.
   void _toggleWholeWord() {
     setState(_query.toggleWholeWord);
@@ -814,8 +820,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       _onIncomingSearchConfiguration,
     );
     widget.textSearcher.addListener(_onTextSearcherMatchesChanged);
-    // The engine search waits for the book's facet path; until then the pane
-    // shows it as running rather than as "no results".
+    // Keep the loading state until the first engine query is dispatched.
     _isSearching =
         !_isSimpleSearch &&
         searchableInBookQuery(widget.searchController.text) != null;
@@ -901,7 +906,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
 
   Future<void> _initializeBookPath() async {
     final title = widget.bookTitle?.trim();
-    if (title != null && title.isNotEmpty && _indexedFilePath.isEmpty) {
+    if (title != null && title.isNotEmpty && _needsCatalogueFacet) {
       try {
         await _resolveBookPath(title);
       } catch (e, st) {
@@ -1305,7 +1310,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     if (searchable != null &&
         !_isSimpleSearch &&
         (widget.bookTitle?.trim().isNotEmpty != true ||
-            (_indexedFilePath.isEmpty && _bookPath == null))) {
+            (_needsCatalogueFacet && _bookPath == null))) {
       // _initializeBookPath runs the search again once the path is resolved.
       _pendingSimpleSearchScrollFor = null;
       _lastAdvancedHighlightPattern = null;
