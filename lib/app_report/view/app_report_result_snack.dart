@@ -3,6 +3,8 @@ import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 
 /// Shared delivery feedback; only interface messages are translated.
 void showAppReportResultSnack(
@@ -36,7 +38,8 @@ void showAppReportResultSnack(
     case AppReportDeliveryStatus.queued:
       UiSnack.show(
         text(
-          result.report.schema >= 2
+          // רק במצב לא מקוון התור נאסף בתוכנת העדכון; אחרת התוכנה שולחת אותו.
+          result.report.schema >= 2 && _offlineMode
               ? ReportMessages.extendedReportQueued
               : 'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.',
         ),
@@ -52,6 +55,10 @@ void showAppReportResultSnack(
       );
   }
 }
+
+bool get _offlineMode =>
+    Settings.isInitialized &&
+    (Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false);
 
 String appReportInvalidFieldMessage(
   String field, {
