@@ -60,11 +60,10 @@ class BookChronologyRepository {
 
   Future<Map<String, int>> forCommentators(
     Iterable<String> titles, {
-    BookSource source = BookSource.official,
-    Map<String, BookSource> sourceByTitle = const {},
+    required Map<String, BookSource> sourceByTitle,
   }) async {
     final officialTitles = titles
-        .where((title) => (sourceByTitle[title] ?? source).isOfficial)
+        .where((title) => sourceByTitle[title]?.isOfficial == true)
         .toSet();
     if (officialTitles.isEmpty) return const {};
     try {

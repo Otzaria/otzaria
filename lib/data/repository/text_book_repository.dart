@@ -46,12 +46,14 @@ class CommentatorInfo {
   final String? author;
   final int linkCount;
   final bool hasResolvedLinks;
+  final BookSource? source;
 
   const CommentatorInfo({
     required this.title,
     this.author,
     this.linkCount = 0,
     this.hasResolvedLinks = true,
+    this.source,
   });
 }
 
@@ -492,22 +494,36 @@ class TextBookRepository {
   getCommentatorsDetailed(TextBook book) async {
     // מפרשים מקישורי-משתמש ומקישורים חוצי-מסדים — נוספים לרשימה של כל ספר;
     // מפרש כזה לעולם אינו "נדיר" (נוסף במכוון).
-    final userAvailability = await loadUserCommentatorAvailability(
+    final userDetails = await loadUserCommentatorDetails(
       bookTitle: book.title,
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final externalTitles = (await getExternalCommentatorSources(book)).keys
-        .toSet();
-    final userCommentators = {...userAvailability.keys, ...externalTitles};
+    final external = await ExternalLinkRepository.instance
+        .commentatorTargetSources(
+          title: book.title,
+          categoryId: book.categoryId,
+          source: book.source,
+        );
+    final userCommentators = {...userDetails.keys, ...external.keys};
     bool hasResolvedUserOrExternalLinks(String title) =>
-        externalTitles.contains(title) || userAvailability[title] == true;
+        external.containsKey(title) || userDetails[title]?.resolved == true;
+    BookSource? uniqueSource(String title, {bool hasCatalogLinks = false}) {
+      final candidates = <BookSource?>{
+        if (hasCatalogLinks) book.source,
+        ...?userDetails[title]?.sources,
+        ...?external[title],
+      };
+      return candidates.length == 1 ? candidates.single : null;
+    }
+
     userOnly() => (
       commentators: [
         for (final title in userCommentators.toList()..sort())
           CommentatorInfo(
             title: title,
             hasResolvedLinks: hasResolvedUserOrExternalLinks(title),
+            source: uniqueSource(title),
           ),
       ],
       rare: const <String>{},
@@ -565,6 +581,10 @@ class TextBookRepository {
             title: title,
             author: authorByTitle[title],
             linkCount: linkCountByTitle[title] ?? 0,
+            source: uniqueSource(
+              title,
+              hasCatalogLinks: linkCountByTitle.containsKey(title),
+            ),
             hasResolvedLinks:
                 linkCountByTitle.containsKey(title) ||
                 hasResolvedUserOrExternalLinks(title),

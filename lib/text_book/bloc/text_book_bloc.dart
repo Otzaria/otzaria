@@ -195,7 +195,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   Set<String> _hiddenCommentatorTitlesCache = const {};
   StreamSubscription<void>? _hiddenSelectionSubscription;
   StreamSubscription<String>? _bookSortOrderSubscription;
-  int _commentatorsLoadGeneration = 0;
+  int _commentatorGroupsLoadGeneration = 0;
+  int _openingCommentatorsLoadGeneration = 0;
+  Completer<void>? _openingCommentatorsReady;
   int _visibilityRefreshGeneration = 0;
 
   /// הכשל האחרון שנרשם בטעינת המפרשים, כדי שטעינה חוזרת לא תכפיל רשומה.
@@ -3635,9 +3637,63 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     TextBook book, {
     bool restoreSelection = true,
   }) async {
-    final generation = ++_commentatorsLoadGeneration;
+    final groupsGeneration = ++_commentatorGroupsLoadGeneration;
+    final openingGeneration = restoreSelection
+        ? ++_openingCommentatorsLoadGeneration
+        : null;
+    final ready = restoreSelection ? Completer<void>() : null;
+    if (ready != null) _openingCommentatorsReady = ready;
+    final openingReady = _openingCommentatorsReady?.future;
+
+    bool isCurrentBook() {
+      final current = state;
+      return !isClosed &&
+          current is TextBookLoaded &&
+          current.book.title == book.title &&
+          current.book.source == book.source;
+    }
+
+    bool groupsCurrent() =>
+        groupsGeneration == _commentatorGroupsLoadGeneration && isCurrentBook();
+    bool openingCurrent() =>
+        openingGeneration == _openingCommentatorsLoadGeneration &&
+        isCurrentBook();
+
+    void reportFailure(Object error, StackTrace stackTrace) {
+      debugPrint('⚠️ Failed to load commentators in background: $error');
+      _logCommentatorsFailure(book, error, stackTrace);
+      if (!groupsCurrent()) return;
+      final current = state as TextBookLoaded;
+      // אחרת טור צורת הדף ממתין לרשימה שלא תגיע.
+      if (!current.commentatorsLoaded) {
+        add(
+          UpdateAvailableCommentators(
+            current.availableCommentators,
+            current.commentatorGroups,
+            rareCommentators: current.rareCommentators,
+            unresolvedCommentators: current.unresolvedCommentators,
+          ),
+        );
+      }
+    }
+
     try {
-      final commentatorsData = await repository.getCommentatorsWithRarity(book);
+      final sortOrder = BookSortOrder.fromName(
+        Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
+      );
+      final detailed = sortOrder == BookSortOrder.chronological
+          ? await repository.getCommentatorsDetailed(book)
+          : null;
+      final commentatorsData = detailed == null
+          ? await repository.getCommentatorsWithRarity(book)
+          : (
+              all: [for (final item in detailed.commentators) item.title],
+              rare: detailed.rare,
+              unresolved: {
+                for (final item in detailed.commentators)
+                  if (!item.hasResolvedLinks) item.title,
+              },
+            );
       if (book.source.isOfficial &&
           commentatorsData.all.isEmpty &&
           !repository.isLibraryConnectionOpen) {
@@ -3650,8 +3706,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // הסינון כאן ולא ב-repository: גשר התוספים קורא לאותה שאילתה, וההסתרה
       // היא של הממשק בלבד.
       final hiddenTitles = await currentHiddenBookTitles();
-      if (isClosed || generation != _commentatorsLoadGeneration) return;
-      _hiddenCommentatorTitlesCache = hiddenTitles;
+      if (!groupsCurrent() && !openingCurrent()) return;
+      if (groupsCurrent()) _hiddenCommentatorTitlesCache = hiddenTitles;
       final availableCommentators = hiddenTitles.isEmpty
           ? commentatorsData.all
           : commentatorsData.all
@@ -3662,53 +3718,82 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         book,
       );
 
+      final commentatorSources = <String, BookSource>{
+        if (detailed != null)
+          for (final item in detailed.commentators)
+            if (item.source case final BookSource source) item.title: source,
+      };
       final groups = await groupCommentatorsByEra(
         availableCommentators,
         source: book.source,
         sourceByTitle: await repository.getExternalCommentatorSources(book),
         baseCommentators: baseCommentators,
-        sortOrder: BookSortOrder.fromName(
-          Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
-        ),
-        chronologyRepository: _chronologyRepository,
       );
+      if (!groupsCurrent() && !openingCurrent()) return;
+      final unresolved = commentatorsData.unresolved.difference(hiddenTitles);
 
-      if (isClosed ||
-          generation != _commentatorsLoadGeneration ||
-          state is! TextBookLoaded) {
-        return;
+      void publishGroups(
+        List<CommentatorGroup> groups, {
+        List<String>? restoredSelection,
+      }) {
+        add(
+          UpdateAvailableCommentators(
+            availableCommentators,
+            groups,
+            rareCommentators: rareCommentators,
+            restoredSelection: restoredSelection,
+            unresolvedCommentators: unresolved,
+          ),
+        );
       }
 
+      Future<void> publishChronology() async {
+        try {
+          final years = await _chronologyRepository.forCommentators(
+            availableCommentators,
+            sourceByTitle: commentatorSources,
+          );
+          await openingReady;
+          if (!groupsCurrent()) return;
+          publishGroups([
+            for (final group in groups)
+              CommentatorGroup(
+                title: group.title,
+                commentators: group.commentators,
+                deathYears: years,
+              ),
+          ]);
+        } catch (error, stackTrace) {
+          await openingReady;
+          reportFailure(error, stackTrace);
+        }
+      }
+
+      if (groupsCurrent() && sortOrder == BookSortOrder.chronological) {
+        unawaited(publishChronology());
+      }
+      if (!restoreSelection) {
+        await openingReady;
+        if (groupsCurrent() && sortOrder != BookSortOrder.chronological) {
+          publishGroups(groups);
+        }
+        return;
+      }
+      if (!openingCurrent()) return;
       final loaded = state as TextBookLoaded;
-      if (loaded.book.title != book.title) {
-        return;
-      }
 
       // מפרסמים זמינות יחד עם הבחירה השמורה, כדי שלא לפתוח על בחירה זמנית.
-      final shouldReadSavedSelection =
-          restoreSelection &&
-          !loaded.hasExplicitCommentators &&
-          !book.isUserBook;
-      final saved = shouldReadSavedSelection
+      final saved = !loaded.hasExplicitCommentators && !book.isUserBook
           ? await TextBookPerBookSettings.load(book)
                 .onError<Object>((error, stackTrace) {
                   _logCommentatorsFailure(book, error, stackTrace);
                   return null;
                 })
           : null;
-      if (isClosed || generation != _commentatorsLoadGeneration) return;
+      if (!openingCurrent()) return;
       final restoredSelection = saved?.activeCommentators;
-      add(
-        UpdateAvailableCommentators(
-          availableCommentators,
-          groups,
-          rareCommentators: rareCommentators,
-          restoredSelection: restoredSelection,
-          unresolvedCommentators: commentatorsData.unresolved,
-        ),
-      );
-
-      if (!restoreSelection || restoredSelection != null) return;
+      publishGroups(groups, restoredSelection: restoredSelection);
+      if (restoredSelection != null) return;
       if (loaded.hasExplicitCommentators) {
         _loadLinksAfterCommentatorsResolved(book);
         return;
@@ -3721,32 +3806,18 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         availableCommentators: availableCommentators,
         baseCommentators: baseCommentators,
       );
-      if (generation != _commentatorsLoadGeneration || isClosed) return;
+      if (!openingCurrent()) return;
       if (initialSelection.isNotEmpty) {
         add(UpdateCommentators(initialSelection, isUserAction: false));
         return;
       }
       _loadLinksAfterCommentatorsResolved(book);
-    } catch (e, stackTrace) {
-      debugPrint('⚠️ Failed to load commentators in background: $e');
-      _logCommentatorsFailure(book, e, stackTrace);
-      final current = state;
-      // אחרת טור צורת הדף ממתין לרשימה שלא תגיע.
-      if (!isClosed &&
-          generation == _commentatorsLoadGeneration &&
-          current is TextBookLoaded &&
-          !current.commentatorsLoaded &&
-          current.book.title == book.title) {
-        add(
-          UpdateAvailableCommentators(
-            current.availableCommentators,
-            current.commentatorGroups,
-            rareCommentators: current.rareCommentators,
-            unresolvedCommentators: current.unresolvedCommentators,
-          ),
-        );
-      }
-      _loadLinksAfterCommentatorsResolved(book);
+    } catch (error, stackTrace) {
+      if (!restoreSelection) await openingReady;
+      reportFailure(error, stackTrace);
+      if (openingCurrent()) _loadLinksAfterCommentatorsResolved(book);
+    } finally {
+      ready?.complete();
     }
   }
 

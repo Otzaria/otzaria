@@ -140,7 +140,7 @@ Future<List<String>> loadUserCommentatorTitles({
   required int? bookCategoryId,
   required BookSource source,
 }) async {
-  final availability = await loadUserCommentatorAvailability(
+  final availability = await loadUserCommentatorDetails(
     bookTitle: bookTitle,
     bookCategoryId: bookCategoryId,
     source: source,
@@ -149,7 +149,8 @@ Future<List<String>> loadUserCommentatorTitles({
 }
 
 /// האם לכל כותרת של מפרש משתמש יש קישור שניתן להציג.
-Future<Map<String, bool>> loadUserCommentatorAvailability({
+Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
+loadUserCommentatorDetails({
   required String bookTitle,
   required int? bookCategoryId,
   required BookSource source,
@@ -160,13 +161,13 @@ Future<Map<String, bool>> loadUserCommentatorAvailability({
   final db = source.attachedSlug;
   return _readUserContent(
     dbPath,
-    (ucr) => ucr.userCommentatorAvailability(
+    (ucr) => ucr.userCommentatorDetails(
       bookTitle,
       sourceIsUserBook: isUserBook,
       sourceDb: db,
       sourceCategoryId: db == null ? bookCategoryId : null,
     ),
-    ifSkipped: const <String, bool>{},
+    ifSkipped: const {},
   );
 }
 

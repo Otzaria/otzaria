@@ -130,9 +130,12 @@ void main() {
       );
       final repo = repository([official, attached, user]);
       expect(await repo.forBooks([official, attached, user]), {official: 1204});
-      expect(await repo.forCommentators(['משותף']), {'משותף': 1204});
+      expect(await repo.forCommentators(['משותף'], sourceByTitle: {}), isEmpty);
       expect(
-        await repo.forCommentators(['משותף'], source: attached.source),
+        await repo.forCommentators(
+          ['משותף'],
+          sourceByTitle: {'משותף': attached.source},
+        ),
         isEmpty,
       );
       expect(
@@ -145,7 +148,6 @@ void main() {
       expect(
         await repo.forCommentators(
           ['משותף'],
-          source: attached.source,
           sourceByTitle: {'משותף': BookSource.official},
         ),
         {'משותף': 1204},
@@ -160,7 +162,13 @@ void main() {
         TextBook(title: 'כפול', author: 'א', id: 1),
         TextBook(title: 'כפול', author: 'ב', id: 2),
       ];
-      expect(await repository(books).forCommentators(['כפול']), isEmpty);
+      expect(
+        await repository(books).forCommentators(
+          ['כפול'],
+          sourceByTitle: {'כפול': BookSource.official},
+        ),
+        isEmpty,
+      );
       expect((await repository(books).forBooks(books)).values, [1204, 1500]);
     },
   );

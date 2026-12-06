@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
@@ -11,8 +13,12 @@ import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/migration/models/line.dart' as migration_models;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/user_content_import/models/user_import_models.dart';
+import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:path/path.dart' as path;
+
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -149,6 +155,63 @@ void main() {
         );
       },
     );
+
+    test('מקור מפרש נקבע לפי היעד ומשותף לכותרת רק כשהוא יחיד', () async {
+      final holder = UserBooksDatabaseHolder.instance;
+      final previousRoot = AppPaths.cachedDataRootPath;
+      await holder.close();
+      AppPaths.debugOverrideDataRootPath(path.join(tempDir.path, 'data'));
+      addTearDown(() async {
+        await holder.close();
+        AppPaths.debugOverrideDataRootPath(previousRoot);
+      });
+
+      final userDb = (await holder.repository).database;
+      await UserContentRepository(userDb).replaceUserLinks([
+        for (final title in ['רש"י על בראשית', 'חידושים אישיים'])
+          UserLinkRecord(
+            sourceTitle: title,
+            sourceIsUserBook: true,
+            sourceLineIndex: 0,
+            targetTitle: 'בראשית',
+            targetIsUserBook: false,
+            targetLineIndex: 0,
+            connectionType: LinkTypes.source,
+          ),
+        const UserLinkRecord(
+          sourceTitle: 'בראשית',
+          sourceIsUserBook: false,
+          sourceLineIndex: 0,
+          targetTitle: 'מפרש מצורף',
+          targetIsUserBook: false,
+          targetDb: 'other',
+          targetLineIndex: 0,
+          connectionType: LinkTypes.commentary,
+        ),
+        const UserLinkRecord(
+          sourceTitle: 'בראשית',
+          sourceIsUserBook: false,
+          sourceLineIndex: 0,
+          targetTitle: 'מפרש רשמי בקישור',
+          targetIsUserBook: false,
+          targetLineIndex: 0,
+          connectionType: LinkTypes.commentary,
+        ),
+      ]);
+
+      final result = await repository.getCommentatorsDetailed(
+        TextBook(title: 'בראשית', categoryId: bereshitCategoryId),
+      );
+      expect(
+        {for (final item in result.commentators) item.title: item.source},
+        {
+          'רש"י על בראשית': null,
+          'חידושים אישיים': BookSource.user,
+          'מפרש מצורף': BookSource.attached('other'),
+          'מפרש רשמי בקישור': BookSource.official,
+        },
+      );
+    });
 
     test(
       'ספר גדול (מעל 100 שורות): מפרש עם פחות מ-10 קישורים מסומן כנדיר',

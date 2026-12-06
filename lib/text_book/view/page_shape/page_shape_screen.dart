@@ -1449,6 +1449,9 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     child: PageShapeSettingsPanel(
       key: ValueKey(_settingsPaneKey),
       availableCommentators: _availableCommentators(state),
+      commentatorDeathYears: {
+        for (final group in state.commentatorGroups) ...group.deathYears,
+      },
       bookTitle: state.book.title,
       heCategories: state.book.heCategories,
       bookSource: state.book.source,
