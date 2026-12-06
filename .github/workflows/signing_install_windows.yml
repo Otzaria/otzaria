@@ -73,7 +73,7 @@ jobs:
         shell: pwsh
         run: |
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'
-          & $env:ISCC installer\download_assistant.iss
+          & "$env:ISCC" installer\download_assistant.iss
           if ($LASTEXITCODE -ne 0) { throw "download_assistant.iss does not compile (ISCC exit $LASTEXITCODE)" }
       - name: Create and import a TEST certificate
         shell: pwsh
@@ -99,7 +99,7 @@ jobs:
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'
           Remove-Item installer\Otzaria-Download-Assistant-windows.exe -Force
           $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
-          & $env:ISCC @signArgs installer\download_assistant.iss
+          & "$env:ISCC" @signArgs installer\download_assistant.iss
           if ($LASTEXITCODE -ne 0) { throw "download_assistant.iss does not compile with the signing flags (ISCC exit $LASTEXITCODE)" }
           ./tool/signing/windows/verify_signatures.ps1 -Path installer\Otzaria-Download-Assistant-windows.exe -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
           if ($LASTEXITCODE -ne 0) { throw 'the signed Download Assistant does not verify' }
@@ -242,7 +242,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "$script did not compile with the signing flags (ISCC exit $LASTEXITCODE)" }
           }
           Write-Host '=== ISCC download_assistant.iss'
-          & $env:ISCC @signArgs installer\download_assistant.iss
+          & "$env:ISCC" @signArgs installer\download_assistant.iss
           if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile with the signing flags' }
           Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-|Otzaria-Download)' | Select-Object Name, Length | Format-Table | Out-Host
 

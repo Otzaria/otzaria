@@ -192,7 +192,7 @@ def reproduce_version_bump(repo: Path, trigger_commit: str, source_commit: str) 
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
         }
         run = subprocess.run(
-            ["bash", "tool/version/update_version.sh"], cwd=work, capture_output=True, text=True,
+            [shutil.which("bash") or "bash", "tool/version/update_version.sh"], cwd=work, capture_output=True, text=True,
             encoding="utf-8", errors="replace", env={**os.environ, **identity},
         )
         if run.returncode != 0:
