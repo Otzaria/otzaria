@@ -17,14 +17,13 @@
   `{schemaVersion, archive, size, sha256, partSizeLimit, githubAssetLimit, parts[]}`.
   `assemble_split_asset.sh`/`.ps1` מרכיבים ומאמתים. **הצורה הזאת נשמרת** —
   המניפסט החדש משקף אותה ואינו ממציא צורה שנייה לאותו מידע.
-* `tool/release/fetch_prebuilt_library_index.sh` מאמת אינדקס בנוי מראש מול
-  `otzaria-library-index.provenance.json` לפי שלושה מפתחות:
-  `seforimDbZstSha256`, `searchEngineVersion`, `talmudVolumesDigest`. אותם
-  מפתחות בדיוק הם מטא-דאטת ההתאמה במניפסט — לא הומצאו חדשים.
-  (מאז: על כל DB release יש משבצת released בשמות הקבועים, שנבנית לאפליקציה
-  שהיא Latest, ומשבצת candidate לכל סכמה, `otzaria-library-index-s<schema>.*`.
-  הסקריפט לוקח קודם את ה-candidate של סכמת המנוע שלו ואחר כך את השמות הקבועים,
-  ומאמת את ה-DB, את סכמת המנוע ואת גיבוב הארכיון.)
+* `tool/release/fetch_prebuilt_library_index.sh` מחפש קודם את משבצת ה-candidate
+  של סכמת המנוע, `otzaria-library-index-s<schema>.*`, ואחר כך את משבצת ה-released
+  בשמות הקבועים. הסקריפט מאמת את ה-DB, את גיבוב הארכיון ואת הפורמט והסכמה.
+  כשחסר אינדקס מתאים, האריזה משגרת בנייה לפי קומיט הבנייה ותג ה-DB המוצמד.
+  בפרסום ידני, השיגור רץ רק אם תג האפליקציה כולל את ה-workflow המעודכן
+  והגרסה היא Latest. לבניית אינדקס ל-Latest עם תג אפליקציה ישן אפשר להפעיל
+  ידנית את `build-library-index.yml` ב-SeforimLibrary עם ברירות המחדל.
 * `otzaria-0.9.97-windows-full.exe` שוקל 2,012,390,081 בתים — ‎93.7%‎ ממגבלת
   ה-2 GiB לנכס בודד ב-GitHub. זו הסיבה שחייבת להיות תמיכה בנכס מפוצל.
 * **באג רדום שתוקן כאן:** `pickWindowsAssetUrl`
