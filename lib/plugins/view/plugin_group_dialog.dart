@@ -13,6 +13,8 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_group_member_tile.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -191,6 +193,12 @@ class _GroupDestination {
   final bool create;
 }
 
+/// רוחב קובייה מרבי, קרוב לקוביית לוח הכלים; בחלון רחב נוספות עמודות במקום שהקוביות יגדלו.
+const double _maxPickerTileExtent = 112;
+
+/// מרווח ביטחון לעיגול גובה השורות של הגופן.
+const double _tileExtentSlack = 2;
+
 /// פריט שאפשר לבחור לקבוצה — תוסף או כלי מובנה, לפי מקטע הקבוצה.
 class _GroupCandidate {
   const _GroupCandidate({
@@ -275,10 +283,10 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
                 hidden: !plugin.showInTools,
               ),
         ];
-  late final _groupNames = {
+  late final _groupsByMemberId = {
     for (final group in widget.groups)
       if (group.section == widget.section)
-        for (final id in group.pluginIds) id: group.name,
+        for (final id in group.pluginIds) id: group,
   };
   String? _nameError;
   String? _saveError;
@@ -299,6 +307,14 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
         !const SetEquality<String>().equals(_selected, _initialIds.toSet());
   }
 
+  void _toggle(String id) {
+    if (_saving) return;
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+      _updateDirty();
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final name = _name.text.trim();
@@ -314,6 +330,10 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
     if (nameError != null) {
       setState(() => _nameError = nameError);
       _nameFocus.requestFocus();
+      if (_nameFocus.context case final fieldContext?
+          when fieldContext.mounted) {
+        unawaited(Scrollable.ensureVisible(fieldContext, alignment: 1));
+      }
       return;
     }
     setState(() {
@@ -343,6 +363,57 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
             : context.settingsText(PluginMessages.pluginGroupSaveFailed);
       });
     }
+  }
+
+  Widget _buildGrid(
+    List<_GroupCandidate> candidates,
+    String Function(_GroupCandidate) titleOf,
+  ) {
+    // גובה קבוע לאייקון ולשתי שורות השם בהגדלת הטקסט; חלון נמוך גולל ולא מכווץ.
+    final tileExtent =
+        AppTokens.spaceXS * 3 +
+        ToolTileMetrics.maxIconSize +
+        ToolTileMetrics.labelBlockHeightFor(MediaQuery.textScalerOf(context)) +
+        _tileExtentSlack;
+    return SliverGrid(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: _maxPickerTileExtent,
+        mainAxisSpacing: AppTokens.spaceSM,
+        crossAxisSpacing: AppTokens.spaceSM,
+        mainAxisExtent: tileExtent,
+      ),
+      delegate: SliverChildBuilderDelegate(
+        childCount: candidates.length,
+        (context, index) {
+          final candidate = candidates[index];
+          final group = _groupsByMemberId[candidate.id];
+          return PluginGroupMemberTile(
+            key: ValueKey('group-member-${candidate.id}'),
+            title: titleOf(candidate),
+            icon: candidate.icon,
+            imageIcon: candidate.imageIcon,
+            selected: _selected.contains(candidate.id),
+            details: [
+              if (group != null)
+                context.settingsText(
+                  'בקבוצה: {name}',
+                  args: {'name': group.name},
+                ),
+              if (candidate.disabled) context.settingsText('מושבת'),
+              if (candidate.hidden) context.settingsText('מוסתר מלוח הכלים'),
+            ],
+            status: group != null && group.id != widget.group?.id
+                ? PluginGroupMemberStatus.inOtherGroup
+                : candidate.hidden
+                ? PluginGroupMemberStatus.hidden
+                : candidate.disabled
+                ? PluginGroupMemberStatus.disabled
+                : PluginGroupMemberStatus.none,
+            onToggle: _saving ? null : () => _toggle(candidate.id),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -382,119 +453,108 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RtlTextField(
-            key: const ValueKey('plugin-group-name'),
-            controller: _name,
-            focusNode: _nameFocus,
-            autofocus: true,
-            enabled: !_saving,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(PluginGroup.maxNameLength),
-            ],
-            decoration: InputDecoration(
-              labelText: context.settingsText('שם הקבוצה'),
-              hintText: context.settingsText('למשל: חזרות, כתיבה או עיון'),
-              errorText: _nameError,
-            ),
-            onChanged: (_) {
-              _updateDirty();
-              if (_nameError != null) setState(() => _nameError = null);
-            },
-          ),
-          const SizedBox(height: AppTokens.spaceMD),
-          Text(
-            _isTools
-                ? context.settingsText('בחר את הכלים שיופיעו בקבוצה')
-                : context.settingsText('בחר את התוספים שיופיעו בקבוצה'),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
-          OtzariaSearchField(
-            key: const ValueKey('plugin-group-search'),
-            controller: _search,
-            hintText: _isTools
-                ? context.settingsText('חיפוש כלי')
-                : context.settingsText('חיפוש תוסף'),
-            onChanged: (_) => setState(() {}),
-            onClear: () => setState(() {}),
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: MetaChip(
-              icon: _isTools
-                  ? FluentIcons.toolbox_24_regular
-                  : FluentIcons.puzzle_piece_24_regular,
-              label: _isTools
-                  ? context.settingsText(
-                      'נבחרו {count} כלים',
-                      args: {'count': _selected.length},
-                    )
-                  : context.settingsText(
-                      'נבחרו {count} תוספים',
-                      args: {'count': _selected.length},
-                    ),
-            ),
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
           Expanded(
-            child: candidates.isEmpty
-                ? OtzariaEmptyState(
-                    icon: _isTools
-                        ? FluentIcons.toolbox_24_regular
-                        : FluentIcons.puzzle_piece_24_regular,
-                    title: _isTools
-                        ? context.settingsText(
-                            query.isEmpty ? 'אין כלים לבחירה' : 'לא נמצאו כלים',
-                          )
-                        : context.settingsText(
-                            query.isEmpty
-                                ? 'אין תוספים לבחירה'
-                                : 'לא נמצאו תוספים',
+            child: FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        RtlTextField(
+                          key: const ValueKey('plugin-group-name'),
+                          controller: _name,
+                          focusNode: _nameFocus,
+                          autofocus: true,
+                          enabled: !_saving,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(
+                              PluginGroup.maxNameLength,
+                            ),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: context.settingsText('שם הקבוצה'),
+                            hintText: context.settingsText(
+                              'למשל: חזרות, כתיבה או עיון',
+                            ),
+                            errorText: _nameError,
                           ),
-                  )
-                : ListView.builder(
-                    itemCount: candidates.length,
-                    itemBuilder: (context, index) {
-                      final candidate = candidates[index];
-                      final groupName = _groupNames[candidate.id];
-                      final details = [
-                        if (groupName != null)
-                          context.settingsText(
-                            'בקבוצה: {name}',
-                            args: {'name': groupName},
+                          onChanged: (_) {
+                            _updateDirty();
+                            if (_nameError != null) {
+                              setState(() => _nameError = null);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: AppTokens.spaceMD),
+                        Text(
+                          _isTools
+                              ? context.settingsText(
+                                  'בחר את הכלים שיופיעו בקבוצה',
+                                )
+                              : context.settingsText(
+                                  'בחר את התוספים שיופיעו בקבוצה',
+                                ),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: AppTokens.spaceSM),
+                        OtzariaSearchField(
+                          key: const ValueKey('plugin-group-search'),
+                          controller: _search,
+                          hintText: _isTools
+                              ? context.settingsText('חיפוש כלי')
+                              : context.settingsText('חיפוש תוסף'),
+                          onChanged: (_) => setState(() {}),
+                          onClear: () => setState(() {}),
+                        ),
+                        const SizedBox(height: AppTokens.spaceSM),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: MetaChip(
+                            icon: _isTools
+                                ? FluentIcons.toolbox_24_regular
+                                : FluentIcons.puzzle_piece_24_regular,
+                            label: _isTools
+                                ? context.settingsText(
+                                    'נבחרו {count} כלים',
+                                    args: {'count': _selected.length},
+                                  )
+                                : context.settingsText(
+                                    'נבחרו {count} תוספים',
+                                    args: {'count': _selected.length},
+                                  ),
                           ),
-                        if (candidate.disabled) context.settingsText('מושבת'),
-                        if (candidate.hidden)
-                          context.settingsText('מוסתר מלוח הכלים'),
-                      ];
-                      return CheckboxListTile(
-                        key: ValueKey('group-member-${candidate.id}'),
-                        value: _selected.contains(candidate.id),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(titleOf(candidate)),
-                        subtitle: details.isEmpty
-                            ? null
-                            : Text(details.join(' · ')),
-                        secondary: candidate.imageIcon != null
-                            ? ImageIcon(
-                                AssetImage(candidate.imageIcon!),
-                                size: AppTokens.iconMD,
-                              )
-                            : Icon(candidate.icon, size: AppTokens.iconMD),
-                        onChanged: _saving
-                            ? null
-                            : (selected) => setState(() {
-                                if (selected == true) {
-                                  _selected.add(candidate.id);
-                                } else {
-                                  _selected.remove(candidate.id);
-                                }
-                                _updateDirty();
-                              }),
-                      );
-                    },
+                        ),
+                        const SizedBox(height: AppTokens.spaceSM),
+                      ],
+                    ),
                   ),
+                  if (candidates.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: OtzariaEmptyState(
+                        icon: _isTools
+                            ? FluentIcons.toolbox_24_regular
+                            : FluentIcons.puzzle_piece_24_regular,
+                        title: _isTools
+                            ? context.settingsText(
+                                query.isEmpty
+                                    ? 'אין כלים לבחירה'
+                                    : 'לא נמצאו כלים',
+                              )
+                            : context.settingsText(
+                                query.isEmpty
+                                    ? 'אין תוספים לבחירה'
+                                    : 'לא נמצאו תוספים',
+                              ),
+                      ),
+                    )
+                  else
+                    _buildGrid(candidates, titleOf),
+                ],
+              ),
+            ),
           ),
           if (_saveError != null) ...[
             const SizedBox(height: AppTokens.spaceSM),
