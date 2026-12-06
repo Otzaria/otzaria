@@ -36,6 +36,7 @@ import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
+import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show removeSearchInvisibles;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -149,10 +150,6 @@ List<ToolCatalogEntry> sortToolEntriesForDisplay(
   });
   return displayed;
 }
-
-/// רוחב היעד לקובייה — ברוחב הפאנל שבברירת מחדל נכנסות ארבע קוביות בשורה.
-@visibleForTesting
-const double kToolTileTargetWidth = 88;
 
 /// המרווח בקצה ימין שמפנה מקום לפס הגלילה, כדי שלא יעלה על הקוביות. הפס
 /// מוצמד לימין בכל כיוון (EdgeScrollbarBehavior.right), ולכן גם המרווח פיזי (q10 Q16 A).
@@ -2103,28 +2100,8 @@ class _ToolDragFeedback extends StatelessWidget {
 
 /// קובייה בודדת ברשת הכלים.
 class ToolTile extends StatelessWidget {
-  static const double maxIconSize = 36;
-  static const double minIconSize = 20;
   static const double menuButtonSize = 24;
   static const double menuIconSize = 13;
-
-  /// התווית קטנה ובשתי שורות, כדי שרוב הקובייה תישאר לאייקון.
-  static const double labelFontSize = 11;
-  static const double labelLineHeight = 1.2;
-  static const double labelBlockHeight = labelFontSize * labelLineHeight * 2;
-
-  /// גודל האייקון לגובה הפנוי בקובייה: כל מה שנשאר אחרי שתי שורות התווית.
-  /// כך פאנל מצומצם מקטין את האייקון במקום לחתוך את הכתב.
-  static double iconSizeFor(
-    double availableHeight, {
-    double max = maxIconSize,
-  }) {
-    if (!availableHeight.isFinite) return max;
-    return (availableHeight - AppTokens.spaceXS - labelBlockHeight).clamp(
-      minIconSize,
-      max,
-    );
-  }
 
   /// ריבוע הקבוצה גדול מאייקון רגיל, כדי שארבעת האייקונים שבו יהיו קריאים.
   static const double maxGroupIconSize = AppTokens.iconXL;
@@ -2195,11 +2172,11 @@ class ToolTile extends StatelessWidget {
                                 _buildIcon(
                                   cs,
                                   theme.textTheme,
-                                  iconSizeFor(
+                                  ToolTileMetrics.iconSizeFor(
                                     constraints.maxHeight,
                                     max: folder != null
                                         ? maxGroupIconSize
-                                        : maxIconSize,
+                                        : ToolTileMetrics.maxIconSize,
                                   ),
                                 ),
                                 const SizedBox(height: AppTokens.spaceXS),
@@ -2213,8 +2190,8 @@ class ToolTile extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      fontSize: labelFontSize,
-                                      height: labelLineHeight,
+                                      fontSize: ToolTileMetrics.labelFontSize,
+                                      height: ToolTileMetrics.labelLineHeight,
                                       fontWeight: FontWeight.w600,
                                       color: cs.onSurface,
                                     ),
