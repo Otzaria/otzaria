@@ -5,9 +5,11 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 
 // Flutter 3.50 מצייר מקף רך גם כשהשורה נשברת ברווח שאחריו (#195210).
 const _readerHyphens = ui.Hyphens.hidden;
@@ -53,8 +55,15 @@ class SelectionFillRichText extends RichText {
           1.0,
     );
     // RichText קובע את רשם הפסקה מתוך ההקשר, גם כשיש WidgetSpan.
-    super.updateRenderObject(context, renderObject);
+    updateRenderObject(context, renderObject);
     return renderObject;
+  }
+
+  @override
+  void updateRenderObject(BuildContext context, RenderParagraph renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderSelectionFillParagraph).markBackground =
+        AppSurfaces.permanentMark(Theme.of(context).colorScheme);
   }
 }
 
@@ -251,6 +260,80 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     }
   }
 
+  /// הבחירות שהפריימוורק צייר בקריאה הנוכחית ל-[paint]; null מחוץ לה.
+  List<TextSelection>? _paintedSelections;
+
+  /// רקע הדגשת הטקסט מקישור ([AppSurfaces.permanentMark]).
+  Color? _markBackground;
+  set markBackground(Color? value) {
+    if (value == _markBackground) return;
+    _markBackground = value;
+    _backgrounds = null;
+    markNeedsPaint();
+  }
+
+  ({InlineSpan text, List<TextRange> ranges})? _backgrounds;
+
+  List<TextRange> get _backgroundRanges {
+    final mark = _markBackground;
+    if (mark == null) return const [];
+    final cached = _backgrounds;
+    if (cached != null && identical(cached.text, text)) return cached.ranges;
+    final ranges = _spanBackgroundRanges(text, mark);
+    _backgrounds = (text: text, ranges: ranges);
+    return ranges;
+  }
+
+  /// RenderParagraph מצייר את הבחירה לפני הטקסט, ורקע של ספאן מצויר עם
+  /// הטקסט ומכסה אותה. בהדגשת טקסט מקישור (#6756) הבחירה מצוירת לכן רק אחרי
+  /// הטקסט — מעל הרקע, כמו מעל הדגשת סעיף שלם. רקע התוצאה הנוכחית בחיפוש
+  /// נשאר מעל הבחירה, כדי לשמור על ניגודיות הטקסט שלה (#2198).
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final color = selectionColor;
+    if (color == null || _backgroundRanges.isEmpty) {
+      return super.paint(context, offset);
+    }
+    final painted = _paintedSelections = [];
+    try {
+      super.paint(context, offset);
+    } finally {
+      _paintedSelections = null;
+    }
+    final selectionPaint = Paint()..color = color;
+    for (final selection in painted) {
+      for (final part in _backgroundParts(selection, inside: true)) {
+        for (final box in getBoxesForSelection(part)) {
+          context.canvas.drawRect(box.toRect().shift(offset), selectionPaint);
+        }
+      }
+    }
+  }
+
+  /// חלקי [selection] שבתוך רקעי הספאנים ([inside]) או מחוצה להם.
+  List<TextSelection> _backgroundParts(
+    TextSelection selection, {
+    required bool inside,
+  }) {
+    final parts = <TextSelection>[];
+    var position = selection.start;
+    void add(int start, int end) {
+      if (start < end) {
+        parts.add(TextSelection(baseOffset: start, extentOffset: end));
+      }
+    }
+
+    for (final range in _backgroundRanges) {
+      final start = math.max(range.start, selection.start);
+      final end = math.min(range.end, selection.end);
+      if (start >= end) continue;
+      inside ? add(start, end) : add(position, start);
+      position = end;
+    }
+    if (!inside) add(position, selection.end);
+    return parts;
+  }
+
   /// ציור הבחירה בפריימוורק קורא לכאן בלי `boxHeightStyle`, כלומר `tight`.
   /// סגנון שהמתקשר ביקש במפורש נשאר שלו.
   @override
@@ -259,6 +342,25 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
     ui.BoxWidthStyle boxWidthStyle = ui.BoxWidthStyle.tight,
   }) {
+    // בתוך paint הקורא היחיד הוא ציור הבחירה של הפריימוורק; את החלקים שעל
+    // רקע של ספאן paint מצייר אחרי הטקסט.
+    final painted = _paintedSelections;
+    if (painted != null) {
+      painted.add(selection);
+      _paintedSelections = null;
+      try {
+        return [
+          for (final part in _backgroundParts(selection, inside: false))
+            ...getBoxesForSelection(
+              part,
+              boxHeightStyle: boxHeightStyle,
+              boxWidthStyle: boxWidthStyle,
+            ),
+        ];
+      } finally {
+        _paintedSelections = painted;
+      }
+    }
     final boxes = _unshiftBoxes(
       super.getBoxesForSelection(
         selection,
@@ -354,6 +456,36 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
 
   List<ui.TextBox> _unshiftBoxes(List<ui.TextBox> boxes) =>
       _unshiftLineBoxes(boxes, _shifts);
+}
+
+/// טווחי הטקסט (באופסטים של הפסקה) שרקע הספאן שלהם הוא [color].
+List<TextRange> _spanBackgroundRanges(InlineSpan root, Color color) {
+  final ranges = <TextRange>[];
+  var offset = 0;
+  void visit(InlineSpan span, bool inherited) {
+    final style = span.style;
+    final background = style?.backgroundColor ?? style?.background?.color;
+    final filled = style == null
+        ? inherited
+        : background != null
+        ? background.toARGB32() == color.toARGB32()
+        : style.inherit && inherited;
+    if (span is TextSpan) {
+      final length = span.text?.length ?? 0;
+      if (filled && length > 0) {
+        ranges.add(TextRange(start: offset, end: offset + length));
+      }
+      offset += length;
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        visit(child, filled);
+      }
+    } else if (span is PlaceholderSpan) {
+      offset += 1;
+    }
+  }
+
+  visit(root, false);
+  return ranges;
 }
 
 /// תיבות בגובה הגליף (`tight`) גם בפסקה שמילוי הבחירה ממפה בה `tight` ל-`max` —
