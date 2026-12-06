@@ -13,13 +13,12 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 
 /// יוצר חלון נייטיב; ניתן להחלפה בבדיקות.
-typedef ViewWindowFactory =
-    ViewWindowHandle Function({
-      required Size size,
-      required String title,
-      required void Function(ViewWindowHandle handle) onCloseRequested,
-      required void Function(ViewWindowHandle handle) onDestroyed,
-    });
+typedef ViewWindowFactory = ViewWindowHandle Function({
+  required Size size,
+  required String title,
+  required void Function(ViewWindowHandle handle) onCloseRequested,
+  required void Function(ViewWindowHandle handle) onDestroyed,
+});
 
 /// חלון Dart פתוח. [slot] הוא משבצת הסשן שלו (1 שמורה לחלון הראשי).
 /// חי מעל RestartWidget: הבקר, המפתחות והסשן שורדים אתחול מחדש.
@@ -29,9 +28,12 @@ class ViewWindowEntry {
     this.handle,
     ViewWindowNative native,
     OpenedTab? initialTab,
+    List<OpenedTab> initialGroup,
   ) : id = AppWindowId('window-view-$slot'),
       openedWithTab = initialTab != null,
-      _initialTab = initialTab {
+      _initialTab = initialTab,
+      _initialGroup = initialGroup,
+      _initialGroupApplied = initialGroup.isEmpty ? null : Completer<bool>() {
     keys = AppWindowKeys(id: id);
     // אחרי סיום הסשן החלון אינו שומר: סגירת ה-blocs הייתה יוצרת אותו מחדש.
     tabsSession = WindowTabsSession(slot: () => _sessionEnded ? null : slot);
@@ -53,6 +55,8 @@ class ViewWindowEntry {
   /// האם החלון נפתח עם כרטיסיה, כלומר ישר למסך הקריאה.
   final bool openedWithTab;
   OpenedTab? _initialTab;
+  List<OpenedTab> _initialGroup;
+  final Completer<bool>? _initialGroupApplied;
   bool _sessionEnded = false;
 
   final Completer<void> _firstFrame = Completer<void>();
@@ -70,6 +74,31 @@ class ViewWindowEntry {
     final tab = _initialTab;
     _initialTab = null;
     return tab;
+  }
+
+  /// הקבוצה שהחלון נפתח איתה לפי הסדר, כולל [takeInitialTab]; ריקה כשנפתח
+  /// עם כרטיסיה אחת. פעם אחת, כמו [takeInitialTab].
+  List<OpenedTab> takeInitialGroup() {
+    final group = _initialGroup;
+    _initialGroup = const [];
+    return group;
+  }
+
+  /// אישור קליטת כל הקבוצה ב־TabsBloc, אם החלון נפתח עם קבוצה.
+  Future<bool>? get initialGroupApplied => _initialGroupApplied?.future;
+
+  void completeInitialGroup(bool applied) {
+    final result = _initialGroupApplied;
+    if (result != null && !result.isCompleted) result.complete(applied);
+  }
+
+  void disposeUnclaimedInitialTabs() {
+    completeInitialGroup(false);
+    final tab = takeInitialTab();
+    final group = takeInitialGroup();
+    for (final t in group.isEmpty ? [?tab] : group) {
+      t.dispose();
+    }
   }
 
   /// מכאן החלון אינו כותב לסשן שלו.
@@ -111,11 +140,13 @@ class ViewWindowRegistry extends ChangeNotifier {
 
   bool get canOpenAnotherWindow => _windows.length + 1 < maxWindows;
 
-  /// פותח חלון, עם [initialTab] אם ניתנה; null בתקרה או כש-[slot] תפוסה.
+  /// פותח חלון, עם [initialTab] אם ניתנה (ועם [initialGroup] שהיא בתוכה);
+  /// null בתקרה או כש-[slot] תפוסה.
   ViewWindowEntry? open({
     required Size size,
     String title = 'אוצריא',
     OpenedTab? initialTab,
+    List<OpenedTab> initialGroup = const [],
     int? slot,
   }) {
     if (!canOpenAnotherWindow) return null;
@@ -132,6 +163,7 @@ class ViewWindowRegistry extends ChangeNotifier {
       handle,
       _native,
       initialTab,
+      initialGroup,
     );
     handle.onRetire = () => _retire(entry);
     AppWindowKeys.register(entry.keys);
@@ -210,6 +242,7 @@ class ViewWindowRegistry extends ChangeNotifier {
     });
     entry.handle.markDestroyed();
     entry.endSession();
+    entry.disposeUnclaimedInitialTabs();
     entry.closeHandler = null;
     AppWindowKeys.unregister(entry.keys);
     notifyListeners();
