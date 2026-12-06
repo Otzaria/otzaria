@@ -711,10 +711,11 @@ packages:
       );
 
       // נכס עזר אינו מבטל release: כישלון כאן מזהיר, מוחק מניפסט חלקי
-      // וממשיך — בדיוק כמו בניית האשף עצמו.
+      // וממשיך — בדיוק כמו בניית האשף עצמו. בשחרור חתום (SIGN_RELEASE) המניפסט חובה:
+      // מסייע ההורדה קורא אותו והוא נחתם, ולכן כישלון עוצר את השחרור.
       expect(
-        workflow.substring(generate, generate + 300),
-        contains('continue-on-error: true'),
+        workflow.substring(generate, generate + 500),
+        contains(r"continue-on-error: ${{ env.SIGN_RELEASE != 'true' }}"),
       );
       final warn = workflow.indexOf(
         '- name: Warn when the release manifest is missing',
