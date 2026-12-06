@@ -64,7 +64,7 @@ class SplitedViewScreen extends StatefulWidget {
 class _SplitedViewScreenState extends State<SplitedViewScreen>
     implements PersonalNotesPanelVisibility {
   bool _paneOpen = false;
-  // פתיחה אוטומטית של פאנל המפרשים מתבצעת פעם אחת בלבד לכל טעינת מסך.
+  // סגירה ידנית או פתיחה אוטומטית מונעות פתיחה מאוחרת באותה טעינה.
   bool _didAutoOpenCommentary = false;
   int? _handledSearchResultRequest;
   // מונח החיפוש להדגשה בטאב המפרשים (התוצאה שנחתה בהערה).
@@ -268,6 +268,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   }
 
   void _closePane() {
+    _didAutoOpenCommentary = true;
     final state = context.read<TextBookBloc>().state;
     if (state is TextBookLoaded) {
       _handledSearchResultRequest =
@@ -337,7 +338,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
               .state
               .defaultCommentaryOpen,
           isSupportedMode: widget.showSplitView,
-          hasSelectedCommentators: state.activeCommentators.isNotEmpty,
+          selectedCommentators: state.activeCommentators,
+          availableCommentators: state.commentatorsLoaded
+              ? state.availableCommentators
+              : null,
           alreadyAutoOpened: _didAutoOpenCommentary,
           paneAlreadyOpen: _paneOpen,
         )) {
@@ -475,6 +479,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           // טעינה משלימה ניווט שעדיין ממתין לתוכן; בחירה רגילה אינה ניווט חיפוש.
           return current.activeCommentators.length >
                   previous.activeCommentators.length ||
+              previous.commentatorsLoaded != current.commentatorsLoaded ||
               previous.content.length != current.content.length ||
               previous.contentVersion != current.contentVersion ||
               previous.searchResultNavigation !=

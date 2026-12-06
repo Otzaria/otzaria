@@ -62,6 +62,8 @@ void main() {
     expect(visibility.allowsLink(_link(2)), isTrue);
     expect(visibility.allowsLink(_link(null, categoryId: 10)), isFalse);
     expect(visibility.allowsLink(_link(null)), isTrue);
+    expect(visibility.allowsTarget('מפרש', hidden.source, 10), isFalse);
+    expect(visibility.allowsTarget('מפרש', visible.source, 20), isTrue);
     final cache = PdfCommentaryVisibleLinksCache();
     final links = [_link(1), _link(2)];
     final filtered = cache.forSource(links, visibility);

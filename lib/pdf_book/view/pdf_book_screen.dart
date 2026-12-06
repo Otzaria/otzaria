@@ -13,7 +13,7 @@ import 'dart:math';
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -36,6 +36,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/centered_text_search_session.dart';
 import 'package:otzaria/pdf_book/utils/pdf_chapter_outline.dart';
 import 'package:otzaria/pdf_book/utils/pdf_color_filter.dart';
+import 'package:otzaria/pdf_book/utils/pdf_commentary_visibility.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/pdf_book/utils/pdf_horizontal_arrow.dart';
 import 'package:otzaria/pdf_book/utils/pdf_link_range_index.dart';
@@ -46,6 +47,7 @@ import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/pdf_book/utils/pdf_scroll_physics_provider.dart';
 import 'package:otzaria/pdf_book/utils/pdf_text_selection_actions.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewport_geometry.dart';
+import 'package:otzaria/user_content_import/services/user_links_loader.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
 import 'package:otzaria/book_common/utils/default_commentators.dart';
@@ -464,6 +466,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _setRightPaneVisibility(bool show) {
+    if (!show) {
+      _didAutoOpenCommentary = true;
+      _availableCommentatorsForAutoOpen = null;
+    }
     final current = _bloc.state;
     if (current is PdfBookLoaded && current.showRightPane == show) {
       return;
@@ -725,8 +731,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // טעינת headings וlinks
     _loadPdfHeadingsAndLinks();
 
-    // טעינת המפרשים הפעילים
-    _loadActiveCommentators();
+    // טעינת המפרשים הפעילים משותפת למוכנות הצופה ולטעינת הקישורים.
+    unawaited(_initialCommentators);
 
     // הגדרת Bloc לטיפול בקיום הקובץ ושאר מצבים
     _bloc.add(const pdf_events.LoadPdfDocument());
@@ -1695,14 +1701,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
         if (!currentSession()) return;
         if (replacementPage == null) {
-          // בחירת המפרשים בפר-ספר חלה בפתיחה, גם כששחזור הזום כבוי.
-          final settings = await _loadPerBookSettings();
+          await _initialCommentators;
           if (!currentSession()) return;
-          if (settings?.activeCommentators != null) {
-            widget.tab.activeCommentators.clear();
-            widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
-          }
-
           if (widget.tab.showLeftPane.value) {
             _setLeftPaneVisibility(true);
           } else {
@@ -3777,9 +3777,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   /// טוען את בחירת המפרשים השמורה פר-ספר (תמיד, ללא תלות ב-enablePerBookSettings).
+  late final Future<void> _initialCommentators = _loadActiveCommentators();
+
   Future<void> _loadActiveCommentators() async {
+    final initialSelection = Set.of(widget.tab.activeCommentators);
     final settings = await _loadPerBookSettings();
-    if (settings?.activeCommentators != null && mounted) {
+    if (mounted &&
+        settings?.activeCommentators != null &&
+        setEquals(initialSelection, widget.tab.activeCommentators)) {
       widget.tab.activeCommentators.clear();
       widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
     }
@@ -3789,7 +3794,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// כל עוד אין בחירה פר-ספר שמורה ואין מפרשים פעילים. [available] = המפרשים
   /// הזמינים מתוך ה-links של הספר.
   Future<void> _applyDefaultCommentatorsIfNeeded(List<String> available) async {
-    if (available.isEmpty) return;
+    if (available.isEmpty || widget.tab.activeCommentators.isNotEmpty) return;
 
     final settings = await _loadPerBookSettings();
     final selection = await DefaultCommentators.resolveAutoSelection(
@@ -3805,20 +3810,74 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     setState(() => widget.tab.activeCommentators.addAll(selection));
   }
 
-  // פתיחה אוטומטית של פאנל המפרשים מתבצעת פעם אחת בלבד לכל טעינת מסך.
+  // סגירה ידנית או פתיחה אוטומטית מונעות פתיחה מאוחרת באותה טעינה.
   bool _didAutoOpenCommentary = false;
+  Set<String>? _availableCommentatorsForAutoOpen;
+  Future<void>? _autoOpenAvailabilityLoad;
 
-  /// פותח אוטומטית את פאנל המפרשים (right pane) בפתיחת ספר, אם ההגדרה דולקת
-  /// ויש מפרשים נבחרים. פעם אחת בלבד, כדי לא להיאבק עם סגירה ידנית של המשתמש.
+  bool get _mayResolveAutoOpen {
+    if (!mounted ||
+        _didAutoOpenCommentary ||
+        widget.tab.activeCommentators.isEmpty ||
+        !context.read<SettingsBloc>().state.defaultCommentaryOpen) {
+      return false;
+    }
+    final state = _bloc.state;
+    return state is! PdfBookLoaded || !state.showRightPane;
+  }
+
+  Future<void> _resolveAutoOpenAvailability(
+    TextBook textBook,
+    List<otz_links.Link> links,
+    List<otz_links.LinkTargetSummary>? summaryTargets,
+  ) async {
+    final visibility = await PdfCommentaryVisibility.current();
+    if (!_mayResolveAutoOpen) return;
+    final available = {
+      for (final link in links)
+        if (LinkTypes.isDependentTextLink(link.connectionType) &&
+            visibility.allowsLink(link))
+          utils.getTitleFromPath(link.path2),
+      if (summaryTargets != null)
+        for (final target in summaryTargets)
+          if (LinkTypes.isDependentTextLink(target.connectionType) &&
+              visibility.allowsSummary(target, textBook.source))
+            utils.getTitleFromPath(target.targetTitle),
+    };
+    // סיכום המסד אינו כולל קישורי משתמש שמחוץ לחלון הטעון.
+    if (summaryTargets != null &&
+        !widget.tab.activeCommentators.any(available.contains)) {
+      final userTargets = await loadResolvedUserCommentatorTargets(
+        bookTitle: textBook.title,
+        bookCategoryId: textBook.categoryId,
+        source: textBook.source,
+      );
+      if (!_mayResolveAutoOpen) return;
+      for (final target in userTargets) {
+        final title = utils.getTitleFromPath(target.title);
+        if (visibility.allowsTarget(title, target.source, target.categoryId)) {
+          available.add(title);
+        }
+      }
+    }
+    _availableCommentatorsForAutoOpen = available;
+    _maybeAutoOpenCommentaryPane();
+  }
+
+  /// ההכרעה ממתינה גם לזמינות המפרשים וגם ל־PdfBookLoaded, שמטפל בפתיחה.
   void _maybeAutoOpenCommentaryPane() {
     if (!mounted) return;
     final pdfState = _bloc.state;
+    final available = _availableCommentatorsForAutoOpen;
+    if (pdfState is! PdfBookLoaded || available == null) return;
+    _availableCommentatorsForAutoOpen = null;
     if (!shouldAutoOpenCommentaryPane(
       settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
       isSupportedMode: true,
-      hasSelectedCommentators: widget.tab.activeCommentators.isNotEmpty,
+      selectedCommentators: widget.tab.activeCommentators,
+      availableCommentators: available,
       alreadyAutoOpened: _didAutoOpenCommentary,
-      paneAlreadyOpen: pdfState is PdfBookLoaded && pdfState.showRightPane,
+      paneAlreadyOpen: pdfState.showRightPane,
     )) {
       return;
     }
@@ -3830,14 +3889,33 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> _loadCommentatorGroups(
     Set<String> commentatorsSet, {
+    required TextBook textBook,
+    required List<otz_links.Link> loadedLinks,
+    List<otz_links.LinkTargetSummary>? summaryTargets,
     Map<String, BookSource> sourceByTitle = const {},
   }) async {
     // ודא שבחירה שמורה הוחלה לפני קביעת ברירת מחדל והפתיחה האוטומטית.
-    await _loadActiveCommentators();
-    await _applyDefaultCommentatorsIfNeeded(commentatorsSet.toList());
-    _maybeAutoOpenCommentaryPane();
+    await _initialCommentators;
+    if (!mounted) return;
+    final commentators = commentatorsSet.toList();
+    await _applyDefaultCommentatorsIfNeeded(commentators);
+    if (!mounted) return;
+    if (_mayResolveAutoOpen) {
+      unawaited(
+        _autoOpenAvailabilityLoad ??=
+            _resolveAutoOpenAvailability(
+              textBook,
+              loadedLinks,
+              summaryTargets,
+            ).onError<Object>((error, stackTrace) {
+              debugPrint(
+                'Failed to resolve PDF commentary availability: $error',
+              );
+            }),
+      );
+    }
     final groups = await groupCommentatorsByEra(
-      commentatorsSet.toList(),
+      commentators,
       source: widget.tab.book.source,
       sourceByTitle: sourceByTitle,
       baseCommentators: await DefaultCommentators.getBaseCommentators(
@@ -3949,6 +4027,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         filePath: filePath,
         preferSource: widget.tab.book.source,
       );
+      if (!mounted) return;
       if (headings != null) {
         widget.tab.pdfHeadings = headings;
       }
@@ -3957,6 +4036,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // סביב המיקום הנוכחי (ראה PdfLinksWindowPolicy); לספרים אחרים נשמרת
       // הטעינה המלאה.
       final library = await DataRepository.instance.library;
+      if (!mounted) return;
 
       final textBook =
           library.getCompanionBook(widget.tab.book, TextBook) as TextBook?;
@@ -3974,6 +4054,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         } else {
           final loadedLinks = await textBook.links
             ..sort((a, b) => a.index1.compareTo(b.index1));
+          if (!mounted) return;
           widget.tab.setLinksForSource(loadedLinks, sourceBook: textBook);
           widget.tab.linksAreComplete = true;
           CommentaryService.preloadEras(
@@ -3989,6 +4070,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           _bookHasCommentaryLinks = commentators.isNotEmpty;
           await _loadCommentatorGroups(
             commentators,
+            textBook: textBook,
+            loadedLinks: loadedLinks,
             sourceByTitle: {
               for (final link in loadedLinks)
                 utils.getTitleFromPath(link.path2): link.targetSource,
@@ -4193,6 +4276,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _bookHasCommentaryLinks = commentators.isNotEmpty;
         await _loadCommentatorGroups(
           commentators,
+          textBook: textBook,
+          loadedLinks: loaded,
+          summaryTargets: summary.targets,
           sourceByTitle: {
             for (final target in summary.targets)
               utils.getTitleFromPath(target.targetTitle): ?target.targetSource,
@@ -4401,6 +4487,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _onBlocStateChanged(BuildContext context, PdfBookState state) {
+    if (state is PdfBookLoaded) _maybeAutoOpenCommentaryPane();
     final mode = switch (state) {
       PdfBookInitial s => s.layoutMode,
       PdfBookLoading s => s.layoutMode,
