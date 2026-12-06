@@ -54,6 +54,14 @@ class _FakeEngine implements SearchEngine {
   SemanticRankingOptions? ranking;
   List<SemanticVote>? votes;
   String? paginationSessionId;
+  bool? requestedLexicalCount;
+  String? endedSession;
+
+  @override
+  Future<void> endSemanticSession({required String paginationSessionId}) async {
+    endedSession = paginationSessionId;
+  }
+
   SemanticCancellationToken? searchToken;
   Object? failure;
   Completer<void>? searchPause;
@@ -113,7 +121,8 @@ class _FakeEngine implements SearchEngine {
   }
 
   @override
-  Future<SemanticSearchResponse> searchSemantic({
+  Future<SemanticSearchResponse> searchSemanticWithLexicalCount({
+    required bool lexicalCount,
     required String query,
     required List<String> facets,
     required int limit,
@@ -135,6 +144,7 @@ class _FakeEngine implements SearchEngine {
     this.ranking = ranking;
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
+    requestedLexicalCount = lexicalCount;
     searchToken = cancellation;
     await searchPause?.future;
     return SemanticSearchResponse(
@@ -450,11 +460,16 @@ void main() {
         offset: 30,
         votes: votes,
         paginationSessionId: 'local-session',
+        retrievalMode: SemanticRetrievalMode.semanticOnly,
+        lexicalCount: false,
       ),
       cancel: SemanticCancelHandle(),
     );
     expect(engine.votes, votes);
     expect(engine.paginationSessionId, 'local-session');
+    expect(engine.requestedLexicalCount, isFalse);
+    await adapter.endResultSession('local-session');
+    expect(engine.endedSession, 'local-session');
   });
 
   test('mapRanking ממפה את כל השדות, כולל ספרי היסוד', () {

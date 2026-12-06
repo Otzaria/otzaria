@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
@@ -89,15 +90,14 @@ class SemanticSearchTab extends SearchingTab {
     final bookFacet = lockedBookFacet;
     if (bookFacet == null) return options;
     return options.copyWith(
-      facets: [
-        bookFacet,
-        ...FacetHelper.dimensionFacetsOf(options.facets),
-      ]..sort(),
+      facets: [bookFacet, ...FacetHelper.dimensionFacetsOf(options.facets)]
+        ..sort(),
     );
   }
 
   static SemanticResultsBloc _defaultResultsBloc(SemanticSearchTab tab) =>
       SemanticResultsBloc(
+        afterResultsFrame: () => SchedulerBinding.instance.endOfFrame,
         isUserBook: (item) async {
           final resolution = await tab.searchBloc.resolveBookForIndexedPath(
             item.filePath,

@@ -190,6 +190,10 @@ Future<void> main() async {
     expect(repository.requests, hasLength(1));
     expect(repository.requests.single.query, 'תדע זרעך');
     expect(repository.requests.single.distance, 3);
+    expect(repository.requests.single.limit, 1001);
+    expect(repository.requests.single.lineRanges, const [
+      BookLineRange(filePath: 'id:1', start: 0),
+    ]);
     expect(find.text('אין תוצאות'), findsNothing);
     expect(find.text('בראשית, פרק טו'), findsOneWidget);
     expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
@@ -861,7 +865,7 @@ Future<void> main() async {
       await harness.settle();
       await harness.type(' תֵדַע זרעך ');
       await harness.settle();
-      expect(repository.requests.last.fuzzy, isTrue);
+      expect(repository.requests.last.searchMode, SearchMode.fuzzy);
       expect(
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.globalResult,
@@ -930,7 +934,7 @@ Future<void> main() async {
                 widget.icon == OtzariaIcons.alef_mix_24_regular),
       );
 
-      expect(repository.requests.single.fuzzy, isTrue);
+      expect(repository.requests.single.searchMode, SearchMode.fuzzy);
       expect(wholeWordToggle, findsNothing);
 
       await harness.type('שהיד');
@@ -942,11 +946,10 @@ Future<void> main() async {
     },
   );
 
-  testWidgets('חיפוש מנוע ממתין לזיהוי הספר במקום להציג "אין תוצאות"', (
+  testWidgets('זיהוי הספר מהקורא מאפשר חיפוש כשהקטלוג עדיין נטען', (
     tester,
   ) async {
-    // זיהוי הספר (facet) הוא אסינכרוני. חיפוש שנשלח לפני שהסתיים היה
-    // מציג "אין תוצאות" ולא מנסה שוב.
+    // גישת המנוע לספר מזוהה אינה מחכה לטעינת הקטלוג לבניית facet.
     final libraryCompleter = Completer<Library>();
     DataRepository.instance.library = libraryCompleter.future;
 
@@ -962,11 +965,9 @@ Future<void> main() async {
     );
 
     await harness.settle();
-    expect(
-      repository.requests,
-      isEmpty,
-      reason: 'הזיהוי עדיין לא הסתיים — אין עוד מה לשלוח למנוע',
-    );
+    expect(repository.requests, hasLength(1));
+    expect(repository.requests.single.facets, isEmpty);
+    expect(repository.requests.single.lineRanges!.single.filePath, 'id:1');
 
     libraryCompleter.complete(Library(categories: const []));
     await harness.settle();
@@ -974,6 +975,47 @@ Future<void> main() async {
     expect(repository.requests, hasLength(1));
     expect(find.text('קטע ב'), findsOneWidget);
     expect(find.text('אין תוצאות'), findsNothing);
+  }, skip: !engineReady);
+
+  testWidgets('הקטע כולל התאמה שנמשכת לשורת הסיום ומוציא עוגן באותה שורה', (
+    tester,
+  ) async {
+    final repository = _RecordingSearchRepository(
+      results: [
+        _result(
+          title: 'ספר בדיקה',
+          reference: 'עוגן בפנים',
+          segment: 2,
+          continuesToNextLine: true,
+        ),
+        _result(title: 'ספר בדיקה', reference: 'עוגן בחוץ', segment: 3),
+      ],
+    );
+    final harness = await pumpSearchView(
+      tester,
+      searchRepository: repository,
+      initialQuery: 'תדע זרעך',
+      searchDistance: 2,
+    );
+    await harness.settle();
+    final loaded = harness.bloc.state as TextBookLoaded;
+    harness.bloc.emitLoaded(
+      loaded.copyWith(
+        visibleIndices: [1],
+        tableOfContents: [
+          TocEntry(text: 'ראשון', index: 1, level: 2),
+          TocEntry(text: 'שני', index: 3, level: 2),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('חפש רק בקטע הנוכחי'));
+    await harness.settle();
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: 'id:1', start: 1, end: 4),
+    ]);
+    expect(find.text('עוגן בפנים'), findsOneWidget);
+    expect(find.text('עוגן בחוץ'), findsNothing);
   }, skip: !engineReady);
 
   testWidgets('חיפוש חדש וסגירת החלונית עוצרים במנוע את החיפוש הקודם', (
@@ -1564,55 +1606,15 @@ SearchResult _result({
   );
 }
 
-/// בקשת חיפוש שנרשמה, לצורך אימות שהתוספות עברו למנוע.
-class _SearchRequest {
-  const _SearchRequest({
-    required this.query,
-    required this.facets,
-    required this.distance,
-    required this.searchMode,
-    required this.fuzzy,
-    required this.scope,
-    required this.wordMatchMode,
-    required this.wordMatchCount,
-    this.searchOptions,
-    this.anyOrder = false,
-  });
-
-  final String query;
-  final List<String> facets;
-  final int distance;
-  final SearchMode searchMode;
-  final bool fuzzy;
-  final SearchScope scope;
-  final WordMatchMode wordMatchMode;
-  final int? wordMatchCount;
-  final Map<String, Map<String, bool>>? searchOptions;
-  final bool anyOrder;
-}
-
 class _RecordingSearchRepository extends SearchRepository {
   _RecordingSearchRepository({required this.results});
 
   final List<SearchResult> results;
-  final List<_SearchRequest> requests = [];
+  final List<SearchEngineRequest> requests = [];
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    requests.add(
-      _SearchRequest(
-        query: request.query,
-        facets: request.facets,
-        distance: request.distance,
-        searchMode: request.searchMode,
-        fuzzy: request.searchMode == SearchMode.fuzzy,
-        scope: request.scope,
-        wordMatchMode: request.wordMatchMode,
-        wordMatchCount: request.wordMatchCount,
-        searchOptions: request.searchOptions,
-        anyOrder: request.anyOrder,
-      ),
-    );
+    requests.add(request);
     return results;
   }
 }
@@ -1623,7 +1625,7 @@ TextBookLoaded _loadedState({
   bool removeNikud = false,
 }) {
   return TextBookLoaded(
-    book: TextBook(title: bookTitle),
+    book: TextBook(id: 1, title: bookTitle),
     showLeftPane: true,
     content: content,
     fontSize: 18,

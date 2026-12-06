@@ -224,14 +224,15 @@ String? searchableInBookQueryWithEdges(String raw) {
   return '$leading$query$trailing';
 }
 
-/// Searches the book whose facet is [bookPath] for [query] through the
+/// Searches [bookRange] (or the legacy facet [bookPath]) for [query] through the
 /// search engine, with [settings], in the book's order.
 Future<List<SearchResult>> searchBookWithEngine(
   SearchRepository repository, {
   required String query,
-  required String bookPath,
+  String? bookPath,
   required int limit,
   required InBookSearchSettings settings,
+  BookLineRange? bookRange,
   int? cancelRequestId,
 }) async {
   if (settings.searchMode == SearchMode.fuzzy &&
@@ -241,7 +242,8 @@ Future<List<SearchResult>> searchBookWithEngine(
     return repository.searchSmartLexical(
       SearchEngineRequest(
         query: query,
-        facets: [bookPath],
+        facets: _inBookFacets(bookPath, bookRange),
+        lineRanges: bookRange == null ? null : [bookRange],
         limit: limit,
         searchMode: SearchMode.fuzzy,
         distance: settings.distance,
@@ -256,23 +258,35 @@ Future<List<SearchResult>> searchBookWithEngine(
       bookPath: bookPath,
       limit: limit,
       settings: settings,
+      bookRange: bookRange,
       cancelRequestId: cancelRequestId,
     ),
   );
 }
 
+List<String> _inBookFacets(String? path, BookLineRange? range) {
+  // A stable key is sufficient and seeds the native query from this book's
+  // postings. Avoid waiting for the catalogue to reconstruct a redundant facet.
+  if (range != null) return const [];
+  if (path == null || path.isEmpty)
+    throw ArgumentError('Missing book identity');
+  return [path];
+}
+
 SearchEngineRequest inBookSearchRequest({
   required String query,
-  required String bookPath,
+  String? bookPath,
   int limit = 0,
   required InBookSearchSettings settings,
+  BookLineRange? bookRange,
   int? cancelRequestId,
 }) {
   final parameters = settings.activeParameters;
   final policy = settings.requestedMatchPolicy.forQuery(query);
   return SearchEngineRequest(
     query: query,
-    facets: [bookPath],
+    facets: _inBookFacets(bookPath, bookRange),
+    lineRanges: bookRange == null ? null : [bookRange],
     limit: limit,
     searchOptions: parameters.searchOptions,
     alternativeWords: parameters.alternativeWords,
@@ -316,14 +330,11 @@ class InBookEngineSearchCancellation {
   }
 }
 
-/// How many results an in-book engine search asks for. The engine filters by
-/// a facet prefix, so it may also return results of other books under the
-/// same facet, which the panes drop; asking for more keeps enough of this
-/// book's results after that.
-const int kInBookEngineFetchLimit = 5000;
-
 /// How many results an in-book search pane shows.
 const int kInBookResultsShown = 1000;
+
+/// One extra matching row distinguishes a full page from a truncated result.
+const int kInBookEngineFetchLimit = kInBookResultsShown + 1;
 
 /// The first [kInBookResultsShown] of [results], and whether any were left
 /// out.

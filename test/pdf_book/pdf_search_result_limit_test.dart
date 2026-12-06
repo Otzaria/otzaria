@@ -57,11 +57,11 @@ class _ManyResultsRepository extends SearchRepository {
   _ManyResultsRepository(this.count);
 
   final int count;
-  final limits = <int>[];
+  final requests = <SearchEngineRequest>[];
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    limits.add(request.limit);
+    requests.add(request);
     return [
       for (var i = 0; i < count; i++)
         SearchResult(
@@ -159,7 +159,10 @@ void main() {
     await _pumpEngineSearch(tester, repository);
     await settle(tester);
 
-    expect(repository.limits.last, kInBookEngineFetchLimit);
+    expect(repository.requests.last.limit, kInBookResultsShown + 1);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: '/nonexistent/test.pdf', start: 0),
+    ]);
     expect(
       find.text('מוצגות $kInBookResultsShown התוצאות הראשונות'),
       findsOneWidget,

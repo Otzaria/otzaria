@@ -119,14 +119,9 @@ dependencies:
   googleapis_auth: ^2.4.0
   characters: ^1.4.1
   collection: ^1.19.1
-  # semantic.embed מעל #107 (כולל #104); בינאריים חתומים לפי hash ה-crate.
   # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
   flutter_rust_bridge: "2.13.0"
-  # TODO: לחזור לגרסה רשמית הכוללת Otzaria/otzaria_search_engine#110.
-  otzaria_search_engine:
-    git:
-      url: https://github.com/Otzaria/otzaria_search_engine
-      ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
+  otzaria_search_engine: 7.6.0
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract

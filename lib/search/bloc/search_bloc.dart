@@ -6,12 +6,15 @@ import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
+import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/bloc/search_results_export_cubit.dart';
 import 'package:otzaria/search/models/search_completion.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_query_snapshot.dart';
+import 'package:otzaria/search/models/search_result_pages.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -48,10 +51,25 @@ typedef IndexedBookResolution = ({Book? book, bool isStale});
 
 class SearchBloc extends Bloc<SearchEvent, SearchState> {
   final SearchRepository _repository;
+  final Future<void> Function()? _waitForFirstResultFrame;
+  int _facetAggregationVersion = 0;
   int _searchRequestId = 0;
 
   /// מזהה הביטול במנוע של החיפוש הנוכחי; חיפוש חדש או סגירה מבטלים אותו.
   int? _engineRequestId;
+
+  final _submitted = Expando<Stopwatch>();
+  SearchPaintTrace? _paintTrace;
+  SearchPaintTrace? get paintTrace => _paintTrace;
+
+  @override
+  void onEvent(SearchEvent event) {
+    if (event is UpdateSearchQuery &&
+        DeveloperDiagnostics.instance.isCollecting) {
+      _submitted[event] = Stopwatch()..start();
+    }
+    super.onEvent(event);
+  }
 
   TrackedLexicalSearch? _tracked;
 
@@ -169,6 +187,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   SearchBloc({
     SearchConfiguration? initialConfiguration,
     this._repository = const SearchRepository(),
+    this._waitForFirstResultFrame,
   }) : super(
          SearchState(
            configuration: _normalizeInitialConfiguration(
@@ -273,6 +292,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     }
 
     final engineRequestId = _engineRequestId = LexicalSearchRequestIds.next();
+    final elapsed = _submitted[event];
+    final session = DeveloperDiagnostics.instance.collectionSession;
+    final trace = _paintTrace = elapsed == null || session == null
+        ? null
+        : SearchPaintTrace(engineRequestId, elapsed, session);
     final requestedFacets = List<String>.from(state.currentFacets);
     final configuration = state.configuration;
     final shouldPreserveFacetCounts =
@@ -319,7 +343,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         customSpacing: event.customSpacing,
       ),
     );
-    Map<String, Book>? bookByIndexedFilePath;
+    // לטאב גלוי נותנים תחילה לצייר את התוצאות. גם ספירת תת-בחירה
+    // שרצה במקביל ממתינה כאן לפני מיפוי הקטלוג על ה-UI isolate.
+    final firstResultFrame = Completer<void>();
 
     // עץ ה-facets נבנה על טווח הסריקה המקורי: כשהחיפוש רץ על אותו טווח, ספירות
     // ה-stream המשולב משרתות גם את העץ — ריצה אחת של השאילתה במקום שלוש.
@@ -337,6 +363,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         engineRequestId,
         recountSignature,
         recountInputs,
+        firstResultFrame.future,
       ),
     );
     final recountFacets = !scopeEqualsSearch && !shouldSkipFacetRecount;
@@ -403,6 +430,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
         final bookCounts = update.bookCounts;
         if (update.totalCount != null) {
+          trace?.countsReceived();
           tracked.onEvent(
             phase: update is SearchCountProgress
                 ? LexicalSearchPhase.counting
@@ -411,20 +439,17 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 : LexicalSearchPhase.streamingResults,
             total: update.totalCount,
           );
-          // אירוע הספירות — מגיע עוד לפני ה-chunk הראשון של התוצאות.
-          Map<String, int>? aggregated;
-          if (scopeEqualsSearch && bookCounts != null) {
-            bookByIndexedFilePath ??= _booksByIndexedFilePathFor(
-              await DataRepository.instance.library,
+          if (scopeEqualsSearch &&
+              update is! SearchCountProgress &&
+              bookCounts != null) {
+            unawaited(
+              _publishBookCounts(
+                bookCounts,
+                requestId,
+                recountSignature,
+                firstResultFrame.future,
+              ),
             );
-            if (requestId != _searchRequestId) return;
-            aggregated = FacetHelper.buildFacetCountsFromBookCounts(
-              bookCounts,
-              bookByIndexedFilePath,
-            );
-            // הספירות שנכנסות ל-state חושבו עבור החתימה הנוכחית — שמירה שלה
-            // מאפשרת לדלג על ספירה חוזרת בלחיצה על קטגוריה מהעץ.
-            _facetCountsSignature = recountSignature;
           }
           emit(
             state.copyWith(
@@ -433,9 +458,6 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               // מספר הקבוצות כשהאיחוד פעיל; null בחיפוש שטוח — ואז הרשימה
               // נמדדת ב-totalResults כרגיל.
               totalGroups: update.groupCount,
-              // null משאיר את הספירות הקיימות (למשל כשהעץ מתעדכן בנפרד
-              // דרך ReplaceFacetCounts במקרה של תת-בחירה).
-              facetCounts: aggregated,
               isLoading: true,
               // דגל התוצאות-החלקיות מגיע באירוע הספירות בלבד.
               resultsTruncated: update.truncated,
@@ -443,6 +465,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           );
         }
 
+        if (update.results.isNotEmpty) trace?.chunkReceived();
         if (update.results.isEmpty) {
           continue;
         }
@@ -460,12 +483,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             isLoading: true, // עדיין טוען
           ),
         );
+        if (!firstResultFrame.isCompleted) {
+          firstResultFrame.complete(_waitForFirstResultFrame?.call());
+        }
       }
 
       // סיום - כל התוצאות התקבלו
       if (requestId != _searchRequestId) {
         return;
       }
+      if (!firstResultFrame.isCompleted) firstResultFrame.complete();
       if (recountAfterStream) refreshFacetCounts();
 
       // מסמך שנספר אך נכשל בשליפה מה-store משאיר "טען עוד" שלעולם לא מספק, ולכן
@@ -531,6 +558,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           errorMessage: 'אירעה שגיאה בעת החיפוש',
         ),
       );
+    } finally {
+      if (!firstResultFrame.isCompleted) firstResultFrame.complete();
     }
   }
 
@@ -596,6 +625,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   );
 
   void _cancelEngineSearch() {
+    _paintTrace?.cancel();
+    _paintTrace = null;
     _tracked?.finish('cancelled');
     _tracked = null;
     final id = _engineRequestId;
@@ -692,15 +723,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     int engineRequestId,
     String signature,
     _FacetRecountInputs inputs,
+    Future<void> firstResultFrame,
   ) async {
     final query = event.query;
     final negativeQuery = event.negativeQuery ?? inputs.negativeQuery;
     if (query.isEmpty) return;
     if (requestId != _searchRequestId) return;
-
-    // קבל את כל הספרים מהספרייה כדי למפות key -> Book
-    final library = await DataRepository.instance.library;
-    final bookByIndexedFilePath = _booksByIndexedFilePathFor(library);
 
     // סופר ברמת ספר במנוע עצמו, בלי למשוך עשרות אלפי snippets לדארט.
     // הקלטים מגיעים מהצילום שנלקח עם החתימה — לא מ-state שאולי השתנה מאז.
@@ -743,25 +771,47 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       return;
     }
 
-    // Ignore stale results if query changed while searching
-    if (state.searchQuery != query || requestId != _searchRequestId) {
-      return;
-    }
-
-    final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
+    await _publishBookCounts(
       bookCounts,
-      bookByIndexedFilePath,
+      requestId,
+      signature,
+      firstResultFrame,
     );
+  }
 
-    // הספירה רצה ברקע (unawaited) ועלולה להסתיים אחרי סגירת טאב החיפוש.
-    if (isClosed) return;
-    add(
-      ReplaceFacetCounts(
-        aggregated,
-        requestId: requestId,
-        signature: signature,
-      ),
-    );
+  Future<void> _publishBookCounts(
+    Map<String, int> bookCounts,
+    int requestId,
+    String signature,
+    Future<void> firstResultFrame,
+  ) async {
+    if (requestId != _searchRequestId) return;
+    final version = ++_facetAggregationVersion;
+    bool stale() =>
+        isClosed ||
+        requestId != _searchRequestId ||
+        version != _facetAggregationVersion ||
+        state.errorMessage != null;
+    try {
+      await firstResultFrame;
+      if (stale()) return;
+      final library = await DataRepository.instance.library;
+      if (stale()) return;
+      final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
+        bookCounts,
+        _booksByIndexedFilePathFor(library),
+      );
+      add(
+        ReplaceFacetCounts(
+          aggregated,
+          requestId: requestId,
+          signature: signature,
+        ),
+      );
+    } catch (error, stack) {
+      // כשל בטעינת הקטלוג צריך להשאיר את תוצאות החיפוש עצמן זמינות.
+      debugPrint('Facet aggregation failed: $error\n$stack');
+    }
   }
 
   /// שדה "איתור ספר" בחלונית סינון התוצאות. הסינון עצמו מתבצע ב-
@@ -1332,7 +1382,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     );
 
     try {
-      // מבקשים את כל התוצאות עד עכשיו + עוד numResults תוצאות
+      // מבקשים רק את העמוד הבא מאותו דור אינדקס.
       final nextResults = await _repository.searchTexts(
         SearchEngineRequest(
           query: SearchQueryBuilder.engineQuery(state.searchQuery),
@@ -1366,7 +1416,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // חיפוש חדש החליף את התוצאות ומנהל את isLoading בעצמו.
       if (requestId != _searchRequestId) return;
 
-      final combined = [...state.results, ...nextResults];
+      final combined = SearchResultPages.append(state.results, nextResults);
       final exhausted = nextResults.isEmpty;
       emit(
         state.copyWith(

@@ -85,6 +85,20 @@ void main() {
     },
   );
 
+  test(
+    'a dictionary request waiting on an old engine returns its replacement',
+    () async {
+      final opening = Completer<SearchEngine>();
+      final provider = TantivyDataProvider.forTesting(opening.future);
+      final read = provider.engineForMorphology();
+      final replacement = _Engine();
+      provider.engine = Future.value(replacement);
+      opening.complete(_Engine());
+      expect(await read, same(replacement));
+      await provider.dispose();
+    },
+  );
+
   test('a released engine stays closed until explicit reopen', () async {
     var opens = 0;
     final provider = TantivyDataProvider.forTesting(

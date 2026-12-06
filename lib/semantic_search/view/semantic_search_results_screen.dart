@@ -21,6 +21,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/search_result_opener.dart';
@@ -332,7 +333,6 @@ class _SemanticSearchResultsScreenState
     final state = _bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
-    final searchContext = _bloc.searchContext;
     final searchId = state.searchId;
     final item = sibling == null ? parent : parent.forSibling(sibling);
     final opened = await _openLocation(
@@ -344,17 +344,16 @@ class _SemanticSearchResultsScreenState
       marksResultLine: _marksResultLine(item),
       inBackground: inBackground,
     );
-    if (opened == null ||
-        !mounted ||
-        searchId != _bloc.state.searchId ||
-        !identical(searchContext, _bloc.searchContext)) {
-      return;
-    }
-    if (searchContext == null ||
-        (sibling == null && _bloc.isUserBookAt(index))) {
+    if (opened == null || !mounted || searchId != _bloc.state.searchId) {
       return;
     }
     final bloc = _bloc;
+    final searchContext = await bloc.feedbackContextFor(searchId);
+    if (!mounted ||
+        searchContext == null ||
+        (sibling == null && bloc.isUserBookAt(index))) {
+      return;
+    }
     final openId = bloc.recordOpen(
       index,
       via,
@@ -751,13 +750,17 @@ class _SemanticSearchResultsScreenState
               if (index == state.items.length) {
                 return _buildLoadMore(state);
               }
-              return _buildCard(
+              final card = _buildCard(
                 state,
                 index,
                 settings,
                 previewEnabled: previewEnabled,
                 previewTarget: previewTarget,
               );
+              final trace = _bloc.paintTrace;
+              return trace != null && trace.searchId == state.searchId
+                  ? SearchResultPaintProbe(trace: trace, child: card)
+                  : card;
             },
           ),
         );

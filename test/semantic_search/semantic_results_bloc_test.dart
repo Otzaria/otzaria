@@ -29,6 +29,46 @@ Future<void> _settle(SemanticResultsBloc bloc) async {
 }
 
 void main() {
+  test('both pages display before feedback, then private and public opens use the original list', () async {
+    final frame = Completer<void>();
+    final source = FakeResultsSource(total: 4);
+    final recorder = RecordingRecorder();
+    final bloc = SemanticResultsBloc(
+      resolveSource: () async => source,
+      afterResultsFrame: () => frame.future,
+      pageSize: 2,
+      feedback: SemanticFeedbackPorts(
+        recorder: () => recorder,
+        consent: () => FakeConsentStore(),
+        newId: () => 'id',
+      ),
+      isUserBook: (item) async => item.segment == 1,
+      resolvePassage: (_) async => null,
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(2));
+    final privateOpen = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
+    final publicOpen = bloc.recordOpen(1, SearchFeedbackOpenVia.click);
+    bloc.add(const SemanticMoreResultsRequested());
+    await _settle(bloc);
+    expect(bloc.state.items, hasLength(4));
+    expect(bloc.isUserBookAt(1), isTrue);
+    expect(recorder.total, 0);
+    frame.complete();
+    expect(await privateOpen, isNull);
+    expect(await publicOpen, isNotNull);
+    await bloc.feedbackContextFor(bloc.state.searchId);
+    expect(recorder.opens.single.result.rank, 2);
+    expect(recorder.shown.map((s) => s.offset), [0, 2]);
+    expect(recorder.shown.first.results.map((r) => r.isUserBook), [
+      true,
+      false,
+    ]);
+    expect(source.endedSessions, 1);
+  });
+
   group('כשל החלק הסמנטי (fallbackKind)', () {
     test('בלי תוצאות — failed עם הודעת כשל, לא "אין תוצאות"', () async {
       final source = FakeResultsSource(items: const [])

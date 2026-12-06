@@ -8,7 +8,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 /// מאתר את שורש חבילת המנוע דרך package_config.json (תחת `flutter test`
 /// Isolate.resolvePackageUri מחזיר null, ולכן קוראים את הקובץ ישירות;
 /// ה-CWD של flutter test הוא שורש הפרויקט).
-String? _searchEnginePackageRoot() {
+String? searchEnginePackageRoot() {
   final configFile = File('.dart_tool/package_config.json');
   if (!configFile.existsSync()) return null;
   final config = jsonDecode(configFile.readAsStringSync());
@@ -39,7 +39,7 @@ List<String> searchEngineLibraryCandidates() {
     'libsearch_engine.so',
     'libsearch_engine.dylib',
   ];
-  final packageRoot = _searchEnginePackageRoot();
+  final packageRoot = searchEnginePackageRoot();
   final roots = <String>[
     for (final os in ['windows', 'linux', 'macos']) 'build/native_assets/$os',
     for (final profile in ['release', 'debug'])

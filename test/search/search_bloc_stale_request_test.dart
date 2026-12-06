@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
@@ -75,6 +78,80 @@ Future<void> main() async {
       expect(bloc.state.isLoading, isFalse);
       expect(bloc.state.isCounting, isFalse);
     });
+
+    for (final replace in [false, true]) {
+      test('מקטע ראשון לפני הקטלוג, ספירות מאוחרות: החלפה=$replace', () async {
+        final catalogue = Completer<Library>();
+        DataRepository.instance.library = catalogue.future;
+        final library = Library(categories: [])
+          ..books.add(TextBook(id: 1, title: 'ספר'));
+        addTearDown(() {
+          if (!catalogue.isCompleted) catalogue.complete(library);
+        });
+        bloc = SearchBloc(repository: repository);
+        bloc.add(UpdateSearchQuery('ראשון'));
+        await waitFor((s) => s.isLoading);
+        repository.stream.add(
+          const SearchStreamUpdate(
+            results: [],
+            totalCount: 1,
+            bookCounts: {'id:1': 1},
+            truncated: false,
+          ),
+        );
+        repository.stream.add(_chunk(['ראשון']));
+        await waitFor((s) => s.results.isNotEmpty);
+        expect(bloc.state.totalResults, 1);
+        expect(bloc.state.isCounting, isFalse);
+        expect(bloc.state.facetCounts, isEmpty);
+        final finished = waitFor((s) => !s.isLoading);
+        await repository.stream.close();
+        await finished;
+        if (replace) {
+          bloc.add(UpdateSearchQuery(''));
+          await waitFor((s) => s.searchQuery.isEmpty);
+        }
+        catalogue.complete(library);
+        await pumpEventQueue();
+        expect(bloc.state.facetCounts['/'], replace ? isNull : 1);
+        expect(
+          bloc.facetCountsSignatureForTesting,
+          replace ? isNull : isNotNull,
+        );
+      });
+    }
+
+    test(
+      'warm catalogue maps only the newest final counts after the result frame',
+      () async {
+        final library = Library(categories: [])
+          ..books.add(TextBook(id: 1, title: 'ספר'));
+        DataRepository.instance.library = Future.value(library);
+        final frame = Completer<void>();
+        bloc = SearchBloc(
+          repository: repository,
+          waitForFirstResultFrame: () => frame.future,
+        );
+        bloc.add(UpdateSearchQuery('שלום'));
+        await waitFor((s) => s.isLoading);
+        for (final total in [1, 2]) {
+          repository.stream.add(
+            SearchStreamUpdate(
+              results: const [],
+              totalCount: total,
+              bookCounts: {'id:1': total},
+              truncated: false,
+            ),
+          );
+        }
+        repository.stream.add(_chunk(['a', 'b']));
+        await waitFor((s) => s.results.length == 2);
+        expect(bloc.state.totalResults, 2);
+        expect(bloc.state.facetCounts, isEmpty);
+        frame.complete();
+        await waitFor((s) => s.facetCounts['/'] == 2);
+      },
+    );
 
     test('מקטעים חדשים שומרים על תוצאות שכבר נמסרו', () async {
       bloc = SearchBloc(repository: repository);
