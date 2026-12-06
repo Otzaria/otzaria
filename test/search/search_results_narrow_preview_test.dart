@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -391,6 +393,40 @@ void main() {
       },
     );
   }
+
+  // Y-PLONI ב-#6727: בקשת איתור מושהית עלולה לפתוח תצוגה אחרי שהרוחב ירד
+  // מתחת לסף וחזר אליו.
+  testWidgets('בקשת תצוגה מושהית מתבטלת כשהמסך יורד מתחת ל-600 וחוזר', (
+    tester,
+  ) async {
+    final harness = await pumpLayout(tester, width: 799);
+    final library = Library(categories: const []);
+    library.books.add(TextBook(id: 1, title: 'בראשית'));
+    final pending = Completer<Library>();
+    addTearDown(() {
+      if (!pending.isCompleted) pending.complete(library);
+    });
+    DataRepository.instance.library = pending.future;
+
+    await singleTap(tester);
+    expect(harness.tab.previewTarget.value, isNull);
+
+    tester.view.physicalSize = const Size(500, 700);
+    await settle(tester);
+    tester.view.physicalSize = const Size(1400, 700);
+    await settle(tester);
+
+    pending.complete(library);
+    await settle(tester);
+
+    expect(
+      harness.tab.previewTarget.value,
+      isNull,
+      reason: 'בקשה שהתחילה לפני מעבר הסף אינה פותחת תצוגה אחריו',
+    );
+    expect(find.byType(BookPreviewPanel), findsNothing);
+    expect(harness.tabsBloc.openedTabs, isEmpty);
+  });
 
   testWidgets('שינוי רוחב אחרי בחירת תוצאה שומר את התצוגה ואת ההעדפה', (
     tester,
