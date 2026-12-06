@@ -1424,25 +1424,32 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request, {
     required int chunkSize,
-  }) => _trackStream(() async* {
+  }) => _trackStream(() {
     if (UserRegexQuery.isValid(request.query)) {
-      yield* _userRegexAsSearchUpdates(
+      return _userRegexAsSearchUpdates(
         engine.searchUserRegexStream(request, chunkSize: chunkSize),
       );
-      return;
     }
     request = _withHolyNames(request);
     var warmAfterHit = request.offset == 0;
-    await for (final update in engine.searchStreamWithCounts(
-      request,
-      chunkSize: chunkSize,
-    )) {
-      yield update;
-      if (warmAfterHit && update.results.isNotEmpty) {
-        warmAfterHit = false;
-        engine.primeHighlightPattern(request);
-      }
-    }
+    // Forward cancellation immediately, including while waiting for the first
+    // native update. The underlying subscription owns its cancellation future.
+    return engine
+        .searchStreamWithCounts(request, chunkSize: chunkSize)
+        .transform(
+          StreamTransformer<
+            SearchStreamUpdate,
+            SearchStreamUpdate
+          >.fromHandlers(
+            handleData: (update, sink) {
+              sink.add(update);
+              if (warmAfterHit && update.results.isNotEmpty) {
+                warmAfterHit = false;
+                engine.primeHighlightPattern(request);
+              }
+            },
+          ),
+        );
   });
 
   Future<int> count(
