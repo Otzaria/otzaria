@@ -322,7 +322,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
       - name: Run the update tests that exercise the real helper and scripts
         run: |
           set -euo pipefail

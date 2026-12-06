@@ -371,6 +371,7 @@ class LibraryTagOverrideTest(unittest.TestCase):
                 "esac\n",
                 encoding="utf-8", newline="\n",
             )
+            stub.chmod(0o755)  # on Linux and macOS a script that is not executable is skipped on PATH
             out = tmp / "output"
             out.write_text("", encoding="utf-8")
             env = dict(os.environ, PATH=f"{tmp.as_posix()}{os.pathsep}{os.environ['PATH']}", GH_TOKEN="x",

@@ -2806,7 +2806,7 @@ jobs:
         shell: bash
         env:
           # signing_validation: the public fingerprint of the throw-away key build_android created (empty in any other run).
-          # verify-android-zip below checks the APK in the bundle against the authorised signers.
+          # The bundle verification below checks the APK in the bundle against the authorised signers.
           SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ needs.build_android.outputs.validation_android_fingerprint }}
         run: |
           set -euo pipefail
