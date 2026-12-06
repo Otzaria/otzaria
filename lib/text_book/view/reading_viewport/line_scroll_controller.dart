@@ -24,6 +24,21 @@ typedef ExternalLineNavigator = Future<void> Function(int line);
 /// היעדים הקרובים בהיסטוריית הניווט של הקורא.
 typedef ReadingHistoryEnds = ({ReadingAnchor? back, ReadingAnchor? forward});
 
+/// צילום של מיקומי החזרה, מהקרוב לרחוק. כל הופעה נשמרת בנפרד.
+/// [LineScrollController.goBackTo] מקבל רק צילום שעדיין שייך להיסטוריה החיה.
+@immutable
+class ReadingBackHistory {
+  ReadingBackHistory._(
+    this._owner,
+    this._revision,
+    Iterable<ReadingAnchor> anchors,
+  ) : anchors = List<ReadingAnchor>.unmodifiable(anchors);
+
+  final Object _owner;
+  final int _revision;
+  final List<ReadingAnchor> anchors;
+}
+
 /// מה שהתצוגה המחוברת מספקת: הפריסה מול התוכן הנוכחי, וגובה התצוגה.
 class ReadingViewportBinding {
   const ReadingViewportBinding({
@@ -112,6 +127,8 @@ class LineScrollController {
   );
   final List<ReadingAnchor> _backAnchors = [];
   final List<ReadingAnchor> _forwardAnchors = [];
+  final Object _historyOwner = Object();
+  int _historyRevision = 0;
 
   /// המיקום הנוכחי, או יעד הניווט מרגע שהתחיל ועד שנחת.
   ValueListenable<ReadingPosition?> get position => _position;
@@ -122,10 +139,20 @@ class LineScrollController {
   /// היעד של [goBack] ושל [goForward], או null כשאין לאן.
   ValueListenable<ReadingHistoryEnds> get history => _history;
 
-  void _publishHistory() => _history.value = (
-    back: _backAnchors.lastOrNull,
-    forward: _forwardAnchors.lastOrNull,
+  /// צילום לתפריט שנפתח כעת; ערכים זהים במיקומים שונים אינם מאוחדים.
+  ReadingBackHistory get backHistory => ReadingBackHistory._(
+    _historyOwner,
+    _historyRevision,
+    _backAnchors.reversed,
   );
+
+  void _publishHistory() {
+    _historyRevision++;
+    _history.value = (
+      back: _backAnchors.lastOrNull,
+      forward: _forwardAnchors.lastOrNull,
+    );
+  }
 
   static void _push(List<ReadingAnchor> stack, ReadingAnchor anchor) {
     if (stack.lastOrNull == anchor) return;
@@ -190,6 +217,28 @@ class LineScrollController {
   Future<void> goBack() => _travel(_backAnchors, _forwardAnchors);
 
   Future<void> goForward() => _travel(_forwardAnchors, _backAnchors);
+
+  /// חוזר להופעה [index] בצילום, כמו חזרות עוקבות אך בניווט אחד.
+  /// צילום מטאב אחר או מלפני שינוי בהיסטוריה לא מפעיל ניווט.
+  Future<void> goBackTo(ReadingBackHistory snapshot, int index) {
+    if (_disposed ||
+        !identical(snapshot._owner, _historyOwner) ||
+        snapshot._revision != _historyRevision ||
+        index < 0 ||
+        index >= snapshot.anchors.length) {
+      return Future<void>.value();
+    }
+
+    final target = snapshot.anchors[index];
+    var current = captureAnchor();
+    for (var remaining = index + 1; remaining > 0; remaining--) {
+      final next = _backAnchors.removeLast();
+      if (current != null && current != next) _push(_forwardAnchors, current);
+      current = next;
+    }
+    _publishHistory();
+    return _navigate(_Target.anchor(target));
+  }
 
   /// עובר ליעד האחרון ב-[from] ושומר את המיקום הנוכחי ב-[to], לחזרה בכיוון ההפוך.
   Future<void> _travel(List<ReadingAnchor> from, List<ReadingAnchor> to) {
