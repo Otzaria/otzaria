@@ -275,6 +275,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   @override
   void didUpdateWidget(covariant TantivySearchResults oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // בקשת תצוגה שעוד ממתינה לפתרון הספר שייכת למצב התצוגה שבו נלחצה: מעבר
+    // סף התצוגה (גם הלוך וחזור) מבטל אותה, והתצוגה נפתחת רק מלחיצה במצב הנוכחי.
+    if (oldWidget.showPreviewPane != widget.showPreviewPane) {
+      _previewRequestId++;
+    }
     if (oldWidget.tab != widget.tab ||
         oldWidget.parashaResolver != widget.parashaResolver) {
       _parashaResolver.dispose();
