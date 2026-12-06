@@ -58,6 +58,10 @@ class PdfCommentaryVisibility {
     target.targetSource ?? source,
   );
 
+  /// בודק יעד של קישור משתמש לפי הספר המדויק כשקטגורייתו ידועה.
+  bool allowsTarget(String title, BookSource source, int? categoryId) =>
+      _allows(title, source, categoryId: categoryId);
+
   bool _allows(
     String title,
     BookSource source, {
