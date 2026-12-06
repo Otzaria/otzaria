@@ -20,6 +20,7 @@ import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
+import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -90,6 +91,14 @@ ReadingTabStrip buildTabsReadingTabStrip(
       platform == TargetPlatform.linux ||
       platform == TargetPlatform.macOS;
 
+  void activateTab(OpenedTab tab) {
+    final bloc = context.read<TabsBloc>();
+    final index = bloc.state.tabs.indexOf(tab);
+    if (index != -1 && index != bloc.state.currentTabIndex) {
+      bloc.add(SetCurrentTab(index));
+    }
+  }
+
   return ReadingTabStrip(
     stripColor: AppSurfaces.readerBackground(context),
     axis: axis,
@@ -101,6 +110,11 @@ ReadingTabStrip buildTabsReadingTabStrip(
     requireLongPressToDrag: !isDesktop,
     onReorder: (tab, newIndex) =>
         context.read<TabsBloc>().add(MoveTab(tab, newIndex)),
+    allowsShortDropSelection: (event) =>
+        !isMultiSelectModifierPressed &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !hitTestTabAction(event),
+    onShortDropInPlace: activateTab,
     // חלונית של טאב מפוצל שנגררת לרצועה חוזרת לכרטיסייה עצמאית.
     acceptsExternal: (tab) => context.read<TabsBloc>().state.tabs.any(
       (t) => t is CombinedTab && t.sibling(tab) != null,
@@ -128,15 +142,7 @@ ReadingTabStrip buildTabsReadingTabStrip(
             context.read<TabsBloc>(),
           )
         : null,
-    onSpringOpen: (tab) {
-      // ה-state שנתפס ב-build עלול להיות מיושן באמצע גרירה, ורק קריאה
-      // ישירה מה-bloc משקפת מה מוצג עכשיו.
-      final bloc = context.read<TabsBloc>();
-      final index = bloc.state.tabs.indexOf(tab);
-      if (index != -1 && index != bloc.state.currentTabIndex) {
-        bloc.add(SetCurrentTab(index));
-      }
-    },
+    onSpringOpen: activateTab,
     tabBuilder: tabBuilder,
   );
 }
