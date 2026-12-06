@@ -560,6 +560,8 @@ class _OutlineViewState extends State<OutlineView>
     );
     final hasChildren = node.children.isNotEmpty;
     final isExpanded = row.isExpanded;
+    final book = widget.book;
+    final targetPage = node.dest?.pageNumber;
 
     final tile = NavTreeGroupCard(
       isGroupStart: isGroupStart,
@@ -568,6 +570,9 @@ class _OutlineViewState extends State<OutlineView>
         valueListenable: selected,
         builder: (context, isSelected, _) => NavTreeTile.heading(
           title: node.title,
+          titleTooltipTriggerMode: book != null && targetPage != null
+              ? TooltipTriggerMode.manual
+              : null,
           level: row.level,
           isSelected: isSelected,
           isExpanded: isExpanded,
@@ -585,8 +590,6 @@ class _OutlineViewState extends State<OutlineView>
         ),
       ),
     );
-    final book = widget.book;
-    final targetPage = node.dest?.pageNumber;
     if (book == null || targetPage == null) return tile;
     return AppContextMenuRegion(
       menuBuilder: (context, _) => buildTocOpenMenuEntries(
