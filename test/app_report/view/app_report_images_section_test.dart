@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/services/app_report_image_sources.dart';
+import 'package:otzaria/app_report/view/app_report_result_snack.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_image_viewer.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_images_section.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -214,6 +215,26 @@ void main() {
       await tester.sendKeyUpEvent(modifier);
       await tester.pump();
     }
+
+    testWidgets('הנחיית המגבלה בלי משוואת הבתים המבלבלת (#6754)', (
+      tester,
+    ) async {
+      await pump(tester, _FakeSources());
+      expect(
+        find.text('עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1,048,576'), findsNothing);
+    });
+
+    test('הודעת צרופה לא תקינה בלי משוואת הבתים (#6754)', () {
+      for (final field in ['attachments', 'attachments.images']) {
+        expect(
+          appReportInvalidFieldMessage(field, emailEmpty: false),
+          'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.',
+        );
+      }
+    });
 
     testWidgets('לחיצה על האזור פותחת בחירה ומציגה את התמונות', (
       tester,

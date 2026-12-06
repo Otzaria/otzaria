@@ -1622,7 +1622,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'עבור לכרטיסייה הפתוחה': 'Switch to the open tab',
     'עבור לקטגוריה': 'Go to category',
     'עברי': 'Hebrew',
-    'עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד (1 MiB = 1,048,576 בתים).': 'Up to 10 MiB per file and 20 MiB for all attachments together (1 MiB = 1,048,576 bytes).',
+    'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.': 'Up to 10 MiB per file and 20 MiB for all attachments together.',
     'עדיין אין דיווחים שנשלחו דרך המערכת': 'Nothing has been sent through the system yet',
     'עדיין לא הוגדרה כתובת זיהוי': 'No identifying address set yet',
     'עדכון': 'Update',
