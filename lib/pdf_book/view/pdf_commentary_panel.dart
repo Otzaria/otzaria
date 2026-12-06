@@ -1679,6 +1679,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                       itemScrollController: _itemScrollController,
                       itemPositionsListener: _itemPositionsListener,
                       listController: _listController,
+                      crossAxisLayoutKey: contentWidthLayoutKey(
+                        widget.contentMaxWidth,
+                      ),
                       findChildIndexCallback: (key) => _flatIndexByKey[key],
                       itemBuilder: (context, index) => _buildFlatItem(
                         flatItems[index],
