@@ -845,20 +845,22 @@ textarea {
 
 ### רשימה נפתחת בתוך הדף
 
-בווינדוס, `<select>` נייטיבי (וגם `<datalist>`) נפתח בחלון נפרד של WebView2, מחוץ לדף. תוספים דיווחו שהרשימה נסגרת מיד כשמנסים לבחור בה בעכבר (#6438). התסמין מופיע בווינדוס; אנו לא טוענים לגבי הסיבה המדויקת. ממשק צריך להתנהג אותו דבר בכל הפלטפורמות, ולכן ברכיב בחירה משתמשים ברשימה שמצוירת בתוך הדף:
+ב-#6438 דווח שתפריטים נייטיביים של תוסף נסגרים ב-Windows בעת ניסיון לבחור בהם בעכבר. הדיווח אינו קובע מה גורם לכך או אם הוא נובע מ-`<select>`/WebView2; גם אין בו דיווח על `<datalist>`. אם נתקלים בכך, אפשר להשתמש ברכיב HTML שמצויר בתוך הדף:
 
 | מספר אפשרויות | רכיב |
 |---|---|
 | עד 4 | קבוצת כפתורים עם `aria-pressed` (`chip chip-filter`, ראו [תגיות](#תגיות)), בלי רשימה צפה |
-| 5 ומעלה | כפתור שפותח רשימה בתוך הדף: אותו רכיב `.menu` עם `role="listbox"` ו-`role="option"` |
+| 5 ומעלה | כפתור שפותח רשימה בתוך הדף עם `role="listbox"` ו-`role="option"` |
 | רשימה ארוכה (גופנים, ספרים) | שדה חיפוש וסינון ([שדות וחיפוש](#שדות-וחיפוש)), ומתחתיו רשימת `option` |
+
+הדוגמה הבאה תומכת בעכבר ובמקלדת: חצים למעלה/למטה, Home/End, Enter או רווח לבחירה, ו-Escape לסגירה. רשימת `listbox` דורשת טיפול מקלדת כזה וניהול נכון של מצב הבחירה. ודאו גם שפתיחה, סגירה ולחיצה מחוץ לרשימה נבדקות באפליקציית היעד ובטכנולוגיות העזר שבהן אתם תומכים.
 
 ```html
 <span class="popover-anchor">
   <button type="button" class="btn" id="city-btn" aria-haspopup="listbox" aria-expanded="false">ירושלים</button>
-  <div class="menu" role="listbox" aria-labelledby="city-btn" hidden>
-    <button type="button" class="menu-item" role="option" aria-selected="true" data-value="jerusalem">ירושלים</button>
-    <button type="button" class="menu-item" role="option" aria-selected="false" data-value="bnei-brak">בני ברק</button>
+  <div class="menu" role="listbox" aria-labelledby="city-btn" tabindex="-1" hidden>
+    <div class="menu-item" role="option" aria-selected="true" id="city-jerusalem" data-value="jerusalem">ירושלים</div>
+    <div class="menu-item" role="option" aria-selected="false" id="city-bnei-brak" data-value="bnei-brak">בני ברק</div>
   </div>
 </span>
 ```
@@ -879,38 +881,80 @@ textarea {
 const anchor = document.querySelector('.popover-anchor');
 const button = anchor.querySelector('button[aria-haspopup]');
 const list = anchor.querySelector('[role="listbox"]');
+const options = [...list.querySelectorAll('[role="option"]')];
+let activeIndex = options.findIndex((option) => option.getAttribute('aria-selected') === 'true');
+
+function setActive(index) {
+  activeIndex = (index + options.length) % options.length;
+  list.setAttribute('aria-activedescendant', options[activeIndex].id);
+}
 
 function setOpen(open) {
   list.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  if (open) (list.querySelector('[aria-selected="true"]') || list.querySelector('[role="option"]')).focus();
+  if (open) {
+    const selectedIndex = options.findIndex((option) => option.dataset.value === button.dataset.value);
+    setActive(selectedIndex < 0 ? 0 : selectedIndex);
+    list.focus();
+  }
 }
 
+function selectActive() {
+  const option = options[activeIndex];
+  options.forEach((item) => item.setAttribute('aria-selected', String(item === option)));
+  button.textContent = option.textContent;
+  button.dataset.value = option.dataset.value;
+  setOpen(false);
+  button.focus();
+  anchor.dispatchEvent(new CustomEvent('plugin-option-change', {
+    bubbles: true,
+    detail: { value: option.dataset.value },
+  }));
+}
+
+button.dataset.value = options[activeIndex]?.dataset.value ?? '';
 button.addEventListener('click', () => setOpen(list.hidden));
 
 list.addEventListener('click', (event) => {
   const option = event.target.closest('[role="option"]');
-  if (!option) return;
-  list.querySelectorAll('[role="option"]').forEach((o) => o.setAttribute('aria-selected', String(o === option)));
-  button.textContent = option.textContent;
-  setOpen(false);
-  button.focus();
-  anchor.dispatchEvent(new CustomEvent('change', { detail: option.dataset.value }));
-});
-
-document.addEventListener('click', (event) => {
-  if (!anchor.contains(event.target)) setOpen(false);
+  const index = options.indexOf(option);
+  if (index < 0) return;
+  setActive(index);
+  selectActive();
 });
 
 anchor.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
+  if (list.hidden) return;
+  if (event.key === 'Tab') {
+    setOpen(false);
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
     setOpen(false);
     button.focus();
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    setActive(activeIndex + 1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    setActive(activeIndex - 1);
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    setActive(0);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    setActive(options.length - 1);
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    selectActive();
   }
+});
+
+document.addEventListener('click', (event) => {
+  if (!anchor.contains(event.target) && !list.hidden) setOpen(false);
 });
 ```
 
-גרסה מלאה של תפריט נפתח, כולל סגירה בלחיצה בחוץ, ב-`examples/design-gallery` (`closeMenus` ב-`js/gallery.js`).
+האירוע `plugin-option-change` בדוגמה הוא אירוע מותאם אישית; התאימו את שמו ואת הטיפול בו לתוסף שלכם. לגרסה המלאה של תפריט נפתח, כולל סגירה בלחיצה בחוץ, ראו `examples/design-gallery` (`closeMenus` ב-`js/gallery.js`).
 
 ### תגיות
 
