@@ -167,9 +167,8 @@ packages:
   });
 
   test('ה-workflow מפריד בין המתקין לחלקי הספרייה שמתחת ל-2 GiB', () {
-    final workflow = File(
-      '.github/workflows/build-and-announce.yml',
-    ).readAsStringSync();
+    final workflow = File('.github/workflows/build-and-announce.yml')
+        .readAsStringSync();
 
     // האינדקס אינו נבנה כאן יותר — הוא מגיע מוכן מ-SeforimLibrary.
     expect(workflow, isNot(contains('build-release-index')));
@@ -238,9 +237,8 @@ packages:
     final talmudSource = Directory(p.join(talmudRoot, 'תלמוד בבלי'))
       ..createSync(recursive: true);
     for (final tractate in ['מסכת ברכות', 'מסכת שבת', 'מסכת עירובין']) {
-      File(
-        p.join(talmudSource.path, '$tractate.pdf'),
-      ).writeAsStringSync('%PDF-1.4 $tractate');
+      File(p.join(talmudSource.path, '$tractate.pdf'))
+          .writeAsStringSync('%PDF-1.4 $tractate');
     }
     File(p.join(talmudSource.path, '.version')).writeAsStringSync('deadbeef');
     final talmud = File(p.join(temp.path, 'talmud_bavli_latest.tar.zst'));
@@ -272,18 +270,17 @@ packages:
       p.join(temp.path, 'engine', 'rust', 'src', 'api', 'search_engine.rs'),
     )..createSync(recursive: true);
     Directory(p.join(temp.path, '.dart_tool')).createSync();
-    File(
-      p.join(temp.path, '.dart_tool', 'package_config.json'),
-    ).writeAsStringSync(
-      jsonEncode({
-        'packages': [
-          {
-            'name': 'otzaria_search_engine',
-            'rootUri': 'file://${p.join(temp.path, 'engine')}',
-          },
-        ],
-      }),
-    );
+    File(p.join(temp.path, '.dart_tool', 'package_config.json'))
+        .writeAsStringSync(
+          jsonEncode({
+            'packages': [
+              {
+                'name': 'otzaria_search_engine',
+                'rootUri': 'file://${p.join(temp.path, 'engine')}',
+              },
+            ],
+          }),
+        );
     final rebuildTagFile = File(p.join(temp.path, 'rebuild-tag'));
 
     Future<ProcessResult> fetch({
@@ -297,23 +294,22 @@ packages:
         'const INDEX_FORMAT: &str = "otzaria-search-index";\n'
         'pub(crate) const INDEX_SCHEMA_VERSION: u32 = $requiredSchema;\n',
       );
-      File(
-        p.join(dist.path, 'otzaria-library-index.provenance.json'),
-      ).writeAsStringSync(
-        jsonEncode({
-          'schemaVersion': 1,
-          'libraryReleaseTag': 'v28-20260910220310',
-          'seforimDbZstSha256': databaseSha256,
-          'indexArchive': 'otzaria-library-index.tar.zst',
-          'indexArchiveSha256': await sha256Of(archive),
-          'catalogueBooks': 7,
-          'talmudBavliSha256': await sha256Of(talmud.path),
-          'talmudVolumesDigest': volumesDigest ?? talmudVolumesDigest,
-          'talmudVolumes': 3,
-          'includesPdfBooks': false,
-          'searchEngineVersion': engineVersion,
-        }),
-      );
+      File(p.join(dist.path, 'otzaria-library-index.provenance.json'))
+          .writeAsStringSync(
+            jsonEncode({
+              'schemaVersion': 1,
+              'libraryReleaseTag': 'v28-20260910220310',
+              'seforimDbZstSha256': databaseSha256,
+              'indexArchive': 'otzaria-library-index.tar.zst',
+              'indexArchiveSha256': await sha256Of(archive),
+              'catalogueBooks': 7,
+              'talmudBavliSha256': await sha256Of(talmud.path),
+              'talmudVolumesDigest': volumesDigest ?? talmudVolumesDigest,
+              'talmudVolumes': 3,
+              'includesPdfBooks': false,
+              'searchEngineVersion': engineVersion,
+            }),
+          );
       return Process.run(
         'bash',
         [
@@ -407,10 +403,200 @@ packages:
     );
   });
 
+  test('משבצת ה-candidate של סכמת המנוע (-s<schema>) קודמת למשבצת ה-released', () async {
+    final temp = Directory.systemTemp.createTempSync('otzaria_index_slots_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+
+    Future<ProcessResult> sh(String script) =>
+        Process.run('bash', ['-euo', 'pipefail', '-c', script]);
+    Future<String> sha256Of(String path) async {
+      final result = await Process.run('sha256sum', [path]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      return (result.stdout as String).split(RegExp(r'\s+')).first;
+    }
+
+    final dist = Directory(p.join(temp.path, 'dist'))..createSync();
+    final database = File(p.join(temp.path, 'seforim.db.zst'))
+      ..writeAsBytesSync(List<int>.generate(64, (index) => index));
+    final databaseSha256 = await sha256Of(database.path);
+
+    // מפרסם משבצת כמו SeforimLibrary: ארכיון (שלם או בחלקים) ו-provenance.
+    Future<void> publish(
+      String prefix,
+      int schema, {
+      bool split = true,
+      String? database,
+      String? manifestArchive,
+      Map<String, Object> extra = const {},
+    }) async {
+      final source = Directory(p.join(temp.path, 'src-$prefix', 'index'))
+        ..createSync(recursive: true);
+      File(p.join(source.path, 'otzaria_index_meta.json')).writeAsStringSync(
+        '{"format":"otzaria-search-index","schema_version":$schema}',
+      );
+      File(p.join(source.path, 'slot')).writeAsStringSync(prefix);
+      final staging = Directory(p.join(temp.path, 'staging-$prefix'))
+        ..createSync();
+      final archive = p.join(staging.path, '$prefix.tar.zst');
+      final packed = await sh(
+        'tar -C "${source.parent.path}" -cf - index | zstd -q -19 -o "$archive"',
+      );
+      expect(packed.exitCode, 0, reason: '${packed.stderr}');
+      if (split) {
+        // split_release_asset.sh דורש תיקייה ריקה, ו-dist כבר מכיל משבצות אחרות.
+        final parts = p.join(staging.path, 'parts');
+        final splitResult = await Process.run('bash', [
+          'tool/release/split_release_asset.sh',
+          archive,
+          parts,
+          '1992294400',
+        ]);
+        expect(splitResult.exitCode, 0, reason: '${splitResult.stderr}');
+        for (final part in Directory(parts).listSync()) {
+          File(part.path).copySync(p.join(dist.path, p.basename(part.path)));
+        }
+        if (manifestArchive != null) {
+          final manifest = File(
+            p.join(dist.path, '$prefix.tar.zst.manifest.json'),
+          );
+          final json =
+              jsonDecode(manifest.readAsStringSync()) as Map<String, dynamic>;
+          manifest.writeAsStringSync(
+            jsonEncode({...json, 'archive': manifestArchive}),
+          );
+        }
+      } else {
+        File(archive).copySync(p.join(dist.path, '$prefix.tar.zst'));
+      }
+      File(p.join(dist.path, '$prefix.provenance.json')).writeAsStringSync(
+        jsonEncode({
+          'schemaVersion': 1,
+          'libraryReleaseTag': 'v42-20261206004418',
+          'seforimDbZstSha256': database ?? databaseSha256,
+          'indexArchive': '$prefix.tar.zst',
+          'indexArchiveSha256': await sha256Of(archive),
+          'searchEngineVersion': 'fixture',
+          ...extra,
+        }),
+      );
+    }
+
+    final lock = File(p.join(temp.path, 'pubspec.lock'))
+      ..writeAsStringSync('packages: {}\n');
+    final engineSource = File(
+      p.join(temp.path, 'engine', 'rust', 'src', 'api', 'search_engine.rs'),
+    )..createSync(recursive: true);
+    Directory(p.join(temp.path, '.dart_tool')).createSync();
+    File(p.join(temp.path, '.dart_tool', 'package_config.json'))
+        .writeAsStringSync(
+          jsonEncode({
+            'packages': [
+              {
+                'name': 'otzaria_search_engine',
+                'rootUri': 'file://${p.join(temp.path, 'engine')}',
+              },
+            ],
+          }),
+        );
+    final rebuildTagFile = File(p.join(temp.path, 'rebuild-tag'));
+    var runs = 0;
+    Future<(ProcessResult, String)> fetch(int requiredSchema) async {
+      engineSource.writeAsStringSync(
+        'const INDEX_FORMAT: &str = "otzaria-search-index";\n'
+        'pub(crate) const INDEX_SCHEMA_VERSION: u32 = $requiredSchema;\n',
+      );
+      if (rebuildTagFile.existsSync()) rebuildTagFile.deleteSync();
+      final installed = p.join(temp.path, 'installed-${runs++}', 'index');
+      final result = await Process.run(
+        'bash',
+        [
+          'tool/release/fetch_prebuilt_library_index.sh',
+          installed,
+          database.path,
+          lock.path,
+        ],
+        environment: {
+          'PREBUILT_LIBRARY_INDEX_BASE_URL': 'file://${dist.path}',
+          'PREBUILT_INDEX_REBUILD_TAG_FILE': rebuildTagFile.path,
+          'LC_ALL': 'C',
+        },
+      );
+      final slot = File(p.join(installed, 'slot'));
+      return (result, slot.existsSync() ? slot.readAsStringSync() : '');
+    }
+
+    // שני האינדקסים על אותו DB release: released לסכמה 10 (האפליקציה שפורסמה),
+    // candidate לסכמה 12 (dev), עם השדות שה-provenance החדש מוסיף.
+    await publish(
+      'otzaria-library-index',
+      10,
+      extra: {'channel': 'released', 'indexSchemaVersion': 10},
+    );
+    await publish(
+      'otzaria-library-index-s12',
+      12,
+      extra: {
+        'channel': 'candidate',
+        'indexFormat': 'otzaria-search-index',
+        'indexSchemaVersion': 12,
+      },
+    );
+
+    final (dev, devSlot) = await fetch(12);
+    expect(dev.exitCode, 0, reason: '${dev.stdout}\n${dev.stderr}');
+    expect(devSlot, 'otzaria-library-index-s12');
+
+    // בלי candidate לסכמה 10 — חוזרים לשמות הקבועים, כמו ענף שחרור ישן.
+    final released = await fetch(10);
+    expect(
+      released.$1.exitCode,
+      0,
+      reason: '${released.$1.stdout}\n${released.$1.stderr}',
+    );
+    expect(released.$2, 'otzaria-library-index');
+
+    // סכמה שאין לה משבצת: השער נשאר — יציאה 3 ותג ה-release לשיגור.
+    final missing = await fetch(11);
+    expect(missing.$1.exitCode, 3, reason: '${missing.$1.stderr}');
+    expect(rebuildTagFile.readAsStringSync().trim(), 'v42-20261206004418');
+
+    // provenance שמצהיר על סכמה אחרת נדחה לפני הורדת הארכיון.
+    await publish(
+      'otzaria-library-index-s13',
+      12,
+      extra: {'indexFormat': 'otzaria-search-index', 'indexSchemaVersion': 12},
+    );
+    final declared = await fetch(13);
+    expect(declared.$1.exitCode, 3, reason: '${declared.$1.stderr}');
+    expect(declared.$1.stderr, contains('declares otzaria-search-index'));
+
+    // candidate של DB אחר נכשל, בלי ליפול בשקט למשבצת ה-released.
+    await publish('otzaria-library-index-s10', 10, database: 'f' * 64);
+    final wrongDatabase = await fetch(10);
+    expect(wrongDatabase.$1.exitCode, 1);
+    expect(wrongDatabase.$1.stderr, contains('build-library-index.yml'));
+
+    // candidate שלם, בלי חלקים ובלי מניפסט.
+    await publish('otzaria-library-index-s14', 14, split: false);
+    final whole = await fetch(14);
+    expect(whole.$1.exitCode, 0, reason: '${whole.$1.stderr}');
+    expect(whole.$2, 'otzaria-library-index-s14');
+
+    // מניפסט שה-archive שבו נושא שם של המשבצת השנייה (נכס שקודם בשינוי שם):
+    // שם הקובץ המחובר נקבע כאן, לא במניפסט.
+    await publish(
+      'otzaria-library-index-s15',
+      15,
+      manifestArchive: 'otzaria-library-index.tar.zst',
+    );
+    final renamed = await fetch(15);
+    expect(renamed.$1.exitCode, 0, reason: '${renamed.$1.stderr}');
+    expect(renamed.$2, 'otzaria-library-index-s15');
+  }, skip: Platform.isWindows ? 'The release job runs on Linux' : false);
+
   test('ה-workflow שומר את ה-SHA שנבחר ותומך בתיקון חירום', () {
-    final workflow = File(
-      '.github/workflows/build-and-announce.yml',
-    ).readAsStringSync();
+    final workflow = File('.github/workflows/build-and-announce.yml')
+        .readAsStringSync();
 
     expect(workflow, contains('      hotfix:'));
     expect(workflow, contains('default: "0"'));
@@ -424,9 +610,9 @@ packages:
   });
   group('מסייע ההורדה ומניפסט ה-release ב-workflow', () {
     // סופי השורות תלויים בהגדרת ה-checkout, ולכן מנורמלים לפני ההשוואה.
-    final workflow = File(
-      '.github/workflows/build-and-announce.yml',
-    ).readAsStringSync().replaceAll('\r\n', '\n');
+    final workflow = File('.github/workflows/build-and-announce.yml')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
 
     test('האשף נבנה עם ה-ISCC הקיים ואינו מפיל את שחרור אוצריא', () {
       expect(
@@ -496,9 +682,9 @@ packages:
 
     test('שם נכס המניפסט הוא זה שהאשף מחפש', () {
       final iss = File('installer/download_assistant.iss').readAsStringSync();
-      final suffix = RegExp(
-        r"EndsWithText\(Name, '([^']*manifest[^']*)'\)",
-      ).firstMatch(iss)!.group(1)!;
+      final suffix = RegExp(r"EndsWithText\(Name, '([^']*manifest[^']*)'\)")
+          .firstMatch(iss)!
+          .group(1)!;
       expect('otzaria-release-manifest.json'.endsWith(suffix), isTrue);
     });
 
@@ -508,9 +694,8 @@ packages:
         workflow,
         isNot(contains('bash tool/release/split_oversized_assets.sh')),
       );
-      final upload = File(
-        'tool/release/upload_release_assets.sh',
-      ).readAsStringSync();
+      final upload = File('tool/release/upload_release_assets.sh')
+          .readAsStringSync();
       final step = upload.substring(
         upload.indexOf(r'bash "$here/split_oversized_assets.sh"'),
       );
@@ -528,9 +713,8 @@ packages:
         workflow,
         isNot(contains("exceeds GitHub's 2 GiB release-asset limit")),
       );
-      final script = File(
-        'tool/release/split_oversized_assets.sh',
-      ).readAsStringSync();
+      final script = File('tool/release/split_oversized_assets.sh')
+          .readAsStringSync();
       expect(script, contains('threshold=\${SPLIT_THRESHOLD:-2040109465}'));
       expect(script, contains('part_size=\${SPLIT_PART_SIZE:-1992294400}'));
 
@@ -553,9 +737,8 @@ packages:
         workflow,
         isNot(contains('SeforimLibrary/releases/latest/download/seforim')),
       );
-      final ps1 = File(
-        'installer/download_full_installer_assets.ps1',
-      ).readAsStringSync();
+      final ps1 = File('installer/download_full_installer_assets.ps1')
+          .readAsStringSync();
       expect(ps1, contains(r'"$name.manifest.json"'));
       expect(ps1, contains(r'tool\release\assemble_split_asset.ps1'));
       expect(
@@ -643,9 +826,8 @@ packages:
       );
       expect(steps['build_linux'], contains('raw)\n'));
       // נכס רשות חסר מזהיר ואינו מפיל את השחרור.
-      final upload = File(
-        'tool/release/upload_release_assets.sh',
-      ).readAsStringSync();
+      final upload = File('tool/release/upload_release_assets.sh')
+          .readAsStringSync();
       expect(
         upload,
         contains(
@@ -656,9 +838,9 @@ packages:
   });
 
   group('מתקין FULL ל-ARM64 בשחרור', () {
-    final workflow = File(
-      '.github/workflows/build-and-announce.yml',
-    ).readAsStringSync().replaceAll('\r\n', '\n');
+    final workflow = File('.github/workflows/build-and-announce.yml')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
     const asset = 'otzaria-0.9.97-windows_arm64-full.exe';
 
     test('עולה לטיוטה רק כשנבנה, וחסרונו רק מזהיר', () {
@@ -750,12 +932,10 @@ packages:
     test('רק נכס מעל הסף מוחלף בחלקים, ומצורפים סקריפטי ההרכבה', () async {
       final dir = Directory(p.join(temp.path, 'release'))..createSync();
       final big = bytes(250, 1);
-      File(
-        p.join(dir.path, 'otzaria-linux-full.tar.zst'),
-      ).writeAsBytesSync(big);
-      File(
-        p.join(dir.path, 'otzaria-macos-full.tar.zst'),
-      ).writeAsBytesSync(bytes(100, 2));
+      File(p.join(dir.path, 'otzaria-linux-full.tar.zst'))
+          .writeAsBytesSync(big);
+      File(p.join(dir.path, 'otzaria-macos-full.tar.zst'))
+          .writeAsBytesSync(bytes(100, 2));
       File(p.join(dir.path, 'other.bin')).writeAsBytesSync(bytes(500, 3));
 
       final result = await run(
@@ -786,9 +966,8 @@ packages:
 
     test('כשאין נכס גדול לא מצורף דבר', () async {
       final dir = Directory(p.join(temp.path, 'release'))..createSync();
-      File(
-        p.join(dir.path, 'otzaria-linux-full.tar.zst'),
-      ).writeAsBytesSync([1]);
+      File(p.join(dir.path, 'otzaria-linux-full.tar.zst'))
+          .writeAsBytesSync([1]);
       final result = await run('tool/release/split_oversized_assets.sh', [
         dir.path,
         'otzaria-linux-full.tar.zst',
@@ -835,12 +1014,11 @@ packages:
       'ZIP_OVERHEAD_MARGIN': '0',
     };
 
-    Future<ProcessResult> pack(Directory out, int threshold) =>
-        run('tool/release/pack_android_full.sh', [
-          p.join(temp.path, 'bundle'),
-          'otzaria-android-full',
-          out.path,
-        ], env: volumeEnv(threshold));
+    Future<ProcessResult> pack(Directory out, int threshold) => run(
+      'tool/release/pack_android_full.sh',
+      [p.join(temp.path, 'bundle'), 'otzaria-android-full', out.path],
+      env: volumeEnv(threshold),
+    );
 
     /// שם → שיטת הדחיסה, מתוך `unzip -Zv`.
     Future<Map<String, String>> entriesOf(File zip) async {
@@ -958,9 +1136,9 @@ packages:
         'tool/release/download_library_db.sh',
         [out],
         env: {
-          'SEFORIM_LIBRARY_DOWNLOAD_BASE': Uri.directory(
-            releases.path,
-          ).toString().replaceAll(RegExp(r'/$'), ''),
+          'SEFORIM_LIBRARY_DOWNLOAD_BASE': Uri.directory(releases.path)
+              .toString()
+              .replaceAll(RegExp(r'/$'), ''),
           'SEFORIM_LIBRARY_TAG': 'v31',
         },
       );
@@ -977,9 +1155,8 @@ packages:
       }
 
       test('נכס יחיד יורד כמות שהוא', () async {
-        File(
-          p.join(tagDir.path, 'seforim-schema6.db.zst'),
-        ).writeAsBytesSync(db);
+        File(p.join(tagDir.path, 'seforim-schema6.db.zst'))
+            .writeAsBytesSync(db);
         final out = p.join(temp.path, 'seforim.db.zst');
         final result = await download(out);
         expect(result.exitCode, 0, reason: '${result.stderr}');

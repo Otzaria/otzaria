@@ -4101,6 +4101,54 @@ jobs:
       ref: ${{ needs.bump_version.outputs.sha }}
     secrets: inherit
 
+  # האינדקס והווקטורים שמתפרסמים למשתמשים נבנים לגרסה שפורסמה כ-Latest, לא ל-dev.
+  # כאן משגרים את build-library-index.yml שב-SeforimLibrary לקומיט שזה עתה הפך ל-Latest:
+  # - ריצת שחרור (workflow_dispatch) שפרסמה Latest: קומיט הבנייה, ו-otzaria_run_id
+  #   של הריצה הזו (הבנייה שם לוקחת ממנה את otzaria-index-inputs). אותו שער כמו בפריסה לחנויות.
+  # - אירוע release: published (פרסום או פרסום חוזר ידני, כמו ב-809): רק אם ה-release
+  #   הוא Latest עכשיו, לקומיט שלו (target_commitish, ואם אינו SHA — הקומיט של התג).
+  # release_tag ריק = ה-DB release האחרון. SeforimLibrary מזהה בעצמו קומיט ששוחרר ובונה
+  # אותו לשמות הקבועים של האינדקס; בנייה חוזרת לאותו קומיט ולאותו DB מדלגת, ולכן
+  # שיגור כפול אינו מזיק. אין קשר ליציאה 3 שב-build_library_assets: זו בונה מראש את
+  # האינדקס של הריצה (candidate, -s<schema>) כדי שהאריזה תמצא אותו.
+  dispatch_library_index:
+    needs: [bump_version, create_release]
+    if: >-
+      !cancelled() && github.repository == 'Otzaria/otzaria' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        needs.create_release.result == 'success' &&
+        needs.create_release.outputs.is_latest == 'true') ||
+       github.event_name == 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # בלי needs.bump_version.outputs.sha: ב-release זה הקומיט של התג, ובריצת
+      # שחרור הסקריפט זהה בשני הקומיטים.
+      - name: Checkout the dispatch script
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tool/release/dispatch_library_index.py
+          sparse-checkout-cone-mode: false
+
+      - name: Dispatch the library index build for the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
+          PUBLISHED_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = release ]; then
+            python3 tool/release/dispatch_library_index.py --published-tag "$PUBLISHED_TAG"
+          else
+            python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA" --run-id "$GITHUB_RUN_ID"
+          fi
+
   # --- הכרזה על גרסה שפורסמה ---
   announce_release:
     needs: [bump_version, create_release]
