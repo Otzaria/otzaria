@@ -37,8 +37,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_android"
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
-      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      resolved-ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
     version: "2.2.3-otzaria.1"
@@ -436,8 +436,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/file_picker_darwin"
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
-      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      resolved-ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
     version: "2.5.3-otzaria.1"
@@ -445,8 +445,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_linux"
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
-      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      resolved-ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
     version: "2.0.6-otzaria.1"
@@ -462,8 +462,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/file_picker_web"
-      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
-      resolved-ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      resolved-ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
       url: "https://github.com/Otzaria/flutter_file_picker"
     source: git
     version: "4.2.3-otzaria.1"
@@ -2177,10 +2177,11 @@ packages:
   windows_file_picker:
     dependency: "direct main"
     description:
-      name: windows_file_picker
-      sha256: cd1be37ada0abcfaa55bddb7410e8515844e35cd77669c35d9a28a15722299d8
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/file_picker_windows"
+      ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      resolved-ref: db4cfbe16323fd2d72e6721c0f92a4d473269791
+      url: "https://github.com/Otzaria/flutter_file_picker"
+    source: git
     version: "2.0.2"
   xdg_directories:
     dependency: transitive
