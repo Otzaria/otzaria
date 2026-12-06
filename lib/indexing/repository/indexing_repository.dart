@@ -1931,6 +1931,7 @@ class IndexingRepository {
     final document = await openIndexingPdf(
       open: () => PdfFontFallback.openFile(book.path),
       isCancelled: isCancelled,
+      cancellationChanges: _tantivyDataProvider.isIndexing,
     );
     if (document == null) return empty;
     final textTokens = <PdfPageRenderCancellationToken>{};
