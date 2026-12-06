@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:otzaria/book_common/utils/toc_open_menu.dart';
+import 'package:otzaria/widgets/misc/app_context_menu.dart';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -465,19 +468,33 @@ class _TocViewerState extends State<TocViewer>
           // מכווצת.
           final toggleOnTap =
               hasChildren && !showFullText && (!isExpanded || selected);
-          return tile = NavTreeTile.heading(
-            title: title,
-            // בחיפוש הפוקוס נשאר בשדה, והחיצים מדפדפים משם.
-            focusOnTap: !showFullText,
-            level: level,
-            isSelected: selected,
-            isExpanded: isExpanded,
-            hasChildren: hasChildren,
-            onTap: () {
-              if (toggleOnTap) setExpanded(!isExpanded);
-              navigateToEntry();
+          return tile = AppContextMenuRegion(
+            menuBuilder: (context, _) {
+              final state = context.read<TextBookBloc>().state;
+              if (state is! TextBookLoaded) return const [];
+              return buildTocOpenMenuEntries(
+                context,
+                book: state.book,
+                index: entry.index,
+              );
             },
-            onToggleExpand: hasChildren ? () => setExpanded(!isExpanded) : null,
+            child: NavTreeTile.heading(
+              title: title,
+              titleTooltipTriggerMode: TooltipTriggerMode.manual,
+              // בחיפוש הפוקוס נשאר בשדה, והחיצים מדפדפים משם.
+              focusOnTap: !showFullText,
+              level: level,
+              isSelected: selected,
+              isExpanded: isExpanded,
+              hasChildren: hasChildren,
+              onTap: () {
+                if (toggleOnTap) setExpanded(!isExpanded);
+                navigateToEntry();
+              },
+              onToggleExpand: hasChildren
+                  ? () => setExpanded(!isExpanded)
+                  : null,
+            ),
           );
         },
       ),
