@@ -845,7 +845,7 @@ textarea {
 
 ### רשימה נפתחת בתוך הדף
 
-ב-#6438 דווח שתפריטים נייטיביים של תוסף נסגרים ב-Windows בעת ניסיון לבחור בהם בעכבר. הדיווח אינו קובע מה גורם לכך או אם הוא נובע מ-`<select>`/WebView2; גם אין בו דיווח על `<datalist>`. אם נתקלים בכך, אפשר להשתמש ברכיב HTML שמצויר בתוך הדף:
+ב-#6438 דווח שתפריטים נייטיביים של תוסף נסגרים ב-Windows בעת ניסיון לבחור בהם בעכבר. אם נתקלים בכך, אפשר להשתמש ברכיב HTML שמצויר בתוך הדף:
 
 | מספר אפשרויות | רכיב |
 |---|---|
@@ -856,11 +856,11 @@ textarea {
 הדוגמה הבאה תומכת בעכבר ובמקלדת: חצים למעלה/למטה, Home/End, Enter או רווח לבחירה, ו-Escape לסגירה. רשימת `listbox` דורשת טיפול מקלדת כזה וניהול נכון של מצב הבחירה. ודאו גם שפתיחה, סגירה ולחיצה מחוץ לרשימה נבדקות באפליקציית היעד ובטכנולוגיות העזר שבהן אתם תומכים.
 
 ```html
-<span class="popover-anchor">
+<span class="popover-anchor" id="city-picker">
   <button type="button" class="btn" id="city-btn" aria-haspopup="listbox" aria-expanded="false">ירושלים</button>
-  <div class="menu" role="listbox" aria-labelledby="city-btn" tabindex="-1" hidden>
-    <div class="menu-item" role="option" aria-selected="true" id="city-jerusalem" data-value="jerusalem">ירושלים</div>
-    <div class="menu-item" role="option" aria-selected="false" id="city-bnei-brak" data-value="bnei-brak">בני ברק</div>
+  <div class="menu" role="listbox" aria-labelledby="city-btn" hidden>
+    <button type="button" class="menu-item" role="option" aria-selected="true" tabindex="-1" id="city-jerusalem" data-value="jerusalem">ירושלים</button>
+    <button type="button" class="menu-item" role="option" aria-selected="false" tabindex="-1" id="city-bnei-brak" data-value="bnei-brak">בני ברק</button>
   </div>
 </span>
 ```
@@ -875,10 +875,15 @@ textarea {
   background: var(--color-secondary-container);
   color: var(--color-on-secondary-container);
 }
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
 ```
 
 ```js
-const anchor = document.querySelector('.popover-anchor');
+const anchor = document.querySelector('#city-picker');
 const button = anchor.querySelector('button[aria-haspopup]');
 const list = anchor.querySelector('[role="listbox"]');
 const options = [...list.querySelectorAll('[role="option"]')];
@@ -886,7 +891,8 @@ let activeIndex = options.findIndex((option) => option.getAttribute('aria-select
 
 function setActive(index) {
   activeIndex = (index + options.length) % options.length;
-  list.setAttribute('aria-activedescendant', options[activeIndex].id);
+  options[activeIndex].focus();
+  options[activeIndex].scrollIntoView({ block: 'nearest' });
 }
 
 function setOpen(open) {
@@ -895,7 +901,6 @@ function setOpen(open) {
   if (open) {
     const selectedIndex = options.findIndex((option) => option.dataset.value === button.dataset.value);
     setActive(selectedIndex < 0 ? 0 : selectedIndex);
-    list.focus();
   }
 }
 
@@ -926,7 +931,7 @@ list.addEventListener('click', (event) => {
 anchor.addEventListener('keydown', (event) => {
   if (list.hidden) return;
   if (event.key === 'Tab') {
-    setOpen(false);
+    setTimeout(() => setOpen(false), 0);
   } else if (event.key === 'Escape') {
     event.preventDefault();
     setOpen(false);
@@ -949,7 +954,7 @@ anchor.addEventListener('keydown', (event) => {
   }
 });
 
-document.addEventListener('click', (event) => {
+anchor.ownerDocument.addEventListener('click', (event) => {
   if (!anchor.contains(event.target) && !list.hidden) setOpen(false);
 });
 ```
