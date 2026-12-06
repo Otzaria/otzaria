@@ -494,20 +494,14 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
       (widget.onExternalDrop != null &&
           (widget.acceptsExternal?.call(tab) ?? false));
 
-  void _noteTabPress(PointerDownEvent event) {
+  void _noteTabPress(OpenedTab tab, PointerDownEvent event) {
     _tabClick = null;
     if (event.kind != PointerDeviceKind.mouse) return;
     if (event.buttons != kPrimaryMouseButton ||
         !(widget.allowsShortDropSelection?.call(event) ?? false)) {
       return;
     }
-    final box = _contentKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final local = box.globalToLocal(event.position);
-    final tab = _tabAt(widget.isVertical ? local.dy : local.dx);
-    if (tab != null) {
-      _tabClick = (pointer: event.pointer, origin: event.position, tab: tab);
-    }
+    _tabClick = (pointer: event.pointer, origin: event.position, tab: tab);
   }
 
   void _noteTabMove(PointerMoveEvent event) {
@@ -578,7 +572,10 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     );
     if (widget.onShortDropInPlace == null) return target;
     return Listener(
-      onPointerDown: _noteTabPress,
+      onPointerDown: (event) {
+        // לחיצה בשטח הריק לא עוברת דרך ה-Listener של כרטיסיה.
+        if (_tabClick?.pointer != event.pointer) _tabClick = null;
+      },
       onPointerMove: _noteTabMove,
       onPointerCancel: (event) => _clearTabClick(event.pointer),
       onPointerUp: (event) {
@@ -634,6 +631,9 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                         ? (isVertical ? Axis.horizontal : Axis.vertical)
                         : null,
                     stripColor: widget.stripColor,
+                    onPointerDown: widget.onShortDropInPlace == null
+                        ? null
+                        : _noteTabPress,
                     onDragStarted: widget.onDragStarted == null
                         ? null
                         : (cancelDrag) =>
@@ -754,6 +754,8 @@ class _DraggableTab extends StatefulWidget {
   /// רקע הרצועה — ראו [ReadingTabStrip.stripColor].
   final Color stripColor;
 
+  final void Function(OpenedTab tab, PointerDownEvent event)? onPointerDown;
+
   /// נקרא כשמתחילה גרירה מהכרטיסיה הזו, עם דרך לבטל אותה.
   final void Function(VoidCallback cancelDrag)? onDragStarted;
 
@@ -778,6 +780,7 @@ class _DraggableTab extends StatefulWidget {
     required this.touchDrag,
     required this.touchDragAffinity,
     required this.stripColor,
+    required this.onPointerDown,
     required this.onDragStarted,
     required this.onTabSnapshot,
     required this.onDragFinished,
@@ -1008,8 +1011,9 @@ class _DraggableTabState extends State<_DraggableTab> {
       child: widget.child,
     );
 
+    final Draggable<OpenedTab> draggable;
     if (widget.requireLongPress) {
-      return _TouchTabDraggable(
+      draggable = _TouchTabDraggable(
         session: widget.touchDrag,
         data: widget.tab,
         dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -1027,11 +1031,8 @@ class _DraggableTabState extends State<_DraggableTab> {
         },
         child: child,
       );
-    }
-
-    return Listener(
-      onPointerDown: (event) => _pointer = event.pointer,
-      child: _ScrollAwareDraggable(
+    } else {
+      draggable = _ScrollAwareDraggable(
         affinity: widget.touchDragAffinity,
         data: widget.tab,
         dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -1044,7 +1045,15 @@ class _DraggableTabState extends State<_DraggableTab> {
           widget.onDroppedOutside?.call();
         },
         child: child,
-      ),
+      );
+    }
+
+    return Listener(
+      onPointerDown: (event) {
+        _pointer = event.pointer;
+        widget.onPointerDown?.call(widget.tab, event);
+      },
+      child: draggable,
     );
   }
 }
