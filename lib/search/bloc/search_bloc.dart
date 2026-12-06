@@ -361,6 +361,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // לטאב גלוי נותנים תחילה לצייר את התוצאות. גם ספירת תת-בחירה
     // שרצה במקביל ממתינה כאן לפני מיפוי הקטלוג על ה-UI isolate.
     final firstResultFrame = Completer<void>();
+    // Standalone consumers do not render a results frame. Their independent
+    // count stream can publish even when the hit stream is idle.
+    if (_waitForFirstResultFrame == null) firstResultFrame.complete();
 
     // ספירת-ספרים נפרדת נדרשת רק כשהחיפוש רץ על תת-בחירה מהעץ (אחרת
     // ה-stream המשולב מספק את הספירות), וגם אז רק אם החתימה השתנתה.
