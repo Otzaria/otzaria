@@ -37,7 +37,10 @@ Map<String, Object?> describeAppContext({
   final readers = current == null
       ? const <Map<String, Object?>>[]
       : _readersContextOrError(current);
-  final tool = current == null
+  final activePane = tabs.activePane;
+  final tool = activePane is ToolTab
+      ? activePane
+      : current == null
       ? null
       : leafPanes(current).whereType<ToolTab>().firstOrNull;
   return {
