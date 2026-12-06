@@ -62,10 +62,6 @@
       "lib/search/view/tantivy_full_text_search.dart": [
         {"scope":"_TantivyFullTextSearchState._buildExternalCountLine","fp":"8fde4718","n":1}
       ],
-      "lib/search/view/tantivy_search_results.dart": [
-        {"scope":"_TantivySearchResultsState._buildEngineListSliver","fp":"8fde4718","n":1},
-        {"scope":"_TantivySearchResultsState._buildEngineSlivers","fp":"8fde4718","n":1}
-      ],
       "lib/semantic_search/view/widgets/semantic_facet_filtering.dart": [
         {"scope":"_SemanticFacetFilteringState.build","fp":"8fde4718","n":1}
       ],
