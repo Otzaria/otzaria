@@ -40,6 +40,9 @@ class ShortcutValidator {
   /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו.
   static const String refreshBookKey = 'key-shortcut-refresh-book';
 
+  /// גלילה אוטומטית מהמיקום של הסמן, בלי גלגלת (משטח מגע).
+  static const String toggleAutoScrollKey = 'key-shortcut-toggle-autoscroll';
+
   /// דפדוף בין עמודי תיקון קוראים.
   static const String tikkunPrevPageKey = 'key-shortcut-tikkun-prev-page';
   static const String tikkunNextPageKey = 'key-shortcut-tikkun-next-page';
@@ -271,6 +274,7 @@ class ShortcutValidator {
     ...readerShortcutKeys,
     reportErrorKey,
     refreshBookKey,
+    toggleAutoScrollKey,
     // פתיחת כלים — אופציונלי, ללא ברירת מחדל (ראה openToolShortcutKeys).
     'key-shortcut-open-tool-calendar',
     'key-shortcut-open-tool-shamor-zachor',
@@ -357,6 +361,7 @@ class ShortcutValidator {
     prevTocReaderKey: 'ctrl+arrowright',
     reportErrorKey: 'ctrl+shift+r',
     refreshBookKey: 'f5',
+    toggleAutoScrollKey: 'alt+s',
     'key-shortcut-open-tool-calendar': '',
     'key-shortcut-open-tool-shamor-zachor': '',
     'key-shortcut-open-tool-measurements': '',
@@ -433,6 +438,7 @@ class ShortcutValidator {
     prevTocReaderKey: 'הדף/פרק הקודם (באזור הקריאה)',
     reportErrorKey: 'דווח על טעות בספר',
     refreshBookKey: 'רענון ספר אישי',
+    toggleAutoScrollKey: 'גלילה אוטומטית (הפעלה/עצירה)',
     'key-shortcut-open-tool-calendar': 'פתיחת לוח שנה',
     'key-shortcut-open-tool-shamor-zachor': 'פתיחת שמור וזכור',
     'key-shortcut-open-tool-measurements': 'פתיחת מדות ושיעורים',
@@ -536,10 +542,10 @@ class ShortcutValidator {
     if (normalizedDefaultKey.isEmpty) return false;
     for (final key in shortcutKeys) {
       if (key == settingKey) continue;
-      // ברירת המחדל החדשה של הרענון מפנה מקום ל-F5 של תוסף קיים.
-      if (key == refreshBookKey &&
-          normalizedDefaultKey == _defaultShortcuts[refreshBookKey] &&
-          !Settings.containsKey(refreshBookKey)) {
+      // ברירות המחדל של רענון וגלילה אוטומטית מפנות מקום לקיצור של תוסף.
+      if ((key == refreshBookKey || key == toggleAutoScrollKey) &&
+          normalizedDefaultKey == _defaultShortcuts[key] &&
+          !Settings.containsKey(key)) {
         continue;
       }
       if (_pluginShortcuts.containsKey(key)) {

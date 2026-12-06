@@ -2446,7 +2446,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       mainContent: CtrlWheelZoom(
         onZoom: _zoomFromWheel,
-        child: _buildHTMLViewer(state),
+        child: TrackpadPinchListener(
+          onStart: _onPinchStart,
+          onUpdate: _onPinchScale,
+          onEnd: _onPinchEnd,
+          child: _buildHTMLViewer(state),
+        ),
       ),
       isResizable: true,
       minPaneWidth: SidePaneSpecs.textReaderNav.minPaneWidth,
@@ -2473,6 +2478,32 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     unawaited(_stepFontSize(context, state, larger: zoomIn));
   }
 
+  void _onPinchStart() {
+    final currentState = context.read<TextBookBloc>().state;
+    _pinchStartFontSize = currentState is TextBookLoaded
+        ? currentState.fontSize
+        : null;
+  }
+
+  void _onPinchScale(double scale) {
+    final baseFontSize = _pinchStartFontSize;
+    if (baseFontSize == null) return;
+    context.read<TextBookBloc>().add(
+      UpdateFontSize((baseFontSize * scale).clamp(15, 60)),
+    );
+  }
+
+  void _onPinchEnd() {
+    final currentState = context.read<TextBookBloc>().state;
+    if (currentState is TextBookLoaded) {
+      savePerBookDisplaySettings(
+        context,
+        currentState,
+        fontSize: currentState.fontSize,
+      );
+    }
+  }
+
   Widget _buildHTMLViewer(TextBookLoaded state) {
     return Padding(
       // ללא שוליים אופקיים: רוחב הטקסט נקבע ב-textMaxWidth, ושוליים כאן הרחיקו
@@ -2486,33 +2517,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 (recognizer) => recognizer
                   // היחס נמדד מרגע הנחת האצבעות, לא מרגע זיהוי הצביטה.
                   ..dragStartBehavior = DragStartBehavior.down
-                  ..onStart = (details) {
-                    final currentState = context.read<TextBookBloc>().state;
-                    _pinchStartFontSize = currentState is TextBookLoaded
-                        ? currentState.fontSize
-                        : null;
-                  }
-                  ..onUpdate = (details) {
-                    final baseFontSize = _pinchStartFontSize;
-                    if (baseFontSize == null) return;
-                    context.read<TextBookBloc>().add(
-                      UpdateFontSize(
-                        (baseFontSize * details.scale).clamp(15, 60),
-                      ),
-                    );
-                  }
-                  ..onEnd = (details) {
-                    // שמירת גודל הגופן בסיום המחווה
-                    final textBookBloc = context.read<TextBookBloc>();
-                    final currentState = textBookBloc.state;
-                    if (currentState is TextBookLoaded) {
-                      savePerBookDisplaySettings(
-                        context,
-                        currentState,
-                        fontSize: currentState.fontSize,
-                      );
-                    }
-                  },
+                  ..onStart = ((_) => _onPinchStart())
+                  ..onUpdate = ((details) => _onPinchScale(details.scale))
+                  ..onEnd = ((_) => _onPinchEnd()),
               ),
         },
         child: CallbackShortcuts(

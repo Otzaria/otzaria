@@ -221,6 +221,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['הערה', 'אישית', 'ctrl+n', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.autoscroll',
+      title: 'קיצור לגלילה אוטומטית',
+      subtitle: 'גלילה אוטומטית בלי גלגלת, גם במשטח מגע',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.toggleAutoScrollKey,
+      keywords: ['גלילה', 'אוטומטית', 'משטח מגע', 'alt+s', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.close',
       title: 'קיצור לסגור ספר נוכחי',
       subtitle: 'סגירת הספר הפתוח',
@@ -1022,6 +1031,15 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
                 'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו',
               ),
               icon: FluentIcons.arrow_sync_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.toggleAutoScrollKey,
+              label: context.settingsText('גלילה אוטומטית (הפעלה/עצירה)'),
+              subtitle: context.settingsText(
+                'מתחיל מהמיקום של הסמן; הזזת הסמן קובעת כיוון ומהירות',
+              ),
+              icon: FluentIcons.arrow_autofit_height_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(

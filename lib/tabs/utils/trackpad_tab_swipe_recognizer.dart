@@ -52,6 +52,10 @@ class TrackpadTabSwipeRecognizer extends HorizontalDragGestureRecognizer {
       }
       // localPan כולל גם את הזזת הרכיב; דלתאות שומרות רק את התנועה.
       _pan += event.localPanDelta;
+      if (!_accepted && isVerticalTrackpadPan(_pan)) {
+        resolve(GestureDisposition.rejected);
+        return;
+      }
     }
     super.handleEvent(event);
   }

@@ -442,6 +442,28 @@ void main() {
       expect(ShortcutValidator.hasConflict(refreshKey), isFalse);
     });
 
+    test('קיצור Alt+S של תוסף קודם לברירת המחדל של הגלילה', () async {
+      final pluginKey = ShortcutValidator.pluginShortcutKey(pluginId, 'pan');
+      const autoScrollKey = ShortcutValidator.toggleAutoScrollKey;
+      ShortcutValidator.registerPluginShortcuts({
+        pluginKey: (
+          pluginId: pluginId,
+          shortcutId: 'pan',
+          label: 'פעולת תוסף',
+          defaultKey: 'alt+s',
+          command: 'pan',
+          contextMenuItemId: null,
+        ),
+      });
+
+      expect(ShortcutValidator.getShortcutValue(pluginKey), 'alt+s');
+
+      await Settings.setValue<String>(autoScrollKey, 'alt+s');
+
+      expect(ShortcutValidator.getShortcutValue(pluginKey), isNull);
+      expect(ShortcutValidator.getShortcutValue(autoScrollKey), 'alt+s');
+    });
+
     test('ברירת מחדל באותיות גדולות מתנגשת עם קיצור מובנה', () {
       const conflicting = (
         pluginId: pluginId,

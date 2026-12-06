@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -56,6 +57,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
@@ -210,6 +212,129 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('קיצור גלילה אוטומטית', () {
+    late _StubNavigationBloc navigation;
+    final anchor = find.byWidgetPredicate(
+      (widget) =>
+          widget is MouseRegion &&
+          widget.cursor == SystemMouseCursors.allScroll,
+    );
+
+    setUp(() async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      FocusRepository().resetForTesting();
+    });
+
+    Future<TestGesture> pumpScrollable(
+      WidgetTester tester, {
+      Map<String, String> shortcuts = const {},
+    }) async {
+      final settings = MockSettingsBloc();
+      final tabs = _StubTabsBloc(
+        const TabsState(tabs: [], currentTabIndex: -1),
+      );
+      navigation = _StubNavigationBloc();
+      whenListen(
+        settings,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(shortcuts: shortcuts),
+      );
+      addTearDown(settings.close);
+      addTearDown(tabs.close);
+      addTearDown(navigation.close);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TabsBloc>.value(value: tabs),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+            RepositoryProvider<FocusRepository>.value(value: FocusRepository()),
+          ],
+          child: MaterialApp(
+            builder: (context, child) => MiddleClickAutoScroll(child: child!),
+            home: Scaffold(
+              body: KeyboardShortcuts(
+                onFindRefRequested: () {},
+                child: Column(
+                  children: [
+                    const RtlTextField(),
+                    Expanded(
+                      child: ListView.builder(
+                        itemBuilder: (_, index) => Text('שורה $index'),
+                        itemCount: 100,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.byType(ListView)));
+      await mouse.moveBy(const Offset(0, 1));
+      return mouse;
+    }
+
+    Future<bool> altS(
+      WidgetTester tester, {
+      String? character,
+      LogicalKeyboardKey logicalKey = LogicalKeyboardKey.keyS,
+    }) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      final handled = await tester.sendKeyDownEvent(
+        logicalKey,
+        platform: 'macos',
+        physicalKey: PhysicalKeyboardKey.keyS,
+        character: character,
+      );
+      await tester.sendKeyUpEvent(
+        logicalKey,
+        platform: 'macos',
+        physicalKey: PhysicalKeyboardKey.keyS,
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+      return handled;
+    }
+
+    testWidgets('Alt+S מפעיל ועוצר גם בפריסה עברית', (tester) async {
+      final mouse = await pumpScrollable(tester);
+      const hebrewDalet = LogicalKeyboardKey(0x05D3);
+      expect(await altS(tester, logicalKey: hebrewDalet), isTrue);
+      expect(anchor, findsOneWidget);
+      expect(await altS(tester, logicalKey: hebrewDalet), isTrue);
+      expect(anchor, findsNothing);
+      await mouse.removePointer();
+    });
+
+    testWidgets('Option+S משאיר תו בשדה ממוקד ב־macOS', (tester) async {
+      ShortcutHelper.isMacForTesting = true;
+      final mouse = await pumpScrollable(tester);
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      expect(ShortcutHelper.isEditingText, isTrue);
+
+      expect(await altS(tester, character: 'ß'), isFalse);
+      expect(anchor, findsNothing);
+      await mouse.removePointer();
+    });
+
+    testWidgets('Alt+S שכבר הוגדר לפתיחת ספרייה שומר קדימות', (tester) async {
+      final mouse = await pumpScrollable(
+        tester,
+        shortcuts: {'key-shortcut-open-library-browser': 'alt+s'},
+      );
+
+      expect(await altS(tester), isTrue);
+      expect(navigation.events.whereType<NavigateToScreen>(), hasLength(1));
+      expect(anchor, findsNothing);
+      await mouse.removePointer();
+    });
   });
 
   group('KeyboardShortcuts - קיצורי חלוניות ותצוגה (Ctrl+Shift+L/C/P)', () {
