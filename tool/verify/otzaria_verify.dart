@@ -28,6 +28,11 @@
 /// or product; 15 malformed list; 16 rollback (release not newer than --installed-version).
 library;
 
+// The two relative imports below are deliberate: `package:otzaria/...` would make the compiler resolve the
+// whole Flutter application, but this program is compiled with plain `dart compile exe` and may only reuse the
+// pure-Dart signature code (no Flutter, no dart:ui).
+// ignore_for_file: avoid_relative_lib_imports
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
