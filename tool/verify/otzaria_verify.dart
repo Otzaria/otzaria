@@ -28,7 +28,7 @@
 /// or product; 15 malformed list; 16 rollback (release not newer than --installed-version).
 library;
 
-// The two relative imports below are deliberate: `package:otzaria/...` would make the compiler resolve the
+// The relative imports below are deliberate: `package:otzaria/...` would make the compiler resolve the
 // whole Flutter application, but this program is compiled with plain `dart compile exe` and may only reuse the
 // pure-Dart signature code (no Flutter, no dart:ui).
 // ignore_for_file: avoid_relative_lib_imports
@@ -41,6 +41,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import '../../lib/update/signature/openpgp.dart' show OpenPgpException;
 import '../../lib/update/signature/release_data.dart';
+import '../../lib/update/signature/trusted_release_keys.dart';
 
 const int exitOk = 0;
 const int exitUsage = 2;
@@ -153,6 +154,8 @@ Future<int> run(
   required StringSink out,
   required StringSink err,
   Map<String, String>? environment,
+  Iterable<String> revokedSubkeys = kRevokedReleaseSigningSubkeys,
+  int minimumKeyUpdateSeconds = kMinimumReleaseKeyBundleUpdatedSeconds,
 }) async {
   int finish(Map<String, Object?> json, int code) {
     out.writeln(jsonEncode(json));
@@ -216,6 +219,12 @@ Future<int> run(
   }
 
   try {
+    final minimumKeyUpdate = minimumKeyUpdateSeconds <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            minimumKeyUpdateSeconds * 1000,
+            isUtc: true,
+          );
     final sumsBytes = _read(o.sums!, kMaxSignedListBytes);
     final sumsSig = _read(o.sumsSig!, kMaxSignatureBytes);
     final keyBlock = _read(o.key!, kMaxKeyBlockBytes);
@@ -234,6 +243,8 @@ Future<int> run(
         expectedTag: o.tag,
         installedVersion: o.installed,
         expectedRepository: o.repository,
+        revokedSubkeys: revokedSubkeys,
+        minimumKeyUpdate: minimumKeyUpdate,
       );
       sums = release.sums;
       signer = release.signerFingerprint;
@@ -244,6 +255,8 @@ Future<int> run(
         keyBlock: keyBlock,
         pinnedFingerprints: o.pins,
         now: now,
+        revokedSubkeys: revokedSubkeys,
+        minimumKeyUpdate: minimumKeyUpdate,
       );
       sums = verified.sums;
       signer = verified.signer;

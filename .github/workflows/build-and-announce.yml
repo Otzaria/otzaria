@@ -91,10 +91,10 @@ jobs:
     env:
       OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
       REQUESTED_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release == true }}
-      HAVE_WINDOWS: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
-      HAVE_MACOS: ${{ secrets.MACOS_SIGNING_P12_BASE64 != '' }}
-      HAVE_LINUX: ${{ secrets.LINUX_RPM_SIGNING_KEY != '' }}
-      HAVE_RELEASE: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+      HAVE_WINDOWS: ${{ inputs.signing_validation != true && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
+      HAVE_MACOS: ${{ inputs.signing_validation != true && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+      HAVE_LINUX: ${{ inputs.signing_validation != true && secrets.LINUX_RPM_SIGNING_KEY != '' }}
+      HAVE_RELEASE: ${{ inputs.signing_validation != true && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
     steps:
       - name: Clone repository (signing policy)
         if: env.OFFICIAL_RELEASE == 'true' || env.SIGNING_VALIDATION == 'true'
@@ -787,8 +787,8 @@ jobs:
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
         env:
-          WINDOWS_SIGNING_PFX_BASE64: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64 || secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          WINDOWS_SIGNING_PFX_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD || secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          WINDOWS_SIGNING_PFX_BASE64: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_BASE64) || '' }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_PASSWORD) || '' }}
         run: |
           $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
           if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
@@ -1304,8 +1304,8 @@ jobs:
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
         env:
-          WINDOWS_SIGNING_PFX_BASE64: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64 || secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          WINDOWS_SIGNING_PFX_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD || secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          WINDOWS_SIGNING_PFX_BASE64: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_BASE64) || '' }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_PASSWORD) || '' }}
         run: |
           $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
           if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
@@ -2128,10 +2128,13 @@ jobs:
         if: matrix.target == 'rpm' && env.SIGN_LINUX == 'true'
         shell: bash
         env:
-          LINUX_RPM_SIGNING_KEY: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_LINUX_RPM_KEY || secrets.LINUX_RPM_SIGNING_KEY }}
-          LINUX_RPM_SIGNING_PASSPHRASE: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_LINUX_RPM_PASSPHRASE || secrets.LINUX_RPM_SIGNING_PASSPHRASE }}
+          LINUX_RPM_SIGNING_KEY: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_LINUX_RPM_KEY) || (env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY) || '' }}
+          LINUX_RPM_SIGNING_PASSPHRASE: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_LINUX_RPM_PASSPHRASE) || (env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_PASSPHRASE) || '' }}
         run: |
           set -euo pipefail
+          if [ "$SIGNING_VALIDATION" = true ]; then
+            : "${LINUX_RPM_SIGNING_KEY:?missing validation RPM key}" "${LINUX_RPM_SIGNING_PASSPHRASE:?missing validation RPM passphrase}"
+          fi
           apt-get install -y --no-install-recommends gnupg python3
           fingerprints=$(python3 tool/signing/cli.py authorized --purpose linux-rpm --require)
           authorized=()
@@ -2604,12 +2607,16 @@ jobs:
         shell: bash
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore/otzaria-keystore.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_ALIAS || secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEYSTORE_BASE64: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEYSTORE_PASSWORD) || '' }}
+          ANDROID_KEY_ALIAS: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_ALIAS) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEY_ALIAS) || '' }}
+          ANDROID_KEY_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEY_PASSWORD) || '' }}
+          ANDROID_KEYSTORE_BASE64: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_KEYSTORE_BASE64) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEYSTORE_BASE64) || '' }}
         run: |
           set -e
+          if [ "$SIGNING_VALIDATION" = true ]; then
+            : "${ANDROID_KEYSTORE_BASE64:?missing validation Android keystore}" "${ANDROID_KEYSTORE_PASSWORD:?missing validation Android keystore password}" \
+              "${ANDROID_KEY_ALIAS:?missing validation Android key alias}" "${ANDROID_KEY_PASSWORD:?missing validation Android key password}"
+          fi
           mkdir -p android/app/keystore
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore/otzaria-keystore.jks
           chmod 600 android/app/keystore/otzaria-keystore.jks
@@ -2666,9 +2673,9 @@ jobs:
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore/otzaria-keystore.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_ALIAS || secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEYSTORE_PASSWORD) || '' }}
+          ANDROID_KEY_ALIAS: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_ALIAS) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEY_ALIAS) || '' }}
+          ANDROID_KEY_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_ANDROID_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.ANDROID_KEY_PASSWORD) || '' }}
         run: |
           flutter pub get --enforce-lockfile
           # Generate the settings .g.dart files: search index + translation catalog.
@@ -3168,8 +3175,8 @@ jobs:
         if: env.SIGN_MACOS_ACTIVE == 'true'
         shell: bash
         env:
-          MACOS_SIGNING_P12_BASE64: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_MACOS_P12_BASE64 || secrets.MACOS_SIGNING_P12_BASE64 }}
-          MACOS_SIGNING_P12_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_MACOS_P12_PASSWORD || secrets.MACOS_SIGNING_P12_PASSWORD }}
+          MACOS_SIGNING_P12_BASE64: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_MACOS_P12_BASE64) || (env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64) || '' }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_MACOS_P12_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_PASSWORD) || '' }}
         run: |
           set -euo pipefail
           authorized=$(python3 tool/signing/cli.py authorized --purpose macos --require)
@@ -3199,7 +3206,7 @@ jobs:
       # Developer ID בלבד (מומש, לא נוסה מול Apple): notarization של ה-app והדבקת הכרטיס (staple) לפני
       # שמשהו מעתיק אותו: המניפסט, ה-DMG, ה-zip וחבילת ה-FULL נגזרים מה-app המוחתם והמודבק.
       - name: Notarize and staple the app (Developer ID only, not exercised)
-        if: env.MACOS_PROVIDER == 'apple_developer_id'
+        if: env.SIGNING_VALIDATION != 'true' && env.MACOS_PROVIDER == 'apple_developer_id'
         shell: bash
         env:
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
@@ -3283,7 +3290,7 @@ jobs:
           bash tool/signing/macos/verify_app.sh otzaria-macos.dmg "$MACOS_SIGNING_SHA256"
 
       - name: Notarize and staple the DMG (Developer ID only, not exercised)
-        if: env.MACOS_PROVIDER == 'apple_developer_id'
+        if: env.SIGNING_VALIDATION != 'true' && env.MACOS_PROVIDER == 'apple_developer_id'
         shell: bash
         env:
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
@@ -3654,8 +3661,8 @@ jobs:
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
         env:
-          WINDOWS_SIGNING_PFX_BASE64: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64 || secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          WINDOWS_SIGNING_PFX_PASSWORD: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD || secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          WINDOWS_SIGNING_PFX_BASE64: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_BASE64) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_BASE64) || '' }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_WINDOWS_PFX_PASSWORD) || (env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_PASSWORD) || '' }}
         run: |
           $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
           if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
@@ -4190,8 +4197,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_GPG_PRIVATE_SUBKEY: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_RELEASE_GPG_SUBKEY || secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
-          RELEASE_GPG_PASSPHRASE: ${{ env.SIGNING_VALIDATION == 'true' && env.VALIDATION_RELEASE_GPG_PASSPHRASE || secrets.RELEASE_GPG_PASSPHRASE }}
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_RELEASE_GPG_SUBKEY) || (env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY) || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ (env.SIGNING_VALIDATION == 'true' && env.VALIDATION_RELEASE_GPG_PASSPHRASE) || (env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PASSPHRASE) || '' }}
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
           SOURCE_COMMIT: ${{ needs.bump_version.outputs.sha }}
@@ -4199,7 +4206,12 @@ jobs:
           RECORDS: release-records ${{ runner.temp }}/manifest-record
           LEGACY_MANIFEST: release-files/otzaria-release-manifest.json
         # אותו סקריפט שרץ בבדיקת e2e האמיתית (signing_e2e_validation.yml)
-        run: bash tool/signing/release/sign_and_upload.sh
+        run: |
+          set -euo pipefail
+          if [ "$SIGNING_VALIDATION" = true ]; then
+            : "${RELEASE_GPG_PRIVATE_SUBKEY:?missing validation release subkey}" "${RELEASE_GPG_PASSPHRASE:?missing validation release passphrase}"
+          fi
+          bash tool/signing/release/sign_and_upload.sh
 
       - name: Attest the signed manifests and verification files
         if: env.SIGN_RELEASE == 'true' && (vars.ATTESTATIONS != 'off' || github.repository == 'Otzaria/otzaria' || env.SIGNING_VALIDATION == 'true')
@@ -4529,11 +4541,15 @@ jobs:
             [ ! -d "$RUNNER_TEMP/$extra" ] || records+=("$RUNNER_TEMP/$extra")
           done
           arm64=false; [ "$ARM64_RESULT" != success ] || arm64=true
+          set --
+          if [ "$SIGNING_VALIDATION" = true ]; then
+            set -- --mode enforce
+          fi
           python3 tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
             --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
             --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --signing-enabled "$SIGN_RELEASE" --provenance "$PROVENANCE" --records "${records[@]}" \
             --validation "$SIGNING_VALIDATION" --windows-arm64 "$arm64" --repository-id "$GITHUB_REPOSITORY_ID" \
-            --run-attempt "$GITHUB_RUN_ATTEMPT" --verified-out "$RUNNER_TEMP/verified-assets.json"
+            --run-attempt "$GITHUB_RUN_ATTEMPT" --verified-out "$RUNNER_TEMP/verified-assets.json" "$@"
 
       # GITHUB_TOKEN בכוונה: אירוע ה-published שלו אינו מפעיל workflows, ולכן
       # ההכרזה היחידה היא announce_release שבריצה הזו.

@@ -12,7 +12,7 @@
 Run from the repository root:  python3 tool/signing/cli.py <command> ...
 
 Which keys are accepted is decided by keys/keyring.json. SIGNING_ENVIRONMENT
-selects the environment (default "production"). In "test" runs on forks, extra
+selects the environment (default "production"). In "test" runs, extra
 throw-away fingerprints can be given with SIGNING_TEST_FINGERPRINTS_<PURPOSE>
 (comma separated, PURPOSE upper-case with '-' as '_'); they are ignored in
 production, so a test key can never authorize a production build.
@@ -63,8 +63,7 @@ def authorized(
     if selected not in ("production", "test"):
         raise SigningError(f"SIGNING_ENVIRONMENT must be production or test, got {selected!r}")
     keyring = load_keyring()
-    environments = ("production",) if selected == "production" else ("production", "test")
-    result = authorized_fingerprints(keyring, purpose, today or date.today(), environments)
+    result = authorized_fingerprints(keyring, purpose, today or date.today(), (selected,))
     if selected == "test":
         extra = env.get("SIGNING_TEST_FINGERPRINTS_" + purpose.upper().replace("-", "_"), "")
         result |= {normalize_fingerprint(p) for p in extra.split(",") if p.strip()}

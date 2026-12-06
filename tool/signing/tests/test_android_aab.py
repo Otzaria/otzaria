@@ -287,9 +287,19 @@ class ArtifactKindsTest(unittest.TestCase):
     def test_test_fingerprints_work_only_in_the_test_environment(self):
         env = {"SIGNING_TEST_FINGERPRINTS_ANDROID_AAB": "ab:cd"}
         self.assertEqual(authorized_android("aab-upload", TODAY, env), {PRODUCTION})
-        self.assertEqual(authorized_android("aab-upload", TODAY, {**env, "SIGNING_ENVIRONMENT": "test"}), {PRODUCTION, "ABCD"})
+        self.assertEqual(authorized_android("aab-upload", TODAY, {**env, "SIGNING_ENVIRONMENT": "test"}), {"ABCD"})
         # the AAB-only variable does not authorize a GitHub APK
-        self.assertEqual(authorized_android("apk", TODAY, {**env, "SIGNING_ENVIRONMENT": "test"}), {PRODUCTION})
+        self.assertEqual(authorized_android("apk", TODAY, {**env, "SIGNING_ENVIRONMENT": "test"}), set())
+
+    def test_apk_validation_accepts_only_test_entries_and_ephemeral_signer(self):
+        registered_test = "AB" * 32
+        ephemeral_test = "CD" * 32
+        ring = {**self.keyring, "keys": [
+            *self.keyring["keys"], self.key("test", registered_test, environment="test"),
+        ]}
+        env = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_ANDROID": ephemeral_test}
+        self.assertEqual(authorized_android("apk", TODAY, env, ring), {registered_test, ephemeral_test})
+        self.assertEqual(authorized_android("apk", TODAY, {}, ring), {PRODUCTION})
 
     def test_cli_authorized_artifact_argument_is_backwards_compatible(self):
         self.assertEqual(cli.authorized("android", TODAY, {}), {PRODUCTION})

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/update/signature/openpgp.dart';
+import 'package:otzaria/update/signature/trusted_release_keys.dart';
 
 import '../../../tool/verify/otzaria_verify.dart' as cli;
 
@@ -13,6 +15,8 @@ Future<({int code, Map<String, dynamic> json})> _run(
   List<String> args, {
   Map<String, String> env = const {},
   bool pin = true,
+  Iterable<String> revokedSubkeys = kRevokedReleaseSigningSubkeys,
+  int minimumKeyUpdateSeconds = kMinimumReleaseKeyBundleUpdatedSeconds,
 }) async {
   final out = StringBuffer();
   final err = StringBuffer();
@@ -25,6 +29,8 @@ Future<({int code, Map<String, dynamic> json})> _run(
     out: out,
     err: err,
     environment: env,
+    revokedSubkeys: revokedSubkeys,
+    minimumKeyUpdateSeconds: minimumKeyUpdateSeconds,
   );
   return (
     code: code,
@@ -83,6 +89,39 @@ void main() {
     expect(r.code, 12);
     expect(r.json['ok'], isFalse);
   });
+
+  for (final (mode, args) in [
+    ('manifest', _release()),
+    (
+      'sums only',
+      [
+        '--sums',
+        '$_dir/SHA256SUMS',
+        '--sums-sig',
+        '$_dir/SHA256SUMS.asc',
+        '--key',
+        '$_dir/key.asc',
+      ],
+    ),
+  ]) {
+    test('$mode rejects a locally revoked signing subkey', () async {
+      final keyBlock = File('$_dir/key.asc').readAsStringSync();
+      final subkey = parsePublicKeyBlock(keyBlock).subkeyFingerprints.single;
+      final r = await _run(args, revokedSubkeys: [subkey]);
+      expect(r.code, 11, reason: '${r.json}');
+      expect(r.json['detail'], contains('revoked'));
+    });
+
+    test('$mode rejects a key bundle below the local minimum', () async {
+      final r = await _run(
+        args,
+        minimumKeyUpdateSeconds:
+            DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(r.code, 11, reason: '${r.json}');
+      expect(r.json['detail'], contains('older than the required'));
+    });
+  }
 
   group('exit codes', () {
     final cases = <String, (List<String> args, int code)>{
