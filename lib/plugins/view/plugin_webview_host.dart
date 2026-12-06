@@ -33,6 +33,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_content_blockers.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
+import 'package:otzaria/plugins/services/plugin_file_origin_storage_migration.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_fonts.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
@@ -231,6 +232,65 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   /// ליצור את ה-WebView: בלעדיהם הוא נטען בלי שום שער רשת.
   List<ContentBlocker>? get pluginContentBlockers =>
       pluginNetworkUsesContentBlockers ? _contentBlockers : const [];
+
+  ({UserScript? script})? _storageRestore;
+  bool _storageRestoreRequested = false;
+
+  /// סקריפט ההגירה מ-`file://` ל-`initialUserScripts` (issue #6809), או
+  /// `null` כל עוד לא הוכרע — ואז אין ליצור את ה-WebView: התוסף היה עולה
+  /// בטעינה הראשונה במקור החדש בלי הנתונים ששמר. תוסף ללא ממשק כבר רץ
+  /// בווינדוס מ-[pluginAssetScheme] (bc44abc706), ואין לו מה להעביר.
+  ({UserScript? script})? get pluginStorageRestore {
+    if (_storageRestore != null) return _storageRestore;
+    if (!PluginFileOriginStorageMigration.applies ||
+        plugin.isLocalhostDev ||
+        plugin.manifest.headless) {
+      return _storageRestore = const (script: null);
+    }
+    if (!_storageRestoreRequested) {
+      _storageRestoreRequested = true;
+      unawaited(_resolveStorageRestore());
+    }
+    return null;
+  }
+
+  Future<void> _resolveStorageRestore() async {
+    final source = await PluginFileOriginStorageMigration.instance
+        .restoreScriptFor(plugin.pluginId);
+    if (!mounted) return;
+    setState(
+      () => _storageRestore = (
+        script: source == null
+            ? null
+            : UserScript(
+                source: source,
+                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+              ),
+      ),
+    );
+  }
+
+  /// נקרא ב-onLoadStop. אחרי שהעותק הועתק התוסף מסומן והסקריפט מוסר — אחרת
+  /// `localStorage.clear()` ואחריו טעינה מחדש היו מחזירים את הנתונים.
+  Future<void> confirmPluginStorageRestore(
+    InAppWebViewController controller,
+  ) async {
+    final script = _storageRestore?.script;
+    if (script == null) return;
+    try {
+      final done = await controller.evaluateJavascript(
+        source: 'window.${PluginFileOriginStorageMigration.doneFlag} === true',
+      );
+      if (done != true || !identical(script, _storageRestore?.script)) return;
+      _storageRestore = const (script: null);
+      await PluginFileOriginStorageMigration.instance.markRestored(
+        plugin.pluginId,
+      );
+      await controller.removeUserScript(userScript: script);
+    } catch (e) {
+      debugPrint('$logTag [${plugin.pluginId}] storage restore: $e');
+    }
+  }
 
   Map<String, dynamic> currentThemePayload() {
     if (!mounted) {
@@ -637,8 +697,8 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// ה-URI של נקודת הכניסה — `file://` ברוב הפלטפורמות, ובמק דרך
-  /// [pluginAssetScheme].
+  /// ה-URI של נקודת הכניסה — בווינדוס ובמק דרך [pluginAssetScheme], ובשאר
+  /// `file://`.
   WebUri pluginEntrypointUri(String htmlPath, {required bool assetScheme}) =>
       plugin.isLocalhostDev
       ? WebUri(htmlPath)

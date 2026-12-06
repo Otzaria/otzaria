@@ -751,6 +751,8 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
 
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
+    final storageRestore = pluginStorageRestore;
+    if (storageRestore == null) return const LoadingIndicator();
     if (!_crashGuardArmed()) return const LoadingIndicator();
     final crashGuardOwner = _crashGuardOwner;
     final webViewKey = _webViewKey;
@@ -806,6 +808,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
         buildPluginLinkifyScript(auto: widget.plugin.manifest.autoLinkify),
+        ?storageRestore.script,
       ]),
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
@@ -871,6 +874,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       },
       onLoadStop: (controller, url) async {
         if (!currentAttempt()) return;
+        unawaited(confirmPluginStorageRestore(controller));
         final viewId = View.of(context).viewId;
         final generation = _loadGeneration.begin();
         bool stale() =>
