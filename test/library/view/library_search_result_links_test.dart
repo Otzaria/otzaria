@@ -504,6 +504,87 @@ void main() {
   });
 
   group('grid cards — author and category links (issue #4231)', () {
+    testWidgets('F2 נכנס לקישורים ו-Esc מחזיר לאותו כרטיס ותצוגה מקדימה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+      FocusNode focusOf(Finder finder) => Focus.of(tester.element(finder));
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+
+      final card = focusOf(find.text('בית יוסף'));
+      final author = focusOf(link('בית יוסף', 'רבי יוסף קארו'));
+      final parentCategory = focusOf(link('בית יוסף', 'הלכה'));
+      final category = focusOf(link('בית יוסף', 'טור'));
+      final searchFocus = tester
+          .element(find.byType(LibraryBrowser))
+          .read<FocusRepository>()
+          .librarySearchFocusNode;
+
+      card.requestFocus();
+      await tester.pump();
+      expect(libraryBloc.state.previewBook, same(data.books[1]));
+      await press(LogicalKeyboardKey.f2);
+      expect(author.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.tab);
+      expect(parentCategory.hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await press(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(author.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.escape);
+      expect(card.hasPrimaryFocus, isTrue);
+      expect(libraryBloc.state.previewBook, same(data.books[1]));
+
+      await press(LogicalKeyboardKey.f2);
+      await press(LogicalKeyboardKey.arrowDown);
+      await press(LogicalKeyboardKey.arrowDown);
+      expect(category.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(libraryBloc.state.currentCategory, same(data.tur));
+      expect(searchFocus.hasPrimaryFocus, isTrue);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
+    testWidgets('רווח על קישור מחבר במצב F2 שומר על הפוקוס בספרייה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', multiAuthor: true);
+      final searchFocus = tester
+          .element(find.byType(LibraryBrowser))
+          .read<FocusRepository>()
+          .librarySearchFocusNode;
+
+      Focus.of(tester.element(find.text('ספר ב'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+      await tester.pump();
+      final first = Focus.of(tester.element(link('ספר ב', _eliyahu)));
+      expect(first.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final second = Focus.of(tester.element(link('ספר ב', _teitelbaum)));
+      expect(second.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.pump();
+      expect(libraryBloc.state.authorFilter, _teitelbaum);
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([same(data.books[5]), same(data.books[6])]),
+      );
+      expect(searchFocus.hasPrimaryFocus, isTrue);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
     testWidgets('לחיצה כפולה על קישור מחבר אינה פותחת את הספר', (
       tester,
     ) async {

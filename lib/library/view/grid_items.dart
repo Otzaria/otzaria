@@ -422,6 +422,15 @@ TextStyle? _compactTitleStyle(BuildContext context) => LibraryItemTitle.styleOf(
 // ─────────────────────────────────────────────────────────────────────────────
 
 class BookGridItem extends StatelessWidget {
+  /// האם הפוקוס כרגע על קישור מחבר או קטגוריה בתוך כרטיס רשת.
+  static bool get hasFocusedLink {
+    final primary = FocusManager.instance.primaryFocus;
+    return primary != null &&
+        primary.ancestors.any(
+          (node) => node.context?.widget is _BookGridLinksFocus,
+        );
+  }
+
   final bool showTopics;
   final bool isSelected;
 
@@ -674,10 +683,6 @@ class _BookGridTextColumn extends StatelessWidget {
     final authorStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSecondaryContainer,
     );
-    // זמני: התיאור הקצר הוסר מגוף הכרטיס. להחזרה — בטלו את ההערות כאן ולהלן.
-    // final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
-    //   color: theme.colorScheme.onSurfaceVariant,
-    // );
     final topicsStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.secondary,
     );
@@ -700,15 +705,6 @@ class _BookGridTextColumn extends StatelessWidget {
 
         final authorMaxLines = titleOverflow ? 1 : 2;
         final hasAuthor = (book.author ?? '').isNotEmpty;
-        // final shortDescription = truncateBookCardDescription(
-        //   book.heShortDesc ?? '',
-        // );
-        // final hasShortDescription = shortDescription.isNotEmpty;
-        // final descriptionMaxLines = constraints.maxHeight < 100
-        //     ? 1
-        //     : titleOverflow
-        //     ? 2
-        //     : 3;
         // בתוצאות חיפוש מוצג נתיב הקטגוריות — הוא שמסביר למשתמש למה הספר
         // הותאם, ובספרים אישיים שם הספר יושב עליו ולא על הקובץ.
         final pathText = (book.categoryPath ?? '').trim().isNotEmpty
@@ -720,9 +716,7 @@ class _BookGridTextColumn extends StatelessWidget {
             ? 0
             : constraints.maxHeight < 110
             ? 1
-            : constraints.maxHeight < 140 ||
-                  hasAuthor ||
-                  titleOverflow // || hasShortDescription
+            : constraints.maxHeight < 140 || hasAuthor || titleOverflow
             ? 2
             : 3;
 
@@ -739,16 +733,16 @@ class _BookGridTextColumn extends StatelessWidget {
             ),
             if (hasAuthor) ...[
               const SizedBox(height: 3),
-              // ברשת Tab והחיצים עוברים מכרטיס לכרטיס בלבד; הקישורים לעכבר.
               if (authorLinks.isNotEmpty)
-                ExcludeFocusTraversal(
+                _BookGridLinksFocus(
                   child: LibraryRowLinks(
                     links: authorLinks,
                     tooltip: context.settingsText('כל ספרי המחבר'),
                     style: authorStyle,
-                    maxLines: authorLinks.length == 1 ? authorMaxLines : 1,
+                    maxLines: authorMaxLines,
                     onPointerDown: onLinkPointerDown,
                     tooltipTriggerMode: TooltipTriggerMode.manual,
+                    showFullTextOnOverflow: true,
                   ),
                 )
               else
@@ -759,28 +753,18 @@ class _BookGridTextColumn extends StatelessWidget {
                   style: authorStyle,
                 ),
             ],
-            // if (hasShortDescription) ...[
-            //   const SizedBox(height: 4),
-            //   Flexible(
-            //     child: Text(
-            //       shortDescription,
-            //       maxLines: descriptionMaxLines,
-            //       overflow: TextOverflow.ellipsis,
-            //       textAlign: TextAlign.start,
-            //       style: descriptionStyle,
-            //     ),
-            //   ),
-            // ],
             if (hasTopics) ...[
               const Spacer(),
               if (pathLinks.isNotEmpty)
-                ExcludeFocusTraversal(
+                _BookGridLinksFocus(
                   child: LibraryRowLinks(
                     links: pathLinks,
                     tooltip: context.settingsText('עבור לקטגוריה'),
                     style: topicsStyle,
+                    maxLines: topicsMaxLines,
                     onPointerDown: onLinkPointerDown,
                     tooltipTriggerMode: TooltipTriggerMode.manual,
+                    showFullTextOnOverflow: true,
                   ),
                 )
               else
@@ -798,6 +782,56 @@ class _BookGridTextColumn extends StatelessWidget {
   }
 }
 
+class _BookGridLinksFocus extends Focus {
+  // הקישורים מוחרגים מהניווט ברשת, ו-F2 ממקד אותם במפורש.
+  const _BookGridLinksFocus({required super.child})
+    : super(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        descendantsAreTraversable: false,
+        onKeyEvent: _handleKey,
+      );
+
+  static Iterable<FocusNode> linksOf(FocusNode card) => card.children
+      .where((child) => child.context?.widget is _BookGridLinksFocus)
+      .expand((region) => region.descendants)
+      .where((node) => node.canRequestFocus);
+
+  static KeyEventResult _handleKey(FocusNode region, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final card = region.parent;
+    if (card == null) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      card.requestFocus();
+      return KeyEventResult.handled;
+    }
+
+    final rtl = Directionality.of(region.context!) == TextDirection.rtl;
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.tab => keyboard.isShiftPressed ? -1 : 1,
+      LogicalKeyboardKey.arrowLeft => rtl ? 1 : -1,
+      LogicalKeyboardKey.arrowRight => rtl ? -1 : 1,
+      LogicalKeyboardKey.arrowDown => 1,
+      LogicalKeyboardKey.arrowUp => -1,
+      _ => null,
+    };
+    if (step == null) return KeyEventResult.ignored;
+
+    final links = linksOf(card).toList();
+    final current = links.indexWhere((link) => link.hasPrimaryFocus);
+    if (current < 0) return KeyEventResult.ignored;
+    links[(current + step) % links.length].requestFocus();
+    return KeyEventResult.handled;
+  }
+}
+
 class _BookGridActionColumn extends StatelessWidget {
   final Book book;
   final VoidCallback? onBookDeleted;
@@ -812,7 +846,7 @@ class _BookGridActionColumn extends StatelessWidget {
     // ספר של תוסף מציג את מה שהתוסף שלח בלבד. "אודות הספר" ו"אפשרויות
     // נוספות" מחפשים ספר בספרייה לפי הכותרת, ושם נמצא ספר אחר באותו שם.
     final provider = PluginLibraryBooksRegistry.instance.providerOf(book);
-    // הפעולות המשניות מוחרגות ממסלול הפוקוס — חיצים/Tab עוצרים רק על הכרטיס.
+    // כפתורי הפעולה המשניים מוחרגים ממסלול ה-Tab בכרטיס.
     return ExcludeFocusTraversal(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1199,13 +1233,20 @@ class LibraryGridKeyNavigator extends StatelessWidget {
       _ => null,
     };
     final primary = FocusManager.instance.primaryFocus;
+    final enterLinks = const SingleActivator(
+      LogicalKeyboardKey.f2,
+      includeRepeats: false,
+    ).accepts(event, HardwareKeyboard.instance);
+    final firstLink = enterLinks && primary != null
+        ? _BookGridLinksFocus.linksOf(primary).firstOrNull
+        : null;
     if (primary != null &&
         !primary.rect.isFinite &&
         !afterReveal &&
         revealFocusedItem != null) {
       final isTab = event.logicalKey == LogicalKeyboardKey.tab;
       final isShiftPressed = HardwareKeyboard.instance.isShiftPressed;
-      if (delta != null || isTab) {
+      if (delta != null || isTab || firstLink != null) {
         if (revealFocusedItem!(primary)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted || node.context == null) return;
@@ -1228,6 +1269,10 @@ class LibraryGridKeyNavigator extends StatelessWidget {
           return KeyEventResult.handled;
         }
       }
+    }
+    if (firstLink != null) {
+      focusCard(firstLink);
+      return KeyEventResult.handled;
     }
     if (delta == null) return KeyEventResult.ignored;
 
@@ -1697,21 +1742,23 @@ class LibraryRowLinks extends StatelessWidget {
     this.maxLines = 1,
     this.onPointerDown,
     this.tooltipTriggerMode,
+    this.showFullTextOnOverflow = false,
   });
 
   final List<(String, VoidCallback)> links;
   final String tooltip;
   final TextStyle? style;
 
-  /// שורות לקישור יחיד (כרטיס רשת נותן למחבר יחיד עד שתי שורות).
+  /// מספר השורות הזמין לכל הקישורים יחד.
   final int maxLines;
   final PointerDownEventListener? onPointerDown;
   final TooltipTriggerMode? tooltipTriggerMode;
+  final bool showFullTextOnOverflow;
 
   @override
   Widget build(BuildContext context) {
-    // חלק שווה לכל קישור קוטע מקטע ארוך גם כשהקצרים משאירים מקום; חלוקה
-    // לפי הרוחב הטבעי נותנת לכל אחד את מקומו, ונקטעת באופן יחסי רק כשחסר.
+    if (links.isEmpty) return const SizedBox.shrink();
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
     final painter = links.length > 1
         ? TextPainter(
             textDirection: Directionality.of(context),
@@ -1719,50 +1766,131 @@ class LibraryRowLinks extends StatelessWidget {
             maxLines: 1,
           )
         : null;
-    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
-    final children = <Widget>[];
-    for (final (text, onTap) in links) {
-      if (children.isNotEmpty) children.add(Text(', ', style: style));
-      if (painter != null) {
-        painter
-          ..text = TextSpan(text: text, style: effectiveStyle)
-          ..layout();
-      }
-      final link = CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.enter): onTap,
-          const SingleActivator(LogicalKeyboardKey.numpadEnter): onTap,
-          const SingleActivator(LogicalKeyboardKey.space): onTap,
-        },
-        child: Semantics(
-          link: true,
-          child: Tooltip(
-            message: tooltip,
-            triggerMode: tooltipTriggerMode,
-            child: InkWell(
-              onTap: onTap,
-              mouseCursor: SystemMouseCursors.click,
-              borderRadius: AppTokens.borderRadiusAll,
-              child: Text(
-                text,
-                maxLines: maxLines,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-              ),
-            ),
-          ),
-        ),
-      );
-      children.add(
-        Flexible(
-          flex: max(1, painter?.width.ceil() ?? 1),
-          child: onPointerDown == null
-              ? link
-              : Listener(onPointerDown: onPointerDown, child: link),
-        ),
-      );
+
+    double measure(String text) {
+      if (painter == null) return 0;
+      painter
+        ..text = TextSpan(text: text, style: effectiveStyle)
+        ..layout();
+      return painter.width;
     }
+
+    final widths = [for (final (text, _) in links) measure(text)];
+    final mayWrap = maxLines > 1 && links.length > 1;
+    final separatorWidth = mayWrap ? measure(', ') : 0.0;
     painter?.dispose();
-    return Row(mainAxisSize: MainAxisSize.min, children: children);
+
+    Widget buildRow(int start, int end, int lines) => Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: mayWrap
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        for (var i = start; i < end; i++) ...[
+          Flexible(
+            flex: max(1, widths[i].ceil()),
+            child: _buildLink(links[i], lines, effectiveStyle),
+          ),
+          if (i + 1 < links.length) Text(', ', style: style),
+        ],
+      ],
+    );
+
+    if (!mayWrap) return buildRow(0, links.length, maxLines);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rows = <Widget>[];
+        final availableWidth = constraints.maxWidth;
+        var remainingLines = maxLines;
+        for (var start = 0; start < links.length;) {
+          var end = links.length;
+          if (remainingLines > 1 && start + 1 < end) {
+            var rowWidth = widths[start] + separatorWidth;
+            end = start + 1;
+            while (end < links.length) {
+              final nextWidth =
+                  widths[end] + (end + 1 < links.length ? separatorWidth : 0);
+              if (rowWidth + nextWidth > availableWidth) break;
+              rowWidth += nextWidth;
+              end++;
+            }
+          }
+
+          // בשורה האחרונה מחלקים את הרוחב בין כל הקישורים שנותרו.
+          final lines = end == links.length
+              ? remainingLines
+              : end == start + 1 &&
+                    widths[start] + separatorWidth > availableWidth
+              ? remainingLines - 1
+              : 1;
+          rows.add(buildRow(start, end, lines));
+          remainingLines -= lines;
+          start = end;
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: rows,
+        );
+      },
+    );
+  }
+
+  Widget _buildLink(
+    (String, VoidCallback) entry,
+    int lines,
+    TextStyle effectiveStyle,
+  ) {
+    final (text, onTap) = entry;
+    final button = InkWell(
+      onTap: onTap,
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: AppTokens.borderRadiusAll,
+      child: Text(
+        text,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+    Widget withTooltip(bool truncated) => Tooltip(
+      message: truncated ? text : tooltip,
+      excludeFromSemantics: truncated,
+      triggerMode: tooltipTriggerMode,
+      child: button,
+    );
+    final link = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): onTap,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): onTap,
+        const SingleActivator(LogicalKeyboardKey.space): onTap,
+      },
+      child: Semantics(
+        link: true,
+        child: showFullTextOnOverflow
+            ? LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  return withTooltip(
+                    width > 0 &&
+                        (width.isFinite || text.contains('\n')) &&
+                        textOverflows(
+                          context: context,
+                          text: text,
+                          style: effectiveStyle,
+                          maxLines: lines,
+                          maxWidth: width,
+                          cache: _libraryOverflowCache,
+                        ),
+                  );
+                },
+              )
+            : withTooltip(false),
+      ),
+    );
+    return onPointerDown == null
+        ? link
+        : Listener(onPointerDown: onPointerDown, child: link);
   }
 }
