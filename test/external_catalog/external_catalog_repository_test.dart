@@ -322,14 +322,13 @@ void main() {
         await _createCatalogDatabase(repository.databasePath, version: 3);
         repository = ExternalCatalogRepository(
           httpClient: client(),
-          extractZst:
-              (
-                _,
-                _, {
-                required maxOutputBytes,
-                isCancelled,
-                onProgress,
-              }) async => throw const FormatException('corrupt'),
+          extractZst: (
+            _,
+            _, {
+            required maxOutputBytes,
+            isCancelled,
+            onProgress,
+          }) async => throw const FormatException('corrupt'),
         );
 
         await expectLater(repository.downloadLatestDatabase(), throwsException);
@@ -831,9 +830,11 @@ void main() {
       },
     );
 
-    test('getOtzarBooks ו-getHebrewBooks מחזירים ספרים מה-DB החיצוני', () async {
-      final db = sqlite3.open(repository.databasePath);
-      db.execute('''
+    test(
+      'getOtzarBooks ו-getHebrewBooks מחזירים ספרים מה-DB החיצוני',
+      () async {
+        final db = sqlite3.open(repository.databasePath);
+        db.execute('''
             CREATE TABLE otzar_hahochma (
               book_id INTEGER PRIMARY KEY,
               title TEXT,
@@ -846,7 +847,7 @@ void main() {
               pages INTEGER
             )
           ''');
-      db.execute('''
+        db.execute('''
             CREATE TABLE hebrew_books (
               id_book INTEGER PRIMARY KEY,
               title TEXT,
@@ -858,59 +859,60 @@ void main() {
               tags TEXT
             )
           ''');
-      db.execute(
-        'INSERT INTO otzar_hahochma (book_id, title, authors, from_year, to_year, places, subjects, pages) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          42,
-          'ספר אוצר',
-          '["מחבר א","מחבר ב"]',
-          'תש"ס',
-          'תשס"א',
-          'ירושלים',
-          'הלכה, מוסר',
-          200,
-        ],
-      );
-      db.execute(
-        'INSERT INTO hebrew_books (id_book, title, author, printing_place, printing_year, pub_date, pages, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          77,
-          'ספר היברו',
-          'מחבר ג',
-          'ורשה',
-          'תרצ"ד',
-          1934,
-          120,
-          '["שו\\"ת","הלכה"]',
-        ],
-      );
-      db.close();
+        db.execute(
+          'INSERT INTO otzar_hahochma (book_id, title, authors, from_year, to_year, places, subjects, pages) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            42,
+            'ספר אוצר',
+            '["מחבר א","מחבר ב"]',
+            'תש"ס',
+            'תשס"א',
+            'ירושלים',
+            'הלכה, מוסר',
+            200,
+          ],
+        );
+        db.execute(
+          'INSERT INTO hebrew_books (id_book, title, author, printing_place, printing_year, pub_date, pages, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            77,
+            'ספר היברו',
+            'מחבר ג',
+            'ורשה',
+            'תרצ"ד',
+            1934,
+            120,
+            '["שו\\"ת","הלכה"]',
+          ],
+        );
+        db.close();
 
-      final otzarBooks = await repository.getOtzarBooks();
-      final hebrewBooks = await repository.getHebrewBooks();
+        final otzarBooks = await repository.getOtzarBooks();
+        final hebrewBooks = await repository.getHebrewBooks();
 
-      expect(otzarBooks, hasLength(1));
-      expect(otzarBooks.first.title, 'ספר אוצר');
-      expect(otzarBooks.first.author, 'מחבר א, מחבר ב');
-      expect(otzarBooks.first.pubDate, 'תש"ס-תשס"א');
-      expect(otzarBooks.first.pubPlace, 'ירושלים');
-      expect(otzarBooks.first.topics, 'הלכה, מוסר');
-      expect(
-        otzarBooks.first.link,
-        'https://tablet.otzar.org/book/book.php?book=42',
-      );
-      expect(otzarBooks.first.externalLibraryId, 'oh:42');
+        expect(otzarBooks, hasLength(1));
+        expect(otzarBooks.first.title, 'ספר אוצר');
+        expect(otzarBooks.first.author, 'מחבר א, מחבר ב');
+        expect(otzarBooks.first.pubDate, 'תש"ס-תשס"א');
+        expect(otzarBooks.first.pubPlace, 'ירושלים');
+        expect(otzarBooks.first.topics, 'הלכה, מוסר');
+        expect(
+          otzarBooks.first.link,
+          'https://tablet.otzar.org/book/book.php?book=42',
+        );
+        expect(otzarBooks.first.externalLibraryId, 'oh:42');
 
-      expect(hebrewBooks, hasLength(1));
-      final hebrewBook = hebrewBooks.first;
-      expect(hebrewBook.title, 'ספר היברו');
-      expect(hebrewBook.author, 'מחבר ג');
-      expect(hebrewBook.pubDate, 'תרצ"ד');
-      expect(hebrewBook.pubPlace, 'ורשה');
-      expect(hebrewBook.topics, 'שו"ת, הלכה');
-      expect((hebrewBook as dynamic).link, 'https://hebrewbooks.org/77');
-      expect(hebrewBook.externalLibraryId, 'hb:77');
-    });
+        expect(hebrewBooks, hasLength(1));
+        final hebrewBook = hebrewBooks.first;
+        expect(hebrewBook.title, 'ספר היברו');
+        expect(hebrewBook.author, 'מחבר ג');
+        expect(hebrewBook.pubDate, 'תרצ"ד');
+        expect(hebrewBook.pubPlace, 'ורשה');
+        expect(hebrewBook.topics, 'שו"ת, הלכה');
+        expect((hebrewBook as dynamic).link, 'https://hebrewbooks.org/77');
+        expect(hebrewBook.externalLibraryId, 'hb:77');
+      },
+    );
 
     test('getHebrewBooksByIds מחזיר רק את המזהים המבוקשים', () async {
       final db = sqlite3.open(repository.databasePath);
@@ -984,6 +986,36 @@ void main() {
         expect(await repository.getHebrewBookIdsForOtzariaId(99), isEmpty);
       },
     );
+
+    test('מיפויים מדורגים לכל ספר היברובוקס בכמה אצוות', () async {
+      final db = sqlite3.open(repository.databasePath);
+      createMappingTable(db);
+      db.execute(
+        "INSERT INTO otzaria_hebrew_books VALUES (10, 1, 'א', 0, 'high'), "
+        "(10, 2, 'ב', 1, 'low'), (11, 3, 'ג', 0, 'high'), "
+        "(11, 4, 'ד', 0, 'high'), (9000, 9, 'ט', 1, 'high')",
+      );
+      db.close();
+
+      expect(
+        await repository.getOtzariaMappingsForHebrewBookIds([
+          10,
+          11,
+          10,
+          ...List.generate(1000, (i) => i + 100),
+          9000,
+        ]),
+        {
+          10: [2, 1],
+          11: [3, 4],
+          9000: [9],
+        },
+      );
+      expect(
+        await repository.getOtzariaMappingsForHebrewBookIds(const []),
+        isEmpty,
+      );
+    });
 
     test('מיפוי היברובוקס מרובה מזהים שומר סדר ותקרה לכל ספר', () async {
       final db = sqlite3.open(repository.databasePath);

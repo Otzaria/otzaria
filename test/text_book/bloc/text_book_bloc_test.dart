@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -15,6 +17,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -34,6 +37,90 @@ void main() {
     setUp(() async {
       await Settings.init(cacheProvider: _MemoryCacheProvider());
     });
+
+    test(
+      'restored fixed page without a database falls back to columns',
+      () async {
+        final root = await Directory.systemTemp.createTemp(
+          'missing-fixed-daf-',
+        );
+        AppPaths.debugOverrideDataRootPath(root.path);
+        addTearDown(() async {
+          AppPaths.debugOverrideDataRootPath(null);
+          await root.delete(recursive: true);
+        });
+        final bloc = TextBookBloc(
+          repository: _FakeTextBookRepository(),
+          initialState: TextBookInitial.named(
+            TextBook(title: 'ברכות', categoryPath: 'תלמוד בבלי/סדר זרעים'),
+            10,
+            false,
+            const [],
+            showPageShapeView: true,
+            showFixedPageView: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere((s) => s is TextBookLoaded);
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        final state = await loaded as TextBookLoaded;
+        expect(state.showFixedPageView, isFalse);
+        expect(state.showPageShapeView, isTrue);
+        expect(state.visibleIndices, [10]);
+      },
+    );
+
+    test(
+      'fallback uses the saved columns without resetting fixed-page preference',
+      () async {
+        final book = TextBook(
+          title: 'ברכות',
+          categoryPath: 'תלמוד בבלי/סדר זרעים',
+        );
+        final epoch = ValueNotifier(1);
+        addTearDown(epoch.dispose);
+        final bloc = TextBookBloc(
+          repository: _FakeTextBookRepository(),
+          initialState: TextBookInitial.named(book, 10, false, const []),
+          readingNavigationEpoch: epoch,
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        final fixed = (await loaded as TextBookLoaded).copyWith(
+          showFixedPageView: true,
+        );
+        bloc.emit(fixed);
+        await FixedPagePreferences.save(book, true);
+        await PageShapeSettingsManager.saveViewModePreference(book.title, true);
+        final fallback = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.showPageShapeView,
+        );
+        bloc.add(const FallbackFromFixedPageView(0));
+        await Future<void>.delayed(Duration.zero);
+        expect((bloc.state as TextBookLoaded).showFixedPageView, isTrue);
+        bloc.add(const FallbackFromFixedPageView(1));
+        final state = await fallback as TextBookLoaded;
+        expect(state.showFixedPageView, isFalse);
+        expect(FixedPagePreferences.get(book), isTrue);
+      },
+    );
 
     group('searchWholeWord נזרע מההעדפה', () {
       tearDown(() => InBookSearchPreferences.saveWholeWord(false));
@@ -1047,7 +1134,7 @@ void main() {
     );
 
     test(
-      'חיפוש ראשוני יוצר בקשה מפורשת וטעינה חוזרת אינה מחדשת אותה',
+      'חיפוש ראשוני יוצר בקשת אתחול וטעינה חוזרת אינה מחדשת אותה',
       () async {
         final bloc = _createBloc(
           repository: _FakeTextBookRepository(),
@@ -1070,6 +1157,7 @@ void main() {
         );
         final initial = bloc.state as TextBookLoaded;
         expect(initial.searchResultNavigation!.line, 12);
+        expect(initial.searchResultNavigation!.isInitial, isTrue);
         bloc.add(const UpdateSelectedIndex(5));
         await _waitFor(
           () => (bloc.state as TextBookLoaded).selectedIndex == 5,
@@ -1174,6 +1262,7 @@ void main() {
       );
       final first = loaded().searchResultNavigation!;
       expect(first.line, 12);
+      expect(first.isInitial, isFalse);
       expect(loaded().selectedIndex, 12);
       expect(loaded().selectedIndices, {12});
       bloc.add(const SelectSearchResult(12));

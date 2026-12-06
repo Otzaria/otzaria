@@ -69,6 +69,17 @@ class _StubRegistry extends PluginRegistryRepository {
   }
 }
 
+/// registry שמעניק רק את ההרשאות שב-[granted].
+class _GrantedRegistry extends PluginRegistryRepository {
+  _GrantedRegistry(this.granted);
+
+  final Set<String> granted;
+
+  @override
+  Future<bool?> getPermission(String pluginId, String permission) async =>
+      granted.contains(permission);
+}
+
 class _PendingRegistry extends PluginRegistryRepository {
   final checked = Completer<void>();
   final grant = Completer<bool>();
@@ -89,6 +100,16 @@ class _BlockingRateLimiter extends RateLimiter {
   bool consume() {
     consumeCalls++;
     return false;
+  }
+}
+
+class _CountingRateLimiter extends RateLimiter {
+  int consumeCalls = 0;
+
+  @override
+  bool consume() {
+    consumeCalls++;
+    return true;
   }
 }
 
@@ -223,6 +244,88 @@ void main() {
       }
     });
 
+    test('embed דורש הרשאה ייעודית ומחייב יחידת קצב אחת לכל אצווה', () async {
+      for (final count in [1, 64]) {
+        for (final (permissions, grant) in [
+          (const ['search.fulltext.read'], true),
+          (const ['search.semantic.read'], false),
+          (const ['search.semantic.read'], true),
+        ]) {
+          final limiter = _CountingRateLimiter();
+          final adapter = _FakeAdapter(
+            result: {'vectors': List.filled(count, 'AAAAAA==')},
+          );
+          final handler = PluginBridgeHandler(
+            _buildInstalledPlugin(permissions: permissions),
+            adapter: adapter,
+            registry: _StubRegistry(grant),
+            rateLimiter: limiter,
+          );
+          final response = await handler.handleRpcForTesting([
+            {
+              'method': 'semantic.embed',
+              'payload': {'texts': List.filled(count, 'אמר רבא')},
+            },
+          ]) as Map;
+          final allowed = grant && permissions.contains('search.semantic.read');
+          expect(response['success'], allowed);
+          expect(adapter.executeCalls, allowed ? 1 : 0);
+          expect(limiter.consumeCalls, 1);
+          if (allowed) {
+            expect(adapter.lastDomain, 'semantic');
+            expect(adapter.lastAction, 'embed');
+          }
+        }
+      }
+      expect(PluginBridgeHandler.hasOwnTimeout('semantic.embed'), isTrue);
+      expect(PluginBridgeHandler.isRateLimitExempt('semantic.embed'), isFalse);
+    });
+
+    test('embed אינו עוקף מגביל קצב מרוקן', () async {
+      final limiter = _BlockingRateLimiter();
+      final adapter = _FakeAdapter();
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: const ['search.semantic.read']),
+        adapter: adapter,
+        registry: _StubRegistry(true),
+        rateLimiter: limiter,
+      );
+      final response = await handler.handleRpcForTesting([
+        {
+          'method': 'semantic.embed',
+          'payload': {
+            'texts': ['אמר רבא'],
+          },
+        },
+      ]) as Map;
+      expect(response['error']['code'], 'error.rate_limited');
+      expect(adapter.executeCalls, 0);
+      expect(limiter.consumeCalls, 1);
+    });
+
+    test('embed בדף שהוחלף בזמן הרשאה אינו מתחיל עבודה', () async {
+      final adapter = _FakeAdapter();
+      final registry = _PendingRegistry();
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: const ['search.semantic.read']),
+        adapter: adapter,
+        registry: registry,
+      );
+      final response = handler.handleRpcForTesting([
+        {
+          'method': 'semantic.embed',
+          'payload': {
+            'texts': ['אמר רבא'],
+          },
+        },
+      ]);
+      await registry.checked.future;
+      adapter.pageToken = Object();
+      registry.grant.complete(true);
+      expect((await response as Map)['error']['code'], 'error.unavailable');
+      expect(adapter.executeCalls, 0);
+    });
+
     test('דף שהוחלף בזמן בדיקת ההרשאה לא מתחיל עבודה', () async {
       final adapter = _FakeAdapter();
       final registry = _PendingRegistry();
@@ -331,14 +434,12 @@ void main() {
         registry: _StubRegistry(true),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'network.fetch',
-                  'payload': const {'url': 'https://example.com'},
-                },
-              ])
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {
+          'method': 'network.fetch',
+          'payload': const {'url': 'https://example.com'},
+        },
+      ]) as Map;
 
       expect(response['success'], isFalse);
       expect(response['error']['code'], 'error.unknown_method');
@@ -428,9 +529,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -448,9 +549,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -469,9 +570,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_shortcutCreateRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _shortcutCreateRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -503,9 +604,9 @@ void main() {
               granted: granted,
               adapter: adapter,
             );
-            final resp =
-                await handler.handleRpcForTesting(request(method))
-                    as Map<String, dynamic>;
+            final resp = await handler.handleRpcForTesting(
+              request(method),
+            ) as Map<String, dynamic>;
             expect(resp['error']['code'], 'permission_denied', reason: method);
             expect(adapter.executeCalls, 0, reason: method);
           }
@@ -520,9 +621,9 @@ void main() {
             granted: true,
             adapter: adapter,
           );
-          final resp =
-              await handler.handleRpcForTesting(request(method))
-                  as Map<String, dynamic>;
+          final resp = await handler.handleRpcForTesting(
+            request(method),
+          ) as Map<String, dynamic>;
           expect(resp['success'], isTrue, reason: method);
           expect(adapter.lastDomain, 'search');
         }
@@ -541,9 +642,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_openOtherRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _openOtherRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -561,9 +662,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_openOtherRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _openOtherRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isTrue);
         expect(adapter.lastDomain, 'plugin');
@@ -576,13 +677,27 @@ void main() {
         {'method': 'feedback.submitBookCorrection', 'payload': {}},
       ];
 
-      test(
-        'הצהרה חסרה חוסמת את השליחה גם כשההרשאה מוענקת',
-        () async {
+      test('הצהרה חסרה חוסמת את השליחה גם כשההרשאה מוענקת', () async {
+        final adapter = _FakeAdapter();
+        final handler = buildHandler(
+          declaredPermissions: const [],
+          granted: true,
+          adapter: adapter,
+        );
+
+        final response = await handler.handleRpcForTesting(request) as Map;
+
+        expect(response['success'], isFalse);
+        expect(response['error']['code'], 'permission_denied');
+        expect(adapter.executeCalls, 0);
+      });
+
+      for (final grant in [false, null]) {
+        test('הרשאה מוצהרת ללא הענקה ($grant) חוסמת את השליחה', () async {
           final adapter = _FakeAdapter();
           final handler = buildHandler(
-            declaredPermissions: const [],
-            granted: true,
+            declaredPermissions: const ['feedback.send_email'],
+            granted: grant,
             adapter: adapter,
           );
 
@@ -591,34 +706,33 @@ void main() {
           expect(response['success'], isFalse);
           expect(response['error']['code'], 'permission_denied');
           expect(adapter.executeCalls, 0);
-        },
-      );
-
-      for (final grant in [false, null]) {
-        test(
-          'הרשאה מוצהרת ללא הענקה ($grant) חוסמת את השליחה',
-          () async {
-            final adapter = _FakeAdapter();
-            final handler = buildHandler(
-              declaredPermissions: const ['feedback.send_email'],
-              granted: grant,
-              adapter: adapter,
-            );
-
-            final response = await handler.handleRpcForTesting(request) as Map;
-
-            expect(response['success'], isFalse);
-            expect(response['error']['code'], 'permission_denied');
-            expect(adapter.executeCalls, 0);
-          },
-        );
+        });
       }
 
-      test(
-        'feedback.send_email בלבד מאפשרת שליחה ושומרת את התוצאה',
-        () async {
-          const result = {'status': 'queued', 'reportId': 'stable-id'};
-          final adapter = _FakeAdapter(result: result);
+      test('feedback.send_email בלבד מאפשרת שליחה ושומרת את התוצאה', () async {
+        const result = {'status': 'queued', 'reportId': 'stable-id'};
+        final adapter = _FakeAdapter(result: result);
+        final handler = buildHandler(
+          declaredPermissions: const ['feedback.send_email'],
+          granted: true,
+          adapter: adapter,
+        );
+
+        final response = await handler.handleRpcForTesting(request) as Map;
+
+        expect(response['success'], isTrue);
+        expect(response['data'], result);
+        expect(adapter.executeCalls, 1);
+        expect(adapter.lastDomain, 'feedback');
+        expect(adapter.lastAction, 'submitBookCorrection');
+      });
+
+      for (final code in ['error.source_changed', 'error.report_id_conflict']) {
+        test('שומרת את קוד השגיאה $code ואת ההודעה', () async {
+          const message = 'הדיווח נדחה';
+          final adapter = _FakeAdapter(
+            errorToThrow: Exception('$code: $message'),
+          );
           final handler = buildHandler(
             declaredPermissions: const ['feedback.send_email'],
             granted: true,
@@ -627,36 +741,11 @@ void main() {
 
           final response = await handler.handleRpcForTesting(request) as Map;
 
-          expect(response['success'], isTrue);
-          expect(response['data'], result);
+          expect(response['success'], isFalse);
+          expect(response['error']['code'], code);
+          expect(response['error']['message'], message);
           expect(adapter.executeCalls, 1);
-          expect(adapter.lastDomain, 'feedback');
-          expect(adapter.lastAction, 'submitBookCorrection');
-        },
-      );
-
-      for (final code in ['error.source_changed', 'error.report_id_conflict']) {
-        test(
-          'שומרת את קוד השגיאה $code ואת ההודעה',
-          () async {
-            const message = 'הדיווח נדחה';
-            final adapter = _FakeAdapter(
-              errorToThrow: Exception('$code: $message'),
-            );
-            final handler = buildHandler(
-              declaredPermissions: const ['feedback.send_email'],
-              granted: true,
-              adapter: adapter,
-            );
-
-            final response = await handler.handleRpcForTesting(request) as Map;
-
-            expect(response['success'], isFalse);
-            expect(response['error']['code'], code);
-            expect(response['error']['message'], message);
-            expect(adapter.executeCalls, 1);
-          },
-        );
+        });
       }
     });
 
@@ -670,9 +759,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_feedbackReportRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _feedbackReportRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -688,11 +777,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {'method': 'feedback.hasReporterEmail', 'payload': {}},
-              ])
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting([
+        {'method': 'feedback.hasReporterEmail', 'payload': {}},
+      ]) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -707,9 +794,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_feedbackSendEmailRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _feedbackSendEmailRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -725,9 +812,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_openUrlRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _openUrlRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -742,9 +829,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_openUrlRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _openUrlRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -768,9 +855,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getConnectivityRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getConnectivityRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isTrue);
         expect(adapter.executeCalls, 1);
@@ -791,9 +878,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getConnectivityRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getConnectivityRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.lastDomain, 'app');
@@ -809,9 +896,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getBookContentRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(resp['data'], 'תוכן-הספר');
@@ -834,9 +921,9 @@ void main() {
           rateLimiter: limiter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(
           resp['success'],
@@ -861,9 +948,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_cancelSearchRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _cancelSearchRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -892,11 +979,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(
-                _cancelSearchRequest(includeExtraKey: true),
-              )
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _cancelSearchRequest(includeExtraKey: true),
+      ) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(adapter.executeCalls, 0);
@@ -913,18 +998,16 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final cancelled =
-          await handler.handleRpcForTesting(_cancelNetworkFetchRequest())
-              as Map<String, dynamic>;
+      final cancelled = await handler.handleRpcForTesting(
+        _cancelNetworkFetchRequest(),
+      ) as Map<String, dynamic>;
       expect(cancelled['success'], isTrue);
       expect(adapter.executeCalls, 1);
       expect(limiter.consumeCalls, 0);
 
-      final fakeCancellation =
-          await handler.handleRpcForTesting(
-                _cancelNetworkFetchRequest(includeExtraKey: true),
-              )
-              as Map<String, dynamic>;
+      final fakeCancellation = await handler.handleRpcForTesting(
+        _cancelNetworkFetchRequest(includeExtraKey: true),
+      ) as Map<String, dynamic>;
       expect(fakeCancellation['error']['code'], 'error.rate_limited');
       expect(adapter.executeCalls, 1);
       expect(limiter.consumeCalls, 1);
@@ -943,9 +1026,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getBookContentRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'error.rate_limited');
@@ -962,6 +1045,167 @@ void main() {
   // ה-RPC חייב לחשוף אותו כ-code כפי ש-API_REFERENCE.md מבטיח לתוספים — ולא
   // לקבע הכל ל-error.internal. הטסטים האלה רצים על נתיב ה-RPC המלא (לא על
   // adapter.execute ישירות) כי שם מתבצע המיפוי.
+  group('ui.showError אחרי קריאה שנדחתה בהרשאה', () {
+    List<dynamic> request(String method, Map<String, dynamic> payload) => [
+      {'method': method, 'payload': payload},
+    ];
+    final menuUpdate = request('reader.updateContextMenuItem', {
+      'id': 'add-to',
+      'patch': <String, dynamic>{},
+    });
+    List<dynamic> showError(String message) =>
+        request('ui.showError', {'message': message});
+    const permissionDenialReport =
+        'עדכון תפריט "הוסף ל…" נכשל — '
+        'update 2/title: permission_denied - '
+        'Permission denied: reader.context_menu | '
+        'add 2/title: permission_denied - '
+        'Permission denied: reader.context_menu | '
+        'update 1/title: permission_denied - '
+        'Permission denied: reader.context_menu';
+
+    ({
+      PluginBridgeHandler handler,
+      _FakeAdapter adapter,
+      void Function(Duration) advance,
+    })
+    build({
+      List<String> permissions = const ['reader.context_menu', 'ui.feedback'],
+    }) {
+      var now = DateTime(2026, 12, 7, 18);
+      final adapter = _FakeAdapter(result: true);
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: permissions),
+        adapter: adapter,
+        registry: _GrantedRegistry({'ui.feedback'}),
+        now: () => now,
+      );
+      return (
+        handler: handler,
+        adapter: adapter,
+        advance: (d) => now = now.add(d),
+      );
+    }
+
+    test('אינה מוצגת מיד אחרי permission_denied', () async {
+      final t = build();
+      final denied = await t.handler.handleRpcForTesting(
+        menuUpdate,
+      ) as Map<String, dynamic>;
+      expect(denied['error']['code'], 'permission_denied');
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['success'], isTrue);
+      expect(resp['data'], isFalse);
+      expect(t.adapter.executeCalls, 0);
+    });
+
+    test('מוצגת כשלא קדמה לה דחייה', () async {
+      final t = build();
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError('עדכון התפריט נכשל'),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('שגיאה לא קשורה מוצגת גם אחרי permission_denied', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError('שמירת הנתונים נכשלה'),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('אגרגציה עם שגיאה אחרת מוצגת גם אחרי permission_denied', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      const mixedReport =
+          'עדכון תפריט נכשל — '
+          'update 2/title: permission_denied - '
+          'Permission denied: reader.context_menu | '
+          'update 3/icon: error.invalid_params - Invalid icon';
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(mixedReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('דחייה בהרשאה אחרת אינה מסתירה את הודעת השגיאה', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      const otherPermissionReport =
+          'עדכון תפריט נכשל — '
+          'update 2/title: permission_denied - '
+          'Permission denied: reader.open';
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(otherPermissionReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('הרשאה שלא הוצהרה אינה מפעילה דיכוי', () async {
+      final t = build(permissions: const ['ui.feedback']);
+      final denied = await t.handler.handleRpcForTesting(
+        menuUpdate,
+      ) as Map<String, dynamic>;
+      expect(
+        denied['error']['message'],
+        'Missing permission: reader.context_menu',
+      );
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('מטען עם שדות נוספים עדיין מגיע לאימות ה-adapter', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+
+      final resp = await t.handler.handleRpcForTesting(
+        request('ui.showError', {
+          'message': permissionDenialReport,
+          'unexpected': true,
+        }),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('מוצגת שוב כשעבר זמן מהדחייה', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      t.advance(PluginBridgeHandler.permissionDenialErrorQuiet);
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.executeCalls, 1);
+    });
+  });
+
   group('PluginBridgeHandler._handleRpc — מיפוי קודי שגיאה מ-adapter', () {
     // fs.* אינו דורש הרשאת manifest, לכן הקריאה מגיעה ל-execute ללא חסימה.
     List<dynamic> fsDeleteRequest() => [
@@ -1005,26 +1249,18 @@ void main() {
     test(
       'קידומת error.invalid_params ו-error.not_found ממופות גם הן',
       () async {
-        final invalid =
-            await buildHandler(
-                  _FakeAdapter(
-                    errorToThrow: Exception(
-                      'error.invalid_params: path required',
-                    ),
-                  ),
-                ).handleRpcForTesting(fsDeleteRequest())
-                as Map;
+        final invalid = await buildHandler(
+          _FakeAdapter(
+            errorToThrow: Exception('error.invalid_params: path required'),
+          ),
+        ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(invalid['error']['code'], 'error.invalid_params');
 
-        final notFound =
-            await buildHandler(
-                  _FakeAdapter(
-                    errorToThrow: Exception(
-                      'error.not_found: zip file does not exist',
-                    ),
-                  ),
-                ).handleRpcForTesting(fsDeleteRequest())
-                as Map;
+        final notFound = await buildHandler(
+          _FakeAdapter(
+            errorToThrow: Exception('error.not_found: zip file does not exist'),
+          ),
+        ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(notFound['error']['code'], 'error.not_found');
       },
     );
@@ -1043,24 +1279,17 @@ void main() {
       'TimeoutException פנימי של search.query מוחזר כ-error.timeout',
       () async {
         final handler = PluginBridgeHandler(
-          _buildInstalledPlugin(
-            permissions: const ['search.fulltext.read'],
-          ),
+          _buildInstalledPlugin(permissions: const ['search.fulltext.read']),
           adapter: _FakeAdapter(errorToThrow: TimeoutException('search')),
           registry: _StubRegistry(true),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {
-                    'method': 'search.query',
-                    'payload': {
-                      'query': 'בדיקה',
-                      '__streamId': 'search_test_1',
-                    },
-                  },
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {
+            'method': 'search.query',
+            'payload': {'query': 'בדיקה', '__streamId': 'search_test_1'},
+          },
+        ]) as Map;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'error.timeout');
@@ -1122,11 +1351,9 @@ void main() {
           registry: _StubRegistry(true),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {'method': method, 'payload': const <String, dynamic>{}},
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {'method': method, 'payload': const <String, dynamic>{}},
+        ]) as Map;
 
         expect(resp['success'], isFalse, reason: method);
         expect(resp['error']['code'], 'permission_denied', reason: method);
@@ -1144,14 +1371,12 @@ void main() {
         registry: _StubRegistry(true),
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'fs.commitUserFileWrite',
-                  'payload': {'writeToken': 'x'},
-                },
-              ])
-              as Map;
+      final resp = await handler.handleRpcForTesting([
+        {
+          'method': 'fs.commitUserFileWrite',
+          'payload': {'writeToken': 'x'},
+        },
+      ]) as Map;
 
       expect(resp['success'], isTrue);
       expect(adapter.lastAction, 'commitUserFileWrite');
@@ -1177,14 +1402,12 @@ void main() {
           registry: _StubRegistry(null),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {
-                    'method': 'fs.deleteFile',
-                    'payload': {'path': '/tmp/x'},
-                  },
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {
+            'method': 'fs.deleteFile',
+            'payload': {'path': '/tmp/x'},
+          },
+        ]) as Map;
 
         expect(resp['success'], isTrue);
         expect(adapter.executeCalls, 1);
@@ -1210,12 +1433,10 @@ void main() {
         },
       );
 
-      final resp =
-          await handler.handleRpcForTesting(
-                _getBookContentRequest(),
-                nonce: 'wrong-nonce',
-              )
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+        nonce: 'wrong-nonce',
+      ) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(limiter.consumeCalls, 1);
@@ -1251,11 +1472,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {'method': 'no.such_method', 'payload': {}},
-              ])
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting([
+        {'method': 'no.such_method', 'payload': {}},
+      ]) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(limiter.consumeCalls, 1);

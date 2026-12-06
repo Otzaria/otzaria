@@ -7,6 +7,7 @@ import unittest
 import zipfile
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from signing import cli
 from signing.android.apk_signer_certs import (
@@ -115,10 +116,10 @@ class AuthorizedTest(unittest.TestCase):
         env = {"SIGNING_TEST_FINGERPRINTS_ANDROID": "AB" * 32}
         self.assertEqual(cli.authorized("android", date(2026, 11, 29), env=env), {self.ANDROID})
 
-    def test_test_environment_adds_them(self):
+    def test_test_environment_excludes_production(self):
         env = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_ANDROID": "ab:cd, " + "12" * 32}
         self.assertEqual(
-            cli.authorized("android", date(2026, 11, 29), env=env), {self.ANDROID, "ABCD", "12" * 32}
+            cli.authorized("android", date(2026, 11, 29), env=env), {"ABCD", "12" * 32}
         )
 
     def test_bad_environment_value_is_an_error(self):
@@ -129,7 +130,8 @@ class AuthorizedTest(unittest.TestCase):
         env = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_LINUX_RPM": "AB" * 20}
         self.assertEqual(cli.authorized("linux-rpm", date(2026, 11, 29), env=env), {"AB" * 20})
 
-    def test_purposes_without_keys_yield_nothing_so_require_fails(self):
+    @patch.object(cli, "load_keyring", return_value={"keys": []})
+    def test_purposes_without_keys_yield_nothing_so_require_fails(self, _keyring):
         self.assertEqual(cli.authorized("windows", date(2026, 11, 29), env={}), set())
         self.assertEqual(cli.main(["authorized", "--purpose", "windows", "--require"]), 1)
 

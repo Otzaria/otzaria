@@ -5,6 +5,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -22,6 +23,7 @@ import 'package:otzaria/widgets/dialogs/zip_extraction_progress_dialog.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -139,6 +141,7 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         windowsOptions: modalWindowsOptions(context),
         linuxOptions: kModalLinuxOptions,
       ),
+      directoryPurpose: 'custom-folders.add-folder',
     );
     if (path == null) return;
 
@@ -193,13 +196,14 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
     final bloc = context.read<CustomFoldersBloc>();
     final confirmed = await showConfirmationDialog(
       context: context,
-      title: context.settingsText('הסרת תיקייה'),
+      title: context.settingsText('להסיר את התיקייה?'),
       icon: FluentIcons.delete_24_regular,
       content: context.settingsText(
         'האם להסיר את התיקייה "{name}" מהספרייה?\n'
         'הספרים יוסרו מהתוכנה, אך הקבצים המקוריים בדיסק לא יימחקו.',
         args: {'name': folder.name},
       ),
+      confirmText: context.settingsText('הסר'),
       isDangerous: false,
     );
     if (confirmed != true || !mounted) return;
@@ -372,12 +376,15 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         final folders = state.folders;
         final isSyncing =
             state.isSyncing || DatabaseLibraryProvider.operationQueue.isBusy;
+        final folderDescription = context.settingsText(
+          'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
+        );
+        final storageNote = personalBooksStorageNote(context);
         return SettingsCard(
           cardId: 'library.custom_folders',
           title: context.settingsText('ספרים אישיים'),
-          subtitle: context.settingsText(
-            'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
-          ),
+          subtitle: '$folderDescription\n\n${storageNote.text}',
+          subtitleEmphasis: storageNote.emphasis,
           children: [
             ExpandableCard(
               wrapInCard: false,
@@ -793,6 +800,7 @@ class _UserContentImportTileState extends State<UserContentImportTile> {
             windowsOptions: modalWindowsOptions(context),
             linuxOptions: kModalLinuxOptions,
           ),
+          directoryPurpose: 'custom-folders.import',
         )) ??
         [];
     final paths = files.map((f) => f.path).whereType<String>().toList();
@@ -804,14 +812,14 @@ class _UserContentImportTileState extends State<UserContentImportTile> {
     final bloc = context.read<CustomFoldersBloc>();
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('מחיקת נתונים מיובאים'),
+      title: context.settingsText('למחוק את הנתונים המיובאים?'),
       content: context.settingsText(
         'פעולה זו תמחק את כל הדורות, הקישורים, הכותרות והגרסאות שיובאו לתוכנה.',
       ),
       subtitle: context.settingsText(
         'הספרים עצמם לא יימחקו, וגם לא נתונים מקבצים שבתיקיות הספרים.',
       ),
-      confirmText: context.settingsText('מחק הכל'),
+      confirmText: context.settingsText('מחק'),
     );
     if (confirmed == true) bloc.add(const ClearUserContent());
   }

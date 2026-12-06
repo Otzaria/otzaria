@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
@@ -64,6 +65,8 @@ class SettingsRepository {
   static const String keySidebarWidth = 'key-sidebar-width';
   static const String keyFacetFilteringWidth = 'key-facet-filtering-width';
   static const String keyExternalResultsFirst = 'key-external-results-first';
+  static const String keyShowPersonalNotesInSearch =
+      'key-show-personal-notes-in-search';
   static const String keyCommentaryPaneWidth = 'key-commentary-pane-width';
   static const String keyCalendarType = 'key-calendar-type';
   static const String keyCalendarDayTransition = 'key-calendar-day-transition';
@@ -76,6 +79,7 @@ class SettingsRepository {
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
+  static const String keyBookSortOrder = 'key-book-sort-order';
   static const String keyLibraryShowPreview = 'key-library-show-preview';
 
   /// "תצוגה מקדימה" בספרייה בחלון נמוך. בלי ערך: לא נבחר, וסגורה (ss5).
@@ -87,7 +91,6 @@ class SettingsRepository {
 
   /// הבחירה האחרונה במצב היד בצפיין ה-PDF — חלה על כל ספר שנפתח.
   static const String keyPdfHandMode = 'key-pdf-hand-mode';
-  static const String keyTalmudBavliOpenFormat = 'key-talmud-bavli-open-format';
   static const String keyOfflineMode = 'key-offline-mode';
   static const String keyDownloadsWifiOnly = 'key-downloads-wifi-only';
   static const String keyAutoSync = 'key-auto-sync';
@@ -215,6 +218,8 @@ class SettingsRepository {
   static const String keyFullscreenToolbarHintShown =
       'key-fullscreen-toolbar-hint-shown';
 
+  static const String keyOpenBooksInNewTab = 'key-open-books-in-new-tab';
+
   /// מיקום רצועת כרטיסיות העיון: `top` בשורת הכותרת, `side` בעמודה אנכית.
   static const String keyReadingTabsPlacement = 'key-reading-tabs-placement';
   static const String keyReadingTabsColumnWidth =
@@ -287,10 +292,6 @@ class SettingsRepository {
   static const String keyGoogleCalendarEnabled = 'key-google-calendar-enabled';
   static const String keyGoogleCalendarSelectedIds =
       'key-google-calendar-selected-ids';
-  static const String keyGoogleCalendarClientId =
-      'key-google-calendar-client-id';
-  static const String keyGoogleCalendarClientSecret =
-      'key-google-calendar-client-secret';
   static const String keyGoogleCalendarCredentialsJson =
       'key-google-calendar-credentials-json';
   static const String keyGoogleCalendarSyncPastDays =
@@ -305,11 +306,12 @@ class SettingsRepository {
       'key-calendar-ics-subscriptions';
   static const String keySettingsLanguage = 'key-settings-language';
 
-  /// כל מפתחות ההגדרות המוצהרים במחלקה זו.
+  /// מפתחות ההגדרות המוצהרים במחלקה זו, ללא יומן ההעברה הפנימי.
   ///
   /// משמש כרשת ביטחון לגיבוי כשלא ניתן לסרוק את ה-Hive box ישירות (ראה
   /// [BackupService.backupSettingsFromKeys]). `settings_repository_all_keys_test`
-  /// נכשל אם מפתח חדש הוגדר כאן ולא נוסף לרשימה — אחרת הוא נשמט מהגיבוי בשקט.
+  /// נכשל אם מפתח הגדרות חדש לא נוסף לרשימה. מצב ההעברה המקומי שב-
+  /// [keyAttachedLibraryPortableMigration] אינו הגדרה ניידת ואינו מגובה.
   static const List<String> allKeys = [
     keyDarkMode,
     keyFollowSystemTheme,
@@ -347,6 +349,7 @@ class SettingsRepository {
     keySidebarWidth,
     keyFacetFilteringWidth,
     keyExternalResultsFirst,
+    keyShowPersonalNotesInSearch,
     keyCommentaryPaneWidth,
     keyCalendarType,
     keyCalendarDayTransition,
@@ -358,13 +361,13 @@ class SettingsRepository {
     keyIsFullscreen,
     keyRestoreAllWindows,
     keyLibraryViewMode,
+    keyBookSortOrder,
     keyLibraryShowPreview,
     keyLibraryShowPreviewShortWindow,
     keySearchShowPreview,
     keyEnablePerBookSettings,
     keyPdfBookViewByDefault,
     keyPdfHandMode,
-    keyTalmudBavliOpenFormat,
     keyOfflineMode,
     keyDownloadsWifiOnly,
     keyAutoSync,
@@ -416,6 +419,7 @@ class SettingsRepository {
     keyCompactMenuMode,
     keyFullscreenAutoHideToolbar,
     keyFullscreenToolbarHintShown,
+    keyOpenBooksInNewTab,
     keyReadingTabsPlacement,
     keyReadingTabsColumnWidth,
     keyReadingTabsColumnCollapsed,
@@ -438,8 +442,6 @@ class SettingsRepository {
     keyCalendarEventDuplicatesCleaned,
     keyGoogleCalendarEnabled,
     keyGoogleCalendarSelectedIds,
-    keyGoogleCalendarClientId,
-    keyGoogleCalendarClientSecret,
     keyGoogleCalendarCredentialsJson,
     keyGoogleCalendarSyncPastDays,
     keyGoogleCalendarSyncFutureDays,
@@ -579,9 +581,13 @@ class SettingsRepository {
         keyExternalResultsFirst,
         defaultValue: false,
       ),
+      'showPersonalNotesInSearch': _settings.getValue<bool>(
+        keyShowPersonalNotesInSearch,
+        defaultValue: true,
+      ),
       'commentaryPaneWidth': _settings.getValue<double>(
         keyCommentaryPaneWidth,
-        defaultValue: 400,
+        defaultValue: LayoutConstraints.commentaryPaneDefaultWidth,
       ),
       'calendarType': _settings.getValue<String>(
         keyCalendarType,
@@ -611,6 +617,9 @@ class SettingsRepository {
         keyCopyHeaderFormat,
         defaultValue: 'same_line_after_brackets',
       ),
+      'bookSortOrder': BookSortOrder.fromName(
+        _settings.getValue<String>(keyBookSortOrder, defaultValue: 'catalog'),
+      ),
       'libraryViewMode': _settings.getValue<String>(
         keyLibraryViewMode,
         defaultValue: 'grid',
@@ -636,10 +645,6 @@ class SettingsRepository {
       'pdfBookViewByDefault': _settings.getValue<bool>(
         keyPdfBookViewByDefault,
         defaultValue: false,
-      ),
-      'talmudBavliOpenFormat': _settings.getValue<String>(
-        keyTalmudBavliOpenFormat,
-        defaultValue: 'text',
       ),
       'isOfflineMode': _settings.getValue<bool>(
         keyOfflineMode,
@@ -705,6 +710,10 @@ class SettingsRepository {
         for (final key in backupSectionKeys)
           key: _settings.getValue<bool>(key, defaultValue: true),
       },
+      'openBooksInNewTab': _settings.getValue<bool>(
+        keyOpenBooksInNewTab,
+        defaultValue: false,
+      ),
       'readingTabsPlacement': _settings.getValue<String>(
         keyReadingTabsPlacement,
         defaultValue: readingTabsPlacementTop,
@@ -780,14 +789,6 @@ class SettingsRepository {
       'googleCalendarSelectedIds': _settings.getValue<String>(
         keyGoogleCalendarSelectedIds,
         defaultValue: 'primary',
-      ),
-      'googleCalendarClientId': _settings.getValue<String>(
-        keyGoogleCalendarClientId,
-        defaultValue: '',
-      ),
-      'googleCalendarClientSecret': _settings.getValue<String>(
-        keyGoogleCalendarClientSecret,
-        defaultValue: '',
       ),
       'googleCalendarCredentialsJson': _settings.getValue<String>(
         keyGoogleCalendarCredentialsJson,
@@ -977,6 +978,10 @@ class SettingsRepository {
     await _settings.setValue(keyExternalResultsFirst, value);
   }
 
+  Future<void> updateShowPersonalNotesInSearch(bool value) async {
+    await _settings.setValue(keyShowPersonalNotesInSearch, value);
+  }
+
   Future<void> updateCommentaryPaneWidth(double value) async {
     await _settings.setValue(keyCommentaryPaneWidth, value);
   }
@@ -1013,6 +1018,10 @@ class SettingsRepository {
     await _settings.setValue(keyIsFullscreen, value);
   }
 
+  Future<void> updateBookSortOrder(BookSortOrder value) async {
+    await _settings.setValue(keyBookSortOrder, value.name);
+  }
+
   Future<void> updateLibraryViewMode(String value) async {
     await _settings.setValue(keyLibraryViewMode, value);
   }
@@ -1035,10 +1044,6 @@ class SettingsRepository {
 
   Future<void> updatePdfBookViewByDefault(bool value) async {
     await _settings.setValue(keyPdfBookViewByDefault, value);
-  }
-
-  Future<void> updateTalmudBavliOpenFormat(String value) async {
-    await _settings.setValue(keyTalmudBavliOpenFormat, value);
   }
 
   Future<void> updateDownloadsWifiOnly(bool value) async {
@@ -1105,6 +1110,10 @@ class SettingsRepository {
 
   Future<void> updateFullscreenAutoHideToolbar(bool value) async {
     await _settings.setValue(keyFullscreenAutoHideToolbar, value);
+  }
+
+  Future<void> updateOpenBooksInNewTab(bool value) async {
+    await _settings.setValue(keyOpenBooksInNewTab, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {
@@ -1480,12 +1489,18 @@ class SettingsRepository {
     await updateIndexingResourceMode(IndexingResourceMode.automatic);
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
+    await _settings.setValue(keyOpenBooksInNewTab, false);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);
     await _settings.setValue(keyFacetFilteringWidth, 235.0);
     await _settings.setValue(keyExternalResultsFirst, false);
-    await _settings.setValue(keyCommentaryPaneWidth, 400.0);
+    await _settings.setValue(keyShowPersonalNotesInSearch, true);
+    await _settings.setValue(
+      keyCommentaryPaneWidth,
+      LayoutConstraints.commentaryPaneDefaultWidth,
+    );
+
     await _settings.setValue(keyCalendarType, 'combined');
     await _settings.setValue(keyCalendarDayTransition, 'sunset');
     await _settings.setValue(keyCalendarTwelveHourClock, false);
@@ -1495,11 +1510,11 @@ class SettingsRepository {
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
     await _settings.setValue(keyLibraryViewMode, 'grid');
+    await _settings.setValue(keyBookSortOrder, BookSortOrder.catalog.name);
     await _settings.setValue(keyLibraryShowPreview, true);
     await _settings.setValue(keySearchShowPreview, true);
     await _settings.setValue(keyEnablePerBookSettings, false);
     await _settings.setValue(keyPdfBookViewByDefault, false);
-    await _settings.setValue(keyTalmudBavliOpenFormat, 'text');
     await _settings.setValue(keySoftwareAndBookUpdatesEnabled, true);
     await _settings.setValue(keyErrorReportSenderEmail, '');
     await _settings.setValue(keyQueueErrorReportsWhenOffline, true);
@@ -1520,8 +1535,6 @@ class SettingsRepository {
     // Google Calendar integration defaults
     await _settings.setValue(keyGoogleCalendarEnabled, false);
     await _settings.setValue(keyGoogleCalendarSelectedIds, 'primary');
-    await _settings.setValue(keyGoogleCalendarClientId, '');
-    await _settings.setValue(keyGoogleCalendarClientSecret, '');
     await _settings.setValue(keyGoogleCalendarCredentialsJson, '');
     await _settings.setValue(keyGoogleCalendarSyncPastDays, 60);
     await _settings.setValue(keyGoogleCalendarSyncFutureDays, 365);

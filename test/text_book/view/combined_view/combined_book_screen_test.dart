@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,7 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
@@ -36,8 +38,12 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
+
 import '../../../support/search_engine_test_init.dart';
+import '../../../fixtures/chavruta_note_markers.dart';
+
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/activate_correction_paragraph.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
@@ -632,6 +638,53 @@ void main() {
       expect(result.map((link) => link.path2), ['a.txt', 'b.txt']);
     });
 
+    test('איחוד ללא בחירה שומר סעיף שהפניה כללית מכסה', () {
+      const raw = '<b data-otzaria-tur-seif="true">[סעיף א]</b> גוף';
+      final section = Link(
+        heRef: 'מנחות, לו., ו',
+        index1: 1,
+        path2: 'מנחות',
+        index2: 1324,
+        anchorStart: 1,
+        anchorEnd: 7,
+        connectionType: LinkTypes.linker,
+      );
+
+      for (final (source, end, covers) in [
+        (1, 1325, true),
+        (2, 1325, false),
+        (1, 1323, false),
+      ]) {
+        final general = Link(
+          heRef: 'מנחות, לו., א',
+          heRefEnd: 'מנחות, לו., ז',
+          index1: source,
+          path2: 'מנחות',
+          index2: 1319,
+          index2End: end,
+          connectionType: LinkTypes.related,
+        );
+        expect(
+          general.fallbackDisplayReference,
+          section.fallbackDisplayReference,
+        );
+        for (final candidates in [
+          [general, section],
+          [section, general],
+        ]) {
+          final result = buildCombinedViewContextMenuLinksForParagraph(
+            linksByLine: {1: candidates},
+            paragraphIndex: 0,
+            sectionState: _loadedState().copyWith(content: const [raw, 'ב']),
+          );
+          expect(
+            result.single.index2,
+            covers ? section.index2 : general.index2,
+          );
+        }
+      }
+    });
+
     test('מחזירה רשימה ריקה כשאין קישורים לפסקה', () {
       final result = buildCombinedViewContextMenuLinksForParagraph(
         linksByLine: const <int, List<Link>>{},
@@ -643,6 +696,196 @@ void main() {
   });
 
   for (final pageShape in [false, true]) {
+    testWidgets('העתקת בחירה עם ציון טעון מחברותא על פסחים ($pageShape)', (
+      tester,
+    ) async {
+      final loaded = _loadedState().copyWith(
+        book: TextBook(title: 'חברותא על פסחים', id: 6818),
+        content: const [pesachimNoteLine],
+        bookNotes: pesachimBookNotes(0),
+        visibleIndices: const [0],
+        showPageShapeView: pageShape,
+      );
+      final textBloc = _RecordingTextBookBloc(loaded);
+      final tab = TextBookTab(
+        book: loaded.book,
+        index: 0,
+        blocOverride: textBloc,
+      );
+      addTearDown(tab.dispose);
+      final notesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(notesBloc.close);
+      addTearDown(settingsBloc.close);
+      final copies = <({String plainText, String htmlText})>[];
+      debugSelectedTextCopyHandler = copies.add;
+      addTearDown(() => debugSelectedTextCopyHandler = null);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: notesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: pageShape
+                  ? SimpleTextViewer(
+                      content: loaded.content,
+                      fontSize: 18,
+                      openBookCallback: (_) {},
+                      isMainText: true,
+                    )
+                  : CombinedView(
+                      data: loaded.content,
+                      tab: tab,
+                      openBookCallback: (_) {},
+                      openLeftPaneTab: (_, {searchText}) {},
+                      textSize: 18,
+                      showCommentaryAsExpansionTiles: false,
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final region = find.byType(SelectableRegion).first;
+      tester.widget<SelectableRegion>(region).onSelectionChanged!(
+        const SelectedContent(plainText: '$pesachimNoteSelection (1)'),
+      );
+      await tester.pump();
+      final menus = find.byType(AppContextMenuRegion).first;
+      final menu = tester
+          .widget<AppContextMenuRegion>(menus)
+          .menuBuilder(
+            tester.element(menus),
+            tester.getCenter(menus),
+          );
+      final copy = menu
+          .expand((entry) => entry.iconRowActions ?? const [])
+          .singleWhere((action) => action.label == 'העתקה');
+      copy.onTap!();
+      await tester.pump();
+      final withMarker = copies.single;
+      const markerHtml = ' <sup class="footnote-marker">(1)</sup>';
+      final expectedHtml = pesachimNoteSelection.replaceFirst(
+        'לאור הנר,',
+        '<b>לאור הנר,</b>',
+      );
+      expect(withMarker.plainText, '$pesachimNoteSelection (1)');
+      expect(withMarker.htmlText, '$expectedHtml$markerHtml');
+
+      final copyAs = menu.singleWhere((entry) => entry.label == 'העתק כ...');
+      copyAs.childrenBuilder!()
+          .singleWhere((entry) => entry.label == 'ציוני המפרשים')
+          .onTap!();
+      copyAs.childrenBuilder!()
+          .singleWhere((entry) => entry.label == 'העתק')
+          .onTap!();
+      await tester.pump();
+      expect(copies, hasLength(2));
+      final withoutMarker = copies.last;
+      expect(withoutMarker.plainText, pesachimNoteSelection);
+      expect(
+        withoutMarker.htmlText,
+        withMarker.htmlText.replaceFirst(markerHtml, ''),
+      );
+      expect(withoutMarker.htmlText, isNot(contains('(1)')));
+    });
+
+    testWidgets('קישור לדף שומר את הסעיף הנבחר: צורת הדף=$pageShape', (
+      tester,
+    ) async {
+      const selected = 'גוף שני';
+      const firstPart =
+          '<b data-otzaria-tur-seif="true">[סעיף א]</b> גוף ראשון ';
+      const raw =
+          '$firstPart<b data-otzaria-tur-seif="true">[סעיף ב]</b> $selected';
+      Link section(String letter, int index, int start) => Link(
+        heRef: 'מנחות, לו., $letter',
+        path2: 'מנחות',
+        index1: 1,
+        index2: index,
+        connectionType: 'linker',
+        anchorStart: start,
+        anchorEnd: start + 6,
+      );
+      final first = section('א', 1319, 1);
+      final second = section('ו', 1324, '[סעיף א] גוף ראשון ['.length);
+      expect(first.fallbackDisplayReference, second.fallbackDisplayReference);
+      final loaded = _loadedState().copyWith(
+        content: const [raw],
+        linksByLine: {
+          1: [first, second],
+        },
+      );
+      final textBloc = _RecordingTextBookBloc(loaded);
+      final tab = TextBookTab(
+        book: loaded.book,
+        index: 0,
+        blocOverride: textBloc,
+      );
+      addTearDown(tab.dispose);
+      final notesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(notesBloc.close);
+      addTearDown(settingsBloc.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: notesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: pageShape
+                  ? SimpleTextViewer(
+                      content: loaded.content,
+                      fontSize: 18,
+                      openBookCallback: (_) {},
+                      isMainText: true,
+                    )
+                  : CombinedView(
+                      data: loaded.content,
+                      tab: tab,
+                      openBookCallback: (_) {},
+                      openLeftPaneTab: (_, {searchText}) {},
+                      textSize: 18,
+                      showCommentaryAsExpansionTiles: false,
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .widget<SelectableRegion>(find.byType(SelectableRegion).first)
+          .onSelectionChanged!(const SelectedContent(plainText: selected));
+      await tester.pump();
+
+      final region = find.byType(AppContextMenuRegion).first;
+      final context = tester.element(region);
+      final entries = tester
+          .widget<AppContextMenuRegion>(region)
+          .menuBuilder(context, tester.getCenter(region))
+          .singleWhere((entry) => entry.label == 'קישורים')
+          .childrenBuilder!();
+      final preview =
+          entries
+                  .where((entry) => entry.hoverPreviewBuilder != null)
+                  .single
+                  .hoverPreviewBuilder!(context)
+              as LinkHoverPreviewContent;
+      expect(preview.link.index2, 1324);
+      expect(preview.link, same(second));
+    });
+
     for (final notesTabActive in [false, true]) {
       testWidgets(
         'ריחוף מציג רק הערות העוגן: צורת הדף=$pageShape, חלונית פתוחה=$notesTabActive',

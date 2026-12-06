@@ -13,7 +13,13 @@ class PluginFileGrant {
   final String pluginId;
   final String canonicalPath;
 
-  const PluginFileGrant({required this.pluginId, required this.canonicalPath});
+  final String? frameAncestorOrigin;
+
+  const PluginFileGrant({
+    required this.pluginId,
+    required this.canonicalPath,
+    this.frameAncestorOrigin,
+  });
 }
 
 /// טוען את הבייטים של גופן שמוגש לתוספים.
@@ -180,6 +186,7 @@ class PluginFileServer {
   Future<PluginFileRegistration> register({
     required String pluginId,
     required String canonicalPath,
+    String? frameAncestorOrigin,
     void Function()? checkAccess,
   }) async {
     await _ensureStarted();
@@ -188,6 +195,7 @@ class PluginFileServer {
     _grants[token] = PluginFileGrant(
       pluginId: pluginId,
       canonicalPath: canonicalPath,
+      frameAncestorOrigin: frameAncestorOrigin,
     );
     return (token: token, url: _urlFor(pluginId, token));
   }
@@ -197,6 +205,7 @@ class PluginFileServer {
   Future<String> registerWithToken({
     required String pluginId,
     required String canonicalPath,
+    String? frameAncestorOrigin,
     void Function()? checkAccess,
     required String token,
   }) async {
@@ -205,6 +214,7 @@ class PluginFileServer {
     _grants[token] = PluginFileGrant(
       pluginId: pluginId,
       canonicalPath: canonicalPath,
+      frameAncestorOrigin: frameAncestorOrigin,
     );
     return _urlFor(pluginId, token);
   }
@@ -502,7 +512,7 @@ class PluginFileServer {
     if (origin == 'null') return true;
     final uri = Uri.tryParse(origin);
     if (uri == null) return false;
-    if (uri.scheme == pluginAssetScheme) return true;
+    if (isPluginAssetScheme(uri.scheme)) return true;
     const loopbacks = {'127.0.0.1', 'localhost', '::1'};
     return loopbacks.contains(uri.host.toLowerCase());
   }
@@ -585,7 +595,10 @@ class PluginFileServer {
         if (_activeDocumentTypes.contains(contentType.mimeType))
           "sandbox; default-src 'none'; img-src data: blob:; "
               "media-src data: blob:; font-src data:; style-src 'unsafe-inline'",
-        pluginFrameAncestorsDirective(grant.pluginId),
+        pluginFrameAncestorsDirective(
+          grant.pluginId,
+          origin: grant.frameAncestorOrigin,
+        ),
       ];
       response.headers.set('Content-Security-Policy', policy.join('; '));
 

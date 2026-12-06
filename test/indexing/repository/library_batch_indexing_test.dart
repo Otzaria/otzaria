@@ -8,9 +8,11 @@ import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/models/index_commit_policy.dart';
+import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -325,8 +327,11 @@ void main() {
       final previous = AttachedLibraryRegistry.instance;
       AttachedLibraryRegistry.instance = registry;
       addTearDown(() => AttachedLibraryRegistry.instance = previous);
-      AttachedLibraryRegistry.configureEngineSource =
-          ({required slug, dbPath, required immutable}) async {};
+      AttachedLibraryRegistry.configureEngineSource = ({
+        required slug,
+        dbPath,
+        required immutable,
+      }) async {};
       addTearDown(
         () => AttachedLibraryRegistry.configureEngineSource =
             configureAttachedLineSource,
@@ -650,6 +655,85 @@ void main() {
       ]);
     });
 
+    test(
+      'אחרי טיפול בספר החשוד חוזרים לאצווה גדולה ושומרים את כל המסמכים',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'batch_recovery_resume',
+        );
+        addTearDown(() => dir.delete(recursive: true));
+        provider.activeIndexPath = p.join(dir.path, 'index');
+        final canaryFile = File('${provider.activeIndexPath}.in_flight.json');
+        await canaryFile.writeAsString(jsonEncode({'id:2': 1}));
+        final books = officialBooks(20);
+
+        final result = await repository.indexAllBooks(
+          libraryOf(books),
+          onProgress: (_, _) {},
+        );
+
+        expect(engine.batches.length, lessThan(20));
+        expect(engine.batches[0], ['id:1']);
+        expect(engine.batches[1], ['id:2']);
+        expect(engine.batches.skip(2).any((batch) => batch.length > 1), isTrue);
+        expect(engine.batches.skip(2).expand((batch) => batch), [
+          for (var id = 3; id <= 20; id++) 'id:$id',
+        ]);
+        final keys = {for (var id = 1; id <= 20; id++) 'id:$id'};
+        expect(engine.batches.expand((batch) => batch), hasLength(20));
+        expect(provider.indexedFilePaths, keys);
+        expect(engine.committedFilePaths, keys);
+        expect(engine.pending, isEmpty);
+        expect(engine.bytesFilePaths, isEmpty);
+        expect(result.isClean, isTrue);
+        expect(result.processedBooks, 20);
+        expect(result.indexedBooks, 20);
+        expect(result.diagnostics!.recoveryStarted, isTrue);
+        expect(result.diagnostics!.counters[IndexingCounter.documents], 60);
+        expect(jsonDecode(await canaryFile.readAsString()), isEmpty);
+      },
+    );
+
+    test('ספר בריא בטיסה אינו מצמצם אצוות של ספרי הספרייה', () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'batch_healthy_in_flight',
+      );
+      addTearDown(() => dir.delete(recursive: true));
+      provider.activeIndexPath = p.join(dir.path, 'index');
+      final books = officialBooks(20);
+      IndexingCrashCanary? activeCanary;
+      const healthyKey = 'healthy-pdf-in-flight';
+
+      final result = await repository.indexAllBooks(
+        libraryOf(books),
+        onProgress: (processed, _) {
+          if (processed == 1 && activeCanary == null) {
+            activeCanary = IndexingCrashCanary.current!;
+            // מדמה רישום של PDF בריא שהחל בחילוץ מוקדם ועדיין בטיסה;
+            // לא מפעיל PDFium ואינו מסמן חשוד מריצה קודמת.
+            expect(activeCanary!.begin(healthyKey), isTrue);
+          }
+        },
+      );
+      expect(activeCanary, isNotNull);
+      activeCanary!.end(healthyKey);
+      await activeCanary!.flush();
+
+      expect(engine.batches.first.length, greaterThan(1));
+      expect(engine.batches, hasLength(2));
+      final keys = {for (var id = 1; id <= 20; id++) 'id:$id'};
+      expect(engine.batches.expand((batch) => batch), hasLength(20));
+      expect(provider.indexedFilePaths, keys);
+      expect(engine.committedFilePaths, keys);
+      expect(engine.pending, isEmpty);
+      expect(engine.bytesFilePaths, isEmpty);
+      expect(result.isClean, isTrue);
+      expect(result.processedBooks, 20);
+      expect(result.indexedBooks, 20);
+      expect(result.diagnostics!.recoveryStarted, isFalse);
+      expect(result.diagnostics!.counters[IndexingCounter.documents], 60);
+    });
+
     test('ספרי האצווה רשומים בקובץ הקריסות לפני המנוע (issue #3330)', () async {
       final dir = await Directory.systemTemp.createTemp('batch_canary');
       addTearDown(() => dir.delete(recursive: true));
@@ -711,9 +795,12 @@ void main() {
       });
 
       test('ספר שהמנוע לא מצא נבדק דרך Dart כמו קודם', () async {
-        IndexingRepository.libraryFingerprint =
-            ({required source, required bookId, dbTitle, attachedSlug}) async =>
-                null;
+        IndexingRepository.libraryFingerprint = ({
+          required source,
+          required bookId,
+          dbTitle,
+          attachedSlug,
+        }) async => null;
         final book = TextBook(id: 7, title: 'ז', categoryId: 1);
 
         await repository.textBookContentMatchesIndex(book, BigInt.from(1));

@@ -64,6 +64,8 @@ FindRefRepository buildFindRefRepository({bool respectHiddenLibrary = true}) {
     },
     prewarmAltTocFlatEntries: () async =>
         (await FindRefDbIsolate.instance()).prewarmAltTocFlat(),
+    loadCollectiveWorks: () async =>
+        (await FindRefDbIsolate.instance()).getBookCollectiveWorks(),
     loadBookBaseTexts: () async =>
         (await FindRefDbIsolate.instance()).getBookBaseTexts(),
     getAltStructureBookIds: () async {

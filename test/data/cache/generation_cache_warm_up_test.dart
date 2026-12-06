@@ -6,7 +6,9 @@ import 'package:otzaria/attached_libraries/repository/attached_library_registry.
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -99,5 +101,83 @@ void main() {
 
     await reattached;
     expect(orderAtWarmUp, era.order);
+  });
+
+  test('שמות הדורות ממופים לסדר החיפוש בכל מקור בנפרד', () async {
+    final tempDir = await Directory.systemTemp.createTemp('geonim_order');
+    final cache = GenerationCache.instance;
+    final provider = SqliteDataProvider.instance;
+    final previousRegistry = AttachedLibraryRegistry.instance;
+    final registry = AttachedLibraryRegistry(idleTimeout: null);
+    AttachedLibraryRegistry.instance = registry;
+    addTearDown(() async {
+      cache.clear();
+      AttachedLibraryRegistry.instance = previousRegistry;
+      try {
+        await registry.closeAll();
+      } finally {
+        try {
+          await provider.dispose();
+          await DbReadWorker.closeConnectionIfRunning(wait: true);
+        } finally {
+          DbReadWorker.disposeForTesting();
+          await tempDir.delete(recursive: true);
+        }
+      }
+    });
+    final path = SeforimFixtureDb.create(tempDir, SeforimFixtureVariant.full);
+    final writer = sqlite3.open(path);
+    try {
+      for (final (offset, name) in ['חז"ל', 'גאונים', 'ראשונים'].indexed) {
+        final id = 900 + offset;
+        writer.execute(
+          'INSERT INTO generation (id, name) VALUES (?, ?)',
+          [id, name],
+        );
+        writer.execute(
+          'INSERT INTO book (id, categoryId, sourceId, title) '
+          'SELECT ?, categoryId, sourceId, ? FROM book WHERE id = ?',
+          [id, 'מפרש דור $name', SeforimFixtureIds.rashiId],
+        );
+        writer.execute(
+          'INSERT INTO book_generation (bookId, generationId) VALUES (?, ?)',
+          [id, id],
+        );
+      }
+    } finally {
+      writer.close();
+    }
+    final attached = AttachedLibrary(
+      slug: 'geonim-order',
+      displayName: 'Geonim order fixture',
+      path: path,
+      addedAt: DateTime(2026),
+    );
+    registry.update([attached]);
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    await Settings.setValue(SettingsRepository.keyDbEffectivePath, path);
+    await provider.initialize();
+    cache.clear();
+    await cache.warmUp();
+
+    for (final source in [
+      BookSource.official,
+      BookSource.attached(attached.slug),
+    ]) {
+      final actual = <int>[];
+      for (var offset = 0; offset < 3; offset++) {
+        final book = TextBook(
+          id: 900 + offset,
+          title: 'מפרש בדיקה',
+          source: source,
+          categoryPath: 'מחשבת ישראל',
+          heEra: 'אחרונים',
+        );
+        expect(cache.getOrderForBook(book.id, source), offset + 1);
+        actual.add(IndexingRepository.chronologicalOrderForBook(book));
+      }
+      final base = 64 + 32 * source.rank;
+      expect(actual, [base + 1, base + 2, base + 3]);
+    }
   });
 }

@@ -280,8 +280,8 @@ String? _partialPhrase(
   return '(?=$phrase)${parts.before}$phrase${edges.end ? parts.after : ''}';
 }
 
-/// תבנית המנוע ל-[query], שבה כל מופע של מילת "יקוק" (או "ידוד") מתאים גם
-/// לשם הוי"ה שבתוכן המקורי — כל מופע בנפרד, לפי אותו זיהוי של החיפוש הכללי.
+/// תבנית המנוע ל-[query], שבה כל כינוי נתמך מתאים גם לכתיב המקורי — כל מופע
+/// בנפרד, לפי אותו זיהוי של החיפוש הכללי.
 String? _literalSource(String query) {
   var source = engine.generateLiteralHighlightPattern(query: query);
   for (final placeholderWord in utils.holyNamePlaceholders) {
@@ -292,7 +292,7 @@ String? _literalSource(String query) {
 }
 
 /// [source] שבה כל מופע של [placeholderWord] שהוא מילה בפני עצמה מתאים גם
-/// לשם הוי"ה.
+/// לכתיב המקורי שלו.
 String _withHolyNameFor(String query, String source, String placeholderWord) {
   if (!query.contains(placeholderWord)) return source;
   // מיקומי המקור משמרים את המיפוי גם כשהטוקנייזר משמיט כתיב שבסוגריים.

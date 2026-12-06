@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:otzaria/data/book_locator.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
@@ -10,16 +10,16 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/file/document_converter.dart';
 
-typedef PersonalNotesLoader =
-    Future<List<PersonalNote>> Function(
-      String bookId, {
-      int? categoryId,
-    });
+typedef PersonalNotesLoader = Future<List<PersonalNote>> Function(
+  String bookId, {
+  int? categoryId,
+});
 
 /// טוען הערות שמורות ללא קריאת תוכן הספר ויישוב מחדש של המיקומים.
 Future<List<PersonalNote>> loadStoredPersonalNotes(
@@ -54,6 +54,12 @@ class PersonalNotesRepository {
        _service = service ?? PersonalNotesService(),
        _database = database ?? PersonalNotesDatabase.instance;
 
+  /// לקוח נפרד לכל תצוגה, כדי שביטול במנהל לא יבטל חיפוש בחלונית אחרת.
+  PersonalNotesSearch createSearch() =>
+      PersonalNotesSearch(database: _database);
+
+  int? get localSearchRevision => _database.localSearchRevision;
+
   Future<List<PersonalNote>> loadNotes(String bookId, {int? categoryId}) =>
       _service.loadNotes(
         bookId: bookId,
@@ -65,12 +71,16 @@ class PersonalNotesRepository {
   Future<List<PersonalNote>> loadStoredNotes(String bookId) =>
       _database.loadNotes(bookId);
 
+  Future<PersonalNote?> loadStoredNote(String noteId) =>
+      _database.getNote(noteId);
+
   Future<List<PersonalNote>> addNote({
     required String bookId,
     required int? lineNumber,
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -92,6 +102,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
       selectedText: selectedText,
       selectionColumn: selectionColumn,
       sourceSelectedText: sourceSelectedText,
@@ -111,6 +122,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -132,6 +144,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
       selectedText: selectedText,
       selectionColumn: selectionColumn,
       sourceSelectedText: sourceSelectedText,
@@ -150,6 +163,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String>? tags,
     int? categoryId,
   }) async {
     final bookContent = await _loadBookContent(bookId, categoryId: categoryId);
@@ -160,25 +174,42 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
     );
   }
 
+  /// בהינתן [originalNote], מוסרים תגיות שנערכו מאז פתיחת העורך.
   Future<PersonalNote> persistNote({
     required String bookId,
     required String noteId,
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String>? tags,
+    PersonalNote? originalNote,
     int? categoryId,
   }) async {
-    final bookContent = await _loadBookContent(bookId, categoryId: categoryId);
+    final changedTags =
+        originalNote != null && listEquals(tags, originalNote.tags)
+        ? null
+        : tags;
+    final tagsOnly =
+        changedTags != null &&
+        originalNote != null &&
+        content == originalNote.content &&
+        contentPlain == originalNote.contentPlain &&
+        contentFormat == originalNote.contentFormat;
+    final bookContent = tagsOnly
+        ? ''
+        : await _loadBookContent(bookId, categoryId: categoryId);
     return _service.persistNote(
       bookId: bookId,
       bookContent: bookContent,
       noteId: noteId,
-      content: content,
-      contentPlain: contentPlain,
-      contentFormat: contentFormat,
+      content: tagsOnly ? null : content,
+      contentPlain: tagsOnly ? null : contentPlain,
+      contentFormat: tagsOnly ? null : contentFormat,
+      tags: changedTags,
     );
   }
 

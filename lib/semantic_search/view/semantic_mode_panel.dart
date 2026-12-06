@@ -305,7 +305,12 @@ class SemanticModePanel extends StatelessWidget {
             hintText: context.settingsText(
               'תארו במילים שלכם את העניין שאתם מחפשים',
             ),
-            prefixIcon: const Icon(OtzariaIcons.search_24_regular),
+            prefixIcon: IconButton(
+              key: const ValueKey('semantic-query-search'),
+              tooltip: context.settingsText('חיפוש'),
+              onPressed: onSubmit,
+              icon: const Icon(OtzariaIcons.search_24_regular),
+            ),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -11,12 +11,9 @@ void main() {
       'file_picker_darwin': 'file_picker_darwin',
       'file_picker_linux': 'file_picker_linux',
       'file_picker_web': 'file_picker_web',
+      'windows_file_picker': 'file_picker_windows',
     };
-    const hosted = [
-      'file_picker',
-      'file_picker_platform_interface',
-      'windows_file_picker',
-    ];
+    const hosted = ['file_picker', 'file_picker_platform_interface'];
     final configFile = File('.dart_tool/package_config.json').absolute;
     final config = jsonDecode(configFile.readAsStringSync()) as Map;
     final packages = (config['packages'] as List).cast<Map>();

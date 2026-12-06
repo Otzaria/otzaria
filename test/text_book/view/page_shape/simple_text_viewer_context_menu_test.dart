@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,10 +19,14 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/misc/app_popup_menu.dart'
+    show AppContextMenuEntry;
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
@@ -152,6 +157,83 @@ void main() {
       );
     });
 
+    testWidgets('צורת הדף מעדיפה את הסעיף הנבחר אחרי טעינת קישורים', (
+      tester,
+    ) async {
+      const title = 'שולחן ערוך, חושן משפט';
+      const selected = 'גוף הסעיף השני';
+      const raw =
+          '<b data-otzaria-tur-seif="true">[סעיף א]</b> גוף ראשון '
+          '<b data-otzaria-tur-seif="true">[סעיף ב]</b> $selected';
+      Link section(String letter, int index) {
+        final start = visibleCharCount(
+          raw.substring(0, raw.indexOf('סעיף $letter')),
+        );
+        return Link(
+          heRef: '$title ע, $letter',
+          path2: title,
+          index1: 1,
+          index2: index,
+          connectionType: LinkTypes.linker,
+          anchorStart: start,
+          anchorEnd: start + 6,
+        );
+      }
+
+      final first = section('א', 100);
+      final second = section('ב', 101);
+      final general = Link(
+        heRef: first.heRef,
+        heRefEnd: second.heRef,
+        path2: title,
+        index1: 1,
+        index2: 100,
+        index2End: 101,
+        connectionType: LinkTypes.related,
+      );
+      CommentaryService.seedEraCache({title: CommentaryEra.acharonim});
+      addTearDown(CommentaryService.clearEraCache);
+      final pending = Completer<List<Link>>();
+      final bloc = _RecordingTextBookBloc(
+        _loadedState().copyWith(content: const [raw]),
+        loadLinks: () => pending.future,
+      );
+      addTearDown(bloc.close);
+
+      await pumpViewer(
+        tester,
+        textBookBloc: bloc,
+        viewer: SimpleTextViewer(
+          content: const [raw],
+          fontSize: 18,
+          openBookCallback: (_) {},
+          isMainText: true,
+        ),
+      );
+
+      tester
+          .widget<SelectableRegion>(find.byType(SelectableRegion).first)
+          .onSelectionChanged!(const SelectedContent(plainText: selected));
+      await tester.pump();
+      final regionFinder = find.byType(AppContextMenuRegion).first;
+      List<AppContextMenuEntry> linkEntries() => tester
+          .widget<AppContextMenuRegion>(regionFinder)
+          .menuBuilder(
+            tester.element(regionFinder),
+            tester.getCenter(regionFinder),
+          )
+          .singleWhere((entry) => entry.label == 'קישורים')
+          .childrenBuilder!();
+
+      expect(linkEntries().single.enabled, isFalse);
+      pending.complete([general, first, second]);
+      await tester.pumpAndSettle();
+      expect(
+        linkEntries().map((entry) => entry.label),
+        [second, first, general].map((link) => link.fallbackDisplayReference),
+      );
+    });
+
     testWidgets('כולל תת-תפריט "מפרשים" עם פתיחת החלונית ובחירת מפרשים', (
       tester,
     ) async {
@@ -254,6 +336,61 @@ void main() {
         reason: 'הסדר השמור אינו משתנה; רק הגלילה מכוונת למפרש',
       );
     });
+
+    testWidgets(
+      'בחירה בלעדית בצורת הדף מסנכרנת פסקה ושומרת את הטורים (#6183)',
+      (tester) async {
+        final bloc = _RecordingTextBookBloc(
+          _loadedState(
+            availableCommentators: const ['רש"י', 'רמב"ן'],
+            activeCommentators: const ['רש"י', 'רמב"ן'],
+            commentatorGroups: const [
+              CommentatorGroup(
+                title: 'ראשונים',
+                commentators: ['רש"י', 'רמב"ן'],
+              ),
+            ],
+            linksByLine: _commentaryLinks(const ['רש"י', 'רמב"ן']),
+          ),
+        );
+        addTearDown(bloc.close);
+        var opened = 0;
+        final picked = <(String, int)>[];
+        await pumpViewer(
+          tester,
+          textBookBloc: bloc,
+          viewer: SimpleTextViewer(
+            content: const ['שורה א'],
+            fontSize: 18,
+            openBookCallback: (_) {},
+            isMainText: true,
+            onOpenCommentatorsPane: () => opened++,
+            onCommentatorPicked: (title, line) => picked.add((title, line)),
+          ),
+        );
+        await openContextMenu(tester);
+        await tester.tap(find.text('מפרשים על פסקה זו'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('הצג רק מפרש אחד (נשמר לספר)'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('select-only-commentator:רמב"ן')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          bloc.received.whereType<UpdateCommentators>().single.commentators,
+          ['רמב"ן'],
+        );
+        expect(
+          bloc.received.where(
+            (e) => e is! UpdateCommentators && e is! UpdateSelectedIndex,
+          ),
+          isEmpty,
+        );
+        expect(opened, 1);
+        expect(picked, [('רמב"ן', 0)]);
+      },
+    );
 
     testWidgets('בלי callbacks — התפריט קיים אך בלי פריטי פתיחת החלונית', (
       tester,

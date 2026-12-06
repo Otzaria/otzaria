@@ -99,6 +99,7 @@ class ClassificationTest(unittest.TestCase):
             "Otzaria-Download-Assistant-linux-arm64.tar.gz": ("linux", "arm64", "download-assistant", "none"),
             "otzaria-update-linux-x64-1_1-to-2_2.zip": ("linux", "x64", "update-package", "none"),
             "otzaria-dart-symbols-windows-x64.debug": ("windows", "x64", "symbols", "none"),
+            "otzaria-dart-symbols-android-arm.debug": ("android", "arm", "symbols", "none"),
         }
         for name, expected in cases.items():
             info = A.classify(name)
@@ -206,6 +207,47 @@ class VerifyDocTest(unittest.TestCase):
         ])
         self.assertEqual(text, f"{SHA_C}  SHA256SUMS\n{SHA_A}  SHA256SUMS.asc\n{SHA_B}  a_b\n{SHA_A}  x.zip\n")
         self.assertEqual(S.build_attest_subjects([]), "")
+
+    def test_sha256sums_and_its_signature_are_attested_although_they_are_not_in_sha256sums(self):
+        """Found by the first real end-to-end run: the gate wanted attestations for SHA256SUMS and
+        SHA256SUMS.asc, but the subject list was built with build_sums, which leaves both out."""
+        assets = [A.Asset("x.zip", 1, SHA_A), A.Asset(A.SUMS_NAME, 1, SHA_B), A.Asset(A.SUMS_SIGNATURE, 1, SHA_C)]
+        subjects = S.build_attest_subjects(assets)
+        self.assertIn(f"{SHA_B}  {A.SUMS_NAME}\n", subjects)
+        self.assertIn(f"{SHA_C}  {A.SUMS_SIGNATURE}\n", subjects)
+        self.assertNotIn(A.SUMS_NAME, S.build_sums(assets), "...while SHA256SUMS itself still must not list them")
+
+
+class EvidenceCommandTest(unittest.TestCase):
+    def test_evidence_is_recorded_per_file_and_bound_to_its_bytes(self):
+        import json as _json
+        import tempfile as _tempfile
+        from signing.release import cli as release_cli
+        from signing.release import gate as G
+
+        with _tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp) / "record"
+            installer = Path(tmp) / "otzaria-1.0-windows.exe"
+            installer.write_bytes(b"installer bytes")
+            args = ["evidence", "--record-dir", str(record), "--file", str(installer), "--method", "authenticode", "--signer", "ab:" * 15 + "ab"]
+            self.assertEqual(release_cli.main(args), 0)
+            entries = _json.loads((record / G.EVIDENCE_FILE).read_text())
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["sha256"], S.sha256_file(installer))
+            self.assertEqual(entries[0]["method"], "authenticode")
+            self.assertTrue(entries[0]["verified"])
+            # recording the same file again replaces, it does not duplicate
+            installer.write_bytes(b"changed")
+            self.assertEqual(release_cli.main(args), 0)
+            entries = _json.loads((record / G.EVIDENCE_FILE).read_text())
+            self.assertEqual([e["sha256"] for e in entries], [S.sha256_file(installer)])
+            # the gate reads exactly this file
+            self.assertEqual(set(G.load_evidence([record])), {"otzaria-1.0-windows.exe"})
+
+    def test_evidence_for_a_missing_file_is_refused(self):
+        from signing.release import cli as release_cli
+
+        self.assertEqual(release_cli.main(["evidence", "--record-dir", "nowhere", "--file", "does-not-exist.exe", "--method", "rpm"]), 1)
 
 
 def run(args, **kw):
@@ -398,6 +440,33 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(release_cli.main(["verify", "--dir", str(self.release), "--fingerprint", self.primary]), 1)
 
+    def test_signing_and_public_key_import_support_unicode_paths_with_spaces(self):
+        directory = self.work / "ספר עם רווחים"
+        directory.mkdir()
+        payload = directory / "נתוני שחרור.txt"
+        payload.write_bytes("release fixture\n".encode("utf-8"))
+        public = directory / "מפתח ציבורי.asc"
+        shutil.copy(self.keys / A.SIGNING_KEY_NAME, public)
+        signer = OpenPgpProvider({
+            "authorizedFingerprints": [self.primary],
+            "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(),
+        })
+        verifier = OpenPgpProvider({
+            "authorizedFingerprints": [self.primary],
+            "publicKeyFile": str(public),
+        })
+        try:
+            signer.sign(payload)
+            self.assertEqual(verifier.verify(payload).fingerprint, self.primary)
+            payload.write_bytes(b"tampered")
+            with self.assertRaisesRegex(SigningError, "does not verify"):
+                verifier.verify(payload)
+        finally:
+            try:
+                signer.cleanup()
+            finally:
+                verifier.cleanup()
+
     def test_cleanup_removes_the_temporary_key_home(self):
         provider = OpenPgpProvider({"authorizedFingerprints": [self.primary],
                                     "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text()})
@@ -407,6 +476,58 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         provider.cleanup()
         provider.cleanup()
         self.assertFalse(home.exists())
+
+
+    def test_library_reconciliation_authenticates_metadata_and_binds_the_commit(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import library_release_trust as trust
+
+        (self.release / A.LEGACY_MANIFEST).write_text('{"releaseTag": "1.0+1"}\n')
+        self.sign_all()
+        release = {"tag_name": "1.0+1", "assets": [
+            {"name": p.name, "digest": "sha256:" + S.sha256_file(p)} for p in self.release.iterdir()]}
+        metadata = self.work / "metadata"
+        metadata.mkdir()
+        for name in trust.SIGNED_FILES:
+            shutil.copyfile(self.release / name, metadata / name)
+        with patch.object(trust, "authorized", return_value={self.primary}):
+            self.assertEqual(trust.read_verified_manifest(metadata, release, "s" * 40), {"releaseTag": "1.0+1"})
+            with self.assertRaisesRegex(ValueError, "commit"):
+                trust.read_verified_manifest(metadata, release, "b" * 40)
+            bad = {**release, "assets": release["assets"] + [{"name": "extra.exe", "digest": "sha256:" + "a" * 64}]}
+            with self.assertRaisesRegex(ValueError, "differ from signed checksums"):
+                trust.read_verified_manifest(metadata, bad, "s" * 40)
+            (metadata / A.LEGACY_MANIFEST).write_text("{}")
+            with self.assertRaisesRegex(ValueError, "cannot authenticate"):
+                trust.read_verified_manifest(metadata, release, "s" * 40)
+
+    def test_late_semantic_metadata_is_resigned_without_changing_application_bytes(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import refresh_release_metadata as refresh
+        self.sign_all()
+        release = {"assets": [{"name": p.name, "size": p.stat().st_size,
+                    "digest": "sha256:" + S.sha256_file(p)} for p in self.release.iterdir()]}
+        path = self.release / A.LEGACY_MANIFEST
+        original = Path(str(path) + ".original")
+        original.write_bytes(path.read_bytes())
+        path.write_text('{"legacy": true, "semantic": "ready"}\n')
+        provider = OpenPgpProvider({"authorizedFingerprints": [self.primary],
+            "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(), "passphrase": ""})
+        try:
+            provider.initialize()
+            uploads = refresh.prepare(release, self.release, provider=provider)
+            self.assertEqual({p.name for p in uploads}, {A.LEGACY_MANIFEST, A.LEGACY_MANIFEST + ".asc",
+                A.ASSETS_MANIFEST, A.ASSETS_MANIFEST + ".asc", A.SUMS_NAME, A.SUMS_SIGNATURE})
+            for name, content in self.files.items():
+                self.assertEqual((self.release / name).read_bytes(), content)
+            delivered = self.work / 'delivered'
+            delivered.mkdir()
+            for row in release['assets']:
+                shutil.copyfile(self.release / row['name'], delivered / row['name'])
+            self.assertEqual(release_cli.verify_release_folder(delivered, self.primary), [])
+        finally:
+            provider.cleanup()
 
 
 if __name__ == "__main__":

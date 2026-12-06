@@ -31,6 +31,22 @@ async function pullRequestsFor(github, owner, repo, run, repoId) {
   return prs.map(pr => pr.number);
 }
 
+// The hourly sweep (and a manual run without a number): open PRs whose head has no successful
+// "CI required" status. A lost or late workflow_run event leaves such a PR pending for good otherwise.
+// One page of the most recently updated PRs, so the sweep costs a bounded number of API calls.
+const SWEEP_LIMIT = 40;
+async function unsettledPullRequests(github, owner, repo) {
+  const { data: open } = await github.rest.pulls.list({ owner, repo, state: 'open', sort: 'updated', direction: 'desc', per_page: 100 });
+  const numbers = [];
+  for (const pr of open) {
+    if (numbers.length >= SWEEP_LIMIT) break;
+    const { data } = await github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: pr.head.sha, per_page: 100 });
+    const own = (data.statuses ?? []).find(status => status.context === CONTEXT);
+    if (own?.state !== 'success') numbers.push(pr.number);
+  }
+  return numbers;
+}
+
 // Everything the policy needs about the PR's current head, in four paginated reads.
 async function evaluatePr(github, owner, repo, pr, workflows) {
   const headSha = pr.head.sha;
@@ -61,13 +77,19 @@ async function evaluatePr(github, owner, repo, pr, workflows) {
 }
 
 // pull_request_target (opened, synchronize, labeled, ...): the PR of the event.
-// workflow_run of a PR check: the open PR(s) of that run. Each run reads the current head,
-// so a late event cannot overwrite a newer result, and statuses never move between SHAs.
+// workflow_run of a PR check: the open PR(s) of that run. schedule and workflow_dispatch: the PR
+// number that was typed, or the open PRs without a successful status. Each run reads the current
+// head, so a late event cannot overwrite a newer result, and statuses never move between SHAs.
 async function report({ github, context, core, workflowsDir = '.github/workflows' }) {
   const { owner, repo } = context.repo;
   let numbers;
   if (context.payload.pull_request) {
     numbers = [context.payload.pull_request.number];
+  } else if (!context.payload.workflow_run) {
+    const typed = String(context.payload.inputs?.pr ?? '').trim();
+    if (typed && !/^[1-9][0-9]{0,8}$/.test(typed)) throw new Error(`Not a pull request number: ${typed}`);
+    numbers = typed ? [Number(typed)] : await unsettledPullRequests(github, owner, repo);
+    core.info(`Evaluating: ${numbers.length ? numbers.map(number => `#${number}`).join(' ') : 'nothing to do'}`);
   } else {
     const run = context.payload.workflow_run;
     numbers = await pullRequestsFor(github, owner, repo, run, context.payload.repository.id);
@@ -95,4 +117,4 @@ async function report({ github, context, core, workflowsDir = '.github/workflows
   }
 }
 
-module.exports = Object.assign(report, { CONTEXT, evaluatePr, loadWorkflows, pullRequestsFor });
+module.exports = Object.assign(report, { CONTEXT, evaluatePr, loadWorkflows, pullRequestsFor, unsettledPullRequests });

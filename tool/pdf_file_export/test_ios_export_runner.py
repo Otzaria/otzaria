@@ -1,6 +1,9 @@
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -175,6 +178,28 @@ class RunnerCleanupTests(unittest.TestCase):
                 "udid": identifier, "name": "otzaria-pdf-export-123-1",
                 "runtime": runtime, "deviceType": device_type,
             })
+
+    def test_runtime_list_timeout_restarts_core_simulator_once(self):
+        listing = json.dumps({"runtimes": []})
+        timeout = subprocess.TimeoutExpired(["xcrun", "simctl", "list"], 120)
+        with (
+            patch.object(runner, "output", side_effect=[timeout, listing]) as calls,
+            patch.object(runner.subprocess, "run") as restart,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(runner.list_runtimes(), listing)
+        restart.assert_called_once_with(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"],
+                                        check=False, timeout=30)
+        self.assertEqual(calls.call_args_list[-1].kwargs, {"timeout": 300})
+
+        with (
+            patch.object(runner, "output", side_effect=[timeout, timeout]),
+            patch.object(runner.subprocess, "run") as restart,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                runner.list_runtimes()
+        restart.assert_called_once()
 
     def test_foreign_simulator_receipt_is_never_deleted(self):
         receipt = {"udid": "12345678-1234-1234-1234-123456789ABC", "name": "someone-elses-device"}

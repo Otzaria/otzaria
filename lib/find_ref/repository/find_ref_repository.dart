@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math' show Random, min;
+import 'dart:math' show Random, max, min;
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
+import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -109,28 +111,36 @@ class _SecondaryBook {
 /// ספרי מסד משני ומנוע ההתאמה שלהם — אותו מנוע של הקטלוג הרשמי, נבנה פעם
 /// אחת לכל גרסת תוכן של המסד.
 class _SecondaryIndex {
-  _SecondaryIndex(this.books, {Map<int, List<String>>? acronyms})
-    : byId = {for (final book in books) book.record.id: book},
-      folderNames = _FolderNameIndex(books),
-      titles = BookTitleIndex(
-        books: [
-          for (final book in books)
-            BookCacheEntry(
-              id: book.record.id,
-              title: book.record.title,
-              filePath: book.record.filePath,
-              fileType: book.record.fileType,
-              categoryId: 0,
-              orderIndex: book.record.orderIndex,
-            ),
-        ],
-        normalizedTitles: {
-          for (final book in books) book.record.id: book.normalizedTitle,
-        },
-        acronymsOf: acronyms == null ? null : (id) => acronyms[id],
-      );
+  _SecondaryIndex(
+    this.books, {
+    Map<int, List<String>>? acronyms,
+    this.aliasRules = BookAliasRules.empty,
+  }) : byId = {for (final book in books) book.record.id: book},
+       folderNames = _FolderNameIndex(books),
+       titles = BookTitleIndex(
+         books: [
+           for (final book in books)
+             BookCacheEntry(
+               id: book.record.id,
+               title: book.record.title,
+               filePath: book.record.filePath,
+               fileType: book.record.fileType,
+               categoryId: 0,
+               orderIndex: book.record.orderIndex,
+             ),
+         ],
+         normalizedTitles: {
+           for (final book in books) book.record.id: book.normalizedTitle,
+         },
+         acronymsOf: acronyms == null ? null : (id) => acronyms[id],
+         aliasRules: aliasRules,
+       );
 
   final List<_SecondaryBook> books;
+
+  /// כללי המסד הראשי שמהם נבנה; כשהם מתחלפים האינדקס נבנה מחדש. מוצב מחדש אחרי
+  /// בנייה ב-isolate: ההעתקה בחזרה יוצרת מופע אחר, ובדיקת הזהות הייתה נכשלת.
+  BookAliasRules aliasRules;
   final Map<int, _SecondaryBook> byId;
   final _FolderNameIndex folderNames;
   final BookTitleIndex titles;
@@ -139,11 +149,18 @@ class _SecondaryIndex {
     List<_SecondaryBook> books, {
     Map<int, List<String>>? acronyms,
   }) async {
+    final aliasRules = AcronymsCache.instance.aliasRules;
     if (books.length < FindRefRepository.secondaryIndexIsolateThreshold) {
-      return _SecondaryIndex(books, acronyms: acronyms);
+      return _SecondaryIndex(books, acronyms: acronyms, aliasRules: aliasRules);
     }
-    return Isolate.run(() => _SecondaryIndex(books, acronyms: acronyms));
+    final rules = aliasRules.withoutCatalogTitles;
+    return (await Isolate.run(
+      () => _SecondaryIndex(books, acronyms: acronyms, aliasRules: rules),
+    ))..aliasRules = aliasRules;
   }
+
+  bool get hasCurrentAliasRules =>
+      identical(aliasRules, AcronymsCache.instance.aliasRules);
 }
 
 /// מועמדים לפי המילה הראשונה בכל סיומת של שרשרת התיקיות.
@@ -421,6 +438,8 @@ class FindRefRepository {
   /// baseTitle). In production: [FindRefDbIsolate.getBookBaseTexts].
   final Future<List<Map<String, dynamic>>> Function()? loadBookBaseTexts;
 
+  final Future<Map<int, CollectiveWork>> Function()? loadCollectiveWorks;
+
   /// סדר הדור של ספר רשמי מקאש בזיכרון, או null כשהקאש לא נטען.
   /// In production: [GenerationCache].
   final int? Function(int bookId)? cachedEraOrder;
@@ -479,6 +498,7 @@ class FindRefRepository {
 
   /// מילות-דור של טוקן יחיד שמפעילות את מצב "דור + נושא".
   static const Map<String, CommentaryEra> _singleTokenEras = {
+    'גאונים': CommentaryEra.geonim,
     'ראשונים': CommentaryEra.rishonim,
     'אחרונים': CommentaryEra.acharonim,
   };
@@ -502,8 +522,11 @@ class FindRefRepository {
   /// מתחלף ב-[clearCaches], כדי ששליפה שהתחילה לפניו לא תקבע מפה ישנה.
   int _baseBooksEpoch = 0;
 
-  /// מפתחות הדירוג של ספרים רשמיים ונתיב הקטגוריה שממנו חושבו.
-  final Map<int, ({String? path, String title, FindRefBookRank rank})>
+  /// מפתחות הדירוג של ספרים רשמיים, והנתיב והדור שמהם חושבו.
+  final Map<
+    int,
+    ({String? path, int? generationEra, String title, FindRefBookRank rank})
+  >
   _bookRanks = {};
 
   ({
@@ -589,6 +612,7 @@ class FindRefRepository {
     this.resolvePartialLineRefs,
     this.resolveDibburim,
     this.loadBookBaseTexts,
+    this.loadCollectiveWorks,
     this.cachedEraOrder,
     this.getBookEras,
     this.getCategoryPathSync,
@@ -724,6 +748,7 @@ class FindRefRepository {
 
   /// רושם בהעדפות האישיות ספר שנפתח מדיאלוג האיתור. כשל נבלע.
   /// [openedFrom] — שורת התוצאה שמתפריט המפרשים שלה נפתח הספר; נרשמת איתו.
+  /// [query] — השאילתה שהובילה לפתיחה; חזרה עליה מזכה פחות משאילתה חדשה.
   Future<void> recordFindRefOpen({
     required BookSource source,
     required int? bookId,
@@ -731,6 +756,7 @@ class FindRefRepository {
     bool isPdf = false,
     String filePath = '',
     DbReferenceResult? openedFrom,
+    String? query,
   }) async {
     try {
       if (!FindRefPreferenceStore.isEnabled) return;
@@ -774,10 +800,16 @@ class FindRefRepository {
           configuration != FindRefPreferenceStore.configurationRevision) {
         return;
       }
+      final normalizedQuery = query == null
+          ? ''
+          : _normalizeForMatch(query).trim();
       await FindRefPreferenceStore.recordOpen(
         opened.first,
         baseBooks: bases,
         companions: opened.skip(1),
+        queryHash: normalizedQuery.isEmpty
+            ? null
+            : FindRefPreferences.queryHash(normalizedQuery),
       );
     } catch (e) {
       debugPrint('[FindRef] recording opened book failed: $e');
@@ -801,7 +833,7 @@ class FindRefRepository {
     final injected = getAllUserBooks;
     if (injected != null) {
       final cached = _userBooksIndex;
-      if (cached != null) return cached;
+      if (cached != null && cached.hasCurrentAliasRules) return cached;
       final epoch = _userBooksEpoch;
       final records = await injected();
       final index = await _SecondaryIndex.build([
@@ -824,7 +856,10 @@ class FindRefRepository {
     final cached = _userBooksIndex;
     if (cached != null) {
       _revalidateUserBooks(path);
-      return cached;
+      if (cached.hasCurrentAliasRules) return cached;
+      final index = await _SecondaryIndex.build(cached.books);
+      if (identical(_userBooksIndex, cached)) _userBooksIndex = index;
+      return index;
     }
     return _awaitCurrent(_refreshUserBooks(path));
   }
@@ -879,7 +914,9 @@ class FindRefRepository {
         final current = _userBooksIndex;
         final books = loaded.books;
         final index = books == null && current != null
-            ? current
+            ? (current.hasCurrentAliasRules
+                  ? current
+                  : await _SecondaryIndex.build(current.books))
             : await _SecondaryIndex.build(books ?? const []);
         if (epoch == _userBooksEpoch && !_disposed) {
           _userBooksIndex = index;
@@ -923,7 +960,7 @@ class FindRefRepository {
       final list = <AltTocFlatEntry>[];
       for (final r in rows) {
         final reference = r['reference'] as String;
-        final refTokens = _tokenize(_normalizeForMatch(reference));
+        final refTokens = findRefHeadingTokens(reference, wholePath: true);
         list.add(
           AltTocFlatEntry(
             bookId: r['bookId'] as int,
@@ -936,6 +973,7 @@ class FindRefRepository {
             level: r['level'] as int? ?? 0,
             dbLineId: r['dbLineId'] as int? ?? 0,
             refTokens: refTokens,
+            chapter: r['chapter'] as int?,
           ),
         );
       }
@@ -1018,29 +1056,37 @@ class FindRefRepository {
       }
 
       final flat = await _getAltTocFlatCache();
-      final dafCitation = parseDafCitationFromDafToken(queryTokens);
-      // מילות ההקשר נדרשות גם כשמספר הדף והעמוד נבדקים מיקומית.
-      final matches = altTocFlatMatchesAll((variants) {
-        final hostTitleWords = <String, Set<String>>{};
-        return [
-          for (final entry in flat)
-            if (altTocFlatMatches(
-              entry.refTokens,
-              queryTokens,
-              maxRefTokens: maxRefTokens,
-              dafCitation: dafCitation,
-              hostTitleWords: hostTitleWords.putIfAbsent(
-                entry.bookTitle,
-                () => altTocHostTitleWords(
-                  queryTokens,
-                  _tokenize(_normalizeForMatch(entry.bookTitle)),
-                  variants: variants,
-                ),
-              ),
-              variants: variants,
-            ))
-              entry,
-        ];
+      final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
+        final dafCitation = parseDafCitationFromDafToken(tokens);
+        final citesChapter = !identical(tokens, queryTokens);
+        return altTocFlatMatchesAll((variants) {
+          final hostTitleWords = <String, Set<String>>{};
+          return [
+            for (final entry in flat)
+              if ((!citesChapter || entry.chapter != null) &&
+                  (maxRefTokens == null ||
+                      entry.refTokens.length <= maxRefTokens) &&
+                  altTocFlatMatches(
+                    citesChapter
+                        ? withChapterNumber(entry.refTokens, entry.chapter)
+                        : entry.refTokens,
+                    tokens,
+                    dafCitation: dafCitation,
+                    hostTitleWords: maxRefTokens != null
+                        ? const {}
+                        : hostTitleWords.putIfAbsent(
+                            entry.bookTitle,
+                            () => altTocHostTitleWords(
+                              tokens,
+                              _tokenize(_normalizeForMatch(entry.bookTitle)),
+                              variants: variants,
+                            ),
+                          ),
+                    variants: variants,
+                  ))
+                entry,
+          ];
+        });
       });
       final selected = selectGlobalAltTocMatches(
         matches,
@@ -1109,35 +1155,60 @@ class FindRefRepository {
         if (books.getBookById(id)?.title case final title?)
           id: (title: title, rank: _officialBookRank(id, title)),
     };
-    if (generation != null) {
+    // קאש הדורות נטען בבת אחת; לפני כן הדירוג זמני ואין לשמור אותו.
+    final eraOrder = cachedEraOrder;
+    final erasPending =
+        eraOrder != null && ids.isNotEmpty && eraOrder(ids.first) == null;
+    if (generation != null && !erasPending) {
       _altBookRanksCache = (ids: ids, generation: generation, ranks: ranks);
     }
     return ranks;
   }
 
-  /// מפתחות הדירוג של ספר רשמי, לפי נתיב הקטגוריה העדכני שלו. נשמרים בין
-  /// שאילתות: ה-AltToc הגלובלי מביא אלפי שורות מעשרות ספרים בלבד.
+  /// מפתחות הדירוג של ספר רשמי, לפי נתיב הקטגוריה העדכני שלו ודורו. נשמרים
+  /// בין שאילתות: ה-AltToc הגלובלי מביא אלפי שורות מעשרות ספרים בלבד.
   FindRefBookRank _officialBookRank(int bookId, String title) {
     final path =
         (getCategoryPathSync ??
         ReferenceBooksCache.instance.getCategoryPathForBookSync)(bookId);
+    final generationEra = cachedEraOrder?.call(bookId);
     final cached = _bookRanks[bookId];
-    if (cached != null && cached.path == path && cached.title == title) {
+    if (cached != null &&
+        cached.path == path &&
+        cached.generationEra == generationEra &&
+        cached.title == title) {
       return cached.rank;
     }
-    final rank = _bookRankFor(path, title);
-    _bookRanks[bookId] = (path: path, title: title, rank: rank);
+    final rank = _bookRankFor(path, title, generationEra: generationEra);
+    _bookRanks[bookId] = (
+      path: path,
+      generationEra: generationEra,
+      title: title,
+      rank: rank,
+    );
     return rank;
   }
 
-  static FindRefBookRank _bookRankFor(String? categoryPath, String title) => (
-    foundationalTier: FoundationalBookClassifier.classify(categoryPath, title),
-    eraOrder:
-        (categoryPath == null
-                ? CommentaryEra.other
-                : ReferenceBooksCache.eraFromCategoryPath(categoryPath))
-            .order,
-  );
+  static FindRefBookRank _bookRankFor(
+    String? categoryPath,
+    String title, {
+    int? generationEra,
+  }) {
+    final pathEra = categoryPath == null
+        ? CommentaryEra.other
+        : ReferenceBooksCache.eraFromCategoryPath(categoryPath);
+    return (
+      foundationalTier: FoundationalBookClassifier.classify(
+        categoryPath,
+        title,
+      ),
+      // נתיב בלי תיקיית דור ("כללי הש״ס") אינו קובע דור; אז מכריע book_generation,
+      // כמו במסך הספרייה. תיקיית דור מפורשת גוברת: הטבלה סותרת את עצמה שם.
+      eraOrder: pathEra == CommentaryEra.other
+          ? generationEra ?? pathEra.order
+          : pathEra.order,
+    );
+  }
 
   /// מחזיר רשימת רשומות מפרשים זמינים עבור תוצאה, מוכנות לפתיחה ישירה.
   ///
@@ -1331,30 +1402,58 @@ class FindRefRepository {
   }) async {
     final ref = expandQueryAmudMarks(rawRef);
     final expanded = expandQueryLocatorAbbreviations(ref);
+    final namedLaws = namedLawsCitation(ref);
     Future<List<DbReferenceResult>> search(String query) => _findRefsForQuery(
       query,
       includePersonalBooks: includePersonalBooks,
       preferences: preferences,
     );
-    if (expanded == ref) return search(ref);
-
-    // ציטוט קיים (תהילים פ״ט מ״ג, פמ״ג מ״ג) קודם להרחבת המיקום.
     final literalResults = await search(ref);
-    if (literalResults.any(
-      (r) => r.isSourceLine || (r.tocLevel > 0 && !r.isPartialTocMatch),
-    )) {
+    if ((expanded == ref && namedLaws == null) ||
+        literalResults.any(_isSpecificReference)) {
       return literalResults;
     }
-    final expandedResults = await search(expanded);
+
+    final expandedResults = expanded == ref
+        ? literalResults
+        : await search(expanded);
+    if (namedLaws == null || expandedResults.any(_isSpecificReference)) {
+      return expandedResults.isEmpty ? literalResults : expandedResults;
+    }
+
+    final namedResults = await _findRefsForQuery(
+      ref,
+      includePersonalBooks: false,
+      preferences: preferences,
+      namedLaws: namedLaws,
+    );
+    if (namedResults.isNotEmpty) return namedResults;
     return expandedResults.isEmpty ? literalResults : expandedResults;
   }
+
+  /// מזהה ציטוט פרק והלכה גם לצורך מפתח החיפוש, בלי לנתח טקסט של דיבור מתחיל.
+  static NamedLawsCitation? namedLawsCitation(String ref) {
+    final citation = parseNamedLawsCitation(ref);
+    if (citation == null) return null;
+    final tokens = normalizeForFindRefMatch(ref).split(' ');
+    return _detectDibburQuery(tokens) == null ? citation : null;
+  }
+
+  static bool _isSpecificReference(DbReferenceResult result) =>
+      result.isSourceLine || (result.tocLevel > 0 && !result.isPartialTocMatch);
 
   Future<List<DbReferenceResult>> _findRefsForQuery(
     String ref, {
     required bool includePersonalBooks,
     FindRefPreferences? preferences,
+    NamedLawsCitation? namedLaws,
   }) async {
-    final query = _parseQuery(ref);
+    final names = namedLaws == null ? null : _namedLawsNames(namedLaws);
+    final query = _parseQuery(
+      namedLaws == null
+          ? ref
+          : '${names!.name} פרק ${namedLaws.chapter} הלכה ${namedLaws.halakha}',
+    );
     if (query == null) return const [];
     var queryTokens = query.tokens;
 
@@ -1382,7 +1481,7 @@ class FindRefRepository {
 
     // מצב "דור + נושא": "ראשונים סנהדרין" / "סנהדרין ראשונים" → כל הראשונים על
     // סנהדרין. בלי תוצאות — נופלים למסלול הרגיל.
-    final eraQuery = _detectEraQuery(queryTokens);
+    final eraQuery = namedLaws == null ? _detectEraQuery(queryTokens) : null;
     if (eraQuery != null) {
       final eraResults = await _awaitCurrent(
         _findByEra(eraQuery.era, eraQuery.topicTokens, visibility, personal),
@@ -1395,22 +1494,6 @@ class FindRefRepository {
       queryTokens: queryTokens,
       visibility: visibility,
     );
-    var detection = _detectBooks(books, queryTokens);
-    // רוב ספרי השו"ת אינם נושאים "שו"ת" בשמם ("שות בית" תפס את "שות בית דוד"):
-    // הזיהוי בלי הקידומת גובר כשהוא מכסה יותר טוקנים.
-    if (queryTokens.length > 1 && _genrePrefixes.contains(queryTokens.first)) {
-      final stripped = queryTokens.sublist(1);
-      final retryBooks = _BookSearch(
-        injected: searchReferenceBooks,
-        queryTokens: stripped,
-        visibility: visibility,
-      );
-      final retry = _detectBooks(retryBooks, stripped);
-      if (retry.hits.isNotEmpty &&
-          retry.phraseTokenCount > detection.phraseTokenCount) {
-        (queryTokens, books, detection) = (stripped, retryBooks, retry);
-      }
-    }
     Future<List<DbReferenceResult>> resultsFor(
       List<String> tokens,
       _BookSearch books,
@@ -1431,6 +1514,59 @@ class FindRefRepository {
       return tokens.length == 1
           ? _singleWordResults(search)
           : _multiWordResults(search, repository);
+    }
+
+    if (namedLaws case final citation?) {
+      final (:name, :alias, :section) = names!;
+      List<ReferenceBookHit> exactBooks(String form) => [
+        for (final hit in books.search(form, limit: books.bookSearchLimit))
+          if (hit.bookId > 0 &&
+              hit.namesBookExactly &&
+              hit.normalizedTitle.endsWith(' $section'))
+            hit,
+      ];
+      final withMarker = exactBooks(name);
+      final hits = withMarker.isEmpty && alias != null
+          ? exactBooks(alias)
+          : withMarker;
+      if (hits.length != 1) return const [];
+      final hit = hits.single;
+      final detection = (
+        hits: hits,
+        phraseTokenCount: _tokenize(name).length,
+        secondaryPhraseTokenCount: const <ReferenceBookHit, int>{},
+      );
+      final results = await resultsFor(queryTokens, books, detection);
+      return [
+        for (final result in results)
+          if (result.bookId == hit.bookId &&
+              (result.isSourceLine
+                  ? buildLineRefKey(result.reference, [result.title]) ==
+                        '${citation.chapter} ${citation.halakha}'
+                  : !result.isPartialTocMatch &&
+                        _normalizeForMatch(result.reference) ==
+                            '${hit.normalizedTitle} '
+                                'פרק ${citation.chapter} הלכה ${citation.halakha}'))
+            result,
+      ];
+    }
+    var detection = _detectBooks(books, queryTokens);
+    // קידומת סוגה אינה נגרעת משם מדויק ("שו"ת חתם סופר").
+    // בשאר המקרים הזיהוי בלעדיה גובר רק כשהוא מכסה יותר טוקנים.
+    if (queryTokens.length > 1 &&
+        _genrePrefixes.contains(queryTokens.first) &&
+        !_namesBookExactly(detection)) {
+      final stripped = queryTokens.sublist(1);
+      final retryBooks = _BookSearch(
+        injected: searchReferenceBooks,
+        queryTokens: stripped,
+        visibility: visibility,
+      );
+      final retry = _detectBooks(retryBooks, stripped);
+      if (retry.hits.isNotEmpty &&
+          retry.phraseTokenCount > detection.phraseTokenCount) {
+        (queryTokens, books, detection) = (stripped, retryBooks, retry);
+      }
     }
 
     final results = await resultsFor(queryTokens, books, detection);
@@ -1519,6 +1655,20 @@ class FindRefRepository {
     return exactResults.isEmpty ? swappedResults : exactResults;
   }
 
+  ({String name, String? alias, String section}) _namedLawsNames(
+    NamedLawsCitation citation,
+  ) {
+    final subject = _normalizeForMatch(citation.book);
+    final book = bookNameMatchForm(subject) == 'רמבם' ? 'משנה תורה' : subject;
+    final laws = _normalizeForMatch(citation.section);
+    final section = 'הלכות $laws';
+    // הקורא עשוי להעביר כותרת שכבר כוללת את שם ההלכות.
+    if (book.endsWith(' $section')) {
+      return (name: book, alias: null, section: section);
+    }
+    return (name: '$book $section', alias: '$book $laws', section: section);
+  }
+
   static const _genrePrefixes = {'שות', 'תשובות'};
 
   static bool _isExactAliasBookResult(
@@ -1588,7 +1738,10 @@ class FindRefRepository {
     bool cacheLoaded() =>
         isReferenceBooksCacheLoaded?.call() ??
         ReferenceBooksCache.instance.isLoaded;
-    if (cacheLoaded()) return;
+    if (isReferenceBooksCacheLoaded?.call() ??
+        !ReferenceBooksCache.instance.needsWarmUp) {
+      return;
+    }
     await _awaitCurrent(
       warmUpReferenceBooksCache?.call() ??
           ReferenceBooksCache.instance.warmUp(),
@@ -1697,7 +1850,8 @@ class FindRefRepository {
         joinablePrefixHits.removeWhere((h) => h.acronymLastWordTruncated);
       }
 
-      if (primaryHits.isNotEmpty) {
+      if (primaryHits.isNotEmpty &&
+          !_shorterPhraseNamesSameBooks(books, phraseTokens, primaryHits)) {
         bookHits = [...primaryHits, ...joinablePrefixHits];
         bookQueryTokenCount = n;
         break;
@@ -1713,7 +1867,9 @@ class FindRefRepository {
     // "זוהר בראשית דף לו": הצירוף הוא ראש-תיבות של מהדורה אחת ("הזוהר המתורגם -
     // בראשית") ולכן הלולאה נעצרת עליו, אבל בציטוט דף הטוקן השני יכול להיות
     // פרשה בתוך ספר שכותרתו הטוקן הראשון לבדו. מצרפים גם את הפירוש הקצר.
+    // שם שבלע את כל השאילתה ("שיטה מקובצת ב"מ") אינו משאיר דף לצטט.
     if (bookQueryTokenCount > 1 &&
+        bookQueryTokenCount < queryTokens.length &&
         _isSectionThenDafCitation(queryTokens.sublist(1))) {
       final seen = {
         for (final hit in [...bookHits, ...secondaryHits])
@@ -1744,6 +1900,40 @@ class FindRefRepository {
       phraseTokenCount: bookQueryTokenCount,
       secondaryPhraseTokenCount: secondaryPhraseTokenCount,
     );
+  }
+
+  static bool _namesBookExactly(_BookDetection detection) =>
+      detection.phraseTokenCount > 1 &&
+      detection.hits.any(
+        (hit) =>
+            hit.namesBookExactly &&
+            !detection.secondaryPhraseTokenCount.containsKey(hit),
+      );
+
+  /// מספר בסוף כינוי מילולי נשאר מיקום אם הכינוי הקצר מזהה את אותם ספרים.
+  /// בכותרת מדויקת או בכינוי נגזר מלא המספר שייך לשם הספר.
+  static bool _shorterPhraseNamesSameBooks(
+    _BookSearch books,
+    List<String> phraseTokens,
+    List<ReferenceBookHit> primaryHits,
+  ) {
+    if (phraseTokens.length < 2 ||
+        !isHebrewNumeral(phraseTokens.last) ||
+        primaryHits.any(
+          (hit) => hit.matchRank == 0 || hit.matchesDerivedAlias,
+        )) {
+      return false;
+    }
+    final named = {
+      for (final hit in books.search(
+        phraseTokens.take(phraseTokens.length - 1).join(' '),
+        limit: books.bookSearchLimit,
+      ))
+        if (hit.namesBookExactly && (hit.matchRank <= 1 || hit.matchRank == 3))
+          (hit.bookId, hit.filePath),
+    };
+    final primary = {for (final hit in primaryHits) (hit.bookId, hit.filePath)};
+    return named.length == primary.length && named.containsAll(primary);
   }
 
   /// דרגת ההתאמה של שם הספר חייבת לשרוד עד למיון הסופי: תוצאה מקורבת
@@ -1916,10 +2106,11 @@ class FindRefRepository {
     // המכוון עלול לשבת עמוק ברשימה ולהיחתך ע"י התקרה (למשל "ראש בבא בתרא"
     // בלי אקרוניום → הרא"ש על ב"ב במקום ~138). ממיינים כך שספרים שכותרתם
     // מכסה יותר מטוקני-השאילתה (מעבר לאותיות-מיקום בודדות) ייבדקו קודם.
+    final titleCoverage = <ReferenceBookHit, int>{};
     final bookHits = _prioritizeByTitleCoverage(
       detection,
       queryTokens,
-      _maxTocLookups,
+      titleCoverage,
     );
 
     // אורך ה-phrase שזיהה כל hit: זה שנקבע בלולאה, או קצר יותר ל-hits שנאספו
@@ -1942,15 +2133,31 @@ class FindRefRepository {
       bookHits,
       remainingByHit: remainingByHit,
     );
-    final plans = await _planTocLookups(search, bookHits, remainingByHit);
+    final plans = await _planTocLookups(
+      search,
+      bookHits,
+      remainingByHit,
+      titleCoverage,
+    );
     final tocResponses = plans.requests.isEmpty
         ? const <TocBatchResult>[]
         : await _awaitCurrent(_fetchTocBatch(repository, plans.requests));
+    final titleSections = <int, String>{
+      for (var i = 0; i < bookHits.length; i++)
+        if (plans.plans[i].requestIndex case final index?)
+          bookHits[i].bookId: ?_titleWordSection(
+            bookHits[i],
+            tocResponses[index].toc,
+            remainingByHit[bookHits[i]]!,
+          ),
+    };
     final exactLines = await _awaitCurrent(
       _resolveExactLines(
         bookHits,
         remainingByHit,
+        titleSections: titleSections,
         namedSectionBookIds: {
+          ...titleSections.keys,
           for (var i = 0; i < bookHits.length; i++)
             if (plans.plans[i].requestIndex case final index?)
               if (_tocNamesSection(bookHits[i], tocResponses[index].toc))
@@ -1979,14 +2186,17 @@ class FindRefRepository {
       dibburMatches.addAll(dibburResults);
       results.addAll(dibburResults);
       final requestIndex = plan.requestIndex;
+      final hitResults = _dbHitResults(
+        hit,
+        remainingTokens,
+        exactLines: exactLines[hit.bookId] ?? const <_ExactLine>[],
+        toc: requestIndex == null ? null : tocResponses[requestIndex],
+        isOverCap: plan.isOverCap,
+      );
       results.addAll(
-        _dbHitResults(
-          hit,
-          remainingTokens,
-          exactLines: exactLines[hit.bookId] ?? const <_ExactLine>[],
-          toc: requestIndex == null ? null : tocResponses[requestIndex],
-          isOverCap: plan.isOverCap,
-        ),
+        plan.isPromoted
+            ? hitResults.where((ref) => !ref.isPartialTocMatch)
+            : hitResults,
       );
     }
 
@@ -2039,6 +2249,7 @@ class FindRefRepository {
     _FindRefSearch search,
     List<ReferenceBookHit> bookHits,
     Map<ReferenceBookHit, List<String>> remainingByHit,
+    Map<ReferenceBookHit, int> titleCoverage,
   ) async {
     final queryTokens = search.queryTokens;
     // If the *next* token after the matched book-phrase is an exact book match,
@@ -2053,10 +2264,10 @@ class FindRefRepository {
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
 
-    var tocLookups = 0;
-    final plans = <_TocPlan>[];
-    final requests = <TocBatchRequest>[];
-    for (final hit in bookHits) {
+    final plans = List.filled(bookHits.length, _TocPlan.none);
+    final eligible = <int>[];
+    for (var i = 0; i < bookHits.length; i++) {
+      final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
       // בשמו המדויק ("זוהר בראשית"), הטוקן בכותרתו, או שבזנב ציטוט דף.
@@ -2065,36 +2276,139 @@ class FindRefRepository {
           !hit.namesBookExactly &&
           !hit.titleTokens.contains(nextToken) &&
           !_isSectionThenDafCitation(remainingTokens);
-      if (remainingTokens.isEmpty || suppressTocForCrossBook) {
-        plans.add(_TocPlan.none);
-      } else if (tocLookups >= _maxTocLookups) {
-        plans.add(_TocPlan.overCap);
-      } else {
-        tocLookups++;
-        if (hit.bookId == -1) {
-          plans.add(_TocPlan.pdfOutline);
-          continue;
-        }
-        // ראש-תיבות שזנבו אינו מילת-כותרת ("טור יורה דעה" מול הכותרת "טור")
-        // מציין חלק בתוך הספר; הזנב אינו בהכרח חלק ("חזקוני על התורה") — ולכן נסיגה.
-        final sectionTokens = _acronymSectionTokens(hit);
-        plans.add(_TocPlan.request(requests.length));
-        requests.add((
-          bookId: hit.bookId,
-          bookTitle: hit.title,
-          queryTokens: [...sectionTokens, ...remainingTokens],
-          fallbackTokens: sectionTokens.isEmpty ? null : remainingTokens,
-          // "טור חומ לג ב": סעיף ב בחלק חושן משפט בלבד; הנסיגה כמו ב-TOC.
-          altTocTokens: altBookIds != null && !altBookIds.contains(hit.bookId)
-              ? null
-              : [
-                  ..._spelledOutSection(hit.bookId, sectionTokens),
-                  ...remainingTokens,
-                ],
-        ));
+      if (remainingTokens.isNotEmpty && !suppressTocForCrossBook) {
+        eligible.add(i);
+        plans[i] = _TocPlan.overCap;
       }
     }
+
+    final selected = eligible.take(_maxTocLookups).toList();
+    var promoted = const <int>{};
+    final loadWorks = loadCollectiveWorks;
+    if (loadWorks != null &&
+        eligible.length > _maxTocLookups &&
+        titleCoverage.isNotEmpty &&
+        !search.isDibburQuery &&
+        !queryTokens.contains('דף') &&
+        !queryTokens.contains('עמוד')) {
+      final works = await _awaitCurrent(loadWorks());
+      if (works.isNotEmpty) {
+        promoted = _giveOtherWorksTocSlots(
+          bookHits,
+          titleCoverage,
+          eligible.skip(_maxTocLookups),
+          selected,
+          queryTokens.first,
+          works,
+        );
+      }
+    }
+
+    final requests = <TocBatchRequest>[];
+    for (final i in selected) {
+      final hit = bookHits[i];
+      if (hit.bookId == -1) {
+        plans[i] = _TocPlan.pdfOutline;
+        continue;
+      }
+      final remainingTokens = remainingByHit[hit]!;
+      // זנב כינוי יכול לציין חלק בתוך הספר ("טור יורה דעה") או מילת קישור.
+      final sectionTokens = _acronymSectionTokens(hit);
+      final TocBatchRequest request = (
+        bookId: hit.bookId,
+        bookTitle: hit.title,
+        queryTokens: [...sectionTokens, ...remainingTokens],
+        fallbackTokens: sectionTokens.isEmpty ? null : remainingTokens,
+        altTocTokens: altBookIds != null && !altBookIds.contains(hit.bookId)
+            ? null
+            : [
+                ..._spelledOutSection(hit.bookId, sectionTokens),
+                ...remainingTokens,
+              ],
+      );
+      final existing = requests.indexWhere(
+        (other) =>
+            other.bookId == request.bookId &&
+            other.bookTitle == request.bookTitle &&
+            listEquals(other.queryTokens, request.queryTokens) &&
+            listEquals(other.fallbackTokens, request.fallbackTokens) &&
+            listEquals(other.altTocTokens, request.altTocTokens),
+      );
+      plans[i] = _TocPlan.request(
+        existing < 0 ? requests.length : existing,
+        isPromoted: promoted.contains(i),
+      );
+      if (existing < 0) requests.add(request);
+    }
     return (plans: plans, requests: requests);
+  }
+
+  static const _tocVolumesPerWork = 10;
+
+  /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
+  static Set<int> _giveOtherWorksTocSlots(
+    List<ReferenceBookHit> hits,
+    Map<ReferenceBookHit, int> coverage,
+    Iterable<int> waiting,
+    List<int> selected,
+    String firstToken,
+    Map<int, CollectiveWork> collectiveWorks,
+  ) {
+    // המועמדים כאן מגיעים רק מהקטלוג הרשמי ומקובצי PDF מקומיים.
+    Object workOf(ReferenceBookHit hit) =>
+        collectiveWorks[hit.bookId] ?? (hit.bookId, hit.filePath);
+
+    final works = [for (final i in selected) workOf(hits[i])];
+    final volumes = <Object, Set<int>>{};
+    for (var slot = 0; slot < selected.length; slot++) {
+      (volumes[works[slot]] ??= {}).add(hits[selected[slot]].bookId);
+    }
+
+    final normalizedFirst = bookNameMatchToken(firstToken);
+    final donors = <int>[];
+    for (var slot = selected.length - 1; slot >= 0; slot--) {
+      final work = works[slot];
+      final hit = hits[selected[slot]];
+      if (work case CollectiveWork(:final title)
+          when volumes[work]!.length > _tocVolumesPerWork &&
+              (coverage[hit]! >= 2 ||
+                  hit.namesBookExactly ||
+                  bookNameMatchForm(normalizeForFindRefMatch(title)) ==
+                      normalizedFirst)) {
+        donors.add(slot);
+      }
+    }
+    if (donors.isEmpty) return const {};
+
+    final promoted = <int>{};
+    final donatingWorks = {for (final slot in donors) works[slot]};
+    for (final i in waiting) {
+      final hit = hits[i];
+      if (hit.bookId <= 0 || hit.fileType == 'pdf') continue;
+      final work = workOf(hit);
+      if (volumes.containsKey(work)) continue;
+
+      int? replacement;
+      var largest = _tocVolumesPerWork;
+      for (final slot in donors) {
+        final donor = works[slot];
+        final current = hits[selected[slot]];
+        if (donatingWorks.contains(donor) &&
+            volumes[donor]!.length > largest &&
+            coverage[current] == coverage[hit] &&
+            current.rankOrder >= hit.rankOrder) {
+          replacement = slot;
+          largest = volumes[donor]!.length;
+        }
+      }
+      if (replacement == null) continue;
+      donatingWorks.remove(works[replacement]);
+      selected[replacement] = i;
+      promoted.add(i);
+      volumes[work] = {hit.bookId};
+      if (donatingWorks.isEmpty) break;
+    }
+    return promoted;
   }
 
   /// PDF ממערכת הקבצים שאינו במסד: ה-outline שלו משמש כתוכן עניינים.
@@ -2232,7 +2546,7 @@ class FindRefRepository {
               ? reference.substring(title.length).trimLeft()
               : reference;
           final refTokens = _collapseSmallSeif(
-            _tokenize(_normalizeForMatch(location)),
+            findRefHeadingTokens(location, wholePath: true),
           ).toList();
           // מספר של רמת אב אינו יכול למלא גם את מספר הסעיף.
           return remainingTokens.every(
@@ -2240,18 +2554,33 @@ class FindRefRepository {
           );
         });
 
+    final altTocNumeralTokens = toc.altToc.isEmpty
+        ? remainingTokens
+        : findRefOrdinalsAsNumerals(remainingTokens);
+
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
+    final chapterTokens = altTocChapterQueryTokens(altTocNumeralTokens);
+    bool matchesAll(List<String> query, List<String> refTokens) => query.every(
+      (token) =>
+          hebrewTokenAlternatives(token).any(refTokens.contains) ||
+          (!hasLiteralTocMatch && matchesOtherStructureWord(token, refTokens)),
+    );
     for (final entry in toc.altToc) {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(_tokenize(_normalizeForMatch(ref)));
-      if (!remainingTokens.every(
-        (qt) =>
-            hebrewTokenAlternatives(qt).any(refTokens.contains) ||
-            (!hasLiteralTocMatch && matchesOtherStructureWord(qt, refTokens)),
-      )) {
+      final refTokens = _collapseSmallSeif(
+        findRefHeadingTokens(ref, wholePath: true),
+      );
+      if (!matchesAll(remainingTokens, refTokens) &&
+          (identical(altTocNumeralTokens, remainingTokens) ||
+              !matchesAll(altTocNumeralTokens, refTokens)) &&
+          (chapterTokens == null ||
+              !matchesAll(
+                chapterTokens,
+                withChapterNumber(refTokens, entry['chapter'] as int?),
+              ))) {
         continue;
       }
 
@@ -2456,6 +2785,8 @@ class FindRefRepository {
                 )
                 .toList();
     } else {
+      final generations = GenerationCache.instance;
+      if (!generations.isLoaded) await _awaitCurrent(generations.warmUp());
       hits = ReferenceBooksCache.instance.searchByEraAndTopic(
         era,
         topicTokens,
@@ -2883,7 +3214,9 @@ class FindRefRepository {
     final acronyms = AcronymsCache.instance.attachedAcronymsOf(library.slug);
     final cached = _attachedBooksCache[library.slug];
     final sameLibrary = cached != null && cached.library == library;
-    if (sameLibrary && identical(cached.acronyms, acronyms)) {
+    if (sameLibrary &&
+        identical(cached.acronyms, acronyms) &&
+        cached.index.hasCurrentAliasRules) {
       return cached.index;
     }
     final books = sameLibrary
@@ -3325,11 +3658,11 @@ class FindRefRepository {
   List<ReferenceBookHit> _prioritizeByTitleCoverage(
     _BookDetection detection,
     List<String> queryTokens,
-    int maxTocLookups,
+    Map<ReferenceBookHit, int> coverage,
   ) {
     final hits = detection.hits;
     final significant = _significantTokens(queryTokens);
-    if (hits.length <= maxTocLookups || significant.length < 2) return hits;
+    if (hits.length <= _maxTocLookups || significant.length < 2) return hits;
 
     final indexed =
         [
@@ -3337,7 +3670,10 @@ class FindRefRepository {
             (
               index: i,
               hit: hits[i],
-              score: _nameCoverage(hits[i], significant),
+              score: coverage.putIfAbsent(
+                hits[i],
+                () => _nameCoverage(hits[i], significant),
+              ),
             ),
         ]..sort((a, b) {
           final c = b.score.compareTo(a.score);
@@ -3385,7 +3721,9 @@ class FindRefRepository {
   /// כינוי שמזהה רק את הספר, כמו "שוע אוח", אינו מוסיף טוקני חלק.
   static List<String> _acronymSectionTokens(ReferenceBookHit hit) {
     final term = hit.matchedTerm;
-    if (hit.matchRank != 3 || term == null) return const [];
+    if (hit.matchRank != 3 || term == null || hit.matchesDerivedAlias) {
+      return const [];
+    }
 
     final termTokens = term.split(' ').where((t) => t.isNotEmpty).toList();
     final titleTokens = hit.titleMatchTokens;
@@ -3410,6 +3748,36 @@ class FindRefRepository {
       }
     }
     return section;
+  }
+
+  /// מילת כותרת שהיא גם שם החלק ("שב שמעתתא" ← "שמעתתא א"): כשהתאמת TOC
+  /// קוראת את המספר המוביל כמספר החלק, מחזירה את המילה.
+  String? _titleWordSection(
+    ReferenceBookHit hit,
+    List<Map<String, dynamic>> toc,
+    List<String> remaining,
+  ) {
+    if (remaining.length < 2) return null;
+    final title = hit.titleTokens;
+    for (final entry in toc) {
+      final words = _tokenize(_normalizeForMatch(entry['reference'] as String));
+      // מופע המילה בתוך שם הספר שבראש הנתיב אינו שם חלק.
+      final start =
+          words.length >= title.length &&
+              listEquals(words.sublist(0, title.length), title)
+          ? title.length
+          : 0;
+      for (var i = start; i + 1 < words.length; i++) {
+        final word = words[i];
+        if (words[i + 1] == remaining.first &&
+            word.length > 1 &&
+            title.contains(word) &&
+            !isStructureWord(word)) {
+          return word;
+        }
+      }
+    }
+    return null;
   }
 
   /// האם זנב הכינוי ("טור יוד") הוא חלק שנמצא בתוכן העניינים, ולא סתם המשך
@@ -3526,6 +3894,7 @@ class FindRefRepository {
     Map<ReferenceBookHit, List<String>> remainingByHit, {
     int tokensAfterRange = 0,
     Set<int> namedSectionBookIds = const {},
+    Map<int, String> titleSections = const {},
   }) async {
     final resolve = resolveLineRefs;
     if (resolve == null) return const {};
@@ -3549,10 +3918,10 @@ class FindRefRepository {
         (bookIdsByPlainKey[plainKey] ??= []).add(hit.bookId);
       }
       // החלק שבזנב ראש-התיבות ("טור חושן משפט") הוא חלק מה-heRef של השורה.
-      final section = _spelledOutSection(
-        hit.bookId,
-        _acronymSectionTokens(hit),
-      );
+      final section = switch (titleSections[hit.bookId]) {
+        final word? => [word],
+        null => _spelledOutSection(hit.bookId, _acronymSectionTokens(hit)),
+      };
       if (section.isEmpty) continue;
       final sectionKey = buildRefKey([...section, ...remaining].join(' '));
       if (sectionKey != null) {
@@ -3707,11 +4076,29 @@ class FindRefRepository {
     // (סימן בן 4 אותיות כמו "תרלד") לעולם אינו חלק מה-phrase המוביל הזה.
     final prefixEligible = queryTokens.take(prefixMatchTokensCount).toSet();
 
+    // אות בודדת בכותרת ("חלק א", "א - ב") נבלעת רק מרצף מילות-הכותרת שבראש
+    // השאילתה — אחרת היא בולעת את אות המיקום ("סימן לא סעיף ב").
+    final titleSet = titleTokens.toSet();
+    var titleRun = max(stripped.length, prefixMatchTokensCount);
+    while (titleRun < queryTokens.length &&
+        titleSet.contains(queryTokens[titleRun])) {
+      titleRun++;
+    }
+    var titleRunLeft = titleRun - stripped.length;
+
     for (var ti = 0; ti < titleTokens.length; ti++) {
       final token = titleTokens[ti];
       // מילת כותרת שהכינוי כבר בלע ("חזוא טהרות") אינה בולעת שוב את הזנב.
       if (stripped.remove(token)) continue;
       var idx = remaining.indexOf(token);
+      if (token.length == 1) {
+        if (idx >= titleRunLeft) continue;
+        if (idx != -1) {
+          remaining.removeAt(idx);
+          titleRunLeft--;
+        }
+        continue;
+      }
       // אות-חיבור בכותרת שהמשתמש לא הקליד — ראו
       // [titleTokenWithoutConjunction].
       if (idx == -1) {
@@ -3749,6 +4136,7 @@ class FindRefRepository {
         );
       }
       if (idx != -1) {
+        if (idx < titleRunLeft) titleRunLeft--;
         remaining.removeAt(idx);
       }
     }
@@ -4126,6 +4514,7 @@ class FindRefRepository {
               ),
       );
     }
+    personal.addTitleProximity(decorated, kept, cutoff, query, affinities);
     final order = personalizeFindRefOrder(
       decorated,
       kept,
@@ -4243,9 +4632,11 @@ class _TocPlan {
     this.requestIndex, {
     this.isOverCap = false,
     this.isPdfOutline = false,
+    this.isPromoted = false,
   });
 
-  const _TocPlan.request(int index) : this._(index);
+  const _TocPlan.request(int index, {bool isPromoted = false})
+    : this._(index, isPromoted: isPromoted);
 
   static const none = _TocPlan._(null);
   static const overCap = _TocPlan._(null, isOverCap: true);
@@ -4255,6 +4646,9 @@ class _TocPlan {
   final int? requestIndex;
   final bool isOverCap;
   final bool isPdfOutline;
+
+  /// משבצת שהתפנתה לחיבור נוסף; מוצגות ממנה התאמות תוכן עניינים מלאות.
+  final bool isPromoted;
 }
 
 /// הספרים שהשאילתה מזכירה ([FindRefRepository._detectBooks]).
@@ -4274,7 +4668,7 @@ class _BookSearch {
     this.index,
     this.source = BookSource.official,
     this.extraHits,
-  }) : maxPhraseTokens = queryTokens.length >= 3 ? 3 : queryTokens.length,
+  }) : maxPhraseTokens = queryTokens.length >= 4 ? 4 : queryTokens.length,
        // גבוה בכוונה: ה-hits מסוננים אחרי החיפוש לפי שאר הטוקנים, וחיתוך מוקדם
        // זרק ספרים רלוונטיים. מילה אחת: 200, אחרת "מא" לא מחזיר את יומא (#839).
        bookSearchLimit = queryTokens.length >= 2 ? 1000 : 200;
@@ -4292,7 +4686,8 @@ class _BookSearch {
   )?
   extraHits;
 
-  /// הצירוף הארוך ביותר (עד 3 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה.
+  /// הצירוף הארוך ביותר (עד 4 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
+  /// וגם כינוי בן ארבע מילים ("חידושי רמב"ן על ב"מ").
   final int maxPhraseTokens;
   final int bookSearchLimit;
 
@@ -4427,4 +4822,36 @@ class _PersonalRanking {
         ? baseBooks[r.bookId] ?? const []
         : const [],
   );
+
+  /// משלים ב-[affinities] זיקה לפי שם לשורות בלי זיקה ישירה או של בסיס — רק
+  /// לשורות שבחיתוך ולמעטות שאחריו שעשויות להתווסף, לא לכל הרשימה.
+  void addTitleProximity(
+    List<FindRefRankKey<DbReferenceResult>> decorated,
+    List<int> kept,
+    int cutoff,
+    FindRefRankQuery query,
+    List<double> affinities,
+  ) {
+    final proximity = FindRefTitleProximity.of(preferences);
+    if (proximity.isEmpty) return;
+    void fill(int i) {
+      if (affinities[i] > 0) return;
+      final key = decorated[i];
+      if (keyOf(key.item) == null) return;
+      affinities[i] = proximity.affinity(key.normTitle);
+    }
+
+    kept.forEach(fill);
+    if (cutoff <= 0 || cutoff >= decorated.length) return;
+    final boundary = decorated[cutoff - 1];
+    final scanEnd = min(decorated.length, cutoff + _proximityScanLimit);
+    for (var i = cutoff; i < scanEnd; i++) {
+      // המיון לפי מחלקה קודם: מכאן והלאה אף שורה אינה יכולה להתווסף.
+      if (compareFindRefMatchClass(decorated[i], boundary, query) > 0) break;
+      fill(i);
+    }
+  }
+
+  /// כמה שורות שמעבר לחיתוך נבדקות לכל היותר לזיקה לפי שם.
+  static const int _proximityScanLimit = 64;
 }

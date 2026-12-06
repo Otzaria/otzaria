@@ -34,9 +34,11 @@ const Set<String> kKnownSeforimTables = {
   'link_suppressed_side',
   'book_has_links',
   'book_acronym',
+  'book_alias_rule',
   'alt_toc_structure',
   'alt_toc_entry',
   'line_alt_toc',
+  'alt_toc_entry_number',
   'user_alt_toc_structure',
   'user_alt_toc_entry',
   'default_commentator',
@@ -138,6 +140,12 @@ class DbCapabilities {
       has('tocText');
   bool get hasLineAltToc => hasAltToc && has('line_alt_toc');
 
+  /// מספר הפרק של ערכי "Chapters" ("פרק ג" לפרק שידוע רק בשמו).
+  bool get hasAltTocEntryNumber =>
+      hasAltToc &&
+      hasColumn('alt_toc_entry_number', 'altTocEntryId') &&
+      hasColumn('alt_toc_entry_number', 'number');
+
   /// כותרות חלופיות של ספרים אישיים (user_books.db), מקושרות ל-lineIndex.
   bool get hasUserAltToc =>
       hasBooks &&
@@ -209,6 +217,14 @@ class DbCapabilities {
   bool get hasGenerations =>
       hasBooks && has('generation') && has('book_generation');
   bool get hasAcronyms => hasBooks && has('book_acronym');
+
+  /// טבלת כללי הכינויים קיימת עם כל העמודות הדרושות לקריאה.
+  bool get hasAliasRules => const [
+    'id',
+    'kind',
+    'pattern',
+    'replacement',
+  ].every((column) => hasColumn('book_alias_rule', column));
   bool get hasDefaultCommentators => hasBooks && has('default_commentator');
   bool get hasDefaultTargums => hasBooks && has('default_targum');
   bool get hasCategoryClosure => hasCategories && has('category_closure');
@@ -279,15 +295,17 @@ class DbCapabilities {
     return DbCapabilities._(tables, columns, indexes);
   }
 
+  static int schemaVersion(sqlite3.Database db) =>
+      firstIntValue(db.select('PRAGMA schema_version')) ?? -1;
+
   /// היכולות של המסד ב-[path]; [db] הוא חיבור פתוח לאותו קובץ.
   /// schema_version עולה בכל DDL מכל חיבור, כך שטבלה שנוצרה אחרי הפתיחה נקלטת.
   static DbCapabilities forDatabase(String path, sqlite3.Database db) {
-    final schemaVersion =
-        firstIntValue(db.select('PRAGMA schema_version')) ?? -1;
+    final version = schemaVersion(db);
     final cached = _byPath[path];
-    if (cached != null && cached.$1 == schemaVersion) return cached.$2;
+    if (cached != null && cached.$1 == version) return cached.$2;
     final capabilities = probe(db);
-    _byPath[path] = (schemaVersion, capabilities);
+    _byPath[path] = (version, capabilities);
     return capabilities;
   }
 

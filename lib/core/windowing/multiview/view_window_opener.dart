@@ -221,11 +221,16 @@ class ViewWindowOpener implements WindowOpener {
   @override
   Future<bool> openWindow({
     OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
     ({int x, int y})? origin,
     PhysicalBounds? bounds,
     bool inheritPlacement = true,
   }) => _serialized(() async {
     if (!_canOpen) return false;
+    final activeIndex = tab == null || tabs.isEmpty ? 0 : tabs.indexOf(tab);
+    if (tabs.isNotEmpty && (tab == null || activeIndex < 0)) {
+      throw ArgumentError('The active tab must be in the transferred group');
+    }
     final slot = registry.freeSlot(excluding: _pendingRestore);
     // שארית מקריסה במשבצת הזו אינה שייכת לחלון החדש.
     await _store.delete(slot);
@@ -246,9 +251,21 @@ class ViewWindowOpener implements WindowOpener {
         source.normal.height.toDouble(),
       );
     }
+    final copies = <OpenedTab>[];
+    try {
+      for (final t in tabs.isEmpty ? [?tab] : tabs) {
+        copies.add(OpenedTab.fromJson(t.toTransferJson()));
+      }
+    } catch (_) {
+      for (final copy in copies) {
+        copy.dispose();
+      }
+      rethrow;
+    }
     return _open(
       slot: slot,
-      tab: tab == null ? null : OpenedTab.fromJson(tab.toTransferJson()),
+      tab: tab == null ? null : copies[activeIndex],
+      group: tabs.isEmpty ? const [] : copies,
       origin: origin,
       bounds: target,
       size: size,
@@ -408,17 +425,28 @@ class ViewWindowOpener implements WindowOpener {
   Future<bool> _open({
     required int slot,
     OpenedTab? tab,
+    List<OpenedTab> group = const [],
     ({int x, int y})? origin,
     PhysicalBounds? bounds,
     Size? size,
     bool maximized = false,
     bool deleteRowOnTimeout = false,
   }) async {
-    final entry = registry.open(
-      size: _defaultSize(),
-      initialTab: tab,
-      slot: slot,
-    );
+    final ViewWindowEntry? created;
+    try {
+      created = registry.open(
+        size: _defaultSize(),
+        initialTab: tab,
+        initialGroup: group,
+        slot: slot,
+      );
+    } catch (_) {
+      for (final t in group.isEmpty ? [?tab] : group) {
+        t.dispose();
+      }
+      rethrow;
+    }
+    final entry = created;
     final log = WindowEventLog.instance;
     log.add('open', {
       'slot': slot,
@@ -433,14 +461,26 @@ class ViewWindowOpener implements WindowOpener {
       },
     });
     if (entry == null) {
-      tab?.dispose();
+      for (final t in group.isEmpty ? [?tab] : group) {
+        t.dispose();
+      }
       return false;
     }
     final watch = Stopwatch()..start();
     try {
       await _place(entry, origin: origin, bounds: bounds, size: size);
-      await entry.firstFrame.timeout(firstFrameTimeout);
-      log.add('firstFrame', {'slot': slot, 'ms': watch.elapsedMilliseconds});
+      await entry.firstFrame
+          .then((_) async {
+            log.add('firstFrame', {
+              'slot': slot,
+              'ms': watch.elapsedMilliseconds,
+            });
+            final initialGroupApplied = entry.initialGroupApplied;
+            if (initialGroupApplied != null && !await initialGroupApplied) {
+              throw StateError('The transferred tabs were not applied');
+            }
+          })
+          .timeout(firstFrameTimeout);
       bool live() =>
           registry.windows.contains(entry) &&
           !entry.isClosing &&
@@ -461,7 +501,7 @@ class ViewWindowOpener implements WindowOpener {
         'ms': watch.elapsedMilliseconds,
       });
       entry.endSession();
-      entry.takeInitialTab()?.dispose();
+      entry.disposeUnclaimedInitialTabs();
       entry.handle.destroy();
       if (deleteRowOnTimeout) await _store.delete(slot);
       return false;

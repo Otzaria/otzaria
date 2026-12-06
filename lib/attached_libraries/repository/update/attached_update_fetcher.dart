@@ -29,6 +29,14 @@ class AttachedUpdateCancelToken {
   }
 }
 
+/// מקורות הקלט המותרים להשלמת החלקים.
+enum AttachedUpdateInput { networkAllowed, cacheOnly }
+
+/// אין בדיסק עותק שלם שתואם לחלקים החתומים.
+class AttachedUpdateCacheMiss implements Exception {
+  const AttachedUpdateCacheMiss();
+}
+
 class AttachedUpdateCancelled implements Exception {
   const AttachedUpdateCancelled();
 }
@@ -138,6 +146,7 @@ class AttachedUpdateFetcher {
     String targetPath, {
     void Function(int received, int total)? onProgress,
     AttachedUpdateCancelToken? cancel,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) async {
     void checkCancelled() {
       if (cancel?.isCancelled ?? false) throw const AttachedUpdateCancelled();
@@ -147,6 +156,9 @@ class AttachedUpdateFetcher {
     final total = parts.fold<int>(0, (sum, part) => sum + part.size);
     final file = File(targetPath);
     var existing = await file.exists() ? await file.length() : 0;
+    if (input == AttachedUpdateInput.cacheOnly && existing != total) {
+      throw const AttachedUpdateCacheMiss();
+    }
     if (existing > total) existing = 0;
 
     // אימות מה שכבר בדיסק: חלקים שלמים נבדקים, והחלקי ממשיך מהגיבוב שלו.
@@ -186,6 +198,10 @@ class AttachedUpdateFetcher {
       index++;
     }
     checkCancelled();
+    if (input == AttachedUpdateInput.cacheOnly) {
+      if (index != parts.length) throw const AttachedUpdateCacheMiss();
+      return;
+    }
     final raf = await file.open(mode: FileMode.append);
     try {
       checkCancelled();

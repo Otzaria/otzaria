@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const report = require('./ci-required.cjs');
+const policy = require('./ci-required-policy.cjs');
 
 const WORKFLOWS_DIR = path.join(__dirname, '../workflows');
 const workflowText = file => fs.readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8');
@@ -86,6 +87,20 @@ class FakeRepo {
   settleExtended(sha = this.head, overrides = {}) {
     this.runs = this.runs.filter(r => !(r.head_sha === sha && r.path.endsWith('flutter_tests.yml')));
     this.run('flutter_tests.yml', JOBS.flutterOpen(overrides), { sha });
+  }
+
+  // The path-filtered workflows this PR's files require, gated or not (derived from the real workflows,
+  // so a new workflow that names the same paths is run too), each with its jobs passing.
+  settleDedicated(sha = this.head) {
+    const { required } = policy.requiredChecks({ workflows: WORKFLOWS, baseRef: this.base,
+      files: this.files, filesComplete: true, labels: this.labels });
+    const wanted = required.filter(r => r.file !== '.github/workflows/flutter_tests.yml' &&
+      (r.kind === 'extended' || (r.kind === 'workflow' && !this.runs.some(run => run.head_sha === sha && run.path === r.file))));
+    for (const requirement of wanted) {
+      const file = requirement.file.replace('.github/workflows/', '');
+      this.runs = this.runs.filter(r => !(r.head_sha === sha && r.path === requirement.file));
+      this.run(file, [...(requirement.kind === 'extended' ? [GATE] : []), ...(requirement.jobs ?? [{ name: 'probe' }]).map(job => [job.name, 'success'])], { sha });
+    }
   }
 
   push(sha) { this.head = sha; }
@@ -246,6 +261,7 @@ test('removing run-ci does not release a PR whose paths need the extended suite'
   const repo = new FakeRepo({ labels: ['run-ci'], files: [{ filename: 'tool/ci/test_shards.dart' }] });
   repo.settle();
   repo.settleExtended();
+  repo.settleDedicated();
   assert.equal((await repo.event()).state, 'success');
   repo.labels = [];
   repo.runs = repo.runs.filter(r => !r.path.endsWith('flutter_tests.yml'));
@@ -430,7 +446,10 @@ test('a version bump pushed to the PR branch is a new head and is evaluated from
 
 test('the listeners that follow every workflow skip the release workflow, and the status job runs only for PR events', () => {
   const text = workflowText('ci_required.yml');
-  assert.match(text, /if: github\.event_name == 'pull_request_target' \|\| github\.event\.workflow_run\.event == 'pull_request'/);
+  // The job runs for PR events, for the sweep and the manual run, and for a workflow_run only when that run was a PR's.
+  const condition = text.match(/^    if: >-\n((?: {6}.*\n)+)/m)[1].replace(/\s+/g, ' ').trim();
+  assert.equal(condition, "github.event_name == 'pull_request_target' || github.event_name == 'schedule' || " +
+    "github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'");
   assert.match(workflowText('build-and-announce.yml'), /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(workflowText('build-and-announce.yml').split(/^jobs:/m)[0], /pull_request/);
 });

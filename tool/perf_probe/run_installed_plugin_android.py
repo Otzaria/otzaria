@@ -22,6 +22,13 @@ import urllib.parse
 import uuid
 
 if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, input_hashes, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, input_hashes, verify_sdk
+
+
+if __package__:
     from . import installed_pdf_android as pdf_runtime
     from .prepare_installed_plugin_source import COMMIT as STORE_COMMIT, prepare, write_defines
 else:
@@ -35,6 +42,8 @@ COMPONENT = f"{PACKAGE}/{ACTIVITY}"
 DIRECTORY = "installed-plugin-android"
 TARGET = "integration_test/installed_plugin_resource_probe_test.dart"
 COMMAND_OUTPUT_LIMIT = 8 * 1024 * 1024
+BUILD_STDERR_TAIL_LIMIT = 16 * 1024
+GRADLE_NETWORK_ERROR = b"Gradle threw an error while downloading artifacts from the network"
 COMPLETION_TIMEOUT = 15
 PACKAGES = ["flutter_inappwebview" + suffix for suffix in
             ("", "_android", "_ios", "_linux", "_macos", "_platform_interface", "_web", "_windows")]
@@ -411,7 +420,27 @@ class Runner:
                     require(len(chunk) <= available, f"Cleanup {key.data} exceeds the {COMMAND_OUTPUT_LIMIT}-byte limit")
             return child.wait(timeout=max(0, end - time.monotonic()))
 
-    def command(self, argv, *, check=True, timeout=60, env=None, capture=True, on_success=None):
+    def emit_build_stderr_tail(self, record):
+        # Keep the full artifact; make a failed APK build diagnosable from job logs.
+        # JSON escapes child output so it cannot introduce workflow commands.
+        try:
+            path = self.output / record["stderr"]
+            with path.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, size - BUILD_STDERR_TAIL_LIMIT))
+                tail = stream.read(BUILD_STDERR_TAIL_LIMIT)
+            diagnostic = {"type": "installedPluginApkBuildStderr",
+                          "command": record["number"], "stderr": record["stderr"],
+                          "truncated": size > BUILD_STDERR_TAIL_LIMIT,
+                          "tail": tail.decode("utf-8", errors="replace")}
+            sys.stderr.write(json.dumps(diagnostic) + "\n")
+            sys.stderr.flush()
+        except BaseException as error:
+            # Diagnostic I/O must not replace the original command failure.
+            record["stderrDiagnosticError"] = f"{type(error).__name__}: {error}"
+
+    def command(self, argv, *, check=True, timeout=60, env=None, capture=True, on_success=None,
+                build_stderr_tail=False):
         require(not self.quiet_active, "Host command attempted inside a quiet window")
         require(not self.cleaning_up or on_success is None, "Cleanup cannot allocate new owned resources")
         for deadline in (self.deadline, self.action_deadline):
@@ -465,6 +494,8 @@ class Runner:
         except BaseException as error:
             command_error = error
             record["error"] = str(error)
+            if build_stderr_tail:
+                self.emit_build_stderr_tail(record)
             raise
         finally:
             record["finishedMonotonic"] = time.monotonic()
@@ -541,6 +572,22 @@ class Runner:
                 time.sleep(0.1)
         raise TimeoutError(f"Native activity acknowledgement timed out: {last}")
 
+    def build_apk(self, argv, env):
+        for attempt in range(1, 4):
+            try:
+                return self.command(argv, env=env, timeout=3600, capture=False, build_stderr_tail=True)
+            except RuntimeError:
+                record = self.commands[-1]
+                if attempt == 3 or record["argv"] != list(map(str, argv)) or not record.get("exitCode"):
+                    raise
+                # Flutter logs earlier Gradle attempts too. Check only the last failure for HTTP 429.
+                failure = (self.output / record["stderr"]).read_bytes().rpartition(b"FAILURE: Build ")[2]
+                if (not failure.startswith(b"failed with an exception.") or GRADLE_NETWORK_ERROR not in failure
+                        or b"Received status code 429 from server:" not in failure):
+                    raise
+            print(f"Gradle download was rate-limited; retrying the APK build ({attempt}/2)", file=sys.stderr, flush=True)
+            time.sleep(60 * attempt)
+
     def build(self):
         require(self.text("get-state") == "device", "Selected ADB serial is not available")
         self.result["adbVersion"] = self.text("version")
@@ -557,7 +604,9 @@ class Runner:
                                  "density": self.text("shell", "wm", "density"), "home": self.launcher,
                                  "webViewProvider": self.text("shell", "dumpsys", "webviewupdate")}
         version = json.loads(self.command([self.args.flutter, "--version", "--machine"]).stdout)
-        require(version.get("frameworkVersion") == "3.47.9", "Use the reviewed Flutter 3.47.9 toolchain")
+        sdk_identity = verify_sdk(version, ROOT)
+        self.result["sdkInputs"] = input_hashes(ROOT)
+        self.command(["git", "ls-files", "--error-unmatch", "--", *SDK_INPUTS])
         executable = shutil.which(self.args.flutter)
         require(executable is not None, "Flutter executable is unavailable")
         sdk_root = Path(executable).resolve().parent.parent
@@ -603,11 +652,13 @@ class Runner:
         defines_file.write_text(json.dumps(defines) + "\n", encoding="utf-8")
         env = dict(os.environ, ORG_GRADLE_PROJECT_otzariaInstalledProbe="true", CARGO_NET_GIT_FETCH_WITH_CLI="true")
         env.pop("ORG_GRADLE_PROJECT_otzariaStartupProbe", None)
-        self.command([self.args.flutter, "build", "apk", "--debug", "--no-pub", "--flavor", "direct", "--target", TARGET,
-                      "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)],
-                     env=env, timeout=3600, capture=False)
+        self.build_apk([self.args.flutter, "build", "apk", "--debug", "--no-pub", "--flavor", "direct", "--target", TARGET,
+                        "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)], env)
         require(not self.command(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.strip()
                 and lock_before == (ROOT / "pubspec.lock").read_bytes(), "Build changed tracked source or the lockfile")
+        require(input_hashes(ROOT) == self.result["sdkInputs"], "SDK identity inputs changed during the APK build")
+        after_sdk = json.loads(self.command([self.args.flutter, "--version", "--machine"]).stdout)
+        require(verify_sdk(after_sdk, ROOT) == sdk_identity, "Flutter SDK changed during the APK build")
         apk = ROOT / "build/app/outputs/flutter-apk/app-direct-debug.apk"
         sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
         candidates = sorted(Path(sdk).glob("build-tools/*/aapt2")) if sdk else []

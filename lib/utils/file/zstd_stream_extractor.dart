@@ -1,6 +1,7 @@
 import 'zstd_stream_extractor_stub.dart'
     if (dart.library.io) 'zstd_stream_extractor_io.dart'
     as impl;
+
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 /// חילוץ zstd בחוצצים קבועים; חלון הפענוח הנייטיבי מוגבל בנפרד לפי הפלטפורמה.
@@ -28,9 +29,28 @@ class ZstdStreamExtractor {
     String archivePath,
     String outputPath, {
     required int maxOutputBytes,
+    int? maxWindowLog,
     bool Function()? isCancelled,
     void Function(int bytesWritten)? onProgress,
   }) => impl.extractVerifiedToFile(
+    archivePath,
+    outputPath,
+    maxOutputBytes: maxOutputBytes,
+    maxWindowLog: maxWindowLog,
+    isCancelled: isCancelled,
+    onProgress: onProgress,
+  );
+
+  /// כמו [extractVerifiedToFile], וגם sha256 וגודל של [archivePath] עצמו,
+  /// שמחושבים על הבתים שנקראו בפועל באותה קריאה. מיועד לארכיון שנקרא
+  /// ישירות ממקור שאין להעתיקו (כונן המראה).
+  static Future<SourceVerifiedExtraction> extractSourceVerifiedToFile(
+    String archivePath,
+    String outputPath, {
+    required int maxOutputBytes,
+    bool Function()? isCancelled,
+    void Function(int bytesWritten)? onProgress,
+  }) => impl.extractSourceVerifiedToFile(
     archivePath,
     outputPath,
     maxOutputBytes: maxOutputBytes,
@@ -53,6 +73,20 @@ class ZstdStreamExtractor {
     maxOutputBytes: maxOutputBytes,
     isCancelled: isCancelled,
   );
+}
+
+/// תוצאת חילוץ שאימתה גם את הארכיון הדחוס עצמו, באותה קריאה.
+class SourceVerifiedExtraction extends FileExtractionResult {
+  const SourceVerifiedExtraction({
+    required super.bytesWritten,
+    required super.sha256,
+    required this.sourceBytes,
+    required this.sourceSha256,
+  });
+
+  /// מספר הבתים של הארכיון שנקראו עד סופו.
+  final int sourceBytes;
+  final String sourceSha256;
 }
 
 /// הפלט הפרוס חרג מהתקרה שנקבעה — הארכיון אינו מה שהוצהר עליו.

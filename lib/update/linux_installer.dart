@@ -14,19 +14,36 @@ import 'shell_quote.dart';
 /// עדכון יזום — כן; עדכון בעת סגירת התוכנה — לא.
 
 /// פקודת ההתקנה למנהל חבילות נתון. הנתיב מצוטט לבטיחות.
+///
+/// עם [expectedSha256] (החבילה אומתה מול הרשימה החתומה) הפקודה רצה כ-root על **עותק** של
+/// החבילה: root מעתיק אותה לתיקייה סודית משלו, בודק שוב את ה-SHA-256 ורק אז מתקין מהעותק.
+/// כך שינוי של הקובץ שבתיקיית המשתמש בין האימות להתקנה (שיכולה להתעכב עד שהמשתמש יסגור
+/// את התוכנה) אינו מגיע למנהל החבילות.
 @visibleForTesting
 String buildLinuxInstallCommand({
   required String packageManager,
   required String packagePath,
+  String? expectedSha256,
 }) {
   final quoted = shellQuote(packagePath);
-  return switch (packageManager) {
-    'apt' => 'apt install -y $quoted',
-    'dnf' => 'dnf install -y $quoted',
-    'yum' => 'yum install -y $quoted',
-    'zypper' => 'zypper --non-interactive install $quoted',
+  final install = switch (packageManager) {
+    'apt' => 'apt install -y',
+    'dnf' => 'dnf install -y',
+    'yum' => 'yum install -y',
+    'zypper' => 'zypper --non-interactive install',
     _ => throw ArgumentError('Unsupported package manager: $packageManager'),
   };
+  if (expectedSha256 == null) return '$install $quoted';
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha256)) {
+    throw ArgumentError('Not a SHA-256: $expectedSha256');
+  }
+  final extension = packageManager == 'apt' ? 'deb' : 'rpm';
+  final body =
+      "set -e; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; "
+      'cp -- "\$1" "\$d/otzaria-update.$extension"; '
+      'echo "\$2  \$d/otzaria-update.$extension" | sha256sum -c - >/dev/null; '
+      '$install "\$d/otzaria-update.$extension"';
+  return 'sh -c ${shellQuote(body)} sh $quoted $expectedSha256';
 }
 
 /// בונה את תוכן סקריפט העדכון: ממתין ליציאת אוצריא, מתקין את החבילה עם
@@ -78,6 +95,7 @@ Future<String?> _firstAvailableCommand(List<String> commands) async {
 Future<void> installLinuxUpdate({
   required File packageFile,
   required bool relaunchApp,
+  String? expectedSha256,
 }) async {
   final isDeb = packageFile.path.toLowerCase().endsWith('.deb');
   final packageManager = await _firstAvailableCommand(
@@ -95,6 +113,7 @@ Future<void> installLinuxUpdate({
       installCommand: buildLinuxInstallCommand(
         packageManager: packageManager,
         packagePath: packageFile.absolute.path,
+        expectedSha256: expectedSha256,
       ),
       packagePath: packageFile.absolute.path,
       appPid: pid,

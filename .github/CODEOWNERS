@@ -1,0 +1,16 @@
+# Owners of the release workflow, its signing configuration, and updater trust roots.
+/.github/CODEOWNERS            @palmoni5 @Y-PLONI
+/.github/workflows/            @palmoni5 @Y-PLONI
+/.github/actions/              @palmoni5 @Y-PLONI
+/.github/scripts/              @palmoni5 @Y-PLONI
+/.github/otzaria-engine/       @palmoni5 @Y-PLONI
+/.github/otzaria-sdk.json      @palmoni5 @Y-PLONI
+/tool/signing/                 @palmoni5 @Y-PLONI
+/tool/release/                 @palmoni5 @Y-PLONI
+/tool/verify/                  @palmoni5 @Y-PLONI
+/tool/version/                 @palmoni5 @Y-PLONI
+# The version bump workflow updates this data on each numbered release.
+/tool/version/version.json
+/docs/security/                @palmoni5 @Y-PLONI
+/lib/update/                   @palmoni5 @Y-PLONI
+/CODE_SIGNING_POLICY.md        @palmoni5 @Y-PLONI

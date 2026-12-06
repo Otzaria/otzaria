@@ -80,6 +80,7 @@ class _Repository extends PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -97,6 +98,7 @@ class _Repository extends PersonalNotesRepository {
     content: content,
     contentPlain: contentPlain,
     contentFormat: contentFormat,
+    tags: tags,
     selectedText: selectedText,
     sourceSelectedText: sourceSelectedText,
     sourceSelectionOffset: sourceSelectionOffset,
@@ -209,9 +211,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
       ),
       pluginRepository: _StubPluginRegistryRepository(),
     );
@@ -225,37 +229,31 @@ void main() {
     () async {
       expect(await call('add', {'lineNumber': 1, 'content': 'שורה'}), isTrue);
 
-      final range =
-          await call('add', {
-                'lineNumber': 1,
-                'endLineNumber': 3,
-                'content': 'טווח',
-                'returnNote': true,
-              })
-              as Map<String, dynamic>;
+      final range = await call('add', {
+        'lineNumber': 1,
+        'endLineNumber': 3,
+        'content': 'טווח',
+        'returnNote': true,
+      }) as Map<String, dynamic>;
       expect(range['scope'], 'lines');
       expect(range['endLineNumber'], 3);
       expect(range['id'], isA<String>());
 
-      final words =
-          await call('add', {
-                'lineNumber': 2,
-                'text': 'אור',
-                'occurrence': 1,
-                'content': 'מילים',
-                'returnNote': true,
-              })
-              as Map<String, dynamic>;
+      final words = await call('add', {
+        'lineNumber': 2,
+        'text': 'אור',
+        'occurrence': 1,
+        'content': 'מילים',
+        'returnNote': true,
+      }) as Map<String, dynamic>;
       expect(words['scope'], 'words');
       expect(words['anchorText'], 'אור');
 
-      final book =
-          await call('add', {
-                'scope': 'book',
-                'content': 'ספר',
-                'returnNote': true,
-              })
-              as Map<String, dynamic>;
+      final book = await call('add', {
+        'scope': 'book',
+        'content': 'ספר',
+        'returnNote': true,
+      }) as Map<String, dynamic>;
       expect((book['scope'], book['lineNumber']), ('book', null));
 
       final listed = (await call('list', {}) as List).cast<Map>();
@@ -280,37 +278,32 @@ void main() {
   });
 
   test('notes.setLocation מזיז הערה בין הסוגים', () async {
-    final note =
-        await call('add', {
-              'lineNumber': 1,
-              'content': 'הערה',
-              'returnNote': true,
-            })
-            as Map<String, dynamic>;
+    final note = await call('add', {
+      'lineNumber': 1,
+      'content': 'הערה',
+      'returnNote': true,
+    }) as Map<String, dynamic>;
     final id = note['id'];
 
-    final words =
-        await call('setLocation', {
-              'noteId': id,
-              'lineNumber': 3,
-              'text': 'האור',
-            })
-            as Map<String, dynamic>;
+    final words = await call('setLocation', {
+      'noteId': id,
+      'lineNumber': 3,
+      'text': 'האור',
+    }) as Map<String, dynamic>;
     expect((words['scope'], words['lineNumber']), ('words', 3));
 
-    final lines =
-        await call('setLocation', {
-              'noteId': id,
-              'lineNumber': 2,
-              'endLineNumber': 3,
-            })
-            as Map<String, dynamic>;
+    final lines = await call('setLocation', {
+      'noteId': id,
+      'lineNumber': 2,
+      'endLineNumber': 3,
+    }) as Map<String, dynamic>;
     expect((lines['scope'], lines['endLineNumber']), ('lines', 3));
     expect(lines['anchorText'], isNull);
 
-    final book =
-        await call('setLocation', {'noteId': id, 'scope': 'book'})
-            as Map<String, dynamic>;
+    final book = await call('setLocation', {
+      'noteId': id,
+      'scope': 'book',
+    }) as Map<String, dynamic>;
     expect(book['status'], 'book');
 
     await expectLater(

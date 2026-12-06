@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/biographies/biographies_screen.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
@@ -16,7 +20,11 @@ import '../test_helpers/stub_settings_bloc.dart';
 
 class _FakeRepository extends BiographiesRepository {
   @override
-  Future<BiographiesBundle> loadBundle() async => const BiographiesBundle(
+  Future<BiographiesBundle> loadBundle() async => pending ?? bundle;
+
+  Future<BiographiesBundle>? pending;
+
+  BiographiesBundle bundle = const BiographiesBundle(
     eras: [
       BiographyEra('tannaim', 'תנאים'),
       BiographyEra('rishonim', 'ראשונים'),
@@ -94,8 +102,9 @@ void main() {
     WidgetTester tester, {
     BiographiesRepository? repository,
     ToolQueryInbox? queryInbox,
+    SettingsState? settingsState,
   }) async {
-    final bloc = StubSettingsBloc();
+    final bloc = StubSettingsBloc(settingsState);
     addTearDown(bloc.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -131,6 +140,74 @@ void main() {
     await tester.tap(find.text('חזרה לרשימה'));
     await tester.pumpAndSettle();
     expect(_shownIds(tester), unorderedEquals(['a', 'm', 'r']));
+  });
+
+  testWidgets('refreshes open cards without losing the active search', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    final inbox = ToolQueryInbox();
+    addTearDown(inbox.dispose);
+    await pumpScreen(tester, repository: repo, queryInbox: inbox);
+    await tester.enterText(find.byType(TextField), 'רבי');
+    await tester.pumpAndSettle();
+    inbox.post(const ToolQuery.biography('a'));
+    await tester.pumpAndSettle();
+
+    repo.bundle = const BiographiesBundle(
+      eras: [BiographyEra('tannaim', 'תנאים')],
+      entries: [
+        Biography(id: 'a', name: 'רבי עקיבא המעודכן', era: 'tannaim'),
+        Biography(id: 'b', name: 'רבי יהודה', era: 'tannaim'),
+      ],
+    );
+    repo.invalidateBundle();
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['a']);
+    expect(
+      tester.widget<BiographyCard>(_card('a')).biography.name,
+      'רבי עקיבא המעודכן',
+    );
+
+    repo.bundle = const BiographiesBundle(
+      eras: [BiographyEra('tannaim', 'תנאים')],
+      entries: [Biography(id: 'b', name: 'רבי יהודה', era: 'tannaim')],
+    );
+    repo.invalidateBundle();
+    await tester.pumpAndSettle();
+    expect(_fieldText(tester), 'רבי');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+    expect(_shownIds(tester), ['b']);
+    expect(find.text('חזרה לרשימה'), findsNothing);
+  });
+
+  testWidgets('waits for a refreshed bundle before opening a queued ID', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    final inbox = ToolQueryInbox();
+    addTearDown(inbox.dispose);
+    await pumpScreen(tester, repository: repo, queryInbox: inbox);
+
+    final next = Completer<BiographiesBundle>();
+    repo.pending = next.future;
+    repo.invalidateBundle();
+    inbox.post(const ToolQuery.biography('new'));
+    await tester.pump();
+    expect(_card('a'), findsOneWidget);
+
+    next.complete(
+      const BiographiesBundle(
+        eras: [],
+        entries: [Biography(id: 'new', name: 'רבי יהודה')],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['new']);
+    expect(find.text('חזרה לרשימה'), findsOneWidget);
   });
 
   testWidgets('a link opens the entry without touching the search', (
@@ -200,6 +277,22 @@ void main() {
     expect(_shownIds(tester), ['a', 'm', 'r']);
   });
 
+  testWidgets('חיפוש ללא גרשיים נשאר מוגבל לתקופה שנבחרה', (tester) async {
+    await pumpScreen(tester);
+    await tester.enterText(find.byType(TextField), 'רשי');
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['r']);
+
+    await tester.tap(find.text('תנאים'));
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), isEmpty);
+
+    await tester.tap(find.text('חיפוש בכל התקופות'));
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['r']);
+    expect(_fieldText(tester), 'רשי');
+  });
+
   testWidgets('גרירת פס הגלילה לסוף רשימה ארוכה בונה רק את כרטיסי היעד', (
     tester,
   ) async {
@@ -225,4 +318,65 @@ void main() {
     // ListView בונה בקפיצה כזו כל כרטיס שבדרך: אלפי קריאות.
     expect(entries.reads, lessThan(200));
   });
+
+  testWidgets(
+    'קיצור מקש בודד לחיפוש בחלון אינו בולע הקלדה בשדה החיפוש של הביוגרפיות',
+    (tester) async {
+      final bloc = StubSettingsBloc(
+        SettingsState.initial().copyWith(
+          shortcuts: const {ShortcutValidator.currentWindowSearchKey: 't'},
+        ),
+      );
+      addTearDown(bloc.close);
+
+      var reachedParentFocus = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Focus(
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  event.physicalKey == PhysicalKeyboardKey.keyT) {
+                reachedParentFocus = true;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: BlocProvider<SettingsBloc>.value(
+              value: bloc,
+              child: Scaffold(
+                body: BiographiesScreen(repository: _FakeRepository()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pump();
+      expect(reachedParentFocus, isTrue);
+
+      final shortcuts = tester.widget<CallbackShortcuts>(
+        find.byType(CallbackShortcuts),
+      );
+      final hebrewTEvent = const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyT,
+        logicalKey: LogicalKeyboardKey(0x2000000d0),
+        character: 'א',
+        timeStamp: Duration.zero,
+      );
+      for (final activator in shortcuts.bindings.keys) {
+        expect(
+          activator.accepts(hebrewTEvent, HardwareKeyboard.instance),
+          isFalse,
+        );
+      }
+
+      await tester.enterText(find.byType(TextField), 'א');
+      await tester.pumpAndSettle();
+      expect(_fieldText(tester), 'א');
+    },
+  );
 }

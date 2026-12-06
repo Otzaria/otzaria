@@ -1,6 +1,7 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -353,6 +354,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   /// Whether the engine found more results than the pane shows.
   bool _resultsTruncated = false;
   String _simpleSearchQuery = '';
+
+  /// Raw text for navigation results; the controller can contain an edit still
+  /// waiting for debounce.
+  String? _navigationQuery;
   ({String query, String title, String filePath}) _simpleResultContext = (
     query: '',
     title: '',
@@ -462,6 +467,12 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     source: widget.source,
     bookId: widget.bookId,
   );
+
+  // The native key for an ordinary PDF is its path; two catalogue entries
+  // can point to the same file. Their facets still distinguish those entries.
+  bool get _needsCatalogueFacet =>
+      widget.externalLibraryId?.isNotEmpty != true &&
+      !(widget.source.isAttached && widget.bookId != null);
 
   /// החלפת מצב ההתאמה: הסריקה של pdfrx רצה מחדש עם התבנית המתאימה.
   void _toggleWholeWord() {
@@ -767,7 +778,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       return await widget.searchRepository.preparePdfWordHighlightPattern(
         inBookSearchRequest(
           query: query,
-          bookPath: _bookPath!,
+          bookPath: _bookPath,
+          bookRange: _indexedFilePath.isEmpty
+              ? null
+              : BookLineRange(filePath: _indexedFilePath, start: 0),
           settings: _settings,
           cancelRequestId: requestId,
         ),
@@ -806,12 +820,13 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       _onIncomingSearchConfiguration,
     );
     widget.textSearcher.addListener(_onTextSearcherMatchesChanged);
-    // The engine search waits for the book's facet path; until then the pane
-    // shows it as running rather than as "no results".
+    // Keep the loading state until the first engine query is dispatched.
     _isSearching =
         !_isSimpleSearch &&
         searchableInBookQuery(widget.searchController.text) != null;
-    _initializeBookPath();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initializeBookPath();
+    });
   }
 
   @override
@@ -844,6 +859,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     _cancelPageScanWait();
     _lastPdfHighlightSource = '';
     _lastAdvancedHighlightPattern = null;
+    _navigationQuery = null;
     _simpleResults.reset();
     _searchResults = [];
     _resultsTruncated = false;
@@ -890,7 +906,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
 
   Future<void> _initializeBookPath() async {
     final title = widget.bookTitle?.trim();
-    if (title != null && title.isNotEmpty) {
+    if (title != null && title.isNotEmpty && _needsCatalogueFacet) {
       try {
         await _resolveBookPath(title);
       } catch (e, st) {
@@ -1133,6 +1149,16 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     return ++_navigationRequest;
   }
 
+  void _submitSearch() {
+    final query = widget.searchController.text;
+    if (_navigationQuery != query ||
+        searchableInBookQuery(query) == null ||
+        !widget.textSearcher.isActive) {
+      return;
+    }
+    navigateSearchMatch(forward: true);
+  }
+
   void navigateSearchMatch({required bool forward}) {
     _beginResultNavigation();
     final searcher = widget.textSearcher;
@@ -1246,13 +1272,15 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     // כל שינוי בשאילתה/במצב החיפוש מבטל תוצאות אסינכרוניות ישנות. בלי מזהה
     // דור, חיפוש איטי קודם יכול להסתיים אחרי החדש ולדרוס תוצאות והדגשות.
     final generation = ++_searchGeneration;
+    final rawQuery = widget.searchController.text;
+    _navigationQuery = null;
     _engineSearch.cancel();
     _cancelPageScanWait();
     _resultsTruncated = false;
     // הדגל שייך לדור הקודם: כל מסלול יוצא מכאן בסדר השאילתה, והנסיגה
     // תדליק אותו מחדש אם תרוץ.
     _simpleSearchReversed = false;
-    final searchable = searchableInBookQuery(widget.searchController.text);
+    final searchable = searchableInBookQuery(rawQuery);
     _settings = _settings.forQuery(searchable ?? '');
     if (searchable == null || !_isSimpleSearch) _simpleResults.reset();
     if (_settings.optionsForEveryWord != null) {
@@ -1279,7 +1307,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       return;
     }
 
-    if (searchable != null && !_isSimpleSearch && _bookPath == null) {
+    if (searchable != null &&
+        !_isSimpleSearch &&
+        (widget.bookTitle?.trim().isNotEmpty != true ||
+            (_needsCatalogueFacet && _bookPath == null))) {
       // _initializeBookPath runs the search again once the path is resolved.
       _pendingSimpleSearchScrollFor = null;
       _lastAdvancedHighlightPattern = null;
@@ -1328,7 +1359,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     }
 
     if (_isSimpleSearch) {
-      _simpleSearchQuery = widget.searchController.text;
+      _simpleSearchQuery = rawQuery;
       _pendingSimpleSearchScrollFor = query;
       final userRegex = PdfUserRegexPattern.tryParse(query);
       // תבנית סובלנית-ניקוד מהמנוע, כדי שגם PDF ששכבת הטקסט שלו מנוקדת יודגש.
@@ -1346,22 +1377,27 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         goToFirstMatch: false,
         searchImmediately: true,
       );
+      _navigationQuery = rawQuery;
       _centerOpenTargetMatch();
       return;
     }
 
     try {
       final requestId = _engineSearch.next();
+      final indexedFilePath = _indexedFilePath;
       final rawResults = await searchBookWithEngine(
         widget.searchRepository,
         query: query,
-        bookPath: _bookPath!,
-        limit: kInBookEngineFetchLimit,
+        bookPath: _bookPath,
+        // A PDF without a stable key still uses the older facet-prefix search.
+        limit: indexedFilePath.isEmpty ? 5000 : kInBookEngineFetchLimit,
+        bookRange: indexedFilePath.isEmpty
+            ? null
+            : BookLineRange(filePath: indexedFilePath, start: 0),
         settings: _settings,
         cancelRequestId: requestId,
       );
 
-      final indexedFilePath = _indexedFilePath;
       final sorted =
           rawResults
               .where((r) {
@@ -1400,6 +1436,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
           : await _preparePageWordHighlights(query, requestId);
       if (!mounted || generation != _searchGeneration) return;
       _updateAdvancedHighlight(results, query, indexPattern: indexPattern);
+      _navigationQuery = rawQuery;
       _centerOpenTargetMatch();
       _scheduleScrollToCurrentPage();
     } catch (e, st) {
@@ -1447,6 +1484,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         PluginSearchField.inBook,
       ),
       focusNode: widget.focusNode,
+      onSubmitted: _submitSearch,
       progressWidget: _isSearching
           ? LinearProgressIndicator(
               minHeight: 4,

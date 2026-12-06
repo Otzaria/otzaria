@@ -1,4 +1,6 @@
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:collection/collection.dart';
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -14,12 +16,16 @@ import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/reading_tab_history.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 
 class BookOpenCoordinator {
   final TabsBloc tabsBloc;
   final HistoryBloc historyBloc;
   final NavigationBloc navigationBloc;
+
+  /// מקור שהמתקשר מכיר לפני פתרון אסינכרוני של הספר.
+  final bool fromLibrary;
 
   /// רוחב החלון שהטאבים נפתחים בו, נקרא בכל פתיחה (ראה
   /// [readingLayoutWidthResolverOf]); null — ברירת המחדל של המדיניות.
@@ -30,6 +36,7 @@ class BookOpenCoordinator {
     required this.historyBloc,
     required this.navigationBloc,
     this.layoutWidth,
+    this.fromLibrary = false,
   });
 
   /// מיקום חסר משאיר את הטאב הפתוח במקומו, או פותח עם מיקום ברירת המחדל.
@@ -95,8 +102,11 @@ class BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    OpenedTab? targetPane,
   }) {
     final tabsState = tabsBloc.state;
+    tab.openedFromLibrary =
+        fromLibrary || navigationBloc.state.currentScreen == Screen.library;
     if (captureHistory && tabsState.hasOpenTabs) {
       historyBloc.add(CaptureStateForHistory(tabsState.currentTab!));
     }
@@ -106,15 +116,19 @@ class BookOpenCoordinator {
         tabsState.currentTab != null &&
         tabsState.currentTab is! CombinedTab &&
         tab is! CombinedTab;
+    final request = OpenOrFocusTab(
+      tab,
+      targetPane: targetPane,
+      insertAdjacent: insertAdjacent,
+      navigateToPositionIfReused: navigateToPositionIfReused,
+      matchBookOnly: matchBookOnly,
+    );
     tabsBloc.add(
-      inSidePane && canSplit
-          ? OpenTabInSidePane(tab)
-          : OpenOrFocusTab(
-              tab,
-              insertAdjacent: insertAdjacent,
-              navigateToPositionIfReused: navigateToPositionIfReused,
-              matchBookOnly: matchBookOnly,
-            ),
+      targetPane != null
+          ? request
+          : inSidePane
+          ? (canSplit ? OpenTabInSidePane(tab) : request)
+          : bookOpeningEvent(request),
     );
     if (navigate) showReadingScreen();
   }
@@ -202,6 +216,9 @@ class BookOpenCoordinator {
     final shouldOpenLeftPane = shouldAutoOpenReadingLeftPane(
       screenWidth: layoutWidth?.call(),
       hasSearchText: searchQuery.isNotEmpty,
+      minMainContentWidth: book is PdfBook
+          ? SidePaneSpecs.pdfReaderNav.minMainContentWidth
+          : SidePaneSpecs.textReaderNav.minMainContentWidth,
     );
     final savedViewMode = PageShapeSettingsManager.getViewModePreference(
       book.title,
@@ -236,6 +253,7 @@ class BookOpenCoordinator {
       commentators: resolvedCommentators,
       openLeftPane: shouldOpenLeftPane,
       showPageShapeView: savedViewMode,
+      showFixedPageView: FixedPagePreferences.get(book),
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: effectivePinpoint,
       pinpointHighlightSectionIndex: effectivePinpoint != null
@@ -244,7 +262,9 @@ class BookOpenCoordinator {
       dedupeKey: dedupeKey,
       externalMatches: externalMatches,
       linkSelectedLine: selectLine ? initialIndex : null,
-      markerReference: useHistoryPosition ? null : markerReference,
+      markerReference: useHistoryPosition
+          ? lastOpened?.markerReference
+          : markerReference,
     )..historySlot = latestEntry?.historySlot;
     // ספר שנקרא רק בשולחנות אחרים מקבל slot חדש, כדי שלא ידרוס את רשומתם.
     if (latestEntry == null && bookEntries.isNotEmpty) {

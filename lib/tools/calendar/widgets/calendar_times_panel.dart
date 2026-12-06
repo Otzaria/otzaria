@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -29,6 +30,7 @@ class CalendarTimeEntry {
   final String subtitle;
   final String time;
   final bool isHolidaySpecial;
+  final bool displayAfterDayTimes;
   final bool isComposite;
   final String? trailingLabel;
   final String? leadingLabel;
@@ -48,6 +50,7 @@ class CalendarTimeEntry {
     required this.name,
     required this.time,
     required this.isHolidaySpecial,
+    this.displayAfterDayTimes = false,
     this.subtitle = '',
     this.isComposite = false,
     this.trailingLabel,
@@ -86,6 +89,7 @@ CalendarTimeEntry? entryFromZmanDefinition(
     subtitle: def.subtitle,
     time: time,
     isHolidaySpecial: def.isHolidaySpecial,
+    displayAfterDayTimes: def.displayAfterDayTimes,
     canAlert: canAlert,
     alertOptions: canAlert
         ? [CalendarTimeAlertOption(id: def.id, name: def.fullName, time: time)]
@@ -118,6 +122,7 @@ CalendarTimeEntry? _pairedEntry(
     name: a.title,
     time: sortTime,
     isHolidaySpecial: a.isHolidaySpecial,
+    displayAfterDayTimes: a.displayAfterDayTimes || b.displayAfterDayTimes,
     isComposite: true,
     trailingLabel: ta != null ? '${a.pairLabel} $ta' : null,
     leadingLabel: tb != null ? '${b.pairLabel} $tb' : null,
@@ -190,14 +195,13 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
     // שעת-שעון (קידוש לבנה), שמחרוזת התצוגה שלהם אינה ברת-מיון כרונולוגי.
     final order = {for (final (i, e) in entries.indexed) e.id: i};
     entries.sort((a, b) {
-      // חצות לילה תמיד בסוף
-      if (a.id == 'chatzosLayla') return 1;
-      if (b.id == 'chatzosLayla') return -1;
-      final aClock = zmanim_helpers.isClockTime(a.time);
-      final bClock = zmanim_helpers.isClockTime(b.time);
-      if (aClock && bClock) return a.time.compareTo(b.time);
-      // שעות-שעון ממוינות כרונולוגית ומופיעות לפני זמני תאריך עברי.
-      if (aClock != bClock) return aClock ? -1 : 1;
+      final byTime = zmanim_helpers.compareZmanDisplayTimes(
+        a.time,
+        b.time,
+        aAfterDayTimes: a.displayAfterDayTimes,
+        bAfterDayTimes: b.displayAfterDayTimes,
+      );
+      if (byTime != 0) return byTime;
       return (order[a.id] ?? 0).compareTo(order[b.id] ?? 0);
     });
     return _groupByName(entries);
@@ -231,6 +235,7 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
       name: group.first.name,
       time: group.first.time,
       isHolidaySpecial: group.any((e) => e.isHolidaySpecial),
+      displayAfterDayTimes: group.first.displayAfterDayTimes,
       isComposite: true,
       alertOptions: [for (final e in members) ...e.alertOptions],
       canAlert: group.any((e) => e.canAlert),

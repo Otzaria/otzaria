@@ -6,9 +6,9 @@ import '../../tool/release/generate_app_file_manifest.dart';
 import '../../tool/release/generate_update_package.dart';
 
 const _bashReleaseTag =
-    r'''tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')''';
+    r'tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")';
 const _pwshReleaseTag =
-    r"$tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'";
+    r'$tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
 
 void main() {
   final workflow = File(
@@ -24,19 +24,31 @@ void main() {
     return at;
   }
 
+  String workflowStep(String name) {
+    final start = indexOfStep(name);
+    final end = workflow.indexOf('\n      - name: ', start + 1);
+    return workflow.substring(start, end < 0 ? workflow.length : end);
+  }
+
   group('zstd לעדכון המצומצם', () {
-    test('מועתק מההורדה הקיימת לתיקיית הבנייה, בלי הורדה שנייה', () {
-      final stage = indexOfStep('Stage zstd for small updates (x64)');
-      // הבינארי כבר ירד בשביל המתקין המלא — השלב מעתיק אותו בלבד.
+    // zstd.exe נארז לעץ ההפצה לפני החתימה, מהמקור המקובע (exact version ו-SHA-256) שב-
+    // tool/signing/windows/components.json, באמצעות הסקריפט המשותף. כך אותו בינארי נכנס למתקין,
+    // ל-ZIP ולמניפסט, בלי הורדת "latest" ובלי הורדה שנייה.
+    test('מאורגן מהמקור המקובע, בסקריפט משותף ולפני החתימה', () {
+      final stage = indexOfStep('Stage pinned third-party tools (x64)');
       expect(
-        workflow.indexOf('- name: Download library assets for full installer'),
-        lessThan(stage),
+        workflowStep('Stage pinned third-party tools (x64)'),
+        contains(
+          r'./tool/signing/windows/stage_third_party.ps1 '
+          r'-Destination "build\windows\x64\runner\Release" -Tool zstd.exe',
+        ),
       );
       expect(
-        workflow.substring(stage, stage + 900),
-        contains(r'Copy-Item installer\zstd.exe'),
+        workflowStep('Stage pinned third-party tools (x64)'),
+        isNot(contains('continue-on-error')),
       );
-      // מקור ההורדה היחיד הוא הסקריפט המשותף שה-job של x64 מריץ.
+      expect(stage, greaterThan(-1));
+      // אין הורדה של zstd ב-workflow או בסקריפט המשותף של המתקין: רק הקיבוע ב-components.json.
       final x64Job = workflow.substring(
         0,
         workflow.indexOf('\n  build_windows_arm64:'),
@@ -44,24 +56,50 @@ void main() {
       expect('zstd-*-win64.zip'.allMatches(x64Job), isEmpty);
       expect(x64Job, contains('download_full_installer_assets.ps1'));
       expect(
-        'zstd-*-win64.zip'
-            .allMatches(
-              File(
-                'installer/download_full_installer_assets.ps1',
-              ).readAsStringSync(),
-            )
-            .length,
-        1,
-        reason: 'ב-job של x64 יש מקור הורדה אחד ל-zstd',
+        File('installer/download_full_installer_assets.ps1').readAsStringSync(),
+        isNot(contains('zstd-*-win64.zip')),
+        reason: 'מקור ההורדה היחיד הוא הקיבוע ב-components.json',
       );
+      final policy = File('tool/signing/windows/components.json')
+          .readAsStringSync();
+      expect(policy, contains('zstd-v1.5.7-win64.zip'));
+      expect(policy, isNot(contains('/releases/latest')));
     });
 
     test('נכנס גם למתקין וגם ל-ZIP, ולכן גם למניפסט', () {
-      final stage = indexOfStep('Stage zstd for small updates (x64)');
-      final step = workflow.substring(stage, stage + 900);
-      expect(step, contains(r'build\windows\x64\runner\Release\zstd.exe'));
-      expect(step, contains('Compress-Archive'));
-      expect(step, contains('otzaria-windows.zip'));
+      final stage = indexOfStep('Stage pinned third-party tools (x64)');
+      final sign = indexOfStep('Sign the Windows binaries (x64)');
+      final zip = indexOfStep('Zip Windows build');
+      expect(sign, greaterThan(stage));
+      expect(zip, greaterThan(sign));
+      expect(
+        workflowStep('Zip Windows build'),
+        contains(
+          r'Compress-Archive -Path "build\windows\x64\runner\Release\*" '
+          '-DestinationPath otzaria-windows.zip',
+        ),
+      );
+      // What is signed and what is left alone is decided per file by the component policy
+      // (tool/signing/windows/components.json): the patched flutter_windows.dll is the "engine" class,
+      // pinned by hash and never signed, so no -Exclude is needed; the verifier enforces the pin.
+      final signStep = workflowStep('Sign the Windows binaries (x64)');
+      expect(
+        signStep,
+        contains(
+          r'./tool/signing/windows/sign_tree.ps1 '
+          r'-Root "build\windows\x64\runner\Release"',
+        ),
+      );
+      expect(
+        signStep,
+        contains(
+          r'./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release"',
+        ),
+      );
+      expect(
+        signStep,
+        contains(r'-EngineSha256 $env:PATCHED_FLUTTER_DLL_SHA256'),
+      );
       // המתקין נבנה אחרי ההעתקה ואורז את אותה תיקייה.
       expect(stage, lessThan(indexOfStep('Build Inno Setup installer')));
       expect(
@@ -72,19 +110,24 @@ void main() {
 
     test('ARM64 מקבל את אותו בינארי x64, לפני האריזה', () {
       // אין zstd ל-Windows ARM64 בשחרורי facebook/zstd, ו-Windows on ARM
-      // מריץ x64 באמולציה — כמה מגה-בתים לעדכון, האטה חסרת משמעות.
+      // מריץ x64 באמולציה — כמה מגה-בתים לעדכון, האטה חסרת משמעות. הקיבוע ב-components.json
+      // הוא של הבינארי הזה, ולכן ARM64 מקבל אותו בייט-לבייט.
       // הגדרת ה-job, לא הקלט שנושא את אותו שם ב-workflow_dispatch.
       final arm64Job = workflow.substring(
         workflow.indexOf('\n  build_windows_arm64:'),
         workflow.indexOf('\n  build_linux:'),
       );
-      expect(arm64Job, contains('zstd-*-win64.zip'));
+      expect('zstd-*-win64.zip'.allMatches(arm64Job), isEmpty);
       expect(
-        arm64Job,
-        contains(r'build\windows\arm64\runner\Release\zstd.exe'),
+        workflowStep('Stage pinned third-party tools (ARM64)'),
+        contains(
+          r'./tool/signing/windows/stage_third_party.ps1 '
+          r'-Destination "build\windows\arm64\runner\Release" -Tool zstd.exe',
+        ),
       );
 
-      final stage = indexOfStep('Stage zstd for small updates (ARM64)');
+      final stage = indexOfStep('Stage pinned third-party tools (ARM64)');
+      expect(stage, lessThan(indexOfStep('Sign the Windows binaries (ARM64)')));
       expect(stage, lessThan(indexOfStep('Zip Windows ARM64 build')));
       expect(
         stage,
@@ -138,7 +181,7 @@ void main() {
       expect(
         workflow,
         contains(
-          r'''TAG=$(bash tool/version/release_tag.sh "$VERSION" '${{ github.ref }}' '${{ github.run_number }}')''',
+          r'TAG=$(bash tool/version/release_tag.sh "$VERSION" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")',
         ),
       );
       expect(
@@ -224,11 +267,13 @@ void main() {
       );
     });
 
-    test('חבילות העדכון נבנות ב-job משלהן ואינן יכולות להפיל את השחרור', () {
+    test('חבילות העדכון נבנות בנפרד וכשל בפרסום חוסם שחרור חתום', () {
       final publish = indexOfStep('Publish differential update packages');
       expect(
-        workflow.substring(publish, publish + 400),
-        contains('continue-on-error: true'),
+        workflowStep('Publish differential update packages'),
+        contains(
+          r"continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}",
+        ),
       );
       final job = workflow.substring(
         workflow.indexOf('\n  update_packages_windows:\n'),
@@ -241,21 +286,29 @@ void main() {
           'build_windows_arm64]',
         ),
       );
-      // create_release מחכה להן, אך תנאי ההרצה שלו אינו דורש שיצליחו.
       final createStart = workflow.indexOf('\n  create_release:\n');
-      final create = workflow.substring(
-        createStart,
-        workflow.indexOf('    steps:', createStart),
+      final create = workflow
+          .substring(
+            createStart,
+            workflow.indexOf('    steps:', createStart),
+          )
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+        create,
+        contains(
+          "(needs.prepare_release.outputs.sign_release != 'true' || "
+          "(needs.update_packages_windows.result == 'success' && "
+          "needs.update_packages_linux.result == 'success' && "
+          "needs.update_packages_macos.result == 'success'))",
+        ),
+        reason: 'שחרור חתום מחייב הצלחת כל שלוש עבודות הפרסום',
       );
-      expect(create, contains('update_packages_windows'));
-      expect(create, isNot(contains('needs.update_packages')));
     });
 
-    test('כל שלב חדש אינו פטאלי', () {
+    test('יצירת מניפסטים נשארת אופטימיזציה שאינה פטאלית', () {
       for (final name in [
         'Generate application file manifest (x64)',
         'Generate application file manifest (ARM64)',
-        'Publish differential update packages',
       ]) {
         final at = indexOfStep(name);
         expect(
@@ -381,13 +434,26 @@ void main() {
     });
 
     test('macOS: zstd נחתם לפני ה-bundle', () {
-      final body = step('Re-sign and verify the app bundle');
+      final body = workflowStep('Re-sign and verify the app bundle');
       expect(
-        body.indexOf(
-          r'codesign --force --sign - "$APP_PATH/Contents/MacOS/zstd"',
+        body,
+        contains(
+          r'bash tool/signing/macos/sign_app.sh "$APP_PATH" '
+          r'"${MACOS_SIGNING_IDENTITY:--}" macos/Runner/Release.entitlements',
         ),
-        allOf(greaterThan(-1), lessThan(body.indexOf('--entitlements'))),
       );
+      final signer = File('tool/signing/macos/sign_app.sh').readAsStringSync();
+      expect(signer, contains(r'find "$app/Contents" -type f'));
+      expect(signer, contains(r'description=$(file -b "$file")'));
+      expect(signer, contains(r'if [[ $description == *Mach-O* ]]; then'));
+      final nested = signer.indexOf(
+        r'codesign "${sign_args[@]}" "${preserve[@]}" "$file"',
+      );
+      final app = signer.indexOf(
+        r'codesign "${sign_args[@]}" --entitlements "$entitlements" "$app"',
+      );
+      expect(nested, greaterThanOrEqualTo(0));
+      expect(app, greaterThan(nested));
     });
 
     test('Linux: zstd וחותם ב-app של חבילת ה-FULL, המניפסט מה-app שנארז', () {
@@ -417,7 +483,7 @@ void main() {
       );
     });
 
-    test('כל שלב חדש אינו פטאלי', () {
+    test('הכנת חבילות עץ אינה פטאלית; פרסום חתום מחייב הצלחה', () {
       for (final name in [
         'Build bundled zstd (macOS)',
         'Stamp installed release (macOS)',
@@ -427,13 +493,20 @@ void main() {
         'Stamp installed release (Linux FULL)',
         'Generate application file manifest (Linux)',
         'Upload application file manifest (Linux)',
-        'Publish differential update packages (macOS)',
-        'Publish differential update packages (Linux)',
       ]) {
         expect(
           step(name, 400),
           contains('continue-on-error: true'),
           reason: name,
+        );
+      }
+      for (final platform in ['macOS', 'Linux']) {
+        expect(
+          workflowStep('Publish differential update packages ($platform)'),
+          contains(
+            r"continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}",
+          ),
+          reason: platform,
         );
       }
     });
@@ -521,10 +594,17 @@ void main() {
       expect(workflow, contains('Build atomic updater (Linux FULL)'));
       expect(workflow, contains('Build atomic updater (macOS)'));
       expect(
-        workflow,
+        workflowStep('Build atomic updater (macOS)'),
         contains(
-          'codesign --force --sign - "\$APP_PATH/Contents/MacOS/otzaria-atomic-swap"',
+          r'tool/updater/atomic_tree_swap.c '
+          r'-o "$APP_PATH/Contents/MacOS/otzaria-atomic-swap"',
         ),
+      );
+      final sign = indexOfStep('Re-sign and verify the app bundle');
+      expect(sign, greaterThan(indexOfStep('Build atomic updater (macOS)')));
+      expect(
+        sign,
+        lessThan(indexOfStep('Generate application file manifest (macOS)')),
       );
       expect(
         workflow.indexOf('Build atomic updater (macOS)'),

@@ -298,6 +298,55 @@ void main() {
       expect(hit?.lineIndex, 2);
     });
 
+    for (final (book, before, html, hadran, after) in const [
+      (
+        'ביצה',
+        'לקצות — פטור',
+        '<br><br><big><strong>הֲדַרַן עֲלָךְ הַמֵּבִיא</strong></big><br>',
+        'הֲדַרַן',
+        'משילין פירות',
+      ),
+      (
+        'פסחים',
+        'קָא מַשְׁמַע לַן.',
+        '<br><br><big><strong>הַדְרָן עֲלָךְ אוֹר לְאַרְבָּעָה עָשָׂר'
+            '<br><br></strong></big>',
+        'הַדְרָן',
+        'כׇּל שָׁעָה',
+      ),
+    ]) {
+      testWidgets('$screen: ההדרן מסיים את הפרק ב$book (issue #5471)', (
+        tester,
+      ) async {
+        final h = await _pump(
+          tester,
+          simple: simple,
+          data: [before, html, after],
+        );
+        await tester.pumpAndSettle();
+        final previous = _textRect(tester, before);
+        final ending = _textRect(tester, hadran);
+        final next = _textRect(tester, after);
+        expect(
+          next.top - ending.bottom,
+          greaterThan(ending.top - previous.bottom + 18),
+        );
+        final block = find.byType(ReaderLineBlock);
+        expect(tester.widget<ReaderLineBlock>(block).lineIndex, 1);
+        expect(tester.getRect(block).bottom, lessThanOrEqualTo(next.top));
+        final root = tester.renderObject(find.byType(ReaderLineGutter));
+        expect(readerLineAt(root, ending.center)?.lineIndex, 1);
+        expect(readerLineAt(root, next.center)?.lineIndex, 2);
+        await tester.tapAt(next.center, kind: PointerDeviceKind.mouse);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(
+          h.bloc.received.whereType<UpdateSelectedIndex>().last,
+          const UpdateSelectedIndex(2),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('$screen: סמן הבחירה נמתח רק לאורך השורה הנבחרת', (
       tester,
     ) async {

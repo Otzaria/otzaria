@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart' as menu;
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -94,8 +95,11 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
 
   Future<void> showMenu() async => _menuKey.currentState?.showMenu();
 
-  Future<void> openMenuAt(Offset globalPosition) async =>
-      _menuKey.currentState?.openMenuAt(globalPosition);
+  /// [kind] הוא סוג המצביע שגרם לפתיחה; במגע התפריט נפתח לצד האצבע.
+  Future<void> openMenuAt(
+    Offset globalPosition, {
+    PointerDeviceKind? kind,
+  }) async => _menuKey.currentState?.openMenuAt(globalPosition, kind: kind);
 
   @override
   void dispose() {

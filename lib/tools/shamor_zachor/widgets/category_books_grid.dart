@@ -8,10 +8,12 @@ import 'package:logging/logging.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
+
 import '../providers/shamor_zachor_data_provider.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
 import '../models/book_model.dart';
 import 'book_card_widget.dart'; // Using the rich card
+
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
 class CategoryBooksGrid extends StatefulWidget {
@@ -405,7 +407,7 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
     final isBaseBook = !details.isCustom;
     final confirmed = await showWarningDialog(
       context: context,
-      title: isBaseBook ? 'הסרה מרשימת המעקב' : 'הסרת ספר משמור וזכור',
+      title: isBaseBook ? 'להסיר מרשימת המעקב?' : 'להסיר את הספר משמור וזכור?',
       content: isBaseBook
           ? 'האם להסיר את "$bookName" מרשימת "בתהליך"?'
           : 'האם להסיר את "$bookName" משמור וזכור?',

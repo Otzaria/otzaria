@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/printing/printing_footer.dart';
 import 'package:flutter/foundation.dart'
     show listEquals, mapEquals, visibleForTesting;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -53,6 +54,8 @@ import 'package:otzaria/printing/view/slow_preview_hint.dart';
 import 'package:otzaria/printing/word_export_service.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/utils/file/desktop_save_target.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
@@ -72,6 +75,7 @@ import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 
 enum _AnchorKind { header, altHeader, line }
 
@@ -166,9 +170,16 @@ class _RangeAnchor {
   int get hashCode => Object.hash(kind, index);
 }
 
+/// מדיניות השימוש החוזר ב-PDF שמופק באמצעות callback.
+enum PrintPdfOverrideCache { reusable, perRequest }
+
 class PrintingScreen extends StatefulWidget {
   final Future<String> data;
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
+  final PrintPdfOverrideCache pdfOverrideCache;
+
+  /// מצלם גרסת נתונים לפלט ובודק אותה לפני מסירה למדפסת או ליעד השמירה.
+  final Future<void Function()> Function()? capturePdfOutputValidity;
 
   /// קובץ קיים נפתח ישירות; בתים מלאים נקראים רק כשיעד הפלט דורש אותם.
   final String? pdfFilePath;
@@ -206,6 +217,9 @@ class PrintingScreen extends StatefulWidget {
   /// מדפיס אותם ישירות, ללא בחירת טווח שורות/כותרות והכללת מפרשים.
   final List<PrintBlock>? prebuiltBlocks;
 
+  /// שומר מעברי שורה מכוונים בתוך בלוק מוכן בפלט PDF.
+  final bool preservePrebuiltLineBreaks;
+
   /// כותרת המסמך (שם הספר) כשמשתמשים ב-[prebuiltBlocks].
   final String? documentTitle;
 
@@ -215,6 +229,8 @@ class PrintingScreen extends StatefulWidget {
     super.key,
     required this.data,
     this.createPdfOverride,
+    this.pdfOverrideCache = PrintPdfOverrideCache.reusable,
+    this.capturePdfOutputValidity,
     this.pdfFilePath,
     this.mobileExportService,
     required this.bookId,
@@ -234,6 +250,7 @@ class PrintingScreen extends StatefulWidget {
     this.isBookView = false,
     this.pdfOutline = const [],
     this.prebuiltBlocks,
+    this.preservePrebuiltLineBreaks = false,
     this.documentTitle,
     this.protection,
   }) : assert(createPdfOverride == null || pdfFilePath == null);
@@ -541,8 +558,11 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
     if (oldWidget.pdfFilePath != widget.pdfFilePath ||
         oldWidget.createPdfOverride != widget.createPdfOverride ||
+        oldWidget.pdfOverrideCache != widget.pdfOverrideCache ||
         (!_isPdfSource && oldWidget.data != widget.data) ||
         oldWidget.prebuiltBlocks != widget.prebuiltBlocks ||
+        oldWidget.preservePrebuiltLineBreaks !=
+            widget.preservePrebuiltLineBreaks ||
         oldWidget.bookId != widget.bookId ||
         oldWidget.documentTitle != widget.documentTitle ||
         commentatorsChanged) {
@@ -902,8 +922,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
       totalPages: _totalPdfPages,
     );
 
+    final captureValidity = widget.capturePdfOutputValidity;
+    final validate = captureValidity == null ? null : await captureValidity();
     final base = await _createBasePdf(format);
-    return withPdfFileCleanup(() async {
+    final bytes = await withPdfFileCleanup(() async {
       if (pagesPerSheet <= 1 && !hasPageRange) {
         return base.source.readBytes();
       }
@@ -927,6 +949,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
         rethrow;
       }
     }, base.dispose);
+    validate?.call();
+    return bytes;
   }
 
   String _exportSignature(PdfPageFormat format) =>
@@ -1059,6 +1083,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     return [
       identityHashCode(_dataFuture),
       identityHashCode(widget.prebuiltBlocks),
+      widget.preservePrebuiltLineBreaks,
       widget.bookId,
       widget.documentTitle,
       source.width,
@@ -1103,6 +1128,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
       return _PrintBaseLease(lease.source, lease.dispose);
     }
     final effectiveFormat = _effectivePageFormat(format);
+    if (widget.pdfOverrideCache == PrintPdfOverrideCache.perRequest) {
+      final bytes = await override(effectiveFormat);
+      return _PrintBaseLease(PrintPdfSource.data(bytes));
+    }
     final cached = _cachedBasePdf;
     if (cached != null && _cachedBaseKey == key) {
       return _PrintBaseLease(PrintPdfSource.data(cached));
@@ -1286,6 +1315,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       bookName: bookName,
       pageMargin: pageMargin,
       fontSize: fontSize,
+      preserveLineBreaks: widget.preservePrebuiltLineBreaks,
       outputPath: outputPath,
     );
   }
@@ -1381,6 +1411,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   /// ממיר בלוקים מוכנים לייצוג הפנימי, תוך החלת הסרת ניקוד/טעמים ושמות קודש.
   List<Map<String, String>> _mapPrebuiltBlocks(List<PrintBlock> source) {
+    final stripHtml = widget.preservePrebuiltLineBreaks
+        ? stripHtmlPreservingBreaks
+        : stripHtmlIfNeeded;
     final result = <Map<String, String>>[];
     for (final block in source) {
       switch (block.kind) {
@@ -1391,7 +1424,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         case PrintBlockKind.commentary:
           result.add({
             'kind': 'commentary',
-            'text': stripHtmlIfNeeded(
+            'text': stripHtml(
               _applyTextTransforms(block.text, commentary: true),
             ),
           });
@@ -1399,7 +1432,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         case PrintBlockKind.text:
           result.add({
             'kind': 'text',
-            'text': stripHtmlIfNeeded(_applyTextTransforms(block.text)),
+            'text': stripHtml(_applyTextTransforms(block.text)),
           });
       }
     }
@@ -1410,7 +1443,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   /// גופן מחשב שלא נמצא או לא נקרא — נופלים לגופן המובנה הראשון.
   Future<Uint8List> _loadPrintFont(String family) async {
     if (!fonts.containsKey(family)) {
-      final path = AppFonts.systemFamilyFaces(family)?.regularPath;
+      final path = await AppFonts.systemFamilyFaces(family)?.regularPath;
       try {
         if (path != null) return await File(path).readAsBytes();
         debugPrint('[PRINT] system font not found: $family');
@@ -1430,6 +1463,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     required String bookName,
     required double pageMargin,
     required double fontSize,
+    bool preserveLineBreaks = false,
     String? outputPath,
   }) async {
     final primaryBytes = await _loadPrintFont(fontName);
@@ -1492,25 +1526,15 @@ class _PrintingScreenState extends State<PrintingScreen> {
                   ),
                 );
               },
-              footer: (pw.Context context) {
-                return pw.Container(
-                  alignment: pw.Alignment.bottomCenter,
-                  margin: const pw.EdgeInsets.only(
-                    top: 1.0 * PdfPageFormat.cm,
-                  ),
-                  child: pw.Text(
-                    'עמוד ${context.pageNumber} מתוך ${context.pagesCount} - הודפס מתוכנת אוצריא',
-                    style: pw.Theme.of(
-                      context,
-                    ).defaultTextStyle.copyWith(color: PdfColors.grey),
-                  ),
-                );
-              },
+              footer: buildOtzariaPrintFooter,
               build: (pw.Context context) {
                 return blocks.expand((b) {
                   final kind = b['kind'];
                   final title = b['title'];
-                  final text = (b['text'] ?? '').replaceAll('\n', '');
+                  final rawText = b['text'] ?? '';
+                  final text = preserveLineBreaks
+                      ? rawText
+                      : rawText.replaceAll('\n', '');
 
                   if (kind == 'commentaryTitle') {
                     return [
@@ -1950,7 +1974,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
       padding: kPrintingRowPadding,
       child: Text(
         text,
-        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -2081,6 +2107,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     try {
       final selectedExtension = selectedFormat.extension;
       final fileName = '${_sanitizeFileName(widget.bookId)}.$selectedExtension';
+      final directoryPurpose = 'printing.export.$selectedExtension';
       if (selectedFormat == _ExportFormat.pdf) {
         await _divineNamesReady;
         if (!mounted || cancellation.isCancelled) return false;
@@ -2096,16 +2123,28 @@ class _PrintingScreenState extends State<PrintingScreen> {
             fileName: fileName,
             extension: selectedExtension,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
+            directoryPurpose: directoryPurpose,
           );
           if (target == null || _fileExportCancelled(plan, cancellation)) {
             return false;
           }
+          final captureValidity = widget.capturePdfOutputValidity;
+          final validate = captureValidity == null
+              ? null
+              : await captureValidity();
           final saved = await publishFileAtomically(
             target: target,
             isCancelled: () => _fileExportCancelled(plan, cancellation),
+            checkTarget: validate == null ? null : (_) async => validate(),
             producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
           );
-          if (saved && mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          if (saved) {
+            await FilePickerDirectoryHistory.remember(
+              directoryPurpose,
+              p.dirname(target.path),
+            );
+            if (mounted) UiSnack.showSuccess(PdfMessages.pdfFileSaved);
+          }
           return saved;
         }
       }
@@ -2136,6 +2175,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         fileName: fileName,
         extension: selectedExtension,
         bytes: bytes,
+        directoryPurpose: directoryPurpose,
       );
       if (path == null) return false;
       if (mounted) UiSnack.showSuccess(successMessage);
@@ -2182,7 +2222,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
     try {
       operation = service.start(
         fileName: fileName,
-        producer: (path) => _writeOutputPdfToFile(plan, cancellation, path),
+        producer: (path) async {
+          final captureValidity = widget.capturePdfOutputValidity;
+          final validate = captureValidity == null
+              ? null
+              : await captureValidity();
+          await _writeOutputPdfToFile(plan, cancellation, path);
+          validate?.call();
+        },
         onCancelRequested: cancellation.cancel,
       );
       _mobileExport = operation;
@@ -2586,9 +2633,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
                 totalPages: _totalPdfPages,
                 pagesPerSheet: _pagesPerSheet,
               ),
-              style: TextStyle(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colorScheme.primary,
-                fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -2655,9 +2701,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: Text(
                 '${(_limitPrintEnd(startLine, endLine) - startLine).clamp(0, totalLines)} שורות נבחרו מתוך $totalLines',
-                style: TextStyle(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.primary,
-                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -2963,9 +3008,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
                 children: [
                   Text(
                     'בחר יעד הדפסה',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontSize: 13,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -3018,12 +3062,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
         animation: _preview,
         builder: (context, _) {
           if (_preview.failed) {
-            return Center(
-              child: Icon(
-                FluentIcons.error_circle_24_regular,
-                color: colorScheme.error,
-                size: 48,
-              ),
+            return const OtzariaErrorState(
+              title: 'לא ניתן להכין תצוגה מקדימה',
+              isCompact: true,
             );
           }
 
@@ -3161,9 +3202,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
         const SizedBox(width: 12),
         Text(
           'עמוד',
-          style: TextStyle(
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
-            fontSize: AppTokens.fontMD,
           ),
         ),
         const SizedBox(width: AppTokens.spaceSM),
@@ -3262,8 +3302,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
                       ),
                       Text(
                         '${i + 1}',
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: selected
                               ? colorScheme.primary
                               : colorScheme.onSurfaceVariant,
@@ -3284,13 +3323,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
   Widget _decoratedSheet(Widget child, ColorScheme colorScheme) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.shadow.withValues(alpha: 0.2),
-            blurRadius: 8,
-          ),
-        ],
+        color: AppColors.pageWhite,
+        boxShadow: AppShadows.floating(colorScheme),
       ),
       child: child,
     );
@@ -3362,9 +3396,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
   // שימוש בקבועים מ-AppFonts
   Map<String, String> get fonts => AppFonts.fontPaths;
   Map<String, String> get fontNames {
-    // כולל את כל הגופנים הזמינים, גם מהמערכת.
+    // כולל את כל הגופנים הזמינים, גם מהמערכת, אך לא גופנים לתצוגה בלבד
+    // (iOS): להדפסה צריך את בתי הגופן.
     final Map<String, String> allFonts = {};
-    for (final font in AppFonts.availableFonts) {
+    for (final font in AppFonts.fontsWithFiles) {
       allFonts[font.value] = font.label;
     }
     return allFonts;

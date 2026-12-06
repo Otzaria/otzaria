@@ -34,6 +34,7 @@ class LoadContent extends TextBookEvent {
   // הצרכן היחיד שצריך true הוא ה-listener על שינוי גופן/ניקוד שלא אמור
   // לכבות מצב רצף שהמשתמש בחר.
   final bool preserveContinuousReadingMode;
+  final bool preserveCommentatorsFontSize;
 
   const LoadContent({
     this.startIndex,
@@ -47,6 +48,7 @@ class LoadContent extends TextBookEvent {
         false, // Default to false for backward compatibility
     this.preserveRemovePunctuation = false,
     this.preserveContinuousReadingMode = false,
+    this.preserveCommentatorsFontSize = false,
   });
 
   @override
@@ -61,6 +63,7 @@ class LoadContent extends TextBookEvent {
     preserveRemoveNikud,
     preserveRemovePunctuation,
     preserveContinuousReadingMode,
+    preserveCommentatorsFontSize,
   ];
 }
 
@@ -152,6 +155,25 @@ class TogglePageShapeView extends TextBookEvent {
   List<Object?> get props => [show];
 }
 
+class ToggleFixedPageView extends TextBookEvent {
+  final bool show;
+
+  const ToggleFixedPageView(this.show);
+
+  @override
+  List<Object?> get props => [show];
+}
+
+/// חזרה זמנית לקורא הטקסט בעקבות כשל אימות של צורת הדף.
+class FallbackFromFixedPageView extends ToggleFixedPageView {
+  const FallbackFromFixedPageView(this.navigationEpoch) : super(false);
+
+  final int navigationEpoch;
+
+  @override
+  List<Object?> get props => [navigationEpoch];
+}
+
 class UpdateCommentators extends TextBookEvent {
   final List<String> commentators;
 
@@ -166,12 +188,21 @@ class UpdateCommentators extends TextBookEvent {
   /// שינוי סדר תצוגה בלבד, ללא שמירה וטעינה מחודשת של קישורים.
   final bool displayOrderOnly;
 
+  /// בחירה מפעולת פתיחה, שחלה על הטאב בלבד.
+  final bool isOpeningSelection;
+
   const UpdateCommentators(
     this.commentators, {
     this.isUserAction = true,
     this.isRestore = false,
     this.displayOrderOnly = false,
-  });
+  }) : isOpeningSelection = false;
+
+  const UpdateCommentators.forOpening(this.commentators)
+    : isUserAction = false,
+      isRestore = false,
+      displayOrderOnly = false,
+      isOpeningSelection = true;
 
   @override
   List<Object?> get props => [
@@ -179,6 +210,7 @@ class UpdateCommentators extends TextBookEvent {
     isUserAction,
     isRestore,
     displayOrderOnly,
+    isOpeningSelection,
   ];
 }
 
@@ -195,10 +227,12 @@ class UpdateLinkTypeFilter extends TextBookEvent {
 class UpdateVisibleIndecies extends TextBookEvent {
   final List<int> visibleIndecies;
 
-  const UpdateVisibleIndecies(this.visibleIndecies);
+  final String? currentTitle;
+
+  const UpdateVisibleIndecies(this.visibleIndecies, {this.currentTitle});
 
   @override
-  List<Object?> get props => [visibleIndecies];
+  List<Object?> get props => [visibleIndecies, currentTitle];
 }
 
 abstract class TextBookSelectionEvent extends TextBookEvent {
@@ -215,6 +249,11 @@ class UpdateSelectedIndex extends TextBookSelectionEvent {
 
   @override
   List<Object?> get props => [index, additive];
+}
+
+/// בוחר את כל טווח הכותרת לצורך מפרשים וקישורים, בלי לשנות את עוגני המקור.
+class SelectHeadingSection extends UpdateSelectedIndex {
+  const SelectHeadingSection(int super.index);
 }
 
 /// בחירה מפורשת בתוצאת חיפוש; גם בחירה חוזרת באותה שורה היא ניווט חדש.
@@ -463,18 +502,24 @@ class UpdateAvailableCommentators extends TextBookEvent {
   final List<String> availableCommentators;
   final List<dynamic> commentatorGroups;
   final Set<String> rareCommentators;
+  final List<String>? restoredSelection;
+  final Set<String> unresolvedCommentators;
 
   const UpdateAvailableCommentators(
     this.availableCommentators,
-    this.commentatorGroups, [
+    this.commentatorGroups, {
     this.rareCommentators = const {},
-  ]);
+    this.restoredSelection,
+    this.unresolvedCommentators = const {},
+  });
 
   @override
   List<Object?> get props => [
     availableCommentators,
     commentatorGroups,
     rareCommentators,
+    restoredSelection,
+    unresolvedCommentators,
   ];
 }
 

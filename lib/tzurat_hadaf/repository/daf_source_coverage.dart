@@ -1,0 +1,371 @@
+import 'dart:convert';
+
+import 'package:otzaria/models/books.dart';
+
+import 'package:crypto/crypto.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+/// מניפסטים מאושרים בביקורת קוד בלבד; אין נכס מאושר בשלב הכנת התשתית.
+const approvedDafCoverage = <String, DafSourceCoverage>{};
+
+/// זהות שורות בספר הרשמי, כולל חתימת התוכן למניעת התאמה לקטלוג אחר.
+class DafCoveredSource {
+  const DafCoveredSource(
+    this.bookId,
+    this.title,
+    this.firstLine,
+    this.lastLine,
+    this.contentSha256,
+  );
+  final int bookId, firstLine, lastLine;
+  final String title, contentSha256;
+}
+
+class DafCoveredRun {
+  const DafCoveredRun(
+    this.element,
+    this.run,
+    this.textSha256, {
+    this.source,
+    this.reviewedUnrestricted = false,
+  });
+  final int element, run;
+  final String textSha256;
+  final DafCoveredSource? source;
+  final bool reviewedUnrestricted;
+}
+
+/// המפתח הוא JSON של [tract,page]; כל ריצה שאינה ריקה חייבת רשומה.
+class DafSourceCoverage {
+  const DafSourceCoverage(this.pages);
+  final Map<String, List<DafCoveredRun>> pages;
+  static String pageKey(String tract, String page) => jsonEncode([tract, page]);
+  static String textHash(String text) =>
+      sha256.convert(utf8.encode(text)).toString();
+
+  List<DafCoveredRun> verify(DafPage page) {
+    final records = pages[pageKey(page.tract, page.page)];
+    if (records == null) throw StateError('Missing reviewed page coverage');
+    final expected = <(int, int), DafCoveredRun>{};
+    for (final entry in records) {
+      if (expected.containsKey((entry.element, entry.run)) ||
+          (entry.source == null) == !entry.reviewedUnrestricted) {
+        throw StateError('Ambiguous reviewed run coverage');
+      }
+      final source = entry.source;
+      if (source != null &&
+          (source.bookId <= 0 ||
+              source.title.isEmpty ||
+              source.firstLine < 0 ||
+              source.lastLine < source.firstLine)) {
+        throw StateError('Invalid covered source');
+      }
+      expected[(entry.element, entry.run)] = entry;
+    }
+    for (var e = 0; e < page.elements.length; e++) {
+      final runs = page.elements[e].runs;
+      for (var r = 0; r < runs.length; r++) {
+        if (runs[r].text.isEmpty) continue;
+        final entry = expected.remove((e, r));
+        if (entry == null || entry.textSha256 != textHash(runs[r].text)) {
+          throw StateError('Page text differs from reviewed coverage');
+        }
+      }
+    }
+    if (expected.isNotEmpty) throw StateError('Extraneous reviewed coverage');
+    return records;
+  }
+}
+
+typedef DafSourceProtectionResolver = Future<BookProtection> Function(
+  DafCoveredSource,
+);
+
+/// ממשיך לבדוק את גרסת הספרייה גם לאחר יצירת ה-PDF.
+Future<void Function()> captureDafLibraryVersion() async {
+  final repository = SqliteDataProvider.instance.repository;
+  if (repository == null) throw StateError('Official library unavailable');
+  final assertDataVersion = await repository.captureDataVersion();
+  void validate() {
+    if (!identical(repository, SqliteDataProvider.instance.repository)) {
+      throw StateError('Official library changed during output verification');
+    }
+    assertDataVersion();
+  }
+
+  validate();
+  return validate;
+}
+
+/// מאמת ספר ושורות במסד הפעיל; שגיאת זהות או הגנה אינה היתר לפלט.
+Future<BookProtection> resolveDafSourceProtection(
+  DafCoveredSource source, {
+  SeforimRepository? officialRepository,
+}) async {
+  final repository =
+      officialRepository ?? SqliteDataProvider.instance.repository;
+  if (repository == null) throw StateError('Official library unavailable');
+  final assertDataVersion = await repository.captureDataVersion();
+  await _verifyDafSource(source, repository);
+  final tables = await repository.readFreshBookProtectionTables();
+  if (officialRepository == null &&
+      !identical(repository, SqliteDataProvider.instance.repository)) {
+    throw StateError('Official library changed during output verification');
+  }
+  assertDataVersion();
+  return _bookProtection(source.bookId, tables);
+}
+
+BookProtection _bookProtection(int bookId, BookProtectionTables tables) =>
+    BookProtection(
+      level: tables.levels[bookId] ?? 0,
+      bannerText: tables.banners[bookId],
+    );
+
+Future<void> _verifyDafSource(
+  DafCoveredSource source,
+  SeforimRepository repository,
+) async {
+  final db = await repository.database.database;
+  final books = db.select('SELECT title FROM book WHERE id=?', [source.bookId]);
+  if (books.length != 1 || books.single['title'] != source.title) {
+    throw StateError('Covered book identity changed');
+  }
+  final lines = await repository.getLines(
+    source.bookId,
+    source.firstLine,
+    source.lastLine,
+  );
+  if (lines.length != source.lastLine - source.firstLine + 1 ||
+      DafSourceCoverage.textHash(
+            jsonEncode([
+              for (final line in lines) [line.lineIndex, line.content],
+            ]),
+          ) !=
+          source.contentSha256) {
+    throw StateError('Covered source content changed');
+  }
+}
+
+/// Preserve every required source credit when combining output policies.
+BookProtection combineDafOutputProtection(BookProtection a, BookProtection b) {
+  final banners = <String>{};
+  for (final value in [a.bannerText, b.bannerText]) {
+    if (value != null) {
+      banners.addAll(
+        value.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty),
+      );
+    }
+  }
+  return BookProtection(
+    level: a.effectiveLevel >= b.effectiveLevel ? a.level : b.level,
+    bannerText: banners.isEmpty ? null : banners.join('\n'),
+  );
+}
+
+class DafOutputPolicy {
+  DafOutputPolicy(
+    this.coverage, {
+    DafSourceProtectionResolver? resolve,
+    SeforimRepository? Function()? currentLibrary,
+  }) : _resolve = resolve,
+       _currentLibrary = resolve == null
+           ? (currentLibrary ?? (() => SqliteDataProvider.instance.repository))
+           : null {
+    _repository = _currentLibrary?.call();
+  }
+  final DafSourceCoverage coverage;
+  final DafSourceProtectionResolver? _resolve;
+  final SeforimRepository? Function()? _currentLibrary;
+  late final SeforimRepository? _repository;
+  void Function()? _assertDataVersion;
+  Future<BookProtectionTables>? _tables;
+
+  void assertCurrentLibrary() {
+    if (_currentLibrary != null &&
+        (_repository == null || !identical(_repository, _currentLibrary()))) {
+      throw StateError('Official library changed during output verification');
+    }
+    _assertDataVersion?.call();
+  }
+
+  Future<BookProtectionTables> _readTables(SeforimRepository repository) async {
+    _assertDataVersion = await repository.captureDataVersion();
+    assertCurrentLibrary();
+    return repository.readFreshBookProtectionTables();
+  }
+
+  Future<BookProtection> verifySource(DafCoveredSource source) async {
+    assertCurrentLibrary();
+    final repository = _repository;
+    final resolve = _resolve;
+    final BookProtection policy;
+    if (resolve != null) {
+      policy = await resolve(source);
+    } else {
+      final active = repository!;
+      final tables = await (_tables ??= _readTables(active));
+      await _verifyDafSource(source, active);
+      policy = _bookProtection(source.bookId, tables);
+    }
+    assertCurrentLibrary();
+    return policy;
+  }
+
+  BookProtection selectedProtection = BookProtection.none;
+
+  Future<void> includeSelectedBook(TextBook book) async {
+    assertCurrentLibrary();
+    final repository = _repository;
+    if (repository == null ||
+        !book.isOfficialLibraryBook ||
+        book.versionTitle != null ||
+        book.id == null) {
+      throw StateError('Selected official book unavailable');
+    }
+    final tables = await (_tables ??= _readTables(repository));
+    final db = await repository.database.database;
+    final books = db.select('SELECT title FROM book WHERE id=?', [book.id!]);
+    if (books.length != 1 || books.single['title'] != book.title) {
+      throw StateError('Selected book identity changed');
+    }
+    assertCurrentLibrary();
+    selectedProtection = _bookProtection(book.id!, tables);
+    protection = combineDafOutputProtection(protection, selectedProtection);
+  }
+
+  final _lines = <int, Set<int>>{};
+  final _policies = <int, BookProtection>{};
+  final _resolved = <(int, String, int, int, String), BookProtection>{};
+  final _decorations = <(String, int)>{};
+  BookProtection protection = BookProtection.none;
+
+  Future<void> include(DafPage page, {Map<int, (int, int)>? ranges}) async {
+    assertCurrentLibrary();
+    final records = coverage.verify(page);
+    for (final entry in records) {
+      final source = entry.source;
+      if (ranges != null) {
+        final range = ranges[entry.element];
+        if (range == null) continue;
+        final runs = page.elements[entry.element].runs;
+        var start = 0;
+        for (var i = 0; i < entry.run; i++) {
+          start += runs[i].text.length;
+        }
+        if (start >= range.$2 ||
+            start + runs[entry.run].text.length <= range.$1) {
+          continue;
+        }
+      }
+      if (source == null) {
+        _decorations.add((
+          DafSourceCoverage.pageKey(page.tract, page.page),
+          entry.element,
+        ));
+        continue;
+      }
+      final key = (
+        source.bookId,
+        source.title,
+        source.firstLine,
+        source.lastLine,
+        source.contentSha256,
+      );
+      assertCurrentLibrary();
+      final policy = _resolved[key] ??= await verifySource(source);
+      assertCurrentLibrary();
+      _policies[source.bookId] =
+          (_policies[source.bookId] ?? BookProtection.none).strictest(policy);
+      protection = combineDafOutputProtection(protection, policy);
+      (_lines[source.bookId] ??= {}).addAll([
+        for (var i = source.firstLine; i <= source.lastLine; i++) i,
+      ]);
+    }
+  }
+
+  // A conservative combined-book bound: distinct source lines plus synthetic elements.
+  int get baseCopySegments =>
+      _lines.values.fold(0, (n, lines) => n + lines.length) +
+      _decorations.length;
+
+  void requireCopy({BookProtection baseProtection = BookProtection.none}) {
+    assertCurrentLibrary();
+    if (!baseProtection
+        .strictest(selectedProtection)
+        .allowsCopyOf(baseCopySegments)) {
+      throw StateError('Copy exceeds base book limit');
+    }
+    for (final entry in _lines.entries) {
+      if (!_policies[entry.key]!.allowsCopyOf(entry.value.length)) {
+        throw StateError('Copy exceeds source book limit');
+      }
+    }
+  }
+
+  void requirePrint({
+    int? selectedBookSegments,
+    BookProtection baseProtection = BookProtection.none,
+  }) {
+    assertCurrentLibrary();
+    final selectedLimit = baseProtection
+        .strictest(selectedProtection)
+        .maxPrintSegments;
+    if (selectedLimit != null &&
+        (selectedBookSegments == null ||
+            selectedBookSegments > selectedLimit)) {
+      throw StateError('Print exceeds selected book limit');
+    }
+    for (final entry in _lines.entries) {
+      final limit = _policies[entry.key]!.maxPrintSegments;
+      if (limit != null && entry.value.length > limit) {
+        throw StateError('Print exceeds source book limit');
+      }
+    }
+  }
+}
+
+/// מצלם את הבחירה לפני await, כדי לאשר ולהעתיק בדיוק אותו טקסט.
+Future<String> coveredDafSelectionText(
+  DafSelectionController selection,
+  Future<DafPage> Function(int) loader,
+  DafSourceCoverage coverage, {
+  DafSourceProtectionResolver? resolve,
+  BookProtection baseProtection = BookProtection.none,
+  TextBook? selectedBook,
+}) async {
+  final ends = selection.ordered;
+  if (ends == null || !selection.hasSelection) return '';
+  final (a, b) = ends;
+  final policy = DafOutputPolicy(coverage, resolve: resolve);
+  if (selectedBook != null) await policy.includeSelectedBook(selectedBook);
+  final loaded = <int, DafPage>{};
+  for (var p = a.page; p <= b.page; p++) {
+    loaded[p] = await loader(p);
+  }
+  final snapshot = DafSelectionController(
+    length: selection.length,
+    loader: (i) async => loaded[i]!,
+  );
+  try {
+    // Endpoints first: ranges uses logical ranks, not physical element indices.
+    snapshot.register(a.page, loaded[a.page]!);
+    if (b.page != a.page) snapshot.register(b.page, loaded[b.page]!);
+    snapshot.begin(a.page, a.element, a.offset);
+    snapshot.extend(b.page, b.element, b.offset);
+    for (var p = a.page; p <= b.page; p++) {
+      final page = loaded[p]!;
+      snapshot.register(p, page);
+      await policy.include(page, ranges: snapshot.ranges(p));
+    }
+    policy.requireCopy(baseProtection: baseProtection);
+    final text = await snapshot.selectedText();
+    policy.assertCurrentLibrary();
+    return text;
+  } finally {
+    snapshot.dispose();
+  }
+}

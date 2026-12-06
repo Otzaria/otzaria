@@ -105,6 +105,8 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -132,9 +134,9 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_install_decision.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
-import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart'
-    show buildThemePayloadFromScheme;
-import 'package:otzaria/theme/app_theme_data.dart' show AppThemeData;
+import 'package:otzaria/plugins/utils/platform_brightness_listener.dart';
+import 'package:otzaria/plugins/utils/plugin_fullscreen_event_forwarder.dart';
+import 'package:otzaria/plugins/utils/plugin_theme_changed_payload.dart';
 import 'package:otzaria/core/sequential_dialog_queue.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/core/external_uri_router.dart';
@@ -162,6 +164,7 @@ import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
     show getDafYomi, formatAmud;
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart'
     show openDafYomiBook;
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// פריט מאוחד לסרגל הניווט הראשי — מייצג תוסף או כלי-מובנה שהוצמד לסרגל.
 ///
@@ -1090,6 +1093,37 @@ class MainWindowScreenState extends State<MainWindowScreen>
     await _tourCubit.stream.firstWhere((state) => !state.isActive);
   }
 
+  Future<bool> _confirmLibraryMirrorUpdate(String mirrorPath) async {
+    if (!mounted) return false;
+    final confirmed = await showTwoActionsDialog(
+      context: context,
+      title: LibraryMessages.mirrorUpdateConfirmTitle,
+      content: LibraryMessages.mirrorUpdateConfirmBody(mirrorPath),
+      confirmText: LibraryMessages.mirrorUpdateConfirm,
+    );
+    return confirmed == true;
+  }
+
+  /// מסתיים כשהספרייה נטענה ואומתה בעלייה; `false` כשאין ספרייה מותקנת או
+  /// שלא נטענה תוך כמה דקות, כדי שהמבקש לא ימתין לעולם.
+  Future<bool> _whenLibraryReadyForUpdate() => _libraryReadyForUpdate().timeout(
+    const Duration(minutes: 2),
+    onTimeout: () => false,
+  );
+
+  Future<bool> _libraryReadyForUpdate() async {
+    await startupRecoveryVerified;
+    if (!mounted) return false;
+    final navigation = context.read<NavigationBloc>();
+    final loaded = navigation.state.hasCheckedLibrary
+        ? navigation.state
+        : await navigation.stream.firstWhere(
+            (s) => s.hasCheckedLibrary,
+            orElse: () => navigation.state,
+          );
+    return mounted && loaded.hasCheckedLibrary && !loaded.isLibraryEmpty;
+  }
+
   /// מריץ את עדכון הספרייה וממתין לסיומו, כולל ריענון הספרייה שאחריו.
   Future<void> _runStartupLibraryUpdate(
     library_model.Library library, {
@@ -1443,8 +1477,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -1484,7 +1517,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
     await service.start();
   }
 
-  Future<bool> _handleExternalActivationUriString(String uriString) async {
+  Future<bool> _handleExternalActivationUriString(
+    String uriString, {
+    bool fromSourceWindow = false,
+  }) async {
     if (!mounted) {
       return false;
     }
@@ -1504,13 +1540,27 @@ class MainWindowScreenState extends State<MainWindowScreen>
             message: rejected.reason,
           );
         }
+        final rejectedMirror = ExternalUriRouter.rejectedMirrorUpdate(uri);
+        if (rejectedMirror != null) {
+          await LibraryMirrorUpdateResultsLog.instance.append(
+            requestId: rejectedMirror.requestId,
+            outcome: LibraryMirrorUpdateOutcome.rejected,
+            message: rejectedMirror.reason,
+          );
+        }
         return false;
       }
 
-      if (externalActionRaisesWindow(
-        action,
-        canOpenWindows: RunnerWindowChannel.canOpenWindows,
-      )) {
+      // קישור פנימי לכרטיס כבר התקבל בחלון שבו נלחץ.
+      final isLocalCard =
+          fromSourceWindow &&
+          action is OpenSettingsTabAction &&
+          action.cardId != null;
+      if (!isLocalCard &&
+          externalActionRaisesWindow(
+            action,
+            canOpenWindows: RunnerWindowChannel.canOpenWindows,
+          )) {
         await _bringWindowToFront();
       }
       if (!mounted) return false;
@@ -1527,7 +1577,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// ניתן לקרוא לפונקציה זו דרך [MainWindowScreenKeyX.mainWindowScreen]. מחזיר `true` אם הקישור
   /// טופל בהצלחה — שדה החיפוש בספרייה משתמש בערך הזה כדי להחליט אם לנקות.
   Future<bool> handleInternalDeepLink(String uriString) =>
-      _handleExternalActivationUriString(uriString);
+      _handleExternalActivationUriString(uriString, fromSourceWindow: true);
 
   Future<void> _bringWindowToFront() async {
     if (kIsWeb) return;
@@ -1566,7 +1616,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
         return;
       }
-      final handled = await showDialog<bool>(
+      final handled = await showDialogUntilTornDown<bool>(
         context: context,
         builder: (_) => BlocProvider.value(
           value: bloc,
@@ -1592,7 +1642,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
       }
     } else if (state is PluginSystemDevInstallRequiresPermissions) {
-      final handled = await showDialog<bool>(
+      final handled = await showDialogUntilTornDown<bool>(
         context: context,
         builder: (_) => PluginInstallScreen(
           manifest: state.manifest,
@@ -1771,6 +1821,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
           RefreshLibrary(requestIds: {requestId}),
         );
         return true;
+      case UpdateLibraryFromMirrorAction():
+        return LibraryMirrorUpdateCoordinator(
+          bloc: context.read<LibraryUpdateBloc>(),
+          confirm: _confirmLibraryMirrorUpdate,
+          whenLibraryReady: _whenLibraryReadyForUpdate,
+          showError: UiSnack.showError,
+        ).handle(action);
       case OpenDailyPageAction():
         await _calendarCubit.initialized;
         if (!mounted) return false;
@@ -1782,10 +1839,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
         return true;
       case OpenHistoryAction():
-        showDialog(context: context, builder: (_) => const HistoryDialog());
+        showDialogUntilTornDown(
+          context: context,
+          builder: (_) => const HistoryDialog(),
+        );
         return true;
       case OpenBookmarksAction():
-        showDialog(context: context, builder: (_) => const BookmarksDialog());
+        showDialogUntilTornDown(
+          context: context,
+          builder: (_) => const BookmarksDialog(),
+        );
         return true;
       case ShowInfoAction():
         return await _showInfoReport(action);
@@ -1798,15 +1861,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case OpenDonationAction():
         _showDonation();
         return true;
-      case OpenSettingsTabAction(:final tab):
+      case OpenSettingsTabAction(:final tab, :final cardId):
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.settings),
         );
         if (tab != null) {
-          // ה-controller נוצר ב-initState ומועבר ל-MySettingsScreen דרך ה-build.
-          // קריאה ישירה לאחר ה-NavigateToScreen מספיקה כי ה-controller מאזין
-          // ל-ChangeNotifier — והמסך מגיב בקריאה הבאה ל-build.
-          _settingsScreenController.openTab(tab);
+          // הבקר שייך לחלון המקור ושומר את היעד גם לפני שמסך ההגדרות נבנה.
+          _settingsScreenController.openTab(tab, cardId: cardId);
         }
         return true;
     }
@@ -3108,7 +3169,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// theme.changed לתוספים. ה-MaterialApp מתעדכן רק ב-frame הבא, כך
   /// ש-Theme.of(context) עדיין מחזיר את הצבעים הישנים. לכן ה-payload נבנה
   /// דטרמיניסטית מתוך [settings] (שכבר עדכני) ולא מ-Theme.
-  void _dispatchThemeChanged(SettingsState settings, AppDensity density) {
+  void _dispatchThemeChanged(
+    SettingsState settings,
+    AppDensity density, {
+    int? viewId,
+  }) {
     _pluginThemeDensity = density;
     final brightness = settings.followSystemTheme
         ? WidgetsBinding.instance.platformDispatcher.platformBrightness
@@ -3117,11 +3182,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final seed = isDark ? settings.darkSeedColor : settings.seedColor;
     PluginRuntimeDispatcher.instance.dispatchEvent(
       'theme.changed',
-      buildThemePayloadFromScheme(
-        AppThemeData.createColorScheme(seed, brightness),
-        isDark: isDark,
+      buildThemeChangedPayload(
+        seed: seed,
+        brightness: brightness,
         density: density,
       ),
+      viewId: viewId,
     );
   }
 
@@ -3131,6 +3197,18 @@ class MainWindowScreenState extends State<MainWindowScreen>
   void _onEffectiveDensityChanged(AppDensity density) {
     if (density == _pluginThemeDensity) return;
     _dispatchThemeChanged(context.read<SettingsBloc>().state, density);
+  }
+
+  /// המערכת החליפה בהיר/כהה. רק ב"עקוב אחר המערכת" ה-MaterialApp מתחלף בלי
+  /// שההגדרות השתנו, ולכן theme.changed לא נשלח מ-[BlocListener] של ההגדרות.
+  void _onPlatformBrightnessChanged(Brightness _, int viewId) {
+    final settings = context.read<SettingsBloc>().state;
+    if (!settings.followSystemTheme) return;
+    _dispatchThemeChanged(
+      settings,
+      _pluginThemeDensity ?? AppDensity.of(context),
+      viewId: viewId,
+    );
   }
 
   @override
@@ -3222,6 +3300,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   unawaited(
                     LibraryChangesNotes.instance.afterLibraryUpdate(
                       state.appliedReleaseTags,
+                      fetch: !context.read<LibraryUpdateBloc>().isMirrorRun,
                     ),
                   );
                 }
@@ -3381,7 +3460,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             listener: (context, state) {
               final cubit = context.read<WorkStatusCubit>();
               if (state is IndexingInProgress &&
-                  (state.isCreatingIndex || state.isScanning)) {
+                  shouldShowIndexingWorkStatus(state)) {
                 final indexingBloc = context.read<IndexingBloc>();
                 cubit.upsert(
                   indexingWorkStatusItem(
@@ -3421,7 +3500,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               final item = libraryUpdateWorkStatusItem(
                 state,
                 onRetry: () => context.read<LibraryUpdateBloc>().add(
-                  const StartLibraryUpdate(),
+                  const RetryLibraryUpdate(),
                 ),
                 onChooseDelta: () => context.read<LibraryUpdateBloc>().add(
                   const ConfirmHeavyDelta(),
@@ -4127,7 +4206,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
             // בהגדרות.
             child: AppDensityListener(
               onChanged: _onEffectiveDensityChanged,
-              child: content,
+              child: PlatformBrightnessListener(
+                onChanged: _onPlatformBrightnessChanged,
+                child: PluginFullscreenEventForwarder(
+                  dispatch: PluginRuntimeDispatcher.instance.dispatchEvent,
+                  child: content,
+                ),
+              ),
             ),
           ),
         ),
@@ -4202,7 +4287,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final focusRepository = FocusRepository.of(context);
     setState(() => _isSearchOpen = true);
 
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
       builder: (context) => SearchDialog(existingTab: existingTab),
     ).then((_) {
@@ -4237,9 +4322,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final focusRepository = FocusRepository.of(context);
     setState(() => _isFindRefOpen = true);
 
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
-      useRootNavigator: true,
       barrierColor: transparentBarrier ? Colors.transparent : null,
       builder: (context) => FindRefDialog(),
     ).then((_) {

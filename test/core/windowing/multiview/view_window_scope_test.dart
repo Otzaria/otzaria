@@ -390,6 +390,44 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('הודעת הריסה אינה מעירה תוסף בחלון ממוזער לפני פירוקו', (
+    tester,
+  ) async {
+    final runtime = PluginRuntimeDispatcher.instance;
+    runtime.resetVisibilityForTesting();
+    addTearDown(runtime.resetVisibilityForTesting);
+    final windows = FakeViewWindows(tester);
+    await pumpHost(tester, windows.registry);
+    final entry = windows.registry.open(size: const Size(800, 600))!;
+    await tester.pump();
+    await tester.pump();
+    const key = (pluginId: 'destroy.test', instanceId: 'minimized');
+    runtime.setVisiblePluginInstances({key}, viewId: entry.handle.view.viewId);
+    expect(runtime.isInstanceShown(key), isTrue);
+    final controller = windows.stubOf(entry);
+    controller
+      ..minimized = true
+      ..notify();
+    await tester.pump();
+    expect(runtime.isInstanceShown(key), isFalse);
+    final onDestroy = controller.onDestroy!;
+    bool? shownBeforeDelegate;
+    controller.onDestroy = () {
+      shownBeforeDelegate = runtime.isInstanceShown(key);
+      onDestroy();
+    };
+
+    entry.handle.destroy();
+
+    expect(tester.takeException(), isNull);
+    expect(shownBeforeDelegate, isFalse);
+    expect(windows.registry.windows, isEmpty);
+    await tester.pump();
+    expect(runtime.isInstanceShown(key), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('תפריט בחלון ב נשאר במופע ב גם כשבחירת הטקסט ממתינה', (
     tester,
   ) async {
@@ -531,6 +569,40 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('חלון שנפתח עם קבוצה משמר את כל המופעים של סשן ישן', (
+    tester,
+  ) async {
+    final windows = FakeViewWindows(tester);
+    final (contexts, _) = await pumpHost(tester, windows.registry);
+    final group = [
+      for (var i = 0; i <= kMaxPluginToolInstances; i++)
+        ToolTab(
+          toolId: 'test.group-plugin',
+          title: 'מופע ${i + 1}',
+          isPinned: i == kMaxPluginToolInstances,
+        ),
+    ];
+
+    final a = windows.registry.open(
+      size: const Size(800, 600),
+      initialTab: group.last,
+      initialGroup: group,
+    )!;
+    await tester.pump();
+    await tester.pump();
+    final tabs = contexts[a.slot]!.read<TabsBloc>();
+    await tester.pump();
+
+    expect(await a.initialGroupApplied, isTrue);
+    expect(tabs.state.tabs, orderedEquals(group));
+    expect(tabs.state.currentTab, same(group.last));
+    expect(tabs.state.currentTab!.isPinned, isTrue);
+    expect(AppWindowScope.roleOf(contexts[a.slot]!).openedWithTab, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('מצב מסך מלא של חלון חדש נקרא מהחלון ולא מהגדרות חלון אחר', (
     tester,
   ) async {
@@ -661,10 +733,8 @@ void main() {
         settingsRepository: SettingsRepository(),
         child: MultiViewHost(
           registry: windows.registry,
-          contentBuilder: (context, entry) => ViewWindowScope(
-            entry: entry,
-            child: const SizedBox.shrink(),
-          ),
+          contentBuilder: (context, entry) =>
+              ViewWindowScope(entry: entry, child: const SizedBox.shrink()),
           child: AppWindowScope(
             controller: mainWindow,
             geometry: mainWindow,

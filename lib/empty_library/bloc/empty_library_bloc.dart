@@ -1,13 +1,16 @@
 import 'package:otzaria/utils/http_redirect_download.dart';
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+import 'package:otzaria/core/last_request_recorder.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+
 import 'package:bloc/bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
@@ -40,6 +43,7 @@ import 'package:otzaria/utils/download_eta_estimator.dart';
 import 'package:otzaria/utils/download_sidecar.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/tar_zst_extractor.dart';
 import 'package:otzaria/utils/file/zstd_patch_decoder.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -48,17 +52,18 @@ import 'package:http/http.dart' as http;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-typedef LibraryDownloadExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputPath,
-      void Function(double progress)? onProgress, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-    });
+typedef LibraryDownloadExtractor = Future<void> Function(
+  String archivePath,
+  String outputPath,
+  void Function(double progress)? onProgress, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+});
 
-typedef LibraryDatabaseVerifier =
-    Future<void> Function(String dbPath, {required bool verifyLibrarySchema});
+typedef LibraryDatabaseVerifier = Future<void> Function(
+  String dbPath, {
+  required bool verifyLibrarySchema,
+});
 
 class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static const Duration _defaultDownloadConnectTimeout = Duration(seconds: 20);
@@ -73,13 +78,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     this._defaultLibraryPathOverride,
     this.downloadConnectTimeout = _defaultDownloadConnectTimeout,
     this.downloadSpaceChecker,
+    Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
     LibraryAccessGate? accessGate,
     LibraryPackageImporter? packageImporter,
     ForegroundWork? foregroundWork,
     void Function(String title, Object error, StackTrace stackTrace)? logError,
-  }) : _httpClient = httpClient ?? http.Client(),
-       _logError = logError ?? _appendToErrorLog,
+  }) : _httpClient = LastRequestRecorder(httpClient ?? http.Client()),
+       _logErrorOverride = logError,
        _foregroundWork = foregroundWork ?? ForegroundWork.instance,
+       _diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        _accessGate = accessGate ?? LibraryAccessGate.instance,
        _packageImporter =
            packageImporter ??
@@ -113,9 +120,10 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     add(CheckDiskSpaceRequested());
   }
 
-  final http.Client _httpClient;
+  final LastRequestRecorder _httpClient;
   final Duration downloadConnectTimeout;
   final Future<String?> Function(int? downloadSize)? downloadSpaceChecker;
+  final Future<DiskSpaceInfo> Function(String dirPath) _diskSpaceProvider;
   final int maxExtractedBytes;
 
   /// מוודא שהמסד שוחרר לפני הזזתו לגיבוי: מסד פתוח אינו זז ב-Windows.
@@ -129,16 +137,23 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   final ForegroundWork _foregroundWork;
 
   /// רישום כשל הורדה ל-errors.txt — ההודעה למשתמש קצרה.
-  final void Function(String title, Object error, StackTrace stackTrace)
-  _logError;
+  final void Function(String title, Object error, StackTrace stackTrace)?
+  _logErrorOverride;
 
-  static void _appendToErrorLog(String title, Object error, StackTrace st) {
+  void _logError(String title, Object error, StackTrace st) {
+    final override = _logErrorOverride;
+    if (override != null) {
+      override(title, error, st);
+      return;
+    }
     debugPrint('[EmptyLibrary] $title: $error');
     try {
       ErrorLogFile.appendInBackground(
         title: title,
         error: error,
         stackTrace: st,
+        // שגיאות TLS ורשת של dart:io אינן מציינות את השרת.
+        details: {'Last HTTP request': _httpClient.lastRequestForLog},
       );
     } catch (_) {}
   }
@@ -161,11 +176,32 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   /// תיקיית קבצי ההורדה של ההורדה האחרונה (ראה [libraryDownloadDir]).
   String _downloadDir = '';
 
-  static String _downloadDirFor(String libraryPath) => libraryDownloadDir(
-    libraryPath,
-    systemTemp: Directory.systemTemp.path,
-    isAndroid: Platform.isAndroid,
-  );
+  Future<String> _downloadDirFor(String libraryPath) async {
+    final temp = Directory.systemTemp.path;
+    final dir = await libraryDownloadDir(
+      libraryPath,
+      systemTemp: temp,
+      isAndroid: Platform.isAndroid,
+      volumeOf: (dirPath) async => (await _diskSpaceProvider(dirPath)).volumeId,
+    );
+    _checkDownloadCancelled();
+    if (Platform.isAndroid || dir == temp) return dir;
+    try {
+      final directory = Directory(dir);
+      switch (await FileSystemEntity.type(dir, followLinks: false)) {
+        case FileSystemEntityType.notFound:
+          await directory.create();
+        case FileSystemEntityType.directory:
+          // create על תיקייה קיימת לא בודק אם היא ניתנת לכתיבה.
+          await (await directory.createTemp('.write-test-')).delete();
+        default:
+          return temp;
+      }
+      return dir;
+    } on FileSystemException {
+      return temp;
+    }
+  }
 
   String _downloadPathOf(_DownloadAsset asset) =>
       path.join(_downloadDir, asset.tempFileName);
@@ -489,7 +525,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         await _packageImporter.installIndex(staged, indexTarget);
       }
       try {
-        await promoteStagedImport(staged.booksDir, target);
+        if (!await promoteStagedImport(staged.booksDir, target)) {
+          imported.remove(LibraryComponent.talmudBavli);
+        }
         if (hasIndex) {
           await Settings.setValue<String>(
             SettingsRepository.keyIndexPath,
@@ -595,6 +633,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     final cancel = ZstdCancelFlag();
     _activeImportCancel = cancel;
     String? staging;
+    final imported = raw.assets.keys.toSet();
     try {
       staging = await _packageImporter.stageRaw(
         raw: raw,
@@ -611,17 +650,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         throw const LibraryImportCancelled();
       }
       report('מעביר את הספרייה למקומה...', 1, cancellable: false);
-      await promoteStagedImport(staging, target);
+      if (!await promoteStagedImport(staging, target)) {
+        imported.remove(LibraryComponent.talmudBavli);
+      }
     } finally {
       _activeImportCancel = null;
       cancel.dispose();
       if (staging != null) await _packageImporter.discardRaw(staging);
     }
-    await _handleDirectorySelection(
-      target,
-      emit,
-      imported: raw.assets.keys.toSet(),
-    );
+    await _handleDirectorySelection(target, emit, imported: imported);
   }
 
   static String _extractTitle(LibraryComponent component) =>
@@ -676,6 +713,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     UpdateLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     final target = event.targetPath;
     emit(EmptyLibraryLoading(selectedPath: target));
     String? backupDir;
@@ -704,7 +742,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         _error(
           errorMessage: await _downloadFailureMessage(
             e,
-            'שגיאה בעדכון הספרייה: $e',
+            LibraryMessages.libraryDownloadFailed,
           ),
         ),
       );
@@ -924,23 +962,32 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }
 
   /// מעביר ייבוא שחולץ ל-[staging] אל [target]. seforim.db עובר אחרון, ולכן
-  /// הופעתו ביעד משמעה שהייבוא הושלם.
+  /// הופעתו ביעד משמעה שהייבוא הושלם. מחזיר אם ניתן להחליף את התלמוד.
   @visibleForTesting
-  static Future<void> promoteStagedImport(String staging, String target) async {
+  static Future<bool> promoteStagedImport(String staging, String target) async {
     final dbName = DatabaseConstants.databaseFileName;
     final family = {for (final s in _dbFileSuffixes) '$dbName$s'};
+    final talmudName = DatabaseConstants.talmudBavliFolderName;
     final lexicalName = DatabaseConstants.lexicalDatabaseFileName;
-    final installsDictionary = await File(
-      path.join(staging, lexicalName),
-    ).exists();
-    await _renameEntriesOver(staging, target, skip: family);
+    final installsDictionary = await File(path.join(staging, lexicalName))
+        .exists();
+    final canReplaceTalmud = await _recoverLegacyTalmudReplacement(target);
+    await _renameEntriesOver(
+      staging,
+      target,
+      skip: {
+        ...family,
+        '$talmudName.replaced',
+        if (!canReplaceTalmud) talmudName,
+      },
+    );
     if (installsDictionary) {
       await MagicDictionaryDownloader.writeFileDigestMarker(
         path.join(target, lexicalName),
       );
     }
     final stagedDb = File(path.join(staging, dbName));
-    if (!await stagedDb.exists()) return;
+    if (!await stagedDb.exists()) return canReplaceTalmud;
     await _deleteDbFamily(path.join(target, dbName));
     for (final suffix in _dbFileSuffixes.where((s) => s.isNotEmpty)) {
       final sidecar = File(path.join(staging, '$dbName$suffix'));
@@ -949,12 +996,104 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       }
     }
     await stagedDb.rename(path.join(target, dbName));
+    return canReplaceTalmud;
   }
 
   /// תיקיית הגיבוי הזמני של ה-DB בזמן עדכון. שם קבוע: ריצה שנהרגה באמצע
   /// משאירה גיבוי יתום (כל ה-DB), ושם ייחודי לכל ריצה היה מצבר עותק על עותק.
   static String get dbBackupDirPath =>
       path.join(_tempRoot, 'otzaria_db_backup');
+
+  /// משחזר גיבוי PDF יתום. בהתנגשות משאיר את שני העותקים במקומם.
+  static Future<bool> _recoverLegacyTalmudReplacement(
+    String libraryPath, {
+    bool onlyIfTargetMissing = false,
+  }) async {
+    final target = path.join(
+      libraryPath,
+      DatabaseConstants.talmudBavliFolderName,
+    );
+    try {
+      final previous = '$target.replaced';
+      final previousType = await FileSystemEntity.type(
+        previous,
+        followLinks: false,
+      );
+      final targetType = await FileSystemEntity.type(
+        target,
+        followLinks: false,
+      );
+      if (previousType == FileSystemEntityType.notFound) {
+        return targetType == FileSystemEntityType.notFound ||
+            targetType == FileSystemEntityType.directory;
+      }
+      if (previousType != FileSystemEntityType.directory) return false;
+      if (targetType == FileSystemEntityType.notFound) {
+        await Directory(previous).rename(target);
+        return true;
+      }
+      if (onlyIfTargetMissing || targetType != FileSystemEntityType.directory) {
+        return false;
+      }
+      final missing = <(FileSystemEntity, String)>[];
+      if (!await _planLegacyTalmudRecovery(previous, target, missing)) {
+        return false;
+      }
+      for (final (entity, destination) in missing) {
+        if (await FileSystemEntity.type(destination, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          return false;
+        }
+        await entity.rename(destination);
+      }
+      await Directory(previous).delete(recursive: true);
+      return true;
+    } on FileSystemException catch (error) {
+      debugPrint('[EmptyLibrary] שחזור גיבוי התלמוד נדחה: $error');
+      return false;
+    }
+  }
+
+  static Future<bool> _planLegacyTalmudRecovery(
+    String from,
+    String to,
+    List<(FileSystemEntity, String)> missing,
+  ) async {
+    await for (final entity in Directory(from).list(followLinks: false)) {
+      final destination = path.join(to, path.basename(entity.path));
+      final type = await FileSystemEntity.type(destination, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        missing.add((entity, destination));
+      } else if (entity is Directory &&
+          type == FileSystemEntityType.directory) {
+        if (!await _planLegacyTalmudRecovery(
+          entity.path,
+          destination,
+          missing,
+        )) {
+          return false;
+        }
+      } else if (entity is File && type == FileSystemEntityType.file) {
+        if (await entity.length() != await File(destination).length() ||
+            !await _sameLegacyPdfContents(entity.path, destination)) {
+          return false;
+        }
+      } else if (entity is Link && type == FileSystemEntityType.link) {
+        if (await entity.target() != await Link(destination).target()) {
+          return false;
+        }
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static Future<bool> _sameLegacyPdfContents(String first, String second) =>
+      Isolate.run(
+        () async =>
+            await sha256OfFileFast(first) == await sha256OfFileFast(second),
+      );
 
   /// מטפל בגיבויים יתומים מריצות שנהרגו (השם הקבוע וגם שמות ישנים עם
   /// timestamp): אם בספרייה [dir] אין seforim.db — מחזיר אותו מהגיבוי שבו
@@ -974,6 +1113,18 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static Future<void> _recoverOrphanedDbBackupLocked(
     String dir, {
     bool onlyIfDbMissing = false,
+  }) async {
+    await _restoreOrphanedDbBackup(dir, onlyIfDbMissing: onlyIfDbMissing);
+    // השוואת קובצי PDF קיימים יכולה להמתין עד להחלפתם.
+    await _recoverLegacyTalmudReplacement(
+      dir,
+      onlyIfTargetMissing: onlyIfDbMissing,
+    );
+  }
+
+  static Future<void> _restoreOrphanedDbBackup(
+    String dir, {
+    required bool onlyIfDbMissing,
   }) async {
     final dbName = DatabaseConstants.databaseFileName;
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
@@ -1052,14 +1203,27 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     return backup.path;
   }
 
-  /// מעביר קובץ אל [destPath]. rename נכשל בין volumes שונים (temp מול הספרייה)
-  /// עם Cross-device link — במקרה כזה נופלים להעתקה ומחיקה.
+  /// מעביר קובץ בלי לפרסם עותק חלקי גם כשהנתיבים נמצאים בכרכים שונים.
   static Future<void> _moveFile(File file, String destPath) async {
     try {
       await file.rename(destPath);
-    } on FileSystemException {
-      await file.copy(destPath);
+      return;
+    } on FileSystemException catch (error) {
+      final crossDevice = Platform.isWindows ? 17 : 18;
+      if (error.osError?.errorCode != crossDevice) rethrow;
+    }
+    final staging = await Directory(path.dirname(destPath))
+        .createTemp('.otzaria-db-copy-');
+    try {
+      final copy = await file.copy(
+        path.join(staging.path, path.basename(destPath)),
+      );
+      await copy.rename(destPath);
       await file.delete();
+    } finally {
+      try {
+        await staging.delete(recursive: true);
+      } on FileSystemException catch (_) {}
     }
   }
 
@@ -1081,9 +1245,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final name = '${DatabaseConstants.databaseFileName}$suffix';
       final backupFile = File(path.join(backupDir, name));
       if (await backupFile.exists()) {
-        final dest = File(path.join(dir, name));
-        if (await dest.exists()) await dest.delete();
-        await _moveFile(backupFile, dest.path);
+        await _moveFile(backupFile, path.join(dir, name));
       }
     }
     await _discardBackupDir(backupDir);
@@ -1152,6 +1314,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
                   missing: {
                     for (final component in LibraryComponent.values)
                       if (component != LibraryComponent.searchIndex &&
+                          component != LibraryComponent.talmudBavli &&
                           !imported.contains(component) &&
                           !present!.contains(component))
                         component,
@@ -1178,13 +1341,12 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) async {
     final checker = downloadSpaceChecker;
     if (checker != null) return checker(downloadSpace?.peak);
-    if (!Platform.isAndroid) return null;
 
     // הספרייה שמורה על כרטיס SD שאינו זמין כרגע — הורדה חדשה תיצור ספרייה
     // כפולה באחסון הפנימי, לכן חוסמים ומסבירים.
-    final sdRoot = Settings.getValue<String>(
-      SettingsRepository.keyAndroidLibraryRoot,
-    );
+    final sdRoot = Platform.isAndroid
+        ? Settings.getValue<String>(SettingsRepository.keyAndroidLibraryRoot)
+        : null;
     if (sdRoot != null &&
         sdRoot.isNotEmpty &&
         !await Directory(sdRoot).exists()) {
@@ -1228,7 +1390,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         _defaultLibraryPathOverride ??
         await AppPaths.getDefaultLibraryPath();
 
-    if (exceedsFat32FileLimit(largestFile) &&
+    if (Platform.isAndroid &&
+        exceedsFat32FileLimit(largestFile) &&
         !await AndroidStorageService.volumeSupportsLargeFiles(target)) {
       return 'כרטיס ה-SD מפורמט ב-FAT32, שאינו תומך בקבצים מעל 4GB — '
           'וקובץ הספרייה (${formatMegabytesLtr(largestFile!, fractionDigits: 0)}) '
@@ -1236,15 +1399,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           'יש לבחור באחסון הפנימי, או לפרמט את הכרטיס ל-exFAT.';
     }
 
-    final tempPath = downloadDir ?? _downloadDirFor(target);
-    final temp = await getDiskSpaceInfo(tempPath);
-    final library = await getDiskSpaceInfo(target);
+    final tempPath = downloadDir ?? await _downloadDirFor(target);
+    final temp = await _diskSpaceProvider(tempPath);
+    final library = await _diskSpaceProvider(target);
     final sameVolume = isSameVolume(
       tempPath,
       temp,
       target,
       library,
-      isAndroid: true,
+      isAndroid: Platform.isAndroid,
     );
     // שיא החיבור מסתיים לפני החילוץ; רק הארכיונים המחוברים נשארים לחילוץ.
     return insufficientSpaceMessage([
@@ -1371,6 +1534,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     DownloadLibraryRequested event,
     Emitter<EmptyLibraryState> emit,
   ) async {
+    _httpClient.forget();
     emit(EmptyLibraryLoading(selectedPath: event.targetPath));
     try {
       final libraryPath =
@@ -1397,18 +1561,43 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       // קבצי ה-temp נשמרים בכוונה — ישמשו ל-resume בניסיון הבא
       emit(
         EmptyLibraryError(
-          errorMessage: await _downloadFailureMessage(e, 'שגיאה בהורדה: $e'),
+          errorMessage: await _downloadFailureMessage(
+            e,
+            LibraryMessages.libraryDownloadFailed,
+          ),
         ),
       );
     }
   }
 
+  /// תעודת השרת נדחתה, גם כשמנגנון ה-retry של ההורדה עטף את השגיאה.
+  @visibleForTesting
+  static bool isCertificateRejected(Object error) {
+    final cause = error is PatchNetworkException ? error.cause : error;
+    return cause is HandshakeException &&
+        (cause.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ?? false);
+  }
+
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
-    if (error case FormatException(
-      source: final String source,
-    ) when source.trimLeft().startsWith('<')) {
+    if (error is LibraryDbNotReleased) return error.message;
+    if (error is LibrarySuspendFailed) return error.message;
+    if (isCertificateRejected(error)) {
+      return LibraryMessages.libraryDownloadCertificateRejected;
+    }
+    if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
+    }
+    if (error case FormatException(source: final String source)
+        when source.trimLeft().startsWith('<')) {
+      return LibraryMessages.invalidLibraryReleaseResponse;
+    }
+    final osCode = error is FileSystemException
+        ? error.osError?.errorCode
+        : null;
+    // קודי Win32 ו-errno חופפים, אבל משמעותם שונה.
+    if (Platform.isWindows ? osCode == 112 || osCode == 39 : osCode == 28) {
+      return LibraryMessages.libraryDownloadDiskFull;
     }
     final cause = error is PatchDownloadCancelled && _foregroundTimedOut
         ? LibraryMessages.backgroundTimeLimitReached
@@ -1434,7 +1623,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     _downloadCancelled = false;
     _checkDownloadCancelled();
     _downloadAssets = const [];
-    _downloadDir = _downloadDirFor(libraryPath);
+    _downloadDir = await _downloadDirFor(libraryPath);
+    _checkDownloadCancelled();
     _foregroundWork.acquire(
       this,
       notice: (
@@ -1448,29 +1638,11 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     try {
       final latestAsset = await _fetchLatestDatabaseAsset();
 
-      // ה-release האחרון של otzaria-library לא תמיד מכיל את התלמוד (יש בו גם
-      // releases של fordb) — מאתרים דרך ה-API, עם fallback לכתובת ה-latest.
-      TalmudRelease? talmudRelease;
-      var talmudAssetMissing = false;
-      try {
-        talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
-          _httpClient,
-        );
-      } on TalmudAssetNotFoundException catch (e) {
-        // הנכס אינו קיים באף release — גם כתובת ה-latest לא תכיל אותו; מדלגים,
-        // ובדיקת העדכון תתקין את התלמוד כשיפורסם מחדש.
-        debugPrint('$e');
-        talmudAssetMissing = true;
-      } catch (e) {
-        debugPrint('איתור release של התלמוד נכשל: $e');
-      }
-
       // ה-API מוסר את הנכס המועדף ואת ה-digest שלו; בכשל — כתובת ה-latest.
       MagicDictionaryRelease? lexicalRelease;
       try {
-        lexicalRelease = await MagicDictionaryDownloader(
-          client: _httpClient,
-        ).fetchLatestRelease();
+        lexicalRelease = await MagicDictionaryDownloader(client: _httpClient)
+            .fetchLatestRelease();
       } catch (e) {
         debugPrint('איתור release של המילון נכשל: $e');
       }
@@ -1491,19 +1663,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           sha256: latestAsset.sha256,
         ),
         _DownloadAsset(
-          url:
-              talmudRelease?.assetUrl ??
-              'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
-          measuredSize: measuredTalmudArchive,
-          tempFileName: 'otzaria_talmud_bavli.tar.zst',
-          downloadTitle: 'מוריד את התלמוד הבבלי',
-          extractTitle: 'מחלץ את התלמוד הבבלי',
-          isTar: true,
-          sha256: talmudRelease?.sha256,
-        )..skipped = talmudAssetMissing,
-        _DownloadAsset(
-          url:
-              'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
+          url: 'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
           measuredSize: measuredCatalogArchive,
           tempFileName: 'otzaria_otzar-HB_catalog.db.zst',
           downloadTitle: 'מוריד את הקטלוגים',
@@ -1575,6 +1735,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           downloadDir: directory,
         ),
       );
+      _checkDownloadCancelled();
       if (location.spaceError case final spaceError?) {
         emit(_error(errorMessage: spaceError));
         return;
@@ -1616,12 +1777,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         etaTicker.cancel();
       }
       _checkDownloadCancelled();
-      // הארכיונים נמחקו בחילוץ; תיקיית ההורדה שעל הכרטיס נמחקת כשהיא ריקה.
-      if (_downloadDir != Directory.systemTemp.path) {
-        try {
-          await Directory(_downloadDir).delete();
-        } on FileSystemException catch (_) {}
-      }
 
       emit(
         const EmptyLibraryExtracting(
@@ -2100,13 +2255,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       await _writeTalmudVersionMarker(staging.path, version);
       final target = Directory(path.join(outputDir, name));
       final previous = Directory('${target.path}.replaced');
-      if (await previous.exists()) {
-        if (!await target.exists()) {
-          await previous.rename(target.path);
-        } else {
-          await previous.delete(recursive: true);
-        }
-      }
+      if (!await _recoverLegacyTalmudReplacement(outputDir)) return;
       final hadPrevious = await target.exists();
       if (hadPrevious) {
         await CompanionAssetsService.preserveTalmudEntries(
@@ -2117,6 +2266,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         );
       }
       _checkDownloadCancelled();
+      final expectedTargetType = hadPrevious
+          ? FileSystemEntityType.directory
+          : FileSystemEntityType.notFound;
+      if (FileSystemEntity.typeSync(previous.path, followLinks: false) !=
+              FileSystemEntityType.notFound ||
+          FileSystemEntity.typeSync(target.path, followLinks: false) !=
+              expectedTargetType) {
+        return;
+      }
       if (hadPrevious) target.renameSync(previous.path);
       try {
         Directory(path.join(staging.path, name)).renameSync(target.path);
@@ -2124,7 +2282,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         if (hadPrevious) previous.renameSync(target.path);
         rethrow;
       }
-      await _deleteEntity(previous.path);
+      if (hadPrevious) await _deleteEntity(previous.path);
     } finally {
       await _deleteEntity(staging.path);
     }
@@ -2144,9 +2302,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     );
     // אין ליצור את התיקייה: תיקייה עם סימון בלבד תיראה כהתקנה קיימת ומעודכנת.
     if (!await Directory(talmudDir).exists()) return;
-    await File(
-      DatabaseConstants.talmudBavliVersionFilePath(talmudDir),
-    ).writeAsString(versionStamp);
+    await File(DatabaseConstants.talmudBavliVersionFilePath(talmudDir))
+        .writeAsString(versionStamp);
   }
 
   /// חילוץ `.zst` יחיד (ל-DB) דרך השירות המשותף. עוטף כדי להתאים לחתימת
@@ -2240,22 +2397,43 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }
 
   Future<DatabaseReleaseAsset> _fetchLatestDatabaseAsset() async {
-    final response = await _httpClient
-        .get(
-          Uri.parse(
-            'https://api.github.com/repos/Otzaria/SeforimLibrary/releases/latest',
-          ),
-          headers: const {
-            'Accept': 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        )
-        .timeout(downloadConnectTimeout);
+    final http.Response response;
+    try {
+      response = await _httpClient
+          .get(
+            Uri.parse(
+              'https://api.github.com/repos/Otzaria/SeforimLibrary/releases/latest',
+            ),
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+          )
+          .timeout(downloadConnectTimeout);
+    } catch (error, stack) {
+      if (error is! SocketException && error is! http.ClientException) rethrow;
+      // Reclassify metadata transport failures; retain the original stack.
+      Error.throwWithStackTrace(_LibraryReleaseTransportFailure(error), stack);
+    }
 
     if (response.statusCode != 200) {
       throw Exception('שגיאה בקבלת הרליס האחרון: ${response.statusCode}');
     }
 
+    final page = utf8.decode(response.bodyBytes, allowMalformed: true);
+    if (page.trimLeft().startsWith('<')) {
+      // בדרך כלל דף חסימה של מסנן או פרוקסי; הכותרת והשרת מזהים אותו בדוח.
+      final title = RegExp(
+        r'<title[^>]*>([^<]{0,120})',
+        caseSensitive: false,
+      ).firstMatch(page)?.group(1)?.trim();
+      throw FormatException(
+        'HTML instead of release JSON '
+        '(Content-Type: ${response.headers['content-type']}, '
+        'Server: ${response.headers['server']}, title: $title)',
+        page,
+      );
+    }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       throw Exception('מבנה תשובת GitHub אינו תקין');
@@ -2347,6 +2525,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     _httpClient.close();
     return super.close();
   }
+}
+
+class _LibraryReleaseTransportFailure implements Exception {
+  _LibraryReleaseTransportFailure(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => cause.toString();
 }
 
 /// מתאר קובץ דחוס יחיד בחבילת ההורדה הראשונית (ספרייה / תלמוד / קטלוגים).

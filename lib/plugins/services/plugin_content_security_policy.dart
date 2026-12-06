@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 
@@ -11,11 +12,13 @@ String buildPluginContentSecurityPolicy({
   required String pluginId,
   required PluginNetworkPolicy policy,
   required int fileServerPort,
+  String? assetOrigin,
+  bool? allowFileAssets,
 }) {
   final sources = <String>[
     "'self'",
-    '$pluginAssetScheme://${pluginAssetHost(pluginId)}',
-    if (!pluginAssetSchemeEnabled) 'file:',
+    assetOrigin ?? pluginAssetOrigin(pluginId),
+    if (allowFileAssets ?? !pluginAssetSchemeEnabled) 'file:',
     'data:',
     'blob:',
     for (final host in const ['127.0.0.1', 'localhost']) ...[
@@ -74,6 +77,11 @@ List<String> _sourcesForPrefix(String prefix) {
 String pluginFrameAncestorsDirective(
   String pluginId, {
   bool? assetSchemeOnly,
-}) =>
-    'frame-ancestors $pluginAssetScheme://${pluginAssetHost(pluginId)}'
-    '${(assetSchemeOnly ?? pluginAssetSchemeEnabled) ? '' : ' file:'}';
+  String? origin,
+}) {
+  if (origin != null) return 'frame-ancestors $origin';
+  final usesScheme =
+      assetSchemeOnly ?? defaultTargetPlatform == TargetPlatform.macOS;
+  return 'frame-ancestors ${pluginAssetOrigin(pluginId)}'
+      '${usesScheme ? '' : ' file:'}';
+}

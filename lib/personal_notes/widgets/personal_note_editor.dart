@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
@@ -16,110 +17,139 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
+import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 // LEFT/RIGHT swapped (flutter_quill doesn't flip them for RTL). UP/DOWN use
 // Quill's adjacentLineAction: Windows input can't find lines across blocks.
-const _rtlArrowShortcuts = <ShortcutActivator, Intent>{
-  // Horizontal navigation (RTL-swapped)
-  SingleActivator(LogicalKeyboardKey.arrowRight):
-      ExtendSelectionByCharacterIntent(forward: false, collapseSelection: true),
-  SingleActivator(LogicalKeyboardKey.arrowLeft):
-      ExtendSelectionByCharacterIntent(forward: true, collapseSelection: true),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    shift: true,
-  ): ExtendSelectionByCharacterIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
-      ExtendSelectionByCharacterIntent(forward: true, collapseSelection: false),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    control: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: false,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowLeft,
-    control: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: true,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowRight,
-    control: true,
-    shift: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowLeft,
-    control: true,
-    shift: true,
-  ): ExtendSelectionToNextWordBoundaryIntent(
-    forward: true,
-    collapseSelection: false,
-  ),
-  // Vertical navigation (routed through Quill's adjacentLineAction)
-  SingleActivator(
-    LogicalKeyboardKey.arrowUp,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: false,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowDown,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: true,
-    collapseSelection: true,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowUp,
-    shift: true,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: false,
-    collapseSelection: false,
-  ),
-  SingleActivator(
-    LogicalKeyboardKey.arrowDown,
-    shift: true,
-  ): ExtendSelectionVerticallyToAdjacentLineIntent(
-    forward: true,
-    collapseSelection: false,
-  ),
-};
+// Word jumps use Option on macOS/iOS and Ctrl elsewhere, like the book text
+// (RtlSelectionShortcuts): Ctrl+arrow belongs to the system on macOS.
+Map<ShortcutActivator, Intent> personalNoteArrowShortcuts([
+  TargetPlatform? platform,
+]) {
+  final alt = usesAltForWordNavigation(platform);
+  SingleActivator word(LogicalKeyboardKey key, {bool shift = false}) =>
+      SingleActivator(key, alt: alt, control: !alt, shift: shift);
+  return <ShortcutActivator, Intent>{
+    // Horizontal navigation (RTL-swapped)
+    const SingleActivator(
+      LogicalKeyboardKey.arrowRight,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowLeft,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowRight,
+      shift: true,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowLeft,
+      shift: true,
+    ): const ExtendSelectionByCharacterIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+    word(
+      LogicalKeyboardKey.arrowRight,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    word(
+      LogicalKeyboardKey.arrowLeft,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    word(
+      LogicalKeyboardKey.arrowRight,
+      shift: true,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    word(
+      LogicalKeyboardKey.arrowLeft,
+      shift: true,
+    ): const ExtendSelectionToNextWordBoundaryIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+    // Vertical navigation (routed through Quill's adjacentLineAction)
+    const SingleActivator(
+      LogicalKeyboardKey.arrowUp,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: false,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowDown,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: true,
+      collapseSelection: true,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowUp,
+      shift: true,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: false,
+      collapseSelection: false,
+    ),
+    const SingleActivator(
+      LogicalKeyboardKey.arrowDown,
+      shift: true,
+    ): const ExtendSelectionVerticallyToAdjacentLineIntent(
+      forward: true,
+      collapseSelection: false,
+    ),
+  };
+}
 
 class PersonalNoteEditorResult {
   final String content;
   final String contentPlain;
   final PersonalNoteContentFormat contentFormat;
+  final List<String> tags;
 
   const PersonalNoteEditorResult({
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
+    this.tags = const [],
   });
 }
 
 /// ההשלמה מציינת שהכתיבה הצליחה; כשל משאיר את העורך פתוח עם הטיוטה.
-typedef PersonalNoteSaveCallback =
-    FutureOr<void> Function(PersonalNoteEditorResult result);
+typedef PersonalNoteSaveCallback = FutureOr<void> Function(
+  PersonalNoteEditorResult result,
+);
 
 /// בעל בקר Quill והמסמך שלו; יוצר העורך משחרר אותם ב-[dispose].
 class PersonalNoteEditorController {
   final quill.QuillController quillController;
+  final ValueNotifier<List<String>> tags;
+  final TextEditingController tagInputController = TextEditingController();
+  final FocusNode tagFocusNode = FocusNode(debugLabel: 'PersonalNoteTag');
   final PersonalNoteEditorResult _initialResult;
   final String _initialDeltaJson;
 
@@ -128,7 +158,9 @@ class PersonalNoteEditorController {
     required String initialContent,
     required PersonalNoteContentFormat initialFormat,
     String? initialContentPlain,
-  }) : _initialResult = PersonalNoteEditorResult(
+    List<String> initialTags = const [],
+  }) : tags = ValueNotifier(normalizePersonalNoteTags(initialTags)),
+       _initialResult = PersonalNoteEditorResult(
          content: initialContent,
          contentPlain:
              initialContentPlain ??
@@ -145,17 +177,43 @@ class PersonalNoteEditorController {
     final deltaJson = jsonEncode(quillController.document.toDelta().toJson());
     // Opening a plain note (or an older Delta representation) is not an edit.
     // Undo to the original document must restore the stored representation.
-    if (deltaJson == _initialDeltaJson) return _initialResult;
-
-    final plain = quillController.document.toPlainText().trimRight();
+    final unchanged = deltaJson == _initialDeltaJson;
     return PersonalNoteEditorResult(
-      content: deltaJson,
-      contentPlain: plain,
-      contentFormat: PersonalNoteContentFormat.quillDelta,
+      content: unchanged ? _initialResult.content : deltaJson,
+      contentPlain: unchanged
+          ? _initialResult.contentPlain
+          : quillController.document.toPlainText().trimRight(),
+      contentFormat: unchanged
+          ? _initialResult.contentFormat
+          : PersonalNoteContentFormat.quillDelta,
+      // שמירה/טיוטה כוללות גם תגית שהוקלדה בלי לחיצה על הוספה.
+      tags: normalizePersonalNoteTags([...tags.value, tagInputController.text]),
     );
   }
 
-  void dispose() => quillController.dispose();
+  void addTag() {
+    final next = normalizePersonalNoteTags([
+      ...tags.value,
+      tagInputController.text,
+    ]);
+    if (!listEquals(next, tags.value)) tags.value = next;
+    tagInputController.clear();
+  }
+
+  void removeTag(String tag) {
+    tags.value = List.unmodifiable(
+      tags.value.where(
+        (value) => personalNoteTagKey(value) != personalNoteTagKey(tag),
+      ),
+    );
+  }
+
+  void dispose() {
+    quillController.dispose();
+    tags.dispose();
+    tagInputController.dispose();
+    tagFocusNode.dispose();
+  }
 }
 
 class PersonalNoteEditorBody extends StatefulWidget {
@@ -203,6 +261,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
   static const _minimumFittedHeight = 160.0;
   final _editMenuKey = GlobalKey<AppContextMenuRegionState>();
   PointerDeviceKind? _lastPointerKind;
+  bool _tagsVisible = false;
 
   // עוטף את אזור הכתיבה כדי לגלול אותו לתוך התצוגה כשהוא יורד מתחת לחלון.
   final GlobalKey _editorAreaKey = GlobalKey();
@@ -257,9 +316,19 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
     );
   }
 
-  void _scrollEditorIntoView() {
-    if (!mounted) return;
+  void _toggleTags() {
+    setState(() => _tagsVisible = !_tagsVisible);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      (_tagsVisible ? widget.controller.tagFocusNode : widget.focusNode)
+          .requestFocus();
+    });
+  }
+
+  void _scrollEditorIntoView() {
+    if (!mounted || !widget.focusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.focusNode.hasFocus) return;
       final ctx = _editorAreaKey.currentContext;
       if (ctx == null) return;
       // keepVisibleAtEnd גולל רק כשתחתית אזור הכתיבה מוסתרת; רק הרשימה העוטפת,
@@ -337,6 +406,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
         editorState.hideToolbar(false);
         _editMenuKey.currentState?.openMenuAt(
           editorState.contextMenuAnchors.primaryAnchor,
+          kind: _lastPointerKind,
         );
       });
     }
@@ -384,7 +454,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
   }
 
   Future<void> _insertLink() async {
-    final result = await showDialog<PersonalNoteLinkTarget>(
+    final result = await showDialogUntilTornDown<PersonalNoteLinkTarget>(
       context: context,
       builder: (context) => PersonalNoteLinkDialog(
         bookId: widget.bookId,
@@ -474,7 +544,7 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                   child: Text(
                     widget.referenceText!,
                     style: referenceStyle,
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.start,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -510,6 +580,8 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                     controller: widget.controller.quillController,
                     editorFocusNode: widget.focusNode,
                     onInsertLink: _insertLink,
+                    onToggleTags: _toggleTags,
+                    tagsVisible: _tagsVisible,
                   ),
                 ),
                 const Divider(height: 1),
@@ -585,6 +657,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                   // כמו שאר שדות הטקסט באפליקציה; ברירת המחדל של Quill היא 2.
                                   cursorWidth: 1,
                                   customStyles: personalNoteStyles(context),
+                                  textSpanBuilder: personalNoteSpanBuilder(
+                                    AppSurfaces.card(context),
+                                  ),
                                   autoFocus: widget.autofocus,
                                   expands: false,
                                   padding: const EdgeInsets.all(
@@ -595,9 +670,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                                       'כתוב כאן... (${ShortcutHelper.formatShortcutForDisplay('ctrl+enter')} לשמירה)',
                                   customShortcuts:
                                       widget.onCancelShortcut == null
-                                      ? _rtlArrowShortcuts
+                                      ? personalNoteArrowShortcuts()
                                       : {
-                                          ..._rtlArrowShortcuts,
+                                          ...personalNoteArrowShortcuts(),
                                           // Quill דורס התאמת SingleActivator בקיצור המובנה.
                                           // LogicalKeySet משמר את קדימות קיצור הסגירה.
                                           LogicalKeySet(
@@ -628,20 +703,45 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
         ),
       ],
     );
-    if (!widget.fitToAvailableHeight) return body;
+    // התגיות גוללות לפני העורך, ואינן חולקות איתו את גובה המינימום.
+    // כך מקלדת פתוחה עדיין משאירה שורת כתיבה גלויה, גם עם תגיות רבות.
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_tagsVisible)
+          CallbackShortcuts(
+            bindings: {
+              if (widget.onSaveShortcut != null) ...{
+                ShortcutHelper.activatorFromShortcut('ctrl+enter')!:
+                    widget.onSaveShortcut!,
+                const SingleActivator(LogicalKeyboardKey.enter, alt: true):
+                    widget.onSaveShortcut!,
+              },
+              if (widget.onCancelShortcut != null)
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    widget.onCancelShortcut!,
+            },
+            child: _PersonalNoteTagsEditor(controller: widget.controller),
+          ),
+        if (_tagsVisible) const SizedBox(height: AppTokens.spaceSM),
+        if (widget.fitToAvailableHeight)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: availableHeight.clamp(
+                MediaQuery.textScalerOf(context).scale(_minimumFittedHeight),
+                double.infinity,
+              ),
+            ),
+            child: body,
+          ),
+        if (!widget.fitToAvailableHeight) body,
+      ],
+    );
+    if (!widget.fitToAvailableHeight) return content;
     return PanelScrollableContent(
       padding: EdgeInsets.zero,
       thumbVisibility: true,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          // שומרים מקום לשורות כתיבה; בגובה קטן יותר הגוף נגלל מעל הפעולות.
-          maxHeight: availableHeight.clamp(
-            MediaQuery.textScalerOf(context).scale(_minimumFittedHeight),
-            double.infinity,
-          ),
-        ),
-        child: body,
-      ),
+      child: content,
     );
   }
 
@@ -662,9 +762,6 @@ const _noteControllerConfig = quill.QuillControllerConfig(
   // ignore: experimental_member_use
   clipboardConfig: _noteClipboardConfig,
 );
-
-/// תקרה זמנית לאורך הערה: טקסט ענק תוקע את הפריסה והשמירה של Quill (#5131).
-const int personalNoteMaxLength = 50000;
 
 class _PersonalNoteQuillController extends quill.QuillController {
   _PersonalNoteQuillController(quill.Document document)
@@ -722,6 +819,7 @@ PersonalNoteEditorController buildPersonalNoteEditorController({
   required String initialContent,
   required PersonalNoteContentFormat initialFormat,
   String? initialContentPlain,
+  List<String> initialTags = const [],
 }) {
   if (initialFormat == PersonalNoteContentFormat.quillDelta &&
       initialContent.trim().isNotEmpty) {
@@ -733,6 +831,7 @@ PersonalNoteEditorController buildPersonalNoteEditorController({
         initialContent: initialContent,
         initialFormat: initialFormat,
         initialContentPlain: initialContentPlain,
+        initialTags: initialTags,
       );
     } catch (_) {}
   }
@@ -748,6 +847,81 @@ PersonalNoteEditorController buildPersonalNoteEditorController({
     initialContent: initialContent,
     initialFormat: initialFormat,
     initialContentPlain: initialContentPlain,
+    initialTags: initialTags,
+  );
+}
+
+class _PersonalNoteTagsEditor extends StatelessWidget {
+  final PersonalNoteEditorController controller;
+
+  const _PersonalNoteTagsEditor({required this.controller});
+
+  void _addTag() {
+    controller.addTag();
+    controller.tagFocusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<String>>(
+    valueListenable: controller.tags,
+    builder: (context, tags, _) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: RtlTextField(
+                key: const ValueKey('personal-note-new-tag'),
+                controller: controller.tagInputController,
+                focusNode: controller.tagFocusNode,
+                decoration: InputDecoration(
+                  labelText: context.settingsText('תגית חדשה'),
+                  prefixIcon: const Icon(FluentIcons.tag_24_regular),
+                ),
+                onSubmitted: (_) => _addTag(),
+              ),
+            ),
+            const SizedBox(width: AppTokens.spaceXS),
+            AppIconButton(
+              key: const ValueKey('personal-note-add-tag'),
+              icon: const Icon(FluentIcons.add_24_regular),
+              tooltip: context.settingsText('הוסף תגית'),
+              onPressed: _addTag,
+            ),
+          ],
+        ),
+        if (tags.isNotEmpty) ...[
+          const SizedBox(height: AppTokens.spaceXS),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.textScalerOf(context).scale(112),
+            ),
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: AppTokens.spaceXS,
+                runSpacing: AppTokens.spaceXS,
+                children: [
+                  for (final tag in tags)
+                    InputChip(
+                      label: Text(
+                        tag,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      tooltip: tag,
+                      deleteButtonTooltipMessage: context.settingsText(
+                        'הסר תגית',
+                      ),
+                      onDeleted: () => controller.removeTag(tag),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
   );
 }
 
@@ -755,11 +929,15 @@ class _PersonalNoteToolbar extends StatelessWidget {
   final quill.QuillController controller;
   final FocusNode editorFocusNode;
   final VoidCallback onInsertLink;
+  final VoidCallback onToggleTags;
+  final bool tagsVisible;
 
   const _PersonalNoteToolbar({
     required this.controller,
     required this.editorFocusNode,
     required this.onInsertLink,
+    required this.onToggleTags,
+    required this.tagsVisible,
   });
 
   static const double _minFontSize = 12;
@@ -831,6 +1009,7 @@ class _PersonalNoteToolbar extends StatelessWidget {
           required IconData icon,
           quill.Attribute? attribute,
           VoidCallback? onPressed,
+          bool isSelected = false,
         }) {
           final action =
               onPressed ??
@@ -842,7 +1021,9 @@ class _PersonalNoteToolbar extends StatelessWidget {
               iconSize: AppTokens.iconSM,
               compact: compact,
               selected:
-                  attribute != null && _isAttributeActive(attribute, selected),
+                  isSelected ||
+                  (attribute != null &&
+                      _isAttributeActive(attribute, selected)),
               onPressed: action,
             ),
             icon: icon,
@@ -854,8 +1035,7 @@ class _PersonalNoteToolbar extends StatelessWidget {
         }
 
         // שורה אחת תמיד (q12 Q6): מה שלא נכנס עובר ל"עוד פעולות", מהנדיר
-        // לנפוץ לפי toolbarOverflowOrder. ברוחב הדיאלוג עוברים "ציטוט"
-        // ו"כותרת"; בצפיפות קומפקטית כל 12 נכנסים.
+        // לנפוץ לפי toolbarOverflowOrder.
         return Align(
           alignment: AlignmentDirectional.centerStart,
           child: ResponsiveActionBar(
@@ -889,7 +1069,9 @@ class _PersonalNoteToolbar extends StatelessWidget {
                 id: ToolbarActionId.noteHighlight,
                 tooltip: 'הדגשה',
                 icon: FluentIcons.circle_highlight_24_regular,
-                attribute: const quill.BackgroundAttribute('#fff59d'),
+                attribute: const quill.BackgroundAttribute(
+                  personalNoteHighlightBackground,
+                ),
               ),
               tool(
                 id: ToolbarActionId.noteFontIncrease,
@@ -932,6 +1114,13 @@ class _PersonalNoteToolbar extends StatelessWidget {
                 tooltip: 'הוסף קישור',
                 icon: OtzariaIcons.link_24_regular,
                 onPressed: onInsertLink,
+              ),
+              tool(
+                id: ToolbarActionId.noteTags,
+                tooltip: context.settingsText('תגיות'),
+                icon: FluentIcons.tag_24_regular,
+                onPressed: onToggleTags,
+                isSelected: tagsVisible,
               ),
             ],
           ),

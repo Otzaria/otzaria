@@ -374,9 +374,10 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
     if (edited == null || !mounted) return;
 
     // טקסט שהוקלד בעריכה עובר אותה הסתרה כמו בטופס המקורי.
-    final redacted = edited
-        .redactedWith(AppReportRedactor.fromPlatform())
-        .forEditedTransport();
+    final redacted = (await edited.redactedInBackground(
+      AppReportRedactor.fromPlatform(),
+    )).forEditedTransport();
+    if (!mounted) return;
     final invalidField = redacted.validate();
     if (invalidField != null) {
       UiSnack.showError(
@@ -488,6 +489,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
         initialDirectory: directory?.path,
         extension: 'json',
         bytes: Uint8List.fromList(utf8.encode(payload)),
+        directoryPurpose: 'app-reports.export-history',
       );
       if (path != null && mounted) {
         UiSnack.showSuccess(
@@ -508,6 +510,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Future<void> _exportScript() => exportOfflineSendScript(
     context,
+    directoryPurpose: 'app-reports.export-script',
     loadPending: _service.getPendingReports,
     buildScript: (reports, target) =>
         _service.buildOfflineSendScript(reports, target: target),

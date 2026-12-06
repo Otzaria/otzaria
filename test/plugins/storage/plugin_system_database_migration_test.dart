@@ -67,6 +67,23 @@ void main() {
       db.close();
     });
 
+    test(
+      'pre-existing installations keep their implicit storage origin',
+      () {
+        db.execute(_legacyCreateTable);
+        _seedLegacyRow(db, 'legacy.a');
+
+        PluginSystemDatabase.ensureSchemaUpgrades(db);
+
+        final row = db
+            .select(
+              'SELECT windows_storage_origin FROM plugin_installation',
+            )
+            .single;
+        expect(row['windows_storage_origin'], isNull);
+      },
+    );
+
     test('adds pinned_to_nav_rail column when missing on legacy schema', () {
       db.execute(_legacyCreateTable);
       expect(_hasColumn(db, 'pinned_to_nav_rail'), isFalse);

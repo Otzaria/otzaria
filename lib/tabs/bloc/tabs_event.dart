@@ -21,6 +21,9 @@ class AddTab extends TabsEvent {
   /// מיקום מפורש ברצועה, למשל בהעברה מחלון אחר.
   final int? index;
 
+  /// מוסיף אחרי המקור בעת ההכנסה. אם המקור נסגר, העותק לא ייפתח.
+  final OpenedTab? insertAfter;
+
   /// פתיחה ברקע ("פתח בכרטיסייה חדשה"): הטאב נוסף אך המשתמש נשאר על הנוכחי.
   final bool inBackground;
 
@@ -29,16 +32,26 @@ class AddTab extends TabsEvent {
     this.insertAdjacent = false,
     this.inBackground = false,
     this.index,
-  });
+    this.insertAfter,
+  }) : assert(index == null || insertAfter == null);
 
   @override
-  List<Object?> get props => [tab, insertAdjacent, inBackground, index];
+  List<Object?> get props => [
+    tab,
+    insertAdjacent,
+    inBackground,
+    index,
+    insertAfter,
+  ];
 }
 
 class OpenOrFocusTab extends TabsEvent {
   final OpenedTab tab;
   final String? targetTitle;
   final bool insertAdjacent;
+
+  /// נווט לחלונית החיה הזו בלבד. אם נסגרה, אין לפתוח כרטיסייה במקומה.
+  final OpenedTab? targetPane;
 
   /// רשומת היסטוריה ממוקדת לפי מקום הקריאה, גם כשכותרות המקומות זהות.
   final bool matchHistorySlot;
@@ -55,6 +68,7 @@ class OpenOrFocusTab extends TabsEvent {
   const OpenOrFocusTab(
     this.tab, {
     this.targetTitle,
+    this.targetPane,
     this.insertAdjacent = false,
     this.navigateToPositionIfReused = false,
     this.matchBookOnly = false,
@@ -66,6 +80,7 @@ class OpenOrFocusTab extends TabsEvent {
   List<Object?> get props => [
     tab,
     targetTitle,
+    targetPane,
     insertAdjacent,
     navigateToPositionIfReused,
     matchBookOnly,
@@ -243,6 +258,8 @@ class MoveTab extends TabsEvent {
   List<Object?> get props => [tab, newIndex];
 }
 
+class NavigateToLastViewedTab extends TabsEvent {}
+
 class NavigateToNextTab extends TabsEvent {}
 
 class NavigateToPreviousTab extends TabsEvent {}
@@ -299,10 +316,13 @@ class SetPluginTabInfo extends TabsEvent {
 class TogglePinTab extends TabsEvent {
   final OpenedTab tab;
 
-  const TogglePinTab(this.tab);
+  /// בחירה מרובה ש-[tab] בתוכה: כולן מקבלות את המצב החדש של [tab].
+  final List<OpenedTab> group;
+
+  const TogglePinTab(this.tab, {this.group = const []});
 
   @override
-  List<Object?> get props => [tab];
+  List<Object?> get props => [tab, group];
 }
 
 /// מיזוג שני טאבים פתוחים לטאב אחד המציג אותם זה לצד זה.
@@ -328,13 +348,16 @@ class CreateCombinedTab extends TabsEvent {
 class OpenTabInSidePane extends TabsEvent {
   final OpenedTab tab;
 
+  /// בפתיחה מתוך קריאה, הטאב חייב להישאר פעיל עד לפיצול.
+  final OpenedTab? fromTab;
+
   /// The current tab's share of the width.
   final double splitRatio;
 
-  const OpenTabInSidePane(this.tab, {this.splitRatio = 0.5});
+  const OpenTabInSidePane(this.tab, {this.fromTab, this.splitRatio = 0.5});
 
   @override
-  List<Object?> get props => [tab, splitRatio];
+  List<Object?> get props => [tab, fromTab, splitRatio];
 }
 
 /// פירוק טאב מפוצל לשתי כרטיסיות עצמאיות.

@@ -1,8 +1,10 @@
 """The Release Verification Gate against a realistic fake draft release.
 
-A real signed release folder (gpg, TEST keys) is served by a fake GitHub; attestation
-results are mocked at the boundary of GitHub CLI verification. Each row of the
-plan's "check -> on failure" table is exercised, in both report and enforce mode."""
+A real signed release folder (gpg, TEST keys) is served by a fake GitHub; attestation results are mocked at the
+boundary of the GitHub CLI (`gh attestation verify` does the cryptography, tested for real in
+test_attestation_gh.py). The mocked results have the shape of the real `gh ... --format json` output (a real
+one is tool/signing/tests/fixtures/attestation/gh-verify-output.json), so the gate's identity checks run on
+the same fields. Each row of the plan's "check -> on failure" table is exercised, in both report and enforce mode."""
 import hashlib
 import json
 import re
@@ -27,31 +29,62 @@ BASH = shutil.which("bash")
 HAVE_GPG = bool(BASH and shutil.which("gpg"))
 
 REPO = "Otzaria/otzaria"
+REPO_ID = "123456789"
 TAG = "1.0+5"
 TRIGGER = "t" * 40
 SOURCE = "s" * 40
 RUN = "777"
 REF = "refs/heads/dev"
+WORKFLOW = G.WORKFLOW_PATH
 
 
-def verified_result(path, *, assets=None, run=RUN, attempt=1, anchor=True):
-    assets = list(A.read_record(path) if assets is None else assets)
-    if anchor:
-        assets.append(A.Asset(path.name, path.stat().st_size, S.sha256_file(path)))
+def gh_result(subjects, *, repo=REPO, repo_id=REPO_ID, workflow=WORKFLOW, ref=REF, commit=TRIGGER, run=RUN, attempt=1,
+              runner="github-hosted", issuer=G.OIDC_ISSUER, predicate=G.PROVENANCE_TYPE, statement_repo=None,
+              statement_workflow=None, statement_ref=None, statement_commit=None, statement_run=None):
+    """One item of `gh attestation verify --format json`: the verified certificate fields and the statement."""
+    url = f"https://github.com/{repo}"
     return {
+        "attestation": {"bundle": {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json"}},
         "verificationResult": {
             "signature": {"certificate": {
-                "runInvocationURI": f"https://github.com/{REPO}/actions/runs/{run}/attempts/{attempt}",
+                "issuer": issuer,
+                "sourceRepositoryURI": url,
+                "sourceRepositoryDigest": commit,
+                "sourceRepositoryRef": ref,
+                "sourceRepositoryIdentifier": repo_id,
+                "buildSignerURI": f"{url}/{workflow}@{ref}",
+                "runnerEnvironment": runner,
+                "runInvocationURI": f"{url}/actions/runs/{run}/attempts/{attempt}",
             }},
             "statement": {
-                "subject": [{"name": asset.name, "digest": {"sha256": asset.sha256}} for asset in assets],
-                "predicateType": G.PROVENANCE_TYPE,
-                "predicate": {"runDetails": {"metadata": {
-                    "invocationId": f"https://github.com/{REPO}/actions/runs/{RUN}/attempts/1",
-                }}},
+                "subject": [{"name": name, "digest": {"sha256": sha}} for name, sha in subjects],
+                "predicateType": predicate,
+                "predicate": {
+                    "buildDefinition": {
+                        "externalParameters": {"workflow": {
+                            "repository": statement_repo or url, "path": statement_workflow or workflow, "ref": statement_ref or ref}},
+                        "resolvedDependencies": [{"digest": {"gitCommit": statement_commit or commit}}],
+                    },
+                    "runDetails": {"metadata": {"invocationId": statement_run or f"{url}/actions/runs/{run}/attempts/{attempt}"}},
+                },
             },
         },
     }
+
+
+def record_subjects(path, *, with_record=True, with_evidence=True):
+    """What the build job attests for one record: its assets, the record file, the job's evidence file."""
+    subjects = [(a.name, a.sha256) for a in A.read_record(path)]
+    if with_record:
+        subjects.append((path.name, S.sha256_file(path)))
+    evidence = path.parent / G.EVIDENCE_FILE
+    if with_evidence and evidence.is_file():
+        subjects.append((evidence.name, S.sha256_file(evidence)))
+    return subjects
+
+
+def verified_result(path, **kwargs):
+    return gh_result(record_subjects(path), **kwargs)
 
 
 class FakeGitHub:
@@ -86,19 +119,46 @@ class PureChecksTest(unittest.TestCase):
         self.assertEqual(G.check_run_policy(event="workflow_dispatch", ref="refs/heads/dev", create_release=True, secrets_present=ok), [])
         self.assertEqual(G.check_run_policy(event="workflow_dispatch", ref="refs/tags/1.0", create_release=True, secrets_present=ok), [])
         bad_ref = G.check_run_policy(event="workflow_dispatch", ref="refs/heads/feature-x", create_release=True, secrets_present=ok)
-        self.assertEqual([f.check for f in bad_ref], ["run-policy"])
+        self.assertEqual([(f.check, f.severity) for f in bad_ref], [("run-policy", "hard")])
         missing = G.check_run_policy(event="workflow_dispatch", ref=REF, create_release=True, secrets_present=dict(ok, windows=False, **{"release-manifest": False}))
         self.assertEqual(len(missing), 2)
+        self.assertEqual({f.severity for f in missing}, {"block"})  # completeness: relaxed by report mode
+
+    def test_report_mode_never_lets_production_signing_run_from_an_unauthorised_ref(self):
+        ok = {"windows": True}
+        findings = G.check_run_policy(event="workflow_dispatch", ref="refs/heads/feature-x", create_release=True, secrets_present=ok)
+        allowed, lines = G.decide(findings, "report")
+        self.assertFalse(allowed, "report mode must not allow production signing from feature-x")
+        self.assertTrue(lines[0].startswith("::error::"))
 
     def test_run_policy_ignores_runs_that_publish_nothing(self):
         for event, create in (("workflow_dispatch", False), ("pull_request", True), ("release", True)):
             self.assertEqual(G.check_run_policy(event=event, ref="refs/heads/whatever", create_release=create, secrets_present={"windows": False}), [])
+
+    def test_test_keys_are_refused_in_the_official_repository_outside_validation(self):
+        findings = G.check_run_policy(event="workflow_dispatch", ref=REF, create_release=False, secrets_present={},
+                                      repository="Otzaria/otzaria", signing_environment="test")
+        self.assertEqual([f.severity for f in findings], ["hard"])
+        # ...but they are fine in a fork / test repository
+        self.assertEqual(G.check_run_policy(event="workflow_dispatch", ref=REF, create_release=False, secrets_present={},
+                                            repository="someone/fork", signing_environment="test"), [])
+
+    def test_a_signing_validation_run_has_no_release_and_only_test_keys(self):
+        ok = G.check_run_policy(event="workflow_dispatch", ref="refs/heads/feature-x", create_release=False, secrets_present={},
+                                validation=True, repository="Otzaria/otzaria", signing_environment="test")
+        self.assertEqual(ok, [], "validation may run from any ref in the official repository")
+        publish = G.check_run_policy(event="workflow_dispatch", ref=REF, create_release=True, secrets_present={}, validation=True, signing_environment="test")
+        self.assertEqual([f.severity for f in publish], ["hard"])
+        prod = G.check_run_policy(event="workflow_dispatch", ref=REF, create_release=False, secrets_present={}, validation=True, signing_environment="production")
+        self.assertEqual([f.severity for f in prod], ["hard"])
+        self.assertEqual(G.check_run_policy(event="x", ref=REF, create_release=False, secrets_present={}, signing_environment="staging")[0].severity, "hard")
 
     def test_allowed_refs(self):
         for good in ("refs/heads/dev", "refs/heads/main", "refs/tags/1.2.3+4"):
             self.assertEqual(G.allowed_refs_for(good), [good])
         for bad in ("refs/heads/dev2", "refs/heads/x/dev", "refs/pull/5/merge", "", "dev"):
             self.assertEqual(G.allowed_refs_for(bad), [], bad)
+        self.assertEqual(G.allowed_refs_for("refs/heads/anything", validation=True), ["refs/heads/anything"])
 
     def test_decide_report_never_blocks_enforce_blocks(self):
         findings = [G.Finding("x", "bad"), G.Finding("y", "meh", severity="warn")]
@@ -109,20 +169,7 @@ class PureChecksTest(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertTrue(lines[0].startswith("::error::") and lines[1].startswith("::warning::"))
         self.assertTrue(G.decide([G.Finding("y", "meh", severity="warn")], "enforce")[0])
-
-    def test_source_commit_only_version_files_may_differ(self):
-        same = G.check_source_commit("a" * 40, "a" * 40)
-        self.assertEqual(same, [])
-        ok = G.check_source_commit("a" * 40, "b" * 40, changed_files=lambda a, b: ["pubspec.yaml", "lib/main.dart", "tool/version/version.json"])
-        self.assertEqual(ok, [])
-        stray = G.check_source_commit("a" * 40, "b" * 40, changed_files=lambda a, b: ["pubspec.yaml", "lib/evil.dart"])
-        self.assertEqual([f.check for f in stray], ["source-commit"])
-        self.assertIn("lib/evil.dart", stray[0].message)
-
-        def boom(a, b):
-            raise RuntimeError("not an ancestor")
-
-        self.assertTrue(G.check_source_commit("a" * 40, "b" * 40, changed_files=boom))
+        self.assertFalse(G.decide([G.Finding("h", "no", severity="hard")], "report")[0])
 
     def test_signature_files_must_all_be_present(self):
         names = list(G.SIGNATURE_FILES) + ["a.zip"]
@@ -130,35 +177,153 @@ class PureChecksTest(unittest.TestCase):
         for missing in G.SIGNATURE_FILES:
             findings = G.check_signature_files([{"name": n} for n in names if n != missing])
             self.assertTrue(any(missing in f.message for f in findings), missing)
-        legacy = G.check_signature_files([{"name": n} for n in names + [A.LEGACY_MANIFEST]])
-        self.assertTrue(any("not signed" in f.message for f in legacy))
+
+    def test_the_legacy_release_manifest_and_its_signature_are_mandatory(self):
+        self.assertIn(A.LEGACY_MANIFEST, G.SIGNATURE_FILES)
+        self.assertIn(A.LEGACY_MANIFEST + ".asc", G.SIGNATURE_FILES)
+
+    def write_record(self, directory: Path, assets, evidence=None) -> Path:
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / A.RECORD_FILE
+        path.write_text(json.dumps([vars(a) for a in assets]))
+        if evidence is not None:
+            (directory / G.EVIDENCE_FILE).write_text(json.dumps(evidence))
+        return path
+
+    def attest(self, records, verify, **override):
+        params = dict(repository=REPO, ref=REF, trigger_commit=TRIGGER, run_id=RUN)
+        params.update(override)
+        return G.check_attestations(records, verify, **params)
 
     def test_attestation_checks_the_certificate_run_and_all_subjects_in_one_result(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / A.RECORD_FILE
             asset = A.Asset("a.zip", 1, "a" * 64)
             checksums = A.Asset(A.SUMS_NAME, 1, "c" * 64)
-            path.write_text(json.dumps([vars(asset), vars(checksums)]))
-            expected = dict(repository=REPO, ref=REF, trigger_commit=TRIGGER, run_id=RUN)
+            path = self.write_record(Path(tmp), [asset, checksums])
             good = verified_result(path, attempt=2)
-            self.assertEqual(G.check_attestations([path], lambda *_a, **_kw: [good], **expected), [])
-            cases = (
-                [],
-                [{}],
-                [verified_result(path, run="1")],
-                [verified_result(path, run=RUN + "8")],
-                [verified_result(path, anchor=False)],
-                [verified_result(path, assets=[asset])],  # SHA256SUMS is a subject too
-                [verified_result(path, assets=[A.Asset("other.zip", asset.size, asset.sha256), checksums])],
-                [verified_result(path, assets=[A.Asset(asset.name, asset.size, "b" * 64), checksums])],
-                [verified_result(path, assets=[asset]), verified_result(path, assets=[checksums])],
-            )
-            for results in cases:
-                with self.subTest(results=results):
+            self.assertEqual(self.attest([path], lambda *_a, **_kw: [good]), [])
+            subjects = record_subjects(path)
+            cases = {
+                "no result": [],
+                "empty result": [{}],
+                "another run": [verified_result(path, run="1")],
+                "run id is only a prefix": [verified_result(path, run=RUN + "8")],
+                "record file is not a subject": [gh_result(record_subjects(path, with_record=False))],
+                "SHA256SUMS is not a subject": [gh_result([s for s in subjects if s[0] != A.SUMS_NAME])],
+                "subject under another name": [gh_result([("other.zip", asset.sha256) if s[0] == "a.zip" else s for s in subjects])],
+                "subject with another digest": [gh_result([(n, "b" * 64 if n == "a.zip" else d) for n, d in subjects])],
+                "two attestations each covering half": [gh_result(subjects[:1]), gh_result(subjects[1:])],
+            }
+            for name, results in cases.items():
+                with self.subTest(name):
                     self.assertEqual(
-                        [f.check for f in G.check_attestations([path], lambda *_a, **_kw: results, **expected)],
-                        ["attestation-invalid"],
+                        [f.check for f in self.attest([path], lambda *_a, **_kw: results)], ["attestation-invalid"], name,
                     )
+
+    def test_a_valid_attestation_of_the_wrong_origin_is_refused(self):
+        """gh verified the bundle; the gate still insists it is THIS run's attestation, field by field."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_record(Path(tmp), [A.Asset("a.zip", 1, "a" * 64)])
+            subjects = record_subjects(path)
+            cases = {
+                "other repository": dict(repo="evil/otzaria"),
+                "other repository id": dict(repo_id="1"),
+                "other workflow": dict(workflow=".github/workflows/evil.yml"),
+                "other ref": dict(ref="refs/heads/feature"),
+                "other commit": dict(commit="e" * 40),
+                "other run": dict(run="1"),
+                "a later attempt than this one": dict(attempt=4),
+                "self-hosted runner": dict(runner="self-hosted"),
+                "other OIDC issuer": dict(issuer="https://evil.example"),
+                "other predicate": dict(predicate="https://example.com/other"),
+                "statement names another repository": dict(statement_repo="https://github.com/evil/otzaria"),
+                "statement names another workflow": dict(statement_workflow=".github/workflows/evil.yml"),
+                "statement names another ref": dict(statement_ref="refs/heads/feature"),
+                "statement names another commit": dict(statement_commit="e" * 40),
+                "statement names another run": dict(statement_run=f"https://github.com/{REPO}/actions/runs/1/attempts/1"),
+            }
+            for name, change in cases.items():
+                with self.subTest(name):
+                    result = gh_result(subjects, **change)
+                    findings = self.attest([path], lambda *_a, **_kw: [result], repository_id=REPO_ID, run_attempt=3)
+                    self.assertEqual([f.check for f in findings], ["attestation-invalid"], name)
+            ok = gh_result(subjects, attempt=3)
+            self.assertEqual(self.attest([path], lambda *_a, **_kw: [ok], repository_id=REPO_ID, run_attempt=3), [])
+            earlier = gh_result(subjects, attempt=1)
+            self.assertEqual(self.attest([path], lambda *_a, **_kw: [earlier], repository_id=REPO_ID, run_attempt=3), [],
+                             "a re-run failed jobs: attestations of earlier attempts of the run stay valid")
+
+    def test_one_good_attestation_among_bad_ones_is_enough_in_any_position(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_record(Path(tmp), [A.Asset("a.zip", 1, "a" * 64)])
+            good, bad = verified_result(path), verified_result(path, run="1")
+            for results in ([bad, good], [good, bad], [bad, bad, good, bad]):
+                self.assertEqual(self.attest([path], lambda *_a, **_kw: results), [])
+            self.assertTrue(self.attest([path], lambda *_a, **_kw: [bad, bad]))
+
+    def test_a_record_with_many_assets_and_records_with_one_file_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            many = [A.Asset(f"asset-{i:04d}.bin", i, f"{i:064x}") for i in range(1500)]
+            big = self.write_record(base / "big", many)
+            small = self.write_record(base / "small", [A.Asset("x.zip", 1, "d" * 64)])
+            other = self.write_record(base / "other", [A.Asset("y.zip", 1, "e" * 64)])
+            self.assertEqual({big.name, small.name, other.name}, {A.RECORD_FILE})  # the same name, three records
+            results = {big: [verified_result(big)], small: [verified_result(small)], other: [verified_result(other)]}
+            draft = [*many, A.Asset("x.zip", 1, "d" * 64), A.Asset("y.zip", 1, "e" * 64)]
+            verified: dict[str, str] = {}
+            self.assertEqual(self.attest(list(results), lambda path, **_kw: results[path], draft_assets=draft, verified=verified), [])
+            self.assertEqual(len(verified), 1502)
+            # one record's attestation missing is reported for THAT record only
+            del results[small]
+            findings = self.attest(list(results) + [small], lambda path, **_kw: results.get(path, []), draft_assets=draft)
+            self.assertEqual(sorted(f.check for f in findings), ["attestation-invalid", "attestation-missing"])
+            self.assertIn("x.zip", [f for f in findings if f.check == "attestation-missing"][0].message)
+
+    def test_two_different_assets_with_one_sha256_are_attested_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            same = "f" * 64
+            path = self.write_record(Path(tmp), [A.Asset("one.bin", 1, same), A.Asset("two.bin", 1, same)])
+            subjects = record_subjects(path)
+            only_one = gh_result([s for s in subjects if s[0] != "two.bin"])
+            self.assertEqual([f.check for f in self.attest([path], lambda *_a, **_kw: [only_one])], ["attestation-invalid"])
+            both = verified_result(path)
+            self.assertEqual(self.attest([path], lambda *_a, **_kw: [both], draft_assets=A.read_record(path)), [])
+
+    def test_a_draft_file_that_no_verified_attestation_covers_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_record(Path(tmp), [A.Asset("a.zip", 1, "a" * 64)])
+            verify = lambda *_a, **_kw: [verified_result(path)]
+            ghost = A.Asset("ghost.exe", 1, "9" * 64)  # on the release, in no record
+            findings = self.attest([path], verify, draft_assets=[A.Asset("a.zip", 1, "a" * 64), ghost])
+            self.assertEqual([(f.check, ghost.name in f.message) for f in findings], [("attestation-missing", True)])
+            # a file replaced after it was attested: same name, another digest on GitHub
+            changed = A.Asset("a.zip", 1, "0" * 64)
+            findings = self.attest([path], verify, draft_assets=[changed])
+            self.assertEqual([f.check for f in findings], ["attestation-missing"])
+
+    def test_gh_failures_become_findings_not_crashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_record(Path(tmp), [A.Asset("a.zip", 1, "a" * 64)])
+
+            def fail(*_a, **_kw):
+                raise SigningError("verifying with issuer sigstore.dev")
+
+            findings = self.attest([path], fail)
+            self.assertEqual([f.check for f in findings], ["attestation-invalid"])
+            self.assertIn("verifying with issuer", findings[0].message)
+            self.assertEqual(self.attest([path], fail, ref="refs/pull/1/merge")[0].message, "release workflow ran on unauthorized ref refs/pull/1/merge")
+
+    def test_the_evidence_file_is_attested_with_its_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_record(Path(tmp), [A.Asset("a.exe", 1, "a" * 64)], evidence=[{"name": "a.exe"}])
+            without = gh_result(record_subjects(path, with_evidence=False))
+            dirs: set[Path] = set()
+            findings = self.attest([path], lambda *_a, **_kw: [without], verified_dirs=dirs)
+            self.assertEqual([f.check for f in findings], ["attestation-invalid"], "an unattested evidence file is a failure")
+            self.assertEqual(dirs, set(), "...and its evidence is not trusted")
+            self.assertEqual(self.attest([path], lambda *_a, **_kw: [verified_result(path)], verified_dirs=dirs), [])
+            self.assertEqual(dirs, {path.parent})
 
     def test_attestation_subject_generation_hashes_nonempty_record_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -168,9 +333,230 @@ class PureChecksTest(unittest.TestCase):
             output = directory / "subjects"
             self.assertEqual(release_cli.main(["attest-subjects", "--records", tmp, "--out", str(output)]), 0)
             self.assertEqual(S.parse_sums(output.read_text()), {"a.zip": "a" * 64, path.name: S.sha256_file(path)})
+            (directory / G.EVIDENCE_FILE).write_text("[]")
+            self.assertEqual(release_cli.main(["attest-subjects", "--records", tmp, "--out", str(output)]), 0)
+            self.assertEqual(S.parse_sums(output.read_text()),
+                             {"a.zip": "a" * 64, path.name: S.sha256_file(path), G.EVIDENCE_FILE: S.sha256_file(directory / G.EVIDENCE_FILE)})
             path.write_text("[]\n")
             self.assertEqual(release_cli.main(["attest-subjects", "--records", tmp, "--out", str(output)]), 0)
             self.assertEqual(output.read_text(), "")
+
+    def test_required_records_list_is_the_official_matrix(self):
+        names = A.required_records(windows_arm64=True)
+        self.assertIn("otzaria-release-record-windows-arm64", names)
+        self.assertNotIn("otzaria-release-record-windows-arm64", A.required_records(windows_arm64=False))
+        for kind in ("deb", "rpm", "raw", "full"):
+            for arch in ("x86_64", "aarch64"):
+                self.assertIn(f"otzaria-release-record-linux-{kind}-{arch}", names)
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_recheck_blocks_an_asset_replaced_added_or_removed_after_verification(self):
+        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64, "b.zip": "sha256:" + "b" * 64}}
+        same = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}, {"name": "b.zip", "digest": "sha256:" + "b" * 64}]
+        draft = {"draft": True}
+        self.assertEqual(G.recheck_release(draft, same, verified, expect_draft=True), [])
+        replaced = [dict(same[0], digest="sha256:" + "c" * 64), same[1]]
+        added = same + [{"name": "evil.exe", "digest": "sha256:" + "d" * 64}]
+        removed = same[:1]
+        for assets, check in ((replaced, "asset-replaced"), (added, "asset-added"), (removed, "asset-removed")):
+            findings = G.recheck_release(draft, assets, verified, expect_draft=True)
+            self.assertEqual([f.check for f in findings], [check])
+            self.assertEqual(findings[0].severity, "hard")
+            self.assertFalse(G.decide(findings, "report")[0], "report mode must not publish a changed release either")
+
+    def test_recheck_checks_the_state_of_the_release_and_warns_when_it_is_not_immutable(self):
+        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64}}
+        listed = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}]
+        self.assertEqual([f.check for f in G.recheck_release({"draft": False}, listed, verified, expect_draft=True)], ["release-state"])
+        self.assertEqual([f.check for f in G.recheck_release({"draft": True}, listed, verified, expect_draft=False)], ["release-state", "immutable-release"])
+        published = G.recheck_release({"draft": False, "immutable": True}, listed, verified, expect_draft=False)
+        self.assertEqual(published, [])
+        warn = G.recheck_release({"draft": False, "immutable": False}, listed, verified, expect_draft=False)
+        self.assertEqual([(f.check, f.severity) for f in warn], [("immutable-release", "warn")])
+        nothing = G.recheck_release({"draft": True}, [], {"releaseAssets": {}}, expect_draft=True)
+        self.assertEqual([(f.check, f.severity) for f in nothing], [("release-state", "hard")], "an empty verified list proves nothing")
+
+    def test_a_manifest_signed_under_another_keyring_version_is_refused(self):
+        manifest = {"repository": REPO, "releaseTag": TAG, "triggerCommit": TRIGGER, "sourceCommit": SOURCE,
+                    "workflowRunId": RUN, "workflowRef": f"{REPO}/{G.WORKFLOW_PATH}@{REF}",
+                    "publisher": "otzaria.org", "project": "Otzaria", "assets": [], "keyringVersion": 3, "schemaVersion": 1}
+        kw = dict(repository=REPO, release_tag=TAG, trigger_commit=TRIGGER, source_commit=SOURCE, run_id=RUN, ref=REF,
+                  sums_text=f"{'a' * 64}  a.zip" + chr(10))
+        self.assertEqual([f.message for f in G.check_manifest(manifest, keyring_version=3, **kw) if "keyring" in f.message], [])
+        stale = G.check_manifest(manifest, keyring_version=4, **kw)
+        self.assertTrue(any("keyringVersion is 3, the keyring is at 4" in f.message for f in stale))
+        self.assertFalse(any("keyringVersion" in f.message for f in G.check_manifest(manifest, **kw)), "not enforced when the keyring has no version")
+
+    def test_native_signature_evidence_rules(self):
+        exe = A.Asset("otzaria-1.0-windows.exe", 5, "e" * 64)
+        rpm = A.Asset("otzaria-1.0-linux-x86_64.rpm", 5, "f" * 64)
+        zipf = A.Asset("otzaria-windows.zip", 5, "d" * 64)
+        good = {exe.name: {"name": exe.name, "sha256": exe.sha256, "method": "authenticode", "verified": True, "signer": "AA"},
+                rpm.name: {"name": rpm.name, "sha256": rpm.sha256, "method": "rpm", "verified": True, "signer": "BB"}}
+        auth = {"authenticode": {"AA"}, "rpm": {"BB"}}
+        self.assertEqual(G.check_native_signatures([exe, rpm, zipf], good, auth), [])
+        missing = G.check_native_signatures([exe, rpm], {exe.name: good[exe.name]}, auth)
+        self.assertEqual([f.check for f in missing], ["native-signature"])
+        self.assertIn("rpm", missing[0].message)
+        swapped = dict(good, **{exe.name: dict(good[exe.name], sha256="0" * 64)})
+        self.assertIn("not the file that was uploaded", G.check_native_signatures([exe], swapped, auth)[0].message)
+        failed = dict(good, **{exe.name: dict(good[exe.name], verified=False)})
+        self.assertIn("did not verify", G.check_native_signatures([exe], failed, auth)[0].message)
+        wrong = dict(good, **{exe.name: dict(good[exe.name], signer="CC")})
+        self.assertIn("not an authorised", G.check_native_signatures([exe], wrong, auth)[0].message)
+
+    def test_an_empty_authorised_signer_list_fails_instead_of_passing(self):
+        exe = A.Asset("otzaria-1.0-windows.exe", 5, "e" * 64)
+        evidence = {exe.name: {"name": exe.name, "sha256": exe.sha256, "method": "authenticode", "verified": True, "signer": "AA"}}
+        for authorized in ({}, {"authenticode": set()}):
+            findings = G.check_native_signatures([exe], evidence, authorized)
+            self.assertEqual([f.check for f in findings], ["native-signature"])
+            self.assertIn("no authorised authenticode signer", findings[0].message)
+        # a validation run uses throw-away keys that differ per job: it cannot know them, and says so by opting out
+        self.assertEqual(G.check_native_signatures([exe], evidence, {}, require_authorized=False), [])
+
+    def test_evidence_for_another_signature_method_is_not_accepted(self):
+        # an .exe whose evidence claims an rpm signature by a key that IS authorised for rpm must not pass
+        exe = A.Asset("otzaria-1.0-windows.exe", 5, "e" * 64)
+        evidence = {exe.name: {"name": exe.name, "sha256": exe.sha256, "method": "rpm", "verified": True, "signer": "BB"}}
+        findings = G.check_native_signatures([exe], evidence, {"authenticode": set(), "rpm": {"BB"}})
+        self.assertEqual([f.check for f in findings], ["native-signature"])
+        self.assertIn("authenticode", findings[0].message)
+
+    def test_conflicting_evidence_for_one_file_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            one, two = Path(tmp) / "one", Path(tmp) / "two"
+            for directory, signer in ((one, "AA"), (two, "BB")):
+                directory.mkdir()
+                (directory / G.EVIDENCE_FILE).write_text(json.dumps([{
+                    "name": "otzaria-1.0-windows.exe", "sha256": "e" * 64, "method": "authenticode", "verified": True, "signer": signer}]))
+            evidence = G.load_evidence([one, two])
+            exe = A.Asset("otzaria-1.0-windows.exe", 5, "e" * 64)
+            findings = G.check_native_signatures([exe], evidence, {"authenticode": {"AA", "BB"}})
+            self.assertEqual([f.check for f in findings], ["native-signature"])
+            self.assertIn("conflicting", findings[0].message)
+            # the same evidence reported twice is not a conflict
+            self.assertEqual(G.check_native_signatures([exe], G.load_evidence([one, one]), {"authenticode": {"AA"}}), [])
+
+    def test_split_installer_parts_are_tied_to_the_verified_original(self):
+        whole = "otzaria-1.0-windows-full.exe"
+        part1, part2 = A.Asset(whole + ".part-001", 5, "1" * 64), A.Asset(whole + ".part-002", 3, "2" * 64)
+        evidence = {whole: {"name": whole, "sha256": "8" * 64, "method": "authenticode", "verified": True, "signer": "AA"}}
+        auth = {"authenticode": {"AA"}}
+        split = {whole: {"archive": whole, "sha256": "8" * 64,
+                         "parts": [{"name": p.name, "size": p.size, "sha256": p.sha256} for p in (part1, part2)]}}
+        self.assertEqual(G.check_native_signatures([part1, part2], evidence, auth, splits=split), [])
+        self.assertTrue(G.check_native_signatures([part1], evidence, auth), "no split manifest: the parts are tied to nothing")
+        foreign = A.Asset(whole + ".part-003", 1, "3" * 64)
+        self.assertIn("not one of the parts", G.check_native_signatures([foreign], evidence, auth, splits=split)[0].message)
+        swapped = A.Asset(part1.name, 5, "7" * 64)
+        self.assertIn("not one of the parts", G.check_native_signatures([swapped], evidence, auth, splits=split)[0].message)
+        other_whole = dict(evidence, **{whole: dict(evidence[whole], sha256="0" * 64)})
+        self.assertIn("split manifest describes", G.check_native_signatures([part1], other_whole, auth, splits=split)[0].message)
+        self.assertTrue(G.check_native_signatures([part1], {}, auth, splits=split), "no evidence at all")
+
+    def test_a_split_manifest_copy_that_is_not_the_recorded_file_is_not_trusted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            manifest = directory / "otzaria-1.0-windows-full.exe.manifest.json"
+            manifest.write_text(json.dumps({"archive": "otzaria-1.0-windows-full.exe", "sha256": "8" * 64, "parts": []}))
+            recorded = {manifest.name: S.sha256_file(manifest)}
+            self.assertEqual(list(G.load_split_manifests([directory], recorded)), ["otzaria-1.0-windows-full.exe"])
+            manifest.write_text(json.dumps({"archive": "otzaria-1.0-windows-full.exe", "sha256": "0" * 64, "parts": []}))
+            self.assertEqual(G.load_split_manifests([directory], recorded), {}, "edited after it was recorded and attested")
+            self.assertEqual(G.load_split_manifests([directory], {}), {}, "a manifest the record does not list")
+
+    def policy_check(self, *args, mode="report"):
+        import contextlib
+        import io
+
+        base = ["policy-check", "--event", "workflow_dispatch", "--ref", "refs/heads/dev", "--create-release", "true",
+                "--windows", "true", "--macos", "true", "--linux", "true", "--release", "true", "--mode", mode]
+        # later flags win: argparse keeps the last occurrence
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = release_cli.main(base + list(args))
+        return code, out.getvalue()
+
+    def test_the_policy_check_command_over_the_production_and_test_settings(self):
+        official = ["--repository", REPO]
+        cases = (
+            # (description, extra args, mode, expected exit code, text that must appear)
+            ("official release, every secret, authorised ref", official, "enforce", 0, "ok"),
+            ("a branch that may not release: blocks even in report mode", official + ["--ref", "refs/heads/feature-x"], "report", 1, "BLOCKED"),
+            ("one secret group missing: a warning in report mode", official + ["--windows", "false"], "report", 0, "ok"),
+            ("one secret group missing: blocks in enforce mode", official + ["--windows", "false"], "enforce", 1, "BLOCKED"),
+            ("the test signing environment in the official repository", official + ["--signing-environment", "test"], "report", 1, "BLOCKED"),
+            ("a validation run may not create a release", official + ["--validation", "true", "--signing-environment", "test"], "report", 1, "BLOCKED"),
+            ("a validation run may not use the production environment", ["--repository", REPO, "--validation", "true", "--create-release", "false"], "report", 1, "BLOCKED"),
+            ("a validation run from any branch in the official repository",
+             official + ["--validation", "true", "--signing-environment", "test", "--create-release", "false", "--ref", "refs/heads/feature-x"], "report", 0, "ok"),
+            ("a fork may use the test environment", ["--repository", "someone/fork", "--signing-environment", "test"], "report", 0, "ok"),
+        )
+        for description, args, mode, code, text in cases:
+            with self.subTest(description):
+                got, out = self.policy_check(*args, mode=mode)
+                self.assertEqual(got, code, out)
+                self.assertIn(text, out.splitlines()[-1])
+
+    def test_the_authorised_native_signers_come_from_the_keyring_per_method(self):
+        calls = []
+
+        def fake_authorized(purpose, artifact=None):
+            calls.append((purpose, artifact))
+            if purpose == "macos":
+                raise SigningError("no authorized macos signing key")
+            return {f"{purpose}-{artifact or 'any'}".upper()}
+
+        with patch("signing.cli.authorized", fake_authorized):
+            got = release_cli._native_fingerprints()
+        self.assertEqual(got, {"authenticode": {"WINDOWS-ANY"}, "rpm": {"LINUX-RPM-ANY"}, "apk-v2-v3": {"ANDROID-APK"}, "codesign": set()})
+        self.assertIn(("android", "apk"), calls, "an APK is checked against the APK entries only, not the AAB or Play keys")
+
+    def test_the_gate_command_passes_every_workflow_argument_through(self):
+        import contextlib
+        import io
+
+        captured = {}
+
+        def fake_run_gate(**params):
+            captured.update(params)
+            return 0, ["release gate (enforce mode): 0 finding(s), publication allowed"]
+
+        class RecordingGitHub:
+            def __init__(self, repository, release_id, **kwargs):
+                captured["github_args"] = (repository, release_id, kwargs)
+
+        argv = ["gate", "--repository", REPO, "--release-id", "42", "--tag", TAG, "--trigger-commit", TRIGGER,
+                "--source-commit", SOURCE, "--run-id", RUN, "--ref", REF, "--records", "a", "b", "--mode", "enforce",
+                "--signing-enabled", "false", "--provenance", "false", "--validation", "true", "--windows-arm64", "false", "--repository-id", REPO_ID,
+                "--run-attempt", "3", "--bundle-dir", "bundles", "--trusted-root", "root.jsonl", "--verified-out", "v.json",
+                "--workflow-path", ".github/workflows/x.yml", "--required-records", "a", "b"]
+        with patch.object(release_cli, "run_gate", fake_run_gate), patch("signing.release.github_api.GitHub", RecordingGitHub),                 contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release_cli.main(argv), 0)
+        self.assertEqual(captured["github_args"][:2], (REPO, "42"))
+        self.assertEqual({k: str(v) for k, v in captured["github_args"][2].items()}, {"bundle_dir": "bundles", "trusted_root": "root.jsonl"})
+        self.assertEqual((captured["validation"], captured["signing_enabled"], captured["windows_arm64"]), (True, False, False))
+        self.assertIs(captured["provenance"], False)
+        self.assertEqual((captured["repository_id"], captured["run_attempt"], captured["workflow_path"]), (REPO_ID, 3, ".github/workflows/x.yml"))
+        self.assertEqual((captured["mode"], captured["required_records"], str(captured["verified_out"])), ("enforce", ["a", "b"], "v.json"))
+        self.assertEqual(captured["native_fingerprints"], {}, "a validation run cannot know its per-job throw-away signers")
+
+    def test_decide_escapes_annotation_injection(self):
+        evil = G.Finding("x", "100% bad\n::error::forged line\r")
+        allowed, lines = G.decide([evil], "enforce")
+        self.assertFalse(allowed)
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("\n", lines[0])
+        self.assertNotIn("\r", lines[0])
+        self.assertIn("100%25 bad%0A::error::forged line%0D", lines[0])
+
+    def test_refs_must_match_exactly(self):
+        for bad in ("refs/heads/dev\n", "refs/heads/dev\nrefs/heads/x", "xrefs/heads/dev", "refs/heads/main/", "refs/heads/devX"):
+            self.assertEqual(G.allowed_refs_for(bad), [], repr(bad))
+            self.assertEqual(G.allowed_refs_for(bad, validation=False), [], repr(bad))
+        self.assertEqual(G.allowed_refs_for("refs/pull/1/merge", validation=True), [], "validation still needs a branch or a tag")
+        self.assertEqual(G.allowed_refs_for("", validation=True), [])
 
     def test_sums_against_github(self):
         github = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}, {"name": "b.zip", "digest": "sha256:" + "b" * 64},
@@ -229,7 +615,7 @@ class AttestationVerificationTest(unittest.TestCase):
         self.assertEqual(calls[0], [
             "attestation", "verify", str(path.resolve()), "--repo", REPO,
             "--signer-workflow", f"{REPO}/{G.WORKFLOW_PATH}", "--source-digest", TRIGGER,
-            "--source-ref", REF, "--predicate-type", G.PROVENANCE_TYPE, "--format", "json",
+            "--source-ref", REF, "--predicate-type", G.PROVENANCE_TYPE, "--limit", "100", "--format", "json",
         ])
 
     def test_unverified_raw_bundles_are_never_used(self):
@@ -247,6 +633,72 @@ class AttestationVerificationTest(unittest.TestCase):
             with self.assertRaisesRegex(SigningError, "timed out"):
                 GitHub(REPO, "1").list_assets()
         self.assertEqual(run.call_args.kwargs["timeout"], 30)
+
+    def test_a_network_failure_is_retried_but_a_failed_verification_is_not(self):
+        body = b'[{"verificationResult":{}}]'
+        github, sleeps, calls = self.make(lambda n: (0, body, b"") if n == 3 else (1, b"", b"error: Get https://api.github.com: connection reset by peer"))
+        self.assertEqual(len(github.verify_attestations(Path("r") / A.RECORD_FILE, **self.flags)), 1)
+        self.assertEqual((len(calls), sleeps), (3, [10, 10]))
+        for reason in (b"verifying with issuer \"sigstore.dev\"", b"the certificate does not match the policy", b"signature validation failed"):
+            github, sleeps, calls = self.make(lambda n: (1, b"", reason))
+            with self.assertRaises(SigningError):
+                github.verify_attestations(Path("r") / A.RECORD_FILE, **self.flags)
+            self.assertEqual((len(calls), sleeps), (1, []), reason)
+
+    def test_a_persistent_network_failure_stops_after_the_shared_budget(self):
+        github, sleeps, calls = self.make(lambda n: (1, b"", b"request timed out"))
+        with self.assertRaisesRegex(SigningError, "timed out"):
+            github.verify_attestations(Path("r") / A.RECORD_FILE, **self.flags)
+        self.assertEqual(sum(sleeps), 30)
+
+    def test_offline_verification_passes_the_stored_bundle_and_the_trusted_root_to_gh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            record = base / "r" / A.RECORD_FILE
+            record.parent.mkdir()
+            record.write_text("[]")
+            bundles, root = base / "bundles", base / "root.jsonl"
+            bundles.mkdir()
+            root.write_text("{}")
+            github, _, calls = self.make(lambda n: (0, b"[]", b""))
+            github.bundle_dir, github.trusted_root = bundles, root
+            with self.assertRaisesRegex(SigningError, "no downloaded attestation bundle"):
+                github.verify_attestations(record, **self.flags)
+            self.assertEqual(calls, [], "gh is not asked without the bundle")
+            stored = bundles / f"sha256-{S.sha256_file(record)}.jsonl"
+            stored.write_text("{}")
+            github.verify_attestations(record, **self.flags)
+            args = calls[0]
+            self.assertEqual(args[args.index("--bundle") + 1], str(stored.resolve()))
+            self.assertEqual(args[args.index("--custom-trusted-root") + 1], str(root.resolve()))
+
+    def test_attestations_can_be_exported_for_an_offline_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            record = base / A.RECORD_FILE
+            record.write_text("[]")
+            out = base / "out"
+            expected = f"sha256-{S.sha256_file(record)}.jsonl"
+
+            def fake_run(args, **kwargs):
+                self.assertEqual(args[:3], ["gh", "attestation", "download"])
+                self.assertEqual(Path(kwargs["cwd"]), out)
+                (out / expected).write_text("{}")
+                return subprocess.CompletedProcess(args, 0, b"", b"")
+
+            with patch("signing.release.github_api.subprocess.run", side_effect=fake_run):
+                self.assertEqual(GitHub(REPO, "1").export_attestations(record, out).name, expected)
+            failure = subprocess.CompletedProcess([], 1, b"", b"HTTP 404: Not Found")
+            with patch("signing.release.github_api.subprocess.run", return_value=failure):
+                with self.assertRaisesRegex(SigningError, "404"):
+                    GitHub(REPO, "1").export_attestations(record, base / "other")
+
+    def test_a_malformed_release_response_is_an_error(self):
+        github = GitHub(REPO, "1")
+        for body in (b"not json", b"[]"):
+            github._gh = lambda args, body=body: subprocess.CompletedProcess(args, 0, body, b"")
+            with self.assertRaisesRegex(SigningError, "invalid release response"):
+                github.release()
 
 
 @unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
@@ -277,7 +729,14 @@ class GateScenarioTest(unittest.TestCase):
         records = self.work / "records" / "r1"
         records.mkdir(parents=True)
         (records / A.RECORD_FILE).write_text(json.dumps([{"name": a.name, "size": a.size, "sha256": a.sha256} for a in real_assets(self.release)]))
+        self._write_evidence(records)
         self._build_and_sign()
+
+    def _write_evidence(self, records):
+        methods = {"otzaria-1.0-windows.exe": "authenticode", "otzaria-android.apk": "apk-v2-v3"}
+        (records / G.EVIDENCE_FILE).write_text(json.dumps([
+            {"name": a.name, "sha256": a.sha256, "method": methods[a.name], "verified": True, "signer": "AB" * 16}
+            for a in real_assets(self.release) if a.name in methods]))
 
     def _build_and_sign(self):
         common = dict(repository=REPO, release_tag=TAG, source_commit=SOURCE, trigger_commit=TRIGGER,
@@ -308,6 +767,9 @@ class GateScenarioTest(unittest.TestCase):
         finally:
             provider.cleanup()
 
+    def record(self, name="r1") -> Path:
+        return self.work / "records" / name / A.RECORD_FILE
+
     def github(self):
         github = FakeGitHub(self.release)
         for path in A.record_files([self.work / "records"]):
@@ -320,7 +782,8 @@ class GateScenarioTest(unittest.TestCase):
             github=github, repository=REPO, tag=TAG, trigger_commit=TRIGGER, source_commit=SOURCE, run_id=RUN, ref=REF,
             record_dirs=[self.work / "records"], mode=mode, fingerprints={self.primary},
             keyring={"keys": []}, warning_days=[90, 60, 30, 7], today=date(2026, 6, 1), workdir=self.work / "gate",
-            changed_files=lambda a, b: ["pubspec.yaml"],
+            reproduce=lambda trigger, source: [], required_records=["r1"],
+            native_fingerprints={"authenticode": {"AB" * 16}, "apk-v2-v3": {"AB" * 16}},
         )
         params.update(override)
         shutil.rmtree(params["workdir"], ignore_errors=True)
@@ -349,7 +812,12 @@ class GateScenarioTest(unittest.TestCase):
     def test_missing_manifest_signature_blocks(self):
         github = self.github()
         github.assets = [a for a in github.assets if a["name"] != A.LEGACY_MANIFEST + ".asc"]
-        self.assertBlocked(self.gate(github), "is not signed")
+        self.assertBlocked(self.gate(github), A.LEGACY_MANIFEST + ".asc is not in the release")
+
+    def test_the_legacy_release_manifest_missing_blocks(self):
+        github = self.github()
+        github.assets = [a for a in github.assets if a["name"] != A.LEGACY_MANIFEST]
+        self.assertBlocked(self.gate(github), f"{A.LEGACY_MANIFEST} is not in the release")
 
     def test_an_asset_changed_after_signing_blocks(self):
         github = self.github()
@@ -381,14 +849,37 @@ class GateScenarioTest(unittest.TestCase):
 
     def test_missing_attestation_blocks(self):
         github = self.github()
-        del github.verified[self.work / "records" / "r1" / A.RECORD_FILE]
+        del github.verified[self.record()]
         self.assertBlocked(self.gate(github), "no verified attestation")
+
+    def test_the_signature_files_and_sha256sums_need_attestations_too(self):
+        for name in ("r2", "r3"):  # the records of the signing steps: manifests, key, VERIFY.md, SHA256SUMS, its signature
+            github = self.github()
+            del github.verified[self.record(name)]
+            result = self.gate(github)
+            self.assertBlocked(result, "no verified attestation")
+            self.assertBlocked(result, "is not covered by a verified attestation")
 
     def test_another_run_with_a_matching_predicate_run_blocks(self):
         github = self.github()
-        path = self.work / "records" / "r1" / A.RECORD_FILE
-        github.verified[path] = [verified_result(path, run="88")]
+        github.verified[self.record()] = [verified_result(self.record(), run="88")]
         self.assertBlocked(self.gate(github), "no verified attestation")
+
+    def test_attestation_from_another_repository_blocks(self):
+        github = self.github()
+        github.verified[self.record()] = [verified_result(self.record(), repo="evil/otzaria")]
+        self.assertBlocked(self.gate(github), "does not match this run")
+
+    def test_attestation_from_another_workflow_blocks(self):
+        github = self.github()
+        github.verified[self.record()] = [verified_result(self.record(), workflow=".github/workflows/other.yml")]
+        self.assertBlocked(self.gate(github), "does not match this run")
+
+    def test_a_valid_attestation_that_does_not_cover_every_asset_blocks(self):
+        github = self.github()
+        record = self.record()
+        github.verified[record] = [gh_result(record_subjects(record)[:-2])]
+        self.assertBlocked(self.gate(github), "does not cover every subject")
 
     def test_report_mode_maps_github_failures_to_warnings(self):
         github = self.github()
@@ -401,11 +892,64 @@ class GateScenarioTest(unittest.TestCase):
     def test_manifest_for_another_tag_blocks(self):
         self.assertBlocked(self.gate(tag="2.0+9"), "releaseTag")
 
-    def test_source_commit_that_differs_by_more_than_the_version_bump_blocks(self):
-        self.assertBlocked(self.gate(changed_files=lambda a, b: ["pubspec.yaml", "lib/backdoor.dart"]), "lib/backdoor.dart")
+    def test_source_commit_that_is_not_the_reproduced_version_bump_blocks(self):
+        self.assertBlocked(self.gate(reproduce=lambda t, s: ["content differs in: lib/backdoor.dart"]), "lib/backdoor.dart")
 
     def test_a_branch_that_is_not_authorised_blocks_attestations(self):
         self.assertBlocked(self.gate(ref="refs/heads/random-branch"), "unauthorized ref")
+
+    def test_a_validation_run_may_use_any_branch_but_still_needs_real_attestations(self):
+        branch = "refs/heads/feature/signing-check"
+        github = FakeGitHub(self.release)
+        for path in A.record_files([self.work / "records"]):
+            github.verified[path] = [verified_result(path, ref=branch)]
+        manifest = json.loads((self.release / A.ASSETS_MANIFEST).read_text())
+        self.assertEqual(manifest["workflowRef"], f"{REPO}/{G.WORKFLOW_PATH}@{REF}")
+        # the manifest was signed for dev: only the workflowRef differs, which the gate reports; attestations pass
+        code, lines = self.gate(github, ref=branch, validation=True)
+        self.assertTrue(any("workflowRef" in l for l in lines), lines)
+        self.assertFalse(any("attestation" in l for l in lines), lines)
+        github.verified.clear()
+        self.assertBlocked(self.gate(github, ref=branch, validation=True), "attestation")
+
+    def test_a_missing_build_record_blocks(self):
+        self.assertBlocked(self.gate(required_records=["r1", "otzaria-release-record-windows"]), "otzaria-release-record-windows")
+
+    def test_a_platform_asset_without_native_signature_evidence_blocks(self):
+        (self.work / "records" / "r1" / G.EVIDENCE_FILE).unlink()
+        self.assertBlocked(self.gate(), "requires a authenticode signature")
+
+    def test_evidence_for_a_different_file_than_the_uploaded_one_blocks(self):
+        path = self.work / "records" / "r1" / G.EVIDENCE_FILE
+        entries = json.loads(path.read_text())
+        entries[0]["sha256"] = "0" * 64
+        path.write_text(json.dumps(entries))
+        github = self.github()  # the attestation covers the edited evidence file, so only the content check can catch it
+        self.assertBlocked(self.gate(github), "not the file that was uploaded")
+
+    def test_evidence_that_was_edited_after_attestation_is_not_trusted(self):
+        github = self.github()
+        path = self.work / "records" / "r1" / G.EVIDENCE_FILE
+        entries = json.loads(path.read_text())
+        entries[0]["signer"] = "CD" * 16
+        path.write_text(json.dumps(entries))
+        result = self.gate(github)  # the attested evidence file has other bytes now
+        self.assertBlocked(result, "no verified attestation")
+        self.assertBlocked(result, "reported no verification")
+
+    def test_evidence_signed_by_an_unauthorised_key_blocks(self):
+        self.assertBlocked(self.gate(native_fingerprints={"authenticode": {"CD" * 16}, "apk-v2-v3": {"CD" * 16}}), "not an authorised")
+
+    def test_no_authorised_native_signer_configured_blocks(self):
+        self.assertBlocked(self.gate(native_fingerprints={}), "no authorised authenticode signer")
+
+    def test_the_gate_records_exactly_what_it_verified(self):
+        out = self.work / "verified.json"
+        code, lines = self.gate(verified_out=out)
+        self.assertEqual(code, 0, "\n".join(lines))
+        data = json.loads(out.read_text())
+        self.assertEqual(set(data["releaseAssets"]), {a["name"] for a in self.github().assets})
+        self.assertEqual(set(data["attested"]), set(data["releaseAssets"]))
 
     def test_an_expired_production_key_blocks(self):
         keyring = {"keys": [{"id": "w", "purpose": "windows", "environment": "production", "status": "active", "notAfter": "2026-05-01"}]}
@@ -426,6 +970,41 @@ class GateScenarioTest(unittest.TestCase):
         self.assertTrue(any("no verified attestation" in l for l in lines))
         self.assertTrue(any("SHA256SUMS.asc" in l for l in lines))
         self.assertFalse(any(l.startswith("::error::") for l in lines))
+
+    def test_signing_disabled_is_reported_and_blocks_only_in_enforce_mode(self):
+        github = self.github()
+        code, lines = self.gate(github, mode="report", signing_enabled=False)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("[signing-disabled]" in l for l in lines))
+        self.assertEqual(self.gate(github, signing_enabled=False)[0], 1)
+
+    def test_provenance_is_verified_even_when_release_signing_is_off(self):
+        """Transition mode: no production keys yet, but the release can already be proven to come from this workflow.
+        The attestation check must run (an unattested asset is found) and `signing-disabled` must stay visible:
+        a verified attestation is not a signature."""
+        github = self.github()
+        code, lines = self.gate(github, mode="report", signing_enabled=False)
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertFalse(any("[attestation-missing]" in l or "no verified attestation" in l for l in lines), "\n".join(lines))
+        self.assertTrue(any(l.startswith("coverage: provenance verified for ") and "NOT active (transition: provenance only)" in l for l in lines),
+                        "\n".join(lines))
+        # remove the verification of the attestations: with signing off the gate still notices it
+        github.verified.clear()
+        self.assertBlocked(self.gate(github, mode="enforce", signing_enabled=False), "no verified attestation")
+        code, lines = self.gate(github, mode="report", signing_enabled=False)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("no verified attestation" in l for l in lines))
+
+    def test_switching_provenance_off_is_its_own_finding_and_does_not_skip_the_signing_checks(self):
+        github = self.github()
+        code, lines = self.gate(github, mode="report", provenance=False)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("[attestation-missing]" in l and "switched off" in l for l in lines))
+        self.assertTrue(any(l.startswith("coverage: provenance OFF; release signing active") for l in lines))
+        self.assertEqual(self.gate(github, provenance=False)[0], 1)
+        # signing checks still run: a missing signature file is found
+        github.assets = [a for a in github.assets if a["name"] != "SHA256SUMS.asc"]
+        self.assertBlocked(self.gate(github, provenance=False), "SHA256SUMS.asc")
 
     def test_missing_signature_material_never_crashes_the_gate(self):
         github = self.github()

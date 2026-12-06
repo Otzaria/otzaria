@@ -7,6 +7,8 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 
@@ -100,6 +102,61 @@ _FakeContentProvider _seedProvider(
 }
 
 void main() {
+  test('ציון פשוט מזוהה רק עם הערת מקור ומופע יחידים', () {
+    const line = 'גוף (65) עם מספר (42)';
+    String hide(String raw, BookNotes notes) => removeFootnoteMarkers(
+      decorateNoteMarkers(
+        raw,
+        lineIndex: 0,
+        dbNotes: notes,
+        chavrutaBerakhot: true,
+      ),
+    );
+
+    BookNotes notesAt(int pos) =>
+        (BookNotesBuilder()..add(0, 0, null, '<b>(65)</b> הערה', charPos: pos))
+            .build();
+
+    expect(hide(line, notesAt(line.length)), 'גוף עם מספר (42)');
+    expect(hide(line, notesAt('גוף (65)'.length)), 'גוף עם מספר (42)');
+    expect(hide(line, notesAt(-1)), line);
+    expect(hide(line, notesAt(1)), line);
+    expect(hide(line, BookNotes.empty), line);
+    const repeated = '$line <i>(65)</i>';
+    expect(
+      hide(repeated, notesAt(repeated.length - '<i></i>'.length)),
+      repeated,
+    );
+    expect(hide(repeated, notesAt('גוף (65)'.length)), repeated);
+    final duplicateNotes =
+        (BookNotesBuilder()
+              ..add(0, 0, null, '(65) הערה א', charPos: line.length)
+              ..add(0, 1, null, '(65) הערה ב', charPos: line.length))
+            .build();
+    expect(hide(line, duplicateNotes), line);
+  });
+
+  test('זיהוי ספר ברכות מוגבל למהדורה הרשמית מהמסד', () {
+    expect(
+      hasChavrutaPlainNoteMarkers(
+        TextBook(title: chavrutaBerakhotTitle, id: 6794),
+      ),
+      isTrue,
+    );
+    for (final book in [
+      TextBook(title: chavrutaBerakhotTitle),
+      TextBook(title: 'חברותא על פסחים', id: 6818),
+      TextBook(title: chavrutaBerakhotTitle, id: 6794, source: BookSource.user),
+      TextBook(
+        title: chavrutaBerakhotTitle,
+        id: 6794,
+        versionTitle: 'alternate',
+      ),
+    ]) {
+      expect(hasChavrutaPlainNoteMarkers(book), isFalse);
+    }
+  });
+
   group('addNumberedNoteMarkerLinks', () {
     test('עוטף כל סמן-מספר בעוגן ריחוף', () {
       const line = '<b>מאי לאו</b>, קרבן פסח!? (9) ומשנינן: <b>לא</b>. (10)';

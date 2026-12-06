@@ -4,6 +4,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+
 import 'dart:isolate';
 
 /// מייצג קבוצת קטעי פירוש רצופים מאותו ספר
@@ -24,10 +25,11 @@ class LinkGroup {
 enum CommentaryEra {
   torahShebichtav(0, 'תורה שבכתב'),
   chazal(1, 'חז"ל'),
-  rishonim(2, 'ראשונים'),
-  acharonim(3, 'אחרונים'),
-  modern(4, 'מחברי זמננו'),
-  other(5, 'שאר מפרשים');
+  geonim(2, 'גאונים'),
+  rishonim(3, 'ראשונים'),
+  acharonim(4, 'אחרונים'),
+  modern(5, 'מחברי זמננו'),
+  other(6, 'שאר מפרשים');
 
   final int order;
   final String hebrewName;
@@ -352,7 +354,7 @@ class CommentaryService {
   ///
   /// [links] - רשימת הקישורים למיון
   ///
-  /// מחזיר רשימה ממוינת לפי: ספר הבסיס של המפרש -> תורה שבכתב -> חז"ל -> ראשונים -> אחרונים -> מחברי זמננו -> שאר מפרשים
+  /// מחזיר רשימה ממוינת לפי: ספר הבסיס של המפרש -> תורה שבכתב -> חז"ל -> גאונים -> ראשונים -> אחרונים -> מחברי זמננו -> שאר מפרשים
   /// בתוך כל דור המיון הוא אלפביתי לפי שם הספר, ובתוך אותו ספר לפי מיקום הקטע
   static Future<List<Link>> sortLinksByEra(List<Link> links) async {
     if (links.length <= 1) return links;

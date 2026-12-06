@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/services/plugin_archive_extractor.dart';
@@ -15,6 +16,7 @@ import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 import 'package:otzaria/plugins/utils/plugin_version_utils.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
+
 import 'dart:isolate';
 
 class PluginOverwriteException implements Exception {
@@ -240,6 +242,9 @@ class PluginInstallerService {
         showInTools: existingPlugin?.showInTools ?? true,
         manifest: manifest,
         installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+        windowsStorageOrigin:
+            existingPlugin?.resolvedWindowsStorageOrigin ??
+            PluginWindowsStorageOrigin.isolated,
         updatedAt: DateTime.now(),
         userOrder: newUserOrder,
       );

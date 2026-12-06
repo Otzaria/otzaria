@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
@@ -15,7 +24,9 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../test_helpers/stub_tabs_bloc.dart';
 import '../app_report_test_fakes.dart';
 
 /// כמו testWidgets, אך מנקה בסוף את הודעת UiSnack — הטיימר שלה נשאר תלוי
@@ -27,6 +38,8 @@ void testSnack(String description, WidgetTesterCallback body) {
     await tester.pump(const Duration(seconds: 5));
   });
 }
+
+class _Window extends Fake implements AppWindowController, AppWindowGeometry {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -98,8 +111,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForAppReportForm(tester);
   }
 
   Future<void> fill(WidgetTester tester, {String email = 'me@x.com'}) async {
@@ -126,11 +138,83 @@ void main() {
   }
 
   Future<void> send(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(const ValueKey('app-report-send')));
-    await tester.tap(find.byKey(const ValueKey('app-report-send')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    final button = find.byKey(const ValueKey('app-report-send'));
+    await tester.ensureVisible(button);
+    final bloc = tester.element(button).read<AppReportBloc>();
+    await tester.tap(button);
+    await waitForReportSubmission(tester, bloc);
   }
+
+  testWidgets(
+    'reading sync is frozen from the opening window before focus changes',
+    (
+      tester,
+    ) async {
+      final source = AppWindowKeys();
+      final other = AppWindowKeys(id: const AppWindowId('window-view-2'));
+      AppWindowKeys.activate(source);
+      addTearDown(AppWindowKeys.resetForTest);
+
+      final book = TextBookTab(
+        book: TextBook(id: 42, title: 'private'),
+        index: 0,
+      );
+      final owner = Object();
+      var position = 17;
+      var captures = 0;
+      book.pageShapeSyncDiagnostics.register(owner, () {
+        captures++;
+        return {'lastRequestedTarget': position};
+      });
+      final tabs = StubTabsBloc(TabsState(tabs: [book], currentTabIndex: 0));
+      addTearDown(tabs.close);
+      addTearDown(book.dispose);
+
+      Map<String, Object?>? snapshot;
+      await tester.pumpWidget(
+        AppWindowScope(
+          controller: _Window(),
+          geometry: _Window(),
+          keys: source,
+          child: BlocProvider<TabsBloc>.value(
+            value: tabs,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () {
+                    showAppReportDialog(
+                      context,
+                      dialogBuilder: (_, build) => (context) {
+                        final dialog = build(context) as AppReportDialog;
+                        snapshot = dialog.readingSync;
+                        return const SizedBox();
+                      },
+                    );
+                    AppWindowKeys.activate(other);
+                    position = 99;
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(captures, 0);
+      await tester.tap(find.text('open'));
+      expect(captures, 1);
+      await tester.pumpAndSettle();
+      expect(captures, 1);
+      expect(snapshot, containsPair('windowId', 'window-primary'));
+      expect(snapshot, containsPair('capturedAt', isA<String>()));
+      final readers = snapshot!['readers'] as List;
+      final reader = readers.single as Map;
+      expect(reader['bookId'], 42);
+      expect(reader['panes'], [
+        {'lastRequestedTarget': 17},
+      ]);
+    },
+  );
 
   testSnack('settings entry keeps English text menus inside the Hebrew app', (
     tester,
@@ -287,7 +371,9 @@ void main() {
     expect(find.text('תיאור שמור'), findsOneWidget);
     expect(find.text('שלב שמור'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('app-report-discard-draft')));
+    final discard = find.byKey(const ValueKey('app-report-discard-draft'));
+    await tester.ensureVisible(discard);
+    await tester.tap(discard);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -346,12 +432,13 @@ void main() {
     expect(find.text(ReportMessages.appReportMerged(7)), findsOneWidget);
   });
 
+  const queuedMessage =
+      'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.';
   for (final scenario in [
-    (
-      schema: 1,
-      message: 'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.',
-    ),
-    (schema: 2, message: ReportMessages.extendedReportQueued),
+    (schema: 1, message: queuedMessage),
+    // #6752: מחוץ למצב לא מקוון התוכנה שולחת את התור בעצמה, ולכן אין סיבה
+    // להזכיר את תוכנת העדכון אופליין.
+    (schema: 2, message: queuedMessage),
   ]) {
     testSnack('נשמר בתור — הודעת queued עבור schema ${scenario.schema}', (
       tester,
@@ -378,6 +465,24 @@ void main() {
       expect(find.text(scenario.message), findsOneWidget);
     });
   }
+
+  testSnack(
+    'מצב לא מקוון: דיווח מורחב בתור — הסבר על תוכנת העדכון בלבד (#6752)',
+    (tester) async {
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      addTearDown(
+        () => Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false),
+      );
+      await pumpDialog(tester, withService: FakeAppReportService());
+      await fill(tester);
+      await send(tester);
+      expect(find.byType(AppReportDialog), findsNothing);
+      expect(service.queued.single.schema, 2);
+      expect(find.text(ReportMessages.extendedReportQueued), findsOneWidget);
+      // השרת כבר מקבל דיווחים מורחבים — אין מה לבקש מהמשתמש לגביו.
+      expect(find.textContaining('שרת'), findsNothing);
+    },
+  );
 
   testSnack('נדחה בשרת — הודעת שגיאה עם השדה', (tester) async {
     await pumpDialog(

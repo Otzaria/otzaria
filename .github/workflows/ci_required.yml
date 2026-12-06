@@ -12,9 +12,19 @@ name: CI required
 # failure כש-job נכשל על הקומיט ולא עבר מאז. תווית לא מורידה דרישה שנובעת מהשינוי,
 # וכשל לא נעלם בהסרת run-ci או בהרצה חוזרת בלעדיה.
 # אין כאן checkout של קוד ה-PR: הקוד והגדרות ה-workflows נקראים מענף ברירת המחדל.
+# סריקה לפי שעה (ואפשרות הרצה ידנית ל-PR אחד) מחשבת מחדש PR שהסטטוס שלו אינו success, למקרה שאירוע workflow_run אבד
+# או סיים באיחור; היא קוראת את אותו מצב ומפרסמת על ה-head הנוכחי, ולכן אינה יכולה להעלות סטטוס שלא מגיע לו.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, labeled, unlabeled, edited, ready_for_review]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'מספר PR לחישוב מחדש. ריק: כל PR פתוח שהסטטוס שלו אינו success'
+        required: false
+        type: string
   workflow_run:
     # המאזינים מוחרגים זה מזה: אחרת כל סיום של אחד מפעיל את האחרים.
     workflows: ['**', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
@@ -25,7 +35,9 @@ permissions: {}
 jobs:
   report:
     name: Report CI required status
-    if: github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request_target' || github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,7 +49,7 @@ jobs:
     # כל ריצה קוראת את המצב הנוכחי של ה-PR ומפרסמת על ה-head שקראה, ולכן ריצה ישנה שבוטלה
     # לטובת חדשה לא מאבדת דבר. סיומי workflows רבים בבת אחת מתכנסים לריצה אחת.
     concurrency:
-      group: ci-required-${{ github.event.workflow_run.head_repository.id || github.event.pull_request.head.repo.id }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+      group: ci-required-${{ github.event.workflow_run.head_repository.id || github.event.pull_request.head.repo.id || 'sweep' }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.run_id }}
       cancel-in-progress: true
     steps:
       - name: Checkout trusted automation

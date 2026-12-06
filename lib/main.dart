@@ -80,6 +80,7 @@ import 'package:otzaria/core/portable_paths.dart';
 import 'package:otzaria/core/portable_host_shortcut.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/window_listener.dart';
 import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -760,6 +761,7 @@ Future<void> _initializeProcessSingletons() async {
   unawaited(_runDeferredWebViewPrewarm());
   unawaited(_runDeferredInputFocusHistory());
   unawaited(_runDeferredSessionContextSnapshot());
+  unawaited(_runDeferredMemoryTrend());
   unawaited(_runDeferredOsVersion());
 }
 
@@ -795,6 +797,16 @@ Future<void> _runDeferredSessionContextSnapshot() async {
     await SessionContextSnapshot.instance.start();
   } catch (error, stackTrace) {
     _logNonFatalInitializationError('Session context', error, stackTrace);
+  }
+}
+
+// דגימות המגמה כוללות קריאות FFI, ולכן ממתינים לחשיפה גם בעלייה איטית.
+Future<void> _runDeferredMemoryTrend() async {
+  await _mainWindowRevealedCompleter.future;
+  try {
+    MemoryTrend.instance.start();
+  } catch (error, stackTrace) {
+    _logNonFatalInitializationError('Memory trend', error, stackTrace);
   }
 }
 
@@ -1712,7 +1724,14 @@ Future<void> initHive() async {
   await deleteStaleWindowRoots();
   Hive.init(await AppPaths.getDataRootPath());
   // נתיב מסד מצב המשתמש נגזר ממיקום הספרייה או המסדים שבהגדרות.
-  await _timedPhase('portablePaths', PortablePaths.migrateIfMoved);
+  await _timedPhase(
+    'portablePaths',
+    () => PortablePaths.migrateIfMoved(
+      // נעילת ה-VFS של SQLite ב-Windows משותפת גם ל-isolates.
+      // פתיחה ברקע לפני החשיפה עלולה לחסום את קריאות המסך הראשון.
+      pluginPathsGate: _mainWindowRevealedCompleter.future,
+    ),
+  );
   // המסד נפתח כאן ולא בעצלות: `TabsRepository.loadTabs` קורא אותו
   // סינכרונית מבנאי של bloc.
   await UserStateDatabase.instance.database;

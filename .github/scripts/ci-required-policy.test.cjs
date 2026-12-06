@@ -242,10 +242,23 @@ test('a native change without run-ci stays pending and says why and what to do',
   assert.ok(result.description.length <= 140);
 });
 
+// Every gated workflow that a change of this file requires, as passing runs. The set grows with
+// the repository (a new workflow whose paths name windows/ joins it), so it is derived, not listed.
+const dedicatedRuns = (filename, { except = [], result = 'success' } = {}) => requiredChecks({
+  workflows: WORKFLOWS, baseRef: 'dev', files: files(filename), filesComplete: true, labels: ['run-ci'] })
+  .required.filter(r => r.kind === 'extended' && r.file !== '.github/workflows/flutter_tests.yml')
+  .map(r => r.file.replace('.github/workflows/', '')).filter(file => !except.includes(file))
+  .map(file => gated(file, result));
+
 test('a native change passes with run-ci once CI result and its path-filtered workflows pass', () => {
-  const runs = [flutterOpen(), ...guards(), gated('webview2_smoke.yml'), gated('installed_plugin_probe.yml')];
+  const dedicated = dedicatedRuns('windows/runner/main.cpp');
+  const runs = [flutterOpen(), ...guards(), ...dedicated];
   const result = decide({ files: files('windows/runner/main.cpp'), labels: ['run-ci'], runs });
-  assert.deepEqual(labelsOf(result).filter(l => /WebView2|Installed|CI result/i.test(l)).length, 3);
+  assert.ok(dedicated.some(entry => entry.run.path.endsWith('/webview2_smoke.yml')));
+  assert.ok(dedicated.some(entry => entry.run.path.endsWith('/installed_plugin_probe.yml')));
+  assert.ok(labelsOf(result).filter(l => /WebView2|Installed|CI result/i.test(l)).length === 3);
+  // Every dedicated workflow the policy requires has a run here: nothing is waited for, nothing is waived.
+  assert.deepEqual(result.rows.filter(row => row.state !== 'success'), []);
   assert.equal(result.state, 'success');
   assert.match(result.description, /extended suite passed/);
 });
@@ -253,7 +266,7 @@ test('a native change passes with run-ci once CI result and its path-filtered wo
 // Changed from the draft, which looked only at Flutter Tests.
 test('a required path-filtered workflow whose jobs were skipped keeps the PR pending', () => {
   const skipped = run('webview2_smoke.yml', [['gate / run-ci label', 'success'], ['probe', 'skipped']]);
-  const runs = [flutterOpen(), ...guards(), skipped, gated('installed_plugin_probe.yml')];
+  const runs = [flutterOpen(), ...guards(), skipped, ...dedicatedRuns('windows/runner/main.cpp', { except: ['webview2_smoke.yml'] })];
   const result = decide({ files: files('windows/runner/main.cpp'), labels: ['run-ci'], runs });
   assert.equal(result.state, 'pending');
   assert.match(result.description, /did not run/);

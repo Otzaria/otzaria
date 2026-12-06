@@ -142,6 +142,10 @@ class FakeBackend implements SemanticEngineBackend {
   final List<SemanticInstallRequest> installRequests = [];
   final List<SemanticCancelHandle> searchHandles = [];
   final List<SemanticSearchRequest> searchRequests = [];
+  final List<String> endedSessions = [];
+
+  @override
+  Future<void> endResultSession(String id) async => endedSessions.add(id);
 
   /// התשובה לחיפוש; `null` = [emptyResponse].
   SemanticSearchResponse? response;
@@ -363,6 +367,42 @@ class FakeBackend implements SemanticEngineBackend {
     final failure = nearestFailure;
     if (failure != null) throw failure;
     return nearestResponse ?? emptyNearestResponse();
+  }
+
+  final List<({List<String> texts, bool asPassage})> embedRequests = [];
+  final List<SemanticCancelHandle> embedHandles = [];
+  Completer<void>? embedGate;
+  SemanticEmbeddingBatch? embedResponse;
+  SemanticFailure? embedFailure;
+
+  @override
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticCancelHandle cancel,
+  }) async {
+    calls.add('embed:${texts.length}');
+    embedRequests.add((texts: List.of(texts), asPassage: asPassage));
+    embedHandles.add(cancel);
+    await embedGate?.future;
+    if (cancel.isCancelled) {
+      throw const SemanticFailure(SemanticFailureKind.cancelled);
+    }
+    final failure = embedFailure;
+    if (failure != null) throw failure;
+    return embedResponse ??
+        SemanticEmbeddingBatch(
+          vectors: [
+            for (var i = 0; i < texts.length; i++)
+              Float32List(256)..[i % 256] = 1,
+          ],
+          asPassage: asPassage,
+          modelFamilyId: kTestModelFamilyId,
+          embeddingDim: 256,
+          maxTokens: asPassage ? 512 : 256,
+          generation: BigInt.from(vectors.generation),
+          vectorsLibraryVersion: vectors.libraryVersion,
+        );
   }
 
   final List<List<String>> tokenRequests = [];

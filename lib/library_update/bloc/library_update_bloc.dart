@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -12,6 +13,9 @@ import 'package:otzaria/core/update_source_reachability.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart'
     show LibraryDbNotReleased;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_source.dart';
+import 'package:otzaria/library_update/repository/library_update_source.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/library_update/services/library_db_locks.dart'
@@ -35,6 +39,18 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   /// אימות ועדכון הקבצים הנלווים (תלמוד, קטלוגים, מילון) בסוף כל עדכון.
   /// null (בבדיקות) — מדלגים.
   final CompanionAssetsService? companionAssets;
+
+  /// בונה את מקור העדכון של מראה בכונן — ניתן להזרקה לבדיקות.
+  final LibraryUpdateSource Function(LibraryMirror mirror) mirrorSource;
+
+  /// מקור הריצה הפעילה או האחרונה; [repository] ו-[companionAssets] הם הרשת.
+  late LibraryUpdateSource _source = _networkSource;
+
+  LibraryUpdateSource get _networkSource => LibraryUpdateSource(
+    library: repository,
+    companions: companionAssets,
+    fromNetwork: true,
+  );
 
   /// קוראים את ההגדרות הרלוונטיות — ניתנים להזרקה לבדיקות.
   final bool Function() isOfflineMode;
@@ -96,6 +112,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     required this.areUpdatesEnabled,
     required this.allowPrerelease,
     this.companionAssets,
+    this.mirrorSource = libraryMirrorUpdateSource,
     this.hasInternet = hasInternetConnection,
     this.isSourceReachable = isUpdateSourceReachable,
     this.onCheckSucceeded,
@@ -105,6 +122,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
        _foregroundWork = foregroundWork ?? ForegroundWork.instance,
        super(const LibraryUpdateState()) {
     on<StartLibraryUpdate>(_onStart);
+    on<StartLibraryMirrorUpdate>(_onStartMirror);
+    on<RetryLibraryUpdate>(_onRetry);
     on<ConfirmFullDownload>(_onConfirmFull);
     on<ConfirmHeavyDelta>(_onConfirmHeavyDelta);
     on<DeclineFullDownload>(_onDeclineFull);
@@ -122,6 +141,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   int _lastStepIndex = -1;
   String? _lastStage;
   bool _lastWaitingForWifi = false;
+  bool _lastSourceReleased = false;
 
   // onProgress נורה על כל chunk רשת; פליטת state לכל chunk מציפה את ה-UI
   // בבניות-מחדש ומאיטה את כל התוכנה. שינוי שלב/סיום עוברים תמיד.
@@ -131,12 +151,14 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         p.stepIndex != _lastStepIndex ||
         p.stage != _lastStage ||
         p.waitingForWifi != _lastWaitingForWifi ||
+        p.sourceReleased != _lastSourceReleased ||
         (p.bytesTotal != null && p.bytesDownloaded == p.bytesTotal);
     if (!_throttleAllows(structural: structural)) return;
     _lastPhase = p.phase;
     _lastStepIndex = p.stepIndex;
     _lastStage = p.stage;
     _lastWaitingForWifi = p.waitingForWifi;
+    _lastSourceReleased = p.sourceReleased;
     add(_LibraryUpdateProgressed(p, opId));
   }
 
@@ -157,6 +179,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     _lastPhase = null;
     _lastStepIndex = -1;
     _lastStage = null;
+    _lastSourceReleased = false;
   }
 
   @override
@@ -216,7 +239,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     }
     final plan = _activePlan;
     final canResume =
-        plan != null && await repository.hasResumableDownload(plan);
+        plan != null && await _source.library.hasResumableDownload(plan);
     if (isClosed || _isStale(opId)) return;
     emit(
       LibraryUpdateState(
@@ -240,6 +263,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   ) async {
     // מונע עדכון כפול: התעלם מבקשה חדשה כשעדכון כבר רץ (auto + לחיצה ידנית).
     if (state.isBusy) return;
+    // בדיקה אוטומטית לא מוחקת תוכנית שממתינה לבחירת המשתמש.
+    if (event.automatic && _awaitsUserChoice(state)) return;
     if (isOfflineMode()) {
       emit(const LibraryUpdateState(message: 'מצב לא מקוון — עדכון מושבת'));
       return;
@@ -248,10 +273,51 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       emit(const LibraryUpdateState(message: 'עדכוני ספרים מושבתים'));
       return;
     }
+    _source = _networkSource;
+    await _check(emit, automatic: event.automatic);
+  }
 
+  Future<void> _onStartMirror(
+    StartLibraryMirrorUpdate event,
+    Emitter<LibraryUpdateState> emit,
+  ) async {
+    // בדיקה אוטומטית בעלייה לא תבלע בקשה מפורשת; ריצה שהמשתמש התחיל, או
+    // ריצה שכבר כתבה ל-DB, ממשיכות.
+    final busy =
+        state.isBusy &&
+        (_userInitiated || _pendingCompleted != null || !_canCancel(state));
+    event.started.complete(!busy);
+    if (busy) return;
+    _source = mirrorSource(event.mirror);
+    await _check(emit, automatic: false);
+  }
+
+  /// "נסה שוב" או "המשך" חוזרים למקור הריצה האחרונה — מראה נשארת מראה.
+  Future<void> _onRetry(
+    RetryLibraryUpdate event,
+    Emitter<LibraryUpdateState> emit,
+  ) async {
+    if (_source.fromNetwork) {
+      return _onStart(const StartLibraryUpdate(), emit);
+    }
+    if (state.isBusy) return;
+    await _check(emit, automatic: false);
+  }
+
+  /// הריצה הפעילה או האחרונה קוראת מהמראה שבכונן ולא מהרשת.
+  bool get isMirrorRun => !_source.fromNetwork;
+
+  static bool _awaitsUserChoice(LibraryUpdateState state) =>
+      state.status == LibraryUpdateStatus.needsFullConfirmation ||
+      state.status == LibraryUpdateStatus.needsRouteChoice;
+
+  Future<void> _check(
+    Emitter<LibraryUpdateState> emit, {
+    required bool automatic,
+  }) async {
     final opId = ++_operationId;
     _heavyDeltaNotice = false;
-    _userInitiated = !event.automatic;
+    _userInitiated = !automatic;
     _resetProgressThrottle();
     emit(
       const LibraryUpdateState(
@@ -261,12 +327,13 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     );
 
     try {
-      final plan = await repository.checkForUpdate(
+      final plan = await _source.library.checkForUpdate(
         allowPrerelease: allowPrerelease(),
       );
       // אם המשתמש ביטל/התחיל ריצה חדשה במהלך הבדיקה — לא להמשיך.
       if (_isStale(opId)) return;
-      onCheckSucceeded?.call();
+      // החותמת מתזמנת את הבדיקה מהרשת בעלייה; בדיקה מהכונן אינה דוחה אותה.
+      if (_source.fromNetwork) onCheckSucceeded?.call();
       switch (plan.kind) {
         case LibraryUpdatePlanKind.none:
           final assetsChanged =
@@ -291,7 +358,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         case LibraryUpdatePlanKind.delta:
           // דלתא כבדה (issue #1211): ההחלה עשויה להימשך שעה. כשיש הורדה מלאה
           // חלופית הבחירה היא של המשתמש; בלעדיה רק מזהירים וממשיכים.
-          if (plan.isHeavyDelta && plan.fullDbAsset != null) {
+          final full = _fullFallbackOf(plan);
+          if (plan.isHeavyDelta && full != null) {
             emit(
               LibraryUpdateState(
                 status: LibraryUpdateStatus.needsRouteChoice,
@@ -299,7 +367,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
                   reason: plan.heavyDeltaReason!,
                   deltaDownloadSize: _formatSize(plan.totalDownloadSize),
                   deltaApplySize: _formatSize(plan.deltaUncompressedBytes),
-                  fullDownloadSize: _formatSize(plan.fullDbAsset!.size),
+                  fullDownloadSize: _formatSize(full.totalDownloadSize),
                 ),
                 plan: plan,
               ),
@@ -346,6 +414,14 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     String message,
     Object error,
   ) async {
+    // כשל בקריאת הכונן אינו רעש רשת: ההודעה נשארת עד שהמשתמש סוגר אותה.
+    if (!_source.fromNetwork) {
+      return LibraryUpdateState(
+        status: LibraryUpdateStatus.error,
+        message: LibraryMessages.mirrorUpdateCheckError,
+        errorMessage: _errorDetail(error),
+      );
+    }
     if (await isSourceReachable()) {
       return LibraryUpdateState(
         status: LibraryUpdateStatus.error,
@@ -369,8 +445,10 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
   ) async {
     _deltaWriteStarted = false;
     _activePlan = plan;
+    // השלמה אחרי הורדה מלאה ממשיכה את מה שכבר הוחל; בריצה רגילה הוא ריק.
+    final carried = state;
     try {
-      final deltaResult = await repository.applyDeltaPlan(
+      final deltaResult = await _source.library.applyDeltaPlan(
         plan,
         isCancelled: () => _isStale(opId),
         onProgress: (progress) {
@@ -388,9 +466,17 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         status: LibraryUpdateStatus.completed,
         message: 'הספרייה עודכנה לגרסה ${plan.targetVersion}',
         hasUpdate: true,
-        changedBookIds: deltaResult.changedBookIds,
-        requiresFullIndexRefresh: deltaResult.requiresFullIndexRefresh,
-        appliedReleaseTags: releaseTagsOf(plan.deltaSteps),
+        changedBookIds: {
+          ...carried.changedBookIds,
+          ...deltaResult.changedBookIds,
+        },
+        requiresFullIndexRefresh:
+            carried.requiresFullIndexRefresh ||
+            deltaResult.requiresFullIndexRefresh,
+        appliedReleaseTags: [
+          ...carried.appliedReleaseTags,
+          ...releaseTagsOf(plan.deltaSteps),
+        ],
       );
       await _runCompanionAssets(emit, opId, libraryTag: libraryTagOf(plan));
       final completed = _pendingCompleted;
@@ -414,11 +500,20 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       final applyError = e is PartiallyAppliedLibraryDeltaException
           ? e.cause
           : e;
+      final hasUpdate =
+          carried.hasUpdate || (partial?.hasDatabaseChanges ?? false);
+      final changedBookIds = {
+        ...carried.changedBookIds,
+        ...?partial?.changedBookIds,
+      };
       final requiresFullIndexRefresh =
-          drift != null || (partial?.requiresFullIndexRefresh ?? false);
-      final appliedTags = releaseTagsOf(
-        plan.deltaSteps.take(partial?.appliedSteps ?? 0),
-      );
+          carried.requiresFullIndexRefresh ||
+          drift != null ||
+          (partial?.requiresFullIndexRefresh ?? false);
+      final appliedTags = [
+        ...carried.appliedReleaseTags,
+        ...releaseTagsOf(plan.deltaSteps.take(partial?.appliedSteps ?? 0)),
+      ];
       // כל כשל apply (וגם סטייה שהתגלתה אחרי commit) מנותב להורדה מלאה — אחרת
       // כשל שאינו אי-התאמת תוכן משאיר את המשתמש בלולאת שגיאה עד עדכון אפליקציה.
       final diskFull = _isDiskFull(applyError);
@@ -430,20 +525,31 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
           ? _applyMismatchReason(applyError)
           : null;
       if (mismatchReason != null) {
-        final fallback = plan.toFullDownloadFallback(reason: mismatchReason);
+        final fallback = _fullFallbackOf(plan, reason: mismatchReason);
         if (fallback != null) {
+          final size = _formatSize(fallback.totalDownloadSize);
           emit(
             LibraryUpdateState(
               status: LibraryUpdateStatus.needsFullConfirmation,
-              message: LibraryMessages.fullLibraryDownloadRequired(
-                mismatchReason,
-                _formatSize(fallback.totalDownloadSize),
-              ),
+              message:
+                  e is PartiallyAppliedLibraryDeltaException &&
+                      e.appliedStepsUnverified
+                  ? LibraryMessages.fullLibraryDownloadRequiredUnverified(
+                      mismatchReason,
+                      size,
+                    )
+                  : LibraryMessages.fullLibraryDownloadRequired(
+                      mismatchReason,
+                      size,
+                    ),
               plan: fallback,
-              hasUpdate: partial?.hasDatabaseChanges ?? false,
-              changedBookIds: partial?.changedBookIds ?? const {},
+              hasUpdate: hasUpdate,
+              changedBookIds: changedBookIds,
               requiresFullIndexRefresh: requiresFullIndexRefresh,
               appliedReleaseTags: appliedTags,
+              appliedUnverified:
+                  e is PartiallyAppliedLibraryDeltaException &&
+                  e.appliedStepsUnverified,
             ),
           );
           return;
@@ -468,8 +574,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
               : dbBusy
               ? LibraryMessages.updateDatabaseBusy
               : 'שגיאה בהחלת העדכון',
-          hasUpdate: partial?.hasDatabaseChanges ?? false,
-          changedBookIds: partial?.changedBookIds ?? const {},
+          hasUpdate: hasUpdate,
+          changedBookIds: changedBookIds,
           requiresFullIndexRefresh: requiresFullIndexRefresh,
           appliedReleaseTags: appliedTags,
           // רענון שנכשל בנעילה אחרי החלה מוצלחת: אין patch שנשמר, והעדכון הוחל.
@@ -480,14 +586,37 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         ),
       );
     } finally {
-      _deltaWriteStarted = false;
+      // ריצה שנדחקה מסתיימת אחרי שהחדשה כבר אולי כותבת — הדגל שייך לחדשה.
+      if (!_isStale(opId)) _deltaWriteStarted = false;
     }
+  }
+
+  /// הורדה מלאה במקום [plan]: החלופה שהמתכנן צירף לה (במראה — גם מסד ישן עם
+  /// השלמה), ובלעדיה ה-DB המלא שבתוכנית עצמה.
+  static LibraryUpdatePlan? _fullFallbackOf(
+    LibraryUpdatePlan plan, {
+    String? reason,
+  }) {
+    final attached = plan.fullDownloadFallback;
+    final asset = attached?.fullDbAsset;
+    final tag = attached?.fullDbReleaseTag;
+    if (attached == null || asset == null || tag == null) {
+      return plan.toFullDownloadFallback(reason: reason);
+    }
+    return LibraryUpdatePlan.fullDownload(
+      localVersion: attached.localVersion,
+      targetVersion: attached.targetVersion,
+      asset: asset,
+      releaseTag: tag,
+      reason: reason ?? attached.reason,
+      followUpDelta: attached.followUpDelta,
+    );
   }
 
   /// הבטחת המשך רק כשהכשל הוא קטיעת רשת והמוריד אכן ימשיך מקובץ חלקי.
   Future<bool> _canResumeAfter(Object error, LibraryUpdatePlan plan) async =>
       PatchDownloader.isTransientNetworkError(error) &&
-      await repository.hasResumableDownload(plan);
+      await _source.library.hasResumableDownload(plan);
 
   String _applyMismatchReason(PatchApplyException error) {
     if (!error.isContentMismatch) return LibraryMessages.deltaApplyFailed;
@@ -504,9 +633,13 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     // בבחירת מסלול, ה-plan שב-state הוא תוכנית הדלתא — ההורדה המלאה היא
     // ה-fallback שלה. חייב להיכנס ל-state, אחרת אין reconcile של האינדקס.
     final plan = state.status == LibraryUpdateStatus.needsRouteChoice
-        ? state.plan?.toFullDownloadFallback(
-            reason: state.plan?.heavyDeltaReason,
-          )
+        ? switch (state.plan) {
+            final delta? => _fullFallbackOf(
+              delta,
+              reason: delta.heavyDeltaReason,
+            ),
+            null => null,
+          }
         : state.plan;
     if (plan == null || plan.kind != LibraryUpdatePlanKind.fullDownload) {
       emit(const LibraryUpdateState());
@@ -526,18 +659,37 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       ),
     );
     try {
-      await repository.applyFullDownload(
+      await _source.library.applyFullDownload(
         plan,
         isCancelled: () => _isStale(opId),
         onDbReplaced: () => _fullDownloadDbReplaced = true,
         onProgress: (progress) => _reportProgress(progress, opId),
       );
       if (_isStale(opId)) return;
+      final followUp = plan.followUpDelta;
+      if (followUp != null) {
+        // מסד מלא ישן מהמראה: המסד כבר הוחלף בשלמותו, וה-patches שאחריו
+        // מתווספים לאותה ריצה. מכאן ביטול שוב אפשרי עד הכתיבה הבאה.
+        _fullDownloadDbReplaced = false;
+        emit(
+          state.copyWith(
+            status: LibraryUpdateStatus.downloading,
+            message: LibraryMessages.libraryUpdateDownloading,
+            hasUpdate: true,
+            requiresFullIndexRefresh: true,
+            appliedReleaseTags: _withFullDbTag(plan),
+            appliedUnverified: false,
+          ),
+        );
+        await _runDelta(followUp, emit, opId);
+        return;
+      }
       _pendingCompleted = state.copyWith(
         status: LibraryUpdateStatus.completed,
         message: 'הספרייה הותקנה מחדש לגרסה ${plan.targetVersion}',
         hasUpdate: true,
         appliedReleaseTags: _withFullDbTag(plan),
+        appliedUnverified: false,
       );
       await _runCompanionAssets(emit, opId, libraryTag: libraryTagOf(plan));
       final completed = _pendingCompleted;
@@ -578,7 +730,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         ),
       );
     } finally {
-      _fullDownloadDbReplaced = false;
+      if (!_isStale(opId)) _fullDownloadDbReplaced = false;
     }
   }
 
@@ -642,7 +794,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     int opId, {
     String? libraryTag,
   }) async {
-    final service = companionAssets;
+    final service = _source.companions;
     if (service == null) return false;
     try {
       return await service.verifyAndUpdate(
@@ -700,6 +852,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         changedBookIds: state.changedBookIds,
         requiresFullIndexRefresh: state.requiresFullIndexRefresh,
         appliedReleaseTags: state.appliedReleaseTags,
+        appliedUnverified: state.appliedUnverified,
       ),
     );
   }
@@ -728,6 +881,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
           changedBookIds: state.changedBookIds,
           requiresFullIndexRefresh: state.requiresFullIndexRefresh,
           appliedReleaseTags: state.appliedReleaseTags,
+          appliedUnverified: state.appliedUnverified,
         ),
       );
       return;
@@ -806,6 +960,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         bytesDownloaded: p.bytesDownloaded,
         bytesTotal: p.bytesTotal,
         applyProgress: p.applyProgress,
+        sourceReleased: p.sourceReleased,
       ),
     );
   }

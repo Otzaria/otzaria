@@ -48,6 +48,7 @@ class PdfExtractionPrefetcher {
     this.maxInFlight = defaultMaxInFlight,
     this.maxPendingChars = defaultMaxPendingChars,
     this.maxInFlightBytes = defaultMaxInFlightBytes,
+    this.canPrefetch,
     @visibleForTesting Future<int> Function(String path)? fileSizeOf,
   }) : _fileSizeOf = fileSizeOf ?? _statFileSize;
 
@@ -67,6 +68,7 @@ class PdfExtractionPrefetcher {
   final int maxInFlight;
   final int maxPendingChars;
   final int maxInFlightBytes;
+  final bool Function()? canPrefetch;
   final Future<int> Function(String path) _fileSizeOf;
 
   final List<_PrefetchSlot> _slots = [];
@@ -158,6 +160,7 @@ class PdfExtractionPrefetcher {
   }
 
   bool get _hasCapacity {
+    if (canPrefetch?.call() == false) return false;
     if (_slots.length >= maxInFlight) return false;
     // ספר יחיד החורג מהתקרות מוזנק בכל זאת, אחרת התור נתקע ריק לנצח.
     if (_slots.isEmpty) return true;

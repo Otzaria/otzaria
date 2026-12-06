@@ -9,6 +9,7 @@ import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
+import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -279,12 +280,7 @@ class _BiographyCardState extends State<BiographyCard> {
   }
 
   /// A work's title, as a link when it has a book in the library.
-  Widget _work(
-    BiographyWork work,
-    ColorScheme cs,
-    TextStyle bodyStyle,
-    TextStyle linkStyle,
-  ) {
+  Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
     return Text.rich(
       TextSpan(
@@ -296,18 +292,14 @@ class _BiographyCardState extends State<BiographyCard> {
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
-              child: Tooltip(
-                message: 'פתח את הספר',
-                child: Semantics(
-                  container: true,
-                  link: true,
-                  child: InkWell(
-                    onTap: () => widget.onOpenBook!(book),
-                    child: Text(
-                      work.title,
-                      style: linkStyle.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
+              child: Semantics(
+                container: true,
+                link: true,
+                child: AppInlineLink(
+                  text: work.title,
+                  onTap: () => widget.onOpenBook!(book),
+                  tooltip: 'פתח את הספר',
+                  style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -329,11 +321,6 @@ class _BiographyCardState extends State<BiographyCard> {
       fontSize: AppTokens.fontSM,
       fontWeight: FontWeight.w600,
       color: cs.onSurfaceVariant,
-    );
-    final linkStyle = bodyStyle.copyWith(
-      color: cs.primary,
-      decoration: TextDecoration.underline,
-      decorationColor: cs.primary,
     );
 
     Widget row(String label, IconData icon, Widget value) => Padding(
@@ -379,9 +366,10 @@ class _BiographyCardState extends State<BiographyCard> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (prefix.isNotEmpty) Text(prefix, style: bodyStyle),
-          InkWell(
+          AppInlineLink(
+            text: p.name,
             onTap: () => widget.onOpen!(ref),
-            child: Text(p.name, style: linkStyle),
+            style: bodyStyle,
           ),
         ],
       );
@@ -420,7 +408,7 @@ class _BiographyCardState extends State<BiographyCard> {
               for (final work in _bio.works)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
-                  child: _work(work, cs, bodyStyle, linkStyle),
+                  child: _work(work, cs, bodyStyle),
                 ),
             ],
           ),
@@ -431,18 +419,14 @@ class _BiographyCardState extends State<BiographyCard> {
           OtzariaIcons.link_24_regular,
           values([
             for (final source in _bio.sources)
-              InkWell(
+              AppInlineLink(
+                text: source.title ?? source.url,
                 onTap: () => launchUrl(
                   Uri.parse(source.url),
                   mode: LaunchMode.externalApplication,
                 ),
-                child: Text(
-                  source.title ?? source.url,
-                  style: linkStyle,
-                  textDirection: source.title == null
-                      ? TextDirection.ltr
-                      : null,
-                ),
+                style: bodyStyle,
+                textDirection: source.title == null ? TextDirection.ltr : null,
               ),
           ]),
         ),

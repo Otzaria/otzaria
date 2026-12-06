@@ -1,11 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
+import 'package:otzaria/data/cache/generation_cache.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/services/commentary_service.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../helpers/seforim_fixture_db.dart';
+import '../test_helpers/memory_cache_provider.dart';
 
 /// בדיקות למימוש האמיתי של [ReferenceBooksCache.searchByEraAndTopic] —
 /// סיווג דור מנתיב הקטגוריה, התאמת תחיליות בכותרת, ומגבלת התוצאות.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final cache = ReferenceBooksCache.instance;
 
   /// מזין ספר לשני הקאשים בעקביות (BooksCache + הקאשים של ReferenceBooksCache).
@@ -244,5 +257,143 @@ void main() {
           .map((hit) => hit.bookId),
       [book.id],
     );
+  });
+
+  test('גאונים מזוהים לפי מקטע הנתיב ולא לפי כותרת הספר', () {
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, גאונים',
+      ),
+      (
+        id: 22,
+        normalizedTitle: 'דברי גאונים',
+        categoryPath: 'הלכה, אחרונים',
+      ),
+      (
+        id: 23,
+        normalizedTitle: 'ספר האמונות',
+        categoryPath: 'מחשבת ישראל, ראשונים',
+      ),
+      (
+        id: 24,
+        normalizedTitle: 'פירוש האמונות',
+        categoryPath: 'מחשבת ישראל, תורת הגאונים',
+      ),
+    ]);
+    expect(
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.geonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
+      [21],
+    );
+    expect(
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.rishonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
+      [23],
+    );
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.geonim,
+        const ['גאונים'],
+      ),
+      isEmpty,
+    );
+  });
+
+  test('עדכון קטלוג מוציא ספר מראשונים ומכניס אותו לגאונים', () {
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, ראשונים',
+      ),
+    ]);
+    expect(
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.rishonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
+      [21],
+    );
+    cache.clear();
+    BooksCache.instance.clear();
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, גאונים',
+      ),
+    ]);
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.rishonim,
+        const ['האמונות'],
+      ),
+      isEmpty,
+    );
+    expect(
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.geonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
+      [21],
+    );
+  });
+
+  test('שיוך גאונים גובר על תיקיית ראשונים גם כשהנתיב נשאר קבוע', () async {
+    final directory = await Directory.systemTemp.createTemp('find_ref_era');
+    final path = SeforimFixtureDb.create(directory, SeforimFixtureVariant.full);
+    final provider = SqliteDataProvider.instance;
+    final generations = GenerationCache.instance;
+    addTearDown(() async {
+      generations.clear();
+      await provider.dispose();
+      await DbReadWorker.closeConnectionIfRunning();
+      DbReadWorker.disposeForTesting();
+      await directory.delete(recursive: true);
+    });
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    await Settings.setValue(SettingsRepository.keyDbEffectivePath, path);
+    await provider.initialize();
+    await generations.warmUp();
+
+    const id = SeforimFixtureIds.rashiId;
+    seedBooks([
+      (
+        id: id,
+        normalizedTitle: 'רב נסים גאון על מסכת ברכות',
+        categoryPath: 'תלמוד בבלי, ראשונים, רב ניסים גאון',
+      ),
+    ]);
+    Iterable<int> findBookIds(CommentaryEra era) => cache
+        .searchByEraAndTopic(era, const ['ברכות'])
+        .map((hit) => hit.bookId);
+    expect(findBookIds(CommentaryEra.rishonim), [id]);
+    expect(findBookIds(CommentaryEra.geonim), isEmpty);
+
+    final writer = sqlite3.open(path);
+    try {
+      writer.execute("UPDATE generation SET name = 'גאונים' WHERE id = 1");
+    } finally {
+      writer.close();
+    }
+    generations.clear();
+    await generations.warmUp();
+
+    expect(findBookIds(CommentaryEra.geonim), [id]);
+    expect(findBookIds(CommentaryEra.rishonim), isEmpty);
   });
 }

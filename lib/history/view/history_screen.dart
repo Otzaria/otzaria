@@ -2,8 +2,10 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/history/utils/history_location_resolver.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,6 +30,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
@@ -85,7 +88,10 @@ class HistoryDialog extends StatelessWidget {
 }
 
 class HistoryView extends StatefulWidget {
-  const HistoryView({super.key});
+  const HistoryView({super.key, this.createLocationResolver});
+
+  @visibleForTesting
+  final HistoryLocationResolver Function()? createLocationResolver;
 
   @override
   State<HistoryView> createState() => _HistoryViewState();
@@ -99,6 +105,19 @@ class _HistoryViewState extends State<HistoryView> {
   Library? _scopeTreeRequestedFor;
   String? _selectedWorkspace;
   final FocusNode _searchFocusNode = FocusNode();
+  late final HistoryLocationResolver _locations;
+
+  @override
+  void initState() {
+    super.initState();
+    _locations =
+        widget.createLocationResolver?.call() ?? HistoryLocationResolver();
+    _locations.addListener(_locationsChanged);
+  }
+
+  void _locationsChanged() {
+    if (mounted) setState(() {});
+  }
 
   /// קאש למפתחות הקיבוץ — נמנע מחישוב run-length encoding בכל קריאה ל-build
   /// כשרשימת ההיסטוריה לא משתנה.
@@ -107,6 +126,7 @@ class _HistoryViewState extends State<HistoryView> {
 
   @override
   void dispose() {
+    _locations.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -205,6 +225,7 @@ class _HistoryViewState extends State<HistoryView> {
     if (!identical(library, _library)) {
       _library = library;
       _scopeTreeRequestedFor = null;
+      _locations.invalidate();
     }
     return BlocBuilder<HistoryBloc, HistoryState>(
       builder: (context, state) {
@@ -224,6 +245,7 @@ class _HistoryViewState extends State<HistoryView> {
           );
         }
 
+        _locations.prepare(state.history);
         final workspaceNames = _workspaceNames(state.history);
         final effectiveSelectedWorkspace = _effectiveSelectedWorkspace(
           workspaceNames,
@@ -241,7 +263,7 @@ class _HistoryViewState extends State<HistoryView> {
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: Wrap(
-                    spacing: 6,
+                    spacing: AppTokens.spaceSM,
                     children: workspaceNames.map((name) {
                       final selected = effectiveSelectedWorkspace == name;
                       return FilterChip(
@@ -273,14 +295,35 @@ class _HistoryViewState extends State<HistoryView> {
                 searchAliasesBuilder: bookmarkSearchAliases,
                 searchTitleBuilder: bookmarkSearchTitle,
                 searchKeyBuilder: (item) {
-                  final parts = [item.ref as String];
-                  final ws = item.workspaceName as String?;
-                  if (ws != null) parts.add(ws);
-                  return parts.join(' ');
+                  final bookmark = item as Bookmark;
+                  final reference = _locations.referenceFor(bookmark);
+                  return [
+                    bookmark.ref,
+                    if (reference != bookmark.ref) reference,
+                    ?bookmark.semanticSearch?.options.query,
+                    ?bookmark.workspaceName,
+                  ].join(' ');
                 },
                 onItemTap: (ctx, item, originalIndex) {
                   if (item.isSearch) {
                     final tabsBloc = ctx.read<TabsBloc>();
+                    final semantic = (item as Bookmark).semanticSearch;
+                    if (semantic != null) {
+                      tabsBloc.add(
+                        AddTab(
+                          SemanticSearchTab(
+                            options: semantic.options,
+                            lockedBookFacet: semantic.lockedBookFacet,
+                            runOnFirstShow: true,
+                          ),
+                        ),
+                      );
+                      ctx.read<NavigationBloc>().add(
+                        const NavigateToScreen(Screen.search),
+                      );
+                      if (Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
+                      return;
+                    }
                     final scopeFacets =
                         (item.searchScopeFacets != null &&
                             item.searchScopeFacets!.isNotEmpty)
@@ -397,7 +440,10 @@ class _HistoryViewState extends State<HistoryView> {
                   if (item.isSearch as bool) {
                     return _searchDisplay(item as Bookmark).subtitle;
                   }
-                  return bookmarkLocationSubtitle(item);
+                  return bookmarkLocationSubtitle(
+                    item,
+                    reference: _locations.referenceFor(item),
+                  );
                 },
                 subtitleTooltipBuilder: (item) {
                   if (!(item.isSearch as bool)) return null;
@@ -421,10 +467,19 @@ class _HistoryViewState extends State<HistoryView> {
     }
 
     final segments = <String>[];
+    final semantic = item.semanticSearch?.options;
+    if (semantic != null) {
+      segments.add(
+        semantic.includeLexical
+            ? kSemanticSourceBothLabel
+            : kSemanticSourceSemanticLabel,
+      );
+      if (semantic.groupIdenticalText) segments.add('איחוד טקסטים זהים');
+    }
     final settings = _searchSettingsLabel(item.searchConfiguration);
     if (settings != null) segments.add('הגדרות: $settings');
     final filter = item.searchFilterFacets;
-    final facets = filter ?? item.searchScopeFacets;
+    final facets = semantic?.facets ?? filter ?? item.searchScopeFacets;
     String? tooltip;
     if (filter != null && filter.isEmpty) {
       segments.add('ללא ספרים מסומנים');

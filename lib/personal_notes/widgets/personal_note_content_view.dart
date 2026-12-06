@@ -11,9 +11,11 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 
 /// מציג את ההערות של שורה בחלון קריאה ממורכז.
 Future<bool?> showPersonalNotesDialog({
@@ -40,6 +42,10 @@ class PersonalNoteContentView extends StatefulWidget {
   /// במצב לא-נגלל מחשב layout לכל הטקסט, כך שהקיצור הוא שמונע jank.
   final int? maxPreviewChars;
 
+  /// קטע תוצאת חיפוש, בלי לשנות את ההערה המלאה שנפתחת בלחיצה.
+  /// משמש רק לתצוגה מקדימה שאינה אינטראקטיבית.
+  final String? previewText;
+
   /// כש-false משתמש ברינדור קל לעיצובים נתמכים, וב-Quill לשאר העיצובים.
   /// גוף התצוגה המקדימה אינו מקבל קלט.
   final bool interactive;
@@ -51,6 +57,7 @@ class PersonalNoteContentView extends StatefulWidget {
     this.textAlign = TextAlign.justify,
     this.onLinkTap,
     this.maxPreviewChars,
+    this.previewText,
     this.interactive = true,
   });
 
@@ -105,6 +112,7 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
     if (oldWidget.note.content != widget.note.content ||
         oldWidget.note.contentFormat != widget.note.contentFormat ||
         oldWidget.maxPreviewChars != widget.maxPreviewChars ||
+        oldWidget.previewText != widget.previewText ||
         oldWidget.interactive != widget.interactive) {
       _disposeControllers();
       _buildContent();
@@ -121,6 +129,10 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
   /// מפרסר את תוכן ההערה פעם אחת ובונה את ה-controllers (אם זה Quill Delta).
   /// ה-jsonDecode נעשה פעם אחת ומשמש גם לבניית המסמך וגם לחילוץ הקישורים.
   void _buildContent() {
+    if (!widget.interactive && widget.previewText != null) {
+      _links = const [];
+      return;
+    }
     final note = widget.note;
     if (note.contentFormat != PersonalNoteContentFormat.quillDelta) {
       _links = const [];
@@ -173,6 +185,14 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
 
   @override
   Widget build(BuildContext context) {
+    final previewText = widget.previewText;
+    if (!widget.interactive && previewText != null) {
+      return Text(
+        previewText,
+        style: widget.textStyle,
+        textAlign: widget.textAlign,
+      );
+    }
     final previewDocument = _previewDocument;
     if (previewDocument != null) {
       return _withLinks(context, NoteDeltaPreview(document: previewDocument));
@@ -197,6 +217,9 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
           scrollController: _scrollController!,
           config: quill.QuillEditorConfig(
             customStyles: personalNoteStyles(styleContext),
+            textSpanBuilder: personalNoteSpanBuilder(
+              personalNoteSurface(styleContext),
+            ),
             contextMenuBuilder: hostHasOwnMenu || useOwnMenu
                 ? (context, _) => const SizedBox.shrink()
                 : null,
@@ -387,6 +410,7 @@ class PersonalNotesListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: SingleChildScrollView(
@@ -396,6 +420,18 @@ class PersonalNotesListView extends StatelessWidget {
           children: [
             for (var i = 0; i < notes.length; i++) ...[
               if (i > 0) const Divider(height: 24),
+              if (notes.length > 1 &&
+                  notes[i].anchorText?.trim().isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
+                  child: OverflowTooltipText(
+                    text: '״${notes[i].anchorText!.trim()}״',
+                    maxLines: 2,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               PersonalNoteContentView(note: notes[i], onLinkTap: onLinkTap),
             ],
           ],

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max, min;
+
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_colors.dart';
+
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,9 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/reader_highlight_pattern.dart';
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchEngineRequest;
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
@@ -53,6 +58,9 @@ class BookPreviewPanel extends StatefulWidget {
   /// שנבחר נקודתית בתצוגה המקדימה (null = לפי ההגדרה).
   final void Function(int index, {bool? forcePdf})? onOpenInReader;
 
+  /// סגירת התוצאה המוצגת, בלי לשנות את העדפת התצוגה המקדימה.
+  final VoidCallback? onClose;
+
   /// מיקום פתיחה בספר טקסט (אינדקס סעיף) — לתצוגה מקדימה של תוצאת חיפוש.
   /// כשמסופק, גם מסכת בבלי מוצגת כטקסט (ולא במהדורת ה-PDF הנלווית), כדי
   /// שהתצוגה תראה את הקטע שנמצא.
@@ -86,6 +94,7 @@ class BookPreviewPanel extends StatefulWidget {
     super.key,
     this.book,
     this.onOpenInReader,
+    this.onClose,
     this.initialTextIndex,
     this.initialTextContinuesToNextLine = false,
     this.initialTextIsSearchResult = true,
@@ -186,6 +195,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   /// פורמט פתיחה שנבחר נקודתית למסכת המוצגת, גובר על ההגדרה (null = ההגדרה).
   bool? _formatOverride;
   PdfViewerController? _pdfController;
+  final _pdfFontReloadViewport = PdfFontReloadViewport();
   Completer<void>? _pdfHighlightRequest;
   VoidCallback? _releasePdfHighlightPattern;
   List<PdfTextSearchResult> _pdfHighlights = const [];
@@ -333,6 +343,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
     _currentTextTab?.dispose();
     _currentTextTab = null;
     _companionPdfBook = null;
+    _pdfFontReloadViewport.detach();
     _pdfController = null;
     _isPdfViewerReady = false;
   }
@@ -346,38 +357,38 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   void _onHighlightPatternChanged() {
     if (_pdfController?.isReady == true &&
         widget.searchText?.trim().isNotEmpty == true) {
-      unawaited(_updatePdfHighlights());
+      unawaited(_updatePdfHighlights(retainPattern: false));
     }
   }
 
   /// Only the selected result page is needed in the preview. Loading it through
   /// pdfrx's shared cache avoids scanning the book and retaining page geometry.
-  Future<void> _updatePdfHighlights() async {
+  Future<void> _updatePdfHighlights({bool retainPattern = true}) async {
     final controller = _pdfController;
     final query = widget.searchText ?? '';
     final pageNumber = widget.initialPdfPage;
-    final isFuzzy = widget.searchMode == SearchMode.fuzzy;
-    final previousRelease = _releasePdfHighlightPattern;
-    _releasePdfHighlightPattern =
-        controller?.isReady == true &&
-            query.trim().isNotEmpty &&
-            pageNumber != null
-        ? text_utils.retainHighlightPattern(
-            searchQuery: query,
-            searchOptions: widget.searchOptions,
-            alternativeWords: isFuzzy
-                ? widget.alternativeWords
-                : text_utils.withHolyNameAlternatives(
-                    query,
-                    widget.alternativeWords,
-                  ),
-            spacingValues: widget.spacingValues,
-            searchDistance: widget.searchDistance,
-            isFuzzy: isFuzzy,
-            anyOrder: widget.matchPolicy.anyOrder && !isFuzzy,
-          )
-        : null;
-    previousRelease?.call();
+    if (retainPattern) {
+      final previous = _releasePdfHighlightPattern;
+      _releasePdfHighlightPattern =
+          controller?.isReady == true && pageNumber != null
+          ? retainReaderHighlightPattern(
+              SearchEngineRequest(
+                query: query,
+                facets: const [],
+                searchMode: widget.searchMode,
+                searchOptions: widget.searchOptions,
+                alternativeWords: widget.alternativeWords,
+                customSpacing: widget.spacingValues,
+                distance: widget.searchDistance,
+                anyOrder:
+                    widget.matchPolicy.anyOrder &&
+                    widget.searchMode != SearchMode.fuzzy,
+              ),
+              widget.matchPolicy.querySemantics,
+            )
+          : null;
+      previous?.call();
+    }
     _clearPdfHighlights();
     final request = _pdfHighlightRequest = Completer<void>();
     if (controller == null || !controller.isReady) return;
@@ -623,7 +634,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   @override
   Widget build(BuildContext context) {
     if (widget.book == null) {
-      return LayoutBuilder(
+      final empty = LayoutBuilder(
         builder: (context, constraints) => OtzariaEmptyState(
           customIcon: Icon(
             OtzariaIcons.dependent_library_24_regular,
@@ -632,6 +643,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           ),
           title: widget.emptyMessage,
         ),
+      );
+      if (widget.onClose == null) return empty;
+      return Stack(
+        children: [
+          empty,
+          PositionedDirectional(
+            top: AppTokens.spaceSM,
+            end: AppTokens.spaceMD,
+            child: _PreviewCloseButton(onClose: widget.onClose!),
+          ),
+        ],
       );
     }
 
@@ -688,25 +710,29 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       return Builder(
         builder: (context) {
           final compact = AppDensity.of(context).isCompact;
-          return Stack(
-            children: [
-              _buildPdfViewer(displayedPdf.path),
-              Positioned(
-                top: compact ? 6 : 8,
-                left: compact ? 20 : 24,
-                child: _PreviewToolbar(
-                  key: _pdfPreviewToolbarKey,
-                  compact: compact,
-                  onZoomIn: () => _pdfController?.zoomUp(),
-                  onZoomOut: () => _pdfController?.zoomDown(),
-                  onOpen: _openCurrentPreviewInReader,
-                  showingPdf: true,
-                  onToggleFormat: _companionPdfBook != null
-                      ? _toggleTalmudPreviewFormat
-                      : null,
+          return LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              children: [
+                _buildPdfViewer(displayedPdf.path),
+                Positioned(
+                  top: compact ? 6 : 8,
+                  left: compact ? 20 : 24,
+                  child: _PreviewToolbar(
+                    key: _pdfPreviewToolbarKey,
+                    compact: compact,
+                    maxWidth: constraints.maxWidth - (compact ? 20 : 24),
+                    onZoomIn: () => _pdfController?.zoomUp(),
+                    onZoomOut: () => _pdfController?.zoomDown(),
+                    onOpen: _openCurrentPreviewInReader,
+                    onClose: widget.onClose,
+                    showingPdf: true,
+                    onToggleFormat: _companionPdfBook != null
+                        ? _toggleTalmudPreviewFormat
+                        : null,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       );
@@ -721,85 +747,89 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       buildWhen: (p, c) => p.textDisplayPolicy != c.textDisplayPolicy,
       builder: (context, settingsState) {
         final compact = AppDensity.of(context).isCompact;
-        return Stack(
-          children: [
-            GestureDetector(
-              onDoubleTap: _openCurrentPreviewInReader,
-              child: BlocProvider.value(
-                value: _currentTextTab!.bloc,
-                child: BlocBuilder<TextBookBloc, TextBookState>(
-                  bloc: _currentTextTab!.bloc,
-                  // גלילה משדרת visibleIndices; בלי הסינון כל הקורא נבנה מחדש.
-                  buildWhen: shouldRebuildReader,
-                  builder: (context, state) {
-                    if (state is TextBookInitial) {
-                      _currentTextTab!.bloc.add(
-                        LoadContent(
-                          fontSize: _fontSize,
-                          showSplitView: false,
-                          removeNikud: settingsState.defaultRemoveNikud,
-                          loadCommentators: false,
-                        ),
-                      );
-                      return _buildSkeletonLoading();
-                    }
-                    if (state is TextBookLoading) {
-                      return _buildSkeletonLoading();
-                    }
-                    if (state is TextBookError) {
-                      return Center(
-                        child: Text(
-                          'שגיאה: ${state.message}',
-                        ),
-                      );
-                    }
-                    if (state is TextBookLoaded) {
-                      // key לפי הטאב: החלפת יעד (ספר/מיקום) בונה רשימה
-                      // טרייה שנפתחת ב-initialScrollIndex של היעד החדש.
-                      return CombinedView(
-                        key: ObjectKey(_currentTextTab),
-                        data: state.content,
-                        textSize: _fontSize,
-                        openBookCallback: (tab) =>
-                            openPreparedTab(context, tab),
-                        openLeftPaneTab: (index, {String? searchText}) {},
-                        showCommentaryAsExpansionTiles: false,
-                        tab: _currentTextTab!,
-                        isPreviewMode: true,
-                      );
-                    }
-                    return const SizedBox.shrink();
+        return LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            children: [
+              GestureDetector(
+                onDoubleTap: _openCurrentPreviewInReader,
+                child: BlocProvider.value(
+                  value: _currentTextTab!.bloc,
+                  child: BlocBuilder<TextBookBloc, TextBookState>(
+                    bloc: _currentTextTab!.bloc,
+                    // גלילה משדרת visibleIndices; בלי הסינון כל הקורא נבנה מחדש.
+                    buildWhen: shouldRebuildReader,
+                    builder: (context, state) {
+                      if (state is TextBookInitial) {
+                        _currentTextTab!.bloc.add(
+                          LoadContent(
+                            fontSize: _fontSize,
+                            showSplitView: false,
+                            removeNikud: settingsState.defaultRemoveNikud,
+                            loadCommentators: false,
+                          ),
+                        );
+                        return _buildSkeletonLoading();
+                      }
+                      if (state is TextBookLoading) {
+                        return _buildSkeletonLoading();
+                      }
+                      if (state is TextBookError) {
+                        return Center(
+                          child: Text(
+                            'שגיאה: ${state.message}',
+                          ),
+                        );
+                      }
+                      if (state is TextBookLoaded) {
+                        // key לפי הטאב: החלפת יעד (ספר/מיקום) בונה רשימה
+                        // טרייה שנפתחת ב-initialScrollIndex של היעד החדש.
+                        return CombinedView(
+                          key: ObjectKey(_currentTextTab),
+                          data: state.content,
+                          textSize: _fontSize,
+                          openBookCallback: (tab) =>
+                              openPreparedTab(context, tab),
+                          openLeftPaneTab: (index, {String? searchText}) {},
+                          showCommentaryAsExpansionTiles: false,
+                          tab: _currentTextTab!,
+                          isPreviewMode: true,
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                top: compact ? 10 : 14,
+                left: compact ? 16 : 20,
+                child: _PreviewToolbar(
+                  compact: compact,
+                  maxWidth: constraints.maxWidth - (compact ? 16 : 20),
+                  onZoomIn: () {
+                    setState(() {
+                      _fontSize = (_fontSize + 2).clamp(10.0, 50.0);
+                    });
+                    _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
                   },
+                  onZoomOut: () {
+                    setState(() {
+                      _fontSize = (_fontSize - 2).clamp(10.0, 50.0);
+                    });
+                    _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
+                  },
+                  onOpen: () => widget.onOpenInReader?.call(
+                    _currentTextTab?.index ?? 0,
+                    forcePdf: _formatOverride,
+                  ),
+                  onClose: widget.onClose,
+                  onToggleFormat: _offersFormatChoice
+                      ? _toggleTalmudPreviewFormat
+                      : null,
                 ),
               ),
-            ),
-            Positioned(
-              top: compact ? 10 : 14,
-              left: compact ? 16 : 20,
-              child: _PreviewToolbar(
-                compact: compact,
-                onZoomIn: () {
-                  setState(() {
-                    _fontSize = (_fontSize + 2).clamp(10.0, 50.0);
-                  });
-                  _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
-                },
-                onZoomOut: () {
-                  setState(() {
-                    _fontSize = (_fontSize - 2).clamp(10.0, 50.0);
-                  });
-                  _currentTextTab!.bloc.add(UpdateFontSize(_fontSize));
-                },
-                onOpen: () => widget.onOpenInReader?.call(
-                  _currentTextTab?.index ?? 0,
-                  forcePdf: _formatOverride,
-                ),
-                onToggleFormat: _offersFormatChoice
-                    ? _toggleTalmudPreviewFormat
-                    : null,
-              ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -861,12 +891,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       child: PdfViewer(
         PdfFontFallback.documentRef(
           filePath,
-          passwordProvider: () => passwordDialog(context),
+          initialPageNumber: widget.initialPdfPage ?? 1,
+          passwordProvider: () async =>
+              mounted && identical(_pdfController, controller)
+              ? passwordDialog(context)
+              : null,
         ),
         key: ValueKey('pdf_${widget.book!.title}'),
         initialPageNumber: widget.initialPdfPage ?? 1,
         controller: controller,
         params: PdfViewerParams(
+          calculateInitialPageNumber: _pdfFontReloadViewport.initialPage,
           backgroundColor: Theme.of(context).colorScheme.surface,
           maxImageBytesCachedOnMemory: kPdfPreviewImageBudgetBytes,
           imageCacheBudget: pdfSharedImageBudget,
@@ -895,18 +930,22 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
               box is RenderBox
                   ? box.localToGlobal(details.localPosition)
                   : details.localPosition,
+              kind: PointerDeviceKind.touch,
             );
             return true;
           },
           onDocumentChanged: (document) {
-            if (document != null) return;
+            if (!mounted || !identical(_pdfController, controller)) return;
             _clearPdfHighlights();
-            if (!_isPdfViewerReady || !mounted) return;
+            if (document != null) return;
+            _pdfFontReloadViewport.detach();
+            if (!_isPdfViewerReady) return;
             setState(() => _isPdfViewerReady = false);
           },
           onViewerReady: (document, controller) {
-            if (_isPdfViewerReady || !mounted) return;
-            setState(() => _isPdfViewerReady = true);
+            if (!mounted || !identical(controller, _pdfController)) return;
+            _pdfFontReloadViewport.restore(document, controller);
+            if (!_isPdfViewerReady) setState(() => _isPdfViewerReady = true);
             unawaited(_updatePdfHighlights());
           },
           viewerOverlayBuilder: (context, size, handleLinkTap) => [
@@ -1024,7 +1063,11 @@ class _PreviewToolbar extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onOpen;
+  final VoidCallback? onClose;
   final bool compact;
+
+  /// הרוחב שנשאר לסרגל עד קצה התצוגה; מעבר לו הכפתורים יורדים לשורה נוספת.
+  final double maxWidth;
 
   /// החלפת פורמט התצוגה של מסכת בבלי (טקסט/PDF); null = אין בחירה כזו.
   final VoidCallback? onToggleFormat;
@@ -1035,7 +1078,9 @@ class _PreviewToolbar extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onOpen,
+    this.onClose,
     this.compact = false,
+    required this.maxWidth,
     this.onToggleFormat,
     this.showingPdf = false,
   });
@@ -1043,43 +1088,61 @@ class _PreviewToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerHigh,
-      shape: AppTokens.roundedShape,
-      elevation: AppTokens.elevation1,
-      shadowColor: AppShadows.color(cs),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'הגדל טקסט',
-            icon: FluentIcons.zoom_in_24_regular,
-            onPressed: onZoomIn,
-          ),
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'הקטן טקסט',
-            icon: FluentIcons.zoom_out_24_regular,
-            onPressed: onZoomOut,
-          ),
-          if (onToggleFormat != null)
+    // כשאין לסרגל מקום בשורה אחת (חלונית צרה) הכפתורים יורדים לשורה נוספת,
+    // ולא נחתכים מחוץ לתצוגה (issue #6080).
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth < 0 ? 0 : maxWidth),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        shape: AppTokens.roundedShape,
+        elevation: AppTokens.elevation1,
+        shadowColor: AppShadows.color(cs),
+        child: Wrap(
+          children: [
             SquareIconButton.toolbar(
               slim: compact,
-              tooltip: showingPdf ? 'הצג כטקסט' : 'הצג כ-PDF',
-              icon: showingPdf
-                  ? OtzariaIcons.book_alef_24_regular
-                  : OtzariaIcons.book_pdf_24_regular,
-              onPressed: onToggleFormat,
+              tooltip: 'הגדל טקסט',
+              icon: FluentIcons.zoom_in_24_regular,
+              onPressed: onZoomIn,
             ),
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'פתח בעיון (או לחץ פעמיים על הספר)',
-            icon: FluentIcons.open_24_regular,
-            onPressed: onOpen,
-          ),
-        ],
+            SquareIconButton.toolbar(
+              slim: compact,
+              tooltip: 'הקטן טקסט',
+              icon: FluentIcons.zoom_out_24_regular,
+              onPressed: onZoomOut,
+            ),
+            if (onToggleFormat != null)
+              SquareIconButton.toolbar(
+                slim: compact,
+                tooltip: showingPdf ? 'הצג כטקסט' : 'הצג כ-PDF',
+                icon: showingPdf
+                    ? OtzariaIcons.book_alef_24_regular
+                    : OtzariaIcons.book_pdf_24_regular,
+                onPressed: onToggleFormat,
+              ),
+            SquareIconButton.toolbar(
+              slim: compact,
+              tooltip: 'פתח בעיון (או לחץ פעמיים על הספר)',
+              icon: FluentIcons.open_24_regular,
+              onPressed: onOpen,
+            ),
+            if (onClose != null) _PreviewCloseButton(onClose: onClose!),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _PreviewCloseButton extends StatelessWidget {
+  const _PreviewCloseButton({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => SquareIconButton.toolbar(
+    tooltip: context.settingsText('סגור תצוגה מקדימה'),
+    icon: FluentIcons.dismiss_24_regular,
+    onPressed: onClose,
+  );
 }

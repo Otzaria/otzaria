@@ -70,6 +70,7 @@ Future<void> main() async {
     Future<List<TextSearchResult>> Function(List<String>, String)?
     simpleSearchRunner,
     String bookTitle = 'ספר בדיקה',
+    int? bookId,
     bool removeNikud = false,
   }) async {
     final textBookBloc = _TestTextBookBloc(
@@ -77,6 +78,7 @@ Future<void> main() async {
           ? _loadedState(
               content: content,
               bookTitle: bookTitle,
+              bookId: bookId,
               removeNikud: removeNikud,
             )
           : TextBookInitial.named(
@@ -174,6 +176,7 @@ Future<void> main() async {
     final harness = await pumpSearchView(
       tester,
       searchRepository: repository,
+      bookId: 1,
       initialQuery: 'תדע זרעך',
       searchDistance: 3,
       bookTitle: 'בראשית',
@@ -190,6 +193,10 @@ Future<void> main() async {
     expect(repository.requests, hasLength(1));
     expect(repository.requests.single.query, 'תדע זרעך');
     expect(repository.requests.single.distance, 3);
+    expect(repository.requests.single.limit, 1001);
+    expect(repository.requests.single.lineRanges, const [
+      BookLineRange(filePath: 'id:1', start: 0),
+    ]);
     expect(find.text('אין תוצאות'), findsNothing);
     expect(find.text('בראשית, פרק טו'), findsOneWidget);
     expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
@@ -546,8 +553,15 @@ Future<void> main() async {
 
   group('ברירת המחדל השמורה חלה על חיפוש חדש בספר (issue #1937)', () {
     tearDown(() {
-      SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-      SearchDefaults.saveExactDefaults(const {});
+      SearchDefaults.saveDistanceDefault(
+        0,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveExactDefaults(
+        const {},
+        scope: SearchDefaultsScope.inBook,
+      );
     });
 
     testWidgets('בלי ברירת מחדל שמורה ההקלדה נשארת חיפוש מקומי', (
@@ -572,7 +586,11 @@ Future<void> main() async {
     });
 
     testWidgets('מרווח שנקבע כברירת מחדל חל על הקלדה בספר', (tester) async {
-      SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       final repository = _RecordingSearchRepository(results: const []);
       final harness = await pumpSearchView(
         tester,
@@ -589,7 +607,11 @@ Future<void> main() async {
     testWidgets(
       'מרווח שמור אינו חוסם חלק ממילה בשאילתה של מילה אחת (issue #3501)',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final simpleQueries = <String>[];
         final harness = await pumpSearchView(
@@ -614,9 +636,21 @@ Future<void> main() async {
     testWidgets(
       'מצב מתקדם שמור אינו חוסם חלק ממילה בשאילתה של מילה אחת (issue #4078)',
       (tester) async {
-        SearchDefaults.saveModeDefault(SearchMode.advanced);
-        SearchDefaults.saveDistanceDefault(10, mode: SearchMode.advanced);
-        addTearDown(() => SearchDefaults.saveModeDefault(SearchMode.exact));
+        SearchDefaults.saveModeDefault(
+          SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDistanceDefault(
+          10,
+          mode: SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveModeDefault(
+            SearchMode.exact,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -637,9 +671,21 @@ Future<void> main() async {
     testWidgets(
       'מרווח ו"בכל סדר" שמורים: החזרת מצב ה-bloc אינה מחזירה מילה אחת למנוע',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
-        SearchDefaults.saveAnyOrderDefault(true);
-        addTearDown(() => SearchDefaults.saveAnyOrderDefault(false));
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveAnyOrderDefault(
+          true,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveAnyOrderDefault(
+            false,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -661,9 +707,21 @@ Future<void> main() async {
     testWidgets(
       '"בכל סדר" שמור נשאר אחרי הד ה-bloc של מילה אחת (issue #3690)',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
-        SearchDefaults.saveAnyOrderDefault(true);
-        addTearDown(() => SearchDefaults.saveAnyOrderDefault(false));
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveAnyOrderDefault(
+          true,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveAnyOrderDefault(
+            false,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -686,7 +744,9 @@ Future<void> main() async {
     testWidgets('אפשרויות שנקבעו כברירת מחדל חלות על כל מילה בשאילתה שהוקלדה', (
       tester,
     ) async {
-      SearchDefaults.saveExactDefaults(const {'קידומות דקדוקיות': true});
+      SearchDefaults.saveExactDefaults(const {
+        'קידומות דקדוקיות': true,
+      }, scope: SearchDefaultsScope.inBook);
       final repository = _RecordingSearchRepository(results: const []);
       final harness = await pumpSearchView(
         tester,
@@ -861,7 +921,7 @@ Future<void> main() async {
       await harness.settle();
       await harness.type(' תֵדַע זרעך ');
       await harness.settle();
-      expect(repository.requests.last.fuzzy, isTrue);
+      expect(repository.requests.last.searchMode, SearchMode.fuzzy);
       expect(
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.globalResult,
@@ -885,8 +945,15 @@ Future<void> main() async {
   );
 
   testWidgets('עריכת חיפוש מתקדם משוחזר משמרת את ההגדרות', (tester) async {
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
     final repository = _RecordingSearchRepository(results: const []);
     final harness = await pumpSearchView(
       tester,
@@ -930,7 +997,7 @@ Future<void> main() async {
                 widget.icon == OtzariaIcons.alef_mix_24_regular),
       );
 
-      expect(repository.requests.single.fuzzy, isTrue);
+      expect(repository.requests.single.searchMode, SearchMode.fuzzy);
       expect(wholeWordToggle, findsNothing);
 
       await harness.type('שהיד');
@@ -942,11 +1009,10 @@ Future<void> main() async {
     },
   );
 
-  testWidgets('חיפוש מנוע ממתין לזיהוי הספר במקום להציג "אין תוצאות"', (
+  testWidgets('זיהוי הספר מהקורא מאפשר חיפוש כשהקטלוג עדיין נטען', (
     tester,
   ) async {
-    // זיהוי הספר (facet) הוא אסינכרוני. חיפוש שנשלח לפני שהסתיים היה
-    // מציג "אין תוצאות" ולא מנסה שוב.
+    // גישת המנוע לספר מזוהה אינה מחכה לטעינת הקטלוג לבניית facet.
     final libraryCompleter = Completer<Library>();
     DataRepository.instance.library = libraryCompleter.future;
 
@@ -957,16 +1023,15 @@ Future<void> main() async {
     final harness = await pumpSearchView(
       tester,
       searchRepository: repository,
+      bookId: 1,
       initialQuery: 'תדע זרעך',
       searchDistance: 2,
     );
 
     await harness.settle();
-    expect(
-      repository.requests,
-      isEmpty,
-      reason: 'הזיהוי עדיין לא הסתיים — אין עוד מה לשלוח למנוע',
-    );
+    expect(repository.requests, hasLength(1));
+    expect(repository.requests.single.facets, isEmpty);
+    expect(repository.requests.single.lineRanges!.single.filePath, 'id:1');
 
     libraryCompleter.complete(Library(categories: const []));
     await harness.settle();
@@ -974,6 +1039,48 @@ Future<void> main() async {
     expect(repository.requests, hasLength(1));
     expect(find.text('קטע ב'), findsOneWidget);
     expect(find.text('אין תוצאות'), findsNothing);
+  }, skip: !engineReady);
+
+  testWidgets('הקטע כולל התאמה שנמשכת לשורת הסיום ומוציא עוגן באותה שורה', (
+    tester,
+  ) async {
+    final repository = _RecordingSearchRepository(
+      results: [
+        _result(
+          title: 'ספר בדיקה',
+          reference: 'עוגן בפנים',
+          segment: 2,
+          continuesToNextLine: true,
+        ),
+        _result(title: 'ספר בדיקה', reference: 'עוגן בחוץ', segment: 3),
+      ],
+    );
+    final harness = await pumpSearchView(
+      tester,
+      searchRepository: repository,
+      bookId: 1,
+      initialQuery: 'תדע זרעך',
+      searchDistance: 2,
+    );
+    await harness.settle();
+    final loaded = harness.bloc.state as TextBookLoaded;
+    harness.bloc.emitLoaded(
+      loaded.copyWith(
+        visibleIndices: [1],
+        tableOfContents: [
+          TocEntry(text: 'ראשון', index: 1, level: 2),
+          TocEntry(text: 'שני', index: 3, level: 2),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('חפש רק בקטע הנוכחי'));
+    await harness.settle();
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: 'id:1', start: 1, end: 4),
+    ]);
+    expect(find.text('עוגן בפנים'), findsOneWidget);
+    expect(find.text('עוגן בחוץ'), findsNothing);
   }, skip: !engineReady);
 
   testWidgets('חיפוש חדש וסגירת החלונית עוצרים במנוע את החיפוש הקודם', (
@@ -1371,10 +1478,22 @@ Future<void> main() async {
     testWidgets('השאילתה מתוצאה גלובלית נושאת את מקורה רק עד שנערכת', (
       tester,
     ) async {
+      SearchDefaults.saveModeDefault(SearchMode.advanced);
+      SearchDefaults.saveDistanceDefault(9, mode: SearchMode.advanced);
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       final harness = await pumpSearchView(
         tester,
         searchRepository: _RecordingSearchRepository(results: const []),
         initialQuery: 'שמים',
+        searchDistance: 5,
         searchOrigin: InBookSearchOrigin.globalResult,
         simpleSearchRunner: noResults,
       );
@@ -1386,6 +1505,7 @@ Future<void> main() async {
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.globalResult,
       );
+      expect(harness.bloc.searchTextUpdates.last.searchDistance, 5);
 
       await harness.type('ארץ');
       await harness.settle();
@@ -1393,6 +1513,9 @@ Future<void> main() async {
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.inBook,
       );
+      expect(harness.bloc.searchTextUpdates.last.searchMode, SearchMode.exact);
+      expect(harness.bloc.searchTextUpdates.last.searchDistance, 3);
+      expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
     });
 
     testWidgets('איפוס מבטל את ההורשה ומשאיר את מתג מילים שלמות', (
@@ -1564,55 +1687,15 @@ SearchResult _result({
   );
 }
 
-/// בקשת חיפוש שנרשמה, לצורך אימות שהתוספות עברו למנוע.
-class _SearchRequest {
-  const _SearchRequest({
-    required this.query,
-    required this.facets,
-    required this.distance,
-    required this.searchMode,
-    required this.fuzzy,
-    required this.scope,
-    required this.wordMatchMode,
-    required this.wordMatchCount,
-    this.searchOptions,
-    this.anyOrder = false,
-  });
-
-  final String query;
-  final List<String> facets;
-  final int distance;
-  final SearchMode searchMode;
-  final bool fuzzy;
-  final SearchScope scope;
-  final WordMatchMode wordMatchMode;
-  final int? wordMatchCount;
-  final Map<String, Map<String, bool>>? searchOptions;
-  final bool anyOrder;
-}
-
 class _RecordingSearchRepository extends SearchRepository {
   _RecordingSearchRepository({required this.results});
 
   final List<SearchResult> results;
-  final List<_SearchRequest> requests = [];
+  final List<SearchEngineRequest> requests = [];
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    requests.add(
-      _SearchRequest(
-        query: request.query,
-        facets: request.facets,
-        distance: request.distance,
-        searchMode: request.searchMode,
-        fuzzy: request.searchMode == SearchMode.fuzzy,
-        scope: request.scope,
-        wordMatchMode: request.wordMatchMode,
-        wordMatchCount: request.wordMatchCount,
-        searchOptions: request.searchOptions,
-        anyOrder: request.anyOrder,
-      ),
-    );
+    requests.add(request);
     return results;
   }
 }
@@ -1620,10 +1703,11 @@ class _RecordingSearchRepository extends SearchRepository {
 TextBookLoaded _loadedState({
   List<String> content = const ['שורה א'],
   String bookTitle = 'ספר בדיקה',
+  int? bookId,
   bool removeNikud = false,
 }) {
   return TextBookLoaded(
-    book: TextBook(title: bookTitle),
+    book: TextBook(id: bookId, title: bookTitle),
     showLeftPane: true,
     content: content,
     fontSize: 18,

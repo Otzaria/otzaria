@@ -1,7 +1,5 @@
-// מסכים קטנים (q12 Q8, "מאמץ סביר"): המסכים העיקריים בחלון הראשי האמיתי,
-// בטלפון לאורך (320×568), בטלפון לרוחב (640×360) ובמחשב 10" (1024×600), בלי
-// גלישת RenderFlex ובלי חריגה אחרת. "צפיפות ממשק" נבחרה במפורש כ"רגיל", המצב
-// הצפוף ביותר: הבחירה נשמרת גם בחלון קטן ונמוך.
+// המסכים העיקריים בחלון הראשי האמיתי: הבחירה בצפיפות רגילה נשמרת
+// גם בחלון קטן, בלי גלישה ובלי הקטנת פקדים כדי לפנות מקום.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,11 +8,13 @@ import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
@@ -89,6 +89,21 @@ void main() {
           await _pump(tester, screen, size);
           expect(tester.takeException(), isNull);
           expect(find.byType(MainWindowScreen), findsOneWidget);
+          if (screen == SmallScreen.search) {
+            final query = find.byType(OtzariaSearchDisplayBar);
+            expect(tester.getSize(query).width, greaterThanOrEqualTo(80));
+            for (final control in [
+              find.byType(OrderOfResults),
+              find.byType(GroupingOfResults),
+              find.byKey(const ValueKey('personal-notes-search-toggle')),
+            ]) {
+              expect(control.hitTestable(), findsOneWidget);
+              expect(
+                tester.getRect(control).overlaps(tester.getRect(query)),
+                isFalse,
+              );
+            }
+          }
           final topBar = find.byType(AppTopBar);
           if (topBar.evaluate().isNotEmpty) {
             expect(

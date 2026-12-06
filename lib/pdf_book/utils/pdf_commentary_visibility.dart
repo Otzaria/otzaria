@@ -53,10 +53,18 @@ class PdfCommentaryVisibility {
     categoryId: link.targetCategoryId,
   );
 
-  bool allowsSummary(LinkTargetSummary target, BookSource source) => _allows(
-    utils.getTitleFromPath(target.targetTitle),
-    target.targetSource ?? source,
-  );
+  bool allowsSummary(LinkTargetSummary target, BookSource source) {
+    final title = utils.getTitleFromPath(target.targetTitle);
+    final targetSource = target.targetSource ?? source;
+    if (target.targetBookIds.isEmpty) return _allows(title, targetSource);
+    return target.targetBookIds.any(
+      (bookId) => _allows(title, targetSource, bookId: bookId),
+    );
+  }
+
+  /// בודק יעד של קישור משתמש לפי הספר המדויק כשקטגורייתו ידועה.
+  bool allowsTarget(String title, BookSource source, int? categoryId) =>
+      _allows(title, source, categoryId: categoryId);
 
   bool _allows(
     String title,

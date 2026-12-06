@@ -1,13 +1,21 @@
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:async';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_executable_files.dart';
+import 'package:otzaria/plugins/services/plugin_download_cancellation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+/// בייטים שהתקבלו והגודל הכולל, אם השרת מסר אותו.
+typedef PluginDownloadProgress = FutureOr<void> Function(
+  int receivedBytes,
+  int? totalBytes,
+);
 
 /// תוצאת הורדת קובץ.
 class PluginFileDownloadResult {
@@ -104,6 +112,8 @@ class PluginFileDownloadService {
     bool Function(Uri previous, Uri target)? isRedirectAllowed,
     String? filename,
     Directory? targetDir,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
   }) => _runDownload(
     () => _downloadToDownloadsOnce(
       downloadUri,
@@ -111,7 +121,10 @@ class PluginFileDownloadService {
       isRedirectAllowed: isRedirectAllowed,
       filename: filename,
       targetDir: targetDir,
+      cancellation: cancellation,
+      onProgress: onProgress,
     ),
+    abortTrigger: cancellation?.abortTrigger,
   );
 
   Future<PluginFileDownloadResult> _downloadToDownloadsOnce(
@@ -120,6 +133,8 @@ class PluginFileDownloadService {
     bool Function(Uri previous, Uri target)? isRedirectAllowed,
     String? filename,
     Directory? targetDir,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
   }) async {
     final baseName = _sanitizeFilename(
       (filename == null || filename.trim().isEmpty)
@@ -128,33 +143,42 @@ class PluginFileDownloadService {
     );
     rejectPluginExecutable(baseName);
 
-    final response = await _fetchFollowingAllowedRedirects(
-      downloadUri,
-      isAllowed,
-      isRedirectAllowed,
+    cancellation?.throwIfCancelled();
+    final body = _DownloadBody(
+      await _fetchFollowingAllowedRedirects(
+        downloadUri,
+        isAllowed,
+        isRedirectAllowed,
+        abortTrigger: cancellation?.abortTrigger,
+      ),
     );
-
-    final dir = targetDir ?? await _resolveDownloadsDir();
-    await dir.create(recursive: true);
-
-    final outFile = _resolveNonColliding(dir, baseName);
-
-    final sink = outFile.openWrite();
+    File? outFile;
+    IOSink? sink;
     try {
-      await sink.addStream(response.stream.timeout(_stallTimeout));
-      await sink.flush();
-      await sink.close();
+      cancellation?.throwIfCancelled();
+      final dir = targetDir ?? await _resolveDownloadsDir();
+      await dir.create(recursive: true);
+      cancellation?.throwIfCancelled();
+      outFile = _resolveNonColliding(dir, baseName);
+      sink = outFile.openWrite();
+      await _writeDownload(
+        body.response,
+        sink,
+        cancellation: cancellation,
+        onProgress: onProgress,
+        totalBytes: body.response.contentLength,
+      );
+      cancellation?.complete();
+      return PluginFileDownloadResult(outFile.path, p.basename(outFile.path));
     } catch (_) {
       try {
-        await sink.close();
+        await sink?.close();
       } catch (_) {}
-      if (await outFile.exists()) {
-        await outFile.delete();
-      }
+      if (outFile != null && await outFile.exists()) await outFile.delete();
       rethrow;
+    } finally {
+      await body.close(_stallTimeout);
     }
-
-    return PluginFileDownloadResult(outFile.path, p.basename(outFile.path));
   }
 
   /// מורידה את הקובץ מ-[downloadUri] אל נתיב קובץ מלא [destPath].
@@ -180,6 +204,8 @@ class PluginFileDownloadService {
     required Future<bool> Function(Uri) isAllowed,
     bool Function(Uri previous, Uri target)? isRedirectAllowed,
     bool resume = false,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
   }) => _runDownload(
     () => _downloadToPathOnce(
       downloadUri,
@@ -187,7 +213,10 @@ class PluginFileDownloadService {
       isAllowed: isAllowed,
       isRedirectAllowed: isRedirectAllowed,
       resume: resume,
+      cancellation: cancellation,
+      onProgress: onProgress,
     ),
+    abortTrigger: cancellation?.abortTrigger,
   );
 
   Future<PluginFileDownloadResult> _downloadToPathOnce(
@@ -196,7 +225,10 @@ class PluginFileDownloadService {
     required Future<bool> Function(Uri) isAllowed,
     bool Function(Uri previous, Uri target)? isRedirectAllowed,
     bool resume = false,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
   }) async {
+    cancellation?.throwIfCancelled();
     rejectPluginExecutable(destPath);
     final outFile = File(destPath);
     await outFile.parent.create(recursive: true);
@@ -215,143 +247,218 @@ class PluginFileDownloadService {
     }
     if (!hasResumeState) await _deleteResumeState(resumeFile);
 
-    final response = await _fetchFollowingAllowedRedirects(
-      downloadUri,
-      isAllowed,
-      isRedirectAllowed,
-      rangeStart: existingBytes,
-      ifRange: validator,
+    cancellation?.throwIfCancelled();
+    final body = _DownloadBody(
+      await _fetchFollowingAllowedRedirects(
+        downloadUri,
+        isAllowed,
+        isRedirectAllowed,
+        rangeStart: existingBytes,
+        ifRange: validator,
+        abortTrigger: cancellation?.abortTrigger,
+      ),
     );
-
-    final contentRange = response.headers['content-range'];
-
-    if (response.statusCode == 416) {
-      await _abandonBody(response);
-      final total = _unsatisfiedRangeTotal(contentRange);
-      if (hasResumeState && total == existingBytes) {
-        await _deleteResumeState(resumeFile);
-        return PluginFileDownloadResult(outFile.path, p.basename(outFile.path));
-      }
-      if (await outFile.exists()) await outFile.delete();
-      await _deleteResumeState(resumeFile);
-      throw Exception('שגיאה בהורדת הקובץ (416)');
-    }
-
-    final FileMode writeMode;
+    final response = body.response;
     int? expectedTotal;
     int? expectedBodyBytes;
     var bytesBeforeResponse = 0;
-    if (response.statusCode == 206) {
-      final range = _parseContentRange(contentRange);
-      final matchingResume =
-          range != null && hasResumeState && range.start == existingBytes;
-      final restartFromZero = range != null && range.start == 0;
-      if (!matchingResume && !restartFromZero) {
-        await _rejectResponse(
-          response,
-          outFile,
-          resumeFile,
-          'שגיאה בהורדת הקובץ (206 עם טווח לא תואם)',
-        );
+    IOSink? sink;
+    try {
+      cancellation?.throwIfCancelled();
+      final contentRange = response.headers['content-range'];
+
+      if (response.statusCode == 416) {
+        await _abandonBody(response);
+        final total = _unsatisfiedRangeTotal(contentRange);
+        if (hasResumeState && total == existingBytes) {
+          await _reportProgress(
+            existingBytes,
+            total,
+            cancellation,
+            onProgress,
+          );
+          cancellation?.complete();
+          await _deleteResumeState(resumeFile);
+          return PluginFileDownloadResult(
+            outFile.path,
+            p.basename(outFile.path),
+          );
+        }
+        if (await outFile.exists()) await outFile.delete();
+        await _deleteResumeState(resumeFile);
+        throw Exception('שגיאה בהורדת הקובץ (416)');
       }
 
-      final responseValidator = _strongEtag(response.headers['etag']);
-      if (matchingResume) {
-        if (responseValidator != null && responseValidator != validator) {
+      final FileMode writeMode;
+      if (response.statusCode == 206) {
+        final range = _parseContentRange(contentRange);
+        final matchingResume =
+            range != null && hasResumeState && range.start == existingBytes;
+        final restartFromZero = range != null && range.start == 0;
+        if (!matchingResume && !restartFromZero) {
           await _rejectResponse(
             response,
             outFile,
             resumeFile,
-            'שגיאה בהורדת הקובץ (ETag לא תואם)',
+            'שגיאה בהורדת הקובץ (206 עם טווח לא תואם)',
           );
         }
-        writeMode = FileMode.append;
-        bytesBeforeResponse = existingBytes;
+
+        final responseValidator = _strongEtag(response.headers['etag']);
+        if (matchingResume) {
+          if (responseValidator != null && responseValidator != validator) {
+            await _rejectResponse(
+              response,
+              outFile,
+              resumeFile,
+              'שגיאה בהורדת הקובץ (ETag לא תואם)',
+            );
+          }
+          writeMode = FileMode.append;
+          bytesBeforeResponse = existingBytes;
+        } else {
+          if (await outFile.exists()) await outFile.delete();
+          writeMode = FileMode.write;
+          validator = responseValidator;
+        }
+        expectedTotal = range.total;
+        expectedBodyBytes = range.end - range.start + 1;
       } else {
         if (await outFile.exists()) await outFile.delete();
         writeMode = FileMode.write;
-        validator = responseValidator;
+        expectedTotal = response.contentLength;
+        expectedBodyBytes = response.contentLength;
+        validator = _strongEtag(response.headers['etag']);
       }
-      expectedTotal = range.total;
-      expectedBodyBytes = range.end - range.start + 1;
-    } else {
-      if (await outFile.exists()) await outFile.delete();
-      writeMode = FileMode.write;
-      expectedTotal = response.contentLength;
-      expectedBodyBytes = response.contentLength;
-      validator = _strongEtag(response.headers['etag']);
-    }
 
-    hasResumeState =
-        resume &&
-        validator != null &&
-        await _writeResumeState(
-          resumeFile,
-          downloadUri.toString(),
-          validator,
-        );
-    if (!hasResumeState) {
-      await _deleteResumeState(resumeFile);
-    }
-
-    final sink = outFile.openWrite(mode: writeMode);
-    try {
-      await sink.addStream(response.stream.timeout(_stallTimeout));
-      await sink.flush();
-      await sink.close();
-    } catch (_) {
-      try {
-        await sink.close();
-      } catch (_) {}
-      final partialBytes = await outFile.exists()
-          ? await outFile.length()
-          : null;
-      final receivedBytes = partialBytes == null
-          ? null
-          : partialBytes - bytesBeforeResponse;
-      final safePartial =
-          hasResumeState &&
-          partialBytes != null &&
-          receivedBytes != null &&
-          receivedBytes >= 0 &&
-          (expectedBodyBytes == null || receivedBytes <= expectedBodyBytes) &&
-          (expectedTotal == null || partialBytes <= expectedTotal);
-      if (!safePartial && await outFile.exists()) await outFile.delete();
-      if (!await outFile.exists()) await _deleteResumeState(resumeFile);
-      rethrow;
-    }
-
-    final finalBytes = await outFile.length();
-    final receivedBytes = finalBytes - bytesBeforeResponse;
-    if (expectedBodyBytes != null && receivedBytes != expectedBodyBytes) {
-      final resumableShortRead =
-          hasResumeState &&
-          receivedBytes >= 0 &&
-          receivedBytes < expectedBodyBytes;
-      if (!resumableShortRead) {
-        await outFile.delete();
+      hasResumeState =
+          resume &&
+          validator != null &&
+          await _writeResumeState(
+            resumeFile,
+            downloadUri.toString(),
+            validator,
+          );
+      if (!hasResumeState) {
         await _deleteResumeState(resumeFile);
       }
-      throw Exception(
-        'שגיאה בהורדת הקובץ (הטווח הצהיר $expectedBodyBytes בייטים, התקבלו $receivedBytes)',
-      );
-    }
 
-    if (expectedTotal != null) {
-      if (finalBytes != expectedTotal) {
-        final resumableShortRead = hasResumeState && finalBytes < expectedTotal;
-        if (!resumableShortRead && await outFile.exists()) {
+      cancellation?.throwIfCancelled();
+      sink = outFile.openWrite(mode: writeMode);
+      await _writeDownload(
+        response,
+        sink,
+        cancellation: cancellation,
+        onProgress: onProgress,
+        receivedBefore: bytesBeforeResponse,
+        totalBytes: expectedTotal,
+      );
+      final finalBytes = await outFile.length();
+      final receivedBytes = finalBytes - bytesBeforeResponse;
+      if (expectedBodyBytes != null && receivedBytes != expectedBodyBytes) {
+        final resumableShortRead =
+            hasResumeState &&
+            receivedBytes >= 0 &&
+            receivedBytes < expectedBodyBytes;
+        if (!resumableShortRead) {
           await outFile.delete();
           await _deleteResumeState(resumeFile);
         }
         throw Exception(
-          'שגיאה בהורדת הקובץ (התקבלו $finalBytes מתוך $expectedTotal בייטים)',
+          'שגיאה בהורדת הקובץ (הטווח הצהיר $expectedBodyBytes בייטים, התקבלו $receivedBytes)',
         );
       }
-    }
 
-    await _deleteResumeState(resumeFile);
-    return PluginFileDownloadResult(outFile.path, p.basename(outFile.path));
+      if (expectedTotal != null) {
+        if (finalBytes != expectedTotal) {
+          final resumableShortRead =
+              hasResumeState && finalBytes < expectedTotal;
+          if (!resumableShortRead && await outFile.exists()) {
+            await outFile.delete();
+            await _deleteResumeState(resumeFile);
+          }
+          throw Exception(
+            'שגיאה בהורדת הקובץ (התקבלו $finalBytes מתוך $expectedTotal בייטים)',
+          );
+        }
+      }
+
+      cancellation?.complete();
+      await _deleteResumeState(resumeFile);
+      return PluginFileDownloadResult(outFile.path, p.basename(outFile.path));
+    } catch (_) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      if (sink != null) {
+        final partialBytes = await outFile.exists()
+            ? await outFile.length()
+            : null;
+        final receivedBytes = partialBytes == null
+            ? null
+            : partialBytes - bytesBeforeResponse;
+        final safePartial =
+            hasResumeState &&
+            partialBytes != null &&
+            receivedBytes != null &&
+            receivedBytes >= 0 &&
+            (expectedBodyBytes == null || receivedBytes <= expectedBodyBytes) &&
+            (expectedTotal == null || partialBytes <= expectedTotal);
+        if (!safePartial && await outFile.exists()) await outFile.delete();
+        if (!await outFile.exists()) await _deleteResumeState(resumeFile);
+      }
+      rethrow;
+    } finally {
+      await body.close(_stallTimeout);
+    }
+  }
+
+  Future<void> _writeDownload(
+    http.StreamedResponse response,
+    IOSink sink, {
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
+    int receivedBefore = 0,
+    int? totalBytes,
+  }) async {
+    var received = receivedBefore;
+    Future<void> report() => _reportProgress(
+      received,
+      totalBytes,
+      cancellation,
+      onProgress,
+    );
+    await report();
+    await sink.addStream(
+      response.stream.timeout(_stallTimeout).asyncMap((chunk) async {
+        received += chunk.length;
+        await report();
+        return chunk;
+      }),
+    );
+    await sink.flush();
+    await sink.close();
+    cancellation?.throwIfCancelled();
+  }
+
+  Future<void> _reportProgress(
+    int received,
+    int? total,
+    PluginDownloadCancellation? cancellation,
+    PluginDownloadProgress? onProgress,
+  ) async {
+    cancellation?.throwIfCancelled();
+    if (onProgress != null) {
+      final progress = Future<void>.sync(
+        () => onProgress(received, total),
+      ).timeout(_stallTimeout);
+      if (cancellation == null) {
+        await progress;
+      } else {
+        await cancellation.wait(progress);
+      }
+    }
+    cancellation?.throwIfCancelled();
   }
 
   /// מורידה את [downloadUri] אל [dir] בלי לעבור את [maxBytes] — ל-
@@ -686,5 +793,45 @@ class PluginFileDownloadService {
       counter++;
     }
     return candidate;
+  }
+}
+
+/// מאזין לפני פעולות דיסק, כדי שביטול HTTP יגיע גם כשהכתיבה טרם החלה.
+class _DownloadBody {
+  _DownloadBody(http.StreamedResponse source) {
+    _body = StreamController<List<int>>(
+      sync: true,
+      onListen: () => _subscription.resume(),
+      onPause: () => _subscription.pause(),
+      onResume: () => _subscription.resume(),
+      onCancel: () => _subscription.cancel(),
+    );
+    _subscription = source.stream.listen(
+      _body.add,
+      onError: _body.addError,
+      onDone: () => unawaited(_body.close()),
+    )..pause();
+    response = http.StreamedResponse(
+      _body.stream,
+      source.statusCode,
+      headers: source.headers,
+      contentLength: source.contentLength,
+      isRedirect: source.isRedirect,
+      persistentConnection: source.persistentConnection,
+      reasonPhrase: source.reasonPhrase,
+      request: source.request,
+    );
+  }
+
+  late final StreamController<List<int>> _body;
+  late final StreamSubscription<List<int>> _subscription;
+  late final http.StreamedResponse response;
+
+  Future<void> close(Duration timeout) async {
+    // כמו נטישת תגובה: ביטול נשלח מיד, אך הזרם עלול להמתין ל-I/O פנימי.
+    try {
+      await _subscription.cancel().timeout(timeout);
+    } catch (_) {}
+    unawaited(_body.close());
   }
 }

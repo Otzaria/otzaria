@@ -1488,6 +1488,7 @@ class _TrackingReportStore extends PendingReportStore {
     String? whereField,
     Object? equals,
     int? limit,
+    int? afterId,
   }) async {
     listCalls++;
     final rows = await super.listByKind(
@@ -1496,6 +1497,7 @@ class _TrackingReportStore extends PendingReportStore {
       whereField: whereField,
       equals: equals,
       limit: limit,
+      afterId: afterId,
     );
     materializedRows += rows.length;
     return rows;

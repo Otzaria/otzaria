@@ -29,7 +29,8 @@ const _pluginTable = '''
     updated_at TEXT NOT NULL,
     source_type TEXT NOT NULL DEFAULT 'packaged',
     dev_root_path TEXT,
-    user_order INTEGER
+    user_order INTEGER,
+    windows_storage_origin TEXT
   )
 ''';
 
@@ -267,10 +268,13 @@ void main() {
         PluginSystemDatabase.applyNewTabPageGrant(db, 'test.atomic.install'),
         isTrue,
       );
-      PluginSystemDatabase.applyPluginInstall(
-        db,
-        _plugin(version: '2.0.0', permissions: const []),
-        const {},
+      expect(
+        PluginSystemDatabase.applyPluginInstall(
+          db,
+          _plugin(version: '2.0.0', permissions: const []),
+          const {},
+        ),
+        isTrue,
       );
       expect(_grants(db), isEmpty);
     });

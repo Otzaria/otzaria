@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 
@@ -34,11 +37,19 @@ class RunIndexing extends IndexingWorkEvent {
 
   final IndexCheckScope check;
 
+  /// בדיקת זהות סינכרונית לפני שמירת עבודה או התחלת אינדוקס.
+  final bool Function()? isCurrent;
+
+  /// בדיקת צורך רק אם הבקשה רשאית להתחיל אינדוקס.
+  final FutureOr<bool> Function()? shouldRun;
+
   const RunIndexing(
     this.library, {
     this.books,
     this.changedBooks = const [],
     this.check = IndexCheckScope.none,
+    this.isCurrent,
+    this.shouldRun,
     super.onSettled,
   });
 
@@ -206,4 +217,14 @@ class UpdateIndexingProgress extends IndexingEvent {
     processed,
     total,
   ];
+}
+
+class UpdatePdfIndexingProgress extends IndexingEvent {
+  const UpdatePdfIndexingProgress(this.workId, this.progress);
+
+  final int workId;
+  final PdfIndexingProgress? progress;
+
+  @override
+  List<Object?> get props => [workId, progress];
 }

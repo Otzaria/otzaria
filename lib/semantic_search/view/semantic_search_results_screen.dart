@@ -1,3 +1,5 @@
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/theme/app_fonts.dart';
@@ -8,6 +10,8 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show ListController, SuperListView;
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -19,6 +23,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/search_result_opener.dart';
@@ -26,6 +31,7 @@ import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
+import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
@@ -51,9 +57,11 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show MergedSibling, SemanticLexicalMode, TextStatus;
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// האם לבנות מחדש את מסגרת המסך (סרגל, מסננים, תצוגה מקדימה). סימון קטע
 /// והצבעה משנים רק כרטיסים, והרשימה הפנימית מאזינה ל-bloc בעצמה.
@@ -92,9 +100,10 @@ class _SemanticSearchResultsScreenState
     extends State<SemanticSearchResultsScreen>
     with AutomaticKeepAliveClientMixin {
   static const double _loadMoreThreshold = 200;
-  static const double _previewMinWidth = 800;
 
   final ScrollController _scrollController = ScrollController();
+  final ListController _listController = ListController();
+  final FocusNode _resultsFocusNode = FocusNode(skipTraversal: true);
   final Map<String, List<InlineSpan>> _snippetCache = {};
   double? _previewPaneWidthOverride;
 
@@ -104,12 +113,16 @@ class _SemanticSearchResultsScreenState
   Future<void> _freshnessChecks = Future.value();
   int _freshnessResultCount = 0;
   int _previewRequestId = 0;
+  bool? _previewAvailable;
 
   /// צמצום שממתין לספרים המכוסים מוחלף בצמצום שאחריו.
   int _narrowRequestId = 0;
 
   /// התוצאה שבתצוגה המקדימה; קובע אם להדגיש מילים בספר.
-  SemanticResultItem? _previewItem;
+  ({int index, SemanticResultItem item})? _previewSelection;
+
+  /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
+  late final SelectedResultAnchor _anchor;
 
   SemanticResultsBloc get _bloc => widget.tab.resultsBloc;
 
@@ -124,6 +137,7 @@ class _SemanticSearchResultsScreenState
     super.initState();
     final options = widget.tab.options;
     _scrollController.addListener(_handleScroll);
+    _anchor = SelectedResultAnchor(_scrollController);
     if (widget.tab.runOnFirstShow &&
         _platformSupported &&
         _bloc.state.status == SemanticResultsStatus.initial &&
@@ -133,8 +147,23 @@ class _SemanticSearchResultsScreenState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // בקשת תצוגה שעוד ממתינה לפתרון הספר שייכת למצב התצוגה שבו נלחצה: מעבר
+    // סף התצוגה (גם הלוך וחזור) מבטל אותה, והתצוגה נפתחת רק מלחיצה במצב הנוכחי.
+    final previewAvailable = searchPreviewAvailable(context);
+    if (_previewAvailable != null && _previewAvailable != previewAvailable) {
+      _previewRequestId++;
+    }
+    _previewAvailable = previewAvailable;
+  }
+
+  @override
   void dispose() {
+    _anchor.dispose();
+    _listController.dispose();
     _scrollController.dispose();
+    _resultsFocusNode.dispose();
     super.dispose();
   }
 
@@ -163,7 +192,7 @@ class _SemanticSearchResultsScreenState
 
   void _openEditDialog() {
     _narrowRequestId++;
-    showDialog(
+    showDialogUntilTornDown(
       context: context,
       builder: (_) => SearchDialog(editTab: widget.tab),
     );
@@ -284,6 +313,7 @@ class _SemanticSearchResultsScreenState
               await IndexFreshnessWarner.instance.warnIfContentDrifted(
                 book,
                 indexingBloc: context.read<IndexingBloc?>(),
+                window: AppWindowKeys.of(context),
               );
             }
           }
@@ -293,9 +323,56 @@ class _SemanticSearchResultsScreenState
         });
   }
 
+  /// הכרטיס של התוצאה [index] ברשימה, כשהוא בנוי.
+  RenderObject? _cardRenderObject(int index) {
+    if (!_scrollController.hasClients) return null;
+    return findMountedResultCard(
+      _scrollController.position.context.notificationContext,
+      ValueKey('semantic-result-$index'),
+    );
+  }
+
+  static bool _containsCard(
+    SemanticResultsState state,
+    int index,
+    SemanticResultItem item,
+  ) => index < state.items.length && identical(state.items[index], item);
+
+  void _anchorResult(
+    int index,
+    SemanticResultItem item,
+    SearchPreviewTarget? expectedTarget,
+  ) {
+    final bloc = _bloc;
+    final searchId = bloc.state.searchId;
+    _anchor.keep(
+      (
+        list: _listController,
+        index: index,
+        findRenderObject: () => _cardRenderObject(index),
+        isCurrent: () =>
+            identical(bloc, _bloc) &&
+            bloc.state.searchId == searchId &&
+            _containsCard(bloc.state, index, item),
+      ),
+      isCurrent: () =>
+          identical(widget.tab.previewTarget.value, expectedTarget),
+    );
+  }
+
+  void _closePreview() {
+    final selection = _previewSelection;
+    final hadPreview = widget.tab.previewTarget.value != null;
+    _clearPreview();
+    if (selection != null && hadPreview) {
+      _anchorResult(selection.index, selection.item, null);
+    }
+  }
+
   void _clearPreview() {
     _previewRequestId++;
-    _previewItem = null;
+    _previewSelection = null;
+    _anchor.clear();
     widget.tab.previewTarget.value = null;
   }
 
@@ -324,51 +401,54 @@ class _SemanticSearchResultsScreenState
     bool inBackground = false,
     MergedSibling? sibling,
   }) async {
-    final state = _bloc.state;
+    final bloc = _bloc;
+    final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
-    final searchContext = _bloc.searchContext;
-    final searchId = state.searchId;
     final item = sibling == null ? parent : parent.forSibling(sibling);
-    final opened = await _openLocation(
-      title: item.title,
-      reference: item.reference,
-      segment: item.segment,
-      isPdf: item.isPdf,
-      filePath: item.filePath,
-      marksResultLine: _marksResultLine(item),
-      inBackground: inBackground,
-    );
-    if (opened == null ||
-        !mounted ||
-        searchId != _bloc.state.searchId ||
-        !identical(searchContext, _bloc.searchContext)) {
-      return;
-    }
-    if (searchContext == null ||
-        (sibling == null && _bloc.isUserBookAt(index))) {
-      return;
-    }
-    final bloc = _bloc;
-    final openId = bloc.recordOpen(
+    final resultsTab = widget.tab;
+    final tracker = SemanticDwellBinding.of(
+      context.read<TabsBloc>(),
+      context.read<NavigationBloc>(),
+    ).tracker;
+    final didOpen = Completer<bool>();
+    final feedback = bloc.recordOpenWithContext(
       index,
       via,
       sibling: sibling,
-      expectedContext: searchContext,
       expectedItem: parent,
+      opened: didOpen.future,
     );
-    SemanticDwellBinding.of(
-      context.read<TabsBloc>(),
-      context.read<NavigationBloc>(),
-    ).tracker.begin(
+    OpenedTab? opened;
+    try {
+      opened = await _openLocation(
+        title: item.title,
+        reference: item.reference,
+        segment: item.segment,
+        isPdf: item.isPdf,
+        filePath: item.filePath,
+        marksResultLine: _marksResultLine(item),
+        inBackground: inBackground,
+      );
+    } finally {
+      didOpen.complete(opened != null);
+    }
+    if (opened == null) return;
+    tracker.begin(
       // פתיחה רגילה עשויה למקד כרטיסייה קיימת — נקשרת לפעילה הבאה.
       tab: inBackground ? opened : null,
-      resultsTab: widget.tab,
-      onEnd: (dwell, reason) => openId.then((id) async {
-        if (id != null) {
-          await bloc.recordDwell(searchContext, id, dwell, reason);
+      resultsTab: resultsTab,
+      onEnd: (dwell, reason) async {
+        final recorded = await feedback;
+        if (recorded != null) {
+          await bloc.recordDwell(
+            recorded.context,
+            recorded.openId,
+            dwell,
+            reason,
+          );
         }
-      }),
+      },
     );
   }
 
@@ -409,18 +489,20 @@ class _SemanticSearchResultsScreenState
   }
 
   Future<void> _togglePreview({
+    required int index,
     required SemanticResultItem item,
     required String title,
     required String reference,
     required int segment,
     required bool isPdf,
     required String filePath,
-    int? recordIndex,
     MergedSibling? recordSibling,
   }) async {
     final requestId = ++_previewRequestId;
-    final searchId = _bloc.state.searchId;
-    final searchContext = _bloc.searchContext;
+    final bloc = _bloc;
+    if (!_containsCard(bloc.state, index, item)) return;
+    final searchId = bloc.state.searchId;
+    final searchContext = bloc.searchContext;
     final current = widget.tab.previewTarget.value;
     if (current != null &&
         current.matchesResult(
@@ -428,7 +510,7 @@ class _SemanticSearchResultsScreenState
           segment: segment,
           isPdf: isPdf,
         )) {
-      _clearPreview();
+      _closePreview();
       return;
     }
     final resolution = await widget.tab.searchBloc.resolveBookForIndexedPath(
@@ -437,15 +519,17 @@ class _SemanticSearchResultsScreenState
     );
     if (!mounted ||
         requestId != _previewRequestId ||
-        searchId != _bloc.state.searchId) {
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId ||
+        !_containsCard(bloc.state, index, item) ||
+        !context.read<SettingsBloc>().state.searchShowPreview) {
       return;
     }
     if (resolution.isStale) {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
     }
-    _previewItem = item;
-    widget.tab.previewTarget.value = SearchPreviewTarget(
+    final target = SearchPreviewTarget(
       book: searchResultBook(resolution.book, title, filePath, isPdf: isPdf),
       title: title,
       reference: reference,
@@ -453,31 +537,33 @@ class _SemanticSearchResultsScreenState
       isPdf: isPdf,
       filePath: filePath,
     );
-    if (recordIndex != null) {
-      unawaited(
-        _bloc.recordOpen(
-          recordIndex,
-          SearchFeedbackOpenVia.preview,
-          sibling: recordSibling,
-          expectedContext: searchContext,
-          expectedItem: item,
-        ),
-      );
+    _anchor.clear();
+    if (widget.tab.previewTarget.value == null) {
+      _anchorResult(index, item, target);
     }
+    _previewSelection = (index: index, item: item);
+    widget.tab.previewTarget.value = target;
+    unawaited(
+      bloc.recordOpen(
+        index,
+        SearchFeedbackOpenVia.preview,
+        sibling: recordSibling,
+        expectedContext: searchContext,
+        expectedItem: item,
+      ),
+    );
   }
 
-  void _togglePreviewOf(int index) {
-    if (index < 0 || index >= _bloc.state.items.length) return;
-    final item = _bloc.state.items[index];
+  void _togglePreviewOf(int index, SemanticResultItem item) {
     unawaited(
       _togglePreview(
+        index: index,
         item: item,
         title: item.title,
         reference: item.reference,
         segment: item.segment,
         isPdf: item.isPdf,
         filePath: item.filePath,
-        recordIndex: index,
       ),
     );
   }
@@ -557,6 +643,7 @@ class _SemanticSearchResultsScreenState
               hasQuery: widget.tab.options.query.trim().isNotEmpty,
               query: widget.tab.options.query.trim(),
               onEditSearch: _openEditDialog,
+              onClosePreview: _closePreview,
               countsBuilder: (context, collapsed) =>
                   _buildResultCounts(context, state, collapsed: collapsed),
               banners: [
@@ -565,13 +652,22 @@ class _SemanticSearchResultsScreenState
                 if (isWholeLibraryScope(_currentFacets))
                   const _NarrowScopeBanner(),
               ],
-              resultsBuilder: (showPreviewPane) => LayoutBuilder(
+              results: LayoutBuilder(
                 builder: (context, constraints) {
-                  final body = _buildBody(constraints);
-                  if (!showPreviewPane ||
-                      constraints.maxWidth < _previewMinWidth) {
-                    return body;
-                  }
+                  // לחיצה אינה מעבירה פוקוס ב-Flutter; בלעדיו Escape אינו מגיע
+                  // לחלונית הצפה וסוגר אותה (כמו בתוצאות החיפוש הרגיל).
+                  final body = Listener(
+                    onPointerDown: (_) {
+                      if (!_resultsFocusNode.hasFocus) {
+                        _resultsFocusNode.requestFocus();
+                      }
+                    },
+                    child: Focus(
+                      focusNode: _resultsFocusNode,
+                      child: _buildBody(),
+                    ),
+                  );
+                  if (!searchPreviewAvailable(context)) return body;
                   return _wrapWithPreviewPane(body, constraints);
                 },
               ),
@@ -638,7 +734,7 @@ class _SemanticSearchResultsScreenState
     );
   }
 
-  Widget _buildBody(BoxConstraints constraints) {
+  Widget _buildBody() {
     return BlocBuilder<SemanticResultsBloc, SemanticResultsState>(
       builder: (context, state) {
         switch (state.status) {
@@ -724,34 +820,49 @@ class _SemanticSearchResultsScreenState
                 ),
               );
             }
-            return _buildList(state, constraints);
+            return _buildList(state);
         }
       },
     );
   }
 
-  Widget _buildList(SemanticResultsState state, BoxConstraints constraints) {
-    final showPreview = constraints.maxWidth >= _previewMinWidth;
+  Widget _buildList(SemanticResultsState state) {
     final itemCount = state.items.length + (state.hasMore ? 1 : 0);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settings) {
-        final previewEnabled = showPreview && settings.searchShowPreview;
+        final previewEnabled =
+            searchPreviewAvailable(context) && settings.searchShowPreview;
         return ValueListenableBuilder<SearchPreviewTarget?>(
           valueListenable: widget.tab.previewTarget,
-          builder: (context, previewTarget, _) => ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(16),
-            itemCount: itemCount,
-            itemBuilder: (context, index) {
-              if (index == state.items.length) {
-                return _buildLoadMore(state);
-              }
-              return _buildCard(
-                state,
-                index,
-                settings,
-                previewEnabled: previewEnabled,
-                previewTarget: previewTarget,
+          builder: (context, previewTarget, _) => LayoutBuilder(
+            builder: (context, listConstraints) {
+              _anchor.onWidth(listConstraints.maxWidth);
+              return Listener(
+                onPointerDown: (_) => _anchor.clear(),
+                onPointerSignal: (_) => _anchor.clear(),
+                onPointerPanZoomStart: (_) => _anchor.clear(),
+                child: SuperListView.builder(
+                  controller: _scrollController,
+                  listController: _listController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: itemCount,
+                  itemBuilder: (context, index) {
+                    if (index == state.items.length) {
+                      return _buildLoadMore(state);
+                    }
+                    final card = _buildCard(
+                      state,
+                      index,
+                      settings,
+                      previewEnabled: previewEnabled,
+                      previewTarget: previewTarget,
+                    );
+                    final trace = _bloc.paintTrace;
+                    return trace != null && trace.searchId == state.searchId
+                        ? SearchResultPaintProbe(trace: trace, child: card)
+                        : card;
+                  },
+                ),
               );
             },
           ),
@@ -862,8 +973,9 @@ class _SemanticSearchResultsScreenState
       vote: state.votes[index],
       isPreviewed: isPreviewed,
       groupIdenticalText: state.options?.groupIdenticalText ?? true,
+      showSource: state.options?.includeLexical ?? true,
       onTap: previewEnabled
-          ? () => _togglePreviewOf(index)
+          ? () => _togglePreviewOf(index, item)
           : () => _openItem(index, SearchFeedbackOpenVia.click),
       onDoubleTap: previewEnabled
           ? () => _openItem(index, SearchFeedbackOpenVia.click)
@@ -874,7 +986,9 @@ class _SemanticSearchResultsScreenState
         SearchFeedbackOpenVia.background,
         inBackground: true,
       ),
-      onVote: (vote) => _bloc.add(SemanticVoteToggled(index, vote)),
+      onVote: (vote) => _bloc.add(
+        SemanticVoteToggled(index, vote, searchId: state.searchId),
+      ),
       onCopy: () => _copy(item, shownHtml, settings, reference),
       onOpenSibling: (sibling) =>
           _openItem(index, SearchFeedbackOpenVia.click, sibling: sibling),
@@ -887,13 +1001,13 @@ class _SemanticSearchResultsScreenState
       onPreviewSibling: previewEnabled
           ? (sibling) => unawaited(
               _togglePreview(
+                index: index,
                 item: item,
                 title: sibling.title,
                 reference: sibling.reference,
                 segment: sibling.segment.toInt(),
                 isPdf: sibling.isPdf,
                 filePath: sibling.filePath,
-                recordIndex: index,
                 recordSibling: sibling,
               ),
             )
@@ -910,23 +1024,34 @@ class _SemanticSearchResultsScreenState
           builder: (context, target, _) {
             final inBook = _inBookParameters;
             final available = constraints.maxWidth;
-            final minWidth = available < 280 ? available : 280.0;
-            final maxWidth = (available - 320).clamp(minWidth, available);
-            final paneWidth = (_previewPaneWidthOverride ?? available * 0.4)
-                .clamp(minWidth, maxWidth);
+            const spec = SidePaneSpecs.searchPreview;
+            final minWidth = available < spec.minPaneWidth
+                ? available
+                : spec.minPaneWidth;
+            final maxWidth = (available - spec.dragLeavesForMain!).clamp(
+              minWidth,
+              available,
+            );
+            final paneWidth =
+                (_previewPaneWidthOverride ??
+                        available * spec.defaultPaneFraction!)
+                    .clamp(minWidth, maxWidth);
             return AdaptiveSidePane(
               isOpen: settings.searchShowPreview && target != null,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: target?.book,
+                onClose: _closePreview,
                 initialTextIndex: target != null && !target.isPdf
                     ? target.segment
                     : null,
                 initialPdfPage: target != null && target.isPdf
                     ? target.segment + 1
                     : null,
-                initialTextIsSearchResult: _marksResultLine(_previewItem),
+                initialTextIsSearchResult: _marksResultLine(
+                  _previewSelection?.item,
+                ),
                 searchText: widget.tab.options.query,
                 searchMode: inBook.searchMode,
                 searchDistance: inBook.distance,
@@ -941,7 +1066,9 @@ class _SemanticSearchResultsScreenState
                       segment: openTarget.segment,
                       isPdf: openTarget.isPdf,
                       filePath: openTarget.filePath,
-                      marksResultLine: _marksResultLine(_previewItem),
+                      marksResultLine: _marksResultLine(
+                        _previewSelection?.item,
+                      ),
                     ),
                   );
                 },
@@ -949,11 +1076,12 @@ class _SemanticSearchResultsScreenState
               paneWidth: paneWidth,
               minPaneWidth: minWidth,
               maxPaneWidth: maxWidth,
-              minMainContentWidth: 300,
+              minMainContentWidth:
+                  SidePaneSpecs.searchPreview.minMainContentWidth,
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: _clearPreview,
+              onClose: _closePreview,
             );
           },
         );

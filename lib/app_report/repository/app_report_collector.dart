@@ -8,10 +8,12 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/repository/error_log_blocks.dart';
 import 'package:otzaria/app_report/services/input_focus_diagnostics.dart';
+import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_info.dart';
+import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/core/info/error_log_reader.dart';
@@ -25,6 +27,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_book_content_gate.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
+import 'package:otzaria/search/search_engine_library.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -49,6 +52,7 @@ class AppReportCollector {
     this._appInfoLoader,
     this._currentContext,
     this._searchResults,
+    this._readingSync,
     this._includeCurrentContext = true,
     this._errorLogPath,
     this._shutdownLogPath,
@@ -70,6 +74,7 @@ class AppReportCollector {
   final Future<Map<String, dynamic>> Function()? _appInfoLoader;
   final Map<String, Object?> Function()? _currentContext;
   final Map<String, Object?>? Function()? _searchResults;
+  final Map<String, Object?>? _readingSync;
 
   /// `false` בדיווח על קריסה מהפעלה קודמת: החלון הנוכחי אינו מה שהיה פתוח בה.
   final bool _includeCurrentContext;
@@ -102,6 +107,9 @@ class AppReportCollector {
   Future<Map<String, dynamic>> collectDiagnostics() async {
     final currentContext = _includeCurrentContext
         ? _currentContext ?? DeveloperDiagnostics.instance.contextProvider
+        : null;
+    final indexing = _includeCurrentContext
+        ? await _guard('indexing', () async => collectIndexReportSnapshot())
         : null;
     final previousRun = _includeCurrentContext
         ? null
@@ -143,6 +151,13 @@ class AppReportCollector {
         ),
       if (_includeCurrentContext) 'windows': await _collectWindows(),
       if (_includeCurrentContext)
+        'resources': await _guard('resources', () async => processResources()),
+      if (_includeCurrentContext)
+        'memoryTrend': await _guard(
+          'memoryTrend',
+          () async => MemoryTrend.instance.toJson(),
+        ),
+      if (_includeCurrentContext)
         'searches': await _guard(
           'searches',
           () async => ActiveLexicalSearches.instance.collect(),
@@ -152,9 +167,12 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
+      'searchEngineBuild': ?SearchEngineLibrary.loadedBuildInfo,
+      'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,
       'searchResults': ?searchResults,
+      if (_includeCurrentContext) 'readingSync': ?_readingSync,
     };
     return _redact(diagnostics);
   }
@@ -189,10 +207,7 @@ class AppReportCollector {
               })
               .join('\n');
           if (text.isNotEmpty) {
-            final bounded = AppReport.keepTailBytes(
-              text,
-              maxShutdownLogBytes,
-            );
+            final bounded = AppReport.keepTailBytes(text, maxShutdownLogBytes);
             parts.add(
               '=== ${ErrorLogReader.shutdownLogFileName} ===\n$bounded',
             );
@@ -203,7 +218,7 @@ class AppReportCollector {
       parts.add('[shutdown log unavailable: $error]');
     }
 
-    return _redactor.redactText(parts.join('\n\n'));
+    return _redactor.redactTextInBackground(parts.join('\n\n'));
   }
 
   /// מערכת ההפעלה, ארכיטקטורה, שפה ומסכים — בלי להריץ תהליכים חיצוניים.
@@ -352,9 +367,11 @@ class AppReportCollector {
     }
   }
 
-  Map<String, dynamic> _redact(Map<String, dynamic> map) {
+  Future<Map<String, dynamic>> _redact(Map<String, dynamic> map) async {
     try {
-      return Map<String, dynamic>.from(_redactor.redactJson(map) as Map);
+      return Map<String, dynamic>.from(
+        await _redactor.redactJsonInBackground(map) as Map,
+      );
     } catch (error) {
       // מפה שאי אפשר להסתיר בה בוודאות לא יוצאת מהמחשב.
       return {'error': 'redaction failed: $error'};

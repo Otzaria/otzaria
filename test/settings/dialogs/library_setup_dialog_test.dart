@@ -35,9 +35,12 @@ import 'package:path/path.dart' as p;
 
 import '../../empty_library/library_package_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
 import '../../empty_library/library_release_test_support.dart';
+
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 
 // navigatorKey — כדי ש-UiSnack ימצא Overlay להודעות השגיאה.
@@ -251,6 +254,16 @@ class _PreparingGate extends LibraryAccessGate {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('generic books package does not promise legacy Bavli PDFs', () async {
+    final folder = _MemoryFolder('Downloads', {
+      'otzaria-0.9.98-library.tar.zst': Uint8List(10),
+    });
+    final scan = await scanLibrarySource(folder);
+    expect(scan.packages.packages, isNotNull);
+    expect(scan.components, contains(LibraryComponent.libraryDb));
+    expect(scan.components, isNot(contains(LibraryComponent.talmudBavli)));
+  });
 
   group('showLibrarySetupDialog — ללא ספרייה קיימת (הגדרה)', () {
     testWidgets('כותרת: "הגדרת ספריית אוצריא"', (tester) async {
@@ -851,7 +864,8 @@ void main() {
       expect(find.text('נמצאו קובצי הספרייה — הפירוט למטה'), findsOneWidget);
       expect(find.text('מה נמצא בתיקייה'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
-      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsOneWidget);
+      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsNothing);
+      expect(find.text('תלמוד בבלי (קובצי PDF)'), findsNothing);
       expect(_actionOnPressed(tester, 'אישור'), isNotNull);
     });
   });
@@ -1018,7 +1032,8 @@ void main() {
       tester,
     ) async {
       EmptyLibraryBloc.tempRootOverride = temp.path;
-      debugCreateLibrarySetupBloc = () => EmptyLibraryBloc(
+      late EmptyLibraryBloc importBloc;
+      debugCreateLibrarySetupBloc = () => importBloc = EmptyLibraryBloc(
         verifyDatabase: verifyFixtureDatabase,
         downloadSpaceChecker: (_) async => null,
         packageImporter: LibraryPackageImporter(
@@ -1063,9 +1078,16 @@ void main() {
       expect(find.text('חסרים'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
       expect(find.text('אינדקס חיפוש'), findsNothing);
+      expect(find.text('תלמוד בבלי (קובצי PDF)'), findsNothing);
+      expect(
+        (importBloc.state as EmptyLibraryDirectorySelected)
+            .importReport!
+            .missing,
+        isNot(contains(LibraryComponent.talmudBavli)),
+      );
       expect(
         find.textContaining(DatabaseConstants.talmudBavliArchiveFileName),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         File(

@@ -5,19 +5,17 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/file/page_converter.dart';
 
-/// האם הגדרת פורמט הפתיחה של תלמוד בבלי היא PDF (ברירת המחדל: טקסט).
-bool talmudBavliOpensInPdf() =>
-    Settings.getValue<String>(SettingsRepository.keyTalmudBavliOpenFormat) ==
-    'pdf';
+/// PDF קיים נפתח רק בבחירה מפורשת של הקורא.
+bool talmudBavliOpensInPdf() => false;
 
 /// האם [book] הוא מסכת תלמוד בבלי (ולא מפרש או ספר עזר).
 ///
@@ -156,9 +154,11 @@ ResolvingTab buildTalmudBavliResolvingTab({
   );
 }
 
-/// בונה טאב לפתיחת יעד קישור (תפריט הקשר, עוגן-מילה, מפרשים אחאים).
-/// יעד השייך לתלמוד בבלי נפתח מיידית כטאב טעינה שמוחלף ב-PDF בדף הממופה.
-Future<OpenedTab> buildLinkTargetTab(Link link) async {
+/// בונה טאב טקסט לפתיחת יעד קישור ושומר את המפרשים שנבחרו.
+Future<OpenedTab> buildLinkTargetTab(
+  Link link, {
+  List<String>? commentators,
+}) async {
   final textBook = TextBook(
     title: utils.getTitleFromPath(link.path2),
     source: link.targetSource,
@@ -169,11 +169,17 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
   TextBookTab buildTextTab(String? dedupeKey) => TextBookTab(
     book: textBook,
     index: textIndex,
+    linkSelectedLine: textIndex,
     dedupeKey: dedupeKey,
+    commentators: commentators?.toSet().toList(),
+    openCommentaryPane: commentators != null,
     openLeftPane:
         (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
   );
-  final target = await resolveTalmudBavliPdfBook(textBook);
+  // בחירת מפרשים נשמרת רק בטאב טקסט; ב-PDF ההגדרות השמורות של הספר גוברות.
+  final target = commentators == null
+      ? await resolveTalmudBavliPdfBook(textBook)
+      : null;
   if (target == null) return buildTextTab(null);
   return buildTalmudBavliResolvingTab(
     target: target,
@@ -190,34 +196,18 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
 
 /// פותח את יעד הקישור ב-[open], אם הווידג'ט עדיין מוצג כשהטאב מוכן.
 extension OpenLinkTarget on State {
-  Future<void> openLinkTarget(Link link, void Function(OpenedTab) open) async {
-    final tab = await buildLinkTargetTab(link);
+  Future<void> openLinkTarget(
+    Link link,
+    void Function(OpenedTab) open, {
+    List<String>? commentators,
+  }) async {
+    final tab = await buildLinkTargetTab(link, commentators: commentators);
     if (mounted) open(tab);
   }
 }
 
-/// כותרות מנורמלות של מהדורות הטקסט הרשמיות של מסכתות הבבלי — הקלט של
-/// [isTalmudBavliPdfLibraryDuplicate]; ספר אישי אינו מייצג את ה-PDF המובנה.
-Set<String> talmudBavliTextTitles(Category library) => {
-  for (final book in library.getAllBooks())
-    if (book is TextBook && book.source.isOfficial && isTalmudBavliBook(book))
-      normalizeBookTitle(book.title),
-};
-
-/// האם [book] הוא כפילות-תצוגה בספרייה: PDF נלווה של מסכת בבלי שקיימת לה
-/// מהדורת טקסט ב-[textTitles] — המסכת מוצגת פעם אחת, והפתיחה לפי ההגדרה.
-bool isTalmudBavliPdfLibraryDuplicate(Book book, Set<String> textTitles) =>
-    book is PdfBook &&
-    book.source.isOfficial &&
-    DatabaseConstants.isBundledLibrarySource(book.externalLibraryId) &&
-    textTitles.contains(normalizeBookTitle(book.title)) &&
-    isTalmudBavliBook(book);
-
-/// פתיחת ספר ממסך הספרייה בהתאם להגדרת פורמט הבבלי: מסכת טקסט נפתחת
-/// במהדורת ה-PDF כשההגדרה היא PDF. [forcePdf] גובר על ההגדרה.
-/// [navigateToPositionIfReused] מציין יעד מפורש, כולל שורה אפס; ממפים לפני
-/// הפתיחה כדי לזהות את הספר הסופי ולנווט בכרטיסייה קיימת שלו.
-/// מחזיר true אם הפתיחה טופלה כאן.
+/// מעבר מפורש ל־PDF קיים, עם מיפוי מיקום והיסטוריה.
+/// מחזיר false כשהפתיחה הרגילה של ספר הטקסט צריכה להמשיך.
 Future<bool> openLibraryBookPerTalmudBavliFormat(
   BuildContext context,
   Book book,
@@ -226,9 +216,10 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
   bool navigateToPositionIfReused = false,
   bool navigate = true,
   bool captureHistory = true,
+  BookOpenCoordinator? bookOpener,
 }) async {
   if (book is! TextBook) return false;
-  final coordinator = bookOpenCoordinatorOf(context);
+  final coordinator = bookOpener ?? bookOpenCoordinatorOf(context);
   final target = await resolveTalmudBavliPdfBook(book, forcePdf: forcePdf);
   if (target == null) return false;
   if (!context.mounted) return true;

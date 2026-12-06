@@ -10,6 +10,7 @@ import 'package:otzaria/printing/shaped_text/shaper_font_scope.dart';
 import 'package:otzaria/printing/shaped_text/shaped_text_layout.dart';
 import 'package:otzaria/printing/shaped_text/shaped_text_widget.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_print_options.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
@@ -267,7 +268,10 @@ Future<void> _addDayPages(
                     vertical: 6,
                   ),
                   decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+                    border: pw.Border.all(
+                      color: PdfColors.grey300,
+                      width: AppTokens.borderHairline,
+                    ),
                     borderRadius: pw.BorderRadius.circular(6),
                   ),
                   child: pw.Column(
@@ -333,18 +337,21 @@ List<(String, String)> _orderedZmanim({
       if (ids.contains(def.id) &&
           (def.isRelevant?.call(jewishCalendar) ?? true))
         if (times[def.id] case final time? when time.isNotEmpty)
-          (id: def.id, name: def.fullName, time: time),
+          (
+            name: def.fullName,
+            time: time,
+            afterDayTimes: def.displayAfterDayTimes,
+          ),
   ];
-  // כמו במסך: שעות לפי הסדר הכרונולוגי, זמני תאריך אחריהן, וחצות לילה בסוף.
-  int rank(({String id, String name, String time}) z) =>
-      z.id == 'chatzosLayla' ? 2 : (isClockTime(z.time) ? 0 : 1);
+  // אותו סדר כמו במסך ובטבלת הזמנים, לרבות שורות הלילה שאחרי היום הנבחר.
   mergeSort(
     zmanim,
-    compare: (a, b) {
-      final byRank = rank(a).compareTo(rank(b));
-      if (byRank != 0 || rank(a) != 0) return byRank;
-      return a.time.compareTo(b.time);
-    },
+    compare: (a, b) => compareZmanDisplayTimes(
+      a.time,
+      b.time,
+      aAfterDayTimes: a.afterDayTimes,
+      bAfterDayTimes: b.afterDayTimes,
+    ),
   );
   return [
     for (final z in zmanim)
@@ -643,7 +650,10 @@ pw.Widget _buildDayCellPdf({
   pw.Widget frame(List<pw.Widget> children) => pw.Container(
     padding: const pw.EdgeInsets.all(padding),
     decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+      border: pw.Border.all(
+        color: PdfColors.grey300,
+        width: AppTokens.borderHairline,
+      ),
     ),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -721,7 +731,10 @@ pw.Widget _buildWeekGrid(
         child: pw.Container(
           padding: const pw.EdgeInsets.all(4),
           decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+            border: pw.Border.all(
+              color: PdfColors.grey300,
+              width: AppTokens.borderHairline,
+            ),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,

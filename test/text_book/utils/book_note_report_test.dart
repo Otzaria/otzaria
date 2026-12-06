@@ -13,6 +13,69 @@ void main() {
 
   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
 
+  test('preview identity distinguishes notes with identical bodies', () {
+    final notes =
+        (BookNotesBuilder()
+              ..add(4, 0, 'א', 'מילה חוזרת &lt;b&gt; &amp;amp;')
+              ..add(4, 1, 'א', 'מילה חוזרת &lt;b&gt; &amp;amp;'))
+            .build();
+    final target = bookNotePreviewReportTarget(
+      const [],
+      'otzaria://book-note?line=4&note=1',
+      bookNotes: notes,
+    );
+    expect(target!.lineIndex, 4);
+    expect(
+      target.contextText,
+      'הערת שוליים 2 (שורה 5):\nא מילה חוזרת <b> &amp;',
+    );
+    expect(target.singleNoteHtml, contains('&lt;b&gt; &amp;amp;'));
+  });
+
+  test('preview identity follows inline then database note order', () {
+    const content = [
+      'אב<sup class="footnote-marker">א</sup><i class="footnote">inline</i>'
+          '<sup class="footnote-marker">ב</sup>',
+    ];
+    final notes = (BookNotesBuilder()..add(0, 0, 'ב', 'database')).build();
+    final inline = bookNotePreviewReportTarget(
+      content,
+      'otzaria://book-note?line=0&note=0',
+      bookNotes: notes,
+    );
+    final database = bookNotePreviewReportTarget(
+      content,
+      'otzaria://book-note?line=0&note=1',
+      bookNotes: notes,
+    );
+    expect(inline!.contextText, contains('הערת שוליים 1 (שורה 1)'));
+    expect(inline.contextText, endsWith('inline'));
+    expect(database!.contextText, contains('הערת שוליים 2 (שורה 1)'));
+    expect(database.contextText, endsWith('database'));
+    expect(content.single, contains('<i class="footnote">inline</i>'));
+    expect(notes.notesAt(0).single.body, 'database');
+  });
+
+  test('invalid preview URLs cannot fall back to a parent report', () {
+    final notes = (BookNotesBuilder()..add(0, 0, 'א', 'note')).build();
+    for (final url in [
+      'https://book-note?line=0&note=0',
+      'otzaria://note?line=0&note=0',
+      'otzaria://book-note?line=0',
+      'otzaria://book-note?line=-1&note=0',
+      'otzaria://book-note?line=0&note=-1',
+      'otzaria://book-note?line=1&note=0',
+      'otzaria://book-note?line=0&note=1',
+      'otzaria://book-note?line=x&note=0',
+    ]) {
+      expect(
+        bookNotePreviewReportTarget(const ['parent'], url, bookNotes: notes),
+        isNull,
+        reason: url,
+      );
+    }
+  });
+
   test('line_note content is reported without the parent text', () {
     final notes = BookNotesBuilder()
       ..add(3, 0, 'א', 'תחילת הערה <b>המילה השגויה</b> וסיום');

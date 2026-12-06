@@ -9,7 +9,6 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -72,11 +71,11 @@ void main() {
   }
 
   group('BookPreviewPanel — פורמט פתיחת תלמוד בבלי', () {
-    testWidgets('הגדרת PDF: התצוגה המקדימה מציגה את מהדורת ה-PDF הנלווית', (
+    testWidgets('הגדרת PDF ישנה אינה משנה תצוגה מקדימה של טקסט', (
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();
@@ -84,7 +83,7 @@ void main() {
 
       await pumpPanel(tester, built.text);
 
-      expect(find.text('הספר איננו קיים'), findsOneWidget);
+      expect(find.text('הספר איננו קיים'), findsNothing);
     });
 
     testWidgets('הגדרת טקסט (ברירת מחדל): נשארת תצוגת מהדורת הטקסט', (
@@ -102,7 +101,7 @@ void main() {
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary(withPdf: false);
@@ -117,7 +116,7 @@ void main() {
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();

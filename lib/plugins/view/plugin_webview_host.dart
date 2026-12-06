@@ -219,10 +219,33 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return PluginNetworkPolicy.none;
       });
 
+  String? get _pluginAssetOrigin => pluginAssetOriginFor(plugin);
+
+  bool get _pluginUsesFileAssets =>
+      !plugin.isLocalhostDev && _pluginAssetOrigin == null;
+
+  Future<CustomSchemeResponse?> servePluginResource(
+    WebUri url, {
+    String? headlessEntrypoint,
+  }) async {
+    final origin = _pluginAssetOrigin;
+    if (origin == null) return null;
+    return servePluginAsset(
+      url: url,
+      pluginId: plugin.pluginId,
+      rootPath: plugin.resolvedRootPath,
+      origin: origin,
+      headlessEntrypoint: headlessEntrypoint,
+      contentSecurityPolicy: await pluginContentSecurityPolicy(),
+    );
+  }
+
   /// ה-CSP שמצורף לכל קובץ של התוסף שמוגש דרך אוצריא.
   Future<String> pluginContentSecurityPolicy() async =>
       buildPluginContentSecurityPolicy(
         pluginId: plugin.pluginId,
+        assetOrigin: _pluginAssetOrigin,
+        allowFileAssets: _pluginUsesFileAssets,
         policy: await networkPolicy,
         fileServerPort: await PluginFileServer.instance.ensurePort(),
       );
@@ -345,6 +368,29 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
                 ) ==
                 true;
           },
+      dismissPageDialog: _confirmationDialog.dismiss,
+      verifySaferMode: ({String? title, String? hint}) async {
+        final ctx = adapter.rpcWindowContext;
+        if (ctx == null || !ctx.mounted) return false;
+        final repository = ctx.read<SettingsRepository?>();
+        if (repository == null) return false;
+        final key = (pluginId: plugin.pluginId, instanceId: instanceId);
+        if (!PluginRuntimeDispatcher.instance.isInstanceShown(key)) {
+          throw Exception(
+            'error.forbidden: Safer Mode verification requires a visible plugin',
+          );
+        }
+        return _confirmationDialog.showCustom(
+          context: ctx,
+          builder: buildSaferModePasswordDialogBuilder(
+            ctx,
+            repository: repository,
+            title: title,
+            hint: hint,
+            translateTexts: false,
+          ),
+        );
+      },
       requestPluginInstall: (downloadUrl, {reportContext}) async {
         if (await _verifiedDialogContext() == null) {
           if (reportContext != null) {
@@ -374,7 +420,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             !PluginRuntimeDispatcher.instance.isInstanceShown(key)) {
           return false;
         }
-        return pickAndInstallPluginArchive(ctx, requestedByPlugin: true);
+        return pickAndInstallPluginArchive(
+          ctx,
+          requestedByPlugin: true,
+          checkRequestAccess: adapter.checkFileRequestActive,
+        );
       },
       pickFolder: ({String? title}) async {
         final ctx = await _verifiedDialogContext();
@@ -386,6 +436,12 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             linuxOptions: kModalLinuxOptions,
             dialogTitle: title,
           ),
+          directoryPurpose: pluginFilePickerPurpose(
+            plugin.pluginId,
+            'open-folder',
+          ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
       },
       onBackgroundInstanceDone: onBackgroundInstanceDone,
@@ -403,6 +459,12 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
             type: hasExtensions ? FileType.custom : FileType.any,
             allowedExtensions: hasExtensions ? allowedExtensions : null,
           ),
+          directoryPurpose: pluginFilePickerPurpose(
+            plugin.pluginId,
+            'open-file',
+          ),
+          rememberDirectoryOnSuccess: false,
+          checkAccess: adapter.checkFileRequestActive,
         );
         return result?.path;
       },
@@ -414,28 +476,38 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
           }) async {
             final ctx = await _verifiedDialogContext();
             if (ctx == null || !ctx.mounted) return null;
-            final folder = await withFilePickerOwner(
+            return withFilePickerOwner(
               ctx,
-              (picker) => picker.getDirectoryPath(
-                dialogTitle: pluginSaveFolderDialogTitle(title),
-                windowsOptions: modalWindowsOptions(ctx),
-                linuxOptions: kModalLinuxOptions,
+              (picker) async {
+                final folder = await picker.getDirectoryPath(
+                  dialogTitle: pluginSaveFolderDialogTitle(title),
+                  windowsOptions: modalWindowsOptions(ctx),
+                  linuxOptions: kModalLinuxOptions,
+                );
+                if (folder == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
+                final typed = await showInputDialog(
+                  context: ctx,
+                  title: title ?? 'שמירת קובץ',
+                  labelText: 'שם הקובץ',
+                  initialValue: suggestedName,
+                  confirmText: 'שמור',
+                );
+                if (typed == null || !ctx.mounted) return null;
+                adapter.checkFileRequestActive();
+                final fileName = pluginSaveFileName(
+                  typed,
+                  allowedExtensions?.firstOrNull,
+                );
+                return pluginSaveTargetPath(folder: folder, fileName: fileName);
+              },
+              directoryPurpose: pluginFilePickerPurpose(
+                plugin.pluginId,
+                'save-file',
               ),
+              rememberDirectoryOnSuccess: false,
+              checkAccess: adapter.checkFileRequestActive,
             );
-            if (folder == null || !ctx.mounted) return null;
-            final typed = await showInputDialog(
-              context: ctx,
-              title: title ?? 'שמירת קובץ',
-              labelText: 'שם הקובץ',
-              initialValue: suggestedName,
-              confirmText: 'שמור',
-            );
-            if (typed == null) return null;
-            final fileName = pluginSaveFileName(
-              typed,
-              allowedExtensions?.firstOrNull,
-            );
-            return pluginSaveTargetPath(folder: folder, fileName: fileName);
           },
     );
 
@@ -588,19 +660,6 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// ה-URI של נקודת הכניסה — `file://` ברוב הפלטפורמות, ובמק דרך
-  /// [pluginAssetScheme].
-  WebUri pluginEntrypointUri(String htmlPath, {required bool assetScheme}) =>
-      plugin.isLocalhostDev
-      ? WebUri(htmlPath)
-      : assetScheme
-      ? pluginAssetUri(
-          pluginId: plugin.pluginId,
-          rootPath: plugin.resolvedRootPath,
-          filePath: htmlPath,
-        )
-      : WebUri.uri(Uri.file(htmlPath));
-
   /// רושם את ה-controller אצל ה-Dispatcher וה-bridge (ו-[onAttached]);
   /// שרת פיתוח נטען כאן ([entrypoint]) ולא ב-initialUrlRequest.
   /// בכשל מבטל את הרישום ומחזיר false.
@@ -709,9 +768,16 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         await onDeepLink(uri, navigationAction);
         return NavigationActionPolicy.CANCEL;
       }
-      if (uri.scheme == pluginAssetScheme) return NavigationActionPolicy.ALLOW;
+      if (isPluginAssetScheme(uri.scheme)) {
+        final origin = Uri.tryParse(_pluginAssetOrigin ?? '');
+        return origin?.scheme == uri.scheme && origin?.host == uri.host
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      }
       if (uri.scheme == 'file') {
-        if (_isInsideRoot(uri)) return NavigationActionPolicy.ALLOW;
+        if (_pluginUsesFileAssets && _isInsideRoot(uri)) {
+          return NavigationActionPolicy.ALLOW;
+        }
       } else if (uri.scheme == 'data' ||
           uri.scheme == 'blob' ||
           uri.scheme == 'about') {
@@ -744,6 +810,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     try {
       final uri = request.url;
       if (headless &&
+          _pluginUsesFileAssets &&
           uri.scheme == 'file' &&
           isPluginHeadlessShellPath(
             uri.toFilePath(),
@@ -757,7 +824,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         );
       }
       if (uri.scheme == 'file') {
-        if (!_isInsideRoot(uri)) return _forbidden();
+        if (!_pluginUsesFileAssets || !_isInsideRoot(uri)) return _forbidden();
         // כל קובץ מוגש מכאן עם ה-CSP, לא רק HTML: גם SVG או XML שנפתחים כמסמך
         // מריצים סקריפט, ו-Worker מקבל את המדיניות מתשובת הסקריפט שלו.
         final path = uri.toFilePath();
@@ -848,12 +915,14 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
       return buildPluginBootScript(
         nonceJson: nonceJson,
         payloadJson: payloadJson,
+        downloadPage: adapter.downloadPageGeneration,
       );
     }
     return buildPluginBootScriptWithFonts(
       nonceJson: nonceJson,
       payloadJson: payloadJson,
       fontFaceJson: fontFaceJson,
+      downloadPage: adapter.downloadPageGeneration,
     );
   }
 

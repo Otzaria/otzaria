@@ -1,3 +1,5 @@
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -84,60 +86,203 @@ Future<ReaderLocationSnapshot?> resolveReaderLocation(
 }
 
 /// פותר מיקום עבור ספר טקסט
-Future<ReaderLocationSnapshot?> _resolveTextBookLocation(
+Future<ReaderLocationSnapshot> _resolveTextBookLocation(
   TextBookTab tab,
 ) async {
+  // מקפיאים את המיקום ואת הזהות לפני ההמתנה לקטלוג: listener של ה-bloc
+  // יכול לעדכן בינתיים את ה-notifier, וגם נתיב הספר עשוי להשתנות.
+  final title = tab.title;
+  final type = PluginBookIdentity.typeOf(tab.book);
+  final source = PluginBookIdentity.sourceOf(tab.book);
   final state = tab.bloc.state;
-  final resolvedIndex =
-      (state is TextBookLoaded ? state.selectedIndex : null) ?? tab.index;
-
-  // ניסיון ראשון: currentTitle מה-ValueNotifier
-  final notifierTitle = tab.currentTitle.value.trim();
-  if (notifierTitle.isNotEmpty) {
-    return _snapshotFor(tab, resolvedIndex, notifierTitle);
-  }
-
-  // ניסיון שני: מה-state של ה-bloc
-  if (state is TextBookLoaded) {
-    final stateTitle = state.currentTitle?.trim() ?? '';
-    if (stateTitle.isNotEmpty) {
-      return _snapshotFor(tab, resolvedIndex, stateTitle);
-    }
-
-    // ניסיון שלישי: חישוב מתוך TOC
-    try {
-      final ref = await refFromIndex(
-        resolvedIndex,
-        Future.value(state.tableOfContents),
-      );
-      final normalizedRef = ref.trim();
-      return _snapshotFor(
-        tab,
-        resolvedIndex,
-        normalizedRef.isEmpty ? null : normalizedRef,
-      );
-    } catch (_) {
-      return _snapshotFor(tab, resolvedIndex, null);
-    }
-  }
-
-  return _snapshotFor(tab, tab.index, null);
+  final index = _textReaderIndex(tab, state);
+  final ref = _resolveTextReaderRef(state, index, tab.currentTitle.value);
+  final (:id, :uid) = await _resolveReaderTextBookIdentity(tab.book);
+  return ReaderLocationSnapshot(
+    currentBook: title,
+    currentBookId: title,
+    bookUid: uid,
+    currentId: id,
+    currentType: type,
+    currentSource: source,
+    currentIndex: index,
+    currentRef: await ref,
+  );
 }
 
-ReaderLocationSnapshot _snapshotFor(
-  TextBookTab tab,
+/// פותר את ההפניה הנוכחית בלי להמתין לקטלוג הספרייה.
+Future<String?> resolveTextReaderRef(TextBookTab tab) {
+  final state = tab.bloc.state;
+  return _resolveTextReaderRef(
+    state,
+    _textReaderIndex(tab, state),
+    tab.currentTitle.value,
+  );
+}
+
+int _textReaderIndex(TextBookTab tab, TextBookState state) =>
+    (state is TextBookLoaded ? state.selectedIndex : null) ?? tab.index;
+
+Future<String?> _resolveTextReaderRef(
+  TextBookState state,
   int index,
-  String? currentRef,
-) => ReaderLocationSnapshot(
-  currentBook: tab.title,
-  currentBookId: tab.title,
-  bookUid: PluginBookIdentity.uidOf(tab.book),
-  currentId: tab.book.id,
-  currentType: PluginBookIdentity.typeOf(tab.book),
-  currentSource: PluginBookIdentity.sourceOf(tab.book),
-  currentIndex: index,
-  currentRef: currentRef,
+  String notifierTitle,
+) async {
+  final title = notifierTitle.trim();
+  if (title.isNotEmpty) return title;
+  if (state is! TextBookLoaded) return null;
+
+  final stateTitle = state.currentTitle?.trim() ?? '';
+  if (stateTitle.isNotEmpty) return stateTitle;
+
+  try {
+    final ref = await refFromIndex(index, Future.value(state.tableOfContents));
+    final normalizedRef = ref.trim();
+    return normalizedRef.isEmpty ? null : normalizedRef;
+  } catch (_) {
+    return null;
+  }
+}
+
+typedef _ReaderBookKey = ({
+  String? filePath,
+  String? categoryPath,
+  String type,
+});
+
+typedef _ReaderBookResolution = ({
+  WeakReference<Object> catalogGeneration,
+  _ReaderBookKey key,
+  int? id,
+});
+
+// רשומה אחת לכל ספר קורא חי; סגירת הכרטיסייה אינה משאירה מפת כותרות גדלה.
+final _readerBooks = Expando<_ReaderBookResolution>();
+
+/// מזהה שנמסר לתוסף מהקורא צריך להתאים לחלונית גם אם ה-id טרם נשמר בה.
+Future<bool> matchesReaderBookUid(
+  TextBook book,
+  String uid, {
+  required Future<Book?> Function() findCatalogBook,
+}) async {
+  final originalUid = PluginBookIdentity.uidOf(book);
+  if (originalUid == uid) return true;
+  if (book.id != null) return false;
+  final generation = _catalogGeneration(DataRepository.instance);
+  if (generation == null) return false;
+  final key = _readerBookKey(book);
+  final cached = _cachedReaderBook(book, generation, key);
+  if (cached != null) {
+    final id = cached.id;
+    return id != null && _uidWithId(book, id) == uid;
+  }
+
+  final candidate = await findCatalogBook();
+  if (candidate == null ||
+      candidate.title != book.title ||
+      candidate.source != book.source ||
+      PluginBookIdentity.typeOf(candidate) != key.type) {
+    return false;
+  }
+  return (await _resolveReaderTextBookIdentity(book)).uid == uid;
+}
+
+Future<({int? id, String uid})> _resolveReaderTextBookIdentity(
+  TextBook book,
+) async {
+  final originalUid = PluginBookIdentity.uidOf(book);
+  final id = await _resolveReaderBookId(book);
+  return (
+    id: id,
+    uid: id == null || id == book.id ? originalUid : _uidWithId(book, id),
+  );
+}
+
+String _uidWithId(TextBook book, int id) =>
+    PluginBookIdentity.uidOf(book.copyWith(id: id));
+
+Object? _catalogGeneration(DataRepository repository) =>
+    repository.libraryCacheIdentity ?? repository.lastSuccessfulLibrary;
+
+_ReaderBookKey _readerBookKey(TextBook book) => (
+  filePath: book.filePath,
+  categoryPath: book.category?.path ?? book.categoryPath,
+  type: PluginBookIdentity.typeOf(book),
 );
+
+_ReaderBookResolution? _cachedReaderBook(
+  TextBook book,
+  Object generation,
+  _ReaderBookKey key,
+) {
+  final cached = _readerBooks[book];
+  return cached != null &&
+          identical(cached.catalogGeneration.target, generation) &&
+          cached.key == key
+      ? cached
+      : null;
+}
+
+Future<int?> _resolveReaderBookId(TextBook book) async {
+  if (book.id != null) return book.id;
+
+  final repository = DataRepository.instance;
+  final generation = _catalogGeneration(repository);
+  if (generation == null) return null;
+  final key = _readerBookKey(book);
+  final cached = _cachedReaderBook(book, generation, key);
+  if (cached != null) return cached.id;
+
+  // טעינת התוכן אינה משלימה את ה-id של כרטיסייה שנפתחה בכותרת בלבד.
+  // משתמשים רק בקטלוג קיים או בטעינה שכבר התחילה, בלי IO חדש בכל גלילה.
+  final library = await repository.librarySnapshotForRefresh();
+  if (library == null ||
+      !identical(generation, _catalogGeneration(repository)) ||
+      _readerBookKey(book) != key) {
+    return null;
+  }
+
+  final (:filePath, :categoryPath, :type) = key;
+  Book? match;
+  for (final candidate in library.getIndexableBooks()) {
+    final candidatePath =
+        candidate.filePath ?? (candidate is FileBook ? candidate.path : null);
+    if (candidate.source != book.source ||
+        !PluginBookIdentity.matches(
+          candidate,
+          bookId: book.title,
+          type: type,
+        ) ||
+        (candidate.externalLibraryId ?? '') != (book.externalLibraryId ?? '') ||
+        (book.categoryId != null && candidate.categoryId != book.categoryId) ||
+        (categoryPath != null &&
+            categoryPath.isNotEmpty &&
+            (candidate.category?.path ?? candidate.categoryPath) !=
+                categoryPath) ||
+        (filePath != null &&
+            filePath.isNotEmpty &&
+            candidatePath != filePath) ||
+        (candidate is TextBook &&
+            candidate.versionTitle != null &&
+            candidate.versionTitle != book.versionTitle)) {
+      continue;
+    }
+    // כפילות של אותה זהות מותרת; מזהים שונים או חסרים אינם התאמה חד-משמעית.
+    if (match != null && (candidate.id == null || match.id != candidate.id)) {
+      match = null;
+      break;
+    }
+    match = candidate;
+  }
+
+  final id = match?.id;
+  _readerBooks[book] = (
+    catalogGeneration: WeakReference(generation),
+    key: key,
+    id: id,
+  );
+  return id;
+}
 
 /// פותר מיקום עבור PDF
 ReaderLocationSnapshot _resolvePdfBookLocation(PdfBookTab tab) {

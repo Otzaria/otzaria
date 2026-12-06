@@ -109,16 +109,37 @@ foreach (\$body in \$bodies) {
   \$index++
   Write-Host ('שולח דיווח ' + \$index + ' מתוך ' + \$total + '...')
   \$reportId = '?'
-  try { \$reportId = (\$body | ConvertFrom-Json).$idField } catch {}
+  \$requiresLinkTarget = \$false
+  try {
+    \$payload = \$body | ConvertFrom-Json
+    \$reportId = \$payload.$idField
+    \$requiresLinkTarget = \$payload.report_kind -eq 'link_target'
+  } catch {}
   try {
     \$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes(\$body)
     \$response = Invoke-WebRequest -Uri \$endpoint -Method Post -ContentType 'application/json; charset=utf-8' -Body \$bodyBytes -UseBasicParsing
-    if (\$response.StatusCode -eq 200) {
+    \$supported = -not \$requiresLinkTarget
+    if (\$requiresLinkTarget) {
+      try {
+        \$decoded = \$response.Content | ConvertFrom-Json
+        if (\$response.Content.TrimStart().StartsWith('{') -and \$decoded -is [PSCustomObject]) {
+          \$property = @(\$decoded.PSObject.Properties | Where-Object { \$_.Name -ceq 'link_target_supported' })
+          if (\$property.Count -eq 1) {
+            \$ack = \$property[0].Value
+            \$supported = (\$ack -is [bool]) -and \$ack
+          }
+        }
+      } catch {}
+    }
+    if (\$response.StatusCode -eq 200 -and \$supported) {
       \$sent++
       \$line = 'נשלח: ' + \$reportId
     } else {
       \$failed++
       \$line = 'נכשל: ' + \$reportId + ' (סטטוס ' + \$response.StatusCode + ')'
+      if (\$requiresLinkTarget -and -not \$supported) {
+        \$line = 'נכשל: ' + \$reportId + ' (השרת לא אישר תמיכה בהצעות קישור)'
+      }
     }
   } catch {
     \$failed++
@@ -133,7 +154,8 @@ foreach (\$body in \$bodies) {
 }
 
 \$summary = "נשלחו בהצלחה: \$sent`r`nנכשלו: \$failed`r`n`r`n" + (\$lines -join "`r`n") + "`r`n`r`n$_rerunSafeNote"
-[System.Windows.Forms.MessageBox]::Show(\$summary, '${ReportMessages.offlineScriptWindowTitle}') | Out-Null''';
+[System.Windows.Forms.MessageBox]::Show(\$summary, '${ReportMessages.offlineScriptWindowTitle}') | Out-Null
+if (\$failed -gt 0) { exit 1 }''';
 }
 
 /// בונה קובץ .sh ל-Linux/macOS: שולח כל דיווח ב-curl ומציג את הסיכום בחלון
@@ -146,29 +168,50 @@ String _buildUnixShellScript(
   final buffer = StringBuffer()
     ..writeln('#!/usr/bin/env bash')
     ..writeln("endpoint='$endpoint'")
+    ..writeln(
+      payloads.any((payload) => payload['report_kind'] == 'link_target')
+          ? "command -v python3 >/dev/null 2>&1 || { echo 'לשליחת הצעות קישור נדרש Python 3.'; exit 1; }"
+          : '',
+    )
     ..writeln('total=${payloads.length}')
     ..writeln('sent=0')
     ..writeln('failed=0')
     ..writeln('index=0')
     ..writeln('results=""')
+    ..writeln('response_file="\$(mktemp)" || exit 1')
+    ..writeln('trap \'rm -f "\$response_file"\' EXIT')
     ..writeln('')
     // הגוף מגיע ב-stdin ולא מ-heredoc בתוך $(): bash 3.2 (macOS) נכשל בפענוח
     // heredoc עם גרשיים או סוגריים לא מאוזנים בתוך command substitution.
     ..writeln('send_one() {')
     ..writeln('  local id="\$1"')
-    ..writeln('  local body code line')
+    ..writeln('  local requires_link_target="\$2"')
+    ..writeln('  local body code line supported transport_ok')
     ..writeln('  body="\$(cat)"')
     ..writeln('  index=\$((index + 1))')
     ..writeln('  echo "שולח דיווח \${index} מתוך \${total}..."')
+    ..writeln('  : > "\$response_file"')
     ..writeln(
-      "  code=\$(printf '%s' \"\$body\" | curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' --data-binary @- \"\$endpoint\")",
+      "  if code=\$(printf '%s' \"\$body\" | curl -s -o \"\$response_file\" -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' --data-binary @- \"\$endpoint\"); then transport_ok=1; else transport_ok=0; fi",
     )
-    ..writeln('  if [ "\$code" = "200" ]; then')
+    ..writeln('  supported=1')
+    ..writeln('  if [ "\$requires_link_target" = "1" ]; then')
+    ..writeln('    supported=0')
+    ..writeln(
+      '''    if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True else 1)' < "\$response_file" 2>/dev/null; then supported=1; fi''',
+    )
+    ..writeln('  fi')
+    ..writeln(
+      '  if [ "\$transport_ok" = "1" ] && [ "\$code" = "200" ] && [ "\$supported" = "1" ]; then',
+    )
     ..writeln('    sent=\$((sent + 1))')
     ..writeln('    line="נשלח: \${id}"')
     ..writeln('  else')
     ..writeln('    failed=\$((failed + 1))')
     ..writeln('    line="נכשל: \${id} (סטטוס \${code})"')
+    ..writeln(
+      '    if [ "\$requires_link_target" = "1" ] && [ "\$supported" = "0" ]; then line="נכשל: \${id} (השרת לא אישר תמיכה בהצעות קישור)"; fi',
+    )
     ..writeln('  fi')
     ..writeln('  results="\${results}\\n\${line}"')
     ..writeln('  echo "\$line"')
@@ -183,9 +226,12 @@ String _buildUnixShellScript(
 
   for (var index = 0; index < payloads.length; index++) {
     final payloadJson = jsonEncode(payloads[index]);
+    final requiresLinkTarget = payloads[index]['report_kind'] == 'link_target';
     final delimiter = 'OTZARIA_PAYLOAD_$index';
     buffer
-      ..writeln("send_one ${_shellSingleQuote(ids[index])} <<'$delimiter'")
+      ..writeln(
+        "send_one ${_shellSingleQuote(ids[index])} ${requiresLinkTarget ? 1 : 0} <<'$delimiter'",
+      )
       ..writeln(payloadJson)
       ..writeln(delimiter);
   }
@@ -212,7 +258,8 @@ String _buildUnixShellScript(
     ..writeln('else')
     ..writeln("  cat \"\$tmp\"")
     ..writeln('fi')
-    ..writeln('rm -f "\$tmp"');
+    ..writeln('rm -f "\$tmp"')
+    ..writeln('if [ "\$failed" -gt 0 ]; then exit 1; fi');
 
   return buffer.toString();
 }

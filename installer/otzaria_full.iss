@@ -1302,69 +1302,8 @@ begin
   DeleteFile(ArchivePath);
 end;
 
-procedure ExtractBundledTarArchive(const ArchiveName, TargetDirName, TargetRoot: String);
-var
-  ArchivePath, TarPath, ParentDir, TargetDir, ZstdPath, SevenZipPath, Params, ErrOutput, Hint: String;
-  ResultCode: Integer;
-begin
-  ArchivePath := GetBundledArchiveDir('') + '\' + ArchiveName;
-  if not FileExists(ArchivePath) then
-  begin
-    Log('Bundled archive not found: ' + ArchivePath);
-    InstReportFailure(Msg1('ArchiveMissing', ArchiveName), '', False);
-    Abort;
-  end;
-
-  ParentDir := TargetRoot;
-  TarPath := ParentDir + '\' + ChangeFileExt(ArchiveName, '');
-  TargetDir := TargetRoot + '\' + TargetDirName;
-  ZstdPath := ExpandConstant('{tmp}\zstd.exe');
-  SevenZipPath := ExpandConstant('{tmp}\7za.exe');
-
-  if DirExists(TargetDir) then
-  begin
-    DelTree(TargetDir, True, True, True);
-  end;
-
-  Log('Extracting bundled tar archive from ' + ArchivePath);
-  Params := '-d -f -T0 --long=31 "' + ArchivePath + '" -o "' + TarPath + '"';
-
-  if (not RunAndCaptureErrors(ZstdPath, Params, ResultCode, ErrOutput)) or (ResultCode <> 0) then
-  begin
-    Log('zstd PDF archive extraction failed (' + IntToStr(ResultCode) + '): ' + ErrOutput);
-    Hint := FriendlyErrorHint(ErrOutput);
-    if Hint <> '' then Hint := #13#10#13#10 + Hint;
-    InstReportFailure(CustomMessage('PdfExtractFailed') + Hint,
-      Msg1('ExitCode', IntToStr(ResultCode)) + #13#10 + ErrOutput, True);
-    Abort;
-  end;
-
-  Params := 'x -y "' + TarPath + '" "-o' + ParentDir + '"';
-  if (not RunAndCaptureErrors(SevenZipPath, Params, ResultCode, ErrOutput)) or
-     (ResultCode <> 0) then
-  begin
-    Log('7za PDF archive extraction failed (' + IntToStr(ResultCode) + '): ' + ErrOutput);
-    Hint := FriendlyErrorHint(ErrOutput);
-    if Hint <> '' then Hint := #13#10#13#10 + Hint;
-    InstReportFailure(CustomMessage('PdfOpenFailed') + Hint,
-      Msg1('ExitCode', IntToStr(ResultCode)) + #13#10 + ErrOutput, True);
-    Abort;
-  end;
-
-  DeleteFile(TarPath);
-  // בלי קובץ הגרסה בתיקייה, בדיקת העדכון הראשונה של האפליקציה מורידה את
-  // התלמוד (~440MB) מחדש; ה-sha256 של הארכיון הוא ה-digest שהיא משווה מולו.
-  // GetSHA256OfFile זורק חריגה על כשל קריאה — סימון חסר אינו מכשיל התקנה שהצליחה.
-  try
-    SaveStringToFile(TargetDir + '\.version',
-      Lowercase(GetSHA256OfFile(ArchivePath)), False);
-  except
-    Log('Talmud version marker was not written: ' + GetExceptionMessage);
-  end;
-  DeleteFile(ArchivePath);
-end;
-
 #include "preserve_semantic_model.iss"
+#include "library_staging_cleanup.iss"
 
 // מחליף את הספרייה רק אחרי חילוץ מלא ושימור המודל; כשל קודם משאיר את המקור שלם.
 procedure ExtractEmbeddedLibraryArchives();
@@ -1373,82 +1312,94 @@ var
   BooksBackedUp: Boolean;
 begin
   LibraryRoot := ExtractFileDir(SelectedBooksPath);
-  StagingBooks := LibraryRoot + '\.otzaria-books-staging';
-  BooksBackup := LibraryRoot + '\.otzaria-books-backup';
-
-  ForceDirectories(LibraryRoot);
-  DelTree(StagingBooks, True, True, True);
-  ForceDirectories(StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusSeforim');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('seforim.db.zst', 'seforim.db', StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusCatalog');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('otzar-HB_catalog.db.zst', 'otzar-HB_catalog.db',
-    StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusTalmud');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledTarArchive('talmud_bavli_latest.tar.zst', 'תלמוד בבלי',
-    StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusLexical');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('lexical.db.zst', 'lexical.db', StagingBooks);
-  // בלי קובץ הגרסה בדיקת העדכון הראשונה מורידה את המילון (~57MB) מחדש;
-  // ה-sha256 של הקובץ הוא ה-digest של נכס ה-release שהאפליקציה משווה מולו.
-  if FileExists(StagingBooks + '\lexical.db') then
+  if LibraryRoot = '' then
   begin
-    try
-      SaveStringToFile(StagingBooks + '\lexical.db.version',
-        Lowercase(GetSHA256OfFile(StagingBooks + '\lexical.db')), False);
-    except
-      Log('Lexical version marker was not written: ' + GetExceptionMessage);
+    InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+    Abort;
+  end;
+  try
+    StagingBooks := CreateLibraryStaging(LibraryRoot + '\.otzaria-books-staging',
+      SelectedBooksPath, '');
+    if StagingBooks = '' then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'), LibraryRoot, False);
+      Abort;
     end;
-  end;
 
-  // אימות אחרון לפני ההחלפה: ספרייה בלי seforim.db אסור שתחליף ספרייה
-  // קיימת ותוצג כהתקנה מוצלחת (issue #862).
-  if not FileExists(StagingBooks + '\seforim.db') then
-  begin
-    Log('Staging library is missing seforim.db - aborting swap');
-    InstReportFailure(CustomMessage('SeforimMissing'), '', False);
-    Abort;
-  end;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusSeforim');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('seforim.db.zst', 'seforim.db', StagingBooks);
 
-  if not CopySemanticModelDirectory(
-    SelectedBooksPath + '\' + SemanticModelFolderName,
-    StagingBooks + '\' + SemanticModelFolderName) then
-  begin
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksSwapFailed'),
-      SelectedBooksPath + '\' + SemanticModelFolderName, False);
-    Abort;
-  end;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusCatalog');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('otzar-HB_catalog.db.zst', 'otzar-HB_catalog.db',
+      StagingBooks);
 
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
-  WizardForm.StatusLabel.Update;
-  DelTree(BooksBackup, True, True, True);
-  BooksBackedUp := (not DirExists(SelectedBooksPath)) or
-    RenameFile(SelectedBooksPath, BooksBackup);
-  if not BooksBackedUp then
-  begin
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksSwapFailed'), '', False);
-    Abort;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusLexical');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('lexical.db.zst', 'lexical.db', StagingBooks);
+    // בלי קובץ הגרסה בדיקת העדכון הראשונה מורידה את המילון (~57MB) מחדש;
+    // ה-sha256 של הקובץ הוא ה-digest של נכס ה-release שהאפליקציה משווה מולו.
+    if FileExists(StagingBooks + '\lexical.db') then
+    begin
+      try
+        SaveStringToFile(StagingBooks + '\lexical.db.version',
+          Lowercase(GetSHA256OfFile(StagingBooks + '\lexical.db')), False);
+      except
+        Log('Lexical version marker was not written: ' + GetExceptionMessage);
+      end;
+    end;
+
+    // אימות אחרון לפני ההחלפה: ספרייה בלי seforim.db אסור שתחליף ספרייה
+    // קיימת ותוצג כהתקנה מוצלחת (issue #862).
+    if not FileExists(StagingBooks + '\seforim.db') then
+    begin
+      Log('Staging library is missing seforim.db - aborting swap');
+      InstReportFailure(CustomMessage('SeforimMissing'), '', False);
+      Abort;
+    end;
+
+    if not CopySemanticModelDirectory(
+      SelectedBooksPath + '\' + SemanticModelFolderName,
+      StagingBooks + '\' + SemanticModelFolderName) then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'),
+        SelectedBooksPath + '\' + SemanticModelFolderName, False);
+      Abort;
+    end;
+
+    if not CopyExistingPdfFiles(SelectedBooksPath, StagingBooks) then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+      Abort;
+    end;
+
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
+    WizardForm.StatusLabel.Update;
+    BooksBackedUp := DirExists(SelectedBooksPath);
+    if BooksBackedUp then
+    begin
+      BooksBackup := AvailableLibraryPath(LibraryRoot + '\.otzaria-books-backup',
+        SelectedBooksPath, '');
+      if (BooksBackup = '') or not RenameFile(SelectedBooksPath, BooksBackup) then
+      begin
+        InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+        Abort;
+      end;
+    end;
+    LibrarySwapStarted := True;
+    if not RenameFile(StagingBooks, SelectedBooksPath) then
+    begin
+      if BooksBackedUp then
+        RestoreLibraryBackup(BooksBackup, SelectedBooksPath);
+      InstReportFailure(CustomMessage('BooksMoveFailed'), '', False);
+      Abort;
+    end;
+    StagingBooks := '';
+    CleanupLibraryStaging(BooksBackup);
+  finally
+    CleanupLibraryStaging(StagingBooks);
   end;
-  LibrarySwapStarted := True;
-  if not RenameFile(StagingBooks, SelectedBooksPath) then
-  begin
-    if DirExists(BooksBackup) then
-      RenameFile(BooksBackup, SelectedBooksPath);
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksMoveFailed'), '', False);
-    Abort;
-  end;
-  DelTree(BooksBackup, True, True, True);
 end;
 
 // ─── ניהול PATH ─────────────────────────────────────────────────────────────
@@ -1901,7 +1852,6 @@ Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPlugin
 ; הארכיונים מועתקים לכונן הספרייה כדי למנוע מילוי של כונן המערכת.
 Source: "library_db\seforim.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "library_db\otzar-HB_catalog.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
-Source: "library_db\talmud_bavli_latest.tar.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "library_db\lexical.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "zstd.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary
 Source: "7za.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary

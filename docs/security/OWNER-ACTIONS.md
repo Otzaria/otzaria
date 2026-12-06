@@ -1,44 +1,41 @@
 # פעולות שנדרשות מבעל הארגון (OWNER-ACTIONS)
 
-הקמת תשתית החתימה הרשמית דורשת הרשאות ניהול. ברירת המחדל של השער היא `report`. שחרור
-ניסיון נשאר טיוטה כשבוחרים `draft_only`; תהליך בנייה או חתימה שכבר הופעל עדיין חייב להצליח.
+חמשת ה-PRs של תשתית החתימה (`#6247`, `#6248`, `#6253`, `#6255`, `#6256`) **כבר מוזגו** ל-`dev`; אין מה למזג ואין restack.
+כל מה שאפשר להכין בקוד הוכן ונבדק עם מפתחות test. כאן נשארו **רק** פעולות שדורשות הרשאת מנהל, גישה אנושית למפתחות, או החלטה שלך.
+
+* **אין** כאן עריכת קובצי YAML.
+* **אין** שום מצב שבו מבקשים ממך לעצור הרצה ידנית. מסלול הבדיקה (`signing_validation`) אינו יכול לפרסם (נחסם בתנאי ה-workflow
+  ובקוד הפרסום עצמו), `draft_only` משאיר טיוטה, והשחרור הרשמי עובר בשער לפני כל פרסום.
 
 > מפתחות production נוצרים **על מחשב אמין, מנותק ככל האפשר, על ידך** — לא בתוך CI, לא בסשן של כלי AI.
 
-## 0. מיזוג ה-PRs (בסדר הזה, כל אחד אחרי אישור ההקודם)
+## 1. בדיקת חתימה אחת בריפו הרשמי (אופציונלי, דורש הרשאת הרצה)
 
-חמשת ה-PRs מוערמים. לכל PR מבצעים rebase על `dev` העדכני ואז ממזגים ב-merge commit.
-ל-PR הבא מעבירים רק את ה-commits שמעל קצה הענף המקורי של ה-PR הקודם:
+Actions → "Build, Release and Announce" → Run workflow: `signing_validation` מסומן, **`create_release` ו-`announce_release` כבויים**,
+כל הבניות דלוקות, `new_version` ריק. זה בונה, חותם במפתחות test שנוצרים בריצה, יוצר Attestations אמיתיים ומריץ את השער על
+טיוטה זמנית שנמחקת בסוף. אינו מפרסם, אינו יוצר תג, אינו דוחף commit, אינו מפעיל חנויות, פורום או ימות המשיח.
+(בנוסף: `signing_e2e_validation.yml` — הוכחה קלה על טיוטה זמנית, כולל בדיקה לא-מקוונת מ-bundles מיוצאים.)
 
-```bash
-# אחרי שמוזג PR n לתוך dev (דוגמה אחרי PR 1):
-git fetch upstream
-git rebase --onto upstream/dev <קצה-PR-1-לפני-rebase> feat/signing-2-native-signing
-git push --force-with-lease origin feat/signing-2-native-signing
-# ואז לשנות את בסיס ה-PR ל-dev (או GitHub עושה זאת אוטומטית אחרי המיזוג)
-```
-סדר: #6247 (תשתית) ← #6248 (חתימה טבעית) ← #6253 (מניפסטים + Attestations) ← #6255 (עדכונים באפליקציה) ← #6256 (אכיפה).
-אחרי מיזוג PR 2 ו-3 כדאי להריץ ידנית `signing_native_smoke.yml` ו-`signing_real_artifacts_smoke.yml` (workflow_dispatch).
+**מגבלה ידועה (אינדקס הספרייה):** משימת `build_library_assets` דורשת אינדקס חיפוש מוכן (`SeforimLibrary`) לגרסת הספרייה שנארזת. אם לגרסה האחרונה אין אינדקס תואם לסכמת המנוע,
+ריצת בדיקה (`signing_validation`) אורזת קובץ **placeholder מסומן במפורש** במקום אינדקס (הוא אינו אינדקס חיפוש, והריצה מוצהרת ככזו באזהרה), כדי שהשער ובדיקות החתימה יעברו על הרצף המלא.
+ריצה רשמית לעולם אינה עושה זאת: היא נכשלת עד שמריצים את `build-library-index.yml` ב-`Otzaria/SeforimLibrary` עם `release_tag` ו-`otzaria_ref` שבהודעת השגיאה.
+בריצת בדיקה אפשר לנעוץ גרסת ספרייה אחרת בקלט `library_tag` (נדחה בכל ריצה שאינה `signing_validation`; הפורמט והקיום נבדקים מול ה-API).
+`library-release-sync.yml` (רענון מטא-דאטה של הספרייה) מקבל Attestation לכל קובץ שהועלה, ורץ תמיד בהקשר production.
 
-## 1. טקס המפתחות (פעם אחת)
+## 2. טקס המפתחות (פעם אחת)
 
 על המחשב האמין, בתיקיות יעד **חדשות מחוץ לכל ריפו**, עם קובצי סיסמה חזקים (שורה אחת) שתשמור גם בגיבוי מוצפן:
 
 ```bash
-# מפתח ההפצה (OpenPGP): מפתח ראשי certify-only + תת-מפתח חתימה + תעודת ביטול
 bash tool/signing/scripts/new_openpgp_keys.sh --production --passphrase-file ~/pp-release.txt --out ~/otzaria-keys/release
-# מפתח חבילות RPM (נפרד!)
 bash tool/signing/scripts/new_openpgp_keys.sh --production --purpose linux-rpm --passphrase-file ~/pp-rpm.txt --out ~/otzaria-keys/rpm
-# macOS (זהות מקומית)
 bash tool/signing/scripts/new_macos_identity.sh --production --password-file ~/pw-mac.txt --out ~/otzaria-keys/macos
-# Windows (PowerShell, במחשב Windows)
 pwsh tool/signing/scripts/new_windows_certificate.ps1 -Production -PasswordFile C:\secure\pw-win.txt -OutDir D:\otzaria-keys\windows
 ```
 * **במדיה מוצפנת ונפרדת, לא ב-GitHub:** `primary-key.secret.asc` (שני המפתחות) ו-`revocation-certificate.asc` — בנפרד זה מזה.
-* להעביר ל-GitHub **רק** את `release-signing-subkey.secret.asc` ואת ה-PFX/P12 (שלב 3). אחרי ההעלאה למחוק את קובצי ה-base64 מהמחשב.
-* לשמור את `fingerprints.txt` ואת `keyring-entry.json` של כל סט.
+* ל-GitHub **רק** `release-signing-subkey.secret.asc` ו-PFX/P12 (שלב 4). אחרי ההעלאה למחוק את קובצי ה-base64.
 
-## 2. פרסום החלק הציבורי בריפו (PR קטן נוסף)
+## 3. פרסום החלק הציבורי בריפו (PR קטן)
 
 ```bash
 python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/release/keyring-entry.json \
@@ -51,105 +48,85 @@ python3 tool/signing/scripts/add_keyring_entry.py D:\otzaria-keys\windows\keyrin
     --public-file D:\otzaria-keys\windows\otzaria-windows-signing.cer
 python3 tool/signing/scripts/pin_release_key.py          # מקבע את טביעת מפתח ההפצה באפליקציה
 ```
-בדוק ש-`keyring.json` מכיל `purpose: release-manifest` (ההפצה), `linux-rpm` (ה-RPM), `windows`, `macos` ושה-`environment`
-הוא `production`. **הקובץ המקובע באפליקציה הוא ההפעלה
-של אימות העדכונים** — מרגע שנכנס לשם מפתח, גרסה בלי חתימה תקפה לא תותקן אצל המשתמשים (ראה `update-verification.md`).
-אחרי הקיבוע הראשון, `pin_release_key.py` ו־`--check` נכשלים כשאין מפתח הפצה תקף. מוסיפים לקובץ המפתחות
-מפתח הפצה תקף כחלק מתהליך ההחלפה המתואר ב־[`certificate-migration.md`](certificate-migration.md).
+* בדוק ש-`keyring.json` מכיל `purpose: release-manifest` (ההפצה), `linux-rpm`, `windows`, `macos` ושה-`environment` הוא `production`.
+* `add_keyring_entry.py` מעלה את `keyringVersion` לבד (הגנת rollback; ה-CI מסרב לשינוי בלי העלאה).
+* **הקובץ המקובע באפליקציה הוא ההפעלה של אימות העדכונים:** מרגע שנכנס לשם מפתח, גרסה בלי חתימה תקפה לא תותקן אצל המשתמשים
+  (`update-verification.md`: סדר ההפעלה והגשר). `pin_release_key.py` מסרב להסיר את מפתח האמון האחרון; החלפת מפתח נעשית לפי
+  [`certificate-migration.md`](certificate-migration.md).
 
-## 3. GitHub Environment וסודות (הרשאות admin)
+## 4. הגדרות GitHub (הרשאת admin) — בלי עריכת קבצים
 
 ```bash
-bash tool/signing/scripts/setup_github_environment.sh --reviewer <login-שלך> [--reviewer <login-נוסף>]
-WINDOWS_PASSWORD_FILE=C:/secure/pw-win.txt MACOS_PASSWORD_FILE=~/pw-mac.txt \
-RPM_PASSPHRASE_FILE=~/pp-rpm.txt RELEASE_PASSPHRASE_FILE=~/pp-release.txt \
-bash tool/signing/scripts/set_signing_secrets.sh --windows D:/otzaria-keys/windows --macos ~/otzaria-keys/macos \
-    --rpm ~/otzaria-keys/rpm --release ~/otzaria-keys/release
+python tool/signing/scripts/configure_repository.py plan   --no-reviewers     # קריאה בלבד: מה ישתנה
+python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # אידמפוטנטי; אפשר להריץ שוב אחרי כשל חלקי
+WINDOWS_PASSWORD_FILE=... MACOS_PASSWORD_FILE=... RPM_PASSPHRASE_FILE=... RELEASE_PASSPHRASE_FILE=... \
+bash tool/signing/scripts/set_signing_secrets.sh --windows <dir> --macos <dir> --rpm <dir> --release <dir>   # --dry-run זמין
+python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # שוב: מדליק את המתג רק אחרי שהסודות בסביבה
+python tool/signing/scripts/configure_repository.py verify --no-reviewers                 # חייב להסתיים ב-VERIFIED
 ```
-(שתי הפקודות תומכות ב-`--dry-run`. הסקריפט מסרב לסט מפתחות שאינו production.)
+הכלי מגדיר את `production-signing` לענף `dev` בלבד ומסיר הרשאות פריסה מענפים ותגים אחרים.
+`--no-reviewers` בוחר חתימה אוטומטית. הוא גם מגן על תגי השחרור מפני הזזה או מחיקה ומפעיל את
+`SIGNING_USE_PRODUCTION_ENVIRONMENT` אחרי שווידא את הגבלת הענף ואת קיום הסודות בסביבה.
+הכלי בודק את הגדרת CODEOWNERS ואת הגנת הענף ומדווח על משתני בדיקה ישנים.
 
-לאחר יצירת הסביבה והעלאת הסודות, מגדירים Repository variable בשם
-`SIGNING_USE_PRODUCTION_ENVIRONMENT` עם הערך `true`. ה-workflow ישתמש ב-`production-signing` בהרצת
-שחרור מורשית בריפו הרשמי, לרבות `bump_version` ו-`prepare_release` שקוראים את זמינות הסודות,
-וה-jobs שחותמים בפועל. אחרי אימות הזמינות מהסביבה, מסירים את עותקי הסודות ברמת המאגר אם היו כאלה.
+בשחרור רשמי מ־`dev` עבודות החתימה מקבלות את הסודות. גם רענון מטא־דאטה של שחרור חתום יכול
+לחתום שוב בריצה מ־`dev`. רענון זה מחליף נכסים לאחר הפרסום, ולכן הקפאת הנכסים בכל המאגר
+(`--enable-immutable-releases`) מיועדת רק למאגרים שהפסיקו להשתמש ברענון הזה.
+אחרי העברת הסודות ל-Environment: למחוק את עותקי ה-repository-level שלהם (סודות Android הקיימים אינם משתנים).
 
-משתני Repository לבדיקות בפורק הם `SIGNING_ENVIRONMENT`, `SIGNING_TEST_FINGERPRINTS_*` ו-`ATTESTATIONS`.
+משתני Repository: **לא** מגדירים `SIGNING_ENVIRONMENT`/`SIGNING_TEST_FINGERPRINTS_*` (המצב נגזר מקלט ההרצה בלבד); `ATTESTATIONS=off` אינו נקרא בריפו הרשמי.
 
-## 4. CODEOWNERS (המלצה — לא נוצר כי אין בריפו בעלי תפקידים מוגדרים)
+בהרצת שחרור עם מספר גרסה חדש (`new_version`), ה־workflow בודק מחדש מי הפעיל את הריצה ומוודא
+שתוכן השינוי זהה לפלט של סקריפט הגרסה. הוא פותח PR זמני וממזג אותו לפי כללי ההגנה הרגילים של
+`dev`, באמצעות `GITHUB_TOKEN`. נדרשת הרשאת GitHub Actions ליצור PR במאגר. לפני הבנייה נבדקים
+הקומיט שממנו יצאה הריצה ותוכן המיזוג. שינוי מקביל ב־`dev` עוצר את השחרור. הענף הזמני נמחק אחרי הצלחה.
+הרצה עם `new_version` ריק בונה מהקומיט שנבחר בלי ליצור PR.
 
-בארגון קיים רק צוות `contributors`. מומלץ ליצור צוות מצומצם (למשל `release-security`) ולהוסיף `.github/CODEOWNERS`:
-```
-/tool/signing/                                @Otzaria/<צוות-או-משתמש>
-/docs/security/                               @Otzaria/<צוות-או-משתמש>
-/.github/workflows/build-and-announce.yml     @Otzaria/<צוות-או-משתמש>
-/.github/workflows/signing_*.yml              @Otzaria/<צוות-או-משתמש>
-/.github/actions/attest-release-record/       @Otzaria/<צוות-או-משתמש>
-/lib/update/signature/                        @Otzaria/<צוות-או-משתמש>
-/CODE_SIGNING_POLICY.md                       @Otzaria/<צוות-או-משתמש>
-```
-ובהגדרות הענף `dev`/`main`: Require review from Code Owners.
+## 5. אחריות על קוד החתימה
 
-## 5. הגדרות נוספות מומלצות ב-GitHub
+החשבונות `palmoni5` ו־`Y-PLONI` רשומים ב־[`.github/CODEOWNERS`](../../.github/CODEOWNERS).
+כלל סקירת בעלי הקוד על `dev` מגן על שינוי ההגדרות והקוד. החתימה עצמה מתבצעת אוטומטית בכל הרצת שחרור.
 
-* Branch protection על `dev` ו-`main`: דרוש PR ו-checks `Signing Guard` / `Signing Native Smoke`.
-* Actions → General → "Require approval for first-time contributors" ו-Fork PR workflows ללא סודות (ברירת המחדל).
-* Tag protection / ruleset לתגי שחרור (`*`): רק admins יוצרים.
-* ב-Actions → General: Workflow permissions = "Read repository contents" כברירת מחדל (ה-workflow מצהיר בעצמו).
+## 6. Android (רק אתה יכול)
 
-## 6. ריצה ראשונה — במצב `report`
+מפתח ה-Android **לא** מוחלף.
+* **Play Console:** להעתיק את ה-SHA-256 של "App signing key certificate" ושל "Upload key certificate". אם שונה מ-`3F8F3260…74F3`, להוסיף ל-`keyring.json` רשומה עם `artifacts: ["play-app-signing"]` (הרשומה הקיימת אינה משתנה).
+* **בדיקת עדכון עם מפתח הייצור:** להתקין את ה-APK הרשמי הקודם ועליו את החדש, בלי למחוק נתונים. הבדיקה עם מפתחות test ועם ה-APK הרשמי באמולטור בוצעה; חסרה רק חתימה בפועל במפתח הייצור, שאסור לכלי לגעת בו. בדיקה עם מפתח test **אינה** הוכחה לעדכון עם מפתח הייצור.
+* לוודא את הטביעה הקיימת: `keytool -list -v -keystore otzaria-keystore.jks -alias <alias> | grep SHA256` חייבת להיות `3F:8F:32:60:…:74:F3`. אם שונה — לעצור: נקראה תעודה אחרת.
 
-`tool/signing/policy.json` → `"enforcement": {"mode": "report"}`. הרץ שחרור **ניסיון ידני**
-מענף `dev` עם `create_release=true` ו-`draft_only=true`. בדוק את הלוג של `Release verification gate`
-ושל `Check the signing policy for this run`.
+## 7. חתימה ואימות של שחרור רשמי
 
-* כל ההערות `::warning::` הן מה שהיה נחסם ב-`enforce`. תקן עד שאין.
-* בדוק שבוצע אימות Attestation על הרשומות מכל ה-jobs שהעלו נכסים. השער משתמש ב-`gh attestation verify`
-  ובודק את זהות הריצה מתעודת החתימה. אימות זה עדיין דורש ריצת ניסיון בריפו הרשמי.
-* הטיוטה נשארת ללא פרסום, הכרזה או שליחה לחנויות. מחק אותה אחרי הבדיקה.
+מדיניות הייצור היא `enforce`. מפעילים את **Build, Release and Announce** מהענף `dev` ובוחרים את ארבע הפלטפורמות ואת `create_release`.
+הרשאת ההרצה נבדקת לפי מזהי החשבון הקבועים של `palmoni5` ו־`Y-PLONI`, כולל מי שביקש הרצה חוזרת.
+השער מאמת חתימות, גיבובים, הצהרות מקור והוכחות לכל פלטפורמה. כל כשל נדרש עוצר את הפרסום.
 
-## 7. אימות Android (קריאה בלבד)
+לבדיקה עם מפתחות הייצור מפעילים גם `draft_only=true` ומשאירים את `new_version` ריק. גם הטיוטה עוברת את אותו שער.
+לבדיקת הצינור במפתחות זמניים משתמשים ב־`signing_validation` לפי סעיף 1.
 
-מפתח ה-Android **לא** מוחלף. טביעת האצבע ב-`keyring.json` נקראה מ-APK שפורסמו (0.9.98.2 ו-0.9.98.3). אשר מול ה-keystore שלך:
-```bash
-keytool -list -v -keystore otzaria-keystore.jks -alias <alias> | grep "SHA256:"
-```
-הערך חייב להיות `3F:8F:32:60:…:74:F3`. אם שונה — עצור והתקשר אלי: זה אומר שנקראה תעודה אחרת.
+## 8. החלטות והמלצות
 
-## 8. הפעלת אכיפה
-
-רק אחרי ששחרור ניסיון נקי: ב-`tool/signing/policy.json` לשנות `"mode": "report"` ל-`"enforce"` (PR של שורה אחת, באישור CODEOWNERS).
-מאותו רגע: `policy-check` חוסם שחרור מענף לא מורשה או בלי סודות; ה-gate חוסם פרסום בכל כשל מהטבלה ב-`release-verification.md`.
+* **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה (הוא מימוש עצמי; תוצאות הבדיקות והחלופות: [`openpgp-audit.md`](openpgp-audit.md)).
+* **macOS:** בלי Apple Developer ID המסלול הוא `ad_hoc` + חתימת ההפצה (מניפסט חתום ו-Attestation); לא נטען ש-self-signed עדיף על ad-hoc (`code-signing.md`).
+* **zstd.exe** נשאר ב-v1.5.7 המקובע; שדרוג הוא עדכון pin מכוון ב-`tool/signing/windows/components.json`.
 
 ## 9. אתר ופרסום
 
-* העתק את `docs/security/website-security-page.md` לעמוד `https://otzaria.org/security` (ריפו `Otzaria_Website`, PR נפרד) והוסף
-  את הטביעות האמיתיות. פרסם את המפתחות הציבוריים גם שם.
-* הפורום/ימות המשיח: ההודעות הרשמיות נשלחות רק על ידי `announce_release` אחרי שהשער עבר; לא שונה.
+* להעתיק את `docs/security/website-security-page.md` ל-`https://otzaria.org/security` (ריפו `Otzaria_Website`, PR נפרד) עם הטביעות האמיתיות.
+* ההודעות הרשמיות נשלחות רק על ידי `announce_release` אחרי שהשער עבר.
 
-## 10. אופציונלי: ניסוי מלא בפורק שלך
+## 10. תעודה מוכרת בעתיד
 
-הפעל Actions בפורק (כרגע מושבת: "Actions has been disabled for this repository") ואז:
-```bash
-bash tool/signing/scripts/setup_fork_test_secrets.sh --repo <שם-המשתמש>/otzaria \
-  --public-key-out tool/signing/keys/otzaria-release-signing-key.asc
-```
-הסקריפט יוצר מפתחות test, מגדיר סודות ו-`SIGNING_ENVIRONMENT=test` ושומר את המפתח הציבורי ל-commit בענף הפורק.
-הרץ עם `draft_only=true` מהענף `dev` של הפורק. ה-Attestations בפורק מזוהים עם ריפו הפורק.
-
-## 11. תעודה מוכרת בעתיד
-
-ראה `certificate-migration.md`. בקצרה: ספק חדש ב-`tool/signing/providers/`, טביעה חדשה ב-`keyring.json`, שינוי `provider` ב-`policy.json`;
-חתימת ההפצה (OpenPGP) ו-Attestations נשארים.
+ראה `certificate-migration.md`: ספק חדש ב-`tool/signing/providers/` (עד היום הוכח עם ספק מרוחק מדומה), טביעה חדשה ב-`keyring.json`, שינוי `provider` ב-`policy.json`.
+בלי חזרה אוטומטית לחתימה חלשה יותר כשספק נכשל.
 
 ## רשימת בדיקה מרוכזת
 
-- [ ] 0 מיזוג PRs 1–5 בסדר
-- [ ] 1 טקס מפתחות + גיבוי אופליין של ראשי + ביטול
-- [ ] 2 `add_keyring_entry` + `pin_release_key` + PR
-- [ ] 3 Environment + סודות + `SIGNING_USE_PRODUCTION_ENVIRONMENT`
-- [ ] 4 CODEOWNERS
-- [ ] 5 הגנות ענף/תגיות
-- [ ] 6 שחרור ניסיון ב-`report`, קריאת האזהרות
-- [ ] 7 אישור טביעת Android
-- [ ] 8 `enforce`
+- [ ] 1 (אופציונלי) הרצת `signing_validation` אחת בריפו הרשמי
+- [ ] 2 טקס מפתחות + גיבוי אופליין של הראשי והביטול
+- [ ] 3 `add_keyring_entry` + `pin_release_key` + PR
+- [ ] 4 `configure_repository.py apply` + סודות + `apply` שוב + `verify`
+- [ ] 5 CODEOWNERS + Require code owners
+- [ ] 6 Android: Play Console + בדיקת עדכון עם מפתח הייצור
+- [ ] 7 בדיקת שחרור בטיוטה במצב `enforce`
+- [ ] 8 ביקורת חיצונית של openpgp.dart
 - [ ] 9 עמוד האתר

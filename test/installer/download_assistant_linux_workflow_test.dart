@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 const _bashReleaseTag =
-    r'''tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')''';
+    r'tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")';
 const _pwshReleaseTag =
-    r"$tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'";
+    r'$tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
 
 /// מסייע ההורדה ל-Linux ב-workflow: נבנה בסוף `build_linux` רק במטריצה `raw`,
 /// אינו חוסם שחרור, ושמות הארטיפקט והנכס תואמים לטבלה ב-docs/download_assistant.md.
@@ -57,9 +57,37 @@ void main() {
       RegExp(
         r'\n      - name: (.+)\n',
       ).allMatches(workflow.substring(upload + 1, nextJob)).map((m) => m[1]),
-      ['Upload release assets', 'Upload release record'],
+      [
+        // The native signature evidence of the packages is recorded right before they are uploaded.
+        'Record the native signature evidence (build_linux)',
+        'Upload release assets',
+        'Attest the uploaded release assets',
+        'Upload release record',
+      ],
       reason: 'אחרי ההעלאה באים רק שלבי טיוטת השחרור, האחרונים ב-build_linux',
     );
+    final attestStart = workflow.indexOf(
+      '- name: Attest the uploaded release assets',
+      upload,
+    );
+    final recordStart = workflow.indexOf(
+      '- name: Upload release record',
+      attestStart,
+    );
+    final attest = workflow.substring(attestStart, recordStart);
+    expect(
+      attest,
+      // Provenance does not depend on signing; only a fork may switch it off (never the official
+      // repository, never a signing_validation run).
+      contains(
+        "if: (vars.ATTESTATIONS != 'off' || "
+        "github.repository == 'Otzaria/otzaria' || "
+        "env.SIGNING_VALIDATION == 'true')",
+      ),
+    );
+    expect(attest, contains('uses: ./.github/actions/attest-release-record'));
+    expect(attest, contains('records: release-record'));
+    expect(attest, isNot(contains('continue-on-error: true')));
     // x64 ו-ARM64 מגיעים מאותה מטריצה — לא job נוסף.
     expect(workflow, contains("arch: [x86_64, aarch64]"));
   });
@@ -186,12 +214,16 @@ void main() {
       'tool/download_assistant/linux/gen_build_info.sh',
     ).readAsStringSync();
 
+    // The script reads the pinned fingerprints from a second script; fed through stdin it has no location of
+    // its own, so this test passes one that pins nothing (the pins have their own test,
+    // tool/download_assistant/linux/tests/test_build_info_pins.sh).
+    File(p.join(temp.path, 'no_pins.sh')).writeAsStringSync('exit 0\n');
     // stdin + relative path: on Windows `bash` may be WSL's, which sees neither
     // Windows paths nor the environment unless it is listed in WSLENV.
     Future<int> generate(String tag, String out) async {
       final process = await Process.start(
         'bash',
-        ['-s', out],
+        ['-s', out, 'no_pins.sh'],
         workingDirectory: temp.path,
         environment: {
           'OTZARIA_ASSISTANT_RELEASE_TAG': tag,

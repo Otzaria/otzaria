@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -681,5 +682,48 @@ void main() {
       ))?.contentPlain,
       'טיוטת ספר מיובא',
     );
+  });
+
+  test('טיוטה ישנה שחורגת מאורך ההערה אינה משוחזרת ונמחקת (#5133)', () async {
+    final service = PersonalNoteDraftService();
+    PersonalNoteDraft draft(String text, {int year = 2026}) =>
+        PersonalNoteDraft(
+          content: text,
+          contentPlain: text,
+          contentFormat: PersonalNoteContentFormat.plain,
+          updatedAt: DateTime(year),
+        );
+    final huge = 'א' * (personalNoteMaxLength + 1);
+    // גרסאות קודמות שמרו טיוטה בלי תקרה; כך נשארה ב-Hive אחרי עדכון.
+    await service.saveDraft(
+      bookId: 'ספר',
+      lineNumber: 3,
+      draft: draft(huge, year: 2027),
+    );
+    await service.saveDraft(bookId: 'ספר', noteId: 'n1', draft: draft(huge));
+    await service.saveDraft(bookId: 'ספר', draft: draft(huge));
+    final atCap = 'ב' * personalNoteMaxLength;
+    await service.saveDraft(bookId: 'ספר', lineNumber: 4, draft: draft(atCap));
+
+    // הטיוטה החורגת חדשה יותר, אך רק הטיוטה התקינה משוחזרת אוטומטית.
+    expect(
+      (await service.loadLatestNewNoteDraft(bookId: 'ספר'))?.contentPlain,
+      atCap,
+    );
+    expect(await service.loadDraft(bookId: 'ספר', lineNumber: 3), isNull);
+    expect(await service.loadDraft(bookId: 'ספר', noteId: 'n1'), isNull);
+    expect(await service.loadDraft(bookId: 'ספר'), isNull);
+    expect(
+      (await service.loadDraft(bookId: 'ספר', lineNumber: 4))?.contentPlain,
+      atCap,
+    );
+    // הטיוטה החורגת אינה נטענת שוב מ-Hive בכל הפעלה.
+    for (final key in [
+      '${PersonalNoteDraftService.keyPrefix}ספר:3',
+      '${PersonalNoteDraftService.keyPrefix}ספר:note:n1',
+      '${PersonalNoteDraftService.keyPrefix}ספר:book',
+    ]) {
+      expect(Settings.getValue<String>(key), isNull, reason: key);
+    }
   });
 }

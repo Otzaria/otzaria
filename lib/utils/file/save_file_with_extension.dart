@@ -12,6 +12,7 @@ Future<void> _pendingExtensionRepair = Future<void>.value();
 /// שומר קובץ דרך דיאלוג המערכת ומבטיח שהנתיב מקבל את הסיומת המבוקשת.
 ///
 /// מחזיר את מיקום הקובץ שנשמר, או `null` אם המשתמש ביטל.
+/// [canSave] מאמת בעלות מחדש לפני פתיחת הבורר כשחלונית המקור יכולה להתחלף.
 ///
 /// [fileName] חייב לכלול את הסיומת — הדיאלוג גוזר ממנה את סיומת ברירת המחדל
 /// (`type`/`allowedExtensions` של `saveFile` אינם מועברים הלאה ב-file_picker).
@@ -21,9 +22,12 @@ Future<String?> saveFileWithExtension({
   required Uint8List bytes,
   String? dialogTitle,
   String? initialDirectory,
+  String? directoryPurpose,
   BuildContext? context,
+  bool Function()? canSave,
 }) async {
   final effectiveContext = context ?? navigatorKey.currentContext;
+  if (canSave?.call() == false) return null;
   if (effectiveContext != null && !effectiveContext.mounted) return null;
   // לפני ההמתנה: הבעלים הוא החלון שביקש, גם אם הפוקוס עבר בינתיים.
   final windowsOptions = modalWindowsOptions(effectiveContext);
@@ -32,22 +36,26 @@ Future<String?> saveFileWithExtension({
     return null;
   }
   if (effectiveContext != null && !effectiveContext.mounted) return null;
-  final uri = await withFilePickerOwner(
+  return withFilePickerOwner(
     effectiveContext,
-    (picker) => picker.saveFile(
-      dialogTitle: dialogTitle,
-      fileName: fileName,
-      initialDirectory: initialDirectory,
-      bytes: bytes,
-      mimeType: 'application/octet-stream',
-      windowsOptions: windowsOptions,
-      linuxOptions: kModalLinuxOptions,
-    ),
+    (picker) async {
+      if (canSave?.call() == false) return null;
+      final uri = await picker.saveFile(
+        dialogTitle: dialogTitle,
+        fileName: fileName,
+        initialDirectory: initialDirectory,
+        bytes: bytes,
+        mimeType: 'application/octet-stream',
+        windowsOptions: windowsOptions,
+        linuxOptions: kModalLinuxOptions,
+      );
+      if (uri == null) return null;
+      // ב-Android אין נתיב מקומי לתקן; הזיכרון של בוררי desktop אינו מופעל.
+      if (uri.scheme != 'file') return uri.toString();
+      return ensureFileExtension(uri.toFilePath(), extension);
+    },
+    directoryPurpose: directoryPurpose,
   );
-  if (uri == null) return null;
-  // ב-Android השמירה חוזרת כ-content:// — אין נתיב מקומי לתקן, אבל היא הצליחה.
-  if (uri.scheme != 'file') return uri.toString();
-  return ensureFileExtension(uri.toFilePath(), extension);
 }
 
 /// אם הקובץ שנכתב ב-[path] חסר את הסיומת [extension] — משנה את שמו בהתאם.

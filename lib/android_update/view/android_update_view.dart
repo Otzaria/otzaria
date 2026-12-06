@@ -5,6 +5,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../bloc/android_update_bloc.dart';
 import '../bloc/android_update_event.dart';
 import '../bloc/android_update_state.dart';
@@ -14,7 +15,7 @@ import 'android_update_host.dart';
 Future<void> showAndroidUpdateDialog(
   BuildContext context,
   AndroidUpdateBloc bloc,
-) => showDialog<void>(
+) => showDialogUntilTornDown<void>(
   context: context,
   builder: settingsDialogBuilder(
     context,

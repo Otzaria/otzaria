@@ -393,6 +393,32 @@ void main() {
       );
     }, skip: skip);
 
+    test('macOS hashes and uploads without GNU timeout', () async {
+      final bin = Directory(p.join(temp.path, 'runner-bin'))..createSync();
+      // Reproduce the hosted runner's PATH even on developer machines with coreutils.
+      final setup = await Process.run(bash, [
+        '-c',
+        r'''set -eu
+for tool in bash curl jq stat seq awk perl date dirname basename ln cp rm mktemp df mkdir tr; do
+  ln -s "$(command -v "$tool")" "$1/$tool"
+done
+if command -v sha256sum >/dev/null; then
+  ln -s "$(command -v sha256sum)" "$1/sha256sum"
+else
+  ln -s "$(command -v shasum)" "$1/shasum"
+fi''',
+        'setup',
+        bin.path,
+      ]);
+      expect(setup.exitCode, 0, reason: setup.stderr.toString());
+      final bytes = utf8.encode('signed Mac download');
+      file('macos.dmg', bytes);
+      final result = await upload(['macos.dmg'], env: {'PATH': bin.path});
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(release.uploads, ['macos.dmg']);
+      expect(recorded().single['sha256'], sha256.convert(bytes).toString());
+    }, skip: Platform.isWindows ? 'POSIX runner layout' : skip);
+
     test('קובץ חובה חסר מפיל את ההעלאה', () async {
       final result = await upload(['otzaria-macos.dmg']);
       expect(result.exitCode, isNot(0));

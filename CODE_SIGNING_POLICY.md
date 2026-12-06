@@ -22,8 +22,7 @@ and do not remove SmartScreen or Gatekeeper warnings. Users should verify releas
 described in `docs/security/release-verification.md`.
 
 Rules we hold ourselves to: private keys never enter the repository, logs or artifacts;
-production keys are available only to official release runs from authorised branches
-and tags; pull requests and forks never see signing secrets; a release that fails
+production signing jobs use the protected environment on the official dev branch; pull requests and forks never see signing secrets; a release that fails
 signing or verification is not published; the Android signing key is never replaced.
 
 ## עברית
@@ -38,6 +37,11 @@ Windows ו-macOS הן **עצמאיות**: הן מזהות את המפרסם מו
 [`docs/security/key-management.md`](docs/security/key-management.md) ·
 [`docs/security/release-verification.md`](docs/security/release-verification.md).
 
-> **Status:** the signing infrastructure, verification gate and in-app update verification are implemented.
-> Production keys have not been created yet, so releases are **not yet signed by this scheme**; the pipeline
-> runs in report-only mode until then (`docs/security/OWNER-ACTIONS.md`).
+The official release workflow on `dev` requires successful signature verification before publication.
+The release manifest is signed under the OpenPGP primary key
+`9C7D 57DB 6212 06A6 0481 CEEE F94C EF23 88BF 47A1`.
+The application pins this fingerprint. The [public keyring](tool/signing/keys/keyring.json)
+records the Windows, macOS, Linux and Android signing identities.
+
+תהליך השחרור הרשמי ב־`dev` מאמת את החתימות לפני הפרסום. גרסאות ישנות שכבר פורסמו
+שומרות על היסטוריית החתימה המקורית שלהן.

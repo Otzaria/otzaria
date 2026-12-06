@@ -1,14 +1,20 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
+import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
+import 'package:otzaria/search/bloc/search_results_export_cubit.dart';
 import 'package:otzaria/search/models/search_completion.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_query_snapshot.dart';
+import 'package:otzaria/search/models/search_result_pages.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -45,15 +51,79 @@ typedef IndexedBookResolution = ({Book? book, bool isStale});
 
 class SearchBloc extends Bloc<SearchEvent, SearchState> {
   final SearchRepository _repository;
+  final Future<void> Function()? _waitForFirstResultFrame;
+  int _facetAggregationVersion = 0;
   int _searchRequestId = 0;
 
   /// מזהה הביטול במנוע של החיפוש הנוכחי; חיפוש חדש או סגירה מבטלים אותו.
   int? _engineRequestId;
 
+  final _submitted = Expando<({Stopwatch elapsed, int session})>();
+  SearchPaintTrace? _paintTrace;
+  SearchPaintTrace? get paintTrace => _paintTrace;
+
+  @override
+  void onEvent(SearchEvent event) {
+    if (event is UpdateSearchQuery) {
+      final session = DeveloperDiagnostics.instance.collectionSession;
+      if (session != null) {
+        _submitted[event] = (elapsed: Stopwatch()..start(), session: session);
+      }
+    }
+    super.onEvent(event);
+  }
+
   TrackedLexicalSearch? _tracked;
 
   /// תמונת האינדקס שנלכדה לפני הזרם של התוצאות המוצגות.
   String? _searchSnapshot;
+  ({SearchEngineRequest request, int total})? _appliedSearch;
+
+  bool get canExportResults =>
+      !isClosed &&
+      _appliedSearch != null &&
+      _searchSnapshot != null &&
+      !state.isLoading &&
+      !state.isCounting &&
+      state.errorMessage == null &&
+      state.results.isNotEmpty;
+
+  SearchResultsExportCubit? createResultsExport({
+    required Future<String?> Function(SearchResult) formatResult,
+  }) {
+    if (!canExportResults) return null;
+    final applied = _appliedSearch!;
+    return SearchResultsExportCubit(
+      query: state.searchQuery,
+      total: applied.total,
+      request: applied.request.copyWith(expectedSnapshot: _searchSnapshot),
+      repository: _repository,
+      formatResult: formatResult,
+      truncated: state.resultsTruncated,
+    );
+  }
+
+  SearchResultsExportCubit? createPreparedResultsExport({
+    required Future<PreparedSearchResultExport?> Function(SearchResult)
+    prepareResult,
+    required int maxResults,
+    required int maxCharacters,
+    int reservedCharacters = 0,
+  }) {
+    final applied = _appliedSearch;
+    if (applied == null || !canExportResults) return null;
+    return SearchResultsExportCubit.prepared(
+      query: state.searchQuery,
+      total: applied.total,
+      request: applied.request.copyWith(expectedSnapshot: _searchSnapshot),
+      repository: _repository,
+      prepareResult: prepareResult,
+      truncated: state.resultsTruncated,
+      maxResults: maxResults,
+      maxCharacters: maxCharacters,
+      reservedCharacters: reservedCharacters,
+    );
+  }
 
   /// חתימת החיפוש שעבורו חושבו ספירות ה-facets שב-state כרגע.
   /// מאפשרת לדלג על ספירת כל-האינדקס (countByBook) כשלחיצה על קטגוריה
@@ -119,6 +189,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   SearchBloc({
     SearchConfiguration? initialConfiguration,
     this._repository = const SearchRepository(),
+    this._waitForFirstResultFrame,
   }) : super(
          SearchState(
            configuration: _normalizeInitialConfiguration(
@@ -156,6 +227,23 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<LoadMoreResults>(_onLoadMoreResults);
   }
 
+  SearchQuerySnapshot? _snapshotFor(
+    UpdateSearchQuery event,
+    SearchConfiguration configuration,
+  ) => event.query.trim().isEmpty
+      ? null
+      : SearchQuerySnapshot(
+          query: event.query,
+          negativeQuery: event.negativeQuery ?? state.negativeQuery,
+          configuration: configuration,
+          customSpacing: event.customSpacing ?? const {},
+          alternativeWords: event.alternativeWords ?? const {},
+          searchOptions: event.searchOptions ?? const {},
+          negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
+          negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
+          negativeSearchOptions: event.negativeSearchOptions ?? const {},
+        );
+
   Future<void> _onUpdateSearchQuery(
     UpdateSearchQuery event,
     Emitter<SearchState> emit,
@@ -164,8 +252,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _lastCompletion = null;
     _cancelEngineSearch();
     _searchSnapshot = null;
+    _appliedSearch = null;
     final query = event.query;
     final negativeQuery = event.negativeQuery ?? state.negativeQuery;
+    final executedQuery = _snapshotFor(event, state.configuration);
     // גם חיפוש שנעצר כאן מייצג את כוונת המשתמש העדכנית — שמירתו מונעת
     // הרצה חוזרת עם אפשרויות של שאילתה קודמת.
     _lastUserSearch = event.query.isEmpty ? null : event;
@@ -174,12 +264,14 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.copyWith(
           searchQuery: event.query,
           negativeQuery: negativeQuery,
+          executedQuery: executedQuery,
           results: [],
           totalResults: 0,
           totalGroups: null,
           isLoading: false,
           isCounting: false,
           facetCounts: const {},
+          facetCountsPending: false,
         ),
       );
       return;
@@ -190,22 +282,32 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.copyWith(
           searchQuery: event.query,
           negativeQuery: negativeQuery,
+          executedQuery: executedQuery,
           results: [],
           totalResults: 0,
           totalGroups: null,
           isLoading: false,
           isCounting: false,
           facetCounts: const {},
+          facetCountsPending: false,
         ),
       );
       return;
     }
 
     final engineRequestId = _engineRequestId = LexicalSearchRequestIds.next();
+    final submitted = _submitted[event];
+    final trace = _paintTrace =
+        submitted == null ||
+            submitted.session != DeveloperDiagnostics.instance.collectionSession
+        ? null
+        : SearchPaintTrace(
+            engineRequestId,
+            submitted.elapsed,
+            submitted.session,
+          );
     final requestedFacets = List<String>.from(state.currentFacets);
     final configuration = state.configuration;
-    final shouldPreserveFacetCounts =
-        state.searchQuery == query && state.facetCounts.isNotEmpty;
     // הצילום והחתימה נבנים באותו בלוק סינכרוני — בלי await ביניהם — כדי
     // שהספירה שתרוץ ברקע תתאים תמיד לחתימה שתישמר איתה.
     final recountInputs = _currentFacetRecountInputs();
@@ -218,16 +320,25 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.facetCounts.isNotEmpty &&
         recountSignature == _facetCountsSignature;
 
+    // עץ ה-facets נבנה על טווח הסריקה המקורי: כשהחיפוש רץ על אותו טווח, ספירות
+    // ה-stream המשולב משרתות גם את העץ — ריצה אחת של השאילתה במקום שלוש.
+    final scopeEqualsSearch = setEquals(
+      requestedFacets.toSet(),
+      state.searchScopeFacets.toSet(),
+    );
+
     emit(
       state.copyWith(
         searchQuery: query,
         negativeQuery: negativeQuery,
+        executedQuery: executedQuery,
         results: [],
         totalResults: 0,
         totalGroups: null,
         isLoading: true,
         isCounting: true,
-        facetCounts: shouldPreserveFacetCounts ? state.facetCounts : const {},
+        facetCounts: shouldSkipFacetRecount ? state.facetCounts : const {},
+        facetCountsPending: !scopeEqualsSearch && !shouldSkipFacetRecount,
         // איפוס שגיאה קודמת בתחילת חיפוש חדש, אחרת הודעת שגיאה ישנה הייתה
         // נשארת ב-state ומבלבלת את המשתמש במהלך החיפוש החדש.
         errorMessage: null,
@@ -247,14 +358,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         customSpacing: event.customSpacing,
       ),
     );
-    Map<String, Book>? bookByIndexedFilePath;
-
-    // עץ ה-facets נבנה על טווח הסריקה המקורי: כשהחיפוש רץ על אותו טווח, ספירות
-    // ה-stream המשולב משרתות גם את העץ — ריצה אחת של השאילתה במקום שלוש.
-    final scopeEqualsSearch = setEquals(
-      requestedFacets.toSet(),
-      state.searchScopeFacets.toSet(),
-    );
+    // לטאב גלוי נותנים תחילה לצייר את התוצאות. גם ספירת תת-בחירה
+    // שרצה במקביל ממתינה כאן לפני מיפוי הקטלוג על ה-UI isolate.
+    final firstResultFrame = Completer<void>();
+    // Standalone consumers do not render a results frame. Their independent
+    // count stream can publish even when the hit stream is idle.
+    if (_waitForFirstResultFrame == null) firstResultFrame.complete();
 
     // ספירת-ספרים נפרדת נדרשת רק כשהחיפוש רץ על תת-בחירה מהעץ (אחרת
     // ה-stream המשולב מספק את הספירות), וגם אז רק אם החתימה השתנתה.
@@ -265,6 +374,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         engineRequestId,
         recountSignature,
         recountInputs,
+        firstResultFrame.future,
       ),
     );
     final recountFacets = !scopeEqualsSearch && !shouldSkipFacetRecount;
@@ -331,6 +441,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
         final bookCounts = update.bookCounts;
         if (update.totalCount != null) {
+          trace?.countsReceived();
           tracked.onEvent(
             phase: update is SearchCountProgress
                 ? LexicalSearchPhase.counting
@@ -339,38 +450,39 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 : LexicalSearchPhase.streamingResults,
             total: update.totalCount,
           );
-          // אירוע הספירות — מגיע עוד לפני ה-chunk הראשון של התוצאות.
-          Map<String, int>? aggregated;
-          if (scopeEqualsSearch && bookCounts != null) {
-            bookByIndexedFilePath ??= _booksByIndexedFilePathFor(
-              await DataRepository.instance.library,
+          final countsForTree =
+              scopeEqualsSearch && update is! SearchCountProgress
+              ? bookCounts
+              : null;
+          if (countsForTree != null) {
+            unawaited(
+              _publishBookCounts(
+                countsForTree,
+                requestId,
+                recountSignature,
+                firstResultFrame.future,
+              ),
             );
-            if (requestId != _searchRequestId) return;
-            aggregated = FacetHelper.buildFacetCountsFromBookCounts(
-              bookCounts,
-              bookByIndexedFilePath,
-            );
-            // הספירות שנכנסות ל-state חושבו עבור החתימה הנוכחית — שמירה שלה
-            // מאפשרת לדלג על ספירה חוזרת בלחיצה על קטגוריה מהעץ.
-            _facetCountsSignature = recountSignature;
           }
           emit(
             state.copyWith(
               totalResults: update.totalCount,
               isCounting: update is SearchCountProgress,
+              facetCountsPending: countsForTree != null ? true : null,
               // מספר הקבוצות כשהאיחוד פעיל; null בחיפוש שטוח — ואז הרשימה
               // נמדדת ב-totalResults כרגיל.
               totalGroups: update.groupCount,
-              // null משאיר את הספירות הקיימות (למשל כשהעץ מתעדכן בנפרד
-              // דרך ReplaceFacetCounts במקרה של תת-בחירה).
-              facetCounts: aggregated,
               isLoading: true,
               // דגל התוצאות-החלקיות מגיע באירוע הספירות בלבד.
-              resultsTruncated: update.truncated,
+              resultsTruncated:
+                  update.truncated ||
+                  (update.groupCount ?? update.totalCount!) >
+                      SearchState.engineResultWindow,
             ),
           );
         }
 
+        if (update.results.isNotEmpty) trace?.chunkReceived();
         if (update.results.isEmpty) {
           continue;
         }
@@ -388,12 +500,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             isLoading: true, // עדיין טוען
           ),
         );
+        if (!firstResultFrame.isCompleted) {
+          firstResultFrame.complete(_waitForFirstResultFrame?.call());
+        }
       }
 
       // סיום - כל התוצאות התקבלו
       if (requestId != _searchRequestId) {
         return;
       }
+      if (!firstResultFrame.isCompleted) firstResultFrame.complete();
       if (recountAfterStream) refreshFacetCounts();
 
       // מסמך שנספר אך נכשל בשליפה מה-store משאיר "טען עוד" שלעולם לא מספק, ולכן
@@ -404,6 +520,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               allResults.length < effectiveTotal)
           ? allResults.length
           : effectiveTotal;
+      if (!state.isCounting) {
+        _appliedSearch = (request: request, total: state.totalResults);
+      }
 
       emit(
         state.copyWith(
@@ -428,9 +547,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       );
     } catch (e, stackTrace) {
       if (requestId != _searchRequestId) return;
+      _facetAggregationVersion++;
       tracked.finish(isSearchCancelledError(e) ? 'cancelled' : 'failed');
       if (isSearchCancelledError(e)) {
-        emit(state.copyWith(isLoading: false, isCounting: false));
+        emit(
+          state.copyWith(
+            isLoading: false,
+            isCounting: false,
+            facetCountsPending: false,
+          ),
+        );
         return;
       }
       // שגיאת החיפוש מוצגת בהודעה וב-state כדי שלא תיראה כ"0 תוצאות".
@@ -454,8 +580,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isLoading: false,
           isCounting: false,
           errorMessage: 'אירעה שגיאה בעת החיפוש',
+          facetCountsPending: false,
         ),
       );
+    } finally {
+      if (!firstResultFrame.isCompleted) firstResultFrame.complete();
     }
   }
 
@@ -521,6 +650,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   );
 
   void _cancelEngineSearch() {
+    _paintTrace?.cancel();
+    _paintTrace = null;
     _tracked?.finish('cancelled');
     _tracked = null;
     final id = _engineRequestId;
@@ -617,15 +748,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     int engineRequestId,
     String signature,
     _FacetRecountInputs inputs,
+    Future<void> firstResultFrame,
   ) async {
     final query = event.query;
     final negativeQuery = event.negativeQuery ?? inputs.negativeQuery;
     if (query.isEmpty) return;
     if (requestId != _searchRequestId) return;
-
-    // קבל את כל הספרים מהספרייה כדי למפות key -> Book
-    final library = await DataRepository.instance.library;
-    final bookByIndexedFilePath = _booksByIndexedFilePathFor(library);
 
     // סופר ברמת ספר במנוע עצמו, בלי למשוך עשרות אלפי snippets לדארט.
     // הקלטים מגיעים מהצילום שנלקח עם החתימה — לא מ-state שאולי השתנה מאז.
@@ -665,28 +793,54 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // העדכון רץ ב-unawaited: בלי ה-catch שגיאת max expansions של המנוע בורחת
       // כחריגה אסינכרונית. החיפוש הראשי כבר מציג עליה toast, ולכן כאן רק לוג.
       debugPrint('❌ Facet count refresh failed: $e\n$stackTrace');
+      if (!isClosed && requestId == _searchRequestId) {
+        add(ReplaceFacetCounts(const {}, requestId: requestId));
+      }
       return;
     }
 
-    // Ignore stale results if query changed while searching
-    if (state.searchQuery != query || requestId != _searchRequestId) {
-      return;
-    }
-
-    final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
+    await _publishBookCounts(
       bookCounts,
-      bookByIndexedFilePath,
+      requestId,
+      signature,
+      firstResultFrame,
     );
+  }
 
-    // הספירה רצה ברקע (unawaited) ועלולה להסתיים אחרי סגירת טאב החיפוש.
-    if (isClosed) return;
-    add(
-      ReplaceFacetCounts(
-        aggregated,
-        requestId: requestId,
-        signature: signature,
-      ),
-    );
+  Future<void> _publishBookCounts(
+    Map<String, int> bookCounts,
+    int requestId,
+    String signature,
+    Future<void> firstResultFrame,
+  ) async {
+    if (requestId != _searchRequestId) return;
+    final version = ++_facetAggregationVersion;
+    bool stale() =>
+        isClosed ||
+        requestId != _searchRequestId ||
+        version != _facetAggregationVersion ||
+        state.errorMessage != null;
+    try {
+      await firstResultFrame;
+      if (stale()) return;
+      final library = await DataRepository.instance.library;
+      if (stale()) return;
+      final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
+        bookCounts,
+        _booksByIndexedFilePathFor(library),
+      );
+      add(
+        ReplaceFacetCounts(
+          aggregated,
+          requestId: requestId,
+          signature: signature,
+        ),
+      );
+    } catch (error, stack) {
+      // כשל בטעינת הקטלוג צריך להשאיר את תוצאות החיפוש עצמן זמינות.
+      debugPrint('Facet aggregation failed: $error\n$stack');
+      if (!stale()) add(ReplaceFacetCounts(const {}, requestId: requestId));
+    }
   }
 
   /// שדה "איתור ספר" בחלונית סינון התוצאות. הסינון עצמו מתבצע ב-
@@ -1052,7 +1206,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       return false;
     }
 
-    if (!isFacetNarrowing(state.currentFacets, newFacets)) {
+    final applied = _appliedSearch;
+    if ((applied != null && applied.total != state.results.length) ||
+        !isFacetNarrowing(
+          applied?.request.facets ?? state.currentFacets,
+          newFacets,
+        )) {
       return false;
     }
 
@@ -1103,13 +1262,21 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // מבטל המשכים תלויים של החיפוש הקודם (כמו אירוע הספירות שעוד ממתין) —
     // אחרת הם היו דורסים את totalResults המסונן בספירת ההיקף הרחב.
     _searchRequestId++;
+    if (applied != null) {
+      _appliedSearch = (
+        request: applied.request.copyWith(facets: List.unmodifiable(newFacets)),
+        total: filtered.length,
+      );
+    }
 
     emit(
       state.copyWith(
         configuration: newConfig,
+        executedQuery: _snapshotFor(searchEvent, newConfig),
         results: filtered,
         totalResults: filtered.length,
         isLoading: false,
+        facetCountsPending: false,
       ),
     );
     return true;
@@ -1171,6 +1338,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     _cancelEngineSearch();
     _facetCountsSignature = null;
     _searchSnapshot = null;
+    _appliedSearch = null;
     _lastUserSearch = null;
     emit(const SearchState());
   }
@@ -1209,7 +1377,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // החתימה נשמרת רק כשהספירות באמת נכנסות ל-state, כדי שהדילוג על ספירה
     // חוזרת לעולם לא יסתמך על ספירות שנזרקו בגלל requestId ישן.
     _facetCountsSignature = event.signature;
-    emit(state.copyWith(facetCounts: event.facetCounts));
+    emit(
+      state.copyWith(facetCounts: event.facetCounts, facetCountsPending: false),
+    );
   }
 
   Future<void> _onLoadMoreResults(
@@ -1222,7 +1392,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
     // במצב איחוד הרשימה והדפדוף נספרים בקבוצות (displayTotal מחזיר את
     // מונה הקבוצות כשהוא קיים).
-    final canLoadMore = state.results.length < state.displayTotal;
+    final canLoadMore = state.hasMoreEngineResults;
 
     if (!canLoadMore) {
       return;
@@ -1244,12 +1414,15 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     );
 
     try {
-      // מבקשים את כל התוצאות עד עכשיו + עוד numResults תוצאות
+      // מבקשים רק את העמוד הבא מאותו דור אינדקס.
       final nextResults = await _repository.searchTexts(
         SearchEngineRequest(
           query: SearchQueryBuilder.engineQuery(state.searchQuery),
           facets: state.currentFacets,
-          limit: state.numResults,
+          limit: state.numResults.clamp(
+            1,
+            SearchState.engineResultWindow - state.results.length,
+          ),
           offset: state.results.length,
           distance: state.distance,
           negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
@@ -1278,7 +1451,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // חיפוש חדש החליף את התוצאות ומנהל את isLoading בעצמו.
       if (requestId != _searchRequestId) return;
 
-      final combined = [...state.results, ...nextResults];
+      final combined = SearchResultPages.append(state.results, nextResults);
       final exhausted = nextResults.isEmpty;
       emit(
         state.copyWith(

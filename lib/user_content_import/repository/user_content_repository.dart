@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
@@ -644,20 +645,122 @@ class UserContentRepository {
     String? sourceDb,
     int? sourceCategoryId,
   }) async {
+    return (await userCommentatorAvailability(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+    )).keys.toList();
+  }
+
+  /// הכותרות לרשימת הבחירה, ולכל כותרת האם יש לפחות קישור פתיר אחד.
+  Future<Map<String, bool>> userCommentatorAvailability(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    String? sourceDb,
+    int? sourceCategoryId,
+  }) async {
+    final details = await userCommentatorDetails(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+    );
+    return {
+      for (final entry in details.entries) entry.key: entry.value.resolved,
+    };
+  }
+
+  Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
+  userCommentatorDetails(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    String? sourceDb,
+    int? sourceCategoryId,
+  }) async {
+    final rows = await _userCommentatorRows(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+      resolvedOnly: false,
+    );
+    final details = <String, ({bool resolved, Set<BookSource?> sources})>{};
+    for (final row in rows) {
+      final title = row['title'] as String;
+      final dbSlug = row['db'] as String?;
+      final source = dbSlug == null
+          ? BookSource.fromUserFlag(row['isUserBook'] == 1)
+          : BookSource.tryParse('d:$dbSlug');
+      final previous = details[title];
+      final sources = previous?.sources ?? <BookSource?>{};
+      sources.add(source);
+      details[title] = (
+        resolved: row['isResolved'] == 1 || previous?.resolved == true,
+        sources: sources,
+      );
+    }
+    return details;
+  }
+
+  /// יעדי מפרשים שיש להם קישור פתיר, לבדיקת זמינות בלי לטעון שורות.
+  Future<List<UserCommentatorTarget>> resolvedUserCommentatorTargets(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    String? sourceDb,
+    int? sourceCategoryId,
+  }) async {
+    final rows = await _userCommentatorRows(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+      resolvedOnly: true,
+    );
+    return [
+      for (final row in rows)
+        (
+          title: row['title'] as String,
+          source:
+              (switch (row['db']) {
+                final String slug => BookSource.tryParse('d:$slug'),
+                _ => null,
+              }) ??
+              BookSource.fromUserFlag(row['isUserBook'] == 1),
+          categoryId: row['categoryId'] as int?,
+        ),
+    ];
+  }
+
+  Future<sqlite3.ResultSet> _userCommentatorRows(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    required String? sourceDb,
+    required int? sourceCategoryId,
+    required bool resolvedOnly,
+  }) async {
     final db = await _db.database;
     final depIn = LinkTypes.dependentTextTypes.map((t) => "'$t'").join(', ');
     String categoryClause(String side) => sourceCategoryId != null
         ? 'AND (${side}CategoryId IS NULL OR ${side}CategoryId = ?)'
         : '';
-    final rows = db.select(
-      'SELECT targetTitle FROM user_link '
+    final resolvedClause = resolvedOnly
+        ? 'AND targetLineIndex IS NOT NULL'
+        : '';
+    final targetIdentity = resolvedOnly
+        ? ''
+        : ', targetLineIndex IS NOT NULL AS isResolved';
+    final sourceIdentity = resolvedOnly ? '' : ', targetLineIndex IS NOT NULL';
+    return db.select(
+      'SELECT targetTitle AS title, targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId$targetIdentity FROM user_link '
       'WHERE sourceTitle = ? AND sourceIsUserBook = ? AND sourceDb IS ? '
       '${categoryClause('source')} AND UPPER(connectionType) IN ($depIn) '
+      '$resolvedClause '
       'UNION '
-      'SELECT sourceTitle FROM user_link '
+      'SELECT sourceTitle, sourceIsUserBook, sourceDb, sourceCategoryId$sourceIdentity FROM user_link '
       'WHERE targetTitle = ? AND targetIsUserBook = ? AND targetDb IS ? '
       "${categoryClause('target')} AND UPPER(connectionType) = "
-      "'${LinkTypes.source}'",
+      "'${LinkTypes.source}' $resolvedClause ORDER BY title",
       [
         for (var i = 0; i < 2; i++) ...[
           sourceTitle,
@@ -667,7 +770,6 @@ class UserContentRepository {
         ],
       ],
     );
-    return rows.map((r) => r['targetTitle'] as String).toList();
   }
 
   UserLinkRecord _fromRow(Map<String, Object?> row) => UserLinkRecord(

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_ce/hive.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/search_defaults.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
@@ -33,6 +34,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -49,6 +51,7 @@ import 'package:otzaria/settings/services/backup/backup_report_queue.dart';
 import 'package:otzaria/settings/services/backup/backup_store.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_steps.dart';
+import 'package:otzaria/utils/file/file_picker_directory_history.dart';
 
 /// תוצאת [BackupService.restoreFromBackup].
 typedef BackupRestoreResult = ({
@@ -84,6 +87,11 @@ class BackupService {
 
   @visibleForTesting
   static int? debugMaxPluginBytesOverride;
+
+  /// נקרא בתחילת [createBackup]. בדיקות מחזיקות בו את היצירה באמצע כדי
+  /// לבדוק את הממשק בזמן שהיא רצה.
+  @visibleForTesting
+  static Future<void> Function()? debugBeforeCreateBackup;
 
   /// Get the backup directory path
   static Future<String> getBackupDirectory() async {
@@ -121,6 +129,7 @@ class BackupService {
     required bool includePlugins,
     bool isAutoBackup = false,
   }) async {
+    await debugBeforeCreateBackup?.call();
     final skippedSections = <String>[];
     final oversizedPlugins = <String>[];
     try {
@@ -160,6 +169,20 @@ class BackupService {
         backupData['settingsSource'] = skippedSections.contains('settings')
             ? 'declared-keys'
             : 'box';
+        // קבוצות הכלים המובנים נשמרות לצד סדר הכלים שבהגדרות.
+        try {
+          final snapshot = await PluginSystemDatabase.instance
+              .getPluginGroupsSnapshot();
+          backupData['toolGroups'] = [
+            for (final group in snapshot.groups)
+              if (group.isToolsSection) group.toJson(),
+          ];
+        } catch (error) {
+          _logger.warning('Skipping tool groups backup: $error');
+          if (!skippedSections.contains('settings')) {
+            skippedSections.add('settings');
+          }
+        }
         final perBookSettings = await _backupPerBookSettings();
         backupData['perBookSettings'] = perBookSettings.files;
         if (perBookSettings.hadFailures) {
@@ -207,8 +230,9 @@ class BackupService {
           }
           backupData['pluginGroups'] = [
             for (final group in snapshot.groups)
-              if (group.pluginIds.isEmpty ||
-                  group.pluginIds.any(scope.contains))
+              if (!group.isToolsSection &&
+                  (group.pluginIds.isEmpty ||
+                      group.pluginIds.any(scope.contains)))
                 {
                   ...group.toJson(),
                   'pluginIds': group.pluginIds.where(scope.contains).toList(),
@@ -304,13 +328,14 @@ class BackupService {
         'הצהרת יכולות הגרסה למעדכן הלא-מקוון; נכתבת מחדש בכל עלייה',
     'plugin_install_results.jsonl':
         'יומן תוצאות התקנה למעדכן הלא-מקוון; מקומי ומוגבל בגודל',
+    'library_update_results.jsonl':
+        'יומן תוצאות עדכון ספרייה מהכונן למעדכן הלא-מקוון; מקומי ומוגבל בגודל',
     'books': 'תוכן הספרייה, מגיע מההתקנה או מההורדה',
     'הספרים שלי': 'קובצי הספרים; הנתיב נשמר בהגדרות והתיקייה נסרקת מחדש',
     'מסדים אישיים':
         'עותקי מסדי ספרים מצורפים — קבצים גדולים שהמשתמש מחזיק במקור; '
         'הרשימה עצמה נשמרת בהגדרות',
     'index': 'אינדקס החיפוש, נבנה מחדש מהספרים',
-    'dictionaries': 'נכסי מילון שניתן להוריד שוב',
     'library_update_cache': 'קאש הורדות זמני',
     'pending_library_changes':
         '"מה חדש בספרים" שהורד או נמסר מהמעדכן הלא-מקוון וטרם הוצג; '
@@ -386,6 +411,7 @@ class BackupService {
   /// כולל את הקיצורים הדינמיים, שמפתחותיהם נגזרים מהתוספים המותקנים.
   static List<String> get fallbackSettingsKeys => [
     ..._legacyFallbackSettingsKeys,
+    ...SearchDefaults.inBookSettingsKeys,
     TourSteps.statusKey,
     LiveTipStorage.resolvedTipsKey,
     LiveTipStorage.launchCountKey,
@@ -482,6 +508,7 @@ class BackupService {
   static final List<String> _nonSettingKeyPrefixes = [
     'sz:',
     PersonalNoteDraftService.keyPrefix,
+    FilePickerDirectoryHistory.keyPrefix,
   ];
 
   /// האם המפתח אינו הגדרה כלל, לפי [_nonSettingKeyPrefixes].
@@ -489,6 +516,7 @@ class BackupService {
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
       key == FindRefPreferenceStore.scoresKey ||
+      key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
 
   /// האם המפתח מגובה. מסנן את [nonPortableSettingsKeys] ואת מה שאינו הגדרה.
@@ -909,6 +937,13 @@ class BackupService {
     ),
   ];
 
+  static String? _additionalPendingKind(String section) => switch (section) {
+    AppReportService.queueBoxName => AppReportService.currentPendingKind,
+    DirectErrorReportService.queueBoxName =>
+      DirectErrorReportService.linkTargetsPendingKind,
+    _ => null,
+  };
+
   /// גיבוי הדיווחים השמורים — הממתינים לשליחה וההיסטוריה שנשלחה. נכנסים
   /// לסעיף ההגדרות, שבו נשמרת כבר כתובת המייל שאליה הם משויכים.
   static Future<Map<String, dynamic>> _backupReportQueues() async {
@@ -919,9 +954,7 @@ class BackupService {
         'pending': await _storedReports(
           store,
           queue.pendingKind,
-          additionalKind: queue.section == AppReportService.queueBoxName
-              ? AppReportService.currentPendingKind
-              : null,
+          additionalKind: _additionalPendingKind(queue.section),
         ),
         'sent': await _storedReports(store, queue.sentKind),
         'sentTotal': await SentReportsCounter(boxName: queue.section).read(),
@@ -1114,6 +1147,30 @@ class BackupService {
       }
     }
 
+    // גיבוי ישן אינו נושא קבוצות כלים, ואז הקבוצות המקומיות נשארות.
+    if (includes['settings'] == true && backupData.containsKey('toolGroups')) {
+      try {
+        final groups = [
+          for (final group in backupData['toolGroups'] as List)
+            PluginGroup.fromJson((group as Map).cast<String, dynamic>()),
+        ];
+        if (groups.any((group) => !group.isToolsSection)) {
+          throw const FormatException('Invalid tool group section');
+        }
+        await PluginRegistryRepository().restorePluginGroups(
+          groups,
+          pluginScope: {for (final tool in kBuiltInToolsCatalog) tool.toolId},
+          keepExisting: isMerge,
+          section: PluginGroupSection.tools,
+        );
+      } catch (error) {
+        _logger.warning('Failed to restore tool groups: $error');
+        if (!runtimeSkipped.contains('settings')) {
+          runtimeSkipped.add('settings');
+        }
+      }
+    }
+
     // Restore plugins
     if (includes['plugins'] == true && backupData.containsKey('plugins')) {
       final pluginsResult = await _restorePlugins(
@@ -1248,12 +1305,14 @@ class BackupService {
                 await _storedReports(
                   store,
                   queue.pendingKind,
-                  additionalKind: queue.section == AppReportService.queueBoxName
-                      ? AppReportService.currentPendingKind
-                      : null,
+                  additionalKind: _additionalPendingKind(queue.section),
                 ),
                 [
                   ...BackupReportQueue.reportList(backedUp['pending']),
+                  if (queue.section == DirectErrorReportService.queueBoxName)
+                    ...BackupReportQueue.reportList(
+                      backedUp[linkTargetsBackupPending],
+                    ),
                   if (queue.section == AppReportService.queueBoxName)
                     ...BackupReportQueue.reportList(
                       backedUp[appReportsBackupPendingV2],
@@ -1270,9 +1329,7 @@ class BackupService {
         store,
         queue.pendingKind,
         pending,
-        additionalKind: queue.section == AppReportService.queueBoxName
-            ? AppReportService.currentPendingKind
-            : null,
+        additionalKind: _additionalPendingKind(queue.section),
       );
       await _replaceReports(store, queue.sentKind, sent);
       // המונה אינו ניתן למיזוג לפי מזהה; הגדול מבין השניים הוא הקירוב הטוב.
@@ -1298,7 +1355,9 @@ class BackupService {
         ),
       );
     for (final report in oldestFirst) {
-      final destination = additionalKind != null && (report['schema'] ?? 1) != 1
+      final destination = kind == DirectErrorReportService.pendingKind
+          ? DirectErrorReportService.pendingKindForPayload(report)
+          : additionalKind != null && (report['schema'] ?? 1) != 1
           ? additionalKind
           : kind;
       await store.add(destination, report);
@@ -1481,6 +1540,11 @@ class BackupService {
                   preserveWordAnchor: missingWordAnchor,
                   preservePdfAnchor: missingPdfAnchor,
                 );
+              }
+              if (!json.containsKey('tags')) {
+                final existing =
+                    toWrite[note.id] ?? await database.getNote(note.id);
+                if (existing != null) note = note.copyWith(tags: existing.tags);
               }
               if (missingWordAnchor &&
                   !note.isWordAnchored &&
@@ -1821,20 +1885,15 @@ class BackupService {
         shamorZachorData,
       );
       counts.shamorZachorBooks += merged.addedBooks;
-      for (final entry in merged.toWrite.entries) {
-        await box.put(entry.key, entry.value);
-      }
+      // שומר את המיזוג המקומי לפני שחלון אחר יכול לפרסם סימון חדש.
+      await box.putAll(merged.toWrite);
       return false;
     }
 
-    for (final entry in shamorZachorData.entries) {
-      final key = entry.key;
-      final value = entry.value;
-
-      if (value == null) continue;
-
-      await box.put(key, value);
-    }
+    await box.putAll({
+      for (final entry in shamorZachorData.entries)
+        if (entry.value != null) entry.key: entry.value,
+    });
     return false;
   }
 
@@ -2201,10 +2260,27 @@ class BackupService {
 
       // Existing books: newly marked or 50% review threshold crossed
       for (final bookId in backupBookIds) {
-        final backupBook =
+        final backupRecord =
             backupProgress[bookId] as Map<String, dynamic>? ?? {};
-        final currentBook =
+        final currentRecord =
             currentProgress[bookId] as Map<String, dynamic>? ?? {};
+        if (backupRecord['format'] != currentRecord['format'] ||
+            backupRecord['source'] != currentRecord['source']) {
+          return true;
+        }
+        if (currentRecord.containsKey('format') &&
+            currentRecord['format'] != 'mishnah-v1') {
+          if (json.encode(backupRecord) != json.encode(currentRecord)) {
+            return true;
+          }
+          continue;
+        }
+        final backupBook = backupRecord['format'] == 'mishnah-v1'
+            ? backupRecord['progress'] as Map<String, dynamic>? ?? {}
+            : backupRecord;
+        final currentBook = currentRecord['format'] == 'mishnah-v1'
+            ? currentRecord['progress'] as Map<String, dynamic>? ?? {}
+            : currentRecord;
 
         int backupLearn = 0, currentLearn = 0;
         int backupR1 = 0, currentR1 = 0;
@@ -2232,7 +2308,9 @@ class BackupService {
         if (backupLearn == 0 && currentLearn > 0) return true;
 
         // Any review cycle crossed the 50% threshold since backup
-        final total = currentBook.length;
+        final total = currentRecord['format'] == 'mishnah-v1'
+            ? (currentRecord['unitReferences'] as Map?)?.length ?? 0
+            : currentBook.length;
         if (total > 0) {
           final half = total * 0.5;
           if (backupR1 < half && currentR1 >= half) return true;

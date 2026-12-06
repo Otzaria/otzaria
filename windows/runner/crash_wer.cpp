@@ -144,6 +144,9 @@ std::string BuildRecord(const CrashWerContext& context, uint32_t incident_contex
   if (context.version[0] != '\0') {
     report += std::string("Version: ") + context.version + "\n";
   }
+  snprintf(line, sizeof(line), "Pid: %lu\n",
+           static_cast<unsigned long>(::GetProcessId(process)));
+  report += line;
   snprintf(line, sizeof(line), "Exception code: 0x%08lx\n",
            static_cast<unsigned long>(record.ExceptionCode));
   report += line;

@@ -43,14 +43,24 @@ class PluginBridgeHandler {
   /// תחילת RPC מחזירה פעולת סיום של אותו מופע ודף.
   final VoidCallback Function()? onWorkStarted;
 
+  final DateTime Function() _now;
+
+  /// הודעת שגיאה מיד אחרי קריאה שנדחתה כי המשתמש לא העניק הרשאה אינה מוצגת:
+  /// המשתמש בחר בכך, ותוסף שמנסה שוב בכל עלייה היה מציג אותה שוב ושוב.
+  static const Duration permissionDenialErrorQuiet = Duration(seconds: 10);
+  DateTime? _lastPermissionDenial;
+  String? _lastDeniedPermission;
+
   PluginBridgeHandler(
     this.plugin, {
     required this.adapter,
     PluginRegistryRepository? registry,
     RateLimiter? rateLimiter,
     this.onWorkStarted,
+    @visibleForTesting DateTime Function()? now,
   }) : _registry = registry ?? PluginRegistryRepository(),
-       _rateLimiter = rateLimiter ?? RateLimiter();
+       _rateLimiter = rateLimiter ?? RateLimiter(),
+       _now = now ?? DateTime.now;
 
   /// סוד שמוזרק יחד עם ה-SDK ל-main frame בלבד ונדרש בכל קריאת RPC. iframe
   /// שהתוסף מטמיע (תוכן צד ג') מקבל את `callHandler` מהמנוע אך לא את הסוד,
@@ -76,11 +86,16 @@ class PluginBridgeHandler {
     controller.addJavaScriptHandler(
       handlerName: 'otzaria_rpc',
       callback: (args) async {
+        final downloadPage = adapter.downloadPageGeneration;
         return _handleRpc(
           args,
           eventSink: (topic, payload) async {
             await controller.evaluateJavascript(
-              source: eventDispatchScript(topic, payload),
+              source: eventDispatchScript(
+                topic,
+                payload,
+                downloadPage: downloadPage,
+              ),
             );
           },
         );
@@ -91,8 +106,9 @@ class PluginBridgeHandler {
   @visibleForTesting
   static String eventDispatchScript(
     String topic,
-    Map<String, dynamic> payload,
-  ) {
+    Map<String, dynamic> payload, {
+    int? downloadPage,
+  }) {
     var guard = '';
     if (topic == PluginSemanticBridge.streamEvent) {
       final id = payload['streamId'] as String;
@@ -103,6 +119,9 @@ class PluginBridgeHandler {
       // הסקריפט עשוי לרוץ אחרי שה-WebView כבר עבר למסמך הבא.
       guard =
           'if (window.__otzariaSemanticDocument === ${jsonEncode(document)}) ';
+    }
+    if (topic == 'network.downloadProgress' && downloadPage != null) {
+      guard = 'if (window.__otzariaDownloadPage === $downloadPage) ';
     }
     return '${guard}window.dispatchEvent(new CustomEvent('
         '${jsonEncode(topic)}, { detail: ${jsonEncode(payload)} }));';
@@ -155,11 +174,13 @@ class PluginBridgeHandler {
       // במחשב איטי; PluginSemanticBridge מנהל חסם זמן משלו.
       method == 'semantic.nearest' ||
       method == 'semantic.countTokens' ||
+      method == 'semantic.embed' ||
       method == 'semantic.getCoveredBooks' ||
       method == 'network.fetchStream' ||
       method == 'network.download' ||
       method == 'network.fetchFile' ||
       method == 'fs.extractZip' ||
+      method == 'fs.extractZstd' ||
       // כמו extractZip: תיקייה גדולה שנעה בין כרכי דיסק שונים נופלת להעתקה
       // רקורסיבית (ראה PluginFsService.moveEntry), שיכולה לארוך זמן.
       method == 'fs.moveEntry' ||
@@ -180,6 +201,7 @@ class PluginBridgeHandler {
       method == 'reader.printRange' ||
       // החלטה אנושית אינה מוגבלת בזמן; סגירת ה-host מבטלת את הדיאלוג.
       method == 'ui.showConfirm' ||
+      method == 'ui.verifySaferMode' ||
       method == 'feedback.report' ||
       method == 'feedback.submitBookCorrection';
 
@@ -207,15 +229,49 @@ class PluginBridgeHandler {
     final method = first['method'];
     final parts = method is String ? method.split('.') : const <String>[];
     final semantic = parts.firstOrNull == 'semantic';
-    final page = semantic ? adapter.pageToken : null;
-    final authorization = semantic
-        ? PluginRegistryRepository.semanticAccessGeneration(
+    final extractZstd = method == 'fs.extractZstd';
+    final attachedMetadata = method == 'library.listAttachedDatabases';
+    final calendarTimes =
+        method == 'calendar.getDailyTimes' ||
+        method == 'calendar.getHalachicTimes';
+    final download =
+        method == 'network.download' || method == 'network.cancelDownload';
+    if ((download &&
+            first['downloadPage'] != null &&
+            first['downloadPage'] != adapter.downloadPageGeneration) ||
+        (method == 'ui.verifySaferMode' &&
+            first['pageGeneration'] != adapter.downloadPageGeneration)) {
+      return _errorResp('error.unavailable', 'The plugin page was closed');
+    }
+    final page =
+        semantic || extractZstd || download || attachedMetadata || calendarTimes
+        ? adapter.pageToken
+        : null;
+    final revocationGeneration =
+        extractZstd || attachedMetadata || calendarTimes
+        ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )
         : null;
-    void checkSemanticAccess() {
+    final authorization = semantic
+        ? PluginRegistryRepository.semanticAccessGeneration(plugin.pluginId)
+        : null;
+    void checkScopedAccess() {
       if (page != null && !adapter.isCurrentPage(page)) {
         throw Exception('error.unavailable: the plugin page was closed');
+      }
+      if (revocationGeneration != null &&
+          revocationGeneration !=
+              PluginRegistryRepository.fileAccessGenerationForPlugin(
+                plugin.pluginId,
+              )) {
+        throw Exception(
+          attachedMetadata
+              ? 'error.permission_denied: library access revoked'
+              : calendarTimes
+              ? 'error.permission_denied: calendar access revoked'
+              : 'error.unavailable: file access revoked',
+        );
       }
       if (authorization != null &&
           authorization !=
@@ -232,7 +288,7 @@ class PluginBridgeHandler {
         () => _dispatchRpc(
           args,
           eventSink: eventSink,
-          checkSemanticAccess: semantic ? checkSemanticAccess : null,
+          checkScopedAccess: page == null ? null : checkScopedAccess,
         ),
         domain: parts.firstOrNull,
         rpcAction: parts.skip(1).join('.'),
@@ -247,7 +303,7 @@ class PluginBridgeHandler {
   Future<dynamic> _dispatchRpc(
     List<dynamic> args, {
     PluginRpcEventSink? eventSink,
-    VoidCallback? checkSemanticAccess,
+    VoidCallback? checkScopedAccess,
   }) async {
     late final PluginRpcRequest request;
     try {
@@ -292,10 +348,12 @@ class PluginBridgeHandler {
     // לקריאות תוכן; שאר הקריאות נבדקות כרגיל בהמשך.
     final isContentRead = isRateLimitExempt(request.method);
     final isStreamCancellation =
-        (request.method == 'search.query' ||
-            request.method == 'semantic.nearest' ||
-            request.method == 'network.fetchStream') &&
-        PluginBridgeAdapter.isStreamCancellationPayload(request.payload);
+        ((request.method == 'search.query' ||
+                request.method == 'semantic.nearest' ||
+                request.method == 'network.fetchStream') &&
+            PluginBridgeAdapter.isStreamCancellationPayload(request.payload)) ||
+        (request.method == 'network.cancelDownload' &&
+            PluginBridgeAdapter.isDownloadCancellationPayload(request.payload));
     bool? grantedEarly;
     if (isContentRead && declaresPermission && requiredPermission != null) {
       grantedEarly =
@@ -310,6 +368,16 @@ class PluginBridgeHandler {
     }
 
     try {
+      if (request.method == 'reader.copySelection' &&
+          requiredPermission != null &&
+          declaresPermission) {
+        return _successResp(
+          await _dispatchReaderCopySelection(
+            request.payload,
+            requiredPermission,
+          ),
+        );
+      }
       if (requiredPermission != null) {
         if (!declaresPermission) {
           return _errorResp(
@@ -325,6 +393,8 @@ class PluginBridgeHandler {
                 ) ==
                 true);
         if (!granted) {
+          _lastPermissionDenial = _now();
+          _lastDeniedPermission = requiredPermission;
           return _errorResp(
             "permission_denied",
             "Permission denied: $requiredPermission",
@@ -332,7 +402,27 @@ class PluginBridgeHandler {
         }
       }
 
-      checkSemanticAccess?.call();
+      final lastDenial = _lastPermissionDenial;
+      final deniedPermission = _lastDeniedPermission;
+      final errorMessage = request.payload['message'];
+      if (request.method == 'ui.showError' &&
+          request.payload.length == 1 &&
+          lastDenial != null &&
+          deniedPermission != null &&
+          _now().difference(lastDenial) < permissionDenialErrorQuiet &&
+          errorMessage is String &&
+          _reportsOnlyPermissionDenial(errorMessage, deniedPermission)) {
+        unawaited(
+          PluginSystemDatabase.instance.writeLog(
+            plugin.pluginId,
+            'INFO',
+            'ui.showError suppressed: it follows a permission_denied call',
+          ),
+        );
+        return _successResp(false);
+      }
+
+      checkScopedAccess?.call();
 
       // פעולות ארוכות מנהלות בעצמן חסם זמן; היתר נחתכות אחרי 30 שניות.
       final execution = adapter.execute(
@@ -344,7 +434,7 @@ class PluginBridgeHandler {
       final result = hasOwnTimeout(request.method)
           ? await execution
           : await execution.timeout(kPluginDefaultRpcTimeout);
-      checkSemanticAccess?.call();
+      checkScopedAccess?.call();
       return _successResp(result);
     } on PluginDatabaseException catch (e) {
       return _errorResp(e.code, e.message);
@@ -373,6 +463,63 @@ class PluginBridgeHandler {
       }
       return _errorResp("error.internal", e.toString());
     }
+  }
+
+  /// Only suppress the plugin's structured report when every reported failure
+  /// is the exact bridge denial that was just returned. An unrelated message,
+  /// another permission, or any mixed aggregate remains visible.
+  static bool _reportsOnlyPermissionDenial(String message, String permission) {
+    const separatorText = ' — ';
+    final separator = message.indexOf(separatorText);
+    if (separator < 0) return false;
+    final summary = message.substring(0, separator);
+    if (summary.contains('permission_denied') || summary.contains('error.')) {
+      return false;
+    }
+
+    final failures = message
+        .substring(separator + separatorText.length)
+        .split(' | ');
+    if (failures.isEmpty) return false;
+
+    return failures.every((failure) {
+      final match = _permissionDenialReportEntry.firstMatch(failure.trim());
+      return match?.group(1) == permission;
+    });
+  }
+
+  static final RegExp _permissionDenialReportEntry = RegExp(
+    r'^(?:update|add) [012]/(?:title|label):\s*permission_denied - '
+    r'Permission denied: ([a-z0-9_.]+)$',
+  );
+
+  Future<Map<String, dynamic>> _dispatchReaderCopySelection(
+    Map<String, dynamic> payload,
+    String permission,
+  ) {
+    var expired = false;
+    // צילום המקור קודם לבדיקת ההרשאה האסינכרונית; הכתיבה עדיין כפופה לה.
+    return adapter
+        .copyReaderSelection(
+          payload,
+          requireRpcPermission: () async {
+            if (await _registry.getPermission(plugin.pluginId, permission) !=
+                true) {
+              throw PluginDatabaseException(
+                "permission_denied",
+                "Permission denied: $permission",
+              );
+            }
+          },
+          isRpcCurrent: () => !expired,
+        )
+        .timeout(
+          kPluginDefaultRpcTimeout,
+          onTimeout: () {
+            expired = true;
+            throw TimeoutException('Reader copy timed out');
+          },
+        );
   }
 
   /// תבנית לחילוץ קוד שגיאה מקודד מהודעת Exception של ה-adapter, בפורמט

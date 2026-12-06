@@ -224,7 +224,7 @@ Otzaria.on('plugin.boot', (payload) => {
 });
 
 Otzaria.on('theme.changed', (theme) => {
-  applyTheme(theme.colorScheme);
+  applyTheme(theme); // ראו DESIGN_GUIDE.md
 });
 
 // ביטול הרשמה:
@@ -249,6 +249,7 @@ Otzaria.off('calendar.date_changed', handler); // חייב להיות אותו r
 | `plugin.suspended` | 🔁 חוזר | (ללא) — ראה §השהיה ברקע |
 | `plugin.resumed` | 🔁 חוזר | (ללא) — ראה §השהיה ברקע |
 | `theme.changed` | 🔁 חוזר | `ThemePayload` |
+| `ui.fullscreenChanged` | 🔁 חוזר | `{ fullscreen: boolean }` (מ-0.9.99) |
 | `navigation.changed` | 🔁 חוזר | `{ screen: string }` |
 | `reader.current_book_changed` | 🔁 חוזר | `{ bookId: string, id: number?, type: string?, source: string?, index: number }` |
 | `calendar.date_changed` | 🔁 חוזר | `{ date: string }` |
@@ -405,7 +406,7 @@ Otzaria.on('plugin.boot', (payload) => {
   כולל חלוניות מפוצלות. טעינת סשן או סביבת עבודה משחזרת את המצב השמור בשלמותו,
   גם אם נשמרו בו יותר מופעים; פתיחות נוספות יידחו עד שמספרם ירד מתחת לתקרה.
 - **אחסון משותף.** `plugin.storage`, `localStorage` ו-IndexedDB משותפים לכל
-  המופעים. תוסף שמחזיק מצב בשם קבוע צריך לתת לכל מופע מזהה משלו.
+  המופעים של אותו תוסף (בווינדוס ובמק לכל תוסף מאגר נפרד משלו). תוסף שמחזיק מצב בשם קבוע צריך לתת לכל מופע מזהה משלו.
 - **מזהה מופע.** `plugin.boot` לא כולל מזהה מופע או סימון "נוצר על ידי
   `newTab`". תוסף שצריך להבחין ביניהם ממציא מזהה בעצמו ושומר אותו ב-
   `plugin.setRestoreState`, שנשמר לכל מופע בנפרד.
@@ -490,20 +491,29 @@ Otzaria.on('plugin.boot', (payload) => {
 | `search.getOptions` | `search.fulltext.read` | `{}` | הערכים החוקיים לכל פרמטר של `search.query` |
 | `semantic.getStatus` | `search.semantic.read` | — | `{ phase, modelFamilyId, dim, generation, limits, … }` |
 | `semantic.countTokens` | `search.semantic.read` | `{ texts }` | `{ counts, queryMaxTokens, overheadTokens }` |
+| `semantic.embed` | `search.semantic.read` | `{ texts, as? }` | `{ vectors, as, modelFamilyId, dim, maxTokens, generation, vectorsLibraryVersion }` |
 | `semantic.nearest` | `search.semantic.read` | `{ from, k?, pool?, maxCandidates?, rescore?, minScore?, exclude?, categories?, books?, authors?, eras?, baseBooksOnly? }` | `AsyncIterable` של `progress`, `hits` ו-`done` |
 | `semantic.getCoveredBooks` | `search.semantic.read` | — | `{ books }` |
 
 ב-`search.query`, גודל עמוד מוגבל ל-500 וחלון הדפדוף (`offset + limit`
 לאחר החיתוך) מוגבל ל-10,000 כדי למנוע הקצאת זיכרון לא חסומה במנוע.
 
+`semantic.embed` מקודד 1–64 טקסטים שסיפק התוסף, עד 20,000 יחידות UTF-16
+לכל טקסט, בתפקיד `query` (ברירת מחדל) או `passage`. הוא מחזיר וקטורים
+מנורמלים כ־base64 של float32 little-endian, באותו סדר ובאצווה שלמה בלבד.
+המודל והווקטורים צריכים להיות מותקנים וההסכמה פעילה; הקריאה אינה מתחילה
+הורדה. ראו [החוזה המלא](API_REFERENCE.md#semanticembed) להבדלים בין התפקידים,
+גבולות הקלט, הביטול וההרשאות.
+
 ### reader.*
 
 | Method | הרשאה | פרמטרים | החזרה |
 |--------|-------|----------|-------|
-| `reader.openBook` | `reader.open` | `{ bookId, index?, searchQuery? }` | `boolean` |
+| `reader.openBook` | `reader.open` | `{ bookUid \| id \| bookId, index?, searchQuery?, reader?, tabId? }` | `boolean` |
 | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
 | `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
+| `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
 | `reader.beginCorrectionSession` | `reader.local_edit` | `{ tabId }` | `CorrectionSessionSnapshot & { recovery }` |
 | `reader.getCorrectionSession` | `reader.local_edit` | `{ sessionId }` | `CorrectionSessionSnapshot` |
 | `reader.restoreCorrectionDraft` | `reader.local_edit` | `{ sessionId, bookUid, libraryVersion, expectedRevision, changes }` | `CorrectionSessionSnapshot` |
@@ -514,6 +524,13 @@ Otzaria.on('plugin.boot', (payload) => {
 | `reader.getCorrectionDraft` | `reader.local_edit` | `{ draftId }` | `CorrectionDraft` |
 
 אוצריא שומרת כל סשן תיקון בטיוטה עמידה עד שהתוסף מאשר אותה ב־`acknowledgeCorrectionDraft`; ראו [חוזה השמירה וההתאוששות](API_REFERENCE.md#חוזה-שמירה-והתאוששות-של-טיוטות-תיקון).
+
+מ־0.9.99, `reader.copySelection` מעתיקה את הבחירה מהטקסט הראשי בקורא הרגיל או
+בצורת הדף של חלון התוסף, דרך מסלול ההעתקה של אוצריא ובכפוף להגבלת המו״ל.
+יש לקרוא לה ישירות מפעולת משתמש; המארח בודק הפעלת משתמש כמו במסלול ההדפסה.
+השדות החסרים יורשים את העדפות ההעתקה, והאפשרויות שנמסרו חלות על העותק הזה בלבד.
+אין למסור טקסט, מזהה ספר או טווח שורות. ראו
+[האפשרויות, התחומים וקודי השגיאה](API_REFERENCE.md#readercopyselection).
 
 ### navigation.*
 
@@ -668,32 +685,20 @@ await Otzaria.call('publishedData.upsert', {
 
 ## ניהול ערכת נושא
 
-כדי שהתוסף ייראה כמו חלק מאוצריא, יש לאמץ את ה-colorScheme המתקבל ב-boot.
+כדי שהתוסף ייראה כמו חלק מאוצריא, יש לאמץ את ה-theme המתקבל ב-`plugin.boot`, ולעדכן אותו ב-`theme.changed`. **ה-`applyTheme` המלא, טבלת הטוקנים (שדה ב-payload ← משתנה CSS ← שימוש), המצבים, הרכיבים והכללים שהוולידטור אוכף נמצאים ב-[DESIGN_GUIDE.md](DESIGN_GUIDE.md#ערכת-נושא)**; כאן רק השלד:
 
 ```javascript
-function applyTheme(theme) {
-  const cs = theme.colorScheme;
-  const root = document.documentElement;
-  root.style.setProperty('--primary',   cs.primary);
-  root.style.setProperty('--onPrimary', cs.onPrimary);
-  root.style.setProperty('--surface',   cs.surface);
-  root.style.setProperty('--onSurface', cs.onSurface);
-  root.style.setProperty('--outline',   cs.outline);
-  root.style.setProperty('--error',     cs.error);
-  if (theme.typography?.fontFamily) {
-    root.style.setProperty('--font', `'${theme.typography.fontFamily}', serif`);
-  }
-}
-
-Otzaria.on('plugin.boot',    (p) => applyTheme(p.theme));
-Otzaria.on('theme.changed',  applyTheme);   // ← חשוב! מעדכן בזמן אמת
+Otzaria.on('plugin.boot',   (p) => applyTheme(p.theme));
+Otzaria.on('theme.changed', applyTheme);   // מעדכן בזמן אמת; הרשאת בסיס, אין להצהיר עליה
 ```
+
+> **שימו לב:** `applyTheme` מקבלת את ה-theme **כולו** (`payload.theme`), לא את `colorScheme` בלבד. שמות המשתנים הם `--color-*`, `--surface-*`, `--font-*` וכו' כפי שבטבלה: הוולידטור מצפה ל-`var(--color-*)`.
 
 > **גופנים — אין צורך לארוז:** כל הגופנים המובנים, וגם גופן מערכת שהמשתמש בחר בהגדרות, רשומים כ-`@font-face` ב-WebView של התוסף לפני ה-`plugin.boot`. לפני ה-boot אוצריא ממתינה עד 1.5 שניות לטעינת המשפחות שב-`theme.typography` (`fontFamily`, `commentatorsFontFamily`, `uiFontFamily`); ב-macOS, ב-iOS ובמסלול החלופי אין המתנה, ושאר המשפחות נטענות בשימוש הראשון. למדידה ודאית — `await document.fonts.load(...)` לפניה. אם טעינת הגופנים המקומיים נכשלת או מתעכבת, אוצריא מטביעה אותם כ-`data:` לפני ה-boot. לשמירה ולייצוא השתמשו ב-`fonts.resolveFamilies`, שמחזיר תמיד כללים עם בייטים מוטבעים. ניתן להפנות אליהם ישירות מ-CSS. השאירו תמיד `serif` (ועדיף גם `'David'`) בסוף שרשרת ה-`font-family`, למשפחה שאינה קיימת במכונה.
 
 > **כותרת התוסף — בפס עליון, לא בגוף התוכן:** התוסף נפתח כטאב קריאה ואוצריא אינה מציירת כותרת מעל ה-WebView. שם התוסף חייב להופיע בפס עליון קבוע ברקע `colorScheme.surfaceContainerHigh` — אותו צבע וגובה כמו הסרגל העליון של מסכי הספרים. ראה [DESIGN\_GUIDE.md § סרגל כותרת התוסף](DESIGN_GUIDE.md#סרגל-כותרת-התוסף-top-bar) ומתכון מלא ב-[COOKBOOK.md § 4](COOKBOOK.md#4-סרגל-כותרת-התוסף-top-bar).
 
-> מדריך עיצוב מלא — Color Roles, צורות, טיפוגרפיה, כפתורים, כרטיסים ואנימציות — ב-[DESIGN_GUIDE.md](DESIGN_GUIDE.md).
+> מדריך עיצוב מלא — ערכת נושא וטבלת טוקנים, מצבים וניגודיות, טיפוגרפיה, כפתורים, שדות, כרטיסים, תפריטים, התראות, טעינה/ריק/שגיאה, חלוניות, טבלאות, מגע וחלונות קטנים, מסך מלא ותאימות גרסאות — ב-[DESIGN_GUIDE.md](DESIGN_GUIDE.md), עם תוסף דוגמה שאפשר להריץ: [`examples/design-gallery`](examples/design-gallery).
 
 ---
 
@@ -867,7 +872,9 @@ Otzaria.on('plugin.boot', async (payload) => {
 ```
 
 - אוצריא טוענת את `main.js` במנוע הרקע, בתוך מסמך ריק שהיא מייצרת בעצמה בשורש התוסף. נתיבים יחסיים (`fetch`, `<script>` נוספים) נפתרים מול תיקיית התוסף, ו-`window.Otzaria` זמין כרגיל.
-- בווינדוס ובמק הקובץ נטען כמודול (`type="module"`) מ-origin נפרד לתוסף (`otzaria-plugin://<id>`), ולכן `import` ו-`import()` עובדים. בלינוקס ובאנדרואיד הוא נטען מ-`file://` כסקריפט רגיל, שבו מודולים חסומים — תוסף שצריך לרוץ בכל הפלטפורמות יארוז (bundle) לקובץ אחד בלי `import`.
+- בווינדוס ובמק הקובץ נטען כמודול (`type="module"`) מ-origin נפרד לתוסף (`otzaria-plugin-isolated:` בווינדוס ו-`otzaria-plugin:` במק; תוספי רקע ותיקים בווינדוס נשארים ב-`otzaria-plugin:`), ולכן `import` ו-`import()` עובדים. בלינוקס ובאנדרואיד הוא נטען מ-`file://` כסקריפט רגיל, שבו מודולים חסומים — תוסף שצריך לרוץ בכל הפלטפורמות יארוז (bundle) לקובץ אחד בלי `import`.
+- בווינדוס, התקנות קיימות שומרות את מקור האחסון שלהן. תוסף ותיק עם ממשק נשאר ב-`file://`, ולכן ממשיך לשתף אחסון דפדפן עם תוספים ותיקים אחרים שנטענים כך. תוסף ותיק שמקבל נקודת כניסה ללא ממשק משתמש בסכימה הקודמת של תוספי הרקע כדי לטעון את מעטפת המודולים. התקנה חדשה מקבלת מקור מבודד לפי מזהה התוסף. הסרה והתקנה מחדש של תוסף ותיק מעבירה אותו למקור המבודד בלי להעתיק את המאגר המשותף. עדכון רגיל שומר את המקור, והתקנה מחדש של תוסף שכבר השתמש במקור מבודד יכולה לגשת לנתוני הדפדפן שנשמרו בו.
+
 - לתוסף אין כרטיסייה: הוא לא מופיע בפאנל הכלים, אי אפשר להצמיד אותו לסרגל הניווט, ו-`plugin.openSelf` / `otzaria://plugin/<id>` לא פותחים דבר. בהגדרות הוא מופיע עם אפשרות השבתה, הרשאות, עדכון ומחיקה.
 - **האימות חוסם** תוסף ללא ממשק שאין לו דרך לפעול: חובה `app.run_on_startup`, ו-`contributes.startup` עם `activationEvents` או פקד/פריט תפריט שמפעילים את התוסף. `openPlugin`, `openPluginOnSubmit`, `contributes.toolTab` ו-`contributes.background.entrypoint` אסורים.
 - שתי ההרשאות `app.startup_contributions` ו-`app.run_on_startup` כבויות כברירת מחדל. מסך ההתקנה מסביר למשתמש שבלעדיהן התוסף לא יפעל, ולחיצה על פקד בלי הרשאת רקע מציגה הודעה שמפנה להגדרות.
@@ -1050,9 +1057,13 @@ Otzaria.on('plugin.boot', async (payload) => {
 
 זה **לא** מגביל זום שהתוסף מממש בעצמו: אירועי המגע והגלגלת ממשיכים להגיע לדף כרגיל, כך שקנבס או תצוגה עם pinch-zoom משלכם (האזנה ל-pointer/touch events, בדרך כלל עם `touch-action: none` על האלמנט) עובדים ללא הפרעה — ואף בלי תחרות מצד זום הדפדפן על אותה מחווה.
 
+### תפריטים נייטיביים ב-Windows
+
+ב-#6438 דווח שתפריטים נייטיביים של תוסף נסגרים בעת ניסיון בחירה בעכבר. הסיבה לא נקבעה. במקרה כזה אפשר להשתמש ברכיב בתוך הדף; הדוגמה כוללת גם ניווט מקלדת: [רשימה נפתחת בתוך הדף](DESIGN_GUIDE.md#רשימה-נפתחת-בתוך-הדף).
+
 ### קריאת לוח ההעתקה
 
-דף התוסף נטען מ-`file://`, ושם `navigator.clipboard.read()` ו-`readText()` **נדחים** — לא בגלל הקשר לא-מאובטח (`isSecureContext` הוא `true`) אלא בגלל הרשאת ה-`clipboard-read` של הדפדפן. אוצריא מעניקה אותה רק לתוסף שהצהיר על `clipboard.read` במניפסט **ושהמשתמש אישר** לו אותה; ברירת המחדל כבויה, והמשתמש יכול לכבות בכל עת. כל בקשת הרשאה אחרת של הדף — מצלמה, מיקרופון, מיקום — נדחית, ואין הרשאת מניפסט שפותחת אותה. היחידה שכן, מלבד זו, היא מניית הגופנים — ראו „מניית הגופנים המותקנים”.
+דף התוסף נטען מ-`file://` (בווינדוס ובמק מ-origin ייעודי לתוסף), ושם `navigator.clipboard.read()` ו-`readText()` **נדחים** — לא בגלל הקשר לא-מאובטח (`isSecureContext` הוא `true`) אלא בגלל הרשאת ה-`clipboard-read` של הדפדפן. אוצריא מעניקה אותה רק לתוסף שהצהיר על `clipboard.read` במניפסט **ושהמשתמש אישר** לו אותה; ברירת המחדל כבויה, והמשתמש יכול לכבות בכל עת. כל בקשת הרשאה אחרת של הדף — מצלמה, מיקרופון, מיקום — נדחית, ואין הרשאת מניפסט שפותחת אותה. היחידה שכן, מלבד זו, היא מניית הגופנים — ראו „מניית הגופנים המותקנים”.
 
 ```jsonc
 { "permissions": ["clipboard.read"], "minAppVersion": "0.9.97" }
@@ -1568,7 +1579,7 @@ otzaria://open/plugin/<plugin-id>
 | קובץ | תוכן |
 |------|------|
 | [`API_REFERENCE.md`](API_REFERENCE.md) | תיעוד מלא של כל ה-API — כל method עם פרמטרים, ערכי החזרה ודוגמאות |
-| [`DESIGN_GUIDE.md`](DESIGN_GUIDE.md) | מדריך עיצוב מלא — Color Roles, צורות, טיפוגרפיה, כפתורים, כרטיסים ואנימציות |
+| [`DESIGN_GUIDE.md`](DESIGN_GUIDE.md) | מדריך עיצוב מלא: טבלת טוקנים, רכיבים, מצבים, מגע, מסך מלא ותאימות גרסאות, עם תוסף הדוגמה [`design-gallery`](examples/design-gallery) |
 | [`COOKBOOK.md`](COOKBOOK.md) | מתכוני קוד מעשיים — גופן מותאם אישית, אייקונים מאוצריא, וחלונית הגדרות בסגנון "לוח שנה" |
 | [`ICONS.md`](ICONS.md) | ספריות האייקונים הזמינות לתוסף — רשימת אייקוני אוצריא (מגונררת מהספרייה), כלל ההכרעה מול פלואנט, והתחיליות `otzaria:` / `fluent:` |
 | [`otzaria_plugin.d.ts`](otzaria_plugin.d.ts) | הגדרות TypeScript עבור האובייקט הגלובלי `Otzaria`. ניתן לכלול בפרויקטי TypeScript של תוספים לקבלת השלמה אוטומטית (autocomplete) ב-IDE. אינו נטען בריצה — האובייקט עצמו מוזרק על-ידי ה-host. |

@@ -62,4 +62,19 @@ class CategoryCommentatorsService {
   static Future<void> reset(String category) async {
     await Settings.setValue<String?>('$_keyPrefix$category', null);
   }
+
+  /// "כל המפרשים" — נפתר בכל ספר לכל המפרשים הזמינים בו, ולא לשמות מפרשי
+  /// הספר שממנו נקבע (issue #6583).
+  static const String _allMarker = '__ALL__';
+
+  /// קובע את "כל המפרשים" כמפרשים הקבועים של [category].
+  static Future<void> saveAll(String category) =>
+      Settings.setValue<String>('$_keyPrefix$category', _allMarker);
+
+  /// האם נקבעו "כל המפרשים" לקטגוריה הרלוונטית ביותר של הספר.
+  static bool loadsAll(String? heCategories) {
+    final category = getActiveCategory(heCategories);
+    return category != null &&
+        Settings.getValue<String>('$_keyPrefix$category') == _allMarker;
+  }
 }

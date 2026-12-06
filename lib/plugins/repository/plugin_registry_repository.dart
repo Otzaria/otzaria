@@ -29,20 +29,27 @@ class PluginRegistryRepository {
     List<PluginGroup> groups, {
     required Set<String> pluginScope,
     required bool keepExisting,
+    PluginGroupSection section = PluginGroupSection.plugins,
   }) async {
     await _db.restorePluginGroups(
       groups,
       pluginScope: pluginScope,
       keepExisting: keepExisting,
+      section: section,
     );
     _groupChanges.add(this);
   }
 
   Future<PluginGroupsSnapshot> createPluginGroup(
     String name,
-    List<String> pluginIds,
-  ) async {
-    final groups = await _db.createPluginGroup(name, pluginIds);
+    List<String> pluginIds, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
+    final groups = await _db.createPluginGroup(
+      name,
+      pluginIds,
+      section: section,
+    );
     _groupChanges.add(this);
     return groups;
   }
@@ -67,9 +74,14 @@ class PluginRegistryRepository {
 
   Future<PluginGroupsSnapshot> movePluginToGroup(
     String pluginId,
-    String? groupId,
-  ) async {
-    final groups = await _db.movePluginToGroup(pluginId, groupId);
+    String? groupId, {
+    PluginGroupSection section = PluginGroupSection.plugins,
+  }) async {
+    final groups = await _db.movePluginToGroup(
+      pluginId,
+      groupId,
+      section: section,
+    );
     _groupChanges.add(this);
     return groups;
   }
@@ -140,10 +152,11 @@ class PluginRegistryRepository {
     InstalledPlugin plugin,
     Map<String, bool> permissions,
   ) async {
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       await _keepSavedEnabled(plugin),
       permissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -166,12 +179,13 @@ class PluginRegistryRepository {
     InstalledPlugin expectedPlugin,
     Map<String, bool> expectedPermissions,
   ) async {
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       plugin,
       permissions,
       expectedPlugin: expectedPlugin,
       expectedPermissions: expectedPermissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -185,6 +199,7 @@ class PluginRegistryRepository {
       );
     }
     await _db.deletePlugin(pluginId);
+    revokePendingFileAccess(pluginId);
     _revokeSemanticAccess(pluginId);
     _groupChanges.add(this);
   }
@@ -210,10 +225,11 @@ class PluginRegistryRepository {
     if (plugin.devRootPath == null || plugin.devRootPath!.trim().isEmpty) {
       throw ArgumentError('Development plugin must have a valid devRootPath');
     }
-    await _db.insertOrUpdatePluginWithPermissions(
+    final revoked = await _db.insertOrUpdatePluginWithPermissions(
       await _keepSavedEnabled(plugin),
       permissions,
     );
+    if (revoked) revokePendingFileAccess(plugin.pluginId);
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
@@ -227,6 +243,7 @@ class PluginRegistryRepository {
       );
     }
     await _db.deletePlugin(pluginId);
+    revokePendingFileAccess(pluginId);
     _revokeSemanticAccess(pluginId);
     _groupChanges.add(this);
   }

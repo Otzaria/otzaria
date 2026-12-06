@@ -2,9 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_host_shortcuts.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 
 void main() {
-  tearDown(() => PluginHostShortcuts.isMacForTesting = null);
+  setUp(() => ShortcutHelper.isMacForTesting = false);
+  tearDown(() {
+    PluginHostShortcuts.isMacForTesting = null;
+    ShortcutHelper.isMacForTesting = null;
+  });
 
   PluginHostShortcut byId(List<PluginHostShortcut> list, String id) =>
       list.singleWhere((s) => s.id == id);
@@ -48,6 +53,21 @@ void main() {
       expect(ids, isNot(contains('key-shortcut-shamor-zachor-cycle-filter')));
     });
 
+    test(
+      'fixed modifiers stay physical independently of the host platform',
+      () {
+        for (final canonicalMac in [false, true]) {
+          ShortcutHelper.isMacForTesting = canonicalMac;
+          PluginHostShortcuts.isMacForTesting = true;
+          final shortcuts = PluginHostShortcuts.build(const {});
+          expect(byId(shortcuts, 'fixed:meta+1').meta, isTrue);
+          expect(byId(shortcuts, 'fixed:meta+1').ctrl, isFalse);
+          expect(byId(shortcuts, 'fixed:ctrl+1').ctrl, isTrue);
+          expect(byId(shortcuts, 'fixed:ctrl+1').meta, isFalse);
+        }
+      },
+    );
+
     test('קיצור ריק או לא-מוכר מושמט', () {
       final list = PluginHostShortcuts.build({
         'key-shortcut-open-history': '',
@@ -86,6 +106,26 @@ void main() {
       expect(ctrlTab.ctrl, isTrue);
       expect(ctrlTab.meta, isFalse);
       expect(ctrlTab.codes, ['Tab']);
+    });
+
+    test('ב-Mac גם Cmd+1..9 מועבר לתוסף; מחוץ ל-Mac לא', () {
+      ShortcutHelper.isMacForTesting = true;
+      final mac = PluginHostShortcuts.build(const {});
+      for (var digit = 1; digit <= 9; digit++) {
+        final cmd = byId(mac, 'fixed:meta+$digit');
+        expect(cmd.meta, isTrue, reason: 'Cmd+$digit');
+        expect(cmd.ctrl, isFalse, reason: 'Cmd+$digit');
+        expect(cmd.codes, ['Digit$digit', 'Numpad$digit']);
+        // Ctrl+ספרה נשאר מועבר גם ב-Mac.
+        expect(byId(mac, 'fixed:ctrl+$digit').ctrl, isTrue);
+      }
+
+      PluginHostShortcuts.isMacForTesting = false;
+      final other = PluginHostShortcuts.build(const {});
+      expect(
+        other.map((s) => s.id),
+        isNot(contains('fixed:meta+1')),
+      );
     });
   });
 

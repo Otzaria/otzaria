@@ -1,8 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/services/reader_location_tracker.dart';
@@ -253,6 +256,41 @@ void main() {
       expect(dispatchedEvents.single.payload['currentBook'], 'שמות');
       tracker.dispose();
     });
+
+    test(
+      'ignores an old catalog response after movement in the same tab',
+      () async {
+        final repository = DataRepository.instance;
+        addTearDown(repository.invalidateLibraryCache);
+        final loading = Completer<Library>();
+        repository.library = loading.future;
+        final tab = TextBookTab(book: TextBook(title: 'בראשית'), index: 42)
+          ..currentTitle.value = 'פרק ג';
+        addTearDown(tab.dispose);
+        final tracker = buildTracker(
+          initialState: TabsState(tabs: [tab], currentTabIndex: 0),
+        );
+        addTearDown(tracker.dispose);
+        await settle();
+
+        repository.library = Future.value(
+          Library(categories: [])
+            ..books = [TextBook(id: 102, title: tab.book.title)],
+        );
+        tab.currentTitle.value = 'פרק ד';
+        await settle();
+        expect(dispatchedEvents.single.payload['currentRef'], 'פרק ד');
+        expect(dispatchedEvents.single.payload['currentId'], 102);
+
+        loading.complete(
+          Library(categories: [])
+            ..books = [TextBook(id: 101, title: tab.book.title)],
+        );
+        await settle();
+
+        expect(dispatchedEvents, hasLength(1));
+      },
+    );
 
     test('dispatches updated payload when title changes', () async {
       final textTab = TextBookTab(

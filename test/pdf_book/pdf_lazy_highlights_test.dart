@@ -120,7 +120,7 @@ class _Controller extends PdfViewerController {
   }
 
   @override
-  void invalidate() {}
+  void invalidate({bool relayout = true}) {}
 }
 
 class _Session extends CenteredTextSearchSession {

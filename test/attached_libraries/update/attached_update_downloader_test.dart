@@ -137,7 +137,8 @@ void main() {
         outputPath: output,
       );
       expect(await File(output).readAsBytes(), bytes);
-      expect(File(combined).existsSync(), isFalse);
+      // The caller removes the download once the install succeeded (#6740).
+      expect(await File(combined).readAsBytes(), bytes);
     },
   );
 

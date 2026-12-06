@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
+import 'package:otzaria/search/models/search_result_pages.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -57,6 +60,36 @@ class SemanticFeedbackPorts {
   Future<void> whenQueued() => _whenQueued();
 }
 
+class _PageFeedback {
+  _PageFeedback(this.offset, this.length);
+
+  final int offset;
+  final int length;
+  final ready = Completer<List<bool>>();
+}
+
+typedef _ConsentStamp = ({int observed, int? service});
+
+class _SearchFeedback {
+  _SearchFeedback(this.consentEpoch);
+
+  final _ConsentStamp consentEpoch;
+  final pages = <_PageFeedback>[];
+  final votes = <int, SearchFeedbackVote>{};
+  SemanticSearchContext? context;
+  int pendingActions = 0;
+
+  Future<bool> isUserBook(int index) async {
+    for (final page in pages.reversed) {
+      final local = index - page.offset;
+      if (local >= 0 && local < page.length) {
+        return (await page.ready.future)[local];
+      }
+    }
+    return true;
+  }
+}
+
 /// תוצאות החיפוש הסמנטי של כרטיסייה אחת, והטלמטריה שלהן.
 class SemanticResultsBloc
     extends Bloc<SemanticResultsEvent, SemanticResultsState> {
@@ -66,6 +99,7 @@ class SemanticResultsBloc
     SemanticUserBookResolver? isUserBook,
     SemanticPassageResolver? resolvePassage,
     DateTime Function()? clock,
+    this.afterResultsFrame,
     this.pageSize = 30,
   }) : _resolveSource = resolveSource ?? resolveSemanticResultsSource,
        _feedback = feedback ?? SemanticFeedbackPorts(),
@@ -89,6 +123,8 @@ class SemanticResultsBloc
   // מגבילים בדיקות מקור במקביל כדי שלא להתחיל את כל העמוד לפני שאפשר לבטלו.
   static const int _maxUserBookChecksInFlight = 8;
 
+  /// The UI supplies its next frame boundary; headless callers need no frame.
+  final Future<void> Function()? afterResultsFrame;
   final int pageSize;
   final SemanticSourceResolver _resolveSource;
   final SemanticFeedbackPorts _feedback;
@@ -97,14 +133,42 @@ class SemanticResultsBloc
   final DateTime Function() _clock;
 
   SemanticResultsSource? _source;
-  SemanticSearchContext? _context;
+  _SearchFeedback? _searchFeedback;
+  StreamSubscription<SearchFeedbackConsent>? _consentSubscription;
+  int _consentEpoch = 0;
+  late final SearchFeedbackConsentStore _consent = _feedback.consent;
+  final _contextConsentEpoch = Expando<_ConsentStamp>();
+  _ConsentStamp get _consentStamp {
+    final consent = _consent;
+    return (
+      observed: _consentEpoch,
+      service: consent is SearchFeedbackService ? consent.consentEpoch : null,
+    );
+  }
+
+  bool _canRecord(_SearchFeedback run) =>
+      !isClosed && run.consentEpoch == _consentStamp && _isCollecting;
+
+  String? _executedMode;
+  Future<void>? _pageFeedback;
+  int _votesWaitingForClassification = 0;
+
+  /// Captures the current list for a user action made before its metadata arrived.
+  Future<SemanticSearchContext?> feedbackContextFor(int searchId) async {
+    if (searchId != state.searchId) return null;
+    await _pageFeedback;
+    return !isClosed && searchId == state.searchId ? searchContext : null;
+  }
+
   final List<bool> _userBookFlags = [];
   final _publicVotes = <({String filePath, BigInt id}), SearchFeedbackVote>{};
   int _generation = 0;
+  SemanticSearchPaintTrace? _paintTrace;
+  SemanticSearchPaintTrace? get paintTrace => _paintTrace;
   SemanticCancelHandle? _highlightCancel;
 
   /// ההקשר של החיפוש האחרון שהוצג; `null` לפני חיפוש.
-  SemanticSearchContext? get searchContext => _context;
+  SemanticSearchContext? get searchContext => _searchFeedback?.context;
 
   /// האם התוצאה במיקום [index] מספר אישי (בספק — כן).
   bool isUserBookAt(int index) =>
@@ -112,7 +176,7 @@ class SemanticResultsBloc
 
   bool get _isCollecting {
     try {
-      return _feedback.consent.consent == SearchFeedbackConsent.granted &&
+      return _consent.consent == SearchFeedbackConsent.granted &&
           _feedback.recorder.isCollecting;
     } catch (error) {
       debugPrint('[SemanticResults] consent: $error');
@@ -126,10 +190,20 @@ class SemanticResultsBloc
     bool refresh = false,
   }) async {
     final generation = ++_generation;
+    _paintTrace?.cancel();
+    final diagnosticsSession = DeveloperDiagnostics.instance.collectionSession;
+    final trace = _paintTrace = diagnosticsSession == null
+        ? null
+        : SemanticSearchPaintTrace(generation, diagnosticsSession);
     _source?.cancel();
+    unawaited(_source?.endSession());
+    _source = null;
+    _executedMode = null;
+    _pageFeedback = null;
+    _votesWaitingForClassification = 0;
     _highlightCancel?.cancel();
     _highlightCancel = SemanticCancelHandle();
-    _context = null;
+    _searchFeedback = null;
     _userBookFlags.clear();
     if (!refresh) _publicVotes.clear();
     final options = event.options;
@@ -140,7 +214,7 @@ class SemanticResultsBloc
         searchId: generation,
       ),
     );
-    if (_feedback.consent.consent != SearchFeedbackConsent.granted) {
+    if (_consent.consent != SearchFeedbackConsent.granted) {
       emit(
         state.copyWith(
           status: SemanticResultsStatus.unavailable,
@@ -149,6 +223,10 @@ class SemanticResultsBloc
       );
       return;
     }
+    _consentSubscription ??= _consent.changes.listen((consent) {
+      if (consent != SearchFeedbackConsent.granted) _consentEpoch++;
+    }, onError: (Object _) => _consentEpoch++);
+    final feedbackRun = _searchFeedback = _SearchFeedback(_consentStamp);
     SemanticResultsSource? source;
     try {
       source = await _resolveSource();
@@ -165,27 +243,21 @@ class SemanticResultsBloc
       );
       return;
     }
-    _source = source;
+    final resolvedSource = source;
+    _source = resolvedSource;
     final startedAt = _clock();
+    trace?.fetching();
     final page = await _fetch(source, options, 0, generation, emit);
-    if (page == null || generation != _generation) return;
-
-    final engine = await _engineSnapshot(source);
-    final flags = await _userFlags(page.items, generation);
     if (generation != _generation) return;
-    final context = _context = SemanticSearchContext(
-      searchSessionId: _feedback.newId(),
-      query: options.query,
-      startedAt: startedAt,
-      params: buildSemanticParamsSnapshot(
-        options,
-        pageSize: pageSize,
-        ranking: source.ranking,
-      ),
-      response: buildSemanticResponseSnapshot(page),
-      engine: engine,
+    if (page == null) {
+      unawaited(source.endSession());
+      return;
+    }
+    trace?.received(
+      engineLatencyMs: source.isDebugPreview ? null : page.latencyMs,
     );
-    _userBookFlags.addAll(flags);
+    _executedMode = page.executedMode;
+
     // בלי זה כשל של החלק הסמנטי נראה כ"אין תוצאות".
     final semanticFailed = page.fallbackKind != null;
     final failedEmpty = semanticFailed && page.items.isEmpty;
@@ -195,7 +267,6 @@ class SemanticResultsBloc
             ? SemanticResultsStatus.failed
             : SemanticResultsStatus.loaded,
         items: page.items,
-        votes: _votesForPage(page.items, 0),
         morePages: page.hasMore,
         isDebugPreview: source.isDebugPreview,
         message: failedEmpty
@@ -207,10 +278,25 @@ class SemanticResultsBloc
       ),
     );
     add(SemanticHighlightsRequested(generation, 0, page.items.length));
-    if (_isCollecting) {
-      _feedback.recorder.recordSearch(context);
-      _recordShown(context, 0, page.items);
-    }
+    if (!page.hasMore) unawaited(source.endSession());
+    await (_pageFeedback = _preparePageFeedback(
+      page,
+      0,
+      feedbackRun,
+      emit,
+      createContext: () async => SemanticSearchContext(
+        searchSessionId: _feedback.newId(),
+        query: options.query,
+        startedAt: startedAt,
+        params: buildSemanticParamsSnapshot(
+          options,
+          pageSize: pageSize,
+          ranking: resolvedSource.ranking,
+        ),
+        response: buildSemanticResponseSnapshot(page),
+        engine: await _engineSnapshot(resolvedSource),
+      ),
+    ));
   }
 
   Future<void> _onMoreRequested(
@@ -219,7 +305,9 @@ class SemanticResultsBloc
   ) async {
     final source = _source;
     final options = state.options;
+    final feedbackRun = _searchFeedback;
     if (source == null ||
+        feedbackRun == null ||
         options == null ||
         state.isLoadingMore ||
         !state.hasMore) {
@@ -229,6 +317,11 @@ class SemanticResultsBloc
     final searchId = state.searchId;
     final offset = state.items.length;
     emit(state.copyWith(isLoadingMore: true, clearMessage: true));
+    if (_votesWaitingForClassification > 0) {
+      // A vote made before source classification must still affect this page.
+      await feedbackContextFor(searchId);
+      if (generation != _generation) return;
+    }
     final page = await _fetch(source, options, offset, generation, emit);
     if (generation != _generation) return;
     if (page == null) {
@@ -236,25 +329,15 @@ class SemanticResultsBloc
       return;
     }
     // עמוד מסדר חדש מחליף את הרשימה ומתחיל הקשר משוב חדש.
-    if (page.sessionRestarted ||
-        (_context != null &&
-            page.executedMode != _context!.response.executedMode)) {
-      await _onSubmitted(
-        SemanticSearchSubmitted(options),
-        emit,
-        refresh: true,
-      );
+    if (page.sessionRestarted || page.executedMode != _executedMode) {
+      await _onSubmitted(SemanticSearchSubmitted(options), emit, refresh: true);
       return;
     }
-    final flags = await _userFlags(page.items, generation);
-    if (generation != _generation) return;
-    _userBookFlags.addAll(flags);
     emit(
       state.copyWith(
         isLoadingMore: false,
         clearMessage: true,
-        items: [...state.items, ...page.items],
-        votes: {...state.votes, ..._votesForPage(page.items, offset)},
+        items: SearchResultPages.append(state.items, page.items),
         // עמוד ריק אומר שאין עוד, גם כשהמקור דיווח אחרת.
         morePages: page.items.isNotEmpty && page.hasMore,
       ),
@@ -262,9 +345,65 @@ class SemanticResultsBloc
     add(
       SemanticHighlightsRequested(searchId, offset, offset + page.items.length),
     );
-    final context = _context;
-    if (context != null && _isCollecting && page.items.isNotEmpty) {
-      _recordShown(context, offset, page.items);
+    if (!state.morePages) unawaited(source.endSession());
+    await (_pageFeedback = _preparePageFeedback(
+      page,
+      offset,
+      feedbackRun,
+      emit,
+      previous: _pageFeedback,
+    ));
+  }
+
+  /// Prepare feedback in display order, after the frame containing this page.
+  /// Until its flags arrive, every item in the page is private.
+  Future<void> _preparePageFeedback(
+    SemanticResultsPage page,
+    int offset,
+    _SearchFeedback run,
+    Emitter<SemanticResultsState> emit, {
+    Future<SemanticSearchContext> Function()? createContext,
+    Future<void>? previous,
+  }) async {
+    final feedback = _PageFeedback(offset, page.items.length);
+    run.pages.add(feedback);
+    bool current() =>
+        !emit.isDone && !isClosed && identical(run, _searchFeedback);
+    bool needed() => current() || (run.pendingActions > 0 && _canRecord(run));
+    try {
+      await previous;
+      if (!needed()) return;
+      await afterResultsFrame?.call();
+      if (!needed()) return;
+      final context = createContext == null
+          ? run.context
+          : await createContext();
+      if (context == null || !needed()) return;
+      final flags = await _userFlags(page.items, needed);
+      if (!needed()) return;
+      run.context = context;
+      _contextConsentEpoch[context] = run.consentEpoch;
+      if (current()) {
+        _userBookFlags.addAll(flags);
+        final restored = _votesForPage(page.items, offset);
+        if (restored.isNotEmpty) {
+          run.votes.addAll(restored);
+          emit(state.copyWith(votes: Map.of(run.votes)));
+        }
+      }
+      if (_canRecord(run)) {
+        if (offset == 0) _feedback.recorder.recordSearch(context);
+        if (offset == 0 || page.items.isNotEmpty) {
+          _recordShown(context, offset, page.items, flags);
+        }
+      }
+      feedback.ready.complete(flags);
+    } catch (_) {
+      debugPrint('[SemanticResults] Feedback preparation failed');
+    } finally {
+      if (!feedback.ready.isCompleted) {
+        feedback.ready.complete(List<bool>.filled(page.items.length, true));
+      }
     }
   }
 
@@ -330,6 +469,9 @@ class SemanticResultsBloc
     }
     _generation++;
     _source?.cancel();
+    if (state.status == SemanticResultsStatus.loading) {
+      unawaited(_source?.endSession());
+    }
     emit(
       state.status == SemanticResultsStatus.loading
           ? state.copyWith(status: SemanticResultsStatus.cancelled)
@@ -337,45 +479,63 @@ class SemanticResultsBloc
     );
   }
 
-  void _onVoteToggled(
+  Future<void> _onVoteToggled(
     SemanticVoteToggled event,
     Emitter<SemanticResultsState> emit,
-  ) {
+  ) async {
     final index = event.index;
-    if (index < 0 || index >= state.items.length) return;
-    final votes = Map<int, SearchFeedbackVote>.of(state.votes);
-    final SearchFeedbackVote recorded;
-    if (votes[index] == event.vote) {
-      votes.remove(index);
-      recorded = SearchFeedbackVote.cleared;
-    } else {
-      votes[index] = event.vote;
-      recorded = event.vote;
+    if (index < 0 ||
+        index >= state.items.length ||
+        (event.searchId != null && event.searchId != state.searchId)) {
+      return;
     }
+    final run = _searchFeedback;
+    if (run == null) return;
     final item = state.items[index];
-    final isUserBook = isUserBookAt(index);
-    // גם הציונים בדף הבא עשויים להיכלל במשוב הקיים.
-    if (!isUserBook) {
-      final key = (filePath: item.filePath, id: item.id);
-      if (recorded == SearchFeedbackVote.cleared) {
-        _publicVotes.remove(key);
+    bool current() => identical(run, _searchFeedback) && !emit.isDone;
+    run.pendingActions++;
+    try {
+      bool isUserBook;
+      if (index < _userBookFlags.length) {
+        isUserBook = _userBookFlags[index];
       } else {
-        _publicVotes[key] = recorded;
+        _votesWaitingForClassification++;
+        try {
+          isUserBook = await run.isUserBook(index);
+        } finally {
+          if (identical(run, _searchFeedback)) {
+            _votesWaitingForClassification--;
+          }
+        }
       }
+      final SearchFeedbackVote recorded;
+      if (run.votes[index] == event.vote) {
+        run.votes.remove(index);
+        recorded = SearchFeedbackVote.cleared;
+      } else {
+        run.votes[index] = event.vote;
+        recorded = event.vote;
+      }
+      if (current()) {
+        if (!isUserBook) {
+          final key = (filePath: item.filePath, id: item.id);
+          if (recorded == SearchFeedbackVote.cleared) {
+            _publicVotes.remove(key);
+          } else {
+            _publicVotes[key] = recorded;
+          }
+        }
+        emit(state.copyWith(votes: Map.of(run.votes)));
+      }
+      final context = run.context;
+      if (context == null || isUserBook || !_canRecord(run)) return;
+      final snapshot = await _fullSnapshot(item, index, isUserBook: false);
+      if (_canRecord(run)) {
+        _feedback.recorder.recordVote(context, snapshot, recorded);
+      }
+    } finally {
+      run.pendingActions--;
     }
-    emit(state.copyWith(votes: votes));
-    final context = _context;
-    if (context == null || isUserBook || !_isCollecting) return;
-    unawaited(
-      _fullSnapshot(
-        item,
-        index,
-        isUserBook: false,
-      ).then(
-        (snapshot) =>
-            _feedback.recorder.recordVote(context, snapshot, recorded),
-      ),
-    );
   }
 
   /// רושם פתיחה של התוצאה [index] (או של [sibling] שבכרטיס שלה) ומחזיר את
@@ -386,25 +546,62 @@ class SemanticResultsBloc
     MergedSibling? sibling,
     SemanticSearchContext? expectedContext,
     SemanticResultItem? expectedItem,
+  }) async => (await recordOpenWithContext(
+    index,
+    via,
+    sibling: sibling,
+    expectedContext: expectedContext,
+    expectedItem: expectedItem,
+  ))?.openId;
+
+  /// Captures the result at the start of the user action. [opened] confirms
+  /// navigation succeeded, even when it has already hidden the results screen.
+  Future<({SemanticSearchContext context, String openId})?>
+  recordOpenWithContext(
+    int index,
+    SearchFeedbackOpenVia via, {
+    MergedSibling? sibling,
+    SemanticSearchContext? expectedContext,
+    SemanticResultItem? expectedItem,
+    Future<bool>? opened,
   }) async {
-    final context = _context;
-    if (context == null ||
-        (expectedContext != null && !identical(expectedContext, context)) ||
+    final run = _searchFeedback;
+    if (run == null ||
+        !_canRecord(run) ||
         index < 0 ||
         index >= state.items.length ||
-        !_isCollecting) {
+        (expectedContext != null && !identical(expectedContext, run.context))) {
       return null;
     }
     final parent = state.items[index];
     if (expectedItem != null && parent != expectedItem) return null;
     final item = sibling == null ? parent : parent.forSibling(sibling);
-    final isUserBook = sibling == null
-        ? isUserBookAt(index)
-        : await _isUserBook(item).catchError((Object _) => true);
-    if (isUserBook) return null;
-    final snapshot = await _fullSnapshot(item, index, isUserBook: false);
-    if (!identical(context, _context) || !_isCollecting) return null;
-    return _feedback.recorder.recordOpen(context, snapshot, via);
+    run.pendingActions++;
+    try {
+      if (opened != null && !await opened) return null;
+      if (!_canRecord(run)) return null;
+      final parentIsPrivate = await run.isUserBook(index);
+      final context = run.context;
+      if (context == null || !_canRecord(run)) return null;
+      if (sibling == null) {
+        if (parentIsPrivate) return null;
+      } else {
+        try {
+          if (await _isUserBook(item)) return null;
+        } catch (_) {
+          return null;
+        }
+      }
+      if (!_canRecord(run)) return null;
+      final snapshot = await _fullSnapshot(item, index, isUserBook: false);
+      if (!_canRecord(run)) return null;
+      return (
+        context: context,
+        openId: _feedback.recorder.recordOpen(context, snapshot, via),
+      );
+    } finally {
+      run.pendingActions--;
+    }
   }
 
   /// מדווח על זמן העיון בתוצאה שנפתחה ב-[recordOpen]; מסתיים כשנכתב לתור.
@@ -414,7 +611,11 @@ class SemanticResultsBloc
     Duration dwell,
     SearchFeedbackDwellEnd end,
   ) async {
-    if (!_isCollecting) return;
+    if (isClosed ||
+        _contextConsentEpoch[context] != _consentStamp ||
+        !_isCollecting) {
+      return;
+    }
     _feedback.recorder.recordDwell(context, openId, dwell, end);
     await _feedback.whenQueued();
   }
@@ -501,14 +702,14 @@ class SemanticResultsBloc
 
   Future<List<bool>> _userFlags(
     List<SemanticResultItem> items,
-    int generation,
+    bool Function() needed,
   ) async {
     // Defaults to private for failures and work abandoned by a newer search.
     final flags = List<bool>.filled(items.length, true);
     var next = 0;
 
     Future<void> worker() async {
-      while (next < items.length && generation == _generation && !isClosed) {
+      while (next < items.length && needed()) {
         final index = next++;
         try {
           flags[index] = await _isUserBook(items[index]);
@@ -529,13 +730,14 @@ class SemanticResultsBloc
     SemanticSearchContext context,
     int offset,
     List<SemanticResultItem> items,
+    List<bool> flags,
   ) {
     _feedback.recorder.recordResultsShown(context, offset, [
       for (var i = 0; i < items.length; i++)
         buildSemanticResultSnapshot(
           items[i],
           rank: semanticResultRank(offset, i),
-          isUserBook: isUserBookAt(offset + i),
+          isUserBook: flags[i],
         ),
     ]);
   }
@@ -560,10 +762,16 @@ class SemanticResultsBloc
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _generation++;
     _source?.cancel();
+    _paintTrace?.cancel();
+    final ended = _source?.endSession();
     _highlightCancel?.cancel();
-    return super.close();
+    await Future.wait<void>([
+      super.close(),
+      ?ended,
+      ?_consentSubscription?.cancel(),
+    ]);
   }
 }

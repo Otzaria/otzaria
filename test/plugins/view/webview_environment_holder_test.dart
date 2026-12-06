@@ -197,10 +197,15 @@ void main() {
         r'C:\app-data\webview2',
       );
 
-      final registration = settings.customSchemeRegistrations!.single;
-      expect(registration.scheme, pluginAssetScheme);
-      expect(registration.treatAsSecure, isTrue);
-      expect(registration.hasAuthorityComponent, isTrue);
+      final registrations = settings.customSchemeRegistrations!;
+      expect(registrations.map((settings) => settings.scheme), [
+        pluginAssetScheme,
+        isolatedPluginAssetScheme,
+      ]);
+      for (final registration in registrations) {
+        expect(registration.treatAsSecure, isTrue);
+        expect(registration.hasAuthorityComponent, isTrue);
+      }
     });
   });
 }

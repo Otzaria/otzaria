@@ -10,8 +10,11 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_virtual_window_frame.dart';
 
 /// מצב הכפתור כפי שהמערכת רואה אותו, כשהיא ולא Flutter מקבלת את העכבר.
-typedef SnapButtonBuilder =
-    Widget Function(BuildContext context, bool hovered, bool pressed);
+typedef SnapButtonBuilder = Widget Function(
+  BuildContext context,
+  bool hovered,
+  bool pressed,
+);
 
 /// כפתור הגדלה שמציג את תפריט Snap Layouts של Windows 11 (#4021). מעליו העכבר
 /// עובר ל-runner (HTMAXBUTTON), שמחזיר ריחוף, לחיצה והקלקה.
@@ -78,7 +81,9 @@ class _SnapLayoutsMaximizeButtonState extends State<SnapLayoutsMaximizeButton> {
     final box = _probeKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final view = View.maybeOf(context);
-    if (view == null) return null;
+    if (view == null || view.platformDispatcher.view(id: view.viewId) == null) {
+      return null;
+    }
     var rect = MatrixUtils.transformRect(
       box.getTransformTo(null),
       Offset.zero & box.size,
@@ -149,6 +154,7 @@ class SnapLayoutsBridge {
 
   final Map<int, _SnapLayoutsMaximizeButtonState> _buttons = {};
   final Map<int, Rect?> _sent = {};
+  final Map<int, Object> _requests = {};
 
   /// false אחרי שה-runner ענה שאין Snap Layouts (Windows 10) או אין ערוץ.
   bool _supported = true;
@@ -158,6 +164,8 @@ class SnapLayoutsBridge {
   void _attach(_SnapLayoutsMaximizeButtonState button) {
     final window = button.widget.window;
     if (window == null || !_platformMaySupport || !_supported) return;
+    final previous = _buttons[window];
+    if (previous != null) _detach(previous, window);
     _buttons[window] = button;
     if (!_handlerInstalled) {
       _handlerInstalled = true;
@@ -196,29 +204,53 @@ class SnapLayoutsBridge {
     } else {
       _sent[window] = rect;
     }
-    unawaited(_send(window, rect));
+    final request = _requests[window] = Object();
+    unawaited(_send(window, rect, request));
   }
 
-  Future<void> _send(int window, Rect? rect) async {
+  Future<void> _send(int window, Rect? rect, Object request) async {
+    final button = _buttons[window];
+    bool isCurrent() =>
+        _supported &&
+        identical(_requests[window], request) &&
+        identical(_buttons[window], button) &&
+        (button == null
+            ? rect == null
+            : button.mounted && button._exposedRect() == rect);
+
     try {
-      final ok = await channel.invokeMethod<bool>('setMaximizeButton', {
-        'hwnd': window,
-        'left': rect?.left.toInt() ?? 0,
-        'top': rect?.top.toInt() ?? 0,
-        'right': rect?.right.toInt() ?? 0,
-        'bottom': rect?.bottom.toInt() ?? 0,
-      });
-      if (ok != true && rect != null) _disable();
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0 && !isCurrent()) return;
+        final ok = await channel.invokeMethod<bool>('setMaximizeButton', {
+          'hwnd': window,
+          'left': rect?.left.toInt() ?? 0,
+          'top': rect?.top.toInt() ?? 0,
+          'right': rect?.right.toInt() ?? 0,
+          'bottom': rect?.bottom.toInt() ?? 0,
+        });
+        if (rect == null || ok == true || !isCurrent()) return;
+        // null הוא כשל רישום בחלון; false אומר שהמערכת אינה תומכת.
+        if (ok == false) {
+          _disable();
+          return;
+        }
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
     } on MissingPluginException {
-      _disable();
+      if (rect != null && isCurrent()) _disable();
     } on PlatformException {
-      _disable();
+      if (rect != null && isCurrent()) _disable();
+    } finally {
+      if (identical(_requests[window], request)) _requests.remove(window);
     }
   }
 
   void _disable() {
     _supported = false;
     _sent.clear();
+    _requests.clear();
     for (final button in _buttons.values) {
       button._setState(hovered: false, pressed: false);
     }
@@ -241,6 +273,7 @@ class SnapLayoutsBridge {
   void debugReset() {
     _buttons.clear();
     _sent.clear();
+    _requests.clear();
     _supported = true;
     _frameCallbackPending = false;
     if (_handlerInstalled) channel.setMethodCallHandler(null);

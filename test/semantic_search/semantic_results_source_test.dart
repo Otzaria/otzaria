@@ -9,6 +9,8 @@ import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/repository/semantic_results_source.dart';
+import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart'
+    show kSemanticWarmUpQuery;
 import 'package:otzaria/semantic_search/services/semantic_fallback_log.dart';
 import 'package:otzaria/semantic_search/services/semantic_slow_search_log.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
@@ -81,10 +83,12 @@ SemanticSearchResponse _response({
   int? groupCount,
   required bool hasMore,
   bool sessionRestarted = false,
+  bool lexicalCountSkipped = false,
 }) => SemanticSearchResponse(
   results: [for (var i = 1; i <= results; i++) _result(i)],
   totalCount: totalCount,
-  lexicalTotalCount: 7,
+  lexicalTotalCount: lexicalCountSkipped ? 0 : 7,
+  lexicalCountSkipped: lexicalCountSkipped,
   groupCount: groupCount,
   countsAreExact: false,
   requestedMode: SemanticRetrievalMode.hybrid,
@@ -230,6 +234,53 @@ Future<void> main() async {
     expect(request.lexicalMode, SemanticLexicalMode.fuzzy);
     expect(request.effectiveFuzzyMaxDistance, 0);
   });
+
+  test(
+    'semantic-only skips the lexical count and releases only its own list',
+    () async {
+      const semantic = SemanticQueryOptions(
+        query: 'זמנים',
+        includeLexical: false,
+      );
+      const hybrid = SemanticQueryOptions(query: 'זמנים');
+      final other = EngineSemanticResultsSource(
+        buildRepository(root: root, backend: backend),
+      );
+      backend.response = _response(
+        results: 2,
+        totalCount: 4,
+        hasMore: true,
+        lexicalCountSkipped: true,
+      );
+      final first = await source.fetch(semantic, offset: 0, limit: 2);
+      final firstId = backend.searchRequests.last.paginationSessionId!;
+      expect(first!.lexicalTotalCount, isNull);
+      expect(backend.searchRequests.last.lexicalCount, isFalse);
+      expect(
+        backend.searchRequests
+            .singleWhere((r) => r.query == kSemanticWarmUpQuery)
+            .lexicalCount,
+        isFalse,
+      );
+      await other.fetch(hybrid, offset: 0, limit: 2);
+      final otherId = backend.searchRequests.last.paginationSessionId!;
+      expect(backend.searchRequests.last.lexicalCount, isTrue);
+      await source.fetch(semantic, offset: 2, limit: 2);
+      expect(backend.searchRequests.last.paginationSessionId, firstId);
+      source.cancel(); // Cancelling a continuation allows a retry from the same list.
+      expect(backend.endedSessions, isEmpty);
+      await source.fetch(semantic, offset: 0, limit: 2);
+      final replacement = backend.searchRequests.last.paginationSessionId!;
+      expect(backend.endedSessions, [firstId]);
+      expect(replacement, isNot(firstId));
+      await source.endSession();
+      await source.endSession();
+      expect(backend.endedSessions, [firstId, replacement]);
+      expect(backend.endedSessions, isNot(contains(otherId)));
+      await other.endSession();
+      expect(backend.endedSessions.last, otherId);
+    },
+  );
 
   test('יש עוד עמוד לפי hasMore של המנוע, לא לפי הספירות', () async {
     // הספירה מתארת חלון מועמדים: קטנה מהעמוד, ובכל זאת יש המשך.

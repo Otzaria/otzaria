@@ -1,3 +1,5 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/core/download_network_policy.dart';
@@ -76,9 +78,11 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
     on<UpdateExternalResultsFirst>(_onUpdateExternalResultsFirst);
+    on<UpdateShowPersonalNotesInSearch>(_onUpdateShowPersonalNotesInSearch);
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
+    on<UpdateBookSortOrder>(_onUpdateBookSortOrder, transformer: sequential());
     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
     on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
@@ -86,7 +90,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateShortcut>(_onUpdateShortcut);
     on<UpdateEnablePerBookSettings>(_onUpdateEnablePerBookSettings);
     on<UpdatePdfBookViewByDefault>(_onUpdatePdfBookViewByDefault);
-    on<UpdateTalmudBavliOpenFormat>(_onUpdateTalmudBavliOpenFormat);
     on<UpdateOfflineMode>(_onUpdateOfflineMode);
     on<UpdateDownloadsWifiOnly>(_onUpdateDownloadsWifiOnly);
     on<UpdateSoftwareAndBookUpdatesEnabled>(
@@ -110,6 +113,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
     on<UpdateSplitedView>(_onUpdateSplitedView);
     on<ExternalSettingChanged>(_onExternalSettingChanged);
+    on<UpdateOpenBooksInNewTab>(_onUpdateOpenBooksInNewTab);
     on<UpdateReadingTabsPlacement>(_onUpdateReadingTabsPlacement);
     on<UpdateReadingTabsColumnWidth>(_onUpdateReadingTabsColumnWidth);
     on<UpdateReadingTabsColumnCollapsed>(_onUpdateReadingTabsColumnCollapsed);
@@ -215,10 +219,12 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       sidebarWidth: settings['sidebarWidth'],
       facetFilteringWidth: settings['facetFilteringWidth'],
       externalResultsFirst: settings['externalResultsFirst'] ?? false,
+      showPersonalNotesInSearch: settings['showPersonalNotesInSearch'] ?? true,
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
       libraryViewMode: settings['libraryViewMode'],
+      bookSortOrder: settings['bookSortOrder'] ?? BookSortOrder.catalog,
       libraryShowPreview: settings['libraryShowPreview'],
       libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
       searchShowPreview: settings['searchShowPreview'] ?? true,
@@ -227,7 +233,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       ),
       enablePerBookSettings: settings['enablePerBookSettings'],
       pdfBookViewByDefault: settings['pdfBookViewByDefault'] ?? false,
-      talmudBavliOpenFormat: settings['talmudBavliOpenFormat'] ?? 'text',
       isOfflineMode: settings['isOfflineMode'] ?? false,
       downloadsWifiOnly: settings['downloadsWifiOnly'] ?? false,
       softwareAndBookUpdatesEnabled:
@@ -250,6 +255,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       splitedView: settings['splitedView'] ?? true,
       libraryPath: settings['libraryPath'] ?? '',
       hebrewBooksPath: settings['hebrewBooksPath'] ?? '',
+      openBooksInNewTab: settings['openBooksInNewTab'] ?? false,
       readingTabsPlacement:
           settings['readingTabsPlacement'] ??
           SettingsRepository.readingTabsPlacementTop,
@@ -296,14 +302,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updatePdfBookViewByDefault(event.pdfBookViewByDefault);
     emit(state.copyWith(pdfBookViewByDefault: event.pdfBookViewByDefault));
-  }
-
-  Future<void> _onUpdateTalmudBavliOpenFormat(
-    UpdateTalmudBavliOpenFormat event,
-    Emitter<SettingsState> emit,
-  ) async {
-    await _repository.updateTalmudBavliOpenFormat(event.talmudBavliOpenFormat);
-    emit(state.copyWith(talmudBavliOpenFormat: event.talmudBavliOpenFormat));
   }
 
   Future<void> _onUpdateDownloadsWifiOnly(
@@ -453,6 +451,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateFullscreenAutoHideToolbar(event.autoHide);
     emit(state.copyWith(fullscreenAutoHideToolbar: event.autoHide));
+  }
+
+  Future<void> _onUpdateOpenBooksInNewTab(
+    UpdateOpenBooksInNewTab event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateOpenBooksInNewTab(event.enabled);
+    emit(state.copyWith(openBooksInNewTab: event.enabled));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(
@@ -799,6 +805,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     emit(state.copyWith(externalResultsFirst: event.externalResultsFirst));
   }
 
+  Future<void> _onUpdateShowPersonalNotesInSearch(
+    UpdateShowPersonalNotesInSearch event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateShowPersonalNotesInSearch(event.visible);
+    emit(state.copyWith(showPersonalNotesInSearch: event.visible));
+  }
+
   Future<void> _onUpdateCommentaryPaneWidth(
     UpdateCommentaryPaneWidth event,
     Emitter<SettingsState> emit,
@@ -821,6 +835,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateCopyHeaderFormat(event.copyHeaderFormat);
     emit(state.copyWith(copyHeaderFormat: event.copyHeaderFormat));
+  }
+
+  Future<void> _onUpdateBookSortOrder(
+    UpdateBookSortOrder event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateBookSortOrder(event.order);
+    emit(state.copyWith(bookSortOrder: event.order));
   }
 
   Future<void> _onUpdateLibraryViewMode(

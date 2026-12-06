@@ -1,0 +1,10 @@
+name: otzaria_verify
+description: >
+  Standalone offline release verifier shipped with the Otzaria download assistants.
+  Reuses lib/update/signature (pure Dart) by relative import; needs only the plain Dart SDK.
+publish_to: none
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+dependencies:
+  crypto: ^3.0.8
+  meta: ^1.17.0

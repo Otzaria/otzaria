@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
@@ -60,6 +62,81 @@ void main() {
     linksLoading: linksLoading,
   );
 
+  group('בחירה בלעדית (#6183)', () {
+    test('מחליפה את הבחירה ושולחת אותו מפרש לפתיחה ולגלילה', () {
+      var active = ['משנה ברורה', 'ביאור הלכה', 'טורי זהב'];
+      final picked = <String>[];
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => active,
+        availableCommentators: const ['משנה ברורה', 'ביאור הלכה'],
+        commentatorGroups: const [],
+        onCommentatorsChanged: (updated, {required isAdding}) {
+          expect(isAdding, isTrue);
+          active = updated;
+        },
+        onCommentatorPicked: picked.add,
+      );
+      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      expect(only.children!.map((e) => e.label), ['משנה ברורה', 'ביאור הלכה']);
+      // בחירה שהתעדכנה אחרי פתיחת התפריט אינה נשארת במסלול הבלעדי.
+      active.add('מפרש שנטען מאוחר');
+      only.children!.first.onTap!();
+      expect(active, ['משנה ברורה']);
+      expect(picked, ['משנה ברורה']);
+      entryNamed(entries, 'ביאור הלכה').onTap!();
+      expect(active, ['משנה ברורה', 'ביאור הלכה']);
+    });
+
+    test('סימון בלעדי רק לבחירה יחידה וללא שמות כפולים', () {
+      final entries = build(
+        active: const ['רש"י'],
+        availableCommentators: const ['רש"י', 'רש"י', 'רמב"ן'],
+      );
+      final choices = entryNamed(
+        entries,
+        'הצג רק מפרש אחד (נשמר לספר)',
+      ).children!;
+      expect(choices.map((e) => e.label), ['רש"י', 'רמב"ן']);
+      expect(choices.map((e) => e.isSelected), [true, false]);
+      final multiple = build(active: const ['רש"י', 'רמב"ן']);
+      expect(
+        entryNamed(
+          multiple,
+          'הצג רק מפרש אחד (נשמר לספר)',
+        ).children!.every((e) => !e.isSelected),
+        isTrue,
+      );
+    });
+
+    test('orders exclusive choices like the grouped context menu', () {
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => const [],
+        availableCommentators: const ['Ungrouped', 'Later', 'Earlier', 'Later'],
+        commentatorGroups: const [
+          CommentatorGroup(
+            title: 'Era',
+            commentators: ['Later', 'Earlier', 'Unavailable'],
+            deathYears: {'Earlier': 1000, 'Later': 1200, 'Unavailable': 900},
+          ),
+        ],
+        onCommentatorsChanged: (_, {required isAdding}) {},
+        sortOrder: BookSortOrder.chronological,
+      );
+
+      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      expect(labelsOf(only.children!), ['Earlier', 'Later', 'Ungrouped']);
+    });
+
+    test('טעינה אינה מציעה רשימה ישנה או בחירה ריקה', () {
+      final entries = build(
+        availableCommentators: const [],
+        linksLoading: true,
+      );
+      expect(labelsOf(entries), ['טוען מפרשים…']);
+      expect(entries.single.enabled, isFalse);
+    });
+  });
+
   group('buildCommentatorsContextMenuChildren', () {
     test('uses the given label for showing all commentators', () {
       final entries = buildCommentatorsContextMenuChildren(
@@ -110,6 +187,7 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         ...available,
       ]);
     });
@@ -117,6 +195,7 @@ void main() {
     test('מציג את כל הקבוצות והמפרשים בסדר הדורות', () {
       expect(labelsOf(build()), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רש"י',
         'רמב"ן',
@@ -276,7 +355,11 @@ void main() {
         ],
         onCommentatorsChanged: (_, {required isAdding}) {},
       );
-      expect(labelsOf(entries), ['הצג את כל המפרשים על פסקה זו', 'רש"י']);
+      expect(labelsOf(entries), [
+        'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
+        'רש"י',
+      ]);
       expect(entries.where((e) => e.isDivider), hasLength(1));
     });
 
@@ -284,6 +367,7 @@ void main() {
       final entries = build(availableCommentators: const ['רמב"ן']);
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רמב"ן',
       ]);
@@ -480,6 +564,183 @@ void main() {
         cache.referenceLinks(book, 0)?.map((link) => link.connectionType),
         ['REFERENCE'],
       );
+    });
+  });
+
+  group('paragraphReferenceLinks — איחוד לפי הכתובת המוצגת (#6596)', () {
+    Link talmudLink(
+      String tractate,
+      String heRef,
+      int index2, {
+      int? index2End,
+      String type = 'other',
+    }) => Link(
+      heRef: heRef,
+      index1: 111,
+      path2: tractate,
+      index2: index2,
+      index2End: index2End,
+      heRefEnd: index2End == null ? null : '$tractate, מו., מ',
+      connectionType: type,
+      targetBookId: tractate.length,
+    );
+
+    test('קישור אחר וקישור מזוהה בטקסט לאותו מקום — פריט אחד, הטווח', () {
+      final other = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      final linker = talmudLink(
+        'סוכה',
+        'סוכה, מו., א',
+        1184,
+        index2End: 1196,
+        type: 'linker',
+      );
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [other, linker],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links, [linker]);
+    });
+
+    test('שתי שורות באותו דף — פריט אחד, שנפתח בשורה הראשונה', () {
+      final first = talmudLink('מנחות', 'מנחות, לו., א', 1319);
+      final later = talmudLink('מנחות', 'מנחות, לו., ו', 1324);
+      final otherPage = talmudLink('מנחות', 'מנחות, לו:, א', 1340);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [later],
+        },
+        queriedLinks: [otherPage, first, later],
+        paragraphIndex: 110,
+      );
+
+      expect(links, [first, otherPage]);
+    });
+
+    test('דפים שונים או ספרים שונים נשארים פריטים נפרדים', () {
+      final a = talmudLink('מנחות', 'מנחות, לו., א', 1319);
+      final b = talmudLink('מנחות', 'מנחות, לו:, א', 1340);
+      final c = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [a, b, c],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links.toSet(), {a, b, c});
+    });
+
+    test('יעד בלי heRef (שם הספר בלבד) — כל שורה נשארת פריט נפרד', () {
+      final a = talmudLink('ספר מצורף', 'ספר מצורף', 5);
+      final b = talmudLink('ספר מצורף', 'ספר מצורף', 40);
+
+      final links = paragraphReferenceLinks(
+        linksByLine: {
+          111: [a, b],
+        },
+        paragraphIndex: 110,
+      );
+
+      expect(links.toSet(), {a, b});
+    });
+
+    test('כתובת חסרה ב-JSON, ריקה או רווחים אינה מאחדת שורות', () {
+      for (final ref in [null, '', '  ']) {
+        Link at(int index) => Link.fromJson({
+          'heRef_2': ref,
+          'line_index_1': 111,
+          'line_index_2': index,
+          'path_2': 'מנחות',
+        });
+        final first = at(5);
+        final second = at(40);
+        expect(
+          paragraphReferenceLinks(
+            linksByLine: {
+              111: [first, second],
+            },
+            paragraphIndex: 110,
+          ),
+          [first, second],
+        );
+      }
+    });
+
+    test('נתיבים ומהדורות שונים עם אותה כותרת נשארים פריטים נפרדים', () {
+      Link edition(String path, String type) => Link(
+        heRef: 'מנחות, לו., א',
+        index1: 111,
+        path2: path,
+        index2: 1319,
+        connectionType: 'other',
+        targetFileType: type,
+      );
+      final links = [
+        edition('א/מנחות', 'txt'),
+        edition('ב/מנחות', 'txt'),
+        edition('א/מנחות', 'pdf'),
+      ];
+      expect(
+        paragraphReferenceLinks(
+          linksByLine: {111: links},
+          paragraphIndex: 110,
+        ),
+        unorderedEquals(links),
+      );
+    });
+
+    test('בשורה וטווח זהים נשמר הקישור עם עוגן', () {
+      final other = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      final linker = Link(
+        heRef: other.heRef,
+        index1: 111,
+        path2: other.path2,
+        index2: other.index2,
+        connectionType: 'linker',
+        targetBookId: other.targetBookId,
+        anchorStart: 1,
+        anchorEnd: 6,
+      );
+      expect(
+        paragraphReferenceLinks(
+          linksByLine: {
+            111: [other, linker],
+          },
+          paragraphIndex: 110,
+        ),
+        [linker],
+      );
+    });
+
+    test('אותה כתובת בספרייה אחרת נשארת פריט נפרד', () {
+      final official = talmudLink('סוכה', 'סוכה, מו., א', 1184);
+      Link from(BookSource source) => Link(
+        heRef: 'סוכה, מו., א',
+        index1: 111,
+        path2: 'סוכה',
+        index2: 1184,
+        connectionType: 'other',
+        targetBookId: 4,
+        targetSource: source,
+      );
+      final distinct = [
+        official,
+        from(BookSource.user),
+        from(BookSource.attached('first')),
+        from(BookSource.attached('second')),
+      ];
+      final links = paragraphReferenceLinks(
+        linksByLine: {111: distinct},
+        paragraphIndex: 110,
+      );
+
+      expect(links, unorderedEquals(distinct));
     });
   });
 

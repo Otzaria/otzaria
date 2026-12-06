@@ -184,6 +184,30 @@ void main() {
     verify: (_) => expect(repository.calls, hasLength(1)),
   );
 
+  blocTest<TextBookBloc, TextBookState>(
+    'שחזור מפרש לצד טורי צורת הדף טוען את כל היעדים בשאילתה אחת',
+    build: createBloc,
+    seed: () => loaded().copyWith(availableCommentators: const []),
+    act: (bloc) async {
+      await PageShapeSettingsManager.saveConfiguration(book.title, {
+        'left': SeforimFixtureIds.rashiTitle,
+      });
+      repository.gate.complete();
+      bloc.add(
+        const UpdateAvailableCommentators(
+          [SeforimFixtureIds.rashiTitle, 'מפרש הצד'],
+          [],
+          restoredSelection: ['מפרש הצד'],
+        ),
+      );
+      await _waitFor(() => (bloc.state as TextBookLoaded).links.isNotEmpty);
+      await _settle();
+    },
+    verify: (_) => expect(repository.calls.map((call) => call.targets), [
+      [SeforimFixtureIds.rashiTitle, 'מפרש הצד']..sort(),
+    ]),
+  );
+
   for (final failFirst in [false, true]) {
     blocTest<TextBookBloc, TextBookState>(
       'טעינת פרק מפורשת קודמת לעדכון מפרשים אוטומטי, כשל=$failFirst',

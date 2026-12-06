@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+
+import '../helpers/memory_settings_cache.dart';
 
 Category _category(String title, {Category? parent}) {
   final category = Category(
@@ -107,152 +111,6 @@ void main() {
     });
   });
 
-  group('isTalmudBavliPdfLibraryDuplicate', () {
-    const textTitles = {'ברכות'};
-
-    test('PDF נלווה של מסכת עם מהדורת טקסט הוא כפילות-תצוגה; טקסט אינו', () {
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(title: 'ברכות', path: r'C:\books\תלמוד בבלי\ברכות.pdf'),
-          textTitles,
-        ),
-        isTrue,
-      );
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          TextBook(title: 'ברכות', categoryPath: 'תלמוד בבלי/סדר זרעים'),
-          textTitles,
-        ),
-        isFalse,
-      );
-    });
-
-    test(
-      'התאמת כותרות מנורמלת — גרשיים ורווחים כפולים לא שוברים את הסינון',
-      () {
-        final bavliRoot = _category('תלמוד בבלי');
-        final seder = _category('סדר זרעים', parent: bavliRoot);
-        seder.books.add(TextBook(title: 'ע״ז', category: seder));
-        final titles = talmudBavliTextTitles(Library(categories: [bavliRoot]));
-
-        expect(
-          isTalmudBavliPdfLibraryDuplicate(
-            PdfBook(title: 'ע"ז', path: r'C:\books\תלמוד בבלי\עז.pdf'),
-            titles,
-          ),
-          isTrue,
-        );
-        expect(
-          isTalmudBavliPdfLibraryDuplicate(
-            PdfBook(
-              title: 'בבא  קמא',
-              path: r'C:\books\תלמוד בבלי\בבא קמא.pdf',
-            ),
-            {normalizeBookTitle('בבא קמא')},
-          ),
-          isTrue,
-        );
-      },
-    );
-
-    test('PDF של מסכת ללא מהדורת טקסט — לא מוסתר (לא נעלם מהספרייה)', () {
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(title: 'שבת', path: r'C:\books\תלמוד בבלי\שבת.pdf'),
-          textTitles,
-        ),
-        isFalse,
-      );
-    });
-
-    test('ספרי משתמש, קטלוג חיצוני ומפרשי PDF — אינם מסוננים', () {
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(
-            title: 'ברכות',
-            path: r'C:\books\תלמוד בבלי\ברכות.pdf',
-            source: BookSource.user,
-          ),
-          textTitles,
-        ),
-        isFalse,
-      );
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(
-            title: 'ברכות',
-            path: r'C:\books\תלמוד בבלי\ברכות.pdf',
-            externalLibraryId: 'otzar',
-          ),
-          textTitles,
-        ),
-        isFalse,
-      );
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(title: 'רש"י', path: r'C:\books\תלמוד בבלי\מפרשים\רשי.pdf'),
-          {'רש"י', ...textTitles},
-        ),
-        isFalse,
-      );
-    });
-
-    test('PDF מצורף עם מזהה חיצוני של הבבלי — עדיין כפילות-תצוגה', () {
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(
-            title: 'ברכות',
-            path: r'C:\books\תלמוד בבלי\ברכות.pdf',
-            externalLibraryId:
-                DatabaseConstants.talmudBavliPdfExternalLibraryId(
-                  'ברכות',
-                ),
-          ),
-          textTitles,
-        ),
-        isTrue,
-      );
-      // אישי עם אותו מזהה אינו ה-PDF המובנה.
-      expect(
-        isTalmudBavliPdfLibraryDuplicate(
-          PdfBook(
-            title: 'ברכות',
-            path: r'C:\אישיים\ברכות.pdf',
-            source: BookSource.user,
-            externalLibraryId:
-                DatabaseConstants.talmudBavliPdfExternalLibraryId(
-                  'ברכות',
-                ),
-          ),
-          textTitles,
-        ),
-        isFalse,
-      );
-    });
-
-    test('talmudBavliTextTitles אוסף רק מהדורות טקסט רשמיות של מסכתות', () {
-      final bavliRoot = _category('תלמוד בבלי');
-      final seder = _category('סדר זרעים', parent: bavliRoot);
-      seder.books.add(TextBook(title: 'ברכות', category: seder));
-      // טקסט אישי לא מייצג את ה-PDF המובנה — אסור שיגרום להסתרתו.
-      seder.books.add(
-        TextBook(title: 'עירובין', category: seder, source: BookSource.user),
-      );
-      bavliRoot.books.add(
-        PdfBook(
-          title: 'שבת',
-          path: r'C:\books\תלמוד בבלי\שבת.pdf',
-          category: bavliRoot,
-        ),
-      );
-      final halacha = _category('הלכה');
-      halacha.books.add(TextBook(title: 'משנה ברורה', category: halacha));
-      final library = Library(categories: [bavliRoot, halacha]);
-
-      expect(talmudBavliTextTitles(library), {'ברכות'});
-    });
-  });
-
   group('findTextBookByExactCategory', () {
     Library buildLibrary() {
       final bavliRoot = _category('תלמוד בבלי');
@@ -285,4 +143,31 @@ void main() {
       expect(findTextBookByExactCategory(library, 'ברכות', 99), isNull);
     });
   });
+  test(
+    'buildLinkTargetTab פותח את המקור עם המפרשים שהתבקשו (issue #4993)',
+    () async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final tab = await buildLinkTargetTab(
+        Link(
+          heRef: 'משנה מכות א א',
+          index1: 1,
+          path2: 'משנה מכות',
+          index2: 3,
+          connectionType: LinkTypes.source,
+        ),
+        commentators: const [
+          'תוספות יום טוב על משנה מכות',
+          'ברטנורא',
+          'תוספות יום טוב על משנה מכות',
+        ],
+      );
+      expect(tab, isA<TextBookTab>());
+      final textTab = tab as TextBookTab;
+      expect(textTab.index, 2);
+      expect(textTab.commentators, [
+        'תוספות יום טוב על משנה מכות',
+        'ברטנורא',
+      ]);
+    },
+  );
 }

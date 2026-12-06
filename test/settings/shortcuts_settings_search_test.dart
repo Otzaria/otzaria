@@ -41,7 +41,7 @@ void main() {
               entry.id != 'shortcuts.reset' && entry.id != 'shortcuts.fixed',
         )
         .toList();
-    expect(entries, hasLength(53));
+    expect(entries, hasLength(55));
     expect(
       entries.map((entry) => entry.expandSection).toSet(),
       hasLength(entries.length),
@@ -82,6 +82,38 @@ void main() {
         'report a software problem',
         language: language,
       ),
+      contains(entry),
+    );
+  });
+
+  test('חיפוש הכרטיסייה האחרונה מפנה לקיצור האופציונלי', () {
+    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
+      (entry) => entry.id == 'shortcuts.book.last_viewed',
+    );
+    const key = ShortcutValidator.lastViewedTabKey;
+    expect(entry.expandSection, key);
+    expect(ShortcutValidator.defaultShortcuts[key], isEmpty);
+    for (final (query, language) in [
+      ('טאב אחרון', SettingsLanguage.hebrew),
+      ('last viewed tab', SettingsLanguage.english),
+    ]) {
+      expect(
+        SettingsSearchIndex.search(query, language: language),
+        contains(entry),
+      );
+    }
+  });
+
+  test('חיפוש גלילה אוטומטית באנגלית מפנה לקיצור', () {
+    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
+      (entry) => entry.id == 'shortcuts.book.autoscroll',
+    );
+    const language = SettingsLanguage.english;
+    expect(entry.expandSection, ShortcutValidator.toggleAutoScrollKey);
+    expect(entry.titleIn(language), 'Auto-scroll shortcut');
+    expect(entry.subtitleIn(language), contains('trackpad'));
+    expect(
+      SettingsSearchIndex.search('auto-scroll', language: language),
       contains(entry),
     );
   });

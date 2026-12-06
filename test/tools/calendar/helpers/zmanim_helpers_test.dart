@@ -119,6 +119,13 @@ void main() {
       expect(getCalendarCityNames(), containsAll(['מאנסי', 'מאנראו']));
     });
 
+    test('אנטוורפן שבבלגיה קיימת בלוח עם 18 דק׳ (issue #6649)', () {
+      expect(getCityCountry('אנטוורפן'), 'בלגיה');
+      expect(getCityData('אנטוורפן')?['timezone'], 'Europe/Brussels');
+      expect(getCalendarCityNames(), contains('אנטוורפן'));
+      expect(getCandleLightingMinutes('אנטוורפן'), 18);
+    });
+
     test('מפחית מהשקיעה את מספר הדקות של העיר', () {
       final context = buildZmanimCalendarContext(
         DateTime(2026, 7, 3),
@@ -131,6 +138,29 @@ void main() {
       )!;
 
       expect(sunset.difference(candleLighting), const Duration(minutes: 20));
+    });
+  });
+
+  group('צאת הכוכבים בעלזא', () {
+    final definition = kZmanimRegistry.singleWhere((d) => d.id == 'tzeitBelz');
+
+    for (final date in [summerDate, DateTime(2026, 12, 15)]) {
+      test('50 דקות שוות אחרי השקיעה ב-$date', () {
+        final context = buildZmanimCalendarContext(date, city)!;
+        final sunset = context.zmanimCalendar.getSunset()!;
+        final expected = sunset.add(const Duration(minutes: 50));
+
+        expect(
+          calculateDailyTimes(date, city)[definition.id],
+          formatZmanTime(expected, context.tzLocation),
+        );
+      });
+    }
+
+    test('מוצג רק בזמנים נוספים, בשם "צאת הכוכבים בעלזא"', () {
+      expect(definition.defaultEnabled, isFalse);
+      expect('${definition.title} ${definition.subtitle}', 'צאת הכוכבים בעלזא');
+      expect(definition.explanation, contains('50 דקות שוות'));
     });
   });
 

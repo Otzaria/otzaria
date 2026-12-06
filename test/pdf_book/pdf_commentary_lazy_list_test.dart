@@ -9,10 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -27,6 +29,8 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -63,6 +67,120 @@ void main() {
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
+
+  testWidgets('העתקה וגרירה ב־PDF מסירות ציון מוכר גם מפריט שטרם נבנה', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final protection = BookProtectionRepository.instance;
+    protection.debugRepositoryFor = (_) async => null;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      debugSelectedTextCopyHandler = null;
+      protection.debugReset();
+    });
+    _provider.contentLoader = (link) async => link.index2 == 100
+        ? 'אחרון <sup class="footnote-marker">(149)</sup> תוכן (73)'
+        : 'קטע רגיל';
+    final tab = _bigGroupTab(100, group: 11);
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(
+      _wrap(
+        _panel(
+          tab,
+          copyProfile: const TextDisplayProfile(
+            anchorMarkers: MarkVisibility.hide,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('אחרון', findRichText: true), findsNothing);
+    tester
+        .widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(SelectableRegion).first,
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Focus &&
+                      widget.focusNode?.debugLabel == 'SelectableRegion',
+                ),
+              )
+              .first,
+        )
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    ({String plainText, String htmlText})? copied;
+    debugSelectedTextCopyHandler = (value) => copied = value;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(copied, isNotNull);
+    for (final text in [copied!.plainText, copied!.htmlText]) {
+      expect(text, contains(_title(11)));
+      expect(text, contains('אחרון תוכן (73)'));
+      expect(text, isNot(contains('(149)')));
+    }
+    copied = null;
+    final drag = tester.widget<SelectedTextDragRegion>(
+      find.byType(SelectedTextDragRegion),
+    );
+    expect(drag.selectedText(), contains('(149)'));
+    final dragged = await drag.captureContent(drag.selectedText()!)!();
+    expect(copied, isNull);
+    expect(dragged, isNotNull);
+    for (final text in [dragged!.plainText, dragged.htmlText]) {
+      expect(text, contains(_title(11)));
+      expect(text, contains('אחרון תוכן (73)'));
+      expect(text, isNot(contains('(149)')));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final fullScreen in [false, true]) {
+    testWidgets(
+      'גרירה ממפרשי PDF כוללת בחירה מלאה עצלה והגבלת מו״ל (טאב: $fullScreen)',
+      (tester) async {
+        final tab = _bigGroupTab(100, group: 8);
+        addTearDown(tab.dispose);
+        final protection = BookProtectionRepository.instance;
+        addTearDown(protection.debugReset);
+        protection.debugRepositoryFor = (_) async =>
+            _ProtectedCommentaryRepository(tab.activeCommentators.single);
+        await tester.pumpWidget(_wrap(_panel(tab, isFullScreen: fullScreen)));
+        await tester.pumpAndSettle();
+
+        final dragFinder = find.byType(SelectedTextDragRegion);
+        final drag = tester.widget<SelectedTextDragRegion>(dragFinder);
+        final region = tester.state<SelectableRegionState>(
+          find.descendant(
+            of: dragFinder,
+            matching: find.byType(SelectableRegion),
+          ),
+        );
+        region.selectAll();
+        await tester.pump();
+        final text = drag.selectedText()!;
+        expect('טָהוֹר'.allMatches(text), hasLength(100));
+        final protectedDrag = drag.captureContent(text)!;
+        region.clearSelection();
+        await tester.pump();
+        expect(await protectedDrag(), isNull);
+
+        protection.debugRepositoryFor = (_) async => null;
+        region.selectAll();
+        await tester.pump();
+        final content = await drag.captureContent(drag.selectedText()!)!();
+        expect('טָהוֹר'.allMatches(content!.plainText), hasLength(100));
+      },
+    );
+  }
 
   testWidgets('בחירה מלאה מעתיקה גם קטעים שטרם נבנו', (tester) async {
     final tab = _bigGroupTab(100);
@@ -113,6 +231,43 @@ void main() {
     expect('טָהוֹר'.allMatches(copied!).length, 100);
   });
 
+  testWidgets('הגבלת רוחב מפרשי PDF מבטלת מדידה מחוץ למסך', (tester) async {
+    final tab = _bigGroupTab(100);
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(_wrap(_panel(tab)));
+    await tester.pumpAndSettle();
+
+    final list = find.byType(ScrollablePositionedList);
+    final initialWidth = tester.getSize(list).width;
+    final positionedList = tester.widget<ScrollablePositionedList>(list);
+    final controller = positionedList.listController!;
+    final measuredExtent = controller.extentForIndex(1);
+    expect(measuredExtent.$2, isFalse);
+    positionedList.itemScrollController!.jumpTo(index: 90);
+    await tester.pumpAndSettle();
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1), measuredExtent);
+    final visibleIndex = controller.visibleRange!.first;
+    final visibleExtent = controller.extentForIndex(visibleIndex);
+    expect(visibleExtent.$2, isFalse);
+
+    await tester.pumpWidget(_wrap(_panel(tab, contentMaxWidth: 120)));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(list).width, initialWidth);
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1).$2, isTrue);
+    final remeasuredExtent = controller.extentForIndex(visibleIndex);
+    expect(remeasuredExtent.$2, isFalse);
+    expect(remeasuredExtent.$1, greaterThan(visibleExtent.$1));
+
+    positionedList.itemScrollController!.jumpTo(index: 1);
+    await tester.pumpAndSettle();
+    final revisitedExtent = controller.extentForIndex(1);
+    expect(revisitedExtent.$2, isFalse);
+    expect(revisitedExtent.$1, greaterThan(measuredExtent.$1));
+  });
+
   testWidgets('בחירה מלאה מתחלפת בבחירה חלקית native', (tester) async {
     final tab = _bigGroupTab(100, group: 7);
     addTearDown(tab.dispose);
@@ -143,9 +298,7 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await gesture.moveTo(
-      paragraph.localToGlobal(
-        Offset(wordBox.left - 1, wordBox.center.dy),
-      ),
+      paragraph.localToGlobal(Offset(wordBox.left - 1, wordBox.center.dy)),
     );
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
@@ -313,9 +466,7 @@ void main() {
   ]) {
     testWidgets(
       'קיצור ${key.keyLabel} מדווח על בחירה במפרש PDF (issue #2678)',
-      (
-        tester,
-      ) async {
+      (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         ShortcutHelper.isMacForTesting = false;
         addTearDown(() {
@@ -325,10 +476,7 @@ void main() {
         final previous = Settings.getValue<String>(
           ShortcutValidator.reportErrorKey,
         );
-        await Settings.setValue(
-          ShortcutValidator.reportErrorKey,
-          shortcut,
-        );
+        await Settings.setValue(ShortcutValidator.reportErrorKey, shortcut);
         addTearDown(
           () => Settings.setValue(ShortcutValidator.reportErrorKey, previous),
         );
@@ -581,16 +729,37 @@ PdfBookTab _manyGroupsTab({required int groups, required int perGroup}) {
 PdfCommentaryPanel _panel(
   PdfBookTab tab, {
   TextDisplayProfile profile = TextDisplayProfile.defaults,
+  double? contentMaxWidth,
+  TextDisplayProfile? copyProfile,
+  bool isFullScreen = false,
 }) => PdfCommentaryPanel(
   displayProfile: profile,
+  copyDisplayProfile: copyProfile,
+  isFullScreen: isFullScreen,
   tab: tab,
   linksCount: tab.links.length,
   openBookCallback: (_) {},
   fontSize: 16,
+  contentMaxWidth: contentMaxWidth,
   commentaryGroupsLoader: (links) async => [
     LinkGroup(bookTitle: tab.activeCommentators.single, links: links),
   ],
 );
+
+class _ProtectedCommentaryRepository extends Fake implements SeforimRepository {
+  _ProtectedCommentaryRepository(this.title);
+
+  final String title;
+
+  @override
+  Future<BookProtectionTables> getBookProtectionTables() async => (
+    levels: {1: 2},
+    banners: <int, String>{},
+    booksByTitle: <String, List<({int id, int? categoryId})>>{
+      title: [(id: 1, categoryId: 1)],
+    },
+  );
+}
 
 /// One commentator with [count] commentaries on the shown range.
 PdfBookTab _bigGroupTab(int count, {int group = 1}) {

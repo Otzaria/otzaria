@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
 
@@ -258,6 +259,89 @@ void main() {
         findsOneWidget,
         reason: 'Icon משקף את החץ בעצמו; החלפה נוספת הייתה מבטלת את השיקוף',
       );
+    });
+  });
+
+  group('NavRailItem — גבולות טולטיפ בסרגל הניווט', () {
+    ThemeData appTheme(TargetPlatform platform, {required bool compact}) =>
+        AppThemeData.light(
+          ColorScheme.fromSeed(seedColor: Colors.blue),
+          compactMenuMode: compact,
+        ).copyWith(platform: platform);
+
+    for (final testCase in [
+      (
+        name: 'רגיל ב-RTL אינו גולש שמאלה לתוסף',
+        direction: TextDirection.rtl,
+        alignment: Alignment.centerRight,
+        compact: false,
+      ),
+      (
+        name: 'קומפקטי ב-LTR אינו גולש ימינה לתוסף',
+        direction: TextDirection.ltr,
+        alignment: Alignment.centerLeft,
+        compact: true,
+      ),
+    ]) {
+      testWidgets('טולטיפ ארוך ${testCase.name}', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme(TargetPlatform.windows, compact: testCase.compact),
+            home: Directionality(
+              textDirection: testCase.direction,
+              child: Scaffold(
+                body: Align(
+                  alignment: testCase.alignment,
+                  child: NavRailItem(
+                    icon: OtzariaIcons.search_24_regular,
+                    label: 'חיפוש',
+                    tooltip: 'CTRL + SHIFT + F',
+                    isSelected: false,
+                    compact: testCase.compact,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final itemRect = tester.getRect(find.byType(NavRailItem));
+        await tester.longPress(find.byType(IconButton));
+        await tester.pumpAndSettle();
+
+        final tooltipFinder = find.text('CTRL + SHIFT + F');
+        expect(tooltipFinder, findsOneWidget);
+        final tooltipRect = tester.getRect(tooltipFinder);
+        expect(tooltipRect.width, greaterThan(0));
+        expect(tooltipRect.left, greaterThanOrEqualTo(itemRect.left));
+        expect(tooltipRect.right, lessThanOrEqualTo(itemRect.right));
+      });
+    }
+
+    testWidgets('טקסט הטולטיפ גלוי בסרגל קומפקטי ב-Android', (tester) async {
+      const shortcut = 'CTRL + SHIFT + F';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(TargetPlatform.android, compact: true),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.centerLeft,
+              child: NavRailItem(
+                icon: OtzariaIcons.search_24_regular,
+                label: 'חיפוש',
+                tooltip: shortcut,
+                isSelected: false,
+                compact: true,
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.byType(IconButton));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.text(shortcut)).width, greaterThan(0));
     });
   });
 }

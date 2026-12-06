@@ -33,6 +33,13 @@ class ErrorLogBlock {
   /// קריסה שה-runner או מודול ה-WER רשמו (`crash_record.cpp`, `crash_wer.cpp`).
   bool get isNativeCrash => title == 'Native crash';
 
+  int? get nativeCrashPid {
+    for (final line in const LineSplitter().convert(text)) {
+      if (line.startsWith('Pid: ')) return int.tryParse(line.substring(5));
+    }
+    return null;
+  }
+
   /// שורת `Exception:` (או `Message:` ברשומות נייטיב), אם קיימת.
   String? get exceptionMessage {
     for (final line in const LineSplitter().convert(text)) {

@@ -20,6 +20,9 @@ void main() {
   final helper = File(
     'installer/preserve_semantic_model.iss',
   ).readAsStringSync();
+  final cleanupHelper = File(
+    'installer/library_staging_cleanup.iss',
+  ).readAsStringSync();
   final folderConstant =
       "SemanticModelFolderName = '$kSemanticModelFolderName';";
   final skip = compiler == null ? 'נדרש Free Pascal לבדיקת ההחלפה' : false;
@@ -60,6 +63,24 @@ void main() {
         );
       });
 
+      test('מנקה את תיקיות החילוץ ב־finally גם ביציאה בגלל חריגה', () {
+        expect(script, contains('#include "library_staging_cleanup.iss"'));
+        expect(
+          swap,
+          matches(RegExp(r'finally\s+CleanupLibraryStaging\(')),
+        );
+        if (variant.parts) {
+          expect(
+            swap,
+            matches(
+              RegExp(
+                r'if WithIndex then\s+CleanupLibraryStaging\(IndexStagingRoot\)',
+              ),
+            ),
+          );
+        }
+      });
+
       setUpAll(() async {
         swap = _routine(script, variant.routine);
         if (compiler == null) return;
@@ -80,7 +101,10 @@ void main() {
             .replaceFirst(
               '{EXTRACTED_ROUTINES}',
               [
+                _routine(helper, 'function CopyPreservedDirectory('),
                 _routine(helper, 'function CopySemanticModelDirectory('),
+                _routine(helper, 'function CopyExistingPdfFiles('),
+                cleanupHelper,
                 swap,
               ].join('\n\n'),
             );
@@ -102,15 +126,44 @@ void main() {
       });
 
       for (final scenario in {
+        'unrelated-tree-unreadable':
+            'upgrade does not enumerate unrelated linked or unreadable trees',
         'success': 'החלפת הספרייה משמרת את כל קבצי המודל ונתוני ההדגשה',
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
+        'pdf-copy-fails': 'כשל בשימור PDF קיים עוצר לפני החלפת הספרייה',
+        'orphaned-bavli': 'גיבוי PDF מהחלפה שנקטעה משוחזר בהתקנה',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
+        'occupied-staging': 'תיקיות חילוץ וקובצי גיבוי קיימים נשמרים',
+        'staging-create-fails': 'כשל ביצירת תיקיית חילוץ עוצר לאחר ניסיון אחד',
+        'staging-create-raced':
+            'התנגשות ביצירה משאירה את התיקייה של המתקין השני',
+        'staging-is-library': 'שם של תיקיית חילוץ יכול לשמש ספרייה מותאמת',
+        'retry-swap-fails': 'התקנה חוזרת שומרת את עותקי הגיבוי היחידים',
+        'rollback-fails': 'כשל בשחזור משאיר את הגיבוי ומתעד את נתיבו',
+        'books-backup-fails':
+            'כשל בגיבוי הספרייה שומר את המקור ומנקה את החילוץ',
+        'extract-aborts': 'ביטול אחרי חילוץ חלקי מנקה את התיקיות הזמניות',
+        'extract-raises': 'חריגה אחרי חילוץ חלקי מנקה בלי להחליף את החריגה',
+        'missing-database': 'חבילה ללא מסד ספרים אינה נשארת בתיקיית החילוץ',
+        'cleanup-fails': 'כשל מחיקה מתועד בלי להסתיר את כשל החילוץ',
+        'cleanup-raises': 'חריגה בניקוי מתועדת בלי להחליף את חריגת החילוץ',
+        'custom-path-success': 'ספרים ואינדקס מותקנים לצד היעדים שנבחרו',
+        'custom-path-extract-raises':
+            'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
-          'no-index': 'עדכון ללא אינדקס משמר את האינדקס והמודל הקיימים',
+          'index-contains-library':
+              'יעדי ספרים ואינדקס חופפים נעצרים לפני חילוץ',
+          'index-target-reappears':
+              'כשל בהחלפת אינדקס שומר גיבוי ויעד שנוצר בזמן ההחלפה',
+          'no-index': 'עדכון ללא אינדקס משמר את האינדקס, הגיבוי והמודל הקיימים',
+          'library-unpack-fails': 'כשל חילוץ מדווח מנקה את תיקיות ההכנה',
+          'index-unpack-fails': 'כשל חילוץ אינדקס מנקה גם את הספרייה המוכנה',
+          'index-extract-raises': 'חריגה בחילוץ אינדקס מנקה את שתי התיקיות',
+          'index-backup-fails': 'כשל גיבוי אינדקס משחזר את הספרייה ומנקה חילוץ',
         },
       }.entries) {
         test(scenario.value, () async {

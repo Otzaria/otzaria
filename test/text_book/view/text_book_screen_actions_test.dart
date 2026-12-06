@@ -78,8 +78,11 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
+import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
+import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart'
     show isTextInputFocusNode;
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
@@ -94,6 +97,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
+import '../../test_helpers/stub_personal_notes_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -123,6 +127,111 @@ void main() {
     await personalNotesBloc.close();
     await tourCubit.close();
     focusRepository.resetForTesting();
+  });
+
+  testWidgets('מעבר לצורת הדף משמר מצב סגור ומנתב בקשות להערות (#4560)', (
+    tester,
+  ) async {
+    final book = TextBook(title: 'ספר בדיקה');
+    final bloc = _TestTextBookBloc(_loadedState(book, showSplitView: true));
+    final tab = TextBookTab(
+      book: book,
+      index: 0,
+      blocOverride: bloc,
+      commentaryPaneOpen: true,
+    );
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    final notesBloc = StubPersonalNotesBloc();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await notesBloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: notesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+    );
+    await tester.pumpAndSettle();
+    final reader = find.byType(SplitedViewScreen);
+    final handle = find.descendant(
+      of: reader,
+      matching: find.byType(PanelOpenHandle),
+    );
+    final panel = find.byType(TabbedCommentaryPanel);
+    await tester.tap(
+      find.descendant(of: panel, matching: find.text('קישורים')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SplitedViewScreen>(reader).initialTabIndex,
+      kLinksTabIndex,
+    );
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(handle, findsOneWidget);
+    expect(tab.commentaryPaneOpen, isFalse);
+
+    bloc.emitStateForTest(
+      (bloc.state as TextBookLoaded).copyWith(showPageShapeView: true),
+    );
+    await tester.pumpAndSettle();
+    expect(reader, findsNothing);
+    final pageShape = tester.state(
+      find.byType(PageShapeScreen),
+    ) as PersonalNotesPanelVisibility;
+    expect(pageShape.isPersonalNotesPanelOpen, isFalse);
+    tab.requestPersonalNotesPane();
+    await tester.pumpAndSettle();
+    expect(pageShape.isPersonalNotesPanelOpen, isTrue);
+    expect(tab.personalNotesPaneRequest.value, isFalse);
+    expect(tab.commentaryPaneOpen, isFalse);
+
+    bloc.emitStateForTest(
+      (bloc.state as TextBookLoaded).copyWith(showPageShapeView: false),
+    );
+    await tester.pumpAndSettle();
+    expect(handle, findsOneWidget);
+    expect(tab.commentaryPaneOpen, isFalse);
+
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(handle, findsNothing);
+    expect(
+      tester.widget<TabbedCommentaryPanel>(panel).initialTabIndex,
+      kLinksTabIndex,
+    );
+
+    // בקשה חדשה להערות גוברת על סגירה, גם כשהאינדקס זהה לבקשה הקודמת.
+    for (var request = 0; request < 2; request++) {
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+      tab.requestPersonalNotesPane();
+      await tester.pumpAndSettle();
+      expect(handle, findsNothing);
+      expect(
+        tester.widget<TabbedCommentaryPanel>(panel).initialTabIndex,
+        kNotesTabIndex,
+      );
+      expect(tab.commentaryPaneOpen, isTrue);
+      expect(tab.personalNotesPaneRequest.value, isFalse);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   for (final (size, seed, brightness) in [
@@ -1409,18 +1518,43 @@ void main() {
           isInCombinedView: false,
         );
 
-        final viewModeButton = find.byTooltip('בחר סוג תצוגת מפרשים');
+        final viewModeButton = find.byTooltip('בחר תצוגה');
         expect(viewModeButton, findsOneWidget);
         await tester.tap(viewModeButton);
         await tester.pumpAndSettle();
 
         expect(
-          find.byIcon(OtzariaIcons.book_open_tzurat_hadaf_24_regular),
+          find.byIcon(FluentIcons.column_24_regular),
           findsOneWidget,
         );
         expect(find.text('מפרשים בצד'), findsOneWidget);
-        expect(find.text('צורת הדף'), findsOneWidget);
+        expect(find.text('תצוגת טורים'), findsOneWidget);
         expect(find.text('פתח כרטיסיית מפרשים'), findsOneWidget);
+
+        bloc.receivedEvents.clear();
+        await tester.tap(find.text('מפרשים מתחת'));
+        await tester.pumpAndSettle();
+        expect(bloc.receivedEvents.whereType<ToggleFixedPageView>(), isEmpty);
+        expect(bloc.receivedEvents.whereType<TogglePageShapeView>(), isEmpty);
+
+        bloc.emitStateForTest(
+          _loadedState(book).copyWith(
+            showPageShapeView: true,
+            visibleIndices: [0, 1, 2],
+            selectedIndex: 2,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(viewModeButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('מפרשים מתחת'));
+        await tester.pumpAndSettle();
+        expect(
+          bloc.receivedEvents.whereType<TogglePageShapeView>(),
+          hasLength(1),
+        );
+        expect(tab.lines.hasPendingTarget, isTrue);
+        expect(tab.lines.captureAnchor()?.line, 2);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
@@ -1464,7 +1598,7 @@ void main() {
           textDirection: TextDirection.rtl,
         );
 
-        final viewModeButton = find.byTooltip('בחר סוג תצוגת מפרשים');
+        final viewModeButton = find.byTooltip('בחר תצוגה');
         expect(
           find.descendant(
             of: viewModeButton,
@@ -1998,7 +2132,7 @@ void main() {
         );
 
         // תפריט בחירת התצוגה פעיל — למשתמש יש שליטה גם בתצוגה משולבת
-        await tester.tap(find.byTooltip('בחר סוג תצוגת מפרשים'));
+        await tester.tap(find.byTooltip('בחר תצוגה'));
         await tester.pumpAndSettle();
         expect(find.text('מפרשים מתחת'), findsOneWidget);
       },
@@ -3001,6 +3135,63 @@ void main() {
       expect(navigations, isEmpty);
     });
 
+    testWidgets(
+      'קיצור מקש בודד לחיפוש בספר אינו מופעל בעת הקלדה בשדה חיפוש בחלונית',
+      (tester) async {
+        await Settings.setValue(ShortcutValidator.currentWindowSearchKey, 't');
+        await pumpAfterTocJump(tester);
+        final bloc = tab.bloc as _TestTextBookBloc;
+        bloc.emitStateForTest(
+          (bloc.state as TextBookLoaded).copyWith(showLeftPane: true),
+        );
+        await tester.pumpAndSettle();
+
+        final tocSearchField = find.byType(TextField).first;
+        await tester.tap(tocSearchField);
+        await tester.pumpAndSettle();
+        expect(
+          isTextInputFocusNode(FocusManager.instance.primaryFocus),
+          isTrue,
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+        await tester.pumpAndSettle();
+
+        final bookFocus = tester.widget<Focus>(
+          find
+              .ancestor(
+                of: find.byType(Scaffold),
+                matching: find.byType(Focus),
+              )
+              .first,
+        );
+        const hebrewTEvent = KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.keyT,
+          logicalKey: LogicalKeyboardKey(0x2000000d0),
+          character: 'א',
+          timeStamp: Duration.zero,
+        );
+        expect(
+          bookFocus.onKeyEvent!(bookFocus.focusNode!, hebrewTEvent),
+          KeyEventResult.ignored,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('חיפוש'), findsOneWidget);
+        // נותרנו בלשונית הניווט (שדה הסינון שלה עדיין ממוקד) ולא נפתחה לשונית החיפוש.
+        expect(
+          isTextInputFocusNode(FocusManager.instance.primaryFocus),
+          isTrue,
+        );
+        final tocSearch = find.descendant(
+          of: find.byType(TocViewer),
+          matching: find.byType(TextField),
+        );
+        expect(tocSearch, findsOneWidget);
+        expect(tester.widget<TextField>(tocSearch).focusNode?.hasFocus, isTrue);
+      },
+    );
+
     testWidgets('"כותרת הבאה" עוברת את הכותרת שמוצגת', (tester) async {
       await pumpAfterTocJump(tester);
       tab.navNextTocNotifier.value++;
@@ -3339,8 +3530,11 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   final Map<(int, int), PageProgress> markedItems = {};
 
   @override
-  PageProgress getProgressForItemById(int bookId, int absoluteIndex) =>
-      markedItems[(bookId, absoluteIndex)] ?? PageProgress();
+  PageProgress getProgressForItemById(
+    int bookId,
+    int absoluteIndex, {
+    BookDetails? bookDetails,
+  }) => markedItems[(bookId, absoluteIndex)] ?? PageProgress();
 
   @override
   Future<void> updateProgressById(
@@ -3350,6 +3544,7 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
     bool value,
     BookDetails bookDetails, {
     bool isBulkUpdate = false,
+    bool Function()? isCurrent,
   }) async {
     (markedItems[(bookId, absoluteIndex)] ??= PageProgress()).setProperty(
       columnName,

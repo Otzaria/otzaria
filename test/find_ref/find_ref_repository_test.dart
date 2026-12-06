@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
@@ -2251,8 +2252,7 @@ void main() {
         expect(
           results.any((r) => r.isAltToc && r.reference.contains('עליה ו')),
           isTrue,
-          reason:
-              '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
+          reason: '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
         );
       });
 
@@ -3014,8 +3014,7 @@ void main() {
       expect(
         results.any((r) => r.isAltToc),
         isFalse,
-        reason:
-            'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
+        reason: 'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
       );
     });
 
@@ -3204,8 +3203,7 @@ void main() {
         expect(
           tanachIdx,
           lessThan(midrashIdx),
-          reason:
-              '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
         );
       }
     });
@@ -3756,6 +3754,20 @@ void main() {
       );
     });
 
+    test('שם פרק סודר ב-PDF תואם לכותרת שהוקלדה', () async {
+      final repo = buildPdfRepo(
+        outlineBuilder: (_) => [
+          ('פרק ב', 'פרק ב', 20),
+          ('פרק שני', 'פרק שני', 35),
+        ],
+      );
+
+      final refs = (await repo.findRefs('ספר אטלס פרק שני')).map(
+        (r) => r.reference,
+      );
+      expect(refs, ['ספר אטלס פרק שני']);
+    });
+
     test('outline ריק + remainingTokens ריק — מחזיר כותרת בלבד', () async {
       final repo = buildPdfRepo(outlineBuilder: (_) => []);
 
@@ -3864,6 +3876,211 @@ void main() {
         );
       },
     );
+
+    group('מכסת תוכן עניינים בחיבורים רבי כרכים', () {
+      const requestedBook = 5807;
+      var works = <int, CollectiveWork>{};
+      setUp(() => works = {});
+
+      FindRefRepository repository(
+        List<ReferenceBookHit> hits, {
+        required String titleQuery,
+        required List<int> requests,
+        Future<Map<int, CollectiveWork>> Function()? loadWorks,
+      }) {
+        final repo = FindRefRepository(
+          dataRepository: MockDataRepository(),
+          loadCollectiveWorks: loadWorks ?? () async => works,
+          isReferenceBooksCacheLoaded: () => true,
+          warmUpReferenceBooksCache: () async {},
+          searchReferenceBooks: (query, {int limit = 50}) =>
+              query == titleQuery ? hits : const <ReferenceBookHit>[],
+          getTocEntriesForReference: (bookId, title, {queryTokens}) async {
+            requests.add(bookId);
+            final withAmud = listEquals(queryTokens, ['קל', 'א']);
+            return [
+              if (bookId == requestedBook || (withAmud && bookId == 3000))
+                {
+                  'reference': '$title סימן קל',
+                  'segment': 100,
+                  'level': 1,
+                  'dbLineId': 1,
+                  if (withAmud) 'partialMatch': true,
+                },
+            ];
+          },
+          getCategoryPath: (_) async => '',
+          getCategoryPathSync: (_) => null,
+        );
+        addTearDown(repo.dispose);
+        return repo;
+      }
+
+      void seedWorks(
+        List<ReferenceBookHit> hits, {
+        required String collective,
+        required String requestedCollective,
+        String requestedAuthor = 'רבי עקיבא איגר',
+        int requestedSource = 1,
+      }) {
+        works = {
+          for (final hit in hits)
+            if (hit.bookId != requestedBook || requestedCollective.isNotEmpty)
+              hit.bookId: hit.bookId == requestedBook
+                  ? (
+                      title: requestedCollective,
+                      authorIds: requestedAuthor,
+                      sourceId: requestedSource,
+                    )
+                  : (
+                      title: collective,
+                      authorIds: 'רבי עקיבא איגר',
+                      sourceId: 1,
+                    ),
+        };
+      }
+
+      test('משאיר מקום לתשובות בלי להגדיל את המכסה (#6733)', () async {
+        final hits = [
+          for (var i = 0; i < 60; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'חידושי רבי עקיבא איגר על מסכת $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות רבי עקיבא איגר',
+            matchRank: 2,
+          ),
+        ];
+        seedWorks(
+          hits,
+          collective: 'חידושי רבי עקיבא איגר',
+          requestedCollective: '',
+        );
+        final requests = <int>[];
+        final repo = repository(
+          hits,
+          titleQuery: 'עקיבא איגר',
+          requests: requests,
+        );
+        final refs = await repo.findRefs('עקיבא איגר קל');
+
+        expect(
+          refs.map((r) => r.reference),
+          contains('תשובות רבי עקיבא איגר סימן קל'),
+        );
+        expect(requests, hasLength(50));
+        expect(requests.where((id) => id >= 3050 && id < 3060), isEmpty);
+
+        requests.clear();
+        await repo.findRefs('עקיבא איגר דף קל');
+        expect(requests, hasLength(50));
+        expect(requests, isNot(contains(requestedBook)));
+
+        requests.clear();
+        final partialRefs = await repo.findRefs('עקיבא איגר קל א');
+        expect(requests, hasLength(50));
+        expect(requests, contains(requestedBook));
+        expect(partialRefs.map((r) => r.bookId), [3000]);
+        expect(partialRefs.single.isPartialTocMatch, isTrue);
+      });
+
+      for (final (collective, author, source) in [
+        ('ביאור קצר', 'רבי עקיבא איגר', 1),
+        ('ביאור', 'מחבר אחר', 1),
+        ('ביאור', 'רבי עקיבא איגר', 2),
+      ]) {
+        test(
+          'מבדיל בין חיבורים בעלי תחילית זהה עם $collective מאת $author, מקור $source',
+          () async {
+            final hits = [
+              for (var i = 0; i < 50; i++)
+                _hit(bookId: 3000 + i, title: 'ביאור על ספר $i', matchRank: 1),
+              _hit(
+                bookId: requestedBook,
+                title: 'ביאור על ספר נוסף',
+                matchRank: 1,
+              ),
+            ];
+            seedWorks(
+              hits,
+              collective: 'ביאור',
+              requestedCollective: collective,
+              requestedAuthor: author,
+              requestedSource: source,
+            );
+            final requests = <int>[];
+            final repo = repository(
+              hits,
+              titleQuery: 'ביאור',
+              requests: requests,
+            );
+
+            expect(await repo.findRefs('ביאור קל'), isNotEmpty);
+            expect(requests, hasLength(50));
+            expect(requests, contains(requestedBook));
+          },
+        );
+      }
+
+      test('כינוי מדויק משמר את עדיפותו על הכלה בתכנון TOC', () async {
+        final hits = [
+          for (var i = 0; i < 50; i++)
+            _hit(
+              bookId: 3000 + i,
+              title: 'חידושי איגר על מסכת $i',
+              matchRank: 2,
+            ),
+          _hit(
+            bookId: requestedBook,
+            title: 'תשובות פלוני',
+            matchRank: 3,
+            matchedTerm: 'איגר',
+          ),
+        ];
+        seedWorks(hits, collective: 'איגר', requestedCollective: '');
+        final requests = <int>[];
+        final repo = repository(hits, titleQuery: 'איגר', requests: requests);
+
+        final refs = await repo.findRefs('איגר קל');
+        expect(refs.map((r) => r.reference), contains('תשובות פלוני סימן קל'));
+        expect(requests, hasLength(50));
+      });
+
+      test('שגיאת קריאת זהויות החיבורים מתפשטת למנגנון השגיאות', () async {
+        final failure = StateError('collective works load failed');
+        final repo = repository(
+          [
+            for (var i = 0; i < 51; i++)
+              _hit(bookId: i + 1, title: 'ספר חלק $i', matchRank: 1),
+          ],
+          titleQuery: 'ספר',
+          requests: [],
+          loadWorks: () async => throw failure,
+        );
+
+        await expectLater(repo.findRefs('ספר קל'), throwsA(same(failure)));
+      });
+
+      test('כמה זיהויים עם אותה בקשת TOC חולקים את התגובה', () async {
+        final hit = _hit(
+          bookId: requestedBook,
+          title: 'תשובות פלוני',
+          matchRank: 2,
+        );
+        final requests = <int>[];
+        final repo = repository(
+          [hit, hit],
+          titleQuery: 'פלוני',
+          requests: requests,
+        );
+
+        expect(await repo.findRefs('פלוני קל'), hasLength(1));
+        expect(requests, [requestedBook]);
+      });
+    });
 
     test(
       'outline ריק + remainingTokens לא ריק — מחזיר ריק (כמו ספר DB ללא TOC match)',
@@ -4471,6 +4688,36 @@ void main() {
         'סנהדרין',
       ], reason: 'מילת-הדור מזוהה בכל מיקום; הנושא זהה בשני הסדרים');
       expect(r2, hasLength(2));
+    });
+
+    test('"גאונים אמונות" ו-"אמונות גאונים" מזהים את הדור החדש', () async {
+      CommentaryEra? seenEra;
+      List<String>? seenTopic;
+      final repo = buildEraRepo(
+        eraSearch: (era, topic) {
+          seenEra = era;
+          seenTopic = topic;
+          return [_hit(bookId: 31, title: 'האמונות והדעות')];
+        },
+      );
+      for (final query in ['גאונים אמונות', 'אמונות גאונים']) {
+        final results = await repo.findRefs(query);
+        expect(seenEra, CommentaryEra.geonim);
+        expect(seenTopic, ['אמונות']);
+        expect(results.map((result) => result.title), ['האמונות והדעות']);
+      }
+    });
+
+    test('גאונים ללא נושא נשאר במסלול הכותרת הרגיל', () async {
+      var eraCalled = false;
+      final repo = buildEraRepo(
+        eraSearch: (era, topic) {
+          eraCalled = true;
+          return const [];
+        },
+      );
+      await repo.findRefs('גאונים');
+      expect(eraCalled, isFalse);
     });
 
     test('"מחברי זמננו" (שני טוקנים) מזוהה כדור modern', () async {

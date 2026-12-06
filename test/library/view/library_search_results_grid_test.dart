@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
@@ -16,6 +17,7 @@ import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -195,6 +197,50 @@ void main() {
     expect(
       tester.getSize(find.byType(BookGridItem).first).height,
       lessThanOrEqualTo(130),
+    );
+  });
+
+  testWidgets('search shows installed and personal Bavli PDFs beside text', (
+    tester,
+  ) async {
+    final library = Library(categories: []);
+    final bavli = _category(DatabaseConstants.talmudBavliFolderName, library);
+    final seder = _category('סדר זרעים', bavli);
+    final text = TextBook(title: 'ברכות', category: seder);
+    final installed = PdfBook(
+      title: text.title,
+      path: r'C:\books\תלמוד בבלי\ברכות.pdf',
+      externalLibraryId: DatabaseConstants.talmudBavliPdfExternalLibraryId(
+        text.title,
+      ),
+      category: bavli,
+    );
+    final personal = PdfBook(
+      title: text.title,
+      path: '/personal/ברכות.PDF',
+      source: BookSource.user,
+    );
+    seder.books.add(text);
+    bavli.books.addAll([installed, personal]);
+
+    await _pumpLibraryBrowser(
+      tester,
+      LibraryState(
+        library: library,
+        currentCategory: library,
+        searchResults: [text, installed, personal],
+        searchQuery: text.title,
+      ),
+      size: const Size(1000, 800),
+    );
+
+    expect(
+      tester
+          .widgetList<BookGridItem>(find.byType(BookGridItem))
+          .map(
+            (card) => card.book,
+          ),
+      unorderedEquals([same(text), same(installed), same(personal)]),
     );
   });
 

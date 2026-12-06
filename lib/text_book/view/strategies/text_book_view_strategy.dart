@@ -12,6 +12,7 @@ class TextBookViewConfig {
   final TextEditingValue searchTextController;
   final TextBookTab tab;
   final int? initialSidebarTabIndex;
+  final bool openInitialSidebarTab;
   final Key? pageShapeKey;
   final Key? splitViewKey;
   final GlobalKey? pageShapePrintBoundaryKey;
@@ -21,6 +22,7 @@ class TextBookViewConfig {
   final ValueNotifier<int>? pageShapeOpenSettingsNotifier;
   final ValueChanged<String?>? openSearch;
   final ValueChanged<int>? onSidebarTabChanged;
+  final VoidCallback? onSidebarPaneClosed;
 
   const TextBookViewConfig({
     required this.content,
@@ -30,6 +32,7 @@ class TextBookViewConfig {
     required this.searchTextController,
     required this.tab,
     this.initialSidebarTabIndex,
+    this.openInitialSidebarTab = true,
     this.pageShapeKey,
     this.splitViewKey,
     this.pageShapePrintBoundaryKey,
@@ -37,6 +40,7 @@ class TextBookViewConfig {
     this.pageShapeOpenSettingsNotifier,
     this.openSearch,
     this.onSidebarTabChanged,
+    this.onSidebarPaneClosed,
   });
 }
 

@@ -44,6 +44,10 @@ const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
 /// משמשת בעץ ניווט תוצאות החיפוש, בהערות אישיות ובשמור וזכור.
 class NavTreeTile extends StatelessWidget {
   final String title;
+
+  /// מאפשר להציג רמז בריחוף כשהשורה עצמה מטפלת בלחיצה ארוכה.
+  final TooltipTriggerMode? titleTooltipTriggerMode;
+
   final String? subtitle;
 
   /// רמת ההזחה (0 = שורש).
@@ -87,6 +91,7 @@ class NavTreeTile extends StatelessWidget {
     super.key,
     required this.title,
     required this.level,
+    this.titleTooltipTriggerMode,
     this.subtitle,
     this.isSelected = false,
     this.isExpanded = false,
@@ -173,6 +178,7 @@ class NavTreeTile extends StatelessWidget {
     Key? key,
     required String title,
     required int level,
+    TooltipTriggerMode? titleTooltipTriggerMode,
     String? subtitle,
     bool isSelected = false,
     bool isExpanded = false,
@@ -189,6 +195,7 @@ class NavTreeTile extends StatelessWidget {
       key: key,
       title: title,
       level: level,
+      titleTooltipTriggerMode: titleTooltipTriggerMode,
       subtitle: subtitle,
       isSelected: isSelected,
       isExpanded: isExpanded,
@@ -280,6 +287,7 @@ class NavTreeTile extends StatelessWidget {
                       OverflowTooltipText(
                         text: title,
                         maxLines: 1,
+                        triggerMode: titleTooltipTriggerMode,
                         style: AppTextStyles.settingTitle.copyWith(
                           fontWeight: isSelected ? FontWeight.w700 : fontWeight,
                           color: cs.onSurface,

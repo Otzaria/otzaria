@@ -23,6 +23,9 @@ abstract class OpenedTab {
   /// כשני מקומות. null = הרשומה היחידה של הספר (כמו ברשומות ישנות).
   String? historySlot;
 
+  /// מקור בקשת הפתיחה בספרייה, כדי שסגירת הטאב תעבור לשכן.
+  bool openedFromLibrary = false;
+
   OpenedTab(this.title, {this.isPinned = false, this.dedupeKey});
 
   static int _historySlotCounter = 0;
@@ -69,6 +72,7 @@ abstract class OpenedTab {
     bool openLeftPane = false,
     bool isPinned = false,
     bool? showPageShapeView,
+    bool? showFixedPageView,
     bool requiresStableLayout = false,
     String? pinpointHighlight,
     int? pinpointHighlightSectionIndex,
@@ -108,6 +112,7 @@ abstract class OpenedTab {
       openLeftPane: openLeftPane,
       isPinned: isPinned,
       showPageShapeView: showPageShapeView,
+      showFixedPageView: showFixedPageView,
       pinpointHighlight: pinpointHighlight,
       pinpointHighlightSectionIndex: pinpointHighlightSectionIndex,
       dedupeKey: dedupeKey,

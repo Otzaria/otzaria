@@ -21,6 +21,27 @@ void main() {
 
   tearDown(() => root.delete(recursive: true));
 
+  test('עדכון מהכונן משאיר את התגים בתור ואינו פונה לרשת', () async {
+    var requests = 0;
+    final notes = LibraryChangesNotes(
+      store: store,
+      fetcher: LibraryChangesFetcher(
+        store: store,
+        clientFactory: () => MockClient((_) async {
+          requests++;
+          return http.Response('', 404);
+        }),
+      ),
+      contextProvider: () => null,
+      isOffline: () => false,
+    );
+
+    await notes.afterLibraryUpdate(['v40'], fetch: false);
+
+    expect(requests, 0);
+    expect((await store.readFetchQueue()).keys, contains('v40'));
+  });
+
   for (final startupFirst in [true, false]) {
     for (final statusCode in [200, 404]) {
       test(

@@ -1,0 +1,143 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:sqlite3/sqlite3.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
+
+const integratedTestSources = <(int, String, String)>[
+  (101, 'משנה תורה, הלכות תשובה', 'כל מצות שבתורה'),
+  (102, 'כסף משנה על משנה תורה, הלכות תשובה', 'כתב רבינו'),
+  (103, 'ספר עתידי', 'מקור עתידי'),
+];
+
+class IntegratedPageFixture {
+  IntegratedPageFixture() {
+    directory = Directory.systemTemp.createTempSync('integrated_pages_');
+    path = '${directory.path}/seforim.db';
+    db = sqlite3.open(path);
+    db.execute('PRAGMA foreign_keys=ON');
+    db.execute(
+      'CREATE TABLE book(id INTEGER PRIMARY KEY,title TEXT NOT NULL,contentHash INTEGER NOT NULL)',
+    );
+    db.execute(
+      'CREATE TABLE fixed_page_edition(id TEXT NOT NULL PRIMARY KEY,title TEXT NOT NULL,formatVersion INTEGER NOT NULL,recipeJson TEXT NOT NULL,inputHash TEXT NOT NULL,builtInputHash TEXT)',
+    );
+    db.execute(
+      'CREATE TABLE fixed_page_dependency(editionId TEXT NOT NULL REFERENCES fixed_page_edition(id) ON DELETE CASCADE,bookId INTEGER NOT NULL REFERENCES book(id) ON DELETE CASCADE,contentHash TEXT NOT NULL,PRIMARY KEY(editionId,bookId))',
+    );
+    db.execute(
+      'CREATE TABLE fixed_page_page(editionId TEXT NOT NULL REFERENCES fixed_page_edition(id) ON DELETE CASCADE,volume TEXT NOT NULL,page TEXT NOT NULL,ordinal INTEGER NOT NULL,payload TEXT NOT NULL,payloadSha256 TEXT NOT NULL,coverageJson TEXT NOT NULL,PRIMARY KEY(editionId,volume,page))',
+    );
+    for (final source in integratedTestSources) {
+      db.execute('INSERT INTO book VALUES(?,?,?)', [
+        source.$1,
+        source.$2,
+        source.$1 * 10,
+      ]);
+    }
+    edition('rambam');
+  }
+  late final Directory directory;
+  late final String path;
+  late final Database db;
+
+  void edition(String id) {
+    db.execute('INSERT INTO fixed_page_edition VALUES(?,?,1,?,?,?)', [
+      id,
+      id,
+      jsonEncode({
+        'recipe': {'generator': 'v1'},
+        'books': [101, 102, 103],
+      }),
+      'input-1',
+      'input-1',
+    ]);
+    for (final source in integratedTestSources) {
+      db.execute('INSERT INTO fixed_page_dependency VALUES(?,?,?)', [
+        id,
+        source.$1,
+        '${source.$1 * 10}',
+      ]);
+    }
+    page(edition: id);
+  }
+
+  Map<String, Object?> payload({
+    String volume = 'הלכות תשובה',
+    String page = 'א',
+  }) => {
+    'v': 1,
+    'tract': volume,
+    'page': page,
+    'w': 600,
+    'h': 900,
+    'boldEm': 1.0,
+    'leadEm': 1.0,
+    'els': [
+      {
+        'c': ['line', 't'],
+        'r': 10,
+        't': 10,
+        'w': 80,
+        'h': 5,
+        'fs': 3,
+        'runs': [
+          for (final source in integratedTestSources) [source.$3, <String>[]],
+        ],
+      },
+    ],
+  };
+
+  List<Map<String, Object?>> coverage() => [
+    for (final source in integratedTestSources.indexed)
+      {
+        'element': 0,
+        'run': source.$1,
+        'textSha256': DafSourceCoverage.textHash(source.$2.$3),
+        'source': {
+          'bookId': source.$2.$1,
+          'title': source.$2.$2,
+          'firstLine': 0,
+          'lastLine': 0,
+          'contentSha256': DafSourceCoverage.textHash(
+            jsonEncode([
+              [0, source.$2.$3],
+            ]),
+          ),
+        },
+      },
+  ];
+
+  void page({
+    String edition = 'rambam',
+    String volume = 'הלכות תשובה',
+    String page = 'א',
+    int ordinal = 0,
+  }) {
+    final data = jsonEncode(payload(volume: volume, page: page));
+    db.execute('INSERT INTO fixed_page_page VALUES(?,?,?,?,?,?,?)', [
+      edition,
+      volume,
+      page,
+      ordinal,
+      data,
+      DafSourceCoverage.textHash(data),
+      jsonEncode(coverage()),
+    ]);
+  }
+
+  IntegratedPageIndex get index => readIntegratedPageIndex(path)!;
+  DafPageRef get ref => index.pages.values.first.first;
+  DafPage load(DafPageRef ref, {String? expectedHash}) => loadIntegratedPage(
+    path,
+    ref,
+    expectedHash ??
+        index.hashes[DafSourceCoverage.pageKey(ref.tract, ref.page)]!,
+  );
+  void close() {
+    db.dispose();
+    directory.deleteSync(recursive: true);
+  }
+}

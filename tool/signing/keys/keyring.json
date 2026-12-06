@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "keyringVersion": 5,
   "note": "Public metadata of Otzaria signing keys. Public keys only: private keys never enter this repository. Entries are added when production keys are created (docs/security/key-management.md).",
   "keys": [
     {
@@ -13,6 +14,47 @@
       "file": "otzaria-android-release.cer",
       "subject": "C=IL, ST=Israel, L=Israel, O=Otzaria, OU=Development, CN=Otzaria",
       "note": "The existing Android release key. Fingerprint read from the public signing block of the official 0.9.98.2 and 0.9.98.3 release APKs (identical in both); never replaced, since replacing it would stop updates for installed users."
+    },
+    {
+      "id": "release-manifest-2026-production",
+      "purpose": "release-manifest",
+      "fingerprint": "9C7D57DB621206A60481CEEEF94CEF2388BF47A1",
+      "signingSubkeyFingerprint": "F0A72246DB3BB6AB52C0D79EE73AA44FC840EA32",
+      "notAfter": "2027-12-07",
+      "status": "active",
+      "environment": "production",
+      "file": "otzaria-release-signing-key.asc"
+    },
+    {
+      "id": "linux-rpm-2026-production",
+      "purpose": "linux-rpm",
+      "fingerprint": "1EAA504101D7C5C0CD4C9502F7162D502065F888",
+      "signingSubkeyFingerprint": "F4E770B7E3DC56D942708A4CAE9EB608FE4A5E86",
+      "notAfter": "2027-12-07",
+      "status": "active",
+      "environment": "production",
+      "file": "otzaria-linux-rpm-signing-key.asc"
+    },
+    {
+      "id": "macos-signing-2026-production",
+      "purpose": "macos",
+      "fingerprint": "AEEE1E6E0B20546A319E0B90EEBE1E1154DC6C15A4DB5557FF6CA6965DA6D65D",
+      "sha1Thumbprint": "956E81AE0964D0D4F090424728CFF689849FCD51",
+      "notAfter": "2029-12-06",
+      "status": "active",
+      "environment": "production",
+      "file": "otzaria-macos-signing.crt.pem"
+    },
+    {
+      "id": "windows-signing-2026-production",
+      "environment": "production",
+      "purpose": "windows",
+      "status": "active",
+      "fingerprint": "F7F66F87C62F815442F014C1A6A7D9E591E3B2D21831277F20A4C5C85FD72BDD",
+      "sha1Thumbprint": "AE92B73EF4344EE440E257712B7EA6CB129DFC6B",
+      "file": "otzaria-windows-signing.cer",
+      "notBefore": "2026-12-07",
+      "notAfter": "2029-12-06"
     }
   ]
 }

@@ -21,6 +21,21 @@ Future<void> _openForm(AppReportBloc bloc) async {
   await bloc.stream.firstWhere((s) => s is AppReportEditing);
 }
 
+Future<void> _submit(AppReportBloc bloc) async {
+  final done = bloc.stream
+      .where((state) => state is AppReportEditing)
+      .cast<AppReportEditing>()
+      .firstWhere(
+        (state) =>
+            !state.isSending &&
+            (state.isFinished ||
+                state.result != null ||
+                state.invalidField != null),
+      );
+  bloc.add(const AppReportSubmitted());
+  await done;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,7 +84,7 @@ void main() {
       'me@x.com',
     ),
     build: build,
-    act: (bloc) => bloc.add(const AppReportAttachmentsRequested()),
+    act: _openForm,
     expect: () => [
       isA<AppReportEditing>()
           .having((s) => s.email, 'email', 'me@x.com')
@@ -107,7 +122,7 @@ void main() {
   blocTest<AppReportBloc, AppReportState>(
     'כשל באיסוף אינו חוסם את הטופס — הצרופות ריקות',
     build: () => build(collector: FakeAppReportCollector(fail: true)),
-    act: (bloc) => bloc.add(const AppReportAttachmentsRequested()),
+    act: _openForm,
     expect: () => [
       isA<AppReportEditing>()
           .having((s) => s.diagnostics, 'diagnostics', isNull)
@@ -122,11 +137,12 @@ void main() {
       await _openForm(bloc);
       bloc
         ..add(const AppReportTitleChanged('כותרת'))
-        ..add(const AppReportDescriptionChanged('תיאור'))
-        ..add(const AppReportSubmitted());
+        ..add(const AppReportDescriptionChanged('תיאור'));
+      await _submit(bloc);
     },
     skip: 3,
     expect: () => [
+      isA<AppReportEditing>().having((s) => s.isSending, 'sending', true),
       isA<AppReportEditing>()
           .having((s) => s.invalidField, 'invalidField', 'reporterEmail')
           .having((s) => s.isSending, 'isSending', false),
@@ -167,8 +183,8 @@ void main() {
           ..add(const AppReportTitleChanged(r'נפל ב-C:\Users\dani\x'))
           ..add(const AppReportDescriptionChanged('תיאור'))
           ..add(const AppReportStepsChanged('שלב'))
-          ..add(const AppReportEmailChanged('me@x.com'))
-          ..add(const AppReportSubmitted());
+          ..add(const AppReportEmailChanged('me@x.com'));
+        await _submit(bloc);
       },
       skip: 5,
       expect: () => [
@@ -206,8 +222,8 @@ void main() {
           ..add(const AppReportDescriptionChanged('תיאור'))
           ..add(const AppReportEmailChanged('me@x.com'))
           ..add(const AppReportDiagnosticsToggled(false))
-          ..add(const AppReportErrorLogToggled(false))
-          ..add(const AppReportSubmitted());
+          ..add(const AppReportErrorLogToggled(false));
+        await _submit(bloc);
       },
       verify: (_) {
         final report = service.sent.single;
@@ -231,7 +247,7 @@ void main() {
       ),
       act: (bloc) async {
         await _openForm(bloc);
-        bloc.add(const AppReportSubmitted());
+        await _submit(bloc);
       },
       verify: (_) {
         final report = service.sent.single;
@@ -256,11 +272,12 @@ void main() {
         await _openForm(bloc);
         bloc
           ..add(const AppReportTitleChanged('קריסה'))
-          ..add(const AppReportEmailChanged('לא-מייל'))
-          ..add(const AppReportSubmitted());
+          ..add(const AppReportEmailChanged('לא-מייל'));
+        await _submit(bloc);
       },
       skip: 3,
       expect: () => [
+        isA<AppReportEditing>().having((s) => s.isSending, 'sending', true),
         isA<AppReportEditing>().having(
           (s) => s.invalidField,
           'invalidField',
@@ -286,8 +303,8 @@ void main() {
         bloc
           ..add(const AppReportTitleChanged('כותרת'))
           ..add(const AppReportDescriptionChanged('תיאור'))
-          ..add(const AppReportEmailChanged('me@x.com'))
-          ..add(const AppReportSubmitted());
+          ..add(const AppReportEmailChanged('me@x.com'));
+        await _submit(bloc);
       },
       skip: 5,
       expect: () => [
@@ -374,7 +391,7 @@ void main() {
       'טיוטה שמורה ממלאת את הטופס הידני',
       setUp: () => service = FakeAppReportService(draft: draft),
       build: () => build(service: service),
-      act: (bloc) => bloc.add(const AppReportAttachmentsRequested()),
+      act: _openForm,
       expect: () => [
         isA<AppReportEditing>()
             .having((s) => s.hasDraft, 'hasDraft', true)
@@ -395,7 +412,7 @@ void main() {
         trigger: AppReportTrigger.crashPrompt,
         initialType: AppReportType.crash,
       ),
-      act: (bloc) => bloc.add(const AppReportAttachmentsRequested()),
+      act: _openForm,
       expect: () => [
         isA<AppReportEditing>()
             .having((s) => s.hasDraft, 'hasDraft', false)
@@ -453,7 +470,7 @@ void main() {
       build: () => build(service: service),
       act: (bloc) async {
         await _openForm(bloc);
-        bloc.add(const AppReportSubmitted());
+        await _submit(bloc);
       },
       verify: (_) {
         expect(service.sent, hasLength(1));
@@ -474,7 +491,7 @@ void main() {
       build: () => build(service: service),
       act: (bloc) async {
         await _openForm(bloc);
-        bloc.add(const AppReportSubmitted());
+        await _submit(bloc);
       },
       verify: (_) {
         expect(service.draft!.title, draft.title);

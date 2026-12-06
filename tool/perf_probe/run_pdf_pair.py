@@ -16,6 +16,13 @@ import time
 import uuid
 
 if __package__:
+    from ..ci.flutter_sdk_identity import SDK_INPUTS, verify_sdk
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+    from flutter_sdk_identity import SDK_INPUTS, verify_sdk
+
+
+if __package__:
     from .paired_pdf_case import PdfCaseSnapshot
     from .posix_engine import binary_identity, darwin_engine_images, linux_engine_images
 else:
@@ -30,6 +37,7 @@ HARNESS_PATHS = (
     "lib/core/diagnostics",
     "lib/pdf_book/models/pdf_book_render_observation.dart",
 )
+HARNESS_PATHS += SDK_INPUTS
 DEPENDENCY_PATHS = ("pubspec.yaml", "pubspec.lock")
 PDF_TESTS = (
     "test/pdf_book/book_view_layout_memo_test.dart",
@@ -98,12 +106,7 @@ def verify_checkout(path: Path, commit: str) -> None:
 
 def sdk_identity(flutter: str, cwd: Path) -> dict:
     sdk = json.loads(capture([flutter, "--version", "--machine"], cwd))
-    identity = {k: sdk[k] for k in (
-        "frameworkVersion", "frameworkRevision", "engineRevision", "dartSdkVersion"
-    )}
-    if identity["frameworkVersion"] != "3.47.9":
-        raise ValueError("This experiment requires the pinned Flutter 3.47.9 SDK.")
-    return identity
+    return verify_sdk(sdk, cwd)
 
 
 def run_logged(command: list[str], cwd: Path, log: Path) -> float:

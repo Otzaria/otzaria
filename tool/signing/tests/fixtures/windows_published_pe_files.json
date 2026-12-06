@@ -1,0 +1,398 @@
+{
+ "description": "PE files (found by header) of the real published Otzaria 0.9.98.3 Windows trees: otzaria-windows.zip (x64) and otzaria-windows_arm64.zip. Used to check components.json against reality. status is Get-AuthenticodeSignature's, signer the first RDN of the signer subject.",
+ "release": "0.9.98.3+809",
+ "x64": {
+  "concrt140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "crashpad_handler.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "crashpad_wer.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "dartjni.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "file_selector_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "flutter_inappwebview_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "flutter_local_notifications_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "flutter_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "irondash_engine_context_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "msvcp140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "msvcp140_1.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows Software Compatibility Publisher",
+   "machine": "8664"
+  },
+  "msvcp140_2.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows Software Compatibility Publisher",
+   "machine": "8664"
+  },
+  "msvcp140_atomic_wait.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows Software Compatibility Publisher",
+   "machine": "8664"
+  },
+  "msvcp140_codecvt_ids.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "onnxruntime/onnxruntime.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "8664"
+  },
+  "opentype_shaper.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "otzaria.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "otzaria_launcher.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "otzaria_updater.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "pdfium.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "pdfium_printing.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "pdfrx_pdfium_gate.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "printing_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "screen_retriever_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "search_engine.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "sentry.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "sqlite3.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "super_native_extensions.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "super_native_extensions_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "url_launcher_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "vccorlib140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "vcruntime140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "vcruntime140_1.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows",
+   "machine": "8664"
+  },
+  "vcruntime140_threads.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Windows Software Compatibility Publisher",
+   "machine": "8664"
+  },
+  "WebView2Loader.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "8664"
+  },
+  "window_manager_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "zstandard_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "zstandard_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  },
+  "zstd.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  }
+ },
+ "arm64": {
+  "concrt140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "crashpad_handler.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "crashpad_wer.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "dartjni.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "file_selector_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "flutter_inappwebview_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "flutter_local_notifications_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "flutter_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "irondash_engine_context_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "msvcp140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "msvcp140_1.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "msvcp140_2.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "msvcp140_atomic_wait.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "msvcp140_codecvt_ids.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "onnxruntime/onnxruntime.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "opentype_shaper.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "otzaria.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "otzaria_launcher.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "otzaria_updater.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "pdfium.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "pdfium_printing.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "pdfrx_pdfium_gate.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "printing_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "screen_retriever_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "search_engine.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "sentry.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "sqlite3.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "super_native_extensions.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "super_native_extensions_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "url_launcher_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "vccorlib140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "vcruntime140.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "vcruntime140_1.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "8664"
+  },
+  "vcruntime140_threads.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "WebView2Loader.dll": {
+   "status": "Valid",
+   "signer": "CN=Microsoft Corporation",
+   "machine": "AA64"
+  },
+  "window_manager_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "zstandard_windows.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "zstandard_windows_plugin.dll": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "AA64"
+  },
+  "zstd.exe": {
+   "status": "NotSigned",
+   "signer": "",
+   "machine": "8664"
+  }
+ }
+}

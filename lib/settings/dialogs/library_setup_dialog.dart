@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +47,7 @@ Future<bool> showLibrarySetupDialog({
   String? currentLibraryPath,
   String folderName = 'ספריית אוצריא',
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showDialogUntilTornDown<bool>(
     context: context,
     barrierDismissible: false,
     builder: settingsDialogBuilder(
@@ -183,6 +184,7 @@ class _LibrarySetupDialogContentState
     extends State<_LibrarySetupDialogContent> {
   _LibraryAction? _action;
   String? _targetRoot;
+  final _errorAnchor = GlobalKey();
 
   /// מה נמצא בתיקיית המקור שנבחרה (פעולת [_LibraryAction.chooseFolder]).
   LibraryFolderScan? _source;
@@ -271,6 +273,7 @@ class _LibrarySetupDialogContentState
         linuxOptions: kModalLinuxOptions,
         dialogTitle: context.settingsText('בחר את תיקיית היעד לספרייה'),
       ),
+      directoryPurpose: 'library.setup-target',
     );
     if (path != null && mounted) setState(() => _targetRoot = path);
   }
@@ -290,6 +293,7 @@ class _LibrarySetupDialogContentState
             'בחר תיקייה המכילה את קבצי הספרייה',
           ),
         ),
+        directoryPurpose: 'library.setup-import',
       );
       folder = path == null ? null : DirectoryPackageFolder(path);
     }
@@ -322,6 +326,7 @@ class _LibrarySetupDialogContentState
         linuxOptions: kModalLinuxOptions,
         dialogTitle: context.settingsText('בחר את תיקיית הספרייה הקיימת'),
       ),
+      directoryPurpose: 'library.setup-existing',
     );
     if (folder == null || !mounted) return;
     final hasDb = await File(
@@ -427,9 +432,7 @@ class _LibrarySetupDialogContentState
     final packages = scan.packages;
     if (packages != null) {
       return context.settingsText(
-        packages.index == null
-            ? 'נמצאה ספרייה מקבצים שהורדו (גרסה {version})'
-            : 'נמצאה ספרייה מקבצים שהורדו (גרסה {version}), כולל אינדקס חיפוש מוכן',
+        packages.index == null ? 'נמצאה ספרייה מקבצים שהורדו (גרסה {version})' : 'נמצאה ספרייה מקבצים שהורדו (גרסה {version}), כולל אינדקס חיפוש מוכן',
         args: {'version': packages.version},
       );
     }
@@ -563,12 +566,20 @@ class _LibrarySetupDialogContentState
             p.join(_targetRoot!, 'books'),
           )
         : null;
+    var dbReleased = true;
     try {
       await SqliteDataProvider.instance.dispose();
-    } catch (_) {}
+    } catch (_) {
+      dbReleased = false;
+    }
     try {
       await TantivyDataProvider.instance.reopenIndex();
     } catch (_) {}
+    // מסד שלא שוחרר נשאר במקומו; מחיקתו תיכשל או תשאיר ספרייה חלקית.
+    if (!dbReleased) {
+      UiSnack.showWarning(leftoverWarning);
+      return;
+    }
     final leftover = await deleteMovedEntries(
       oldBooks,
       includeOnly: DatabaseConstants.libraryManagedEntryNames(),
@@ -637,6 +648,17 @@ class _LibrarySetupDialogContentState
   Widget build(BuildContext context) {
     return BlocConsumer<EmptyLibraryBloc, EmptyLibraryState>(
       listener: (context, state) async {
+        if (state is EmptyLibraryError && state.errorMessage != null) {
+          final bloc = context.read<EmptyLibraryBloc>();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !identical(bloc.state, state)) return;
+            final errorContext = _errorAnchor.currentContext;
+            if (errorContext != null) {
+              unawaited(Scrollable.ensureVisible(errorContext));
+            }
+          });
+          return;
+        }
         if (state is! EmptyLibraryDirectorySelected) return;
         // שימוש במקום אינו מעביר קבצים — הספרייה הישנה נשארת ואינה נמחקת,
         // והאינדקס נקבע לפי השורש של התיקייה שנבחרה.
@@ -691,7 +713,7 @@ class _LibrarySetupDialogContentState
             handleEnterKey: true,
             actions: [
               // הפוקוס נשאר בדיאלוג כשהגוף שלו מתחלף, כדי ש-Escape יגיע אליו.
-              ActionButton.recommended(
+              ActionButton.neutral(
                 autofocus: true,
                 text: context.settingsText('סגור'),
                 onPressed: close,
@@ -847,12 +869,16 @@ class _LibrarySetupDialogContentState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (state is EmptyLibraryError && state.errorMessage != null)
+          Semantics(
+            key: _errorAnchor,
+            liveRegion: true,
+            child: MoveContentsWarning(text: state.errorMessage!),
+          ),
         SettingsCard(
           title: context.settingsText('פעולה'),
           subtitle: context.settingsText(
-            _hasLibrary
-                ? 'בחר כיצד לעדכן או להעביר את הספרייה, ולאחר מכן אשר'
-                : 'בחר להוריד את הספרייה מהאינטרנט, להצביע על ספרייה קיימת או לייבא אותה',
+            _hasLibrary ? 'בחר כיצד לעדכן או להעביר את הספרייה, ולאחר מכן אשר' : 'בחר להוריד את הספרייה מהאינטרנט, להצביע על ספרייה קיימת או לייבא אותה',
           ),
           children: _hasLibrary
               ? [
@@ -942,8 +968,6 @@ class _LibrarySetupDialogContentState
               '"ניקוי מטמון" בהגדרות המכשיר ימחק ממנה את הספרייה.',
             ),
           ),
-        if (state is EmptyLibraryError && state.errorMessage != null)
-          MoveContentsWarning(text: state.errorMessage!),
         if (downloadSelected && downloadDisabled != null)
           MoveContentsWarning(text: downloadDisabled),
       ],
@@ -1004,6 +1028,9 @@ String _missingConsequence(BuildContext context, LibraryComponent component) =>
 
 /// מה לעשות כשהרכיב חסר אחרי ההתקנה.
 String _missingRemedy(BuildContext context, LibraryComponent component) {
+  if (component == LibraryComponent.talmudBavli) {
+    return context.settingsText('ניתן לייבא קובצי PDF קיימים מתיקייה מקומית');
+  }
   final file = switch (component) {
     LibraryComponent.libraryDb => DatabaseConstants.databaseArchiveFileName,
     LibraryComponent.talmudBavli =>
@@ -1122,7 +1149,7 @@ class _SourceComponents extends StatelessWidget {
                     ),
                     present: true,
                   )
-                else
+                else if (component != LibraryComponent.talmudBavli)
                   _ComponentRow(
                     label: _componentLabel(context, component),
                     detail: _missingConsequence(context, component),

@@ -3,8 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
 
-/// ב-macOS הבורר בבעלות חלון נוצר בנפרד ועוקף את ה-instance המשותף.
+/// מדמה בורר בבעלות חלון גם כשהבדיקה אינה יוצרת חלון מערכת.
 void captureFileSaves(
   FilePickerPlatform picker,
   void Function(Uint8List bytes) onSave,
@@ -12,6 +13,11 @@ void captureFileSaves(
   final previous = FilePickerPlatform.instance;
   FilePickerPlatform.instance = picker;
   addTearDown(() => FilePickerPlatform.instance = previous);
+  if (Platform.isWindows) {
+    final previousOwner = DialogOwner.hwnd();
+    DialogOwner.mainWindowHwnd = 101;
+    addTearDown(() => DialogOwner.mainWindowHwnd = previousOwner);
+  }
   if (!Platform.isMacOS) return;
   const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
   final messenger =

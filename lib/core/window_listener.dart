@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -240,10 +241,11 @@ class AppWindowListener extends WindowListener {
 
   Future<void> _closeWritableDatabases() async {
     await PersonalNotesDatabase.instance.close();
-    await PluginSystemDatabase.instance.close();
-    UserStateDatabase.instance.close();
-    // אחרון: ממתין לכתיבות המטמון ברקע, ו-timeout שלו לא ידלג על השאר.
-    await CacheDatabaseHolder.instance.close();
+    // מתחילים לנקז כתיבות לפני הסגירה הסינכרונית של user_state.
+    await Future.wait([
+      PluginSystemDatabase.instance.close(),
+      Future<void>(UserStateDatabase.instance.close),
+    ]);
   }
 
   Future<void> _armForceExitWatchdog() async {
@@ -286,8 +288,12 @@ class AppWindowListener extends WindowListener {
         const Duration(seconds: 2),
       );
       if (info != null) return info.count <= 1;
-    } catch (e) {
-      debugPrint('windowCount failed during close: $e');
+    } catch (e, st) {
+      ErrorLogFile.appendInBackground(
+        title: 'windowCount failed during close',
+        error: e,
+        stackTrace: st,
+      );
     }
     return ViewWindowRegistry.instance.windows.isEmpty;
   }
@@ -402,7 +408,7 @@ class AppWindowListener extends WindowListener {
           return;
         }
         correctionQuitFinished = true;
-        // לפני הפירוק: כשל בהמשך הסגירה אינו קריסה שכדאי להציע לדווח עליה.
+        // לפני הפירוק: מכאן רק קריסה נייטיבית תדווח, כקריסה בזמן סגירה.
         AppCrashSession.markCleanExitSync();
         await _shutdownProcessUpToFlush();
       }
@@ -542,11 +548,18 @@ class AppWindowListener extends WindowListener {
         timeout: const Duration(seconds: 10),
       );
       // אחרי ה-flush, שכותב ל-user_state.db — אחרת הוא היה פותח אותו מחדש.
-      await _runBestEffortShutdownStep(
-        'closeWritableDatabases',
-        _closeWritableDatabases,
-        timeout: const Duration(seconds: 2),
-      );
+      await Future.wait([
+        _runBestEffortShutdownStep(
+          'closeWritableDatabases',
+          _closeWritableDatabases,
+          timeout: const Duration(seconds: 2),
+        ),
+        _runBestEffortShutdownStep(
+          'closeCacheDatabase',
+          CacheDatabaseHolder.instance.close,
+          timeout: const Duration(seconds: 10),
+        ),
+      ]);
       // ה-exit שבהמשך חותך רשומות לוג שעוד בתור הכתיבה ברקע.
       await ErrorLogFile.flushPending();
 

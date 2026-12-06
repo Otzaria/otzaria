@@ -62,7 +62,7 @@ class PluginTextReaderRegistry extends ChangeNotifier {
       activePlugin != null &&
       PluginBookIdentity.typeOf(tab.book) == 'text' &&
       !(tab.bloc.state is TextBookLoaded &&
-          ((tab.bloc.state as TextBookLoaded).showPageShapeView ||
+          ((tab.bloc.state as TextBookLoaded).isPagedView ||
               (tab.bloc.state as TextBookLoaded).protection.isProtected)) &&
       _nativeTabs[tab] != true;
 
@@ -137,6 +137,12 @@ class PluginTextReaderRegistry extends ChangeNotifier {
   void useNative(TextBookTab tab) {
     if (_nativeTabs[tab] == true) return;
     _nativeTabs[tab] = true;
+    notifyListeners();
+  }
+
+  void usePlugin(TextBookTab tab) {
+    if (_nativeTabs[tab] != true) return;
+    _nativeTabs[tab] = null;
     notifyListeners();
   }
 

@@ -65,8 +65,9 @@ bash tool/signing/scripts/new_macos_identity.sh --production --password-file ~/p
 
 ## תפוגה
 
-`signing_key_expiry.yml` רץ שבועית ומתריע 90/60/30/7 ימים לפני `notAfter` של מפתח
-`active`; נכשל כשמפתח production פג. תאריכי תפוגה מוצעים: ראשי OpenPGP 5 שנים, תת-מפתח
+בכל יום ב־06:17 UTC, קובץ ה־workflow `signing_key_expiry.yml` בודק את המטא־דאטה הציבורי של מפתחות הייצור.
+כאשר נותרו 90 ימים או פחות, הוא פותח או מעדכן issue אחד המשויך ל־`palmoni5` ול־`Y-PLONI`. הבדיקה מתחילה
+להיכשל 30 ימים לפני התפוגה. אחרי חידוש כל המפתחות המתקרבים לתפוגה ה־issue נסגר. תאריכי תפוגה מוצעים: ראשי OpenPGP 5 שנים, תת-מפתח
 שנה, Windows/macOS 3 שנים.
 
 ## בדיקות שבוצעו (מפתחות test בלבד)

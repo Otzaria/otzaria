@@ -1,7 +1,11 @@
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'dart:io';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +24,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/settings/panels/settings_panels_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/widgets/dialogs/zip_extraction_progress_dialog.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
@@ -383,7 +388,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     final size = OrphanLibraryService.formatBytes(orphan.sizeBytes);
     final confirmed = await showWarningDialog(
       context: context,
-      title: context.settingsText('מחיקת עותק ספרייה ישן'),
+      title: context.settingsText('למחוק את עותק הספרייה הישן?'),
       content: context.settingsText(
         'העותק הישן בנתיב {path} יימחק לצמיתות ויתפנו {size}. הספרייה הפעילה לא תושפע.',
         args: {'path': orphan.path, 'size': size},
@@ -447,6 +452,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום הספרייה והאינדקס'),
+      directoryPurpose: 'library.location',
       currentPath: rootPath,
       placeholder: context.settingsText('בחר מיקום עבור מאגר הספרים'),
       onFolderChanged: (root) async {
@@ -483,6 +489,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
     return SettingsPathTile(
       icon: FluentIcons.folder_24_regular,
       title: context.settingsText('מיקום ספרי היברובוקס'),
+      directoryPurpose: 'hebrewbooks.location',
       currentPath: pathStr,
       placeholder: context.settingsText(
         'במידה וקיימים ברשותך ספרים ממאגר זה',
@@ -496,6 +503,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         if (mounted) setState(() {});
       },
       requestChangeLocation: makeChangeLocationCallback(
+        directoryPurpose: 'hebrewbooks.location',
         currentPath: pathStr,
         folderName: _hebrewBooksFolderName,
         onPathChanged: (newPath) async {
@@ -670,6 +678,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         bloc.state.libraries,
       ).map((library) => library.slug).join(','),
     );
+    final storageNote = personalBooksStorageNote(context);
     return [
       SettingsSegmentedTile<IndexUpdateMode>(
         icon: FluentIcons.arrow_clockwise_24_regular,
@@ -678,7 +687,8 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           SegmentOption(
             value: IndexUpdateMode.all,
             label: context.settingsText('כל הספרים'),
-            subtitle: context.settingsText('אינדקס החיפוש יתעדכן אוטומטית'),
+            subtitle: storageNote.text,
+            subtitleEmphasis: storageNote.emphasis,
           ),
           SegmentOption(
             value: IndexUpdateMode.libraryOnly,
@@ -739,6 +749,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
             context.read<SettingsBloc>().add(UpdateIndexingResourceMode(mode)),
       ),
       BlocBuilder<IndexingBloc, IndexingState>(
+        buildWhen: IndexingInProgress.bookProgressChanged,
         builder: (context, indexingState) {
           final processed = indexingState.booksProcessed ?? 0;
           final total = indexingState.totalBooks ?? 0;

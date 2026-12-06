@@ -115,7 +115,7 @@ void main() {
     'permission',
     'page-content',
   ]) {
-    void invalidate() {
+    void invalidate({bool relayout = true}) {
       switch (change) {
         case 'cancel':
           actions.cancel();

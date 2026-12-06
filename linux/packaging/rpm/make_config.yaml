@@ -10,7 +10,11 @@ url: https://github.com/sivan22/otzaria
 
 build_arch: x86_64
 
-requires: []
+# ספריות המארח שנטענות עם dlopen() ולכן אינן נראות ל-rpm (הוא מוסיף אוטומטית רק את מה שמקושר):
+# בלי libGLESv2 האפליקציה קורסת בעלייה ב-Fedora מינימלי ("Couldn't open libGLESv2.so.2").
+# הצורה של שם-ספרייה עובדת בכל הפצת RPM (Fedora: libglvnd-gles, openSUSE: libGLESv2-2).
+requires:
+  - libGLESv2.so.2()(64bit)
 
 keywords:
   - Hebrew

@@ -39,8 +39,9 @@ jobs:
       SELLER_ID: ${{ secrets.SELLER_ID }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
 
       - name: Verify checkout is the Latest release
@@ -93,19 +94,42 @@ jobs:
 
       - name: Download Windows app bundle
         if: steps.version.outputs.publish == 'true'
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: otzaria-windows-zip
           path: store-inputs
           run-id: ${{ inputs.run_id || github.run_id }}
           github-token: ${{ github.token }}
 
-      - name: Set up Flutter
+      - name: Resolve release Flutter SDK
+        id: release-sdk
         if: steps.version.outputs.publish == 'true'
-        uses: subosito/flutter-action@v2
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "$GITHUB_WORKFLOW_SHA^{commit}" 2>/dev/null ||
+            git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          selector="$(mktemp -d "$RUNNER_TEMP/release-sdk.XXXXXX")"
+          trap 'rm -rf "$selector"' EXIT
+          for file in checkout_flutter_sdk.py flutter_sdk_identity.py; do
+            git show "$GITHUB_WORKFLOW_SHA:tool/ci/$file" > "$selector/$file"
+          done
+          python3 "$selector/checkout_flutter_sdk.py" --checkout . \
+            --legacy-workflow .github/workflows/flutter_tests.yml --github-output "$GITHUB_OUTPUT"
+
+      - name: Set up pinned Flutter SDK
+        if: steps.version.outputs.publish == 'true' && steps.release-sdk.outputs.source == 'manifest'
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
+          cache: true
+
+      - name: Set up legacy Flutter SDK
+        if: steps.version.outputs.publish == 'true' && steps.release-sdk.outputs.source == 'legacy-workflow'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
-          flutter-version: 3.47.9
+          flutter-version: ${{ steps.release-sdk.outputs.version }}
           cache: true
 
       - name: Build MSIX from the released bundle
@@ -134,7 +158,7 @@ jobs:
 
       - name: Upload MSIX
         if: steps.version.outputs.publish == 'true'
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-msix
           path: store-out/otzaria.msix
@@ -142,7 +166,7 @@ jobs:
 
       - name: Install Microsoft Store CLI
         if: steps.version.outputs.publish == 'true'
-        uses: microsoft/microsoft-store-apppublisher@v1.1
+        uses: microsoft/microsoft-store-apppublisher@15abd1c50fcc164b19cb240fb04ef3c49bf715a2 # v1.1
 
       - name: Configure Store credentials
         if: steps.version.outputs.publish == 'true'

@@ -99,6 +99,19 @@ class SearchingTab extends OpenedTab {
     return '${String.fromCharCodes(runes.take(maxChars))}…';
   }
 
+  static Future<void> waitForFirstResultFrame() async {
+    // Bloc listeners schedule the result build after emit returns.
+    await Future<void>.delayed(Duration.zero);
+    final binding = WidgetsBinding.instance;
+    if (binding.framesEnabled && binding.hasScheduledFrame) {
+      // A window may be minimized between scheduling and the next vsync.
+      await binding.endOfFrame.timeout(
+        const Duration(milliseconds: 250),
+        onTimeout: () {},
+      );
+    }
+  }
+
   SearchingTab(
     super.title,
     String? searchText, {
@@ -117,6 +130,7 @@ class SearchingTab extends OpenedTab {
     this.searchBloc =
         searchBloc ??
         SearchBloc(
+          waitForFirstResultFrame: waitForFirstResultFrame,
           initialConfiguration:
               initialConfiguration ?? SearchDefaults.withResultPreferences(),
         );
@@ -139,18 +153,27 @@ class SearchingTab extends OpenedTab {
     String query, {
     SearchMode? mode,
     bool withResultPreferences = true,
+    SearchDefaultsScope defaultsScope = SearchDefaultsScope.library,
   }) {
-    final searchMode = mode ?? SearchDefaults.initialModeForNewSearch();
-    final policy = SearchDefaults.initialMatchPolicyForNewSearch();
+    final searchMode =
+        mode ?? SearchDefaults.initialModeForNewSearch(scope: defaultsScope);
+    final policy = SearchDefaults.initialMatchPolicyForNewSearch(
+      scope: defaultsScope,
+    );
     final config = SearchConfiguration(
       searchMode: searchMode,
       distance: searchMode == SearchMode.fuzzy
           ? kMaxFuzzyDistance
-          : SearchDefaults.initialDistanceForNewSearch(searchMode),
+          : SearchDefaults.initialDistanceForNewSearch(
+              searchMode,
+              scope: defaultsScope,
+            ),
       proximityScope: policy.proximityScope,
       wordMatchMode: policy.wordMatchMode,
       wordMatchCount: policy.wordMatchCount,
-      anyOrder: SearchDefaults.initialAnyOrderForNewSearch(),
+      anyOrder: SearchDefaults.initialAnyOrderForNewSearch(
+        scope: defaultsScope,
+      ),
     );
     return SearchingTab(
         title,
@@ -160,7 +183,7 @@ class SearchingTab extends OpenedTab {
             : config,
       )
       ..globalSearchOptions.addAll(
-        SearchDefaults.initialOptionsForMode(searchMode),
+        SearchDefaults.initialOptionsForMode(searchMode, scope: defaultsScope),
       );
   }
 

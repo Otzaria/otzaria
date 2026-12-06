@@ -77,11 +77,13 @@ openssl req -x509 -newkey rsa:3072 -sha256 -days $((years * 365)) -nodes \
   -config "$work/openssl.cnf" -keyout "$work/key.pem" -out "$out/otzaria-macos-signing.crt.pem" 2>/dev/null
 # SHA-1 3DES PBE: the PKCS#12 flavour every macOS `security import` can read
 # (OpenSSL 3 defaults to AES-256, which older macOS versions reject).
+# stdin also works with native Windows OpenSSL: Git Bash does not translate a
+# POSIX path embedded in a file: passphrase argument.
 openssl pkcs12 -export \
   -inkey "$work/key.pem" -in "$out/otzaria-macos-signing.crt.pem" \
   -name "Otzaria Code Signing" \
   -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
-  -passout "file:$work/pass" -out "$out/otzaria-macos-signing.p12"
+  -passout stdin -out "$out/otzaria-macos-signing.p12" <"$work/pass"
 
 sha256=$(openssl x509 -in "$out/otzaria-macos-signing.crt.pem" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')
 sha1=$(openssl x509 -in "$out/otzaria-macos-signing.crt.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')

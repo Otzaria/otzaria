@@ -18,6 +18,9 @@ class StartupRecoveryCheck {
   static const String prefKey = 'library-update-marker-check-result';
 
   final LibraryDbRecoveryService recovery;
+
+  /// קורא בלבד: סימון `<db>.unverified` שייך לעדכון הבא, שמאמת את מצב ההתחלה.
+  final OfflineLibraryDbRecoveryService unverifiedMarker;
   final Future<bool> Function(String dbPath) runQuickCheck;
   final String? Function(String key) readPref;
   final Future<void> Function(String key, String value) writePref;
@@ -25,6 +28,7 @@ class StartupRecoveryCheck {
 
   StartupRecoveryCheck({
     this.recovery = const LibraryDbRecoveryService(),
+    this.unverifiedMarker = const OfflineLibraryDbRecoveryService(),
     Future<bool> Function(String dbPath)? runQuickCheck,
     required this.readPref,
     required this.writePref,
@@ -58,6 +62,23 @@ class StartupRecoveryCheck {
       }
     } catch (e) {
       debugPrint('library update recovery failed: $e');
+    }
+    await _noteUnverifiedContent(dbPath);
+  }
+
+  /// שרשרת עדכון מהכונן שנקטעה משאירה תוכן שלא אומת ב-hash. הקריאה נשארת
+  /// מותרת, והעדכון הבא מאמת את מצב ההתחלה; מצב תקין אינו נרשם כשגיאה.
+  Future<void> _noteUnverifiedContent(String dbPath) async {
+    try {
+      final path = unverifiedMarker.unverifiedMarkerPathFor(dbPath);
+      if (!await File(path).exists()) return;
+      final version = unverifiedMarker.unverifiedVersion(dbPath);
+      debugPrint(
+        'library update: content unverified (marker v${version ?? '?'}); '
+        'the next update verifies the library first',
+      );
+    } catch (e) {
+      debugPrint('library update unverified marker check failed: $e');
     }
   }
 

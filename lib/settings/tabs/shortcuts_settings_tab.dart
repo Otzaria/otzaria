@@ -221,6 +221,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['הערה', 'אישית', 'ctrl+n', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.autoscroll',
+      title: 'קיצור לגלילה אוטומטית',
+      subtitle: 'גלילה אוטומטית בלי גלגלת, גם במשטח מגע',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.toggleAutoScrollKey,
+      keywords: ['גלילה', 'אוטומטית', 'משטח מגע', 'alt+s', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.close',
       title: 'קיצור לסגור ספר נוכחי',
       subtitle: 'סגירת הספר הפתוח',
@@ -237,6 +246,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       cardId: 'shortcuts.book',
       expandSection: 'key-shortcut-close-all-tabs',
       keywords: ['סגור הכל', 'ctrl+shift+w', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
+      id: 'shortcuts.book.last_viewed',
+      title: 'קיצור לחזרה לכרטיסייה האחרונה שנצפתה',
+      subtitle: 'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.lastViewedTabKey,
+      keywords: ['חזרה', 'כרטיסייה קודמת', 'טאב אחרון', 'מקלדת'],
     ),
     SettingsSearchEntry(
       id: 'shortcuts.book.restore_closed',
@@ -1016,6 +1034,15 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
+              settingKey: ShortcutValidator.toggleAutoScrollKey,
+              label: context.settingsText('גלילה אוטומטית (הפעלה/עצירה)'),
+              subtitle: context.settingsText(
+                'מתחיל מהמיקום של הסמן; הזזת הסמן קובעת כיוון ומהירות',
+              ),
+              icon: FluentIcons.arrow_autofit_height_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
               settingKey: 'key-shortcut-close-tab',
               label: context.settingsText('סגור ספר נוכחי'),
               icon: FluentIcons.dismiss_circle_24_regular,
@@ -1025,6 +1052,15 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: 'key-shortcut-close-all-tabs',
               label: context.settingsText('סגור כל הספרים'),
               icon: FluentIcons.dismiss_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.lastViewedTabKey,
+              label: context.settingsText('חזרה לכרטיסייה האחרונה שנצפתה'),
+              subtitle: context.settingsText(
+                'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+              ),
+              icon: FluentIcons.arrow_swap_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
@@ -1379,7 +1415,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
 
     final selectedKey =
         initialKey ??
-        await showDialog<String>(
+        await showDialogUntilTornDown<String>(
           context: context,
           builder: settingsDialogBuilder(
             context,
@@ -1388,7 +1424,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
         );
     if (selectedKey == null || !context.mounted) return;
 
-    final shortcut = await showDialog<String>(
+    final shortcut = await showDialogUntilTornDown<String>(
       context: context,
       builder: settingsDialogBuilder(
         context,

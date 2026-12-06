@@ -25,6 +25,7 @@ void main() {
     for (final column in const [
       'book_id',
       'title',
+      'volume',
       'authors',
       'places',
       'from_year',
@@ -34,7 +35,7 @@ void main() {
     ]) {
       expect(source.policy.isColumnAllowed('otzar_hahochma', column), isTrue);
     }
-    // המקור מוגבל ל-8 עמודות בשאילתה — כל הטבלה נקראת בשאילתה אחת.
+    // מגבלת 8 עמודות לשאילתה נשמרת; תוסף בוחר את העמודות הנדרשות, כולל volume.
     expect(source.policy.maxColumns, 8);
     expect(source.policy.maxJoins, 1);
     expect(source.policy.maxOffset, 0);

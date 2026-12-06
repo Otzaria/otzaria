@@ -76,6 +76,13 @@ class LibraryUpdateState extends Equatable {
   /// בספרים".
   final List<String> appliedReleaseTags;
 
+  /// `true` מהרגע שהריצה מהכונן סיימה לקרוא ממנו ולא תקרא עוד — אפשר לנתק
+  /// את הכונן גם כשהעדכון עוד מוחל. תמיד `false` בעדכון מהרשת.
+  final bool sourceReleased;
+
+  /// `true` כשצעדים שהוחלו בריצה לא אומתו ב-hash והאימות האחרון נכשל.
+  final bool appliedUnverified;
+
   const LibraryUpdateState({
     this.status = LibraryUpdateStatus.idle,
     this.message = 'בדוק עדכוני ספרייה',
@@ -92,6 +99,8 @@ class LibraryUpdateState extends Equatable {
     this.isCheckFailure = false,
     this.appliedReleaseTags = const [],
     this.canResumeDownload = false,
+    this.sourceReleased = false,
+    this.appliedUnverified = false,
   });
 
   bool get isBusy =>
@@ -138,6 +147,8 @@ class LibraryUpdateState extends Equatable {
     String? errorMessage,
     bool? isCheckFailure,
     List<String>? appliedReleaseTags,
+    bool? sourceReleased,
+    bool? appliedUnverified,
   }) {
     return LibraryUpdateState(
       status: status ?? this.status,
@@ -157,6 +168,8 @@ class LibraryUpdateState extends Equatable {
       errorMessage: errorMessage ?? this.errorMessage,
       isCheckFailure: isCheckFailure ?? this.isCheckFailure,
       appliedReleaseTags: appliedReleaseTags ?? this.appliedReleaseTags,
+      sourceReleased: sourceReleased ?? this.sourceReleased,
+      appliedUnverified: appliedUnverified ?? this.appliedUnverified,
     );
   }
 
@@ -177,5 +190,7 @@ class LibraryUpdateState extends Equatable {
     isCheckFailure,
     appliedReleaseTags,
     canResumeDownload,
+    sourceReleased,
+    appliedUnverified,
   ];
 }

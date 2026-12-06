@@ -3,40 +3,98 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:path/path.dart' as p;
 
 /// הסכימה שדרכה מוגשים קובצי התוסף במקום `file://`.
 const String pluginAssetScheme = 'otzaria-plugin';
+const String isolatedPluginAssetScheme = 'otzaria-plugin-isolated';
 
-/// האם התוסף מוגש דרך [pluginAssetScheme] בפלטפורמה הנוכחית.
+bool isPluginAssetScheme(String scheme) =>
+    scheme == pluginAssetScheme || scheme == isolatedPluginAssetScheme;
+
+List<String> get pluginAssetResourceSchemes => !pluginAssetSchemeEnabled
+    ? const []
+    : defaultTargetPlatform == TargetPlatform.windows
+    ? const [pluginAssetScheme, isolatedPluginAssetScheme]
+    : const [pluginAssetScheme];
+
+/// האם הפלטפורמה תומכת בטעינה מסכימת תוספים ייעודית.
 ///
-/// רק במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
+/// במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
 /// `allowFileAccessFromFileURLs` היה נותן ל-JS של התוסף לקרוא כל קובץ בדיסק.
-bool get pluginAssetSchemeEnabled => !kIsWeb && Platform.isMacOS;
-
-/// האם תוסף מוגש דרך [pluginAssetScheme]. תוסף ללא ממשק מוגש כך גם בווינדוס:
-/// רק מ-origin אמיתי אפשר לטעון מודולים (Chromium חוסם אותם מ-`file://`).
-bool pluginUsesAssetScheme({required bool headless}) =>
-    pluginAssetSchemeEnabled || (headless && !kIsWeb && Platform.isWindows);
+/// בווינדוס: לכל דפי `file://` יש origin אחד, ולכן כל התוספים חלקו
+/// localStorage ו-IndexedDB — `clear()` בתוסף אחד מחק את כל השאר (issue #6809).
+/// מ-origin אמיתי אפשר גם לטעון מודולים (Chromium חוסם אותם מ-`file://`).
+bool get pluginAssetSchemeEnabled =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows);
 
 /// ה-host שבו מוגש [pluginId] — origin נפרד לכל תוסף, כך שאחסון הדפדפן
 /// (localStorage/IndexedDB) מבודד ביניהם.
 String pluginAssetHost(String pluginId) =>
     pluginId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.-]'), '-');
 
+/// The isolated Windows host encodes the full plugin ID, preserving
+/// punctuation differences and keeping browser storage stable across installs.
+String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
+  if (!isolated) return '$pluginAssetScheme://${pluginAssetHost(pluginId)}';
+  final host = utf8
+      .encode(pluginId)
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '$isolatedPluginAssetScheme://id-$host';
+}
+
+/// Both the visible and background hosts use the installed origin. An old
+/// file-backed plugin that becomes headless needs the virtual module shell;
+/// its original file origin remains available if its UI returns.
+String? pluginAssetOriginFor(InstalledPlugin plugin) {
+  if (plugin.isLocalhostDev || !pluginAssetSchemeEnabled) return null;
+  if (defaultTargetPlatform != TargetPlatform.windows) {
+    return pluginAssetOrigin(plugin.pluginId);
+  }
+  return switch (plugin.resolvedWindowsStorageOrigin) {
+    PluginWindowsStorageOrigin.isolated => pluginAssetOrigin(
+      plugin.pluginId,
+      isolated: true,
+    ),
+    PluginWindowsStorageOrigin.legacyHeadless => pluginAssetOrigin(
+      plugin.pluginId,
+    ),
+    PluginWindowsStorageOrigin.legacyFile =>
+      plugin.manifest.headless ? pluginAssetOrigin(plugin.pluginId) : null,
+  };
+}
+
+WebUri pluginEntrypointUriFor(InstalledPlugin plugin, String filePath) {
+  if (plugin.isLocalhostDev) return WebUri(filePath);
+  final origin = pluginAssetOriginFor(plugin);
+  return origin == null
+      ? WebUri.uri(Uri.file(filePath))
+      : pluginAssetUri(
+          pluginId: plugin.pluginId,
+          rootPath: plugin.resolvedRootPath,
+          filePath: filePath,
+          origin: origin,
+        );
+}
+
 /// ה-URI שבו מוגש [filePath] שבתוך [rootPath] של התוסף.
 WebUri pluginAssetUri({
   required String pluginId,
   required String rootPath,
   required String filePath,
+  String? origin,
 }) {
   final relative = p
       .split(p.relative(p.normalize(filePath), from: p.normalize(rootPath)))
       .map(Uri.encodeComponent)
       .join('/');
-  return WebUri('$pluginAssetScheme://${pluginAssetHost(pluginId)}/$relative');
+  return WebUri('${origin ?? pluginAssetOrigin(pluginId)}/$relative');
 }
 
 /// מגישה קובץ מתוך [rootPath] עבור בקשת [pluginAssetScheme].
@@ -52,13 +110,14 @@ Future<CustomSchemeResponse?> servePluginAsset({
   required String rootPath,
   String? headlessEntrypoint,
   String? contentSecurityPolicy,
+  String? origin,
 }) async {
   final headers = contentSecurityPolicy == null
       ? null
       : {pluginContentSecurityPolicyHeader: contentSecurityPolicy};
   // host אחר הוא origin אחר — התוסף אינו רשאי לייצר לעצמו כאלה.
-  if (url.scheme != pluginAssetScheme ||
-      url.host != pluginAssetHost(pluginId)) {
+  final authority = Uri.parse(origin ?? pluginAssetOrigin(pluginId));
+  if (url.scheme != authority.scheme || url.host != authority.host) {
     return null;
   }
   if (headlessEntrypoint != null &&

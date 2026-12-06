@@ -8,6 +8,7 @@ import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
     show formatHebrewYear;
 import 'package:otzaria/tools/biographies/models/biography.dart';
@@ -133,8 +134,10 @@ otzarBooksForOtzariaId = (id) =>
 
 /// נקודת הזרקה לבדיקות: פתיחת ספר באוצר החכמה (בתוכנה או באתר).
 @visibleForTesting
-Future<bool> Function(int? bookId, String link) openOtzarBook =
-    (bookId, link) => OtzarUtils.openBook(bookId, link);
+Future<bool> Function(int? bookId, String link) openOtzarBook = (
+  bookId,
+  link,
+) => OtzarUtils.openBook(bookId, link);
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(
@@ -187,9 +190,11 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
   final _scroll = ScrollController();
   List<ExternalLibraryBook> _otzarBooks = const [];
   List<Biography> _authorBiographies = const [];
+  final _biographies = BiographiesRepository.instance;
 
   @override
   void dispose() {
+    _biographies.removeListener(_refreshAuthorBiographies);
     _scroll.dispose();
     super.dispose();
   }
@@ -201,7 +206,8 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     _informationFuture = information != null
         ? Future.value(information)
         : BookDetailsService().getBookInformation(widget.book);
-    _informationFuture.then(_loadAuthorBiographies, onError: (Object _) {});
+    _biographies.addListener(_refreshAuthorBiographies);
+    _refreshAuthorBiographies();
     // המיפוי ממופתח במזהי seforim.db; מזהה של מסד אחר חופף להם ואינו אותו ספר.
     final otzariaId = widget.book.isOfficialLibraryBook ? widget.book.id : null;
     if (otzariaId != null) {
@@ -215,15 +221,20 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     }
   }
 
+  void _refreshAuthorBiographies() {
+    _informationFuture.then(_loadAuthorBiographies, onError: (Object _) {});
+  }
+
   Future<void> _loadAuthorBiographies(BookInformation information) async {
+    final revision = _biographies.revision;
     final names = information.catalogAuthorNames;
     if (!mounted || names.isEmpty) return;
     try {
-      final found = await BiographiesRepository.instance.forCatalogAuthors(
-        names,
-      );
+      final found = await _biographies.forCatalogAuthors(names);
       final authors = found.values.toSet().toList();
-      if (mounted && authors.isNotEmpty) {
+      if (mounted &&
+          revision == _biographies.revision &&
+          (authors.isNotEmpty || _authorBiographies.isNotEmpty)) {
         setState(() => _authorBiographies = authors);
       }
     } catch (e) {
@@ -421,7 +432,7 @@ Widget _buildBookDetailsContent(
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(
-                vertical: AppTokens.spaceSM + 1,
+                vertical: AppTokens.spaceSMD,
               ),
               child: pluginProviderName != null
                   ? Text('ספר מתוסף: $pluginProviderName')
@@ -483,10 +494,7 @@ class _SourceCredit extends StatelessWidget {
     final hasUrl = info.url.isNotEmpty;
     final label = Text(
       info.text,
-      style: TextStyle(
-        color: hasUrl ? Theme.of(context).colorScheme.primary : null,
-        decoration: hasUrl ? TextDecoration.underline : null,
-      ),
+      style: hasUrl ? AppInlineLink.styleOf(context) : null,
     );
 
     // הלוגו מוצג בצבעיו המקוריים (ללא colorFilter), ולכן נראה זהה
@@ -599,7 +607,7 @@ class _MergedDescriptionSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSM + 1),
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceSMD),
       child: Text.rich(
         TextSpan(
           style: TextStyle(
@@ -669,10 +677,7 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
           const TextSpan(text: 'כל הזכויות שמורות ל'),
           TextSpan(
             text: 'תא שמע',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.primary,
-              decoration: TextDecoration.underline,
-            ),
+            style: AppInlineLink.styleOf(context),
             recognizer: _recognizer,
           ),
           const TextSpan(

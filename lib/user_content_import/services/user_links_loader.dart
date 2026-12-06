@@ -140,17 +140,53 @@ Future<List<String>> loadUserCommentatorTitles({
   required int? bookCategoryId,
   required BookSource source,
 }) async {
+  final availability = await loadUserCommentatorDetails(
+    bookTitle: bookTitle,
+    bookCategoryId: bookCategoryId,
+    source: source,
+  );
+  return availability.keys.toList();
+}
+
+/// האם לכל כותרת של מפרש משתמש יש קישור שניתן להציג.
+Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
+loadUserCommentatorDetails({
+  required String bookTitle,
+  required int? bookCategoryId,
+  required BookSource source,
+}) async {
   final dbPath = UserBooksDatabaseHolder.instance.openDbPath;
-  if (dbPath == null) return const [];
+  if (dbPath == null) return const {};
   final isUserBook = source.isUser;
   final db = source.attachedSlug;
   return _readUserContent(
     dbPath,
-    (ucr) => ucr.userCommentatorTitles(
+    (ucr) => ucr.userCommentatorDetails(
       bookTitle,
       sourceIsUserBook: isUserBook,
       sourceDb: db,
       sourceCategoryId: db == null ? bookCategoryId : null,
+    ),
+    ifSkipped: const {},
+  );
+}
+
+/// מחזיר זהויות מפרשים עם קישורי משתמש פתירים, בלי להוסיף טעינת תוכן.
+Future<List<UserCommentatorTarget>> loadResolvedUserCommentatorTargets({
+  required String bookTitle,
+  required int? bookCategoryId,
+  required BookSource source,
+}) async {
+  final dbPath = UserBooksDatabaseHolder.instance.openDbPath;
+  if (dbPath == null) return const [];
+  final sourceDb = source.attachedSlug;
+  return _readUserContent(
+    dbPath,
+    (repository) => repository.resolvedUserCommentatorTargets(
+      bookTitle,
+      sourceIsUserBook: source.isUser,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceDb == null ? bookCategoryId : null,
     ),
     ifSkipped: const [],
   );

@@ -13,6 +13,7 @@ enum LiveTipId {
   printHint,
   backupHint,
   linkHighlightHint,
+  offlineReportsHint,
 }
 
 class LiveTipStorage {
@@ -21,18 +22,42 @@ class LiveTipStorage {
   /// מונה כמה פעמים נפתחה התוכנה, לתזמון טיפים מבוססי-ותק שימוש.
   static const String launchCountKey = 'live_tips_launch_count';
 
-  static String encode(Set<LiveTipId> tips) {
+  static const _versionMarker = 'v2';
+  static const _disabledMarker = '*';
+  static const _legacyTips = {
+    LiveTipId.sideBySideSuggestion,
+    LiveTipId.dictionaryContextMenuHint,
+    LiveTipId.commentaryHint,
+    LiveTipId.customFoldersHint,
+    LiveTipId.bookSourceHint,
+    LiveTipId.shortcutsHint,
+    LiveTipId.printHint,
+    LiveTipId.backupHint,
+    LiveTipId.linkHighlightHint,
+  };
+
+  static String encode(Set<LiveTipId> tips, {bool allDisabled = false}) {
     final names = tips.map((tip) => tip.name).toList()..sort();
-    return names.join(',');
+    return [allDisabled ? _disabledMarker : _versionMarker, ...names].join(',');
+  }
+
+  /// מזהה כיבוי מפורש או רשימת legacy מלאה שהפורמט הישן לא הבחין בה.
+  static bool isAllDisabled(String? raw) {
+    if (raw == null || raw.isEmpty) return false;
+    final names = raw.split(',').map((name) => name.trim()).toSet();
+    return names.contains(_disabledMarker) ||
+        (!names.contains(_versionMarker) &&
+            names.containsAll(_legacyTips.map((tip) => tip.name)));
   }
 
   static Set<LiveTipId> decode(String? raw) {
     if (raw == null || raw.isEmpty) {
       return <LiveTipId>{};
     }
+    if (isAllDisabled(raw)) return LiveTipId.values.toSet();
+    final names = raw.split(',').map((name) => name.trim()).toSet();
     final result = <LiveTipId>{};
-    for (final name in raw.split(',')) {
-      final trimmed = name.trim();
+    for (final trimmed in names) {
       if (trimmed.isEmpty) continue;
       for (final tip in LiveTipId.values) {
         if (tip.name == trimmed) {
@@ -108,22 +133,19 @@ const List<LiveTipSpec> liveTipSpecs = [
     id: LiveTipId.sideBySideSuggestion,
     area: TourSpotlightArea.tabs,
     title: 'תצוגה מפוצלת',
-    description:
-        'נראה שאתה מדלג שוב ושוב בין אותן שתי לשוניות. גרור אחת מהן כאן אל צד אזור הקריאה, או לחץ עליה לחיצה ימנית ובחר "הצג לצד". לביטול — גרור את ידית ⋮⋮ שבסרגל החלונית חזרה לשורת הכרטיסיות.',
+    description: 'נראה שאתה מדלג שוב ושוב בין אותן שתי לשוניות. גרור אחת מהן כאן אל צד אזור הקריאה, או לחץ עליה לחיצה ימנית ובחר "הצג לצד". לביטול — גרור את ידית ⋮⋮ שבסרגל החלונית חזרה לשורת הכרטיסיות.',
   ),
   LiveTipSpec(
     id: LiveTipId.dictionaryContextMenuHint,
     area: TourSpotlightArea.reading,
     title: 'יש כאן פירוש זמין למילה שסימנת',
-    description:
-        'למילה המסומנת יש כאן פתיחת ראשי תיבות או פירוש מארמית. לחץ עליה בלחיצה ימנית כדי לראות את האפשרות עצמה.',
+    description: 'למילה המסומנת יש כאן פתיחת ראשי תיבות או פירוש מארמית. לחץ עליה בלחיצה ימנית כדי לראות את האפשרות עצמה.',
   ),
   LiveTipSpec(
     id: LiveTipId.commentaryHint,
     area: TourSpotlightArea.commentators,
     title: 'כדאי לפתוח מפרשים',
-    description:
-        'לספר הזה יש מפרשים זמינים. אפשר לפתוח את סרגל הצד בלחצן הסמוך ולעיין יותר.',
+    description: 'לספר הזה יש מפרשים זמינים. אפשר לפתוח את סרגל הצד בלחצן הסמוך ולעיין יותר.',
   ),
   LiveTipSpec(
     id: LiveTipId.customFoldersHint,
@@ -170,6 +192,17 @@ const List<LiveTipSpec> liveTipSpecs = [
         'אוצריא מגבה אוטומטית את הסימניות, ההיסטוריה וההערות שלך. '
         'בהגדרות ← מערכת אפשר לייצא את הגיבוי לקובץ ולשחזר אותו בכל עת — '
         'גם לאחר התקנה מחדש.',
+  ),
+  LiveTipSpec(
+    id: LiveTipId.offlineReportsHint,
+    area: TourSpotlightArea.settings,
+    title: 'הידעת?',
+    description:
+        'אפשר לדווח על טעות בספר גם בלי אינטרנט: מלאו את הטופס ושמרו '
+        'לשליחה מאוחרת (במצב מנותק: "שמור בתור"). בהגדרות ← מערכת ← '
+        'דיווחים, פתחו את הדיווחים השמורים ובחרו "הורד לשליחה במחשב מחובר". '
+        'שמרו את הקובץ בכונן נייד והפעילו אותו במחשב מחובר. גם גרסה תואמת '
+        'של "עדכוני אוצריא" יכולה לאסוף את הדיווחים השמורים.',
   ),
   LiveTipSpec(
     id: LiveTipId.linkHighlightHint,

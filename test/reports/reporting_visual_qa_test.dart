@@ -496,8 +496,7 @@ void main() {
         expect(
           quoteText.textDirection,
           TextDirection.rtl,
-          reason:
-              'A Hebrew quote keeps its reading direction inside English form labels.',
+          reason: 'A Hebrew quote keeps its reading direction inside English form labels.',
         );
         expect(
           quoteText.textSpan!.toPlainText(),
@@ -564,10 +563,7 @@ void main() {
           ),
         );
       });
-      await waitForReportDialog(
-        tester,
-        dialog: find.byType(AppReportDialog),
-      );
+      await waitForAppReportForm(tester);
       expect(find.byType(AppReportDialog), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('app-report-title')),
@@ -690,7 +686,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('open actual report'));
-      await nativeWork(tester);
+      await waitForAppReportForm(tester);
       await click(tester, 'app-report-send');
       expect(find.text('Enter a report title.'), findsOneWidget);
       await clearSnack(tester);
@@ -741,7 +737,7 @@ void main() {
       expect(draft.payload['description'], 'תיאור המשתמש אינו מתורגם');
       await clearSnack(tester);
       await tester.tap(find.text('open actual report'));
-      await nativeWork(tester);
+      await waitForAppReportForm(tester);
       await click(tester, 'app-report-queue');
       expect(find.byType(AppReportDialog), findsNothing);
       expect(
@@ -815,7 +811,11 @@ void main() {
         matching: find.text('שמור'),
       ),
     );
-    await nativeWork(tester);
+    await pumpUntilReport(
+      tester,
+      () => find.text(ReportMessages.reportUpdated).evaluate().isNotEmpty,
+      reason: 'The edited report must finish redaction and be saved.',
+    );
     final saved = (await tester.runAsync(service.getPendingReports))!.single;
     expect(saved.title, 'קריסה מתוקנת');
     expect(saved.schema, 1);
@@ -981,12 +981,19 @@ void main() {
           'software-queue-edit-low-${language.code}-attachments',
         );
         await tester.tap(save);
-        await nativeWork(tester);
-        expect(find.byType(AppReportEditFields), findsNothing);
-        expect(
-          find.text(label(ReportMessages.appReportInvalidEmail)),
-          findsOneWidget,
+        final invalidEmail = find.text(
+          label(ReportMessages.appReportInvalidEmail),
         );
+        await pumpUntilReport(
+          tester,
+          () =>
+              invalidEmail.evaluate().isNotEmpty &&
+              find.byType(AppReportEditFields).evaluate().isEmpty,
+          reason:
+              'The edit dialog must close and show validation after redaction.',
+        );
+        expect(find.byType(AppReportEditFields), findsNothing);
+        expect(invalidEmail, findsOneWidget);
         expect(
           (await tester.runAsync(service.getPendingReports))!.single.toJson(),
           queued.toJson(),

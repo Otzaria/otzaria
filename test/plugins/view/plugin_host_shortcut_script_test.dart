@@ -67,7 +67,9 @@ var results = events.map(function (ev) {
   if (ev.registerWindowHandler) {
     window.addEventListener('keydown', pluginWindowHandler);
   }
-  var e = new Event('keydown', { bubbles: true, cancelable: true });
+  var e = new Event(ev.eventType || 'keydown', { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'isTrusted', { value: true });
+  if (ev.altGraph) e.getModifierState = function (key) { return key === 'AltGraph'; };
   Object.keys(ev).forEach(function (key) {
     if (key !== 'target') e[key] = ev[key];
   });
@@ -407,6 +409,114 @@ void main() {
       'key-shortcut-switch-workspace',
       'fixed:ctrl+tab',
     ]);
+  });
+
+  group('איתור משדה בתוסף (#6001)', () {
+    const findRefId = 'key-shortcut-open-find-ref';
+    const targets = <Map<String, Object>>[
+      {'tagName': 'TEXTAREA'},
+      {'tagName': 'INPUT', 'type': 'text'},
+      {'tagName': 'DIV', 'isContentEditable': true},
+    ];
+
+    for (final isMac in [false, true]) {
+      final modifier = isMac ? 'metaKey' : 'ctrlKey';
+      final customKey = {'code': 'KeyG', 'key': 'ע', modifier: true};
+      test('קיצורי איתור רגיל ומותאם מגיעים פעם אחת: mac=$isMac', () async {
+        PluginHostShortcuts.isMacForTesting = isMac;
+        final defaults = await runStub(PluginHostShortcuts.build({}), [
+          for (final eventType in ['keydown', 'keyup'])
+            {
+              'code': 'KeyO',
+              'key': 'ם',
+              modifier: true,
+              'target': targets.first,
+              'eventType': eventType,
+            },
+        ]);
+        expect(defaults, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+        expect(defaults!['calls'], [
+          {'name': 'otzaria_host_shortcut', 'arg': findRefId},
+        ]);
+        final results = await runFieldPathStub(
+          PluginHostShortcuts.build({findRefId: 'ctrl+g'}),
+          [
+            for (final target in targets)
+              for (final scenario in [
+                'none',
+                'fieldPrevents',
+                'fieldStops',
+                'untrusted',
+              ])
+                {'key': customKey, 'scenario': scenario, 'target': target},
+            {
+              'key': {...customKey, 'repeat': true},
+              'scenario': 'none',
+              'target': targets.first,
+            },
+          ],
+        );
+        expect(results, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+        expect(results!.map((r) => r['calls']), [
+          for (final _ in targets) ...[
+            ['otzaria_host_shortcut:$findRefId'],
+            [],
+            [],
+            [],
+          ],
+          [],
+        ]);
+      });
+
+      for (final (caseName, shortcut, key) in [
+        ('תו', 'g', {'code': 'KeyG', 'key': 'ע'}),
+        (
+          'תו עם Shift',
+          'shift+g',
+          {'code': 'KeyG', 'key': 'ע', 'shiftKey': true},
+        ),
+        ('הרכבת IME', 'ctrl+g', {...customKey, 'isComposing': true}),
+        (
+          'גבול הרכבת IME',
+          'ctrl+g',
+          {...customKey, 'key': 'Process', 'keyCode': 229},
+        ),
+        if (!isMac)
+          (
+            'AltGr',
+            'ctrl+alt+g',
+            {...customKey, 'altKey': true, 'altGraph': true},
+          ),
+      ]) {
+        test('איתור משאיר $caseName בעורך: mac=$isMac', () async {
+          PluginHostShortcuts.isMacForTesting = isMac;
+          final out = await runStub(
+            PluginHostShortcuts.build({findRefId: shortcut}),
+            [
+              {...key, 'target': targets.first},
+            ],
+          );
+          expect(out, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+          expect(out!['calls'], isEmpty);
+          expect((out['results'] as List).single['prevented'], isFalse);
+        });
+      }
+
+      test('מקש פונקציה שהוקצה לאיתור עובר מהעורך: mac=$isMac', () async {
+        PluginHostShortcuts.isMacForTesting = isMac;
+        final target = targets.first;
+        final out = await runStub(
+          PluginHostShortcuts.build({findRefId: 'f6'}),
+          [
+            {'code': 'F6', 'key': 'F6', 'target': target},
+          ],
+        );
+        expect(out, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+        expect(out!['calls'], [
+          {'name': 'otzaria_host_shortcut', 'arg': findRefId},
+        ]);
+      });
+    }
   });
 
   test('קיצור שהתוסף טיפל בו בעצמו נשאר שלו (issue #1336)', () async {

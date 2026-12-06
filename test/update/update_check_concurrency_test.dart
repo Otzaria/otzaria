@@ -132,8 +132,11 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
+    // The mock releases carry no signed lists; signing has its own e2e tests.
+    releasePinsForTesting = const [];
   });
   tearDown(() async {
+    releasePinsForTesting = null;
     network.release();
     await settings.close();
     await tour.close();
@@ -189,15 +192,19 @@ void main() {
 
   Future<void> finishDownload(WidgetTester tester) async {
     network.download.complete();
-    await tester.runAsync(() async {
-      for (var attempt = 0; attempt < 600; attempt++) {
-        final files = updateWorkingDirectory().listSync().whereType<File>();
-        if (files.any((file) => !file.path.endsWith('.part'))) return;
-        await Future<void>.delayed(const Duration(milliseconds: 5));
+    // המצב מתעדכן רק אחרי שהקובץ קיבל את שמו הסופי ובנייה מחדש (ב-Windows ההפרש גדול):
+    // ממתינים למצב עצמו ולא להופעת הקובץ.
+    for (var attempt = 0; attempt < 600; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+      if (update.status == UpdatStatus.readyToInstall) {
+        await tester.pumpAndSettle();
+        return;
       }
-      fail('המתקין לא הוכן בתיקיית הבדיקה');
-    });
-    await tester.pumpAndSettle();
+    }
+    fail('המתקין לא הוכן בתיקיית הבדיקה');
   }
 
   testWidgets('manual check joins the real automatic check', (tester) async {

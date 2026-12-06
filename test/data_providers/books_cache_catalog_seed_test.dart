@@ -125,6 +125,7 @@ void main() {
   /// סופר קריאות של שורות הקטלוג ובקשות ל-FindRef; משוחזר בסוף הבדיקה.
   ({int Function() catalogReads, int Function() findRefReads}) countReads({
     void Function()? onCatalogRead,
+    Future<CatalogRows> Function(Future<CatalogRows>)? wrapCatalogRead,
   }) {
     final realReader = officialCatalogReader;
     final realFallback = BooksCache.fallbackRowsReader;
@@ -133,7 +134,8 @@ void main() {
     officialCatalogReader = (dbPath) {
       catalogReads++;
       onCatalogRead?.call();
-      return realReader(dbPath);
+      final rows = realReader(dbPath);
+      return wrapCatalogRead?.call(rows) ?? rows;
     };
     BooksCache.fallbackRowsReader = () {
       findRefReads++;
@@ -189,28 +191,79 @@ void main() {
       () async {
         await insertBook(repo: seforimRepo, title: 'בראשית');
         final catalogReadStarted = Completer<void>();
-        final reads = countReads(onCatalogRead: catalogReadStarted.complete);
+        final releaseRead = Completer<void>();
+        var rowListeners = 0;
+        final reads = countReads(
+          onCatalogRead: () {
+            if (!catalogReadStarted.isCompleted) catalogReadStarted.complete();
+          },
+          wrapCatalogRead: (rows) => _ObservedFuture(
+            rows.then((value) async {
+              await releaseRead.future;
+              return value;
+            }),
+            () {
+              // מנוי הניקוי של sharedOfficialCatalogRows ושני הצרכנים
+              // חייבים להצטרף לפני שהקריאה מסתיימת.
+              if (++rowListeners == 3 && !releaseRead.isCompleted) {
+                releaseRead.complete();
+              }
+            },
+          ),
+        );
         final provider = DatabaseLibraryProvider.instance;
 
-        final Future<void> warmUp;
-        final Future<Object> catalog;
-        if (warmUpFirst) {
-          warmUp = BooksCache.instance.warmUp();
-          catalog = provider.buildLibraryCatalog({}, libraryPath);
-        } else {
-          catalog = provider.buildLibraryCatalog({}, libraryPath);
-          await catalogReadStarted.future;
-          warmUp = BooksCache.instance.warmUp();
-        }
-        await Future.wait([warmUp, catalog]);
+        Future<void>? warmUp;
+        Future<Object>? catalog;
+        try {
+          if (warmUpFirst) {
+            warmUp = BooksCache.instance.warmUp();
+            catalog = provider.buildLibraryCatalog({}, libraryPath);
+          } else {
+            catalog = provider.buildLibraryCatalog({}, libraryPath);
+            await Future.any<Object?>([catalogReadStarted.future, catalog]);
+            expect(catalogReadStarted.isCompleted, isTrue);
+            warmUp = BooksCache.instance.warmUp();
+          }
+          await Future.wait([warmUp, catalog], eagerError: true).timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => fail('הקריאה לא הושלמה לאחר $rowListeners מנויים'),
+          );
 
-        expect(reads.catalogReads(), 1);
-        expect(reads.findRefReads(), 0);
-        expect(BooksCache.instance.isLoaded, isTrue);
-        expect(BooksCache.instance.books.single.title, 'בראשית');
+          expect(rowListeners, 3);
+          expect(reads.catalogReads(), 1);
+          expect(reads.findRefReads(), 0);
+          expect(BooksCache.instance.isLoaded, isTrue);
+          expect(BooksCache.instance.books.single.title, 'בראשית');
+        } finally {
+          if (!releaseRead.isCompleted) releaseRead.complete();
+          await Future.wait<Object?>([
+            ?warmUp,
+            ?catalog,
+          ]);
+        }
       },
     );
   }
+
+  test('קטלוג שמתחיל אחרי warmUp שהסתיים קורא נתונים עדכניים', () async {
+    await insertBook(repo: seforimRepo, title: 'בראשית');
+    final reads = countReads();
+
+    await BooksCache.instance.warmUp();
+    await insertBook(repo: seforimRepo, title: 'שמות', categoryTitle: 'נביאים');
+    final library = await DatabaseLibraryProvider.instance.buildLibraryCatalog(
+      {},
+      libraryPath,
+    );
+
+    expect(reads.catalogReads(), 2);
+    expect(reads.findRefReads(), 0);
+    expect(
+      library.getAllBooks().map((book) => book.title),
+      containsAll(['בראשית', 'שמות']),
+    );
+  });
 
   test('warmUp לבדו (בלי קטלוג) טוען את הקאש', () async {
     await insertBook(repo: seforimRepo, title: 'ויקרא');
@@ -323,4 +376,36 @@ void main() {
       );
     });
   });
+}
+
+class _ObservedFuture<T> implements Future<T> {
+  _ObservedFuture(this._future, this._onListen);
+
+  final Future<T> _future;
+  final void Function() _onListen;
+
+  @override
+  Future<R> then<R>(
+    FutureOr<R> Function(T value) onValue, {
+    Function? onError,
+  }) {
+    final result = _future.then(onValue, onError: onError);
+    _onListen();
+    return result;
+  }
+
+  @override
+  Future<T> catchError(Function onError, {bool Function(Object error)? test}) =>
+      _future.catchError(onError, test: test);
+
+  @override
+  Future<T> whenComplete(FutureOr<void> Function() action) =>
+      _future.whenComplete(action);
+
+  @override
+  Stream<T> asStream() => _future.asStream();
+
+  @override
+  Future<T> timeout(Duration timeLimit, {FutureOr<T> Function()? onTimeout}) =>
+      _future.timeout(timeLimit, onTimeout: onTimeout);
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
@@ -34,6 +35,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/find_ref/repository/library_book_index.dart';
+import 'package:otzaria/find_ref/view/widgets/find_ref_result_subtitle.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/models/books.dart';
@@ -683,7 +685,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         coordinator.tabsBloc.add(AddTab(tab));
         transferred++;
         if (recorded.add(bookIdentity(book))) {
-          _recordOpenedRef(ref, batch: true);
+          _recordOpenedRef(ref, query: state.query, batch: true);
         }
       }
       coordinator.showReadingScreen();
@@ -783,7 +785,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         navigateToPositionIfReused:
             target.tab is! ResolvingTab && ref.reference != ref.title,
       );
-      _recordOpenedRef(ref);
+      _recordOpenedRef(ref, query: state.query);
     } finally {
       _openingResults = false;
     }
@@ -905,13 +907,13 @@ class _FindRefDialogState extends State<FindRefDialog> {
     if (_openingResults || !_dialogIsCurrent) return;
     final target = _openTabShowing(ref);
     if (target == null) return;
-    _rememberCurrentQuery();
+    final query = _rememberCurrentQuery();
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
     Navigator.of(context).pop();
     tabsBloc.add(SetCurrentTab(target.index, pane: target.pane));
     navigationBloc.add(const NavigateToScreen(Screen.reading));
-    _recordOpenedRef(ref);
+    _recordOpenedRef(ref, query: query);
   }
 
   /// פותח תפריט עם רשימת המפרשים הזמינים (כבר preloaded — כולל `Book` לכל
@@ -922,6 +924,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     DbReferenceResult ref,
   ) async {
     if (_openingResults || !_dialogIsCurrent || commentators.isEmpty) return;
+    final query = _shownQuery;
     final visibilityRevision = _visibilityRevision;
 
     final buttonContext = buttonKey.currentContext;
@@ -951,7 +954,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         !_bookIndexes.allowsCommentator(selected.title, selected.bookId)) {
       return;
     }
-    _openCommentator(selected, ref);
+    _openCommentator(selected, ref, query);
   }
 
   /// פותח את ספר המפרש מתוך רשומה שהוכנה מראש: ה-`book` כבר ידוע, וה-
@@ -959,8 +962,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// (row חריג) נפתח בתחילת ספר המפרש — לא ב-`ref.segment`, שהוא אינדקס בספר
   /// המקור וחסר משמעות בספר המפרש. הקליק סינכרוני לחלוטין — אין `await`, אין
   /// שאילתות DB ואין מעבר על עץ הספרייה בזמן הקליק.
-  void _openCommentator(_CommentatorEntry entry, DbReferenceResult ref) {
-    _rememberCurrentQuery();
+  void _openCommentator(
+    _CommentatorEntry entry,
+    DbReferenceResult ref,
+    String? query,
+  ) {
+    if (query != null) FindRefRecentStore.remember(query);
     final segment = entry.targetSegment ?? 0;
     Navigator.of(context).pop();
     openBook(
@@ -981,6 +988,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         bookId: entry.bookId,
         title: entry.title,
         openedFrom: ref,
+        query: query,
       ),
     );
   }
@@ -1066,17 +1074,27 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   /// שומר כאיתור אחרון את השאילתה שהניבה את התוצאות שנפתחו — ולא את מה
   /// שמוקלד בשדה, שעשוי כבר להיות טקסט חדש שטרם רץ.
-  void _rememberCurrentQuery() {
-    final state = context.read<FindRefBloc>().state;
-    if (state is! FindRefSuccess) return;
-    FindRefRecentStore.remember(state.query);
+  String? _rememberCurrentQuery() {
+    final query = _shownQuery;
+    if (query != null) FindRefRecentStore.remember(query);
+    return query;
   }
 
   /// הדיאלוג נסגר בפתיחה, ולכן לחיצה כפולה מהירה לא תירשם פעמיים.
   bool _openRecorded = false;
 
+  /// השאילתה שהניבה את התוצאות המוצגות, לרישום הפתיחה.
+  String? get _shownQuery {
+    final state = _findRefBloc.state;
+    return state is FindRefSuccess ? state.query : null;
+  }
+
   /// רושם בהעדפות האישיות את ספר התוצאה שנפתחה, בלי לעכב את הפתיחה.
-  void _recordOpenedRef(DbReferenceResult ref, {bool batch = false}) {
+  void _recordOpenedRef(
+    DbReferenceResult ref, {
+    required String? query,
+    bool batch = false,
+  }) {
     if (_openRecorded && !batch) return;
     _openRecorded = true;
     unawaited(
@@ -1086,6 +1104,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         title: ref.title,
         isPdf: ref.isPdf,
         filePath: ref.filePath,
+        query: query,
       ),
     );
   }
@@ -1568,15 +1587,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
               color: colorScheme.onSurface,
             ),
           ),
-          subtitle: ref.bookPath.isEmpty
-              ? null
-              : LibraryOverflowTooltipText(
-                  text: ref.bookPath,
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
+          subtitle: FindRefResultSubtitle.hasContent(ref)
+              ? FindRefResultSubtitle(result: ref)
+              : null,
           // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
           // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
           // הראשון לפי `eligible`, שידוע סינכרונית.

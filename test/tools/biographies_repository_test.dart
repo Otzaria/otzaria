@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -59,6 +60,28 @@ void main() {
 
     await linksFile.writeAsString('{"version":1,"authors":{}}');
     expect(await repo.forCatalogAuthors(['מחבר א']), isEmpty);
+  });
+
+  test('an outdated read that fails cannot evict the new release', () async {
+    final started = Completer<void>();
+    final stale = Completer<ByteData>();
+    final repo = BiographiesRepository(
+      updatedPathProvider: () async => updatedPath,
+      loadAsset: (_) {
+        started.complete();
+        return stale.future;
+      },
+    );
+    final oldRead = repo.loadBundle();
+    await started.future;
+    await File(updatedPath)
+        .writeAsBytes(encodeBundle(payloadWithRelease('new')));
+    repo.invalidateBundle();
+    final newRead = repo.loadBundle();
+    final newBundle = await newRead;
+    stale.completeError(StateError('old asset unavailable'));
+    expect(await oldRead, same(newBundle));
+    expect(repo.loadBundle(), same(newRead));
   });
 
   test('prefers the downloaded copy', () async {

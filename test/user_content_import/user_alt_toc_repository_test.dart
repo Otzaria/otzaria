@@ -258,4 +258,150 @@ void main() {
     expect(rows.headings, contains((lineIndex: 10, label: 'פרשת וישלח')));
     expect(rows.headings, isNot(contains((lineIndex: 6, label: 'פרשת ויצא'))));
   });
+
+  test('מזהה מפורש מאמת כותרת ולא נופל לנתיב או לספר אחר באותו שם', () async {
+    final raw = await db.database;
+    raw.execute(
+      "INSERT INTO book (categoryId, sourceId, title, filePath, fileType) "
+      "VALUES (8, 1, 'ספר', '/books/other.txt', 'txt')",
+    );
+    final other = raw.lastInsertRowId;
+    expect(await reader.bookId(id: bookId, title: 'ספר'), bookId);
+    expect(await reader.bookId(id: other, title: 'ספר'), other);
+    expect(
+      await reader.bookId(id: 99999, title: 'ספר', filePath: '/books/ספר.txt'),
+      isNull,
+    );
+    expect(await reader.bookId(id: bookId, title: 'אחר'), isNull);
+  });
+
+  test('ספר ללא מבנה פרשות אינו מקבל שם של סימן או נושא', () async {
+    expect(await reader.parashaLabelsForLines(bookId, [2, 5]), isEmpty);
+  });
+
+  test('פרשה נלקחת מהשורש גם כשהעלה הוא עלייה באותו פרק', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Parasha',
+        heTitle: 'פרשות',
+        entries: [
+          entry('בראשית', line: 0, hasChildren: true),
+          entry('שביעי', level: 2, line: 140, parent: 0),
+          entry('נח', line: 153, hasChildren: true),
+          entry('ראשון', level: 2, line: 153, parent: 2),
+          entry('ויחי', line: 1455),
+        ],
+      ),
+    ], source: 'test');
+    expect(await reader.parashaLabelsForLines(bookId, [0, 152, 153, 1532]), {
+      0: 'פרשת בראשית',
+      152: 'פרשת בראשית',
+      153: 'פרשת נח',
+      1532: 'פרשת ויחי',
+    });
+  });
+
+  test('שורש ברמה אפס בלי שורה יורש צאצא ונשמר מפתח הפרשות הישן', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'פרשות',
+        heTitle: 'פרשות',
+        entries: [
+          entry('נח', level: 0, hasChildren: true),
+          entry('ראשון', level: 1, line: 153, parent: 0),
+        ],
+      ),
+    ], source: 'legacy');
+    expect(await reader.parashaLabelsForLines(bookId, [-1, 152, 153, 154]), {
+      153: 'פרשת נח',
+      154: 'פרשת נח',
+    });
+  });
+
+  test('שורש שאינו פרשה אינו יורש את הפרשה שלפניו', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Parasha',
+        heTitle: 'פרשות',
+        entries: [
+          entry('נח', line: 153),
+          entry('נספח', line: 180),
+        ],
+      ),
+    ], source: 'test');
+    expect(await reader.parashaLabelsForLines(bookId, [179, 180]), {
+      179: 'פרשת נח',
+    });
+  });
+
+  test('מעגל והורה חסר אינם מנחשים פרשה או נתקעים', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Parasha',
+        heTitle: 'פרשות',
+        entries: [
+          entry('נח', line: 153),
+          entry('ראשון', level: 2, line: 160),
+          entry('שני', level: 2, line: 170),
+        ],
+      ),
+    ], source: 'test');
+    final structure = (await reader.structures(bookId))
+        .singleWhere((structure) => structure.key == 'Parasha');
+    final rows = await reader.entriesWithLineIndex(structure.id);
+    final raw = await db.database;
+    raw.execute('PRAGMA foreign_keys = OFF');
+    raw.execute('UPDATE user_alt_toc_entry SET parentId = ? WHERE id = ?', [
+      rows[1].id,
+      rows[1].id,
+    ]);
+    raw.execute('UPDATE user_alt_toc_entry SET parentId = 999999 WHERE id = ?', [
+      rows[2].id,
+    ]);
+    expect(await reader.parashaLabelsForLines(bookId, [160, 170]), isEmpty);
+  });
+
+  test('הורה במבנה אחר אינו משמש פרשה של המבנה הנוכחי', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Parasha',
+        heTitle: 'פרשות',
+        entries: [entry('ראשון', level: 2, line: 153)],
+      ),
+      UserAltTocStructureData(
+        key: 'Topic',
+        heTitle: 'נושאים',
+        entries: [entry('פרשת נח', line: 153)],
+      ),
+    ], source: 'test');
+    final structures = await reader.structures(bookId);
+    final parasha = structures.singleWhere((s) => s.key == 'Parasha');
+    final topic = structures.singleWhere((s) => s.key == 'Topic');
+    final child = (await reader.entries(parasha.id)).single.id;
+    final parent = (await reader.entries(topic.id)).single.id;
+    final raw = await db.database;
+    raw.execute('UPDATE user_alt_toc_entry SET parentId = ? WHERE id = ?', [
+      parent,
+      child,
+    ]);
+    expect(await reader.parashaLabelsForLines(bookId, [153]), isEmpty);
+  });
+
+  test('בקשה גדולה וכפולה אינה משנה את גבולות הפרשות', () async {
+    await UserContentRepository(db).replaceBookHeadings(bookId, [
+      UserAltTocStructureData(
+        key: 'Parasha',
+        heTitle: 'פרשות',
+        entries: [entry('בראשית', line: 0), entry('נח', line: 153)],
+      ),
+    ], source: 'test');
+    final indices = List.generate(1001, (i) => i);
+    expect(
+      await reader.parashaLabelsForLines(bookId, [...indices, 153, -1]),
+      {
+        for (final i in indices)
+          i: i < 153 ? 'פרשת בראשית' : 'פרשת נח',
+      },
+    );
+  });
 }

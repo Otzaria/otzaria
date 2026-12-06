@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -46,6 +47,14 @@ void main() {
   );
 
   group('תוויות מטבלאות נתונים', () {
+    test('תוויות סדר הספרים והמפרשים מתורגמות', () {
+      for (final order in BookSortOrder.values) {
+        expect(catalog, contains(order.label), reason: order.name);
+        expect(catalog[order.label], isNot(order.label));
+        expect(catalog[order.label], isNot(matches(RegExp(r'[א-ת]'))));
+      }
+    });
+
     const dataLabels = <String, List<String>>{
       'about_settings_data.dart': [
         aboutTopEditorsLabel,
@@ -131,6 +140,14 @@ void main() {
       for (final tooltip in AdvancedSearchControls.optionTooltips.values) {
         expect(catalog, contains(tooltip), reason: tooltip);
       }
+      const nikudKey = SearchQueryBuilder.matchNikudOptionKey;
+      final nikudTooltip = AdvancedSearchControls.optionTooltips[nikudKey]!;
+      expect(
+        catalog[nikudTooltip],
+        'Search unvocalized words in vocalized lines to find their forms. '
+        'Typed nekudos must appear; additional marks are allowed. Showing '
+        'nekudos in results depends on Text Display settings.',
+      );
     });
 
     test('אפשרויות המילה של החיפוש הרגיל', () {
