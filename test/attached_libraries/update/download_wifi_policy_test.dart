@@ -92,6 +92,22 @@ void main() {
     progressInterval: Duration.zero,
   );
 
+  test('הורדה שלמה משמשת מהדיסק גם כשהורדות ממתינות ל-WiFi', () async {
+    await wifi(false);
+    final combined = File('${directory.path}/combined')
+      ..writeAsBytesSync(bytes);
+    final output = File('${directory.path}/out');
+    await downloader().download(
+      artifact(),
+      combinedPath: combined.path,
+      outputPath: output.path,
+      input: AttachedUpdateInput.cacheOnly,
+      onWaitingForWifi: () => fail('cache-only input waited for WiFi'),
+    );
+    expect(await output.readAsBytes(), bytes);
+    expect(ranges, isEmpty);
+  });
+
   test('התחלה בסלולר ממתינה וניתנת לביטול לפני יצירת worker', () async {
     await wifi(false);
     final waiting = Completer<void>();
