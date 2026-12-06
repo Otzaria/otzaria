@@ -1,11 +1,13 @@
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
+import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 import 'package:otzaria/utils/http_redirect_download.dart';
 import 'package:path/path.dart' as p;
 
@@ -81,6 +83,7 @@ class BiographiesDownloader {
         },
         onWaiting: onWaitingForWifi,
       );
+      BiographiesRepository.instance.invalidateBundle();
       await File(_versionPath(dest)).writeAsString(release.tag);
       await _deleteLegacyFile(dest);
       return true;

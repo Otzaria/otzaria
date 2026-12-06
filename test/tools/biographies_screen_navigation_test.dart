@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
@@ -19,7 +20,11 @@ import '../test_helpers/stub_settings_bloc.dart';
 
 class _FakeRepository extends BiographiesRepository {
   @override
-  Future<BiographiesBundle> loadBundle() async => const BiographiesBundle(
+  Future<BiographiesBundle> loadBundle() async => pending ?? bundle;
+
+  Future<BiographiesBundle>? pending;
+
+  BiographiesBundle bundle = const BiographiesBundle(
     eras: [
       BiographyEra('tannaim', 'תנאים'),
       BiographyEra('rishonim', 'ראשונים'),
@@ -135,6 +140,74 @@ void main() {
     await tester.tap(find.text('חזרה לרשימה'));
     await tester.pumpAndSettle();
     expect(_shownIds(tester), unorderedEquals(['a', 'm', 'r']));
+  });
+
+  testWidgets('refreshes open cards without losing the active search', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    final inbox = ToolQueryInbox();
+    addTearDown(inbox.dispose);
+    await pumpScreen(tester, repository: repo, queryInbox: inbox);
+    await tester.enterText(find.byType(TextField), 'רבי');
+    await tester.pumpAndSettle();
+    inbox.post(const ToolQuery.biography('a'));
+    await tester.pumpAndSettle();
+
+    repo.bundle = const BiographiesBundle(
+      eras: [BiographyEra('tannaim', 'תנאים')],
+      entries: [
+        Biography(id: 'a', name: 'רבי עקיבא המעודכן', era: 'tannaim'),
+        Biography(id: 'b', name: 'רבי יהודה', era: 'tannaim'),
+      ],
+    );
+    repo.invalidateBundle();
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['a']);
+    expect(
+      tester.widget<BiographyCard>(_card('a')).biography.name,
+      'רבי עקיבא המעודכן',
+    );
+
+    repo.bundle = const BiographiesBundle(
+      eras: [BiographyEra('tannaim', 'תנאים')],
+      entries: [Biography(id: 'b', name: 'רבי יהודה', era: 'tannaim')],
+    );
+    repo.invalidateBundle();
+    await tester.pumpAndSettle();
+    expect(_fieldText(tester), 'רבי');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+    expect(_shownIds(tester), ['b']);
+    expect(find.text('חזרה לרשימה'), findsNothing);
+  });
+
+  testWidgets('waits for a refreshed bundle before opening a queued ID', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    final inbox = ToolQueryInbox();
+    addTearDown(inbox.dispose);
+    await pumpScreen(tester, repository: repo, queryInbox: inbox);
+
+    final next = Completer<BiographiesBundle>();
+    repo.pending = next.future;
+    repo.invalidateBundle();
+    inbox.post(const ToolQuery.biography('new'));
+    await tester.pump();
+    expect(_card('a'), findsOneWidget);
+
+    next.complete(
+      const BiographiesBundle(
+        eras: [],
+        entries: [Biography(id: 'new', name: 'רבי יהודה')],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['new']);
+    expect(find.text('חזרה לרשימה'), findsOneWidget);
   });
 
   testWidgets('a link opens the entry without touching the search', (

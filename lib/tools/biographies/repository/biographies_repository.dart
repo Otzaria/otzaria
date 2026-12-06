@@ -19,7 +19,7 @@ import 'package:path/path.dart' as p;
 /// root, or else from the copy packed into the app at build time, so it works
 /// offline right after installation. A downloaded copy that cannot be read
 /// (corrupt, or a newer format) falls back to the packed one.
-class BiographiesRepository {
+class BiographiesRepository extends ChangeNotifier {
   /// Like `DictionaryLookupRepository`: a singleton used by the screens, with
   /// a constructor for injecting other sources in tests.
   static final BiographiesRepository instance = BiographiesRepository();
@@ -31,6 +31,8 @@ class BiographiesRepository {
   final Future<List<Book>> Function() _libraryBooks;
 
   Future<BiographiesBundle>? _loading;
+  int _revision = 0;
+  int get revision => _revision;
   Future<Map<String, String>>? _bundledAuthorLinks;
 
   BiographiesRepository({
@@ -47,7 +49,14 @@ class BiographiesRepository {
   /// Loads the bundle once; repeated (also concurrent) calls share the Future.
   ///
   /// Throws [StateError] when no source has a readable bundle.
-  Future<BiographiesBundle> loadBundle() => _loading ??= _load();
+  Future<BiographiesBundle> loadBundle() => _loading ??= _load(_revision);
+
+  /// Called after the downloader has replaced the file in the data directory.
+  void invalidateBundle() {
+    _loading = null;
+    _revision++;
+    notifyListeners();
+  }
 
   /// All entries, in the bundle's order (by era, then by year).
   Future<List<Biography>> loadAll() async => (await loadBundle()).entries;
@@ -122,35 +131,43 @@ class BiographiesRepository {
     }
   }
 
-  Future<BiographiesBundle> _load() async {
+  Future<BiographiesBundle> _load(int revision) async {
     try {
-      final updated = File(await _updatedPathProvider());
-      if (await updated.exists()) {
-        try {
-          return await compute(
-            BiographiesCodec.decode,
-            await updated.readAsBytes(),
-          );
-        } catch (e) {
-          debugPrint('[Biographies] downloaded bundle unreadable: $e');
-        }
-      }
-      final ByteData data;
-      try {
-        data = await _loadAsset(bundledAssetKey);
-      } catch (_) {
-        throw StateError('נתוני הביוגרפיות אינם זמינים');
-      }
-      return await compute(
-        BiographiesCodec.decode,
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-      );
+      final bundle = await _readBundle();
+      if (revision == _revision) return bundle;
     } catch (_) {
-      // A failure is not cached: the next attempt retries (for example after
-      // the update downloaded the file).
-      _loading = null;
-      rethrow;
+      if (revision == _revision) {
+        // A failure is not cached. A later download can make the data available.
+        _loading = null;
+        rethrow;
+      }
     }
+    // An install overtook this read. Share the new request with the active views.
+    return loadBundle();
+  }
+
+  Future<BiographiesBundle> _readBundle() async {
+    final updated = File(await _updatedPathProvider());
+    if (await updated.exists()) {
+      try {
+        return await compute(
+          BiographiesCodec.decode,
+          await updated.readAsBytes(),
+        );
+      } catch (e) {
+        debugPrint('[Biographies] downloaded bundle unreadable: $e');
+      }
+    }
+    final ByteData data;
+    try {
+      data = await _loadAsset(bundledAssetKey);
+    } catch (_) {
+      throw StateError('נתוני הביוגרפיות אינם זמינים');
+    }
+    return await compute(
+      BiographiesCodec.decode,
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 
   /// מסנן שמות, כינויים וחיבורים בדירוג הרגיל, ואחריהם בכתיב חלופי.
