@@ -5847,9 +5847,12 @@ API זה מאפשר לתוסף לקרוא נתונים ממסדי נתונים S
 |------|--------|
 | `otzaria_hebrew_books` | `hb_id`,‏ `otzaria_id`,‏ `otzaria_title`,‏ `is_best`,‏ `confidence` |
 | `hebrew_books` | `id_book`,‏ `title`,‏ `author`,‏ `printing_place`,‏ `printing_year`,‏ `pub_date`,‏ `pages`,‏ `tags` |
-| `otzar_hahochma` | `book_id`,‏ `title`,‏ `authors`,‏ `places`,‏ `from_year`,‏ `to_year`,‏ `subjects`,‏ `pages` |
+| `otzar_hahochma` | `book_id`,‏ `title`,‏ `volume`,‏ `authors`,‏ `places`,‏ `from_year`,‏ `to_year`,‏ `subjects`,‏ `pages` |
 
 join יחיד מותר: `otzaria_hebrew_books.hb_id = hebrew_books.id_book`.
+
+`volume` זמין רק במסדי קטלוג שבהם העמודה קיימת; במסד ישן בלעדיה, שאילתה
+שבוחרת בעמודה תיכשל.
 
 מגרסה 0.9.98 נחשפות גם טבלת אוצר החכמה והעמודות הביבליוגרפיות של היברובוקס.
 `authors`,‏ `subjects` ו-`tags` הם מערכי JSON שמורים כטקסט. `pub_date` הוא
@@ -5859,7 +5862,7 @@ join יחיד מותר: `otzaria_hebrew_books.hb_id = hebrew_books.id_book`.
 const { data } = await Otzaria.call('database.query', {
   sourceId: 'external_catalog',
   from: { table: 'otzar_hahochma' },
-  select: ['book_id', 'title', 'authors', 'places', 'from_year', 'to_year', 'subjects', 'pages']
+  select: ['book_id', 'title', 'volume', 'authors', 'places', 'from_year', 'to_year', 'subjects']
     .map((column) => ({ expr: column })),
   where: { op: 'in', left: 'book_id', value: [1234, 5678] },
   limit: 100,
