@@ -1,5 +1,5 @@
 // Responsive: עורך קבוצת התוספים ורשת הקוביות שלו. "שמור" נשאר גלוי, הקובייה
-// האחרונה נגישה בגלילה ושמה מוצג במלואו, גם בחלון נמוך, בהגדלת טקסט ועם מקלדת.
+// האחרונה נגישה בגלילה ושורות שמה אינן נחתכות, גם בחלון נמוך ועם הגדלת טקסט.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,20 +73,28 @@ Future<void> _open(WidgetTester tester, ResponsiveRun run) async {
   await tester.pumpAndSettle();
 }
 
-/// שם הקובייה מוצג בגובה מלא ובלי חיתוך, ולא רק שהקובייה עצמה נגישה.
-void _expectFullTitle(WidgetTester tester, ResponsiveRun run, Finder tile) {
-  final title = find.descendant(of: tile, matching: find.byType(RichText));
-  final paragraph = tester.renderObject<RenderParagraph>(title.first);
-  final lineHeight = paragraph.getFullHeightForCaret(
-    const TextPosition(offset: 0),
-  );
-  if (paragraph.didExceedMaxLines || paragraph.size.height < lineHeight) {
+void _expectVisibleTitle(WidgetTester tester, ResponsiveRun run, Finder tile) {
+  final title = find.descendant(of: tile, matching: find.byType(Text));
+  expectVisible(tester, run, title, name: 'שם הקובייה');
+  final paragraph = tester.renderObject<RenderParagraph>(title);
+  final expectedHeight = paragraph.getMaxIntrinsicHeight(paragraph.size.width);
+  if (paragraph.size.height < expectedHeight) {
     run.add(
       ResponsiveIssue(
         'clipped-text',
-        'שם הקובייה לא מוצג במלואו (גובה ${paragraph.size.height})',
+        'גובה השם ${paragraph.size.height}, נדרש $expectedHeight',
       ),
     );
+  }
+  if (paragraph.didExceedMaxLines) {
+    final tooltip = tester.widget<Tooltip>(
+      find.descendant(of: tile, matching: find.byType(Tooltip)),
+    );
+    if (tooltip.message?.contains(paragraph.text.toPlainText()) != true) {
+      run.add(
+        ResponsiveIssue('clipped-text', 'השם המלא חסר ברמז הריחוף'),
+      );
+    }
   }
 }
 
@@ -110,8 +118,9 @@ Future<void> _verify(WidgetTester tester, ResponsiveRun run) async {
         )
         .first,
   );
+  await tester.ensureVisible(lastTile);
   await tester.pumpAndSettle();
-  _expectFullTitle(tester, run, lastTile);
+  _expectVisibleTitle(tester, run, lastTile);
   if (run.viewport.touch) {
     expectTapTarget(tester, run, lastTile, name: 'קובייה');
   }

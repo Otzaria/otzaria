@@ -283,10 +283,10 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
                 hidden: !plugin.showInTools,
               ),
         ];
-  late final _groupNames = {
+  late final _groupsByMemberId = {
     for (final group in widget.groups)
       if (group.section == widget.section)
-        for (final id in group.pluginIds) id: group.name,
+        for (final id in group.pluginIds) id: group,
   };
   String? _nameError;
   String? _saveError;
@@ -330,6 +330,10 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
     if (nameError != null) {
       setState(() => _nameError = nameError);
       _nameFocus.requestFocus();
+      if (_nameFocus.context case final fieldContext?
+          when fieldContext.mounted) {
+        unawaited(Scrollable.ensureVisible(fieldContext, alignment: 1));
+      }
       return;
     }
     setState(() {
@@ -382,7 +386,7 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
         childCount: candidates.length,
         (context, index) {
           final candidate = candidates[index];
-          final groupName = _groupNames[candidate.id];
+          final group = _groupsByMemberId[candidate.id];
           return PluginGroupMemberTile(
             key: ValueKey('group-member-${candidate.id}'),
             title: titleOf(candidate),
@@ -390,15 +394,15 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
             imageIcon: candidate.imageIcon,
             selected: _selected.contains(candidate.id),
             details: [
-              if (groupName != null)
+              if (group != null)
                 context.settingsText(
                   'בקבוצה: {name}',
-                  args: {'name': groupName},
+                  args: {'name': group.name},
                 ),
               if (candidate.disabled) context.settingsText('מושבת'),
               if (candidate.hidden) context.settingsText('מוסתר מלוח הכלים'),
             ],
-            status: groupName != null
+            status: group != null && group.id != widget.group?.id
                 ? PluginGroupMemberStatus.inOtherGroup
                 : candidate.hidden
                 ? PluginGroupMemberStatus.hidden
