@@ -15,6 +15,8 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/utils/ui/commentary_pane_policy.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
@@ -577,6 +579,48 @@ void main() {
         expect(state.availableCommentators, contains(kNotesCommentatorTitle));
       },
     );
+
+    test('החלטת הפתיחה ממתינה לשחזור בחירה ריקה בספר עם הערות', () async {
+      final notesBook = TextBook(title: 'ספר עם הערות ובחירה ריקה');
+      await TextBookPerBookSettings.mutate(
+        notesBook,
+        (_) => TextBookPerBookSettings(activeCommentators: const []),
+      );
+      final notesBloc = TextBookBloc(
+        repository: _ContentRepository(strippedContent),
+        bookNotesLoader: (_) async => dbNotes,
+        protectionLoader: (_) async => BookProtection.none,
+        initialState: TextBookInitial.named(notesBook, 0, false, const []),
+      );
+      addTearDown(notesBloc.close);
+      final firstAvailable = notesBloc.stream
+          .where((state) => state is TextBookLoaded && state.commentatorsLoaded)
+          .cast<TextBookLoaded>()
+          .first;
+      notesBloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: true,
+          removeNikud: false,
+        ),
+      );
+
+      final state = await firstAvailable;
+      expect(state.availableCommentators, contains(kNotesCommentatorTitle));
+      expect(
+        shouldAutoOpenCommentaryPane(
+          settingEnabled: true,
+          isSupportedMode: true,
+          selectedCommentators: state.activeCommentators,
+          availableCommentators: state.availableCommentators,
+          alreadyAutoOpened: false,
+          paneAlreadyOpen: false,
+        ),
+        isFalse,
+      );
+      expect(state.activeCommentators, isEmpty);
+      expect(state.hasExplicitCommentators, isTrue);
+    });
 
     test(
       'LoadContent — כשל בטעינת ההערות מכשיל את פתיחת הספר (TextBookError)',

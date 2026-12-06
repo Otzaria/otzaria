@@ -24,6 +24,7 @@ import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -300,8 +301,9 @@ void main() {
 
   // #6650: פתיחה אוטומטית רק כשלספר יש באמת מפרש מהנבחרים.
   group('פתיחה אוטומטית של חלונית המפרשים (issue #6650)', () {
-    bool paneOpen(WidgetTester tester) =>
-        find.byType(TabbedCommentaryPanel).evaluate().isNotEmpty;
+    bool paneOpen(WidgetTester tester) => tester
+        .widget<AdaptiveSidePane>(find.byType(AdaptiveSidePane).first)
+        .isOpen;
 
     testWidgets('ספר שיש בו מפרש נבחר — החלונית נפתחת', (tester) async {
       await pumpSplitedView(
@@ -362,6 +364,33 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('טעינת המפרשים אינה מבטלת סגירה ידנית של החלונית', (
+      tester,
+    ) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+      );
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['רש"י'],
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
     });
   });
 }

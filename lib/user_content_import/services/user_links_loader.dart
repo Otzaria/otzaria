@@ -156,6 +156,27 @@ Future<List<String>> loadUserCommentatorTitles({
   );
 }
 
+/// מחזיר זהויות מפרשים עם קישורי משתמש פתירים, בלי להוסיף טעינת תוכן.
+Future<List<UserCommentatorTarget>> loadResolvedUserCommentatorTargets({
+  required String bookTitle,
+  required int? bookCategoryId,
+  required BookSource source,
+}) async {
+  final dbPath = UserBooksDatabaseHolder.instance.openDbPath;
+  if (dbPath == null) return const [];
+  final sourceDb = source.attachedSlug;
+  return _readUserContent(
+    dbPath,
+    (repository) => repository.resolvedUserCommentatorTargets(
+      bookTitle,
+      sourceIsUserBook: source.isUser,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceDb == null ? bookCategoryId : null,
+    ),
+    ifSkipped: const [],
+  );
+}
+
 /// קורא את user_books.db בחיבור read-only משלו ב-isolate: כתיבה מקבילה
 /// (סנכרון הרקע) נועלת את המסד, והמתנה לה על ה-UI isolate תוקעת את הממשק.
 Future<T> _readUserContent<T>(

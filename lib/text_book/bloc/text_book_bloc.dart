@@ -3485,6 +3485,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     if (state is TextBookLoaded) {
       final currentState = state as TextBookLoaded;
 
+      final restoredSelection = currentState.hasExplicitCommentators
+          ? null
+          : event.restoredSelection;
       final updatedState = _withInlineNotesCommentator(
         currentState.copyWith(
           availableCommentators: _withoutHiddenCommentators(
@@ -3492,8 +3495,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           ),
           commentatorsLoaded: true,
           activeCommentators: _withoutHiddenCommentators(
-            currentState.activeCommentators,
+            restoredSelection ?? currentState.activeCommentators,
           ),
+          hasExplicitCommentators:
+              currentState.hasExplicitCommentators || restoredSelection != null,
           commentatorGroups: _withoutHiddenGroups(
             event.commentatorGroups.cast<CommentatorGroup>(),
           ),
@@ -3504,8 +3509,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
       emit(updatedState);
 
-      if (updatedState.showPageShapeView) {
-        _loadLinksInBackground(updatedState.book, updatedState.visibleIndices);
+      if (updatedState.showPageShapeView || restoredSelection != null) {
+        _loadLinksInBackground(
+          updatedState.book,
+          _targetIndicesForCommentaryRefresh(updatedState),
+        );
       }
     }
   }
@@ -3640,39 +3648,32 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         return;
       }
 
-      // הזיהוי של 'הערות' כמפרש וירטואלי נעשה בנפרד דרך
-      // _withInlineNotesCommentator שמופעל בכל עדכון של ה-content.
-      if (isClosed) return;
+      // מפרסמים זמינות יחד עם הבחירה השמורה, כדי שלא לפתוח על בחירה זמנית.
+      final shouldReadSavedSelection =
+          restoreSelection &&
+          !loaded.hasExplicitCommentators &&
+          !book.isUserBook;
+      final saved = shouldReadSavedSelection
+          ? await TextBookPerBookSettings.load(book)
+                .onError<Object>((error, stackTrace) {
+                  _logCommentatorsFailure(book, error, stackTrace);
+                  return null;
+                })
+          : null;
+      if (isClosed || generation != _commentatorsLoadGeneration) return;
+      final restoredSelection = saved?.activeCommentators;
       add(
         UpdateAvailableCommentators(
           availableCommentators,
           groups,
-          rareCommentators,
+          rareCommentators: rareCommentators,
+          restoredSelection: restoredSelection,
         ),
       );
 
-      if (!restoreSelection) return;
+      if (!restoreSelection || restoredSelection != null) return;
       if (loaded.hasExplicitCommentators) {
         _loadLinksAfterCommentatorsResolved(book);
-        return;
-      }
-
-      // בחירה שמורה פר-ספר גוברת על ברירת המחדל: אם המשתמש בחר בעבר (כולל
-      // בחירה ריקה) — משחזרים אותה; אחרת בוחרים את מפרשי ברירת המחדל.
-      final saved = book.isUserBook
-          ? null
-          : await TextBookPerBookSettings.load(book);
-      if (isClosed || generation != _commentatorsLoadGeneration) return;
-
-      if (saved?.activeCommentators != null) {
-        if (isClosed || generation != _commentatorsLoadGeneration) return;
-        add(
-          UpdateCommentators(
-            saved!.activeCommentators!,
-            isUserAction: false,
-            isRestore: true,
-          ),
-        );
         return;
       }
 
@@ -3703,7 +3704,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           UpdateAvailableCommentators(
             current.availableCommentators,
             current.commentatorGroups,
-            current.rareCommentators,
+            rareCommentators: current.rareCommentators,
           ),
         );
       }
