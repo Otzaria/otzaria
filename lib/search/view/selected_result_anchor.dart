@@ -1,32 +1,30 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// משאיר את התוצאה שנבחרה באותו מקום בחלון כשרוחב רשימת התוצאות משתנה —
-/// פתיחת התצוגה המקדימה לצד הרשימה מצמצמת אותה, הכרטיסים נשברים לשורות
-/// נוספות ומתארכים, והיסט הגלילה (בפיקסלים) היה דוחף את התוצאה מהחלון
-/// (issue #6716). גלילה של המשתמש מבטלת את העיגון.
+/// משאיר את התוצאה שנבחרה באותו מקום בחלון כשרוחב רשימת התוצאות משתנה.
+/// גלילה של המשתמש מבטלת את העיגון.
 class SelectedResultAnchor {
-  SelectedResultAnchor(this._controller, this._cardRenderObject) {
+  SelectedResultAnchor(this._controller) {
     _controller.addListener(_dropOnScroll);
   }
 
   final ScrollController _controller;
 
-  /// הכרטיס של התוצאה [index], או null כשאינו בנוי.
-  final RenderObject? Function(int index) _cardRenderObject;
-
-  ({int index, double top})? _anchor;
+  ({RenderObject card, double top, bool Function() isCurrent})? _anchor;
   double? _lastWidth;
   bool _restoring = false;
   bool _restoreScheduled = false;
 
-  /// שומר את מרחק ראש הכרטיס [index] מראש החלון, לפני שינוי הרוחב.
-  void keep(int index) {
-    _anchor = null;
-    final top = _topInViewport(index);
+  /// שומר את ראש הכרטיס הנראה, כל עוד [isCurrent] מאשר את זהות הבחירה.
+  void keep(RenderObject? card, {required bool Function() isCurrent}) {
+    clear();
+    if (card == null) return;
+    final top = _topInViewport(card, visibleOnly: true);
     if (top == null) return;
-    _anchor = (index: index, top: top);
+    _anchor = (card: card, top: top, isCurrent: isCurrent);
   }
+
+  void clear() => _anchor = null;
 
   /// נקרא בבניית הרשימה עם הרוחב שלה; אחרי הפריסה מחזיר את התוצאה למקומה.
   void onWidth(double width) {
@@ -35,19 +33,26 @@ class SelectedResultAnchor {
     if (_anchor != null) _scheduleRestore();
   }
 
-  void dispose() => _controller.removeListener(_dropOnScroll);
+  void dispose() {
+    clear();
+    _controller.removeListener(_dropOnScroll);
+  }
 
-  /// מרחק ראש הכרטיס מראש החלון, כפי שהוא מצויר.
-  double? _topInViewport(int index) {
-    if (!_controller.hasClients) return null;
-    final renderObject = _cardRenderObject(index);
-    if (renderObject == null || !renderObject.attached) return null;
-    final viewport = RenderAbstractViewport.maybeOf(renderObject);
+  double? _topInViewport(RenderObject card, {bool visibleOnly = false}) {
+    if (!_controller.hasClients || !card.attached) return null;
+    final viewport = RenderAbstractViewport.maybeOf(card);
     if (viewport == null) return null;
-    return MatrixUtils.transformPoint(
-      renderObject.getTransformTo(viewport),
-      Offset.zero,
-    ).dy;
+    final transform = card.getTransformTo(viewport);
+    final top = MatrixUtils.transformPoint(transform, Offset.zero).dy;
+    if (!top.isFinite) return null;
+    if (visibleOnly &&
+        !MatrixUtils.transformRect(
+          transform,
+          card.paintBounds,
+        ).overlaps(viewport.paintBounds)) {
+      return null;
+    }
+    return top;
   }
 
   /// הכרטיסים נפרסים ברוחב החדש רק בהמשך הפריים, ולכן המדידה אחריו. בקשה
@@ -64,9 +69,20 @@ class SelectedResultAnchor {
   void _restore(int checksLeft) {
     final anchor = _anchor;
     if (anchor == null) return;
-    final top = _topInViewport(anchor.index);
-    if (top == null) return;
+    if (!anchor.isCurrent()) {
+      clear();
+      return;
+    }
+    final top = _topInViewport(anchor.card);
+    if (top == null) {
+      clear();
+      return;
+    }
     final position = _controller.position;
+    if (position.isScrollingNotifier.value) {
+      clear();
+      return;
+    }
     final target = (position.pixels + top - anchor.top).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
@@ -80,6 +96,6 @@ class SelectedResultAnchor {
   }
 
   void _dropOnScroll() {
-    if (!_restoring) _anchor = null;
+    if (!_restoring) clear();
   }
 }
