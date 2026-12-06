@@ -43,11 +43,13 @@ class CommentatorInfo {
   final String title;
   final String? author;
   final int linkCount;
+  final bool hasResolvedLinks;
 
   const CommentatorInfo({
     required this.title,
     this.author,
     this.linkCount = 0,
+    this.hasResolvedLinks = true,
   });
 }
 
@@ -469,13 +471,16 @@ class TextBookRepository {
   /// מחזיר את מפרשי הספר ([all]) יחד עם קבוצת המפרשים ה"נדירים" ([rare]) שיש
   /// להסתיר מרשימת הבחירה הכללית (בספרים גדולים בלבד). ראה
   /// [computeRareCommentators].
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async {
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async {
     final detailed = await getCommentatorsDetailed(book);
     return (
       all: [for (final c in detailed.commentators) c.title],
       rare: detailed.rare,
+      unresolved: {
+        for (final c in detailed.commentators)
+          if (!c.hasResolvedLinks) c.title,
+      },
     );
   }
 
@@ -485,18 +490,23 @@ class TextBookRepository {
   getCommentatorsDetailed(TextBook book) async {
     // מפרשים מקישורי-משתמש ומקישורים חוצי-מסדים — נוספים לרשימה של כל ספר;
     // מפרש כזה לעולם אינו "נדיר" (נוסף במכוון).
-    final userCommentators = {
-      ...await loadUserCommentatorTitles(
-        bookTitle: book.title,
-        bookCategoryId: book.categoryId,
-        source: book.source,
-      ),
-      ...(await getExternalCommentatorSources(book)).keys,
-    };
+    final userAvailability = await loadUserCommentatorAvailability(
+      bookTitle: book.title,
+      bookCategoryId: book.categoryId,
+      source: book.source,
+    );
+    final externalTitles = (await getExternalCommentatorSources(book)).keys
+        .toSet();
+    final userCommentators = {...userAvailability.keys, ...externalTitles};
+    bool hasResolvedUserOrExternalLinks(String title) =>
+        externalTitles.contains(title) || userAvailability[title] == true;
     userOnly() => (
       commentators: [
         for (final title in userCommentators.toList()..sort())
-          CommentatorInfo(title: title),
+          CommentatorInfo(
+            title: title,
+            hasResolvedLinks: hasResolvedUserOrExternalLinks(title),
+          ),
       ],
       rare: const <String>{},
     );
@@ -553,6 +563,9 @@ class TextBookRepository {
             title: title,
             author: authorByTitle[title],
             linkCount: linkCountByTitle[title] ?? 0,
+            hasResolvedLinks:
+                linkCountByTitle.containsKey(title) ||
+                hasResolvedUserOrExternalLinks(title),
           ),
       ],
       rare: rare,

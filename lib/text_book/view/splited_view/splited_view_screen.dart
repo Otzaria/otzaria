@@ -368,7 +368,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           isSupportedMode: widget.showSplitView,
           selectedCommentators: state.activeCommentators,
           availableCommentators: state.commentatorsLoaded
-              ? state.availableCommentators
+              ? state.availableCommentatorsForAutoOpen
               : null,
           alreadyAutoOpened: _didAutoOpenCommentary,
           paneAlreadyOpen: _paneOpen,
@@ -512,6 +512,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           return current.activeCommentators.length >
                   previous.activeCommentators.length ||
               previous.commentatorsLoaded != current.commentatorsLoaded ||
+              !setEquals(
+                previous.unresolvedCommentators,
+                current.unresolvedCommentators,
+              ) ||
               previous.content.length != current.content.length ||
               previous.contentVersion != current.contentVersion ||
               previous.searchResultNavigation !=

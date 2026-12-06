@@ -645,6 +645,21 @@ class UserContentRepository {
     String? sourceDb,
     int? sourceCategoryId,
   }) async {
+    return (await userCommentatorAvailability(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+    )).keys.toList();
+  }
+
+  /// הכותרות לרשימת הבחירה, ולכל כותרת האם יש לפחות קישור פתיר אחד.
+  Future<Map<String, bool>> userCommentatorAvailability(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    String? sourceDb,
+    int? sourceCategoryId,
+  }) async {
     final rows = await _userCommentatorRows(
       sourceTitle,
       sourceIsUserBook: sourceIsUserBook,
@@ -652,7 +667,13 @@ class UserContentRepository {
       sourceCategoryId: sourceCategoryId,
       resolvedOnly: false,
     );
-    return [for (final row in rows) row['title'] as String];
+    final availability = <String, bool>{};
+    for (final row in rows) {
+      final title = row['title'] as String;
+      availability[title] =
+          row['isResolved'] == 1 || availability[title] == true;
+    }
+    return availability;
   }
 
   /// יעדי מפרשים שיש להם קישור פתיר, לבדיקת זמינות בלי לטעון שורות.
@@ -701,10 +722,10 @@ class UserContentRepository {
         : '';
     final targetIdentity = resolvedOnly
         ? ', targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId'
-        : '';
+        : ', targetLineIndex IS NOT NULL AS isResolved';
     final sourceIdentity = resolvedOnly
         ? ', sourceIsUserBook, sourceDb, sourceCategoryId'
-        : '';
+        : ', targetLineIndex IS NOT NULL';
     return db.select(
       'SELECT targetTitle AS title$targetIdentity FROM user_link '
       'WHERE sourceTitle = ? AND sourceIsUserBook = ? AND sourceDb IS ? '

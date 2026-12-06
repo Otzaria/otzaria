@@ -847,6 +847,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     String? pinpointHighlightText;
 
     List<String> existingAvailableCommentators = const [];
+    Set<String> existingUnresolvedCommentators = const {};
     List<CommentatorGroup> existingCommentatorGroups = const [];
     var existingCommentatorsLoaded = false;
     TextDisplayLayer? preservedDisplayOverrides;
@@ -874,6 +875,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       visibleIndices = currentState.visibleIndices;
       initialShowPageShapeView = currentState.showPageShapeView;
       existingAvailableCommentators = currentState.availableCommentators;
+      existingUnresolvedCommentators = currentState.unresolvedCommentators;
       existingCommentatorGroups = currentState.commentatorGroups;
       existingCommentatorsLoaded = currentState.commentatorsLoaded;
       preservedDisplayOverrides = currentState.displayOverrides;
@@ -1164,6 +1166,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         links: emptyLinks,
         linksByLine: const {},
         availableCommentators: existingAvailableCommentators,
+        unresolvedCommentators: existingUnresolvedCommentators,
         commentatorsLoaded: existingCommentatorsLoaded,
         tableOfContents: tableOfContents,
         fontSize: _pendingFontSizes[TextTarget.body] ?? event.fontSize,
@@ -3493,25 +3496,28 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final restoredSelection = currentState.hasExplicitCommentators
           ? null
           : event.restoredSelection;
-      final updatedState = _withInlineNotesCommentator(
-        currentState.copyWith(
-          availableCommentators: _withoutHiddenCommentators(
-            event.availableCommentators,
-          ),
-          commentatorsLoaded: true,
-          activeCommentators: _withoutHiddenCommentators(
-            restoredSelection ?? currentState.activeCommentators,
-          ),
-          hasExplicitCommentators:
-              currentState.hasExplicitCommentators || restoredSelection != null,
-          commentatorGroups: _withoutHiddenGroups(
-            event.commentatorGroups.cast<CommentatorGroup>(),
-          ),
-          rareCommentators: event.rareCommentators.difference(
-            _hiddenCommentatorTitlesCache,
-          ),
+      final refreshedState = currentState.copyWith(
+        availableCommentators: _withoutHiddenCommentators(
+          event.availableCommentators,
+        ),
+        unresolvedCommentators: event.unresolvedCommentators,
+        commentatorsLoaded: true,
+        activeCommentators: _withoutHiddenCommentators(
+          restoredSelection ?? currentState.activeCommentators,
+        ),
+        hasExplicitCommentators:
+            currentState.hasExplicitCommentators || restoredSelection != null,
+        commentatorGroups: _withoutHiddenGroups(
+          event.commentatorGroups.cast<CommentatorGroup>(),
+        ),
+        rareCommentators: event.rareCommentators.difference(
+          _hiddenCommentatorTitlesCache,
         ),
       );
+      final updatedState =
+          currentState.availableCommentators.contains(kNotesCommentatorTitle)
+          ? _attachInlineNotesCommentator(refreshedState)
+          : _withInlineNotesCommentator(refreshedState);
       emit(updatedState);
 
       if (updatedState.showPageShapeView || restoredSelection != null) {
@@ -3673,6 +3679,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           groups,
           rareCommentators: rareCommentators,
           restoredSelection: restoredSelection,
+          unresolvedCommentators: commentatorsData.unresolved,
         ),
       );
 
@@ -3710,6 +3717,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             current.availableCommentators,
             current.commentatorGroups,
             rareCommentators: current.rareCommentators,
+            unresolvedCommentators: current.unresolvedCommentators,
           ),
         );
       }
