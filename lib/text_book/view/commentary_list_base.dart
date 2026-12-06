@@ -1920,12 +1920,34 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     }
   }
 
-  List<SelectionLine> _renderedSelectionLines() =>
-      renderedCommentarySelectionLines(
-        orderedKeys: _orderedLinks.map(_getLinkKey),
-        titlesByKey: _renderedTitleByKey,
-        linesByKey: _renderedTextByKey,
-      );
+  List<SelectionLine> _renderedSelectionLines() {
+    final settings = context.read<SettingsBloc>().state;
+    final lines = <SelectionLine>[];
+    // Select All traverses the mounted rows, including selectable group headers.
+    for (final item in _flatSnapshot?.items ?? const <CommentaryFlatItem>[]) {
+      final link = item.link;
+      if (link == null) {
+        final title = item.group.bookTitle;
+        if (_headerKeys[title]?.currentContext != null) {
+          lines.add(
+            plainCommentarySelectionLine(
+              _commentaryGroupHeaderTitle(title, settings),
+            ),
+          );
+        }
+        continue;
+      }
+      final key = _getLinkKey(link);
+      if (_itemKeys[key]?.currentContext == null) continue;
+      if (_renderedTitleByKey[key] case final title? when title.isNotEmpty) {
+        lines.add(plainCommentarySelectionLine(title));
+      }
+      if (_renderedTextByKey[key] case final line? when line.text.isNotEmpty) {
+        lines.add(line);
+      }
+    }
+    return lines;
+  }
 
   String? _restoreLineBreaks(String? flat) =>
       restoreCommentarySelection(flat, _renderedSelectionLines()).text;
@@ -1963,11 +1985,15 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               _includesShortenedAddress(key, text, top: top, bottom: bottom),
         );
     if (!fullySelectedAddress) return (text: text, link: null, source: source);
+    final header = _headerKeys[firstTitle]?.currentContext?.findRenderObject();
+    if (header is RenderBox &&
+        header.hasSize &&
+        top < header.localToGlobal(Offset(0, header.size.height)).dy) {
+      return (text: text, link: null, source: source);
+    }
 
     final settings = context.read<SettingsBloc>().state;
-    final title = settings.replaceHolyNames
-        ? utils.replaceHolyNames(firstTitle, style: settings.holyNameStyle)
-        : firstTitle;
+    final title = _commentaryGroupHeaderTitle(firstTitle, settings);
     // כששני הקצוות בתוך מקטעים, כותרת הקבוצה הראשונה נמצאת מעל הבחירה.
     final withTitle = restoreCommentarySelection(
       flat,
