@@ -113,6 +113,43 @@ void main() {
     expect('טָהוֹר'.allMatches(copied!).length, 100);
   });
 
+  testWidgets('הגבלת רוחב מפרשי PDF מבטלת מדידה מחוץ למסך', (tester) async {
+    final tab = _bigGroupTab(100);
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(_wrap(_panel(tab)));
+    await tester.pumpAndSettle();
+
+    final list = find.byType(ScrollablePositionedList);
+    final initialWidth = tester.getSize(list).width;
+    final positionedList = tester.widget<ScrollablePositionedList>(list);
+    final controller = positionedList.listController!;
+    final measuredExtent = controller.extentForIndex(1);
+    expect(measuredExtent.$2, isFalse);
+    positionedList.itemScrollController!.jumpTo(index: 90);
+    await tester.pumpAndSettle();
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1), measuredExtent);
+    final visibleIndex = controller.visibleRange!.first;
+    final visibleExtent = controller.extentForIndex(visibleIndex);
+    expect(visibleExtent.$2, isFalse);
+
+    await tester.pumpWidget(_wrap(_panel(tab, contentMaxWidth: 120)));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(list).width, initialWidth);
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1).$2, isTrue);
+    final remeasuredExtent = controller.extentForIndex(visibleIndex);
+    expect(remeasuredExtent.$2, isFalse);
+    expect(remeasuredExtent.$1, greaterThan(visibleExtent.$1));
+
+    positionedList.itemScrollController!.jumpTo(index: 1);
+    await tester.pumpAndSettle();
+    final revisitedExtent = controller.extentForIndex(1);
+    expect(revisitedExtent.$2, isFalse);
+    expect(revisitedExtent.$1, greaterThan(measuredExtent.$1));
+  });
+
   testWidgets('בחירה מלאה מתחלפת בבחירה חלקית native', (tester) async {
     final tab = _bigGroupTab(100, group: 7);
     addTearDown(tab.dispose);
@@ -581,12 +618,14 @@ PdfBookTab _manyGroupsTab({required int groups, required int perGroup}) {
 PdfCommentaryPanel _panel(
   PdfBookTab tab, {
   TextDisplayProfile profile = TextDisplayProfile.defaults,
+  double? contentMaxWidth,
 }) => PdfCommentaryPanel(
   displayProfile: profile,
   tab: tab,
   linksCount: tab.links.length,
   openBookCallback: (_) {},
   fontSize: 16,
+  contentMaxWidth: contentMaxWidth,
   commentaryGroupsLoader: (links) async => [
     LinkGroup(bookTitle: tab.activeCommentators.single, links: links),
   ],

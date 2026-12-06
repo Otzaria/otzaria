@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/view/content_width.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
@@ -20,8 +21,6 @@ import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
-// רגרסיה: הגבלת רוחב הטקסט (textMaxWidth) עטפה את פס הגלילה מבחוץ, ולכן הפס
-// נדחק פנימה עם הטקסט (5% מרוחב החלון ויותר) במקום להישאר צמוד לדופן.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -29,7 +28,7 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  late StubTextBookBloc textBookBloc;
+  late EmittingStubTextBookBloc textBookBloc;
   late _TestSettingsBloc settingsBloc;
 
   setUp(() {
@@ -45,7 +44,7 @@ void main() {
       providers: [FakeCommentaryLibraryProvider()],
     );
 
-    textBookBloc = StubTextBookBloc(_loadedState());
+    textBookBloc = EmittingStubTextBookBloc(_loadedState());
     settingsBloc = _TestSettingsBloc(SettingsState.initial());
   });
 
@@ -55,14 +54,7 @@ void main() {
     LibraryProviderManager.instance.resetForTesting();
   });
 
-  testWidgets('contentMaxWidth מצמצם את הרשימה אך לא מזיז את פס הגלילה', (
-    tester,
-  ) async {
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 20));
-    });
-
+  Future<void> pumpList(WidgetTester tester, double contentMaxWidth) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Directionality(
@@ -72,13 +64,13 @@ void main() {
               BlocProvider<TextBookBloc>.value(value: textBookBloc),
               BlocProvider<SettingsBloc>.value(value: settingsBloc),
             ],
-            child: const Scaffold(
+            child: Scaffold(
               body: CommentaryListBase(
                 openBookCallback: _noopOpenBook,
                 fontSize: 18,
                 showSearch: true,
                 shrinkWrap: false,
-                contentMaxWidth: 200,
+                contentMaxWidth: contentMaxWidth,
               ),
             ),
           ),
@@ -86,6 +78,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  void unmountAfterTest(WidgetTester tester) {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 20));
+    });
+  }
+
+  testWidgets('הגבלת רוחב תוכן המפרשים משאירה את פס הגלילה בדופן', (
+    tester,
+  ) async {
+    unmountAfterTest(tester);
+    await pumpList(tester, 200);
 
     final screenWidth = tester.getSize(find.byType(Scaffold)).width;
     final scrollbar = tester.getRect(
@@ -121,35 +127,9 @@ void main() {
   testWidgets('גלילה בשוליים גוללת את המפרשים כמו מעל הטקסט (#6779)', (
     tester,
   ) async {
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 20));
-    });
-    textBookBloc = StubTextBookBloc(_loadedState(links: 40));
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: MultiBlocProvider(
-            providers: [
-              BlocProvider<TextBookBloc>.value(value: textBookBloc),
-              BlocProvider<SettingsBloc>.value(value: settingsBloc),
-            ],
-            child: const Scaffold(
-              body: CommentaryListBase(
-                openBookCallback: _noopOpenBook,
-                fontSize: 18,
-                showSearch: true,
-                shrinkWrap: false,
-                contentMaxWidth: 200,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    unmountAfterTest(tester);
+    textBookBloc.emitState(_loadedState(links: 40));
+    await pumpList(tester, 200);
 
     final screen = tester.getRect(find.byType(Scaffold));
     // שוליים: משמאל לעמודת התוכן (רוחב 200 במרכז).
@@ -202,6 +182,77 @@ void main() {
       reason: 'גלגלת בשוליים',
     );
     expect(await wheelAt(screen.center), greaterThan(0));
+  });
+
+  testWidgets('שינוי רוחב תוכן המפרשים מבטל מדידה מחוץ למסך', (tester) async {
+    unmountAfterTest(tester);
+    textBookBloc.emitState(_loadedState(links: 100));
+    await pumpList(tester, 200);
+
+    final list = find.byType(ScrollablePositionedList);
+    // קיבוץ של 100 קישורים רץ ב-isolate, מחוץ לשעון המדומה של הטסט.
+    for (var i = 0; i < 100 && list.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(list, findsOneWidget);
+    await tester.pumpAndSettle();
+    final initialWidth = tester.getSize(list).width;
+    final positionedList = tester.widget<ScrollablePositionedList>(list);
+    final controller = positionedList.listController!;
+    final measuredExtent = controller.extentForIndex(1);
+    expect(measuredExtent.$2, isFalse);
+    positionedList.itemScrollController!.jumpTo(index: 90);
+    await tester.pumpAndSettle();
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1), measuredExtent);
+    final visibleIndex = controller.visibleRange!.first;
+    final visibleExtent = controller.extentForIndex(visibleIndex);
+    expect(visibleExtent.$2, isFalse);
+
+    await pumpList(tester, 120);
+
+    expect(tester.getSize(list).width, initialWidth);
+    expect(controller.visibleRange!.first, greaterThan(1));
+    expect(controller.extentForIndex(1).$2, isTrue);
+    final remeasuredExtent = controller.extentForIndex(visibleIndex);
+    expect(remeasuredExtent.$2, isFalse);
+    expect(remeasuredExtent.$1, greaterThan(visibleExtent.$1));
+
+    positionedList.itemScrollController!.jumpTo(index: 1);
+    await tester.pumpAndSettle();
+    final revisitedExtent = controller.extentForIndex(1);
+    expect(revisitedExtent.$2, isFalse);
+    expect(revisitedExtent.$1, greaterThan(measuredExtent.$1));
+  });
+
+  testWidgets('כותרת בלי גוף נשארת בקצה עמודת הטקסט', (tester) async {
+    const heading = Text('כותרת');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: constrainToContentWidth(
+              const Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [heading, SizedBox.shrink()],
+              ),
+              200,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final screen = tester.getRect(find.byType(Scaffold));
+    expect(
+      tester.getTopRight(find.byWidget(heading)).dx,
+      screen.center.dx + 100,
+    );
   });
 }
 

@@ -2345,6 +2345,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                                 itemScrollController: _itemScrollController,
                                 itemPositionsListener: _itemPositionsListener,
                                 listController: _listController,
+                                crossAxisLayoutKey: contentWidthLayoutKey(
+                                  widget.contentMaxWidth,
+                                ),
                                 restorePosition: widget.shrinkWrap,
                                 findChildIndexCallback: (key) =>
                                     _flatIndexByKey[key],

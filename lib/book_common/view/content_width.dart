@@ -1,14 +1,18 @@
+import 'dart:math' show min;
+
 import 'package:flutter/widgets.dart';
 
-/// Limits one commentary list item to [maxWidth], centered like the reader's
-/// text column. The list itself stays full width, so wheel, touchpad and
-/// touch scrolling also work in the side margins (#6779).
+/// רוחב העמודה קובע מתי יש לרענן את מדידות הגובה של פריטי המפרשים.
+double Function(double) contentWidthLayoutKey(double? maxWidth) =>
+    (width) => maxWidth == null || maxWidth <= 0 ? width : min(width, maxWidth);
+
+/// מציב פריט ברוחב עמודת הטקסט ומשאיר את השוליים זמינים לגלילה.
 Widget constrainToContentWidth(Widget item, double? maxWidth) {
   if (maxWidth == null || maxWidth <= 0) return item;
   return Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints.tightForFinite(width: maxWidth),
       child: item,
     ),
   );
