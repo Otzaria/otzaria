@@ -91,10 +91,6 @@ jobs:
     env:
       OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
       REQUESTED_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release == true }}
-      HAVE_WINDOWS: ${{ inputs.signing_validation != true && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
-      HAVE_MACOS: ${{ inputs.signing_validation != true && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
-      HAVE_LINUX: ${{ inputs.signing_validation != true && secrets.LINUX_RPM_SIGNING_KEY != '' }}
-      HAVE_RELEASE: ${{ inputs.signing_validation != true && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
     steps:
       - name: Clone repository (signing policy)
         if: env.OFFICIAL_RELEASE == 'true' || env.SIGNING_VALIDATION == 'true'
@@ -109,6 +105,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RUN_REF: ${{ github.ref }}
+          HAVE_WINDOWS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
+          HAVE_MACOS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+          HAVE_LINUX: ${{ env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
+          HAVE_RELEASE: ${{ env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
         run: |
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
@@ -121,12 +121,10 @@ jobs:
       - name: Decide whether this release is signed
         id: route
         shell: bash
+        env:
+          SIGN_RELEASE: ${{ (inputs.signing_validation == true || secrets.RELEASE_GPG_PRIVATE_SUBKEY != '') }}
         run: |
-          if [ "$SIGNING_VALIDATION" = true ] || [ "$HAVE_RELEASE" = true ]; then
-            echo "sign_release=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "sign_release=false" >> "$GITHUB_OUTPUT"
-          fi
+          printf 'sign_release=%s\n' "$SIGN_RELEASE" >> "$GITHUB_OUTPUT"
 
   bump_version:
     needs: [signing_preflight]
