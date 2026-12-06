@@ -10,13 +10,17 @@ guarantee is proved by behaviour, not by grepping for a string:
   * the run's signing mode comes from the inputs, never from a repository variable.
 """
 import itertools
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 import yaml
 
 from . import gha_expr as X
+from .shell import usable_bash
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / ".github" / "workflows" / "build-and-announce.yml"
@@ -250,8 +254,47 @@ class PolicyCheckRunsWhereItMustTest(unittest.TestCase):
     def test_the_signing_decision_is_published_as_a_job_output_for_the_jobs_without_secrets(self):
         self.assertEqual(JOBS["signing_preflight"]["outputs"], {"sign_release": "${{ steps.route.outputs.sign_release }}"})
         step = next(st for st in JOBS["signing_preflight"]["steps"] if st.get("id") == "route")
-        self.assertIn('[ "$SIGNING_VALIDATION" = true ] || [ "$HAVE_RELEASE" = true ]', step["run"])
+        self.assertEqual(
+            step["env"]["SIGN_RELEASE"],
+            "${{ (inputs.signing_validation == true || secrets.RELEASE_GPG_PRIVATE_SUBKEY != '') }}",
+        )
         self.assertEqual(JOBS["prepare_release"]["needs"], ["signing_preflight", "bump_version"])
+
+    def test_preflight_checks_production_secret_presence_only_outside_validation(self):
+        job = JOBS["signing_preflight"]
+        secrets = {
+            "WINDOWS_SIGNING_PFX_BASE64": "windows",
+            "MACOS_SIGNING_P12_BASE64": "macos",
+            "LINUX_RPM_SIGNING_KEY": "linux",
+            "RELEASE_GPG_PRIVATE_SUBKEY": "release",
+        }
+        self.assertTrue(all("secrets." not in value for value in job["env"].values()))
+        policy = next(step for step in job["steps"] if step.get("name") == "Check the signing policy for this run")
+        route = next(step for step in job["steps"] if step.get("id") == "route")
+
+        bash = usable_bash()
+        if not bash:
+            self.skipTest("bash is not available")
+        cases = [(True, secrets, True), (True, (), True), (False, secrets, True), (False, (), False)]
+        cases.extend((False, (secret,), flag == "release") for secret, flag in secrets.items())
+        for validation, present, signed in cases:
+            with self.subTest(validation=validation, present=tuple(present)), tempfile.TemporaryDirectory() as tmp:
+                ctx = context(validation=validation, create_release=not validation)
+                ctx["secrets"] = {secret: "fixture-only" if secret in present else "" for secret in secrets}
+                output = Path(tmp) / "output"
+                ctx["env"].update({key: self.as_env(X.render(value, ctx)) for key, value in job["env"].items()})
+                job_env = {**os.environ, **ctx["env"], "GITHUB_OUTPUT": output.as_posix(), "GITHUB_REPOSITORY": OFFICIAL}
+                policy_env = {key: self.as_env(X.render(value, ctx)) for key, value in policy["env"].items()}
+                policy_args = subprocess.check_output(
+                    [bash, "-ec", 'python3() { printf "%s\\n" "$@"; }\n' + policy["run"]],
+                    env={**job_env, **policy_env}, text=True,
+                ).splitlines()
+                args = dict(zip(policy_args[2::2], policy_args[3::2], strict=True))
+                for secret, flag in secrets.items():
+                    self.assertEqual(args[f"--{flag}"], self.as_env(not validation and secret in present))
+                route_env = {key: self.as_env(X.render(value, ctx)) for key, value in route["env"].items()}
+                subprocess.run([bash, "-ec", route["run"]], env={**job_env, **route_env}, check=True)
+                self.assertEqual(output.read_text(encoding="utf-8").strip(), f"sign_release={self.as_env(signed)}")
 
 
 class WorkflowShapeTest(unittest.TestCase):
