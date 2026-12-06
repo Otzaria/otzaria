@@ -6,8 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/history/bloc/history_event.dart';
+import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/hidden/hidden_library_filter.dart';
@@ -25,6 +30,9 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
@@ -40,6 +48,12 @@ class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
 class _MockLibraryUpdateBloc
     extends MockBloc<LibraryUpdateEvent, LibraryUpdateState>
     implements LibraryUpdateBloc {}
+
+class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
+    implements HistoryBloc {}
+
+class _MockTabsBloc extends MockBloc<TabsEvent, TabsState>
+    implements TabsBloc {}
 
 class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
   _StubCalendarCubit(super.initialState);
@@ -123,6 +137,7 @@ void main() {
   });
 
   late LibraryBloc libraryBloc;
+  late _MockNavigationBloc navigationBloc;
 
   Future<({Library library, Category halacha, Category tur, List<Book> books})>
   pump(
@@ -132,6 +147,9 @@ void main() {
     Size viewport = const Size(1400, 900),
     Color seed = AppSeedColors.defaultLight,
     Brightness brightness = Brightness.light,
+    String viewMode = 'list',
+    bool inShelf = false,
+    List<Book>? searchResults,
   }) async {
     final data = _library();
     final visibleLibrary = hideBook
@@ -144,24 +162,35 @@ void main() {
         : data.library;
     libraryBloc = LibraryBloc(repository: _Repository());
     final settingsBloc = _MockSettingsBloc();
-    final navigationBloc = _MockNavigationBloc();
+    navigationBloc = _MockNavigationBloc();
+    final historyBloc = _MockHistoryBloc();
+    final tabsBloc = _MockTabsBloc();
     final updateBloc = _MockLibraryUpdateBloc();
     final calendarCubit = _StubCalendarCubit(CalendarState.initial());
     // תוצאות איתור: "בית יוסף" ו"ערוך השולחן".
     libraryBloc.emit(
-      LibraryState(
-        library: visibleLibrary,
-        currentCategory: visibleLibrary,
-        searchQuery: 'יוסף',
-        searchResults: multiAuthor
-            ? [data.books[4], data.books[5]]
-            : [data.books[1], data.books[3]],
-      ),
+      inShelf
+          // מדף "טור" בלי איתור: כרטיסי הספרים של המדף עצמו.
+          ? LibraryState(
+              library: visibleLibrary,
+              currentCategory:
+                  visibleLibrary.subCategories.single.subCategories.single,
+            )
+          : LibraryState(
+              library: visibleLibrary,
+              currentCategory: visibleLibrary,
+              searchQuery: 'יוסף',
+              searchResults:
+                  searchResults ??
+                  (multiAuthor
+                      ? [data.books[4], data.books[5]]
+                      : [data.books[1], data.books[3]]),
+            ),
     );
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial().copyWith(libraryViewMode: 'list'),
+      initialState: SettingsState.initial().copyWith(libraryViewMode: viewMode),
     );
     whenListen(
       navigationBloc,
@@ -172,6 +201,16 @@ void main() {
       updateBloc,
       const Stream<LibraryUpdateState>.empty(),
       initialState: const LibraryUpdateState(),
+    );
+    whenListen(
+      historyBloc,
+      const Stream<HistoryState>.empty(),
+      initialState: HistoryInitial(),
+    );
+    whenListen(
+      tabsBloc,
+      const Stream<TabsState>.empty(),
+      initialState: TabsState.initial(),
     );
 
     tester.view.devicePixelRatio = 1;
@@ -185,6 +224,8 @@ void main() {
       await navigationBloc.close();
       await updateBloc.close();
       await calendarCubit.close();
+      await historyBloc.close();
+      await tabsBloc.close();
     });
 
     final cs = AppThemeData.createColorScheme(seed, brightness);
@@ -203,6 +244,8 @@ void main() {
             BlocProvider<LibraryBloc>.value(value: libraryBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
+            BlocProvider<HistoryBloc>.value(value: historyBloc),
+            BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<LibraryUpdateBloc>.value(value: updateBloc),
             BlocProvider<CalendarCubit>.value(value: calendarCubit),
             BlocProvider<CustomFoldersBloc>(
@@ -457,6 +500,307 @@ void main() {
         unorderedEquals([data.books[5], data.books[6]]),
       );
       expect(find.text('מחבר: $_teitelbaum'), findsOneWidget);
+    });
+  });
+
+  group('grid cards — author and category links (issue #4231)', () {
+    testWidgets('F2 נכנס לקישורים ו-Esc מחזיר לאותו כרטיס ותצוגה מקדימה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+      FocusNode focusOf(Finder finder) => Focus.of(tester.element(finder));
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+
+      final card = focusOf(find.text('בית יוסף'));
+      final author = focusOf(link('בית יוסף', 'רבי יוסף קארו'));
+      final parentCategory = focusOf(link('בית יוסף', 'הלכה'));
+      final category = focusOf(link('בית יוסף', 'טור'));
+      final searchFocus = tester
+          .element(find.byType(LibraryBrowser))
+          .read<FocusRepository>()
+          .librarySearchFocusNode;
+
+      card.requestFocus();
+      await tester.pump();
+      expect(libraryBloc.state.previewBook, same(data.books[1]));
+      await press(LogicalKeyboardKey.f2);
+      expect(author.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.tab);
+      expect(parentCategory.hasPrimaryFocus, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await press(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(author.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.escape);
+      expect(card.hasPrimaryFocus, isTrue);
+      expect(libraryBloc.state.previewBook, same(data.books[1]));
+
+      await press(LogicalKeyboardKey.f2);
+      await press(LogicalKeyboardKey.arrowDown);
+      await press(LogicalKeyboardKey.arrowDown);
+      expect(category.hasPrimaryFocus, isTrue);
+      await press(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(libraryBloc.state.currentCategory, same(data.tur));
+      expect(searchFocus.hasPrimaryFocus, isTrue);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
+    testWidgets('רווח על קישור מחבר במצב F2 שומר על הפוקוס בספרייה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', multiAuthor: true);
+      final searchFocus = tester
+          .element(find.byType(LibraryBrowser))
+          .read<FocusRepository>()
+          .librarySearchFocusNode;
+
+      Focus.of(tester.element(find.text('ספר ב'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+      await tester.pump();
+      final first = Focus.of(tester.element(link('ספר ב', _eliyahu)));
+      expect(first.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final second = Focus.of(tester.element(link('ספר ב', _teitelbaum)));
+      expect(second.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.pump();
+      expect(libraryBloc.state.authorFilter, _teitelbaum);
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([same(data.books[5]), same(data.books[6])]),
+      );
+      expect(searchFocus.hasPrimaryFocus, isTrue);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
+    testWidgets('לחיצה כפולה על קישור מחבר אינה פותחת את הספר', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+
+      await tester.tap(author);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(author);
+      await settle(tester);
+
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+    });
+
+    testWidgets('לחיצות סמוכות על הכותרת והמחבר מפעילות את הקישור', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+
+      final title = find.text('בית יוסף');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      expect(
+        (tester.getCenter(title) - tester.getCenter(author)).distance,
+        lessThan(kDoubleTapSlop),
+      );
+      await tester.tap(title);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(author);
+      await settle(tester);
+
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+    });
+
+    testWidgets('לחיצה כפולה על הכותרת פותחת את הספר בקורא', (tester) async {
+      await pump(tester, viewMode: 'grid');
+
+      final title = find.text('בית יוסף');
+      await tester.tap(title);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(title);
+      await settle(tester);
+
+      verify(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      ).called(1);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('לחיצות סמוכות על המחבר והקטגוריה מפעילות את שני הקישורים', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      final category = link('בית יוסף', 'הלכה');
+      Offset startOf(Finder link) =>
+          tester.getRect(link).centerRight.translate(-2, 0);
+      expect(
+        (startOf(author) - startOf(category)).distance,
+        lessThan(kDoubleTapSlop),
+      );
+
+      await tester.tapAt(startOf(author));
+      await tester.pump(kDoubleTapMinTime);
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      await tester.tapAt(startOf(category));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.halacha));
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+    });
+
+    testWidgets('לחיצה ארוכה במגע על קישור פותחת את תפריט הספר', (
+      tester,
+    ) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+
+      await tester.longPress(author);
+      await settle(tester);
+
+      expect(find.text('הוסף לבחירה'), findsOneWidget);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('לחיצה ימנית על קישור פותחת את תפריט הספר', (tester) async {
+      await pump(tester, viewMode: 'grid');
+      final author = link('בית יוסף', 'רבי יוסף קארו');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(author));
+      await tester.pumpAndSettle();
+      expect(find.text('כל ספרי המחבר'), findsOneWidget);
+      await mouse.removePointer();
+
+      await tester.tap(
+        author,
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+
+      expect(find.text('הוסף לבחירה'), findsOneWidget);
+      expect(libraryBloc.state.authorFilter, isNull);
+    });
+
+    testWidgets('PDF מקומי מקטלוג היברובוקס אינו מקשר לספרי המחבר באוצריא', (
+      tester,
+    ) async {
+      final results = FileSystemData.mapHebrewBooksToLocal(
+        [
+          ExternalLibraryBook(
+            id: 42,
+            title: 'בית יוסף מהיברובוקס',
+            author: 'רבי יוסף קארו',
+            topics: 'הלכה, טור',
+            externalLibraryId: 'hb:42',
+            link: 'https://hebrewbooks.org/42',
+          ),
+        ],
+        {'42.pdf': '/hebrewbooks/42.pdf'},
+      );
+      expect(results.single, isA<PdfBook>());
+      await pump(tester, viewMode: 'grid', searchResults: results);
+
+      expect(link('בית יוסף מהיברובוקס', 'רבי יוסף קארו'), findsOneWidget);
+      expect(link('בית יוסף מהיברובוקס', 'הלכה, טור'), findsOneWidget);
+      expect(find.byTooltip('כל ספרי המחבר'), findsNothing);
+      expect(find.byTooltip('עבור לקטגוריה'), findsNothing);
+    });
+
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על "טור" בנתיב עוברת לקטגוריה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'טור'));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.tur));
+      expect(libraryBloc.state.searchResults, isNull);
+    });
+
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על "הלכה" עוברת לקטגוריית האב', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'הלכה'));
+      await settle(tester);
+
+      expect(libraryBloc.state.currentCategory, same(data.halacha));
+    });
+
+    testWidgets('בכרטיס תוצאה ברשת: לחיצה על המחבר מציגה את כל ספריו', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(link('בית יוסף', 'רבי יוסף קארו'));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[1], data.books[2]]),
+      );
+    });
+
+    testWidgets('בכרטיס בתוך מדף: לחיצה על המחבר מציגה את כל ספריו', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', inShelf: true);
+
+      await tester.tap(link('בית יוסף', 'רבי יוסף קארו'));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, 'רבי יוסף קארו');
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[1], data.books[2]]),
+      );
+    });
+
+    testWidgets('ספר של שני מחברים בכרטיס רשת: קישור לכל מחבר', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid', multiAuthor: true);
+
+      expect(link('ספר ב', _eliyahu), findsOneWidget);
+      expect(link('ספר ב', _teitelbaum), findsOneWidget);
+      await tester.tap(link('ספר ב', _teitelbaum));
+      await settle(tester);
+
+      expect(libraryBloc.state.authorFilter, _teitelbaum);
+      expect(
+        libraryBloc.state.searchResults,
+        unorderedEquals([data.books[5], data.books[6]]),
+      );
+    });
+
+    testWidgets('לחיצה על שם הספר בכרטיס עדיין בוחרת את הספר', (tester) async {
+      final data = await pump(tester, viewMode: 'grid');
+
+      await tester.tap(find.text('ערוך השולחן'));
+      await settle(tester);
+
+      expect(libraryBloc.state.previewBook, same(data.books[3]));
+      expect(libraryBloc.state.currentCategory, same(data.library));
+      expect(libraryBloc.state.authorFilter, isNull);
     });
   });
 }
