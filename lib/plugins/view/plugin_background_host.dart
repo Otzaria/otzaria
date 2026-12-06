@@ -373,10 +373,10 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     if (mounted) setState(() => _entryExists = _entryExists == true || exists);
   }
 
-  bool get _usesAssetScheme => pluginUsesAssetScheme(headless: _isHeadless);
-
-  WebUri get _entrypointUri =>
-      pluginEntrypointUri(_localHtmlPath, assetScheme: _usesAssetScheme);
+  WebUri get _entrypointUri => pluginEntrypointUri(
+    _localHtmlPath,
+    assetScheme: pluginAssetSchemeEnabled,
+  );
 
   Future<void> _reloadFromDisk() async {
     if (!mounted) return;
@@ -446,6 +446,8 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     }
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
+    final storageRestore = pluginStorageRestore;
+    if (storageRestore == null) return const SizedBox.shrink();
 
     return InAppWebView(
       webViewEnvironment: WebViewEnvironmentHolder.environment,
@@ -477,7 +479,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         isInspectable: kDebugMode,
         // הפורק מנתק והורס renderer מת ומשלים את בקשות ה-JavaScript הממתינות.
         useOnRenderProcessGone: true,
-        resourceCustomSchemes: _usesAssetScheme
+        resourceCustomSchemes: pluginAssetSchemeEnabled
             ? const [pluginAssetScheme]
             : const [],
       ),
@@ -488,6 +490,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         ),
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
+        ?storageRestore.script,
       ]),
       onShowFileChooser: verifyPluginFileChooser,
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
@@ -538,6 +541,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
       },
       onLoadStop: (controller, url) async {
         if (!mounted || !isCurrentWebView(controller)) return;
+        unawaited(confirmPluginStorageRestore(controller));
         final lazy = PluginLazyActivationService.instance;
         final activationGeneration = widget.activationGeneration;
         final generation = _loadGeneration.begin();

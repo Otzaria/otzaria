@@ -1697,7 +1697,8 @@ const { data } = await Otzaria.call('library.getLinkContent', {
 לפני שליחת הבקשה.
 
 **חשוב — מתי להשתמש בזה במקום `fetch()` רגיל:** קריאת `fetch()` ישירה מתוך
-ה-WebView של התוסף כפופה ל-CORS (ה-origin הוא `null` כי הדף נטען מ-`file://`).
+ה-WebView של התוסף כפופה ל-CORS (ה-origin הוא `otzaria-plugin://<id>` בווינדוס ובמק,
+ו-`null` בשאר, שבהן הדף נטען מ-`file://`).
 שרת שלא מחזיר `Access-Control-Allow-Origin` יחסום את הבקשה. `network.fetchStream`
 רץ בצד אוצריא (Flutter) ואינו כפוף ל-CORS — לכן לקריאות ל-APIs חיצוניים
 (במיוחד `POST`) יש להשתמש בו ולא ב-`fetch()` ישיר.

@@ -12,14 +12,15 @@ const String pluginAssetScheme = 'otzaria-plugin';
 
 /// האם התוסף מוגש דרך [pluginAssetScheme] בפלטפורמה הנוכחית.
 ///
-/// רק במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
+/// במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
 /// `allowFileAccessFromFileURLs` היה נותן ל-JS של התוסף לקרוא כל קובץ בדיסק.
-bool get pluginAssetSchemeEnabled => !kIsWeb && Platform.isMacOS;
-
-/// האם תוסף מוגש דרך [pluginAssetScheme]. תוסף ללא ממשק מוגש כך גם בווינדוס:
-/// רק מ-origin אמיתי אפשר לטעון מודולים (Chromium חוסם אותם מ-`file://`).
-bool pluginUsesAssetScheme({required bool headless}) =>
-    pluginAssetSchemeEnabled || (headless && !kIsWeb && Platform.isWindows);
+/// בווינדוס: לכל דפי `file://` יש origin אחד, ולכן כל התוספים חלקו
+/// localStorage ו-IndexedDB — `clear()` בתוסף אחד מחק את כל השאר (issue #6809).
+/// מ-origin אמיתי אפשר גם לטעון מודולים (Chromium חוסם אותם מ-`file://`).
+bool get pluginAssetSchemeEnabled =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows);
 
 /// ה-host שבו מוגש [pluginId] — origin נפרד לכל תוסף, כך שאחסון הדפדפן
 /// (localStorage/IndexedDB) מבודד ביניהם.
