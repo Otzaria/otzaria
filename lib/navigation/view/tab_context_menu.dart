@@ -453,6 +453,7 @@ void _duplicateTabs(
         tab.toolId,
         cloneOf: tab,
         inBackground: inBackground,
+        anchorClone: true,
       );
     } else {
       tabsBloc.add(
@@ -508,7 +509,7 @@ Future<void> _moveTabsToNewWindow(
     tabs: moving.length > 1 ? moving : const [],
   );
   if (opened) {
-    tabsBloc.add(_removeMoved(moving));
+    if (!tabsBloc.isClosed) tabsBloc.add(_removeMoved(moving));
   } else {
     await WindowOpener.current.reportOpenWindowFailure();
   }
@@ -537,22 +538,25 @@ Future<void> _moveTabsToExistingWindow(
   final lastPosition = moving.indexOf(last);
   final moved = <OpenedTab>[];
   var refused = false;
-  for (final tab in [...moving.where((t) => t != last), last]) {
-    final before = moved.where((t) => moving.indexOf(t) < lastPosition);
-    // ⚠️ ההסרה רק אחרי אישור מהיעד. הרשימה עשויה להיות מעט לא-עדכנית,
-    // וחלון שנסגר בדיוק עכשיו לא יאשר — ואז הכרטיסיה נשארת כאן במקום
-    // להיעלם משני הצדדים.
-    final sent = await drops.sendTabToWindow(
-      slot,
-      tab,
-      index: tab == last && moving.length > 1 && baseCount != null
-          ? baseCount + before.length
-          : null,
-    );
-    if (sent == true) moved.add(tab);
-    if (sent == false) refused = true;
+  try {
+    for (final tab in [...moving.where((t) => t != last), last]) {
+      final before = moved.where((t) => moving.indexOf(t) < lastPosition);
+      final sent = await drops.sendTabToWindow(
+        slot,
+        tab,
+        index: tab == last && moving.length > 1 && baseCount != null
+            ? baseCount + before.length
+            : null,
+      );
+      if (sent == true) moved.add(tab);
+      if (sent == false) refused = true;
+    }
+  } finally {
+    // יעד שכבר אישר העברה שומר את העותק גם אם ההעברה הבאה נכשלה.
+    if (moved.isNotEmpty && !tabsBloc.isClosed) {
+      tabsBloc.add(_removeMoved(moved));
+    }
   }
-  if (moved.isNotEmpty) tabsBloc.add(_removeMoved(moved));
   if (moved.length == moving.length) return;
   UiSnack.showError(
     refused
