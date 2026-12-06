@@ -268,12 +268,12 @@ void main() {
               of: setting,
               matching: find.textContaining(
                 language == SettingsLanguage.hebrew
-                    ? 'שטח אחסון נוסף'
-                    : 'additional storage',
+                    ? 'עוד שטח לאינדקס'
+                    : 'More index space',
               ),
             );
             expect(hint, findsOneWidget);
-            final text = tester.widget<Text>(hint).data!;
+            final text = tester.widget<Text>(hint).textSpan!.toPlainText();
             expect(
               text,
               contains(
@@ -288,10 +288,37 @@ void main() {
               find.descendant(of: hint, matching: find.byType(RichText)),
             );
             expect(paragraph.didExceedMaxLines, isFalse);
+            final note = language == SettingsLanguage.hebrew
+                ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
+                : 'More index space is needed. “No personal” skips it.';
+            final paragraphText = paragraph.text.toPlainText();
+            final noteStart = paragraphText.indexOf(note);
+            expect(noteStart, isNonNegative);
+            final noteLines = paragraph
+                .getBoxesForSelection(
+                  TextSelection(
+                    baseOffset: noteStart,
+                    extentOffset: noteStart + note.length,
+                  ),
+                )
+                .map((box) => box.top)
+                .toSet();
+            expect(noteLines.length, lessThanOrEqualTo(2));
             expect(
               Directionality.of(tester.element(hint)),
               language.textDirection,
             );
+            final emphasized = (tester.widget<Text>(hint).textSpan! as TextSpan)
+                .children!
+                .whereType<TextSpan>()
+                .firstWhere(
+                  (span) =>
+                      span.text ==
+                      (language == SettingsLanguage.hebrew
+                          ? 'עוד שטח לאינדקס'
+                          : 'More index space'),
+                );
+            expect(emphasized.style?.fontWeight, FontWeight.bold);
             expect(tester.takeException(), isNull);
           },
           variant: TargetPlatformVariant.only(goldenPlatform),
