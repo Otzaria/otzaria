@@ -764,7 +764,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           identical(h, tab),
           index > 0 && identical(h, state.tabs[index - 1]),
         ),
-        (_) => MetaData(
+        (contentKey) => MetaData(
           metaData: _kTabHitMarker,
           behavior: HitTestBehavior.opaque,
           child: SizedBox(
@@ -775,6 +775,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               index,
               state,
               tabWidth,
+              contentKey: contentKey,
               showLocationInTitle: tabsWithTwin.contains(tab),
             ),
           ),
@@ -1308,6 +1309,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     int index,
     TabsState state,
     double tabWidth, {
+    required Key contentKey,
     required bool showLocationInTitle,
   }) {
     if (tabWidth < _kTabContentMinWidth) {
@@ -1502,6 +1504,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                     hoverCloseSlots,
                     endInset: outerPad,
                     child: Center(
+                      key: contentKey,
                       child: SizedBox(
                         height: _tabBodyHeight,
                         child: Tab(
@@ -1969,13 +1972,15 @@ class _HoverSelector extends StatefulWidget {
 
   final ValueListenable<OpenedTab?> hovered;
   final Object? Function(OpenedTab? hovered) select;
-  final WidgetBuilder builder;
+  final Widget Function(Key contentKey) builder;
 
   @override
   State<_HoverSelector> createState() => _HoverSelectorState();
 }
 
 class _HoverSelectorState extends State<_HoverSelector> {
+  // המסכה מחליפה הורה לתוכן; המפתח משמר את הפוקוס במעבר.
+  final _contentKey = GlobalKey();
   Object? _selected;
 
   @override
@@ -1997,6 +2002,6 @@ class _HoverSelectorState extends State<_HoverSelector> {
   @override
   Widget build(BuildContext context) {
     _selected = widget.select(widget.hovered.value);
-    return widget.builder(context);
+    return widget.builder(_contentKey);
   }
 }
