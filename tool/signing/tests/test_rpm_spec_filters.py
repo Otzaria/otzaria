@@ -120,3 +120,52 @@ class PatchRpmSpecTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+STRIP = Path(__file__).resolve().parents[1] / "linux" / "strip_rpm_requires.sh"
+WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "build-and-announce.yml"
+REAL_CONFIG = Path(__file__).resolve().parents[3] / "linux" / "packaging" / "rpm" / "make_config.yaml"
+
+
+@unittest.skipUnless(BASH, "needs bash")
+class StripRpmRequiresTest(unittest.TestCase):
+    """The RPM job relies on flutter_distributor failing once so that the broken spec stays in dist/.
+    That failure comes from an EMPTY requires list; a non-empty one (libGLESv2) makes the x86_64 run
+    succeed, leaves no spec and the job dies with 'Could not find the .spec file to patch' (found by the
+    signing validation run). The distributor therefore sees a config without requires, and
+    patch_rpm_spec.sh puts the real list back from the untouched original."""
+
+    def run_script(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "make_config.yaml"
+            src.write_text(text, encoding="utf-8", newline="\n")
+            out = subprocess.run([BASH, str(STRIP), str(src)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(out.returncode, 0, out.stderr)
+            return out.stdout
+
+    def test_the_requires_list_is_emptied_and_nothing_else_changes(self):
+        text = "build_arch: x86_64\n\n# note\nrequires:\n  - libGLESv2.so.2()(64bit)\n  - other\n\nkeywords:\n  - Hebrew\n"
+        out = self.run_script(text)
+        self.assertEqual(out, "build_arch: x86_64\n\n# note\nrequires: []\n\nkeywords:\n  - Hebrew\n")
+
+    def test_the_real_config_loses_its_requires_but_keeps_its_keywords(self):
+        out = self.run_script(REAL_CONFIG.read_text(encoding="utf-8"))
+        self.assertIn("requires: []", out)
+        self.assertNotIn(GLES, out)
+        self.assertIn("keywords:", out)
+        self.assertIn("  - Hebrew", out)
+
+    def test_an_already_empty_list_stays_empty(self):
+        out = self.run_script("requires: []\nkeywords:\n  - a\n")
+        self.assertEqual(out, "requires: []\nkeywords:\n  - a\n")
+
+    def test_the_workflow_hides_the_requires_from_the_distributor_and_restores_them_for_the_patch(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        step = text[text.index("- name: Build and Patch Linux RPM package"):]
+        step = step[: step.index("\n      - name:", 10)]
+        distributor = step.index("flutter_distributor release --name=production --jobs=release-linux-rpm")
+        strip = step.index("strip_rpm_requires.sh")
+        patch = step.index('bash tool/signing/linux/patch_rpm_spec.sh "$SPEC_FILE"')
+        self.assertLess(strip, distributor)
+        self.assertLess(distributor, patch)
+        self.assertIn('RPM_MAKE_CONFIG="$RPM_MAKE_CONFIG_ORIGINAL"', step[patch - 60:patch])

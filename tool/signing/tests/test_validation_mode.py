@@ -452,6 +452,30 @@ class PlaceholderLibraryIndexTest(unittest.TestCase):
             self.assertEqual((code, reached, placeholder), (0, True, False), log)
 
 
+class AndroidVerificationKnowsTheValidationKeyTest(unittest.TestCase):
+    """In a signing_validation run the APK is signed with a throw-away key that build_android creates. Every later
+    step that checks the APK against the authorised signers must be told that key's public fingerprint, or it
+    rejects the very APK the run built (found by the validation run: 'signed by an unauthorized key' in the
+    FULL bundle step, which runs verify-android-zip)."""
+
+    def test_every_android_verification_after_build_android_gets_the_test_fingerprint(self):
+        workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+        checked = 0
+        for job_name, job in workflow["jobs"].items():
+            if job_name == "build_android":
+                continue  # the job that creates the key
+            for step in job.get("steps", []):
+                run = step.get("run", "") or ""
+                if "cli.py verify-android" not in run:
+                    continue
+                checked += 1
+                env = step.get("env", {}) or {}
+                self.assertIn("SIGNING_TEST_FINGERPRINTS_ANDROID", env, f"{job_name}: {step.get('name')}")
+                self.assertIn("validation_android_fingerprint", str(env["SIGNING_TEST_FINGERPRINTS_ANDROID"]),
+                              f"{job_name}: {step.get('name')}")
+        self.assertGreaterEqual(checked, 2)
+
+
 class ExpressionEvaluatorTest(unittest.TestCase):
     """The evaluator is itself test infrastructure: pin its semantics to the documentation."""
 
