@@ -1660,6 +1660,159 @@ Future<void> main() async {
     expect(find.text('בחר שאילתה, סוג חיפוש והיקף'), findsNothing);
   });
 
+  group('ברירות מחדל נפרדות לספרייה ולספר (issue #6047)', () {
+    late SearchingTab tab;
+
+    Future<void> pumpScopedDialog(
+      WidgetTester tester,
+      SearchDefaultsScope scope,
+    ) async {
+      final historyBloc = MockHistoryBloc();
+      final indexingBloc = MockIndexingBloc();
+      final navigationBloc = MockNavigationBloc();
+      whenListen(
+        historyBloc,
+        const Stream<HistoryState>.empty(),
+        initialState: HistoryLoaded([]),
+      );
+      whenListen(
+        indexingBloc,
+        const Stream<IndexingState>.empty(),
+        initialState: IndexingInitial(),
+      );
+      whenListen(
+        navigationBloc,
+        const Stream<NavigationState>.empty(),
+        initialState: const NavigationState(currentScreen: Screen.search),
+      );
+      tab = SearchingTab(
+        'חיפוש',
+        '',
+        initialConfiguration: const SearchConfiguration(
+          searchMode: SearchMode.advanced,
+          distance: 5,
+          anyOrder: true,
+        ),
+      );
+      tab.globalSearchOptions.addAll({'קידומות': true});
+      tab.useGlobalSearchOptions.value = true;
+      addTearDown(() async {
+        await tester.binding.setSurfaceSize(null);
+        tab.dispose();
+        await historyBloc.close();
+        await indexingBloc.close();
+        await navigationBloc.close();
+      });
+      await tester.binding.setSurfaceSize(const Size(1400, 900));
+      await tester.pumpWidget(
+        _buildDialogHarness(
+          theme: ThemeData(useMaterial3: true),
+          historyBloc: historyBloc,
+          indexingBloc: indexingBloc,
+          navigationBloc: navigationBloc,
+          dialog: SearchDialog(
+            existingTab: tab,
+            bookTitle: scope == SearchDefaultsScope.inBook ? 'בראשית' : null,
+            returnResultOnSubmit: scope == SearchDefaultsScope.inBook,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openDefaults(WidgetTester tester) async {
+      await tester.tap(
+        find.byKey(const ValueKey('search-dialog-defaults-menu')),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final scope in SearchDefaultsScope.values) {
+      final other = scope == SearchDefaultsScope.inBook
+          ? SearchDefaultsScope.library
+          : SearchDefaultsScope.inBook;
+
+      testWidgets('שמירה בדיאלוג $scope אינה משנה $other', (tester) async {
+        SearchDefaults.saveModeDefault(SearchMode.exact, scope: other);
+        SearchDefaults.saveDistanceDefault(
+          2,
+          mode: SearchMode.advanced,
+          scope: other,
+        );
+        SearchDefaults.saveDefaults({'ראשי תיבות': true}, scope: other);
+        SearchDefaults.saveAnyOrderDefault(false, scope: other);
+        await pumpScopedDialog(tester, scope);
+        await openDefaults(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('search-dialog-default-mode')),
+        );
+        await tester.pumpAndSettle();
+        if (scope == SearchDefaultsScope.inBook) {
+          expect(
+            find.text(
+              'כל חיפוש חדש בתוך ספר ייפתח מעכשיו במצב "מתקדם". ניתן לשנות זאת שוב בכל עת.',
+            ),
+            findsOneWidget,
+          );
+        }
+        await tester.tap(find.text('קבע כברירת מחדל'));
+        await tester.pumpAndSettle();
+        expect(
+          SearchDefaults.loadModeDefault(scope: scope),
+          SearchMode.advanced,
+        );
+        expect(
+          SearchDefaults.loadDistanceDefault(SearchMode.advanced, scope: scope),
+          5,
+        );
+        expect(SearchDefaults.loadDefaults(scope: scope), {'קידומות': true});
+        expect(SearchDefaults.loadAnyOrderDefault(scope: scope), isTrue);
+        expect(SearchDefaults.loadModeDefault(scope: other), SearchMode.exact);
+        expect(
+          SearchDefaults.loadDistanceDefault(SearchMode.advanced, scope: other),
+          2,
+        );
+        expect(SearchDefaults.loadDefaults(scope: other), {'ראשי תיבות': true});
+        expect(SearchDefaults.loadAnyOrderDefault(scope: other), isFalse);
+      });
+
+      testWidgets('חזרה לברירת מחדל בדיאלוג $scope קוראת את הפרופיל שלו', (
+        tester,
+      ) async {
+        SearchDefaults.saveDefaults({'ראשי תיבות': true}, scope: scope);
+        SearchDefaults.saveDistanceDefault(
+          2,
+          mode: SearchMode.advanced,
+          scope: scope,
+        );
+        SearchDefaults.saveAnyOrderDefault(false, scope: scope);
+        SearchDefaults.saveMatchPolicyDefault(
+          const SearchMatchPolicy(proximityScope: SearchScope.sameParagraph),
+          scope: scope,
+        );
+        SearchDefaults.saveDefaults({'סיומות': true}, scope: other);
+        SearchDefaults.saveDistanceDefault(
+          9,
+          mode: SearchMode.advanced,
+          scope: other,
+        );
+        await pumpScopedDialog(tester, scope);
+        await openDefaults(tester);
+        await tester.tap(find.text('חזרה לברירת מחדל'));
+        await tester.pumpAndSettle();
+        expect(tab.globalSearchOptions, {'ראשי תיבות': true});
+        expect(tab.searchBloc.state.distance, 2);
+        expect(tab.searchBloc.state.anyOrder, isFalse);
+        expect(tab.searchBloc.state.proximityScope, SearchScope.sameParagraph);
+        expect(
+          SearchDefaults.loadDistanceDefault(SearchMode.advanced, scope: other),
+          9,
+        );
+        expect(SearchDefaults.loadDefaults(scope: other), {'סיומות': true});
+      });
+    }
+  });
+
   testWidgets('קביעת מצב ברירת המחדל נשמרת רק אחרי אישור', (
     WidgetTester tester,
   ) async {
