@@ -1,0 +1,126 @@
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sync_library_release as sync
+import refresh_release_metadata as metadata
+
+SHA = 'a' * 40
+DB = 'v42-20261206004418'
+
+
+class Github:
+    def __init__(self, *, current=False, vectors=False, busy=False, packaged=DB):
+        self.current, self.vectors, self.running, self.packaged = current, vectors, busy, packaged
+
+    def get(self, path, missing=False):
+        if path == f'repos/{sync.APP}/releases/latest':
+            return {'tag_name': '0.9.98.3+809', 'target_commitish': SHA,
+                    'assets': [{'name': 'otzaria-release-manifest.json'}]}
+        if path == f'repos/{sync.LIBRARY}/releases/latest':
+            return {'tag_name': DB}
+        if '/releases/tags/vectors-' in path:
+            return {'draft': False, 'assets': [{'name': 'gates.json'}, {'name': 'validation.json'}, {'name': 'vectors.manifest.json'}]} if self.vectors else None
+        return {'assets': [{'name': 'otzaria-library-index.provenance.json'}]}
+
+    def asset(self, tag, name, repo):
+        if name == 'vectors.manifest.json':
+            return {'libraryReleaseTag': tag[tag.index('v4'):], 'identity': {}}
+        if name == 'otzaria-release-manifest.json':
+            return {'libraryReleaseTag': self.packaged}
+        return {'libraryReleaseTag': tag, 'channel': 'released',
+                'otzaria': {'sha': SHA if self.current else 'b' * 40}}
+
+    def busy(self, workflow):
+        return self.running
+
+
+class Reconciliation(unittest.TestCase):
+    def run_sync(self, gh):
+        self.dispatched = []
+        return sync.reconcile(gh, read_token='', dispatch_token='test',
+                              dispatch=lambda path, **request: self.dispatched.append(request['data']))
+
+    def test_manual_latest_change_rebuilds_for_the_current_build_commit(self):
+        self.run_sync(Github())
+        self.assertEqual(self.dispatched, [{'ref': 'otzaria', 'inputs': {'release_tag': DB, 'otzaria_ref': SHA}}])
+
+    def test_packaged_database_is_reconciled_even_when_latest_has_moved(self):
+        self.run_sync(Github(packaged='v41-20261126162443'))
+        self.assertEqual([x['inputs']['release_tag'] for x in self.dispatched], [DB, 'v41-20261126162443'])
+
+    def test_ready_vectors_refresh_the_assistant_without_another_build(self):
+        result = self.run_sync(Github(current=True, vectors=True))
+        self.assertEqual(result['refresh'], 'true')
+        self.assertEqual(self.dispatched, [])
+
+    def test_active_work_is_not_dispatched_again(self):
+        result = self.run_sync(Github(busy=True))
+        self.assertEqual(result['refresh'], 'false')
+        self.assertEqual(self.dispatched, [])
+
+    def test_a_completed_index_retries_missing_vectors(self):
+        self.run_sync(Github(current=True))
+        self.assertEqual(len(self.dispatched), 1)
+
+    def test_an_unknown_required_family_never_reports_ready(self):
+        with self.assertRaises(ValueError):
+            sync.vectors_ready(Github(), DB, {'requiredSemanticModels': ['unknown']})
+
+    def test_old_manifest_backfill_is_bound_to_the_exact_application(self):
+        result = sync.reconcile(Github(current=True, busy=True, packaged=None), read_token='',
+            dispatch_token='test', legacy_tag=DB, legacy_app_tag='0.9.98.3+809')
+        self.assertEqual(result['library_tag'], DB)
+        self.assertEqual(result['refresh'], 'true')
+        with self.assertRaisesRegex(ValueError, 'exact Latest'):
+            sync.reconcile(Github(packaged=None), read_token='', dispatch_token='test',
+                legacy_tag=DB, legacy_app_tag='another-release')
+
+    def test_backfill_cannot_repoint_an_existing_library(self):
+        with self.assertRaisesRegex(ValueError, 'already pinned'):
+            sync.reconcile(Github(), read_token='', dispatch_token='test',
+                legacy_tag='v36-20261101064231', legacy_app_tag='0.9.98.3+809')
+
+
+class Metadata(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        original = self.work / (metadata.MANIFEST + '.original')
+        original.write_text('{"components": []}\n')
+        self.path = self.work / metadata.MANIFEST
+        self.path.write_text('{"components": [{"id":"vectors"}]}\n')
+        data = original.read_bytes()
+        self.release = {'assets': [{'name': metadata.MANIFEST, 'size': len(data),
+                                   'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}]}
+
+    def test_unsigned_release_refreshes_only_the_assistant_metadata(self):
+        self.assertEqual(metadata.prepare(self.release, self.work), [self.path])
+
+    def test_unchanged_metadata_does_not_replace_assets_or_signatures(self):
+        self.path.write_bytes((self.work / (metadata.MANIFEST + '.original')).read_bytes())
+        self.assertEqual(metadata.prepare(self.release, self.work), [])
+
+    def test_signed_release_cannot_be_replaced_without_a_signer(self):
+        self.release['assets'].append({'name': metadata.MANIFEST + '.asc', 'size': 1, 'digest': 'sha256:' + 'c' * 64})
+        with self.assertRaisesRegex(ValueError, 'authorized signing key'):
+            metadata.prepare(self.release, self.work)
+
+    def test_changed_original_is_refused(self):
+        (self.work / (metadata.MANIFEST + '.original')).write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'digest'):
+            metadata.prepare(self.release, self.work)
+
+    def test_metadata_from_another_application_release_is_refused(self):
+        self.release['tag_name'] = '0.9.98.3+809'
+        with self.assertRaisesRegex(ValueError, 'another application release'):
+            metadata.prepare(self.release, self.work)
+
+
+if __name__ == '__main__':
+    unittest.main()

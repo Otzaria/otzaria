@@ -17,10 +17,19 @@
   `{schemaVersion, archive, size, sha256, partSizeLimit, githubAssetLimit, parts[]}`.
   `assemble_split_asset.sh`/`.ps1` מרכיבים ומאמתים. **הצורה הזאת נשמרת** —
   המניפסט החדש משקף אותה ואינו ממציא צורה שנייה לאותו מידע.
-* `tool/release/fetch_prebuilt_library_index.sh` מאמת אינדקס בנוי מראש מול
-  `otzaria-library-index.provenance.json` לפי שלושה מפתחות:
-  `seforimDbZstSha256`, `searchEngineVersion`, `talmudVolumesDigest`. אותם
-  מפתחות בדיוק הם מטא-דאטת ההתאמה במניפסט — לא הומצאו חדשים.
+* `tool/release/fetch_prebuilt_library_index.sh` מחפש קודם את משבצת ה-candidate
+  של סכמת המנוע, `otzaria-library-index-s<schema>.*`, ואחר כך את משבצת ה-released
+  בשמות הקבועים. הסקריפט מאמת את ה-DB, את גיבוב הארכיון ואת הפורמט והסכמה.
+  כשחסר אינדקס מתאים, האריזה משגרת בנייה לפי קומיט הבנייה ותג ה-DB המוצמד.
+  `library-release-sync.yml` משלים את השרשרת גם בפרסום ידני ובהחלפת Latest.
+  הוא רץ גם מענף `dev` בכל חצי שעה, כך שגם תג ישן שאינו מכיל את ה-workflow
+  מטופל. השיגור נעשה רק כשחסר תוצר וללא ריצה פעילה מתאימה.
+  השחרור שומר במניפסט `libraryReleaseTag`; מטופלים גם ה-DB האחרון וגם זה
+  שנארז באפליקציה. לאחר פרסום הווקטורים המניפסט מתרענן, ובשחרור חתום
+  מאומתות החתימות הקיימות ונחתמים מחדש שני המניפסטים ו-`SHA256SUMS`.
+  לתג ישן שחסר בו תג הספרייה אפשר להפעיל את הסנכרון פעם אחת עם
+  `legacy_app_tag` ו-`legacy_library_tag`, לפי רשומת הבנייה המדויקת. אין
+  אפשרות להפנות מחדש ספרייה שכבר מוצמדת במניפסט.
 * `otzaria-0.9.97-windows-full.exe` שוקל 2,012,390,081 בתים — ‎93.7%‎ ממגבלת
   ה-2 GiB לנכס בודד ב-GitHub. זו הסיבה שחייבת להיות תמיכה בנכס מפוצל.
 * **באג רדום שתוקן כאן:** `pickWindowsAssetUrl`
@@ -1481,7 +1490,7 @@ x64, Linux ARM64 — הטבלה ב"נכסי המסייעים") מעלה אותו
   לשני ארכיונים, כל אחד **תמיד בחלקים** (`split_release_asset.sh`, גם מתחת לסף:
   המתקין מזהה נכס לפי `.part-*`), ומעלה אותם כ-`otzaria-library-parts` ואת שני
   המניפסטים כ-`otzaria-library-manifests`. אינדקס SeforimLibrary
-  (`otzaria-library-index.tar.zst`) אינו מקושר ישירות: שמו חסר גרסה, ולכן חלקים
+  (`otzaria-library-index.tar.zst` או `otzaria-library-index-s<schema>.tar.zst`) אינו מקושר ישירות: שמו חסר גרסה, ולכן חלקים
   ישנים לצד מתקין חדש היו נכשלים באימות במקום להיות מושמטים, והוא חסר את הסמן.
   `library-full-indexed` (ספרייה ואינדקס בארכיון אחד) **הוסר**: שני הנכסים
   החדשים מכסים אותו, והשארתו הייתה מכפילה כ-3 GB בעמוד ה-release. מסייע 0.9.98
