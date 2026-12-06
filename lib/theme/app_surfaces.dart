@@ -227,6 +227,17 @@ class AppSurfaces {
   /// טקסט הקטע המסומן, על [permanentMark].
   static Color onPermanentMark(ColorScheme cs) => cs.onSurface;
 
+  /// רקע ההדגשה תחת בחירת טקסט, לחישוב הניגודיות בשקיפות הנתונה.
+  static Color selectedMarkBackground(
+    Color mark,
+    Color selection,
+    double alpha,
+  ) => Color.alphaBlend(selection.withValues(alpha: alpha), mark);
+
+  /// צבע מסכת הציור שמסירה חלק משכבת הבחירה מעל הדגשת טקסט.
+  static Color markedSelectionMask(double opacity) =>
+      Colors.black.withValues(alpha: opacity);
+
   /// רקע זמני לשורת ספר שהודגשה (מעבר מקישור/חיפוש/תוכן עניינים).
   static Color highlightedLineBackground(ColorScheme cs) =>
       cs.secondaryContainer.withValues(alpha: 0.4);

@@ -436,9 +436,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
         _markInput!.text,
         _markColors!.background,
         mask: Paint()
-          ..color = const Color(0xFF000000).withValues(
-            alpha: _selectionMaskOpacity,
-          )
+          ..color = AppSurfaces.markedSelectionMask(_selectionMaskOpacity)
           ..blendMode = BlendMode.dstOut,
       ),
     );
@@ -575,9 +573,10 @@ double _selectionOpacityToRemove(Color selection, _MarkColors colors) {
   final foreground = colors.foreground.computeLuminance() + 0.05;
   double contrast(double alpha) {
     final background =
-        Color.alphaBlend(
-          selection.withValues(alpha: alpha),
+        AppSurfaces.selectedMarkBackground(
           mark,
+          selection,
+          alpha,
         ).computeLuminance() +
         0.05;
     return math.max(foreground, background) / math.min(foreground, background);
