@@ -992,7 +992,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static String get dbBackupDirPath =>
       path.join(_tempRoot, 'otzaria_db_backup');
 
-  /// משלים החלפת PDF ישנה גם כשאין עוד ארכיון PDF בזרימת ההורדה.
+  /// Recovers an interrupted PDF replacement before a library update.
   static Future<void> _recoverLegacyTalmudReplacement(
     String libraryPath,
   ) async {
@@ -1256,7 +1256,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
                   missing: {
                     for (final component in LibraryComponent.values)
                       if (component != LibraryComponent.searchIndex &&
-                          component != LibraryComponent.talmudBavli &&
                           !imported.contains(component) &&
                           !present!.contains(component))
                         component,
@@ -1584,6 +1583,23 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     try {
       final latestAsset = await _fetchLatestDatabaseAsset();
 
+      // ה-release האחרון של otzaria-library לא תמיד מכיל את התלמוד (יש בו גם
+      // releases של fordb) — מאתרים דרך ה-API, עם fallback לכתובת ה-latest.
+      TalmudRelease? talmudRelease;
+      var talmudAssetMissing = false;
+      try {
+        talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
+          _httpClient,
+        );
+      } on TalmudAssetNotFoundException catch (e) {
+        // הנכס אינו קיים באף release — גם כתובת ה-latest לא תכיל אותו; מדלגים,
+        // ובדיקת העדכון תתקין את התלמוד כשיפורסם מחדש.
+        debugPrint('$e');
+        talmudAssetMissing = true;
+      } catch (e) {
+        debugPrint('איתור release של התלמוד נכשל: $e');
+      }
+
       // ה-API מוסר את הנכס המועדף ואת ה-digest שלו; בכשל — כתובת ה-latest.
       MagicDictionaryRelease? lexicalRelease;
       try {
@@ -1609,6 +1625,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           split: latestAsset.split,
           sha256: latestAsset.sha256,
         ),
+        _DownloadAsset(
+          url: talmudRelease?.assetUrl ?? 'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
+          measuredSize: measuredTalmudArchive,
+          tempFileName: 'otzaria_talmud_bavli.tar.zst',
+          downloadTitle: 'מוריד את התלמוד הבבלי',
+          extractTitle: 'מחלץ את התלמוד הבבלי',
+          isTar: true,
+          sha256: talmudRelease?.sha256,
+        )..skipped = talmudAssetMissing,
         _DownloadAsset(
           url: 'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
           measuredSize: measuredCatalogArchive,

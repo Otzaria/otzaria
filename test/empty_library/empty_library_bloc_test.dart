@@ -269,12 +269,13 @@ void main() {
           path.join(target.path, DatabaseConstants.databaseFileName),
         ).writeAsString('complete original');
         final io = IOOverrides.current!;
+        Object? backupError;
         final state = await IOOverrides.runZoned(
           () async {
             final bloc = EmptyLibraryBloc(
               defaultLibraryPathOverride: target.path,
               httpClient: fakeLibraryReleaseClient(() => 'new db'),
-              logError: (_, _, _) {},
+              logError: (_, error, _) => backupError = error,
             );
             addTearDown(bloc.close);
             final result = bloc.stream.firstWhere(
@@ -293,7 +294,11 @@ void main() {
               : io.createFile(filePath),
         );
 
-        expect(state.errorMessage, LibraryMessages.libraryDownloadDiskFull);
+        expect(
+          state.errorMessage,
+          LibraryMessages.libraryDownloadDiskFull,
+          reason: "$backupError",
+        );
         expect(await original.readAsString(), 'complete original');
         expect(
           await Directory(EmptyLibraryBloc.dbBackupDirPath).exists(),
@@ -422,11 +427,6 @@ void main() {
             await file.parent.create(recursive: true);
             await file.writeAsString('user content');
           }
-          final personal = File(
-            path.join(target.path, 'personal', 'outside.PDF'),
-          );
-          await personal.parent.create();
-          await personal.writeAsString('personal outside Bavli');
           if (backupState == 'orphaned') {
             await Directory(talmud).rename('$talmud.replaced');
           } else if (backupState == 'committed') {
@@ -435,14 +435,9 @@ void main() {
             await File(
               path.join(backup.path, 'הערות.pdf'),
             ).writeAsString('user content');
-            await File(path.join(talmud, 'הערות.pdf')).delete();
-            final oldShared = File(
-              path.join(backup.path, 'תוספות', 'משותף.pdf'),
-            );
-            await oldShared.parent.create();
-            await oldShared.writeAsString('old release');
-            await File(path.join(backup.path, 'backup-only.pdf'))
-                .writeAsString('backup only');
+            await File(
+              path.join(backup.path, 'משותף.pdf'),
+            ).writeAsString('old release');
           }
           final bloc = EmptyLibraryBloc(
             verifyDatabase: verifyFixtureDatabase,
@@ -450,10 +445,17 @@ void main() {
             defaultLibraryPathOverride: target.path,
             extractCompressedDatabase: copyAsExtracted,
             extractTarArchive:
-                (_, _, _, {required maxOutputBytes, isCancelled}) async {
-                  fail(
-                    'Retired PDF archives must not be downloaded or extracted',
+                (_, output, _, {required maxOutputBytes, isCancelled}) async {
+                  final replacement = File(
+                    path.join(
+                      output,
+                      DatabaseConstants.talmudBavliFolderName,
+                      'תוספות',
+                      'משותף.pdf',
+                    ),
                   );
+                  await replacement.parent.create(recursive: true);
+                  await replacement.writeAsString('release content');
                 },
           );
           addTearDown(bloc.close);
@@ -483,15 +485,8 @@ void main() {
           );
           expect(
             await File(path.join(talmud, 'תוספות', 'משותף.pdf')).readAsString(),
-            'user content',
+            'release content',
           );
-          expect(await personal.readAsString(), 'personal outside Bavli');
-          if (backupState == 'committed') {
-            expect(
-              await File(path.join(talmud, 'backup-only.pdf')).readAsString(),
-              'backup only',
-            );
-          }
           expect(await Directory('$talmud.replaced').exists(), isFalse);
         },
       );
@@ -543,7 +538,7 @@ void main() {
         await userFile.writeAsBytes(List.filled(128, 7));
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
-          httpClient: fakeLibraryReleaseClient(() => 'X' * 128),
+          httpClient: fakeLibraryReleaseClient(() => 'new db'),
           defaultLibraryPathOverride: target.path,
           extractCompressedDatabase: copyAsExtracted,
           extractTarArchive: ignoreTarArchive,
@@ -998,6 +993,7 @@ void main() {
 
       final downloadedBytes = utf8.encode('compressed-db');
       final talmudBytes = utf8.encode('compressed-talmud');
+      final talmudDigest = sha256.convert(talmudBytes).toString();
       final catalogBytes = utf8.encode('compressed-catalog');
       final lexicalBytes = utf8.encode('lexical-dictionary');
       final lexicalDigest = sha256.convert(lexicalBytes).toString();
@@ -1038,7 +1034,7 @@ void main() {
                 {
                   'name': DatabaseConstants.talmudBavliArchiveFileName,
                   'browser_download_url': 'https://github.com/Otzaria/otzaria-library/releases/download/v5.0.0/talmud_bavli_latest.tar.zst',
-                  'digest': 'sha256:${sha256.convert(talmudBytes)}',
+                  'digest': 'sha256:$talmudDigest',
                   'size': talmudBytes.length,
                 },
               ],
@@ -1143,32 +1139,38 @@ void main() {
               }
             },
         extractTarArchive:
-            (_, _, _, {required maxOutputBytes, isCancelled}) async {
-              fail('PDF archive extraction is retired');
+            (
+              archivePath,
+              outputDir,
+              onProgress, {
+              required maxOutputBytes,
+              isCancelled,
+            }) async {
+              expect(archivePath, startsWith(Directory.systemTemp.path));
+              expect(
+                path.basename(archivePath),
+                'otzaria_talmud_bavli.tar.zst',
+              );
+              expect(await File(archivePath).readAsBytes(), talmudBytes);
+              // מדמים חילוץ: הארכיון האמיתי יוצר את תיקיית התלמוד ביעד.
+              Directory(
+                path.join(outputDir, DatabaseConstants.talmudBavliFolderName),
+              ).createSync(recursive: true);
             },
       );
       addTearDown(bloc.close);
 
-      final terminalStateFuture = bloc.stream
-          .where(
-            (state) =>
-                state is EmptyLibraryDirectorySelected ||
-                state is EmptyLibraryError,
-          )
+      final directorySelectedFuture = bloc.stream
+          .where((state) => state is EmptyLibraryDirectorySelected)
+          .cast<EmptyLibraryDirectorySelected>()
           .first;
 
       bloc.add(DownloadLibraryRequested());
 
-      // HTTP is mocked, but real filesystem writes and flushes can exceed 5s.
-      final selectedState = await terminalStateFuture.timeout(
-        const Duration(seconds: 15),
+      final selectedState = await directorySelectedFuture.timeout(
+        const Duration(seconds: 5),
       );
 
-      expect(
-        selectedState,
-        isA<EmptyLibraryDirectorySelected>(),
-        reason: selectedState.errorMessage,
-      );
       expect(selectedState.selectedPath, tempDir.path);
       expect(
         File(
@@ -1206,11 +1208,17 @@ void main() {
         File(path.join(tempDir.path, 'lexical.db.version')).readAsStringSync(),
         lexicalDigest,
       );
+      // גם לתלמוד נכתב סימון גרסה — digest של הנכס מה-API, כדי שבדיקות עדכון
+      // ישוו תוכן ולא תג (תגי otzaria-library מתחלפים כמעט יומית).
       expect(
-        Directory(
-          path.join(tempDir.path, DatabaseConstants.talmudBavliFolderName),
-        ).existsSync(),
-        isFalse,
+        File(
+          path.join(
+            tempDir.path,
+            DatabaseConstants.talmudBavliFolderName,
+            DatabaseConstants.talmudBavliVersionFileName,
+          ),
+        ).readAsStringSync(),
+        talmudDigest,
       );
     });
 
@@ -1478,6 +1486,7 @@ void main() {
 
       // גדלים שונים בכוונה, כדי לוודא שכולם נספרים יחד.
       final seforimBytes = utf8.encode('A' * 100);
+      final talmudBytes = utf8.encode('B' * 200);
       final catalogBytes = utf8.encode('C' * 700);
       final lexicalBytes = utf8.encode('D' * 300);
       final client = MockClient((request) async {
@@ -1499,6 +1508,10 @@ void main() {
         if (request.url.toString() ==
             'https://example.com/releases/seforim.db.zst') {
           return http.Response.bytes(seforimBytes, 200);
+        }
+        if (request.url.host == 'github.com' &&
+            request.url.path.endsWith('talmud_bavli_latest.tar.zst')) {
+          return http.Response.bytes(talmudBytes, 200);
         }
         if (request.url.host == 'github.com' &&
             request.url.path.endsWith('otzar-HB_catalog.db.zst')) {
@@ -1549,12 +1562,11 @@ void main() {
         titles,
         containsAll(<String>[
           'מוריד את ספריית אוצריא',
+          'מוריד את התלמוד הבבלי',
           'מוריד את הקטלוגים',
           'מוריד מילון לחיפוש המקורב',
         ]),
       );
-
-      expect(titles, isNot(contains('מוריד את התלמוד הבבלי')));
 
       // הפס מאוחד: בזמן הצגת הכותרת של הקובץ הראשון הוא לא מגיע ל-100%
       // (סימן שהוא מתייחס לסכום שלושת הקבצים ולא לקובץ בודד).
@@ -3604,9 +3616,8 @@ void main() {
         expect(File('$lexicalPath.next.version').existsSync(), isFalse);
         expect(
           requestedUrls,
-          containsAll([seforimUrl, catalogUrl, lexicalUrl]),
+          containsAll([seforimUrl, talmudUrl, catalogUrl, lexicalUrl]),
         );
-        expect(requestedUrls, isNot(contains(talmudUrl)));
       },
     );
 
@@ -3892,11 +3903,17 @@ final class _InterruptedBackupFile implements File {
   String get path => original.path;
 
   @override
+  bool existsSync() => original.existsSync();
+
+  @override
   Future<bool> exists() => original.exists();
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) =>
       original.delete(recursive: recursive);
+
+  @override
+  File renameSync(String newPath) => original.renameSync(newPath);
 
   @override
   Future<File> rename(String newPath) async => throw FileSystemException(

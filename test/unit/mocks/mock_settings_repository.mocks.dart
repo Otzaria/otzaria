@@ -421,6 +421,17 @@ class MockSettingsRepository extends _i1.Mock
       ) as _i3.Future<void>);
 
   @override
+  _i3.Future<void> updateTalmudBavliOpenFormat(String? value) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateTalmudBavliOpenFormat,
+          [value],
+        ),
+        returnValue: _i3.Future<void>.value(),
+        returnValueForMissingStub: _i3.Future<void>.value(),
+      ) as _i3.Future<void>);
+
+  @override
   _i3.Future<void> updateOfflineMode(bool? value) => (super.noSuchMethod(
     Invocation.method(
       #updateOfflineMode,
