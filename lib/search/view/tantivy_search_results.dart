@@ -7,7 +7,7 @@ import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperSliverList;
+    show ListController, SuperSliverList;
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -88,16 +88,22 @@ class TantivySearchResults extends StatefulWidget {
   });
 
   @override
-  State<TantivySearchResults> createState() => _TantivySearchResultsState();
+  State<TantivySearchResults> createState() => TantivySearchResultsState();
 }
 
 typedef _ResultCard = ({int index, SearchResult result});
+typedef _PreviewSelection = ({
+  SelectedResultCard card,
+  SearchPreviewTarget target,
+  _ResultCard? engineCard,
+});
 
-class _TantivySearchResultsState extends State<TantivySearchResults> {
+class TantivySearchResultsState extends State<TantivySearchResults> {
   static const int _maxUnbrokenWordLength = 12;
   static const double _loadMoreThreshold = 200;
   static const int _snippetCacheCapacity = 300;
   final ScrollController _scrollController = ScrollController();
+  final ListController _engineListController = ListController();
   final _snippetCache =
       <
         ({
@@ -139,7 +145,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
   late final SelectedResultAnchor _anchor;
-  ({_ResultCard card, SearchPreviewTarget target})? _previewSelection;
+  _PreviewSelection? _previewSelection;
 
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
@@ -364,6 +370,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     _parashaResolver.dispose();
     _scrollController.removeListener(_handleScroll);
     _anchor.dispose();
+    _engineListController.dispose();
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
     super.dispose();
@@ -529,6 +536,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         !_scrollController.hasClients) {
       return KeyEventResult.ignored;
     }
+    _anchor.clear();
     animatePageScroll(_scrollController.position, forward: isPageDown);
     return KeyEventResult.handled;
   }
@@ -548,27 +556,54 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       card.index < state.results.length &&
       identical(state.results[card.index], card.result);
 
-  void _anchorResult(_ResultCard card, SearchPreviewTarget? expectedTarget) {
+  SelectedResultCard _engineAnchorCard(_ResultCard card) {
     final bloc = widget.tab.searchBloc;
     final query = bloc.state.executedQuery;
-    if (!_containsCard(bloc.state, card)) return;
-    _anchor.keep(
-      _cardFrameRenderObject(_resultCardKeys[card.index]?.currentContext),
+    return (
+      list: _engineListController,
+      index: card.index,
+      findRenderObject: () =>
+          _cardFrameRenderObject(_resultCardKeys[card.index]?.currentContext),
       isCurrent: () =>
           identical(widget.tab.searchBloc, bloc) &&
           identical(bloc.state.executedQuery, query) &&
-          identical(widget.tab.previewTarget.value, expectedTarget) &&
           _containsCard(bloc.state, card),
     );
   }
 
-  void _closePreview() {
+  void _anchorResult(
+    SelectedResultCard card,
+    SearchPreviewTarget? expectedTarget,
+  ) {
+    _anchor.keep(
+      card,
+      isCurrent: () =>
+          identical(widget.tab.previewTarget.value, expectedTarget),
+    );
+  }
+
+  /// סוגר את התצוגה המקדימה ושומר את מיקום הכרטיס אם הוא גלוי.
+  void closePreview() {
     final selection = _previewSelection;
     final target = widget.tab.previewTarget.value;
     _clearPreview();
     if (selection != null && identical(selection.target, target)) {
       _anchorResult(selection.card, null);
     }
+  }
+
+  void _showPreview(
+    SearchPreviewTarget target,
+    SelectedResultCard card, {
+    _ResultCard? engineCard,
+  }) {
+    if (widget.tab.previewTarget.value == null) {
+      _anchorResult(card, target);
+    } else {
+      _anchor.clear();
+    }
+    _previewSelection = (card: card, target: target, engineCard: engineCard);
+    widget.tab.previewTarget.value = target;
   }
 
   /// גולל את הכרטיס שנבחר אל תחום הנראה: גלילה מינימלית, ובלבד שראש
@@ -687,9 +722,10 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// תוצאות לטעינה.
   bool _inFilteredResults(SearchState state, SearchPreviewTarget target) {
     final selection = _previewSelection;
-    if ((selection != null &&
-            identical(selection.target, target) &&
-            _containsCard(state, selection.card)) ||
+    final engineCard = selection?.engineCard;
+    if ((engineCard != null &&
+            identical(selection?.target, target) &&
+            _containsCard(state, engineCard)) ||
         _hasLoadedResult(
           state,
           filePath: target.filePath,
@@ -766,7 +802,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           segment: segment,
           isPdf: isPdf,
         )) {
-      _closePreview();
+      closePreview();
       return;
     }
 
@@ -808,10 +844,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       matchedDimensionFacets: dimensions,
       continuesToNextLine: continuesToNextLine,
     );
-    _anchor.clear();
-    if (widget.tab.previewTarget.value == null) _anchorResult(card, target);
-    _previewSelection = (card: card, target: target);
-    widget.tab.previewTarget.value = target;
+    _showPreview(target, _engineAnchorCard(card), engineCard: card);
     _syncFilteredOutPreview(widget.tab.searchBloc.state);
     // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה החיצים לא מגיעים לאזור.
     _arrowNavFocusNode.requestFocus();
@@ -956,7 +989,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: shown?.book,
-                onClose: _closePreview,
+                onClose: closePreview,
                 initialTextIndex: shown != null && !shown.isPdf
                     ? shown.segment
                     : null,
@@ -983,7 +1016,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: _closePreview,
+              onClose: closePreview,
             );
           },
         );
@@ -999,8 +1032,11 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה המקשים לא מגיעים לאזור.
         final resultsArea = Listener(
           onPointerDown: (_) {
+            _anchor.clear();
             if (!_arrowNavFocusNode.hasFocus) _arrowNavFocusNode.requestFocus();
           },
+          onPointerSignal: (_) => _anchor.clear(),
+          onPointerPanZoomStart: (_) => _anchor.clear(),
           child: Focus(
             focusNode: _arrowNavFocusNode,
             onKeyEvent: _handleResultsKey,
@@ -1113,6 +1149,8 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               key: const ValueKey('external-results-sliver'),
               tab: widget.tab,
               showPreviewPane: widget.showPreviewPane,
+              onShowPreview: _showPreview,
+              onClosePreview: closePreview,
             );
             final showNotes =
                 settings.showPersonalNotesInSearch &&
@@ -1285,6 +1323,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       padding: const EdgeInsets.all(16),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
       sliver: SuperSliverList.builder(
+        listController: _engineListController,
         itemCount:
             state.results.length +
             ((showInlineLoadingIndicator || showLoadMoreButton) ? 1 : 0),

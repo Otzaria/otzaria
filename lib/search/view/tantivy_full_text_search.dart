@@ -90,6 +90,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     with AutomaticKeepAliveClientMixin {
   /// מאגר הפוקוס של החלון; נשמר כאן כי ב-dispose אסור לחפש ב-context.
   late final FocusRepository _focus;
+  final _resultsKey = GlobalKey<TantivySearchResultsState>();
 
   static const _externalCountLineMaxWidth = 240.0;
   @override
@@ -273,6 +274,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                 tab: widget.tab,
                 hasQuery: state.searchQuery.isNotEmpty,
                 onEditSearch: _openEditDialog,
+                onClosePreview: () => _resultsKey.currentState?.closePreview(),
                 header: _buildIndexingWarning(),
                 countsBuilder: (context, collapsed) =>
                     BlocBuilder<SearchBloc, SearchState>(
@@ -310,6 +312,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                 // כל מצבי אזור התוצאות (ריק/טעינה/שגיאה/תוצאות) מרונדרים בתוך
                 // TantivySearchResults, כולל תוצאות הספק החיצוני כשהוא פעיל.
                 resultsBuilder: (showPreviewPane) => TantivySearchResults(
+                  key: showPreviewPane ? _resultsKey : null,
                   tab: widget.tab,
                   onEditSearch: _openEditDialog,
                   showPreviewPane: showPreviewPane,

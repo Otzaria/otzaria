@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
@@ -46,12 +48,15 @@ import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show ResultsOrder, SearchResult, TextStatus;
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show SuperSliverList;
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
@@ -287,6 +292,100 @@ Future<void> main() async {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('העיגון נשמר בשינוי רוחב ובסגירה בעין אחרי ניווט בחץ', (
+    tester,
+  ) async {
+    final data = DataRepository.instance;
+    final previousLibrary = data.cachedLibraryFutureForTesting;
+    final library = Library(categories: const []);
+    library.books.add(TextBook(id: 1, title: 'בראשית'));
+    data.library = Future.value(library);
+    addTearDown(() {
+      if (previousLibrary == null) {
+        data.invalidateLibraryCache();
+      } else {
+        data.library = previousLibrary;
+      }
+    });
+    final text = List.filled(
+      3,
+      'ידע תדע כי גר יהיה זרעך בארץ לא להם ועבדום וענו אותם ארבע מאות שנה',
+    ).join(' ');
+    await pumpSearch(
+      tester,
+      width: 1280,
+      externalProvider: false,
+      state: SearchState(
+        searchQuery: 'תדע',
+        totalResults: 20,
+        results: [
+          for (var i = 1; i <= 20; i++)
+            SearchResult(
+              id: BigInt.from(i),
+              title: 'בראשית',
+              reference: 'בראשית, קטע $i',
+              text: i == 8 ? 'ידע תדע כי גר יהיה זרעך' : text,
+              segment: BigInt.from(i),
+              isPdf: false,
+              filePath: 'id:1',
+              mergedCount: 1,
+              merged: const [],
+              textStatus: TextStatus.ok,
+              continuesToNextLine: false,
+            ),
+        ],
+      ),
+    );
+    final tab = tester
+        .widget<TantivyFullTextSearch>(
+          find.byType(TantivyFullTextSearch),
+        )
+        .tab;
+    Finder titleOf(int segment) => find.text('בראשית, קטע $segment');
+    Finder cardOf(int segment) => find.ancestor(
+      of: titleOf(segment),
+      matching: find.byType(ResultCardFrame),
+    );
+
+    final list = tester.widget<SuperSliverList>(find.byType(SuperSliverList));
+    unawaited(list.listController!.jumpToIndex(6, offset: 220));
+    await tester.pumpAndSettle();
+    final before = tester.getRect(cardOf(7));
+
+    await tester.tap(titleOf(7).hitTestable());
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(tab.previewTarget.value?.segment, 7);
+    final opened = tester.getRect(cardOf(7));
+    expect(opened.top, closeTo(before.top, 2));
+    expect(opened.width, lessThan(before.width));
+
+    tester.view.physicalSize = const Size(1050, 700);
+    await tester.pumpAndSettle();
+    final resized = tester.getRect(cardOf(7));
+    expect(tab.previewTarget.value?.segment, 7);
+    expect(resized.width, lessThan(opened.width));
+    expect(resized.height, greaterThan(opened.height));
+    expect(resized.top, closeTo(before.top, 2));
+    expect(titleOf(7).hitTestable(), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(tab.previewTarget.value?.segment, 8);
+    expect(titleOf(8).hitTestable(), findsOneWidget);
+    expect(tester.widget<ResultCardFrame>(cardOf(8)).isPreviewed, isTrue);
+    final navigated = tester.getRect(cardOf(8));
+
+    final eye = find.byTooltip('הסתר תצוגה מקדימה');
+    final settings = tester.element(eye).read<SettingsBloc>();
+    await tester.tap(eye);
+    await tester.pumpAndSettle();
+    expect(tab.previewTarget.value, isNull);
+    verify(() => settings.add(const UpdateSearchShowPreview(false))).called(1);
+    expect(tester.getTopLeft(cardOf(8)).dy, closeTo(navigated.top, 2));
+    expect(tester.getSize(cardOf(8)).width, greaterThan(navigated.width));
+    expect(titleOf(8).hitTestable(), findsOneWidget);
+  });
 
   testWidgets('ייצוא נשאר בבעלות הטאב בשינוי רוחב ונעצר בסגירתו', (
     tester,

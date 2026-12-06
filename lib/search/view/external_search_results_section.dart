@@ -6,6 +6,8 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show ListController, SuperSliverList;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -25,6 +27,7 @@ import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/view/external_result_title_row.dart';
+import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -54,6 +57,8 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 /// לפי ids).
 class ExternalSearchResultsSection extends StatefulWidget {
   final SearchingTab tab;
+  final void Function(SearchPreviewTarget, SelectedResultCard) onShowPreview;
+  final VoidCallback onClosePreview;
 
   /// האם המסך מציג חלונית תצוגה מקדימה (פריסה רחבה בלבד) — כמו ב-
   /// [TantivySearchResults], שהוא גם המקור לערך.
@@ -62,6 +67,8 @@ class ExternalSearchResultsSection extends StatefulWidget {
   const ExternalSearchResultsSection({
     super.key,
     required this.tab,
+    required this.onShowPreview,
+    required this.onClosePreview,
     this.showPreviewPane = false,
   });
 
@@ -169,6 +176,7 @@ class _ExternalSearchResultsSectionState
   );
 
   final List<ExternalSearchResult> _results = [];
+  final ListController _listController = ListController();
   int _totalBooks = 0;
   int _totalHits = 0;
   bool _hasMore = false;
@@ -218,6 +226,7 @@ class _ExternalSearchResultsSectionState
   /// כך שהכתיבה כאן קודמת לו.
   @override
   void dispose() {
+    _listController.dispose();
     widget.tab.externalSearchStatus.value = null;
     super.dispose();
   }
@@ -556,13 +565,14 @@ class _ExternalSearchResultsSectionState
   /// לחיצה אחת: כשהתצוגה המקדימה פעילה — טוגל שלה, אחרת פתיחה בעיון.
   /// אותה התנהגות כמו בכרטיס תוצאה של המנוע המובנה.
   void _handleResultTap(
+    int index,
     ExternalSearchResult result,
     SearchState state,
     bool previewEnabled,
   ) {
     unawaited(
       previewEnabled
-          ? _togglePreview(result, state)
+          ? _togglePreview(index, result, state)
           : _openResult(result, state),
     );
   }
@@ -571,7 +581,11 @@ class _ExternalSearchResultsSectionState
   int _previewSegment(ExternalSearchResult result) =>
       (result.firstPage ?? 1) - 1;
 
+  static ValueKey<String> _cardKey(int index) =>
+      ValueKey('external-search-result-$index');
+
   Future<void> _togglePreview(
+    int index,
     ExternalSearchResult result,
     SearchState state,
   ) async {
@@ -585,10 +599,11 @@ class _ExternalSearchResultsSectionState
           segment: segment,
           isPdf: true,
         )) {
-      widget.tab.previewTarget.value = null;
+      widget.onClosePreview();
       return;
     }
     if (_openingId != null) return;
+    final generation = _fetchGeneration;
     setState(() => _openingId = result.externalId);
     final access = _bookAccess();
     try {
@@ -602,16 +617,36 @@ class _ExternalSearchResultsSectionState
         await _openViaAccess(result, state, access);
         return;
       }
+      if (generation != _fetchGeneration ||
+          !widget.showPreviewPane ||
+          !context.read<SettingsBloc>().state.searchShowPreview) {
+        return;
+      }
       _previewPaths[result.externalId] = book.path;
-      widget.tab.previewTarget.value = SearchPreviewTarget(
-        book: book,
-        title: result.title,
-        reference: result.title,
-        segment: segment,
-        isPdf: true,
-        filePath: book.path,
-        openInReader: () => unawaited(
-          _openResult(result, widget.tab.searchBloc.state),
+      widget.onShowPreview(
+        SearchPreviewTarget(
+          book: book,
+          title: result.title,
+          reference: result.title,
+          segment: segment,
+          isPdf: true,
+          filePath: book.path,
+          openInReader: () => unawaited(
+            _openResult(result, widget.tab.searchBloc.state),
+          ),
+        ),
+        (
+          list: _listController,
+          index: index,
+          findRenderObject: () =>
+              findMountedResultCard(context, _cardKey(index)),
+          isCurrent: () =>
+              mounted &&
+              generation == _fetchGeneration &&
+              index < _results.length &&
+              _results[index].provider == result.provider &&
+              _results[index].externalId == result.externalId &&
+              _previewSegment(_results[index]) == segment,
         ),
       );
       _syncFilteredOutPreview();
@@ -730,7 +765,9 @@ class _ExternalSearchResultsSectionState
     }
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      sliver: SliverList.builder(
+      sliver: SuperSliverList.builder(
+        listController: _listController,
+        delayPopulatingCacheArea: false,
         itemCount: _results.length + (_hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == _results.length) {
@@ -744,8 +781,13 @@ class _ExternalSearchResultsSectionState
             );
           }
           return BlocBuilder<SettingsBloc, SettingsState>(
-            builder: (context, settings) =>
-                _buildResultRow(context, state, _results[index], settings),
+            builder: (context, settings) => _buildResultRow(
+              context,
+              state,
+              index,
+              _results[index],
+              settings,
+            ),
           );
         },
       ),
@@ -761,6 +803,7 @@ class _ExternalSearchResultsSectionState
   Widget _buildResultRow(
     BuildContext context,
     SearchState state,
+    int index,
     ExternalSearchResult result,
     SettingsState settings,
   ) {
@@ -782,11 +825,15 @@ class _ExternalSearchResultsSectionState
               segment: _previewSegment(result),
               isPdf: true,
             );
-        return ResultCardFrame(isPreviewed: isPreviewed, child: child!);
+        return ResultCardFrame(
+          key: _cardKey(index),
+          isPreviewed: isPreviewed,
+          child: child!,
+        );
       },
       child: InkWell(
         onTap: enabled
-            ? () => _handleResultTap(result, state, previewEnabled)
+            ? () => _handleResultTap(index, result, state, previewEnabled)
             : null,
         onDoubleTap: enabled && previewEnabled
             ? () => unawaited(_openResult(result, state))

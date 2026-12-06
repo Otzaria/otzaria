@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -28,6 +29,9 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/widgets/layout/result_card_frame.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show SuperSliverList;
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -47,9 +51,10 @@ class _EnabledPluginRepository extends Fake
 }
 
 class _ExternalSearchRuntime extends Fake implements PluginRuntime {
-  _ExternalSearchRuntime(this.pluginId);
+  _ExternalSearchRuntime(this.pluginId, this.results);
 
   final String pluginId;
+  final List<Map<String, Object>> results;
 
   @override
   Future<void> evaluate(String source) async {
@@ -61,11 +66,9 @@ class _ExternalSearchRuntime extends Fake implements PluginRuntime {
       PluginExternalSearchService.instance.respond(
         pluginId,
         requestId,
-        results: const [
-          {'externalId': 42, 'title': 'תוצאה ממתינה', 'firstPage': 1},
-        ],
-        totalBooks: 1,
-        totalHits: 1,
+        results: results,
+        totalBooks: results.length,
+        totalHits: results.length,
       ),
       isTrue,
     );
@@ -118,6 +121,43 @@ void main() {
     await searchBloc.close();
     await settingsBloc.close();
   });
+
+  void registerExternalResults(
+    WidgetTester tester,
+    List<Map<String, Object>> results,
+    Future<List<Book>> books,
+  ) {
+    const pluginId = 'external.preview.test';
+    final dispatcher = PluginRuntimeDispatcher.instance;
+    dispatcher.repositoryForTesting = _EnabledPluginRepository();
+    dispatcher.registerRuntime(
+      pluginId,
+      _ExternalSearchRuntime(pluginId, results),
+    );
+    PluginSearchDialogRegistry.instance.registerPayload(pluginId, {
+      'id': 'external',
+      'type': 'checkbox',
+      'title': 'חיפוש חיצוני',
+      'resultsProvider': 'hebrewbooks',
+    });
+    DataRepository.instance.localHebrewBooks = books;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      DataRepository.instance.localHebrewBooks = Future.value(const []);
+      PluginSearchDialogRegistry.instance.removeAll(pluginId);
+      PluginExternalSearchService.instance.removePlugin(pluginId);
+      dispatcher.unregisterController(pluginId);
+      dispatcher.repositoryForTesting = PluginRegistryRepository();
+    });
+    searchBloc.updateState(
+      SearchState(
+        searchQuery: 'בדיקה',
+        configuration: SearchConfiguration(
+          pluginSearchSelections: const {'$pluginId/external': true},
+        ),
+      ),
+    );
+  }
 
   Future<void> pumpResults(
     WidgetTester tester, {
@@ -218,39 +258,80 @@ void main() {
     expect(openedExternally, isFalse);
   });
 
+  testWidgets('כרטיס PDF חיצוני נשאר במקומו בפתיחה ובסגירה בלחיצה', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 650);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final snippet = List.filled(3, 'ידע תדע כי גר יהיה זרעך').join(' ');
+    registerExternalResults(
+      tester,
+      [
+        for (var i = 1; i <= 20; i++)
+          {
+            'externalId': i,
+            'title': 'תוצאה חיצונית $i',
+            'firstPage': i,
+            'snippet': snippet,
+          },
+      ],
+      Future.value([
+        PdfBook(
+          title: 'ספר חיצוני',
+          path: '/external-anchor-test.pdf',
+          externalLibraryId: 'hb:7',
+        ),
+      ]),
+    );
+    await pumpResults(tester, showPreviewPane: true);
+    await tester.pumpAndSettle();
+
+    final title = find.text('תוצאה חיצונית 7');
+    final card = find.ancestor(
+      of: title,
+      matching: find.byType(ResultCardFrame),
+    );
+    final list = tester.widget<SuperSliverList>(
+      find.descendant(
+        of: find.byType(ExternalSearchResultsSection),
+        matching: find.byType(SuperSliverList),
+      ),
+    );
+    unawaited(list.listController!.jumpToIndex(6, offset: 220));
+    await tester.pumpAndSettle();
+    expect(title.hitTestable(), findsOneWidget);
+    final before = tester.getRect(card);
+
+    await tester.tap(title);
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(tab.previewTarget.value?.isPdf, isTrue);
+    expect(tab.previewTarget.value?.segment, 6);
+    expect(tester.widget<ResultCardFrame>(card).isPreviewed, isTrue);
+    expect(tester.getSize(card).width, lessThan(before.width));
+    expect(tester.getSize(card).height, greaterThan(before.height));
+    expect(tester.getTopLeft(card).dy, closeTo(before.top, 2));
+
+    await tester.tap(title.hitTestable());
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(tab.previewTarget.value, isNull);
+    expect(tester.widget<ResultCardFrame>(card).isPreviewed, isFalse);
+    expect(tester.getSize(card).width, closeTo(before.width, 1));
+    expect(tester.getTopLeft(card).dy, closeTo(before.top, 2));
+    expect(title.hitTestable(), findsOneWidget);
+  });
+
   for (final reopen in [false, true]) {
     testWidgets(
       'סגירה מבטלת פענוח חיצוני ממתין גם אם נפתחה שוב אותה תצוגה: $reopen',
       (tester) async {
-        const pluginId = 'external.preview.test';
-        final dispatcher = PluginRuntimeDispatcher.instance;
-        dispatcher.repositoryForTesting = _EnabledPluginRepository();
-        dispatcher.registerRuntime(pluginId, _ExternalSearchRuntime(pluginId));
-        PluginSearchDialogRegistry.instance.registerPayload(pluginId, {
-          'id': 'external',
-          'type': 'checkbox',
-          'title': 'חיפוש חיצוני',
-          'resultsProvider': 'hebrewbooks',
-        });
         final pendingBooks = Completer<List<Book>>();
-        DataRepository.instance.localHebrewBooks = pendingBooks.future;
-        addTearDown(() async {
+        registerExternalResults(tester, const [
+          {'externalId': 42, 'title': 'תוצאה ממתינה', 'firstPage': 1},
+        ], pendingBooks.future);
+        addTearDown(() {
           if (!pendingBooks.isCompleted) pendingBooks.complete(const []);
-          await tester.pumpWidget(const SizedBox.shrink());
-          DataRepository.instance.localHebrewBooks = Future.value(const []);
-          PluginSearchDialogRegistry.instance.removeAll(pluginId);
-          PluginExternalSearchService.instance.removePlugin(pluginId);
-          dispatcher.unregisterController(pluginId);
-          dispatcher.repositoryForTesting = PluginRegistryRepository();
         });
-        searchBloc.updateState(
-          SearchState(
-            searchQuery: 'בדיקה',
-            configuration: SearchConfiguration(
-              pluginSearchSelections: const {'$pluginId/external': true},
-            ),
-          ),
-        );
         await pumpResults(tester, showPreviewPane: true);
         await tester.pumpAndSettle();
 
