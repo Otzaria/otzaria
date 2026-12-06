@@ -370,7 +370,7 @@ Future<void> main() async {
     await tester.pump(const Duration(milliseconds: 800));
     expect(reopened.requests.last.anyOrder, isTrue);
     expect(
-      reopened.requests.last.searchOptions!.containsKey('תובעין_1'),
+      reopened.requests.last.searchOptions.containsKey('תובעין_1'),
       isFalse,
     );
   });
@@ -623,6 +623,9 @@ Future<void> main() async {
 
     expect(repository.requests, isNotEmpty);
     expect(repository.requests.last.facets, ['/תנך/id:12']);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: '/nonexistent/test.pdf', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -639,6 +642,9 @@ Future<void> main() async {
 
     expect(repository.requests, isNotEmpty);
     expect(repository.requests.last.facets, ['/תנך/uid:7']);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: '/nonexistent/test.pdf', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -653,7 +659,10 @@ Future<void> main() async {
     );
 
     expect(repository.requests, isNotEmpty);
-    expect(repository.requests.last.facets, ['/תנך/ext:HB_12345']);
+    expect(repository.requests.last.facets, isEmpty);
+    expect(repository.requests.last.lineRanges, const [
+      BookLineRange(filePath: 'ext:HB_12345', start: 0),
+    ]);
 
     await tester.pump(const Duration(milliseconds: 800));
   }, skip: !engineReady);
@@ -1004,47 +1013,14 @@ Future<void> main() async {
   });
 }
 
-class _SearchRequest {
-  const _SearchRequest({
-    required this.query,
-    required this.distance,
-    required this.scope,
-    required this.wordMatchMode,
-    required this.anyOrder,
-    required this.facets,
-    required this.searchMode,
-    required this.searchOptions,
-  });
-
-  final String query;
-  final int distance;
-  final SearchScope scope;
-  final WordMatchMode wordMatchMode;
-  final bool anyOrder;
-  final List<String> facets;
-  final SearchMode searchMode;
-  final Map<String, Map<String, bool>>? searchOptions;
-}
-
 class _RecordingSearchRepository extends SearchRepository {
-  final List<_SearchRequest> requests = [];
+  final List<SearchEngineRequest> requests = [];
   late PdfBookBloc bloc;
   late PdfTextSearchSession textSearcher;
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
-    requests.add(
-      _SearchRequest(
-        query: request.query,
-        distance: request.distance,
-        scope: request.scope,
-        wordMatchMode: request.wordMatchMode,
-        anyOrder: request.anyOrder,
-        facets: request.facets,
-        searchMode: request.searchMode,
-        searchOptions: request.searchOptions,
-      ),
-    );
+    requests.add(request);
     return const [];
   }
 }

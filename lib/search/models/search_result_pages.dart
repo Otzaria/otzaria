@@ -1,7 +1,7 @@
 import 'dart:collection';
 
-/// Immutable page snapshots. Appending copies the page directory, never the
-/// previously loaded hits. Keeping a previous state does not retain later pages.
+/// An ordinary list is snapshotted once. Subsequent appends copy only the
+/// directory and incoming page. Earlier snapshots do not retain later pages.
 final class SearchResultPages<T> extends ListBase<T> {
   SearchResultPages._(this._pages);
 

@@ -46,12 +46,16 @@ def run():
     if not flutter:
         parser.error("flutter must be on PATH")
     env = dict(os.environ, CI="true", OTZARIA_REQUIRE_SEARCH_ENGINE="1")
+    # Each cell must load its own native-assets build, even on a machine
+    # normally configured for a single pinned test binary.
+    env.pop("OTZARIA_SEARCH_ENGINE_LIBRARY_PATH", None)
+    env.pop("OTZARIA_EXPECTED_SEARCH_ENGINE_SHA256", None)
     sdk = json.loads(subprocess.check_output([flutter, "--version", "--machine"], env=env))
     report = {"base": base, "candidate": candidate, "sdk": sdk["frameworkRevision"],
               "probeSha256": hashlib.sha256(fixture).hexdigest(), "runs": [],
               "newAppOldEngine": "unsupported: app requires the new Dart bindings"}
     cells = [("old-old", base), ("old-new", base), ("new-new", candidate)]
-    with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as cleanup:
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp, contextlib.ExitStack() as cleanup:
         for name, commit in cells:
             checkout = Path(tmp) / name
             git("worktree", "add", "--quiet", "--detach", str(checkout), commit)

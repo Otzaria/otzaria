@@ -6,7 +6,8 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/search_engine_library.dart';
 
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' show nativeBuildInfo;
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show nativeBuildInfo;
 // The release hook defines the authoritative hash algorithm for its own inputs.
 // ignore: implementation_imports
 import 'package:otzaria_search_engine/src/hook/crate_hash.dart';
@@ -33,19 +34,34 @@ bool _isModuleLoaded(String path) {
 }
 
 void main() {
-  test('הבינארי הטעון תואם לחבילה הנעולה ולתכונות ההפצה', () {
-    final root = searchEnginePackageRoot()!;
-    final lock = loadYaml(File('pubspec.lock').readAsStringSync()) as YamlMap;
-    final build = jsonDecode(nativeBuildInfo()) as Map<String, dynamic>;
-    expect(build['package_version'], lock['packages']['otzaria_search_engine']['version']);
-    expect(build['crate_hash'], CrateHash.compute(
-      packageRoot: root,
-      crateDir: nativeBuild.cargo.crateDir,
-      extraCrateDirs: nativeBuild.extraCrateDirs,
-    ));
-    expect(build['features'], containsAll(['flutter-bridge', 'sqlite-host', 'semantic-onnx']));
-    expect(build['features'], isNot(contains('semantic-mock')));
-  }, skip: searchEngineLoadedLibraryPath == null ? searchEngineSkipReason : false);
+  test(
+    'הבינארי הטעון תואם לחבילה הנעולה ולתכונות ההפצה',
+    () {
+      final root = searchEnginePackageRoot()!;
+      final lock = loadYaml(File('pubspec.lock').readAsStringSync()) as YamlMap;
+      final build = jsonDecode(nativeBuildInfo()) as Map<String, dynamic>;
+      expect(
+        build['package_version'],
+        lock['packages']['otzaria_search_engine']['version'],
+      );
+      expect(
+        build['crate_hash'],
+        CrateHash.compute(
+          packageRoot: root,
+          crateDir: nativeBuild.cargo.crateDir,
+          extraCrateDirs: nativeBuild.extraCrateDirs,
+        ),
+      );
+      expect(
+        build['features'],
+        containsAll(['flutter-bridge', 'sqlite-host', 'semantic-onnx']),
+      );
+      expect(build['features'], isNot(contains('semantic-mock')));
+    },
+    skip: searchEngineLoadedLibraryPath == null
+        ? searchEngineSkipReason
+        : false,
+  );
 
   group('loadWith', () {
     test('מאתחל רק אחרי שהטעינה המוקדמת הסתיימה', () async {

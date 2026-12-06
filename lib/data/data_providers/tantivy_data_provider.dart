@@ -404,7 +404,7 @@ class TantivyDataProvider {
     Future<void> update() async {
       // Finish a first fuzzy search's attach before detaching. New searches
       // share this replacement's gate until the new dictionary is installed.
-      if (previous != null) await previous;
+      if (previous != null) await previous.catchError((Object _) {});
       final dictPath = await AppPaths.getMagicDictionaryPath();
       await searchEngine.setMagicDictionaryPath(path: '$dictPath.detached');
       try {

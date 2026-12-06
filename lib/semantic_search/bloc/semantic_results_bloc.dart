@@ -194,7 +194,8 @@ class SemanticResultsBloc
       );
       return;
     }
-    _source = source;
+    final resolvedSource = source;
+    _source = resolvedSource;
     final startedAt = _clock();
     trace?.fetching();
     final page = await _fetch(source, options, 0, generation, emit);
@@ -203,7 +204,9 @@ class SemanticResultsBloc
       unawaited(source.endSession());
       return;
     }
-    trace?.received(engineLatencyMs: source.isDebugPreview ? null : page.latencyMs);
+    trace?.received(
+      engineLatencyMs: source.isDebugPreview ? null : page.latencyMs,
+    );
     _executedMode = page.executedMode;
 
     // בלי זה כשל של החלק הסמנטי נראה כ"אין תוצאות".
@@ -239,10 +242,10 @@ class SemanticResultsBloc
         params: buildSemanticParamsSnapshot(
           options,
           pageSize: pageSize,
-          ranking: source.ranking,
+          ranking: resolvedSource.ranking,
         ),
         response: buildSemanticResponseSnapshot(page),
-        engine: await _engineSnapshot(source),
+        engine: await _engineSnapshot(resolvedSource),
       ),
     ));
   }
@@ -639,6 +642,6 @@ class SemanticResultsBloc
     _paintTrace?.cancel();
     final ended = _source?.endSession();
     _highlightCancel?.cancel();
-    await Future.wait<void>([super.close(), if (ended != null) ended]);
+    await Future.wait<void>([super.close(), ?ended]);
   }
 }

@@ -39,9 +39,9 @@ Future<void> main() async {
       ),
       29126,
     );
-    final dictionary =
-        jsonDecode(await rootBundle.loadString('assets/Acronyms.json'))
-            as Map<String, dynamic>;
+    final dictionary = jsonDecode(
+      await rootBundle.loadString('assets/Acronyms.json'),
+    ) as Map<String, dynamic>;
     expect(dictionary.length, greaterThan(search.length));
   });
 
