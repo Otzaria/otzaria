@@ -569,19 +569,23 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('חלון שנפתח עם קבוצה: הכרטיסיות לפי הסדר, והנבחרת פעילה', (
+  testWidgets('חלון שנפתח עם קבוצה משמר את כל המופעים של סשן ישן', (
     tester,
   ) async {
     final windows = FakeViewWindows(tester);
     final (contexts, _) = await pumpHost(tester, windows.registry);
     final group = [
-      for (final title in ['א', 'ב', 'ג'])
-        ToolTab(toolId: 'calendar', title: title),
+      for (var i = 0; i <= kMaxPluginToolInstances; i++)
+        ToolTab(
+          toolId: 'test.group-plugin',
+          title: 'מופע ${i + 1}',
+          isPinned: i == kMaxPluginToolInstances,
+        ),
     ];
 
     final a = windows.registry.open(
       size: const Size(800, 600),
-      initialTab: group[1],
+      initialTab: group.last,
       initialGroup: group,
     )!;
     await tester.pump();
@@ -589,8 +593,10 @@ void main() {
     final tabs = contexts[a.slot]!.read<TabsBloc>();
     await tester.pump();
 
-    expect(tabs.state.tabs, [same(group[0]), same(group[1]), same(group[2])]);
-    expect(tabs.state.currentTab, same(group[1]));
+    expect(await a.initialGroupApplied, isTrue);
+    expect(tabs.state.tabs, orderedEquals(group));
+    expect(tabs.state.currentTab, same(group.last));
+    expect(tabs.state.currentTab!.isPinned, isTrue);
     expect(AppWindowScope.roleOf(contexts[a.slot]!).openedWithTab, isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());

@@ -296,13 +296,14 @@ void main() {
         ToolTab(toolId: 'calendar', title: title),
     ];
 
-    expect(
-      await settle(tester, opener.openWindow(tab: group[1], tabs: group)),
-      isTrue,
-    );
+    final opened = opener.openWindow(tab: group[1], tabs: group);
+    await tester.pump();
+    await tester.pump();
     final entry = windows.registry.windows.single;
     final active = entry.takeInitialTab();
     final copies = entry.takeInitialGroup();
+    entry.completeInitialGroup(true);
+    expect(await settle(tester, opened), isTrue);
 
     expect(copies.map((t) => t.title), ['א', 'ב', 'ג']);
     for (var i = 0; i < group.length; i++) {
@@ -313,6 +314,31 @@ void main() {
     for (final tab in [...group, ...copies]) {
       tab.dispose();
     }
+  });
+
+  testWidgets('פריים ראשון בלי אישור קליטת הקבוצה אינו הצלחה', (
+    tester,
+  ) async {
+    final opener = makeOpener(tester, timeout: const Duration(seconds: 1));
+    await pumpHost(tester);
+    final group = [
+      for (final title in ['א', 'ב']) ToolTab(toolId: 'calendar', title: title),
+    ];
+    addTearDown(() {
+      for (final tab in group) {
+        tab.dispose();
+      }
+    });
+
+    final opened = opener.openWindow(tab: group.last, tabs: group);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(await opened, isFalse);
+    expect(windows.handles.single.stub.destroyed, isTrue);
+    expect(windows.registry.windows, isEmpty);
+    expect(sessions.rows[2], isNull);
   });
 
   testWidgets('מיקום לפני הפריים הראשון: מסגרת, מסגרת קטנה מדי, פינה', (
