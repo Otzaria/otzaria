@@ -53,7 +53,7 @@ void main() {
   // והתצוגה מגיעה למצב "חסר" בלי לטעון עמודים.
   final book = TextBook(title: 'שבת', categoryPath: 'אחר');
 
-  Widget view({TextBook? testBook}) => MaterialApp(
+  Widget view({TextBook? testBook, LineScrollController? lines}) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
         AppSeedColors.defaultLight,
@@ -69,6 +69,7 @@ void main() {
           book: testBook ?? book,
           textIndex: 0,
           lineCount: 12,
+          lines: lines,
         ),
       ),
     ),
@@ -224,6 +225,38 @@ void main() {
     }
   });
 
+  testWidgets('a newer source target wins while initial location is pending', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    final book = _RefreshingTocBook();
+    final fixtureSource = await tester.runAsync(
+      () =>
+          TalmudDafRepository.acquire(path, decompressor: identityDecompressor),
+    );
+    addTearDown(() => fixtureSource!.release());
+    await tester.pumpWidget(view(testBook: book, lines: lines));
+    for (var i = 0; i < 10 && book.requests == 0; i++) {
+      await wait(tester);
+    }
+    expect(book.requests, 1);
+    await lines.jumpToLine(5);
+    book.first.complete(const []);
+    for (
+      var i = 0;
+      i < 10 && find.byType(TalmudDafPager).evaluate().isEmpty;
+      i++
+    ) {
+      await wait(tester);
+    }
+    expect(find.byType(TalmudDafPager), findsOneWidget);
+    expect(lines.position.value?.topLine, 5);
+    expect(find.text('אין לספר הזה צורת דף'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await wait(tester);
+  });
+
   testWidgets('a TOC load error is not reported as missing page data', (
     tester,
   ) async {
@@ -273,4 +306,18 @@ class _UnavailableTocBook extends TextBook {
   @override
   Future<List<TocEntry>> get tableOfContents =>
       Future.error(StateError('toc unavailable'));
+}
+
+class _RefreshingTocBook extends TextBook {
+  _RefreshingTocBook()
+    : super(title: 'ברכות', categoryPath: 'תלמוד בבלי/סדר זרעים');
+
+  final first = Completer<List<TocEntry>>();
+  int requests = 0;
+
+  @override
+  Future<List<TocEntry>> get tableOfContents {
+    if (++requests == 1) return first.future;
+    return Future.value([TocEntry(text: 'דף ב:', index: 5, level: 0)]);
+  }
 }

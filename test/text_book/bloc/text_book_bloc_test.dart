@@ -17,6 +17,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -73,6 +74,51 @@ void main() {
         expect(state.showFixedPageView, isFalse);
         expect(state.showPageShapeView, isTrue);
         expect(state.visibleIndices, [10]);
+      },
+    );
+
+    test(
+      'fallback uses the saved columns without resetting fixed-page preference',
+      () async {
+        final book = TextBook(
+          title: 'ברכות',
+          categoryPath: 'תלמוד בבלי/סדר זרעים',
+        );
+        final epoch = ValueNotifier(1);
+        addTearDown(epoch.dispose);
+        final bloc = TextBookBloc(
+          repository: _FakeTextBookRepository(),
+          initialState: TextBookInitial.named(book, 10, false, const []),
+          readingNavigationEpoch: epoch,
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded,
+        );
+        bloc.add(
+          const LoadContent(
+            fontSize: 20,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        final fixed = (await loaded as TextBookLoaded).copyWith(
+          showFixedPageView: true,
+        );
+        bloc.emit(fixed);
+        await FixedPagePreferences.save(book, true);
+        await PageShapeSettingsManager.saveViewModePreference(book.title, true);
+        final fallback = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.showPageShapeView,
+        );
+        bloc.add(const FallbackFromFixedPageView(0));
+        await Future<void>.delayed(Duration.zero);
+        expect((bloc.state as TextBookLoaded).showFixedPageView, isTrue);
+        bloc.add(const FallbackFromFixedPageView(1));
+        final state = await fallback as TextBookLoaded;
+        expect(state.showFixedPageView, isFalse);
+        expect(FixedPagePreferences.get(book), isTrue);
       },
     );
 

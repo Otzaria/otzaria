@@ -1066,8 +1066,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     String dir, {
     bool onlyIfDbMissing = false,
   }) async {
-    final dbName = DatabaseConstants.databaseFileName;
+    await _restoreOrphanedDbBackup(dir, onlyIfDbMissing: onlyIfDbMissing);
     await _recoverLegacyTalmudReplacement(dir);
+  }
+
+  static Future<void> _restoreOrphanedDbBackup(
+    String dir, {
+    required bool onlyIfDbMissing,
+  }) async {
+    final dbName = DatabaseConstants.databaseFileName;
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
     // וכך גם תיקיית הביניים של ייבוא שנקטע.
     await _deleteDbFamily(_dbTempPathFor(path.join(dir, dbName)));

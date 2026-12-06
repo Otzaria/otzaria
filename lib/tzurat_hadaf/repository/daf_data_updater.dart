@@ -15,9 +15,11 @@ import 'talmud_daf_availability.dart';
 import 'talmud_daf_repository.dart';
 
 enum DafDataUpdateResult {
+  disabled,
   noRelease,
   noAsset,
   unverifiedAsset,
+  unapprovedAsset,
   current,
   updated,
   inUse,
@@ -63,6 +65,9 @@ class DafDataUpdater {
     bool Function()? isCancelled,
     void Function()? onWaitingForWifi,
   }) async {
+    if (TalmudDafRepository.trustedCoverage.isEmpty) {
+      return DafDataUpdateResult.disabled;
+    }
     final path = File(await destination()).absolute.path;
     final existing = _jobs[path];
     if (existing != null) return existing;
@@ -130,6 +135,9 @@ class DafDataUpdater {
       return DafDataUpdateResult.unverifiedAsset;
     }
     final sha = digest.substring(7).toLowerCase();
+    if (!TalmudDafRepository.trustedCoverage.containsKey(sha)) {
+      return DafDataUpdateResult.unapprovedAsset;
+    }
     final url = Uri.tryParse(asset['browser_download_url']?.toString() ?? '');
     if (url == null ||
         url.scheme != 'https' ||
