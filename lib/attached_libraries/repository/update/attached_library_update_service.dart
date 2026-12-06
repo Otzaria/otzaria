@@ -36,6 +36,8 @@ import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zstd_library.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart'
+    show PatchDownloadException, withFileOperationLock;
 
 export 'official_offline_package.dart' show OfficialPackageResult;
 
@@ -413,57 +415,98 @@ class AttachedLibraryUpdateService {
       await Directory(p.dirname(target)).create(recursive: true);
       await _ensureWritable(staged);
       final reporters = _reporters(offer, report);
+      final full = AttachedUpdatePlan(verified.manifest.full);
       final plan = forceFull
-          ? AttachedUpdatePlan(manifest.full)
+          ? full
           : await planner.plan(
               verified.manifest,
               installedPath: path,
               installedDbVersion: installed,
             );
       var installedArtifact = plan.artifact;
-      combined = await _combinedPathFor(target, library.slug, manifest, plan);
-      await ensureSpace(plan.artifact, staged: staged, combined: combined);
-      try {
-        await downloader.download(
-          plan.artifact,
-          combinedPath: combined,
-          outputPath: staged,
-          basePath: plan.isDelta ? path : null,
-          cancel: cancel,
-          onProgress: reporters.onProgress,
-          onExtractionProgress: reporters.onExtraction,
-          onWaitingForWifi: reporters.onWaitingForWifi,
-        );
-      } catch (e, st) {
-        // דלתא חסרה או פגומה חוזרת למלא; ניתוק ושגיאת מדיניות אינם חוזרים.
-        final canFallBack = switch (e) {
-          AttachedUpdateHttpException(statusCode: HttpStatus.notFound) => true,
-          AttachedUpdateCancelled() => false,
-          _ =>
-            errorOf(e) != AttachedUpdateError.network &&
-                errorOf(e) != AttachedUpdateError.hostRejected,
-        };
-        if (!plan.isDelta || cancel.isCancelled || !canFallBack) rethrow;
-        _log('delta ${library.slug}', e, st);
-        await _deleteQuietly(combined);
-        final fallback = AttachedUpdatePlan(manifest.full);
-        combined = await _combinedPathFor(
+      Future<String> preparePlan(AttachedUpdatePlan selected) async {
+        final inputPath = await _combinedPathFor(
           target,
           library.slug,
           manifest,
-          fallback,
+          selected,
         );
-        await ensureSpace(manifest.full, staged: staged, combined: combined);
+        combined = inputPath;
+        await ensureSpace(
+          selected.artifact,
+          staged: staged,
+          combined: inputPath,
+        );
+        return inputPath;
+      }
+
+      Future<void> downloadPlan(
+        AttachedUpdatePlan selected,
+        String inputPath, {
+        AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
+      }) async {
         await downloader.download(
-          manifest.full,
-          combinedPath: combined,
+          selected.artifact,
+          combinedPath: inputPath,
           outputPath: staged,
+          basePath: selected.isDelta ? path : null,
+          input: input,
           cancel: cancel,
           onProgress: reporters.onProgress,
           onExtractionProgress: reporters.onExtraction,
           onWaitingForWifi: reporters.onWaitingForWifi,
         );
-        installedArtifact = manifest.full;
+        installedArtifact = selected.artifact;
+      }
+
+      if (plan.isDelta) {
+        final cachedPath = await _combinedPathName(
+          target,
+          library.slug,
+          manifest,
+          full,
+        );
+        final stat = await FileStat.stat(cachedPath);
+        if (stat.type == FileSystemEntityType.file &&
+            stat.size == full.artifact.compressedSize) {
+          await ensureSpace(
+            full.artifact,
+            staged: staged,
+            combined: cachedPath,
+          );
+          try {
+            await downloadPlan(
+              full,
+              cachedPath,
+              input: AttachedUpdateInput.cacheOnly,
+            );
+            combined = cachedPath;
+          } on AttachedUpdateCacheMiss {
+            // ייתכן שהקובץ נשמר למהדורה אחרת עם אותו מספר גרסה.
+          } on AttachedUpdateArtifactMismatch {
+            // הארטיפקט המלא תאם לחלקים, אבל הפלט לא אומת. עדיין אפשר לנסות דלתא.
+          }
+        }
+      }
+      if (combined == null) {
+        final inputPath = await preparePlan(plan);
+        try {
+          await downloadPlan(plan, inputPath);
+        } catch (e, st) {
+          // דלתא חסרה או פגומה חוזרת למלא; ניתוק ושגיאת מדיניות אינם חוזרים.
+          final canFallBack = switch (e) {
+            AttachedUpdateHttpException(statusCode: HttpStatus.notFound) =>
+              true,
+            AttachedUpdateCancelled() => false,
+            _ =>
+              errorOf(e) != AttachedUpdateError.network &&
+                  errorOf(e) != AttachedUpdateError.hostRejected,
+          };
+          if (!plan.isDelta || cancel.isCancelled || !canFallBack) rethrow;
+          _log('delta ${library.slug}', e, st);
+          await _deleteQuietly(inputPath);
+          await downloadPlan(full, await preparePlan(full));
+        }
       }
       if (cancel.isCancelled || !ownsStatus()) {
         throw const AttachedUpdateCancelled();
@@ -559,7 +602,9 @@ class AttachedLibraryUpdateService {
       activeStatus = null;
       _cancelTokens.remove(path);
       await _deleteQuietly(staged);
-      if (combined != null && !keepPartial) await _deleteQuietly(combined);
+      if (combined case final inputPath? when !keepPartial) {
+        await _deleteQuietly(inputPath);
+      }
     }
   }
 
@@ -577,28 +622,34 @@ class AttachedLibraryUpdateService {
     }
     _clearStatus(path);
     await _savePending(path, null);
-    // ההורדות שנשמרו לניסיון חוזר נמחקות ברקע, בלי לעכב את ההסרה.
-    unawaited(
-      _deleteQuietly(AttachedUpdateFileSwap.localDownloadPathFor(path)),
-    );
-    unawaited(_pruneKeptDownloads(library.slug));
   }
 
-  /// מוחק הורדות של [slug] שנשמרו לניסיון חוזר, חוץ מזו של גרסה [keep].
-  Future<void> _pruneKeptDownloads(String slug, {int? keep}) async {
+  /// מוחק הורדות עבודה של גרסאות קודמות כשהן אינן בשימוש.
+  static Future<void> _pruneKeptDownloads(
+    String directory,
+    String slug,
+    int version,
+  ) async {
     final kept = RegExp(
       '^${RegExp.escape(slug)}-(\\d+)(?:-from\\d+)?\\.download\$',
     );
     try {
-      final directory = Directory(await _workDirectory());
-      if (!await directory.exists()) return;
-      await for (final entity in directory.list()) {
-        final version = kept.firstMatch(p.basename(entity.path))?[1];
-        if (version != null && int.parse(version) != keep) {
-          await _deleteQuietly(entity.path);
+      await for (final entity in Directory(
+        directory,
+      ).list(followLinks: false)) {
+        if (entity is! File) continue;
+        final savedVersion = kept.firstMatch(p.basename(entity.path))?[1];
+        if (savedVersion == null || savedVersion == '$version') continue;
+        try {
+          await withFileOperationLock(
+            entity.path,
+            () => _deleteQuietly(entity.path),
+          );
+        } on PatchDownloadException catch (e) {
+          debugPrint('[AttachedUpdates] could not lock ${entity.path}: $e');
         }
       }
-    } catch (e) {
+    } on FileSystemException catch (e) {
       debugPrint('[AttachedUpdates] could not prune downloads of $slug: $e');
     }
   }
@@ -1361,19 +1412,30 @@ class AttachedLibraryUpdateService {
     AttachedUpdateManifest manifest,
     AttachedUpdatePlan plan,
   ) async {
+    final path = await _combinedPathName(targetPath, slug, manifest, plan);
+    if (plan.artifact.compression != AttachedUpdateCompression.none) {
+      final directory = p.dirname(path);
+      await Directory(directory).create(recursive: true);
+      await _pruneKeptDownloads(directory, slug, manifest.dbVersion);
+    }
+    return path;
+  }
+
+  Future<String> _combinedPathName(
+    String targetPath,
+    String slug,
+    AttachedUpdateManifest manifest,
+    AttachedUpdatePlan plan,
+  ) async {
     if (plan.artifact.compression == AttachedUpdateCompression.none) {
       return AttachedUpdateFileSwap.localDownloadPathFor(targetPath);
     }
-    final directory = await _workDirectory();
-    await Directory(directory).create(recursive: true);
-    // הורדה שנשמרה להצעה קודמת לא תשמש עוד.
-    await _pruneKeptDownloads(slug, keep: manifest.dbVersion);
     // שם נפרד לכל מקור דלתא: הורדה חלקית של תיקון אינה קלט תקף לאחר.
     final suffix = plan.delta == null
         ? ''
         : '-from${plan.delta!.fromDbVersion}';
     return p.join(
-      directory,
+      await _workDirectory(),
       '$slug-${manifest.dbVersion}$suffix.download',
     );
   }

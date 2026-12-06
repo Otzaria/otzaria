@@ -97,6 +97,7 @@ class _LoopbackFetcher extends AttachedUpdateFetcher {
     String targetPath, {
     void Function(int received, int total)? onProgress,
     AttachedUpdateCancelToken? cancel,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) => super.downloadParts(
     [
       for (final part in parts)
@@ -109,6 +110,7 @@ class _LoopbackFetcher extends AttachedUpdateFetcher {
     targetPath,
     onProgress: onProgress,
     cancel: cancel,
+    input: input,
   );
 }
 

@@ -26,6 +26,8 @@ import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart'
+    show withFileOperationLock;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../helpers/seforim_fixture_db.dart';
@@ -96,6 +98,7 @@ class _FakeDownloader extends AttachedUpdateDownloader {
     AttachedUpdateProgress? onExtractionProgress,
     AttachedUpdateCancelToken? cancel,
     void Function()? onWaitingForWifi,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) async {
     calls++;
     artifacts.add(artifact);
@@ -145,6 +148,7 @@ class _LoopbackPartsFetcher extends AttachedUpdateFetcher {
     String targetPath, {
     void Function(int received, int total)? onProgress,
     AttachedUpdateCancelToken? cancel,
+    AttachedUpdateInput input = AttachedUpdateInput.networkAllowed,
   }) => super.downloadParts(
     [
       for (final part in parts)
@@ -158,6 +162,7 @@ class _LoopbackPartsFetcher extends AttachedUpdateFetcher {
     targetPath,
     onProgress: onProgress,
     cancel: cancel,
+    input: input,
   );
 }
 
@@ -993,8 +998,6 @@ void main() {
       return (svc, library);
     }
 
-    // #6740: הורדה שנשמרה לניסיון חוזר לא נשארת אחרי שההצעה התחלפה או
-    // שהמסד הוסר.
     test('a kept download of another version is pruned (#6740)', () async {
       final (svc, library) = await offered();
       final work = Directory(p.join(temp.path, 'work'))
@@ -1009,29 +1012,41 @@ void main() {
       expect(other.existsSync(), isTrue);
     });
 
-    test('removing a library deletes its kept downloads (#6740)', () async {
+    test('pruning skips an older download that another window uses', () async {
       final (svc, library) = await offered();
-      final work = Directory(p.join(temp.path, 'work'))
-        ..createSync(recursive: true);
-      final kept = File(p.join(work.path, '${library.slug}-2-from1.download'))
+      final work = Directory(p.join(temp.path, 'work'))..createSync();
+      final stale = File(p.join(work.path, '${library.slug}-5.download'))
         ..writeAsBytesSync([1]);
-      final local = File(
-        AttachedUpdateFileSwap.localDownloadPathFor(library.path),
-      )..writeAsBytesSync([1]);
-      final other = File(p.join(work.path, 'other-2.download'))
-        ..writeAsBytesSync([1]);
-      await svc.forget(library);
-      // הניקוי רץ ברקע.
-      for (
-        var i = 0;
-        i < 200 && (kept.existsSync() || local.existsSync());
-        i++
-      ) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
+      await withFileOperationLock(stale.path, () async {
+        await svc.install(library);
+        expect(svc.statusOf(library), const AttachedUpdateInstalled(2));
+        expect(stale.readAsBytesSync(), [1]);
+      });
+    });
+
+    test('removing a duplicate keeps the active copy’s download', () async {
+      final (svc, library) = await offered();
+      final duplicatePath = database();
+      await repository.addFolder(p.dirname(duplicatePath));
+      final duplicate = repository.libraries.singleWhere(
+        (l) => l.path == duplicatePath,
+      );
+      expect(duplicate.status, AttachedLibraryStatus.duplicateSlug);
+      final gate = downloader.hold = Completer<void>();
+      final installing = svc.install(library);
+      await downloader.started.future;
+      final partial = File(
+        p.join(temp.path, 'work', '${library.slug}-2-from1.download'),
+      );
+      try {
+        await repository.remove(duplicate);
+        await svc.forget(duplicate);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(partial.readAsBytesSync(), [1, 2, 3]);
+      } finally {
+        gate.complete();
+        await installing;
       }
-      expect(kept.existsSync(), isFalse);
-      expect(local.existsSync(), isFalse);
-      expect(other.existsSync(), isTrue);
     });
 
     test(
@@ -1081,6 +1096,73 @@ void main() {
         isEmpty,
       );
     });
+
+    test(
+      'a restored offer reuses the locked full fallback without network',
+      () async {
+        final library = await attach(database());
+        final newDb = database(version: '2');
+        publishWithDelta(newDb, library.path);
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final requests = <String>[];
+        server.listen((request) async {
+          requests.add(request.uri.path);
+          if (request.uri.path == '/patch') {
+            request.response.statusCode = requests.length == 1
+                ? HttpStatus.notFound
+                : HttpStatus.serviceUnavailable;
+          } else {
+            final bytes = File(newDb).readAsBytesSync();
+            request.response.contentLength = bytes.length;
+            request.response.add(bytes);
+          }
+          await request.response.close();
+        });
+        final realDownloader = AttachedUpdateDownloader(
+          fetcher: _LoopbackPartsFetcher(server.port),
+          certificates: () async => const [],
+        );
+        final svc = service(
+          realDownloader: realDownloader,
+          swap: _LockedSwap(1),
+        );
+        expect(await svc.check(library), isA<AttachedUpdateAvailable>());
+        await svc.install(library);
+        expect(
+          svc.statusOf(library),
+          isA<AttachedUpdateFailed>().having(
+            (s) => s.error,
+            'error',
+            AttachedUpdateError.fileLocked,
+          ),
+        );
+        expect(requests, ['/patch', '/full']);
+        await server.close(force: true);
+        final restarted = service(realDownloader: realDownloader);
+        await restarted.restorePending();
+        await restarted.install(library);
+        expect(restarted.statusOf(library), const AttachedUpdateInstalled(2));
+        expect(requests, ['/patch', '/full']);
+      },
+    );
+
+    test(
+      'removing an unupdated linked library preserves its neighbor',
+      () async {
+        final library = await attach(
+          database(),
+          mode: AttachedLibraryMode.link,
+        );
+        final neighbor = File(
+          AttachedUpdateFileSwap.localDownloadPathFor(library.path),
+        )..writeAsStringSync('user file');
+        await repository.remove(library);
+        await service().forget(library);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(neighbor.readAsStringSync(), 'user file');
+      },
+    );
 
     test('a missing delta falls back to the full artifact', () async {
       final (svc, library) = await offered();
