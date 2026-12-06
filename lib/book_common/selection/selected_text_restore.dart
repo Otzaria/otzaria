@@ -162,7 +162,10 @@ SelectionLine renderSelectionLineWithMarkers({
     [
       // ציון בין שני רווחים נשמט עם אחד מהם, כדי שלא יישאר רווח כפול.
       for (final (start, end) in notes)
-        (start, spaceAt(start - 1) && spaceAt(end) ? end + 1 : end),
+        (
+          spaceAt(start - 1) && end == plain.length ? start - 1 : start,
+          spaceAt(start - 1) && spaceAt(end) ? end + 1 : end,
+        ),
     ],
   );
 }

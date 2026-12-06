@@ -730,23 +730,45 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     );
   }
 
-  String _injectPreviewMarkers(
+  String _decorateReaderLine(
     String rawLine,
     int lineIndex,
     TextBookLoaded state,
+    SettingsState settingsState,
   ) {
-    var result = inline_notes.addInlineNotePreviewLinks(
-      rawLine,
+    if (!widget.isMainText) {
+      final decorated = hasChavrutaPlainNoteMarkers(widget.reportBook)
+          ? markChavrutaPlainNoteMarkers(
+              rawLine,
+              sourceLine: rawLine,
+              notes: widget.anchorBookNotes.notesAt(lineIndex),
+            )
+          : rawLine;
+      return widget.anchorLinksByLine == null
+          ? decorated
+          : _injectOwnAnchorMarkers(decorated, lineIndex, state);
+    }
+    final inlineLinks =
+        settingsState.enableHtmlLinks && state.book.versionTitle == null
+        ? (state.linksByLine[lineIndex + 1] ?? const <Link>[])
+              .where((link) => link.start != null && link.end != null)
+              .toList()
+        : const <Link>[];
+    final decorated = inline_notes.decorateNoteMarkers(
+      injectDivineNameMarkers(
+        injectInlineLinks(rawLine, inlineLinks),
+        state.divineNames,
+        lineIndex,
+      ),
+      sourceLine: rawLine,
       lineIndex: lineIndex,
       dbNotes: state.bookNotes,
+      numberedLinks: numberedNoteLinks(
+        state.linksByLine[lineIndex + 1] ?? const <Link>[],
+      ).isNotEmpty,
+      chavrutaBerakhot: hasChavrutaPlainNoteMarkers(state.book),
     );
-    // סמני-מספר מודפסים, למשל (9), שההערה שלהם בספר "הערות על…" המקושר כמפרש.
-    if (numberedNoteLinks(
-      state.linksByLine[lineIndex + 1] ?? const <Link>[],
-    ).isNotEmpty) {
-      result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
-    }
-    return _injectBodyAnchorMarkers(result, lineIndex, state);
+    return _injectBodyAnchorMarkers(decorated, lineIndex, state);
   }
 
   /// [note] — גוף ההערה ה-[note] של השורה במקום השורה עצמה.
@@ -1779,7 +1801,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final selectionLines = <int, SelectionLine>{};
     SelectionLine lineAt(int index) =>
         selectionLines[index] ??= renderSelectionLineWithMarkers(
-          rawText: _selectionMarkerLine(index, textBookState),
+          rawText: _selectionMarkerLine(index, textBookState, settingsState),
           settings: renderSettings,
           blockHeadings: _selectionBlockHeadings(index, textBookState),
         );
@@ -2599,21 +2621,20 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ).length;
 
   /// השורה כפי שהיא מוצגת לבחירה: עם ציוני המפרשים של הטור.
-  String _selectionMarkerLine(int index, TextBookLoaded state) {
-    final rawLine = widget.content[index];
-    if (widget.isMainText) {
-      return prependSectionMarker(
-        _injectBodyAnchorMarkers(
-          inline_notes.addInlineNotePreviewLinks(rawLine, lineIndex: index),
-          index,
-          state,
-        ),
-        _sectionMarkersByLine[index],
-      );
-    }
-    return widget.anchorLinksByLine == null
-        ? rawLine
-        : _injectOwnAnchorMarkers(rawLine, index, state);
+  String _selectionMarkerLine(
+    int index,
+    TextBookLoaded state,
+    SettingsState settingsState,
+  ) {
+    final decorated = _decorateReaderLine(
+      widget.content[index],
+      index,
+      state,
+      settingsState,
+    );
+    return widget.isMainText
+        ? prependSectionMarker(decorated, _sectionMarkersByLine[index])
+        : decorated;
   }
 
   /// תתי-התפריטים "מפרשים" ו"קישורים" של שורת המפרש שנלחצה — כמו בלחיצה ימנית
@@ -3040,20 +3061,32 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final settingsState = context.read<SettingsBloc>().state;
     final textBookState = context.read<TextBookBloc>().state;
     final loaded = textBookState is TextBookLoaded ? textBookState : null;
+    final copyProfile = loaded == null
+        ? null
+        : profile ??
+              loaded.displayProfile(
+                target: _textTarget,
+                channel: TextChannel.copy,
+              );
+    final sourceBook = widget.isMainText ? loaded?.book : widget.reportBook;
+    final sourceNotes = widget.isMainText
+        ? loaded?.bookNotes
+        : widget.anchorBookNotes;
+    final source =
+        copyProfile?.showAnchorMarkers == false &&
+            sourceNotes != null &&
+            hasChavrutaPlainNoteMarkers(sourceBook)
+        ? markChavrutaPlainNoteMarkers(
+            text,
+            sourceLine: text,
+            notes: sourceNotes.notesAt(index),
+          )
+        : text;
 
-    // ההעתקה משקפת את התצוגה — פרופיל ערוץ ההעתקה של הטור (או פרופיל
-    // מפורש מ"העתק כ..." / קיצור דינמי).
     await copyParagraphToClipboard(
-      processedText: loaded != null
-          ? applyTextDisplayProfile(
-              text,
-              profile ??
-                  loaded.displayProfile(
-                    target: _textTarget,
-                    channel: TextChannel.copy,
-                  ),
-            )
-          : text,
+      processedText: copyProfile == null
+          ? source
+          : applyTextDisplayProfile(source, copyProfile),
       index: _sourceIndex(index)!,
       copyWithHeaders: settingsState.copyWithHeaders,
       copyHeaderFormat: settingsState.copyHeaderFormat,
@@ -3194,6 +3227,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         copyProfile: profile,
         copyTarget: copyTarget,
         source: source,
+        sourceBookNotes: sourceWidget.isMainText
+            ? textBookState.bookNotes
+            : sourceWidget.anchorBookNotes,
         plainTextOnly: plainTextOnly,
       );
     } catch (e) {
@@ -3244,6 +3280,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             : null,
         copyTarget: copyTarget,
         source: source,
+        sourceBookNotes: sourceWidget.isMainText
+            ? state.bookNotes
+            : sourceWidget.anchorBookNotes,
       );
       if (content == null) return null;
       return (
@@ -3966,28 +4005,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     List<PersonalNote> notesForLine,
   ) {
     final rawText = widget.content[lineIndex];
-    // קישורי inline שייכים לטקסט הראשי; סימוני הערות שייכים גם למפרש.
-    final inlineLinks =
-        widget.isMainText &&
-            settingsState.enableHtmlLinks &&
-            state.book.versionTitle == null
-        ? (state.linksByLine[lineIndex + 1] ?? const <Link>[])
-              .where((link) => link.start != null && link.end != null)
-              .toList()
-        : const <Link>[];
-    var data = rawText;
+    var data = _decorateReaderLine(rawText, lineIndex, state, settingsState);
     if (widget.isMainText) {
-      // קישורי inline ראשונים — האופסטים שלהם גולמיים; אחריהם השמות, לפני
-      // כל הזרקה שמוסיפה תוכן גלוי.
-      data = _injectPreviewMarkers(
-        injectDivineNameMarkers(
-          injectInlineLinks(data, inlineLinks),
-          state.divineNames,
-          lineIndex,
-        ),
-        lineIndex,
-        state,
-      );
       // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
       data = decorateSectionSource(
         html: data,
@@ -4001,8 +4020,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             ? declaredSectionSourceForLine(state.linksByLine[line + 1])
             : null,
       );
-    } else if (widget.anchorLinksByLine != null) {
-      data = _injectOwnAnchorMarkers(data, lineIndex, state);
     }
     // סימוני הערות אישיות — אחרונים.
     return buildAnnotatedLineHtml(

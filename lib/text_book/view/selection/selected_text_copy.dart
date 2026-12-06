@@ -8,7 +8,9 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
+import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/html_slice.dart';
@@ -31,14 +33,21 @@ String resolveHtmlTextForSelection({
   int? selectionLineStart,
   int? selectionLineEnd,
   DivineNameSpans? divineNames,
+  BookNotes bookNotes = BookNotes.empty,
+  TextBook? sourceBook,
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  String slice(String text, {bool keepNoteMarkers = false}) {
+  String slice(
+    String text, {
+    bool keepNoteMarkers = false,
+    bool preferLiteral = false,
+  }) {
     String sourceLine(int index) {
-      var line = sourceContent[index];
+      final rawLine = sourceContent[index];
+      var line = rawLine;
       if (divineNames != null && !divineNames.isEmpty) {
         line = resolveDivineNameMarkers(
           injectDivineNameMarkers(line, divineNames, index),
@@ -47,7 +56,13 @@ String resolveHtmlTextForSelection({
       }
       if (!hideNoteMarkers) return line;
       final withoutNoteBodies = stripInlineNotes(
-        addInlineNotePreviewLinks(line, lineIndex: index),
+        decorateNoteMarkers(
+          line,
+          lineIndex: index,
+          dbNotes: bookNotes,
+          chavrutaBerakhot: hasChavrutaPlainNoteMarkers(sourceBook),
+          sourceLine: rawLine,
+        ),
       );
       return keepNoteMarkers
           ? withoutNoteBodies
@@ -86,7 +101,7 @@ String resolveHtmlTextForSelection({
     return sliceHtmlBySelection(
           html: originalData,
           selectedText: text,
-          preferLiteral: keepNoteMarkers,
+          preferLiteral: preferLiteral,
         ) ??
         text;
   }
@@ -94,8 +109,17 @@ String resolveHtmlTextForSelection({
   if (hideNoteMarkers && textWithNoteMarkers != null) {
     // הבידוד הכיווני נוסף לציוני העילית ברינדור ואינו חלק משורת המקור.
     final matchText = textWithNoteMarkers.replaceAll(_bidiIsolates, '');
-    final marked = slice(matchText, keepNoteMarkers: true);
-    if (marked != matchText) {
+    // שומרים על שיוך הפיסוק הרגיל. התאמה מילולית היא גיבוי לשורה יחידה.
+    for (final preferLiteral in [
+      false,
+      if (selectionLineStart == selectionLineEnd) true,
+    ]) {
+      final marked = slice(
+        matchText,
+        keepNoteMarkers: true,
+        preferLiteral: preferLiteral,
+      );
+      if (marked == matchText) continue;
       final filtered = removeFootnoteMarkers(marked);
       if (filtered != marked &&
           normalize(stripHtmlIfNeeded(filtered)) == normalize(plainText)) {
@@ -136,6 +160,7 @@ Future<void> copySelectedTextForBook({
   TextDisplayProfile? copyProfile,
   TextTarget? copyTarget,
   SourceSelection? source,
+  BookNotes? sourceBookNotes,
   bool plainTextOnly = false,
   BookProtection? protection,
   int? segmentCount,
@@ -161,6 +186,7 @@ Future<void> copySelectedTextForBook({
     copyProfile: copyProfile,
     copyTarget: copyTarget,
     source: source,
+    sourceBookNotes: sourceBookNotes,
   );
   if (copyContent == null) return;
   final handler = debugSelectedTextCopyHandler;
@@ -197,6 +223,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   TextDisplayProfile? copyProfile,
   TextTarget? copyTarget,
   SourceSelection? source,
+  BookNotes? sourceBookNotes,
 }) async {
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
@@ -227,6 +254,9 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   final displayProfile = copyTarget == null || hideNoteMarkers
       ? null
       : textBookState?.displayProfile(target: copyTarget);
+  final isBookContent =
+      copyTarget == TextTarget.body ||
+      identical(sourceContent, textBookState?.content);
   var htmlContentToUse = resolveHtmlTextForSelection(
     plainText: plainText,
     selectedIndex: selectedIndex,
@@ -234,6 +264,11 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     selectionLineStart: selectionLineStart,
     selectionLineEnd: selectionLineEnd,
     divineNames: showsSubstitutedNames ? textBookState.divineNames : null,
+    bookNotes:
+        sourceBookNotes ??
+        (isBookContent ? textBookState?.bookNotes : null) ??
+        BookNotes.empty,
+    sourceBook: isBookContent ? textBookState?.book : headerBookOverride,
     hideNoteMarkers:
         hideNoteMarkers || displayProfile?.showAnchorMarkers == false,
     textWithNoteMarkers: textWithNoteMarkers,

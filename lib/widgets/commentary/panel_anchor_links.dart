@@ -459,21 +459,31 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
 
   String _injectLineLinks(String rawLine, int lineIndex) {
     final marked = _decorateLineAnchors(rawLine, lineIndex);
-    if (!anchorLinksEnabled) return marked;
     final lineNotes = _targetNotes.notesAt(lineIndex);
-    var result = lineNotes.isEmpty
-        ? marked
-        : addInlineNotePreviewLinks(
-            marked,
-            lineIndex: lineIndex,
-            dbNotes: _targetNotes,
-          );
-    // סמן מודפס כמו (9) בלי <sup> — ההערה שלו נשמרה בלי אות-הפניה.
-    if (_noteLinks.any((link) => link.index1 == lineIndex + 1) ||
-        lineNotes.any((n) => n.marker == null)) {
-      result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
+    var result = marked;
+    if (anchorLinksEnabled) {
+      if (lineNotes.isNotEmpty) {
+        result = addInlineNotePreviewLinks(
+          result,
+          lineIndex: lineIndex,
+          dbNotes: _targetNotes,
+        );
+      }
+      if (_noteLinks.any((link) => link.index1 == lineIndex + 1) ||
+          lineNotes.any((note) => note.marker == null)) {
+        result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
+      }
     }
-    return result;
+    final link = anchorSourceLink;
+    return link.targetSource.isOfficial &&
+            link.targetBookId != null &&
+            utils.getTitleFromPath(link.path2) == chavrutaBerakhotTitle
+        ? markChavrutaPlainNoteMarkers(
+            result,
+            sourceLine: rawLine,
+            notes: lineNotes,
+          )
+        : result;
   }
 
   /// פענוח `otzaria://anchor?ref=<line>_<i>` לקישור שממנו נוצר הסימון.
