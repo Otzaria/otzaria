@@ -1479,7 +1479,6 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             // ספינר מסתובב בזמן עדכון — אינדיקציית פעילות רציפה (ticker עצמאי),
             // כי בשלב ה-apply הארוך אין שינויי state שיבנו מחדש את הכפתור.
             iconWidget: isBusy ? const LoadingIndicator.inline() : null,
-            selected: isBusy,
             onPressed: () {
               final b = ctx.read<LibraryUpdateBloc>();
               if (isBusy) {
