@@ -437,5 +437,33 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         self.assertFalse(home.exists())
 
 
+    def test_late_semantic_metadata_is_resigned_without_changing_application_bytes(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import refresh_release_metadata as refresh
+        self.sign_all()
+        release = {"assets": [{"name": p.name, "size": p.stat().st_size,
+                    "digest": "sha256:" + S.sha256_file(p)} for p in self.release.iterdir()]}
+        path = self.release / A.LEGACY_MANIFEST
+        original = Path(str(path) + ".original")
+        original.write_bytes(path.read_bytes())
+        path.write_text('{"legacy": true, "semantic": "ready"}\n')
+        provider = OpenPgpProvider({"authorizedFingerprints": [self.primary],
+            "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text(), "passphrase": ""})
+        try:
+            provider.initialize()
+            uploads = refresh.prepare(release, self.release, provider=provider)
+            self.assertEqual({p.name for p in uploads}, {A.LEGACY_MANIFEST, A.LEGACY_MANIFEST + ".asc",
+                A.ASSETS_MANIFEST, A.ASSETS_MANIFEST + ".asc", A.SUMS_NAME, A.SUMS_SIGNATURE})
+            for name, content in self.files.items():
+                self.assertEqual((self.release / name).read_bytes(), content)
+            delivered = self.work / 'delivered'
+            delivered.mkdir()
+            for row in release['assets']:
+                shutil.copyfile(self.release / row['name'], delivered / row['name'])
+            self.assertEqual(release_cli.verify_release_folder(delivered, self.primary), [])
+        finally:
+            provider.cleanup()
+
+
 if __name__ == "__main__":
     unittest.main()

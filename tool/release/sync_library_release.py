@@ -1,0 +1,141 @@
+"""Reconcile Latest, including old tags and publication with GITHUB_TOKEN."""
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import quote
+
+from dispatch_library_index import api, released_commit
+
+APP = "Otzaria/otzaria"
+LIBRARY = "Otzaria/SeforimLibrary"
+ACTIVE = {"queued", "in_progress", "waiting", "pending", "requested"}
+
+
+class GitHub:
+    def environment(self, repository):
+        env = dict(os.environ)
+        token = env.get('SEFORIM_LIBRARY_DISPATCH_TOKEN')
+        if repository == LIBRARY and token:
+            env['GH_TOKEN'] = token
+        return env
+
+    def get(self, path, missing=False):
+        repository = '/'.join(path.split('/')[1:3])
+        result = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=60,
+                                env=self.environment(repository))
+        if result.returncode:
+            if missing and "HTTP 404" in result.stderr:
+                return None
+            raise RuntimeError(result.stderr.strip())
+        return json.loads(result.stdout)
+
+    def asset(self, tag, name, repo):
+        raw = subprocess.check_output(["gh", "release", "download", tag, "--repo", repo,
+                                       "--pattern", name, "--output", "-"], timeout=60, env=self.environment(repo))
+        return json.loads(raw)
+
+    def busy(self, workflow):
+        runs = self.get(f"repos/{LIBRARY}/actions/workflows/{workflow}/runs?per_page=100")
+        return any(run["status"] in ACTIVE for run in runs["workflow_runs"])
+
+
+def packaged_tag(manifest):
+    tag = manifest.get("libraryReleaseTag")
+    if tag:
+        return tag
+    tags = {c.get("compatibility", {}).get("libraryReleaseTag")
+            for c in manifest.get("components", [])}
+    tags.discard(None)
+    if len(tags) > 1:
+        raise ValueError("the application manifest names multiple database releases")
+    return next(iter(tags), None)
+
+
+def vectors_ready(gh, tag, provenance):
+    models = provenance.get("semanticModels", {})
+    required = provenance.get("requiredSemanticModels", ["meivin-qa491-onnx", "meivin-qa491-windows-onnx"])
+    legacy = {"meivin-qa491-onnx": "vectors-qa491-",
+              "meivin-qa491-windows-onnx": "vectors-qa491-windows-"}
+    for family in required:
+        prefix = models.get(family, {}).get("releasePrefix") or legacy.get(family)
+        if not prefix:
+            raise ValueError(f"no vector prefix recorded for {family}")
+        release = gh.get(f"repos/{LIBRARY}/releases/tags/{prefix}{tag}", missing=True)
+        if not release or release["draft"]:
+            return False
+        if not {"gates.json", "validation.json"} <= {a["name"] for a in release["assets"]}:
+            return False
+        manifests = [a["name"] for a in release["assets"] if a["name"].endswith('.manifest.json') and '.oxv.' not in a["name"]]
+        if len(manifests) != 1:
+            return False
+        manifest = gh.asset(prefix + tag, manifests[0], LIBRARY)
+        identity = manifest.get('identity', {})
+        model = identity.get('model', {})
+        expected = models.get(family, {})
+        if (manifest.get('libraryReleaseTag') != tag
+                or (expected.get('familyId') and model.get('family_id') != expected['familyId'])
+                or (expected.get('chunkingIdentity') and str(model.get('chunking_identity')) != str(expected['chunkingIdentity']))
+                or (provenance.get('lineTextVersion') and identity.get('text', {}).get('line_text_version') != provenance['lineTextVersion'])):
+            return False
+    return True
+
+
+def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', legacy_app_tag=''):
+    latest = gh.get(f"repos/{APP}/releases/latest")
+    sha = released_commit(latest, token=read_token, repository=APP)
+    latest_db = gh.get(f"repos/{LIBRARY}/releases/latest")["tag_name"]
+    manifest = gh.asset(latest["tag_name"], "otzaria-release-manifest.json", APP) \
+        if any(a["name"] == "otzaria-release-manifest.json" for a in latest.get("assets", [])) else {}
+    packaged = packaged_tag(manifest)
+    backfill = bool(legacy_tag)
+    if legacy_tag:
+        if legacy_app_tag != latest['tag_name'] or not re.fullmatch(r'v[0-9]+-[0-9]{14}', legacy_tag):
+            raise ValueError('legacy backfill must name the exact Latest application and a database tag')
+        if packaged and packaged != legacy_tag:
+            raise ValueError('legacy backfill cannot change an already pinned database')
+        packaged = legacy_tag
+    refresh = backfill
+    released_shas = {sha}
+    for tag in dict.fromkeys(filter(None, [latest_db, packaged])):
+        release = gh.get(f"repos/{LIBRARY}/releases/tags/{tag}")
+        names = {a["name"] for a in release["assets"]}
+        provenance = gh.asset(tag, "otzaria-library-index.provenance.json", LIBRARY) \
+            if "otzaria-library-index.provenance.json" in names else {}
+        if provenance.get('otzaria', {}).get('sha') not in released_shas and provenance.get('otzaria', {}).get('releaseTag') == latest['tag_name']:
+            released_shas.add(gh.get(f"repos/{APP}/commits/{quote(latest['tag_name'], safe='')}").get('sha'))
+        current = (provenance.get("libraryReleaseTag") == tag
+                   and provenance.get("otzaria", {}).get("sha") in released_shas
+                   and provenance.get("channel") == "released")
+        ready = current and vectors_ready(gh, tag, provenance)
+        if ready:
+            refresh |= tag == packaged
+            continue
+        workflow = "build-library-vectors.yml" if current else "build-library-index.yml"
+        if gh.busy(workflow):
+            print(f"{tag}: {workflow} already has active work")
+            continue
+        if not dispatch_token:
+            raise ValueError("SEFORIM_LIBRARY_DISPATCH_TOKEN is required")
+        dispatch(f"repos/{LIBRARY}/actions/workflows/build-library-index.yml/dispatches",
+                 token=dispatch_token, method="POST",
+                 data={"ref": "otzaria", "inputs": {"release_tag": tag, "otzaria_ref": sha}})
+        print(f"Dispatched released index and vector reconciliation: {tag} @ {sha}")
+    return {"app_tag": latest["tag_name"], "app_sha": sha,
+            "library_tag": packaged or "", "refresh": str(refresh).lower(),
+            "signed": str(any(a['name'] == 'otzaria-release-manifest.json.asc' for a in latest.get('assets', []))).lower()}
+
+
+def main():
+    result = reconcile(GitHub(), read_token=os.getenv("GH_TOKEN", ""),
+                       dispatch_token=os.getenv("SEFORIM_LIBRARY_DISPATCH_TOKEN", ""),
+                       legacy_tag=os.getenv('LEGACY_LIBRARY_TAG', ''), legacy_app_tag=os.getenv('LEGACY_APP_TAG', ''))
+    print(json.dumps(result))
+    if os.getenv("GITHUB_OUTPUT"):
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
+            out.writelines(f"{key}={value}\n" for key, value in result.items())
+
+
+if __name__ == "__main__":
+    main()
