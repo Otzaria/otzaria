@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show ListController, SuperSliverList;
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -1208,7 +1209,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
         _engineStateSliver(
           const Padding(
             padding: EdgeInsets.all(AppTokens.spaceLG),
-            child: Center(child: CircularProgressIndicator()),
+            child: LoadingIndicator(),
           ),
           hasExternal: hasExternal,
         ),
@@ -1343,7 +1344,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                 child: Center(
                   child: Column(
                     children: [
-                      CircularProgressIndicator(),
+                      LoadingIndicator(),
                       SizedBox(height: 8),
                       Text('טוען תוצאות...'),
                     ],
