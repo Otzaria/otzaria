@@ -3,6 +3,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -687,6 +688,97 @@ void main() {
       expect(result.selectionStart, greaterThan(-1));
       expect(result.contextText, contains('מיוחדת'));
       expect(result.usedLineFallback, isFalse);
+    });
+
+    group('מופע ידוע מתוך כמה מופעים בשורה', () {
+      // השורה המוצגת שונה מהגולמית (תגיות), אבל סדר המופעים זהה.
+      const rendered = 'אחת שתיים במקום שלוש ארבע חמש שש במקום שבע שמונה';
+      const raw = '<b>אחת</b> שתיים במקום שלוש ארבע חמש שש במקום שבע שמונה';
+
+      test('occurrenceAt מזהה את המופע לפי עמודת ההתחלה', () {
+        final second = rendered.lastIndexOf('במקום');
+        expect(
+          ErrorReportHelper.occurrenceAt(rendered, 'במקום', second),
+          (index: 1, count: 2),
+        );
+        expect(ErrorReportHelper.occurrenceAt(rendered, 'במקום', 3), isNull);
+        expect(ErrorReportHelper.occurrenceAt(rendered, 'במקום', null), isNull);
+      });
+
+      test('ההקשר הוא ארבע מילים סביב המופע שנבחר, לא כל השורה', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const [raw],
+          selectedText: 'במקום',
+          preferredLineNumber: 0,
+          occurrence: (index: 1, count: 2),
+        );
+
+        expect(result.ambiguousOccurrences, 0);
+        expect(result.usedLineFallback, isFalse);
+        expect(result.selectionStart, raw.lastIndexOf('במקום'));
+        expect(result.contextText, 'שלוש ארבע חמש שש במקום שבע שמונה');
+      });
+
+      test('בלי מופע ידוע — העמימות מדווחת עם מספר המופעים', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const [raw],
+          selectedText: 'במקום',
+          preferredLineNumber: 0,
+        );
+
+        expect(result.ambiguousOccurrences, 2);
+      });
+
+      test('מספר מופעים שונה מהשורה המוצגת — לא מנחשים', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const ['$raw במקום'],
+          selectedText: 'במקום',
+          preferredLineNumber: 0,
+          occurrence: (index: 1, count: 2),
+        );
+
+        expect(result.ambiguousOccurrences, 3);
+        expect(result.usedLineFallback, isTrue);
+      });
+
+      test('מפרש מחלונית (שורה יחידה, מספר שורה מהספר) — עמימות מזוהה', () {
+        final result = ErrorReportHelper.resolveSelectionContext(
+          content: const [raw],
+          selectedText: 'במקום',
+          preferredLineNumber: 41,
+        );
+
+        expect(result.ambiguousOccurrences, 2);
+      });
+
+      testWidgets('בלי מופע ידוע הטופס לא נפתח, ומוצגת הנחיה לסמן עוד', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()),
+        );
+
+        await ErrorReportHelper.showErrorReportDialog(
+          context: navigatorKey.currentContext!,
+          selectedText: 'במקום',
+          state: null,
+          fontSize: 16,
+          bookTitle: 'ספר בדיקה',
+          savedSelectedIndex: 0,
+          reportContent: const [raw],
+          reportBook: TextBook(title: 'ספר בדיקה'),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(TabbedReportDialog), findsNothing);
+        // בסביבת הבדיקה שפת הממשק היא אנגלית.
+        expect(
+          find.textContaining('appears 2 times', findRichText: true),
+          findsWidgets,
+        );
+        UiSnack.hide();
+        await tester.pump(const Duration(seconds: 5));
+      });
     });
   });
 

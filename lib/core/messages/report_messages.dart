@@ -58,6 +58,10 @@ abstract class ReportMessages {
   static String bodyTooLarge(int maxKb) =>
       bodyTooLargeTemplate.replaceAll('{limit}', '$maxKb');
 
+  static const ambiguousSelectionTemplate =
+      'הטקסט המסומן מופיע {count} פעמים בקטע. יש לסמן גם כמה מילים סביבו, '
+      'כדי שיהיה ברור באיזה מקום הטעות.';
+
   static const duplicateReportTemplate =
       'דיווח זהה לזה כבר נשלח ל{target} בעבר, ולכן לא נשלחה הודעה נוספת. '
       'הדיווח נקלט במערכת.';

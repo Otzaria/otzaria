@@ -1888,6 +1888,7 @@ class _CombinedViewState extends State<CombinedView> {
   void _openErrorReportDialog(String selectedText, {int? fallbackLineIndex}) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
+    final line = fallbackLineIndex ?? _savedSelectedIndex.value;
 
     ErrorReportHelper.showErrorReportDialog(
       context: context,
@@ -1899,7 +1900,20 @@ class _CombinedViewState extends State<CombinedView> {
       state: state,
       fontSize: widget.textSize,
       bookTitle: widget.tab.book.title,
-      savedSelectedIndex: fallbackLineIndex ?? _savedSelectedIndex.value,
+      savedSelectedIndex: line,
+      selectionOccurrence:
+          line != null &&
+              line == _selectionLineStart &&
+              line == _selectionLineEnd
+          ? ErrorReportHelper.occurrenceAt(
+              _selectionLineAt(
+                state,
+                context.read<SettingsBloc>().state,
+              )(line).text,
+              selectedText,
+              _selectionStartColumn,
+            )
+          : null,
     );
   }
 
@@ -2222,24 +2236,7 @@ class _CombinedViewState extends State<CombinedView> {
     SettingsState settingsState,
     int selectionLength,
   ) {
-    final renderSettings = _selectionRenderSettings(state, settingsState);
-    final lineAt = _selectionLineCache.lines(
-      widget.data,
-      renderSettings,
-      markerKey: (
-        state.linksByLine,
-        state.bodyDisplayProfile.showAnchorMarkers,
-        state.book.versionTitle,
-        _sectionMarkersByLine,
-        _sectionHeadingsByLine,
-        state.continuousReadingMode,
-      ),
-      blockHeadings: (index) => _selectionBlockHeadings(index, state),
-      injectMarkers: (rawLine, index) => prependSectionMarker(
-        _injectAnchorMarkersForLine(rawLine, index, state),
-        _sectionMarkersByLine[index],
-      ),
-    );
+    final lineAt = _selectionLineAt(state, settingsState);
     final window = buildSelectionWindow(
       visibleIndices: state.visibleIndices,
       totalLines: widget.data.length,
@@ -2257,6 +2254,29 @@ class _CombinedViewState extends State<CombinedView> {
           _hasCommentaries(state, line),
     );
     return (window: window, lineAt: lineAt, paragraphs: paragraphs);
+  }
+
+  SelectionLine Function(int) _selectionLineAt(
+    TextBookLoaded state,
+    SettingsState settingsState,
+  ) {
+    return _selectionLineCache.lines(
+      widget.data,
+      _selectionRenderSettings(state, settingsState),
+      markerKey: (
+        state.linksByLine,
+        state.bodyDisplayProfile.showAnchorMarkers,
+        state.book.versionTitle,
+        _sectionMarkersByLine,
+        _sectionHeadingsByLine,
+        state.continuousReadingMode,
+      ),
+      blockHeadings: (index) => _selectionBlockHeadings(index, state),
+      injectMarkers: (rawLine, index) => prependSectionMarker(
+        _injectAnchorMarkersForLine(rawLine, index, state),
+        _sectionMarkersByLine[index],
+      ),
+    );
   }
 
   List<String> _selectionBlockHeadings(int index, TextBookLoaded state) =>
