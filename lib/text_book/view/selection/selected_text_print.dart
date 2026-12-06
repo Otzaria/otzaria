@@ -85,6 +85,12 @@ class SelectedTextPrintRequest {
     final html = denialMessage == null
         ? await compute(_formatSelectionHtml, (
             text: text,
+            hideNoteMarkers:
+                !profile.showAnchorMarkers ||
+                !state.bodyDisplayProfile.showAnchorMarkers,
+            textWithNoteMarkers: profile.showAnchorMarkers
+                ? null
+                : SourceSelection.withNotesForCopy(source, selectedText),
             lines: first == null
                 ? <String>[]
                 : content.sublist(first, last! + 1),
@@ -108,6 +114,8 @@ class SelectedTextPrintRequest {
 String _formatSelectionHtml(
   ({
     String text,
+    bool hideNoteMarkers,
+    String? textWithNoteMarkers,
     List<String> lines,
     int firstLine,
     DivineNameSpans names,
@@ -115,8 +123,15 @@ String _formatSelectionHtml(
   })
   selection,
 ) {
-  final (:text, :lines, :firstLine, :names, :namesAlreadySubstituted) =
-      selection;
+  final (
+    :text,
+    :hideNoteMarkers,
+    :textWithNoteMarkers,
+    :lines,
+    :firstLine,
+    :names,
+    :namesAlreadySubstituted,
+  ) = selection;
   if (lines.isEmpty) {
     return const HtmlEscape(HtmlEscapeMode.element).convert(text);
   }
@@ -138,6 +153,8 @@ String _formatSelectionHtml(
     sourceContent: lines,
     selectionLineStart: 0,
     selectionLineEnd: lines.length - 1,
+    hideNoteMarkers: hideNoteMarkers,
+    textWithNoteMarkers: textWithNoteMarkers,
   );
   return html == text
       ? const HtmlEscape(HtmlEscapeMode.element).convert(text)

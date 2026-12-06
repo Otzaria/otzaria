@@ -572,6 +572,101 @@ void main() {
       }
     });
   });
+
+  group('ציוני הערות שוליים בהעתקת בחירה (#4389)', () {
+    const line = 'אמר<sup class="footnote-marker">(1)</sup> רבי יוחנן';
+    final link = Link(
+      heRef: 'מפרש בדיקה א, ב',
+      index1: 1,
+      path2: 'מפרש בדיקה',
+      index2: 1,
+      connectionType: 'commentary',
+    );
+
+    Future<({String plainText, String htmlText})> copyAll(
+      TextDisplayPatch copy,
+    ) async {
+      final shown = renderSelectionLineWithMarkers(
+        rawText: line,
+        settings: const RenderSettings(),
+      );
+      final copied = await buildSelectedTextCopy(
+        plainText: shown.text,
+        selectedIndex: 0,
+        sourceContent: const [line],
+        textBookState: _state(line, link, copy),
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.body,
+        source: SourceSelection.strip(
+          shownText: shown.text,
+          lines: [shown],
+          startColumn: 0,
+        ),
+      );
+      return (plainText: copied!.plainText, htmlText: copied.htmlText);
+    }
+
+    test('הספר מציג וערוץ ההעתקה מסתיר — הציון אינו מועתק', () async {
+      final copied = await copyAll(
+        const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      );
+      expect(copied.plainText, 'אמר רבי יוחנן');
+      expect(copied.htmlText, isNot(contains('(1)')));
+    });
+
+    const richLine =
+        'תחילה <strong>אב</strong> <sup class="footnote-marker">(1)</sup> '
+        '<a href="https://example.org/ref">גד</a> סוף';
+    for (final (hideInDisplay, repeats) in [
+      (false, false),
+      (true, false),
+      (false, true),
+    ]) {
+      test(
+        'שומר עיצוב בבחירה חלקית שחוצה ציון הערה ($hideInDisplay, $repeats)',
+        () async {
+          final raw = repeats ? '<i>אב גד</i> $richLine' : richLine;
+          final rendered = renderSelectionLineWithMarkers(
+            rawText: raw,
+            settings: RenderSettings(hideNoteMarkers: hideInDisplay),
+          );
+          final start = rendered.text.lastIndexOf('אב');
+          final shown = rendered.text.substring(
+            start,
+            rendered.text.indexOf(' סוף'),
+          );
+          final copied = (await buildSelectedTextCopy(
+            plainText: shown,
+            selectedIndex: 0,
+            selectionLineStart: 0,
+            selectionLineEnd: 0,
+            sourceContent: [raw],
+            textBookState: null,
+            settingsState: SettingsState.initial(),
+            copyProfile: const TextDisplayProfile(
+              anchorMarkers: MarkVisibility.hide,
+            ),
+            source: SourceSelection.strip(
+              shownText: shown,
+              lines: [rendered],
+              startColumn: start,
+            ),
+          ))!;
+          expect(copied.plainText, 'אב גד');
+          expect(
+            copied.htmlText,
+            '<strong>אב</strong> <a href="https://example.org/ref">גד</a>',
+          );
+        },
+      );
+    }
+
+    test('ערוץ ההעתקה כמו התצוגה — הציון מועתק', () async {
+      final copied = await copyAll(const TextDisplayPatch());
+      expect(copied.plainText, contains('(1)'));
+      expect(copied.htmlText, contains('(1)'));
+    });
+  });
 }
 
 TextBookLoaded _state(String line, Link link, TextDisplayPatch copy) {

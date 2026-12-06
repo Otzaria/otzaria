@@ -2236,7 +2236,11 @@ class _CombinedViewState extends State<CombinedView> {
       ),
       blockHeadings: (index) => _selectionBlockHeadings(index, state),
       injectMarkers: (rawLine, index) => prependSectionMarker(
-        _injectAnchorMarkersForLine(rawLine, index, state),
+        _injectAnchorMarkersForLine(
+          inline_notes.addInlineNotePreviewLinks(rawLine, lineIndex: index),
+          index,
+          state,
+        ),
         _sectionMarkersByLine[index],
       ),
     );

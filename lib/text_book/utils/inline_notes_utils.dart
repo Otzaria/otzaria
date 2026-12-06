@@ -220,6 +220,72 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
   return result.toString();
 }
 
+final _noteMarkerKeyword = RegExp(
+  r'(?:footnote|book-note)-marker',
+  caseSensitive: false,
+);
+final _noteMarkerRegExp = RegExp(
+  r' ?(?:<a class="book-note-marker" '
+  r'href="otzaria://book-note\?line=\d+&(?:amp;)?note=\d+">.*?</a>|'
+  r'''(<sup(?=\s)(?:[^<>"']|"[^"]*"|'[^']*')*>).*?</sup\s*>)''',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+bool _isNoteMarker(Match match) {
+  final tag = match[1];
+  if (tag == null || tag == '<sup class="footnote-marker">') return true;
+  if (!_noteMarkerKeyword.hasMatch(tag)) return false;
+  final element = html_parser.parseFragment(tag).children.singleOrNull;
+  return element?.classes.any(
+        (token) => token.toLowerCase() == 'footnote-marker',
+      ) ==
+      true;
+}
+
+/// עוטף כל ציון הערה ב-[open] וב-[close], כדי לאתר אותו אחרי העיבוד.
+String tagFootnoteMarkers(String html, String open, String close) {
+  if (!_noteMarkerKeyword.hasMatch(html)) return html;
+  return html.replaceAllMapped(_noteMarkerRegExp, (match) {
+    final marker = match[0]!;
+    if (!_isNoteMarker(match)) return marker;
+    final space = marker.startsWith(' ') ? ' ' : '';
+    return '$space$open${marker.substring(space.length)}$close';
+  });
+}
+
+/// מסיר ציוני הערות מזוהים ומשאיר רווח קיים אם אחריו בא טקסט.
+String removeFootnoteMarkers(String html, {List<int>? sourceOffsets}) {
+  if (!_noteMarkerKeyword.hasMatch(html)) return html;
+  StringBuffer? result;
+  var written = 0;
+  void copy(int start, int end) {
+    (result ??= StringBuffer()).write(html.substring(start, end));
+    sourceOffsets?.setRange(
+      written,
+      written + end - start,
+      sourceOffsets,
+      start,
+    );
+    written += end - start;
+  }
+
+  var last = 0;
+  for (final marker in _noteMarkerRegExp.allMatches(html)) {
+    if (!_isNoteMarker(marker)) continue;
+    final keepSpace =
+        marker[0]!.startsWith(' ') &&
+        marker.end < html.length &&
+        html[marker.end].trim().isNotEmpty;
+    copy(last, keepSpace ? marker.start + 1 : marker.start);
+    last = marker.end;
+  }
+  if (result == null) return html;
+  copy(last, html.length);
+  sourceOffsets?.length = written;
+  return result.toString();
+}
+
 /// מסיר גם את אות ההפניה וגם את גוף ההערה — לחיפוש ולאינדוקס, שבהם תגי ה-HTML
 /// נמחקים והשאריות היו נשארות כטקסט חשוף שמזהם את התוצאות.
 /// אות ההפניה מפרידה מילים באינדקס, ולכן במקומה נשאר רווח.

@@ -7,7 +7,7 @@ import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
-    show stripInlineNotesFromHeading;
+    show removeFootnoteMarkers, stripInlineNotesFromHeading;
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
@@ -52,12 +52,15 @@ class CopyUtils {
     bool removeNikud = false,
     TextDisplayProfile? profile,
   }) {
+    final textProfile = profile?.showAnchorMarkers == false
+        ? profile!.copyWith(anchorMarkers: MarkVisibility.show)
+        : profile;
     final processedPlainText = applyCopyPreferences(
       text: plainText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     if ((!replaceHolyNames && !removeNikud && profile == null) ||
@@ -74,11 +77,13 @@ class CopyUtils {
     }
 
     final processedHtmlText = _applyCopyPreferencesToHtml(
-      htmlText: htmlText,
+      htmlText: profile?.showAnchorMarkers == false && htmlText != plainText
+          ? removeFootnoteMarkers(htmlText)
+          : htmlText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     final normalizedPlainText = _normalizeCopiedText(processedPlainText);
