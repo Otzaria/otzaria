@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -28,7 +32,12 @@ void main() {
   late LineScrollController lines;
   late int closeRequests;
 
-  Future<void> mount(WidgetTester tester, int target) async {
+  Future<void> mount(
+    WidgetTester tester,
+    int target, {
+    bool splitSource = false,
+    Future<OpenedTab> Function(OpenedTab)? withCompanion,
+  }) async {
     final book = TextBook(
       title: 'ספר ניווט',
       id: 2817,
@@ -38,6 +47,8 @@ void main() {
       tester,
       book: book,
       target: target,
+      splitSource: splitSource,
+      withCompanion: withCompanion,
     );
     final bloc = _TextBookBloc(
       TextBookLoaded(
@@ -72,16 +83,25 @@ void main() {
       focus.dispose();
       lines.dispose();
     });
+    final viewer = BlocProvider<TextBookBloc>.value(
+      value: bloc,
+      child: TocViewer(
+        lines: lines,
+        closeLeftPaneCallback: () => closeRequests++,
+        focusNode: focus,
+      ),
+    );
     await tester.pumpWidget(
       harness.wrap(
-        BlocProvider<TextBookBloc>.value(
-          value: bloc,
-          child: TocViewer(
-            lines: lines,
-            closeLeftPaneCallback: () => closeRequests++,
-            focusNode: focus,
-          ),
-        ),
+        splitSource
+            ? SplitPaneView(
+                root: harness.sourceTab,
+                paneBuilder: (pane) =>
+                    identical(pane, harness.source) ? viewer : const SizedBox(),
+                onRatioChanged: (_) {},
+              )
+            : viewer,
+        fullWidth: splitSource,
       ),
     );
     await tester.pumpAndSettle();
@@ -137,6 +157,58 @@ void main() {
         reason: 'the opener receives a copy, so the temporary tab is disposed',
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
+
+  for (final closeSource in [false, true]) {
+    testWidgets(
+      'a split TOC anchors the insertion while another tab is selected '
+      '(source closed: $closeSource)',
+      (tester) async {
+        final pending = Completer<OpenedTab>();
+        TextBookTab? requested;
+        await mount(
+          tester,
+          3,
+          splitSource: true,
+          withCompanion: (tab) {
+            requested = tab as TextBookTab;
+            return pending.future;
+          },
+        );
+        addTearDown(() {
+          if (!pending.isCompleted && requested != null) {
+            pending.complete(requested);
+          }
+        });
+        final source = harness.sourceTab;
+        final other = harness.existing;
+        await openTocTargetMenu(tester, row(3));
+        await chooseTocTargetAction(tester, 'פתח בכרטיסייה חדשה');
+        final target = requested!;
+        expect(harness.tabs.state.tabs, [source, other]);
+
+        harness.tabs.add(const SetCurrentTab(1));
+        if (closeSource) harness.tabs.add(RemoveTab(source));
+        await tester.pumpAndSettle();
+        expect(harness.tabs.state.currentTab, same(other));
+
+        pending.complete(target);
+        await tester.pumpAndSettle();
+        expect(harness.tabs.state.currentTab, same(other));
+        if (closeSource) {
+          expect(harness.tabs.state.tabs, [other]);
+          expect(
+            () => target.currentTitle.addListener(() {}),
+            throwsFlutterError,
+          );
+        } else {
+          expect(harness.tabs.state.tabs, [source, target, other]);
+          expect(TocTargetMenuHarness.indexOf(harness.source), 7);
+          expect(target.index, 3);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
   }
 
   testWidgets('text TOC normal click keeps existing in-place navigation', (

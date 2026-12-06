@@ -16,6 +16,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -80,6 +81,7 @@ class RecordingTocWindowOpener implements WindowOpener {
   @override
   Future<bool> openWindow({
     OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
     ({int x, int y})? origin,
     ({int left, int top, int width, int height})? bounds,
     bool inheritPlacement = true,
@@ -108,6 +110,7 @@ class TocTargetMenuHarness {
   TocTargetMenuHarness._({
     required this.book,
     required this.source,
+    required this.sourceTab,
     required this.existing,
     required this.tabs,
     required this.history,
@@ -117,6 +120,7 @@ class TocTargetMenuHarness {
 
   final Book book;
   final OpenedTab source;
+  final OpenedTab sourceTab;
   final OpenedTab existing;
   final TabsBloc tabs;
   final HistoryBloc history;
@@ -127,6 +131,8 @@ class TocTargetMenuHarness {
     WidgetTester tester, {
     required Book book,
     required int target,
+    bool splitSource = false,
+    Future<OpenedTab> Function(OpenedTab)? withCompanion,
   }) async {
     final profile = AppPaths.debugProfileDataRootPath;
     expect(
@@ -143,14 +149,20 @@ class TocTargetMenuHarness {
     );
     final repository = _TabsRepository();
     final source = OpenedTab.fromBook(book, 7)..historySlot = 'source';
+    final sourceTab = splitSource
+        ? CombinedTab(
+            rightTab: source,
+            leftTab: TextBookTab(book: TextBook(title: 'ספר נלווה'), index: 0),
+          )
+        : source;
     final existing = OpenedTab.fromBook(book, target)..historySlot = 'existing';
     final tabs = TabsBloc(
       repository: repository,
       session: repository.window,
       disposeDelay: Duration.zero,
-      withCompanion: (tab) async => tab,
+      withCompanion: withCompanion ?? (tab) async => tab,
     );
-    tabs.add(ReplaceAllTabs([source, existing], 0));
+    tabs.add(ReplaceAllTabs([sourceTab, existing], 0));
     final history = HistoryBloc(
       _HistoryRepository([
         Bookmark(
@@ -172,7 +184,7 @@ class TocTargetMenuHarness {
     WindowOpener.debugOverride = windows;
     RunnerWindowChannel.debugSupportedOverride = true;
     await tester.pump();
-    expect(tabs.state.tabs, [source, existing]);
+    expect(tabs.state.tabs, [sourceTab, existing]);
     expect(history.state.history.single.index, 12);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -185,6 +197,7 @@ class TocTargetMenuHarness {
     return TocTargetMenuHarness._(
       book: book,
       source: source,
+      sourceTab: sourceTab,
       existing: existing,
       tabs: tabs,
       history: history,
