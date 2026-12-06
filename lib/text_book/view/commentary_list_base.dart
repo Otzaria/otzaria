@@ -416,19 +416,23 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   String _getLinkKey(Link link) => commentaryLinkKey(link);
 
-  Future<CommentaryCopyGuard?> _multiItemCopyGuard() async {
+  Future<CommentaryCopyGuard?> _multiItemCopyGuard() async =>
+      _captureMultiItemCopyGuard()?.call();
+
+  /// הבחירה נלכדת עכשיו, וההגבלה נבדקת רק בקריאה לתוצאה: בגרירה החוצה
+  /// הבחירה כבר משתנה עד שהגרירה מתחילה.
+  Future<CommentaryCopyGuard> Function()? _captureMultiItemCopyGuard() {
     final links = selectedItemLinks(_itemKeys, _orderedLinks, _getLinkKey);
     if (links.isEmpty) return null;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return null;
-    // הבחירה נלכדת עכשיו: בגרירה החוצה היא כבר משתנה כשההגבלה נבדקת.
     final selections = {
       for (final link in links)
         _getLinkKey(link): CommentarySelectionTracker.selectionIn(
           _itemKeys[_getLinkKey(link)]!,
         ),
     };
-    return buildCommentaryCopyGuard(
+    return () => buildCommentaryCopyGuard(
       links,
       selectionOf: (link) => selections[_getLinkKey(link)],
       renderSettings: RenderSettings.fromProfile(
@@ -450,7 +454,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       plainText: text,
       fontSize: widget.fontSize,
       link: selection.link,
-      guard: _multiItemCopyGuard(),
+      guard: _captureMultiItemCopyGuard(),
     );
   }
 

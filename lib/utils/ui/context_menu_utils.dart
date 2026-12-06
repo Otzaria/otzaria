@@ -591,26 +591,22 @@ class ContextMenuUtils {
     TextDisplayProfile displayProfile,
   ) => applyTextDisplayProfile(content, displayProfile);
 
-  /// העתקת טקסט מעוצב (HTML) ללוח
-  /// [removeNikud] — "העתק בלי ניקוד" (issue #851): מסיר ניקוד וטעמים
-  /// מהעותק בלבד, בלי לגעת בתצוגה.
-  /// [protection]/[segmentCount] — לבחירה החוצה כמה מפרשים ([link] null);
-  /// אחרת נגזרים מ-[link].
   /// התוכן ש-[copyFormattedText] מעתיק, בלי לגעת בלוח — לגרירת הטקסט
   /// הנבחר מחלוניות המפרשים והקישורים אל אפליקציה אחרת (issue #6780).
-  /// ההגדרות נלכדות עכשיו, וההגבלה וההמרה רצות רק כשהגרירה מתחילה.
+  /// ההגדרות נלכדות עכשיו, וההגבלה ([guard]) וההמרה רצות רק כשהגרירה
+  /// מתחילה.
   static SelectedTextDragPreparation? captureFormattedTextDrag({
     required BuildContext context,
     required String plainText,
     required double fontSize,
     Link? link,
-    Future<CommentaryCopyGuard?>? guard,
+    Future<CommentaryCopyGuard?> Function()? guard,
   }) {
     if (plainText.trim().isEmpty) return null;
     final settingsState = context.read<SettingsBloc>().state;
     final textBookState = _maybeTextBookState(context);
     return () async {
-      final multiItem = await guard;
+      final multiItem = await guard?.call();
       final resolvedProtection =
           multiItem?.protection ??
           (link == null
@@ -646,6 +642,11 @@ class ContextMenuUtils {
     };
   }
 
+  /// העתקת טקסט מעוצב (HTML) ללוח
+  /// [removeNikud] — "העתק בלי ניקוד" (issue #851): מסיר ניקוד וטעמים
+  /// מהעותק בלבד, בלי לגעת בתצוגה.
+  /// [protection]/[segmentCount] — לבחירה החוצה כמה מפרשים ([link] null);
+  /// אחרת נגזרים מ-[link].
   static Future<void> copyFormattedText({
     required BuildContext context,
     required String? savedSelectedText,
