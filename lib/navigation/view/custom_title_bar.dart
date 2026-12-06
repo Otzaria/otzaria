@@ -1591,11 +1591,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
   /// עוטף כרטיסיה בטיפול הלחיצות שלה.
   ///
-  /// בחירת הטאב על pointer-down: לחצן אמצעי סוגר (בלשונית מפוצלת — רק את
-  /// החלונית שהחצי שלה נלחץ), לחצן ראשי (או תחילת גרירה)
-  /// בוחר. לחצן ימני אינו בוחר — אחרת הבחירה גוררת rebuild שהורס את
-  /// ה-AppContextMenuRegion לפני שתפריט ההקשר נפתח. משתמשים ב-Listener פסיבי
-  /// כי הגרירה המיידית (ReorderableDragStartListener) זוכה ב-arena וחוסמת onTap.
+  /// לחצן ראשי בוחר בשחרור. כשהגרירה זוכה בזירת המחוות, הרצועה קובעת
+  /// מה לעשות לפי יעד השחרור. לחצן אמצעי סוגר וימני פותח תפריט.
   Widget _wrapWithTabPointer(
     BuildContext context,
     OpenedTab tab,
