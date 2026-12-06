@@ -54,11 +54,11 @@ void main() {
       await dir.delete(recursive: true);
     });
     final engine = await SearchEngine.newInstance(path: dir.path);
-    final original = TantivyDataProvider.instance;
+    final original = TantivyDataProvider.instanceIfCreated;
     final provider = TantivyDataProvider.forTesting(Future.value(engine));
     TantivyDataProvider.instance = provider;
     addTearDown(() async {
-      TantivyDataProvider.instance = original;
+      if (original != null) TantivyDataProvider.instance = original;
       await provider.dispose();
     });
     await engine.addTextBook(
@@ -71,14 +71,17 @@ void main() {
     await engine.commit();
   });
 
-  // The delay is a controlled cold catalogue, never reported as engine time.
-  for (final delayMs in [150, 0]) {
+  // Warm Flutter layout, Dart JIT and native query machinery in every cell.
+  // The measured cold case then differs only in catalogue availability.
+  for (final (name, delayMs, measured) in [
+    ('warm up result cards', 0, false),
+    ('first result frame with 150ms catalogue', 150, true),
+    ('first result frame with ready catalogue', 0, true),
+  ]) {
     late SearchBloc bloc;
     late SearchingTab tab;
     late _Settings settings;
-    testWidgets('first result frame with ${delayMs}ms catalogue', (
-      tester,
-    ) async {
+    testWidgets(name, (tester) async {
       final library = Library(categories: [])
         ..books.add(TextBook(id: 1, title: title));
       settings = _Settings();
@@ -125,7 +128,14 @@ void main() {
           bloc.add(UpdateSearchQuery(query));
         });
         int? firstFrame;
-        final cards = find.byType(EngineResultCard).hitTestable();
+        // The enclosing InkWell owns hits in the whitespace between the
+        // title and snippet; the card's inner Padding does not.
+        final cards = find
+            .ancestor(
+              of: find.byType(EngineResultCard),
+              matching: find.byType(InkWell),
+            )
+            .hitTestable();
         while (watch.elapsed < const Duration(seconds: 20)) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 2)),
@@ -140,11 +150,19 @@ void main() {
             break;
           }
         }
-        expect(firstFrame, isNotNull);
+        expect(
+          firstFrame,
+          isNotNull,
+          reason:
+              'results=${bloc.state.results.length}, total=${bloc.state.totalResults}, '
+              'loading=${bloc.state.isLoading}, facets=${bloc.state.facetCounts}, '
+              'error=${bloc.state.errorMessage}, cards=${find.byType(EngineResultCard).evaluate().length}',
+        );
         expect(bloc.state.isLoading, isFalse);
         expect(bloc.state.totalResults, count);
         expect(bloc.state.facetCounts['/'], count);
         expect(bloc.state.results, hasLength(count));
+        if (!measured) return;
         final rows = [
           for (final r in bloc.state.results)
             [r.filePath, r.segment.toString(), r.text],

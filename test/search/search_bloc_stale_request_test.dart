@@ -12,13 +12,17 @@ import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+
 import '../support/search_engine_test_init.dart';
+import '../test_helpers/memory_cache_provider.dart';
 
 Future<void> main() async {
   // sanitizeQuery מאציל למנוע ה-Rust.
   final engineReady = await tryInitSearchEngine();
 
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
 
   group('חיפוש שהוחלף בזמן ריצה', () {
     late _ControlledSearchRepository repository;
@@ -104,6 +108,7 @@ Future<void> main() async {
         expect(bloc.state.totalResults, 1);
         expect(bloc.state.isCounting, isFalse);
         expect(bloc.state.facetCounts, isEmpty);
+        expect(bloc.state.facetCountsPending, isTrue);
         final finished = waitFor((s) => !s.isLoading);
         await repository.stream.close();
         await finished;
@@ -114,6 +119,7 @@ Future<void> main() async {
         catalogue.complete(library);
         await pumpEventQueue();
         expect(bloc.state.facetCounts['/'], replace ? isNull : 1);
+        expect(bloc.state.facetCountsPending, isFalse);
         expect(
           bloc.facetCountsSignatureForTesting,
           replace ? isNull : isNotNull,
@@ -148,8 +154,10 @@ Future<void> main() async {
         await waitFor((s) => s.results.length == 2);
         expect(bloc.state.totalResults, 2);
         expect(bloc.state.facetCounts, isEmpty);
+        expect(bloc.state.facetCountsPending, isTrue);
         frame.complete();
         await waitFor((s) => s.facetCounts['/'] == 2);
+        expect(bloc.state.facetCountsPending, isFalse);
       },
     );
 

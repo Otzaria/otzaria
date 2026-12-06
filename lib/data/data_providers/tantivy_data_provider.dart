@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -43,14 +44,15 @@ class TantivyDataProvider {
       >();
 
   Future<SearchEngine> engineForSearch(SearchEngineRequest request) {
-    if (UserRegexQuery.isValid(request.query)) return engine;
-    if (request.searchMode == SearchMode.fuzzy) return engineForMorphology();
+    if (request.searchMode == SearchMode.fuzzy) {
+      return _withDictionaries(morphology: true, query: request.query);
+    }
     bool usesLexicon(Map<String, bool> options) =>
         options['תרגום ארמי'] == true || options['ראשי תיבות'] == true;
     if (request.searchOptions.values.any(usesLexicon) ||
         (request.searchMode == SearchMode.advanced &&
             request.negativeSearchOptions.values.any(usesLexicon))) {
-      return _withDictionaries(morphology: false);
+      return _withDictionaries(morphology: false, query: request.query);
     }
     return engine;
   }
@@ -59,7 +61,10 @@ class TantivyDataProvider {
   Future<SearchEngine> engineForMorphology() =>
       _withDictionaries(morphology: true);
 
-  Future<SearchEngine> _withDictionaries({required bool morphology}) async {
+  Future<SearchEngine> _withDictionaries({
+    required bool morphology,
+    String? query,
+  }) async {
     while (true) {
       final opening = engine;
       final generation = _engineInit.current;
@@ -73,7 +78,9 @@ class TantivyDataProvider {
         continue;
       }
       final gates = _dictionaries[value];
-      if (gates != null) {
+      // Parsing a wrapped regex calls Rust synchronously. The engine must
+      // finish opening first, even for the first search on a cold start.
+      if (gates != null && (query == null || !UserRegexQuery.isValid(query))) {
         if (morphology) {
           await gates.morphology.ensure(
             () => _loadDiagnostics.phase('prepareMagicDictionary', () async {
@@ -191,6 +198,22 @@ class TantivyDataProvider {
 
   /// מחזיר את הספק רק אם כבר נוצר; תחזוקת זיכרון אינה פותחת מנוע.
   static TantivyDataProvider? get instanceIfCreated => _instance;
+
+  /// Reads native counters only for an already initialized, current index.
+  Future<Map<String, dynamic>?> highlightPatternStatsIfReady() async {
+    final generation = _engineInit.current;
+    if (!isInitialized.value ||
+        generation == null ||
+        !isCurrentEngine(generation)) {
+      return null;
+    }
+    final value = await generation;
+    if (!isCurrentEngine(generation)) return null;
+    final stats = await engineHighlightPatternStats(engine: value);
+    return isCurrentEngine(generation)
+        ? jsonDecode(stats) as Map<String, dynamic>
+        : null;
+  }
 
   final _loadDiagnostics = IndexLoadDiagnostics();
   bool? _indexedBooksLoaded;
@@ -398,13 +421,13 @@ class TantivyDataProvider {
   ) async {
     // מילון פתוח ב-Windows מוחלף בפתיחת המנוע הבאה כשהאינדוקס פעיל.
     if (isIndexing.value) return replace();
-    final searchEngine = await engine;
-    final gate = _dictionaries[searchEngine]?.morphology;
-    final previous = gate?.current;
-    Future<void> update() async {
-      // Finish a first fuzzy search's attach before detaching. New searches
-      // share this replacement's gate until the new dictionary is installed.
-      if (previous != null) await previous.catchError((Object _) {});
+    await _runLifecycle(() async {
+      final searchEngine = await _availableEngine();
+      final gate = _dictionaries[searchEngine]?.morphology;
+      // An automatic download before the first fuzzy search need only move
+      // the file. Keep it unopened until a request actually needs it.
+      if (gate != null && gate.current == null) return replace();
+      await gate?.current?.catchError((Object _) {});
       final dictPath = await AppPaths.getMagicDictionaryPath();
       await searchEngine.setMagicDictionaryPath(path: '$dictPath.detached');
       try {
@@ -412,9 +435,7 @@ class TantivyDataProvider {
       } finally {
         await _attachMagicDictionary(searchEngine);
       }
-    }
-
-    await (gate?.start(update) ?? update());
+    });
   }
 
   Future<SearchLexiconInput?> _bundledLexicon(String path) async {

@@ -58,15 +58,17 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   /// מזהה הביטול במנוע של החיפוש הנוכחי; חיפוש חדש או סגירה מבטלים אותו.
   int? _engineRequestId;
 
-  final _submitted = Expando<Stopwatch>();
+  final _submitted = Expando<({Stopwatch elapsed, int session})>();
   SearchPaintTrace? _paintTrace;
   SearchPaintTrace? get paintTrace => _paintTrace;
 
   @override
   void onEvent(SearchEvent event) {
-    if (event is UpdateSearchQuery &&
-        DeveloperDiagnostics.instance.isCollecting) {
-      _submitted[event] = Stopwatch()..start();
+    if (event is UpdateSearchQuery) {
+      final session = DeveloperDiagnostics.instance.collectionSession;
+      if (session != null) {
+        _submitted[event] = (elapsed: Stopwatch()..start(), session: session);
+      }
     }
     super.onEvent(event);
   }
@@ -269,6 +271,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isLoading: false,
           isCounting: false,
           facetCounts: const {},
+          facetCountsPending: false,
         ),
       );
       return;
@@ -286,21 +289,25 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isLoading: false,
           isCounting: false,
           facetCounts: const {},
+          facetCountsPending: false,
         ),
       );
       return;
     }
 
     final engineRequestId = _engineRequestId = LexicalSearchRequestIds.next();
-    final elapsed = _submitted[event];
-    final session = DeveloperDiagnostics.instance.collectionSession;
-    final trace = _paintTrace = elapsed == null || session == null
+    final submitted = _submitted[event];
+    final trace = _paintTrace =
+        submitted == null ||
+            submitted.session != DeveloperDiagnostics.instance.collectionSession
         ? null
-        : SearchPaintTrace(engineRequestId, elapsed, session);
+        : SearchPaintTrace(
+            engineRequestId,
+            submitted.elapsed,
+            submitted.session,
+          );
     final requestedFacets = List<String>.from(state.currentFacets);
     final configuration = state.configuration;
-    final shouldPreserveFacetCounts =
-        state.searchQuery == query && state.facetCounts.isNotEmpty;
     // הצילום והחתימה נבנים באותו בלוק סינכרוני — בלי await ביניהם — כדי
     // שהספירה שתרוץ ברקע תתאים תמיד לחתימה שתישמר איתה.
     final recountInputs = _currentFacetRecountInputs();
@@ -313,6 +320,13 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.facetCounts.isNotEmpty &&
         recountSignature == _facetCountsSignature;
 
+    // עץ ה-facets נבנה על טווח הסריקה המקורי: כשהחיפוש רץ על אותו טווח, ספירות
+    // ה-stream המשולב משרתות גם את העץ — ריצה אחת של השאילתה במקום שלוש.
+    final scopeEqualsSearch = setEquals(
+      requestedFacets.toSet(),
+      state.searchScopeFacets.toSet(),
+    );
+
     emit(
       state.copyWith(
         searchQuery: query,
@@ -323,7 +337,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         totalGroups: null,
         isLoading: true,
         isCounting: true,
-        facetCounts: shouldPreserveFacetCounts ? state.facetCounts : const {},
+        facetCounts: shouldSkipFacetRecount ? state.facetCounts : const {},
+        facetCountsPending: !scopeEqualsSearch && !shouldSkipFacetRecount,
         // איפוס שגיאה קודמת בתחילת חיפוש חדש, אחרת הודעת שגיאה ישנה הייתה
         // נשארת ב-state ומבלבלת את המשתמש במהלך החיפוש החדש.
         errorMessage: null,
@@ -346,13 +361,6 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // לטאב גלוי נותנים תחילה לצייר את התוצאות. גם ספירת תת-בחירה
     // שרצה במקביל ממתינה כאן לפני מיפוי הקטלוג על ה-UI isolate.
     final firstResultFrame = Completer<void>();
-
-    // עץ ה-facets נבנה על טווח הסריקה המקורי: כשהחיפוש רץ על אותו טווח, ספירות
-    // ה-stream המשולב משרתות גם את העץ — ריצה אחת של השאילתה במקום שלוש.
-    final scopeEqualsSearch = setEquals(
-      requestedFacets.toSet(),
-      state.searchScopeFacets.toSet(),
-    );
 
     // ספירת-ספרים נפרדת נדרשת רק כשהחיפוש רץ על תת-בחירה מהעץ (אחרת
     // ה-stream המשולב מספק את הספירות), וגם אז רק אם החתימה השתנתה.
@@ -439,12 +447,14 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 : LexicalSearchPhase.streamingResults,
             total: update.totalCount,
           );
-          if (scopeEqualsSearch &&
-              update is! SearchCountProgress &&
-              bookCounts != null) {
+          final countsForTree =
+              scopeEqualsSearch && update is! SearchCountProgress
+              ? bookCounts
+              : null;
+          if (countsForTree != null) {
             unawaited(
               _publishBookCounts(
-                bookCounts,
+                countsForTree,
                 requestId,
                 recountSignature,
                 firstResultFrame.future,
@@ -455,6 +465,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             state.copyWith(
               totalResults: update.totalCount,
               isCounting: update is SearchCountProgress,
+              facetCountsPending: countsForTree != null ? true : null,
               // מספר הקבוצות כשהאיחוד פעיל; null בחיפוש שטוח — ואז הרשימה
               // נמדדת ב-totalResults כרגיל.
               totalGroups: update.groupCount,
@@ -530,9 +541,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       );
     } catch (e, stackTrace) {
       if (requestId != _searchRequestId) return;
+      _facetAggregationVersion++;
       tracked.finish(isSearchCancelledError(e) ? 'cancelled' : 'failed');
       if (isSearchCancelledError(e)) {
-        emit(state.copyWith(isLoading: false, isCounting: false));
+        emit(
+          state.copyWith(
+            isLoading: false,
+            isCounting: false,
+            facetCountsPending: false,
+          ),
+        );
         return;
       }
       // שגיאת החיפוש מוצגת בהודעה וב-state כדי שלא תיראה כ"0 תוצאות".
@@ -556,6 +574,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           isLoading: false,
           isCounting: false,
           errorMessage: 'אירעה שגיאה בעת החיפוש',
+          facetCountsPending: false,
         ),
       );
     } finally {
@@ -768,6 +787,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // העדכון רץ ב-unawaited: בלי ה-catch שגיאת max expansions של המנוע בורחת
       // כחריגה אסינכרונית. החיפוש הראשי כבר מציג עליה toast, ולכן כאן רק לוג.
       debugPrint('❌ Facet count refresh failed: $e\n$stackTrace');
+      if (!isClosed && requestId == _searchRequestId) {
+        add(ReplaceFacetCounts(const {}, requestId: requestId));
+      }
       return;
     }
 
@@ -811,6 +833,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     } catch (error, stack) {
       // כשל בטעינת הקטלוג צריך להשאיר את תוצאות החיפוש עצמן זמינות.
       debugPrint('Facet aggregation failed: $error\n$stack');
+      if (!stale()) add(ReplaceFacetCounts(const {}, requestId: requestId));
     }
   }
 
@@ -1247,6 +1270,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         results: filtered,
         totalResults: filtered.length,
         isLoading: false,
+        facetCountsPending: false,
       ),
     );
     return true;
@@ -1347,7 +1371,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // החתימה נשמרת רק כשהספירות באמת נכנסות ל-state, כדי שהדילוג על ספירה
     // חוזרת לעולם לא יסתמך על ספירות שנזרקו בגלל requestId ישן.
     _facetCountsSignature = event.signature;
-    emit(state.copyWith(facetCounts: event.facetCounts));
+    emit(
+      state.copyWith(facetCounts: event.facetCounts, facetCountsPending: false),
+    );
   }
 
   Future<void> _onLoadMoreResults(

@@ -330,7 +330,8 @@ class _SemanticSearchResultsScreenState
     bool inBackground = false,
     MergedSibling? sibling,
   }) async {
-    final state = _bloc.state;
+    final bloc = _bloc;
+    final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
     final searchId = state.searchId;
@@ -344,12 +345,15 @@ class _SemanticSearchResultsScreenState
       marksResultLine: _marksResultLine(item),
       inBackground: inBackground,
     );
-    if (opened == null || !mounted || searchId != _bloc.state.searchId) {
+    if (opened == null ||
+        !mounted ||
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId) {
       return;
     }
-    final bloc = _bloc;
     final searchContext = await bloc.feedbackContextFor(searchId);
     if (!mounted ||
+        !identical(bloc, _bloc) ||
         searchContext == null ||
         (sibling == null && bloc.isUserBookAt(index))) {
       return;
@@ -423,8 +427,9 @@ class _SemanticSearchResultsScreenState
     MergedSibling? recordSibling,
   }) async {
     final requestId = ++_previewRequestId;
-    final searchId = _bloc.state.searchId;
-    final searchContext = _bloc.searchContext;
+    final bloc = _bloc;
+    final searchId = bloc.state.searchId;
+    final searchContext = bloc.searchContext;
     final current = widget.tab.previewTarget.value;
     if (current != null &&
         current.matchesResult(
@@ -441,7 +446,8 @@ class _SemanticSearchResultsScreenState
     );
     if (!mounted ||
         requestId != _previewRequestId ||
-        searchId != _bloc.state.searchId) {
+        !identical(bloc, _bloc) ||
+        searchId != bloc.state.searchId) {
       return;
     }
     if (resolution.isStale) {
@@ -459,7 +465,7 @@ class _SemanticSearchResultsScreenState
     );
     if (recordIndex != null) {
       unawaited(
-        _bloc.recordOpen(
+        bloc.recordOpen(
           recordIndex,
           SearchFeedbackOpenVia.preview,
           sibling: recordSibling,
