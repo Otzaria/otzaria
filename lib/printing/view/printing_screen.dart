@@ -557,9 +557,6 @@ class _PrintingScreenState extends State<PrintingScreen> {
         oldWidget.documentTitle != widget.documentTitle ||
         commentatorsChanged) {
       _dataFuture = widget.data;
-      _cachedBasePdf = null;
-      _cachedBaseKey = null;
-      _pendingBasePdfs.clear();
       _basePdfFiles.invalidate();
       _cancelFileExport();
       _anchorEntries = null;
@@ -731,8 +728,6 @@ class _PrintingScreenState extends State<PrintingScreen> {
     _cancelFileExport();
     _exportCancellation?.dispose();
     _trackFileCleanup(_basePdfFiles.dispose());
-    _cachedBasePdf = null;
-    _pendingBasePdfs.clear();
     super.dispose();
   }
 
@@ -1049,21 +1044,12 @@ class _PrintingScreenState extends State<PrintingScreen> {
     return _pagesPerSheet == 2 ? sheet.portrait : sheet;
   }
 
-  // מטמון ה-base PDF: שינוי שמשפיע רק על שלב הרסטור (מספר עמודים בגיליון
-  // באותו כיוון עמוד, טווח עמודים ב-PDF חיצוני) רק מרסטר את המסמך שוב.
-  Uint8List? _cachedBasePdf;
-  String? _cachedBaseKey;
-  final _pendingBasePdfs = <String, Future<Uint8List>>{};
-
   /// חתימת כל הפרמטרים שמשפיעים על תוכן ה-base PDF. מספר העמודים בגיליון
   /// נכלל רק דרך גודל עמוד הטקסט, וטווח עמודים ב-PDF חיצוני בכוונה אינו נכלל.
   String _baseCacheKey(
     PdfPageFormat format, {
     PdfPageFormat? sourceFormat,
   }) {
-    if (_isPdfSource) {
-      return 'override|${identityHashCode(widget.createPdfOverride)}|${orientation.name}|${format.width}x${format.height}';
-    }
     final source = sourceFormat ?? _sourcePageFormat(format);
     final holyNames = _shouldReplaceHolyNames;
     return [
@@ -1101,9 +1087,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
     // כיוון עמוד המקור חייב להתאים למשימה גם כשההגדרות משתנות בזמן הטעינה.
     final sourceFormat = _sourcePageFormat(format);
     await _divineNamesReady;
-    final key = _baseCacheKey(format, sourceFormat: sourceFormat);
     final override = widget.createPdfOverride;
     if (override == null) {
+      final key = _baseCacheKey(format, sourceFormat: sourceFormat);
       final lease = await _basePdfFiles.acquire(key, (path) async {
         await _createTextPdf(
           format,
@@ -1113,29 +1099,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
       });
       return _PrintBaseLease(lease.source, lease.dispose);
     }
-    final effectiveFormat = _effectivePageFormat(format);
-    final cached = _cachedBasePdf;
-    if (cached != null && _cachedBaseKey == key) {
-      return _PrintBaseLease(PrintPdfSource.data(cached));
-    }
-    final pending = _pendingBasePdfs.putIfAbsent(key, () async {
-      return override(effectiveFormat);
-    });
-    try {
-      final bytes = await pending;
-      if (mounted &&
-          !_preview.isStopped &&
-          identical(_pendingBasePdfs[key], pending) &&
-          _baseCacheKey(format) == key) {
-        _cachedBasePdf = bytes;
-        _cachedBaseKey = key;
-      }
-      return _PrintBaseLease(PrintPdfSource.data(bytes));
-    } finally {
-      if (identical(_pendingBasePdfs[key], pending)) {
-        _pendingBasePdfs.remove(key);
-      }
-    }
+    // The callback validates live source coverage and publisher protection.
+    // Every preview/output request must run it, including concurrent requests.
+    final bytes = await override(_effectivePageFormat(format));
+    return _PrintBaseLease(PrintPdfSource.data(bytes));
   }
 
   Future<Uint8List> _createNUpPdf(

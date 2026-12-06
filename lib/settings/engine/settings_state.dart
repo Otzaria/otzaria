@@ -83,6 +83,7 @@ class SettingsState extends Equatable {
   final Map<String, String> shortcuts;
   final bool enablePerBookSettings;
   final bool pdfBookViewByDefault;
+  final String talmudBavliOpenFormat;
   final bool isOfflineMode;
   final bool downloadsWifiOnly;
   final bool enableHtmlLinks;
@@ -195,6 +196,7 @@ class SettingsState extends Equatable {
     required this.shortcuts,
     required this.enablePerBookSettings,
     required this.pdfBookViewByDefault,
+    required this.talmudBavliOpenFormat,
     required this.isOfflineMode,
     this.downloadsWifiOnly = false,
     required this.enableHtmlLinks,
@@ -270,6 +272,7 @@ class SettingsState extends Equatable {
       shortcuts: {},
       enablePerBookSettings: false,
       pdfBookViewByDefault: false,
+      talmudBavliOpenFormat: 'text',
       isOfflineMode: false,
       enableHtmlLinks: true,
       personalNotesCollapsedByDefault: true,
@@ -324,6 +327,7 @@ class SettingsState extends Equatable {
     Map<String, String>? shortcuts,
     bool? enablePerBookSettings,
     bool? pdfBookViewByDefault,
+    String? talmudBavliOpenFormat,
     bool? isOfflineMode,
     bool? downloadsWifiOnly,
     bool? enableHtmlLinks,
@@ -421,6 +425,8 @@ class SettingsState extends Equatable {
       enablePerBookSettings:
           enablePerBookSettings ?? this.enablePerBookSettings,
       pdfBookViewByDefault: pdfBookViewByDefault ?? this.pdfBookViewByDefault,
+      talmudBavliOpenFormat:
+          talmudBavliOpenFormat ?? this.talmudBavliOpenFormat,
       isOfflineMode: isOfflineMode ?? this.isOfflineMode,
       downloadsWifiOnly: downloadsWifiOnly ?? this.downloadsWifiOnly,
       enableHtmlLinks: enableHtmlLinks ?? this.enableHtmlLinks,
@@ -525,6 +531,7 @@ class SettingsState extends Equatable {
     shortcuts,
     enablePerBookSettings,
     pdfBookViewByDefault,
+    talmudBavliOpenFormat,
     isOfflineMode,
     downloadsWifiOnly,
     enableHtmlLinks,

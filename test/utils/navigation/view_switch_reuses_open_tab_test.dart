@@ -42,6 +42,10 @@ void main() {
       contains(flag),
     );
     expect(
+      _callBlock(pdfScreen, 'pdfTarget.book,\n        pdfTarget.page'),
+      contains(flag),
+    );
+    expect(
       _callBlock(pdfScreen, 'textBook,\n      textIndex'),
       contains(flag),
     );

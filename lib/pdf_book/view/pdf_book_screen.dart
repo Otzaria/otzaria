@@ -1294,7 +1294,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
   }
 
-  /// יעד קישור טקסט נפתח בקורא הטקסט גם כשהמקור הוא PDF.
+  /// פתיחת יעד קישור מתפריט ההקשר. יעד השייך לתלמוד בבלי נפתח כ-PDF
+  /// בדף הממופה בהתאם להגדרת פורמט הפתיחה.
   Future<void> _openLinkTarget(
     BuildContext menuContext,
     otz_links.Link link,
@@ -1307,7 +1308,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       fileType: link.targetFileType,
     );
     final textIndex = link.index2 - 1;
+    final pdfTarget = await resolveTalmudBavliPdfTarget(textBook, textIndex);
     if (!menuContext.mounted) return;
+    if (pdfTarget != null) {
+      openBook(
+        menuContext,
+        pdfTarget.book,
+        pdfTarget.page,
+        '',
+        ignoreHistory: true,
+        requiresStableLayout: true,
+        insertAdjacent: true,
+        navigateToPositionIfReused: true,
+      );
+      return;
+    }
     openBook(
       menuContext,
       textBook,

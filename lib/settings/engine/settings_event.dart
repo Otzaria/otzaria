@@ -383,6 +383,15 @@ class UpdatePdfBookViewByDefault extends SettingsEvent {
   List<Object?> get props => [pdfBookViewByDefault];
 }
 
+class UpdateTalmudBavliOpenFormat extends SettingsEvent {
+  final String talmudBavliOpenFormat;
+
+  const UpdateTalmudBavliOpenFormat(this.talmudBavliOpenFormat);
+
+  @override
+  List<Object?> get props => [talmudBavliOpenFormat];
+}
+
 class UpdateDownloadsWifiOnly extends SettingsEvent {
   const UpdateDownloadsWifiOnly(this.enabled);
   final bool enabled;

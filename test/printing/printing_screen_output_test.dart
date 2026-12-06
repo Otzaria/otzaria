@@ -292,7 +292,9 @@ void main() {
     await drainPrintingRasterQueue(tester);
   }
 
-  testWidgets('תצוגה מקדימה והדפסה חולקות הפקת PDF שעדיין רצה', (tester) async {
+  testWidgets('each concurrent override output validates independently', (
+    tester,
+  ) async {
     final pending = Completer<Uint8List>();
     var calls = 0;
     final screen = await startPendingPrint(tester, (_) {
@@ -301,26 +303,20 @@ void main() {
     });
     try {
       expect(calls, 1);
-      final output = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
+      final first = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
+      final second = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
       await tester.pump();
-      expect(calls, 1, reason: 'אותו מסמך לא מופק שוב בשביל המדפסת.');
+      expect(calls, 3);
       final bytes = await tester.runAsync(_fivePagePdf);
       pending.complete(bytes!);
-      expect(await _settle(tester, output), same(bytes));
-      expect(
-        await _settle(
-          tester,
-          Future.value(screen.platform.onLayout!(PdfPageFormat.a4)),
-        ),
-        same(bytes),
-      );
-      expect(calls, 1);
+      expect(await _settle(tester, first), same(bytes));
+      expect(await _settle(tester, second), same(bytes));
     } finally {
       await finishPendingPrint(tester, screen.platform);
     }
   });
 
-  testWidgets('פורמטים שונים מופקים בנפרד גם כשהם מסתיימים בסדר הפוך', (
+  testWidgets('override formats stay independent when completed out of order', (
     tester,
   ) async {
     final a4 = Completer<Uint8List>();
@@ -336,7 +332,7 @@ void main() {
         screen.platform.onLayout!(PdfPageFormat.a5),
       );
       await tester.pump();
-      expect(calls, [PdfPageFormat.a4, PdfPageFormat.a5]);
+      expect(calls, [PdfPageFormat.a4, PdfPageFormat.a5, PdfPageFormat.a5]);
       final bytes = await tester.runAsync(_fivePagePdf);
       final otherBytes = Uint8List.fromList(bytes!);
       a5.complete(otherBytes);
@@ -344,7 +340,8 @@ void main() {
       expect(await _settle(tester, secondA5), same(otherBytes));
       final stillA4 = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
       await tester.pump();
-      expect(calls, [PdfPageFormat.a4, PdfPageFormat.a5]);
+      expect(calls.last, PdfPageFormat.a4);
+      expect(calls.length, 4);
       a4.complete(bytes);
       expect(await _settle(tester, stillA4), same(bytes));
     } finally {
@@ -352,114 +349,117 @@ void main() {
     }
   });
 
-  testWidgets('כשל הפקה משותף מגיע לכל הממתינים ואפשר לנסות שוב', (
-    tester,
-  ) async {
-    final preview = Completer<Uint8List>();
-    final failed = Completer<Uint8List>();
-    final retry = Completer<Uint8List>();
-    var printerCalls = 0;
-    final screen = await startPendingPrint(tester, (format) {
-      if (format == PdfPageFormat.a4) return preview.future;
-      return ++printerCalls == 1 ? failed.future : retry.future;
+  for (final change in [
+    'library replaced',
+    'protection tightened',
+    'attribution changed',
+  ]) {
+    testWidgets('primed override output revalidates after $change', (
+      tester,
+    ) async {
+      final preview = Completer<Uint8List>();
+      var allowed = true;
+      var calls = 0;
+      final screen = await startPendingPrint(tester, (_) {
+        calls++;
+        if (!allowed) return Future.error(StateError(change));
+        return preview.future;
+      });
+      try {
+        final primed = Future.value(
+          screen.platform.onLayout!(PdfPageFormat.a4),
+        );
+        await tester.pump();
+        final bytes = await tester.runAsync(_fivePagePdf);
+        preview.complete(bytes!);
+        expect(await _settle(tester, primed), same(bytes));
+        allowed = false;
+        final rejected = Future.value(
+          screen.platform.onLayout!(PdfPageFormat.a4),
+        ).then<Object>((bytes) => bytes, onError: (Object error) => error);
+        expect(await _settle(tester, rejected), isA<StateError>());
+        expect(calls, 3);
+        allowed = true;
+        expect(
+          await _settle(
+            tester,
+            Future.value(screen.platform.onLayout!(PdfPageFormat.a4)),
+          ),
+          same(bytes),
+        );
+        expect(calls, 4);
+      } finally {
+        await finishPendingPrint(tester, screen.platform);
+      }
     });
-    try {
-      Future<Object> printerResult() => Future.value(
-        screen.platform.onLayout!(PdfPageFormat.a5),
-      ).then<Object>((bytes) => bytes, onError: (Object error) => error);
-      final first = printerResult();
-      final second = printerResult();
-      await tester.pump();
-      expect(printerCalls, 1);
-      final error = StateError('generation failed');
-      failed.completeError(error);
-      expect(await _settle(tester, first), same(error));
-      expect(await _settle(tester, second), same(error));
-      final retried = printerResult();
-      await tester.pump();
-      expect(printerCalls, 2);
-      final bytes = await tester.runAsync(_fivePagePdf);
-      retry.complete(bytes!);
-      expect(await _settle(tester, retried), same(bytes));
-      preview.complete(bytes);
-    } finally {
-      await finishPendingPrint(tester, screen.platform);
-    }
-  });
+  }
 
-  testWidgets('הפקה ישנה אחרי החלפת מקור אינה מסירה או שומרת הפקה חדשה', (
+  testWidgets('a replaced override is used despite older pending output', (
     tester,
   ) async {
-    final oldA = Completer<Uint8List>();
-    final newA = Completer<Uint8List>();
-    final pendingB = Completer<Uint8List>();
-    var aCalls = 0;
-    Future<Uint8List> sourceA(PdfPageFormat _) =>
-        ++aCalls == 1 ? oldA.future : newA.future;
-    final screen = await startPendingPrint(tester, sourceA);
+    final old = Completer<Uint8List>();
+    final replacement = Completer<Uint8List>();
+    var replacementCalls = 0;
+    final screen = await startPendingPrint(tester, (_) => old.future);
     try {
       final oldOutput = Future.value(
         screen.platform.onLayout!(PdfPageFormat.a4),
       );
       await tester.pump();
-      screen.replaceSource((_) => pendingB.future);
-      await tester.pump();
-      final outputB = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
-      await tester.pump();
-      screen.replaceSource(sourceA);
+      screen.replaceSource((_) {
+        replacementCalls++;
+        return replacement.future;
+      });
       await tester.pump();
       final newOutput = Future.value(
         screen.platform.onLayout!(PdfPageFormat.a4),
       );
       await tester.pump();
-      expect(aCalls, 2);
       final bytes = await tester.runAsync(_fivePagePdf);
-      oldA.complete(bytes!);
+      old.complete(bytes!);
       expect(await _settle(tester, oldOutput), same(bytes));
-      final joined = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
-      await tester.pump();
-      expect(aCalls, 2, reason: 'השלמה ישנה אינה מסירה את הבקשה החדשה.');
-      final replacement = Uint8List.fromList(bytes);
-      newA.complete(replacement);
-      expect(await _settle(tester, newOutput), same(replacement));
-      expect(await _settle(tester, joined), same(replacement));
-      pendingB.complete(bytes);
-      expect(await _settle(tester, outputB), same(bytes));
+      final newBytes = Uint8List.fromList(bytes);
+      replacement.complete(newBytes);
+      expect(await _settle(tester, newOutput), same(newBytes));
+      final previousCalls = replacementCalls;
       expect(
         await _settle(
           tester,
           Future.value(screen.platform.onLayout!(PdfPageFormat.a4)),
         ),
-        same(replacement),
+        same(newBytes),
       );
-      expect(aCalls, 2);
+      expect(replacementCalls, previousCalls + 1);
     } finally {
       await finishPendingPrint(tester, screen.platform);
     }
   });
 
-  testWidgets('סגירת המסך בזמן הפקה אינה משאירה עבודת תצוגה או שגיאה מאוחרת', (
-    tester,
-  ) async {
-    final pending = Completer<Uint8List>();
-    var calls = 0;
-    final screen = await startPendingPrint(tester, (_) {
-      calls++;
-      return pending.future;
-    });
-    try {
-      final output = Future.value(screen.platform.onLayout!(PdfPageFormat.a4));
-      await tester.pump();
-      expect(calls, 1);
-      await tester.pumpWidget(const SizedBox());
-      final bytes = await tester.runAsync(_fivePagePdf);
-      pending.complete(bytes!);
-      expect(await _settle(tester, output), same(bytes));
-      expect(tester.takeException(), isNull);
-    } finally {
-      await finishPendingPrint(tester, screen.platform);
-    }
-  });
+  testWidgets(
+    'closing during override generation leaves no late preview work',
+    (tester) async {
+      final pending = Completer<Uint8List>();
+      var calls = 0;
+      final screen = await startPendingPrint(tester, (_) {
+        calls++;
+        return pending.future;
+      });
+      try {
+        final output = Future.value(
+          screen.platform.onLayout!(PdfPageFormat.a4),
+        );
+        await tester.pump();
+        expect(calls, 2);
+        await tester.pumpWidget(const SizedBox());
+        final bytes = await tester.runAsync(_fivePagePdf);
+        pending.complete(bytes!);
+        expect(await _settle(tester, output), same(bytes));
+        expect(tester.takeException(), isNull);
+      } finally {
+        await finishPendingPrint(tester, screen.platform);
+      }
+    },
+  );
 
   for (final fromFile in [false, true]) {
     testWidgets(
@@ -770,18 +770,16 @@ void main() {
           final lines = ['ספר', for (var i = 1; i <= 100; i++) 'שורת בדיקה $i'];
           DivineNamesRepository.instance.clear();
           BookNotesRepository.instance.clear();
-          DivineNamesRepository.instance.debugLoader =
-              (
-                title, {
-                categoryId,
-                required source,
-              }) => pendingNames.future;
-          BookNotesRepository.instance.debugLoader =
-              (
-                title, {
-                categoryId,
-                required source,
-              }) async => BookNotes.empty;
+          DivineNamesRepository.instance.debugLoader = (
+            title, {
+            categoryId,
+            required source,
+          }) => pendingNames.future;
+          BookNotesRepository.instance.debugLoader = (
+            title, {
+            categoryId,
+            required source,
+          }) async => BookNotes.empty;
           addTearDown(() {
             DivineNamesRepository.instance
               ..debugLoader = null

@@ -53,6 +53,7 @@ const ArchiveSize measuredLexicalArchive = (
 
 const List<ArchiveSize> measuredLibraryDownload = [
   measuredDatabaseArchive,
+  measuredTalmudArchive,
   measuredCatalogArchive,
   measuredLexicalArchive,
 ];

@@ -267,9 +267,14 @@ class DafOutputPolicy {
     }
   }
 
-  void requirePrint({int? selectedBookSegments}) {
+  void requirePrint({
+    int? selectedBookSegments,
+    BookProtection baseProtection = BookProtection.none,
+  }) {
     assertCurrentLibrary();
-    final selectedLimit = selectedProtection.maxPrintSegments;
+    final selectedLimit = baseProtection
+        .strictest(selectedProtection)
+        .maxPrintSegments;
     if (selectedLimit != null &&
         (selectedBookSegments == null ||
             selectedBookSegments > selectedLimit)) {

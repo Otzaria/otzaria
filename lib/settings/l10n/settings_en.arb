@@ -2060,5 +2060,9 @@
   "לא ניתן לפתוח את תוצאות החיפוש להדפסה": "Could not open the search results for printing",
   "פלט ההדפסה גדול מדי. צמצם את החיפוש ונסה שוב.": "The print output is too large. Narrow the search and try again.",
   "לא ניתן לזהות את שורות המקור של הבחירה בספר מוגן. יש לסמן את הקטע שוב.": "The source lines of this selection in a protected book could not be identified. Select the text again.",
-  "לבקשת המו\"ל, ניתן להדפיס מספר זה עד {max} שורות בכל פעם": "At the publisher's request, up to {max} lines from this book can be printed at a time."
+  "לבקשת המו\"ל, ניתן להדפיס מספר זה עד {max} שורות בכל פעם": "At the publisher's request, up to {max} lines from this book can be printed at a time.",
+  "פתיחת מסכתות הבבלי בטקסט או ב-PDF — בספרייה, בתצוגה המקדימה ובכל מקום אחר": "Open Gemaros as text or PDF — in the library, the preview pane, and everywhere else",
+  "פורמט פתיחת תלמוד בבלי": "Default Gemara opening format",
+  "מסכתות הבבלי ייפתחו במהדורת הטקסט (מהספרייה, מתוצאות חיפוש, מאיתור מקורות ומקישורים)": "Gemaros will open in text format",
+  "מסכתות הבבלי ייפתחו במהדורת ה-PDF בדף המתאים, גם בפתיחה מהספרייה ובתצוגה המקדימה": "Gemaros in PDF will open at the right daf, including from the library and the preview pane"
 }
