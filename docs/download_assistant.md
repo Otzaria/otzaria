@@ -21,6 +21,10 @@
   `otzaria-library-index.provenance.json` לפי שלושה מפתחות:
   `seforimDbZstSha256`, `searchEngineVersion`, `talmudVolumesDigest`. אותם
   מפתחות בדיוק הם מטא-דאטת ההתאמה במניפסט — לא הומצאו חדשים.
+  (מאז: על כל DB release יש משבצת released בשמות הקבועים, שנבנית לאפליקציה
+  שהיא Latest, ומשבצת candidate לכל סכמה, `otzaria-library-index-s<schema>.*`.
+  הסקריפט לוקח קודם את ה-candidate של סכמת המנוע שלו ואחר כך את השמות הקבועים,
+  ומאמת את ה-DB, את סכמת המנוע ואת גיבוב הארכיון.)
 * `otzaria-0.9.97-windows-full.exe` שוקל 2,012,390,081 בתים — ‎93.7%‎ ממגבלת
   ה-2 GiB לנכס בודד ב-GitHub. זו הסיבה שחייבת להיות תמיכה בנכס מפוצל.
 * **באג רדום שתוקן כאן:** `pickWindowsAssetUrl`
@@ -1481,7 +1485,7 @@ x64, Linux ARM64 — הטבלה ב"נכסי המסייעים") מעלה אותו
   לשני ארכיונים, כל אחד **תמיד בחלקים** (`split_release_asset.sh`, גם מתחת לסף:
   המתקין מזהה נכס לפי `.part-*`), ומעלה אותם כ-`otzaria-library-parts` ואת שני
   המניפסטים כ-`otzaria-library-manifests`. אינדקס SeforimLibrary
-  (`otzaria-library-index.tar.zst`) אינו מקושר ישירות: שמו חסר גרסה, ולכן חלקים
+  (`otzaria-library-index.tar.zst` או `otzaria-library-index-s<schema>.tar.zst`) אינו מקושר ישירות: שמו חסר גרסה, ולכן חלקים
   ישנים לצד מתקין חדש היו נכשלים באימות במקום להיות מושמטים, והוא חסר את הסמן.
   `library-full-indexed` (ספרייה ואינדקס בארכיון אחד) **הוסר**: שני הנכסים
   החדשים מכסים אותו, והשארתו הייתה מכפילה כ-3 GB בעמוד ה-release. מסייע 0.9.98
