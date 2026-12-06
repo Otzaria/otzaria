@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 
 import 'support/seeded_reference_library.dart';
@@ -52,6 +53,7 @@ void main() {
   );
 
   test('כינויים קצרים משאירים מכסת תוכן עניינים לנושא המבוקש', () async {
+    const targetTitle = 'לחם משנה על משנה תורה הלכות שבת';
     seedLibrary([
       for (var i = 0; i < 50; i++)
         (
@@ -61,34 +63,44 @@ void main() {
         ),
       (
         id: 4050,
-        title: 'לחם משנה על משנה תורה הלכות שבת',
+        title: targetTitle,
         acronyms: const ['לחם משנה על רמבם הלכות שבת'],
       ),
     ]);
-    final lookedUp = <int>[];
+    final lookedUp = <TocBatchRequest>[];
     final repo = FindRefRepository(
       isReferenceBooksCacheLoaded: () => true,
       warmUpReferenceBooksCache: () async {},
-      getTocEntriesForReference: (id, _, {queryTokens}) async {
-        lookedUp.add(id);
-        return id == 4050
-            ? [
-                {
-                  'reference': 'לחם משנה על משנה תורה הלכות שבת פרק א',
-                  'segment': 2,
-                  'level': 1,
-                },
-              ]
-            : const [];
+      getTocEntriesForReference: (_, _, {queryTokens}) async =>
+          fail('בקשת TOC לספר בודד במקום בקשה מאוגדת'),
+      getTocForBooks: (requests) async {
+        lookedUp.addAll(requests);
+        return [
+          for (final request in requests)
+            (
+              toc: [
+                if (request.bookId == 4050)
+                  {'reference': '$targetTitle פרק א', 'segment': 2, 'level': 1},
+              ],
+              altToc: const [],
+            ),
+        ];
       },
-      getAltTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       getAllAltTocFlatEntries: () async => const [],
       getCategoryPath: (_) async => '',
     );
     addTearDown(repo.dispose);
     final results = await repo.findRefs('רמבם שבת א');
-    expect(lookedUp, hasLength(50));
-    expect(lookedUp, contains(4050));
+    // שני הזיהויים של ספר היעד חולקים בקשת TOC אחת בתוך 50 המשבצות.
+    expect(lookedUp.map((request) => request.bookId), [
+      4050,
+      for (var i = 0; i < 48; i++) 10000 + i,
+    ]);
+    final targetRequest = lookedUp.first;
+    expect(targetRequest.bookTitle, targetTitle);
+    expect(targetRequest.queryTokens, ['א']);
+    expect(targetRequest.fallbackTokens, isNull);
+    expect(targetRequest.altTocTokens, ['א']);
     expect(results.map((r) => r.bookId), contains(4050));
   });
   test('כינוי מדויק למסכת קודם לכינוי שמכיל אותו במשנה', () async {

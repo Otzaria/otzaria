@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/find_ref/repository/alt_toc_flat_entry.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -45,6 +46,27 @@ void main() {
     return dbPath;
   }
 
+  String seedCollectiveDb(String name, String title) {
+    final dbPath = path.join(tempDir.path, '$name.db');
+    final db = sqlite3.sqlite3.open(dbPath);
+    try {
+      db.execute("""
+        CREATE TABLE author (id INTEGER PRIMARY KEY);
+        CREATE TABLE book (id INTEGER PRIMARY KEY, collectiveTitleHe TEXT, sourceId INTEGER);
+        CREATE TABLE book_author (bookId INTEGER, authorId INTEGER);
+        INSERT INTO author VALUES (4), (7);
+        INSERT INTO book_author VALUES (1, 7), (1, 4), (2, 7);
+      """);
+      db.execute(
+        'INSERT INTO book VALUES (1, ?, 2), (2, ?, NULL)',
+        [title, title],
+      );
+    } finally {
+      db.close();
+    }
+    return dbPath;
+  }
+
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('otzaria_shared_isolate');
     await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -79,6 +101,7 @@ void main() {
     expect(books.first['title'], 'בראשית');
     expect(books.first['fileType'], 'txt');
     expect(books.first['orderIndex'], 3);
+    expect(await isolate.getBookCollectiveWorks(), isEmpty);
 
     // ה-worker מחזיר אובייקטים ולא Map: העתקת Map בין isolates יקרה פי 10.
     final List<TocEntry> toc = await isolate.getBookTocEntries(1);
@@ -87,6 +110,49 @@ void main() {
     expect(toc.map((e) => e.lineIndex), [0, 7]);
     expect(toc.map((e) => e.level), [0, 1]);
     expect(toc.last.parentId, 10);
+  });
+
+  test('ספר ללא זהות מקור לא משבית את קריאת זהויות החיבורים', () async {
+    final dbPath = seedCollectiveDb('collective', 'ביאור');
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      dbPath,
+    );
+    final isolate = await FindRefDbIsolate.instance();
+    addTearDown(isolate.disposeForTesting);
+
+    expect(await isolate.getBookCollectiveWorks(), {
+      1: (title: 'ביאור', sourceId: 2, authorIds: '4,7'),
+    });
+  });
+
+  test('החלפת ספרייה מבטלת קריאת זהויות חיבורים מדור קודם', () async {
+    final first = seedCollectiveDb('first-collective', 'ביאור ראשון');
+    final second = seedCollectiveDb('second-collective', 'ביאור שני');
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      first,
+    );
+
+    final isolate = await FindRefDbIsolate.instance();
+    addTearDown(isolate.disposeForTesting);
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      second,
+    );
+    final pending = expectLater(
+      isolate.getBookCollectiveWorks(),
+      throwsA(isA<FindRefQueryCancelled>()),
+    );
+    FindRefDbIsolate.resetIfRunning();
+    final current = isolate.getBookCollectiveWorks();
+
+    await pending;
+    final works = await current;
+    expect(works, {
+      1: (title: 'ביאור שני', sourceId: 2, authorIds: '4,7'),
+    });
+    expect(await isolate.getBookCollectiveWorks(), same(works));
   });
 
   test('החלפת נתיב הספרייה מגיעה ל-worker דרך resetIfRunning', () async {
@@ -162,6 +228,10 @@ void main() {
     );
     await expectLater(
       isolate.getBookTocEntries(1),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      isolate.getBookCollectiveWorks(),
       throwsA(isA<StateError>()),
     );
   });
