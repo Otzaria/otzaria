@@ -179,7 +179,10 @@ class _CommentatorsSelectionPanelState
     return allowed;
   }
 
-  Future<List<String>> _filterGroup(List<CommentatorGroup> groups, String groupTitle) async {
+  Future<List<String>> _filterGroup(
+    List<CommentatorGroup> groups,
+    String groupTitle,
+  ) async {
     final group = CommentatorGroup.groupByTitle(groups, groupTitle);
     final allowedByType = _titlesAllowedByType();
     final filteredByQuery = group.commentators
