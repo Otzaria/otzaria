@@ -165,7 +165,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fixtures"
           cp "$RUNNER_TEMP/release-signing/SHA256SUMS" "$RUNNER_TEMP/fixtures/SHA256SUMS"
           digest=$(sha256sum "$RUNNER_TEMP/fixtures/SHA256SUMS" | cut -d' ' -f1)
-          cp "$RUNNER_TEMP/exported-bundles/sha256-$digest.jsonl" "$RUNNER_TEMP/fixtures/bundle.jsonl"
+          # the records exported above do not include SHA256SUMS itself; gh names the file after the digest (sha256:<hex> or sha256-<hex>)
+          mkdir -p "$RUNNER_TEMP/sums-bundle"
+          (cd "$RUNNER_TEMP/sums-bundle" && gh attestation download "$RUNNER_TEMP/fixtures/SHA256SUMS" --repo "$GITHUB_REPOSITORY" >/dev/null)
+          bundle=$(find "$RUNNER_TEMP/sums-bundle" -name "*$digest*.jsonl" | head -1)
+          [ -n "$bundle" ] || { echo "::error::no attestation bundle for SHA256SUMS"; exit 1; }
+          cp "$bundle" "$RUNNER_TEMP/fixtures/bundle.jsonl"
           cp "$RUNNER_TEMP/trusted_root.jsonl" "$RUNNER_TEMP/fixtures/trusted_root.jsonl"
           printf '{"repository":"%s","workflow":"%s","ref":"%s","commit":"%s","runId":"%s","repositoryId":"%s"}\n' \
             "$GITHUB_REPOSITORY" "$WORKFLOW_PATH" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY_ID" \

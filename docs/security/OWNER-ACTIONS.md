@@ -98,6 +98,9 @@ python tool/signing/scripts/configure_repository.py verify                      
 
 כללי "מי ומאיפה" (חתימה ב-production מענף לא מורשה, מפתח test בריפו הרשמי, החלפת נכס אחרי האימות) נחסמים כבר ב-`report`.
 
+> **אזהרה:** ב-`report` ממצאי השלמות (חתימת `SHA256SUMS`, התאמת digest, כיסוי Attestations, ראיות חתימה טבעית, הוכחת ה-commit, רשומה ריקה של job נדרש)
+> **אינם חוסמים**. אסור לפרסם שחרור **רשמי** לפני המעבר ל-`enforce`; שחרור ניסיון (`draft_only`) בלבד מותר ב-`report`.
+
 ## 8. החלטות והמלצות
 
 * **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה (הוא מימוש עצמי; תוצאות הבדיקות והחלופות: [`openpgp-audit.md`](openpgp-audit.md)).
