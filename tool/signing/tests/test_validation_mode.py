@@ -404,6 +404,54 @@ class LibraryTagOverrideTest(unittest.TestCase):
             self.assertEqual(output, "", bad)
 
 
+class PlaceholderLibraryIndexTest(unittest.TestCase):
+    """Only a validation run may continue without the library index of its revision, with a placeholder."""
+
+    @classmethod
+    def setUpClass(cls):
+        step = next(s for s in JOBS["build_library_assets"]["steps"] if s.get("name") == "Pack library and search index assets")
+        text = step["run"]
+        begin, end = "# validation-placeholder-begin", "# validation-placeholder-end"
+        cls.snippet = text[text.index(begin):text.index(end) + len(end)]
+
+    def run_snippet(self, *, status, validation):
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, fetch_status=str(status), SIGNING_VALIDATION="true" if validation else "false",
+                       LIBRARY_ROOT=root.as_posix())
+            result = subprocess.run([bash, "-c", "set -euo pipefail" + chr(10) + self.snippet + chr(10) + "echo reached"],
+                                    env=env, capture_output=True, text=True, encoding="utf-8")
+            placeholder = root / "index" / "PLACEHOLDER-NOT-A-SEARCH-INDEX.txt"
+            return result.returncode, "reached" in result.stdout, placeholder.exists(), result.stdout + result.stderr
+
+    def test_a_validation_run_continues_with_a_placeholder_when_the_index_is_missing(self):
+        code, reached, placeholder, log = self.run_snippet(status=3, validation=True)
+        self.assertEqual((code, reached, placeholder), (0, True, True), log)
+        self.assertIn("PLACEHOLDER", log)
+
+    def test_a_real_release_stops_when_the_index_is_missing(self):
+        code, reached, placeholder, log = self.run_snippet(status=3, validation=False)
+        self.assertEqual((code, reached, placeholder), (3, False, False), log)
+
+    def test_any_other_failure_stops_even_a_validation_run(self):
+        for status in (1, 2, 4):
+            code, reached, placeholder, log = self.run_snippet(status=status, validation=True)
+            self.assertEqual((code, reached, placeholder), (status, False, False), log)
+
+    def test_a_present_index_is_left_alone(self):
+        for validation in (False, True):
+            code, reached, placeholder, log = self.run_snippet(status=0, validation=validation)
+            self.assertEqual((code, reached, placeholder), (0, True, False), log)
+
+
 class ExpressionEvaluatorTest(unittest.TestCase):
     """The evaluator is itself test infrastructure: pin its semantics to the documentation."""
 

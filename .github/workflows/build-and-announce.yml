@@ -408,7 +408,20 @@ jobs:
               echo "::warning::Could not dispatch $rebuild_hint — dispatch it manually, then rerun the failed jobs"
             fi
           fi
-          [ "$fetch_status" = 0 ] || exit "$fetch_status"
+          # validation-placeholder-begin
+          if [ "$fetch_status" != 0 ]; then
+            if [ "$fetch_status" = 3 ] && [ "$SIGNING_VALIDATION" = true ]; then
+              # Only a signing_validation run (an input, never a repository variable) may continue without the library
+              # index of this revision, so that the rest of the pipeline can still be proven. The archive that
+              # ships is a placeholder, loudly named, never a search index; a real release always stops here.
+              echo "::warning::signing validation: no library index for this revision; packaging a PLACEHOLDER index (not a search index)"
+              mkdir -p "$LIBRARY_ROOT/index"
+              printf 'placeholder: this signing validation run has no library index for its revision\n' > "$LIBRARY_ROOT/index/PLACEHOLDER-NOT-A-SEARCH-INDEX.txt"
+            else
+              exit "$fetch_status"
+            fi
+          fi
+          # validation-placeholder-end
           touch "$LIBRARY_ROOT/index/.otzaria_prebuilt_index"
 
           VERSION=$(awk '/^version:/ {split($2, v, "+"); print v[1]; exit}' pubspec.yaml)
