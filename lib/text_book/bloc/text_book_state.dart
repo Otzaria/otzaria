@@ -296,6 +296,7 @@ class TextBookLoaded extends TextBookState {
   final bool hasExplicitCommentators;
   final List<CommentatorGroup> commentatorGroups;
   final List<String> availableCommentators;
+
   /// כותרות שנשארות ברשימת הבחירה אף שאין להן קישור פתיר.
   final Set<String> unresolvedCommentators;
 
