@@ -1570,6 +1570,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'סימון של פרק יועתק לכל המשניות שבו, בכל עמודות הלימוד והחזרה. סימוני הפרקים והתאריכים המקוריים יישמרו בעותק בתוך הרשומה. לאחר האישור המעקב בספר זה יהיה לפי משניות.': 'Each chapter mark will be copied to all of its Mishnayot in every study and review column. A copy of the original chapter marks and dates will be kept in the record. After confirmation, this book will track individual Mishnayot.',
     'סימני פיסוק': 'Punctuation',
     'סימניות': 'Bookmarks',
+    'סימניות בספר זה': 'Bookmarks in this book',
     'סימניות והיסטוריה': 'Bookmarks and History',
     'סינון לפי ספר או מחבר': 'Filter by book or author',
     'סינון תוצאות כפולות': 'Filter Duplicate Results',

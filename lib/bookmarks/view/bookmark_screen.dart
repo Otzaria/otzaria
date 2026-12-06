@@ -30,6 +30,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
+import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:otzaria/utils/calendar_days.dart';
@@ -61,7 +62,18 @@ class BookmarkView extends StatefulWidget {
   /// אם מסופק, מסונן לרשימה רק סימניות שזהות הספר שלהן זהה לזו של [bookFilter].
   final Book? bookFilter;
 
-  const BookmarkView({super.key, this.bookFilter});
+  /// המארח מחליט מה לסגור אחרי הפתיחה. ללא callback נשמרת סגירת הדיאלוג.
+  final VoidCallback? onOpened;
+
+  /// בחלונית הניווט החיפוש משתתף במיקוד של הלשונית הפעילה.
+  final bool useNavigationSearch;
+
+  const BookmarkView({
+    super.key,
+    this.bookFilter,
+    this.onOpened,
+    this.useNavigationSearch = false,
+  });
 
   @override
   State<BookmarkView> createState() => _BookmarkViewState();
@@ -94,7 +106,9 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (mode == _sortMode) return;
     setState(() => _sortMode = mode);
     saveBookmarkSortMode(mode);
-    _searchFocusNode.requestFocus();
+    if (!widget.useNavigationSearch || NavPanelSearch.isWide(context)) {
+      _searchFocusNode.requestFocus();
+    }
   }
 
   Map<String, int> _getCountPerBook(List<Bookmark> bookmarks) {
@@ -150,8 +164,14 @@ class _BookmarkViewState extends State<BookmarkView> {
       ),
     );
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
-    // Close the dialog if this view is displayed inside one
-    if (Navigator.of(context).canPop()) {
+    _finishOpening(context);
+  }
+
+  void _finishOpening(BuildContext context) {
+    final onOpened = widget.onOpened;
+    if (onOpened != null) {
+      onOpened();
+    } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
   }
@@ -192,9 +212,7 @@ class _BookmarkViewState extends State<BookmarkView> {
       );
     }
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
+    _finishOpening(context);
   }
 
   Future<void> _renameGroup(BuildContext context, BookmarkGroup group) async {
@@ -421,10 +439,15 @@ class _BookmarkViewState extends State<BookmarkView> {
 
         final listView = ItemsListView(
           searchFocusNode: _searchFocusNode,
+          useNavigationSearch: widget.useNavigationSearch,
           items: state.bookmarks,
           searchFieldTrailing: _buildSearchTrailing(context),
           searchAliasesBuilder: bookmarkSearchAliases,
           searchTitleBuilder: bookmarkSearchTitle,
+          searchKeyBuilder: (item) {
+            final bookmark = item as Bookmark;
+            return '${bookmark.ref} ${bookmark.label ?? ''}';
+          },
           itemSortComparator: byDate
               ? (a, b) => _compareByDateAdded(a as Bookmark, b as Bookmark)
               : (a, b) => _compareBookmarks(b as Bookmark, a as Bookmark),
