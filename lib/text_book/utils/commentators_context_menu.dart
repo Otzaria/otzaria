@@ -16,40 +16,46 @@ import 'package:otzaria/utils/text/text_manipulation.dart'
 
 /// כותרת תת-התפריט "מפרשים" בתפריט ההקשר של גוף הספר.
 const String kParagraphCommentatorsMenuLabel = 'מפרשים על פסקה זו';
+const String kSectionCommentatorsMenuLabel = 'מפרשים על כל הקטע';
 
-/// מטמון את מפרשי הפסקה ואת שאר קישוריה, שנטענו בשאילת טווח.
-///
-/// [changes] מאפשר לתת־התפריט הפתוח להתעדכן כשהשאילתה מסתיימת.
+/// מטמון מפרשים וקישורים לפסקה או לטווח; [changes] מעדכן תפריט פתוח.
 class ParagraphCommentatorsCache {
-  final Map<(Object, int), List<String>> _values = {};
-  final Map<(Object, int), List<Link>> _referenceLinks = {};
-  final Map<(Object, int), Completer<List<Link>?>> _pending = {};
+  final Map<(Object, int, int), List<String>> _values = {};
+  final Map<(Object, int, int), List<Link>> _referenceLinks = {};
+  final Map<(Object, int, int), Completer<List<Link>?>> _pending = {};
   final StreamController<Object?> _changes = StreamController.broadcast();
 
   Stream<Object?> get changes => _changes.stream;
 
-  List<String>? value(TextBook book, int paragraphIndex) =>
-      _values[_key(book, paragraphIndex)];
+  List<String>? value(
+    TextBook book,
+    int paragraphIndex, {
+    int? endIndex,
+  }) => _values[_key(book, paragraphIndex, endIndex)];
 
-  /// קישורי הפסקה שאינם מפרשים — לתת-התפריט "קישורים".
-  List<Link>? referenceLinks(TextBook book, int paragraphIndex) =>
-      _referenceLinks[_key(book, paragraphIndex)];
+  /// קישורי הפסקה או הטווח שאינם מפרשים — לתת-התפריט "קישורים".
+  List<Link>? referenceLinks(
+    TextBook book,
+    int paragraphIndex, {
+    int? endIndex,
+  }) => _referenceLinks[_key(book, paragraphIndex, endIndex)];
 
   /// קישורים מהבקשה הקיימת, לפני שמיון הדורות הושלם.
   Future<List<Link>?>? pendingReferenceLinks(
     TextBook book,
     int paragraphIndex,
-  ) => _pending[_key(book, paragraphIndex)]?.future;
+  ) => _pending[_key(book, paragraphIndex, null)]?.future;
 
-  bool isLoading(TextBook book, int paragraphIndex) =>
-      _pending.containsKey(_key(book, paragraphIndex));
+  bool isLoading(TextBook book, int paragraphIndex, {int? endIndex}) =>
+      _pending.containsKey(_key(book, paragraphIndex, endIndex));
 
   Future<void> prefetch({
     required TextBookRepository repository,
     required TextBook book,
     required int paragraphIndex,
+    int? endIndex,
   }) async {
-    final key = _key(book, paragraphIndex);
+    final key = _key(book, paragraphIndex, endIndex);
     if (_values.containsKey(key) || _pending.containsKey(key)) return;
     final pending = Completer<List<Link>?>();
     _pending[key] = pending;
@@ -57,7 +63,7 @@ class ParagraphCommentatorsCache {
       final links = await repository.getBookLinksInRange(
         book,
         startIndex: paragraphIndex,
-        endIndex: paragraphIndex,
+        endIndex: endIndex ?? paragraphIndex,
         targetBookTitles: null,
       );
       final referenceLinks = [
@@ -82,7 +88,7 @@ class ParagraphCommentatorsCache {
     }
   }
 
-  (Object, int) _key(TextBook book, int paragraphIndex) => (
+  (Object, int, int) _key(TextBook book, int paragraphIndex, int? endIndex) => (
     (
       book.id,
       book.title,
@@ -92,30 +98,40 @@ class ParagraphCommentatorsCache {
       book.versionTitle,
     ),
     paragraphIndex,
+    endIndex ?? paragraphIndex,
   );
 
   void dispose() => _changes.close();
 }
 
-/// המפרשים מתוך [availableCommentators] שיש להם תוכן על הפסקה [paragraphIndex].
-/// [queriedCommentators] מגיע משאילתת הטווח; [linksByLine] מצרף קישורים
-/// מקומיים, לרבות ספרי משתמש. הערות inline מצרפות את [kNotesCommentatorTitle].
+/// מסנן את המפרשים לטווח, כולל קישורים מקומיים והערות inline או מהמסד.
 List<String> paragraphCommentators({
   required List<String> availableCommentators,
   required List<String> content,
   required int paragraphIndex,
   required Map<int, List<Link>> linksByLine,
+  int? endIndex,
   List<String>? queriedCommentators,
   BookNotes? bookNotes,
 }) {
   final onParagraph = queriedCommentators?.toSet() ?? <String>{};
-  for (final link in linksByLine[paragraphIndex + 1] ?? const <Link>[]) {
-    if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
-    onParagraph.add(getTitleFromPath(link.path2));
+  final lastIndex = endIndex ?? paragraphIndex;
+  final indices = [
+    for (var index = paragraphIndex; index <= lastIndex; index++) index,
+  ];
+  for (final index in indices) {
+    for (final link in linksByLine[index + 1] ?? const <Link>[]) {
+      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      onParagraph.add(getTitleFromPath(link.path2));
+    }
   }
-  if (inline_notes.notesForLines(content, [
-    paragraphIndex,
-  ], dbNotes: bookNotes).isNotEmpty) {
+  if (inline_notes
+      .notesForLines(
+        content,
+        indices,
+        dbNotes: bookNotes,
+      )
+      .isNotEmpty) {
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();
@@ -137,12 +153,18 @@ List<String> paragraphCommentators({
 List<Link> paragraphReferenceLinks({
   required Map<int, List<Link>> linksByLine,
   required int paragraphIndex,
+  int? endIndex,
   List<Link>? queriedLinks,
   TextBookLoaded? sectionState,
   LinkAnchorSelection? selection,
 }) {
+  final lastIndex = endIndex ?? paragraphIndex;
   final candidates = [
-    for (final link in [...?linksByLine[paragraphIndex + 1], ...?queriedLinks])
+    for (final link in [
+      for (var index = paragraphIndex; index <= lastIndex; index++)
+        ...?linksByLine[index + 1],
+      ...?queriedLinks,
+    ])
       if (!LinkTypes.isDependentTextLink(link.connectionType) &&
           link.start == null &&
           link.end == null)
@@ -153,9 +175,12 @@ List<Link> paragraphReferenceLinks({
       : sectionLinkPriorities(candidates, sectionState, selection: selection);
   final preferred = priorities?.preferred ?? const <Link>{};
   final sections = priorities?.sections ?? const <Link>{};
-  final byEntry = <(String, String?, String?, Object), List<Link>>{};
+  final byEntry = <(int?, (String, String?, String?, Object)), List<Link>>{};
   for (final link in candidates) {
-    byEntry.putIfAbsent(_linkMenuEntryKey(link), () => []).add(link);
+    final sourceLine = endIndex == null ? null : link.index1;
+    byEntry
+        .putIfAbsent((sourceLine, _linkMenuEntryKey(link)), () => [])
+        .add(link);
   }
   final representatives = <Link>[];
   for (final group in byEntry.values) {

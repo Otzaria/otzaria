@@ -350,6 +350,14 @@ class TextBookLoaded extends TextBookState {
   /// כל הקטעים שנבחרו להצגת מפרשים (Ctrl+לחיצה). [selectedIndex] תמיד נכלל בו
   /// כשאינו null. ריק = אין בחירה.
   final Set<int> selectedIndices;
+
+  /// סוף הטווח שנבחר בלחיצה על כותרת.
+  final int? selectedHeadingSectionEnd;
+
+  bool shouldClearSelectionOnTap(int line) =>
+      selectedIndices.contains(line) &&
+      (selectedHeadingSectionEnd == null || selectedIndex == line);
+
   final String searchText;
   final Object? searchTextSource;
   final Map<String, Map<String, bool>> searchOptions;
@@ -449,6 +457,7 @@ class TextBookLoaded extends TextBookState {
     this.searchResultNavigation,
     this.linkSelectionRequestId = 0,
     this.selectedIndices = const {},
+    this.selectedHeadingSectionEnd,
     required this.searchText,
     this.searchTextSource,
     this.searchOptions = const {},
@@ -668,6 +677,8 @@ class TextBookLoaded extends TextBookState {
     bool clearSelectedIndex = false,
     Set<int>? selectedIndices,
     bool clearSelectedIndices = false,
+    int? selectedHeadingSectionEnd,
+    bool clearSelectedHeadingSection = false,
     List<int>? visibleIndices,
     String? searchText,
     Object? searchTextSource,
@@ -824,6 +835,12 @@ class TextBookLoaded extends TextBookState {
       selectedIndices: clearSelectedIndices
           ? const {}
           : (selectedIndices ?? this.selectedIndices),
+      selectedHeadingSectionEnd:
+          clearSelectedIndex ||
+              clearSelectedIndices ||
+              clearSelectedHeadingSection
+          ? null
+          : selectedHeadingSectionEnd ?? this.selectedHeadingSectionEnd,
       searchText: searchText ?? this.searchText,
       searchTextSource: searchText == null
           ? this.searchTextSource
@@ -934,6 +951,7 @@ class TextBookLoaded extends TextBookState {
     searchResultNavigation,
     linkSelectionRequestId,
     _SetProp(selectedIndices),
+    selectedHeadingSectionEnd,
     searchText,
     searchTextSource,
     _SearchOptionsProp(searchOptions),
