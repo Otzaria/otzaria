@@ -9,35 +9,14 @@ bool isVerticalTrackpadPan(Offset pan) =>
 
 /// צביטת מגע שמנצחת גלילה כבר בשינוי קטן במרחק בין שתי אצבעות,
 /// כל עוד השינוי גובר על התזוזה המשותפת שלהן (גלילה או החלקת כרטיסיות).
-///
-/// בלוח מגע הוא רק תופס את הזירה בצביטה מוקדמת, כדי שהגלילה לא תזוז איתה;
-/// שינוי הגודל מגיע מ-[TrackpadPinchListener], שפועל גם אחרי שהגלילה זכתה.
 class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
   TouchPinchScaleRecognizer({super.debugOwner});
 
-  /// רעש scale של DirectManipulation בגלילה רגילה נשאר מתחת לסף.
+  /// סף משותף להבחנה בין צביטה לרעש scale בגלילה בלוח מגע.
   static const double trackpadScaleSlop = 0.001;
 
-  bool _trackpadGesture = false;
-  bool _trackpadScaled = false;
-  Offset _trackpadPan = Offset.zero;
-
   @override
-  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
-    _trackpadGesture = true;
-    _trackpadScaled = false;
-    _trackpadPan = Offset.zero;
-    super.addAllowedPointerPanZoom(event);
-  }
-
-  @override
-  T? invokeCallback<T>(
-    String name,
-    RecognizerCallback<T> callback, {
-    String Function()? debugReport,
-  }) => _trackpadGesture
-      ? null
-      : super.invokeCallback(name, callback, debugReport: debugReport);
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) => false;
 
   final Map<int, Offset> _touches = {};
   double? _startSpan;
@@ -59,7 +38,6 @@ class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
-    _trackpadGesture = false;
     super.addAllowedPointer(event);
     if (event.kind != PointerDeviceKind.touch) return;
     _touches[event.pointer] = event.position;
@@ -69,18 +47,6 @@ class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
   @override
   void handleEvent(PointerEvent event) {
     super.handleEvent(event);
-    if (event is PointerPanZoomUpdateEvent) {
-      // DirectManipulation שולח רעש scale גם בגלילה; מסננים אותו לפני קבלת צביטה.
-      if ((event.scale - 1).abs() > trackpadScaleSlop) {
-        _trackpadScaled = true;
-        resolve(GestureDisposition.accepted);
-      } else {
-        _trackpadPan += event.localPanDelta;
-        if (!_trackpadScaled && isVerticalTrackpadPan(_trackpadPan)) {
-          resolve(GestureDisposition.rejected);
-        }
-      }
-    }
     if (!_touches.containsKey(event.pointer)) return;
     if (event is PointerMoveEvent) {
       _touches[event.pointer] = event.position;
@@ -137,7 +103,7 @@ class TouchPinchScaleRecognizer extends ScaleGestureRecognizer {
   }
 }
 
-/// צביטה בלוח מגע מחוץ לזירת המחוות, גם אחרי שהגלילה כבר זכתה בה.
+/// תופס את הזירה בצביטה מוקדמת בלוח מגע ומזהה צביטה גם אחרי זכיית הגלילה.
 /// [onUpdate] מקבל את היחס מתחילת המחווה, כמו במגע.
 class TrackpadPinchListener extends StatefulWidget {
   const TrackpadPinchListener({
@@ -148,9 +114,6 @@ class TrackpadPinchListener extends StatefulWidget {
     required this.child,
   });
 
-  /// סטייה שממנה מחווה נחשבת צביטה; רעש DirectManipulation קטן ממנה בהרבה.
-  static const double pinchStartDeviation = 0.01;
-
   final VoidCallback onStart;
   final ValueChanged<double> onUpdate;
   final VoidCallback onEnd;
@@ -160,35 +123,92 @@ class TrackpadPinchListener extends StatefulWidget {
   State<TrackpadPinchListener> createState() => _TrackpadPinchListenerState();
 }
 
-class _TrackpadPinchListenerState extends State<TrackpadPinchListener> {
+class _TrackpadPinchListenerState extends State<TrackpadPinchListener>
+    implements GestureArenaMember {
   int? _pointer;
+  GestureArenaEntry? _entry;
+  final _touchPointers = <int>{};
+  Offset _pan = Offset.zero;
   bool _pinching = false;
+
+  void _start(PointerPanZoomStartEvent event) {
+    _clearPointer();
+    _pointer = event.pointer;
+    _pan = Offset.zero;
+    _pinching = false;
+    _entry = GestureBinding.instance.gestureArena.add(event.pointer, this);
+  }
+
+  void _update(PointerPanZoomUpdateEvent event) {
+    if (event.pointer != _pointer) return;
+    if (!_pinching) {
+      if ((event.scale - 1).abs() <=
+          TouchPinchScaleRecognizer.trackpadScaleSlop) {
+        final entry = _entry;
+        if (entry != null) {
+          _pan += event.localPanDelta;
+          // זכייה מוקדמת בגלילה תופסת גם אצבעות שממתינות לצביטת מסך.
+          if (_touchPointers.isEmpty && isVerticalTrackpadPan(_pan)) {
+            entry.resolve(GestureDisposition.rejected);
+          }
+        }
+        return;
+      }
+
+      // ה-Listener רץ לפני מזהי הגרירה, גם כשהעדכון הראשון גדול.
+      _entry?.resolve(GestureDisposition.accepted);
+      _pinching = true;
+      widget.onStart();
+    }
+    widget.onUpdate(event.scale);
+  }
+
+  void _end(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _clearPointer();
+    if (_pinching) {
+      _pinching = false;
+      widget.onEnd();
+    }
+  }
+
+  void _clearPointer() {
+    final entry = _entry;
+    _entry = null;
+    _pointer = null;
+    entry?.resolve(GestureDisposition.rejected);
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    if (pointer == _pointer) _entry = null;
+  }
+
+  @override
+  void rejectGesture(int pointer) => acceptGesture(pointer);
+
+  @override
+  void dispose() {
+    _clearPointer();
+    _touchPointers.clear();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerPanZoomStart: (event) {
-        _pointer = event.pointer;
-        _pinching = false;
-      },
-      onPointerPanZoomUpdate: (event) {
-        if (event.pointer != _pointer) return;
-        if (!_pinching) {
-          if ((event.scale - 1).abs() <=
-              TrackpadPinchListener.pinchStartDeviation) {
-            return;
-          }
-          _pinching = true;
-          widget.onStart();
+      onPointerPanZoomStart: _start,
+      onPointerPanZoomUpdate: _update,
+      onPointerPanZoomEnd: _end,
+      onPointerDown: (event) {
+        if (event.kind == PointerDeviceKind.touch) {
+          _touchPointers.add(event.pointer);
         }
-        widget.onUpdate(event.scale);
       },
-      onPointerPanZoomEnd: (event) {
-        if (event.pointer != _pointer) return;
-        _pointer = null;
-        if (!_pinching) return;
-        _pinching = false;
-        widget.onEnd();
+      onPointerUp: (event) => _touchPointers.remove(event.pointer),
+      onPointerCancel: (event) {
+        _touchPointers.remove(event.pointer);
+        _end(event);
       },
       child: widget.child,
     );

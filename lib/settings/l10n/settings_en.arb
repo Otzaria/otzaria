@@ -648,6 +648,8 @@
   "רענון ספר אישי": "Refresh Personal Book",
   "טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו": "Reloads an open personal book after its file was changed",
   "גלילה אוטומטית (הפעלה/עצירה)": "Auto-scroll (start/stop)",
+  "קיצור לגלילה אוטומטית": "Auto-scroll shortcut",
+  "גלילה אוטומטית בלי גלגלת, גם במשטח מגע": "Auto-scroll without a scroll wheel, including on a trackpad",
   "מתחיל מהמיקום של הסמן; הזזת הסמן קובעת כיוון ומהירות": "Starts at the cursor; moving the cursor sets direction and speed",
   "סגור ספר נוכחי": "Close the Current Tab",
   "סגור כל הספרים": "Close all Tabs",
