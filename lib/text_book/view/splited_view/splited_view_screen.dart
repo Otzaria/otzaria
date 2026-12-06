@@ -42,8 +42,10 @@ class SplitedViewScreen extends StatefulWidget {
     this.onSelectedTextChanged,
     required this.tab,
     this.initialTabIndex,
+    this.openInitialTab = true,
     required this.showSplitView,
     this.onSidebarTabChanged,
+    this.onPaneClosed,
   });
 
   final List<String> content;
@@ -54,8 +56,11 @@ class SplitedViewScreen extends StatefulWidget {
   onSelectedTextChanged;
   final TextBookTab tab;
   final int? initialTabIndex;
+  // בחירה שההורה זוכר אינה בהכרח בקשת פתיחה חדשה.
+  final bool openInitialTab;
   final bool showSplitView;
   final ValueChanged<int>? onSidebarTabChanged;
+  final VoidCallback? onPaneClosed;
 
   @override
   State<SplitedViewScreen> createState() => _SplitedViewScreenState();
@@ -129,10 +134,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   void initState() {
     super.initState();
     _searchHighlightNotifier = ValueNotifier<String>(widget.tab.searchText);
-    _currentTabIndex = _getInitialTabIndex();
-    if (widget.initialTabIndex != null) {
-      _paneOpen = true;
-    }
+    _restorePaneState();
     // טען את רוחב הפאנל מההגדרות
     _leftPaneWidth = context.read<SettingsBloc>().state.commentaryPaneWidth;
     widget.tab.toggleCommentatorsPaneNotifier.addListener(
@@ -148,11 +150,29 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     });
   }
 
+  void _restorePaneState() {
+    _paneOpen = widget.showSplitView && widget.tab.commentaryPaneOpen == true;
+    _currentTabIndex = widget.initialTabIndex == null && _paneOpen
+        ? kCommentaryTabIndex
+        : _getInitialTabIndex();
+    if (widget.openInitialTab && widget.initialTabIndex != null) {
+      _setPaneOpen(true);
+    }
+  }
+
+  void _setPaneOpen(bool open) {
+    _paneOpen = open;
+    // חלונית קישורים/הערות במצב "מפרשים מתחת" אינה משנה את מצב הצד השמור.
+    if (widget.showSplitView) {
+      widget.tab.commentaryPaneOpen = open;
+    }
+  }
+
   /// פתיחת חלונית ההערות מקיצור מקלדת.
   void _onOpenNotesTabRequest() {
     if (!mounted) return;
     setState(() {
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = kNotesTabIndex;
       _notesBookIdOverride = null;
       _notesCategoryIdOverride = null;
@@ -180,7 +200,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       );
     }
     setState(() {
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = tabIndex;
     });
   }
@@ -201,28 +221,37 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       widget.tab.commentaryPaneRequest.addListener(
         _maybeAutoOpenCommentaryPane,
       );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _maybeAutoOpenCommentaryPane();
-      });
       oldWidget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
       widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
-    }
-    // אם showSplitView השתנה או initialTabIndex השתנה, מעדכן את הטאב
-    if (oldWidget.showSplitView != widget.showSplitView ||
-        oldWidget.initialTabIndex != widget.initialTabIndex) {
+      _didAutoOpenCommentary = false;
+      _handledSearchResultRequest = null;
+      _restorePaneState();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _maybeAutoOpenCommentaryPane();
+        _maybeOpenNotesForSearchMatch();
+      });
+    } else if (oldWidget.showSplitView != widget.showSplitView ||
+        oldWidget.initialTabIndex != widget.initialTabIndex ||
+        oldWidget.openInitialTab != widget.openInitialTab) {
       setState(() {
         _currentTabIndex = _getInitialTabIndex();
-        // אם עוברים למצב split view או initialTabIndex השתנה, פותחים את הטור השמאלי אוטומטית
-        if ((widget.showSplitView || widget.initialTabIndex != null) &&
-            !_paneOpen) {
-          _paneOpen = true;
-        }
-        // אם המצב באמת עבר ל'מפרשים מתחת' (showSplitView true→false),
-        // סוגרים את החלונית הצדית. חשוב לבדוק שהמצב השתנה — אחרת
-        // שינוי טאב פנימי (initialTabIndex) ב-'מפרשים מתחת' היה גורם
-        // לסגירת החלונית בכל מעבר בין הלשוניות.
-        if (oldWidget.showSplitView && !widget.showSplitView && _paneOpen) {
+        if (oldWidget.showSplitView && !widget.showSplitView) {
+          // שינוי מצב התצוגה מסתיר את החלונית בלי למחוק את בחירת המשתמש.
           _paneOpen = false;
+        } else if (widget.openInitialTab &&
+            widget.initialTabIndex != null &&
+            (oldWidget.initialTabIndex != widget.initialTabIndex ||
+                !oldWidget.openInitialTab)) {
+          _setPaneOpen(true);
+        } else if (!oldWidget.showSplitView && widget.showSplitView) {
+          _setPaneOpen(
+            widget.openInitialTab && widget.initialTabIndex != null
+                ? true
+                : widget.tab.commentaryPaneOpen ?? true,
+          );
+          if (_paneOpen && widget.initialTabIndex == null) {
+            _currentTabIndex = kCommentaryTabIndex;
+          }
         }
       });
     }
@@ -273,7 +302,8 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _handledSearchResultRequest =
           state.searchResultNavigation?.requestId ?? 0;
     }
-    setState(() => _paneOpen = false);
+    setState(() => _setPaneOpen(false));
+    widget.onPaneClosed?.call();
   }
 
   void _togglePane() {
@@ -311,7 +341,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     }
 
     setState(() {
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = targetTab;
     });
   }
@@ -319,7 +349,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   void _openPane() {
     if (!_paneOpen) {
       setState(() {
-        _paneOpen = true;
+        _setPaneOpen(true);
       });
     }
   }
@@ -327,9 +357,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   /// פותח את החלונית מבקשה מפורשת, או פעם אחת לפי הגדרת הפתיחה האוטומטית.
   void _maybeAutoOpenCommentaryPane() {
     if (!mounted) return;
+    final request = widget.tab.commentaryPaneRequest;
+    if (!request.value && widget.tab.commentaryPaneOpen != null) return;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
-    final request = widget.tab.commentaryPaneRequest;
     if (!request.value &&
         !shouldAutoOpenCommentaryPane(
           settingEnabled: context
@@ -345,7 +376,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     }
     _didAutoOpenCommentary = true;
     setState(() {
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = kCommentaryTabIndex;
     });
     if (request.value) {
@@ -401,7 +432,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       );
     }
     setState(() {
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = kCommentaryTabIndex;
     });
   }
@@ -430,7 +461,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       _notesBookIdOverride = bookId;
       _notesCategoryIdOverride = categoryId;
       _notesFocusLineNumber = lineNumber;
-      _paneOpen = true;
+      _setPaneOpen(true);
       _currentTabIndex = kNotesTabIndex;
     });
   }
@@ -596,7 +627,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                                 _notesBookIdOverride = null;
                                 _notesCategoryIdOverride = null;
                                 _notesFocusLineNumber = null;
-                                _paneOpen = true;
+                                _setPaneOpen(true);
                                 _currentTabIndex = kNotesTabIndex;
                               });
                             },
@@ -604,7 +635,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                                 _openCommentaryPersonalNote,
                             onOpenCommentatorsPane: () {
                               setState(() {
-                                _paneOpen = true;
+                                _setPaneOpen(true);
                               });
                               // אחרי שהחלונית סיימה להיפתח.
                               Future.delayed(
@@ -625,7 +656,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                                 _requestCommentaryScroll,
                             onOpenCommentatorsPaneWithFilter: () {
                               setState(() {
-                                _paneOpen = true;
+                                _setPaneOpen(true);
                                 _currentTabIndex = kCommentaryTabIndex;
                               });
                               _openCommentatorsFilterNotifier.value++;
@@ -636,7 +667,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                             },
                             onOpenLinksPane: () {
                               setState(() {
-                                _paneOpen = true;
+                                _setPaneOpen(true);
                                 _currentTabIndex = kLinksTabIndex;
                               });
                             },

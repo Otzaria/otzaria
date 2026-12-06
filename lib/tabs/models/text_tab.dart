@@ -205,6 +205,9 @@ class TextBookTab extends OpenedTab {
     commentaryPaneRequest.value = true;
   }
 
+  /// מצב חלונית המפרשים בכרטיסייה. null שומר את ברירת המחדל.
+  bool? commentaryPaneOpen;
+
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
 
@@ -231,6 +234,7 @@ class TextBookTab extends OpenedTab {
     this.matchPolicy = SearchMatchPolicy.standard,
     this.initialSearchResultLines,
     this.commentators,
+    this.commentaryPaneOpen,
     bool openCommentaryPane = false,
     bool openLeftPane = false,
     bool? splitedView,
@@ -425,6 +429,9 @@ class TextBookTab extends OpenedTab {
           ? json['pinpointHighlightSectionIndex'] as int
           : null,
       commentators: commentators,
+      commentaryPaneOpen: json['commentaryPaneOpen'] is bool
+          ? json['commentaryPaneOpen'] as bool
+          : null,
       splitedView: splitedView,
       showPageShapeView: json['showPageShapeView'] ?? false,
       openLeftPane: shouldOpenLeftPane,
@@ -473,6 +480,7 @@ class TextReadingSnapshot {
     _showLeftPane = state.showLeftPane;
     _openCommentaryPane = tab.openCommentaryPane;
     _commentators = tab.commentators;
+    _commentaryPaneOpen = tab.commentaryPaneOpen;
     _persistedSplitView = tab._lastSplitView;
     _persistedPageShapeView = tab._lastShowPageShapeView;
     _highlightText = tab.highlightText;
@@ -580,6 +588,7 @@ class TextReadingSnapshot {
   late final bool _openCommentaryPane;
   late final ReadingTabSearchState _search;
   List<String>? _commentators;
+  late final bool? _commentaryPaneOpen;
   bool? _splitView;
   bool? _pageShapeView;
   late bool _persistedSplitView;
@@ -616,6 +625,7 @@ class TextReadingSnapshot {
       pinpointHighlight: _pinpointHighlight,
       pinpointHighlightSectionIndex: _pinpointHighlightSectionIndex,
       commentators: _commentators == null ? null : List.of(_commentators!),
+      commentaryPaneOpen: _commentaryPaneOpen,
       openLeftPane: _showLeftPane,
       openCommentaryPane: _openCommentaryPane,
       splitedView: _splitView,
@@ -640,6 +650,7 @@ class TextReadingSnapshot {
     'markerReference': ?_markerReference,
     'commentators': _commentators ?? <String>[],
     if (_commentators?.isEmpty ?? false) 'hasExplicitCommentators': true,
+    'commentaryPaneOpen': ?_commentaryPaneOpen,
     'splitedView': _persistedSplitView,
     'showPageShapeView': _persistedPageShapeView,
     'showLeftPane': _showLeftPane,
