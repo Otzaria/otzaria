@@ -26,6 +26,10 @@ class _StaticSearchBloc extends SearchBloc {
     emit(initialState);
   }
 
+  void replaceResults(List<SearchResult> results) {
+    emit(state.copyWith(results: results));
+  }
+
   @override
   void add(SearchEvent event) {}
 }
@@ -43,7 +47,19 @@ void main() {
   late _MockSettingsBloc settingsBloc;
   late SearchingTab tab;
 
-  List<SearchResult> buildResults() => [
+  final sibling = MergedSibling(
+    id: BigInt.from(999),
+    title: 'בראשית',
+    reference: 'בראשית, תוצאה מאוחדת',
+    segment: BigInt.from(999),
+    isPdf: false,
+    filePath: 'id:1',
+  );
+
+  List<SearchResult> buildResults({
+    int repetitions = 5,
+    bool withSibling = false,
+  }) => [
     for (var i = 0; i < resultCount; i++)
       SearchResult(
         id: BigInt.from(i + 1),
@@ -52,15 +68,15 @@ void main() {
         // שורה ארוכה אחת: ברוחב מלא היא נשברת למעט שורות, וברוחב המצומצם
         // שליד התצוגה המקדימה — לפי שתיים ויותר.
         text: List.filled(
-          5,
+          repetitions,
           'ידע תדע כי־גר יהיה זרעך בארץ לא להם ועבדום וענו אותם '
           'ארבע מאות שנה וגם את הגוי אשר יעבדו דן אנכי',
         ).join(' '),
         segment: BigInt.from(100 + i),
         isPdf: false,
         filePath: 'id:1',
-        mergedCount: 1,
-        merged: const [],
+        mergedCount: withSibling && i == 6 ? 2 : 1,
+        merged: withSibling && i == 6 ? [sibling] : const [],
         textStatus: TextStatus.ok,
         continuesToNextLine: false,
       ),
@@ -101,6 +117,7 @@ void main() {
     WidgetTester tester, {
     TextDirection direction = TextDirection.rtl,
     double textScale = 1.0,
+    bool disableAnimations = false,
   }) async {
     tester.view.physicalSize = const Size(1280, viewportHeight);
     tester.view.devicePixelRatio = 1.0;
@@ -108,9 +125,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data:
+              MediaQuery.of(
+                context,
+              ).copyWith(
+                textScaler: TextScaler.linear(textScale),
+                disableAnimations: disableAnimations,
+              ),
           child: Directionality(textDirection: direction, child: child!),
         ),
         home: MultiBlocProvider(
@@ -140,7 +161,11 @@ void main() {
   Finder titleOf(int i) => find.text('בראשית, קטע $i').first;
 
   /// גולל עד שהכרטיס [i] באמצע החלון — כמו "תוצאה 6" בדיווח.
-  Future<double> scrollToMiddle(WidgetTester tester, int i) async {
+  Future<double> scrollToMiddle(
+    WidgetTester tester,
+    int i, {
+    double alignment = 0.5,
+  }) async {
     await tester.scrollUntilVisible(
       find.text('בראשית, קטע $i'),
       200,
@@ -151,7 +176,7 @@ void main() {
     final position = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position;
-    position.jumpTo(position.pixels + top - viewportHeight / 2);
+    position.jumpTo(position.pixels + top - viewportHeight * alignment);
     await tester.pumpAndSettle();
     return tester.getRect(titleOf(i)).top;
   }
@@ -216,6 +241,62 @@ void main() {
     tester.view.physicalSize = const Size(1200, viewportHeight);
     await tester.pumpAndSettle();
     expect(position.pixels, 0);
+  });
+
+  testWidgets('החלפת תצוגה מקדימה משחררת את העיגון הקודם', (
+    tester,
+  ) async {
+    searchBloc.replaceResults(buildResults(repetitions: 2));
+    await pumpResults(tester);
+    await scrollToMiddle(tester, 6, alignment: 0.7);
+    await tester.tap(titleOf(6));
+    await settle(tester);
+    expect(tab.previewTarget.value?.segment, 106);
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    final offset = position.pixels;
+    expect(tester.getRect(titleOf(5)).top, inInclusiveRange(0, viewportHeight));
+    await tester.tap(titleOf(5));
+    await settle(tester);
+    expect(tab.previewTarget.value?.segment, 105);
+    expect(position.pixels, offset);
+
+    final oldTop = tester.getRect(titleOf(6)).top;
+    tester.view.physicalSize = const Size(1050, viewportHeight);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(titleOf(6)).top, isNot(closeTo(oldTop, 2)));
+
+    final selectedTop = tester.getRect(titleOf(5)).top;
+    await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+    await settle(tester);
+    expect(tab.previewTarget.value, isNull);
+    expectInPlace(tester, 5, selectedTop);
+  });
+
+  testWidgets('העיגון נשמר כשהאנימציות כבויות', (tester) async {
+    await pumpResults(tester, disableAnimations: true);
+    await checkOpenAndClose(tester);
+  });
+
+  testWidgets('תוצאה מאוחדת מעגנת את הכרטיס שלה', (tester) async {
+    searchBloc.replaceResults(buildResults(repetitions: 2, withSibling: true));
+    await pumpResults(tester);
+    await scrollToMiddle(tester, 6);
+    await tester.tap(find.text('נמצאו 2 תוצאות'));
+    await settle(tester);
+    final before = tester.getRect(titleOf(6)).top;
+
+    await tester.tap(find.text('${sibling.title} — ${sibling.reference}'));
+    await settle(tester);
+    expect(tab.previewTarget.value?.segment, 999);
+    expectInPlace(tester, 6, before);
+
+    await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
+    await settle(tester);
+    expect(tab.previewTarget.value, isNull);
+    expectInPlace(tester, 6, before);
   });
 
   testWidgets('גם משמאל לימין', (tester) async {
