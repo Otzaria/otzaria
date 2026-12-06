@@ -1987,6 +1987,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         ),
       );
     }
+    final supportsTreeLinks = book.isOfficialLibraryBook || book.isPersonalBook;
+    final authors = supportsTreeLinks ? book.authors : const <String>[];
+    final categoryPath = showTopics && supportsTreeLinks
+        ? _bookCategoryPath(book)
+        : const <Category>[];
     return BlocBuilder<SettingsBloc, SettingsState>(
       buildWhen: (p, c) =>
           p.libraryShowPreview != c.libraryShowPreview ||
@@ -2013,57 +2018,54 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                     builder: (bind, bindFocus) => _withBookKeyboardActivation(
                       book,
                       _isPreviewPanelVisible(settingsState),
-                      GestureDetector(
-                        onDoubleTap: bind((modifiers) {
+                      BookGridItem(
+                        book: book,
+                        showTopics: showTopics,
+                        authorLinks: [
+                          for (final author in authors)
+                            (
+                              authors.length == 1
+                                  ? book.author ?? author
+                                  : author,
+                              () => _showAuthorBooks(author),
+                            ),
+                        ],
+                        pathLinks: [
+                          for (final category in categoryPath)
+                            (category.title, () => _openCategory(category)),
+                        ],
+                        isSelected: isPreviewed || isChecked,
+                        isChecked: isChecked,
+                        focusNode: focusNode,
+                        onBookDoubleTap: bind((modifiers) {
                           if (_inSelectionGesture(modifiers)) return;
                           _openBookInReader(book, book is PdfBook ? 1 : 0);
                         }),
-                        child: BookGridItem(
-                          book: book,
-                          showTopics: showTopics,
-                          authorLinks: [
-                            for (final author in book.authors)
-                              (
-                                book.authors.length == 1
-                                    ? book.author!
-                                    : author,
-                                () => _showAuthorBooks(author),
-                              ),
-                          ],
-                          pathLinks: [
-                            for (final category in _bookCategoryPath(book))
-                              (category.title, () => _openCategory(category)),
-                          ],
-                          isSelected: isPreviewed || isChecked,
-                          isChecked: isChecked,
-                          focusNode: focusNode,
-                          // הלחיצה מעבירה פוקוס לפני שמוחלט אם היא בחירה; בזמן
-                          // איסוף ספרים התצוגה המקדימה נשארת במקומה.
-                          onFocused: _isPreviewPanelVisible(settingsState)
-                              ? bindFocus(() {
-                                  if (!_inSelectionGesture(
-                                    _currentBookModifiers(),
-                                  )) {
-                                    _showBookPreview(book);
-                                  }
-                                })
-                              : null,
-                          onBookClickCallback: bind((modifiers) {
-                            if (_handleBookSelectionTap(book, modifiers)) {
-                              return;
-                            }
-                            if (_isPreviewPanelVisible(settingsState)) {
-                              _showBookPreview(book);
-                            } else {
-                              _openBookInReader(book, book is PdfBook ? 1 : 0);
-                            }
-                          }, requestsFocus: true),
-                          onBookDeleted: () {
-                            if (ctx.mounted) {
-                              ctx.read<LibraryBloc>().add(RefreshLibrary());
-                            }
-                          },
-                        ),
+                        // בזמן איסוף ספרים הפוקוס לא משנה תצוגה מקדימה.
+                        onFocused: _isPreviewPanelVisible(settingsState)
+                            ? bindFocus(() {
+                                if (!_inSelectionGesture(
+                                  _currentBookModifiers(),
+                                )) {
+                                  _showBookPreview(book);
+                                }
+                              })
+                            : null,
+                        onBookClickCallback: bind((modifiers) {
+                          if (_handleBookSelectionTap(book, modifiers)) {
+                            return;
+                          }
+                          if (_isPreviewPanelVisible(settingsState)) {
+                            _showBookPreview(book);
+                          } else {
+                            _openBookInReader(book, book is PdfBook ? 1 : 0);
+                          }
+                        }, requestsFocus: true),
+                        onBookDeleted: () {
+                          if (ctx.mounted) {
+                            ctx.read<LibraryBloc>().add(RefreshLibrary());
+                          }
+                        },
                       ),
                     ),
                   ),
