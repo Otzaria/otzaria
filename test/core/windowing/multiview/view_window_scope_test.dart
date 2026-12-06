@@ -569,6 +569,34 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('חלון שנפתח עם קבוצה: הכרטיסיות לפי הסדר, והנבחרת פעילה', (
+    tester,
+  ) async {
+    final windows = FakeViewWindows(tester);
+    final (contexts, _) = await pumpHost(tester, windows.registry);
+    final group = [
+      for (final title in ['א', 'ב', 'ג'])
+        ToolTab(toolId: 'calendar', title: title),
+    ];
+
+    final a = windows.registry.open(
+      size: const Size(800, 600),
+      initialTab: group[1],
+      initialGroup: group,
+    )!;
+    await tester.pump();
+    await tester.pump();
+    final tabs = contexts[a.slot]!.read<TabsBloc>();
+    await tester.pump();
+
+    expect(tabs.state.tabs, [same(group[0]), same(group[1]), same(group[2])]);
+    expect(tabs.state.currentTab, same(group[1]));
+    expect(AppWindowScope.roleOf(contexts[a.slot]!).openedWithTab, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('מצב מסך מלא של חלון חדש נקרא מהחלון ולא מהגדרות חלון אחר', (
     tester,
   ) async {

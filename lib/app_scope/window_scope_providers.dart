@@ -49,6 +49,7 @@ class WindowScopeProviders extends StatelessWidget {
     super.key,
     required this.historyRepository,
     this.initialTab,
+    this.initialGroup = const [],
     this.tabsSession,
     this.duties,
     this.initialFullscreen,
@@ -59,6 +60,9 @@ class WindowScopeProviders extends StatelessWidget {
 
   /// כרטיסיה שהחלון נפתח איתה; נוספת פעם אחת, ביצירת `TabsBloc`.
   final OpenedTab? initialTab;
+
+  /// קבוצה שהחלון נפתח איתה לפי הסדר, ו-[initialTab] בתוכה היא הפעילה.
+  final List<OpenedTab> initialGroup;
 
   /// סשן הכרטיסיות של החלון; `null` — [WindowTabsSession.current].
   final WindowTabsSession? tabsSession;
@@ -128,9 +132,11 @@ class WindowScopeProviders extends StatelessWidget {
                 },
               );
               // `LoadTabs` נשלח קודם כדי שסדר האירועים יהיה זהה לחלון רגיל —
-              // הכרטיסיה המועברת נכנסת אחריו, ולכן היא זו שתהיה פעילה.
+              // הכרטיסיות המועברות נכנסות אחריו, ו-[initialTab] היא הפעילה.
               final tab = initialTab;
-              if (tab != null) bloc.add(AddTab(tab));
+              for (final t in initialGroup.isEmpty ? [?tab] : initialGroup) {
+                bloc.add(AddTab(t, inBackground: t != tab));
+              }
               return bloc;
             },
           ),
