@@ -23,6 +23,7 @@ import 'package:otzaria/widgets/dialogs/zip_extraction_progress_dialog.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/personal_books_storage_note.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -375,12 +376,15 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         final folders = state.folders;
         final isSyncing =
             state.isSyncing || DatabaseLibraryProvider.operationQueue.isBusy;
+        final folderDescription = context.settingsText(
+          'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
+        );
+        final storageNote = personalBooksStorageNote(context);
         return SettingsCard(
           cardId: 'library.custom_folders',
           title: context.settingsText('ספרים אישיים'),
-          subtitle: context.settingsText(
-            'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
-          ),
+          subtitle: '$folderDescription\n\n${storageNote.text}',
+          subtitleEmphasis: storageNote.emphasis,
           children: [
             ExpandableCard(
               wrapInCard: false,
