@@ -843,6 +843,75 @@ textarea {
 
 **תפריט של התוסף לעומת תפריט של אוצריא.** תפריט שנפתח בתוך הדף הוא של התוסף, ואתם מציירים אותו כאן. כדי להוסיף פריט לתפריט הקליק הימני של הקורא או לסרגל הקורא, משתמשים ב-`reader.addContextMenuItem` ו-`reader.addToolbarItem`: אוצריא מציירת אותם, והמראה אינו בשליטתכם (ראו [אייקונים](#אייקונים)).
 
+### רשימה נפתחת בתוך הדף
+
+בווינדוס, `<select>` נייטיבי (וגם `<datalist>`) נפתח בחלון נפרד של WebView2, מחוץ לדף. תוספים דיווחו שהרשימה נסגרת מיד כשמנסים לבחור בה בעכבר (#6438). התסמין מופיע בווינדוס; אנו לא טוענים לגבי הסיבה המדויקת. ממשק צריך להתנהג אותו דבר בכל הפלטפורמות, ולכן ברכיב בחירה משתמשים ברשימה שמצוירת בתוך הדף:
+
+| מספר אפשרויות | רכיב |
+|---|---|
+| עד 4 | קבוצת כפתורים עם `aria-pressed` (`chip chip-filter`, ראו [תגיות](#תגיות)), בלי רשימה צפה |
+| 5 ומעלה | כפתור שפותח רשימה בתוך הדף: אותו רכיב `.menu` עם `role="listbox"` ו-`role="option"` |
+| רשימה ארוכה (גופנים, ספרים) | שדה חיפוש וסינון ([שדות וחיפוש](#שדות-וחיפוש)), ומתחתיו רשימת `option` |
+
+```html
+<span class="popover-anchor">
+  <button type="button" class="btn" id="city-btn" aria-haspopup="listbox" aria-expanded="false">ירושלים</button>
+  <div class="menu" role="listbox" aria-labelledby="city-btn" hidden>
+    <button type="button" class="menu-item" role="option" aria-selected="true" data-value="jerusalem">ירושלים</button>
+    <button type="button" class="menu-item" role="option" aria-selected="false" data-value="bnei-brak">בני ברק</button>
+  </div>
+</span>
+```
+
+```css
+.menu[role='listbox'] {
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+
+.menu-item[aria-selected='true'] {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+```
+
+```js
+const anchor = document.querySelector('.popover-anchor');
+const button = anchor.querySelector('button[aria-haspopup]');
+const list = anchor.querySelector('[role="listbox"]');
+
+function setOpen(open) {
+  list.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) (list.querySelector('[aria-selected="true"]') || list.querySelector('[role="option"]')).focus();
+}
+
+button.addEventListener('click', () => setOpen(list.hidden));
+
+list.addEventListener('click', (event) => {
+  const option = event.target.closest('[role="option"]');
+  if (!option) return;
+  list.querySelectorAll('[role="option"]').forEach((o) => o.setAttribute('aria-selected', String(o === option)));
+  button.textContent = option.textContent;
+  setOpen(false);
+  button.focus();
+  anchor.dispatchEvent(new CustomEvent('change', { detail: option.dataset.value }));
+});
+
+document.addEventListener('click', (event) => {
+  if (!anchor.contains(event.target)) setOpen(false);
+});
+
+anchor.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    setOpen(false);
+    button.focus();
+  }
+});
+```
+
+גרסה מלאה של תפריט נפתח, כולל סגירה בלחיצה בחוץ, ב-`examples/design-gallery` (`closeMenus` ב-`js/gallery.js`).
+
 ### תגיות
 
 תגית היא תווית קטנה לא אינטראקטיבית (12px, רדיוס 8). הגוון קובע משמעות:
@@ -1289,6 +1358,7 @@ fullscreenButton.addEventListener('click', async () => {
 | שדה חיפוש בלי מיקוד | `<input autofocus>` או `focus()` |
 | הצהרה על `events.subscribe:theme.changed` ב-manifest | הרשאת בסיס: אין להצהיר (מ-0.9.97) |
 | מסך מלא מ-`setTimeout` | מ-handler של `click` ישירות |
+| `<select>` נייטיבי לבחירה מרשימה (בווינדוס הרשימה עלולה להיסגר מיד) | כפתורים לבחירה קצרה, או רשימה בתוך הדף עם `role="listbox"`, ראו [רשימה נפתחת בתוך הדף](#רשימה-נפתחת-בתוך-הדף) |
 
 ## דוגמה חיה: תוסף design-gallery
 
