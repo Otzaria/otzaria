@@ -6353,6 +6353,76 @@ Future<void> main() async {
       },
     );
 
+    test(
+      'plugin return switches the matching book native → plugin → native and only for the active reader',
+      () async {
+        final registry = PluginTextReaderRegistry.instance;
+        final selected = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+        );
+        await registry.select(selected, true);
+        addTearDown(() => registry.select(selected, false));
+        final book = TextBook(
+          id: 10,
+          title: 'בראשית',
+          source: BookSource.attached('test-library'),
+        );
+        final bound = TextBookTab(book: book, index: 3);
+        final official = TextBookTab(
+          book: TextBook(id: 10, title: 'בראשית'),
+          index: 2,
+        );
+        addTearDown(bound.dispose);
+        addTearDown(official.dispose);
+        registry.useNative(bound);
+        registry.useNative(official);
+        final coordinator = _RecordingReaderCoordinator(_StubTabsBloc());
+        final adapter = buildAdapter(
+          books: [book, official.book],
+          tabs: [bound, official],
+          readerCoordinator: coordinator,
+        );
+        final args = {
+          'bookUid': PluginBookIdentity.uidOf(book),
+          'index': 42,
+          'reader': 'plugin',
+        };
+        expect(await adapter.execute('reader', 'openBook', args), true);
+        expect(coordinator.navigate, true);
+        final opened = coordinator.opened as TextBookTab;
+        addTearDown(opened.dispose);
+        expect(opened.index, 42);
+        expect(registry.usesPlugin(opened), true);
+        expect(registry.usesPlugin(bound), true);
+        expect(registry.usesPlugin(official), false);
+
+        await adapter.execute('reader', 'openBook', {
+          ...args,
+          'reader': 'native',
+        });
+        expect(registry.usesPlugin(bound), false);
+
+        final other = _buildInstalledPlugin(
+          permissions: PluginTextReaderRegistry.requiredPermissions.toList(),
+          pluginId: 'other.reader',
+        );
+        await registry.select(other, true);
+        registry.useNative(bound);
+        await expectLater(
+          adapter.execute('reader', 'openBook', args),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('error.forbidden'),
+            ),
+          ),
+        );
+        expect(registry.usesPlugin(bound), false);
+        await registry.select(other, false);
+      },
+    );
+
     test('reader.openBook פותח לפי id בלבד', () async {
       final book = TextBook(id: 5, title: 'ויקרא');
       final adapter = buildAdapter(books: [book]);
