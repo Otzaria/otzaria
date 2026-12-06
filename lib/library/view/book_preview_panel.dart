@@ -713,6 +713,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
               Positioned(
                 top: compact ? 6 : 8,
                 left: compact ? 20 : 24,
+                right: 0,
                 child: _PreviewToolbar(
                   key: _pdfPreviewToolbarKey,
                   compact: compact,
@@ -796,6 +797,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
             Positioned(
               top: compact ? 10 : 14,
               left: compact ? 16 : 20,
+              right: 0,
               child: _PreviewToolbar(
                 compact: compact,
                 onZoomIn: () {
@@ -1075,43 +1077,47 @@ class _PreviewToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerHigh,
-      shape: AppTokens.roundedShape,
-      elevation: AppTokens.elevation1,
-      shadowColor: AppShadows.color(cs),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'הגדל טקסט',
-            icon: FluentIcons.zoom_in_24_regular,
-            onPressed: onZoomIn,
-          ),
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'הקטן טקסט',
-            icon: FluentIcons.zoom_out_24_regular,
-            onPressed: onZoomOut,
-          ),
-          if (onToggleFormat != null)
+    // כשאין לסרגל מקום בשורה אחת (חלונית צרה) הכפתורים יורדים לשורה נוספת,
+    // ולא נחתכים מחוץ לתצוגה (issue #6080).
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        shape: AppTokens.roundedShape,
+        elevation: AppTokens.elevation1,
+        shadowColor: AppShadows.color(cs),
+        child: Wrap(
+          children: [
             SquareIconButton.toolbar(
               slim: compact,
-              tooltip: showingPdf ? 'הצג כטקסט' : 'הצג כ-PDF',
-              icon: showingPdf
-                  ? OtzariaIcons.book_alef_24_regular
-                  : OtzariaIcons.book_pdf_24_regular,
-              onPressed: onToggleFormat,
+              tooltip: 'הגדל טקסט',
+              icon: FluentIcons.zoom_in_24_regular,
+              onPressed: onZoomIn,
             ),
-          SquareIconButton.toolbar(
-            slim: compact,
-            tooltip: 'פתח בעיון (או לחץ פעמיים על הספר)',
-            icon: FluentIcons.open_24_regular,
-            onPressed: onOpen,
-          ),
-          if (onClose != null) _PreviewCloseButton(onClose: onClose!),
-        ],
+            SquareIconButton.toolbar(
+              slim: compact,
+              tooltip: 'הקטן טקסט',
+              icon: FluentIcons.zoom_out_24_regular,
+              onPressed: onZoomOut,
+            ),
+            if (onToggleFormat != null)
+              SquareIconButton.toolbar(
+                slim: compact,
+                tooltip: showingPdf ? 'הצג כטקסט' : 'הצג כ-PDF',
+                icon: showingPdf
+                    ? OtzariaIcons.book_alef_24_regular
+                    : OtzariaIcons.book_pdf_24_regular,
+                onPressed: onToggleFormat,
+              ),
+            SquareIconButton.toolbar(
+              slim: compact,
+              tooltip: 'פתח בעיון (או לחץ פעמיים על הספר)',
+              icon: FluentIcons.open_24_regular,
+              onPressed: onOpen,
+            ),
+            if (onClose != null) _PreviewCloseButton(onClose: onClose!),
+          ],
+        ),
       ),
     );
   }
