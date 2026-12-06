@@ -262,6 +262,32 @@ void main() {
     expect(harness.tab.toJson()['commentaryPaneOpen'], isTrue);
   });
 
+  testWidgets('הצג את כל המפרשים פותח חלונית שנשמרה סגורה (#4993)', (
+    tester,
+  ) async {
+    final harness = await createHarness(
+      tester,
+      savedPaneOpen: false,
+      activeCommentators: const [],
+    );
+    await harness.pump(tester);
+    final handle = find.byType(PanelOpenHandle);
+    expect(handle, findsOneWidget);
+
+    for (var request = 0; request < 2; request++) {
+      harness.tab.commentaryPaneRequest.value = true;
+      await tester.pumpAndSettle();
+      expect(handle, findsNothing);
+      expect(harness.tab.commentaryPaneRequest.value, isFalse);
+      expect(harness.tab.commentaryPaneOpen, isTrue);
+
+      harness.tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+      expect(harness.tab.commentaryPaneOpen, isFalse);
+    }
+  });
+
   testWidgets('בקשת הערות ממצב מפרשים מתחת נשארת פתוחה במעבר לצד (#4560)', (
     tester,
   ) async {

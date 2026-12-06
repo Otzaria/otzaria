@@ -183,26 +183,32 @@ void main() {
 
   for (final paneOpen in [false, true]) {
     for (final pageShape in [false, true]) {
-      test('מצב פאנל $paneOpen נשמר בשכפול ובשחזור (צורת הדף: $pageShape)', () {
-        final original = TextBookTab(
-          book: TextBook(title: 'בראשית'),
-          index: 0,
-          commentators: const ['ראשונים'],
-          showPageShapeView: pageShape,
-        );
-        addTearDown(original.dispose);
-        final saved = original.toJson()..['commentaryPaneOpen'] = paneOpen;
-        final restored = TextBookTab.fromJson(saved);
-        addTearDown(restored.dispose);
-        final clone = restored.clone() as TextBookTab;
-        addTearDown(clone.dispose);
+      test(
+        'מצב פאנל $paneOpen נשמר בשחזור, בשכפול ובהעברה (צורת הדף: $pageShape)',
+        () {
+          final original = TextBookTab(
+            book: TextBook(title: 'בראשית'),
+            index: 0,
+            commentators: const ['ראשונים'],
+            showPageShapeView: pageShape,
+          );
+          addTearDown(original.dispose);
+          final saved = original.toJson()..['commentaryPaneOpen'] = paneOpen;
+          final restored = TextBookTab.fromJson(saved);
+          addTearDown(restored.dispose);
+          final clone = restored.clone() as TextBookTab;
+          addTearDown(clone.dispose);
+          final transferred =
+              OpenedTab.fromJson(restored.toTransferJson()) as TextBookTab;
+          addTearDown(transferred.dispose);
 
-        for (final copy in [restored, clone]) {
-          expect(copy.toJson()['commentaryPaneOpen'], paneOpen);
-          expect(copy.toJson()['showPageShapeView'], pageShape);
-          expect(copy.commentators, ['ראשונים']);
-        }
-      });
+          for (final copy in [restored, clone, transferred]) {
+            expect(copy.toJson()['commentaryPaneOpen'], paneOpen);
+            expect(copy.toJson()['showPageShapeView'], pageShape);
+            expect(copy.commentators, ['ראשונים']);
+          }
+        },
+      );
     }
   }
 
