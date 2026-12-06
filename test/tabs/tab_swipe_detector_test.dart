@@ -386,9 +386,9 @@ void main() {
         await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 144));
         await tester.pumpAndSettle();
 
-        // רק העדכון הראשון, שבו הוכרע הכיוון, יכול להיבלע.
-        expect(offsets[1], greaterThan(0.0), reason: '$offsets');
-        expect(offsets.last, greaterThanOrEqualTo(28.0), reason: '$offsets');
+        // נבלעים רק העדכונים עד ההכרעה שהמחווה אנכית (6px).
+        expect(offsets[2], greaterThan(0.0), reason: '$offsets');
+        expect(offsets.last, greaterThanOrEqualTo(24.0), reason: '$offsets');
         expect(h.bloc.state.currentTabIndex, 1);
       });
 
@@ -424,6 +424,60 @@ void main() {
 
         expect(h.pinchUpdates.value, greaterThan(0));
         expect(h.bloc.state.currentTabIndex, 1);
+      });
+
+      testWidgets('צביטה מוקדמת עם סחיפה אנכית אינה גוללת', (tester) async {
+        final h = await pumpTextReaderHarness(tester);
+        final center = tester.getCenter(find.byType(ListView));
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await gesture.panZoomStart(center, timeStamp: Duration.zero);
+        for (var i = 1; i <= 8; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: Offset(0, -10.0 * i),
+            scale: 1 + 0.03 * i,
+            timeStamp: Duration(milliseconds: i * 16),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 144));
+        await tester.pumpAndSettle();
+
+        expect(h.pinchUpdates.value, greaterThan(0));
+        expect(h.scrollController.offset, 0.0);
+      });
+
+      testWidgets('החלקה אופקית שמתחילה ברעד אנכי עדיין מעבירה טאב', (
+        tester,
+      ) async {
+        final h = await pumpTextReaderHarness(tester);
+        final center = tester.getCenter(find.byType(ListView));
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await gesture.panZoomStart(center, timeStamp: Duration.zero);
+        const pans = [
+          Offset(-1, -2),
+          Offset(-3, -5.5),
+          Offset(-20, -5.5),
+          Offset(-60, -5.5),
+          Offset(-120, -5.5),
+          Offset(-150, -5.5),
+        ];
+        for (var i = 0; i < pans.length; i++) {
+          await gesture.panZoomUpdate(
+            center,
+            pan: pans[i],
+            timeStamp: Duration(milliseconds: (i + 1) * 16),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 112));
+        await tester.pumpAndSettle();
+
+        expect(h.bloc.state.currentTabIndex, 2);
       });
 
       testWidgets('צביטה מוקדמת בלוח מגע מנצחת מיד', (tester) async {
