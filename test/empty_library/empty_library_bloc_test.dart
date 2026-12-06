@@ -492,35 +492,50 @@ void main() {
       );
     }
 
-    test(
-      'legacy PDF recovery keeps its backup on a file/directory conflict',
-      () async {
-        final target = await Directory.systemTemp.createTemp(
-          'legacy-pdf-conflict-',
-        );
-        final db = await File(path.join(target.path, 'seforim.db'))
-            .writeAsString('active db');
-        final talmud = path.join(
-          target.path,
-          DatabaseConstants.talmudBavliFolderName,
-        );
-        await Directory(talmud).create();
-        final active = await File(path.join(talmud, 'notes'))
-            .writeAsString('active file');
-        final backedUp = File(
-          path.join('$talmud.replaced', 'notes', 'personal.pdf'),
-        );
-        await backedUp.parent.create(recursive: true);
-        await backedUp.writeAsString('personal backup');
-        await expectLater(
-          EmptyLibraryBloc.recoverOrphanedDbBackup(target.path),
-          throwsA(isA<FileSystemException>()),
-        );
-        expect(await backedUp.readAsString(), 'personal backup');
-        expect(await active.readAsString(), 'active file');
-        expect(await db.readAsString(), 'active db');
-      },
-    );
+    for (final missingDb in [false, true]) {
+      test(
+        'PDF conflict keeps both entries and the ${missingDb ? 'restored' : 'active'} DB',
+        () async {
+          final target = await Directory.systemTemp.createTemp(
+            'legacy-pdf-conflict-',
+          );
+          final db = File(path.join(target.path, 'seforim.db'));
+          final originalDb = missingDb
+              ? File(path.join(EmptyLibraryBloc.dbBackupDirPath, 'seforim.db'))
+              : db;
+          await originalDb.parent.create(recursive: true);
+          await originalDb.writeAsString('original db');
+          final talmud = path.join(
+            target.path,
+            DatabaseConstants.talmudBavliFolderName,
+          );
+          await Directory(talmud).create();
+          final active = await File(path.join(talmud, 'notes'))
+              .writeAsString('active file');
+          final backedUp = File(
+            path.join('$talmud.replaced', 'notes', 'personal.pdf'),
+          );
+          await backedUp.parent.create(recursive: true);
+          await backedUp.writeAsString('personal backup');
+          await expectLater(
+            EmptyLibraryBloc.recoverOrphanedDbBackup(
+              target.path,
+              onlyIfDbMissing: missingDb,
+            ),
+            throwsA(
+              isA<FileSystemException>().having(
+                (error) => error.path,
+                'conflicting PDF path',
+                active.path,
+              ),
+            ),
+          );
+          expect(await backedUp.readAsString(), 'personal backup');
+          expect(await active.readAsString(), 'active file');
+          expect(await db.readAsString(), 'original db');
+        },
+      );
+    }
 
     test(
       'redownload output limit leaves existing Talmud content intact',

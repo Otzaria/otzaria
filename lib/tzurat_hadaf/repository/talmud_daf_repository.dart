@@ -180,7 +180,9 @@ class TalmudDafRepository
     String path,
     Map<String, DafSourceCoverage> trusted,
   ) async {
-    final coverage = trusted[await sha256OfFileFast(path)];
+    final coverage = trusted.isEmpty
+        ? null
+        : trusted[await sha256OfFileFast(path)];
     final db = DafDatabase.open(path);
     try {
       final tracts = db.tracts;

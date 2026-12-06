@@ -315,6 +315,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         bookId: widget.book.title,
         book: widget.book,
         protection: combinedProtection,
+        pdfOverrideCache: PrintPdfOverrideCache.perRequest,
         createPdfOverride: (format) async {
           final repository = await TalmudDafRepository.acquire(dbPath);
           try {
@@ -527,6 +528,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     },
   );
 
+  bool _fallBackToText(int line) {
+    final tab = widget.tab;
+    if (!mounted || _disposed || tab == null || tab.bloc.isClosed) return false;
+    final state = tab.bloc.state;
+    if (state is! TextBookLoaded || !state.showFixedPageView) return false;
+    final lines = tab.lines;
+    ++_visibleRequest;
+    if (!lines.hasPendingTarget) lines.scrollToLineOnNextAttach(line);
+    tab.bloc.add(FallbackFromFixedPageView(lines.navigationEpoch.value));
+    return true;
+  }
+
   /// ניווט לשורת טקסט: לעמוד שבו היא נמצאת.
   Future<void> _navigate(int line) async {
     final request = ++_navigationRequest;
@@ -538,10 +551,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       held,
       toc: widget.tableOfContents,
     );
-    if (location == null ||
-        _disposed ||
-        !mounted ||
-        request != _navigationRequest) {
+    if (_disposed || !mounted || request != _navigationRequest) return;
+    if (location == null) {
+      _fallBackToText(line);
       return;
     }
     if (location.tract != _found?.tract) {
@@ -560,20 +572,42 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }
 
   Future<TalmudDafLocation?> _locate() async {
-    final repository = await TalmudDafRepository.acquire(widget.dbPath);
+    final TalmudDafRepository repository;
+    try {
+      repository = await TalmudDafRepository.acquire(widget.dbPath);
+    } on Exception catch (error) {
+      if ((error is TalmudDafMissingDataException ||
+              error is TalmudDafInvalidDataException) &&
+          _fallBackToText(widget.textIndex)) {
+        return null;
+      }
+      rethrow;
+    }
     if (_disposed) {
       await repository.release();
       return null;
     }
     _held = repository;
-    if (repository.coverage == null) return null;
-    final location = await locateTalmudDaf(
-      widget.book,
-      widget.textIndex,
-      repository,
-      toc: widget.tableOfContents,
-    );
-    if (location != null && !_disposed && mounted) {
+    TalmudDafLocation? location;
+    if (repository.coverage != null) {
+      final lines = widget.lines;
+      int? epoch;
+      do {
+        epoch = lines?.navigationEpoch.value;
+        final position = lines?.position.value;
+        location = await locateTalmudDaf(
+          widget.book,
+          position?.isTarget == true ? position!.topLine : widget.textIndex,
+          repository,
+          toc: widget.tableOfContents,
+        );
+      } while (!_disposed && mounted && epoch != lines?.navigationEpoch.value);
+    }
+    if (location == null) {
+      _fallBackToText(widget.textIndex);
+      return null;
+    }
+    if (!_disposed && mounted) {
       _found = location;
       final tab = widget.tab;
       if (tab != null) {
