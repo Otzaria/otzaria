@@ -148,6 +148,38 @@ void main() {
       await _settleAnchorScroll(tester);
       expect(_isNearTop(tester, find.text('מפרש 1')), isTrue);
     });
+
+    testWidgets('גלילת משטח מגע מחזירה את המפרש הבא לפעולה', (
+      tester,
+    ) async {
+      final key = await _pump(tester, surfaceSize: const Size(360, 600));
+      await _settleAnchorScroll(tester);
+      key.currentState!.scrollToCommentator(_commentators.last);
+      await _settleAnchorScroll(tester);
+      final next = find.ancestor(
+        of: find.byTooltip('המפרש הבא'),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(next).onPressed, isNull);
+      expect(_isNearTop(tester, find.text(_commentators.first)), isFalse);
+
+      final at = tester.getCenter(_listFinder);
+      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await pad.panZoomStart(at);
+      for (var step = 1; step <= 20; step++) {
+        await pad.panZoomUpdate(
+          at,
+          pan: Offset(0, 80.0 * step),
+          timeStamp: Duration(milliseconds: 16 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 336));
+      await _settleAnchorScroll(tester);
+
+      expect(_isNearTop(tester, find.text(_commentators.first)), isTrue);
+      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+    });
   });
 
   group('commentaryLinkKey', () {

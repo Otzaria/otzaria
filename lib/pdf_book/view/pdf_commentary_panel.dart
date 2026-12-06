@@ -307,6 +307,9 @@ class PdfCommentaryPanel extends StatefulWidget {
   final ValueListenable<int>? openFilterRequest;
   final ValueNotifier<int>? openFilterNotifier;
 
+  /// מרחיב את המפרש שנבחר בלעדית כשהקבוצה שלו נטענת.
+  final CommentaryScrollRequest? expandCommentatorRequest;
+
   /// כשאמת — מציג כמסך מלא (כמו CommentatorsTabScreen) ללא כרטיסיות פאנל
   final bool isFullScreen;
 
@@ -367,6 +370,7 @@ class PdfCommentaryPanel extends StatefulWidget {
     this.onTabChanged,
     this.openFilterRequest,
     this.openFilterNotifier,
+    this.expandCommentatorRequest,
     this.isFullScreen = false,
     this.enableInternalFilter = true,
     this.onSelectCommentatorsRequested,
@@ -439,6 +443,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   // האם להציג את שדה החיפוש (true) או את שורת ארבעת הלחצנים (false)
   bool _showSearchField = false;
   final Map<String, bool> _expansionStates = {};
+  CommentaryScrollRequest? _appliedExpandCommentatorRequest;
 
   Map<String, int> get _searchResultsPerLink =>
       _searchBloc.currentSearch?.counts ?? const {};
@@ -1757,6 +1762,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         for (final group in sortedGroups) {
           _expansionStates.putIfAbsent(group.bookTitle, () => _allExpanded);
         }
+        final request = widget.expandCommentatorRequest;
+        if (request != null &&
+            request != _appliedExpandCommentatorRequest &&
+            currentGroups?.singleOrNull?.bookTitle == request.title) {
+          _appliedExpandCommentatorRequest = request;
+          _expansionStates[request.title] = true;
+        }
         final flatItems = _flatItems = _buildFlatItems(sortedGroups);
         // הבחירה המלאה תלויה רק בהגדרות שמות הקודש.
         context.select(
@@ -2044,6 +2056,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   Widget _trackHeaderScroll(Widget child) => Listener(
     onPointerDown: (_) => _cancelPendingNavigation(),
+    onPointerPanZoomStart: (_) => _cancelPendingNavigation(),
     onPointerSignal: (_) => _cancelPendingNavigation(),
     child: NotificationListener<ScrollStartNotification>(
       onNotification: (notification) {

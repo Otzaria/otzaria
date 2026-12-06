@@ -10,6 +10,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
@@ -105,6 +106,25 @@ void main() {
         ).children!.every((e) => !e.isSelected),
         isTrue,
       );
+    });
+
+    test('orders exclusive choices like the grouped context menu', () {
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => const [],
+        availableCommentators: const ['Ungrouped', 'Later', 'Earlier', 'Later'],
+        commentatorGroups: const [
+          CommentatorGroup(
+            title: 'Era',
+            commentators: ['Later', 'Earlier', 'Unavailable'],
+            deathYears: {'Earlier': 1000, 'Later': 1200, 'Unavailable': 900},
+          ),
+        ],
+        onCommentatorsChanged: (_, {required isAdding}) {},
+        sortOrder: BookSortOrder.chronological,
+      );
+
+      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      expect(labelsOf(only.children!), ['Earlier', 'Later', 'Ungrouped']);
     });
 
     test('טעינה אינה מציעה רשימה ישנה או בחירה ריקה', () {
