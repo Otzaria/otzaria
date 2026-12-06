@@ -10,6 +10,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
@@ -99,7 +101,7 @@ void main() {
     'קישור למסד מצורף שומר את המקור ואת בחירת השורה גם בהעדפת PDF',
     () async {
       await Settings.setValue(
-        'key-talmud-bavli-open-format',
+        SettingsRepository.keyTalmudBavliOpenFormat,
         'pdf',
       );
       final source = BookSource.attached('personal-library');
@@ -114,7 +116,7 @@ void main() {
 
   for (final hasMapping in [false, true]) {
     test(
-      'יעד בבלי נפתח בטקסט ושומר בחירת שורה גם בהעדפת PDF, מיפוי=$hasMapping',
+      'יעד בבלי: בחירה בטקסט החלופי ומיפוי PDF נשמרים, מיפוי=$hasMapping',
       () async {
         final category = Category(
           title: 'תלמוד בבלי',
@@ -136,7 +138,7 @@ void main() {
           Library(categories: [category]),
         );
         await Settings.setValue(
-          'key-talmud-bavli-open-format',
+          SettingsRepository.keyTalmudBavliOpenFormat,
           'pdf',
         );
         pdfAnchorsReaderForTesting = (_) async => hasMapping
@@ -147,13 +149,25 @@ void main() {
               ]
             : [];
 
-        final tab = await buildLinkTargetTab(
+        final loading = await buildLinkTargetTab(
           _link(title: text.title, index: 21),
-        ) as TextBookTab;
-        addTearDown(tab.dispose);
-        expect(tab.index, 20);
-        expect(tab.linkSelectedLine, 20);
-        expect(tab.book.title, text.title);
+        ) as ResolvingTab;
+        addTearDown(loading.dispose);
+        expect((loading.fallbackTab as TextBookTab).linkSelectedLine, 20);
+
+        final resolved = await loading.ensureResolved();
+        addTearDown(resolved.dispose);
+        expect(resolved.dedupeKey, loading.dedupeKey);
+        if (hasMapping) {
+          expect(resolved, isA<PdfBookTab>());
+          expect((resolved as PdfBookTab).pageNumber, 2);
+          expect(resolved.requiresStableLayout, isTrue);
+        } else {
+          expect(resolved, isA<TextBookTab>());
+          expect((resolved as TextBookTab).index, 20);
+          expect(resolved.linkSelectedLine, 20);
+          expect(identical(resolved, loading.fallbackTab), isFalse);
+        }
       },
     );
   }

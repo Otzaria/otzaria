@@ -342,12 +342,21 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                   ? DafBookLayout.single
                   : job.layout,
               format: format,
-              sourceAttribution: combineDafOutputProtection(
-                protection ?? BookProtection.none,
-                checked.protection,
-              ).bannerText,
+              sourceAttribution: checked.protection.bannerText,
             );
             checked.assertCurrentLibrary();
+            final current = await _printPolicy(
+              job,
+              selected,
+              map: map,
+              repository: repository,
+              loaded: loaded,
+            );
+            if (current.protection != checked.protection) {
+              throw StateError(
+                'Output protection changed during PDF generation',
+              );
+            }
             return bytes;
           } finally {
             await repository.release();
@@ -384,7 +393,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     for (final i in selected.toSet()) {
       await policy.include(loaded?[i] ?? await source.load(job.pages[i]));
     }
+    final state = widget.tab?.bloc.state;
+    if (widget.tab != null && state is! TextBookLoaded) {
+      throw StateError('Base book protection unavailable');
+    }
+    final baseProtection = state is TextBookLoaded
+        ? state.protection
+        : BookProtection.none;
     policy.requirePrint(
+      baseProtection: baseProtection,
       selectedBookSegments: {
         for (final page in selected)
           ...talmudDafPageLines(
@@ -394,6 +411,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
             maxLines: widget.lineCount,
           ),
       }.length,
+    );
+    policy.protection = combineDafOutputProtection(
+      baseProtection,
+      policy.protection,
     );
     return policy;
   }

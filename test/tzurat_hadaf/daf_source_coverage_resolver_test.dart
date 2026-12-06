@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
@@ -195,6 +196,32 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'current base protection also limits an otherwise unrestricted print',
+    () async {
+      final repository = await fixture(level: 0);
+      final policy = DafOutputPolicy(
+        DafSourceCoverage({}),
+        currentLibrary: () => repository,
+      );
+      await policy.includeSelectedBook(
+        TextBook(id: 1, title: 'Covered source', categoryPath: 'Commentary'),
+      );
+      policy.requirePrint(selectedBookSegments: 41);
+      expect(
+        () => policy.requirePrint(
+          selectedBookSegments: 41,
+          baseProtection: const BookProtection(level: 2),
+        ),
+        throwsStateError,
+      );
+      policy.requirePrint(
+        selectedBookSegments: 40,
+        baseProtection: const BookProtection(level: 2),
+      );
+    },
+  );
 
   tearDown(BookProtectionRepository.instance.debugReset);
 

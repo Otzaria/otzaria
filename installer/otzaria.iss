@@ -1807,7 +1807,6 @@ begin
 end;
 
 #include "preserve_semantic_model.iss"
-#include "preserve_library_pdfs.iss"
 #include "library_staging_cleanup.iss"
 
 // מחליף את books (ואת index הצמודה, כשהוכן אינדקס) רק אחרי חילוץ מלא ל-staging;
@@ -1875,13 +1874,6 @@ begin
       not FileExists(SourceIndex + '\.otzaria_prebuilt_index')) then
     begin
       LibraryInstallFailed(CustomMessage('LibraryPackageInvalid'), '');
-      exit;
-    end;
-
-    if DirExists(BooksPath) and
-      not CopyExistingLibraryPdfs(BooksPath, SourceBooks) then
-    begin
-      LibraryInstallFailed(CustomMessage('BooksSwapFailed'), BooksPath);
       exit;
     end;
 

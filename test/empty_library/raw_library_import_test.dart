@@ -291,6 +291,7 @@ void main() {
     );
     final report = (state as EmptyLibraryDirectorySelected).importReport!;
     expect(report.missing, {
+      LibraryComponent.talmudBavli,
       LibraryComponent.catalog,
       LibraryComponent.lexicon,
     });

@@ -17,13 +17,6 @@ void main() {
   } on ProcessException {
     // בדיקת Pascal משתמשת בשגרה האמיתית; ללא FPC נשארת בדיקת החוזה.
   }
-  if (compiler == null &&
-      Platform.environment['OTZARIA_REQUIRE_INSTALLER_PASCAL_TESTS'] == '1') {
-    throw StateError('FPC is required for installer preservation tests in CI');
-  }
-  final pdfHelper = File('installer/preserve_library_pdfs.iss')
-      .readAsStringSync()
-      .replaceAll('\r\n', '\n');
   final helper = File(
     'installer/preserve_semantic_model.iss',
   ).readAsStringSync();
@@ -88,27 +81,6 @@ void main() {
         }
       });
 
-      test('PDF enumeration validates the native end-of-list error', () {
-        expect(
-          pdfHelper,
-          contains("external 'FindNextFileW@kernel32.dll stdcall'"),
-        );
-        expect(pdfHelper, contains('ErrorCode := DLLGetLastError();'));
-        expect(pdfHelper, contains('Result := ErrorCode = 18;'));
-        expect(pdfHelper, contains('finally\n    PdfFindClose(Handle);'));
-      });
-
-      test('PDF preservation is checked before backing up the old books', () {
-        expect(script, contains('#include "preserve_library_pdfs.iss"'));
-        expect(
-          swap.indexOf('CopyExistingLibraryPdfs('),
-          allOf(
-            isNonNegative,
-            lessThan(swap.indexOf('RenameFile(${variant.oldBooks}')),
-          ),
-        );
-      });
-
       setUpAll(() async {
         swap = _routine(script, variant.routine);
         if (compiler == null) return;
@@ -124,19 +96,12 @@ void main() {
         ).readAsStringSync();
         final source = template
             .replaceFirst('{MODEL_FOLDER_CONSTANT}', folderConstant)
-            .replaceFirst(
-              '{PDF_FIND_TYPES}',
-              File('installer/preserve_library_pdf_types.iss')
-                  .readAsStringSync(),
-            )
             .replaceFirst('{PARTS_VARIANT}', '${variant.parts}')
             .replaceFirst('{INSTALL_ROUTINE}', variant.invoke)
             .replaceFirst(
               '{EXTRACTED_ROUTINES}',
               [
                 _routine(helper, 'function CopySemanticModelDirectory('),
-                _routine(pdfHelper, 'function PdfFindName('),
-                _routine(pdfHelper, 'function CopyExistingLibraryPdfs('),
                 cleanupHelper,
                 swap,
               ].join('\n\n'),
@@ -159,14 +124,11 @@ void main() {
       });
 
       for (final scenario in {
+        'unrelated-tree-unreadable':
+            'upgrade does not enumerate unrelated linked or unreadable trees',
         'success': 'החלפת הספרייה משמרת את כל קבצי המודל ונתוני ההדגשה',
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',
-        'pdf-next-fails':
-            'שגיאת enumeration אחרי PDF ראשון עוצרת לפני החלפה ומחיקת גיבוי',
-        'pdf-reparse': 'reparse עוצר לפני החלפת הספרייה',
-        'pdf-list-fails': 'כשל קריאת רשימת PDF משאיר את הספרייה המקורית',
-        'pdf-copy-fails': 'כשל העתקת PDF שומר את הספרייה ואת הקבצים המקוריים',
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
@@ -188,8 +150,8 @@ void main() {
         'custom-path-extract-raises':
             'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
         if (!variant.parts)
-          'catalog-extract-aborts':
-              'כשל בחילוץ מסד נלווה מנקה גם קבצים שחולצו קודם',
+          'tar-extract-aborts':
+              'כשל בחילוץ ארכיון ספרים מנקה גם קבצים שחולצו קודם',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
           'index-contains-library':

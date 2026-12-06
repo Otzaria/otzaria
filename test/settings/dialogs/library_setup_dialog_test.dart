@@ -854,7 +854,7 @@ void main() {
       expect(find.text('נמצאו קובצי הספרייה — הפירוט למטה'), findsOneWidget);
       expect(find.text('מה נמצא בתיקייה'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
-      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsNothing);
+      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsOneWidget);
       expect(_actionOnPressed(tester, 'אישור'), isNotNull);
     });
   });
@@ -1068,7 +1068,7 @@ void main() {
       expect(find.text('אינדקס חיפוש'), findsNothing);
       expect(
         find.textContaining(DatabaseConstants.talmudBavliArchiveFileName),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
         File(
