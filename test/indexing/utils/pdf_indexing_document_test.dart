@@ -79,6 +79,12 @@ class _IndexingProvider extends Fake implements TantivyDataProvider {
   final isIndexing = ValueNotifier(true);
 }
 
+class _CancellationNotifier extends ValueNotifier<bool> {
+  _CancellationNotifier() : super(false);
+
+  bool get isObserved => hasListeners;
+}
+
 void main() {
   Future<({IndexingRepository repository, Future<PdfExtraction> result})>
   startExtraction(_Document document) async {
@@ -144,13 +150,31 @@ void main() {
     expect(document.disposals, 1);
   });
 
+  test('חילוץ שהצליח נשמר גם כשסגירת המסמך איטית (issue #6742)', () async {
+    final page = _RunningPage();
+    final document = _Document()
+      ..pages.add(page)
+      ..closeGate = Completer<void>();
+    addTearDown(() {
+      if (!document.closeGate!.isCompleted) document.closeGate!.complete();
+    });
+    final extraction = await startExtraction(document);
+    await page.started.future.timeout(const Duration(seconds: 5));
+    page.text.complete(PdfPageRawText('טקסט הספר', []));
+    final result = await extraction.result;
+    expect(result.error, isNull);
+    expect(result.pages.map((page) => page.text), ['טקסט הספר']);
+    expect(document.disposals, 1);
+  });
+
   test('סגירה תקועה משחררת את האינדוקס ופתיחה חוזרת אחרי שתושלם', () {
     fakeAsync((clock) {
       final document = _Document()..closeGate = Completer<void>();
       final next = _Document();
       final errors = <Object>[];
       var opens = 0;
-      PdfDocument? received;
+      var released = false;
+      final received = <PdfDocument?>[];
       Future<PdfDocument?> openNext() => openIndexingPdf(
         open: () async {
           opens++;
@@ -159,41 +183,125 @@ void main() {
         isCancelled: () => false,
       );
 
-      closeIndexingPdf(document).then<void>(
-        (_) => fail('Expected close timeout'),
-        onError: (Object error) => errors.add(error),
-      );
-      openNext().then<void>(
-        (_) => fail('Expected pending close to block a new open'),
-        onError: (Object error) => errors.add(error),
-      );
+      closeIndexingPdf(document).then((_) => released = true);
+      openNext().then(received.add, onError: errors.add);
       clock.elapse(const Duration(seconds: 4));
-      expect(opens, 0);
-      expect(errors, isEmpty);
+      expect(released, isFalse);
       expect(document.disposals, 1);
       clock.elapse(const Duration(seconds: 1));
-      expect(errors, hasLength(2));
+      expect(released, isTrue);
 
-      openNext().then<void>(
-        (_) =>
-            fail('Expected bounded failure while native close remains pending'),
-        onError: (Object error) => errors.add(error),
-      );
-      clock.flushMicrotasks();
+      // פתיחה בזמן שהסגירה עדיין רצה ממתינה לה ואינה נכשלת מיד.
+      openNext().then(received.add, onError: errors.add);
+      clock.elapse(const Duration(seconds: 20));
       expect(opens, 0);
-      expect(errors, everyElement(isA<PdfIndexingWorkerTimeout>()));
-      expect(errors, hasLength(3));
+      expect(errors, isEmpty);
+      expect(received, isEmpty);
 
       document.closeGate!.complete();
       clock.flushMicrotasks();
-      openNext().then((value) => received = value);
-      clock.flushMicrotasks();
-      expect(received, same(next));
-      expect(opens, 1);
+      expect(received, [same(next), same(next)]);
+      expect(opens, 2);
       expect(document.disposals, 1);
+      expect(errors, isEmpty);
       closeIndexingPdf(next);
       clock.flushMicrotasks();
       expect(next.disposals, 1);
+      expect(clock.pendingTimers, isEmpty);
+    });
+  });
+
+  test('סגירה תקועה חוסמת ספרים עוקבים בחלון המתנה אחד', () {
+    fakeAsync((clock) {
+      final document = _Document()..closeGate = Completer<void>();
+      final errors = <Object>[];
+      var opens = 0;
+      closeIndexingPdf(document);
+      Future<PdfDocument?> openNext({
+        Duration timeout = const Duration(seconds: 60),
+      }) => openIndexingPdf(
+        open: () async {
+          opens++;
+          return _Document();
+        },
+        isCancelled: () => false,
+        timeout: timeout,
+      );
+      void startBlockedOpen() {
+        openNext().then<void>(
+          (_) => fail('Expected open timeout'),
+          onError: errors.add,
+        );
+      }
+
+      startBlockedOpen();
+      clock.elapse(const Duration(seconds: 59));
+      expect(errors, isEmpty);
+      Object? shortError;
+      openNext(timeout: const Duration(milliseconds: 2)).then<void>(
+        (_) => fail('Expected short open timeout'),
+        onError: (Object error) => shortError = error,
+      );
+      clock.elapse(const Duration(milliseconds: 1));
+      expect(shortError, isNull);
+      clock.elapse(const Duration(milliseconds: 1));
+      expect(shortError, isA<PdfIndexingWorkerTimeout>());
+      expect(errors, isEmpty);
+      clock.elapse(const Duration(seconds: 1));
+      expect(errors, hasLength(1));
+      startBlockedOpen();
+      clock.flushMicrotasks();
+      expect(errors, hasLength(2));
+      expect(errors, everyElement(isA<PdfIndexingWorkerTimeout>()));
+      expect(opens, 0);
+      document.closeGate!.complete();
+      clock.flushMicrotasks();
+      expect(opens, 0);
+      openNext();
+      clock.flushMicrotasks();
+      expect(opens, 1);
+      expect(clock.pendingTimers, isEmpty);
+    });
+  });
+
+  test('ביטול מעיר את ההמתנה ומשאיר את הסגירה בבעלות המנוע', () {
+    fakeAsync((clock) {
+      final document = _Document()..closeGate = Completer<void>();
+      final cancelled = _CancellationNotifier();
+      final received = <PdfDocument?>[];
+      final next = _Document();
+      var opens = 0;
+      Future<PdfDocument?> openNext() => openIndexingPdf(
+        open: () async {
+          opens++;
+          return next;
+        },
+        isCancelled: () => cancelled.value,
+        cancellationChanges: cancelled,
+      );
+
+      closeIndexingPdf(document);
+      clock.elapse(const Duration(seconds: 5));
+      openNext().then(received.add);
+      clock.flushMicrotasks();
+      expect(opens, 0);
+      expect(received, isEmpty);
+      cancelled.value = true;
+      clock.flushMicrotasks();
+      expect(received, [null]);
+      expect(cancelled.isObserved, isFalse);
+      expect(opens, 0);
+
+      cancelled.value = false;
+      openNext().then(received.add);
+      clock.flushMicrotasks();
+      expect(opens, 0);
+      document.closeGate!.complete();
+      clock.flushMicrotasks();
+      expect(received, [null, same(next)]);
+      expect(opens, 1);
+      expect(cancelled.isObserved, isFalse);
+      cancelled.dispose();
       expect(clock.pendingTimers, isEmpty);
     });
   });
@@ -236,6 +344,48 @@ void main() {
       expect(document.disposals, 1);
       clock.elapse(const Duration(minutes: 2));
       expect(document.disposals, 1);
+    });
+  });
+
+  test('פתיחה חדשה ממתינה לניקוי מסמך שנפתח אחרי timeout', () {
+    fakeAsync((clock) {
+      final opening = Completer<PdfDocument>();
+      final document = _Document()..closeGate = Completer<void>();
+      final next = _Document();
+      Object? firstError;
+      PdfDocument? received;
+      var opens = 0;
+      openIndexingPdf(
+        open: () => opening.future,
+        isCancelled: () => false,
+        timeout: const Duration(seconds: 1),
+      ).then<void>(
+        (_) => fail('Expected open timeout'),
+        onError: (Object error) => firstError = error,
+      );
+      clock.elapse(const Duration(seconds: 1));
+      expect(firstError, isA<TimeoutException>());
+
+      openIndexingPdf(
+        open: () async {
+          opens++;
+          return next;
+        },
+        isCancelled: () => false,
+      ).then((value) => received = value);
+      clock.flushMicrotasks();
+      expect(opens, 0);
+      opening.complete(document);
+      clock.flushMicrotasks();
+      expect(document.disposals, 1);
+      expect(opens, 0);
+
+      document.closeGate!.complete();
+      clock.flushMicrotasks();
+      expect(received, same(next));
+      expect(opens, 1);
+      expect(document.disposals, 1);
+      expect(clock.pendingTimers, isEmpty);
     });
   });
 

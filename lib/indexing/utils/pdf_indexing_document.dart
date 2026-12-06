@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -18,46 +19,86 @@ class PdfIndexingDocumentCloseFailure implements Exception {
   String toString() => 'PDF indexing: document close failed: $cause';
 }
 
-final _pendingCloses = <Future<void>>{};
+const _openTimeout = Duration(seconds: 60);
+_PendingPdfWork? _pendingPdfWork;
+
+class _PendingPdfWork {
+  final _idle = Completer<bool>();
+  int _operations = 0;
+
+  // כל הספרים שממתינים לאותה עבודה חולקים חלון המתנה אחד.
+  late final Future<bool> ready = _idle.future.timeout(
+    _openTimeout,
+    onTimeout: () => false,
+  );
+
+  Future<T> run<T>(Future<T> Function() action) {
+    _operations++;
+    void finished() {
+      if (--_operations != 0) return;
+      _pendingPdfWork = null;
+      _idle.complete(true);
+    }
+
+    final operation = Completer<T>();
+    unawaited(
+      operation.future.then<void>(
+        (_) => finished(),
+        onError: (Object _) => finished(),
+      ),
+    );
+    operation.complete(Future.sync(action));
+    return operation.future;
+  }
+}
 
 /// משאירה את הסגירה בבעלות המנוע אם הוא עדיין משתמש במסמך.
+/// סגירה איטית נרשמת ביומן אחרי [timeout], והפתיחה הבאה ממתינה לה.
 Future<void> closeIndexingPdf(
   PdfDocument document, {
   Duration timeout = const Duration(seconds: 5),
 }) async {
   var timedOut = false;
-  late final Future<void> boundedClose;
-  boundedClose = Future<void>.sync(document.dispose)
-      .whenComplete(() => _pendingCloses.remove(boundedClose))
-      .catchError((Object error, StackTrace stackTrace) {
-        if (!timedOut) {
-          Error.throwWithStackTrace(
-            PdfIndexingDocumentCloseFailure(error),
+  final close = (_pendingPdfWork ??= _PendingPdfWork())
+      .run(document.dispose)
+      .catchError(
+        (Object error, StackTrace stackTrace) {
+          if (!timedOut) {
+            Error.throwWithStackTrace(
+              PdfIndexingDocumentCloseFailure(error),
+              stackTrace,
+            );
+          }
+          _logInBackground(
+            'PDF indexing: late document cleanup failed',
+            error,
             stackTrace,
-          );
-        }
-        try {
-          ErrorLogFile.appendInBackground(
-            title: 'PDF indexing: late document cleanup failed',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        } catch (_) {
-          // שגיאת הסגירה כבר דווחה דרך מגבלת הזמן.
-        }
-      })
-      .timeout(
-        timeout,
-        onTimeout: () {
-          timedOut = true;
-          throw PdfIndexingWorkerTimeout(
-            'PDF indexing: document close timed out',
-            timeout,
           );
         },
       );
-  _pendingCloses.add(boundedClose);
-  await boundedClose;
+  await close.timeout(
+    timeout,
+    onTimeout: () {
+      timedOut = true;
+      _logInBackground(
+        'PDF indexing: document close timed out',
+        PdfIndexingWorkerTimeout('document close still pending', timeout),
+        StackTrace.current,
+      );
+    },
+  );
+}
+
+void _logInBackground(String title, Object error, StackTrace stackTrace) {
+  try {
+    ErrorLogFile.appendInBackground(
+      title: title,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  } catch (_) {
+    // רישום ביומן לא יכשיל את האינדוקס.
+  }
 }
 
 /// פתיחה מוגבלת בזמן שבעלותה נשמרת עד שהמסמך נמסר לצרכן או נסגר.
@@ -65,29 +106,60 @@ Future<void> closeIndexingPdf(
 Future<PdfDocument?> openIndexingPdf({
   required Future<PdfDocument> Function() open,
   required bool Function() isCancelled,
-  Duration timeout = const Duration(seconds: 60),
+  Listenable? cancellationChanges,
+  Duration timeout = _openTimeout,
 }) async {
   if (isCancelled()) return null;
-  while (_pendingCloses.isNotEmpty) {
-    await Future.wait(_pendingCloses, eagerError: true);
-    if (isCancelled()) return null;
+  if (_pendingPdfWork != null) {
+    final interrupted = Completer<bool>();
+    void interrupt() {
+      if (!interrupted.isCompleted) interrupted.complete(false);
+    }
+
+    void onCancellationChanged() {
+      if (isCancelled()) interrupt();
+    }
+
+    final deadline = timeout < _openTimeout ? Timer(timeout, interrupt) : null;
+    cancellationChanges?.addListener(onCancellationChanged);
+    try {
+      for (var work = _pendingPdfWork; work != null; work = _pendingPdfWork) {
+        final ready = await Future.any([
+          work.ready,
+          if (deadline != null || cancellationChanges != null)
+            interrupted.future,
+        ]);
+        if (isCancelled()) return null;
+        if (!ready) {
+          throw PdfIndexingWorkerTimeout(
+            'PDF indexing: previous document operation timed out',
+            deadline != null ? timeout : _openTimeout,
+          );
+        }
+      }
+    } finally {
+      deadline?.cancel();
+      cancellationChanges?.removeListener(onCancellationChanged);
+    }
   }
   var abandoned = false;
-  final ownedOpen = () async {
-    final document = await open();
-    if (!abandoned && !isCancelled()) return document;
-    try {
-      await document.dispose();
-    } catch (error, stackTrace) {
-      if (!abandoned) rethrow;
-      ErrorLogFile.append(
-        title: 'PDF indexing: late document cleanup failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-    return null;
-  }();
+  final ownedOpen = (_pendingPdfWork ??= _PendingPdfWork()).run<PdfDocument?>(
+    () async {
+      final document = await open();
+      if (!abandoned && !isCancelled()) return document;
+      try {
+        await document.dispose();
+      } catch (error, stackTrace) {
+        if (!abandoned) rethrow;
+        ErrorLogFile.append(
+          title: 'PDF indexing: late document cleanup failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      return null;
+    },
+  );
   return ownedOpen.timeout(
     timeout,
     onTimeout: () {
