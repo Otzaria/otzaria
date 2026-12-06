@@ -1667,27 +1667,27 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                       index >= 0 && index < flatItems.length
                       ? flatItems[index].group.bookTitle
                       : '',
-                  child: constrainToContentWidth(
-                    _trackHeaderScroll(
-                      ScrollablePositionedList.builder(
-                        key: PageStorageKey(
-                          pdfCommentaryListStorageKey(
-                            widget.tab.activeCommentators,
-                          ),
-                        ),
-                        restorePosition: true,
-                        itemCount: flatItems.length,
-                        itemScrollController: _itemScrollController,
-                        itemPositionsListener: _itemPositionsListener,
-                        listController: _listController,
-                        findChildIndexCallback: (key) => _flatIndexByKey[key],
-                        itemBuilder: (context, index) => _buildFlatItem(
-                          flatItems[index],
-                          visibleContent.reportContextForLink,
+                  child: _trackHeaderScroll(
+                    ScrollablePositionedList.builder(
+                      key: PageStorageKey(
+                        pdfCommentaryListStorageKey(
+                          widget.tab.activeCommentators,
                         ),
                       ),
+                      restorePosition: true,
+                      itemCount: flatItems.length,
+                      itemScrollController: _itemScrollController,
+                      itemPositionsListener: _itemPositionsListener,
+                      listController: _listController,
+                      crossAxisLayoutKey: contentWidthLayoutKey(
+                        widget.contentMaxWidth,
+                      ),
+                      findChildIndexCallback: (key) => _flatIndexByKey[key],
+                      itemBuilder: (context, index) => _buildFlatItem(
+                        flatItems[index],
+                        visibleContent.reportContextForLink,
+                      ),
                     ),
-                    widget.contentMaxWidth,
                   ),
                 ),
               ),
@@ -1923,10 +1923,14 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             onLinkPointerDown: (link) => _lastSelectedLink = link,
           );
         }
-        if (!item.showDivider) return child;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [child, const Divider(height: 1)],
+        return constrainToContentWidth(
+          item.showDivider
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [child, const Divider(height: 1)],
+                )
+              : child,
+          widget.contentMaxWidth,
         );
       },
     );

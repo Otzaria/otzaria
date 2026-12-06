@@ -1,14 +1,19 @@
+import 'dart:math' show min;
+
 import 'package:flutter/widgets.dart';
 
-/// Limits a commentary list to [maxWidth]. Aligned to the top and not
-/// centered, so a shrink-wrapped list does not float to the middle.
-Widget constrainToContentWidth(Widget list, double? maxWidth) {
-  if (maxWidth == null || maxWidth <= 0) return list;
+/// רוחב העמודה קובע מתי יש לרענן את מדידות הגובה של פריטי המפרשים.
+double Function(double) contentWidthLayoutKey(double? maxWidth) =>
+    (width) => maxWidth == null || maxWidth <= 0 ? width : min(width, maxWidth);
+
+/// מציב פריט ברוחב עמודת הטקסט ומשאיר את השוליים זמינים לגלילה.
+Widget constrainToContentWidth(Widget item, double? maxWidth) {
+  if (maxWidth == null || maxWidth <= 0) return item;
   return Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: list,
+      constraints: BoxConstraints.tightForFinite(width: maxWidth),
+      child: item,
     ),
   );
 }
