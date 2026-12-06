@@ -1289,9 +1289,24 @@ void main() {
         list,
         findsOneWidget,
       );
-      expect(tester.getSize(list).width, lessThanOrEqualTo(600.0));
-
       final panelRect = tester.getRect(find.byType(PdfCommentaryPanel));
+      // הפריטים בעמודת הטקסט; הרשימה עצמה ברוחב מלא, כדי שגם בשוליים יהיה
+      // אפשר לגלול (#6779).
+      final items = find.descendant(
+        of: list,
+        matching: find.byWidgetPredicate(
+          (w) => w is ConstrainedBox && w.constraints.maxWidth == 600,
+        ),
+      );
+      expect(items, findsWidgets);
+      final listRect = tester.getRect(list);
+      for (final item in items.evaluate()) {
+        final rect = tester.getRect(find.byWidget(item.widget));
+        expect(rect.width, lessThanOrEqualTo(600.0));
+        expect(rect.center.dx, closeTo(listRect.center.dx, 0.5));
+      }
+      expect(listRect.width, greaterThan(600.0));
+
       final scrollbarRect = tester.getRect(
         find.byType(ScrollablePositionedListScrollbar),
       );
