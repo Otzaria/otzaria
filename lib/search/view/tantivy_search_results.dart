@@ -84,6 +84,8 @@ class TantivySearchResults extends StatefulWidget {
   State<TantivySearchResults> createState() => _TantivySearchResultsState();
 }
 
+typedef _ResultCard = ({int index, SearchResult result});
+
 class _TantivySearchResultsState extends State<TantivySearchResults> {
   static const int _maxUnbrokenWordLength = 12;
   static const double _loadMoreThreshold = 200;
@@ -126,6 +128,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
   late final SelectedResultAnchor _anchor;
+  ({_ResultCard card, SearchPreviewTarget target})? _previewSelection;
 
   /// הגדרות התצוגה של ספר התוצאה; עד שנטענו — הכלליות.
   SearchResultBookDisplay _bookDisplayFor(
@@ -211,10 +214,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   void initState() {
     super.initState();
     _scrollController.addListener(_handleScroll);
-    _anchor = SelectedResultAnchor(
-      _scrollController,
-      (index) => _cardFrameRenderObject(_resultCardKeys[index]?.currentContext),
-    );
+    _anchor = SelectedResultAnchor(_scrollController);
     // אתחול החתימה מה-state הנוכחי כדי שהשינוי הראשון (למשל טעינת המשך בטאב
     // חיפוש משוחזר) לא ייחשב בטעות ל"חיפוש חדש" ויאפס את הגלילה.
     final searchState = context.read<SearchBloc>().state;
@@ -420,6 +420,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     }
     final next = results[nextIndex];
     _togglePreview(
+      card: (index: nextIndex, result: next),
       title: next.title,
       reference: next.reference,
       segment: next.segment.toInt(),
@@ -463,24 +464,31 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     return frameContext?.findRenderObject();
   }
 
-  /// שומר את מקום התוצאה [target] בחלון לפני שהתצוגה המקדימה נפתחת או נסגרת.
-  void _anchorResult(SearchPreviewTarget target) {
+  static bool _containsCard(SearchState state, _ResultCard card) =>
+      card.index < state.results.length &&
+      identical(state.results[card.index], card.result);
+
+  void _anchorResult(_ResultCard card, SearchPreviewTarget? expectedTarget) {
+    final bloc = widget.tab.searchBloc;
+    final query = bloc.state.executedQuery;
+    if (!_containsCard(bloc.state, card)) return;
     _anchor.keep(
-      widget.tab.searchBloc.state.results.indexWhere(
-        (r) => target.matchesResult(
-          filePath: r.filePath,
-          segment: r.segment.toInt(),
-          isPdf: r.isPdf,
-        ),
-      ),
+      _cardFrameRenderObject(_resultCardKeys[card.index]?.currentContext),
+      isCurrent: () =>
+          identical(widget.tab.searchBloc, bloc) &&
+          identical(bloc.state.executedQuery, query) &&
+          identical(widget.tab.previewTarget.value, expectedTarget) &&
+          _containsCard(bloc.state, card),
     );
   }
 
-  /// סגירה בידי המשתמש (כפתור הסגירה, Esc) — התוצאה נשארת במקומה.
   void _closePreview() {
+    final selection = _previewSelection;
     final target = widget.tab.previewTarget.value;
-    if (target != null) _anchorResult(target);
     _clearPreview();
+    if (selection != null && identical(selection.target, target)) {
+      _anchorResult(selection.card, null);
+    }
   }
 
   /// גולל את הכרטיס שנבחר אל תחום הנראה: גלילה מינימלית, ובלבד שראש
@@ -551,6 +559,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// על אותה תוצאה סוגרת); אחרת — פתיחה בעיון כמו לחיצה כפולה.
   void _handleResultTap({
     required bool previewEnabled,
+    required _ResultCard card,
     required String title,
     required String reference,
     required int segment,
@@ -561,6 +570,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   }) {
     if (previewEnabled) {
       _togglePreview(
+        card: card,
         title: title,
         reference: reference,
         segment: segment,
@@ -596,12 +606,16 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   /// התוצאה ברשימה (גם בתוך קבוצה מאוחדת), או בספר שבתוך הסינון כשנותרו
   /// תוצאות לטעינה.
   bool _inFilteredResults(SearchState state, SearchPreviewTarget target) {
-    if (_hasLoadedResult(
-      state,
-      filePath: target.filePath,
-      segment: target.segment,
-      isPdf: target.isPdf,
-    )) {
+    final selection = _previewSelection;
+    if ((selection != null &&
+            identical(selection.target, target) &&
+            _containsCard(state, selection.card)) ||
+        _hasLoadedResult(
+          state,
+          filePath: target.filePath,
+          segment: target.segment,
+          isPdf: target.isPdf,
+        )) {
       return true;
     }
     if (!state.isCounting && state.results.length >= state.displayTotal) {
@@ -649,10 +663,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   void _clearPreview() {
     _previewRequestId++;
+    _previewSelection = null;
+    _anchor.clear();
     widget.tab.previewTarget.value = null;
   }
 
   Future<void> _togglePreview({
+    required _ResultCard card,
     required String title,
     required String reference,
     required int segment,
@@ -661,6 +678,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     bool continuesToNextLine = false,
   }) async {
     final requestId = ++_previewRequestId;
+    final bloc = widget.tab.searchBloc;
     final current = widget.tab.previewTarget.value;
     if (current != null &&
         current.matchesResult(
@@ -668,28 +686,34 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           segment: segment,
           isPdf: isPdf,
         )) {
-      _anchorResult(current);
-      widget.tab.previewTarget.value = null;
+      _closePreview();
       return;
     }
 
     final dimensions =
-        _hasLoadedResult(
-          _previewResultsState,
-          filePath: filePath,
-          segment: segment,
-          isPdf: isPdf,
-        )
+        _containsCard(_previewResultsState, card) ||
+            _hasLoadedResult(
+              _previewResultsState,
+              filePath: filePath,
+              segment: segment,
+              isPdf: isPdf,
+            )
         ? List<String>.unmodifiable(
             FacetHelper.dimensionFacetsOf(_previewResultsState.currentFacets),
           )
         : const <String>[];
     // אותו אימות זהות כמו בפתיחה בעיון — אינדקס לא מסונכרן לא מציג ספר שגוי.
-    final resolution = await widget.tab.searchBloc.resolveBookForIndexedPath(
+    final resolution = await bloc.resolveBookForIndexedPath(
       filePath,
       indexedTitle: title,
     );
-    if (!mounted || requestId != _previewRequestId) return;
+    if (!mounted ||
+        requestId != _previewRequestId ||
+        !identical(bloc, widget.tab.searchBloc) ||
+        !identical(widget.tab.previewTarget.value, current) ||
+        !context.read<SettingsBloc>().state.searchShowPreview) {
+      return;
+    }
     if (resolution.isStale) {
       UiSnack.showError(LibraryMessages.searchResultIndexOutOfDate);
       return;
@@ -704,8 +728,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       matchedDimensionFacets: dimensions,
       continuesToNextLine: continuesToNextLine,
     );
-    // החלונית נפתחת לצד הרשימה ומצמצמת אותה; בתצוגה פתוחה הרוחב אינו משתנה.
-    if (widget.tab.previewTarget.value == null) _anchorResult(target);
+    _anchor.clear();
+    if (widget.tab.previewTarget.value == null) _anchorResult(card, target);
+    _previewSelection = (card: card, target: target);
     widget.tab.previewTarget.value = target;
     _syncFilteredOutPreview(widget.tab.searchBloc.state);
     // לחיצה אינה מעבירה פוקוס ב-Flutter — בלי זה החיצים לא מגיעים לאזור.
@@ -941,6 +966,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               _clearPreview();
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
+              _anchor.clear();
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1337,6 +1363,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                     child: InkWell(
                       onTap: () => _handleResultTap(
                         previewEnabled: previewEnabled,
+                        card: (index: index, result: result),
                         title: result.title,
                         reference: result.reference,
                         segment: result.segment.toInt(),
@@ -1394,6 +1421,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                             ),
                         onPreviewSibling: previewEnabled
                             ? (sibling) => _togglePreview(
+                                card: (index: index, result: result),
                                 title: sibling.title,
                                 reference: sibling.reference,
                                 segment: sibling.segment.toInt(),
