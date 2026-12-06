@@ -103,6 +103,32 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         callers = [n for n, st in steps.items() if "latest_release_policy.py --publish" in st.get("run", "")]
         self.assertEqual(callers, ["Publish the release"])
 
+    def test_only_validation_overrides_the_gate_mode(self):
+        import os
+        import shutil
+        import subprocess
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        gate = next(s for s in JOBS["create_release"]["steps"] if s.get("name") == "Release verification gate")
+        # Capture the actual CLI arguments without running the gate or accessing a release.
+        script = 'python3() { printf "%s\\n" "$@"; }\n' + gate["run"]
+        names = ("RUNNER_TEMP", "ARM64_RESULT", "GITHUB_REPOSITORY", "RELEASE_ID", "RELEASE_TAG",
+                 "TRIGGER_COMMIT", "SOURCE_COMMIT", "GITHUB_RUN_ID", "RUN_REF", "SIGN_RELEASE",
+                 "PROVENANCE", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ATTEMPT")
+        for validation in (True, False):
+            with self.subTest(validation=validation):
+                env = {**os.environ, **dict.fromkeys(names, "fixture")}
+                env["SIGNING_VALIDATION"] = str(validation).lower()
+                result = subprocess.run([bash, "-c", script], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                args = result.stdout.splitlines()
+                if validation:
+                    self.assertEqual(args[args.index("--mode") + 1], "enforce")
+                else:
+                    self.assertNotIn("--mode", args)
+
     def test_nothing_else_in_the_workflow_can_publish_a_release_or_move_a_tag(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         for pattern in (r"gh release (edit|create)", r"--draft=false", r"draft:\s*false", r"git tag\b", r"git push --tags", r"make_latest"):
@@ -308,23 +334,66 @@ class SigningModeTest(unittest.TestCase):
             self.assertEqual(X.render(env, context(target=target, validation=True)), "", target)
 
     def test_a_validation_run_takes_throw_away_keys_instead_of_secrets(self):
-        text = WORKFLOW.read_text(encoding="utf-8")
-        for secret, replacement in (
-            ("WINDOWS_SIGNING_PFX_BASE64", "VALIDATION_WINDOWS_PFX_BASE64"), ("MACOS_SIGNING_P12_BASE64", "VALIDATION_MACOS_P12_BASE64"),
-            ("LINUX_RPM_SIGNING_KEY", "VALIDATION_LINUX_RPM_KEY"), ("RELEASE_GPG_PRIVATE_SUBKEY", "VALIDATION_RELEASE_GPG_SUBKEY"),
-            ("ANDROID_KEYSTORE_BASE64", "VALIDATION_ANDROID_KEYSTORE_BASE64"),
-        ):
-            for line in re.findall(r"^\s+\w+: \$\{\{[^\n]*secrets\." + secret + r"[^\n]*$", text, re.M):
-                if "!=" in line:  # presence flags (SIGN_*, HAVE_*)
-                    continue
-                self.assertIn(f"env.SIGNING_VALIDATION == 'true' && env.{replacement} ||", line)
-        ctx = context(validation=True)
-        ctx["env"]["VALIDATION_WINDOWS_PFX_BASE64"] = "TESTKEY"
-        step = next(s for s in JOBS["build_windows"]["steps"] if s.get("name") == "Import the Windows signing certificate")
-        value = X.render(step["env"]["WINDOWS_SIGNING_PFX_BASE64"], dict(ctx, secrets={"WINDOWS_SIGNING_PFX_BASE64": "PRODUCTION"}))
-        self.assertEqual(value, "TESTKEY", "a validation run must never take the production secret")
-        value = X.render(step["env"]["WINDOWS_SIGNING_PFX_BASE64"], dict(context(validation=False), secrets={"WINDOWS_SIGNING_PFX_BASE64": "PRODUCTION"}))
-        self.assertEqual(value, "PRODUCTION")
+        inputs_by_job = {
+            "build_windows": ("Import the Windows signing certificate",),
+            "build_windows_arm64": ("Import the Windows signing certificate",),
+            "build_windows_installer": ("Import the Windows signing certificate",),
+            "build_macos": ("Import the macOS signing identity",),
+            "build_linux": ("Sign the RPM package",),
+            "build_android": ("Setup Android signing", "Build Android APK"),
+            "create_release": ("Sign the release manifests and publish the verification files",),
+        }
+        for job, step_names in inputs_by_job.items():
+            steps = {s.get("name"): s for s in JOBS[job]["steps"]}
+            for step_name in step_names:
+                expressions = [
+                    (expr, match[1])
+                    for expr in steps[step_name]["env"].values()
+                    if (match := re.search(r"secrets\.(\w+)", expr))
+                ]
+                self.assertTrue(expressions, step_name)
+                for expr, secret in expressions:
+                    with self.subTest(job=job, step=step_name, secret=secret):
+                        replacement = re.search(r"env\.(VALIDATION_\w+)", expr)[1]
+                        for validation, generated, production, expected in (
+                            (True, "fixture-test", "fixture-prod", "fixture-test"),
+                            (True, "", "fixture-prod", ""),
+                            (False, "fixture-test", "fixture-prod", "fixture-prod"),
+                            (False, "fixture-test", "", ""),
+                        ):
+                            ctx = context(validation=validation)
+                            ctx["env"][replacement] = generated
+                            ctx["secrets"] = {secret: production}
+                            self.assertEqual(X.render(expr, ctx), expected)
+
+    def test_android_setup_stops_before_writing_when_a_validation_input_is_missing(self):
+        import os
+        import shutil
+        import subprocess
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        setup = next(s for s in JOBS["build_android"]["steps"] if s.get("name") == "Setup Android signing")
+        script = 'mkdir() { echo "reached keystore setup"; exit 0; }\n' + setup["run"]
+        keys = [name for name in setup["env"] if name != "ANDROID_KEYSTORE_PATH"]
+        for missing in keys:
+            with self.subTest(missing=missing):
+                env = {**os.environ, **dict.fromkeys(keys, "fixture")}
+                env.update({missing: "", "SIGNING_VALIDATION": "true"})
+                result = subprocess.run([bash, "-c", script], env=env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("missing validation Android", result.stderr)
+                self.assertNotIn("reached keystore setup", result.stdout)
+
+    def test_macos_notarization_credentials_are_used_only_outside_validation(self):
+        steps = [s for s in JOBS["build_macos"]["steps"] if s.get("name", "").startswith("Notarize and staple")]
+        self.assertEqual(len(steps), 2)
+        for validation in (True, False):
+            ctx = context(validation=validation)
+            ctx["env"]["MACOS_PROVIDER"] = "apple_developer_id"
+            for step in steps:
+                self.assertEqual(X.condition(step["if"], ctx), not validation)
 
     def test_every_signing_job_creates_its_test_key_before_it_signs(self):
         for job, kind in (("build_windows", "windows"), ("build_windows_arm64", "windows"), ("build_windows_installer", "windows"),

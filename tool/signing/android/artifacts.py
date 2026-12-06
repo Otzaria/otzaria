@@ -58,10 +58,9 @@ def authorized_android(
 ) -> set[str]:
     """Fingerprints accepted for `artifact` ("apk", "aab-upload", "play-app-signing").
 
-    Same environment rules as signing.cli.authorized: production only by default; in a `test`
-    run (SIGNING_ENVIRONMENT=test) the test-environment entries and the throw-away fingerprints
-    of SIGNING_TEST_FINGERPRINTS_ANDROID (and ..._ANDROID_AAB for an AAB) are added, so a test
-    key can never authorize a production build."""
+    Same environment rules as signing.cli.authorized: production entries by default; in a
+    `test` run, only test entries and the throw-away fingerprints of SIGNING_TEST_FINGERPRINTS_ANDROID
+    (and ..._ANDROID_AAB for an AAB) are accepted."""
     import os
 
     env = os.environ if env is None else env
@@ -69,8 +68,7 @@ def authorized_android(
     if selected not in ("production", "test"):
         raise SigningError(f"SIGNING_ENVIRONMENT must be production or test, got {selected!r}")
     scoped = keyring_for_artifact(keyring if keyring is not None else load_keyring(), artifact)
-    environments = ("production",) if selected == "production" else ("production", "test")
-    result = authorized_fingerprints(scoped, "android", today or date.today(), environments)
+    result = authorized_fingerprints(scoped, "android", today or date.today(), (selected,))
     if selected == "test":
         names = ["SIGNING_TEST_FINGERPRINTS_ANDROID"]
         if artifact == "aab-upload":

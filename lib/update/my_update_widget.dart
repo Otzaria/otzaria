@@ -218,7 +218,7 @@ String? pickWindowsAssetUrl(
     // חבילת עדכון דיפרנציאלי היא zip חלקי באותו release, לא גרסה ניידת.
     if (name.startsWith('otzaria-update-')) continue;
 
-    final isArmAsset = name.contains('arm64') || name.contains('aarch64');
+    final isArmAsset = _windowsAssetArchitecture(name) == 'arm64';
     if (name.endsWith('.exe')) {
       if (isArmAsset) {
         armExe ??= url;
@@ -245,6 +245,31 @@ String? pickWindowsAssetUrl(
     return zip ?? exe;
   }
   return exe ?? zip;
+}
+
+String _windowsAssetArchitecture(String assetName) {
+  final name = assetName.toLowerCase();
+  return name.contains('arm64') || name.contains('aarch64') ? 'arm64' : 'x64';
+}
+
+/// טוען את מניפסט הקבצים של ה-ZIP שנבחר מאותה רשימת נכסים חתומה.
+@visibleForTesting
+Future<({String architecture, Map<String, String>? signedFileHashes})>
+prepareWindowsPortableUpdate(
+  ReleaseVerifier verifier,
+  String assetName,
+) async {
+  final architecture = _windowsAssetArchitecture(assetName);
+  final bytes = await verifier.fetchVerifiedAsset(
+    'otzaria-app-files-windows-$architecture.json',
+    maxBytes: kMaxSignedListBytes,
+    platforms: const ['windows'],
+    architectures: [architecture],
+  );
+  return (
+    architecture: architecture,
+    signedFileHashes: bytes == null ? null : parseSignedAppFileHashes(bytes),
+  );
 }
 
 /// בוחר את נכס העדכון המתאים ל-macOS מתוך נכסי ה-release.
@@ -687,6 +712,13 @@ class ManagedUpdateHost extends StatefulWidget {
   State<ManagedUpdateHost> createState() => _ManagedUpdateHostState();
 }
 
+typedef _PreparedInstaller = ({
+  File file,
+  VerifiedArtifact? artifact,
+  bool isSilent,
+  ({String architecture, Map<String, String>? signedFileHashes})? portable,
+});
+
 class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   late final Completer<bool> _softwareCheck;
   UpdatStatus _status = UpdatStatus.checking;
@@ -694,15 +726,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   String? _currentVersion;
   String? _latestVersion;
   String? _changelog;
-  File? _installerFile;
-
-  /// זהות הקובץ ב-[_installerFile] כפי שאומתה מול הרשימה החתומה; `null` כשהאימות אינו מוגדר.
-  /// הקובץ מחושב מחדש (hash) ברגע האחרון לפני השיגור: ראה [VerifiedArtifact].
-  VerifiedArtifact? _installerArtifact;
-
-  /// האם הקובץ ב-[_installerFile] הוא מתקין Windows שמתקין בשקט (נקבע לפי
-  /// ה-URL בעת ההורדה — ראה [isSilentWindowsInstallerUrl]).
-  bool _installerIsSilent = false;
+  _PreparedInstaller? _installer;
   Future<bool>? _installerLaunch;
 
   /// עדכון מצומצם שכבר נבנה ואומת ב-staging. קיומו מסיט את ההתקנה
@@ -844,7 +868,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     }
     if (!shouldLaunchInstallerOnExit(
       status: _status,
-      hasInstallerFile: _installerFile != null || _differentialUpdate != null,
+      hasInstallerFile: _installer != null || _differentialUpdate != null,
     )) {
       return;
     }
@@ -852,7 +876,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     // אוצריא מחדש בסיום בניגוד לכוונתו.
     final launched = await _launchInstaller(relaunchApp: false);
     if (launched) {
-      _installerFile = null;
+      _installer = null;
       _differentialUpdate = null;
     }
   }
@@ -860,24 +884,21 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   /// משגר את העדכון ביוזמת המשתמש וסוגר את אוצריא רק אם השיגור הצליח.
   Future<void> _installNow() async {
     if (_awaitingCloseForUpdate || _installerLaunch != null) return;
-    if (_installerFile == null && _differentialUpdate == null) return;
+    if (_installer == null && _differentialUpdate == null) return;
     setState(() => _awaitingCloseForUpdate = true);
     final differential = _differentialUpdate;
-    final installer = _installerFile;
+    final installer = _installer;
     final launched = await _launchInstaller(relaunchApp: true);
     if (!launched && mounted) {
       setState(() => _awaitingCloseForUpdate = false);
     }
     if (shouldDestroyWindowAfterInstallNow(installerLaunched: launched)) {
       // איפוס המקורות מונע שיגור כפול כשאירוע הסגירה יגיע ל-hook.
-      _installerFile = null;
+      _installer = null;
       _differentialUpdate = null;
-      final portableZip =
-          Platform.isWindows &&
-          (installer?.path.toLowerCase().endsWith('.zip') ?? false);
       final updaterWorkRoot =
           differential?.staged.workRoot ??
-          (portableZip ? differentialWorkDirectory() : null);
+          (installer?.portable != null ? differentialWorkDirectory() : null);
       if (updaterWorkRoot != null) {
         _updaterGiveUpWatch?.cancel();
         _updaterGiveUpWatch = watchForUpdaterGiveUp(
@@ -897,12 +918,12 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   /// המעדכן ויתר לפני שנגע בהתקנה — חוזרים ל"מוכן להתקנה" עם אותו staging.
   void _restorePreparedUpdate({
     PreparedDifferentialUpdate? differential,
-    File? installer,
+    _PreparedInstaller? installer,
   }) {
     if (!mounted) return;
     setState(() {
       _differentialUpdate = differential;
-      _installerFile = installer;
+      _installer = installer;
       _awaitingCloseForUpdate = false;
       _status = UpdatStatus.readyToInstall;
     });
@@ -1169,6 +1190,10 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
             : Abi.current() == Abi.linuxArm64,
       );
       final assetName = Uri.parse(url).pathSegments.last;
+      final portable =
+          Platform.isWindows && assetName.toLowerCase().endsWith('.zip')
+          ? await prepareWindowsPortableUpdate(verifier, assetName)
+          : null;
       VerifiedFile? verified;
       await downloadReleaseFile(
         installerFile,
@@ -1179,18 +1204,23 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
             file,
             assetName,
             platforms: constraints.platforms,
-            architectures: constraints.architectures,
+            architectures: portable == null
+                ? constraints.architectures
+                : [portable.architecture],
           );
         },
       );
 
       if (!mounted) return;
       setState(() {
-        _installerArtifact = verified == null
-            ? null
-            : VerifiedArtifact(installerFile, verified!);
-        _installerFile = installerFile;
-        _installerIsSilent = isSilentWindowsInstallerUrl(url);
+        _installer = (
+          file: installerFile,
+          artifact: verified == null
+              ? null
+              : VerifiedArtifact(installerFile, verified!),
+          isSilent: isSilentWindowsInstallerUrl(url),
+          portable: portable,
+        );
         _status = UpdatStatus.readyToInstall;
       });
     } on ReleaseVerificationException catch (e, st) {
@@ -1476,8 +1506,9 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       if (_differentialUpdate != null) {
         return await _launchDifferentialSwap(relaunchApp: relaunchApp);
       }
-      if (_installerFile == null) return false;
-      await _launchInstallerDirect(relaunchApp: relaunchApp);
+      final installer = _installer;
+      if (installer == null) return false;
+      await _launchInstallerDirect(installer, relaunchApp: relaunchApp);
       return true;
     } on ReleaseVerificationException catch (e, st) {
       debugPrint('[Update] the installer changed after verification: $e\n$st');
@@ -1493,18 +1524,19 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     }
   }
 
-  Future<void> _launchInstallerDirect({required bool relaunchApp}) async {
-    final installer = _installerFile;
-    if (installer == null) return;
-
+  Future<void> _launchInstallerDirect(
+    _PreparedInstaller prepared, {
+    required bool relaunchApp,
+  }) async {
+    final installer = prepared.file;
     // גבול האמון: הקובץ שעומדים להריץ/לפרוס/להתקין מגובב שוב. שונה מאז שאומת = לא מריצים.
-    final artifact = _installerArtifact;
+    final artifact = prepared.artifact;
     await artifact?.assertUnchanged();
     final signedSha256 = artifact?.sha256;
 
     // המתקין השקט נוצר ב-CreateProcess עם breakaway (ולא Process.start) כדי
     // שישרוד את סגירת אוצריא — ראה launchWindowsSilentInstaller.
-    if (Platform.isWindows && _installerIsSilent) {
+    if (Platform.isWindows && prepared.isSilent) {
       if (!launchWindowsSilentInstaller(
         installerPath: installer.absolute.path,
         relaunchApp: relaunchApp,
@@ -1547,8 +1579,14 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       }
     }
 
-    if (Platform.isWindows && lowerPath.endsWith('.zip')) {
-      await _launchWindowsPortableSwap(installer, relaunchApp: relaunchApp);
+    final portable = prepared.portable;
+    if (portable != null) {
+      await _launchWindowsPortableSwap(
+        installer,
+        architecture: portable.architecture,
+        signedFileHashes: portable.signedFileHashes,
+        relaunchApp: relaunchApp,
+      );
       return;
     }
 
@@ -1559,27 +1597,19 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
   /// ואחרי יציאת אוצריא — כמו העדכון המצומצם.
   Future<void> _launchWindowsPortableSwap(
     File zipFile, {
+    required String architecture,
+    required Map<String, String>? signedFileHashes,
     required bool relaunchApp,
   }) async {
     final installRoot = Directory(p.dirname(Platform.resolvedExecutable));
     final work = differentialWorkDirectory();
-    // העץ שחולץ מה-zip נבדק מול רשימת הקבצים החתומה (otzaria-app-files-*.json שב-SHA256SUMS):
-    // התוכנית לעולם אינה נבנית ממה שנמצא בדיסק בלבד. `null` = אימות לא מוגדר.
-    final architecture = installedWindowsArchitecture(
-      isWindowsOnArm: WindowsArchInfo.isWindowsOnArm,
-      isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
-    );
-    final signedFiles = await _signedAppFileHashes(architecture);
     final plan = await fullPackageSwapPlan(
-      signedFileHashes: signedFiles,
+      signedFileHashes: signedFileHashes,
       installRoot: installRoot,
       stagingRoot: Directory(p.join(p.dirname(zipFile.path), 'otzaria')),
       backupRoot: Directory(p.join(work.path, kSwapBackupDirName)),
       platform: 'windows',
-      architecture: installedWindowsArchitecture(
-        isWindowsOnArm: WindowsArchInfo.isWindowsOnArm,
-        isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
-      ),
+      architecture: architecture,
       fromReleaseTag: _currentVersion ?? 'unknown',
       toReleaseTag: _latestVersion ?? 'unknown',
       relaunchExecutable: relaunchApp ? Platform.resolvedExecutable : null,
@@ -1598,21 +1628,6 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     )) {
       throw Exception('Failed to launch the updater helper');
     }
-  }
-
-  /// גיבובי הקבצים החתומים של עץ ההתקנה של הגרסה ([architecture]), או `null` כשהאימות אינו
-  /// מוגדר. נכס שאינו ברשימה החתומה זורק — עדכון ניייד בלעדיו אינו נתמך כשהאימות מופעל.
-  Future<Map<String, String>?> _signedAppFileHashes(String architecture) async {
-    final release = await _fetchRelease(
-      _latestVersion!,
-    ).timeout(_kGithubTimeout);
-    final bytes = await _newVerifier(release).fetchVerifiedAsset(
-      'otzaria-app-files-windows-$architecture.json',
-      maxBytes: kMaxSignedListBytes,
-      platforms: const ['windows'],
-      architectures: [architecture],
-    );
-    return bytes == null ? null : parseSignedAppFileHashes(bytes);
   }
 
   /// בהתקנה ניידת ב-Windows העדכון מוחל במקום רק דרך המעדכן העצמאי.
