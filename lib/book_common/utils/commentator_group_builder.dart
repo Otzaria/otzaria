@@ -114,8 +114,9 @@ List<CommentatorGroup> buildCommentatorGroups(
 /// ממיין את אפשרויות הבחירה בתוך כל דור, בלי לשנות את הבחירה השמורה.
 List<CommentatorGroup> orderCommentatorGroups(
   List<CommentatorGroup> groups,
-  BookSortOrder order,
-) {
+  BookSortOrder order, {
+  Map<String, int>? deathYears,
+}) {
   if (order == BookSortOrder.catalog) return groups;
   return _anchorNotesAfterBase([
     for (final group in groups)
@@ -124,7 +125,7 @@ List<CommentatorGroup> orderCommentatorGroups(
           group.commentators,
           order: order,
           titleOf: (title) => title,
-          deathYearOf: (title) => group.deathYears[title],
+          deathYearOf: (title) => (deathYears ?? group.deathYears)[title],
         ),
       ),
   ]);
@@ -187,11 +188,12 @@ List<String> _promoteBase(List<String> commentators, List<String> base) {
 }
 
 /// בונה קבוצות דורות ומצרף שנים מוכרות לפי מקורו של כל מפרש.
-/// [sourceByTitle] גובר על [source] עבור קישורים בין מקורות.
+/// [chronologySources] מאפשר להעביר למיון מקורות שאומתו בנפרד מקביעת הדור.
 Future<List<CommentatorGroup>> groupCommentatorsByEra(
   List<String> commentators, {
   BookSource source = BookSource.official,
   Map<String, BookSource> sourceByTitle = const {},
+  Map<String, BookSource>? chronologySources,
   List<String> baseCommentators = const [],
   BookSortOrder sortOrder = BookSortOrder.catalog,
   BookChronologyRepository? chronologyRepository,
@@ -206,8 +208,7 @@ Future<List<CommentatorGroup>> groupCommentatorsByEra(
       ? await (chronologyRepository ?? BookChronologyRepository.instance)
             .forCommentators(
               commentators,
-              source: source,
-              sourceByTitle: sourceByTitle,
+              sourceByTitle: chronologySources ?? sourceByTitle,
             )
       : const <String, int>{};
   return buildCommentatorGroups(

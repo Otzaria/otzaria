@@ -14,8 +14,7 @@ class _PendingChronology extends BookChronologyRepository {
   @override
   Future<Map<String, int>> forCommentators(
     Iterable<String> titles, {
-    BookSource source = BookSource.official,
-    Map<String, BookSource> sourceByTitle = const {},
+    required Map<String, BookSource> sourceByTitle,
   }) {
     calls++;
     if (!started.isCompleted) started.complete();
