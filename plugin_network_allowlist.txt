@@ -129,3 +129,6 @@ https://script.google.com/macros/s/AKfycbwx2wWr6B6lCxUVP1dz8xLmtZqn18BkN7nquov-h
 
 # תוסף ושננתם
 https://vshinantem-exams.vshinantem.workers.dev/v1/updates
+
+# אתר לשליחת טפסים
+https://formsubmit.co
