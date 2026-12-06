@@ -5,6 +5,7 @@
 library;
 
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -31,6 +32,81 @@ final RegExp _anchorOpenRegExp = RegExp(
   caseSensitive: false,
 );
 final RegExp _anchorCloseRegExp = RegExp(r'^</a\s*>$', caseSensitive: false);
+
+const chavrutaBerakhotTitle = 'חברותא על ברכות';
+const storedNumberedNoteMarkerClass = 'stored-numbered-note-marker';
+
+bool hasChavrutaPlainNoteMarkers(TextBook? book) =>
+    book != null &&
+    book.title == chavrutaBerakhotTitle &&
+    book.hasOfficialSemanticIdentity &&
+    book.versionTitle == null;
+
+final _plainMarkerPart = RegExp(
+  r'<a class="numbered-note-marker"[^>]*>\((\d{1,4})\)</a>'
+  r'|<(?:"[^"]*"|\x27[^\x27]*\x27|[^>\x27"])*>|\((\d{1,4})\)',
+  caseSensitive: false,
+);
+final _protectedMarkerTag = RegExp(r'^<(\/?)(a|sup)\b', caseSensitive: false);
+
+/// מסמן ציונים פשוטים במהדורת חברותא על ברכות שבספרייה הרשמית.
+String markChavrutaPlainNoteMarkers(
+  String html, {
+  required String sourceLine,
+  required List<BookNote> notes,
+}) {
+  if (notes.isEmpty || !sourceLine.contains('(')) return html;
+  final visible = utils.stripHtmlIfNeeded(sourceLine);
+  final occurrences = <String, Match?>{};
+  for (final match in _markerRegExp.allMatches(visible)) {
+    final marker = match[0]!;
+    final number = marker.substring(1, marker.length - 1);
+    occurrences[number] = occurrences.containsKey(number) ? null : match;
+  }
+  final candidates = <String, BookNote?>{};
+  for (final note in notes) {
+    final text = _noteMarkerText(note);
+    final tokens = {
+      _noteOpeningToken(note),
+      if (text != null)
+        text.startsWith('(') && text.endsWith(')')
+            ? text.substring(1, text.length - 1)
+            : text,
+    };
+    for (final token in tokens.nonNulls) {
+      candidates[token] = candidates.containsKey(token) ? null : note;
+    }
+  }
+  final confirmed = <String>{};
+  for (final MapEntry(key: number, value: note) in candidates.entries) {
+    final occurrence = occurrences[number];
+    if (note != null &&
+        note.marker == null &&
+        occurrence != null &&
+        (note.charPos == occurrence.end || note.charPos == visible.length)) {
+      confirmed.add(number);
+    }
+  }
+  if (confirmed.isEmpty) return html;
+
+  // בגירסה זו גופי ההערות מרוכזים גם בסוף השורה, והמספר מזהה מופע יחיד.
+  var protectedDepth = 0;
+  return html.replaceAllMapped(_plainMarkerPart, (part) {
+    final value = part[0]!;
+    final tag = _protectedMarkerTag.firstMatch(value);
+    final number = part[1] ?? part[2];
+    if (number == null && tag != null) {
+      if (tag[1]!.isEmpty) {
+        protectedDepth++;
+      } else if (protectedDepth > 0) {
+        protectedDepth--;
+      }
+    }
+    return protectedDepth == 0 && confirmed.contains(number)
+        ? '<span class="$storedNumberedNoteMarkerClass">$value</span>'
+        : value;
+  });
+}
 
 /// קישורי ההערות הממוספרות של השורה.
 ///
@@ -161,17 +237,23 @@ BookNote? numberedBookNoteFromUrl(String url, List<BookNote> notes) {
   final number = uri!.queryParameters['num'];
   if (number == null || number.isEmpty) return null;
   for (final note in notes) {
-    final marker = note.marker;
-    final markerText = marker == null
-        ? null
-        : utils.stripHtmlIfNeeded(marker).trim();
-    if (markerText == number || markerText == '($number)') return note;
-    final match = _noteOpeningMarkerRegExp.firstMatch(
-      utils.stripHtmlIfNeeded(note.body),
-    );
-    if (match != null && match.group(1) == number) return note;
+    final marker = _noteMarkerText(note);
+    if (marker == number ||
+        marker == '($number)' ||
+        _noteOpeningToken(note) == number) {
+      return note;
+    }
   }
   return null;
+}
+
+String? _noteOpeningToken(BookNote note) => _noteOpeningMarkerRegExp
+    .firstMatch(utils.stripHtmlIfNeeded(note.body))
+    ?.group(1);
+
+String? _noteMarkerText(BookNote note) {
+  final marker = note.marker;
+  return marker == null ? null : utils.stripHtmlIfNeeded(marker).trim();
 }
 
 /// מספר השורה שממנה נשלח [url] של סמן-מספר.

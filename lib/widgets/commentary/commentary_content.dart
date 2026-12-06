@@ -88,9 +88,8 @@ class CommentaryContent extends StatefulWidget {
   final Function(int)? onSearchResultsCountChanged;
   final Function(List<String>)? onSearchSnippetsChanged;
 
-  /// מדווח את הטקסט הפשוט המרונדר (כפי שמופיע במסך) — משמש לשחזור מעברי שורה
-  /// בהעתקה רב-שורתית של מפרשים.
-  final void Function(String renderedPlainText)? onRendered;
+  /// מדווח את הטקסט המרונדר ואת טווחי הציונים לשחזור בחירה בהעתקה.
+  final ValueChanged<SelectionLine>? onRendered;
 
   /// הערות ספר המפרש, ממופתחות לפי שורה. אותו Future משותף לכל הקטעים
   /// בקבוצה, ולכן האינדוקס נבנה פעם אחת בעת הטעינה ולא בכל קטע מרונדר.
@@ -249,8 +248,6 @@ class _CommentaryContentState extends State<CommentaryContent>
                 partialWordHighlight: true,
               );
 
-              _reportRenderedText(data, renderSettings);
-
               return FutureBuilder<CommentaryNotesByLine>(
                 future: widget.personalNotes,
                 builder: (context, snapshot) {
@@ -267,6 +264,7 @@ class _CommentaryContentState extends State<CommentaryContent>
                     lineIndex0: widget.link.index2 - 1,
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
+                  _reportRenderedText(displayData, renderSettings);
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,22 +321,22 @@ class _CommentaryContentState extends State<CommentaryContent>
     );
   }
 
-  String? _lastRenderKey;
+  RenderSettings? _lastSelectionSettings;
+  String? _lastSelectionHtml;
 
-  /// מחשב את הטקסט הפשוט המרונדר (memoized) ומדווח אותו דרך [widget.onRendered]
-  /// לאחר ה-frame — לשחזור מעברי שורה בהעתקה רב-שורתית.
-  void _reportRenderedText(String data, RenderSettings settings) {
-    if (widget.onRendered == null) return;
-    // הטקסט הפשוט אינו תלוי בחיפוש/הדגשה (אלה מוסרים ב-stripHtml).
-    final key =
-        '${settings.removeNikud}|${settings.removePunctuation}|'
-        '${settings.removeTeamim}|${settings.replaceHolyNames}|'
-        '${settings.holyNameStyle.storageKey}|$data';
-    if (key == _lastRenderKey) return;
-    _lastRenderKey = key;
-    final rendered = renderSelectionLine(rawText: data, settings: settings);
+  void _reportRenderedText(String html, RenderSettings settings) {
+    if (widget.onRendered == null ||
+        (_lastSelectionHtml == html && _lastSelectionSettings == settings)) {
+      return;
+    }
+    _lastSelectionHtml = html;
+    _lastSelectionSettings = settings;
+    final line = renderSelectionLineWithMarkers(
+      rawText: html,
+      settings: settings,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onRendered?.call(rendered);
+      if (mounted) widget.onRendered?.call(line);
     });
   }
 

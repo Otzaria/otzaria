@@ -434,7 +434,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// הטקסט המרונדר של כל מפרש מוצג — לשחזור מעברי שורה בהעתקה רב-שורתית,
   /// ש-Flutter מחזיר שטוחה.
-  final Map<String, String> _renderedTextByKey = {};
+  final Map<String, SelectionLine> _renderedTextByKey = {};
 
   /// הכותרת המרונדרת של כל מפרש מוצג. הבחירה יכולה לכלול גם כותרות, ולכן הן
   /// חלק מרצף השורות שממנו משוחזרים מעברי השורה.
@@ -1018,13 +1018,17 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     );
   }
 
-  /// משחזר מעברי שורה בבחירה רב-שורתית לפי הטקסט המרונדר של המפרשים המוצגים.
-  String? _restoreLineBreaks(String? flat) => restoreCommentaryLineBreaks(
-    flat,
-    orderedKeys: _orderedLinks.map(_getLinkKey),
-    titlesByKey: _renderedTitleByKey,
-    textsByKey: _renderedTextByKey,
-  );
+  ({String? text, SourceSelection? source}) _restoreSelection(String? flat) =>
+      restoreCommentarySelection(
+        flat,
+        renderedCommentarySelectionLines(
+          orderedKeys: _orderedLinks.map(_getLinkKey),
+          titlesByKey: _renderedTitleByKey,
+          linesByKey: _renderedTextByKey,
+        ),
+      );
+
+  String? _restoreLineBreaks(String? flat) => _restoreSelection(flat).text;
 
   bool _selectionSpansMultipleItems() {
     if (_commentarySelectionDelegate.hasCurrentFullSelection &&
@@ -1064,6 +1068,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     bool removeNikud = false,
   }) async {
     final spansItems = _selectionSpansMultipleItems();
+    final selection = _restoreSelection(_currentSelectedText);
     final selectedLinks = selectedItemLinks(
       _itemKeys,
       _orderedLinks,
@@ -1073,7 +1078,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     if (!menuContext.mounted) return;
     await ContextMenuUtils.copyFormattedText(
       context: menuContext,
-      savedSelectedText: _restoreLineBreaks(_currentSelectedText),
+      savedSelectedText: selection.text,
       fontSize: widget.fontSize,
       link: spansItems
           ? null
@@ -1082,6 +1087,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                 (selectedLinks.length == 1 ? selectedLinks.single : null),
       removeNikud: removeNikud,
       copyProfile: widget.copyDisplayProfile,
+      source: selection.source,
       protection: guard.protection,
       segmentCount: guard.segmentCount,
     );
@@ -2419,7 +2425,7 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
   final Key? Function(Link)? getKeyForLink;
   final int Function(Link)? getItemSearchIndex;
   final TextDisplayProfile displayProfile;
-  final void Function(Link link, String renderedPlainText)? onLinkRendered;
+  final void Function(Link link, SelectionLine line)? onLinkRendered;
   final void Function(Link link, String renderedTitle)? onLinkTitleRendered;
   final void Function(Link link)? onLinkPointerDown;
 

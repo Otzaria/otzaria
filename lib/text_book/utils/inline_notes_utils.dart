@@ -11,6 +11,7 @@ import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 
 final RegExp _footnoteBodyRegExp = RegExp(
@@ -164,6 +165,32 @@ String addInlineNotePreviewLinks(
   return result.toString();
 }
 
+/// העיטור המשותף לתצוגה, לשחזור בחירה ולחיתוך HTML להעתקה.
+String decorateNoteMarkers(
+  String html, {
+  required int lineIndex,
+  required BookNotes dbNotes,
+  bool numberedLinks = false,
+  bool chavrutaBerakhot = false,
+  String? sourceLine,
+}) {
+  var result = addInlineNotePreviewLinks(
+    html,
+    lineIndex: lineIndex,
+    dbNotes: dbNotes,
+  );
+  if (numberedLinks) {
+    result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
+  }
+  return chavrutaBerakhot
+      ? markChavrutaPlainNoteMarkers(
+          result,
+          sourceLine: sourceLine ?? html,
+          notes: dbNotes.notesAt(lineIndex),
+        )
+      : result;
+}
+
 /// עיבוד גוף ההערה [note] (מיקום ב-`notesAt`) של שורה [lineIndex] מהטבלה, למשל
 /// הזרקת חלקי עוגני הקישורים שבו.
 typedef BookNoteBodyDecorator = String Function(
@@ -221,12 +248,14 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
 }
 
 final _noteMarkerKeyword = RegExp(
-  r'(?:footnote|book-note)-marker',
+  '(?:footnote|book-note)-marker|$storedNumberedNoteMarkerClass',
   caseSensitive: false,
 );
 final _noteMarkerRegExp = RegExp(
-  r' ?(?:<a class="book-note-marker" '
-  r'href="otzaria://book-note\?line=\d+&(?:amp;)?note=\d+">.*?</a>|'
+  ' ?(?:<span class="$storedNumberedNoteMarkerClass">'
+  r'(?:<a class="numbered-note-marker"[^>]*>[^<]*</a>|[^<]*)</span>|'
+  r'<a class="book-note-marker"'
+  r'(?: href="otzaria://book-note\?line=\d+&(?:amp;)?note=\d+")?>.*?</a>|'
   r'''(<sup(?=\s)(?:[^<>"']|"[^"]*"|'[^']*')*>).*?</sup\s*>)''',
   caseSensitive: false,
   dotAll: true,

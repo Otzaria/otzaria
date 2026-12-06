@@ -1,15 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
+import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/file/toc_parser.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+
+import '../../../fixtures/chavruta_note_markers.dart';
 
 void main() {
   group('rich copy across source rows (#5290)', () {
@@ -665,6 +670,143 @@ void main() {
       final copied = await copyAll(const TextDisplayPatch());
       expect(copied.plainText, contains('(1)'));
       expect(copied.htmlText, contains('(1)'));
+    });
+
+    test('הסתרת ציון שומרת על שיוך הפסיק ועל הקישור בבחירה חלקית', () async {
+      const raw =
+          'תחילה <strong>אב</strong>, <a href="https://example.org/ref">גד</a> '
+          '<sup class="footnote-marker">(1)</sup>';
+      final notes = pesachimBookNotes(0);
+      final rendered = renderSelectionLineWithMarkers(
+        rawText: decorateNoteMarkers(raw, lineIndex: 0, dbNotes: notes),
+        settings: const RenderSettings(),
+      );
+      const shown = 'אב, גד (1)';
+      final startColumn = rendered.text.indexOf(shown);
+      expect(startColumn, greaterThan(0));
+      final source = SourceSelection.strip(
+        shownText: shown,
+        lines: [rendered],
+        startColumn: startColumn,
+      );
+      final settings = SettingsState.initial();
+
+      Future<({String plainText, String htmlText})?> copy(
+        MarkVisibility markers,
+      ) => buildSelectedTextCopy(
+        plainText: shown,
+        selectedIndex: 0,
+        sourceContent: const [raw],
+        textBookState: null,
+        settingsState: settings,
+        copyProfile: TextDisplayProfile(anchorMarkers: markers),
+        source: source,
+        sourceBookNotes: notes,
+      );
+
+      const expectedHtml =
+          '<strong>אב,</strong> <a href="https://example.org/ref">גד</a>';
+      const markerHtml = ' <sup class="footnote-marker">(1)</sup>';
+      expect(await copy(MarkVisibility.show), (
+        plainText: shown,
+        htmlText: '$expectedHtml$markerHtml',
+      ));
+      expect(await copy(MarkVisibility.hide), (
+        plainText: 'אב, גד',
+        htmlText: expectedHtml,
+      ));
+    });
+
+    test('ציוני (65)–(69) המזוהים בברכות נשמטים מפורמטי ההעתקה', () async {
+      const hide = TextDisplayProfile(anchorMarkers: MarkVisibility.hide);
+      final state =
+          _state(
+            berakhotNoteLines.first,
+            link,
+            const TextDisplayPatch(),
+          ).copyWith(
+            book: TextBook(title: chavrutaBerakhotTitle, id: 6794),
+            content: berakhotNoteLines,
+            bookNotes: berakhotBookNotes,
+          );
+      final decorated = [
+        for (final (index, raw) in berakhotNoteLines.indexed)
+          decorateNoteMarkers(
+            raw,
+            lineIndex: index,
+            dbNotes: berakhotBookNotes,
+            chavrutaBerakhot: hasChavrutaPlainNoteMarkers(state.book),
+          ),
+      ];
+      final shown = [
+        for (final raw in berakhotNoteLines)
+          renderSelectionLine(rawText: raw, settings: const RenderSettings()),
+      ].join('\n');
+      final selected = restoreCommentarySelection(shown, [
+        for (final html in decorated)
+          renderSelectionLineWithMarkers(
+            rawText: html,
+            settings: const RenderSettings(),
+          ),
+      ]);
+      final copied = (await buildSelectedTextCopy(
+        plainText: selected.text!,
+        selectedIndex: 0,
+        selectionLineStart: 0,
+        selectionLineEnd: 1,
+        sourceContent: state.content,
+        textBookState: state,
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.body,
+        copyProfile: hide,
+        source: selected.source,
+      ))!;
+      final expected = shown.replaceAll(RegExp(r' \(6[5-9]\)'), '');
+      expect(copied.plainText, expected);
+      expect(copied.htmlText, contains('<b>ואיכא דאמרי,</b>'));
+      expect(copied.htmlText, isNot(contains(RegExp(r'\(6[5-9]\)'))));
+      expect(
+        decorated
+            .map(
+              (html) => renderSelectionLine(
+                rawText: html,
+                settings: const RenderSettings(hideNoteMarkers: true),
+              ),
+            )
+            .join('\n'),
+        expected,
+      );
+    });
+
+    test('העתקת מפרשים מכבדת את טווח הציון המרונדר גם עם כותרת', () async {
+      final rendered = renderSelectionLineWithMarkers(
+        rawText: decorateNoteMarkers(
+          pesachimNoteLine,
+          lineIndex: 0,
+          dbNotes: pesachimBookNotes(0),
+        ),
+        settings: const RenderSettings(),
+      );
+      final selected = restoreCommentarySelection(
+        '$pesachimNoteSelection (1)',
+        [rendered],
+        prefix: 'חברותא על פסחים\n',
+      );
+      final shown = selected.text!;
+      final copied = (await buildSelectedTextCopy(
+        plainText: shown,
+        selectedIndex: null,
+        sourceContent: [shown],
+        textBookState: null,
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.commentary,
+        copyProfile: const TextDisplayProfile(
+          anchorMarkers: MarkVisibility.hide,
+        ),
+        source: selected.source,
+      ))!;
+      expect(copied.plainText, 'חברותא על פסחים\n$pesachimNoteSelection');
+      expect(copied.htmlText, isNot(contains('(1)')));
     });
   });
 }
