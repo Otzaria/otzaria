@@ -939,6 +939,74 @@ void main() {
     });
   });
 
+  group('כותרת הספר בסרגל אינה ניתנת לבחירה (issue #6776)', () {
+    Finder headerText(String text) => find.descendant(
+      of: find.byType(AppTopBarTitle),
+      matching: find.textContaining(text),
+    );
+
+    Finder selectableAround(Finder finder) =>
+        find.ancestor(of: finder, matching: find.byType(SelectableRegion));
+
+    for (final narrow in [false, true]) {
+      testWidgets(
+        'שם הספר והמחבר אינם בתוך אזור בחירה${narrow ? ' (כותרת מקוצרת)' : ''}',
+        (tester) async {
+          const headings = ['חלק א', 'פרק כ - דיני הוצאה', 'סעיף יג'];
+          await pumpWithTitle(
+            tester,
+            bookTitle: 'שמירת שבת כהלכתה',
+            author: 'מחבר הספר',
+            currentTitle: narrow ? headings.join(', ') : 'א',
+            tableOfContents: narrow ? _tocChain(headings) : const [],
+          );
+          expect(tester.takeException(), isNull);
+
+          final title = headerText(narrow ? 'סעיף יג' : 'שמירת שבת כהלכתה');
+          expect(title, findsWidgets);
+          if (narrow) {
+            expect(tester.widget<Text>(title.first).data, startsWith('…, '));
+          }
+          expect(selectableAround(title), findsNothing);
+          expect(selectableAround(headerText('מחבר הספר')), findsNothing);
+
+          // טקסט הספר שמתחת לסרגל נשאר ניתן לבחירה כמו קודם.
+          expect(
+            selectableAround(find.textContaining('שורה א', findRichText: true)),
+            findsWidgets,
+          );
+        },
+      );
+    }
+
+    testWidgets('גרירה על הכותרת אינה בוחרת טקסט להעתקה', (tester) async {
+      await pumpWithTitle(
+        tester,
+        bookTitle: 'שמירת שבת כהלכתה',
+        currentTitle: 'א',
+      );
+      final title = headerText('שמירת שבת כהלכתה').first;
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: title, matching: find.byType(RichText)),
+      );
+      Rect character(int offset) => paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: offset, extentOffset: offset + 1),
+          )
+          .single
+          .toRect();
+      final gesture = await tester.startGesture(
+        paragraph.localToGlobal(character(0).centerRight - const Offset(1, 0)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveTo(paragraph.localToGlobal(character(5).centerLeft));
+      await gesture.up();
+      await tester.pump();
+
+      expect(paragraph.selections, isEmpty);
+    });
+  });
+
   group('מקור הכותרת הארוכה: פסקת גוף שסומנה כ-heading ב-Word', () {
     test('פסקה בסגנון heading 3 הופכת לערך תוכן עניינים באורך מלא', () {
       // בדיוק המבנה של הקובץ שדווח: styleId מספרי ("3") שהוגדר ב-styles.xml
