@@ -46,6 +46,7 @@ void main() {
     required _StripLog log,
     required List<OpenedTab> tabs,
     void Function(OpenedTab, PaneDropSide)? onPaneDrop,
+    ValueChanged<OpenedTab>? onShortDropInPlace,
     TextDirection textDirection = TextDirection.rtl,
     bool requireLongPress = false,
     bool withContextMenu = false,
@@ -75,6 +76,8 @@ void main() {
                   requireLongPressToDrag: requireLongPress,
                   scrollable: scrollable,
                   onReorder: log.reorder,
+                  allowsShortDropSelection: (_) => true,
+                  onShortDropInPlace: onShortDropInPlace,
                   onDragStarted: (_, _) => log.dragStarts++,
                   onSpringOpen: log.springOpened.add,
                   onDroppedOutside: (_) => log.droppedOutside++,
@@ -277,6 +280,44 @@ void main() {
       await dragFrom(tester, 'ב', tester.getCenter(find.text('ב')));
 
       expect(log.moves, 0);
+    });
+
+    testWidgets('תזוזה קצרה מגבול ב-RTL פועלת לפי תא ההכנסה', (tester) async {
+      final log = _StripLog();
+      final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
+      final selected = <OpenedTab>[];
+      await tester.pumpWidget(
+        host(
+          log: log,
+          tabs: tabs,
+          tabWidths: const [10, 10, 10],
+          onShortDropInPlace: selected.add,
+        ),
+      );
+
+      final start = tester.getRect(find.byKey(ObjectKey(tabs[1]))).centerLeft;
+
+      Future<void> dropAt(Offset delta) async {
+        final mouse = await tester.startGesture(
+          start,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await mouse.moveBy(delta);
+        await tester.pump();
+        await mouse.up();
+        await tester.pumpAndSettle();
+      }
+
+      await dropAt(const Offset(4, 0));
+      expect(selected, [same(tabs[1])]);
+      expect(log.moves, 0);
+
+      await dropAt(const Offset(-8, 0));
+      expect(log.moves, 1);
+      expect(log.movedTab, same(tabs[1]));
+      expect(log.newIndex, 2);
+      expect(selected, [same(tabs[1])]);
     });
 
     testWidgets('היעד מדווח בקונבנציית הסרה-ואז-הכנסה', (tester) async {
