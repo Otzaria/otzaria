@@ -45,7 +45,14 @@ void main() {
     DataRepository.instance.library = Future.value(library);
   });
 
-  Future<({SearchingTab tab, _RecordingTabsBloc tabsBloc})> pumpLayout(
+  Future<
+    ({
+      SearchingTab tab,
+      _RecordingTabsBloc tabsBloc,
+      ValueNotifier<double?> areaWidth,
+    })
+  >
+  pumpLayout(
     WidgetTester tester, {
     double? width,
     double screenWidth = 1400,
@@ -68,11 +75,13 @@ void main() {
     final tabsBloc = _RecordingTabsBloc();
     final tab = SearchingTab('חיפוש', 'תדע זרעך', searchBloc: searchBloc);
     tab.isLeftPaneOpen.value = false;
+    final areaWidth = ValueNotifier<double?>(width);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
       tab.dispose();
+      areaWidth.dispose();
       await searchBloc.close();
       await settingsBloc.close();
       await tabsBloc.close();
@@ -103,8 +112,10 @@ void main() {
             // כשרשימת הכרטיסיות וחלונית הניווט תופסות את שאר המסך.
             body: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: SizedBox(
-                width: width,
+              child: ValueListenableBuilder<double?>(
+                valueListenable: areaWidth,
+                builder: (context, width, child) =>
+                    SizedBox(width: width, child: child),
                 child: Builder(
                   builder: (context) => SearchResultsLayout(
                     tab: tab,
@@ -127,7 +138,7 @@ void main() {
       ),
     );
     await tester.pump();
-    return (tab: tab, tabsBloc: tabsBloc);
+    return (tab: tab, tabsBloc: tabsBloc, areaWidth: areaWidth);
   }
 
   final resultFinder = find.text('בראשית, פרק טו').first;
@@ -317,6 +328,66 @@ void main() {
           );
         }
         expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  /// הפוקוס הראשי נמצא ברשימת התוצאות (ולא בתצוגה המקדימה או מחוץ לאזור).
+  void expectFocusInResults(WidgetTester tester) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(focused, isNotNull);
+    expect(
+      find.descendant(
+        of: find.byType(TantivySearchResults),
+        matching: find.byWidget(focused!.widget),
+      ),
+      findsWidgets,
+      reason: 'הפוקוס חוזר לרשימת התוצאות',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BookPreviewPanel),
+        matching: find.byWidget(focused.widget),
+      ),
+      findsNothing,
+      reason: 'הפוקוס אינו בתצוגה המקדימה',
+    );
+  }
+
+  // Y-PLONI ב-#6727: Escape אינו סוגר אחרי שינוי רוחב מפריסה מוצמדת לשכבה.
+  for (final resize in const [
+    (from: 1200.0, to: 600.0),
+    (from: 1200.0, to: 360.0),
+    (from: 799.0, to: 600.0),
+  ]) {
+    testWidgets(
+      'תצוגה מוצמדת שהפכה לשכבה בצמצום מ-${resize.from} ל-${resize.to}: '
+      'Escape סוגר וחוזר לתוצאות',
+      (
+        tester,
+      ) async {
+        final harness = await pumpLayout(tester, width: resize.from);
+        await singleTap(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(previewPane(tester).isOpen, isTrue);
+        // מוצמדת: התוצאות נשארות גלויות לצד התצוגה.
+        expect(
+          tester.getRect(find.byType(BookPreviewPanel)).right,
+          lessThan(tester.getRect(resultFinder).left),
+        );
+
+        harness.areaWidth.value = resize.to;
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(harness.tab.previewTarget.value, isNotNull);
+        expect(find.byType(BookPreviewPanel), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabsBloc.openedTabs, isEmpty);
+        expectFocusInResults(tester);
       },
     );
   }
