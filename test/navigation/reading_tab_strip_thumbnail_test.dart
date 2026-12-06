@@ -330,6 +330,25 @@ void main() {
     expect(host.currentState!.activations, 2);
   });
 
+  testWidgets('hovering the selected tab shows its title without a thumbnail', (
+    tester,
+  ) async {
+    final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
+    final host = await mount(tester, tabs, {});
+    await _hover(tester, tabs[0]);
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text('הספר א'), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
+    expect(host.currentState!.selected, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a never opened tab shows its title without creating its page', (
     tester,
   ) async {
