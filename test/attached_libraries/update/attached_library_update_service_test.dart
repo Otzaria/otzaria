@@ -21,6 +21,7 @@ import 'package:otzaria/attached_libraries/repository/update/attached_update_hos
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_signature.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -771,7 +772,7 @@ void main() {
     // #6740: הנעילה מתגלה רק אחרי שההורדה הושלמה ואומתה; ניסיון חוזר אחרי
     // שהתוכנה האחרת נסגרה משתמש בהורדה ששמורה ולא מוריד הכול מחדש.
     test(
-      'locked by another program ⇒ the retry installs without downloading again (#6740)',
+      'full-only retry after restart installs while WiFi is unavailable',
       () async {
         final newDb = database(version: '2');
         final library = await attach(database());
@@ -786,11 +787,12 @@ void main() {
           request.response.add(bytes);
           await request.response.close();
         });
+        final realDownloader = AttachedUpdateDownloader(
+          fetcher: _LoopbackPartsFetcher(server.port),
+          certificates: () async => const [],
+        );
         final svc = service(
-          realDownloader: AttachedUpdateDownloader(
-            fetcher: _LoopbackPartsFetcher(server.port),
-            certificates: () async => const [],
-          ),
+          realDownloader: realDownloader,
           swap: _LockedSwap(1),
         );
         expect(await svc.check(library), isA<AttachedUpdateAvailable>());
@@ -806,8 +808,29 @@ void main() {
         );
         expect(requests, 1);
 
-        await svc.install(library);
-        expect(svc.statusOf(library), isA<AttachedUpdateInstalled>());
+        await server.close(force: true);
+        final savedPolicy = DownloadNetworkPolicy.instance;
+        final wifiOnly = DownloadNetworkPolicy(
+          isAndroid: true,
+          wifiOnlyReader: () => true,
+          wifiChanges: () => Stream<bool>.value(false),
+        );
+        DownloadNetworkPolicy.instance = wifiOnly;
+        addTearDown(() async {
+          DownloadNetworkPolicy.instance = savedPolicy;
+          await wifiOnly.dispose();
+        });
+        expect(wifiOnly.status, DownloadNetworkStatus.waitingForWifi);
+        final restarted = service(realDownloader: realDownloader);
+        await restarted.restorePending();
+        final retry = restarted.install(library);
+        try {
+          await retry.timeout(const Duration(seconds: 3));
+        } finally {
+          restarted.cancel(library);
+          await retry;
+        }
+        expect(restarted.statusOf(library), const AttachedUpdateInstalled(2));
         expect(repository.libraries.single.fingerprint!.dbVersion, '2');
         expect(requests, 1);
         expect(
