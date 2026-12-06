@@ -7,6 +7,13 @@ library;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/link_types.dart';
 
+/// זהות מפרש בקישורי המשתמש, ללא שורות או תוכן הקישור.
+typedef UserCommentatorTarget = ({
+  String title,
+  BookSource source,
+  int? categoryId,
+});
+
 /// קובץ ייבוא אחרי שתוכנו נקרא. הייבוא עובד על הצורה הזו ולא על [File], כדי
 /// שאותו מסלול ישרת גם קובץ שנבחר עכשיו וגם קובץ ששמור בספריית הייבוא.
 class ImportedFile {

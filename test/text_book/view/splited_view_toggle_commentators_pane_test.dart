@@ -24,6 +24,7 @@ import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -54,19 +55,28 @@ void main() {
     required bool showSplitView,
     TextBookTab? openedTab,
     List<String> activeCommentators = const [],
+    List<String> availableCommentators = const [],
+    bool commentatorsLoaded = false,
+    bool defaultCommentaryOpen = false,
   }) async {
     final book = TextBook(title: bookTitle);
-    final textBookBloc = StubTextBookBloc(
+    final textBookBloc = EmittingStubTextBookBloc(
       _loadedState(
         book,
         showSplitView: showSplitView,
         activeCommentators: activeCommentators,
+        availableCommentators: availableCommentators,
+        commentatorsLoaded: commentatorsLoaded,
       ),
     );
     final personalNotesBloc = _TestPersonalNotesBloc(
       const PersonalNotesState.initial(),
     );
-    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final settingsBloc = StubSettingsBloc(
+      SettingsState.initial().copyWith(
+        defaultCommentaryOpen: defaultCommentaryOpen,
+      ),
+    );
     final tab =
         openedTab ??
         TextBookTab(book: book, index: 0, blocOverride: textBookBloc);
@@ -288,12 +298,136 @@ void main() {
       expect(shownTab(tester), kLinksTabIndex);
     });
   });
+
+  // #6650: פתיחה אוטומטית רק כשלספר יש באמת מפרש מהנבחרים.
+  group('פתיחה אוטומטית של חלונית המפרשים (issue #6650)', () {
+    bool paneOpen(WidgetTester tester) => tester
+        .widget<AdaptiveSidePane>(find.byType(AdaptiveSidePane).first)
+        .isOpen;
+
+    testWidgets('ספר שיש בו מפרש נבחר — החלונית נפתחת', (tester) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        availableCommentators: const ['רש"י', 'תוספות'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('ספר בלי מפרשים — החלונית לא נפתחת', (tester) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isFalse);
+    });
+
+    testWidgets('אף מפרש נבחר אינו זמין בספר — החלונית לא נפתחת', (
+      tester,
+    ) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+        availableCommentators: const ['תוספות'],
+        commentatorsLoaded: true,
+      );
+      expect(paneOpen(tester), isFalse);
+    });
+
+    testWidgets('קישור משתמש לא פתיר אינו פותח את החלונית', (tester) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['מפרש משתמש'],
+      );
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['מפרש משתמש'],
+          unresolvedCommentators: const {'מפרש משתמש'},
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          unresolvedCommentators: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('ההחלטה מתקבלת רק אחרי טעינת רשימת מפרשי הספר', (
+      tester,
+    ) async {
+      await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+      );
+      expect(paneOpen(tester), isFalse);
+
+      final bloc =
+          tester.element(find.byType(SplitedViewScreen)).read<TextBookBloc>()
+              as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['רש"י'],
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+    });
+
+    testWidgets('טעינת המפרשים אינה מבטלת סגירה ידנית של החלונית', (
+      tester,
+    ) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['רש"י'],
+      );
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['רש"י'],
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+    });
+  });
 }
 
 TextBookLoaded _loadedState(
   TextBook book, {
   required bool showSplitView,
   List<String> activeCommentators = const [],
+  List<String> availableCommentators = const [],
+  bool commentatorsLoaded = false,
 }) {
   return TextBookLoaded(
     book: book,
@@ -303,7 +437,8 @@ TextBookLoaded _loadedState(
     showSplitView: showSplitView,
     activeCommentators: activeCommentators,
     commentatorGroups: const [],
-    availableCommentators: const [],
+    availableCommentators: availableCommentators,
+    commentatorsLoaded: commentatorsLoaded,
     links: const <Link>[],
     visibleLinks: const <Link>[],
     linksByLine: const {},

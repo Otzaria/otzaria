@@ -250,11 +250,21 @@ class ExternalLinkRepository {
     await AttachedLibraryRegistry.waitForPortablePaths();
     try {
       if (_withExternalLinks.isEmpty) return empty;
-      final counts = <(String, String, BookSource), int>{};
+      final counts =
+          <(String, String, BookSource), ({int count, Set<int> ids})>{};
       var maxLine = -1;
-      void add(String target, String type, BookSource targetSource, int line) {
+      void add(
+        String target,
+        String type,
+        BookSource targetSource,
+        int bookId,
+        int line,
+      ) {
         final key = (target, type, targetSource);
-        counts[key] = (counts[key] ?? 0) + 1;
+        final previous = counts[key];
+        final ids = previous?.ids ?? <int>{};
+        ids.add(bookId);
+        counts[key] = (count: (previous?.count ?? 0) + 1, ids: ids);
         if (line > maxLine) maxLine = line;
       }
 
@@ -263,6 +273,7 @@ class ExternalLinkRepository {
           row.targetTitle,
           row.connectionType,
           BookSource.tryParse(row.targetWireKey) ?? BookSource.official,
+          row.targetBookId,
           row.sourceLineIndex,
         );
       }
@@ -271,6 +282,7 @@ class ExternalLinkRepository {
           row.sourceTitle,
           LinkTypes.inverse(row.connectionType),
           BookSource.attached(row.sourceSlug),
+          row.sourceBookId,
           row.targetLineIndex,
         );
       }
@@ -281,8 +293,9 @@ class ExternalLinkRepository {
             LinkTargetSummary(
               targetTitle: target,
               connectionType: type,
-              linkCount: value,
+              linkCount: value.count,
               targetSource: targetSource,
+              targetBookIds: value.ids.toList(),
             ),
         ],
         maxSourceLine: maxLine + 1,

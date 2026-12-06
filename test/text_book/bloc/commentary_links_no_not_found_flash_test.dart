@@ -47,12 +47,15 @@ class _Repository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async {
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async {
     // רשימת המפרשים נטענת מה-DB ואיטית מטעינת הקישורים לחלון הנראה.
     await Future<void>.delayed(const Duration(milliseconds: 40));
-    return (all: const [_commentator], rare: const <String>{});
+    return (
+      all: const [_commentator],
+      rare: const <String>{},
+      unresolved: const <String>{},
+    );
   }
 
   @override
