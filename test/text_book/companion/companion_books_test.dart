@@ -108,6 +108,23 @@ void main() {
       );
     });
 
+    test('בדיקת עוגנים חלופיים מופעלת רק באורים ותומים ובכרתי ופלתי', () {
+      final titles = kCompanionBookTitles.entries.expand(
+        (entry) => [entry.key, entry.value],
+      );
+      expect(
+        titles.where(
+          (title) => triesAlternateBaseLinks(TextBook(title: title)),
+        ),
+        unorderedEquals([
+          'אורים ותומים, אורים',
+          'אורים ותומים, תומים',
+          'כרתי על שולחן ערוך יורה דעה',
+          'פלתי על שולחן ערוך יורה דעה',
+        ]),
+      );
+    });
+
     test('only a primary opens with its companion', () {
       expect(
         companionTitleOf(
@@ -194,7 +211,7 @@ void main() {
     });
   });
 
-  group('baseLinkNear', () {
+  group('baseLinksNear', () {
     Link source(int line, {int provenance = 0}) => Link(
       heRef: 'שולחן ערוך',
       index1: line + 1,
@@ -207,20 +224,28 @@ void main() {
     test('takes the base link of the line itself', () {
       final link = source(5);
       expect(
-        CompanionBookSync.baseLinkNear({
-          6: [link],
-        }, 5),
-        same(link),
+        CompanionBookSync.baseLinksNear(
+          {
+            6: [link],
+          },
+          5,
+          includeAlternates: false,
+        ),
+        [link],
       );
     });
 
     test('looks back past a heading line without links', () {
       final link = source(3);
       expect(
-        CompanionBookSync.baseLinkNear({
-          4: [link],
-        }, 5),
-        same(link),
+        CompanionBookSync.baseLinksNear(
+          {
+            4: [link],
+          },
+          5,
+          includeAlternates: false,
+        ),
+        [link],
       );
     });
 
@@ -228,10 +253,36 @@ void main() {
       final weak = source(5);
       final declared = source(5, provenance: 2);
       expect(
-        CompanionBookSync.baseLinkNear({
-          6: [weak, declared],
-        }, 5),
-        same(declared),
+        CompanionBookSync.baseLinksNear(
+          {
+            6: [weak, declared],
+          },
+          5,
+          includeAlternates: true,
+        ),
+        [declared],
+      );
+    });
+
+    test('שומר על סדר הקישורים באותה דרגה בשורה הקרובה', () {
+      final first = source(5, provenance: 2);
+      final second = first.withTargetRange(20, 20);
+      final links = {
+        5: [source(4, provenance: 2)],
+        6: [first, source(5, provenance: 1), second],
+      };
+      expect(
+        CompanionBookSync.baseLinksNear(links, 6, includeAlternates: true),
+        [
+          first,
+          second,
+        ],
+      );
+      expect(
+        CompanionBookSync.baseLinksNear(links, 6, includeAlternates: false),
+        [
+          first,
+        ],
       );
     });
 
@@ -244,10 +295,14 @@ void main() {
         connectionType: 'commentary',
       );
       expect(
-        CompanionBookSync.baseLinkNear({
-          6: [commentary],
-        }, 5),
-        isNull,
+        CompanionBookSync.baseLinksNear(
+          {
+            6: [commentary],
+          },
+          5,
+          includeAlternates: true,
+        ),
+        isEmpty,
       );
     });
   });
