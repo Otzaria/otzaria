@@ -119,16 +119,16 @@ void main() {
           );
           final hint = find.textContaining(
             language == SettingsLanguage.hebrew
-                ? 'שטח אחסון נוסף לאינדקס'
-                : 'additional storage for the index',
+                ? 'עוד שטח לאינדקס'
+                : 'More index space',
           );
           expect(hint, findsOneWidget);
           expect(
-            tester.widget<Text>(hint).data,
+            tester.widget<Text>(hint).textSpan!.toPlainText(),
             contains(
               language == SettingsLanguage.hebrew
-                  ? 'עדכון אינדקס אוטומטי'
-                  : 'Update the index automatically',
+                  ? 'בלי ספרים אישיים'
+                  : 'No personal',
             ),
           );
           expect(
@@ -139,6 +139,33 @@ void main() {
             find.descendant(of: hint, matching: find.byType(RichText)),
           );
           expect(paragraph.didExceedMaxLines, isFalse);
+          final note = language == SettingsLanguage.hebrew
+              ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
+              : 'More index space is needed. “No personal” skips it.';
+          final paragraphText = paragraph.text.toPlainText();
+          final noteStart = paragraphText.indexOf(note);
+          expect(noteStart, isNonNegative);
+          final noteLines = paragraph
+              .getBoxesForSelection(
+                TextSelection(
+                  baseOffset: noteStart,
+                  extentOffset: noteStart + note.length,
+                ),
+              )
+              .map((box) => box.top)
+              .toSet();
+          expect(noteLines.length, lessThanOrEqualTo(2));
+          final emphasized = (tester.widget<Text>(hint).textSpan! as TextSpan)
+              .children!
+              .whereType<TextSpan>()
+              .firstWhere(
+                (span) =>
+                    span.text ==
+                    (language == SettingsLanguage.hebrew
+                        ? 'עוד שטח לאינדקס'
+                        : 'More index space'),
+              );
+          expect(emphasized.style?.fontWeight, FontWeight.bold);
           expect(tester.getRect(hint).bottom, lessThan(850));
           expect(tester.takeException(), isNull);
         },

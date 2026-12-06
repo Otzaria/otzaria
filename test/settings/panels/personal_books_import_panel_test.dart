@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -366,11 +367,48 @@ void main() {
         await settle(tester);
         final hint = find.textContaining(
           language == SettingsLanguage.hebrew
-              ? 'שטח אחסון נוסף לאינדקס'
-              : 'additional storage for the index',
+              ? 'עוד שטח לאינדקס'
+              : 'More index space',
         );
         expect(hint, findsOneWidget);
-        expect(tester.widget<Text>(hint).data, contains('3.0 MB'));
+        expect(
+          tester.widget<Text>(hint).textSpan!.toPlainText(),
+          contains('3.0 MB'),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: hint, matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final note = language == SettingsLanguage.hebrew
+            ? 'נדרש עוד שטח לאינדקס. אפשר לבחור „בלי ספרים אישיים”.'
+            : 'More index space is needed. “No personal” skips it.';
+        final paragraphText = paragraph.text.toPlainText();
+        final noteStart = paragraphText.indexOf(note);
+        expect(noteStart, isNonNegative);
+        final noteLines = paragraph
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: noteStart,
+                extentOffset: noteStart + note.length,
+              ),
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(noteLines.length, lessThanOrEqualTo(2));
+        final emphasis = (tester.widget<Text>(hint).textSpan! as TextSpan)
+            .children!
+            .whereType<TextSpan>()
+            .expand((span) => span.children ?? const <InlineSpan>[])
+            .whereType<TextSpan>()
+            .firstWhere(
+              (span) =>
+                  span.text ==
+                  (language == SettingsLanguage.hebrew
+                      ? 'עוד שטח לאינדקס'
+                      : 'More index space'),
+            )
+            .style;
+        expect(emphasis?.fontWeight, FontWeight.bold);
         expect(folderImport.copiedTo, isNull);
         expect(syncCalls, isEmpty);
         await tester.tap(find.text(context.settingsText('ביטול')));
