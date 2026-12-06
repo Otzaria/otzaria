@@ -2026,7 +2026,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                               authors.length == 1
                                   ? book.author ?? author
                                   : author,
-                              () => _showAuthorBooks(author),
+                              () {
+                                if (BookGridItem.hasFocusedLink) {
+                                  _refocusSearchBar();
+                                }
+                                _showAuthorBooks(author);
+                              },
                             ),
                         ],
                         pathLinks: [
@@ -2183,7 +2188,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   bool _handleSelectionEscape(KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
-        !mounted) {
+        !mounted ||
+        BookGridItem.hasFocusedLink) {
       return false;
     }
     // הספרייה נשארת חיה מאחורי מסך הקריאה; Esc בדיאלוג סוגר את הדיאלוג בלבד;
