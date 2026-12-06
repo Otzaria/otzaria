@@ -434,15 +434,6 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       }
     }
 
-    final autoScrollShortcut = shortcutOf(
-      ShortcutValidator.toggleAutoScrollKey,
-    );
-    if (autoScrollShortcut.isNotEmpty &&
-        ShortcutHelper.matchesShortcut(event, autoScrollShortcut) &&
-        MiddleClickAutoScroll.toggleAtPointer(context)) {
-      return KeyEventResult.handled;
-    }
-
     if (ShortcutHelper.matchesShortcut(event, libraryShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
       context.read<NavigationBloc>().add(
@@ -688,6 +679,20 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // קיצור דינמי בעריכת טקסט (מחוץ לה הוא טופל כבר ב-early handler).
     final dynamicResult = _handleDynamicShortcut(event);
     if (dynamicResult != null) return dynamicResult;
+
+    final autoScrollShortcut = shortcutOf(
+      ShortcutValidator.toggleAutoScrollKey,
+    );
+    if (autoScrollShortcut.isNotEmpty &&
+        ShortcutHelper.matchesShortcut(event, autoScrollShortcut) &&
+        !ShortcutHelper.shouldIgnoreWhileEditing(
+          event,
+          preserveModifiedText: true,
+        ) &&
+        MiddleClickAutoScroll.toggleAtPointer(context)) {
+      return KeyEventResult.handled;
+    }
+
     if (!includeFixedShortcuts) return KeyEventResult.ignored;
 
     // Ctrl+Tab, Ctrl+1..9, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"

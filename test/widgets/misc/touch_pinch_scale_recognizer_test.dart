@@ -304,12 +304,50 @@ void main() {
       await tester.sendEventToBinding(pad.panZoomEnd());
     }
 
-    await gesture(1, [1.0005, 0.995, 1.009]);
+    await gesture(1, [1.0005, 0.9995, 1.0009]);
     expect(events, isEmpty);
 
     await gesture(2, [1.0, 1.005, 1.2, 0.9]);
-    expect(events, ['start', 'update 1.2', 'update 0.9', 'end']);
+    expect(events, [
+      'start',
+      'update 1.005',
+      'update 1.2',
+      'update 0.9',
+      'end',
+    ]);
   });
+  for (final cancel in [false, true]) {
+    testWidgets('ending a trackpad pinch after cancel=$cancel', (tester) async {
+      const position = Offset(300, 250);
+      var ends = 0;
+      final scales = <double>[];
+      await tester.pumpWidget(
+        TrackpadPinchListener(
+          onStart: () {},
+          onUpdate: scales.add,
+          onEnd: () => ends++,
+          child: const ColoredBox(color: Colors.white),
+        ),
+      );
+      final pad = await tester.createGesture(
+        pointer: 1,
+        kind: PointerDeviceKind.trackpad,
+      );
+      await pad.panZoomStart(position);
+      await pad.panZoomUpdate(position, scale: 1.1);
+      if (cancel) {
+        GestureBinding.instance.cancelPointer(1);
+        await tester.pump();
+      } else {
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      await pad.panZoomUpdate(position, scale: 1.2);
+      await pad.panZoomEnd();
+      expect(ends, cancel ? 1 : 0);
+      expect(scales, [1.1]);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 class _RecordingRecognizer extends TouchPinchScaleRecognizer {

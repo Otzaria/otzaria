@@ -542,10 +542,10 @@ class ShortcutValidator {
     if (normalizedDefaultKey.isEmpty) return false;
     for (final key in shortcutKeys) {
       if (key == settingKey) continue;
-      // ברירת המחדל החדשה של הרענון מפנה מקום ל-F5 של תוסף קיים.
-      if (key == refreshBookKey &&
-          normalizedDefaultKey == _defaultShortcuts[refreshBookKey] &&
-          !Settings.containsKey(refreshBookKey)) {
+      // ברירות המחדל של רענון וגלילה אוטומטית מפנות מקום לקיצור של תוסף.
+      if ((key == refreshBookKey || key == toggleAutoScrollKey) &&
+          normalizedDefaultKey == _defaultShortcuts[key] &&
+          !Settings.containsKey(key)) {
         continue;
       }
       if (_pluginShortcuts.containsKey(key)) {

@@ -103,4 +103,18 @@ void main() {
       );
     }
   });
+
+  test('חיפוש גלילה אוטומטית באנגלית מפנה לקיצור', () {
+    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
+      (entry) => entry.id == 'shortcuts.book.autoscroll',
+    );
+    const language = SettingsLanguage.english;
+    expect(entry.expandSection, ShortcutValidator.toggleAutoScrollKey);
+    expect(entry.titleIn(language), 'Auto-scroll shortcut');
+    expect(entry.subtitleIn(language), contains('trackpad'));
+    expect(
+      SettingsSearchIndex.search('auto-scroll', language: language),
+      contains(entry),
+    );
+  });
 }

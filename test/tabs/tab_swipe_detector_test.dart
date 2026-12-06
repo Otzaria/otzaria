@@ -426,6 +426,61 @@ void main() {
         expect(h.bloc.state.currentTabIndex, 1);
       });
 
+      testWidgets('גלילה בלוח מגע אינה מבטלת צביטה שמתחילה במסך', (
+        tester,
+      ) async {
+        final h = await pumpTextReaderHarness(tester);
+        final center = tester.getCenter(find.byType(ListView));
+        final first = await tester.startGesture(center);
+        final second = await tester.startGesture(center + const Offset(0, 100));
+        final pad = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+
+        await pad.panZoomStart(center);
+        await pad.panZoomUpdate(center, pan: const Offset(0, -8));
+        await pad.panZoomEnd();
+        expect(h.pinchUpdates.value, 0);
+        for (var i = 0; i < 5; i++) {
+          await second.moveBy(const Offset(0, 5));
+          await tester.pump();
+        }
+
+        expect(h.pinchUpdates.value, greaterThan(0));
+        await second.up();
+        await first.up();
+      });
+
+      for (final (scale, pan) in [(1.005, -10.0), (1.1, -30.0)]) {
+        testWidgets('צביטה מוקדמת עם scale=$scale ו־pan=$pan אינה גוללת', (
+          tester,
+        ) async {
+          final h = await pumpTextReaderHarness(
+            tester,
+            physics: const ClampingScrollPhysics(),
+          );
+          final center = tester.getCenter(find.byType(ListView));
+          final pad = await tester.createGesture(
+            kind: PointerDeviceKind.trackpad,
+          );
+          await pad.panZoomStart(center);
+          await pad.panZoomUpdate(center, pan: Offset(0, pan), scale: scale);
+          await tester.pump();
+          await pad.panZoomUpdate(
+            center,
+            pan: Offset(0, pan * 2),
+            scale: scale,
+          );
+          await tester.pump();
+
+          expect(h.pinchUpdates.value, 2);
+          expect(h.scrollController.offset, 0);
+          await pad.panZoomEnd();
+          await tester.pumpAndSettle();
+          expect(h.bloc.state.currentTabIndex, 1);
+        });
+      }
+
       testWidgets('צביטה מוקדמת עם סחיפה אנכית אינה גוללת', (tester) async {
         final h = await pumpTextReaderHarness(tester);
         final center = tester.getCenter(find.byType(ListView));

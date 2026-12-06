@@ -30,7 +30,7 @@ class TabContentVerticalDragRecognizer extends VerticalDragGestureRecognizer {
       _trackpadPan += event.localPanDelta;
       // ההחלקה מוותרת באותו עדכון, ואין עוד מה לחסום.
       if (isVerticalTrackpadPan(_trackpadPan)) {
-        resolve(GestureDisposition.rejected);
+        resolvePointer(event.pointer, GestureDisposition.rejected);
         return;
       }
     }

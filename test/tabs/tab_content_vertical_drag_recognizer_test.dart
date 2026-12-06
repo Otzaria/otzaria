@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tabs/utils/tab_content_vertical_drag_recognizer.dart';
 import 'package:otzaria/tabs/utils/touch_tab_swipe_recognizer.dart';
+import 'package:otzaria/tabs/utils/trackpad_tab_swipe_recognizer.dart';
 
 void main() {
   Future<bool> swipeStarted(
@@ -96,5 +97,50 @@ void main() {
     await second.up();
 
     expect(panAtEnd, Offset.zero);
+  });
+
+  testWidgets('גלילת לוח מגע אינה מכריעה החלקה של אצבע נייחת', (tester) async {
+    const position = Offset(300, 250);
+    var started = false;
+    await tester.pumpWidget(
+      RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          TabContentVerticalDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                TabContentVerticalDragRecognizer
+              >(
+                () => TabContentVerticalDragRecognizer(
+                  contentIsWebView: () => true,
+                ),
+                (r) => r.onStart = (_) {},
+              ),
+          TrackpadTabSwipeRecognizer:
+              GestureRecognizerFactoryWithHandlers<TrackpadTabSwipeRecognizer>(
+                TrackpadTabSwipeRecognizer.new,
+                (r) => r.onStart = (_) {},
+              ),
+          TouchTabSwipeRecognizer:
+              GestureRecognizerFactoryWithHandlers<TouchTabSwipeRecognizer>(
+                () => TouchTabSwipeRecognizer(
+                  singleFingerPansContent: () => false,
+                ),
+                (r) => r.onStart = (_) => started = true,
+              ),
+        },
+        child: const SizedBox.expand(),
+      ),
+    );
+    final touch = await tester.startGesture(position, pointer: 1);
+    final pad = await tester.createGesture(
+      pointer: 2,
+      kind: PointerDeviceKind.trackpad,
+    );
+    await pad.panZoomStart(position);
+    await pad.panZoomUpdate(position, pan: const Offset(0, -8));
+    await tester.pump();
+    expect(started, isFalse);
+    await pad.panZoomEnd();
+    await touch.up();
   });
 }
