@@ -177,6 +177,20 @@ class TextBookTab extends OpenedTab {
   /// המאזין הוא [SplitedViewScreen] בלבד; כל הגדלה = פתח על טאב הערות.
   final ValueNotifier<int> openNotesTabNotifier = ValueNotifier<int>(0);
 
+  final ValueNotifier<bool> _personalNotesPaneRequest = ValueNotifier(false);
+
+  /// בקשה חד־פעמית ממנהל ההערות, שממתינה גם אם הקורא טרם נבנה.
+  ValueListenable<bool> get personalNotesPaneRequest =>
+      _personalNotesPaneRequest;
+
+  void requestPersonalNotesPane() => _personalNotesPaneRequest.value = true;
+
+  bool takePersonalNotesPaneRequest() {
+    final pending = _personalNotesPaneRequest.value;
+    _personalNotesPaneRequest.value = false;
+    return pending;
+  }
+
   /// כל הגדלה מפעילה בקשת ניווט אחת במסך הספר.
   final ValueNotifier<int> navPreviousSegmentNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> navNextSegmentNotifier = ValueNotifier<int>(0);
@@ -207,6 +221,9 @@ class TextBookTab extends OpenedTab {
 
   /// מצב חלונית המפרשים בכרטיסייה. null שומר את ברירת המחדל.
   bool? commentaryPaneOpen;
+
+  /// מזהה ניווט החיפוש שטופל בקורא, גם אם התצוגה נבנתה מחדש.
+  int? handledSearchResultRequestId;
 
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
@@ -361,6 +378,7 @@ class TextBookTab extends OpenedTab {
     toggleCommentatorsPaneNotifier.dispose();
     commentaryPaneRequest.dispose();
     openNotesTabNotifier.dispose();
+    _personalNotesPaneRequest.dispose();
     navPreviousSegmentNotifier.dispose();
     navNextSegmentNotifier.dispose();
     navPreviousTocNotifier.dispose();

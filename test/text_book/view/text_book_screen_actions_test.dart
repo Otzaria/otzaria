@@ -78,6 +78,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
+import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
@@ -128,7 +129,7 @@ void main() {
     focusRepository.resetForTesting();
   });
 
-  testWidgets('צורת הדף משמרת חלונית סגורה ואת הלשונית שנבחרה (#4560)', (
+  testWidgets('מעבר לצורת הדף משמר מצב סגור ומנתב בקשות להערות (#4560)', (
     tester,
   ) async {
     final book = TextBook(title: 'ספר בדיקה');
@@ -190,6 +191,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(reader, findsNothing);
+    final pageShape = tester.state(
+      find.byType(PageShapeScreen),
+    ) as PersonalNotesPanelVisibility;
+    expect(pageShape.isPersonalNotesPanelOpen, isFalse);
+    tab.requestPersonalNotesPane();
+    await tester.pumpAndSettle();
+    expect(pageShape.isPersonalNotesPanelOpen, isTrue);
+    expect(tab.personalNotesPaneRequest.value, isFalse);
+    expect(tab.commentaryPaneOpen, isFalse);
+
     bloc.emitStateForTest(
       (bloc.state as TextBookLoaded).copyWith(showPageShapeView: false),
     );
@@ -210,12 +221,7 @@ void main() {
       tab.toggleCommentatorsPaneNotifier.value++;
       await tester.pumpAndSettle();
       expect(handle, findsOneWidget);
-      await Settings.setValue<int>(
-        'key-sidebar-tab-index-pending',
-        kNotesTabIndex,
-      );
-      final state = bloc.state as TextBookLoaded;
-      bloc.emitStateForTest(state.copyWith(fontSize: state.fontSize + 1));
+      tab.requestPersonalNotesPane();
       await tester.pumpAndSettle();
       expect(handle, findsNothing);
       expect(
@@ -223,6 +229,7 @@ void main() {
         kNotesTabIndex,
       );
       expect(tab.commentaryPaneOpen, isTrue);
+      expect(tab.personalNotesPaneRequest.value, isFalse);
     }
     expect(tester.takeException(), isNull);
   });

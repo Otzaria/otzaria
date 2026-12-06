@@ -1057,6 +1057,67 @@ void main() {
     });
 
     for (final split in [false, true]) {
+      test('פתיחת הערת טקסט מכוונת רק לקורא שנבחר (split=$split)', () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        final recorder = _RecordingTextBookBloc(loaded: true);
+        final book = TextBook(title: 'ספר א', categoryId: 1);
+        final existing = TextBookTab(
+          book: book,
+          index: 0,
+          blocOverride: recorder,
+          commentaryPaneOpen: false,
+        )..currentTitle.value = 'ספר א, פרק א';
+        final other = _createTextTab('ספר ב', categoryId: 2)
+          ..commentaryPaneOpen = false;
+        final top = split
+            ? CombinedTab(rightTab: other, leftTab: existing)
+            : existing;
+        final previouslyActive = _createTextTab('ספר ג', categoryId: 3)
+          ..commentaryPaneOpen = false;
+        bloc.add(AddTab(top));
+        bloc.add(AddTab(previouslyActive));
+        await bloc.stream.firstWhere((s) => s.tabs.length == 2);
+
+        final incoming = TextBookTab(book: book, index: 2, linkSelectedLine: 2)
+          ..highlightLineWhenVisible(2)
+          ..requestPersonalNotesPane();
+        final focused = bloc.stream.firstWhere(
+          (s) => identical(s.activePane, existing),
+        );
+        bloc.add(OpenOrFocusTab(incoming, targetTitle: 'ספר א, פרק א'));
+        await focused;
+
+        expect(bloc.state.tabs, hasLength(2));
+        expect(existing.index, 2);
+        expect(
+          recorder.received.whereType<SelectLineWhenVisible>().single.line,
+          2,
+        );
+        expect(
+          recorder.received.whereType<HighlightLineWhenVisible>().single.line,
+          2,
+        );
+        expect(existing.takePersonalNotesPaneRequest(), isTrue);
+        expect(existing.takePersonalNotesPaneRequest(), isFalse);
+        expect(other.personalNotesPaneRequest.value, isFalse);
+        expect(other.commentaryPaneOpen, isFalse);
+        expect(previouslyActive.personalNotesPaneRequest.value, isFalse);
+        expect(previouslyActive.commentaryPaneOpen, isFalse);
+
+        final newTab = _createTextTab('ספר ד', categoryId: 4)
+          ..requestPersonalNotesPane();
+        final added = bloc.stream.firstWhere(
+          (s) => identical(s.activePane, newTab),
+        );
+        bloc.add(OpenOrFocusTab(newTab));
+        await added;
+        expect(newTab.takePersonalNotesPaneRequest(), isTrue);
+        expect(existing.personalNotesPaneRequest.value, isFalse);
+
+        if (!split) other.dispose();
+        await _closeBlocAndAllowDeferredDispose(bloc);
+      });
+
       test('נקודת הערה ממתינה בקורא PDF קיים (split=$split)', () async {
         final bloc = _newBloc(_FakeTabsRepository());
         final existing = PdfBookTab(
