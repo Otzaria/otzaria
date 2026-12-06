@@ -1773,7 +1773,7 @@
   "הדיווח צורף לדיווח קיים מספר {number} על אותה תקלה. תודה!": "The report was added to existing report #{number} for the same problem. Thank you!",
   "הדיווח נקלט ונפתח עבורו דיווח מספר {number}. תודה!": "Your report was received as report #{number}. Thank you!",
   "הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.": "The report was queued. You can manage or export it in Settings.",
-  "הדיווח נשמר במלואו בתור. לאיסוף באמצעות תוכנת העדכון אופליין נדרשת גרסה תואמת; צרופות מורחבות דורשות גם שרת דיווחים מעודכן.": "The complete report was queued. Collection by the offline updater requires a compatible version; expanded attachments also require an updated report server.",
+  "הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות. לאיסוף הדיווח בעזרת \"עדכוני אוצריא\" נדרשת גרסה עדכנית שלהם.": "The report was queued. You can manage or export it in Settings. Collecting it with the Otzaria offline updater requires an up-to-date version.",
   "השרת עדיין אינו תומך בדיווח המלא הזה. הדיווח נשמר במלואו; ניתן לערוך אותו או לנסות שוב לאחר עדכון השרת.": "The server does not yet support this complete report. The full report has been preserved; you can edit it or retry after the server is updated.",
   "השרת דחה את הדיווח. התוכן נשמר וניתן לערוך אותו או לנסות שוב.": "The server rejected the report. Your content has been preserved and can be edited or retried.",
   "לא ניתן לטעון את הטיוטה. יש לסגור ולנסות לפתוח אותה שוב; התוכן השמור לא שונה.": "The draft could not be loaded. Close the form and try opening it again; the saved content has not changed.",

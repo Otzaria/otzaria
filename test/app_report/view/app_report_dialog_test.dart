@@ -429,12 +429,13 @@ void main() {
     expect(find.text(ReportMessages.appReportMerged(7)), findsOneWidget);
   });
 
+  const queuedMessage =
+      'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.';
   for (final scenario in [
-    (
-      schema: 1,
-      message: 'הדיווח נשמר בתור לשליחה. ניתן לנהל או לייצא אותו בהגדרות.',
-    ),
-    (schema: 2, message: ReportMessages.extendedReportQueued),
+    (schema: 1, message: queuedMessage),
+    // #6752: מחוץ למצב לא מקוון התוכנה שולחת את התור בעצמה, ולכן אין סיבה
+    // להזכיר את תוכנת העדכון אופליין.
+    (schema: 2, message: queuedMessage),
   ]) {
     testSnack('נשמר בתור — הודעת queued עבור schema ${scenario.schema}', (
       tester,
@@ -461,6 +462,24 @@ void main() {
       expect(find.text(scenario.message), findsOneWidget);
     });
   }
+
+  testSnack(
+    'מצב לא מקוון: דיווח מורחב בתור — הסבר על תוכנת העדכון בלבד (#6752)',
+    (tester) async {
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      addTearDown(
+        () => Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false),
+      );
+      await pumpDialog(tester, withService: FakeAppReportService());
+      await fill(tester);
+      await send(tester);
+      expect(find.byType(AppReportDialog), findsNothing);
+      expect(service.queued.single.schema, 2);
+      expect(find.text(ReportMessages.extendedReportQueued), findsOneWidget);
+      // השרת כבר מקבל דיווחים מורחבים — אין מה לבקש מהמשתמש לגביו.
+      expect(find.textContaining('שרת'), findsNothing);
+    },
+  );
 
   testSnack('נדחה בשרת — הודעת שגיאה עם השדה', (tester) async {
     await pumpDialog(
