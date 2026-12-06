@@ -56,9 +56,8 @@ class _FailingCommentatorsRepository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async {
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async {
     commentatorCalls++;
     throw const DbReadWorkerSuspended();
   }
@@ -183,7 +182,8 @@ void main() {
     final provider = SqliteDataProvider.instance;
     await provider.initialize();
     final repository = TextBookRepository(fileSystem: _NoFiles());
-    late Future<({List<String> all, Set<String> rare})> commentators;
+    late Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+    commentators;
     late Future<
       ({
         List<({String title, int position})> commentators,

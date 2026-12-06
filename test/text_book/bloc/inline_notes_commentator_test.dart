@@ -15,6 +15,8 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/utils/ui/commentary_pane_policy.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
@@ -111,6 +113,32 @@ void main() {
             const [kNotesCommentatorTitle],
           ),
     ],
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
+    'רשימת מפרשים מאוחרת שומרת הערות inline ומכבדת בחירה ריקה משוחזרת',
+    build: () => bloc,
+    seed: () => _seed(book: book, content: const ['preview']),
+    act: (bloc) async {
+      bloc.add(
+        const ApplyFullBookContent(
+          bookTitle: 'ספר בדיקה',
+          content: ['שורה<sup>א</sup><i class="footnote">הערה</i>'],
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(
+        const UpdateAvailableCommentators(['רש"י'], [], restoredSelection: []),
+      );
+    },
+    verify: (bloc) {
+      final state = bloc.state as TextBookLoaded;
+      expect(state.availableCommentatorsForAutoOpen, [
+        'רש"י',
+        kNotesCommentatorTitle,
+      ]);
+      expect(state.activeCommentators, isEmpty);
+    },
   );
 
   blocTest<TextBookBloc, TextBookState>(
@@ -578,6 +606,48 @@ void main() {
       },
     );
 
+    test('החלטת הפתיחה ממתינה לשחזור בחירה ריקה בספר עם הערות', () async {
+      final notesBook = TextBook(title: 'ספר עם הערות ובחירה ריקה');
+      await TextBookPerBookSettings.mutate(
+        notesBook,
+        (_) => TextBookPerBookSettings(activeCommentators: const []),
+      );
+      final notesBloc = TextBookBloc(
+        repository: _ContentRepository(strippedContent),
+        bookNotesLoader: (_) async => dbNotes,
+        protectionLoader: (_) async => BookProtection.none,
+        initialState: TextBookInitial.named(notesBook, 0, false, const []),
+      );
+      addTearDown(notesBloc.close);
+      final firstAvailable = notesBloc.stream
+          .where((state) => state is TextBookLoaded && state.commentatorsLoaded)
+          .cast<TextBookLoaded>()
+          .first;
+      notesBloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: true,
+          removeNikud: false,
+        ),
+      );
+
+      final state = await firstAvailable;
+      expect(state.availableCommentators, contains(kNotesCommentatorTitle));
+      expect(
+        shouldAutoOpenCommentaryPane(
+          settingEnabled: true,
+          isSupportedMode: true,
+          selectedCommentators: state.activeCommentators,
+          availableCommentators: state.availableCommentators,
+          alreadyAutoOpened: false,
+          paneAlreadyOpen: false,
+        ),
+        isFalse,
+      );
+      expect(state.activeCommentators, isEmpty);
+      expect(state.hasExplicitCommentators, isTrue);
+    });
+
     test(
       'LoadContent — כשל בטעינת ההערות מכשיל את פתיחת הספר (TextBookError)',
       () async {
@@ -634,7 +704,10 @@ class _ContentRepository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async => (all: const <String>[], rare: const <String>{});
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async => (
+    all: const <String>[],
+    rare: const <String>{},
+    unresolved: const <String>{},
+  );
 }

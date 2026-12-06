@@ -69,7 +69,7 @@ class SplitedViewScreen extends StatefulWidget {
 class _SplitedViewScreenState extends State<SplitedViewScreen>
     implements PersonalNotesPanelVisibility {
   bool _paneOpen = false;
-  // פתיחה אוטומטית של פאנל המפרשים מתבצעת פעם אחת בלבד לכל טעינת מסך.
+  // סגירה ידנית או פתיחה אוטומטית מונעות פתיחה מאוחרת באותה טעינה.
   bool _didAutoOpenCommentary = false;
   // מונח החיפוש להדגשה בטאב המפרשים (התוצאה שנחתה בהערה).
   late final ValueNotifier<String> _searchHighlightNotifier;
@@ -295,6 +295,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   }
 
   void _closePane() {
+    _didAutoOpenCommentary = true;
     final state = context.read<TextBookBloc>().state;
     if (state case TextBookLoaded(searchResultNavigation: final request?)) {
       widget.tab.handledSearchResultRequestId = request.requestId;
@@ -365,7 +366,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
               .state
               .defaultCommentaryOpen,
           isSupportedMode: widget.showSplitView,
-          hasSelectedCommentators: state.activeCommentators.isNotEmpty,
+          selectedCommentators: state.activeCommentators,
+          availableCommentators: state.commentatorsLoaded
+              ? state.availableCommentatorsForAutoOpen
+              : null,
           alreadyAutoOpened: _didAutoOpenCommentary,
           paneAlreadyOpen: _paneOpen,
         )) {
@@ -507,6 +511,11 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           // טעינה משלימה ניווט שעדיין ממתין לתוכן; בחירה רגילה אינה ניווט חיפוש.
           return current.activeCommentators.length >
                   previous.activeCommentators.length ||
+              previous.commentatorsLoaded != current.commentatorsLoaded ||
+              !setEquals(
+                previous.unresolvedCommentators,
+                current.unresolvedCommentators,
+              ) ||
               previous.content.length != current.content.length ||
               previous.contentVersion != current.contentVersion ||
               previous.searchResultNavigation !=

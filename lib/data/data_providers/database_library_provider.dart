@@ -972,7 +972,8 @@ String bookLinkTargetsForwardSql({
         )
         SELECT tb.title as targetBookTitle,
                ct.name as connectionTypeName,
-               SUM(c.n) as linkCount
+               SUM(c.n) as linkCount,
+               GROUP_CONCAT(DISTINCT tb.id) as targetBookIds
         FROM counts c
         JOIN book tb ON c.targetBookId = tb.id
         LEFT JOIN connection_type ct ON c.connectionTypeId = ct.id
@@ -5114,6 +5115,12 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
               connectionType:
                   row['connectionTypeName'] as String? ?? 'reference',
               linkCount: (row['linkCount'] as int?) ?? 0,
+              targetBookIds:
+                  (row['targetBookIds'] as String?)
+                      ?.split(',')
+                      .map(int.parse)
+                      .toList() ??
+                  const [],
             ),
           ...external.targets,
         ],

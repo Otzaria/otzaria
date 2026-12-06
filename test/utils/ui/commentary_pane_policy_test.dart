@@ -8,7 +8,8 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: true,
           isSupportedMode: true,
-          hasSelectedCommentators: true,
+          selectedCommentators: const ['רש"י'],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: false,
           paneAlreadyOpen: false,
         ),
@@ -21,7 +22,8 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: false,
           isSupportedMode: true,
-          hasSelectedCommentators: true,
+          selectedCommentators: const ['רש"י'],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: false,
           paneAlreadyOpen: false,
         ),
@@ -34,7 +36,8 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: true,
           isSupportedMode: true,
-          hasSelectedCommentators: false,
+          selectedCommentators: const [],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: false,
           paneAlreadyOpen: false,
         ),
@@ -47,7 +50,8 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: true,
           isSupportedMode: false,
-          hasSelectedCommentators: true,
+          selectedCommentators: const ['רש"י'],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: false,
           paneAlreadyOpen: false,
         ),
@@ -60,7 +64,8 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: true,
           isSupportedMode: true,
-          hasSelectedCommentators: true,
+          selectedCommentators: const ['רש"י'],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: true,
           paneAlreadyOpen: false,
         ),
@@ -73,12 +78,34 @@ void main() {
         shouldAutoOpenCommentaryPane(
           settingEnabled: true,
           isSupportedMode: true,
-          hasSelectedCommentators: true,
+          selectedCommentators: const ['רש"י'],
+          availableCommentators: const ['רש"י'],
           alreadyAutoOpened: false,
           paneAlreadyOpen: true,
         ),
         isFalse,
       );
     });
+
+    // #6650: גם ב-PDF וגם בטקסט — רק כשלספר יש מפרש מהנבחרים.
+    for (final (name, available) in [
+      ('ספר בלי מפרשים', const <String>[]),
+      ('אף נבחר אינו זמין בספר', const ['תוספות']),
+      ('רשימת מפרשי הספר עוד לא נטענה', null),
+    ]) {
+      test('$name → לא נפתח (issue #6650)', () {
+        expect(
+          shouldAutoOpenCommentaryPane(
+            settingEnabled: true,
+            isSupportedMode: true,
+            selectedCommentators: const ['רש"י'],
+            availableCommentators: available,
+            alreadyAutoOpened: false,
+            paneAlreadyOpen: false,
+          ),
+          isFalse,
+        );
+      });
+    }
   });
 }

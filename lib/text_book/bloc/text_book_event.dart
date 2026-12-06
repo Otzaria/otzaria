@@ -481,18 +481,24 @@ class UpdateAvailableCommentators extends TextBookEvent {
   final List<String> availableCommentators;
   final List<dynamic> commentatorGroups;
   final Set<String> rareCommentators;
+  final List<String>? restoredSelection;
+  final Set<String> unresolvedCommentators;
 
   const UpdateAvailableCommentators(
     this.availableCommentators,
-    this.commentatorGroups, [
+    this.commentatorGroups, {
     this.rareCommentators = const {},
-  ]);
+    this.restoredSelection,
+    this.unresolvedCommentators = const {},
+  });
 
   @override
   List<Object?> get props => [
     availableCommentators,
     commentatorGroups,
     rareCommentators,
+    restoredSelection,
+    unresolvedCommentators,
   ];
 }
 

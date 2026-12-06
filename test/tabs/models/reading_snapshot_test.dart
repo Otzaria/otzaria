@@ -944,11 +944,14 @@ class _DelayedCommentatorRepository extends _Repository {
   final ready = Completer<void>();
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async {
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async {
     await ready.future;
-    return (all: commentators, rare: const <String>{});
+    return (
+      all: commentators,
+      rare: const <String>{},
+      unresolved: const <String>{},
+    );
   }
 
   @override
