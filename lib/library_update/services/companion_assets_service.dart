@@ -1,3 +1,4 @@
+import 'package:otzaria/tzurat_hadaf/repository/daf_data_updater.dart';
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
@@ -235,6 +236,57 @@ class CompanionAssetsService {
       }
     } catch (e) {
       debugPrint('[CompanionAssets] biographies update failed: $e');
+    }
+
+    if (cancelled()) return libraryChanged;
+    try {
+      final result =
+          await DafDataUpdater(
+            download: downloadVerifiedFile,
+            clientFactory: _clientFactory,
+          ).ensureLatest(
+            isCancelled: cancelled,
+            onProgress: onDownloadProgress,
+            onWaitingForWifi: () => onStatus?.call(
+              CommonMessages.waitingForWifi,
+              CompanionAssetPhase.downloading,
+            ),
+            onPhase: (phase) => onStatus?.call(
+              switch (phase) {
+                DafDataUpdatePhase.checking => 'בודק נתוני צורת הדף',
+                DafDataUpdatePhase.downloading => 'מוריד נתוני צורת הדף',
+                DafDataUpdatePhase.validating => 'מאמת נתוני צורת הדף',
+                DafDataUpdatePhase.applying => 'מתקין נתוני צורת הדף',
+              },
+              switch (phase) {
+                DafDataUpdatePhase.checking => CompanionAssetPhase.checking,
+                DafDataUpdatePhase.downloading =>
+                  CompanionAssetPhase.downloading,
+                _ => CompanionAssetPhase.applying,
+              },
+            ),
+          );
+      final message = switch (result) {
+        DafDataUpdateResult.noRelease => 'טרם פורסמו נתוני צורת הדף להורדה',
+        DafDataUpdateResult.noAsset => 'ברליס האחרון אין נתוני צורת הדף',
+        DafDataUpdateResult.unverifiedAsset =>
+          'נתוני צורת הדף פורסמו ללא פרטי אימות מלאים',
+        DafDataUpdateResult.inUse =>
+          'יש לסגור את צורת הדף ולבדוק עדכונים שוב להתקנת הנתונים',
+        DafDataUpdateResult.updated => 'נתוני צורת הדף עודכנו',
+        _ => null,
+      };
+      if (message != null && !cancelled()) {
+        onStatus?.call(message, CompanionAssetPhase.checking);
+      }
+    } catch (e) {
+      debugPrint('[CompanionAssets] fixed page data update failed: $e');
+      if (!cancelled()) {
+        onStatus?.call(
+          'עדכון נתוני צורת הדף נכשל; הנתונים המותקנים נשמרו',
+          CompanionAssetPhase.checking,
+        );
+      }
     }
 
     // וקטורי החיפוש הסמנטי (~1.6GB) יורדים ברקע, מחוץ למד ההתקדמות של העדכון.

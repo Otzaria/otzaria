@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/printing/printing_footer.dart';
 import 'package:flutter/foundation.dart'
     show listEquals, mapEquals, visibleForTesting;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -169,9 +170,13 @@ class _RangeAnchor {
   int get hashCode => Object.hash(kind, index);
 }
 
+/// מדיניות השימוש החוזר ב-PDF שמופק באמצעות callback.
+enum PrintPdfOverrideCache { reusable, perRequest }
+
 class PrintingScreen extends StatefulWidget {
   final Future<String> data;
   final Future<Uint8List> Function(PdfPageFormat format)? createPdfOverride;
+  final PrintPdfOverrideCache pdfOverrideCache;
 
   /// קובץ קיים נפתח ישירות; בתים מלאים נקראים רק כשיעד הפלט דורש אותם.
   final String? pdfFilePath;
@@ -221,6 +226,7 @@ class PrintingScreen extends StatefulWidget {
     super.key,
     required this.data,
     this.createPdfOverride,
+    this.pdfOverrideCache = PrintPdfOverrideCache.reusable,
     this.pdfFilePath,
     this.mobileExportService,
     required this.bookId,
@@ -548,6 +554,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
     if (oldWidget.pdfFilePath != widget.pdfFilePath ||
         oldWidget.createPdfOverride != widget.createPdfOverride ||
+        oldWidget.pdfOverrideCache != widget.pdfOverrideCache ||
         (!_isPdfSource && oldWidget.data != widget.data) ||
         oldWidget.prebuiltBlocks != widget.prebuiltBlocks ||
         oldWidget.preservePrebuiltLineBreaks !=
@@ -1113,6 +1120,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
       return _PrintBaseLease(lease.source, lease.dispose);
     }
     final effectiveFormat = _effectivePageFormat(format);
+    if (widget.pdfOverrideCache == PrintPdfOverrideCache.perRequest) {
+      final bytes = await override(effectiveFormat);
+      return _PrintBaseLease(PrintPdfSource.data(bytes));
+    }
     final cached = _cachedBasePdf;
     if (cached != null && _cachedBaseKey == key) {
       return _PrintBaseLease(PrintPdfSource.data(cached));
@@ -1507,20 +1518,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
                   ),
                 );
               },
-              footer: (pw.Context context) {
-                return pw.Container(
-                  alignment: pw.Alignment.bottomCenter,
-                  margin: const pw.EdgeInsets.only(
-                    top: 1.0 * PdfPageFormat.cm,
-                  ),
-                  child: pw.Text(
-                    'עמוד ${context.pageNumber} מתוך ${context.pagesCount} - הודפס מתוכנת אוצריא',
-                    style: pw.Theme.of(
-                      context,
-                    ).defaultTextStyle.copyWith(color: PdfColors.grey),
-                  ),
-                );
-              },
+              footer: buildOtzariaPrintFooter,
               build: (pw.Context context) {
                 return blocks.expand((b) {
                   final kind = b['kind'];

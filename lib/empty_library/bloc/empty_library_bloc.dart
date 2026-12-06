@@ -992,6 +992,61 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static String get dbBackupDirPath =>
       path.join(_tempRoot, 'otzaria_db_backup');
 
+  /// Recovers an interrupted PDF replacement before a library update.
+  static Future<void> _recoverLegacyTalmudReplacement(
+    String libraryPath,
+  ) async {
+    final target = path.join(
+      libraryPath,
+      DatabaseConstants.talmudBavliFolderName,
+    );
+    final previous = '$target.replaced';
+    final previousType = await FileSystemEntity.type(
+      previous,
+      followLinks: false,
+    );
+    if (previousType == FileSystemEntityType.notFound) return;
+    if (previousType != FileSystemEntityType.directory) {
+      throw FileSystemException(
+        'Legacy PDF backup is not a directory',
+        previous,
+      );
+    }
+    final targetType = await FileSystemEntity.type(target, followLinks: false);
+    if (targetType == FileSystemEntityType.notFound) {
+      await Directory(previous).rename(target);
+      return;
+    }
+    if (targetType != FileSystemEntityType.directory) {
+      throw FileSystemException('PDF target is not a directory', target);
+    }
+    await _restoreMissingLegacyEntries(previous, target);
+    await Directory(previous).delete(recursive: true);
+  }
+
+  static Future<void> _restoreMissingLegacyEntries(
+    String from,
+    String to,
+  ) async {
+    await for (final entity in Directory(from).list(followLinks: false)) {
+      final destination = path.join(to, path.basename(entity.path));
+      final type = await FileSystemEntity.type(destination, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        await entity.rename(destination);
+      } else if (entity is Directory &&
+          type == FileSystemEntityType.directory) {
+        await _restoreMissingLegacyEntries(entity.path, destination);
+      } else if (!((entity is File && type == FileSystemEntityType.file) ||
+          (entity is Link && type == FileSystemEntityType.link))) {
+        throw FileSystemException(
+          'Legacy PDF backup conflicts with target type',
+          destination,
+        );
+      }
+      // פריט מאותו סוג שכבר קיים ביעד הוא הגרסה הפעילה; אין לדרוס אותו.
+    }
+  }
+
   /// מטפל בגיבויים יתומים מריצות שנהרגו (השם הקבוע וגם שמות ישנים עם
   /// timestamp): אם בספרייה [dir] אין seforim.db — מחזיר אותו מהגיבוי שבו
   /// הקובץ החדש ביותר; כל שאר הגיבויים נמחקים. נקרא בעלייה ולפני כל גיבוי חדש.
@@ -1010,6 +1065,14 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static Future<void> _recoverOrphanedDbBackupLocked(
     String dir, {
     bool onlyIfDbMissing = false,
+  }) async {
+    await _restoreOrphanedDbBackup(dir, onlyIfDbMissing: onlyIfDbMissing);
+    await _recoverLegacyTalmudReplacement(dir);
+  }
+
+  static Future<void> _restoreOrphanedDbBackup(
+    String dir, {
+    required bool onlyIfDbMissing,
   }) async {
     final dbName = DatabaseConstants.databaseFileName;
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
@@ -1427,6 +1490,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           _defaultLibraryPathOverride ??
           await AppPaths.getDefaultLibraryPath();
       await _withLibraryOperationLocks(libraryPath, () async {
+        await _recoverLegacyTalmudReplacement(libraryPath);
         if (await File(_dbPathIn(libraryPath)).exists()) {
           // A retry may target an existing installation even from the setup
           // screen. Retain its full SQLite family until every asset succeeds.

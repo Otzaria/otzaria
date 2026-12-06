@@ -153,7 +153,7 @@ Future<void> main() async {
       );
 
       await openMenu(tester);
-      expect(find.text('הגדרות צורת הדף'), findsOneWidget);
+      expect(find.text('הגדרות תצוגת טורים'), findsOneWidget);
       expect(find.text(_backLabel), findsOneWidget);
       expect(find.text('הדפסה'), findsOneWidget);
     });

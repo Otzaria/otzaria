@@ -1409,18 +1409,24 @@ void main() {
           isInCombinedView: false,
         );
 
-        final viewModeButton = find.byTooltip('בחר סוג תצוגת מפרשים');
+        final viewModeButton = find.byTooltip('בחר תצוגה');
         expect(viewModeButton, findsOneWidget);
         await tester.tap(viewModeButton);
         await tester.pumpAndSettle();
 
         expect(
-          find.byIcon(OtzariaIcons.book_open_tzurat_hadaf_24_regular),
+          find.byIcon(FluentIcons.column_24_regular),
           findsOneWidget,
         );
         expect(find.text('מפרשים בצד'), findsOneWidget);
-        expect(find.text('צורת הדף'), findsOneWidget);
+        expect(find.text('תצוגת טורים'), findsOneWidget);
         expect(find.text('פתח כרטיסיית מפרשים'), findsOneWidget);
+
+        bloc.receivedEvents.clear();
+        await tester.tap(find.text('מפרשים מתחת'));
+        await tester.pumpAndSettle();
+        expect(bloc.receivedEvents.whereType<ToggleFixedPageView>(), isEmpty);
+        expect(bloc.receivedEvents.whereType<TogglePageShapeView>(), isEmpty);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
@@ -1464,7 +1470,7 @@ void main() {
           textDirection: TextDirection.rtl,
         );
 
-        final viewModeButton = find.byTooltip('בחר סוג תצוגת מפרשים');
+        final viewModeButton = find.byTooltip('בחר תצוגה');
         expect(
           find.descendant(
             of: viewModeButton,
@@ -1998,7 +2004,7 @@ void main() {
         );
 
         // תפריט בחירת התצוגה פעיל — למשתמש יש שליטה גם בתצוגה משולבת
-        await tester.tap(find.byTooltip('בחר סוג תצוגת מפרשים'));
+        await tester.tap(find.byTooltip('בחר תצוגה'));
         await tester.pumpAndSettle();
         expect(find.text('מפרשים מתחת'), findsOneWidget);
       },

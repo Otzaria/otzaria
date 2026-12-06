@@ -269,12 +269,13 @@ void main() {
           path.join(target.path, DatabaseConstants.databaseFileName),
         ).writeAsString('complete original');
         final io = IOOverrides.current!;
+        Object? backupError;
         final state = await IOOverrides.runZoned(
           () async {
             final bloc = EmptyLibraryBloc(
               defaultLibraryPathOverride: target.path,
               httpClient: fakeLibraryReleaseClient(() => 'new db'),
-              logError: (_, _, _) {},
+              logError: (_, error, _) => backupError = error,
             );
             addTearDown(bloc.close);
             final result = bloc.stream.firstWhere(
@@ -293,7 +294,11 @@ void main() {
               : io.createFile(filePath),
         );
 
-        expect(state.errorMessage, LibraryMessages.libraryDownloadDiskFull);
+        expect(
+          state.errorMessage,
+          LibraryMessages.libraryDownloadDiskFull,
+          reason: "$backupError",
+        );
         expect(await original.readAsString(), 'complete original');
         expect(
           await Directory(EmptyLibraryBloc.dbBackupDirPath).exists(),
@@ -483,6 +488,51 @@ void main() {
             'release content',
           );
           expect(await Directory('$talmud.replaced').exists(), isFalse);
+        },
+      );
+    }
+
+    for (final missingDb in [false, true]) {
+      test(
+        'PDF conflict keeps both entries and the ${missingDb ? 'restored' : 'active'} DB',
+        () async {
+          final target = await Directory.systemTemp.createTemp(
+            'legacy-pdf-conflict-',
+          );
+          final db = File(path.join(target.path, 'seforim.db'));
+          final originalDb = missingDb
+              ? File(path.join(EmptyLibraryBloc.dbBackupDirPath, 'seforim.db'))
+              : db;
+          await originalDb.parent.create(recursive: true);
+          await originalDb.writeAsString('original db');
+          final talmud = path.join(
+            target.path,
+            DatabaseConstants.talmudBavliFolderName,
+          );
+          await Directory(talmud).create();
+          final active = await File(path.join(talmud, 'notes'))
+              .writeAsString('active file');
+          final backedUp = File(
+            path.join('$talmud.replaced', 'notes', 'personal.pdf'),
+          );
+          await backedUp.parent.create(recursive: true);
+          await backedUp.writeAsString('personal backup');
+          await expectLater(
+            EmptyLibraryBloc.recoverOrphanedDbBackup(
+              target.path,
+              onlyIfDbMissing: missingDb,
+            ),
+            throwsA(
+              isA<FileSystemException>().having(
+                (error) => error.path,
+                'conflicting PDF path',
+                active.path,
+              ),
+            ),
+          );
+          expect(await backedUp.readAsString(), 'personal backup');
+          expect(await active.readAsString(), 'active file');
+          expect(await db.readAsString(), 'original db');
         },
       );
     }
@@ -3868,11 +3918,17 @@ final class _InterruptedBackupFile implements File {
   String get path => original.path;
 
   @override
+  bool existsSync() => original.existsSync();
+
+  @override
   Future<bool> exists() => original.exists();
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) =>
       original.delete(recursive: recursive);
+
+  @override
+  File renameSync(String newPath) => original.renameSync(newPath);
 
   @override
   Future<File> rename(String newPath) async => throw FileSystemException(

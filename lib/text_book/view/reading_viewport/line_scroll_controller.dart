@@ -356,11 +356,13 @@ class LineScrollController {
   }
 
   /// מיקום שדווח מקורא חיצוני.
-  void reportExternalLine(int line) {
+  void reportExternalLine(int line, {List<int>? visibleLines}) {
     if (line < 0) return;
     _activeTarget = null;
     _forgetMeasured();
-    _publish(ReadingPosition(topLine: line, visibleLines: [line]));
+    _publish(
+      ReadingPosition(topLine: line, visibleLines: visibleLines ?? [line]),
+    );
   }
 
   /// המדידה האחרונה של הרשימה אינה המיקום עוד; בלי זה חיבור מחדש היה חוזר אליה.

@@ -2982,10 +2982,11 @@ await Otzaria.call('reader.scrollToSection', { sectionIndex: 42 });
 מה נתמך **בפועל** בהקשר הקריאה הנוכחי, כדי שתוסף לא ינסה פעולה שאינה
 קיימת במשטח שבו המשתמש נמצא. הדגשות מצוירות רק בטור הטקסט הראשי — לא
 בחלוניות המפרשים — ו-PDF אינו תומך בהדגשות וב-`reader.getSelection`.
+בצורת הדף (`fixedPage`) יכולות ההדגשה, קריאת הבחירה ותפריטי ההקשר של תוספים אינן זמינות.
 
 | שדה | משמעות |
 |-----|--------|
-| `surface` | `'combined'` \| `'pageShape'` \| `'pdf'` \| `null` |
+| `surface` | `'combined'` \| `'pageShape'` \| `'fixedPage'` \| `'pdf'` \| `null` |
 | `highlights` | האם `reader.setHighlight` ייראה במשטח הזה |
 | `selection` | האם `reader.getSelection` יכול להחזיר בחירה |
 | `contextMenu` | האזורים במשטח הנוכחי שבהם פריטי `reader.addContextMenuItem` מוצגים: `mainText` בספר טקסט, `commentary` (מ-0.9.98.1), ו-`pdf` בספר PDF (מ-0.9.98.1) |
