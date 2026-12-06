@@ -62,4 +62,5 @@ const List<String> pluginNetworkAllowlist = <String>[
   'https://moodle.oraysa.org',
   'https://script.google.com/macros/s/AKfycbwx2wWr6B6lCxUVP1dz8xLmtZqn18BkN7nquov-huM4kivLMc_Eu9XUELNzIDpTGMbDpw/exec',
   'https://vshinantem-exams.vshinantem.workers.dev/v1/updates',
+  'https://formsubmit.co',
 ];
