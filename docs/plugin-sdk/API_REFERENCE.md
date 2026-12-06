@@ -2382,9 +2382,30 @@ await Otzaria.call('reader.openBook', {
 **כאשר נשלחים מספר שדות זהות (id + bookId + type), כולם חייבים להתאים לאותו ספר. אי-התאמה מחזירה `false`.**
 
 `reader` מיועד לתוסף שמשמש [קורא טקסט ברירת מחדל](DEFAULT_TEXT_READER.md#חזרה-לקורא-המובנה),
-ותקף לכרטיסיות של אותו ספר בלבד: `'native'` מעביר אותן לקורא המובנה, ו-`'plugin'`
-(מגרסה 0.9.99) מחזיר אותן לקורא התוסף. `'plugin'` מותר רק לתוסף שהוא קורא הטקסט
-הפעיל; אחרת מוחזר `error.forbidden`.
+ו-`'native'` מעביר את כרטיסיות הספר לקורא המובנה.
+`'plugin'` (מגרסה 0.9.99) מחזיר חלונית ספר פתוחה אחת לקורא התוסף, ממקד אותה
+ומנווט בה אל `index`. רק קורא הטקסט הפעיל רשאי לבקש זאת. תוסף אחר מקבל
+`error.forbidden`.
+
+```javascript
+const { data: state } = await Otzaria.call('reader.getCurrentState');
+if (state.currentTabId && state.bookUid) {
+  await Otzaria.call('reader.openBook', {
+    bookUid: state.bookUid,
+    tabId: state.currentTabId,
+    reader: 'plugin',
+    index: state.currentIndex
+  });
+}
+```
+
+`tabId` אופציונלי ומשמש רק עם `reader: 'plugin'`. אפשר לקחת אותו גם מתוך
+`openTabs` ב-`reader.getCurrentState`. זהות הספר נדרשת בנוסף למזהה החלונית.
+בהיעדר `tabId`, נבחרת חלונית הספר של המופע הקורא אם היא מתאימה, אחריה
+חלונית הקריאה הנוכחית, ולבסוף חלונית יחידה שמתאימה לזהות הספר. בקשה עם מזהה
+שנסגר, עם זהות ספר שאינה מתאימה או בלי חלונית יחידה לבחירה מחזירה `false`.
+המעבר מתבצע בתוך החלונית הקיימת גם כאשר `openInSidePane` או העדפת הפתיחה
+בכרטיסייה חדשה מופעלים.
 
 ### `reader.registerInBookSearchProvider`
 **הרשאה:** `reader.open`
@@ -2705,7 +2726,9 @@ button.onclick = async () => {
 const { data } = await Otzaria.call('reader.getCurrentState');
 // {
 //   currentBook: "בראשית",
+//   currentTabId: "…",       // מזהה חלונית הטקסט החיה
 //   currentBookId: "בראשית",
+//   bookUid: "id:183",
 //   currentId: 183,           // מזהה מספרי של הספר הפעיל
 //   currentType: "text",      // סוג הספר הפעיל
 //   currentSource: "library",  // מקור הספר הפעיל
@@ -2714,11 +2737,13 @@ const { data } = await Otzaria.call('reader.getCurrentState');
 //   openTabs: [
 //     {
 //       id: 183,          // מזהה מספרי
+//       tabId: "…",       // מזהה חלונית הטקסט החיה
 //       toolId: null,     // מזהה כלי/תוסף, לכרטיסייה שאינה ספר
 //       isSelf: false,    // true לכרטיסייה של התוסף הקורא
 //       type: "text",     // סוג הספר
 //       source: "library", // מקור הספר
 //       bookId: "בראשית",
+//       bookUid: "id:183",
 //       book: "בראשית",
 //       index: 42,
 //       currentRef: "בראשית פרק ג"

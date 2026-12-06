@@ -509,7 +509,7 @@ Otzaria.on('plugin.boot', (payload) => {
 
 | Method | הרשאה | פרמטרים | החזרה |
 |--------|-------|----------|-------|
-| `reader.openBook` | `reader.open` | `{ bookId, index?, searchQuery? }` | `boolean` |
+| `reader.openBook` | `reader.open` | `{ bookUid \| id \| bookId, index?, searchQuery?, reader?, tabId? }` | `boolean` |
 | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
 | `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
 | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |

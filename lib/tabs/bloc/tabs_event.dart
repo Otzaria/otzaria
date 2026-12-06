@@ -50,6 +50,9 @@ class OpenOrFocusTab extends TabsEvent {
   final String? targetTitle;
   final bool insertAdjacent;
 
+  /// נווט לחלונית החיה הזו בלבד. אם נסגרה, אין לפתוח כרטיסייה במקומה.
+  final OpenedTab? targetPane;
+
   /// רשומת היסטוריה ממוקדת לפי מקום הקריאה, גם כשכותרות המקומות זהות.
   final bool matchHistorySlot;
 
@@ -65,6 +68,7 @@ class OpenOrFocusTab extends TabsEvent {
   const OpenOrFocusTab(
     this.tab, {
     this.targetTitle,
+    this.targetPane,
     this.insertAdjacent = false,
     this.navigateToPositionIfReused = false,
     this.matchBookOnly = false,
@@ -76,6 +80,7 @@ class OpenOrFocusTab extends TabsEvent {
   List<Object?> get props => [
     tab,
     targetTitle,
+    targetPane,
     insertAdjacent,
     navigateToPositionIfReused,
     matchBookOnly,
