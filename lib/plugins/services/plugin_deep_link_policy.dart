@@ -11,6 +11,7 @@ class PluginDeepLinkPolicy {
   /// מידע מערכת, ואין להן שימוש לגיטימי בתוכן שמשתמש כותב.
   static bool isBlockedAction(ExternalUriAction action) =>
       action is ReindexLibraryAction ||
+      action is UpdateLibraryFromMirrorAction ||
       action is ShowInfoAction ||
       action is InstallLocalPluginAction;
 

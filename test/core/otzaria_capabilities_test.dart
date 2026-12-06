@@ -38,6 +38,7 @@ void main() {
     expect(c['readableDbSchemaVersion'], isA<int>());
     expect(c['reportsQueueFormat'], 1);
     expect(c['pluginInstallResults'], 1);
+    expect(c['libraryUpdateFromMirror'], 1);
     // פרדס נבחר במפורש, ולכן אינו קודם למשפחות ברירת המחדל.
     expect(c['semanticVectorFamilies'], [
       'vectors-qa491-windows',
