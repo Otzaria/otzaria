@@ -36,6 +36,8 @@ import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zstd_library.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart'
+    show PatchDownloadException, withFileOperationLock;
 
 export 'official_offline_package.dart' show OfficialPackageResult;
 
@@ -412,58 +414,77 @@ class AttachedLibraryUpdateService {
       }
       await Directory(p.dirname(target)).create(recursive: true);
       await _ensureWritable(staged);
-      final reporters = _reporters(offer, report);
-      final plan = forceFull
-          ? AttachedUpdatePlan(manifest.full)
-          : await planner.plan(
-              verified.manifest,
-              installedPath: path,
-              installedDbVersion: installed,
-            );
-      var installedArtifact = plan.artifact;
-      combined = await _combinedPathFor(target, library.slug, manifest, plan);
-      await ensureSpace(plan.artifact, staged: staged, combined: combined);
-      try {
-        await downloader.download(
-          plan.artifact,
-          combinedPath: combined,
-          outputPath: staged,
-          basePath: plan.isDelta ? path : null,
-          cancel: cancel,
-          onProgress: reporters.onProgress,
-          onExtractionProgress: reporters.onExtraction,
-          onWaitingForWifi: reporters.onWaitingForWifi,
-        );
-      } catch (e, st) {
-        // דלתא חסרה או פגומה חוזרת למלא; ניתוק ושגיאת מדיניות אינם חוזרים.
-        final canFallBack = switch (e) {
-          AttachedUpdateHttpException(statusCode: HttpStatus.notFound) => true,
-          AttachedUpdateCancelled() => false,
-          _ =>
-            errorOf(e) != AttachedUpdateError.network &&
-                errorOf(e) != AttachedUpdateError.hostRejected,
-        };
-        if (!plan.isDelta || cancel.isCancelled || !canFallBack) rethrow;
-        _log('delta ${library.slug}', e, st);
-        await _deleteQuietly(combined);
-        final fallback = AttachedUpdatePlan(manifest.full);
-        combined = await _combinedPathFor(
-          target,
-          library.slug,
-          manifest,
-          fallback,
-        );
-        await ensureSpace(manifest.full, staged: staged, combined: combined);
-        await downloader.download(
-          manifest.full,
-          combinedPath: combined,
-          outputPath: staged,
-          cancel: cancel,
-          onProgress: reporters.onProgress,
-          onExtractionProgress: reporters.onExtraction,
-          onWaitingForWifi: reporters.onWaitingForWifi,
-        );
-        installedArtifact = manifest.full;
+      final full = AttachedUpdatePlan(verified.manifest.full);
+      var installedArtifact = full.artifact;
+      combined = await _downloadCachedFull(
+        target,
+        library.slug,
+        verified.manifest,
+        staged: staged,
+        cancel: cancel,
+        offer: offer,
+        report: report,
+      );
+      if (combined == null) {
+        final plan = forceFull
+            ? full
+            : await planner.plan(
+                verified.manifest,
+                installedPath: path,
+                installedDbVersion: installed,
+              );
+        final reporters = _reporters(offer, report);
+        Future<String> preparePlan(AttachedUpdatePlan selected) async {
+          final inputPath = await _combinedPathFor(
+            target,
+            library.slug,
+            manifest,
+            selected,
+          );
+          combined = inputPath;
+          await ensureSpace(
+            selected.artifact,
+            staged: staged,
+            combined: inputPath,
+          );
+          return inputPath;
+        }
+
+        Future<void> downloadPlan(
+          AttachedUpdatePlan selected,
+          String inputPath,
+        ) async {
+          await downloader.download(
+            selected.artifact,
+            combinedPath: inputPath,
+            outputPath: staged,
+            basePath: selected.isDelta ? path : null,
+            cancel: cancel,
+            onProgress: reporters.onProgress,
+            onExtractionProgress: reporters.onExtraction,
+            onWaitingForWifi: reporters.onWaitingForWifi,
+          );
+          installedArtifact = selected.artifact;
+        }
+
+        final inputPath = await preparePlan(plan);
+        try {
+          await downloadPlan(plan, inputPath);
+        } catch (e, st) {
+          // דלתא חסרה או פגומה חוזרת למלא; ניתוק ושגיאת מדיניות אינם חוזרים.
+          final canFallBack = switch (e) {
+            AttachedUpdateHttpException(statusCode: HttpStatus.notFound) =>
+              true,
+            AttachedUpdateCancelled() => false,
+            _ =>
+              errorOf(e) != AttachedUpdateError.network &&
+                  errorOf(e) != AttachedUpdateError.hostRejected,
+          };
+          if (!plan.isDelta || cancel.isCancelled || !canFallBack) rethrow;
+          _log('delta ${library.slug}', e, st);
+          await _deleteQuietly(inputPath);
+          await downloadPlan(full, await preparePlan(full));
+        }
       }
       if (cancel.isCancelled || !ownsStatus()) {
         throw const AttachedUpdateCancelled();
@@ -540,7 +561,10 @@ class AttachedLibraryUpdateService {
     } catch (e, st) {
       _log('install ${library.slug}', e, st);
       final error = errorOf(e);
-      keepPartial = error == AttachedUpdateError.network;
+      // נעילה מתגלה רק אחרי הורדה שאומתה; הניסיון החוזר ממשיך ממנה (#6740).
+      keepPartial =
+          error == AttachedUpdateError.network ||
+          error == AttachedUpdateError.fileLocked;
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
@@ -556,7 +580,9 @@ class AttachedLibraryUpdateService {
       activeStatus = null;
       _cancelTokens.remove(path);
       await _deleteQuietly(staged);
-      if (combined != null && !keepPartial) await _deleteQuietly(combined);
+      if (combined case final inputPath? when !keepPartial) {
+        await _deleteQuietly(inputPath);
+      }
     }
   }
 
@@ -574,6 +600,36 @@ class AttachedLibraryUpdateService {
     }
     _clearStatus(path);
     await _savePending(path, null);
+  }
+
+  /// מוחק הורדות עבודה של גרסאות קודמות כשהן אינן בשימוש.
+  static Future<void> _pruneKeptDownloads(
+    String directory,
+    String slug,
+    int version,
+  ) async {
+    final kept = RegExp(
+      '^${RegExp.escape(slug)}-(\\d+)(?:-from\\d+)?\\.download\$',
+    );
+    try {
+      await for (final entity in Directory(
+        directory,
+      ).list(followLinks: false)) {
+        if (entity is! File) continue;
+        final savedVersion = kept.firstMatch(p.basename(entity.path))?[1];
+        if (savedVersion == null || savedVersion == '$version') continue;
+        try {
+          await withFileOperationLock(
+            entity.path,
+            () => _deleteQuietly(entity.path),
+          );
+        } on PatchDownloadException catch (e) {
+          debugPrint('[AttachedUpdates] could not lock ${entity.path}: $e');
+        }
+      }
+    } on FileSystemException catch (e) {
+      debugPrint('[AttachedUpdates] could not prune downloads of $slug: $e');
+    }
   }
 
   /// מפתח המצב של הצעת הורדה למסד רשמי שאינו מותקן; אינו מתנגש בנתיב.
@@ -674,24 +730,39 @@ class AttachedLibraryUpdateService {
       await Directory(p.dirname(target)).create(recursive: true);
       staged = AttachedUpdateFileSwap.stagedPathFor(target);
       await _ensureWritable(staged);
-      final plan = AttachedUpdatePlan(manifest.full);
-      combined = await _combinedPathFor(
+      void report(AttachedUpdateStatus status) {
+        _set(key, status);
+      }
+
+      combined = await _downloadCachedFull(
         target,
         entry.libraryId,
         manifest,
-        plan,
-      );
-      await ensureSpace(manifest.full, staged: staged, combined: combined);
-      final reporters = _reporters(offer, (status) => _set(key, status));
-      await downloader.download(
-        manifest.full,
-        combinedPath: combined,
-        outputPath: staged,
+        staged: staged,
         cancel: cancel,
-        onProgress: reporters.onProgress,
-        onExtractionProgress: reporters.onExtraction,
-        onWaitingForWifi: reporters.onWaitingForWifi,
+        offer: offer,
+        report: report,
       );
+      if (combined == null) {
+        final plan = AttachedUpdatePlan(manifest.full);
+        combined = await _combinedPathFor(
+          target,
+          entry.libraryId,
+          manifest,
+          plan,
+        );
+        await ensureSpace(manifest.full, staged: staged, combined: combined);
+        final reporters = _reporters(offer, report);
+        await downloader.download(
+          manifest.full,
+          combinedPath: combined,
+          outputPath: staged,
+          cancel: cancel,
+          onProgress: reporters.onProgress,
+          onExtractionProgress: reporters.onExtraction,
+          onWaitingForWifi: reporters.onWaitingForWifi,
+        );
+      }
       if (cancel.isCancelled) throw const AttachedUpdateCancelled();
       _cancelTokens.remove(key);
       _set(
@@ -723,7 +794,10 @@ class AttachedLibraryUpdateService {
     } catch (e, st) {
       _log('install official ${entry.libraryId}', e, st);
       final error = errorOf(e);
-      keepPartial = error == AttachedUpdateError.network;
+      // נעילה מתגלה רק אחרי הורדה שאומתה; הניסיון החוזר ממשיך ממנה (#6740).
+      keepPartial =
+          error == AttachedUpdateError.network ||
+          error == AttachedUpdateError.fileLocked;
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
@@ -1325,7 +1399,59 @@ class AttachedLibraryUpdateService {
     return offer.withPlannedDownloadSize(plan.artifact.compressedSize);
   }
 
+  /// הורדה מלאה שאומתה בדיסק זמינה גם כשאין רשת או כשהבסיס לדלתא אינו זמין.
+  Future<String?> _downloadCachedFull(
+    String target,
+    String slug,
+    AttachedUpdateManifest manifest, {
+    required String staged,
+    required AttachedUpdateCancelToken cancel,
+    required AttachedUpdateOffer offer,
+    required void Function(AttachedUpdateStatus) report,
+  }) async {
+    final full = AttachedUpdatePlan(manifest.full);
+    final path = await _combinedPathName(target, slug, manifest, full);
+    final stat = await FileStat.stat(path);
+    if (stat.type != FileSystemEntityType.file ||
+        stat.size != full.artifact.compressedSize) {
+      return null;
+    }
+    await ensureSpace(full.artifact, staged: staged, combined: path);
+    final reporters = _reporters(offer, report);
+    try {
+      await downloader.download(
+        full.artifact,
+        combinedPath: path,
+        outputPath: staged,
+        input: AttachedUpdateInput.cacheOnly,
+        cancel: cancel,
+        onProgress: reporters.onProgress,
+        onExtractionProgress: reporters.onExtraction,
+      );
+      return path;
+    } on AttachedUpdateCacheMiss {
+      return null;
+    } on AttachedUpdateArtifactMismatch {
+      return null;
+    }
+  }
+
   Future<String> _combinedPathFor(
+    String targetPath,
+    String slug,
+    AttachedUpdateManifest manifest,
+    AttachedUpdatePlan plan,
+  ) async {
+    final path = await _combinedPathName(targetPath, slug, manifest, plan);
+    if (plan.artifact.compression != AttachedUpdateCompression.none) {
+      final directory = p.dirname(path);
+      await Directory(directory).create(recursive: true);
+      await _pruneKeptDownloads(directory, slug, manifest.dbVersion);
+    }
+    return path;
+  }
+
+  Future<String> _combinedPathName(
     String targetPath,
     String slug,
     AttachedUpdateManifest manifest,
@@ -1334,14 +1460,12 @@ class AttachedLibraryUpdateService {
     if (plan.artifact.compression == AttachedUpdateCompression.none) {
       return AttachedUpdateFileSwap.localDownloadPathFor(targetPath);
     }
-    final directory = await _workDirectory();
-    await Directory(directory).create(recursive: true);
     // שם נפרד לכל מקור דלתא: הורדה חלקית של תיקון אינה קלט תקף לאחר.
     final suffix = plan.delta == null
         ? ''
         : '-from${plan.delta!.fromDbVersion}';
     return p.join(
-      directory,
+      await _workDirectory(),
       '$slug-${manifest.dbVersion}$suffix.download',
     );
   }
