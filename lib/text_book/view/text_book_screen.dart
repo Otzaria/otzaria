@@ -111,7 +111,6 @@ import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
-import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/ctrl_wheel_zoom.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/widgets/misc/touch_pinch_scale_recognizer.dart';
@@ -1293,7 +1292,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         var subtitleFits = true;
         final bool titleOverflows;
         var hasSeparateLocation = false;
-        ElidedTitle? elided;
+        String? elided;
         try {
           measure(displayText);
           titleOverflows = painter.didExceedMaxLines;
@@ -1355,24 +1354,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 ],
               )
             : Text(
-                elided?.shown ?? displayText,
+                elided ?? displayText,
                 semanticsLabel: elided == null ? null : displayText,
                 style: titleStyle,
                 textAlign: textAlign,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               );
-        final titleWidget = elided == null
-            ? AppSelectionArea(child: title)
-            : _ElidedTitleSelection(elided: elided, child: title);
-
         // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
         final child = hasSubtitle && subtitleFits
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  titleWidget,
+                  title,
                   Text(
                     subtitle,
                     style: authorStyle,
@@ -1382,7 +1377,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   ),
                 ],
               )
-            : titleWidget;
+            : title;
 
         if (titleOverflows || (hasSubtitle && !subtitleFits)) {
           return Tooltip(
@@ -3684,93 +3679,21 @@ class _NavPanelTourTargetBuilder extends StatelessWidget {
   );
 }
 
-/// כותרת שקוצרה מתחילתה: [shown] מוצג, ו-[omitted] הוא מה שהושמט לפני
-/// התו ה-[markerLength] של [shown] ("…" או כלום), כך שהכותרת המלאה היא
-/// `omitted + shown.substring(markerLength)`.
-typedef ElidedTitle = ({String shown, String omitted, int markerLength});
-
 /// מקצרת כותרת לפי [headings] (שם הספר והכותרות, מהעליונה לעמוקה) מתחילתה:
 /// "…, " ואחריו הסיפא הארוכה ביותר של כותרות שלמות שנכנסת לפי [fits]. כשאין
 /// מקום אף ל"…, " ולכותרת העמוקה מוצגת הכותרת העמוקה לבדה (ותיחתך מסופה אם
 /// צריך). פחות משתי כותרות — null.
 @visibleForTesting
-ElidedTitle? startTruncatedTitle(
+String? startTruncatedTitle(
   List<String> headings,
   bool Function(String text) fits,
 ) {
   if (headings.length < 2) return null;
-  String before(int i) => headings.sublist(0, i).join(', ');
   final last = headings.length - 1;
-  if (!fits('…, ${headings[last]}')) {
-    return (
-      shown: headings[last],
-      omitted: '${before(last)}, ',
-      markerLength: 0,
-    );
-  }
+  if (!fits('…, ${headings[last]}')) return headings[last];
   var first = last;
   while (first > 1 && fits('…, ${headings.sublist(first - 1).join(', ')}')) {
     first--;
   }
-  return (
-    shown: '…, ${headings.sublist(first).join(', ')}',
-    omitted: before(first),
-    markerLength: 1,
-  );
-}
-
-/// משחזר את החלק שהושמט כשבוחרים את סימן ההשמטה, או את כל הכותרת בלעדיו.
-class _ElidedTitleSelection extends StatefulWidget {
-  const _ElidedTitleSelection({required this.elided, required this.child});
-
-  final ElidedTitle elided;
-  final Widget child;
-
-  @override
-  State<_ElidedTitleSelection> createState() => _ElidedTitleSelectionState();
-}
-
-class _ElidedTitleSelectionState extends State<_ElidedTitleSelection> {
-  final _delegate = _ElidedTitleSelectionDelegate();
-
-  @override
-  void dispose() {
-    _delegate.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _delegate.elided = widget.elided;
-    return AppSelectionArea(
-      renderedSelectionText: () => _delegate.renderedSelectionText,
-      child: SelectionContainer(delegate: _delegate, child: widget.child),
-    );
-  }
-}
-
-class _ElidedTitleSelectionDelegate extends StaticSelectionContainerDelegate {
-  late ElidedTitle elided;
-  String? renderedSelectionText;
-
-  @override
-  SelectedContent? getSelectedContent() {
-    final content = super.getSelectedContent();
-    renderedSelectionText = content?.plainText;
-    if (content == null) return null;
-    final range = getSelection();
-    if (range == null ||
-        range.startOffset == range.endOffset ||
-        min(range.startOffset, range.endOffset) != 0 ||
-        (elided.markerLength == 0 &&
-            max(range.startOffset, range.endOffset) != elided.shown.length)) {
-      return content;
-    }
-    final text = content.plainText;
-    return SelectedContent(
-      plainText:
-          elided.omitted +
-          text.substring(min(elided.markerLength, text.length)),
-    );
-  }
+  return '…, ${headings.sublist(first).join(', ')}';
 }
