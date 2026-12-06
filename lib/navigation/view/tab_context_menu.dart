@@ -245,13 +245,15 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
   final actionTabs = inSelection
       ? state.tabs.where(state.selectedTabs.contains).toList()
       : [tab];
-  final pluginState = context.read<PluginSystemBloc>().state;
   final duplicable = actionTabs
       .where(
         (t) =>
             t is! ToolTab ||
             t.isBuiltIn ||
-            pluginToolAllowsMultipleInstances(pluginState, t.toolId),
+            pluginToolAllowsMultipleInstances(
+              context.read<PluginSystemBloc>().state,
+              t.toolId,
+            ),
       )
       .toList();
   final transferTargets = RunnerWindowChannel.canOpenWindows
