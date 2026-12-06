@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 
 // Flutter 3.50 מצייר מקף רך גם כשהשורה נשברת ברווח שאחריו (#195210).
@@ -61,9 +62,18 @@ class SelectionFillRichText extends RichText {
 
   @override
   void updateRenderObject(BuildContext context, RenderParagraph renderObject) {
+    final paragraph = renderObject as _RenderSelectionFillParagraph;
+    final scheme = Theme.of(context).colorScheme;
+    // הדעיכה של Flutter חלה על הרקע והטקסט יחד.
+    paragraph.markColors =
+        selectionRegistrar == null || overflow == TextOverflow.fade
+        ? null
+        : (
+            background: AppSurfaces.permanentMark(scheme),
+            foreground: AppSurfaces.onPermanentMark(scheme),
+            reader: AppSurfaceColors.of(context).readerBackground,
+          );
     super.updateRenderObject(context, renderObject);
-    (renderObject as _RenderSelectionFillParagraph).markBackground =
-        AppSurfaces.permanentMark(Theme.of(context).colorScheme);
   }
 }
 
@@ -147,25 +157,35 @@ TextSpan _withTextSpacingOverrides(
     letterSpacing: letterSpacing,
     wordSpacing: wordSpacing,
   );
-  TextSpan apply(TextSpan current) => TextSpan(
-    text: current.text,
-    children: current.children?.map((child) {
+  TextSpan apply(TextSpan current) => _copyTextSpan(
+    current,
+    current.style?.merge(override) ?? override,
+    current.children?.map((child) {
       return child is TextSpan && child.runtimeType == TextSpan
           ? apply(child)
           : child;
     }).toList(),
-    style: current.style?.merge(override) ?? override,
-    recognizer: current.recognizer,
-    mouseCursor: current.mouseCursor,
-    onEnter: current.onEnter,
-    onExit: current.onExit,
-    semanticsLabel: current.semanticsLabel,
-    semanticsIdentifier: current.semanticsIdentifier,
-    locale: current.locale,
-    spellOut: current.spellOut,
   );
   return apply(span);
 }
+
+TextSpan _copyTextSpan(
+  TextSpan span,
+  TextStyle? style,
+  List<InlineSpan>? children,
+) => TextSpan(
+  text: span.text,
+  children: children,
+  style: style,
+  recognizer: span.recognizer,
+  mouseCursor: span.mouseCursor,
+  onEnter: span.onEnter,
+  onExit: span.onExit,
+  semanticsLabel: span.semanticsLabel,
+  semanticsIdentifier: span.semanticsIdentifier,
+  locale: span.locale,
+  spellOut: span.spellOut,
+);
 
 /// מחזיר את [built] כשה-`RichText` שבשורשו נבנה מחדש עם [strutStyle] ועם מילוי
 /// גובה השורה לבחירה. מבנה לא מוכר חוזר כפי שהוא.
@@ -260,78 +280,181 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     }
   }
 
-  /// הבחירות שהפריימוורק צייר בקריאה הנוכחית ל-[paint]; null מחוץ לה.
-  List<TextSelection>? _paintedSelections;
+  _MarkColors? _markColors;
 
-  /// רקע הדגשת הטקסט מקישור ([AppSurfaces.permanentMark]).
-  Color? _markBackground;
-  set markBackground(Color? value) {
-    if (value == _markBackground) return;
-    _markBackground = value;
-    _backgrounds = null;
-    markNeedsPaint();
+  set markColors(_MarkColors? value) {
+    if (_markColors == value) return;
+    _markColors = value;
+    if (_markPainter != null) markNeedsPaint();
   }
 
-  ({InlineSpan text, List<TextRange> ranges})? _backgrounds;
+  ({InlineSpan text, Color? mark})? _markInput;
+  TextPainter? _markPainter;
+  TextPainter? _selectionMaskPainter;
+  ({InlineSpan text, _MarkColors colors, Color selection})? _selectionMaskInput;
+  double _selectionMaskOpacity = 0;
+  void Function(List<ui.TextBox>)? _paintAdjustedSelection;
 
-  List<TextRange> get _backgroundRanges {
-    final mark = _markBackground;
-    if (mark == null) return const [];
-    final cached = _backgrounds;
-    if (cached != null && identical(cached.text, text)) return cached.ranges;
-    final ranges = _spanBackgroundRanges(text, mark);
-    _backgrounds = (text: text, ranges: ranges);
-    return ranges;
+  @override
+  set text(InlineSpan value) {
+    final mark = _markColors?.background;
+    final previous = _markInput;
+    if (previous != null &&
+        identical(previous.text, value) &&
+        previous.mark == mark) {
+      return;
+    }
+    _markInput = (text: value, mark: mark);
+    final foreground = mark == null
+        ? value
+        : _withoutMarkBackground(value, mark);
+    if (identical(foreground, value)) {
+      if (_markPainter != null) {
+        _markPainter!.dispose();
+        _markPainter = null;
+        _selectionMaskPainter?.dispose();
+        _selectionMaskPainter = null;
+        _selectionMaskInput = null;
+        markNeedsPaint();
+      }
+    } else {
+      (_markPainter ??= TextPainter()).text = _markBackgroundOnly(value, mark!);
+      markNeedsPaint();
+    }
+    super.text = foreground;
   }
 
-  /// RenderParagraph מצייר את הבחירה לפני הטקסט, ורקע של ספאן מצויר עם
-  /// הטקסט ומכסה אותה. בהדגשת טקסט מקישור (#6756) הבחירה מצוירת לכן רק אחרי
-  /// הטקסט — מעל הרקע, כמו מעל הדגשת סעיף שלם. רקע התוצאה הנוכחית בחיפוש
-  /// נשאר מעל הבחירה, כדי לשמור על ניגודיות הטקסט שלה (#2198).
+  @override
+  void systemFontsDidChange() {
+    super.systemFontsDidChange();
+    _markPainter?.markNeedsLayout();
+    _selectionMaskPainter?.markNeedsLayout();
+  }
+
+  @override
+  void dispose() {
+    _markPainter?.dispose();
+    _selectionMaskPainter?.dispose();
+    super.dispose();
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
-    final color = selectionColor;
-    if (color == null || _backgroundRanges.isEmpty) {
-      return super.paint(context, offset);
+    final painter = _markPainter;
+    if (painter == null) return super.paint(context, offset);
+
+    // הרקע משתמש באותן ריצות טקסט כמו הגליפים, כולל גרפמה שחוצה ספאנים.
+    // Flutter מצייר מעליו את הבחירה, את רקע החיפוש ואת הגליפים.
+    _layoutMarkPainter(painter);
+    final canvas = context.canvas;
+    final clip =
+        overflow != TextOverflow.visible &&
+        (painter.didExceedMaxLines ||
+            size.height < painter.height ||
+            size.width < painter.width);
+    if (clip) {
+      canvas.save();
+      canvas.clipRect(offset & size);
     }
-    final painted = _paintedSelections = [];
+    painter.paint(canvas, offset);
+    if (clip) canvas.restore();
+
+    final color = selectionColor;
+    if (color != null && _updateSelectionMask(color)) {
+      _paintAdjustedSelection = (boxes) {
+        _paintSelectionWithMask(context.canvas, offset, boxes, color);
+      };
+    }
     try {
       super.paint(context, offset);
     } finally {
-      _paintedSelections = null;
-    }
-    final selectionPaint = Paint()..color = color;
-    for (final selection in painted) {
-      for (final part in _backgroundParts(selection, inside: true)) {
-        for (final box in getBoxesForSelection(part)) {
-          context.canvas.drawRect(box.toRect().shift(offset), selectionPaint);
-        }
-      }
+      _paintAdjustedSelection = null;
     }
   }
 
-  /// חלקי [selection] שבתוך רקעי הספאנים ([inside]) או מחוצה להם.
-  List<TextSelection> _backgroundParts(
-    TextSelection selection, {
-    required bool inside,
-  }) {
-    final parts = <TextSelection>[];
-    var position = selection.start;
-    void add(int start, int end) {
-      if (start < end) {
-        parts.add(TextSelection(baseOffset: start, extentOffset: end));
-      }
+  void _layoutMarkPainter(TextPainter painter) {
+    painter
+      ..textAlign = textAlign
+      ..textDirection = textDirection
+      ..textScaler = textScaler
+      ..maxLines = maxLines
+      ..locale = locale
+      ..strutStyle = strutStyle
+      ..textWidthBasis = textWidthBasis
+      ..textHeightBehavior = textHeightBehavior
+      ..hyphens = hyphens
+      ..ellipsis = overflow == TextOverflow.ellipsis ? '…' : null;
+    if (firstChild != null) {
+      painter.setPlaceholderDimensions(
+        layoutInlineChildren(
+          constraints.maxWidth,
+          (child, _) => child.size,
+          (child, _, baseline) =>
+              child.getDistanceToBaseline(baseline, onlyReal: true),
+        ),
+      );
     }
+    painter.layout(
+      minWidth: constraints.minWidth,
+      maxWidth: softWrap || overflow == TextOverflow.ellipsis
+          ? constraints.maxWidth
+          : double.infinity,
+    );
+  }
 
-    for (final range in _backgroundRanges) {
-      final start = math.max(range.start, selection.start);
-      final end = math.min(range.end, selection.end);
-      if (start >= end) continue;
-      inside ? add(start, end) : add(position, start);
-      position = end;
+  bool _updateSelectionMask(Color selection) {
+    final colors = _markColors!;
+    final text = _markInput!.text;
+    final previous = _selectionMaskInput;
+    if (previous != null &&
+        identical(previous.text, text) &&
+        previous.colors == colors &&
+        previous.selection == selection) {
+      return _selectionMaskOpacity > 0;
     }
-    if (!inside) add(position, selection.end);
-    return parts;
+    _selectionMaskPainter?.dispose();
+    _selectionMaskPainter = null;
+    _selectionMaskInput = (text: text, colors: colors, selection: selection);
+    _selectionMaskOpacity = _selectionOpacityToRemove(selection, colors);
+    return _selectionMaskOpacity > 0;
+  }
+
+  void _paintSelectionWithMask(
+    Canvas canvas,
+    Offset offset,
+    List<ui.TextBox> boxes,
+    Color color,
+  ) {
+    final rects = [
+      for (final box in boxes)
+        if (!box.toRect().isEmpty) box.toRect().shift(offset),
+    ];
+    if (rects.isEmpty) return;
+    final bounds = rects.reduce((a, b) => a.expandToInclude(b));
+    final mask = _selectionMaskPainter ??= TextPainter(
+      text: _markBackgroundOnly(
+        _markInput!.text,
+        _markColors!.background,
+        mask: Paint()
+          ..color = const Color(0xFF000000).withValues(
+            alpha: _selectionMaskOpacity,
+          )
+          ..blendMode = BlendMode.dstOut,
+      ),
+    );
+    _layoutMarkPainter(mask);
+    // מסכת הרקע מחלישה רק את הבחירה מעל הסימון. השכבה מוגבלת לבחירה,
+    // ונוצרת רק כשצבע הבחירה הרגיל מוריד את הניגודיות מתחת לסף.
+    canvas.save();
+    canvas.clipRect(bounds);
+    canvas.saveLayer(bounds, Paint());
+    final selection = Paint()..color = color;
+    for (final rect in rects) {
+      canvas.drawRect(rect, selection);
+    }
+    mask.paint(canvas, offset);
+    canvas.restore();
+    canvas.restore();
   }
 
   /// ציור הבחירה בפריימוורק קורא לכאן בלי `boxHeightStyle`, כלומר `tight`.
@@ -342,25 +465,6 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
     ui.BoxWidthStyle boxWidthStyle = ui.BoxWidthStyle.tight,
   }) {
-    // בתוך paint הקורא היחיד הוא ציור הבחירה של הפריימוורק; את החלקים שעל
-    // רקע של ספאן paint מצייר אחרי הטקסט.
-    final painted = _paintedSelections;
-    if (painted != null) {
-      painted.add(selection);
-      _paintedSelections = null;
-      try {
-        return [
-          for (final part in _backgroundParts(selection, inside: false))
-            ...getBoxesForSelection(
-              part,
-              boxHeightStyle: boxHeightStyle,
-              boxWidthStyle: boxWidthStyle,
-            ),
-        ];
-      } finally {
-        _paintedSelections = painted;
-      }
-    }
     final boxes = _unshiftBoxes(
       super.getBoxesForSelection(
         selection,
@@ -371,7 +475,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       ),
     );
     if (!hasSize) return boxes;
-    return [
+    final clamped = [
       for (final box in boxes)
         ui.TextBox.fromLTRBD(
           math.max(0, box.left),
@@ -381,6 +485,11 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
           box.direction,
         ),
     ];
+    // בעת ציור הפסקה Flutter קורא לכאן כדי לקבל את תיבות מילוי הבחירה.
+    final adjust = _paintAdjustedSelection;
+    if (adjust == null) return clamped;
+    adjust(clamped);
+    return const [];
   }
 
   /// בחירה מבקשת מיקום בפינת הפסקה, ובשורה שמתחילה ברצף בכיוון ההפוך זו אינה
@@ -458,34 +567,87 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       _unshiftLineBoxes(boxes, _shifts);
 }
 
-/// טווחי הטקסט (באופסטים של הפסקה) שרקע הספאן שלהם הוא [color].
-List<TextRange> _spanBackgroundRanges(InlineSpan root, Color color) {
-  final ranges = <TextRange>[];
-  var offset = 0;
-  void visit(InlineSpan span, bool inherited) {
-    final style = span.style;
-    final background = style?.backgroundColor ?? style?.background?.color;
-    final filled = style == null
-        ? inherited
-        : background != null
-        ? background.toARGB32() == color.toARGB32()
-        : style.inherit && inherited;
-    if (span is TextSpan) {
-      final length = span.text?.length ?? 0;
-      if (filled && length > 0) {
-        ranges.add(TextRange(start: offset, end: offset + length));
-      }
-      offset += length;
-      for (final child in span.children ?? const <InlineSpan>[]) {
-        visit(child, filled);
-      }
-    } else if (span is PlaceholderSpan) {
-      offset += 1;
-    }
+typedef _MarkColors = ({Color background, Color foreground, Color reader});
+
+double _selectionOpacityToRemove(Color selection, _MarkColors colors) {
+  if (selection.a == 0) return 0;
+  final mark = Color.alphaBlend(colors.background, colors.reader);
+  final foreground = colors.foreground.computeLuminance() + 0.05;
+  double contrast(double alpha) {
+    final background =
+        Color.alphaBlend(
+          selection.withValues(alpha: alpha),
+          mark,
+        ).computeLuminance() +
+        0.05;
+    return math.max(foreground, background) / math.min(foreground, background);
   }
 
-  visit(root, false);
-  return ranges;
+  if (contrast(selection.a) >= 4.5 || contrast(0) < 4.5) return 0;
+  var low = 0.0;
+  var high = selection.a;
+  // מרווח קטן עבור העיגול של הרקע בצביעה בפועל.
+  for (var i = 0; i < 8; i++) {
+    final middle = (low + high) / 2;
+    if (contrast(middle) >= 4.55) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return 1 - low / selection.a;
+}
+
+bool _hasMarkBackground(TextStyle? style, Color mark) {
+  final color = style?.backgroundColor ?? style?.background?.color;
+  return color?.toARGB32() == mark.toARGB32();
+}
+
+InlineSpan _withoutMarkBackground(InlineSpan span, Color mark) =>
+    _mapTextStyles(
+      span,
+      (style) => _hasMarkBackground(style, mark)
+          ? style!.copyWith(background: _transparentPaint)
+          : style,
+    );
+
+final _transparentPaint = Paint()..color = const Color(0x00000000);
+
+InlineSpan _markBackgroundOnly(InlineSpan span, Color mark, {Paint? mask}) =>
+    _mapTextStyles(span, (style) {
+      final hasBackground =
+          style?.background != null || style?.backgroundColor != null;
+      return (style ?? const TextStyle()).copyWith(
+        foreground: _transparentPaint,
+        background: _hasMarkBackground(style, mark)
+            ? mask
+            : hasBackground
+            ? _transparentPaint
+            : null,
+        shadows: const [],
+        decoration: TextDecoration.none,
+      );
+    });
+
+InlineSpan _mapTextStyles(
+  InlineSpan span,
+  TextStyle? Function(TextStyle?) map,
+) {
+  if (span is! TextSpan || span.runtimeType != TextSpan) return span;
+  final style = map(span.style);
+  final children = span.children;
+  List<InlineSpan>? updated;
+  if (children != null) {
+    for (var i = 0; i < children.length; i++) {
+      final child = _mapTextStyles(children[i], map);
+      if (!identical(child, children[i])) {
+        (updated ??= children.toList())[i] = child;
+      }
+    }
+  }
+  return identical(style, span.style) && updated == null
+      ? span
+      : _copyTextSpan(span, style, updated ?? children);
 }
 
 /// תיבות בגובה הגליף (`tight`) גם בפסקה שמילוי הבחירה ממפה בה `tight` ל-`max` —
