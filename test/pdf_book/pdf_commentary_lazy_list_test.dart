@@ -29,6 +29,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -67,6 +68,68 @@ void main() {
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
 
+  testWidgets('Ctrl+C ב־PDF מסיר ציון מוכר גם מפריט שטרם נבנה', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final protection = BookProtectionRepository.instance;
+    protection.debugRepositoryFor = (_) async => null;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      debugSelectedTextCopyHandler = null;
+      protection.debugReset();
+    });
+    _provider.contentLoader = (link) async => link.index2 == 100
+        ? 'אחרון <sup class="footnote-marker">(149)</sup> תוכן (73)'
+        : 'קטע רגיל';
+    final tab = _bigGroupTab(100, group: 11);
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(
+      _wrap(
+        _panel(
+          tab,
+          copyProfile: const TextDisplayProfile(
+            anchorMarkers: MarkVisibility.hide,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('אחרון', findRichText: true), findsNothing);
+    tester
+        .widget<Focus>(
+          find
+              .descendant(
+                of: find.byType(SelectableRegion).first,
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Focus &&
+                      widget.focusNode?.debugLabel == 'SelectableRegion',
+                ),
+              )
+              .first,
+        )
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    ({String plainText, String htmlText})? copied;
+    debugSelectedTextCopyHandler = (value) => copied = value;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(copied, isNotNull);
+    for (final text in [copied!.plainText, copied!.htmlText]) {
+      expect(text, contains(_title(11)));
+      expect(text, contains('אחרון תוכן (73)'));
+      expect(text, isNot(contains('(149)')));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final fullScreen in [false, true]) {
     testWidgets(
       'גרירה ממפרשי PDF כוללת בחירה מלאה עצלה והגבלת מו״ל (טאב: $fullScreen)',
@@ -77,9 +140,7 @@ void main() {
         addTearDown(protection.debugReset);
         protection.debugRepositoryFor = (_) async =>
             _ProtectedCommentaryRepository(tab.activeCommentators.single);
-        await tester.pumpWidget(
-          _wrap(_panel(tab, isFullScreen: fullScreen)),
-        );
+        await tester.pumpWidget(_wrap(_panel(tab, isFullScreen: fullScreen)));
         await tester.pumpAndSettle();
 
         final dragFinder = find.byType(SelectedTextDragRegion);
@@ -224,9 +285,7 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await gesture.moveTo(
-      paragraph.localToGlobal(
-        Offset(wordBox.left - 1, wordBox.center.dy),
-      ),
+      paragraph.localToGlobal(Offset(wordBox.left - 1, wordBox.center.dy)),
     );
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.up();
@@ -394,9 +453,7 @@ void main() {
   ]) {
     testWidgets(
       'קיצור ${key.keyLabel} מדווח על בחירה במפרש PDF (issue #2678)',
-      (
-        tester,
-      ) async {
+      (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         ShortcutHelper.isMacForTesting = false;
         addTearDown(() {
@@ -406,10 +463,7 @@ void main() {
         final previous = Settings.getValue<String>(
           ShortcutValidator.reportErrorKey,
         );
-        await Settings.setValue(
-          ShortcutValidator.reportErrorKey,
-          shortcut,
-        );
+        await Settings.setValue(ShortcutValidator.reportErrorKey, shortcut);
         addTearDown(
           () => Settings.setValue(ShortcutValidator.reportErrorKey, previous),
         );
@@ -663,9 +717,11 @@ PdfCommentaryPanel _panel(
   PdfBookTab tab, {
   TextDisplayProfile profile = TextDisplayProfile.defaults,
   double? contentMaxWidth,
+  TextDisplayProfile? copyProfile,
   bool isFullScreen = false,
 }) => PdfCommentaryPanel(
   displayProfile: profile,
+  copyDisplayProfile: copyProfile,
   isFullScreen: isFullScreen,
   tab: tab,
   linksCount: tab.links.length,

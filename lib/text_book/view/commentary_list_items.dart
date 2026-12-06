@@ -1,5 +1,10 @@
 part of 'commentary_list_base.dart';
 
+String _commentaryGroupHeaderTitle(String title, SettingsState settings) =>
+    settings.replaceHolyNames
+    ? utils.replaceHolyNames(title, style: settings.holyNameStyle)
+    : title;
+
 /// כותרת קבוצת מפרשים ברשימה השטוחה — לחיצה מרחיבה/מכווצת דרך ההורה,
 /// בלי להפריע לבחירת טקסט והעתקה (במקום ExpansionTile).
 class _CommentaryGroupHeader extends StatelessWidget {
@@ -45,15 +50,8 @@ class _CommentaryGroupHeader extends StatelessWidget {
               Expanded(
                 child: BlocBuilder<SettingsBloc, SettingsState>(
                   builder: (context, settingsState) {
-                    String displayTitle = bookTitle;
-                    if (settingsState.replaceHolyNames) {
-                      displayTitle = utils.replaceHolyNames(
-                        displayTitle,
-                        style: settingsState.holyNameStyle,
-                      );
-                    }
                     return Text(
-                      displayTitle,
+                      _commentaryGroupHeaderTitle(bookTitle, settingsState),
                       style: TextStyle(
                         fontSize: fontSize * 0.85,
                         fontWeight: FontWeight.bold,

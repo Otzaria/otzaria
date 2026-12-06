@@ -9,7 +9,7 @@ typedef CommentarySelectionCopy = ({
   SourceSelection? source,
 });
 
-SelectionLine _commentaryTitleLine(String text) => (
+SelectionLine plainCommentarySelectionLine(String text) => (
   text: text,
   blockPrefixLength: 0,
   markers: const [],
@@ -24,7 +24,7 @@ List<SelectionLine> renderedCommentarySelectionLines({
 }) => [
   for (final key in orderedKeys) ...[
     if (titlesByKey[key] case final title? when title.isNotEmpty)
-      _commentaryTitleLine(title),
+      plainCommentarySelectionLine(title),
     if (linesByKey[key] case final line? when line.text.isNotEmpty) line,
   ],
 ];
