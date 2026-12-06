@@ -1976,7 +1976,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               current.availableCommentators,
             ) ||
             previous.commentatorsLoaded != current.commentatorsLoaded ||
-            previous.linksLoading != current.linksLoading ||
             previous.links != current.links || // השוואת רפרנס לביצועים
             // שורות קבועות (מפרש מתחת לשורה) אינן תלויות בגלילה.
             (widget.indexes == null &&
@@ -2165,41 +2164,47 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               // אם אין קישורים רלוונטיים
               if (!hasRelevantLinks) {
                 _orderedLinks = [];
-                if (state.linksLoading && !noCommentatorsAtAll) {
-                  return const LoadingIndicator.compact(
-                    message: 'טוען מפרשים...',
-                  );
-                }
-                if (notesWidget != null) {
-                  return notesWidget;
-                }
-                // אם יש מפרשים זמינים אבל לא נבחרו בכלל - פתח אוטומטית את מסך הבחירה
-                // (לא במצב useAvailableCommentators — שם מוצג הכל אוטומטית)
-                if (widget.showSearch &&
-                    !widget.useAvailableCommentators &&
-                    hasAnyCommentaryLinks &&
-                    selectedCommentators.isEmpty &&
-                    !_showCommentatorsFilter) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      setState(() {
-                        _showCommentatorsFilter = true;
-                        _filterWasAutoOpened = true;
-                      });
+                return BlocSelector<TextBookBloc, TextBookState, bool>(
+                  selector: (state) =>
+                      state is TextBookLoaded && state.linksLoading,
+                  builder: (context, linksLoading) {
+                    if (linksLoading && !noCommentatorsAtAll) {
+                      return const LoadingIndicator.compact(
+                        message: 'טוען מפרשים...',
+                      );
                     }
-                  });
-                  return const Center(child: CircularProgressIndicator());
-                }
+                    if (notesWidget != null) {
+                      return notesWidget;
+                    }
+                    // אם יש מפרשים זמינים אבל לא נבחרו בכלל - פתח אוטומטית את מסך הבחירה
+                    // (לא במצב useAvailableCommentators — שם מוצג הכל אוטומטית)
+                    if (widget.showSearch &&
+                        !widget.useAvailableCommentators &&
+                        hasAnyCommentaryLinks &&
+                        selectedCommentators.isEmpty &&
+                        !_showCommentatorsFilter) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            _showCommentatorsFilter = true;
+                            _filterWasAutoOpened = true;
+                          });
+                        }
+                      });
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-                // אין מפרשים בכלל לקטע הזה, או שיש מפרשים נבחרים אבל הם לא רלוונטיים
-                return OtzariaEmptyState(
-                  isCompact: true,
-                  icon: OtzariaIcons.links_24_regular,
-                  title: noCommentatorsAtAll
-                      ? 'אין מפרשים לספר זה'
-                      : hasAnyCommentaryLinks
-                      ? 'לא נמצאו מפרשים מהנבחרים לקטע זה'
-                      : 'לא נמצאו מפרשים לקטע הנבחר',
+                    // אין מפרשים בכלל לקטע הזה, או שיש מפרשים נבחרים אבל הם לא רלוונטיים
+                    return OtzariaEmptyState(
+                      isCompact: true,
+                      icon: OtzariaIcons.links_24_regular,
+                      title: noCommentatorsAtAll
+                          ? 'אין מפרשים לספר זה'
+                          : hasAnyCommentaryLinks
+                          ? 'לא נמצאו מפרשים מהנבחרים לקטע זה'
+                          : 'לא נמצאו מפרשים לקטע הנבחר',
+                    );
+                  },
                 );
               }
 
