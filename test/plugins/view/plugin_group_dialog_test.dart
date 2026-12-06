@@ -102,6 +102,10 @@ Finder get _name => find.byKey(const ValueKey('plugin-group-name'));
 Finder get _search => find.byKey(const ValueKey('plugin-group-search'));
 
 void main() {
+  Finder tile(String id) => find.byKey(ValueKey('group-member-$id'));
+  Finder badge(String id, IconData icon) =>
+      find.descendant(of: tile(id), matching: find.byIcon(icon));
+
   testWidgets('canceling an untouched editor does not save', (tester) async {
     var saves = 0;
     await _openEditor(tester, onSave: (_, _) async => saves++);
@@ -224,6 +228,42 @@ void main() {
     expect(saves, 0);
   });
 
+  testWidgets('saving without a name brings the validation error into view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _openEditor(
+      tester,
+      textScale: 1.3,
+      plugins: [for (var i = 0; i < 100; i++) _plugin('$i', 'תוסף $i')],
+    );
+
+    final scrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(tile('99'), 240, scrollable: scrollable);
+    await tester.ensureVisible(tile('99'));
+    await tester.pumpAndSettle();
+    expect(_name.hitTestable(), findsNothing);
+
+    await tester.tap(tile('99'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    final error = find.text('הזן שם לקבוצה');
+    final errorBounds = tester.getRect(error);
+    expect(_name.hitTestable(), findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(tester.getRect(scrollable).intersect(errorBounds), errorBounds);
+    expect(find.text('נבחרו 1 תוספים'), findsOneWidget);
+  });
+
   testWidgets('editing preserves hidden and disabled members', (tester) async {
     List<String>? savedIds;
     final group = PluginGroup(id: 'one', name: 'לימוד', pluginIds: ['b', 'a']);
@@ -239,6 +279,10 @@ void main() {
     );
     expect(find.byTooltip(RegExp('מושבת')), findsOneWidget);
     expect(find.byTooltip(RegExp('מוסתר מלוח הכלים')), findsOneWidget);
+    expect(badge('a', FluentIcons.prohibited_24_regular), findsOneWidget);
+    expect(badge('b', FluentIcons.eye_off_24_regular), findsOneWidget);
+    expect(badge('a', FluentIcons.folder_24_regular), findsNothing);
+    expect(badge('b', FluentIcons.folder_24_regular), findsNothing);
     await tester.enterText(_name, 'לימוד יומי');
     await tester.tap(find.text('שמור'));
     await tester.pumpAndSettle();
@@ -286,10 +330,6 @@ void main() {
       });
     }
   }
-
-  Finder tile(String id) => find.byKey(ValueKey('group-member-$id'));
-  Finder badge(String id, IconData icon) =>
-      find.descendant(of: tile(id), matching: find.byIcon(icon));
 
   testWidgets('selected tiles show a checked box, others an empty box', (
     tester,
