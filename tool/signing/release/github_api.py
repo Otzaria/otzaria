@@ -107,10 +107,17 @@ class GitHub:
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SigningError(f"gh attestation download failed: {error}") from error
-        target = destination / bundle_file_name(sha256_file(record))
+        digest = sha256_file(record)
+        target = destination / bundle_file_name(digest)
+        if result.returncode == 0 and not target.is_file():
+            # gh spells the file name differently between versions and systems (sha256:<hex> / sha256-<hex>)
+            written = [path for path in destination.glob("*.jsonl") if digest in path.name and path != target]
+            if len(written) == 1:
+                written[0].replace(target)
         if result.returncode != 0 or not target.is_file():
             raise SigningError("cannot download the attestations of " + record.name + ": "
-                               + result.stderr.decode("utf-8", "replace").strip())
+                               + (result.stderr + result.stdout).decode("utf-8", "replace").strip()
+                               + f" (gh exited {result.returncode}; files: {sorted(p.name for p in destination.iterdir())})")
         return target
 
 
