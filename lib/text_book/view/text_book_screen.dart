@@ -1959,10 +1959,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final anchor = state.visibleIndices.firstOrNull ?? state.selectedIndex;
       if (anchor != null) widget.tab.lines.scrollToLineOnNextAttach(anchor);
     }
-    bloc.add(ToggleFixedPageView(isFixed));
-    // Keep the legacy preference intact while entering the fixed layout.
-    // On leaving it, the selected legacy mode becomes the saved fallback.
-    if (!isFixed) bloc.add(TogglePageShapeView(isPage));
+    if (isFixed != state.showFixedPageView) {
+      bloc.add(ToggleFixedPageView(isFixed));
+    }
+    // On leaving the fixed layout, save the selected legacy mode as fallback.
+    if (!isFixed &&
+        (state.showFixedPageView || isPage != state.showPageShapeView)) {
+      bloc.add(TogglePageShapeView(isPage));
+    }
     if (!isFixed && !isPage && isSplit != state.showSplitView) {
       bloc.add(ToggleSplitView(isSplit));
       await savePerBookDisplaySettings(

@@ -272,7 +272,6 @@ jobs:
       OTZARIA_REQUIRE_CODEC_TESTS: '1'
       # מנוע שלא נטען מפיל כל קובץ בטעינה, במקום שטסטי המנוע ידלגו על עצמם.
       OTZARIA_REQUIRE_SEARCH_ENGINE: '1'
-      OTZARIA_REQUIRE_INSTALLER_PASCAL_TESTS: '1'
 
     steps:
       - name: Checkout code

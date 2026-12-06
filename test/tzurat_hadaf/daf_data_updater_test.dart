@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_data_updater.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 
 void main() {
   late Directory directory;
@@ -16,8 +18,14 @@ void main() {
     directory = await Directory.systemTemp.createTemp('daf-updater-');
     installed = File('${directory.path}/tzurat_hadaf.db');
     await installed.writeAsString('previous database');
+    TalmudDafRepository.debugApprovedCoverage = {
+      digest: const DafSourceCoverage({}),
+    };
   });
-  tearDown(() async => directory.delete(recursive: true));
+  tearDown(() async {
+    TalmudDafRepository.debugApprovedCoverage = null;
+    await directory.delete(recursive: true);
+  });
 
   String release({String? checksum, bool withAsset = true}) => jsonEncode({
     'tag_name': 'v1',
@@ -59,6 +67,40 @@ void main() {
           expect(expectedSha256, digest);
           await File(destPath).writeAsBytes(corrupt ? [1, 2, 3] : bytes);
         },
+  );
+
+  test(
+    'no approved asset skips destination, client and status callbacks',
+    () async {
+      TalmudDafRepository.debugApprovedCoverage = null;
+      final disabledUpdater = DafDataUpdater(
+        destination: () async =>
+            throw StateError('destination must not be read'),
+        clientFactory: () => throw StateError('client must not be created'),
+        download: updater().download,
+      );
+      expect(
+        await disabledUpdater.ensureLatest(
+          onPhase: (_) => fail('no update phase with empty approval list'),
+        ),
+        DafDataUpdateResult.disabled,
+      );
+    },
+  );
+
+  test(
+    'a release checksum outside the approval list is not downloaded',
+    () async {
+      TalmudDafRepository.debugApprovedCoverage = {
+        sha256.convert([0]).toString(): const DafSourceCoverage({}),
+      };
+      expect(
+        await updater().ensureLatest(),
+        DafDataUpdateResult.unapprovedAsset,
+      );
+      expect(await installed.readAsString(), 'previous database');
+      expect(await File('${installed.path}.download').exists(), isFalse);
+    },
   );
 
   test(

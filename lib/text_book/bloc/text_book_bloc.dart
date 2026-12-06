@@ -1448,10 +1448,25 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         (event.show && !TalmudDafAvailability.supports(current.book))) {
       return;
     }
-    unawaited(FixedPagePreferences.save(current.book, event.show));
-    _setAwaitingInitialPageShapeVisibleSync(event.show);
+    bool? legacyColumns;
+    if (event is FallbackFromFixedPageView) {
+      if (!current.showFixedPageView ||
+          event.navigationEpoch != readingNavigationEpoch?.value) {
+        return;
+      }
+      legacyColumns = PageShapeSettingsManager.getViewModePreference(
+        current.book.title,
+      );
+    } else {
+      unawaited(FixedPagePreferences.save(current.book, event.show));
+    }
+    _setAwaitingInitialPageShapeVisibleSync(
+      event.show || legacyColumns == true,
+    );
     final updated = current.copyWith(
       showFixedPageView: event.show,
+      showPageShapeView: legacyColumns,
+      showLeftPane: legacyColumns == true ? false : null,
       selectedIndex: current.selectedIndex,
     );
     emit(updated);

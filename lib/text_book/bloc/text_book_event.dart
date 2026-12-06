@@ -164,6 +164,16 @@ class ToggleFixedPageView extends TextBookEvent {
   List<Object?> get props => [show];
 }
 
+/// חזרה זמנית לקורא הטקסט בעקבות כשל אימות של צורת הדף.
+class FallbackFromFixedPageView extends ToggleFixedPageView {
+  const FallbackFromFixedPageView(this.navigationEpoch) : super(false);
+
+  final int navigationEpoch;
+
+  @override
+  List<Object?> get props => [navigationEpoch];
+}
+
 class UpdateCommentators extends TextBookEvent {
   final List<String> commentators;
 

@@ -44,6 +44,8 @@ class TalmudDafAvailability {
   }
 
   static Future<void> ensureLoaded() async {
+    final trusted = TalmudDafRepository.trustedCoverage;
+    if (trusted.isEmpty) return;
     final String path;
     try {
       path = await databasePath();
@@ -61,7 +63,6 @@ class TalmudDafAvailability {
     if (_loaded) return;
     if (_loading != null) return _loading!;
     final generation = _generation;
-    final trusted = TalmudDafRepository.trustedCoverage;
     final job =
         Isolate.run(() async {
           final coverage = trusted[await sha256OfFileFast(path)];
@@ -123,7 +124,9 @@ class TalmudDafAvailability {
       book.versionTitle == null;
 
   static bool supports(Book book) {
-    if (!isCandidate(book)) return false;
+    if (!isCandidate(book) || TalmudDafRepository.trustedCoverage.isEmpty) {
+      return false;
+    }
     if (!_observing) {
       WidgetsBinding.instance.addObserver(_lifecycle);
       _observing = true;
@@ -142,7 +145,9 @@ class TalmudDafAvailability {
   }
 
   static Future<bool> canOpen(TextBook book, List<TocEntry> toc) async {
-    if (!isCandidate(book)) return false;
+    if (!isCandidate(book) || TalmudDafRepository.trustedCoverage.isEmpty) {
+      return false;
+    }
     await ensureLoaded();
     if (!supports(book)) return false;
     TalmudDafRepository? repository;

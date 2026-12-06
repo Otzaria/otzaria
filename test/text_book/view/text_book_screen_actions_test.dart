@@ -1421,6 +1421,12 @@ void main() {
         expect(find.text('מפרשים בצד'), findsOneWidget);
         expect(find.text('תצוגת טורים'), findsOneWidget);
         expect(find.text('פתח כרטיסיית מפרשים'), findsOneWidget);
+
+        bloc.receivedEvents.clear();
+        await tester.tap(find.text('מפרשים מתחת'));
+        await tester.pumpAndSettle();
+        expect(bloc.receivedEvents.whereType<ToggleFixedPageView>(), isEmpty);
+        expect(bloc.receivedEvents.whereType<TogglePageShapeView>(), isEmpty);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
