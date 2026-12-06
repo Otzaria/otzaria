@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/data/data_providers/attached_line_ref_reader.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -26,7 +26,7 @@ Future<String> refFromIndex(
 Future<String?> refFromDbLine(TextBook book, int index) => _lineRefFromDb(
   book,
   index,
-  'breadcrumb',
+  heRef: false,
   (repo, bookId) => repo.getLineBreadcrumb(bookId, index),
 );
 
@@ -35,31 +35,36 @@ Future<String?> refFromDbLine(TextBook book, int index) => _lineRefFromDb(
 Future<String?> heRefFromDbLine(TextBook book, int index) => _lineRefFromDb(
   book,
   index,
-  'heRef',
+  heRef: true,
   (repo, bookId) => repo.getLineHeRef(bookId, index),
 );
 
-/// ספר רשמי נקרא ב-[DbReadWorker]: שאילתה סינכרונית על ה-UI תוקעת את
-/// החלון כשהדיסק איטי. ספרים אישיים ומצורפים נקראים מהמאגר שלהם.
+/// שאילתה סינכרונית על ה-UI תוקעת את החלון כשהדיסק איטי: ספר רשמי נקרא
+/// ב-[DbReadWorker] ומצורף ב-[AttachedLineRefReader]. רק user_books.db נקרא בחיבור שלו, שגם כותב אליו.
 Future<String?> _lineRefFromDb(
   TextBook book,
   int index,
-  String workerMethod,
-  Future<String?> Function(SeforimRepository repo, int bookId) direct,
-) async {
+  Future<String?> Function(SeforimRepository repo, int bookId) direct, {
+  required bool heRef,
+}) async {
   final bookId = book.id;
   if (bookId == null) return null;
   try {
-    final repository = switch (book.source) {
-      OfficialBookSource() => SqliteDataProvider.instance.repository,
-      UserBookSource() => await UserBooksDatabaseHolder.instance.repository,
-      AttachedBookSource(:final slug) =>
-        await AttachedLibraryRegistry.instance.repositoryFor(slug),
-    };
+    final source = book.source;
+    if (source case AttachedBookSource(:final slug)) {
+      return await AttachedLineRefReader.readForSlug(slug, (
+        bookId: bookId,
+        lineIndex: index,
+        heRef: heRef,
+      ));
+    }
+    final repository = source.isOfficial
+        ? SqliteDataProvider.instance.repository
+        : await UserBooksDatabaseHolder.instance.repository;
     if (repository == null) return null;
     final dbPath = SqliteDataProvider.instance.dbPath;
     if (book.source.isOfficial && dbPath.isNotEmpty) {
-      return await DbReadWorker.batched(workerMethod, {
+      return await DbReadWorker.batched(heRef ? 'heRef' : 'breadcrumb', {
         'dbPath': dbPath,
         'bookId': bookId,
         'lineIndex': index,
