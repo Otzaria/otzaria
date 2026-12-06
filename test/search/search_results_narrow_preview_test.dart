@@ -21,6 +21,8 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -49,6 +51,8 @@ void main() {
     double screenWidth = 1400,
     bool searchShowPreview = true,
     double textScale = 1,
+    TextDirection textDirection = TextDirection.rtl,
+    bool compact = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(screenWidth, 700);
@@ -76,8 +80,11 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(
+          extensions: [compact ? AppDensity.compact : AppDensity.regular],
+        ),
         builder: (context, child) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: textDirection,
           child: MediaQuery(
             data: MediaQuery.of(
               context,
@@ -249,6 +256,67 @@ void main() {
           findsWidgets,
           reason: 'הפוקוס חוזר לרשימת התוצאות',
         );
+      },
+    );
+  }
+
+  // Y-PLONI ב-#6727: בפריסת חלוניות נתמכת כפתור הגדלת הטקסט נחתך או יוצא
+  // מהאזור הלחיץ של התצוגה. כל פעולה בסרגל התצוגה צריכה להיות בתוכה ולחיצה.
+  for (final layout in const [
+    (width: 220.0, rtl: true, compact: false, scale: 1.3),
+    (width: 320.0, rtl: true, compact: false, scale: 1.3),
+    (width: 360.0, rtl: true, compact: false, scale: 1.3),
+    (width: 600.0, rtl: true, compact: false, scale: 1.3),
+    (width: 799.0, rtl: true, compact: false, scale: 1.3),
+    (width: 220.0, rtl: false, compact: true, scale: 1.0),
+    (width: 360.0, rtl: false, compact: true, scale: 1.0),
+  ]) {
+    testWidgets(
+      'אזור ברוחב ${layout.width} (${layout.rtl ? 'RTL' : 'LTR'}, '
+      '${layout.compact ? 'צפוף' : 'רגיל'}, טקסט ×${layout.scale}): '
+      'כל פעולות סרגל התצוגה בתוכה ולחיצות',
+      (tester) async {
+        final harness = await pumpLayout(
+          tester,
+          width: layout.width,
+          textScale: layout.scale,
+          textDirection: layout.rtl ? TextDirection.rtl : TextDirection.ltr,
+          compact: layout.compact,
+        );
+
+        await singleTap(tester);
+        expect(harness.tab.previewTarget.value, isNotNull);
+        // סוף אנימציית הפתיחה של החלונית.
+        await tester.pump(const Duration(seconds: 1));
+
+        final panel = find.byType(BookPreviewPanel);
+        final panelRect = tester.getRect(panel);
+        final actions = find.descendant(
+          of: panel,
+          matching: find.byType(SquareIconButton),
+        );
+        expect(actions, findsAtLeastNWidgets(4));
+        for (final action in actions.evaluate()) {
+          final finder = find.byWidget(action.widget);
+          final rect = tester.getRect(finder);
+          final tooltip = (action.widget as SquareIconButton).tooltip;
+          expect(
+            panelRect.left <= rect.left + 0.01 &&
+                rect.right <= panelRect.right + 0.01 &&
+                panelRect.top <= rect.top + 0.01 &&
+                rect.bottom <= panelRect.bottom + 0.01,
+            isTrue,
+            reason: '"$tooltip" ($rect) בתוך התצוגה ($panelRect)',
+          );
+          final box = tester.renderObject(finder);
+          final result = tester.hitTestOnBinding(rect.center);
+          expect(
+            result.path.any((entry) => identical(entry.target, box)),
+            isTrue,
+            reason: 'לחיצה על מרכז "$tooltip" מגיעה לכפתור',
+          );
+        }
+        expect(tester.takeException(), isNull);
       },
     );
   }
