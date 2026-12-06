@@ -1756,7 +1756,7 @@
   "שמור בתור": "Queue report",
   "סיים שמירה מקומית": "Finish local cleanup",
   "אפשר להדביק באמצעות Ctrl+V, Shift+Insert או היסטוריית הלוח Win+V.": "Paste with Ctrl+V, Shift+Insert or Windows clipboard history (Win+V).",
-  "עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד (1 MiB = 1,048,576 בתים).": "Up to 10 MiB per file and 20 MiB for all attachments together (1 MiB = 1,048,576 bytes).",
+  "עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד.": "Up to 10 MiB per file and 20 MiB for all attachments together.",
   "הדבקת תמונה מהלוח": "Paste image from clipboard",
   "הסרת התמונה": "Remove image",
   "לא ניתן היה לאסוף מידע אבחון": "Diagnostic information could not be collected",
