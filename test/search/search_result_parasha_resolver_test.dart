@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -13,6 +14,7 @@ SearchResult _result(
   String path = 'id:1',
   String title = 'בראשית',
   bool isPdf = false,
+  TextStatus textStatus = TextStatus.ok,
   List<MergedSibling> merged = const [],
   bool continuesToNextLine = false,
 }) => SearchResult(
@@ -25,7 +27,7 @@ SearchResult _result(
   filePath: path,
   mergedCount: merged.length + 1,
   merged: merged,
-  textStatus: TextStatus.ok,
+  textStatus: textStatus,
   continuesToNextLine: continuesToNextLine,
 );
 
@@ -38,6 +40,10 @@ MergedSibling _sibling(int segment, {String path = 'id:1'}) => MergedSibling(
   filePath: path,
 );
 
+Map<int, SearchParashaLabel> _entries(Map<int, String> labels) => labels.map(
+  (segment, label) => MapEntry(segment, (label: label, lineReference: null)),
+);
+
 void main() {
   late SearchResultParashaResolver resolver;
   late int generation;
@@ -46,13 +52,18 @@ void main() {
   late List<(BookSource, List<int>)> batches;
   late Map<int, String> labels;
 
-  String reference(int segment, {String path = 'id:1'}) =>
-      resolver.referenceFor(
-        path: path,
-        title: 'בראשית',
-        segment: segment,
-        reference: 'בראשית ו',
-      );
+  String reference(
+    int segment, {
+    String path = 'id:1',
+    TextStatus? textStatus = TextStatus.ok,
+    String indexedReference = 'בראשית ו',
+  }) => resolver.referenceFor(
+    path: path,
+    title: 'בראשית',
+    segment: segment,
+    reference: indexedReference,
+    textStatus: textStatus,
+  );
 
   setUp(() {
     generation = 1;
@@ -75,7 +86,10 @@ void main() {
       },
       loadLabels: (book, indices) async {
         batches.add((book.source, indices.toList()));
-        return {for (final i in indices) if (labels[i] != null) i: labels[i]!};
+        return _entries({
+          for (final i in indices)
+            if (labels[i] != null) i: labels[i]!,
+        });
       },
       catalogGeneration: () => generation,
     );
@@ -147,6 +161,52 @@ void main() {
     expect(resolutions, isEmpty);
   });
 
+  test('תוצאה מיושנת או לא זמינה אינה מקבלת פרשה גם מהמטמון', () async {
+    final stale = _result(153, textStatus: TextStatus.stale);
+    final unavailable = _result(152, textStatus: TextStatus.unavailable);
+    await resolver.load([stale, unavailable]);
+    expect(resolutions, isEmpty);
+    expect(batches, isEmpty);
+
+    await resolver.load([_result(153), _result(152), stale, unavailable]);
+    expect(reference(153), 'בראשית ו · פרשת נח');
+    expect(reference(152), 'בראשית ו · פרשת בראשית');
+    expect(reference(153, textStatus: stale.textStatus), stale.reference);
+    expect(
+      reference(152, textStatus: unavailable.textStatus),
+      unavailable.reference,
+    );
+  });
+
+  test('אחות צריכה הפניה תואמת לשורה שלה, גם כשהפרשה כבר במטמון', () async {
+    resolver.dispose();
+    resolver = SearchResultParashaResolver(
+      resolveBook: (path, {required indexedTitle}) async =>
+          (book: books[path], isStale: false),
+      loadLabels: (book, indices) async => {
+        152: (label: 'פרשת בראשית', lineReference: null),
+        153: (label: 'פרשת נח', lineReference: 'בראשית, ו, ט'),
+      },
+      catalogGeneration: () => generation,
+    );
+    await resolver.load([
+      _result(152, merged: [_sibling(153)]),
+    ]);
+    expect(
+      reference(153, textStatus: null, indexedReference: 'בראשית ו:ט'),
+      'בראשית ו:ט · פרשת נח',
+    );
+    expect(
+      reference(153, textStatus: null, indexedReference: 'בראשית ו:ח'),
+      'בראשית ו:ח',
+    );
+    expect(
+      reference(153, textStatus: null, indexedReference: 'בראשית, פרק ו'),
+      'בראשית, פרק ו',
+    );
+    expect(reference(152, textStatus: null), 'בראשית ו');
+  });
+
   test('מיקום ללא פרשה נשמר כתשובה שלילית בלי לשנות מראה מקום', () async {
     await resolver.load([_result(999)]);
     await resolver.load([_result(999)]);
@@ -208,7 +268,7 @@ void main() {
   });
 
   test('החלפת קטלוג בזמן קריאת פרשות אינה מפרסמת תוצאה ישנה', () async {
-    final pending = Completer<Map<int, String>>();
+    final pending = Completer<Map<int, SearchParashaLabel>>();
     final started = Completer<void>();
     resolver.dispose();
     resolver = SearchResultParashaResolver(
@@ -223,13 +283,13 @@ void main() {
     final loading = resolver.load([_result(153)]);
     await started.future;
     generation++;
-    pending.complete({153: 'פרשת נח'});
+    pending.complete(_entries({153: 'פרשת נח'}));
     expect(await loading, isFalse);
     expect(reference(153), 'בראשית ו');
   });
 
   test('בקשה חדשה גוברת על קריאה ישנה שמסתיימת מאוחר', () async {
-    final first = Completer<Map<int, String>>();
+    final first = Completer<Map<int, SearchParashaLabel>>();
     final started = Completer<void>();
     resolver.dispose();
     resolver = SearchResultParashaResolver(
@@ -240,14 +300,14 @@ void main() {
           started.complete();
           return first.future;
         }
-        return Future.value({153: 'פרשת נח'});
+        return Future.value(_entries({153: 'פרשת נח'}));
       },
       catalogGeneration: () => generation,
     );
     final old = resolver.load([_result(152)]);
     await started.future;
     await resolver.load([_result(153)]);
-    first.complete({152: 'פרשת בראשית'});
+    first.complete(_entries({152: 'פרשת בראשית'}));
     expect(await old, isFalse);
     expect(reference(152), 'בראשית ו');
     expect(reference(153), 'בראשית ו · פרשת נח');
@@ -255,7 +315,7 @@ void main() {
 
   test('ביטול מפורש וסגירה מטפלים גם בשגיאה שמגיעה באיחור', () async {
     for (final close in [false, true]) {
-      final pending = Completer<Map<int, String>>();
+      final pending = Completer<Map<int, SearchParashaLabel>>();
       final started = Completer<void>();
       resolver.dispose();
       resolver = SearchResultParashaResolver(
@@ -290,7 +350,7 @@ void main() {
         calls++;
         if (calls == 1) throw const DbReadWorkerBusy('test');
         if (calls == 2) throw StateError('temporary read failure');
-        return {153: 'פרשת נח'};
+        return _entries({153: 'פרשת נח'});
       },
       catalogGeneration: () => generation,
     );
@@ -329,6 +389,7 @@ void main() {
         title: 'בראשית',
         segment: 153,
         reference: '',
+        textStatus: TextStatus.ok,
       ),
       'פרשת נח',
     );
@@ -338,6 +399,7 @@ void main() {
         title: 'בראשית',
         segment: 153,
         reference: 'עמוד א',
+        textStatus: TextStatus.ok,
         isPdf: true,
       ),
       'עמוד א',

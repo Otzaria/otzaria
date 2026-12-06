@@ -63,7 +63,7 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  Map<int, String> load(
+  Map<int, SearchParashaLabel> readLabels(
     List<int> indices, {
     int bookId = 1,
     String title = 'בראשית',
@@ -77,8 +77,33 @@ void main() {
     untrusted: untrusted,
   );
 
+  Map<int, String> load(
+    List<int> indices, {
+    int bookId = 1,
+    String title = 'בראשית',
+    bool untrusted = false,
+    String? sourcePath,
+  }) => readLabels(
+    indices,
+    bookId: bookId,
+    title: title,
+    untrusted: untrusted,
+    sourcePath: sourcePath,
+  ).map((index, entry) => MapEntry(index, entry.label));
+
   test('ו:ח וו:ט באותו פרק מקבלים פרשות שונות, ולא את שם העלייה', () {
     expect(load([152, 153]), {152: 'פרשת בראשית', 153: 'פרשת נח'});
+  });
+
+  test('תווית והפניה מוחזרות מאותה שורה, עם תמיכה במסד בלי heRef', () {
+    expect(readLabels([153])[153], (label: 'פרשת נח', lineReference: null));
+    db.execute('ALTER TABLE line ADD COLUMN heRef TEXT');
+    db.execute("UPDATE line SET heRef = 'בראשית, ו, ח' WHERE id = 6173023");
+    db.execute("UPDATE line SET heRef = 'בראשית, ו, ט' WHERE id = 6173024");
+    expect(readLabels([152, 153]), {
+      152: (label: 'פרשת בראשית', lineReference: 'בראשית, ו, ח'),
+      153: (label: 'פרשת נח', lineReference: 'בראשית, ו, ט'),
+    });
   });
 
   test('כולל תחילת וסוף הספר, בלי לנחש שורה שאינה קיימת', () {
@@ -173,7 +198,9 @@ void main() {
     db.execute('BEGIN');
     for (final index in indices) {
       db.execute('INSERT INTO line VALUES (?, 1, ?)', [9000000 + index, index]);
-      db.execute('INSERT INTO line_alt_toc VALUES (?, 1, 10)', [9000000 + index]);
+      db.execute('INSERT INTO line_alt_toc VALUES (?, 1, 10)', [
+        9000000 + index,
+      ]);
     }
     db.execute('COMMIT');
     final result = load([...indices, 2000, -1]);
@@ -191,7 +218,10 @@ void main() {
       },
       (db: db, capabilities: DbCapabilities.probe(db)),
     );
-    expect(result, {152: 'פרשת בראשית', 153: 'פרשת נח'});
+    expect(result, {
+      152: (label: 'פרשת בראשית', lineReference: null),
+      153: (label: 'פרשת נח', lineReference: null),
+    });
     expect(db.select('SELECT 1').single.values, [1]);
   });
 
