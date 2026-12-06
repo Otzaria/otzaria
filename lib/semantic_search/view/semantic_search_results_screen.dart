@@ -422,20 +422,24 @@ class _SemanticSearchResultsScreenState
         searchId != bloc.state.searchId) {
       return;
     }
-    final searchContext = await bloc.feedbackContextFor(searchId);
-    if (!mounted ||
-        !identical(bloc, _bloc) ||
-        searchContext == null ||
-        (sibling == null && bloc.isUserBookAt(index))) {
-      return;
-    }
-    final openId = bloc.recordOpen(
-      index,
-      via,
-      sibling: sibling,
-      expectedContext: searchContext,
-      expectedItem: parent,
-    );
+    final feedback = bloc.feedbackContextFor(searchId).then((
+      searchContext,
+    ) async {
+      if (!mounted ||
+          !identical(bloc, _bloc) ||
+          searchContext == null ||
+          (sibling == null && bloc.isUserBookAt(index))) {
+        return null;
+      }
+      final openId = await bloc.recordOpen(
+        index,
+        via,
+        sibling: sibling,
+        expectedContext: searchContext,
+        expectedItem: parent,
+      );
+      return openId == null ? null : (context: searchContext, openId: openId);
+    });
     SemanticDwellBinding.of(
       context.read<TabsBloc>(),
       context.read<NavigationBloc>(),
@@ -443,11 +447,17 @@ class _SemanticSearchResultsScreenState
       // פתיחה רגילה עשויה למקד כרטיסייה קיימת — נקשרת לפעילה הבאה.
       tab: inBackground ? opened : null,
       resultsTab: widget.tab,
-      onEnd: (dwell, reason) => openId.then((id) async {
-        if (id != null) {
-          await bloc.recordDwell(searchContext, id, dwell, reason);
+      onEnd: (dwell, reason) async {
+        final recorded = await feedback;
+        if (recorded != null) {
+          await bloc.recordDwell(
+            recorded.context,
+            recorded.openId,
+            dwell,
+            reason,
+          );
         }
-      }),
+      },
     );
   }
 

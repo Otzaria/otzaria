@@ -34,6 +34,7 @@ import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/view/widgets/semantic_result_card.dart';
 import 'package:otzaria/semantic_search/services/semantic_dwell_binding.dart';
+import 'package:otzaria/semantic_search/services/semantic_dwell_tracker.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
@@ -92,6 +93,15 @@ class _RecordingTabsBloc extends Bloc<TabsEvent, TabsState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PendingSnapshotSource extends FakeResultsSource {
+  _PendingSnapshotSource() : super(items: [resultItem(1)]);
+
+  final snapshot = Completer<SemanticEngineSnapshot>();
+
+  @override
+  Future<SemanticEngineSnapshot> engineSnapshot() => snapshot.future;
 }
 
 class _RecordingIndexingBloc extends Bloc<IndexingEvent, IndexingState>
@@ -1448,6 +1458,45 @@ void main() {
     expect(settings.events, contains(const UpdateSearchShowPreview(false)));
     expect(tester.getSize(card).width, closeTo(before.width, 1));
     expectInPlace();
+  });
+
+  testWidgets('מעבר לספר אחר בזמן הכנת המשוב מסיים את העיון בספר שנפתח', (
+    tester,
+  ) async {
+    final source = _PendingSnapshotSource();
+    final harness = await pumpScreen(tester, injectedSource: source);
+    final context = tester.element(find.byType(SemanticSearchResultsScreen));
+    final tracker = SemanticDwellBinding.of(
+      harness.tabs,
+      context.read<NavigationBloc>(),
+    ).tracker;
+    final otherTab = Object();
+    void observe(Object active, List<Object> open) {
+      tracker.observe(
+        SemanticDwellObservation(
+          activePane: active,
+          openPanes: open,
+          showsTabs: true,
+        ),
+      );
+    }
+
+    observe(harness.tab, [harness.tab, otherTab]);
+    await tester.tap(find.text('ספר 1, א'));
+    await settle(tester);
+    final opened = harness.tabs.opened.single.tab;
+    observe(opened, [harness.tab, opened, otherTab]);
+    observe(otherTab, [harness.tab, opened, otherTab]);
+    expect(harness.recorder.opens, isEmpty);
+
+    source.snapshot.complete(const SemanticEngineSnapshot(state: 'ready'));
+    await settle(tester);
+
+    expect(harness.recorder.opens, hasLength(1));
+    expect(
+      harness.recorder.dwells.map((dwell) => dwell.end),
+      [SearchFeedbackDwellEnd.tabSwitched],
+    );
   });
 
   testWidgets('פתיחה מושהית אינה מיוחסת לתוצאה מהחיפוש החדש', (tester) async {
