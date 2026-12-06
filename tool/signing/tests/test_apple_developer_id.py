@@ -18,6 +18,7 @@ from signing.common.policy import load_policy
 from signing.common.provider import SigningError, create_provider, registered_providers
 from signing.providers import ad_hoc, apple_developer_id  # noqa: F401  (register the providers)
 from signing.providers.ad_hoc import AdHocProvider
+from signing.tests.shell import usable_bash
 from signing.providers.apple_developer_id import AppleDeveloperIdProvider
 
 MACOS = Path(__file__).resolve().parents[1] / "macos"
@@ -363,7 +364,7 @@ class DeveloperIdScriptFlagsTest(unittest.TestCase):
         self.assertIn("needs a real identity, not ad-hoc", text)
 
 
-@unittest.skipIf(shutil.which("bash") is None, "needs bash")
+@unittest.skipIf(usable_bash() is None, "needs bash")
 class VerifyEntitlementsBehaviourTest(unittest.TestCase):
     """verify_app.sh against a fake `codesign`: the signed entitlements must equal the source plist
     as a WHOLE (every key and every value), not only by key names."""
@@ -401,7 +402,7 @@ class VerifyEntitlementsBehaviourTest(unittest.TestCase):
         signed.write_text(signed_plist, encoding="utf-8")
         environment = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(self.tmp),
                        "FAKE_ENTITLEMENTS": str(signed), "VERIFY_ENTITLEMENTS_FILE": str(self.source)}
-        done = subprocess.run(["bash", str(MACOS / "verify_app.sh"), str(self.target)], capture_output=True, text=True,
+        done = subprocess.run([usable_bash(), str(MACOS / "verify_app.sh"), str(self.target)], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", env=environment, timeout=60)
         return done.returncode, done.stdout + done.stderr
 
