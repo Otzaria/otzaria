@@ -116,6 +116,32 @@ void main() {
   );
 
   blocTest<TextBookBloc, TextBookState>(
+    'רשימת מפרשים מאוחרת שומרת הערות inline ומכבדת בחירה ריקה משוחזרת',
+    build: () => bloc,
+    seed: () => _seed(book: book, content: const ['preview']),
+    act: (bloc) async {
+      bloc.add(
+        const ApplyFullBookContent(
+          bookTitle: 'ספר בדיקה',
+          content: ['שורה<sup>א</sup><i class="footnote">הערה</i>'],
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(
+        const UpdateAvailableCommentators(['רש"י'], [], restoredSelection: []),
+      );
+    },
+    verify: (bloc) {
+      final state = bloc.state as TextBookLoaded;
+      expect(state.availableCommentatorsForAutoOpen, [
+        'רש"י',
+        kNotesCommentatorTitle,
+      ]);
+      expect(state.activeCommentators, isEmpty);
+    },
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
     'ApplyBookContentRange מוסיף את "הערות" כשהערה inline מופיעה רק בהמשך הספר (מחוץ לחלון הראשוני)',
     build: () => bloc,
     seed: () => _seed(
@@ -678,7 +704,10 @@ class _ContentRepository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async => (all: const <String>[], rare: const <String>{});
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async => (
+    all: const <String>[],
+    rare: const <String>{},
+    unresolved: const <String>{},
+  );
 }

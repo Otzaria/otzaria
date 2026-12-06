@@ -28,11 +28,15 @@ class LinkTargetSummary {
   /// המסד של ספר היעד; null — המסד של הספר הנקרא.
   final BookSource? targetSource;
 
+  /// הספרים שבפועל מקושרים תחת הכותרת במקור היעד.
+  final List<int> targetBookIds;
+
   const LinkTargetSummary({
     required this.targetTitle,
     required this.connectionType,
     required this.linkCount,
     this.targetSource,
+    this.targetBookIds = const [],
   });
 }
 

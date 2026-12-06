@@ -140,19 +140,33 @@ Future<List<String>> loadUserCommentatorTitles({
   required int? bookCategoryId,
   required BookSource source,
 }) async {
+  final availability = await loadUserCommentatorAvailability(
+    bookTitle: bookTitle,
+    bookCategoryId: bookCategoryId,
+    source: source,
+  );
+  return availability.keys.toList();
+}
+
+/// האם לכל כותרת של מפרש משתמש יש קישור שניתן להציג.
+Future<Map<String, bool>> loadUserCommentatorAvailability({
+  required String bookTitle,
+  required int? bookCategoryId,
+  required BookSource source,
+}) async {
   final dbPath = UserBooksDatabaseHolder.instance.openDbPath;
-  if (dbPath == null) return const [];
+  if (dbPath == null) return const {};
   final isUserBook = source.isUser;
   final db = source.attachedSlug;
   return _readUserContent(
     dbPath,
-    (ucr) => ucr.userCommentatorTitles(
+    (ucr) => ucr.userCommentatorAvailability(
       bookTitle,
       sourceIsUserBook: isUserBook,
       sourceDb: db,
       sourceCategoryId: db == null ? bookCategoryId : null,
     ),
-    ifSkipped: const [],
+    ifSkipped: const <String, bool>{},
   );
 }
 

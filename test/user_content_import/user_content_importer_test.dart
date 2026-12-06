@@ -426,6 +426,17 @@ void main() {
         UserLinkRecord(
           sourceTitle: 'ברכות',
           sourceIsUserBook: false,
+          sourceCategoryId: 4,
+          sourceLineIndex: 906,
+          targetTitle: 'ביאור',
+          targetIsUserBook: true,
+          targetCategoryId: 10,
+          targetRef: 'לא קיים',
+          connectionType: LinkTypes.commentary,
+        ),
+        UserLinkRecord(
+          sourceTitle: 'ברכות',
+          sourceIsUserBook: false,
           sourceCategoryId: 7,
           sourceLineIndex: 904,
           targetTitle: 'קטגוריה אחרת',
@@ -469,6 +480,14 @@ void main() {
           sourceCategoryId: 4,
         ),
         ['ביאור', 'ללא יעד פתור', 'פירוש מצורף'],
+      );
+      expect(
+        await repo.userCommentatorAvailability(
+          'ברכות',
+          sourceIsUserBook: false,
+          sourceCategoryId: 4,
+        ),
+        {'ביאור': true, 'ללא יעד פתור': false, 'פירוש מצורף': true},
       );
     });
 

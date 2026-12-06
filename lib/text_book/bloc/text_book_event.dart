@@ -482,12 +482,14 @@ class UpdateAvailableCommentators extends TextBookEvent {
   final List<dynamic> commentatorGroups;
   final Set<String> rareCommentators;
   final List<String>? restoredSelection;
+  final Set<String> unresolvedCommentators;
 
   const UpdateAvailableCommentators(
     this.availableCommentators,
     this.commentatorGroups, {
     this.rareCommentators = const {},
     this.restoredSelection,
+    this.unresolvedCommentators = const {},
   });
 
   @override
@@ -496,6 +498,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
     commentatorGroups,
     rareCommentators,
     restoredSelection,
+    unresolvedCommentators,
   ];
 }
 

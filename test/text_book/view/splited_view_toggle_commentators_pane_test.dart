@@ -342,6 +342,33 @@ void main() {
       expect(paneOpen(tester), isFalse);
     });
 
+    testWidgets('קישור משתמש לא פתיר אינו פותח את החלונית', (tester) async {
+      final tab = await pumpSplitedView(
+        tester,
+        showSplitView: true,
+        defaultCommentaryOpen: true,
+        activeCommentators: const ['מפרש משתמש'],
+      );
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          availableCommentators: const ['מפרש משתמש'],
+          unresolvedCommentators: const {'מפרש משתמש'},
+          commentatorsLoaded: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isFalse);
+
+      bloc.emitState(
+        (bloc.state as TextBookLoaded).copyWith(
+          unresolvedCommentators: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(paneOpen(tester), isTrue);
+    });
+
     testWidgets('ההחלטה מתקבלת רק אחרי טעינת רשימת מפרשי הספר', (
       tester,
     ) async {

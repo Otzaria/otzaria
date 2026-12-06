@@ -38,14 +38,16 @@ void main() {
 
   tearDown(() => db.close());
 
+  sqlite3.ResultSet summaryRows() => db.select(
+    bookLinkTargetsForwardSql(
+      hasLinkRanges: true,
+      suppressedFilter: suppressedSideFilter(true, displayedSide: 0),
+    ),
+    [1, 1],
+  );
+
   Map<String, int> summary() => {
-    for (final row in db.select(
-      bookLinkTargetsForwardSql(
-        hasLinkRanges: true,
-        suppressedFilter: suppressedSideFilter(true, displayedSide: 0),
-      ),
-      [1, 1],
-    ))
+    for (final row in summaryRows())
       '${row['targetBookTitle']}:${row['connectionTypeName']}':
           row['linkCount'] as int,
   };
@@ -76,5 +78,12 @@ void main() {
       'רש"י:REFERENCE': 1,
       'רמב"ן:COMMENTARY': 3,
     });
+    final duplicate = summaryRows().singleWhere(
+      (row) => row['targetBookTitle'] == 'רמב"ן',
+    );
+    expect(
+      (duplicate['targetBookIds'] as String).split(','),
+      unorderedEquals(['3', '4']),
+    );
   });
 }

@@ -296,6 +296,15 @@ class TextBookLoaded extends TextBookState {
   final bool hasExplicitCommentators;
   final List<CommentatorGroup> commentatorGroups;
   final List<String> availableCommentators;
+  /// כותרות שנשארות ברשימת הבחירה אף שאין להן קישור פתיר.
+  final Set<String> unresolvedCommentators;
+
+  Iterable<String> get availableCommentatorsForAutoOpen =>
+      unresolvedCommentators.isEmpty
+      ? availableCommentators
+      : availableCommentators.where(
+          (title) => !unresolvedCommentators.contains(title),
+        );
 
   /// טעינת רשימת המפרשים הסתיימה; מבחין בין ספר בלי מפרשים לרשימה שעוד נטענת.
   final bool commentatorsLoaded;
@@ -429,6 +438,7 @@ class TextBookLoaded extends TextBookState {
     this.hasExplicitCommentators = false,
     required this.commentatorGroups,
     required this.availableCommentators,
+    this.unresolvedCommentators = const {},
     this.commentatorsLoaded = false,
     this.rareCommentators = const {},
     required this.links,
@@ -645,6 +655,7 @@ class TextBookLoaded extends TextBookState {
     bool? hasExplicitCommentators,
     List<CommentatorGroup>? commentatorGroups,
     List<String>? availableCommentators,
+    Set<String>? unresolvedCommentators,
     bool? commentatorsLoaded,
     Set<String>? rareCommentators,
     List<Link>? links,
@@ -804,6 +815,8 @@ class TextBookLoaded extends TextBookState {
       commentatorGroups: commentatorGroups ?? this.commentatorGroups,
       availableCommentators:
           availableCommentators ?? this.availableCommentators,
+      unresolvedCommentators:
+          unresolvedCommentators ?? this.unresolvedCommentators,
       commentatorsLoaded: commentatorsLoaded ?? this.commentatorsLoaded,
       rareCommentators: rareCommentators ?? this.rareCommentators,
       links: links ?? this.links,
@@ -931,6 +944,7 @@ class TextBookLoaded extends TextBookState {
     divineNames,
     bookNotes,
     availableCommentators.length,
+    _SetProp(unresolvedCommentators),
     commentatorsLoaded,
     _SetProp(rareCommentators),
     links.length,
