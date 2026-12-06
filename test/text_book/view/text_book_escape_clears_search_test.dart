@@ -180,11 +180,24 @@ Future<void> main() async {
   testWidgets(
     'חיפוש טקסט מסומן מתחיל מברירות המחדל השמורות (issue #3690)',
     (tester) async {
-      SearchDefaults.saveExactDefaults(const {'קידומות דקדוקיות': true});
-      SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+      SearchDefaults.saveExactDefaults(const {
+        'קידומות דקדוקיות': true,
+      }, scope: SearchDefaultsScope.inBook);
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       addTearDown(() {
-        SearchDefaults.saveExactDefaults(const {});
-        SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
+        SearchDefaults.saveExactDefaults(
+          const {},
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDistanceDefault(
+          0,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
       });
       final bloc = await pumpScreen(
         tester,
@@ -212,13 +225,29 @@ Future<void> main() async {
   testWidgets('בחירת מילה והוספת מילה משמרות תבנית ברירות מחדל ובכל סדר', (
     tester,
   ) async {
-    SearchDefaults.saveExactDefaults(const {'קידומות דקדוקיות': true});
-    SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
-    SearchDefaults.saveAnyOrderDefault(true);
+    SearchDefaults.saveExactDefaults(const {
+      'קידומות דקדוקיות': true,
+    }, scope: SearchDefaultsScope.inBook);
+    SearchDefaults.saveDistanceDefault(
+      3,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveAnyOrderDefault(true, scope: SearchDefaultsScope.inBook);
     addTearDown(() {
-      SearchDefaults.saveExactDefaults(const {});
-      SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-      SearchDefaults.saveAnyOrderDefault(false);
+      SearchDefaults.saveExactDefaults(
+        const {},
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        0,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveAnyOrderDefault(
+        false,
+        scope: SearchDefaultsScope.inBook,
+      );
     });
     final bloc = await pumpScreen(
       tester,
