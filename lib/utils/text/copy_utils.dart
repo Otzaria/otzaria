@@ -52,12 +52,15 @@ class CopyUtils {
     bool removeNikud = false,
     TextDisplayProfile? profile,
   }) {
+    final textProfile = profile?.showAnchorMarkers == false
+        ? profile!.copyWith(anchorMarkers: MarkVisibility.show)
+        : profile;
     final processedPlainText = applyCopyPreferences(
       text: plainText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     if ((!replaceHolyNames && !removeNikud && profile == null) ||
@@ -74,11 +77,13 @@ class CopyUtils {
     }
 
     final processedHtmlText = _applyCopyPreferencesToHtml(
-      htmlText: htmlText,
+      htmlText: profile?.showAnchorMarkers == false && htmlText != plainText
+          ? removeFootnoteMarkers(htmlText)
+          : htmlText,
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
-      profile: profile,
+      profile: textProfile,
     );
 
     final normalizedPlainText = _normalizeCopiedText(processedPlainText);
@@ -435,13 +440,7 @@ class CopyUtils {
     }
 
     debugHtmlParseCount++;
-    // ציוני הערות מוסתרים יחד עם ציוני המפרשים (issue #4389) — כאלמנט שלם,
-    // לפני שהפענוח מפרק אותם לצמתי טקסט.
-    final fragment = html_parser.parseFragment(
-      profile == null || profile.showAnchorMarkers
-          ? htmlText
-          : removeFootnoteMarkers(htmlText),
-    );
+    final fragment = html_parser.parseFragment(htmlText);
     _applyPreferencesToTextNodes(
       fragment.nodes,
       replaceHolyNames: replaceHolyNames,
