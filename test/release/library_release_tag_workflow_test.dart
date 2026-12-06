@@ -88,7 +88,11 @@ void main() {
         contains('bash tool/release/download_library_db.sh'),
       );
     }
-    expect('SEFORIM_LIBRARY_TAG: $tagOutput'.allMatches(workflow).length, 3);
+    expect(
+      'SEFORIM_LIBRARY_TAG: $tagOutput'.allMatches(workflow).length,
+      4,
+      reason: 'שלוש הורדות DB ושלב האריזה של האינדקס',
+    );
     final downloader = read('tool/release/download_library_db.sh');
     expect(downloader, contains(r'tag=${SEFORIM_LIBRARY_TAG:-}'));
     expect(downloader, contains(r'download="$base/download/$tag"'));
