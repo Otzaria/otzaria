@@ -140,6 +140,13 @@ class _RecordingVerifier extends ReleaseVerifier {
       throw UnimplementedError();
 
   @override
-  Future<void> verifyFile(File file, String assetName) async =>
-      seen.add(assetName);
+  Future<VerifiedFile?> verifyFile(
+    File file,
+    String assetName, {
+    Iterable<String>? platforms,
+    Iterable<String>? architectures,
+  }) async {
+    seen.add(assetName);
+    return null;
+  }
 }

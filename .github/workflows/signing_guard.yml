@@ -30,7 +30,7 @@ jobs:
     outputs:
       signing: ${{ steps.changes.outputs.signing }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -40,9 +40,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE" ] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- \
-              tool/signing docs/security CODE_SIGNING_POLICY.md \
-              .github/workflows/build-and-announce.yml .github/actions/attest-release-record lib/update/signature \
-              .github/workflows/{signing_guard,signing_key_expiry,ci_gate}.yml; then
+              tool/signing tool/release tool/version docs/security CODE_SIGNING_POLICY.md lib/update/signature \
+              .github/workflows/build-and-announce.yml .github/workflows/deploy-*.yml \
+              .github/workflows/signing_*.yml .github/workflows/ci_gate.yml .github/actions; then
             echo 'signing=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Scan tracked files and pull request commits
@@ -56,22 +56,66 @@ jobs:
           fi
           python3 tool/signing/common/secret_guard.py "${args[@]}"
 
+  # הבדיקות של מנגנון החתימה אינן תלויות בתווית run-ci: שינוי ב-tool/signing, ב-workflow השחרור או בתיעוד האבטחה
+  # חייב להריץ אותן תמיד (הן זולות; ה-job של כל מערכת ההפעלה היקרה יותר נשאר מאחורי השער).
   policy:
     name: policy, keyring and key expiry
-    needs: [gate, secrets]
-    if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
+    needs: [secrets]
+    if: needs.secrets.outputs.signing == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0   # the keyring is compared with the pull request's base
       - name: Validate the signing policy and the keyring
         run: python3 -m signing.common.key_expiry --fail-within 0
         working-directory: tool
-      - name: Workflow security lint (signing secrets, injection, pull_request_target)
+      # A revocation may not be removed or reverted, a key may not disappear, the version may not go back.
+      - name: Keyring rollback protection
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m signing.common.keyring_progress --base-ref "$BASE_SHA" --repo-root ..
+        working-directory: tool
+      - name: Workflow security lint (signing secrets, injection, pull_request_target, action pinning)
         run: python3 tool/signing/lint_workflows.py
+      - name: Workflow inventory (every workflow that ships, signs or calls out is classified)
+        run: python3 tool/signing/audit_workflows.py --check
 
+  # Ubuntu: תמיד. gh (אימות Attestations מקוון-למחצה מול fixture אמיתי) מותקן ב-runner, ובלעדיו הבדיקה נכשלת ולא מדלגת.
   tests:
+    name: unit tests (ubuntu-latest)
+    needs: [secrets]
+    if: needs.secrets.outputs.signing == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Tool versions
+        shell: bash
+        run: |
+          python --version
+          gh --version | head -1
+          gpg --version | head -1 || echo "gpg missing: its tests are skipped"
+          openssl version || true
+      # test-only: the remote-provider stand-in signs with a throw-away RSA key; the workflow tests read the YAML
+      - name: Install the test dependencies
+        run: python -m pip install "cryptography==50.0.2" "PyYAML==6.0.2"
+      - name: Unit and key-script tests
+        shell: bash
+        env:
+          OTZARIA_REQUIRE_GH: '1'
+        run: python -m unittest discover -s tool/signing/tests -t tool -v
+      - name: Release-policy tests (publishing guard)
+        run: python -m unittest discover -s tool/release -p 'test_latest_release_policy.py' -v
+
+  # Windows ו-macOS: ה-scripts הם bash ו-PowerShell, וה-runner מקבל אותם דרך Git Bash; מאחורי השער (יקר).
+  tests_other_os:
     name: unit tests (${{ matrix.os }})
     needs: [gate, secrets]
     if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
@@ -79,20 +123,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Tool versions
         shell: bash
         run: |
           python --version
+          gh --version | head -1
           gpg --version | head -1 || echo "gpg missing: its tests are skipped"
           openssl version || true
+      - name: Install the test dependencies
+        run: python -m pip install "cryptography==50.0.2" "PyYAML==6.0.2"
       - name: Unit and key-script tests
         shell: bash   # Git Bash on Windows: the scripts are bash, and its PATH carries gpg/openssl
+        env:
+          OTZARIA_REQUIRE_GH: '1'
         run: python -m unittest discover -s tool/signing/tests -t tool -v

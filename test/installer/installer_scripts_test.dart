@@ -2735,8 +2735,14 @@ void main() {
         ];
         expect(sources, isNotEmpty);
         for (final source in sources) {
+          // המאמת נארז רק כש-PinnedFingerprints אינו ריק (#if), והוא הקובץ היחיד שאינו עיצוב.
+          if (source == '{#VerifierExe}') continue;
           expect(source, startsWith(r'assistant_art\'), reason: source);
         }
+        expect(
+          sources.where((s) => !s.startsWith(r'assistant_art\')),
+          anyOf(isEmpty, ['{#VerifierExe}']),
+        );
         // העיצוב אינו במאגר ונמשך לפני הבנייה: בלעדיו הקומפילציה נעצרת בהסבר.
         expect(script, contains('#if !FileExists(AssistantArtIsi)'));
         expect(
@@ -3091,15 +3097,30 @@ void main() {
         File('.github/workflows/build-and-announce.yml').readAsStringSync(),
         contains('--out release-files/otzaria-release-manifest.json'),
       );
+      // שמות חומר החתימה קבועים בחוזה עם ה-workflow (tool/signing/release) ועם המאמת, כמו שם
+      // המניפסט: הם אינם נכסי רכיבים. הרשימה סגורה, ושם נוסף ייכשל כאן.
+      const signedConsts = [
+        "KeyAssetName = 'otzaria-release-signing-key.asc';",
+        "SignedListAssetName = 'otzaria-release-assets.json';",
+        "SignedListSigAssetName = 'otzaria-release-assets.json.asc';",
+        "VerifierExeName = 'otzaria_verify.exe';",
+      ];
+      for (final signed in signedConsts) {
+        expect(script, contains(signed));
+      }
       expect(
-        script.replaceAll(manifestConst, ''),
+        signedConsts.fold(
+          script.replaceAll(manifestConst, ''),
+          (text, signed) => text.replaceAll(signed, ''),
+        ),
         isNot(contains('otzaria-')),
       );
       // explorer.exe ו-curl.exe הם תוכניות מערכת, לא נכסים של release. מחברי
       // זמננו אינו במניפסט: שמו הוא החוזה עם האפליקציה (offlinePackageName).
       const zmanenuConst = "ZmanenuArchive = 'zmanenu-offline.tar.zst';";
       expect(script, contains(zmanenuConst));
-      final literals = script
+      final literals = signedConsts
+          .fold(script, (text, signed) => text.replaceAll(signed, ''))
           .replaceAll(zmanenuConst, '')
           .replaceAll(r"ExpandConstant('{win}\explorer.exe')", '')
           .replaceAll(r"ExpandConstant('{win}\Sysnative\curl.exe')", '')
@@ -3166,8 +3187,17 @@ void main() {
       // ושל מחברי זמננו: רשימת ה-release ומניפסט החלקים, שהם מקור ה-hash שלו.
       expect(
         RegExp(r'FetchToTemp\(').allMatches(script).length,
-        5,
-        reason: 'רק רשימות ה-release והמניפסטים יורדים בלי hash',
+        6,
+        reason:
+            'רק רשימות ה-release והמניפסטים יורדים בלי hash, וקובצי החתימה '
+            '(FetchSignatureAsset): החתימה היא שמאמתת, ולא hash',
+      );
+      expect(
+        _routine(script, 'procedure FetchSignatureAsset('),
+        contains(
+          'FetchToTemp(AssetUrl(SignedRepository, PinnedTag, Name), Name)',
+        ),
+        reason: 'קובצי החתימה רק מ-release של Otzaria/otzaria בתג שננעל',
       );
       expect(
         RegExp(
@@ -4129,6 +4159,7 @@ void main() {
         'DevSelectionDump',
         'DevApiBase',
         'DevAssetBase',
+        'DevVerifyDump',
       ]) {
         expect(workflow, isNot(contains(define)), reason: define);
         expect(script, contains('#ifdef $define'));
@@ -4140,8 +4171,8 @@ void main() {
       }
       expect(
         RegExp(r'GetEnv\("([^"]+)"\)').allMatches(script).map((m) => m[1]),
-        ['OTZARIA_ASSISTANT_RELEASE_TAG'],
-        reason: 'משתנה סביבה ב-runner לא יפעיל מצב פיתוח',
+        ['OTZARIA_ASSISTANT_RELEASE_TAG', 'OTZARIA_PINNED_FINGERPRINTS'],
+        reason: 'משתנה סביבה ב-runner לא יפעיל מצב פיתוח; הטביעות המקובעות רק מפעילות אימות',
       );
     });
 
@@ -4490,6 +4521,11 @@ void main() {
         for (final m in RegExp(
           r"(?:CustomMessage\('|Msg1\('|\{cm:)(\w+)",
         ).allMatches(script))
+          m[1]!,
+        // הטבלה VerifierMessageKey מחזירה מפתחות ש-VerifyFail מציג דרך CustomMessage.
+        for (final m in RegExp(
+          r"Result := '(\w+)';",
+        ).allMatches(_routine(script, 'function VerifierMessageKey(')))
           m[1]!,
       };
       final defined = {

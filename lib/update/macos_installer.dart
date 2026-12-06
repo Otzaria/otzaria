@@ -41,9 +41,27 @@ String buildMacUpdateScript({
   required String appBundlePath,
   required int appPid,
   required bool relaunchApp,
+  String? expectedSha256,
 }) {
   final app = shellQuote(appBundlePath);
   final zip = shellQuote(zipPath);
+  if (expectedSha256 != null &&
+      !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha256)) {
+    throw ArgumentError('Not a SHA-256: $expectedSha256');
+  }
+  // עם גיבוב חתום: העותק נלקח לתיקיית העבודה הסודית, נבדק שם ומחולץ משם — לא מהקובץ
+  // שהמשתמש (או תהליך אחר שלו) יכול היה להחליף בזמן ההמתנה ליציאת התוכנה.
+  final source = expectedSha256 == null ? zip : '"\$WORK/update.zip"';
+  final sealedCopy = expectedSha256 == null
+      ? ''
+      : '''
+cp $zip "\$WORK/update.zip"
+ACTUAL=\$(shasum -a 256 "\$WORK/update.zip" | cut -d' ' -f1)
+if [ "\$ACTUAL" != "$expectedSha256" ]; then
+  echo "שגיאה: קובץ העדכון שונה אחרי האימות — ההתקנה בוטלה" >&2
+  exit 1
+fi
+''';
   return '''
 #!/bin/bash
 # סקריפט עדכון אוצריא — נוצר אוטומטית על ידי מנגנון העדכון ונמחק בסיומו.
@@ -63,8 +81,8 @@ while kill -0 $appPid 2>/dev/null; do sleep 0.2; done
 WORK=\$(mktemp -d)
 trap 'rm -rf "\$WORK"' EXIT
 
-echo "מחלץ את העדכון..."
-ditto -x -k $zip "\$WORK"
+${sealedCopy}echo "מחלץ את העדכון..."
+ditto -x -k $source "\$WORK"
 NEW_APP=\$(find "\$WORK" -maxdepth 1 -name '*.app' -print -quit)
 if [ -z "\$NEW_APP" ]; then
   echo "שגיאה: לא נמצאה אפליקציה בקובץ העדכון" >&2
@@ -94,6 +112,7 @@ Future<void> installMacUpdate({
   required File zipFile,
   required String appBundlePath,
   required bool relaunchApp,
+  String? expectedSha256,
 }) async {
   final scriptFile = File(
     p.join(p.dirname(zipFile.path), 'otzaria-update.command'),
@@ -104,6 +123,7 @@ Future<void> installMacUpdate({
       appBundlePath: appBundlePath,
       appPid: pid,
       relaunchApp: relaunchApp,
+      expectedSha256: expectedSha256,
     ),
   );
   await Process.run('chmod', ['+x', scriptFile.path]);
