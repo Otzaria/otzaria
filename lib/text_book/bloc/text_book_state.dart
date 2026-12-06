@@ -341,8 +341,8 @@ class TextBookLoaded extends TextBookState {
   /// העוגן הראשי של הבחירה — מניע גלילה, highlight, ניווט TOC ודיווח טעות.
   final int? selectedIndex;
 
-  /// יעד בקשת החיפוש האחרונה; המזהה מבדיל גם בין לחיצות על אותה תוצאה.
-  final ({int line, int requestId})? searchResultNavigation;
+  /// יעד החיפוש האחרון. בקשת אתחול יכולה להגיע גם משחזור כרטיסייה.
+  final ({int line, int requestId, bool isInitial})? searchResultNavigation;
 
   /// מזהה הבחירה הפעילה מקישור, להצגת המפרשים שמתחת לפסקה.
   final int linkSelectionRequestId;
@@ -671,7 +671,7 @@ class TextBookLoaded extends TextBookState {
     bool? continuousReadingMode,
     List<bool>? loadedLineFlags,
     int? selectedIndex,
-    ({int line, int requestId})? searchResultNavigation,
+    ({int line, int requestId, bool isInitial})? searchResultNavigation,
     bool clearSearchResultNavigation = false,
     int? linkSelectionRequestId,
     bool clearSelectedIndex = false,

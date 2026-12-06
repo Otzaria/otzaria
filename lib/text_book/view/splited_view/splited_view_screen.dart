@@ -71,7 +71,6 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   bool _paneOpen = false;
   // פתיחה אוטומטית של פאנל המפרשים מתבצעת פעם אחת בלבד לכל טעינת מסך.
   bool _didAutoOpenCommentary = false;
-  int? _handledSearchResultRequest;
   // מונח החיפוש להדגשה בטאב המפרשים (התוצאה שנחתה בהערה).
   late final ValueNotifier<String> _searchHighlightNotifier;
   int? _currentTabIndex;
@@ -224,7 +223,6 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       oldWidget.tab.openNotesTabNotifier.removeListener(_onOpenNotesTabRequest);
       widget.tab.openNotesTabNotifier.addListener(_onOpenNotesTabRequest);
       _didAutoOpenCommentary = false;
-      _handledSearchResultRequest = null;
       _restorePaneState();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _maybeAutoOpenCommentaryPane();
@@ -298,9 +296,8 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
 
   void _closePane() {
     final state = context.read<TextBookBloc>().state;
-    if (state is TextBookLoaded) {
-      _handledSearchResultRequest =
-          state.searchResultNavigation?.requestId ?? 0;
+    if (state case TextBookLoaded(searchResultNavigation: final request?)) {
+      widget.tab.handledSearchResultRequestId = request.requestId;
     }
     setState(() => _setPaneOpen(false));
     widget.onPaneClosed?.call();
@@ -392,7 +389,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     );
   }
 
-  /// חושף התאמה בהערה פעם אחת לכל ניווט חיפוש מפורש, גם באותה שורה.
+  /// חושף התאמה בהערה פעם אחת לכל יעד חיפוש, גם באותה שורה.
   void _maybeOpenNotesForSearchMatch() {
     if (!mounted || !widget.showSplitView) return;
     final state = context.read<TextBookBloc>().state;
@@ -400,15 +397,19 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     final request = state.searchResultNavigation;
     if (request == null) return;
     final requestId = request.requestId;
-    if (_handledSearchResultRequest == requestId) return;
+    if (widget.tab.handledSearchResultRequestId == requestId) return;
+    if (request.isInitial && widget.tab.commentaryPaneOpen == false) {
+      widget.tab.handledSearchResultRequestId = requestId;
+      return;
+    }
     final idx = request.line;
     final query = state.searchText;
     if (query.trim().isEmpty || idx < 0 || idx >= state.content.length) {
-      _handledSearchResultRequest = requestId;
+      widget.tab.handledSearchResultRequestId = requestId;
       return;
     }
     if (!state.isContentLineLoaded(idx)) return;
-    _handledSearchResultRequest = requestId;
+    widget.tab.handledSearchResultRequestId = requestId;
     if (!queryMatchesInlineNoteOnly(
       state.content[idx],
       query,

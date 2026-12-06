@@ -360,13 +360,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       // בדיקות widget בונות את המסך בלי LibraryBloc.
     }
 
-    final pendingSidebarTab = Settings.getValue<int>(
-      'key-sidebar-tab-index-pending',
-    );
-    if (pendingSidebarTab != null && pendingSidebarTab >= 0) {
-      _sidebarTabIndex = pendingSidebarTab;
-      _sidebarOpenRequested = true;
-    }
+    widget.tab.personalNotesPaneRequest.addListener(_schedulePersonalNotesPane);
+    _schedulePersonalNotesPane();
 
     // וודא שהמיקום הנוכחי נשמר בטאב
 
@@ -721,6 +716,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     widget.tab.navNextSegmentNotifier.removeListener(_onNavNextSegment);
     widget.tab.navPreviousTocNotifier.removeListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.removeListener(_onNavNextToc);
+    widget.tab.personalNotesPaneRequest.removeListener(
+      _schedulePersonalNotesPane,
+    );
 
     tabController.dispose();
     _searchHost.dispose();
@@ -735,6 +733,21 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _textBookSub.cancel();
     _libraryReloadSub?.cancel();
     super.dispose();
+  }
+
+  void _schedulePersonalNotesPane() {
+    if (!widget.tab.personalNotesPaneRequest.value) return;
+    // ממתינים לתצוגה המעודכנת, למשל כשהבקשה מגיעה תוך כדי מעבר לצורת הדף.
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<TextBookBloc>().state;
+      if (state is TextBookLoaded &&
+          widget.tab.takePersonalNotesPaneRequest()) {
+        _openPersonalNotesForCurrentView(state);
+      }
+    });
+    binding.ensureVisualUpdate();
   }
 
   void _openPersonalNotesForCurrentView(TextBookLoaded state) {
@@ -921,37 +934,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   widget.tab.lines.keepViewAcrossRelayout();
                 }
               }
-              final pendingSidebarTab = Settings.getValue<int>(
-                'key-sidebar-tab-index-pending',
-              );
-              if (pendingSidebarTab != null && pendingSidebarTab >= 0) {
-                if (_sidebarTabIndex != pendingSidebarTab ||
-                    !_sidebarOpenRequested) {
-                  setState(() {
-                    _sidebarTabIndex = pendingSidebarTab;
-                    _sidebarOpenRequested = true;
-                  });
-                }
-                if (state.showSplitView) {
-                  Settings.setValue<int>('key-sidebar-tab-index-pending', -1);
-                }
-              } else if (!state.showSplitView && _sidebarTabIndex != null) {
+              if (!state.showSplitView && _sidebarTabIndex != null) {
                 setState(() {
                   _sidebarTabIndex = null;
                   _sidebarOpenRequested = false;
                 });
               }
+              _schedulePersonalNotesPane();
             }
           },
           builder: (context, state) {
             if (state is TextBookInitial) {
-              // איפוס אינדקס הכרטיסייה כשטוענים ספר חדש
-              final pendingSidebarTab = Settings.getValue<int>(
-                'key-sidebar-tab-index-pending',
-              );
-              if (_sidebarTabIndex != null &&
-                  (pendingSidebarTab == null || pendingSidebarTab < 0)) {
+              if (_sidebarTabIndex != null) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
                   setState(() {
                     _sidebarTabIndex = null;
                     _sidebarOpenRequested = false;
