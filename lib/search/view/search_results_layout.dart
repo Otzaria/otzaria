@@ -123,6 +123,11 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   /// פעולת החיפוש של חלונית הסינון — מוזנת לסרגל שבסרגל העליון.
   final NavPanelSearchHost _searchHost = NavPanelSearchHost();
 
+  /// אזור התוצאות עובר בין הפריסה הצרה לרחבה בלי להיבנות מחדש: בלי המפתח
+  /// מעבר ברוחב 800 מאבד את מצב הרשימה ואת הפוקוס, ו-Escape כבר לא מגיע
+  /// לתצוגה המקדימה שנשארה פתוחה מעליה (issue #6080).
+  final GlobalKey _resultsKey = GlobalKey();
+
   @override
   void dispose() {
     _searchHost.dispose();
@@ -186,7 +191,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 Container(
                   clipBehavior: Clip.hardEdge,
                   decoration: _resultsDecoration(context),
-                  child: widget.results,
+                  child: KeyedSubtree(key: _resultsKey, child: widget.results),
                 ),
                 ValueListenableBuilder(
                   valueListenable: widget.tab.isLeftPaneOpen,
@@ -248,7 +253,10 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                     mainContent: Container(
                       clipBehavior: Clip.hardEdge,
                       decoration: _resultsDecoration(context),
-                      child: widget.results,
+                      child: KeyedSubtree(
+                        key: _resultsKey,
+                        child: widget.results,
+                      ),
                     ),
                     paneContent: _buildFacetPane(),
                     paneWidth: paneWidth,
