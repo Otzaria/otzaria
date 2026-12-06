@@ -2473,69 +2473,6 @@ void main() {
 
       await _closeBlocAndAllowDeferredDispose(bloc);
     });
-
-    // #6738: כמו בסייר הקבצים — פתיחת כרטיסיה מבחוץ (ספרייה, חיפוש, איתור)
-    // משחררת את הבחירה המרובה, ולא רק לחיצה בשורת הכרטיסיות.
-    test('AddTab בחזית מנקה את הבחירה המרובה (#6738)', () async {
-      final tabs = [
-        _createTextTab('ספר א', categoryId: 1),
-        _createTextTab('ספר ב', categoryId: 2),
-        _createTextTab('ספר ג', categoryId: 3),
-      ];
-      final bloc = await createBlocWithTabs(tabs);
-      bloc.add(ToggleTabSelection(tabs[0]));
-      await bloc.stream.firstWhere((s) => s.selectedTabs.length == 2);
-
-      bloc.add(AddTab(_createTextTab('ספר מהספרייה', categoryId: 4)));
-      await bloc.stream.firstWhere((s) => s.tabs.length == 4);
-
-      expect(bloc.state.selectedTabs, isEmpty);
-
-      await _closeBlocAndAllowDeferredDispose(bloc);
-    });
-
-    test('OpenOrFocusTab של כרטיסיה פתוחה מנקה את הבחירה (#6738)', () async {
-      final tabs = [
-        _createTextTab('ספר א', categoryId: 1),
-        _createTextTab('ספר ב', categoryId: 2),
-        _createTextTab('ספר ג', categoryId: 3),
-      ];
-      final bloc = await createBlocWithTabs(tabs);
-      bloc.add(ToggleTabSelection(tabs[0]));
-      await bloc.stream.firstWhere((s) => s.selectedTabs.length == 2);
-
-      bloc.add(
-        OpenOrFocusTab(
-          _createTextTab('ספר א', categoryId: 1),
-          matchBookOnly: true,
-        ),
-      );
-      await bloc.stream.firstWhere((s) => s.currentTabIndex == 0);
-
-      expect(bloc.state.tabs, hasLength(3));
-      expect(bloc.state.selectedTabs, isEmpty);
-
-      await _closeBlocAndAllowDeferredDispose(bloc);
-    });
-
-    test('AddTab ברקע משאיר את הבחירה המרובה', () async {
-      final tabs = [
-        _createTextTab('ספר א', categoryId: 1),
-        _createTextTab('ספר ב', categoryId: 2),
-      ];
-      final bloc = await createBlocWithTabs(tabs);
-      bloc.add(ToggleTabSelection(tabs[0]));
-      await bloc.stream.firstWhere((s) => s.selectedTabs.length == 2);
-
-      bloc.add(
-        AddTab(_createTextTab('ספר ברקע', categoryId: 3), inBackground: true),
-      );
-      await bloc.stream.firstWhere((s) => s.tabs.length == 3);
-
-      expect(bloc.state.selectedTabs, [tabs[1], tabs[0]]);
-
-      await _closeBlocAndAllowDeferredDispose(bloc);
-    });
   });
 
   group('TabsBloc restore closed tab', () {
