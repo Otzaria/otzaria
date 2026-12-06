@@ -457,6 +457,78 @@ void main() {
     expect(browser.tourBookCardRect(), tester.getRect(target));
   });
 
+  // "מורה נבוכים" לצד תת-התיקייה "מפרשים": הספר עצמו קודם (issue #6232).
+  Category baseBookCategory(Library library) {
+    final category = Category(
+      title: 'מורה נבוכים',
+      description: '',
+      shortDescription: '',
+      order: 1,
+      subCategories: [
+        Category(
+          title: 'מפרשים',
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [],
+          books: [TextBook(title: 'אפודי על מורה נבוכים', author: '')],
+          parent: null,
+        ),
+      ],
+      books: [
+        TextBook(title: 'מבוא', author: '', order: 1),
+        TextBook(title: 'מורה נבוכים', author: '', order: 2),
+      ],
+      parent: library,
+    );
+    category.subCategories.single.parent = category;
+    return category;
+  }
+
+  testWidgets('ספר ששמו כשם התיקייה מוצג ברשת לפני תתי-התיקיות '
+      '(issue #6232)', (tester) async {
+    final library = Library(categories: []);
+    final focusRepository = FocusRepository()
+      ..librarySearchController.clear()
+      ..librarySearchFocusNode.unfocus();
+    await _pumpBrowser(
+      tester,
+      LibraryState(
+        library: library,
+        currentCategory: baseBookCategory(library),
+      ),
+      focusRepository: focusRepository,
+    );
+
+    final order = <String?>[];
+    focusRepository.librarySearchFocusNode.requestFocus();
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      order.add(_focusedLibraryItem());
+    }
+    expect(order, ['book:מורה נבוכים', 'category:מפרשים', 'book:מבוא']);
+  });
+
+  testWidgets('ספר ששמו כשם התיקייה מוצג ברשימה לפני תתי-התיקיות '
+      '(issue #6232)', (tester) async {
+    final library = Library(categories: []);
+    await _pumpBrowser(
+      tester,
+      LibraryState(
+        library: library,
+        currentCategory: baseBookCategory(library),
+      ),
+      settingsState: SettingsState.initial().copyWith(libraryViewMode: 'list'),
+    );
+
+    double top(String text) =>
+        tester.getTopLeft(find.text(text, findRichText: true).last).dy;
+    expect(top('מורה נבוכים'), lessThan(top('מפרשים')));
+    expect(top('מפרשים'), lessThan(top('מבוא')));
+  });
+
   testWidgets('בתצוגת רשימה החיצים עוברים שורה-שורה ולא חוזרים לשורה '
       'הראשונה (issue #3622)', (tester) async {
     final library = Library(categories: []);

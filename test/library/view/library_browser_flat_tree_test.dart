@@ -238,5 +238,37 @@ void main() {
       expect(bookRows, hasLength(2));
       expect(bookRows[0].parentPath, isNot(bookRows[1].parentPath));
     });
+    test('ספר ששמו כשם התיקייה קודם לתתי-התיקיות שלה (issue #6232)', () {
+      final root = _category(
+        'מורה נבוכים',
+        subCategories: [
+          _category('מפרשים', books: [_book('אפודי על מורה נבוכים')]),
+        ],
+        books: [_book('מבוא', order: 1), _book('מורה נבוכים', order: 2)],
+      );
+
+      final rows = _rows(root);
+
+      expect(
+        [for (final r in rows) r.book?.title ?? r.category!.title],
+        ['מורה נבוכים', 'מפרשים', 'מבוא'],
+      );
+      expect(rows.first.kind, FlatLibraryRowKind.rootBook);
+    });
+
+    test('בלי ספר בשם התיקייה הסדר נשאר: תתי-תיקיות ואז ספרים', () {
+      final root = _category(
+        'מחשבה',
+        subCategories: [
+          _category('מפרשים', books: [_book('פירוש')]),
+        ],
+        books: [_book('מבוא', order: 1), _book('ספר אחר', order: 2)],
+      );
+
+      expect(
+        [for (final r in _rows(root)) r.book?.title ?? r.category!.title],
+        ['מפרשים', 'מבוא', 'ספר אחר'],
+      );
+    });
   });
 }
