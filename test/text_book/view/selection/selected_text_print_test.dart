@@ -8,6 +8,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 String _plain(SelectedTextPrintRequest request) => html_parser
     .parseFragment(request.html)
@@ -52,6 +53,35 @@ void main() async {
       expect(request.html, isNot(contains('after')));
     },
   );
+
+  test('הדפסת בחירה חלקית משמרת עיצוב וקישור סביב ציון מוסתר', () async {
+    const raw =
+        'תחילה <strong>אב</strong> <sup class="footnote-marker">(1)</sup> '
+        '<a href="https://example.org/ref">גד</a> סוף';
+    final rendered = renderSelectionLineWithMarkers(
+      rawText: raw,
+      settings: const RenderSettings(),
+    );
+    final start = rendered.text.indexOf('אב');
+    final shown = rendered.text.substring(start, rendered.text.indexOf(' סוף'));
+    final request = (await _capture(
+      _state(
+        [raw],
+        export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      ),
+      shown,
+      source: SourceSelection.strip(
+        shownText: shown,
+        lines: [rendered],
+        startColumn: start,
+      ),
+    ))!;
+    expect(request.sourceSegments, 1);
+    expect(
+      request.html,
+      '<strong>אב</strong> <a href="https://example.org/ref">גד</a>',
+    );
+  });
 
   test('selection across paragraphs does not expand either boundary', () async {
     final request = (await _capture(
@@ -187,6 +217,7 @@ void main() async {
             blockPrefixLength: 'heading\n'.length,
             markers: [(markerAt, markerAt + 3)],
             structural: [(0, 'heading\n'.length)],
+            notes: [],
           ),
         ],
         startColumn: 0,
@@ -216,6 +247,7 @@ void main() async {
             blockPrefixLength: 0,
             markers: [(0, 3)],
             structural: [],
+            notes: [],
           ),
         ],
         startColumn: 0,
