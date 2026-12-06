@@ -21,7 +21,9 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/services/commentary_service.dart';
+
 import 'dart:io';
+
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 
 class BookContentRange {
@@ -739,11 +741,9 @@ class TextBookRepository {
     if (source.isOfficial && dbPath.isNotEmpty) {
       // batched: כשה-worker אינו זמין השאילתה רצה ב-isolate זמני, לא על ה-UI.
       return (await DbReadWorker.batched('commentatorsByBook', {
-                'dbPath': dbPath,
-                'bookId': bookId,
-              })
-              as List)
-          .cast<Map<String, dynamic>>();
+        'dbPath': dbPath,
+        'bookId': bookId,
+      }) as List).cast<Map<String, dynamic>>();
     }
     return repository.database.linkDao.selectCommentatorsByBook(bookId);
   }
@@ -762,14 +762,12 @@ class TextBookRepository {
     if (source.isOfficial && dbPath.isNotEmpty) {
       // batched: כשה-worker אינו זמין השאילתה רצה ב-isolate זמני, לא על ה-UI.
       return (await DbReadWorker.batched('siblingCommentaryRows', {
-                'dbPath': dbPath,
-                'bookId': bookId,
-                'bookTitle': bookTitle,
-                'lineIndex': lineIndex,
-                'excludeBookId': excludeBookId,
-              })
-              as List)
-          .cast<Map<String, dynamic>>();
+        'dbPath': dbPath,
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'lineIndex': lineIndex,
+        'excludeBookId': excludeBookId,
+      }) as List).cast<Map<String, dynamic>>();
     }
     return repository.getSiblingCommentaryLinkRowsForLine(
       bookId: bookId,
