@@ -159,8 +159,11 @@ jobs:
 
           function Invoke-Iscc([string]$BaseName, [string[]]$Extra, [switch]$ExpectFailure) {
             Write-Host "::group::ISCC $BaseName"
-            $lines = @(& $env:ISCC "/O$out" "/F$BaseName" @Extra installer\download_assistant.iss 2>&1 | ForEach-Object { "$_" })
+            # The compile command stays a line of its own, as in the release workflow: test/installer/installer_scripts_test.dart
+            # recognises compilations of the assistant by that shape and requires the art fetch above to precede each.
+            & "$env:ISCC" "/O$out" "/F$BaseName" @Extra installer\download_assistant.iss 2>&1 | Tee-Object -Variable rawLines | Out-Null
             $code = $LASTEXITCODE
+            $lines = @($rawLines | ForEach-Object { "$_" })
             $lines | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
             Write-Host "::endgroup::"
             if ($ExpectFailure) { return [pscustomobject]@{ Code = $code; Text = ($lines -join "`n") } }

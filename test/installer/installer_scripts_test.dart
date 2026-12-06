@@ -1894,11 +1894,14 @@ void main() {
         'otzar-HB_catalog.db.zst',
         'talmud_bavli_latest.tar.zst',
         'lexical.db.zst',
-        r'installer\zstd.exe',
-        r'installer\7za.exe',
       ]) {
         expect(script, contains(asset));
       }
+      // The extraction tools are staged from exact, hash-pinned releases by the signing tooling (the
+      // policy tool/signing/windows/components.json), the same for both architectures.
+      expect(script, contains(r'tool\signing\windows\stage_third_party.ps1'));
+      expect(script, contains('-Tool zstd.exe, 7za.exe'));
+      expect(script, contains(r'-Destination "installer"'));
     });
   });
 

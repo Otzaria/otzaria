@@ -95,7 +95,7 @@ class WorkflowWiringTest(unittest.TestCase):
                 self.assertLess(sign, order.index(step))
         x64 = dict(steps(self.jobs["build_windows"]))
         self.assertNotIn("Stage zstd for small updates (x64)", x64, "zstd is staged only through the pinned third-party step")
-        self.assertIn(r'Compress-Archive -Path "$relDir\runner\Release\*"', x64["Zip Windows build"])
+        self.assertIn(r'Compress-Archive -Path "build\windows\x64\runner\Release\*"', x64["Zip Windows build"])
 
     def test_the_patched_engine_is_pinned_in_the_verification(self):
         # flutter_windows.dll is not signed by Otzaria (components.json: class "engine"); the verifier
