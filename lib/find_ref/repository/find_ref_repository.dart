@@ -438,6 +438,8 @@ class FindRefRepository {
   /// baseTitle). In production: [FindRefDbIsolate.getBookBaseTexts].
   final Future<List<Map<String, dynamic>>> Function()? loadBookBaseTexts;
 
+  final Future<Map<int, CollectiveWork>> Function()? loadCollectiveWorks;
+
   /// סדר הדור של ספר רשמי מקאש בזיכרון, או null כשהקאש לא נטען.
   /// In production: [GenerationCache].
   final int? Function(int bookId)? cachedEraOrder;
@@ -610,6 +612,7 @@ class FindRefRepository {
     this.resolvePartialLineRefs,
     this.resolveDibburim,
     this.loadBookBaseTexts,
+    this.loadCollectiveWorks,
     this.cachedEraOrder,
     this.getBookEras,
     this.getCategoryPathSync,
@@ -2103,10 +2106,11 @@ class FindRefRepository {
     // המכוון עלול לשבת עמוק ברשימה ולהיחתך ע"י התקרה (למשל "ראש בבא בתרא"
     // בלי אקרוניום → הרא"ש על ב"ב במקום ~138). ממיינים כך שספרים שכותרתם
     // מכסה יותר מטוקני-השאילתה (מעבר לאותיות-מיקום בודדות) ייבדקו קודם.
+    final titleCoverage = <ReferenceBookHit, int>{};
     final bookHits = _prioritizeByTitleCoverage(
       detection,
       queryTokens,
-      _maxTocLookups,
+      titleCoverage,
     );
 
     // אורך ה-phrase שזיהה כל hit: זה שנקבע בלולאה, או קצר יותר ל-hits שנאספו
@@ -2129,7 +2133,12 @@ class FindRefRepository {
       bookHits,
       remainingByHit: remainingByHit,
     );
-    final plans = await _planTocLookups(search, bookHits, remainingByHit);
+    final plans = await _planTocLookups(
+      search,
+      bookHits,
+      remainingByHit,
+      titleCoverage,
+    );
     final tocResponses = plans.requests.isEmpty
         ? const <TocBatchResult>[]
         : await _awaitCurrent(_fetchTocBatch(repository, plans.requests));
@@ -2177,14 +2186,17 @@ class FindRefRepository {
       dibburMatches.addAll(dibburResults);
       results.addAll(dibburResults);
       final requestIndex = plan.requestIndex;
+      final hitResults = _dbHitResults(
+        hit,
+        remainingTokens,
+        exactLines: exactLines[hit.bookId] ?? const <_ExactLine>[],
+        toc: requestIndex == null ? null : tocResponses[requestIndex],
+        isOverCap: plan.isOverCap,
+      );
       results.addAll(
-        _dbHitResults(
-          hit,
-          remainingTokens,
-          exactLines: exactLines[hit.bookId] ?? const <_ExactLine>[],
-          toc: requestIndex == null ? null : tocResponses[requestIndex],
-          isOverCap: plan.isOverCap,
-        ),
+        plan.isPromoted
+            ? hitResults.where((ref) => !ref.isPartialTocMatch)
+            : hitResults,
       );
     }
 
@@ -2237,6 +2249,7 @@ class FindRefRepository {
     _FindRefSearch search,
     List<ReferenceBookHit> bookHits,
     Map<ReferenceBookHit, List<String>> remainingByHit,
+    Map<ReferenceBookHit, int> titleCoverage,
   ) async {
     final queryTokens = search.queryTokens;
     // If the *next* token after the matched book-phrase is an exact book match,
@@ -2251,10 +2264,10 @@ class FindRefRepository {
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
 
-    var tocLookups = 0;
-    final plans = <_TocPlan>[];
-    final requests = <TocBatchRequest>[];
-    for (final hit in bookHits) {
+    final plans = List.filled(bookHits.length, _TocPlan.none);
+    final eligible = <int>[];
+    for (var i = 0; i < bookHits.length; i++) {
+      final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
       // בשמו המדויק ("זוהר בראשית"), הטוקן בכותרתו, או שבזנב ציטוט דף.
@@ -2263,36 +2276,139 @@ class FindRefRepository {
           !hit.namesBookExactly &&
           !hit.titleTokens.contains(nextToken) &&
           !_isSectionThenDafCitation(remainingTokens);
-      if (remainingTokens.isEmpty || suppressTocForCrossBook) {
-        plans.add(_TocPlan.none);
-      } else if (tocLookups >= _maxTocLookups) {
-        plans.add(_TocPlan.overCap);
-      } else {
-        tocLookups++;
-        if (hit.bookId == -1) {
-          plans.add(_TocPlan.pdfOutline);
-          continue;
-        }
-        // ראש-תיבות שזנבו אינו מילת-כותרת ("טור יורה דעה" מול הכותרת "טור")
-        // מציין חלק בתוך הספר; הזנב אינו בהכרח חלק ("חזקוני על התורה") — ולכן נסיגה.
-        final sectionTokens = _acronymSectionTokens(hit);
-        plans.add(_TocPlan.request(requests.length));
-        requests.add((
-          bookId: hit.bookId,
-          bookTitle: hit.title,
-          queryTokens: [...sectionTokens, ...remainingTokens],
-          fallbackTokens: sectionTokens.isEmpty ? null : remainingTokens,
-          // "טור חומ לג ב": סעיף ב בחלק חושן משפט בלבד; הנסיגה כמו ב-TOC.
-          altTocTokens: altBookIds != null && !altBookIds.contains(hit.bookId)
-              ? null
-              : [
-                  ..._spelledOutSection(hit.bookId, sectionTokens),
-                  ...remainingTokens,
-                ],
-        ));
+      if (remainingTokens.isNotEmpty && !suppressTocForCrossBook) {
+        eligible.add(i);
+        plans[i] = _TocPlan.overCap;
       }
     }
+
+    final selected = eligible.take(_maxTocLookups).toList();
+    var promoted = const <int>{};
+    final loadWorks = loadCollectiveWorks;
+    if (loadWorks != null &&
+        eligible.length > _maxTocLookups &&
+        titleCoverage.isNotEmpty &&
+        !search.isDibburQuery &&
+        !queryTokens.contains('דף') &&
+        !queryTokens.contains('עמוד')) {
+      final works = await _awaitCurrent(loadWorks());
+      if (works.isNotEmpty) {
+        promoted = _giveOtherWorksTocSlots(
+          bookHits,
+          titleCoverage,
+          eligible.skip(_maxTocLookups),
+          selected,
+          queryTokens.first,
+          works,
+        );
+      }
+    }
+
+    final requests = <TocBatchRequest>[];
+    for (final i in selected) {
+      final hit = bookHits[i];
+      if (hit.bookId == -1) {
+        plans[i] = _TocPlan.pdfOutline;
+        continue;
+      }
+      final remainingTokens = remainingByHit[hit]!;
+      // זנב כינוי יכול לציין חלק בתוך הספר ("טור יורה דעה") או מילת קישור.
+      final sectionTokens = _acronymSectionTokens(hit);
+      final TocBatchRequest request = (
+        bookId: hit.bookId,
+        bookTitle: hit.title,
+        queryTokens: [...sectionTokens, ...remainingTokens],
+        fallbackTokens: sectionTokens.isEmpty ? null : remainingTokens,
+        altTocTokens: altBookIds != null && !altBookIds.contains(hit.bookId)
+            ? null
+            : [
+                ..._spelledOutSection(hit.bookId, sectionTokens),
+                ...remainingTokens,
+              ],
+      );
+      final existing = requests.indexWhere(
+        (other) =>
+            other.bookId == request.bookId &&
+            other.bookTitle == request.bookTitle &&
+            listEquals(other.queryTokens, request.queryTokens) &&
+            listEquals(other.fallbackTokens, request.fallbackTokens) &&
+            listEquals(other.altTocTokens, request.altTocTokens),
+      );
+      plans[i] = _TocPlan.request(
+        existing < 0 ? requests.length : existing,
+        isPromoted: promoted.contains(i),
+      );
+      if (existing < 0) requests.add(request);
+    }
     return (plans: plans, requests: requests);
+  }
+
+  static const _tocVolumesPerWork = 10;
+
+  /// חיבור שתופס מעל עשר משבצות מפנה אחת לחיבור שטרם נבדק באיכות התאמה דומה.
+  static Set<int> _giveOtherWorksTocSlots(
+    List<ReferenceBookHit> hits,
+    Map<ReferenceBookHit, int> coverage,
+    Iterable<int> waiting,
+    List<int> selected,
+    String firstToken,
+    Map<int, CollectiveWork> collectiveWorks,
+  ) {
+    // המועמדים כאן מגיעים רק מהקטלוג הרשמי ומקובצי PDF מקומיים.
+    Object workOf(ReferenceBookHit hit) =>
+        collectiveWorks[hit.bookId] ?? (hit.bookId, hit.filePath);
+
+    final works = [for (final i in selected) workOf(hits[i])];
+    final volumes = <Object, Set<int>>{};
+    for (var slot = 0; slot < selected.length; slot++) {
+      (volumes[works[slot]] ??= {}).add(hits[selected[slot]].bookId);
+    }
+
+    final normalizedFirst = bookNameMatchToken(firstToken);
+    final donors = <int>[];
+    for (var slot = selected.length - 1; slot >= 0; slot--) {
+      final work = works[slot];
+      final hit = hits[selected[slot]];
+      if (work case CollectiveWork(:final title)
+          when volumes[work]!.length > _tocVolumesPerWork &&
+              (coverage[hit]! >= 2 ||
+                  hit.namesBookExactly ||
+                  bookNameMatchForm(normalizeForFindRefMatch(title)) ==
+                      normalizedFirst)) {
+        donors.add(slot);
+      }
+    }
+    if (donors.isEmpty) return const {};
+
+    final promoted = <int>{};
+    final donatingWorks = {for (final slot in donors) works[slot]};
+    for (final i in waiting) {
+      final hit = hits[i];
+      if (hit.bookId <= 0 || hit.fileType == 'pdf') continue;
+      final work = workOf(hit);
+      if (volumes.containsKey(work)) continue;
+
+      int? replacement;
+      var largest = _tocVolumesPerWork;
+      for (final slot in donors) {
+        final donor = works[slot];
+        final current = hits[selected[slot]];
+        if (donatingWorks.contains(donor) &&
+            volumes[donor]!.length > largest &&
+            coverage[current] == coverage[hit] &&
+            current.rankOrder >= hit.rankOrder) {
+          replacement = slot;
+          largest = volumes[donor]!.length;
+        }
+      }
+      if (replacement == null) continue;
+      donatingWorks.remove(works[replacement]);
+      selected[replacement] = i;
+      promoted.add(i);
+      volumes[work] = {hit.bookId};
+      if (donatingWorks.isEmpty) break;
+    }
+    return promoted;
   }
 
   /// PDF ממערכת הקבצים שאינו במסד: ה-outline שלו משמש כתוכן עניינים.
@@ -3542,11 +3658,11 @@ class FindRefRepository {
   List<ReferenceBookHit> _prioritizeByTitleCoverage(
     _BookDetection detection,
     List<String> queryTokens,
-    int maxTocLookups,
+    Map<ReferenceBookHit, int> coverage,
   ) {
     final hits = detection.hits;
     final significant = _significantTokens(queryTokens);
-    if (hits.length <= maxTocLookups || significant.length < 2) return hits;
+    if (hits.length <= _maxTocLookups || significant.length < 2) return hits;
 
     final indexed =
         [
@@ -3554,7 +3670,10 @@ class FindRefRepository {
             (
               index: i,
               hit: hits[i],
-              score: _nameCoverage(hits[i], significant),
+              score: coverage.putIfAbsent(
+                hits[i],
+                () => _nameCoverage(hits[i], significant),
+              ),
             ),
         ]..sort((a, b) {
           final c = b.score.compareTo(a.score);
@@ -4513,9 +4632,11 @@ class _TocPlan {
     this.requestIndex, {
     this.isOverCap = false,
     this.isPdfOutline = false,
+    this.isPromoted = false,
   });
 
-  const _TocPlan.request(int index) : this._(index);
+  const _TocPlan.request(int index, {bool isPromoted = false})
+    : this._(index, isPromoted: isPromoted);
 
   static const none = _TocPlan._(null);
   static const overCap = _TocPlan._(null, isOverCap: true);
@@ -4525,6 +4646,9 @@ class _TocPlan {
   final int? requestIndex;
   final bool isOverCap;
   final bool isPdfOutline;
+
+  /// משבצת שהתפנתה לחיבור נוסף; מוצגות ממנה התאמות תוכן עניינים מלאות.
+  final bool isPromoted;
 }
 
 /// הספרים שהשאילתה מזכירה ([FindRefRepository._detectBooks]).

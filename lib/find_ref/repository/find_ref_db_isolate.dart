@@ -38,6 +38,9 @@ typedef TocBatchRequest = ({
   List<String>? altTocTokens,
 });
 
+/// שם מקבץ מפורש ומזהי מחבריו בקטלוג הרשמי.
+typedef CollectiveWork = ({String title, String authorIds, int sourceId});
+
 typedef TocBatchResult = ({
   List<Map<String, dynamic>> toc,
   List<Map<String, dynamic>> altToc,
@@ -473,6 +476,26 @@ class FindRefDbIsolate {
     return _castRows(res);
   }
 
+  Future<Map<int, CollectiveWork>>? _collectiveWorks;
+
+  /// זהות חיבורים, נטענת רק כאשר תקרת ה-TOC מחייבת בחירה בין ספרים.
+  Future<Map<int, CollectiveWork>> getBookCollectiveWorks() async {
+    final request = _collectiveWorks ??= _request(
+      'bookCollectiveWorks',
+      const {},
+    ).then((result) => (result as Map).cast<int, CollectiveWork>());
+    try {
+      final works = await request;
+      if (!identical(_collectiveWorks, request)) {
+        throw const FindRefQueryCancelled();
+      }
+      return works;
+    } catch (_) {
+      if (identical(_collectiveWorks, request)) _collectiveWorks = null;
+      rethrow;
+    }
+  }
+
   /// שולף ומכין את קאש הכינויים כולו ב-worker, בלי לממש עשרות אלפי שורות
   /// SQLite על ה-UI isolate.
   Future<AcronymCacheData> getBookAcronymCache() async {
@@ -506,6 +529,7 @@ class FindRefDbIsolate {
     final dbPath = DatabaseConstants.getDatabasePath();
     final service = _instance;
     if (service != null && !service._disposed) {
+      service._collectiveWorks = null;
       service._request('reset', {'dbPath': dbPath}).ignore();
       return;
     }
@@ -532,6 +556,7 @@ class FindRefDbIsolate {
     final service = _instance;
     // אין מופע: אין חיבור פתוח, וה-spawn הבא יקבל את ההשהיה כפקודה ראשונה.
     if (service == null || service._disposed) return true;
+    service._collectiveWorks = null;
     final request = service._request('suspend', const {});
     try {
       final released = await request.timeout(_lifecycleCommandTimeout);
@@ -1192,6 +1217,43 @@ void _workerMain(_Bootstrap bootstrap) {
           throw StateError('seforim.db unavailable for bookBaseTexts');
         }
         return repo.loadBookBaseTexts();
+      case 'bookCollectiveWorks':
+        final repo = await ensureRepo();
+        if (repo == null) {
+          throw StateError('seforim.db unavailable for bookCollectiveWorks');
+        }
+        final capabilities = await repo.database.capabilities;
+        if (!capabilities.hasAuthors ||
+            !capabilities.hasColumn('book', 'collectiveTitleHe') ||
+            !capabilities.hasColumn('book', 'sourceId')) {
+          return const <int, CollectiveWork>{};
+        }
+
+        final db = await repo.database.database;
+        final books =
+            <int, ({String title, int sourceId, List<int> authors})>{};
+        for (final row in db.select('''
+          SELECT b.id, b.collectiveTitleHe, b.sourceId, ba.authorId
+          FROM book b JOIN book_author ba ON ba.bookId = b.id
+          WHERE b.collectiveTitleHe <> '' AND b.sourceId IS NOT NULL
+          ORDER BY b.id, ba.authorId
+        ''')) {
+          final id = row['id'] as int;
+          final title = row['collectiveTitleHe'] as String;
+          final book = books.putIfAbsent(
+            id,
+            () => (title: title, sourceId: row['sourceId'] as int, authors: []),
+          );
+          book.authors.add(row['authorId'] as int);
+        }
+        return <int, CollectiveWork>{
+          for (final entry in books.entries)
+            entry.key: (
+              title: entry.value.title,
+              sourceId: entry.value.sourceId,
+              authorIds: entry.value.authors.join(','),
+            ),
+        };
       case 'bookAcronymCache':
         final repo = await ensureRepo();
         if (repo == null) {
