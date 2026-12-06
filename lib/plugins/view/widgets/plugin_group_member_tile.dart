@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -172,6 +174,30 @@ class _TileSurface extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onFocusChange: (hasFocus) {
+          if (!hasFocus ||
+              FocusManager.instance.highlightMode !=
+                  FocusHighlightMode.traditional) {
+            return;
+          }
+          final node = FocusManager.instance.primaryFocus;
+          if (node == null) return;
+
+          void dismissOnBlur() {
+            if (node.hasPrimaryFocus) return;
+            node.removeListener(dismissOnBlur);
+            Tooltip.dismissAllToolTips();
+          }
+
+          // פותחים רק אחרי שמאזיני הפוקוס סגרו את הרמז הקודם.
+          scheduleMicrotask(() {
+            if (!context.mounted || !node.hasPrimaryFocus) return;
+            final tooltip = context.findAncestorStateOfType<TooltipState>();
+            if (tooltip?.ensureTooltipVisible() ?? false) {
+              node.addListener(dismissOnBlur);
+            }
+          });
+        },
         mouseCursor: onTap == null ? null : SystemMouseCursors.click,
         hoverDuration: Durations.medium1,
         child: child,

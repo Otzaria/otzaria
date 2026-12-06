@@ -408,6 +408,55 @@ void main() {
     });
   }
 
+  testWidgets('Tab shows the full name and status of each focused tile', (
+    tester,
+  ) async {
+    const prefix = 'תוסף ללימוד משותף עם כותרת ארוכה במיוחד';
+    const firstTitle = '$prefix א';
+    const secondTitle = '$prefix ב';
+    final firstTip = find.text('$firstTitle\nבקבוצה: עיון');
+    final secondTip = find.text('$secondTitle\nמושבת');
+    await _openEditor(
+      tester,
+      plugins: [
+        _plugin('a', firstTitle),
+        _plugin('b', secondTitle, enabled: false),
+      ],
+      groups: [
+        PluginGroup(id: 'other', name: 'עיון', pluginIds: ['a']),
+      ],
+    );
+    await tester.tap(_search);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsNothing);
+    expect(secondTip, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsOneWidget);
+    expect(secondTip, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(badge('a', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
+    expect(firstTip, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      badge('a', FluentIcons.checkbox_unchecked_24_regular),
+      findsOneWidget,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(firstTip, findsNothing);
+    expect(secondTip, findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(secondTip, findsNothing);
+  });
+
   testWidgets('tapping a tile while saving does nothing', (tester) async {
     final completion = Completer<void>();
     await _openEditor(tester, onSave: (_, _) => completion.future);
