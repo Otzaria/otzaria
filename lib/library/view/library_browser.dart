@@ -30,6 +30,7 @@ import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
+import 'package:otzaria/library/models/library_search_scope.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_history_navigation.dart';
 import 'package:otzaria/library/models/library_book_selection.dart';
@@ -645,6 +646,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                 p.searchCategoryResults != c.searchCategoryResults ||
                 (_showsEmptyState && p.searchQuery != c.searchQuery) ||
                 p.selectedTopics != c.selectedTopics ||
+                p.searchScope != c.searchScope ||
                 p.selectedMatchFilters != c.selectedMatchFilters,
             builder: (context, state) {
               if (state.error != null) {
@@ -1213,17 +1215,76 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     },
   );
 
-  /// שורת סוג ההתאמה מעל שורת הנושאים.
+  Widget? _buildSearchScopeFilterRow(BuildContext context, LibraryState state) {
+    if (state.searchResults == null || !state.searchScope.isActive) return null;
+    final scope = state.searchScope;
+    final bloc = context.read<LibraryBloc>();
+
+    Widget chip(String label, VoidCallback clear) => Tooltip(
+      message: label,
+      child: Chip(
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        labelStyle: Theme.of(context).textTheme.labelSmall,
+        deleteIcon: const Icon(
+          FluentIcons.dismiss_24_regular,
+          size: AppTokens.iconXS,
+        ),
+        deleteButtonTooltipMessage: context.settingsText('נקה סינון'),
+        onDeleted: () {
+          clear();
+          _refocusSearchBar();
+        },
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.spaceSM,
+        vertical: AppTokens.spaceXS,
+      ),
+      child: Center(
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppTokens.spaceSM,
+          runSpacing: AppTokens.spaceXS,
+          children: [
+            if (scope.author case final author?)
+              chip(
+                context.settingsText(
+                  'מחבר: {author}',
+                  args: {'author': author},
+                ),
+                () => bloc.add(const SelectSearchAuthor(null)),
+              ),
+            if (scope.category case final category?)
+              chip(
+                context.settingsText(
+                  'קטגוריה: {category}',
+                  args: {'category': category.label},
+                ),
+                () => bloc.add(const SelectSearchCategory(null)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// צמצום לפי ספר, סוג ההתאמה והנושאים נשארים ניתנים לביטול בנפרד.
   Widget? _buildResultFilters(BuildContext context, LibraryState state) {
-    final matchRow = _buildMatchFilterSelection(context, state);
-    final topicsRow = _buildTopicFilterRow(context, state);
-    if (matchRow == null || topicsRow == null) return matchRow ?? topicsRow;
-    return Column(children: [matchRow, topicsRow]);
+    final rows = [
+      ?_buildSearchScopeFilterRow(context, state),
+      ?_buildMatchFilterSelection(context, state),
+      ?_buildTopicFilterRow(context, state),
+    ];
+    if (rows.isEmpty) return null;
+    return rows.length == 1 ? rows.single : Column(children: rows);
   }
 
   // מפת סוגי ההתאמה מתחלפת עם כל חיפוש, ולכן מזהה את התוצאות שנספרו.
   WeakReference<Map<Book, int>>? _matchCountsSource;
   List<String>? _matchCountsTopics;
+  LibrarySearchScope? _matchCountsScope;
   Map<LibraryMatchFilter, int> _matchCountsCache = const {};
 
   Widget? _buildMatchFilterSelection(
@@ -1235,11 +1296,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     if (results == null || kinds == null) return null;
     final topics = state.selectedTopics;
     if (!identical(kinds, _matchCountsSource?.target) ||
-        !identical(topics, _matchCountsTopics)) {
+        !identical(topics, _matchCountsTopics) ||
+        state.searchScope != _matchCountsScope) {
       _matchCountsSource = WeakReference(kinds);
       _matchCountsTopics = topics;
+      _matchCountsScope = state.searchScope;
       final counts = <LibraryMatchFilter, int>{};
       for (final book in _filterByTopics(_visibleBooks(results), topics)) {
+        if (!state.searchScope.matchesBook(book)) continue;
         final bookKinds = kinds[book] ?? 0;
         for (final filter in LibraryMatchFilter.values) {
           final bit = filter.bookKind?.bit;
@@ -1251,7 +1315,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       final folders = _filterByTopics(
         state.searchCategoryResults ?? const <Category>[],
         topics,
-      ).length;
+      ).where(state.searchScope.matchesCategory).length;
       if (folders > 0) counts[LibraryMatchFilter.folders] = folders;
       _matchCountsCache = counts;
     }
@@ -1277,6 +1341,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   /// תוצאות האיתור אחרי סינון הנושאים וסוג ההתאמה, לפי סדר התצוגה.
   List<Book> _displayedSearchBooks(LibraryState state, List<Book> visible) {
     if (state.selectedMatchFilters.isEmpty &&
+        !state.searchScope.isActive &&
         (state.selectedTopics?.isEmpty ?? true)) {
       return visible;
     }
@@ -1296,6 +1361,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       state.selectedTopics,
     );
     for (final category in categories) {
+      if (!state.searchScope.matchesCategory(category)) continue;
       (category.isOfficial ? official : other).add(category);
     }
     return (official: official, other: other);
@@ -1793,7 +1859,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       _update(context, state, settingsState, restoreSearchFocus: true);
     }
 
-    return LibraryEmptyStateWidget(
+    final emptyState = LibraryEmptyStateWidget(
       message: message,
       onBack: action == LibraryEmptyStateAction.resetSearch
           ? resetSearch
@@ -1821,6 +1887,15 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       ),
       showSearchElsewhereHint: keepSearch,
     );
+    final scopeRow = _buildSearchScopeFilterRow(context, state);
+    return scopeRow == null
+        ? emptyState
+        : Column(
+            children: [
+              scopeRow,
+              Expanded(child: emptyState),
+            ],
+          );
   }
 
   // ── Content ───────────────────────────────────────────────────────────────
@@ -3165,6 +3240,55 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     );
   }
 
+  List<AppContextMenuEntry> _searchScopeMenuEntries(Book book) {
+    final bloc = context.read<LibraryBloc>();
+    final state = bloc.state;
+    if (state.searchResults == null ||
+        (state.searchQuery?.trim().length ?? 0) < 3) {
+      return const [];
+    }
+    final authors = book.authors
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList();
+    final category = book.category;
+
+    void selectAuthor(String author) {
+      bloc.add(SelectSearchAuthor(author));
+      _refocusSearchBar();
+    }
+
+    return [
+      if (authors.isNotEmpty)
+        AppContextMenuEntry(
+          label: context.settingsText('צמצם לפי מחבר'),
+          icon: FluentIcons.person_24_regular,
+          onTap: authors.length == 1
+              ? () => selectAuthor(authors.single)
+              : null,
+          children: authors.length == 1
+              ? null
+              : [
+                  for (final author in authors)
+                    AppContextMenuEntry(
+                      label: author,
+                      onTap: () => selectAuthor(author),
+                    ),
+                ],
+        ),
+      if (category != null && category.path != '/')
+        AppContextMenuEntry(
+          label: context.settingsText('צמצם לפי קטגוריה'),
+          icon: FluentIcons.folder_24_regular,
+          onTap: () {
+            bloc.add(SelectSearchCategory(category));
+            _refocusSearchBar();
+          },
+        ),
+    ];
+  }
+
   Widget _buildBookContextMenuRegion(Book book, int index, Widget child) {
     return AppContextMenuRegion(
       // בלי isSelected: אייקון מוביל יחד עם סימון-נבחר מאפס את תקציב הרוחב
@@ -3179,6 +3303,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
               : FluentIcons.checkbox_unchecked_24_regular,
           onTap: () => _selection.toggle(book),
         ),
+        ..._searchScopeMenuEntries(book),
         if (_offersTalmudFormatChoice(book)) ...[
           AppContextMenuEntry(
             label: context.settingsText('פתיחה כטקסט'),
