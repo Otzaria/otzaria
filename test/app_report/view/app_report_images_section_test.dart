@@ -221,7 +221,7 @@ void main() {
     ) async {
       await pump(tester, _FakeSources());
       expect(
-        find.text('עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד.'),
+        find.text('עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.'),
         findsOneWidget,
       );
       expect(find.textContaining('1,048,576'), findsNothing);
@@ -231,7 +231,7 @@ void main() {
       for (final field in ['attachments', 'attachments.images']) {
         expect(
           appReportInvalidFieldMessage(field, emailEmpty: false),
-          'עד 10 MiB לקובץ, ועד 20 MiB לכל הצרופות יחד.',
+          'עד 10 MiB לקובץ, ועד 20 MiB לכלל הקבצים המצורפים יחד.',
         );
       }
     });
