@@ -40,6 +40,7 @@ import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
+import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -1137,6 +1138,7 @@ class _LinksListViewState extends State<LinksListView> {
       );
     }
 
+    final bodyKey = GlobalObjectKey(focusNode);
     // בחירה מהמצביע (עכבר, אצבע) וגם מסיום גרירת עט (PenSelectionGestures).
     void onSelectionChanged(SelectedContent? selection) {
       // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
@@ -1162,17 +1164,33 @@ class _LinksListViewState extends State<LinksListView> {
         savedSelectedText: _savedSelectedText,
         fontSize: widget.fontSize,
         link: _savedSelectedLink,
+        copyProfile: widget.copyDisplayProfile,
       ),
       child: RtlSelectionShortcuts(
         child: SelectedTextDragRegion(
-          selectedText: () => _savedSelectedText,
-          // גרירת הטקסט הנבחר החוצה, כמו Ctrl+C (issue #6780).
-          captureContent: (text) => ContextMenuUtils.captureFormattedTextDrag(
-            context: context,
-            plainText: text,
-            fontSize: widget.fontSize,
-            link: _savedSelectedLink,
-          ),
+          selectedText: () =>
+              _savedSelectedLink?.contentIdentityKey == link.contentIdentityKey
+              ? _savedSelectedText
+              : null,
+          captureContent: (text) {
+            final selection = CommentarySelectionTracker.selectionIn(bodyKey);
+            final renderSettings = RenderSettings.fromProfile(
+              widget.displayProfile,
+            );
+            return ContextMenuUtils.captureFormattedTextDrag(
+              context: context,
+              plainText: text,
+              fontSize: widget.fontSize,
+              link: link,
+              copyProfile: widget.copyDisplayProfile,
+              guard: () => buildCommentaryCopyGuard(
+                [link],
+                selectionOf: (_) => selection,
+                countUnmapped: true,
+                renderSettings: renderSettings,
+              ),
+            );
+          },
           child: SelectionArea(
             key: ValueKey(
               'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
@@ -1226,6 +1244,7 @@ class _LinksListViewState extends State<LinksListView> {
                         savedSelectedText: _savedSelectedText,
                         fontSize: widget.fontSize,
                         link: _savedSelectedLink,
+                        copyProfile: widget.copyDisplayProfile,
                       ),
                       onCopySelectedWithoutNikud: () =>
                           ContextMenuUtils.copyFormattedText(
@@ -1233,6 +1252,7 @@ class _LinksListViewState extends State<LinksListView> {
                             savedSelectedText: _savedSelectedText,
                             fontSize: widget.fontSize,
                             link: _savedSelectedLink,
+                        copyProfile: widget.copyDisplayProfile,
                             removeNikud: true,
                           ),
                     ),
@@ -1256,7 +1276,7 @@ class _LinksListViewState extends State<LinksListView> {
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12.0),
-                      child: _buildHighlightedText(content, link),
+                      child: _buildHighlightedText(content, link, bodyKey),
                     ),
                   ),
                 ),
@@ -1268,7 +1288,7 @@ class _LinksListViewState extends State<LinksListView> {
     );
   }
 
-  Widget _buildHighlightedText(String content, Link link) {
+  Widget _buildHighlightedText(String content, Link link, GlobalKey bodyKey) {
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settingsState) {
         // חיפוש בתוכן - בדיקה אם הקישור הזה מכיל תוצאות
@@ -1285,17 +1305,20 @@ class _LinksListViewState extends State<LinksListView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PanelAnchoredText(
-              link: link,
-              html: utils.normalizeHtmlWhitespaceEntities(content),
-              settings: buildSelectedLinkRenderSettings(
-                settingsState: settingsState,
-                displayProfile: widget.displayProfile,
-                searchText: searchText,
+            CommentarySelectionTracker(
+              key: bodyKey,
+              child: PanelAnchoredText(
+                link: link,
+                html: utils.normalizeHtmlWhitespaceEntities(content),
+                settings: buildSelectedLinkRenderSettings(
+                  settingsState: settingsState,
+                  displayProfile: widget.displayProfile,
+                  searchText: searchText,
+                ),
+                enabled: widget.displayProfile.showAnchorMarkers,
+                openBookCallback: widget.openBookCallback,
+                onAnchorActivated: () => _anchorHandledTap = true,
               ),
-              enabled: widget.displayProfile.showAnchorMarkers,
-              openBookCallback: widget.openBookCallback,
-              onAnchorActivated: () => _anchorHandledTap = true,
             ),
             LaazCommentarySubBlock(link: link),
           ],
