@@ -1,13 +1,12 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
-import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
@@ -17,9 +16,14 @@ List<AppContextMenuEntry> buildTocOpenMenuEntries(
   required Book book,
   required int index,
 }) {
+  final coordinator = bookOpenCoordinatorOf(context);
+  final tabs = coordinator.tabsBloc;
+  final source =
+      context.findAncestorWidgetOfExactType<SplitPaneView>()?.root ??
+      tabs.state.currentTab;
+
   OpenedTab buildTarget() =>
-      bookOpenCoordinatorOf(context)
-          .buildTab(book, index, '', explicitIndex: true)
+      coordinator.buildTab(book, index, '', explicitIndex: true)
         // גם עותק בחלון אחר צריך רשומת היסטוריה נפרדת מהמקור.
         ..historySlot = OpenedTab.newHistorySlot();
 
@@ -27,8 +31,8 @@ List<AppContextMenuEntry> buildTocOpenMenuEntries(
     AppContextMenuEntry(
       label: context.settingsText('פתח בכרטיסייה חדשה'),
       icon: FluentIcons.tab_add_24_regular,
-      onTap: () => context.read<TabsBloc>().add(
-        AddTab(buildTarget(), insertAdjacent: true, inBackground: true),
+      onTap: () => tabs.add(
+        AddTab(buildTarget(), insertAfter: source, inBackground: true),
       ),
     ),
     if (RunnerWindowChannel.canOpenWindows)
