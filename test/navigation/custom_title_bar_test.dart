@@ -53,8 +53,10 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
+import 'package:otzaria/navigation/view/vertical_reading_tab_strip.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -1996,6 +1998,275 @@ void main() {
       );
       expect(tabsBloc.addedEvents.whereType<ClosePane>(), isEmpty);
     });
+  });
+
+  group('לחיצות וגרירה עם TabsBloc אמיתי (issue #6732)', () {
+    for (final vertical in [false, true]) {
+      group(vertical ? 'עמודה' : 'רצועה', () {
+        late TabsBloc tabsBloc;
+        late List<OpenedTab> tabs;
+        late _MemoryTabsRepository repository;
+
+        Future<void> pumpTabs(
+          WidgetTester tester, {
+          List<OpenedTab>? withTabs,
+        }) async {
+          tabs =
+              withTabs ??
+              [
+                _makeTextTab('ספר א'),
+                _makeTextTab('ספר ב')..isPinned = true,
+                _makeTextTab('ספר ג'),
+              ];
+          repository = _MemoryTabsRepository();
+          tabsBloc = TabsBloc(repository: repository)
+            ..add(ReplaceAllTabs(tabs, 0));
+          addTearDown(tabsBloc.close);
+          await _setSurfaceSize(tester, const Size(1200, 800));
+          if (vertical) {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      width: 220,
+                      child: BlocProvider<TabsBloc>.value(
+                        value: tabsBloc,
+                        child: const VerticalReadingTabStrip(
+                          collapsed: false,
+                          width: 220,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          } else {
+            final navigationBloc = _TestNavigationBloc(
+              const NavigationState(currentScreen: Screen.reading),
+            );
+            final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+            addTearDown(navigationBloc.close);
+            addTearDown(settingsBloc.close);
+            await _pumpTitleBar(
+              tester,
+              tabsBloc: tabsBloc,
+              navigationBloc: navigationBloc,
+              settingsBloc: settingsBloc,
+            );
+          }
+          await tester.pumpAndSettle();
+        }
+
+        final jitter = vertical ? const Offset(0, 8) : const Offset(8, 0);
+
+        Future<void> drag(
+          WidgetTester tester,
+          Offset start,
+          List<Offset> destinations, {
+          bool cancel = false,
+        }) async {
+          final mouse = await tester.startGesture(
+            start,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump();
+          for (final destination in destinations) {
+            await mouse.moveTo(destination);
+            await tester.pump();
+          }
+          if (cancel) {
+            await mouse.cancel();
+          } else {
+            await mouse.up();
+          }
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('תזוזה וביטול בתוך אותה כרטיסיה אינם בוחרים', (
+          tester,
+        ) async {
+          await pumpTabs(tester);
+          final start = tester.getCenter(find.text('ספר ב'));
+          await drag(tester, start, [start + jitter], cancel: true);
+          expect(tabsBloc.state.currentTab?.title, 'ספר א');
+          expect(tabsBloc.state.tabs, orderedEquals(tabs));
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+        testWidgets('גרירה ארוכה חזרה למקור אינה בוחרת', (tester) async {
+          await pumpTabs(tester);
+          final start = tester.getCenter(find.text('ספר ב'));
+          final away = tester.getCenter(find.text('ספר ג'));
+          await drag(tester, start, [away, start]);
+          expect(tabsBloc.state.currentTab?.title, 'ספר א');
+          expect(tabsBloc.state.tabs, orderedEquals(tabs));
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+        testWidgets('גרירה עם Ctrl ליעד אחר מסדרת כרטיסיות', (tester) async {
+          await pumpTabs(tester);
+          final start = tester.getCenter(find.text('ספר ג'));
+          final first = tester.getCenter(find.text('ספר א'));
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await drag(tester, start, [first - jitter]);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          expect(tabsBloc.state.currentTab?.title, 'ספר ג');
+          expect(
+            tabsBloc.state.tabs,
+            orderedEquals([tabs[2], tabs[0], tabs[1]]),
+          );
+          expect(
+            tabsBloc.state.selectedTabs,
+            orderedEquals([tabs[0], tabs[2]]),
+          );
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+        testWidgets('תזוזה קלה על כפתור הסגירה אינה בוחרת כרטיסיה', (
+          tester,
+        ) async {
+          await pumpTabs(tester);
+          final hover = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await hover.addPointer(
+            location: tester.getCenter(find.text('ספר ב')),
+          );
+          addTearDown(hover.removePointer);
+          await tester.pumpAndSettle();
+          final tab = find.byWidgetPredicate(
+            (widget) =>
+                widget is Draggable<OpenedTab> &&
+                identical(widget.data, tabs[1]),
+          );
+          final close = find.descendant(
+            of: tab,
+            matching: find.byTooltip('סגור כרטיסייה').hitTestable(),
+          );
+          final start = tester.getCenter(close);
+          await drag(tester, start, [start + (vertical ? jitter : -jitter)]);
+
+          expect(tabsBloc.state.currentTab?.title, 'ספר א');
+          expect(tabsBloc.state.tabs, orderedEquals(tabs));
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+        testWidgets(
+          'תזוזה קלה על גוף הכרטיסיה בוחרת ושומרת רק את האינדקס',
+          (tester) async {
+            await pumpTabs(tester);
+            final savedLists = repository.savedLists;
+            final savedIndexes = repository.savedIndexes;
+            final start = tester.getCenter(find.text('ספר ב'));
+            await drag(tester, start, [start + jitter]);
+
+            expect(tabsBloc.state.currentTab?.title, 'ספר ב');
+            expect(tabsBloc.state.tabs, orderedEquals(tabs));
+            expect(repository.savedLists, savedLists);
+            expect(repository.savedIndexes, savedIndexes + 1);
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        );
+
+        testWidgets(
+          'לחיצה עם תזוזה שומרת את החלונית הפעילה בכרטיסיה מפוצלת',
+          (tester) async {
+            final right = _makeTextTab('ימין');
+            final left = _makeTextTab('שמאל');
+            final split = CombinedTab(rightTab: right, leftTab: left);
+            await pumpTabs(tester, withTabs: [_makeTextTab('ספר א'), split]);
+            tabsBloc.add(SetCurrentTab(1, pane: left));
+            await tester.pumpAndSettle();
+            tabsBloc.add(const SetCurrentTab(0));
+            await tester.pumpAndSettle();
+
+            final label = find.text(vertical ? split.title : left.title);
+            final start = tester.getCenter(label);
+            await drag(tester, start, [start + jitter]);
+
+            expect(tabsBloc.state.currentTab, same(split));
+            expect(tabsBloc.state.activePane, same(left));
+            expect(tabsBloc.state.tabs, orderedEquals(tabs));
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        );
+
+        testWidgets(
+          'סגירת מקור הגרירה לפני השחרור משאירה את הכרטיסיה הפעילה',
+          (tester) async {
+            await pumpTabs(tester);
+            final start = tester.getCenter(find.text('ספר ב'));
+            final mouse = await tester.startGesture(
+              start,
+              kind: PointerDeviceKind.mouse,
+            );
+            await tester.pump();
+            await mouse.moveTo(start + jitter);
+            await tester.pump();
+            tabsBloc.add(RemoveTab(tabs[1]));
+            await tester.pump();
+            await mouse.up();
+            await tester.pumpAndSettle();
+
+            expect(tabsBloc.state.currentTab?.title, 'ספר א');
+            expect(tabsBloc.state.tabs, orderedEquals([tabs[0], tabs[2]]));
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        );
+
+        for (final modifier in [
+          LogicalKeyboardKey.controlLeft,
+          LogicalKeyboardKey.shiftLeft,
+        ]) {
+          testWidgets(
+            '${modifier.keyLabel} ותזוזה קלה שומרים על הכרטיסיה הפעילה',
+            (tester) async {
+              await pumpTabs(tester);
+              await tester.sendKeyDownEvent(modifier);
+              final start = tester.getCenter(find.text('ספר ג'));
+              final mouse = await tester.startGesture(
+                start,
+                kind: PointerDeviceKind.mouse,
+              );
+              await tester.pump();
+              await mouse.moveTo(start + jitter);
+              await tester.pump();
+              await tester.sendKeyUpEvent(modifier);
+              await mouse.up();
+              await tester.pumpAndSettle();
+
+              expect(tabsBloc.state.currentTab?.title, 'ספר א');
+              expect(tabsBloc.state.tabs, orderedEquals(tabs));
+              expect(
+                tabsBloc.state.selectedTabs,
+                orderedEquals(
+                  modifier == LogicalKeyboardKey.shiftLeft
+                      ? tabs
+                      : [tabs[0], tabs[2]],
+                ),
+              );
+            },
+            variant: TargetPlatformVariant.only(TargetPlatform.windows),
+          );
+        }
+
+        testWidgets('תזוזה קלה על הנעץ אינה בוחרת כרטיסיה', (tester) async {
+          await pumpTabs(tester);
+          final start = tester.getCenter(find.byTooltip('בטל הצמדה'));
+          final mouse = await tester.startGesture(
+            start,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump();
+          await mouse.moveTo(start + jitter);
+          await tester.pump();
+          await mouse.up();
+          await tester.pumpAndSettle();
+
+          expect(tabsBloc.state.currentTab?.title, 'ספר א');
+          expect(tabsBloc.state.tabs, orderedEquals(tabs));
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      });
+    }
   });
 
   group('בחירה וגרירת-סידור של טאבים', () {
@@ -4214,6 +4485,29 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MemoryTabsRepository extends TabsRepository {
+  int savedLists = 0;
+  int savedIndexes = 0;
+  @override
+  List<OpenedTab> loadTabs({bool newRuntime = false}) => const [];
+
+  @override
+  int loadCurrentTabIndex() => 0;
+
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {
+    savedLists++;
+  }
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {
+    savedIndexes++;
+  }
 }
 
 class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {

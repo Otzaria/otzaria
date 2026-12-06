@@ -269,18 +269,14 @@ void main() {
       expect(log.newIndex, greaterThan(0));
     });
 
-    // שחרור במקום מדווח את המקום המקורי: MoveTab בוחר את הנגררת, ולחיצה
-    // שהעכבר זז בה מעט (וכבר נחשבת גרירה) בוחרת כרטיסיה (issue #6732).
-    testWidgets('גרירה למקום שלא זז מדווחת את המקום המקורי', (tester) async {
+    testWidgets('גרירה למקום שלא זז אינה שולחת סידור מחדש', (tester) async {
       final log = _StripLog();
       final tabs = [_StubTab('א'), _StubTab('ב'), _StubTab('ג')];
       await tester.pumpWidget(host(log: log, tabs: tabs));
 
       await dragFrom(tester, 'ב', tester.getCenter(find.text('ב')));
 
-      expect(log.moves, 1);
-      expect(log.movedTab, same(tabs[1]));
-      expect(log.newIndex, 1, reason: 'הכרטיסיה נשארת במקומה');
+      expect(log.moves, 0);
     });
 
     testWidgets('היעד מדווח בקונבנציית הסרה-ואז-הכנסה', (tester) async {
@@ -320,7 +316,7 @@ void main() {
 
       await dragFrom(tester, 'ב', tester.getCenter(find.text('ב')));
 
-      expect(log.newIndex, 1, reason: 'הכרטיסיה נשארת במקומה');
+      expect(log.moves, 0);
     });
 
     testWidgets('רצועה רחבה ב-LTR מסדרת לכיוון הנגדי', (tester) async {
@@ -1115,14 +1111,14 @@ void main() {
   });
 
   group('מקרי קצה', () {
-    testWidgets('כרטיסיה יחידה נשארת במקומה', (tester) async {
+    testWidgets('כרטיסיה יחידה אינה מסדרת מחדש', (tester) async {
       final log = _StripLog();
       await tester.pumpWidget(host(log: log, tabs: [_StubTab('יחיד')]));
 
       final strip = tester.getRect(find.byKey(stripKey));
       await dragFrom(tester, 'יחיד', Offset(strip.left + 4, strip.center.dy));
 
-      expect(log.newIndex, 0);
+      expect(log.moves, 0);
     });
 
     testWidgets('רצועה ריקה נבנית בלי שגיאה', (tester) async {
