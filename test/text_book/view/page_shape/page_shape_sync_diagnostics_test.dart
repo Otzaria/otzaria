@@ -474,7 +474,11 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
         emit(
           s.copyWith(
             selectedIndex: event.index,
-            searchResultNavigation: (line: event.index!, requestId: ++_request),
+            searchResultNavigation: (
+              line: event.index!,
+              requestId: ++_request,
+              isInitial: false,
+            ),
           ),
         );
       }

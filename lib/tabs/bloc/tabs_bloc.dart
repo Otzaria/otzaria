@@ -717,7 +717,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           fallback != null ||
           event.navigateToPositionIfReused ||
           (incoming is TextBookTab &&
-              incoming.searchOrigin == InBookSearchOrigin.globalResult);
+              (incoming.searchOrigin == InBookSearchOrigin.globalResult ||
+                  incoming.personalNotesPaneRequest.value));
       if (navigate) {
         await _propagateNavigationToExistingTab(
           existingTab: matchingTab,
@@ -741,6 +742,12 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         commentators: final selection?,
       )) {
         readerTarget?.applyCommentaryOpening(selection);
+      }
+      if (readerTarget != null &&
+          incoming is TextBookTab &&
+          !identical(incoming, readerTarget) &&
+          incoming.takePersonalNotesPaneRequest()) {
+        readerTarget.requestPersonalNotesPane();
       }
       if (!identical(event.tab, matchingTab)) event.tab.dispose();
       final tabsToSave = state.tabs;
