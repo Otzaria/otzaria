@@ -1252,7 +1252,7 @@ class _LinksListViewState extends State<LinksListView> {
                             savedSelectedText: _savedSelectedText,
                             fontSize: widget.fontSize,
                             link: _savedSelectedLink,
-                        copyProfile: widget.copyDisplayProfile,
+                            copyProfile: widget.copyDisplayProfile,
                             removeNikud: true,
                           ),
                     ),
