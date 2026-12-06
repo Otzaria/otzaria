@@ -55,6 +55,20 @@ void main() {
       expect(result.htmlText, '<b>$expected</b>');
     });
 
+    test('טקסט מילולי בצורת תג נשמר גם כשציוני הערות מוסתרים', () {
+      const plain = 'אב <sup class="footnote-marker">1</sup> גד';
+      const html =
+          '<strong>אב &lt;sup class="footnote-marker"&gt;1&lt;/sup&gt; גד</strong>';
+      final result = CopyUtils.applyCopyPreferencesForClipboard(
+        plainText: plain,
+        htmlText: html,
+        replaceHolyNames: false,
+        profile: const TextDisplayProfile(anchorMarkers: MarkVisibility.hide),
+      );
+      expect(result.plainText, plain);
+      expect(result.htmlText, html);
+    });
+
     test('שומר תגיות HTML כאשר שם הוי"ה נמצא בתוך text node יחיד', () {
       final result = CopyUtils.applyCopyPreferencesForClipboard(
         plainText: 'יהוה',

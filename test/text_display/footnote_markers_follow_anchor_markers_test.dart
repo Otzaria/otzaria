@@ -33,12 +33,7 @@ void main() {
       );
     });
 
-    test('מוסתרים — הסמן המודפס (9) והסמן המקודד אינם מוצגים', () {
-      final numbered = addNumberedNoteMarkerLinks(
-        'טקסט (9) המשך',
-        lineIndex: 0,
-      );
-      expect(shown(numbered, hidden), 'טקסט המשך');
+    test('מוסתרים — הסמנים המקודדים אינם מוצגים', () {
       expect(
         shown('טקסט<sup class="footnote-marker">(1)</sup> המשך', hidden),
         'טקסט המשך',
@@ -52,6 +47,33 @@ void main() {
 
     test('מספר רגיל בסוגריים שאינו מזוהה כציון נשאר', () {
       expect(shown('טקסט (9) המשך', hidden), 'טקסט (9) המשך');
+    });
+
+    test('קישור ריחוף מועמד אינו הופך מספר רגיל לציון מזוהה', () {
+      final numbered = addNumberedNoteMarkerLinks(
+        'טקסט (9) המשך',
+        lineIndex: 0,
+      );
+      expect(shown(numbered, hidden), 'טקסט (9) המשך');
+      expect(
+        renderSelectionLineWithMarkers(
+          rawText: numbered,
+          settings: const RenderSettings(),
+        ).notes,
+        isEmpty,
+      );
+    });
+
+    test('מזהה מחלקה שלמה ב־sup ושומר את היסטי המקור ואת שאר הטקסט', () {
+      const prefix =
+          'אב<sup data-note="footnote-marker">2</sup>'
+          '<sup class="not-footnote-marker">3</sup>';
+      const raw = '$prefix <SUP CLASS="other Footnote-Marker">(1)</SUP> גד';
+      final offsets = List<int>.generate(raw.length, (index) => index);
+      final removed = removeFootnoteMarkers(raw, sourceOffsets: offsets);
+      expect(removed, '$prefix גד');
+      expect(offsets.map((index) => raw[index]).join(), removed);
+      expect(offsets.last, raw.length - 1);
     });
 
     test('הסתרת הסמן אינה מחברת מילים, בשני כיווני הריווח', () {
@@ -68,7 +90,10 @@ void main() {
     test('העתקה, ייצוא והדפסה: הסמן המקודד אינו נכלל', () {
       const line =
           'טקסט<sup class="footnote-marker">12</sup><i class="footnote">גוף</i>';
-      expect(applyTextDisplayProfile(line, hidden), isNot(contains('12')));
+      expect(
+        applyTextDisplayProfile(line, hidden),
+        'טקסט<i class="footnote">גוף</i>',
+      );
       expect(
         applyTextDisplayProfile(line, TextDisplayProfile.defaults),
         contains('12'),

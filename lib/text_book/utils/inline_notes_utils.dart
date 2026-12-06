@@ -220,28 +220,43 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
   return result.toString();
 }
 
-/// סמני ההערות: `<sup class="footnote-marker">` ועוגני הריחוף שלהם
-/// ([addInlineNotePreviewLinks], `addNumberedNoteMarkerLinks`), עם הרווח שלפניהם.
-final RegExp _noteMarkerRegExp = RegExp(
-  r' ?(?:<a class="(?:book|numbered)-note-marker"[^>]*>.*?</a>|'
-  r'<sup\b[^>]*\bfootnote-marker\b[^>]*>.*?</sup>)',
+final _noteMarkerKeyword = RegExp(
+  r'(?:footnote|book-note)-marker',
+  caseSensitive: false,
+);
+final _noteMarkerRegExp = RegExp(
+  r' ?(?:<a class="book-note-marker" '
+  r'href="otzaria://book-note\?line=\d+&(?:amp;)?note=\d+">.*?</a>|'
+  r'''(<sup(?=\s)(?:[^<>"']|"[^"]*"|'[^']*')*>).*?</sup\s*>)''',
   caseSensitive: false,
   dotAll: true,
 );
 
-/// עוטף כל ציון הערה ב-[open] וב-[close], כדי לאתר אותו אחרי העיבוד.
-String tagFootnoteMarkers(String html, String open, String close) =>
-    html.contains('note-marker')
-    ? html.replaceAllMapped(_noteMarkerRegExp, (m) {
-        final space = m[0]!.startsWith(' ') ? ' ' : '';
-        return '$space$open${m[0]!.substring(space.length)}$close';
-      })
-    : html;
+bool _isNoteMarker(Match match) {
+  final tag = match[1];
+  if (tag == null || tag == '<sup class="footnote-marker">') return true;
+  if (!_noteMarkerKeyword.hasMatch(tag)) return false;
+  final element = html_parser.parseFragment(tag).children.singleOrNull;
+  return element?.classes.any(
+        (token) => token.toLowerCase() == 'footnote-marker',
+      ) ==
+      true;
+}
 
-/// מסיר את ציוני הערות השוליים כשציוני המפרשים מוסתרים (issue #4389).
-/// הרווח שלפני הסמן נשאר כשאחריו בא טקסט, כדי שלא יחבר שתי מילים.
+/// עוטף כל ציון הערה ב-[open] וב-[close], כדי לאתר אותו אחרי העיבוד.
+String tagFootnoteMarkers(String html, String open, String close) {
+  if (!_noteMarkerKeyword.hasMatch(html)) return html;
+  return html.replaceAllMapped(_noteMarkerRegExp, (match) {
+    final marker = match[0]!;
+    if (!_isNoteMarker(match)) return marker;
+    final space = marker.startsWith(' ') ? ' ' : '';
+    return '$space$open${marker.substring(space.length)}$close';
+  });
+}
+
+/// מסיר ציוני הערות מזוהים ומשאיר רווח קיים אם אחריו בא טקסט.
 String removeFootnoteMarkers(String html, {List<int>? sourceOffsets}) {
-  if (!html.contains('note-marker')) return html;
+  if (!_noteMarkerKeyword.hasMatch(html)) return html;
   StringBuffer? result;
   var written = 0;
   void copy(int start, int end) {
@@ -257,6 +272,7 @@ String removeFootnoteMarkers(String html, {List<int>? sourceOffsets}) {
 
   var last = 0;
   for (final marker in _noteMarkerRegExp.allMatches(html)) {
+    if (!_isNoteMarker(marker)) continue;
     final keepSpace =
         marker[0]!.startsWith(' ') &&
         marker.end < html.length &&

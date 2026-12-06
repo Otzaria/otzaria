@@ -173,6 +173,7 @@ class SourceSelection {
     this._shown,
     this._text,
     this._copyText,
+    this._copyRemovedNote,
     this._startLineMarkers,
     this._blockLines,
     this._startColumn,
@@ -181,6 +182,7 @@ class SourceSelection {
   final String _shown;
   final String _text;
   final String _copyText;
+  final bool _copyRemovedNote;
   final List<SelectionLine> _blockLines;
   final int _startColumn;
   late final _paragraphRanges = _blockLines.isEmpty
@@ -266,6 +268,7 @@ class SourceSelection {
       shownText,
       text.toString(),
       copyText?.toString() ?? shownText,
+      copyRemoved,
       ranges,
       lines.any((line) => line.blockPrefixLength > 0) ? lines : const [],
       startColumn,
@@ -297,11 +300,22 @@ class SourceSelection {
     return null;
   }
 
-  /// מסיר רק ציוני קישורים שהפרופיל מסתיר, ומשאיר סמני חלוקה.
+  /// מסיר ציוני קישורים והערות שהפרופיל מסתיר, ומשאיר סמני חלוקה.
   static String forCopy(SourceSelection? selection, String shownText) =>
       selection != null && shownText == selection._shown
       ? selection._copyText
       : shownText;
+
+  /// טקסט המקור עם ציוני ההערות שנבחרו, להבחנה בין מופעים חוזרים.
+  static String? withNotesForCopy(
+    SourceSelection? selection,
+    String shownText,
+  ) =>
+      selection != null &&
+          selection._shown == shownText &&
+          selection._copyRemovedNote
+      ? selection._text
+      : null;
 
   /// הטקסט ועמודת שורת ההתחלה כפי שהם במקור. בחירה שאינה זו שממנה נוצר
   /// [selection] (או null) מוחזרת כמות שהיא.
