@@ -575,6 +575,7 @@ void main() {
                   blockPrefixLength: 0,
                   markers: [(0, 3)],
                   structural: [],
+                  notes: [],
                 ),
               ],
               startColumn: 0,

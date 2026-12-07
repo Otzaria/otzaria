@@ -28,6 +28,7 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
@@ -39,6 +40,7 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 
 import '../../../support/search_engine_test_init.dart';
+import '../../../fixtures/chavruta_note_markers.dart';
 
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
@@ -694,6 +696,105 @@ void main() {
   });
 
   for (final pageShape in [false, true]) {
+    testWidgets('העתקת בחירה עם ציון טעון מחברותא על פסחים ($pageShape)', (
+      tester,
+    ) async {
+      final loaded = _loadedState().copyWith(
+        book: TextBook(title: 'חברותא על פסחים', id: 6818),
+        content: const [pesachimNoteLine],
+        bookNotes: pesachimBookNotes(0),
+        visibleIndices: const [0],
+        showPageShapeView: pageShape,
+      );
+      final textBloc = _RecordingTextBookBloc(loaded);
+      final tab = TextBookTab(
+        book: loaded.book,
+        index: 0,
+        blocOverride: textBloc,
+      );
+      addTearDown(tab.dispose);
+      final notesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(notesBloc.close);
+      addTearDown(settingsBloc.close);
+      final copies = <({String plainText, String htmlText})>[];
+      debugSelectedTextCopyHandler = copies.add;
+      addTearDown(() => debugSelectedTextCopyHandler = null);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: notesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: pageShape
+                  ? SimpleTextViewer(
+                      content: loaded.content,
+                      fontSize: 18,
+                      openBookCallback: (_) {},
+                      isMainText: true,
+                    )
+                  : CombinedView(
+                      data: loaded.content,
+                      tab: tab,
+                      openBookCallback: (_) {},
+                      openLeftPaneTab: (_, {searchText}) {},
+                      textSize: 18,
+                      showCommentaryAsExpansionTiles: false,
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final region = find.byType(SelectableRegion).first;
+      tester.widget<SelectableRegion>(region).onSelectionChanged!(
+        const SelectedContent(plainText: '$pesachimNoteSelection (1)'),
+      );
+      await tester.pump();
+      final menus = find.byType(AppContextMenuRegion).first;
+      final menu = tester
+          .widget<AppContextMenuRegion>(menus)
+          .menuBuilder(
+            tester.element(menus),
+            tester.getCenter(menus),
+          );
+      final copy = menu
+          .expand((entry) => entry.iconRowActions ?? const [])
+          .singleWhere((action) => action.label == 'העתקה');
+      copy.onTap!();
+      await tester.pump();
+      final withMarker = copies.single;
+      const markerHtml = ' <sup class="footnote-marker">(1)</sup>';
+      final expectedHtml = pesachimNoteSelection.replaceFirst(
+        'לאור הנר,',
+        '<b>לאור הנר,</b>',
+      );
+      expect(withMarker.plainText, '$pesachimNoteSelection (1)');
+      expect(withMarker.htmlText, '$expectedHtml$markerHtml');
+
+      final copyAs = menu.singleWhere((entry) => entry.label == 'העתק כ...');
+      copyAs.childrenBuilder!()
+          .singleWhere((entry) => entry.label == 'ציוני המפרשים')
+          .onTap!();
+      copyAs.childrenBuilder!()
+          .singleWhere((entry) => entry.label == 'העתק')
+          .onTap!();
+      await tester.pump();
+      expect(copies, hasLength(2));
+      final withoutMarker = copies.last;
+      expect(withoutMarker.plainText, pesachimNoteSelection);
+      expect(
+        withoutMarker.htmlText,
+        withMarker.htmlText.replaceFirst(markerHtml, ''),
+      );
+      expect(withoutMarker.htmlText, isNot(contains('(1)')));
+    });
+
     testWidgets('קישור לדף שומר את הסעיף הנבחר: צורת הדף=$pageShape', (
       tester,
     ) async {

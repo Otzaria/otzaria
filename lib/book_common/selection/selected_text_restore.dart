@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
@@ -18,18 +19,22 @@ String renderSelectionLine({
   return stripped.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
-/// שורת בחירה: ציוני קישורים בנפרד מתוספות מבניות שאינן במקור.
+/// שורת בחירה: ציוני קישורים בנפרד מתוספות מבניות שאינן במקור. [notes] —
+/// ציוני הערות שוליים: הם במקור, אך נשמטים מההעתקה כשהציונים מוסתרים בה.
 typedef SelectionLine = ({
   String text,
   int blockPrefixLength,
   List<(int, int)> markers,
   List<(int, int)> structural,
+  List<(int, int)> notes,
 });
 
 const _markerOpen = 0xE000;
 const _markerClose = 0xE001;
 const _structuralOpen = 0xE002;
 const _structuralClose = 0xE003;
+const _noteOpen = 0xE004;
+const _noteClose = 0xE005;
 final _structuralMarkerElement = RegExp(
   r'(<b class="section-marker">)([^<]*)(</b>)',
 );
@@ -64,8 +69,9 @@ SelectionLine renderSelectionLineWithMarkers({
   SelectionLine withPrefix(
     String text,
     List<(int, int)> markers,
-    List<(int, int)> structural,
-  ) => (
+    List<(int, int)> structural, [
+    List<(int, int)> notes = const [],
+  ]) => (
     text: prefix.isEmpty ? text : '$prefix$text',
     blockPrefixLength: prefix.length,
     markers: prefix.isEmpty
@@ -81,31 +87,46 @@ SelectionLine renderSelectionLineWithMarkers({
             for (final (start, end) in structural)
               (start + prefix.length, end + prefix.length),
           ],
+    notes: [
+      for (final (start, end) in notes)
+        (start + prefix.length, end + prefix.length),
+    ],
   );
   final open = String.fromCharCode(_markerOpen);
   final close = String.fromCharCode(_markerClose);
-  final tagged = rawText
-      .replaceAllMapped(
-        _anchorMarkerElement,
-        (m) => '${m[1]}$open${m[3]}$close${m[4]}',
-      )
-      .replaceAllMapped(
-        structuralMarkerPattern ?? _structuralMarkerElement,
-        (m) =>
-            '${m[1]}${String.fromCharCode(_structuralOpen)}${m[2]}'
-            '${String.fromCharCode(_structuralClose)}${m[3]}',
-      );
+  // כשהתצוגה מסתירה את ציוני ההערות אין מה לתייג — תג ריק היה משאיר רווח כפול.
+  final tagged =
+      (settings.hideNoteMarkers
+              ? rawText
+              : tagFootnoteMarkers(
+                  rawText,
+                  String.fromCharCode(_noteOpen),
+                  String.fromCharCode(_noteClose),
+                ))
+          .replaceAllMapped(
+            _anchorMarkerElement,
+            (m) => '${m[1]}$open${m[3]}$close${m[4]}',
+          )
+          .replaceAllMapped(
+            structuralMarkerPattern ?? _structuralMarkerElement,
+            (m) =>
+                '${m[1]}${String.fromCharCode(_structuralOpen)}${m[2]}'
+                '${String.fromCharCode(_structuralClose)}${m[3]}',
+          );
   final rendered = renderSelectionLine(rawText: tagged, settings: settings);
   if (!rendered.contains(open) &&
-      !rendered.contains(String.fromCharCode(_structuralOpen))) {
+      !rendered.contains(String.fromCharCode(_structuralOpen)) &&
+      !rendered.contains(String.fromCharCode(_noteOpen))) {
     return withPrefix(rendered, const [], const []);
   }
 
   final text = StringBuffer();
   final markers = <(int, int)>[];
   final structural = <(int, int)>[];
+  final notes = <(int, int)>[];
   var markerStart = 0;
   var structuralStart = 0;
+  var noteStart = 0;
   for (final unit in rendered.codeUnits) {
     if (unit == _markerOpen) {
       markerStart = text.length;
@@ -115,11 +136,17 @@ SelectionLine renderSelectionLineWithMarkers({
       structuralStart = text.length;
     } else if (unit == _structuralClose) {
       structural.add((structuralStart, text.length));
+    } else if (unit == _noteOpen) {
+      noteStart = text.length;
+    } else if (unit == _noteClose) {
+      notes.add((noteStart, text.length));
     } else {
       text.writeCharCode(unit);
     }
   }
   final plain = text.toString();
+  bool spaceAt(int i) =>
+      i >= 0 && i < plain.length && _isWhitespace(plain.codeUnitAt(i));
   return withPrefix(
     plain,
     markers,
@@ -132,6 +159,14 @@ SelectionLine renderSelectionLineWithMarkers({
               : end,
         ),
     ],
+    [
+      // ציון בין שני רווחים נשמט עם אחד מהם, כדי שלא יישאר רווח כפול.
+      for (final (start, end) in notes)
+        (
+          spaceAt(start - 1) && end == plain.length ? start - 1 : start,
+          spaceAt(start - 1) && spaceAt(end) ? end + 1 : end,
+        ),
+    ],
   );
 }
 
@@ -141,6 +176,7 @@ class SourceSelection {
     this._shown,
     this._text,
     this._copyText,
+    this._copyRemovedNote,
     this._startLineMarkers,
     this._blockLines,
     this._startColumn,
@@ -149,6 +185,7 @@ class SourceSelection {
   final String _shown;
   final String _text;
   final String _copyText;
+  final bool _copyRemovedNote;
   final List<SelectionLine> _blockLines;
   final int _startColumn;
   late final _paragraphRanges = _blockLines.isEmpty
@@ -168,17 +205,20 @@ class SourceSelection {
     required int startColumn,
   }) {
     if (lines.every(
-      (line) => line.markers.isEmpty && line.structural.isEmpty,
+      (line) =>
+          line.markers.isEmpty && line.structural.isEmpty && line.notes.isEmpty,
     )) {
       return null;
     }
     final text = StringBuffer();
-    final copyText = lines.any((line) => line.markers.isNotEmpty)
+    final copyText =
+        lines.any((line) => line.markers.isNotEmpty || line.notes.isNotEmpty)
         ? StringBuffer()
         : null;
     bool inside(List<(int, int)> ranges, int at) =>
         ranges.any((m) => at >= m.$1 && at < m.$2);
     var removed = false;
+    var copyRemoved = false;
     var line = 0;
     var column = startColumn;
     for (var i = 0; i < shownText.length; i++) {
@@ -190,8 +230,10 @@ class SourceSelection {
             _isWhitespace(lines[line].text.codeUnitAt(column));
         final anchor = matched && inside(lines[line].markers, column);
         final structural = matched && inside(lines[line].structural, column);
+        final note = matched && inside(lines[line].notes, column);
         if (!anchor && !structural) text.writeCharCode(unit);
-        if (!anchor) copyText?.writeCharCode(unit);
+        if (!anchor && !note) copyText?.writeCharCode(unit);
+        copyRemoved |= note;
         removed |= anchor || structural;
         if (matched) column++;
         continue;
@@ -211,7 +253,9 @@ class SourceSelection {
       }
       final at = column++;
       final anchor = inside(lines[line].markers, at);
-      if (!anchor) copyText?.writeCharCode(unit);
+      final note = inside(lines[line].notes, at);
+      if (!anchor && !note) copyText?.writeCharCode(unit);
+      copyRemoved |= note;
       if (anchor || inside(lines[line].structural, at)) {
         removed = true;
       } else {
@@ -220,11 +264,14 @@ class SourceSelection {
     }
     // גם בלי ציון בבחירה, ציון לפניה בשורה מסיט את עמודת ההתחלה.
     final ranges = [...lines.first.markers, ...lines.first.structural];
-    if (!removed && !ranges.any((m) => m.$1 < startColumn)) return null;
+    if (!removed && !copyRemoved && !ranges.any((m) => m.$1 < startColumn)) {
+      return null;
+    }
     return SourceSelection._(
       shownText,
       text.toString(),
       copyText?.toString() ?? shownText,
+      copyRemoved,
       ranges,
       lines.any((line) => line.blockPrefixLength > 0) ? lines : const [],
       startColumn,
@@ -256,11 +303,22 @@ class SourceSelection {
     return null;
   }
 
-  /// מסיר רק ציוני קישורים שהפרופיל מסתיר, ומשאיר סמני חלוקה.
+  /// מסיר ציוני קישורים והערות שהפרופיל מסתיר, ומשאיר סמני חלוקה.
   static String forCopy(SourceSelection? selection, String shownText) =>
       selection != null && shownText == selection._shown
       ? selection._copyText
       : shownText;
+
+  /// טקסט המקור עם ציוני ההערות שנבחרו, להבחנה בין מופעים חוזרים.
+  static String? withNotesForCopy(
+    SourceSelection? selection,
+    String shownText,
+  ) =>
+      selection != null &&
+          selection._shown == shownText &&
+          selection._copyRemovedNote
+      ? selection._text
+      : null;
 
   /// הטקסט ועמודת שורת ההתחלה כפי שהם במקור. בחירה שאינה זו שממנה נוצר
   /// [selection] (או null) מוחזרת כמות שהיא.

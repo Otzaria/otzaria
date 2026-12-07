@@ -408,11 +408,22 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   String? _savedSelectedText;
   Object? _fullSelectionScope;
-  List<String? Function()>? _fullSelectionLines;
-  String? get _fullSelectionText {
-    final lines = _fullSelectionLines?.map((line) => line()).toList();
-    if (lines == null || lines.any((line) => line == null)) return null;
-    return lines.join('\n');
+  List<List<SelectionLine>? Function(bool withMarkers)>? _fullSelectionLines;
+  String? get _fullSelectionText =>
+      _resolveFullSelectionLines(withMarkers: false)
+          ?.map((line) => line.text)
+          .join('\n');
+
+  List<SelectionLine>? _resolveFullSelectionLines({required bool withMarkers}) {
+    final items = _fullSelectionLines;
+    if (items == null) return null;
+    final lines = <SelectionLine>[];
+    for (final item in items) {
+      final part = item(withMarkers);
+      if (part == null) return null;
+      lines.addAll(part);
+    }
+    return lines;
   }
 
   late final _commentarySelectionDelegate = _PdfCommentarySelectionDelegate(
@@ -434,7 +445,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// הטקסט המרונדר של כל מפרש מוצג — לשחזור מעברי שורה בהעתקה רב-שורתית,
   /// ש-Flutter מחזיר שטוחה.
-  final Map<String, String> _renderedTextByKey = {};
+  final Map<String, SelectionLine> _renderedTextByKey = {};
 
   /// הכותרת המרונדרת של כל מפרש מוצג. הבחירה יכולה לכלול גם כותרות, ולכן הן
   /// חלק מרצף השורות שממנו משוחזרים מעברי השורה.
@@ -1018,13 +1029,32 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     );
   }
 
-  /// משחזר מעברי שורה בבחירה רב-שורתית לפי הטקסט המרונדר של המפרשים המוצגים.
-  String? _restoreLineBreaks(String? flat) => restoreCommentaryLineBreaks(
-    flat,
-    orderedKeys: _orderedLinks.map(_getLinkKey),
-    titlesByKey: _renderedTitleByKey,
-    textsByKey: _renderedTextByKey,
-  );
+  ({String? text, SourceSelection? source}) _restoreSelection(String? flat) {
+    if (flat == null) return (text: null, source: null);
+    if (_commentarySelectionDelegate.hasCurrentFullSelection) {
+      final lines = _resolveFullSelectionLines(withMarkers: true);
+      return (
+        text: flat,
+        source: lines == null || lines.isEmpty
+            ? null
+            : SourceSelection.strip(
+                shownText: flat,
+                lines: lines,
+                startColumn: 0,
+              ),
+      );
+    }
+    return restoreCommentarySelection(
+      flat,
+      renderedCommentarySelectionLines(
+        orderedKeys: _orderedLinks.map(_getLinkKey),
+        titlesByKey: _renderedTitleByKey,
+        linesByKey: _renderedTextByKey,
+      ),
+    );
+  }
+
+  String? _restoreLineBreaks(String? flat) => _restoreSelection(flat).text;
 
   bool _selectionSpansMultipleItems() {
     if (_commentarySelectionDelegate.hasCurrentFullSelection &&
@@ -1044,16 +1074,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// הגבלת ההעתקה של הבחירה: בחירה החוצה כמה מפרשים (או "בחר הכול") כפופה
   /// להגבלה המחמירה של המפרשים שבה.
-  Future<CommentaryCopyGuard> _selectionCopyGuard(
-    List<Link> selectedLinks,
-  ) {
+  Future<CommentaryCopyGuard> _selectionCopyGuard(List<Link> selectedLinks) {
     final selectAll = _commentarySelectionDelegate.hasCurrentFullSelection;
     return buildCommentaryCopyGuard(
       selectAll ? _orderedLinks : selectedLinks,
       selectAll: selectAll,
-      selectionOf: (link) => CommentarySelectionTracker.selectionIn(
-        _itemKeys[_getLinkKey(link)]!,
-      ),
+      selectionOf: (link) =>
+          CommentarySelectionTracker.selectionIn(_itemKeys[_getLinkKey(link)]!),
       renderSettings: RenderSettings.fromProfile(widget.displayProfile),
     );
   }
@@ -1064,6 +1091,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     bool removeNikud = false,
   }) async {
     final spansItems = _selectionSpansMultipleItems();
+    final selection = _restoreSelection(_currentSelectedText);
     final selectedLinks = selectedItemLinks(
       _itemKeys,
       _orderedLinks,
@@ -1073,7 +1101,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     if (!menuContext.mounted) return;
     await ContextMenuUtils.copyFormattedText(
       context: menuContext,
-      savedSelectedText: _restoreLineBreaks(_currentSelectedText),
+      savedSelectedText: selection.text,
       fontSize: widget.fontSize,
       link: spansItems
           ? null
@@ -1082,13 +1110,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                 (selectedLinks.length == 1 ? selectedLinks.single : null),
       removeNikud: removeNikud,
       copyProfile: widget.copyDisplayProfile,
+      source: selection.source,
       protection: guard.protection,
       segmentCount: guard.segmentCount,
     );
   }
 
   SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
-    final text = _restoreLineBreaks(capturedText);
+    final selection = _restoreSelection(capturedText);
+    final text = selection.text;
     if (text == null) return null;
     final selectAll = _commentarySelectionDelegate.hasCurrentFullSelection;
     final selectedLinks = selectAll
@@ -1097,9 +1127,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     // בחירה מלאה כוללת גם פריטים שטרם נבנו, רק בקבוצות המורחבות.
     final links = selectedLinks.isNotEmpty
         ? selectedLinks
-        : [
-            for (final item in _flatItems) ?item.link,
-          ];
+        : [for (final item in _flatItems) ?item.link];
     final selections = {
       for (final link in selectedLinks)
         link: CommentarySelectionTracker.selectionIn(
@@ -1112,6 +1140,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       plainText: text,
       fontSize: widget.fontSize,
       link: (selectAll ? links : selectedLinks).singleOrNull,
+      source: selection.source,
       copyProfile: widget.copyDisplayProfile,
       guard: () => buildCommentaryCopyGuard(
         links,
@@ -1553,10 +1582,16 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     _fullSelectionLines = null;
     _savedSelectedText = null;
     final renderSettings = RenderSettings.fromProfile(widget.displayProfile);
-    _fullSelectionLines = items.map((item) {
+    _fullSelectionLines = items.map<List<SelectionLine>? Function(bool)>((
+      item,
+    ) {
       final link = item.link;
       if (link == null) {
-        return () => _pdfCommentaryTitle(item.group.bookTitle, settings);
+        return (_) => [
+          plainCommentarySelectionLine(
+            _pdfCommentaryTitle(item.group.bookTitle, settings),
+          ),
+        ];
       }
       var title = link.fallbackDisplayReference;
       unawaited(link.displayReference.then((value) => title = value));
@@ -1567,25 +1602,40 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       if (isRashi && !dictionary.areLaazLinksLoaded) {
         unawaited(dictionary.ensureLaazLinksLoaded().catchError((_) {}));
       }
-      final loaded = link.loadedContent;
-      String? content = loaded == null
-          ? null
-          : renderSelectionLine(rawText: loaded, settings: renderSettings);
+      var rawContent = link.loadedContent;
+      String? errorText;
+      SelectionLine? plainBody;
+      SelectionLine? mappedBody;
       unawaited(
         link.content.then(
           (data) {
-            content = renderSelectionLine(
-              rawText: data,
-              settings: renderSettings,
-            );
+            if (rawContent == data) return;
+            rawContent = data;
+            plainBody = null;
+            mappedBody = null;
           },
           onError: (Object error) {
-            content = 'שגיאה בטעינת הפרשן: $error';
+            errorText = 'שגיאה בטעינת הפרשן: $error';
+            rawContent = null;
           },
         ),
       );
-      return () {
-        if (content == null) return null;
+      return (withMarkers) {
+        final raw = rawContent;
+        final error = errorText;
+        if (raw == null && error == null) return null;
+        // Whole-list selection owns even the unbuilt items. Only map marker
+        // ranges when preparing a copy, and reuse the same raw content.
+        final body = raw == null
+            ? plainCommentarySelectionLine(error!)
+            : withMarkers
+            ? (mappedBody ??= renderSelectionLineWithMarkers(
+                rawText: raw,
+                settings: renderSettings,
+              ))
+            : (plainBody ??= plainCommentarySelectionLine(
+                renderSelectionLine(rawText: raw, settings: renderSettings),
+              ));
         final laaz = isRashi && dictionary.areLaazLinksLoaded
             ? dictionary
                   .laazForRashiLine(
@@ -1598,10 +1648,12 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                   )
             : const <String>[];
         return [
-          _pdfCommentaryLinkTitle(link, title, settings),
-          content,
-          ...laaz,
-        ].join('\n');
+          plainCommentarySelectionLine(
+            _pdfCommentaryLinkTitle(link, title, settings),
+          ),
+          body,
+          for (final entry in laaz) plainCommentarySelectionLine(entry),
+        ];
       };
     }).toList();
   }
@@ -2419,7 +2471,7 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
   final Key? Function(Link)? getKeyForLink;
   final int Function(Link)? getItemSearchIndex;
   final TextDisplayProfile displayProfile;
-  final void Function(Link link, String renderedPlainText)? onLinkRendered;
+  final void Function(Link link, SelectionLine line)? onLinkRendered;
   final void Function(Link link, String renderedTitle)? onLinkTitleRendered;
   final void Function(Link link)? onLinkPointerDown;
 

@@ -298,7 +298,12 @@ class SelectionLineCache {
 }
 
 @visibleForTesting
-({String text, Link? link, Future<CommentaryCopyGuard?> Function()? copyGuard})?
+({
+  String text,
+  Link? link,
+  SourceSelection? source,
+  Future<CommentaryCopyGuard?> Function()? copyGuard,
+})?
 commentarySelectionForCopy({
   required SelectionSyncController? controller,
   required Object mainTextOwner,
@@ -313,6 +318,7 @@ commentarySelectionForCopy({
   return (
     text: text,
     link: controller.activeSelectionLink,
+    source: controller.activeSourceSelection,
     copyGuard: controller.activeCopyGuard,
   );
 }
@@ -496,18 +502,34 @@ class _CombinedViewState extends State<CombinedView> {
     );
   }
 
-  /// סמני-מספר מודפסים, למשל (9), בספרים שהערותיהם יושבות בספר "הערות על…"
-  /// המקושר כמפרש. רק עטיפה בעוגן — הטקסט הגלוי לא משתנה.
-  String _injectNumberedNoteMarkers(
+  String _decorateReaderLine(
     String rawLine,
     int lineIndex0,
     TextBookLoaded state,
+    SettingsState settingsState,
   ) {
+    final inlineLinks =
+        settingsState.enableHtmlLinks && state.book.versionTitle == null
+        ? (state.linksByLine[lineIndex0 + 1] ?? const <Link>[])
+              .where((link) => link.start != null && link.end != null)
+              .toList()
+        : const <Link>[];
     final links = numberedNoteLinks(
       state.linksByLine[lineIndex0 + 1] ?? const <Link>[],
     );
-    if (links.isEmpty) return rawLine;
-    return addNumberedNoteMarkerLinks(rawLine, lineIndex: lineIndex0);
+    final decorated = inline_notes.decorateNoteMarkers(
+      injectDivineNameMarkers(
+        injectInlineLinks(rawLine, inlineLinks),
+        state.divineNames,
+        lineIndex0,
+      ),
+      sourceLine: rawLine,
+      lineIndex: lineIndex0,
+      dbNotes: state.bookNotes,
+      numberedLinks: links.isNotEmpty,
+      chavrutaBerakhot: hasChavrutaPlainNoteMarkers(state.book),
+    );
+    return _injectAnchorMarkersForLine(decorated, lineIndex0, state);
   }
 
   /// פענוח `otzaria://anchor?ref=<line>_<i>` לקישור-העוגן, יחד עם השורה
@@ -1947,21 +1969,6 @@ class _CombinedViewState extends State<CombinedView> {
     );
   }
 
-  /// מעבד את הטקסט לפי פרופיל ערוץ ההעתקה של גוף הספר.
-  String _applyDisplayTextPreferences(
-    String text,
-    TextBookState textBookState,
-  ) {
-    if (textBookState is! TextBookLoaded) return text;
-    return applyDisplayTextPreferences(
-      text: text,
-      profile: textBookState.displayProfile(
-        target: TextTarget.body,
-        channel: TextChannel.copy,
-      ),
-    );
-  }
-
   /// העתקת פסקה לפי אינדקס (משתמש ב־widget.data[index] ומייצר גם HTML)
   Future<void> _copyParagraphByIndex(
     int index, {
@@ -1976,11 +1983,27 @@ class _CombinedViewState extends State<CombinedView> {
     final settingsState = context.read<SettingsBloc>().state;
     final textBookState = context.read<TextBookBloc>().state;
     final loaded = textBookState is TextBookLoaded ? textBookState : null;
+    final copyProfile =
+        profile ??
+        loaded?.displayProfile(
+          target: TextTarget.body,
+          channel: TextChannel.copy,
+        );
+    final source =
+        copyProfile?.showAnchorMarkers == false &&
+            loaded != null &&
+            hasChavrutaPlainNoteMarkers(loaded.book)
+        ? markChavrutaPlainNoteMarkers(
+            text,
+            sourceLine: text,
+            notes: loaded.bookNotes.notesAt(index),
+          )
+        : text;
 
     await copyParagraphToClipboard(
-      processedText: profile != null
-          ? applyTextDisplayProfile(text, profile)
-          : _applyDisplayTextPreferences(text, textBookState),
+      processedText: copyProfile == null
+          ? source
+          : applyTextDisplayProfile(source, copyProfile),
       index: index,
       copyWithHeaders: settingsState.copyWithHeaders,
       copyHeaderFormat: settingsState.copyHeaderFormat,
@@ -2061,6 +2084,7 @@ class _CombinedViewState extends State<CombinedView> {
             book is TextBookLoaded ? book.commentatorsFontSize : null,
           ),
           link: commentarySelection.link,
+          source: commentarySelection.source,
           removeNikud: removeNikud,
           copyProfile: profile,
           plainTextOnly: plainTextOnly,
@@ -2272,6 +2296,10 @@ class _CombinedViewState extends State<CombinedView> {
       renderSettings,
       markerKey: (
         state.linksByLine,
+        state.bookNotes,
+        state.divineNames,
+        settingsState.enableHtmlLinks,
+        hasChavrutaPlainNoteMarkers(state.book),
         state.bodyDisplayProfile.showAnchorMarkers,
         state.book.versionTitle,
         _sectionMarkersByLine,
@@ -2280,7 +2308,7 @@ class _CombinedViewState extends State<CombinedView> {
       ),
       blockHeadings: (index) => _selectionBlockHeadings(index, state),
       injectMarkers: (rawLine, index) => prependSectionMarker(
-        _injectAnchorMarkersForLine(rawLine, index, state),
+        _decorateReaderLine(rawLine, index, state, settingsState),
         _sectionMarkersByLine[index],
       ),
     );
@@ -3734,26 +3762,12 @@ class _CombinedViewState extends State<CombinedView> {
     List<PersonalNote> notesForLine,
   ) {
     final rawText = widget.data[lineIndex];
-    final linksForLine =
-        settingsState.enableHtmlLinks && state.book.versionTitle == null
-        ? (state.linksByLine[lineIndex + 1] ?? const <Link>[])
-              .where((link) => link.start != null && link.end != null)
-              .toList()
-        : const <Link>[];
-    // קישורי inline ראשונים — האופסטים שלהם גולמיים.
-    var data = injectDivineNameMarkers(
-      injectInlineLinks(rawText, linksForLine),
-      state.divineNames,
+    var data = _decorateReaderLine(
+      rawText,
       lineIndex,
+      state,
+      settingsState,
     );
-    data = inline_notes.addInlineNotePreviewLinks(
-      data,
-      lineIndex: lineIndex,
-      dbNotes: state.bookNotes,
-    );
-    data = _injectNumberedNoteMarkers(data, lineIndex, state);
-    // סמני עוגן-מילה — לפני כל עיבוד שמוסיף תוכן גלוי.
-    data = _injectAnchorMarkersForLine(data, lineIndex, state);
     // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
     data = decorateSectionSource(
       html: data,
