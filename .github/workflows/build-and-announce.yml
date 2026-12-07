@@ -1460,6 +1460,7 @@ jobs:
           done
 
       - name: Upload release assets
+        timeout-minutes: 40
         if: needs.prepare_release.outputs.release_id != ''
         shell: bash
         env:
@@ -3909,7 +3910,7 @@ jobs:
       - name: Publish differential update packages (Linux)
         id: publish_updates
         continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
-        timeout-minutes: 30
+        timeout-minutes: 60
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ env.SIGNING_VALIDATION == 'true' && 'Otzaria/otzaria' || github.repository }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}

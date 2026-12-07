@@ -27,7 +27,7 @@ file_size() { stat -c '%s' "$1" 2>/dev/null || stat -f '%z' "$1"; }
 
 file_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1"
+    timeout 600 sha256sum "$1"
   else
     shasum -a 256 "$1"
   fi | awk '{print $1}'
@@ -143,8 +143,10 @@ mkdir -p "$record_dir"
 shopt -s nullglob
 for path in "$stage"/*; do
   name=$(basename "$path")
+  echo "$(date -u +%H:%M:%S) hashing $name"
   size=$(file_size "$path")
   sha=$(file_sha256 "$path")
+  echo "$(date -u +%H:%M:%S) uploading $name ($size bytes)"
   failure_level=error
   [[ " ${best_effort[*]-} " != *" $name "* ]] || failure_level=warning
   if ! upload "$path" "$name" "$size" "$sha" "$failure_level"; then
