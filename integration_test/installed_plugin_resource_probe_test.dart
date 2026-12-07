@@ -45,6 +45,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../tool/perf_probe/src/installed_pdf_runtime_contract.dart';
 import '../tool/perf_probe/src/installed_plugin_contract.dart';
+import 'support/app_error_log_delta.dart';
 import 'support/installed_plugin_android_control.dart';
 import 'support/installed_plugin_catalog.dart';
 import 'support/installed_plugin_completion.dart';
@@ -450,10 +451,9 @@ void main() {
       final errorsAfter = await errorsFile.exists()
           ? await errorsFile.readAsString()
           : '';
-      if (errorsAfter != errorsBefore) {
-        errors.add(
-          'App error log changed: ${errorsAfter.substring(errorsAfter.startsWith(errorsBefore) ? errorsBefore.length : 0)}',
-        );
+      final addedErrors = appErrorsAddedDuringProbe(errorsBefore, errorsAfter);
+      if (addedErrors.isNotEmpty) {
+        errors.add('App error log changed: $addedErrors');
       }
     } catch (error, stack) {
       errors.add('$error\n$stack');

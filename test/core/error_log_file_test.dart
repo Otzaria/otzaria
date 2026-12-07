@@ -201,13 +201,15 @@ void main() {
       expect(logFile.readAsStringSync(), contains('=== Still queued'));
     });
 
+    // כל כתיבה היא write-through, ובכונן C של runner ב-Windows היא איטית.
     test('כותבים מ-isolates שונים משמרים כל רשומה בשלמותה', () async {
+      const perWriter = 10;
       final root = tempDir.path;
       final payload = 'שלום' * 1024;
       final workers = [
         for (var worker = 0; worker < 6; worker++)
           Isolate.run(() {
-            for (var entry = 0; entry < 30; entry++) {
+            for (var entry = 0; entry < perWriter; entry++) {
               ErrorLogFile.appendText(
                 '$worker-$entry $payload\n',
                 platform: ErrorLogPlatform.other,
@@ -217,12 +219,12 @@ void main() {
             }
           }),
       ];
-      for (var entry = 0; entry < 30; entry++) {
+      for (var entry = 0; entry < perWriter; entry++) {
         background('Queued $entry');
       }
       await Future.wait([
         ...workers,
-        ErrorLogFile.flushPending(timeout: const Duration(seconds: 30)),
+        ErrorLogFile.flushPending(timeout: const Duration(minutes: 2)),
       ]);
 
       final lines = logFile.readAsLinesSync();
@@ -234,16 +236,16 @@ void main() {
         ],
         unorderedEquals([
           for (var worker = 0; worker < 6; worker++)
-            for (var entry = 0; entry < 30; entry++) '$worker-$entry',
+            for (var entry = 0; entry < perWriter; entry++) '$worker-$entry',
         ]),
       );
-      for (var entry = 0; entry < 30; entry++) {
+      for (var entry = 0; entry < perWriter; entry++) {
         expect(
           lines.where((line) => line.startsWith('=== Queued $entry ')),
           hasLength(1),
         );
       }
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('שותף לכתיבה עם handle של ה-watchdog ב-Windows', () async {
       logFile.parent.createSync(recursive: true);

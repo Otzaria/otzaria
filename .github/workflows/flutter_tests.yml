@@ -219,6 +219,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/design"
           dart tool/ui_lint_cli.dart --format=json > "$RUNNER_TEMP/design/lint.json" || true
+          # בלי dart (Setup Flutter נכשל) נשאר קובץ ריק, שהדוח לא יכול לפענח.
+          [ -s "$RUNNER_TEMP/design/lint.json" ] || rm -f "$RUNNER_TEMP/design/lint.json"
           if [ -n "$BASE_SHA" ]; then
             git fetch --depth=1 origin "$BASE_SHA" \
               && git show "$BASE_SHA:tool/ui_lint/baseline.json" > "$RUNNER_TEMP/design/base_baseline.json" \
@@ -853,14 +855,14 @@ jobs:
 
   # סיכום עיצוב ו-UI ל-Step Summary (tool/ci/design_report.dart): חריגות לפי כלל
   # והפרש baseline מול הבסיס, מודולים עם חוב, כשלי responsive ו-golden, מצב
-  # הפלטפורמות ופקודות שחזור. רץ תמיד, כולל PR בלי run-ci (אז הדוח אומר
-  # שהבדיקות החוסמות לא רצו), ואינו חוסם בעצמו: continue-on-error, כי כשל של
+  # הפלטפורמות ופקודות שחזור. רץ תמיד חוץ מריצה שבוטלה, כולל PR בלי run-ci (אז
+  # הדוח אומר שהבדיקות החוסמות לא רצו), ואינו חוסם בעצמו: continue-on-error, כי כשל של
   # workflow על PR מעביר אותו לטיוטה (auto-draft-failed-ci.yml), וכשל בדוח
   # (חסר artifact, שינוי בפורמט) אינו כשל של הקוד.
   design_report:
     name: Design report
     needs: [gate, analyze, test, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:

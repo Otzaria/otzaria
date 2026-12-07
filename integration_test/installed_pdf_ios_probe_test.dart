@@ -14,6 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import '../tool/perf_probe/src/installed_pdf_runtime_contract.dart';
+import 'support/app_error_log_delta.dart';
 import 'support/installed_plugin_completion.dart';
 import 'support/installed_plugin_pdf_runtime.dart';
 import 'support/installed_plugin_app.dart';
@@ -150,8 +151,8 @@ void main() {
           ? await errorLog.readAsString()
           : '';
       expect(
-        errorsAfter,
-        errorsBefore,
+        appErrorsAddedDuringProbe(errorsBefore, errorsAfter),
+        isEmpty,
         reason: 'The app logged a native/runtime error',
       );
       expect(errors, isEmpty);

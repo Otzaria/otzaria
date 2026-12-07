@@ -15,6 +15,7 @@ on:
       - 'packages/super_native_extensions/rust/**'
       - 'test/android_update/**'
       - 'test/update/**'
+      - 'tool/pdf_export_android/run_apk_build.py'
       - 'tool/release/android_release_metadata.py'
       - 'tool/release/test_android_release_metadata.py'
       - 'pubspec.yaml'
@@ -75,6 +76,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: 3.50.1
@@ -94,7 +96,9 @@ jobs:
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
       - name: Build the actual app flavor without release secrets
-        run: flutter build apk --debug --no-pub --flavor ${{ matrix.flavor }} --target-platform android-arm64
+        run: >-
+          exec python3 tool/pdf_export_android/run_apk_build.py --log build/app-update-apk.log --
+          flutter build apk --debug --no-pub --flavor ${{ matrix.flavor }} --target-platform android-arm64
       - name: Run native unit tests
         working-directory: android
         run: ./gradlew :app:test${{ matrix.gradle_flavor }}DebugUnitTest --no-daemon
