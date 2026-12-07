@@ -442,6 +442,20 @@ class ExternalLinkRepository {
     required int? categoryId,
     required BookSource source,
   }) async {
+    final sources = await commentatorTargetSources(
+      title: title,
+      categoryId: categoryId,
+      source: source,
+    );
+    return {for (final entry in sources.entries) entry.key: entry.value.first};
+  }
+
+  /// כל מקורות היעד לכל כותרת, כדי שמיון לא ישייך שנה לכותרת דו-משמעית.
+  Future<Map<String, Set<BookSource>>> commentatorTargetSources({
+    required String title,
+    required int? categoryId,
+    required BookSource source,
+  }) async {
     if (!source.isUser) {
       await AttachedLibraryRegistry.waitForPortablePaths();
     }
@@ -474,19 +488,21 @@ class ExternalLinkRepository {
     }
   }
 
-  final Map<String, Future<Map<String, BookSource>>> _commentatorSourcesCache =
-      {};
+  final _commentatorSourcesCache =
+      <String, Future<Map<String, Set<BookSource>>>>{};
 
-  Future<Map<String, BookSource>> _readCommentatorSources(
+  Future<Map<String, Set<BookSource>>> _readCommentatorSources(
     String title,
     int? categoryId,
     BookSource source,
   ) async {
-    final result = <String, BookSource>{};
+    final result = <String, Set<BookSource>>{};
     for (final row in await _forwardBookRows(title, categoryId, source)) {
       if (!LinkTypes.isDependentTextLink(row.connectionType)) continue;
       final target = BookSource.tryParse(row.targetWireKey);
-      if (target != null) result.putIfAbsent(row.targetTitle, () => target);
+      if (target != null) {
+        result.putIfAbsent(row.targetTitle, () => {}).add(target);
+      }
     }
     for (final row in await _reverseRows(
       title,
@@ -494,10 +510,9 @@ class ExternalLinkRepository {
       source,
       connectionType: LinkTypes.source,
     )) {
-      result.putIfAbsent(
-        row.sourceTitle,
-        () => BookSource.attached(row.sourceSlug),
-      );
+      result
+          .putIfAbsent(row.sourceTitle, () => {})
+          .add(BookSource.attached(row.sourceSlug));
     }
     return result;
   }

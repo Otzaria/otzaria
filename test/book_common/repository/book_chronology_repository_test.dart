@@ -1,0 +1,185 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
+import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  Biography bio(String? year, {String id = 'a'}) => Biography(
+    id: id,
+    name: id,
+    born: const LifeEvent(gregorian: '1000'),
+    died: year == null ? null : LifeEvent(gregorian: year),
+  );
+
+  for (final value in <String?>[
+    null,
+    '',
+    '0',
+    '365 לערך',
+    '70 (או: 69)',
+    '1500-1505',
+    'טבת תרס״א',
+    '+1500',
+  ]) {
+    test('does not infer a death year from $value', () {
+      expect(BookChronologyRepository.knownDeathYear(bio(value)), isNull);
+    });
+  }
+  test('reads only a complete numeric Gregorian death year', () {
+    expect(BookChronologyRepository.knownDeathYear(bio(' 1204 ')), 1204);
+    expect(BookChronologyRepository.knownDeathYear(bio('-100')), -100);
+  });
+
+  test('requires every author to have the same exact known year', () {
+    final authors = {'א': bio('1204'), 'alias': bio('1204'), 'ב': bio('1500')};
+    int? year(List<String> names) => BookChronologyRepository.deathYearForBook(
+      TextBook(title: 'ספר', authorNames: names),
+      authors,
+    );
+    expect(year(['א']), 1204);
+    expect(year(['א', 'alias']), 1204);
+    expect(year(['א', 'ב']), isNull);
+    expect(year(['ב', 'א']), isNull);
+    expect(year(['א', 'חסר']), isNull);
+    expect(year(['חסר', 'א']), isNull);
+    expect(year([]), isNull);
+  });
+
+  test('a comma in one author name is not split', () {
+    expect(
+      BookChronologyRepository.deathYearForBook(
+        TextBook(title: 'ספר', author: 'מחבר, בן מחבר'),
+        {'מחבר, בן מחבר': bio('1500')},
+      ),
+      1500,
+    );
+  });
+
+  late Directory temporary;
+  setUp(() async {
+    temporary = await Directory.systemTemp.createTemp('book_chronology_');
+  });
+  tearDown(() async => temporary.delete(recursive: true));
+
+  BookChronologyRepository repository(List<Book> books) {
+    final payload = {
+      'format': 'biographies-app',
+      'version': 1,
+      'entries': [
+        {
+          'id': 'a',
+          'name': 'מחבר',
+          'died': {'gregorian': '1204'},
+        },
+        {
+          'id': 'b',
+          'name': 'אחר',
+          'died': {'gregorian': '1500'},
+        },
+      ],
+    };
+    final links = {
+      'version': 1,
+      'authors': {'א': 'a', 'alias': 'a', 'ב': 'b'},
+    };
+    return BookChronologyRepository(
+      biographies: BiographiesRepository(
+        updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
+        libraryBooks: () async => books,
+        loadAsset: (key) async => ByteData.sublistView(
+          Uint8List.fromList(
+            key == AuthorBiographyLinks.assetKey
+                ? utf8.encode(jsonEncode(links))
+                : gzip.encode(utf8.encode(jsonEncode(payload))),
+          ),
+        ),
+      ),
+    );
+  }
+
+  test('resolves explicit author mappings without fuzzy matching', () async {
+    final mapped = TextBook(title: 'אחד', authorNames: ['א', 'alias']);
+    final ambiguous = TextBook(title: 'שניים', authorNames: ['א', 'ב']);
+    final unknown = TextBook(title: 'שלושה', author: 'מחבר');
+    expect(await repository([]).forBooks([unknown, ambiguous, mapped]), {
+      mapped: 1204,
+    });
+  });
+
+  test(
+    'same title in another source never inherits an official year',
+    () async {
+      final official = TextBook(title: 'משותף', author: 'א');
+      final attached = TextBook(
+        title: 'משותף',
+        author: 'א',
+        source: BookSource.attached('other'),
+      );
+      final user = TextBook(
+        title: 'משותף',
+        author: 'א',
+        source: BookSource.user,
+      );
+      final repo = repository([official, attached, user]);
+      expect(await repo.forBooks([official, attached, user]), {official: 1204});
+      expect(await repo.forCommentators(['משותף'], sourceByTitle: {}), isEmpty);
+      expect(
+        await repo.forCommentators(
+          ['משותף'],
+          sourceByTitle: {'משותף': attached.source},
+        ),
+        isEmpty,
+      );
+      expect(
+        await repo.forCommentators(
+          ['משותף'],
+          sourceByTitle: {'משותף': BookSource.user},
+        ),
+        isEmpty,
+      );
+      expect(
+        await repo.forCommentators(
+          ['משותף'],
+          sourceByTitle: {'משותף': BookSource.official},
+        ),
+        {'משותף': 1204},
+      );
+    },
+  );
+
+  test(
+    'duplicate official titles are not assigned another edition year',
+    () async {
+      final books = [
+        TextBook(title: 'כפול', author: 'א', id: 1),
+        TextBook(title: 'כפול', author: 'ב', id: 2),
+      ];
+      expect(
+        await repository(books).forCommentators(
+          ['כפול'],
+          sourceByTitle: {'כפול': BookSource.official},
+        ),
+        isEmpty,
+      );
+      expect((await repository(books).forBooks(books)).values, [1204, 1500]);
+    },
+  );
+
+  test('missing biographies preserve availability of the catalog', () async {
+    final repo = BookChronologyRepository(
+      biographies: BiographiesRepository(
+        updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
+        loadAsset: (_) async => throw StateError('no offline asset'),
+      ),
+    );
+    expect(await repo.forBooks([TextBook(title: 'ספר', author: 'א')]), isEmpty);
+  });
+}

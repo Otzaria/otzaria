@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:otzaria/book_common/utils/reading_font_size.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/theme/app_density.dart';
@@ -1233,6 +1234,11 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
           availableKeys: chipKeys,
         );
         return CommentatorsSelectionPanel(
+          sortOrder: context.select(
+            (SettingsBloc bloc) => bloc.state.bookSortOrder,
+          ),
+          onSortOrderChanged: (order) =>
+              context.read<SettingsBloc>().add(UpdateBookSortOrder(order)),
           groups: groups,
           selectedCommentators: selected,
           bookTitle: state.book.title,

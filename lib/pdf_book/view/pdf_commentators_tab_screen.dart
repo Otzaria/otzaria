@@ -169,6 +169,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   StreamSubscription<void>? _hiddenSelectionSubscription;
   StreamSubscription<SettingsState>? _fontSettingsSubscription;
   int _fontSizeRevision = 0;
+  StreamSubscription<SettingsState>? _bookSortOrderSubscription;
   int _visibilityLoadGeneration = 0;
   final _visibleLinksCache = PdfCommentaryVisibleLinksCache();
 
@@ -259,6 +260,13 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     _loadCommentatorGroups();
     _hiddenSelectionSubscription = const HiddenLibraryStore().visibilityChanges
         .listen((_) => _refreshVisibility());
+    final settings = context.read<SettingsBloc>();
+    var previousSortOrder = settings.state.bookSortOrder;
+    _bookSortOrderSubscription = settings.stream.listen((state) {
+      if (!mounted || previousSortOrder == state.bookSortOrder) return;
+      previousSortOrder = state.bookSortOrder;
+      _loadCommentatorGroups();
+    });
 
     // ממקד את חלונית המפרשים כשהטאב הופך פעיל (מעבר טאב) כדי שגלילה עם
     // החיצים תעבוד מיד בלי לחיצה.
@@ -634,6 +642,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     if (!mounted || generation != _visibilityLoadGeneration) return;
     final groups = await groupCommentatorsByEra(
       available,
+      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       source: widget.tab.sourceTab.book.source,
       sourceByTitle: {
         for (final link in widget.tab.sourceTab.links.where(
@@ -680,6 +689,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     _navPeek.dispose();
     _hiddenSelectionSubscription?.cancel();
     _fontSettingsSubscription?.cancel();
+    _bookSortOrderSubscription?.cancel();
     _focus.unregisterTabContentFocusRequester(widget.tab);
     widget.tab.sourceTab.currentTitle.removeListener(_syncWithSourceTab);
     _navTabController.removeListener(_handleTabChanged);
@@ -1114,6 +1124,11 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         final source = tab.sourceTab;
         final openingSelection = source.activeCommentators.toList();
         return CommentatorsSelectionPanel(
+          sortOrder: context.select(
+            (SettingsBloc bloc) => bloc.state.bookSortOrder,
+          ),
+          onSortOrderChanged: (order) =>
+              context.read<SettingsBloc>().add(UpdateBookSortOrder(order)),
           groups: _commentatorGroups,
           selectedCommentators: openingSelection
               .where(availableTitles.contains)

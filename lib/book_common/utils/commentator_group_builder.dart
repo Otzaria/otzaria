@@ -1,13 +1,14 @@
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show getTitleFromPath, notesBookBaseTitle, splitByEra;
 
-/// ספרים גדולים (מעל [kRareCommentatorMinBookLines] שורות) מסתירים מרשימת
-/// בחירת המפרשים מפרשים "נדירים" — כאלה עם פחות מ-[kRareCommentatorMinLinks]
-/// קישורים לספר. הם מוצגים ברשימה רק כשהשורה הנוכחית כוללת קישור מהם.
+/// מעל [kRareCommentatorMinBookLines] שורות, מפרש עם פחות מ-[kRareCommentatorMinLinks]
+/// קישורים מופיע בבחירה רק כשהשורה הנוכחית כוללת קישור ממנו.
 const int kRareCommentatorMinBookLines = 100;
 const int kRareCommentatorMinLinks = 10;
 
@@ -24,9 +25,8 @@ Set<String> computeRareCommentators({
   };
 }
 
-/// מחזיר מתוך [rareCommentators] את אלו שיש להם קישור-מפרש על אחת השורות
-/// הנוכחיות ([currentIndexes], 0-based), לפי [linksByLine] (ממופתח 1-based).
-/// אלו המפרשים הנדירים שכן יוצגו ברשימה כי הם רלוונטיים לשורה שהמשתמש עליה.
+/// מפרשים נדירים הרלוונטיים לשורה הנוכחית עדיין מוצגים בבחירה.
+/// [currentIndexes] ממופתח מ-0, ו-[linksByLine] ממופתח מ-1.
 Set<String> lineRelevantRareCommentators({
   required Set<String> rareCommentators,
   required Iterable<int> currentIndexes,
@@ -46,14 +46,13 @@ Set<String> lineRelevantRareCommentators({
   return relevant;
 }
 
-/// בונה את קבוצות המפרשים לפי דורות.
-///
-/// [baseCommentators] - המפרשים הבסיסיים של הספר (ממוינים לפי position).
-/// בתוך כל קבוצה הם מוקדמים לראש הרשימה בסדר זה, ושאר המפרשים אחריהם.
+/// בונה קבוצות דורות; [baseCommentators] מוקדמים בכל קבוצה לפי position,
+/// ושאר המפרשים שומרים על סדרם המקורי.
 List<CommentatorGroup> buildCommentatorGroups(
   Map<String, List<String>> eras,
   List<String> availableCommentators, {
   List<String> baseCommentators = const [],
+  Map<String, int> deathYears = const {},
 }) {
   final known = <String>{
     ...?eras['תורה שבכתב'],
@@ -102,12 +101,38 @@ List<CommentatorGroup> buildCommentatorGroups(
     CommentatorGroup(title: 'שאר מפרשים', commentators: promote(others)),
   ];
 
-  return _anchorNotesAfterBase(groups);
+  return _anchorNotesAfterBase([
+    for (final group in groups)
+      CommentatorGroup(
+        title: group.title,
+        commentators: group.commentators,
+        deathYears: deathYears,
+      ),
+  ]);
 }
 
-/// מעביר כל ספר "הערות על XX" לקבוצת הדור של XX ומציב אותו מיד אחרי XX,
-/// כך שההערות לא נשמטות לקבוצה נפרדת מהספר שעליו נכתבו.
-/// ספר-הערות שבסיסו אינו זמין נשאר במקומו.
+/// ממיין את אפשרויות הבחירה בתוך כל דור, בלי לשנות את הבחירה השמורה.
+List<CommentatorGroup> orderCommentatorGroups(
+  List<CommentatorGroup> groups,
+  BookSortOrder order, {
+  Map<String, int>? deathYears,
+}) {
+  if (order == BookSortOrder.catalog) return groups;
+  return _anchorNotesAfterBase([
+    for (final group in groups)
+      group.copyWith(
+        commentators: orderBooks(
+          group.commentators,
+          order: order,
+          titleOf: (title) => title,
+          deathYearOf: (title) => (deathYears ?? group.deathYears)[title],
+        ),
+      ),
+  ]);
+}
+
+/// ספר "הערות על XX" מוצב מיד אחרי XX ובאותה קבוצת דור.
+/// כשספר הבסיס אינו זמין, ספר ההערות נשאר במקומו.
 List<CommentatorGroup> _anchorNotesAfterBase(List<CommentatorGroup> groups) {
   final allCommentators = <String>{
     for (final g in groups) ...g.commentators,
@@ -162,23 +187,34 @@ List<String> _promoteBase(List<String> commentators, List<String> base) {
   return [...baseInGroup, ...rest];
 }
 
-/// Groups [commentators] by era, as [buildCommentatorGroups] does, after
-/// looking up each one's era. [source] and [sourceByTitle] tell where each
-/// commentator comes from, for books outside the official library.
+/// בונה קבוצות דורות ומצרף שנים מוכרות לפי מקורו של כל מפרש.
+/// [chronologySources] מאפשר להעביר למיון מקורות שאומתו בנפרד מקביעת הדור.
 Future<List<CommentatorGroup>> groupCommentatorsByEra(
   List<String> commentators, {
   BookSource source = BookSource.official,
   Map<String, BookSource> sourceByTitle = const {},
+  Map<String, BookSource>? chronologySources,
   List<String> baseCommentators = const [],
+  BookSortOrder sortOrder = BookSortOrder.catalog,
+  BookChronologyRepository? chronologyRepository,
 }) async {
   final eras = await splitByEra(
     commentators,
     source: source,
     sourceByTitle: sourceByTitle,
   );
+  // הסדר הקיים והמיון לפי שם אינם זקוקים למיפוי המחברים או לביוגרפיות.
+  final deathYears = sortOrder == BookSortOrder.chronological
+      ? await (chronologyRepository ?? BookChronologyRepository.instance)
+            .forCommentators(
+              commentators,
+              sourceByTitle: chronologySources ?? sourceByTitle,
+            )
+      : const <String, int>{};
   return buildCommentatorGroups(
     eras,
     commentators,
     baseCommentators: baseCommentators,
+    deathYears: deathYears,
   );
 }
