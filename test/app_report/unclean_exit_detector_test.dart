@@ -58,18 +58,285 @@ void main() {
   String entry(String title, DateTime at, {String body = ''}) =>
       '=== $title ${at.toIso8601String()} ===\n$body\n';
 
-  test('startSession ו-markCleanExitSync כותבים ומוחקים את הנעילה', () async {
-    final d = detector();
+  test('startSession כותב נעילה, ו-markCleanExitSync מסמן בה יציאה', () async {
+    final exitAt = thisStart.add(const Duration(hours: 2));
+    var now = exitAt;
+    final d = UncleanExitDetector(
+      logsDirectory: logs.path,
+      sentryDatabaseDirs: [sentry.path],
+      isProcessAlive: (_) => false,
+      currentPid: 2000,
+      processStartedAt: thisStart,
+      clock: () => now,
+    );
     await d.startSession(version: '0.9.98');
     final lock = SessionLock.tryParse(File(d.lockPath).readAsStringSync())!;
     expect(lock.pid, 2000);
     expect(lock.version, '0.9.98');
     expect(lock.startedAt, thisStart);
+    expect(lock.exitingAt, isNull);
 
+    writeErrors(entry('FlutterError', thisStart));
+    final errorsLength = File(p.join(logs.path, 'errors.txt')).lengthSync();
     d.markCleanExitSync();
-    expect(File(d.lockPath).existsSync(), isFalse);
-    // מחיקה חוזרת אינה זורקת.
+    final exiting = SessionLock.tryParse(File(d.lockPath).readAsStringSync())!;
+    expect(exiting.pid, 2000);
+    expect(exiting.startedAt, thisStart);
+    expect(exiting.exitingAt, exitAt);
+    expect(exiting.errorLogOffset, errorsLength);
+
+    // סימון חוזר (כמה חלונות, או כיבוי מערכת) שומר את תחילת היציאה הראשונה.
+    now = exitAt.add(const Duration(seconds: 5));
     d.markCleanExitSync();
+    expect(
+      SessionLock.tryParse(File(d.lockPath).readAsStringSync())!.exitingAt,
+      exitAt,
+    );
+  });
+
+  test('markCleanExitSync: נעילה של תהליך אחר לא נוגעים, פגומה נמחקת', () {
+    writeLock(pid: 1000);
+    final before = File(p.join(logs.path, 'session.lock')).readAsStringSync();
+    detector().markCleanExitSync();
+    expect(
+      File(p.join(logs.path, 'session.lock')).readAsStringSync(),
+      before,
+    );
+
+    File(p.join(logs.path, 'session.lock')).writeAsStringSync('{broken');
+    detector().markCleanExitSync();
+    expect(File(p.join(logs.path, 'session.lock')).existsSync(), isFalse);
+    // בלי נעילה אינו זורק.
+    detector().markCleanExitSync();
+  });
+
+  group('קריסה בזמן סגירה', () {
+    final exitAt = previousStart.add(const Duration(hours: 3));
+
+    /// [beforeExit] — מה שהיה ב-errors.txt בסימון; [afterExit] — מה שנוסף.
+    void writeExiting({
+      String beforeExit = '',
+      String afterExit = '',
+      DateTime? startedAt,
+      DateTime? exitingAt,
+    }) {
+      writeErrors(beforeExit + afterExit);
+      File(
+        p.join(logs.path, UncleanExitDetector.lockFileName),
+      ).writeAsStringSync(
+        jsonEncode({
+          'pid': 1000,
+          'version': '0.9.97',
+          'startedAt': (startedAt ?? previousStart).toIso8601String(),
+          'exitingAt': (exitingAt ?? exitAt).toIso8601String(),
+          'errorLogOffset': utf8.encode(beforeExit).length,
+        }),
+      );
+    }
+
+    String nativeCrash(DateTime at, {int? processId}) => entry(
+      'Native crash',
+      at,
+      body:
+          "${processId == null ? '' : 'Pid: $processId\n'}"
+          'Exception code: 0xc0000005\n'
+          'Fault: flutter_windows.dll+0x1551f\n'
+          'Access: read 0x1e8\n'
+          'Thread: main\n'
+          'Stack (module+RVA):\n'
+          '  flutter_windows.dll+0x1551f\n',
+    );
+
+    test('יציאה בלי קריסה: אין מועמד', () async {
+      writeExiting(beforeExit: entry('FlutterError', previousStart));
+      expect(await detector().detectPreviousCrash(), isNull);
+    });
+
+    test('נבדק רק מה שנוסף ל-errors.txt אחרי הסימון', () async {
+      // רשומה נייטיבית שכבר הייתה בקובץ בזמן הסימון אינה נקראת.
+      writeExiting(
+        beforeExit: nativeCrash(exitAt.add(const Duration(seconds: 1))),
+      );
+      expect(await detector().detectPreviousCrash(), isNull);
+    });
+
+    test('שגיאת Dart בצעדי הכיבוי אינה קריסה', () async {
+      writeExiting(
+        afterExit:
+            entry('Unhandled Error', exitAt.add(const Duration(seconds: 1))) +
+            entry('FlutterError', exitAt.add(const Duration(seconds: 2))),
+      );
+      expect(await detector().detectPreviousCrash(), isNull);
+    });
+
+    test('קובץ שקוצר אחרי הסימון נבדק מתחילתו', () async {
+      File(p.join(logs.path, UncleanExitDetector.lockFileName))
+          .writeAsStringSync(
+            jsonEncode({
+              'pid': 1000,
+              'version': '0.9.97',
+              'startedAt': previousStart.toIso8601String(),
+              'exitingAt': exitAt.toIso8601String(),
+              'errorLogOffset': 1 << 20,
+            }),
+          );
+      writeErrors(nativeCrash(exitAt.add(const Duration(seconds: 2))));
+      expect((await detector().detectPreviousCrash())!.duringExit, isTrue);
+    });
+
+    test('קריסה נייטיבית אחרי תחילת היציאה: מועמד מסומן', () async {
+      writeExiting(
+        beforeExit: entry(
+          'FlutterError',
+          previousStart.add(const Duration(hours: 1)),
+        ),
+        afterExit: nativeCrash(exitAt.add(const Duration(seconds: 2))),
+      );
+      final candidate = await detector().detectPreviousCrash();
+      expect(candidate, isNotNull);
+      expect(candidate!.duringExit, isTrue);
+      expect(candidate.isHang, isFalse);
+      expect(candidate.previousSession!.pid, 1000);
+      expect(
+        candidate.signature!.exceptionType,
+        '0xc0000005 flutter_windows.dll+0x1551f',
+      );
+      expect(candidate.details, contains(exitAt.toIso8601String()));
+      expect(
+        CrashReportDecision.titleFor(candidate),
+        '0xc0000005 flutter_windows.dll+0x1551f '
+        '(${CrashReportDecision.exitTitleSuffix})',
+      );
+    });
+
+    test('native evidence is bounded by elapsed time and process ID', () async {
+      writeExiting(
+        afterExit:
+            nativeCrash(exitAt.subtract(const Duration(seconds: 5))) +
+            nativeCrash(exitAt, processId: 3000) +
+            nativeCrash(thisStart, processId: 1000),
+      );
+      expect(await detector().detectPreviousCrash(), isNull);
+    });
+
+    test('byte offset distinguishes same-millisecond native records', () async {
+      writeExiting(
+        beforeExit: '${nativeCrash(exitAt, processId: 3000)}עברית\n',
+        afterExit: nativeCrash(exitAt, processId: 1000),
+        exitingAt: exitAt.add(const Duration(microseconds: 900)),
+      );
+      final candidate = await detector().detectPreviousCrash();
+      expect(candidate!.duringExit, isTrue);
+      expect(candidate.entries.single.nativeCrashPid, 1000);
+    });
+
+    test(
+      'prior and subsequent dumps are not attached to an exit crash',
+      () async {
+        writeExiting(afterExit: nativeCrash(exitAt));
+        final reports = Directory(p.join(sentry.path, 'reports'))..createSync();
+        File(p.join(reports.path, 'older.dmp'))
+          ..writeAsBytesSync(buildMinidump())
+          ..setLastModifiedSync(exitAt.subtract(const Duration(minutes: 1)));
+        File(p.join(reports.path, 'newer.dmp'))
+          ..writeAsBytesSync(buildMinidump())
+          ..setLastModifiedSync(thisStart.add(const Duration(minutes: 1)));
+        final candidate = await detector().detectPreviousCrash();
+        expect(candidate!.duringExit, isTrue);
+        expect(candidate.hasMinidump, isFalse);
+        expect(candidate.minidump, isNull);
+      },
+    );
+
+    test('minidump בלבד: החתימה מה-dump, לא משגיאות Dart או תקיעה', () async {
+      final exiting = DateTime.now().subtract(const Duration(minutes: 1));
+      writeExiting(
+        startedAt: exiting.subtract(const Duration(hours: 1)),
+        exitingAt: exiting,
+        beforeExit: nativeCrash(exiting.subtract(const Duration(minutes: 1))),
+        afterExit:
+            entry('FlutterError', exiting.add(const Duration(seconds: 1))) +
+            entry('App hang', exiting.add(const Duration(seconds: 2))),
+      );
+      final reports = Directory(p.join(sentry.path, 'reports'))..createSync();
+      File(p.join(reports.path, 'x.dmp')).writeAsBytesSync(buildMinidump());
+      final d = UncleanExitDetector(
+        logsDirectory: logs.path,
+        sentryDatabaseDirs: [sentry.path],
+        isProcessAlive: (_) => false,
+        currentPid: 2000,
+        processStartedAt: DateTime.now().add(const Duration(minutes: 1)),
+      );
+      final candidate = await d.detectPreviousCrash();
+      expect(candidate, isNotNull);
+      expect(candidate!.duringExit, isTrue);
+      expect(candidate.isHang, isFalse);
+      expect(candidate.hasMinidump, isTrue);
+      expect(candidate.minidumpSignature, isNotNull);
+      expect(candidate.signature, same(candidate.minidumpSignature));
+    });
+
+    test('minidump בלי חתימה: כותרת כללית של קריסה בסגירה', () async {
+      final exiting = DateTime.now().subtract(const Duration(minutes: 1));
+      writeExiting(
+        startedAt: exiting.subtract(const Duration(hours: 1)),
+        exitingAt: exiting,
+      );
+      Directory(p.join(sentry.path, 'reports')).createSync();
+      File(p.join(sentry.path, 'reports', 'x.dmp')).writeAsStringSync('dump');
+      final d = UncleanExitDetector(
+        logsDirectory: logs.path,
+        sentryDatabaseDirs: [sentry.path],
+        isProcessAlive: (_) => false,
+        currentPid: 2000,
+        processStartedAt: DateTime.now().add(const Duration(minutes: 1)),
+      );
+      final candidate = await d.detectPreviousCrash();
+      expect(candidate!.duringExit, isTrue);
+      expect(
+        CrashReportDecision.titleFor(candidate),
+        CrashReportDecision.exitTitle,
+      );
+    });
+
+    test('נעילה רגילה (בלי יציאה) אינה מסומנת כקריסה בסגירה', () async {
+      writeLock();
+      writeErrors(nativeCrash(previousStart.add(const Duration(hours: 1))));
+      final candidate = await detector().detectPreviousCrash();
+      expect(candidate!.duringExit, isFalse);
+      expect(candidate.details, isNull);
+    });
+
+    test(
+      'כיבוי מערכת שבוטל: רק נעילת יציאה של התהליך הנוכחי משוחזרת',
+      () async {
+        final dataRoot = AppPaths.cachedDataRootPath;
+        AppPaths.debugOverrideDataRootPath(tmp.path);
+        addTearDown(() => AppPaths.debugOverrideDataRootPath(dataRoot));
+        final lockFile = File(
+          p.join(
+            p.dirname(ErrorLogFile.resolvePath()),
+            UncleanExitDetector.lockFileName,
+          ),
+        )..parent.createSync(recursive: true);
+        String exitingLock(int owner) => jsonEncode({
+          'pid': owner,
+          'version': '0.9.97',
+          'startedAt': previousStart.toIso8601String(),
+          'exitingAt': exitAt.toIso8601String(),
+        });
+
+        lockFile.writeAsStringSync(exitingLock(pid + 1));
+        await AppCrashSession.restoreSessionLockIfReleased();
+        expect(lockFile.readAsStringSync(), exitingLock(pid + 1));
+
+        lockFile.writeAsStringSync(exitingLock(pid));
+        await AppCrashSession.restoreSessionLockIfReleased();
+        final restored = SessionLock.tryParse(lockFile.readAsStringSync())!;
+        expect(restored.pid, pid);
+        expect(restored.exitingAt, isNull);
+      },
+    );
   });
 
   test('בלי נעילה אין מועמד', () async {
@@ -356,8 +623,7 @@ void main() {
       entry(
         'Startup stall',
         previousStart.add(const Duration(seconds: 5)),
-        body:
-            'Stack (module+RVA):\n  0x1f8e8b92bbc\n  flutter_windows.dll+0x81bb05\n',
+        body: 'Stack (module+RVA):\n  0x1f8e8b92bbc\n  flutter_windows.dll+0x81bb05\n',
       ),
     );
     final candidate = await detector().detectPreviousCrash();

@@ -408,7 +408,7 @@ class AppWindowListener extends WindowListener {
           return;
         }
         correctionQuitFinished = true;
-        // לפני הפירוק: כשל בהמשך הסגירה אינו קריסה שכדאי להציע לדווח עליה.
+        // לפני הפירוק: מכאן רק קריסה נייטיבית תדווח, כקריסה בזמן סגירה.
         AppCrashSession.markCleanExitSync();
         await _shutdownProcessUpToFlush();
       }

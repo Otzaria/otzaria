@@ -245,6 +245,37 @@ void main() {
     });
   });
 
+  testSnack('קריסה בזמן סגירה: נוסח משלה, והכותרת והפרטים מסמנים אותה', (
+    tester,
+  ) async {
+    final exit = CrashCandidate(
+      previousSession: SessionLock(
+        pid: 1,
+        version: '0.9.97',
+        startedAt: DateTime.utc(2026, 9, 16),
+        exitingAt: DateTime.utc(2026, 9, 16, 2),
+      ),
+      entries: const [],
+      signature: signature,
+      hasStartupStall: false,
+      hasMinidump: false,
+      duringExit: true,
+      details: 'Crashed during exit; close started at 2026-09-16T02:00:00.000Z',
+    );
+    await pumpDialog(tester, custom: exit);
+    expect(find.text(CrashPromptDialog.exitTitle), findsOneWidget);
+    expect(find.text(CrashPromptDialog.title), findsNothing);
+    expect(
+      find.text('בפעם הקודמת שסגרת את התוכנה, היא קרסה במהלך הסגירה.'),
+      findsOneWidget,
+    );
+
+    await tapKey(tester, 'crash-prompt-send');
+    final report = service.sent.single;
+    expect(report.title, 'StateError (${CrashReportDecision.exitTitleSuffix})');
+    expect(report.diagnostics?['hangDetails'], contains('Crashed during exit'));
+  });
+
   testSnack('בלי חתימה — הכותרת הכללית', (tester) async {
     await pumpDialog(tester, sig: null);
     await tapKey(tester, 'crash-prompt-send');
