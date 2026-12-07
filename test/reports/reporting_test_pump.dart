@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
+import 'package:otzaria/app_report/bloc/app_report_state.dart';
 
 /// Advances both the widget test clock and real isolate or database work.
 Future<void> pumpUntilReport(
@@ -24,6 +26,19 @@ Future<void> waitForAppReportForm(WidgetTester tester) async {
     () => title.evaluate().isNotEmpty,
     reason: 'The software report form must finish preparing its attachments.',
   );
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+Future<void> waitForReportSubmission(
+  WidgetTester tester,
+  AppReportBloc bloc,
+) async {
+  await pumpUntilReport(tester, () {
+    final state = bloc.state;
+    return state is AppReportEditing &&
+        !state.isSending &&
+        (state.result != null || state.invalidField != null);
+  }, reason: 'Submission must finish redaction and report its result.');
   await tester.pump(const Duration(milliseconds: 350));
 }
 

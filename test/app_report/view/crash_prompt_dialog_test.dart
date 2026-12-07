@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
+import 'package:otzaria/app_report/bloc/app_report_state.dart';
 import 'package:otzaria/app_report/services/crash_report_decision.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
 import 'package:otzaria/app_report/view/crash_prompt_dialog.dart';
@@ -12,6 +14,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../app_report_test_fakes.dart';
 
@@ -67,6 +70,17 @@ void main() {
   late FakeAppReportService service;
   final savedModes = <AppCrashReportMode>[];
 
+  Future<void> waitForCrashPrompt(WidgetTester tester) async {
+    final button = find.byKey(const ValueKey('crash-prompt-send'));
+    await waitForReportDialog(tester, dialog: button);
+    final bloc = tester.element(button).read<AppReportBloc>();
+    await pumpUntilReport(
+      tester,
+      () => bloc.state is AppReportEditing,
+      reason: 'The crash prompt must finish preparing its attachments.',
+    );
+  }
+
   Future<void> pumpDialog(
     WidgetTester tester, {
     CrashSignature? sig = signature,
@@ -107,13 +121,19 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForCrashPrompt(tester);
   }
 
   Future<void> tapKey(WidgetTester tester, String key) async {
-    await tester.ensureVisible(find.byKey(ValueKey(key)));
-    await tester.tap(find.byKey(ValueKey(key)));
+    final button = find.byKey(ValueKey(key));
+    await tester.ensureVisible(button);
+    if (key == 'crash-prompt-send') {
+      final bloc = tester.element(button).read<AppReportBloc>();
+      await tester.tap(button);
+      await waitForReportSubmission(tester, bloc);
+      return;
+    }
+    await tester.tap(button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -351,8 +371,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForCrashPrompt(tester);
     await tester.ensureVisible(find.text('אל תשאל שוב'));
     await tester.tap(find.text('אל תשאל שוב'));
     await tester.pump();

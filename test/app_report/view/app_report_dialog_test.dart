@@ -12,7 +12,6 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
-import 'package:otzaria/app_report/bloc/app_report_state.dart';
 import 'package:otzaria/app_report/models/app_report_draft.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
@@ -143,13 +142,7 @@ void main() {
     await tester.ensureVisible(button);
     final bloc = tester.element(button).read<AppReportBloc>();
     await tester.tap(button);
-    await pumpUntilReport(tester, () {
-      final state = bloc.state;
-      return state is AppReportEditing &&
-          !state.isSending &&
-          (state.result != null || state.invalidField != null);
-    }, reason: 'Submission must finish redaction and report its result.');
-    await settle(tester);
+    await waitForReportSubmission(tester, bloc);
   }
 
   testWidgets(
