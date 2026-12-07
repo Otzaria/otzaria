@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_protocol_registration_service.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
@@ -648,7 +647,6 @@ void main() {
 
         for (final proc in [
           'procedure ExtractBundledDatabase(',
-          'procedure ExtractBundledTarArchive(',
         ]) {
           final body = _routine(script, proc);
           expect(
@@ -1892,7 +1890,6 @@ void main() {
       for (final asset in const [
         'seforim.db.zst',
         'otzar-HB_catalog.db.zst',
-        'talmud_bavli_latest.tar.zst',
         'lexical.db.zst',
       ]) {
         expect(script, contains(asset));
@@ -1905,41 +1902,40 @@ void main() {
     });
   });
 
-  group('סימון גרסת התלמוד בחבילות FULL', () {
-    // בלי הסימון האפליקציה מורידה מחדש ~440MB בבדיקת העדכון הראשונה.
-    final versionFile = DatabaseConstants.talmudBavliVersionFileName;
-
-    test('$_full: החילוץ כותב את הסימון מ-sha256 של הארכיון', () {
-      final body = _routine(
-        _script(_full),
-        'procedure ExtractBundledTarArchive(',
-      );
-
-      expect(body, contains("TargetDir + '\\$versionFile'"));
-      expect(body, contains('Lowercase(GetSHA256OfFile(ArchivePath))'));
-      expect(
-        body.indexOf('SaveStringToFile'),
-        lessThan(body.indexOf('DeleteFile(ArchivePath)')),
-        reason: 'ה-sha256 מחושב על הארכיון — לפני מחיקתו',
-      );
-    });
-
-    test('Create macOS FULL portable bundle: הסימון נכתב לתיקיית התלמוד', () {
-      final step = _workflowStep('Create macOS FULL portable bundle');
-      final talmudDir =
-          '\$BUNDLE_ROOT/אוצריא/${DatabaseConstants.talmudBavliFolderName}';
-
-      expect(step, contains('shasum -a 256'));
-      expect(step, contains('$talmudDir/$versionFile'));
-    });
-
-    test('Linux FULL ונכס הספרייה: הסימון נכתב לתיקיית התלמוד', () {
-      final script = _read('../tool/release/stage_bundled_library.sh');
-      final talmudDir = '\$dest/${DatabaseConstants.talmudBavliFolderName}';
-
-      expect(script, contains('sha256sum'));
-      expect(script, contains('$talmudDir/$versionFile'));
-    });
+  group('existing Bavli PDFs remain local files', () {
+    test(
+      'full installer preserves existing PDFs before backing up the library',
+      () {
+        final body = _routine(
+          _script(_full),
+          'procedure ExtractEmbeddedLibraryArchives();',
+        );
+        expect(
+          body.indexOf('CopyExistingPdfFiles('),
+          allOf(
+            isNonNegative,
+            lessThan(body.indexOf('RenameFile(SelectedBooksPath')),
+          ),
+        );
+        expect(body, isNot(contains('ExtractBundledTarArchive')));
+      },
+    );
+    test(
+      'no new Bavli PDF archive is downloaded or packaged on any platform',
+      () {
+        for (final path in [
+          'installer/download_full_installer_assets.ps1',
+          '.github/workflows/build-and-announce.yml',
+          'tool/release/stage_bundled_library.sh',
+        ]) {
+          expect(
+            File(path).readAsStringSync(),
+            isNot(contains('talmud_bavli_latest.tar.zst')),
+            reason: path,
+          );
+        }
+      },
+    );
   });
 
   group('סימון גרסת מילון החיפוש בחבילות FULL', () {
@@ -2298,7 +2294,7 @@ void main() {
       final archives = files.where(
         (line) => line.startsWith(r'Source: "library_db\'),
       );
-      expect(archives, hasLength(4));
+      expect(archives, hasLength(3));
       for (final archive in archives) {
         expect(archive, contains('DestDir: "{code:GetBundledArchiveDir}"'));
         expect(archive, contains('Flags: deleteafterinstall nocompression'));
@@ -2313,7 +2309,6 @@ void main() {
       }
       for (final extractor in [
         'ExtractBundledDatabase',
-        'ExtractBundledTarArchive',
       ]) {
         expect(
           _routine(script, 'procedure $extractor('),
@@ -5449,8 +5444,6 @@ void main() {
       final flat = script.replaceAll(RegExp(r'\s+'), ' ');
       for (final key in const [
         'DbExtractFailed',
-        'PdfExtractFailed',
-        'PdfOpenFailed',
       ]) {
         for (final lang in const ['english', 'hebrew']) {
           expect(_text(script, lang, key), isNot(contains('%1')), reason: key);

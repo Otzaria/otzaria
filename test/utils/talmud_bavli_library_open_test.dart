@@ -21,7 +21,6 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -196,13 +195,13 @@ void main() {
   }
 
   test(
-    'a saved PDF preference resolves ordinary Bavli opening to PDF',
+    'a saved PDF preference is ignored while explicit PDF remains available',
     () async {
       await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
       final built = _buildLibrary();
       DataRepository.instance.library = Future.value(built.library);
-      expect(talmudBavliOpensInPdf(), isTrue);
-      expect(await resolveTalmudBavliPdfBook(built.text), isNotNull);
+      expect(talmudBavliOpensInPdf(), isFalse);
+      expect(await resolveTalmudBavliPdfBook(built.text), isNull);
       expect(
         await resolveTalmudBavliPdfBook(built.text, forcePdf: false),
         isNull,
@@ -215,17 +214,17 @@ void main() {
   );
 
   group('openLibraryBookPerTalmudBavliFormat', () {
-    testWidgets('הגדרת PDF: מסכת טקסט בלי מיקום נפתחת כ-PDF בדף 1', (
+    testWidgets('בחירת PDF מפורשת: מסכת בלי מיקום נפתחת בדף 1', (
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();
       DataRepository.instance.library = Future.value(built.library);
 
-      final handled = await run(tester, built.text, 0);
+      final handled = await run(tester, built.text, 0, forcePdf: true);
 
       expect(handled, isTrue);
       final event = tabsBloc.added.single as OpenOrFocusTab;
@@ -251,27 +250,27 @@ void main() {
       DataRepository.instance.library = Future.value(built.library);
       historyBloc.entries = [Bookmark(book: pdf, index: 9, ref: 'ברכות')];
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
-      expect(await run(tester, built.text, 0), isTrue);
+      expect(await run(tester, built.text, 0, forcePdf: true), isTrue);
       final event = tabsBloc.added.single as OpenOrFocusTab;
       expect(event.navigateToPositionIfReused, isFalse);
       expect((event.tab as PdfBookTab).pageNumber, 9);
       event.tab.dispose();
     });
 
-    testWidgets('הגדרת PDF עם מיקום מפורש: נפתח טאב-טעינה עם מיפוי עמוד', (
+    testWidgets('בחירת PDF מפורשת עם מיקום: נפתח טאב-טעינה עם מיפוי עמוד', (
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();
       DataRepository.instance.library = Future.value(built.library);
 
-      final handled = await run(tester, built.text, 7);
+      final handled = await run(tester, built.text, 7, forcePdf: true);
 
       expect(handled, isTrue);
       final event = tabsBloc.added.single as OpenOrFocusTab;
@@ -290,7 +289,7 @@ void main() {
           built.library.getCompanionBook(built.text, PdfBook) as PdfBook;
       DataRepository.instance.library = Future.value(built.library);
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       pdfAnchorsReaderForTesting = (_) async => [
@@ -315,6 +314,7 @@ void main() {
         tester,
         built.text,
         16,
+        forcePdf: true,
         navigateToPositionIfReused: true,
       );
       await tester.pumpAndSettle();
@@ -328,12 +328,14 @@ void main() {
             capturedContext,
             built.text,
             1,
+            forcePdf: true,
             navigateToPositionIfReused: true,
           ),
           openLibraryBookPerTalmudBavliFormat(
             capturedContext,
             built.text,
             16,
+            forcePdf: true,
             navigateToPositionIfReused: true,
           ),
         ]);
@@ -342,7 +344,13 @@ void main() {
       expect(bloc.state.tabs, [same(existing)]);
       expect(existing.pageNumber, 3);
       historyBloc.entries = [Bookmark(book: pdf, index: 9, ref: 'ברכות')];
-      await run(tester, built.text, 0, navigateToPositionIfReused: true);
+      await run(
+        tester,
+        built.text,
+        0,
+        forcePdf: true,
+        navigateToPositionIfReused: true,
+      );
       await tester.pumpAndSettle();
       expect(bloc.state.tabs, [same(existing)]);
       expect(existing.pageNumber, 1);
@@ -382,9 +390,9 @@ void main() {
       final built = _buildLibrary(suffix: '-disposed');
       DataRepository.instance.library = Future.value(built.library);
       // יצירת context בלי להתחיל מיפוי.
-      await run(tester, built.text, 0);
+      await run(tester, built.text, 0, forcePdf: false);
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       late Completer<List<({int page, String ref})>> anchors;
@@ -401,6 +409,7 @@ void main() {
           capturedContext,
           built.text,
           16,
+          forcePdf: true,
           navigateToPositionIfReused: true,
         );
         await started.future;
@@ -420,7 +429,7 @@ void main() {
       final built = _buildLibrary(suffix: '-unmapped');
       DataRepository.instance.library = Future.value(built.library);
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       historyBloc.entries = [
@@ -428,7 +437,13 @@ void main() {
       ];
       pdfAnchorsReaderForTesting = (_) async => [];
       addTearDown(() => pdfAnchorsReaderForTesting = null);
-      await run(tester, built.text, 0, navigateToPositionIfReused: true);
+      await run(
+        tester,
+        built.text,
+        0,
+        forcePdf: true,
+        navigateToPositionIfReused: true,
+      );
       final event = tabsBloc.added.single as OpenOrFocusTab;
       expect(event.navigateToPositionIfReused, isTrue);
       expect(event.tab, isA<TextBookTab>());
@@ -449,17 +464,17 @@ void main() {
       expect(navigationBloc.added, isEmpty);
     });
 
-    testWidgets('הגדרת PDF אך אין מהדורת PDF בספרייה: fallback לפתיחה רגילה', (
+    testWidgets('בחירת PDF מפורשת בלי מהדורה בספרייה: fallback לפתיחה רגילה', (
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary(withPdf: false);
       DataRepository.instance.library = Future.value(built.library);
 
-      final handled = await run(tester, built.text, 0);
+      final handled = await run(tester, built.text, 0, forcePdf: true);
 
       expect(handled, isFalse);
       expect(tabsBloc.added, isEmpty);
@@ -483,7 +498,7 @@ void main() {
       tester,
     ) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();
@@ -507,7 +522,7 @@ void main() {
 
     testWidgets('ספר שאינו טקסט (PDF) לא מנותב — נפתח כרגיל', (tester) async {
       await Settings.setValue(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       final built = _buildLibrary();

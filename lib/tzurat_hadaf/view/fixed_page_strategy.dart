@@ -5,6 +5,7 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 
 import '../repository/talmud_daf_availability.dart';
+import '../repository/talmud_daf_repository.dart';
 import 'talmud_daf_strategy.dart';
 
 class FixedPageStrategyImpl extends TextBookViewStrategy {
@@ -22,18 +23,26 @@ class _FixedPageHost extends StatefulWidget {
 }
 
 class _FixedPageHostState extends State<_FixedPageHost> {
-  late final _path = TalmudDafAvailability.databasePath();
-
   @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-    future: _path,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return const OtzariaErrorState(title: CommonMessages.loadFailed);
-      }
-      if (!snapshot.hasData) return const LoadingIndicator();
-      return TalmudDafStrategyImpl(dbPath: snapshot.data!)
-          .buildView(context, widget.config);
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: TalmudDafAvailability.changes,
+    builder: (context, generation, child) {
+      if (TalmudDafRepository.libraryWriting) return const LoadingIndicator();
+      return FutureBuilder<String>(
+        key: ValueKey(generation),
+        future: TalmudDafAvailability.databasePath(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const OtzariaErrorState(title: CommonMessages.loadFailed);
+          }
+          if (!snapshot.hasData) return const LoadingIndicator();
+          return KeyedSubtree(
+            key: ValueKey((generation, snapshot.data)),
+            child: TalmudDafStrategyImpl(dbPath: snapshot.data!)
+                .buildView(context, widget.config),
+          );
+        },
+      );
     },
   );
 }

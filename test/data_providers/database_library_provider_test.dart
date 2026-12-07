@@ -35,7 +35,6 @@ import 'package:otzaria/printing/printing_helpers.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -3418,22 +3417,32 @@ void main() {
         final talmud = library.subCategories.singleWhere(
           (c) => c.title == DatabaseConstants.talmudBavliFolderName,
         );
-        List<String> visibleTitles(String seder) {
-          final textTitles = talmudBavliTextTitles(library);
+        List<String> tractateOrder(String seder) {
           final books =
               talmud.subCategories
                   .singleWhere((c) => c.title == seder)
                   .books
-                  .where(
-                    (b) => !isTalmudBavliPdfLibraryDuplicate(b, textTitles),
-                  )
                   .toList()
                 ..sort((a, b) => a.order.compareTo(b.order));
-          return books.map((b) => b.title).toList();
+          // The ordering assertion measures each tractate's position, even
+          // when the catalog contains both an installed PDF and a text edition.
+          return books.map((b) => b.title).toSet().toList();
         }
 
-        expect(visibleTitles('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
-        expect(visibleTitles('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        expect(tractateOrder('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
+        expect(tractateOrder('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        final pdfs = talmud.getAllBooks().whereType<PdfBook>();
+        expect(
+          pdfs.map((book) => book.title),
+          unorderedEquals([
+            'פסחים',
+            'שקלים',
+            'יומא',
+            'שבועות',
+            'עדיות',
+            'עבודה זרה',
+          ]),
+        );
         expect(
           talmud.subCategories.where((c) => c.title == 'מסכתות נוספות'),
           isEmpty,

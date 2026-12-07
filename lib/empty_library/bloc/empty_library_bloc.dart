@@ -658,11 +658,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       cancel.dispose();
       if (staging != null) await _packageImporter.discardRaw(staging);
     }
-    await _handleDirectorySelection(
-      target,
-      emit,
-      imported: imported,
-    );
+    await _handleDirectorySelection(target, emit, imported: imported);
   }
 
   static String _extractTitle(LibraryComponent component) =>
@@ -973,9 +969,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     final family = {for (final s in _dbFileSuffixes) '$dbName$s'};
     final talmudName = DatabaseConstants.talmudBavliFolderName;
     final lexicalName = DatabaseConstants.lexicalDatabaseFileName;
-    final installsDictionary = await File(
-      path.join(staging, lexicalName),
-    ).exists();
+    final installsDictionary = await File(path.join(staging, lexicalName))
+        .exists();
     final canReplaceTalmud = await _recoverLegacyTalmudReplacement(target);
     await _renameEntriesOver(
       staging,
@@ -1217,9 +1212,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final crossDevice = Platform.isWindows ? 17 : 18;
       if (error.osError?.errorCode != crossDevice) rethrow;
     }
-    final staging = await Directory(
-      path.dirname(destPath),
-    ).createTemp('.otzaria-db-copy-');
+    final staging = await Directory(path.dirname(destPath))
+        .createTemp('.otzaria-db-copy-');
     try {
       final copy = await file.copy(
         path.join(staging.path, path.basename(destPath)),
@@ -1320,6 +1314,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
                   missing: {
                     for (final component in LibraryComponent.values)
                       if (component != LibraryComponent.searchIndex &&
+                          component != LibraryComponent.talmudBavli &&
                           !imported.contains(component) &&
                           !present!.contains(component))
                         component,
@@ -1593,10 +1588,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
     }
-    if (error
-        case FormatException(
-          source: final String source,
-        )
+    if (error case FormatException(source: final String source)
         when source.trimLeft().startsWith('<')) {
       return LibraryMessages.invalidLibraryReleaseResponse;
     }
@@ -1644,36 +1636,13 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       userInitiated: true,
     );
     try {
-      final canReplaceTalmud = await _recoverLegacyTalmudReplacement(
-        libraryPath,
-      );
       final latestAsset = await _fetchLatestDatabaseAsset();
-
-      // ה-release האחרון של otzaria-library לא תמיד מכיל את התלמוד (יש בו גם
-      // releases של fordb) — מאתרים דרך ה-API, עם fallback לכתובת ה-latest.
-      TalmudRelease? talmudRelease;
-      var talmudAssetMissing = !canReplaceTalmud;
-      try {
-        if (canReplaceTalmud) {
-          talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
-            _httpClient,
-          );
-        }
-      } on TalmudAssetNotFoundException catch (e) {
-        // הנכס אינו קיים באף release — גם כתובת ה-latest לא תכיל אותו; מדלגים,
-        // ובדיקת העדכון תתקין את התלמוד כשיפורסם מחדש.
-        debugPrint('$e');
-        talmudAssetMissing = true;
-      } catch (e) {
-        debugPrint('איתור release של התלמוד נכשל: $e');
-      }
 
       // ה-API מוסר את הנכס המועדף ואת ה-digest שלו; בכשל — כתובת ה-latest.
       MagicDictionaryRelease? lexicalRelease;
       try {
-        lexicalRelease = await MagicDictionaryDownloader(
-          client: _httpClient,
-        ).fetchLatestRelease();
+        lexicalRelease = await MagicDictionaryDownloader(client: _httpClient)
+            .fetchLatestRelease();
       } catch (e) {
         debugPrint('איתור release של המילון נכשל: $e');
       }
@@ -1693,15 +1662,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           split: latestAsset.split,
           sha256: latestAsset.sha256,
         ),
-        _DownloadAsset(
-          url: talmudRelease?.assetUrl ?? 'https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst',
-          measuredSize: measuredTalmudArchive,
-          tempFileName: 'otzaria_talmud_bavli.tar.zst',
-          downloadTitle: 'מוריד את התלמוד הבבלי',
-          extractTitle: 'מחלץ את התלמוד הבבלי',
-          isTar: true,
-          sha256: talmudRelease?.sha256,
-        )..skipped = talmudAssetMissing,
         _DownloadAsset(
           url: 'https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst',
           measuredSize: measuredCatalogArchive,
@@ -2342,9 +2302,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     );
     // אין ליצור את התיקייה: תיקייה עם סימון בלבד תיראה כהתקנה קיימת ומעודכנת.
     if (!await Directory(talmudDir).exists()) return;
-    await File(
-      DatabaseConstants.talmudBavliVersionFilePath(talmudDir),
-    ).writeAsString(versionStamp);
+    await File(DatabaseConstants.talmudBavliVersionFilePath(talmudDir))
+        .writeAsString(versionStamp);
   }
 
   /// חילוץ `.zst` יחיד (ל-DB) דרך השירות המשותף. עוטף כדי להתאים לחתימת

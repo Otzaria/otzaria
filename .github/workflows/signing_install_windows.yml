@@ -213,20 +213,14 @@ jobs:
           $lib = 'installer\library_db'
           New-Item -ItemType Directory -Force -Path $lib | Out-Null
           $work = Join-Path $env:RUNNER_TEMP 'library-src'
-          New-Item -ItemType Directory -Force -Path "$work\talmud" | Out-Null
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
           Set-Content "$work\seforim.db" 'stand-in seforim database'
           Set-Content "$work\otzar-HB_catalog.db" 'stand-in catalog database'
           Set-Content "$work\lexical.db" 'stand-in lexical database'
-          Set-Content "$work\talmud\stand-in.txt" 'stand-in talmud'
           foreach ($n in 'seforim', 'otzar-HB_catalog', 'lexical') {
             & installer\zstd.exe -q -f "$work\$n.db" -o "$lib\$n.db.zst"
             if ($LASTEXITCODE -ne 0) { throw "zstd failed for $n" }
           }
-          # bsdtar of Windows itself: a GNU tar earlier in PATH (Git for Windows) reads "D:\..." as a remote host
-          & "$env:SystemRoot\System32\tar.exe" -cf "$work\talmud.tar" -C $work talmud
-          if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
-          & installer\zstd.exe -q -f "$work\talmud.tar" -o "$lib\talmud_bavli_latest.tar.zst"
-          if ($LASTEXITCODE -ne 0) { throw 'zstd failed for the talmud archive' }
           Get-ChildItem $lib | Select-Object Name, Length | Format-Table | Out-Host
 
       - name: Compile the REAL installers with signing (regular, FULL, Download Assistant)

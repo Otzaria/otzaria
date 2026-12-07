@@ -1886,6 +1886,12 @@ begin
       exit;
     end;
 
+    if not CopyExistingPdfFiles(BooksPath, SourceBooks) then
+    begin
+      LibraryInstallFailed(CustomMessage('BooksSwapFailed'), BooksPath);
+      exit;
+    end;
+
     BooksBackedUp := DirExists(BooksPath);
     if BooksBackedUp then
     begin

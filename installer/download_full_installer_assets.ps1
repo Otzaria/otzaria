@@ -23,7 +23,7 @@ try {
   # DB מעל מגבלת הנכס של GitHub מתפרסם כ-<name>.part-NNN ולצדם <name>.manifest.json.
   $dbAsset = $null
   $dbManifest = $null
-  foreach ($name in @("seforim-schema7.db.zst", "seforim-schema6.db.zst", "seforim.db.zst")) {
+  foreach ($name in @("seforim-schema8.db.zst", "seforim-schema7.db.zst", "seforim-schema6.db.zst", "seforim.db.zst")) {
     $dbAsset = $libraryRelease.assets | Where-Object { $_.name -eq $name }
     if ($dbAsset) { break }
     $dbManifest = $libraryRelease.assets | Where-Object { $_.name -eq "$name.manifest.json" }
@@ -31,7 +31,7 @@ try {
   }
 
   if (-not $dbAsset -and -not $dbManifest) {
-    Write-Host "::error::Could not find seforim-schema7.db.zst, seforim-schema6.db.zst or seforim.db.zst, whole or split, in release $($libraryRelease.tag_name)"
+    Write-Host "::error::Could not find seforim-schema8.db.zst, seforim-schema7.db.zst, seforim-schema6.db.zst or seforim.db.zst, whole or split, in release $($libraryRelease.tag_name)"
     exit 1
   }
 
@@ -84,13 +84,6 @@ try {
   Write-Host "Size: $([math]::Round($catalogAsset.size / 1MB, 2)) MB"
   Invoke-WebRequest -Uri $catalogAsset.browser_download_url -OutFile "installer\library_db\otzar-HB_catalog.db.zst" -UseBasicParsing
   Write-Host "Compressed external catalog DB downloaded successfully"
-
-  # הורדת ארכיון ה-PDFים של תלמוד בבלי
-  $talmudArchiveUrl = "https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst"
-  Write-Host "Downloading bundled Talmud Bavli PDFs for full installer..."
-  Write-Host "Downloading from: $talmudArchiveUrl"
-  Invoke-WebRequest -Uri $talmudArchiveUrl -OutFile "installer\library_db\talmud_bavli_latest.tar.zst" -UseBasicParsing
-  Write-Host "Compressed Talmud Bavli PDFs downloaded successfully"
 
   # כלי החילוץ שה-installer אורז (zstd.exe ו-7za.exe): גרסה מדויקת, והורדה מאומתת מול ה-SHA-256
   # שב-tool/signing/windows/components.json. לא "latest": אותו קובץ בכל בנייה, גם ב-ARM64.

@@ -255,6 +255,16 @@ class _PreparingGate extends LibraryAccessGate {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('generic books package does not promise legacy Bavli PDFs', () async {
+    final folder = _MemoryFolder('Downloads', {
+      'otzaria-0.9.98-library.tar.zst': Uint8List(10),
+    });
+    final scan = await scanLibrarySource(folder);
+    expect(scan.packages.packages, isNotNull);
+    expect(scan.components, contains(LibraryComponent.libraryDb));
+    expect(scan.components, isNot(contains(LibraryComponent.talmudBavli)));
+  });
+
   group('showLibrarySetupDialog — ללא ספרייה קיימת (הגדרה)', () {
     testWidgets('כותרת: "הגדרת ספריית אוצריא"', (tester) async {
       await _openSetup(tester);
@@ -854,7 +864,8 @@ void main() {
       expect(find.text('נמצאו קובצי הספרייה — הפירוט למטה'), findsOneWidget);
       expect(find.text('מה נמצא בתיקייה'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
-      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsOneWidget);
+      expect(find.text('ספרי התלמוד בבלי לא ייכללו'), findsNothing);
+      expect(find.text('תלמוד בבלי (קובצי PDF)'), findsNothing);
       expect(_actionOnPressed(tester, 'אישור'), isNotNull);
     });
   });
@@ -1021,7 +1032,8 @@ void main() {
       tester,
     ) async {
       EmptyLibraryBloc.tempRootOverride = temp.path;
-      debugCreateLibrarySetupBloc = () => EmptyLibraryBloc(
+      late EmptyLibraryBloc importBloc;
+      debugCreateLibrarySetupBloc = () => importBloc = EmptyLibraryBloc(
         verifyDatabase: verifyFixtureDatabase,
         downloadSpaceChecker: (_) async => null,
         packageImporter: LibraryPackageImporter(
@@ -1066,9 +1078,16 @@ void main() {
       expect(find.text('חסרים'), findsOneWidget);
       expect(find.text('ספריית הספרים (seforim.db)'), findsOneWidget);
       expect(find.text('אינדקס חיפוש'), findsNothing);
+      expect(find.text('תלמוד בבלי (קובצי PDF)'), findsNothing);
+      expect(
+        (importBloc.state as EmptyLibraryDirectorySelected)
+            .importReport!
+            .missing,
+        isNot(contains(LibraryComponent.talmudBavli)),
+      );
       expect(
         find.textContaining(DatabaseConstants.talmudBavliArchiveFileName),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         File(

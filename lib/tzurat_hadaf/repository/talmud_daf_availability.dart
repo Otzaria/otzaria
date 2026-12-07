@@ -1,42 +1,35 @@
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
+
+import 'integrated_page_database.dart';
 
 import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flutter/widgets.dart';
-import 'package:path/path.dart' as p;
-import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'talmud_daf_repository.dart';
 import 'daf_source_coverage.dart';
-
-import 'package:otzaria/utils/file/native_sha256.dart';
 
 import '../utils/talmud_daf_locator.dart';
 
 class TalmudDafAvailability {
   static final changes = ValueNotifier<int>(0);
-  static Set<String> _titles = const {};
   static Set<(int, String)> _sourceBooks = const {};
   static String? _path;
   static Future<void>? _loading;
+  static final _pendingReads = <Future<void>>{};
   static bool _loaded = false, _observing = false;
   static int _generation = 0;
   static final _lifecycle = _AvailabilityLifecycle();
 
-  static Future<String> databasePath() async => p.join(
-    await AppPaths.getDataRootPath(),
-    'page_layouts',
-    kTalmudDafDbFileName,
-  );
+  static Future<String> databasePath() async =>
+      DatabaseConstants.getDatabasePath();
 
   static void _signal() => scheduleMicrotask(() => changes.value++);
 
   static void invalidate() {
     _generation++;
-    _titles = const {};
     _sourceBooks = const {};
     _loading = null;
     _loaded = false;
@@ -44,18 +37,17 @@ class TalmudDafAvailability {
   }
 
   static Future<void> ensureLoaded() async {
-    final trusted = TalmudDafRepository.trustedCoverage;
-    if (trusted.isEmpty) return;
+    if (TalmudDafRepository.libraryWriting) return;
     final String path;
     try {
       path = await databasePath();
     } catch (_) {
-      _titles = const {};
       _sourceBooks = const {};
       _loaded = true;
       _signal();
       return;
     }
+    if (TalmudDafRepository.libraryWriting) return;
     if (_path != path) {
       invalidate();
       _path = path;
@@ -64,58 +56,44 @@ class TalmudDafAvailability {
     if (_loading != null) return _loading!;
     final generation = _generation;
     final job =
-        Isolate.run(() async {
-          final coverage = trusted[await sha256OfFileFast(path)];
-          if (coverage == null) {
-            return (titles: <String>{}, books: <(int, String)>{});
-          }
-          final db = DafDatabase.open(path);
-          try {
-            final sourceFree = coverage.pages.values.every(
-              (runs) => runs.every((run) => run.source == null),
-            );
-            return (
-              titles: {
-                for (final t in db.tracts)
-                  if (t.pages > 0 && sourceFree) t.name,
-              },
-              books: {
-                for (final p in db.allPages())
-                  for (final run
-                      in coverage.pages[DafSourceCoverage.pageKey(
-                            p.tract,
-                            p.page,
-                          )] ??
-                          <DafCoveredRun>[])
-                    if (run.source != null)
-                      (run.source!.bookId, run.source!.title),
-              },
-            );
-          } finally {
-            db.close();
-          }
+        Isolate.run(() {
+          final index = readIntegratedPageIndex(path);
+          return (
+            titles: <String>{},
+            books: <(int, String)>{
+              for (final runs
+                  in index?.coverage.pages.values ?? <List<DafCoveredRun>>[])
+                for (final run in runs)
+                  if (run.source != null)
+                    (run.source!.bookId, run.source!.title),
+            },
+          );
         }).then<void>(
           (titles) {
             if (generation != _generation || _path != path) return;
-            _titles = Set.unmodifiable(titles.titles);
             _sourceBooks = Set.unmodifiable(titles.books);
             _loaded = true;
             _signal();
           },
           onError: (Object error, StackTrace stack) {
             if (generation != _generation || _path != path) return;
-            _titles = const {};
             _sourceBooks = const {};
             _loaded = true;
             _signal();
           },
         );
+    _pendingReads.add(job);
     _loading = job;
     try {
       await job;
     } finally {
+      _pendingReads.remove(job);
       if (identical(_loading, job)) _loading = null;
     }
+  }
+
+  static Future<void> waitForReads() async {
+    await Future.wait(_pendingReads.toList());
   }
 
   static bool isCandidate(Book book) =>
@@ -124,28 +102,24 @@ class TalmudDafAvailability {
       book.versionTitle == null;
 
   static bool supports(Book book) {
-    if (!isCandidate(book) || TalmudDafRepository.trustedCoverage.isEmpty) {
+    if (!isCandidate(book)) {
       return false;
     }
     if (!_observing) {
       WidgetsBinding.instance.addObserver(_lifecycle);
       _observing = true;
     }
-    final root = AppPaths.cachedDataRootPath;
-    if (root != null &&
-        _path != null &&
-        _path != p.join(root, 'page_layouts', kTalmudDafDbFileName)) {
+    if (_path != null && _path != DatabaseConstants.getDatabasePath()) {
       invalidate();
     }
     if (!_loaded) unawaited(ensureLoaded());
-    return (book is TextBook &&
-            book.id != null &&
-            _sourceBooks.contains((book.id!, book.title))) ||
-        (isTalmudBavliBook(book) && _titles.contains(book.title.trim()));
+    return book is TextBook &&
+        book.id != null &&
+        _sourceBooks.contains((book.id!, book.title));
   }
 
   static Future<bool> canOpen(TextBook book, List<TocEntry> toc) async {
-    if (!isCandidate(book) || TalmudDafRepository.trustedCoverage.isEmpty) {
+    if (!isCandidate(book)) {
       return false;
     }
     await ensureLoaded();
