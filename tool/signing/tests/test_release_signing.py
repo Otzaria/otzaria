@@ -529,6 +529,81 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         finally:
             provider.cleanup()
 
+    def test_an_interrupted_refresh_is_repaired_from_the_previous_trusted_state(self):
+        import hashlib
+        import subprocess as sp
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import refresh_release_metadata as refresh
+
+        # a release whose manifest names its tag, as the real one does
+        manifest = self.release / A.LEGACY_MANIFEST
+        manifest.write_text('{"releaseTag": "1.0+1", "components": []}\n')
+        rows = [(p.name, p.stat().st_size, S.sha256_file(p)) for p in self.release.iterdir()
+                if p.name not in (A.ASSETS_MANIFEST, A.SUMS_NAME)]
+        (self.work / "records" / "r1" / A.RECORD_FILE).write_text(record(*rows))
+        with redirect_stdout(io.StringIO()):
+            release_cli.main(["build", "--records", str(self.work / "records"), "--out", str(self.release),
+                              "--repository", "Otzaria/otzaria", "--tag", "1.0+1", "--source-commit", "s" * 40,
+                              "--trigger-commit", "t" * 40, "--run-id", "1", "--workflow-ref", "w"])
+        self.sign_all()
+        trusted_manifest = manifest.read_bytes()
+
+        class Gh:
+            repository = refresh.APP
+
+            def __init__(self, files):
+                self.files, self.fail_after, self.uploads = files, None, 0
+
+            def sleep(self, seconds):
+                pass
+
+            def release(self, release_id):
+                return {"id": 1, "tag_name": "1.0+1", "published_at": "2026-12-01T00:00:00Z", "draft": False,
+                        "assets": [{"name": n, "size": len(d), "digest": "sha256:" + hashlib.sha256(d).hexdigest()}
+                                   for n, d in self.files.items()]}
+
+            def upload(self, tag, path):
+                if self.fail_after is not None and self.uploads >= self.fail_after:
+                    raise sp.CalledProcessError(1, "gh")
+                self.files[Path(path).name] = Path(path).read_bytes()
+                self.uploads += 1
+
+            def download(self, tag, directory, names):
+                for name in names:
+                    (Path(directory) / name).write_bytes(self.files[name])
+
+        def run_refresh(gh, provider):
+            with tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                gh.download("1.0+1", directory, sorted(refresh.SIGNED_FILES))
+                (directory / (A.LEGACY_MANIFEST + ".original")).write_bytes((directory / A.LEGACY_MANIFEST).read_bytes())
+                document = json.loads((directory / A.LEGACY_MANIFEST).read_text())
+                document["components"] = [{"id": "vectors"}]
+                (directory / A.LEGACY_MANIFEST).write_text(json.dumps(document, sort_keys=True) + "\n")
+                return refresh.execute(gh.release(1), directory, provider, gh)
+
+        for done in (1, 2, 3, 4, 5):
+            with self.subTest(uploads_done=done):
+                gh = Gh({p.name: p.read_bytes() for p in self.release.iterdir()})
+                provider = OpenPgpProvider({"authorizedFingerprints": [self.primary], "passphrase": "",
+                    "secretKey": (self.keys / "release-signing-subkey.secret.asc").read_text()})
+                try:
+                    provider.initialize()
+                    gh.fail_after = done
+                    with self.assertRaises(sp.CalledProcessError):
+                        run_refresh(gh, provider)
+                    gh.fail_after = None
+                    self.assertTrue(run_refresh(gh, provider))
+                    self.assertNotEqual(gh.files[A.LEGACY_MANIFEST], trusted_manifest)
+                    delivered = self.work / f"delivered-{done}"
+                    delivered.mkdir()
+                    for name, data in gh.files.items():
+                        (delivered / name).write_bytes(data)
+                    self.assertEqual(release_cli.verify_release_folder(delivered, self.primary), [])
+                    self.assertEqual(run_refresh(gh, provider), [])
+                finally:
+                    provider.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()
