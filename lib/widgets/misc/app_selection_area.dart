@@ -36,7 +36,6 @@ class AppSelectionArea extends StatefulWidget {
     super.key,
     required this.child,
     this.protection,
-    this.renderedSelectionText,
     this.additionalActionsBuilder,
     this.extraMenuEntries,
   });
@@ -50,9 +49,6 @@ class AppSelectionArea extends StatefulWidget {
 
   /// הגבלת המו"ל של הטקסט שבאזור, כשהוא תוכן ספר.
   final Future<BookProtection> Function()? protection;
-
-  /// הטקסט הגלוי שנבחר, כשבחירת Flutter מחזירה תוכן מלא לצורך העתקה.
-  final String? Function()? renderedSelectionText;
 
   /// הבחירה נלכדת בעת פתיחת התפריט; null מאפשר פעולה על הקטע כולו.
   final AppSelectionActionsBuilder? additionalActionsBuilder;
@@ -194,9 +190,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
   }
 
   void _handleSelectionChanged(SelectedContent? selection) {
-    trackRtlSelection(
-      widget.renderedSelectionText?.call() ?? selection?.plainText,
-    );
+    trackRtlSelection(selection?.plainText);
     // שינוי בחירה זמני בזמן priming (קיצורי RTL) — לא לעבד.
     if (rtlSelectionPriming) return;
     _selectedText = selection?.plainText;
@@ -229,9 +223,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                 return clickIsOnSelectionWithinArea(
                       root: root,
                       globalPosition: globalPosition,
-                      selectedText:
-                          widget.renderedSelectionText?.call() ??
-                          _selectedText!,
+                      selectedText: _selectedText!,
                     ) ??
                     true;
               },
