@@ -186,10 +186,10 @@ constexpr int kMainWindowSlot = 1;
 
 // מסירת גרירה חייבת לקרות בתוך אזור זה, בעוד הסמן נע מעלה אל Snap Layouts.
 // Dart מוודא שהסמן כבר יצא מרצועת הכרטיסיות.
-constexpr int kTopApproachLogicalHeight = 28;
+using drag_preview::kTopApproachLogicalHeight;
 
 // נסיעת מינימום ליציאה מעלה, באותן יחידות לוגיות של אזור ההתקרבות.
-constexpr int kUpwardTravelLogical = 24;
+using drag_preview::kUpwardTravelLogical;
 
 // מתאר את היעד שתחת הסמן, בשפה ש-Dart מבין.
 //
@@ -309,8 +309,11 @@ flutter::EncodableValue DescribeSystemDrag(
   flutter::EncodableMap info =
       DescribeTarget(drag.under, drag.cursor, self, main, report_hwnd);
   info[flutter::EncodableValue("ran")] = flutter::EncodableValue(drag.ran);
-  info[flutter::EncodableValue("atTaskbarEdge")] =
-      flutter::EncodableValue(drag.ran && HeldAtReservedEdge(drag.cursor));
+  // רק לולאת ההזזה כולאת את הסמן; שחרור OLE ליד הקצה הוא שחרור אמיתי שם.
+  info[flutter::EncodableValue("atTaskbarEdge")] = flutter::EncodableValue(
+      drag.move_loop_ran && HeldAtReservedEdge(drag.cursor));
+  info[flutter::EncodableValue("moveLoop")] =
+      flutter::EncodableValue(drag.move_loop_ran);
   // ⚠️ `snapped` הוא מה שמבדיל בין "פתח כאן" לבין "פתח **במסגרת הזו**".
   // התצוגה היא בגודל כרטיסיה, ושימוש עיוור במסגרת היה יוצר חלון אוצריא
   // של 176×40.
@@ -697,9 +700,23 @@ bool FlutterWindow::OnCreate() {
             return;
           }
           const HWND source = OwnWindowArg(call.arguments(), "selfHwnd");
+          // `ole`: הסמן יצא מהחלון — ראו `drag_preview::DragWithOle`. מפה
+          // בלי `withHwnd` היא Dart ישן, שבו כל מפה ביקשה HWND.
+          bool report_hwnd = false;
+          bool ole = false;
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            const auto flag = [&](const char* key, bool fallback) {
+              const auto it = args->find(flutter::EncodableValue(key));
+              if (it == args->end()) return fallback;
+              const auto* v = std::get_if<bool>(&it->second);
+              return v ? *v : fallback;
+            };
+            report_hwnd = flag("withHwnd", true);
+            ole = flag("ole", false);
+          }
           pending_system_drags_.push(PendingSystemDrag{
-              std::move(result), source,
-              std::get_if<flutter::EncodableMap>(call.arguments()) != nullptr});
+              std::move(result), source, report_hwnd, ole});
           ::PostMessageW(self, kMsgDragOutToSystem, 0, 0);
           return;
         }
@@ -1114,7 +1131,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     // אותו נימוק כמו למעלה: `noexcept`, ובפנים לולאה מודאלית של המערכת.
     bool replied = false;
     try {
-      const auto drag = drag_preview::DragWithSystem();
+      const auto drag = pending.ole ? drag_preview::DragWithOle()
+                                    : drag_preview::DragWithSystem();
       if (pending.result) {
         replied = true;
         // חלון המקור עלול להיהרס במהלך הלולאה המודאלית.

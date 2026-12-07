@@ -465,6 +465,84 @@ void main() {
       expect(tabsBloc.events, isEmpty);
     });
 
+    test(
+      '⚠️ יציאה מהחלון מבקשת גרירת OLE — שורת המשימות נגישה (#6844)',
+      () async {
+        runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+
+        startDrag(firstTab());
+        await settleUntil(() => runner.systemDragCalls == 1);
+
+        final args = runner.systemDragArgs.single as Map;
+        expect(args['ole'], isTrue);
+        expect(args['withHwnd'], isTrue);
+      },
+    );
+
+    test('⚠️ שחרור OLE בשורה התחתונה של אזור העבודה פותח חלון', () async {
+      // `atTaskbarEdge` קיים רק כי לולאת ההזזה כולאת את הסמן; ב-OLE לא.
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {
+        'moveLoop': false,
+        'atTaskbarEdge': false,
+        'inWorkArea': true,
+      };
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.openWindowCalls == 1);
+
+      expect(runner.openWindowCalls, 1);
+      expect(tabsBloc.events.whereType<RemoveTab>(), hasLength(1));
+    });
+
+    test('קצה אזור העבודה בלי לולאת הזזה אינו נחשב כליאה', () async {
+      // runner שדיווח `atTaskbarEdge` גם לשחרור OLE אינו מבטל את הפתיחה.
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': false, 'atTaskbarEdge': true};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.openWindowCalls == 1);
+
+      expect(runner.openWindowCalls, 1);
+    });
+
+    test('כליאה בקצה בלולאת ההזזה עדיין מבטלת', () async {
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': true, 'atTaskbarEdge': true};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.endCalls == 1);
+
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
+    test('שחרור OLE מעל חלון אוצריא אחר מעביר אליו', () async {
+      final peer = _FakePeer(2, accept: true)..register();
+      addTearDown(peer.dispose);
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragTarget = (slot: 2, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': false};
+
+      startDrag(firstTab());
+      await settleUntil(() => peer.receivedTabs == 1);
+
+      expect(peer.receivedTabs, 1);
+      expect(runner.openWindowCalls, 0);
+    });
+
+    test('שחרור OLE מעל שורת המשימות מבוטל', () async {
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragTarget = (slot: null, isSelf: false, isShellTray: true);
+      runner.systemDragExtra = const {'moveLoop': false};
+
+      startDrag(firstTab());
+      await Future<void>.delayed(settle);
+
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
     test('גם הכרטיסיה האחרונה יוצאת לחלון חדש', () async {
       tabsBloc.emitState(TabsState(tabs: [firstTab()], currentTabIndex: 0));
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
@@ -815,6 +893,15 @@ void main() {
         reason: 'בלי המסירה מסדר החלונות אינו נפתח כלל',
       );
       expect(cancelled(), isTrue, reason: 'גרירת Flutter מבוטלת במסירה');
+    });
+
+    test('⚠️ המסירה בתוך החלון נשארת בלולאת ההזזה, בלי OLE', () async {
+      await startDragAt(firstTab(), 200, leftStrip: true);
+      moveToTop(20);
+      await settleUntil(() => runner.systemDragCalls > 0);
+
+      final args = runner.systemDragArgs.single;
+      expect(args is Map ? args['ole'] : null, isNull);
     });
 
     test('⚠️ המסירה מקדימה את הקצה ומשאירה נסיעה ללולאת ההזזה', () async {
@@ -1361,6 +1448,10 @@ class _FakeRunner {
   ({int? slot, bool isSelf, bool isShellTray})? systemDragTarget;
   int systemDragCalls = 0;
 
+  /// הארגומנטים של כל `dragOutToSystem`, ושדות נוספים לתשובה.
+  final List<Object?> systemDragArgs = [];
+  Map<String, Object?> systemDragExtra = const {};
+
   /// שער שמדמה את **החסימה** האמיתית: `dragOutToSystem` נענה רק כשהמשתמש
   /// שחרר, כי התשובה היא המסגרת הסופית. בלי השער המדומה עונה מיד, וכל
   /// המסלול היה מסתיים באותה מיקרו-משימה — כלומר "לא נפתח חלון בזמן
@@ -1411,6 +1502,7 @@ class _FakeRunner {
               return null;
             case 'dragOutToSystem':
               systemDragCalls++;
+              systemDragArgs.add(call.arguments);
               await systemDragGate?.future;
               final target = systemDragTarget ?? cursorTarget;
               return {
@@ -1425,6 +1517,7 @@ class _FakeRunner {
                 'isShellTray': target.isShellTray,
                 'x': 100,
                 'y': 200,
+                ...systemDragExtra,
               };
             case 'freezeTabDrag':
               freezeCalls++;

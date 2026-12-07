@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <initguid.h>
 #include <knownfolders.h>
+#include <ole2.h>
 #include <shlobj.h>
 #include <windows.h>
 
@@ -401,6 +402,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  // OLE מלא — `DoDragDrop` של גרירת כרטיסיה מחוץ לחלון (tab_drag_ole.cpp).
+  const bool ole_initialized = SUCCEEDED(::OleInitialize(nullptr));
 
   // חובה להיות זהה ל-AppUserModelID שבקיצורי המתקין, אחרת קיצור עם פרמטר
   // (למשל לוח שנה) מקבל כפתור נפרד בשורת המשימות במקום להתאחד עם הסמל המוצמד.
@@ -465,6 +468,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     startup_watchdog::Stop();
     splash::Close();
     if (mutex) CloseHandle(mutex);
+    if (ole_initialized) ::OleUninitialize();
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
@@ -512,6 +516,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   startup_watchdog::Stop();
   jump_list::WaitForPendingTasks(200);
   if (mutex) CloseHandle(mutex);
+  if (ole_initialized) ::OleUninitialize();
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }

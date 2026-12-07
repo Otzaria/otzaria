@@ -32,6 +32,11 @@
 // [DragWithSystem].
 namespace drag_preview {
 
+// אזור ההתקרבות לראש הצג ונסיעת המינימום מעלה, ביחידות לוגיות (96 DPI).
+// משותפים למסירה שבתוך החלון (Dart) ולמחוות ההצמדה של שלב ה-OLE.
+inline constexpr int kTopApproachLogicalHeight = 28;
+inline constexpr int kUpwardTravelLogical = 24;
+
 // ממיר UTF-8 ל-UTF-16. ה-runner ממיר רק בכיוון ההפוך (`Utf8FromUtf16`),
 // והכותרת מגיעה מ-Dart כ-UTF-8.
 std::wstring Utf16FromUtf8(const std::string& utf8);
@@ -117,6 +122,8 @@ struct SystemDragResult {
   // ב-[rect] כמסגרת החלון החדש היה יוצר חלון אוצריא של 176×40. כשלא
   // הוצמד — רק הפינה רלוונטית, והגודל נורש מחלון המקור.
   bool snapped = false;
+  // האם לולאת ההזזה רצה בפועל. רק בה הסמן נכלא בקצה אזור העבודה.
+  bool move_loop_ran = false;
   POINT cursor{};
   // מה שתחת הסמן בשחרור, בהתעלמות מהתצוגה.
   HWND under = nullptr;
@@ -144,6 +151,11 @@ struct SystemDragResult {
 // ⚠️ **התצוגה נשארת גלויה במקום שבו שוחררה.** מי שקורא אחראי להסתיר
 // (`End`) או להחליף אותה בחלון אמיתי — אחרת היא נשארת תלויה.
 SystemDragResult DragWithSystem();
+
+// גרירה מחוץ לחלון: `DoDragDrop` (ראו tab_drag_ole.h), כך ששורת המשימות
+// נגישה ומשחזרת חלונות. מחוות הצמדה ממשיכה ב-[DragWithSystem]; כך גם
+// כשגרירת OLE אינה אפשרית (מגע, כשל). שחרור: `ran` ומסגרת התצוגה.
+SystemDragResult DragWithOle();
 
 }  // namespace drag_preview
 
