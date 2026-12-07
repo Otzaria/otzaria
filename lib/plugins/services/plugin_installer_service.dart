@@ -240,6 +240,9 @@ class PluginInstallerService {
         showInTools: existingPlugin?.showInTools ?? true,
         manifest: manifest,
         installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+        windowsStorageOrigin:
+            existingPlugin?.resolvedWindowsStorageOrigin ??
+            PluginWindowsStorageOrigin.isolated,
         updatedAt: DateTime.now(),
         userOrder: newUserOrder,
       );

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
@@ -9,7 +11,9 @@ import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 
 /// ה-frame-ancestors שמצופה לתוסף p1 בפלטפורמה הנוכחית: במק רק הסכימה הייעודית,
 /// ובשאר גם דפי file://.
-final _p1Ancestors = Platform.isMacOS
+String get _p1Ancestors => defaultTargetPlatform == TargetPlatform.windows
+    ? 'frame-ancestors otzaria-plugin://p1 otzaria-plugin-isolated://id-7031'
+    : defaultTargetPlatform == TargetPlatform.macOS
     ? 'frame-ancestors otzaria-plugin://p1'
     : 'frame-ancestors otzaria-plugin://p1 file:';
 
@@ -381,15 +385,18 @@ void main() {
   test('frame-ancestors: סכימה ייעודית במק, ובשאר גם file:', () {
     expect(
       pluginFrameAncestorsDirective('p1', assetSchemeOnly: true),
-      'frame-ancestors otzaria-plugin://p1',
+      'frame-ancestors otzaria-plugin://p1'
+      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-7031' : ''}',
     );
     expect(
       pluginFrameAncestorsDirective('p1', assetSchemeOnly: false),
-      'frame-ancestors otzaria-plugin://p1 file:',
+      'frame-ancestors otzaria-plugin://p1 file:'
+      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-7031' : ''}',
     );
     expect(
       pluginFrameAncestorsDirective('My.Plugin_2', assetSchemeOnly: false),
-      'frame-ancestors otzaria-plugin://my.plugin-2 file:',
+      'frame-ancestors otzaria-plugin://my.plugin-2 file:'
+      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-4d792e506c7567696e5f32' : ''}',
     );
   });
 

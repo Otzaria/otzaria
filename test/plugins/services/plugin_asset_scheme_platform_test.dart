@@ -17,7 +17,12 @@ void main() {
     final root = p.join('plugins', pluginId);
     final file = p.join(root, 'index.html');
     final uri = pluginAssetSchemeEnabled
-        ? pluginAssetUri(pluginId: pluginId, rootPath: root, filePath: file)
+        ? pluginAssetUri(
+            pluginId: pluginId,
+            rootPath: root,
+            filePath: file,
+            isolatedOrigin: defaultTargetPlatform == TargetPlatform.windows,
+          )
         : Uri.file(file);
     return '${uri.scheme}://${uri.host}';
   }
@@ -29,6 +34,18 @@ void main() {
     expect(a, isNot('file://'));
     expect(b, isNot('file://'));
     expect(a, isNot(b));
+  });
+
+  test('Windows preserves existing headless origins and distinguishes IDs', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const first = 'com.example.tool_one';
+    const second = 'com.example.tool-one';
+    expect(entrypointOrigin(first), isNot(entrypointOrigin(second)));
+    expect(
+      pluginAssetOrigin(first),
+      'otzaria-plugin://com.example.tool-one',
+    );
+    expect(entrypointOrigin(first), isNot(pluginAssetOrigin(first)));
   });
 
   test('ווינדוס: ה-CSP אינו מתיר file: (דף תוסף אחר)', () {

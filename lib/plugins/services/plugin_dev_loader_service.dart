@@ -128,6 +128,9 @@ class PluginDevLoaderService {
       pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
       manifest: manifest,
       installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+      windowsStorageOrigin:
+          existingPlugin?.resolvedWindowsStorageOrigin ??
+          PluginWindowsStorageOrigin.isolated,
       updatedAt: DateTime.now(),
       sourceType: 'development',
       devRootPath: directoryPath,
@@ -227,6 +230,9 @@ class PluginDevLoaderService {
       pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
       manifest: manifest,
       installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+      windowsStorageOrigin:
+          existingPlugin?.resolvedWindowsStorageOrigin ??
+          PluginWindowsStorageOrigin.isolated,
       updatedAt: DateTime.now(),
       sourceType: 'localhost_dev',
       devRootPath: normalizedUrl,

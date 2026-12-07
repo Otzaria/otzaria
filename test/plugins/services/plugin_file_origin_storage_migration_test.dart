@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:otzaria/plugins/services/plugin_file_origin_storage_migration.dart';
 import 'package:path/path.dart' as p;
 
@@ -26,20 +28,13 @@ void main() {
         },
       );
 
-  final old = DateTime(2020);
   const shared = {'luach-taharah:v1': 'DATA', 'otzaria_store_x': '{"a":1}'};
 
   test('העותק נלקח פעם אחת, נשמר, וכל תוסף מקבל את כולו', () async {
     final first = migration(shared);
-    final script = await first.restoreScriptFor(
-      'com.example.luach',
-      installedAt: old,
-    );
+    final script = await first.restoreScriptFor('com.example.luach');
     expect(script, buildFileOriginRestoreScript(shared));
-    expect(
-      await first.restoreScriptFor('com.bookeditor.leaflets', installedAt: old),
-      script,
-    );
+    expect(await first.restoreScriptFor('com.bookeditor.leaflets'), script);
     expect(captures, 1);
 
     final saved = File(
@@ -49,74 +44,81 @@ void main() {
 
     // הפעלה הבאה: מהקובץ, בלי ללכוד שוב (אף דף אינו כותב עוד ל-file://).
     final next = migration({'other': 'x'});
-    expect(
-      await next.restoreScriptFor('com.example.luach', installedAt: old),
-      script,
-    );
+    expect(await next.restoreScriptFor('com.example.luach'), script);
     expect(captures, 1);
   });
 
   test('אחרי סימון התוסף אינו מקבל שוב את העותק — גם בהפעלה הבאה', () async {
     final first = migration(shared);
     await first.markRestored('com.example.luach');
-    expect(
-      await first.restoreScriptFor('com.example.luach', installedAt: old),
-      isNull,
-    );
-    expect(
-      await first.restoreScriptFor('com.bookeditor.leaflets', installedAt: old),
-      isNotNull,
-    );
+    expect(await first.restoreScriptFor('com.example.luach'), isNull);
+    expect(await first.restoreScriptFor('com.bookeditor.leaflets'), isNotNull);
 
     final next = migration(shared);
-    expect(
-      await next.restoreScriptFor('com.example.luach', installedAt: old),
-      isNull,
-    );
-    expect(
-      await next.restoreScriptFor('com.bookeditor.leaflets', installedAt: old),
-      isNotNull,
-    );
+    expect(await next.restoreScriptFor('com.example.luach'), isNull);
+    expect(await next.restoreScriptFor('com.bookeditor.leaflets'), isNotNull);
   });
 
   test('כשל בלכידה אינו נשמר, וההפעלה הבאה מנסה שוב', () async {
-    expect(await migration().restoreScriptFor('a', installedAt: old), isNull);
+    expect(await migration().restoreScriptFor('a'), isNull);
     expect(
-      File(
-        p.join(dir.path, PluginFileOriginStorageMigration.snapshotFileName),
-      ).existsSync(),
+      File(p.join(dir.path, PluginFileOriginStorageMigration.snapshotFileName))
+          .existsSync(),
       isFalse,
     );
-    expect(
-      await migration(shared).restoreScriptFor('a', installedAt: old),
-      isNotNull,
-    );
+    expect(await migration(shared).restoreScriptFor('a'), isNotNull);
     expect(captures, 2);
   });
 
-  test('תוסף שהותקן אחרי הלכידה אינו מקבל את העותק', () async {
-    final m = migration(shared);
-    expect(await m.restoreScriptFor('a', installedAt: old), isNotNull);
-    final later = DateTime.now().add(const Duration(seconds: 1));
-    expect(await m.restoreScriptFor('new', installedAt: later), isNull);
-    expect(
-      await migration().restoreScriptFor('new', installedAt: later),
-      isNull,
-    );
-  });
+  test(
+    'foreground and background wait together and retry failed restores',
+    () async {
+      final entrypoint = WebUri('otzaria-plugin-isolated://id-61/index.html');
+      final firstAttempt = Completer<void>();
+      final started = Completer<void>();
+      var attempts = 0;
+      final m = PluginFileOriginStorageMigration(
+        directory: () async => dir.path,
+        capture: (_) async {
+          captures++;
+          return shared;
+        },
+        restore: (uri, script) async {
+          expect(uri, entrypoint);
+          expect(script, contains('DATA'));
+          if (++attempts == 1) {
+            started.complete();
+            await firstAttempt.future;
+          }
+        },
+      );
+
+      final foreground = m.ensureRestored('a', entrypoint);
+      final background = m.ensureRestored('a', entrypoint);
+      expect(background, same(foreground));
+      final failed = expectLater(foreground, throwsStateError);
+      await started.future;
+      firstAttempt.completeError(StateError('Read failed'));
+      await failed;
+      await m.ensureRestored('a', entrypoint);
+      await m.ensureRestored('a', entrypoint);
+      expect(captures, 1);
+      expect(attempts, 2);
+    },
+  );
 
   test('מאגר ריק — אין סקריפט', () async {
-    expect(
-      await migration(const {}).restoreScriptFor('a', installedAt: old),
-      isNull,
-    );
+    expect(await migration(const {}).restoreScriptFor('a'), isNull);
   });
 
   test('הסקריפט אינו דורס ערך קיים ורץ רק ב-origin של התוסף', () {
     final script = buildFileOriginRestoreScript({'k': "it's \"q\"\n</script>"});
     expect(script, contains("location.protocol !== 'otzaria-plugin:'"));
     expect(script, contains('localStorage.getItem(key) === null'));
-    expect(script, contains(jsonEncode({'k': "it's \"q\"\n</script>"})));
+    expect(
+      script,
+      contains(jsonEncode(jsonEncode({'k': "it's \"q\"\n</script>"}))),
+    );
     expect(
       script,
       contains('window.${PluginFileOriginStorageMigration.donePromise} ='),
@@ -141,31 +143,31 @@ void main() {
     ];
 
     /// לכידה שכותבת עותק IndexedDB כמו captureFileOriginStorage.
-    PluginFileOriginStorageMigration withIndexedDb(
-      Map<String, String> local,
-    ) => PluginFileOriginStorageMigration(
-      directory: () async => dir.path,
-      capture: (directory) async {
-        captures++;
-        final idb = p.join(
-          directory,
-          PluginFileOriginStorageMigration.indexedDbDirName,
+    PluginFileOriginStorageMigration withIndexedDb(Map<String, String> local) =>
+        PluginFileOriginStorageMigration(
+          directory: () async => dir.path,
+          capture: (directory) async {
+            captures++;
+            final idb = p.join(
+              directory,
+              PluginFileOriginStorageMigration.indexedDbDirName,
+            );
+            await Directory(p.join(idb, '0', '0')).create(recursive: true);
+            await File(p.join(idb, '0', '0', '0.json'))
+                .writeAsString('[[1,2]]');
+            await File(
+              p.join(
+                idb,
+                PluginFileOriginStorageMigration.indexedDbManifestFileName,
+              ),
+            ).writeAsString(jsonEncode(manifest));
+            return local;
+          },
         );
-        await Directory(p.join(idb, '0', '0')).create(recursive: true);
-        await File(p.join(idb, '0', '0', '0.json')).writeAsString('[[1,2]]');
-        await File(
-          p.join(
-            idb,
-            PluginFileOriginStorageMigration.indexedDbManifestFileName,
-          ),
-        ).writeAsString(jsonEncode(manifest));
-        return local;
-      },
-    );
 
     test('המניפסט נכנס לסקריפט, גם כש-localStorage ריק', () async {
       final m = withIndexedDb(const {});
-      final script = await m.restoreScriptFor('a', installedAt: old);
+      final script = await m.restoreScriptFor('a');
       expect(
         script,
         buildFileOriginRestoreScript(const {}, indexedDb: manifest),
@@ -175,12 +177,8 @@ void main() {
 
     test('מקטע מוגש רק לתוסף שעדיין מקבל את העותק, ורק בנתיב תקין', () async {
       final m = withIndexedDb(shared);
-      Future<String?> chunk(String id, String path, [DateTime? at]) async {
-        final bytes = await m.indexedDbChunkFor(
-          id,
-          installedAt: at ?? old,
-          path: path,
-        );
+      Future<String?> chunk(String id, String path) async {
+        final bytes = await m.indexedDbChunkFor(id, path: path);
         return bytes == null ? null : utf8.decode(bytes);
       }
 
@@ -189,8 +187,6 @@ void main() {
       for (final bad in ['../local_storage.json', '0/0/../../x.json', '0/0']) {
         expect(await chunk('a', bad), isNull, reason: bad);
       }
-      final later = DateTime.now().add(const Duration(seconds: 1));
-      expect(await chunk('new', '0/0/0.json', later), isNull);
 
       await m.markRestored('a');
       expect(await chunk('a', '0/0/0.json'), isNull);
@@ -226,7 +222,7 @@ void main() {
         final n = afters.length;
         return jsonEncode({
           'records': [
-            [n, 'v$n'],
+            [n, n == 3 ? 'x' * 256 : 'v$n'],
           ],
           'last': n,
           'done': n == 3,
@@ -250,7 +246,9 @@ void main() {
       expect(written[0]['stores'][1]['chunks'], 0);
       expect(
         File(p.join(target.path, '0', '0', '2.json')).readAsStringSync(),
-        '[[3,"v3"]]',
+        jsonEncode([
+          [3, 'x' * 256],
+        ]),
       );
     });
   });
