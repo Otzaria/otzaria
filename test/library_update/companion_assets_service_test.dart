@@ -1336,6 +1336,22 @@ void main() {
       expect(File(p.join(talmudDir(), 'ברכות.pdf')).readAsStringSync(), 'pdf');
     });
 
+    test('גיבוי PDF מתנגש דוחה את החלפת התלמוד בעדכון נלווים', () async {
+      createTalmudDir(markerTag: 'v1.0.0');
+      final backup = Directory(p.join('${talmudDir()}.replaced', 'ברכות.pdf'));
+      await backup.create(recursive: true);
+      final personal = File(p.join(backup.path, 'הערות.pdf'));
+      await personal.writeAsString('personal backup');
+      final extractions = <({String archive, String outputDir})>[];
+
+      await service(extractions: extractions).verifyAndUpdate();
+
+      expect(extractions, isEmpty);
+      expect(readMarker(), 'v1.0.0');
+      expect(File(p.join(talmudDir(), 'ברכות.pdf')).readAsStringSync(), 'pdf');
+      expect(await personal.readAsString(), 'personal backup');
+    });
+
     test('עדכון מנקה קובץ ישן שהוסר ב-release החדש', () async {
       createTalmudDir(markerTag: 'v1.0.0');
       final stale = File(p.join(talmudDir(), 'מסכת_שהוסרה.pdf'))

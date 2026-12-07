@@ -342,6 +342,17 @@ jobs:
             | cmp - test/fixtures/line_content_codec/sl_golden_frames.json
           ldconfig -p | grep -F 'libzstd.so.1'
 
+      - name: Install Pascal compiler for installer preservation tests
+        run: |
+          set -euo pipefail
+          installer_shard_files=$(dart tool/ci/test_shards.dart ${{ strategy.job-index }} ${{ strategy.job-total }})
+          if grep -Eq '(^|/)full_installer_semantic_model_test\.dart$' <<< "$installer_shard_files"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends fp-compiler
+            command -v fpc
+            fpc -iV
+          fi
+
       # הרצת הטסטים עם retry: אם הריצה הראשונה נכשלה, נחלץ את קבצי הטסט
       # שנכשלו ונריץ אותם שוב. רק אם הם נכשלים גם בריצה השנייה - הסטפ נכשל.
       - name: Run tests (with retry on failure)

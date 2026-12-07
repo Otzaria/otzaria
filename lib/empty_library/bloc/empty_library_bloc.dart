@@ -43,6 +43,7 @@ import 'package:otzaria/utils/download_eta_estimator.dart';
 import 'package:otzaria/utils/download_sidecar.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/tar_zst_extractor.dart';
 import 'package:otzaria/utils/file/zstd_patch_decoder.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -524,7 +525,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         await _packageImporter.installIndex(staged, indexTarget);
       }
       try {
-        await promoteStagedImport(staged.booksDir, target);
+        if (!await promoteStagedImport(staged.booksDir, target)) {
+          imported.remove(LibraryComponent.talmudBavli);
+        }
         if (hasIndex) {
           await Settings.setValue<String>(
             SettingsRepository.keyIndexPath,
@@ -630,6 +633,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     final cancel = ZstdCancelFlag();
     _activeImportCancel = cancel;
     String? staging;
+    final imported = raw.assets.keys.toSet();
     try {
       staging = await _packageImporter.stageRaw(
         raw: raw,
@@ -646,7 +650,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         throw const LibraryImportCancelled();
       }
       report('מעביר את הספרייה למקומה...', 1, cancellable: false);
-      await promoteStagedImport(staging, target);
+      if (!await promoteStagedImport(staging, target)) {
+        imported.remove(LibraryComponent.talmudBavli);
+      }
     } finally {
       _activeImportCancel = null;
       cancel.dispose();
@@ -655,7 +661,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     await _handleDirectorySelection(
       target,
       emit,
-      imported: raw.assets.keys.toSet(),
+      imported: imported,
     );
   }
 
@@ -960,23 +966,33 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }
 
   /// מעביר ייבוא שחולץ ל-[staging] אל [target]. seforim.db עובר אחרון, ולכן
-  /// הופעתו ביעד משמעה שהייבוא הושלם.
+  /// הופעתו ביעד משמעה שהייבוא הושלם. מחזיר אם ניתן להחליף את התלמוד.
   @visibleForTesting
-  static Future<void> promoteStagedImport(String staging, String target) async {
+  static Future<bool> promoteStagedImport(String staging, String target) async {
     final dbName = DatabaseConstants.databaseFileName;
     final family = {for (final s in _dbFileSuffixes) '$dbName$s'};
+    final talmudName = DatabaseConstants.talmudBavliFolderName;
     final lexicalName = DatabaseConstants.lexicalDatabaseFileName;
     final installsDictionary = await File(
       path.join(staging, lexicalName),
     ).exists();
-    await _renameEntriesOver(staging, target, skip: family);
+    final canReplaceTalmud = await _recoverLegacyTalmudReplacement(target);
+    await _renameEntriesOver(
+      staging,
+      target,
+      skip: {
+        ...family,
+        '$talmudName.replaced',
+        if (!canReplaceTalmud) talmudName,
+      },
+    );
     if (installsDictionary) {
       await MagicDictionaryDownloader.writeFileDigestMarker(
         path.join(target, lexicalName),
       );
     }
     final stagedDb = File(path.join(staging, dbName));
-    if (!await stagedDb.exists()) return;
+    if (!await stagedDb.exists()) return canReplaceTalmud;
     await _deleteDbFamily(path.join(target, dbName));
     for (final suffix in _dbFileSuffixes.where((s) => s.isNotEmpty)) {
       final sidecar = File(path.join(staging, '$dbName$suffix'));
@@ -985,12 +1001,104 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       }
     }
     await stagedDb.rename(path.join(target, dbName));
+    return canReplaceTalmud;
   }
 
   /// תיקיית הגיבוי הזמני של ה-DB בזמן עדכון. שם קבוע: ריצה שנהרגה באמצע
   /// משאירה גיבוי יתום (כל ה-DB), ושם ייחודי לכל ריצה היה מצבר עותק על עותק.
   static String get dbBackupDirPath =>
       path.join(_tempRoot, 'otzaria_db_backup');
+
+  /// משחזר גיבוי PDF יתום. בהתנגשות משאיר את שני העותקים במקומם.
+  static Future<bool> _recoverLegacyTalmudReplacement(
+    String libraryPath, {
+    bool onlyIfTargetMissing = false,
+  }) async {
+    final target = path.join(
+      libraryPath,
+      DatabaseConstants.talmudBavliFolderName,
+    );
+    try {
+      final previous = '$target.replaced';
+      final previousType = await FileSystemEntity.type(
+        previous,
+        followLinks: false,
+      );
+      final targetType = await FileSystemEntity.type(
+        target,
+        followLinks: false,
+      );
+      if (previousType == FileSystemEntityType.notFound) {
+        return targetType == FileSystemEntityType.notFound ||
+            targetType == FileSystemEntityType.directory;
+      }
+      if (previousType != FileSystemEntityType.directory) return false;
+      if (targetType == FileSystemEntityType.notFound) {
+        await Directory(previous).rename(target);
+        return true;
+      }
+      if (onlyIfTargetMissing || targetType != FileSystemEntityType.directory) {
+        return false;
+      }
+      final missing = <(FileSystemEntity, String)>[];
+      if (!await _planLegacyTalmudRecovery(previous, target, missing)) {
+        return false;
+      }
+      for (final (entity, destination) in missing) {
+        if (await FileSystemEntity.type(destination, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          return false;
+        }
+        await entity.rename(destination);
+      }
+      await Directory(previous).delete(recursive: true);
+      return true;
+    } on FileSystemException catch (error) {
+      debugPrint('[EmptyLibrary] שחזור גיבוי התלמוד נדחה: $error');
+      return false;
+    }
+  }
+
+  static Future<bool> _planLegacyTalmudRecovery(
+    String from,
+    String to,
+    List<(FileSystemEntity, String)> missing,
+  ) async {
+    await for (final entity in Directory(from).list(followLinks: false)) {
+      final destination = path.join(to, path.basename(entity.path));
+      final type = await FileSystemEntity.type(destination, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        missing.add((entity, destination));
+      } else if (entity is Directory &&
+          type == FileSystemEntityType.directory) {
+        if (!await _planLegacyTalmudRecovery(
+          entity.path,
+          destination,
+          missing,
+        )) {
+          return false;
+        }
+      } else if (entity is File && type == FileSystemEntityType.file) {
+        if (await entity.length() != await File(destination).length() ||
+            !await _sameLegacyPdfContents(entity.path, destination)) {
+          return false;
+        }
+      } else if (entity is Link && type == FileSystemEntityType.link) {
+        if (await entity.target() != await Link(destination).target()) {
+          return false;
+        }
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static Future<bool> _sameLegacyPdfContents(String first, String second) =>
+      Isolate.run(
+        () async =>
+            await sha256OfFileFast(first) == await sha256OfFileFast(second),
+      );
 
   /// מטפל בגיבויים יתומים מריצות שנהרגו (השם הקבוע וגם שמות ישנים עם
   /// timestamp): אם בספרייה [dir] אין seforim.db — מחזיר אותו מהגיבוי שבו
@@ -1010,6 +1118,18 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   static Future<void> _recoverOrphanedDbBackupLocked(
     String dir, {
     bool onlyIfDbMissing = false,
+  }) async {
+    await _restoreOrphanedDbBackup(dir, onlyIfDbMissing: onlyIfDbMissing);
+    // השוואת קובצי PDF קיימים יכולה להמתין עד להחלפתם.
+    await _recoverLegacyTalmudReplacement(
+      dir,
+      onlyIfTargetMissing: onlyIfDbMissing,
+    );
+  }
+
+  static Future<void> _restoreOrphanedDbBackup(
+    String dir, {
+    required bool onlyIfDbMissing,
   }) async {
     final dbName = DatabaseConstants.databaseFileName;
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
@@ -1524,16 +1644,21 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       userInitiated: true,
     );
     try {
+      final canReplaceTalmud = await _recoverLegacyTalmudReplacement(
+        libraryPath,
+      );
       final latestAsset = await _fetchLatestDatabaseAsset();
 
       // ה-release האחרון של otzaria-library לא תמיד מכיל את התלמוד (יש בו גם
       // releases של fordb) — מאתרים דרך ה-API, עם fallback לכתובת ה-latest.
       TalmudRelease? talmudRelease;
-      var talmudAssetMissing = false;
+      var talmudAssetMissing = !canReplaceTalmud;
       try {
-        talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
-          _httpClient,
-        );
+        if (canReplaceTalmud) {
+          talmudRelease = await CompanionAssetsService.findLatestTalmudRelease(
+            _httpClient,
+          );
+        }
       } on TalmudAssetNotFoundException catch (e) {
         // הנכס אינו קיים באף release — גם כתובת ה-latest לא תכיל אותו; מדלגים,
         // ובדיקת העדכון תתקין את התלמוד כשיפורסם מחדש.
@@ -2170,13 +2295,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       await _writeTalmudVersionMarker(staging.path, version);
       final target = Directory(path.join(outputDir, name));
       final previous = Directory('${target.path}.replaced');
-      if (await previous.exists()) {
-        if (!await target.exists()) {
-          await previous.rename(target.path);
-        } else {
-          await previous.delete(recursive: true);
-        }
-      }
+      if (!await _recoverLegacyTalmudReplacement(outputDir)) return;
       final hadPrevious = await target.exists();
       if (hadPrevious) {
         await CompanionAssetsService.preserveTalmudEntries(
@@ -2187,6 +2306,15 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         );
       }
       _checkDownloadCancelled();
+      final expectedTargetType = hadPrevious
+          ? FileSystemEntityType.directory
+          : FileSystemEntityType.notFound;
+      if (FileSystemEntity.typeSync(previous.path, followLinks: false) !=
+              FileSystemEntityType.notFound ||
+          FileSystemEntity.typeSync(target.path, followLinks: false) !=
+              expectedTargetType) {
+        return;
+      }
       if (hadPrevious) target.renameSync(previous.path);
       try {
         Directory(path.join(staging.path, name)).renameSync(target.path);
@@ -2194,7 +2322,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         if (hadPrevious) previous.renameSync(target.path);
         rethrow;
       }
-      await _deleteEntity(previous.path);
+      if (hadPrevious) await _deleteEntity(previous.path);
     } finally {
       await _deleteEntity(staging.path);
     }

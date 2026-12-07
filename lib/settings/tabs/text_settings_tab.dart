@@ -362,7 +362,7 @@ class TextSettingsTab extends StatelessWidget {
         _pairRow(
           pageShapeCommentaryFontSize
               ? PageShapeCommentaryFontSizeSlider(
-                  title: context.settingsText('גודל גופן מפרשים (צורת הדף)'),
+                  title: context.settingsText('גודל גופן מפרשים (תצוגת טורים)'),
                 )
               : _FontSizeSlider(
                   applyWhileDragging: isDialog,
