@@ -13,11 +13,58 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart'
     show CalendarType;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 
 /// האם להציג את הלוח העברי כברירת מחדל לפי סוג הלוח שבהגדרות:
 /// משולב/עברי → עברי, לועזי → לועזי.
 bool calendarDefaultShowHebrew(CalendarType type) =>
     type != CalendarType.gregorian;
+
+/// דיאלוג בחירת תאריך יחיד: רשת עברית או לועזית לפי [calendarType], עם החלפה
+/// בכותרת. מחזיר null בביטול.
+Future<DateTime?> showCalendarDatePickerDialog({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  required CalendarType calendarType,
+  String title = 'בחירת תאריך',
+  String cancelText = 'ביטול',
+  String confirmText = 'אישור',
+}) async {
+  DateTime tempDate = initialDate;
+  bool showHebrew = calendarDefaultShowHebrew(calendarType);
+  final confirmed = await showDialogUntilTornDown<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInnerState) => AppDialog.twoActions(
+        title: title,
+        icon: FluentIcons.calendar_24_regular,
+        headerTrailing: CalendarTypeToggleButton(
+          showHebrew: showHebrew,
+          onPressed: () => setInnerState(() => showHebrew = !showHebrew),
+        ),
+        handleEnterKey: false,
+        size: AppDialogSize.medium,
+        cancelText: cancelText,
+        confirmText: confirmText,
+        customContent: SizedBox(
+          width: 340,
+          child: CalendarDatePickerPanel(
+            selectedDate: tempDate,
+            currentDate: DateTime.now(),
+            firstDate: firstDate,
+            lastDate: lastDate,
+            showHebrew: showHebrew,
+            bodyHeight: 290,
+            onDateChanged: (d) => setInnerState(() => tempDate = d),
+          ),
+        ),
+      ),
+    ),
+  );
+  return confirmed == true ? tempDate : null;
+}
 
 /// כפתור החלפה בין לוח עברי ללועזי — נועד להצבה בכותרת הדיאלוג.
 class CalendarTypeToggleButton extends StatelessWidget {
