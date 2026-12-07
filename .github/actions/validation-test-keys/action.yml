@@ -1,0 +1,116 @@
+name: Throw-away TEST signing keys for a signing-validation run
+description: >-
+  Creates a fresh, random TEST signing key inside the run, exports it as VALIDATION_* variables
+  (masked) and its fingerprint as SIGNING_TEST_FINGERPRINTS_<PURPOSE>. Nothing is stored; the key
+  dies with the runner. The release workflow only uses these in a `signing_validation` run, where
+  the signing steps take them instead of the production secrets, and the tooling accepts test
+  fingerprints only when SIGNING_ENVIRONMENT=test.
+inputs:
+  kind:
+    description: windows | macos | linux-rpm | release | android
+    required: true
+outputs:
+  fingerprint:
+    description: Public fingerprint of the Android or Windows test key (for the jobs that verify what it signed); empty for other kinds.
+    value: ${{ steps.android.outputs.fingerprint || steps.windows.outputs.fingerprint }}
+runs:
+  using: composite
+  steps:
+    - name: Refuse outside a signing-validation run
+      shell: bash
+      run: |
+        [ "${SIGNING_VALIDATION:-}" = true ] && [ "${SIGNING_ENVIRONMENT:-}" = test ] || {
+          echo "::error::test keys are only created in a signing-validation run"; exit 1; }
+
+    - name: Windows test certificate
+      id: windows
+      if: inputs.kind == 'windows'
+      shell: pwsh
+      run: |
+        $out = Join-Path $env:RUNNER_TEMP 'validation-keys-win'
+        & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test | Out-Null
+        $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+        $b64 = (Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw).Trim()
+        $pw = (Get-Content "$out\test.password" -Raw).Trim()
+        Write-Output "::add-mask::$b64"
+        Write-Output "::add-mask::$pw"
+        "VALIDATION_WINDOWS_PFX_BASE64=$b64" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+        "VALIDATION_WINDOWS_PFX_PASSWORD=$pw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+        "SIGNING_TEST_FINGERPRINTS_WINDOWS=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+        "fingerprint=$sha" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+        Remove-Item -Recurse -Force "$out\*.pfx", "$out\test.password", "$out\WINDOWS_SIGNING_PFX_BASE64.txt"
+        exit 0
+
+    - name: macOS test identity
+      if: inputs.kind == 'macos'
+      shell: bash
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/validation-keys-mac"
+        bash tool/signing/scripts/new_macos_identity.sh --test --out "$out" >/dev/null
+        sha=$(awk '/^sha256/{print $2}' "$out/fingerprints.txt")
+        b64=$(cat "$out/MACOS_SIGNING_P12_BASE64.txt"); pw=$(cat "$out/test.password")
+        echo "::add-mask::$b64"; echo "::add-mask::$pw"
+        { echo "VALIDATION_MACOS_P12_BASE64=$b64"; echo "VALIDATION_MACOS_P12_PASSWORD=$pw"
+          echo "SIGNING_TEST_FINGERPRINTS_MACOS=$sha"; } >> "$GITHUB_ENV"
+        rm -rf "$out"
+
+    - name: OpenPGP test key (RPM or release manifest)
+      if: inputs.kind == 'linux-rpm' || inputs.kind == 'release'
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+      run: |
+        set -euo pipefail
+        command -v gpg >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends gnupg; }
+        out="$RUNNER_TEMP/validation-keys-pgp-$KIND"
+        purpose=release-manifest; [ "$KIND" = linux-rpm ] && purpose=linux-rpm
+        pass=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)
+        echo "::add-mask::$pass"
+        echo "$pass" > "$RUNNER_TEMP/validation-pgp-pass-$KIND"
+        bash tool/signing/scripts/new_openpgp_keys.sh --test --purpose "$purpose" --passphrase-file "$RUNNER_TEMP/validation-pgp-pass-$KIND" --out "$out" >/dev/null
+        rm -f "$RUNNER_TEMP/validation-pgp-pass-$KIND"
+        fpr=$(awk '/^primary key/{print $3; exit}' "$out/fingerprints.txt")
+        [ -n "$fpr" ] || { echo "::error::no primary fingerprint"; exit 1; }
+        while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done < "$out/release-signing-subkey.secret.asc"
+        if [ "$KIND" = release ]; then
+          {
+            echo "VALIDATION_RELEASE_GPG_SUBKEY<<VALIDATION_KEY_END"
+            cat "$out/release-signing-subkey.secret.asc"
+            echo "VALIDATION_KEY_END"
+            echo "VALIDATION_RELEASE_GPG_PASSPHRASE=$pass"
+            echo "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST=$fpr"
+            echo "PUBLIC_KEY_FILE=$out/otzaria-release-signing-key.asc"
+            echo "VERIFY_FINGERPRINT=$fpr"
+          } >> "$GITHUB_ENV"
+        else
+          {
+            echo "VALIDATION_LINUX_RPM_KEY<<VALIDATION_KEY_END"
+            cat "$out/release-signing-subkey.secret.asc"
+            echo "VALIDATION_KEY_END"
+            echo "VALIDATION_LINUX_RPM_PASSPHRASE=$pass"
+            echo "SIGNING_TEST_FINGERPRINTS_LINUX_RPM=$fpr"
+          } >> "$GITHUB_ENV"
+        fi
+        rm -f "$out/primary-key.secret.asc" "$out/revocation-certificate.asc"
+
+    - name: Android test keystore
+      id: android
+      if: inputs.kind == 'android'
+      shell: bash
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/validation-keys-android"; mkdir -p "$out"
+        pw=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)
+        keytool -genkeypair -keystore "$out/test.jks" -storepass "$pw" -keypass "$pw" -alias otzaria-validation \
+          -keyalg RSA -keysize 3072 -validity 30 -dname "CN=Otzaria signing validation (TEST), O=throw-away" >/dev/null 2>&1
+        sha=$(keytool -list -v -keystore "$out/test.jks" -storepass "$pw" -alias otzaria-validation 2>/dev/null \
+          | awk -F': ' '/SHA256:/{gsub(":","",$2); print $2; exit}')
+        [ -n "$sha" ] || { echo "::error::cannot read the test keystore fingerprint"; exit 1; }
+        b64=$(base64 -w0 "$out/test.jks" 2>/dev/null || base64 "$out/test.jks" | tr -d '\n')
+        echo "::add-mask::$b64"; echo "::add-mask::$pw"
+        { echo "VALIDATION_ANDROID_KEYSTORE_BASE64=$b64"; echo "VALIDATION_ANDROID_PASSWORD=$pw"
+          echo "VALIDATION_ANDROID_ALIAS=otzaria-validation"
+          echo "SIGNING_TEST_FINGERPRINTS_ANDROID=$sha"; } >> "$GITHUB_ENV"
+        echo "fingerprint=$sha" >> "$GITHUB_OUTPUT"
+        rm -rf "$out"

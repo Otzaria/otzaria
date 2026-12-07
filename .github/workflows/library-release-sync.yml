@@ -35,7 +35,7 @@ jobs:
       refresh: ${{ steps.sync.outputs.refresh }}
       signed: ${{ steps.sync.outputs.signed }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           persist-credentials: false
@@ -60,17 +60,19 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write       # the refreshed files get their own build-provenance attestation
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
       LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           persist-credentials: false
       - name: Read the model policy of the released application
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.reconcile.outputs.app_sha }}
           path: released-app
@@ -105,8 +107,26 @@ jobs:
         env:
           RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
           RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
-          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
+          # this job only ever re-signs a real release with the production release key; a repository variable cannot
+          # choose the signer (the job runs in the official repository only)
+          SIGNING_ENVIRONMENT: production
         run: |
           python3 tool/release/refresh_release_metadata.py \
             "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"
+
+      # The files replaced above have new digests, so the attestations of the original build no longer cover them.
+      # The script lists exactly what it uploaded; each of those files is attested by this workflow.
+      - name: List the refreshed files for attestation
+        id: refreshed
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/assistant-refresh"
+          [ -s "$work/refresh-uploaded.txt" ] || exit 0
+          (cd "$work" && while IFS= read -r name; do sha256sum -- "$name"; done < refresh-uploaded.txt) > "$RUNNER_TEMP/refresh-subjects.txt"
+          echo "present=true" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the refreshed files
+        if: steps.refreshed.outputs.present == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/refresh-subjects.txt

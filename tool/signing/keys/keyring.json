@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "keyringVersion": 1,
   "note": "Public metadata of Otzaria signing keys. Public keys only: private keys never enter this repository. Entries are added when production keys are created (docs/security/key-management.md).",
   "keys": [
     {

@@ -3,6 +3,8 @@ import Foundation
 /// כתובות ההורדה והמארחים המותרים. אין URL חופשי: כל כתובת נבנית מ-repository+tag+name.
 public enum Endpoints {
     public static let userAgent = "Otzaria-Download-Assistant-macOS"
+    /// המאגר שה-release שלו חתום ומאומת (קובצי החתימה יורדים משם).
+    public static let releaseRepository = "Otzaria/otzaria"
     public static let releasesPage = URL(string: "https://github.com/Otzaria/otzaria/releases/latest")!
 
     public static let allowedHosts: Set<String> = [

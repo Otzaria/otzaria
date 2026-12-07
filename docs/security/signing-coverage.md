@@ -11,7 +11,7 @@
 
 | תוצר / מערכת | חתימה מקומית | כיסוי במניפסט חתום | Attestation | אימות בבנייה | אימות בתוכנה | נבדק בפועל |
 |---|---|---|---|---|---|---|
-| Windows: `otzaria.exe`, DLL של אוצריא, `otzaria_updater.exe` | ✅ `sign_tree.ps1` (לא דורס ספק; `flutter_windows.dll` מוחרג) | ✅ | ✅ (דרך הארכיון/מתקין) | ✅ `verify_signatures.ps1` | ✅ | ✅ עץ אמיתי 0.9.98.3 |
+| Windows: `otzaria.exe`, DLL של אוצריא, `otzaria_updater.exe` | ✅ `sign_tree.ps1` לפי `components.json` (לא דורס ספק; המנוע המותאם ו-`zstd.exe` מקובעים בגיבוב ולא נחתמים) | ✅ | ✅ (דרך הארכיון/מתקין) | ✅ `verify_signatures.ps1` לפי מחלקה | ✅ | ✅ עץ אמיתי 0.9.98.3 |
 | Windows: מתקינים (FULL/רגיל, x64/ARM64), מסייע הורדה, uninstaller | ✅ Inno `SignTool` + `SignedUninstaller` (`#ifdef SignInstaller`) | ✅ | ✅ | ✅ | ✅ | ✅ Inno אמיתי + uninstaller |
 | Windows: ZIP נייד | ✅ הבינאריים לפני הארכוב | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows: MSIX | ⬜ לא שונה (חתימת החנות) | — | — | — | — | — |
@@ -22,7 +22,7 @@
 | Linux: DEB, tar.zst (FULL), מסייע | חתימה חיצונית דרך `SHA256SUMS.asc` | ✅ | ✅ | ✅ | ✅ | ✅ (מניפסט) |
 | Android: APK | המפתח הקיים (Gradle) — **לא שונה** | ✅ | ✅ | ✅ apksigner + קריאה עצמאית | — | ✅ APK אמיתי מול ה-keyring |
 | Android: FULL | ה-APK שבפנים מאומת וזהה | ✅ | ✅ | ✅ `verify-android-zip` | — | ✅ |
-| Android: AAB (Play) | ⬜ מסלול חנות, לא שונה | — | — | — | — | — |
+| Android: AAB (Play) | המפתח הקיים (מפתח העלאה) — **לא שונה**; Google מחתימה מחדש | — (תוצר חנות, לא נכס Release) | ✅ (`deploy-google-play.yml`) | ✅ `verify-android-aab` לפני ההעלאה | — | ✅ AAB בדיקה (`signing_android_verify.yml`) |
 | חלקי ספרייה/אינדקס, חלקי FULL מפוצלים, חבילות עדכון, סמלים | — | ✅ (`SHA256SUMS` + מניפסט נכסים) | ✅ (על החלק הסופי) | ✅ `check-draft` | ✅ (עדכונים) | ✅ (רכיבים) |
 | `otzaria-release-manifest.json` | — (נשאר כפי שהיה) | `.asc` | ✅ | ✅ | ✅ | ✅ |
 | `SHA256SUMS`, `*.asc`, מפתח, `VERIFY.md`, מניפסט נכסים | OpenPGP | (SHA256SUMS עצמו מוחרג) | ✅ | ✅ שער | ✅ | ✅ |
@@ -51,7 +51,7 @@
    `Re-sign and verify the app bundle`, על `zstd`, `otzaria-atomic-swap`, ספריות ONNX
    ועל ה-bundle. אין חתימה על ה-DMG.
 7. **שינוי בינארי אחרי הקומפילציה:** `Stamp installed release` (כל הפלטפורמות) כותב
-   `otzaria-release.json` לתיקיית הבנייה לפני האריזה; `Stage zstd` מוסיף `zstd.exe`;
+   `otzaria-release.json` לתיקיית הבנייה לפני האריזה; `Stage pinned third-party tools` מוסיף `zstd.exe` מקובע (**לפני** החתימה, אחרי תיקון הסדר);
    ל-ZIP מתווסף `portable.marker`. **כל חתימה חייבת לבוא אחרי השלבים האלה**, והמניפסט
    של קובצי האפליקציה (`generate_app_file_manifest.dart`) נגזר מתיקיית הבנייה — לכן
    חתימת Authenticode משנה את ה-SHA-256 שלו ויש להפיק אותו אחרי החתימה.
@@ -74,12 +74,12 @@
 
 | תוצר | סוג / מקור | חתימה קיימת | חתימה נדרשת | נקודת חתימה | Att. | אימות |
 |---|---|---|---|---|---|---|
-| `otzaria.exe` | בינארי, מקורי | אין | Authenticode | אחרי `Build Flutter Windows app` ו-`Stamp`, לפני `Zip` | דרך התוצר שנארז | `signtool verify`, `Get-AuthenticodeSignature` |
+| `otzaria.exe` | בינארי, מקורי | אין | Authenticode | אחרי כל שינוי בעץ (בנייה, `Stamp`, zstd מקובע), לפני `Zip`; מאומת מול `components.json` | דרך התוצר שנארז | `signtool verify`, `Get-AuthenticodeSignature` |
 | `otzaria_updater.exe` | בינארי, מקורי (`dart compile exe`, `continue-on-error`) | אין | Authenticode (אם נבנה) | אחרי `Build differential updater helper` | דרך התוצר | כנ"ל |
 | DLL של התוספים (`*_plugin.dll`, wpe וכו') | בינארי; חלקם צד שלישי | לפי הספק | רק DLL מקוריים של אוצריא; לא לדרוס חתימות קיימות | לפני האריזה | דרך התוצר | כנ"ל |
-| `flutter_windows.dll` (מנוע מותאם) | בינארי מותאם | אין | **לא** נחתם (נבדק מול SHA קבוע) | — | דרך התוצר | `PATCHED_FLUTTER_DLL_SHA256` + מניפסט |
+| `flutter_windows.dll` (מנוע מותאם) | בינארי מותאם | אין | **לא** נחתם; ה-SHA-256 נאכף ב-`verify_signatures.ps1 -EngineSha256` | — | דרך התוצר | `PATCHED_FLUTTER_DLL_SHA256` + מניפסט |
 | VC++ runtime DLLs | Microsoft | Microsoft | לא נוגעים | — | — | חתימת Microsoft |
-| `zstd.exe`, `7za.exe` | צד שלישי, מוכן | אין/ספק | לא חותמים; מכוסים במניפסט | — | דרך התוצר | SHA-256 במניפסט |
+| `zstd.exe`, `7za.exe` | צד שלישי, מוכן | אין | לא חותמים: גרסה ו-SHA-256 מקובעים (`components.json`, `stage_third_party.ps1`), המאמת אוכף | — | דרך התוצר | SHA-256 מקובע + מניפסט |
 | `otzaria-*-windows-full.exe` (x64) | מתקין FULL (`otzaria_full.iss`, נבנה ב-`build_windows`) | אין | Authenticode: המתקין **ו-uninstaller** (`SignTool`+`SignedUninstaller`) | בתוך `ISCC` | חובה | `signtool verify` |
 | `otzaria-*-windows.exe` (x64 רגיל) | מתקין (`otzaria.iss`, `build_windows_installer`) | אין | Authenticode + uninstaller | בתוך `ISCC` | חובה | כנ"ל |
 | `otzaria-*-windows_arm64.exe`, `...-windows_arm64-full.exe` | מתקינים ARM64 | אין | Authenticode + uninstaller | בתוך `ISCC` | חובה | כנ"ל |
@@ -106,8 +106,8 @@
 
 | תוצר | חתימה קיימת | חתימה נדרשת | נקודת חתימה | Att. | אימות |
 |---|---|---|---|---|---|
-| `Otzaria.app` (+ Frameworks, plug-ins, dylib, `zstd`, `otzaria-atomic-swap`, ONNX) | **ad-hoc** (`--sign -`) | שדרוג מנגנון קיים: Mach-O מבפנים החוצה, ואז ה-APP; אם החתימה העצמאית גורמת לרגרסיה — נשארים ב-ad-hoc | `Re-sign and verify the app bundle` | דרך התוצר | `codesign --verify --deep --strict` |
-| `otzaria-macos.dmg` | אין | מניפסט חתום; חתימת DMG אם נתמך | אחרי `Create DMG installer` | חובה | `gpg`, `codesign` |
+| `Otzaria.app` (+ Frameworks, plug-ins, dylib, `zstd`, `otzaria-atomic-swap`, ONNX) | **ad-hoc** (`--sign -`) | שדרוג מנגנון קיים: Mach-O מבפנים החוצה, ואז ה-APP; נבחרה זהות עצמית (נמדד שאינה גרועה מ-ad-hoc ויציבה בעדכון); `ad_hoc` זמין כספק בתצורה. ראו `code-signing.md` | `Re-sign and verify the app bundle` | דרך התוצר | `codesign --verify --deep --strict` |
+| `otzaria-macos.dmg` | אין | מניפסט חתום; חתימת DMG (נעשית), וה-app שבתוכו מאומת | אחרי `Create DMG installer` | חובה | `gpg`, `codesign` |
 | `otzaria-macos.zip` (update zip) | אין | מניפסט חתום | אחרי `Create macOS update zip` | חובה | מניפסט |
 | `otzaria-macos-full.tar.zst` | אין | מניפסט חתום, חתימה לפני פיצול | אחרי `Create macOS FULL portable bundle` | חובה | מניפסט |
 | `Otzaria-Download-Assistant-macos.zip` | לא ידוע (לבדוק ב-PR 2) | חתימה כמו ה-APP | — | חובה | `codesign` |
@@ -122,7 +122,7 @@
 | `otzaria-android-full*.zip` | — | חייב להכיל את ה-APK החתום והמאומת; מניפסט חתום | אחרי `Create Android FULL bundle` | חובה | מניפסט |
 | `otzaria-dart-symbols-android-*.debug` (סמלי Dart, best-effort) | אין | מניפסט חתום | — | חובה | מניפסט |
 | `otzaria-dart-symbols-android-play-*.debug` | אין | ארטיפקט בלבד, לא ב-Release (Play רץ אחרי חתימת ה-SHA256SUMS) | — | — | — |
-| `app-play-release.aab` (Google Play) | מפתח Upload + Play App Signing | לא משנים; אימות upload-key | `deploy-google-play.yml` | בהתאם | `jarsigner`/`apksigner` |
+| `app-play-release.aab` (Google Play) | מפתח Upload (אותו Keystore של ה-APK הישיר) + Play App Signing | לא משנים; אימות upload-key לפני ההעלאה | `deploy-google-play.yml`, אחרי `Build Android App Bundle` | חובה (בוצע, ל-AAB שמועלה ל-Google Play) | `cli.py verify-android-aab` (`jarsigner` + `keytool` + קריאה עצמאית, ראו code-signing.md) |
 
 ### משותף / ספרייה / שחרור
 
@@ -132,6 +132,14 @@
 | חבילות עדכון דיפרנציאלי | `update_packages_{windows,linux,macos}` (`generate_update_package.dart`) | חתימה על החבילות והמניפסטים | חובה | מושפע מהחתימה הבינארית (גודל ה-delta) |
 | `otzaria-release-manifest.json` | `create_release` | `.asc` על הבתים המדויקים | חובה | **קיים** — ראו ממצא 1 |
 | `SHA256SUMS`, `*.asc`, מפתח ציבורי, `VERIFY.md`, `otzaria-attestations.zip` | חדש (PR 3) | — | `SHA256SUMS` חובה | ההגדרה המדויקת של הקבצים המוחרגים מהמניפסט ב-`release-verification.md` |
+
+## תוצרי CI זמניים מול תוצרי שחרור רשמיים
+
+* **נכסי Release רשמיים** (מועלים לטיוטה ב-`upload_release_assets.sh`, מכוסים ב-`SHA256SUMS`, במניפסט החתום וב-Attestation): מתקיני Windows (רגיל/FULL, x64/ARM64), ZIP נייד, מסייע ההורדה של Windows/Linux/macOS,
+  DMG ו-ZIP של macOS, FULL של macOS/Linux/Android, `*.deb`, `*.rpm`, APK, מניפסטי קובצי ההתקנה, חבילות עדכון דיפרנציאלי, חלקי ספרייה ואינדקס, סמלים, מניפסט הנכסים ו-`SHA256SUMS`.
+* **תוצרי חנות** (נבנים ב-workflows נפרדים, מחוץ לנכסי ה-Release): `app-play-release.aab` (`deploy-google-play.yml`; עותק לביקורת: `otzaria-play-aab`), MSIX (`deploy-microsoft-store.yml`), iOS (`deploy-app-store.yml`). החנות חותמת בעצמה; ה-AAB מאומת ומקבל Attestation.
+* **ארטיפקטים זמניים של Actions** (אינם מופצים, אין לסמוך עליהם): `otzaria-linux-raw*` (מצבי קבצים וקישורים סימבוליים אינם שורדים את `upload-artifact`; נמדד ב-`signing_install_linux.yml`), `otzaria-engine-pin-*`,
+  `otzaria-windows-zip`/`-installer-tools` (קלט ל-job הבא), `otzaria-release-record-*` (רשומות העלאה), `otzaria-verify-macos`, דוחות ה-CI (`rpm-report-*`, `deb-report-*`). ארטיפקט כזה אינו נכס Release גם כשהוא נושא קובץ בעל שם דומה.
 
 ## זיהוי ה-commit של כל תוצר
 
@@ -149,3 +157,50 @@
 (`lib/`, `tool/updater/updater_swap.dart`), `download_assistant_selection.dart`,
 `installer/*.iss` (קיום `SignTool`/`SignedUninstaller`: לא נמצא אף אחד), ו-
 `otzaria-marker-plugin` וריפואים אחרים בארגון. אלה נדרשים לפני PR 2 ו-PR 4.
+
+## מצב מיושם אחרי סבב ההקשחה ואיחוד PR 6 (Windows, macOS, Linux, Android)
+
+מה הוכח בהרצות אמיתיות (ריפו האימות הזמני, מפתחות בדיקה בלבד). ההתאמה מול `upstream/dev`, הריצות והקישורים: [`reconciliation/native.md`](reconciliation/native.md).
+
+| נושא | הוכחה |
+|---|---|
+| סדר החתימה ב-Windows (x64 ו-ARM64) | כל שינוי בעץ (כולל zstd מקובע) לפני החתימה; בדיקה סטטית (`test_windows_components.py`, `WorkflowOrderTest`) נכשלת על סדר ישן או על שלב קיבוע שניתן לדילוג |
+| מדיניות רכיבים | העץ האמיתי של 0.9.98.3 (39 PE בכל ארכיטקטורה): לפני החתימה 25 בעיות, אחריה `25 signed by Otzaria, 12 vendor-signed, 1 hash-pinned, 1 pinned engine; 0 problems`; חתימת ספק על רכיב אוצריא, קובץ PE לא מוכר, DLL פגום, ומנוע שונה נדחים |
+| מתקינים אמיתיים | `otzaria.iss`, `otzaria_full.iss`, `download_assistant.iss` מתקמפלים בחתימה; התקנה שקטה (רגיל, FULL, נייד), אימות הקבצים שעל הדיסק, uninstaller חתום שמסיר את התיקייה: `windows-latest` ו-`windows-11-arm` |
+| macOS | אימות כל עותק (DMG, zip, FULL, מסייע, חבילת עדכון מוחלת) על `macos-latest` (arm64) ו-`macos-15-intel`; מטריצת Gatekeeper מדודה (ad-hoc, זהות עצמית, בלי חתימה) והחלטה: זהות עצמית אינה גרועה מ-ad-hoc, ואין טענה שהיא מוכרת ל-Gatekeeper |
+| Linux (RPM, DEB; x86_64 ו-aarch64) | התקנה אמיתית בקונטיינרים נקיים של Fedora, Ubuntu ו-Debian; חתימת RPM מאומתת עם המפתח הציבורי בלבד ב-rpmdb ריק; FULL והחלפה אטומית; מסייע ההורדה |
+| Android | AAB (מפתח העלאה מול מפתח החתימה של Google Play), חבילת FULL רב-כרכית, עדכון על אמולטור (אותו מפתח שומר נתונים, מפתח אחר נדחה), וה-APK הרשמי שפורסם; Attestation ל-AAB שמועלה ל-Play |
+
+מה **לא** הוכח: ספרייה אמיתית במתקין ה-FULL (רק תוכן ממלא-מקום, הסקריפט אמיתי), אשף התקנה עם ממשק, הרצת Otzaria המותקנת ב-Windows, הודעת
+Gatekeeper בפועל למשתמש, הנחיות TCC/Keychain בפועל, נתיב Developer ID מול Apple (מומש בלבד), ועדכון Android במפתח הייצור (בדיקת מפתח test אינה הוכחה לכך).
+
+## מיפוי תוצרי ההפצה על `dev` הנוכחי: רשמי מול זמני (אזור gate)
+
+**תוצר רשמי** = קובץ שעולה לטיוטת השחרור דרך `tool/release/upload_release_assets.sh`, מופיע ברשומה (`otzaria-release-record-*`), ב-`SHA256SUMS` ובמניפסט החתום, ומכוסה ב-Attestation
+(השער דורש זאת לכל קובץ בטיוטה, ראו `release-verification.md`). **תוצר CI זמני** = artifact של GitHub Actions שמועבר בין jobs ואינו ב-Release.
+
+| תוצר רשמי (תבנית שם) | job שמעלה | חתימה טבעית (`assets.classify`) | ראיה בשער |
+|---|---|---|---|
+| `otzaria-*-windows.exe`, `…-windows_arm64.exe` (מתקין רגיל) | `build_windows_installer` | Authenticode | כן, sha256 של הקובץ שהועלה |
+| `otzaria-*-windows-full.exe`, `…-windows_arm64-full.exe` (+ `.part-NNN`, `.manifest.json`) | `build_windows`, `build_windows_arm64` | Authenticode על המקור | כן; חלקי הפיצול נקשרים למניפסט הפיצול |
+| `otzaria-windows.zip`, `otzaria-windows_arm64.zip` (נייד) | `build_windows`, `build_windows_arm64` | הבינאריים שבפנים נחתמו ואומתו לפני הארכוב | מכוסה ב-Attestation ובמניפסט |
+| `Otzaria-Download-Assistant-windows.exe` | `build_windows` | Authenticode | כן |
+| `otzaria-macos.dmg`, `otzaria-macos.zip`, `otzaria-macos-full.tar.zst`, מסייע macOS | `build_macos` | codesign (DMG, מסייע) | כן |
+| `otzaria-linux-*.rpm` (x86_64, aarch64) | `build_linux` (RPM) | חתימת RPM | כן (רק ה-RPM) |
+| `.deb`, `raw`, `full` (+ חלקים), מסייע Linux | `build_linux` | חתימה חיצונית דרך `SHA256SUMS.asc` | מכוסה ב-Attestation |
+| `otzaria-android.apk`; `otzaria-android-full*.zip` | `build_android`, `build_android_full` | APK v2/v3 (המפתח הקיים, לא שונה) | כן (APK); ה-APK שבתוך FULL נבדק מול ה-sha של זה שאומת |
+| חלקי ספרייה/אינדקס, מניפסטי חלקים, סקריפטי הרכבה | `build_library_assets` | — | מכוסים ב-`SHA256SUMS` וב-Attestation |
+| חבילות עדכון דיפרנציאליות והמניפסטים שלהן (`otzaria-update-*`) | `update_packages_{windows,linux,macos}` | — (העץ שמהם נבנו נחתם) | **רשומה אופציונלית** (נוצרת רק כשיש שחרור קודם) אך אם הועלתה חייבת Attestation; בשחרור חתום כשל ב-job חוסם |
+| סמלים (`*symbols*`), `otzaria-app-files-*.json` | jobs הבנייה (best-effort) | — | מכוסים אם הועלו |
+| `SHA256SUMS(.asc)`, `otzaria-release-assets.json(.asc)`, `otzaria-release-manifest.json(.asc)`, מפתח ציבורי, `VERIFY.md` | `create_release` | OpenPGP | רשומות `signing-record-1/2`, `manifest-record`: Attestation נפרד |
+
+| תוצר CI זמני (לא ב-Release) | תפקיד | הערה |
+|---|---|---|
+| `otzaria-engine-pin-{x64,arm64}` | חותם המנוע המותאם, מועבר ל-`build_windows_installer` | לא נחתם; אינו מופץ |
+| `otzaria-windows-installer*`, `otzaria-windows-zip`, `otzaria-linux-*`, `otzaria-macos*`, `otzaria-android*` | העברה בין jobs | התוכן הסופי עולה לטיוטה ונרשם ברשומה |
+| `otzaria-release-record-*` | רשומות (שם, גודל, sha256) + קובץ ראיות | הקלט של השער; נחתם ב-Attestation, לא מופץ |
+| `otzaria-library-*`, `otzaria-index-inputs`, `otzaria-*-symbols-*`, `otzaria-app-file-manifest-*` | ביניים | — |
+
+**מסלולי חנות שנבנים ב-workflows נפרדים** (מחוץ לשער הזה, אינם מפורסמים ב-Release): `deploy-google-play.yml` (AAB; Play חותם מחדש במפתח החתימה שלו, וה-AAB מקבל Attestation),
+`deploy-app-store.yml` (Apple חותמת), `deploy-microsoft-store.yml` (Microsoft חותמת). הם מוגנים ב-`inputs.signing_validation != true` ובכך שרצים רק אחרי `create_release` שפורסם ושהוא ה-Latest;
+`python tool/signing/audit_workflows.py --check` נכשל כשנוסף workflow שמפרסם/חותם/קורא לחנות ואינו מסווג.

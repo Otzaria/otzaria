@@ -1,0 +1,332 @@
+name: Signing Linux Install
+
+# REAL installation of the PUBLISHED Linux packages in CLEAN containers on native runners
+# (x86_64 on ubuntu-latest, aarch64 on ubuntu-24.04-arm): the RPM in Fedora with dnf/rpm, the DEB
+# in Ubuntu and Debian with apt/dpkg. The RPM is additionally signed with a throw-away TEST key
+# (tool/signing/linux/sign_rpm.sh) and verified with only the public key in an empty rpm database.
+# Also: the Linux download assistant (real build + C test-suite + published tarball), the FULL
+# package structure with a stand-in library payload, and the atomic tree swap used by the update.
+# TEST keys only; nothing is published and no secret is used.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/linux/**'
+      - '.github/workflows/signing_install_linux.yml'
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/linux/**'
+      - '.github/workflows/signing_install_linux.yml'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release whose packages are installed (empty = the latest release)'
+        required: false
+        default: ''
+      source_run:
+        description: 'Run id (in THIS repository) of a build whose otzaria-linux-{rpm,deb}[-arm64] artifacts are installed instead of a published release, e.g. a build of the current dev branch'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-install-linux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE_REPO: Otzaria/otzaria
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  rpm:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: RPM in Fedora (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the RPM (a published release, or the artifact of a build run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            echo "artifact of run $SOURCE_RUN"
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-rpm$suffix" --dir "$RUNNER_TEMP/real"
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            echo "release: $tag"
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "*.$ARCH.rpm" --dir "$RUNNER_TEMP/real"
+          fi
+          ls -l "$RUNNER_TEMP/real"
+          [ "$(ls "$RUNNER_TEMP/real"/*.rpm | wc -l)" = 1 ]
+      - name: The dependency filters on the release toolchain (debian:bookworm, rpm 4.18)
+        run: |
+          set -euo pipefail
+          rpm_file=$(basename "$(ls "$RUNNER_TEMP"/real/*.rpm)")
+          docker run --rm --pull=always \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/real:/real:ro" -v "$RUNNER_TEMP/report:/report" \
+            debian:bookworm bash /src/tool/signing/linux/check_rpm_filters_bookworm.sh "/real/$rpm_file" /src \
+            2>&1 | tee "$RUNNER_TEMP/report/rpm-filters-$ARCH.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Install and verify in a clean Fedora container
+        run: |
+          set -euo pipefail
+          rpm_file=$(basename "$(ls "$RUNNER_TEMP"/real/*.rpm)")
+          docker run --rm --pull=always -e PREBUILT_FIXED_RPM=/report/fixed.rpm \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/real:/real:ro" -v "$RUNNER_TEMP/report:/report" \
+            fedora:42 bash /src/tool/signing/linux/check_rpm_package.sh "/real/$rpm_file" /src /report \
+            2>&1 | tee "$RUNNER_TEMP/report/rpm-$ARCH.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm-report-${{ matrix.arch }}
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: ignore
+
+  deb:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: DEB in ${{ matrix.image }} (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest, image: 'ubuntu:24.04', pattern: '*-linux.deb' }
+          - { arch: x86_64, runner: ubuntu-latest, image: 'debian:bookworm', pattern: '*-linux.deb' }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, image: 'ubuntu:24.04', pattern: '*-linux-arm64.deb' }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, image: 'debian:bookworm', pattern: '*-linux-arm64.deb' }
+    env:
+      ARCH: ${{ matrix.arch }}
+      IMAGE: ${{ matrix.image }}
+      PATTERN: ${{ matrix.pattern }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the DEB (a published release, or the artifact of a build run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            echo "artifact of run $SOURCE_RUN"
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            echo "release: $tag"
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          fi
+          ls -l "$RUNNER_TEMP/real"
+          [ "$(ls "$RUNNER_TEMP/real"/*.deb | wc -l)" = 1 ]
+      - name: Install and verify in a clean container
+        run: |
+          set -euo pipefail
+          deb_file=$(basename "$(ls "$RUNNER_TEMP"/real/*.deb)")
+          docker run --rm --pull=always \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/real:/real:ro" -v "$RUNNER_TEMP/report:/report" \
+            "$IMAGE" bash /src/tool/signing/linux/check_deb_package.sh "/real/$deb_file" /src /report \
+            2>&1 | tee "$RUNNER_TEMP/report/deb.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb-report-${{ matrix.arch }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: ignore
+
+  full-and-swap:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: FULL package structure and atomic swap (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest, pattern: '*-linux.deb' }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, pattern: '*-linux-arm64.deb' }
+    env:
+      ARCH: ${{ matrix.arch }}
+      PATTERN: ${{ matrix.pattern }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the DEB (its application tree stands in for the FULL bundle)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          fi
+          ls -l "$RUNNER_TEMP/real"
+      - name: Pack like the release does, extract, start, swap, roll back
+        run: |
+          set -euo pipefail
+          deb_file=$(basename "$(ls "$RUNNER_TEMP"/real/*.deb)")
+          docker run --rm --pull=always \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/real:/real:ro" -v "$RUNNER_TEMP/report:/report" \
+            ubuntu:24.04 bash /src/tool/signing/linux/check_full_and_swap.sh "/real/$deb_file" /src /report \
+            2>&1 | tee "$RUNNER_TEMP/report/full-and-swap.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-and-swap-report-${{ matrix.arch }}
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: ignore
+
+  assistant:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Download assistant (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, run the C test-suite and the self-test, make the tarball
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgtk-3-dev xvfb xauth >/dev/null
+          cd tool/download_assistant/linux
+          make test
+          make
+          make check-needed
+          xvfb-run -a ./build/Otzaria-Download-Assistant --self-test
+          make dist DIST_ARCH=$ARCH
+          ls -l build/Otzaria-Download-Assistant-linux-$ARCH.tar.gz
+      - name: The tarball built here, in a clean Ubuntu container
+        run: |
+          set -euo pipefail
+          docker run --rm --pull=always -v "$GITHUB_WORKSPACE:/src:ro" ubuntu:24.04 \
+            bash /src/tool/signing/linux/check_assistant_tarball.sh \
+            /src/tool/download_assistant/linux/build/Otzaria-Download-Assistant-linux-$ARCH.tar.gz $ARCH
+      - name: The published tarball, in a clean Ubuntu container
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+          mkdir -p "$RUNNER_TEMP/real"
+          gh release download "$tag" --repo "$RELEASE_REPO" --pattern "Otzaria-Download-Assistant-linux-$ARCH.tar.gz" --dir "$RUNNER_TEMP/real"
+          docker run --rm --pull=always -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/real:/real:ro" ubuntu:24.04 \
+            bash /src/tool/signing/linux/check_assistant_tarball.sh /real/Otzaria-Download-Assistant-linux-$ARCH.tar.gz $ARCH
+
+  raw-artifact:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: What an Actions artifact does to modes and symlinks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Make a tree like linux-build (the "raw" artifact)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raw/lib"
+          printf '#!/bin/sh\necho hi\n' >"$RUNNER_TEMP/raw/otzaria"; chmod 755 "$RUNNER_TEMP/raw/otzaria"
+          echo data >"$RUNNER_TEMP/raw/lib/libfoo.so.1"; ln -s libfoo.so.1 "$RUNNER_TEMP/raw/lib/libfoo.so"
+          (cd "$RUNNER_TEMP/raw" && find . -printf '%p %m %y %l\n' | sort) | tee "$RUNNER_TEMP/raw.before"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raw-probe
+          path: ${{ runner.temp }}/raw/*
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-probe
+          path: ${{ runner.temp }}/raw-back
+      - name: Report what survived (the raw artifact is internal; consumers must not rely on modes)
+        run: |
+          (cd "$RUNNER_TEMP/raw-back" && find . -printf '%p %m %y %l\n' | sort) | tee "$RUNNER_TEMP/raw.after"
+          if [ -x "$RUNNER_TEMP/raw-back/otzaria" ]; then echo "the execute bit survived the artifact round trip"
+          else echo "FINDING: the execute bit did NOT survive upload-artifact/download-artifact: a consumer of otzaria-linux-raw must chmod +x (or the artifact should be a tar)"; fi
+          if [ -L "$RUNNER_TEMP/raw-back/lib/libfoo.so" ]; then echo "symlinks survived"; else echo "FINDING: symlinks did not survive the artifact round trip"; fi
+
+  dart-update-tests:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Dart tests of the update path (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+      - name: Run the update tests that exercise the real helper and scripts
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub test/update/tree_swap_test.dart test/update/swap_recovery_test.dart \
+            test/update/linux_installer_test.dart test/update/updater_swap_test.dart test/update/portable_zip_update_test.dart \
+            test/update/tree_update_test.dart test/update/tree_fs_verification_test.dart

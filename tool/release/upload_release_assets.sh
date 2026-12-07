@@ -27,14 +27,16 @@ file_size() { stat -c '%s' "$1" 2>/dev/null || stat -f '%z' "$1"; }
 
 file_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1"
+    timeout 600 sha256sum "$1"
   else
     shasum -a 256 "$1"
   fi | awk '{print $1}'
 }
 
+# Bounded tightly: a Windows ARM runner sat silent for over an hour between two uploads (cause not found), and
+# each upload makes several of these calls, so a loose bound multiplies into hours.
 github_api() { # github_api <method> <url>
-  curl -fsSL --retry 3 --retry-delay 5 -X "$1" \
+  curl -fsSL --connect-timeout 20 --max-time 60 --retry 2 --retry-delay 5 -X "$1" \
     -H "Authorization: Bearer $GH_TOKEN" \
     -H "Accept: application/vnd.github+json" "$2"
 }
@@ -71,7 +73,7 @@ upload() { # upload <path> <name> <size> <sha256>
     done
     # '+' (DEB/RPM build numbers) would turn into a space unencoded.
     name_enc=$(jq -rn --arg name "$2" '$name|@uri' | tr -d '\r')
-    if curl -fsS -X POST --speed-limit 1024 --speed-time 120 \
+    if curl -fsS -X POST --connect-timeout 30 --max-time 1800 --speed-limit 1024 --speed-time 120 \
       -H "Authorization: Bearer $GH_TOKEN" \
       -H "Accept: application/vnd.github+json" \
       -H "Content-Type: application/octet-stream" \
@@ -141,8 +143,10 @@ mkdir -p "$record_dir"
 shopt -s nullglob
 for path in "$stage"/*; do
   name=$(basename "$path")
+  echo "$(date -u +%H:%M:%S) hashing $name"
   size=$(file_size "$path")
   sha=$(file_sha256 "$path")
+  echo "$(date -u +%H:%M:%S) uploading $name ($size bytes)"
   failure_level=error
   [[ " ${best_effort[*]-} " != *" $name "* ]] || failure_level=warning
   if ! upload "$path" "$name" "$size" "$sha" "$failure_level"; then

@@ -115,10 +115,10 @@ class AuthorizedTest(unittest.TestCase):
         env = {"SIGNING_TEST_FINGERPRINTS_ANDROID": "AB" * 32}
         self.assertEqual(cli.authorized("android", date(2026, 11, 29), env=env), {self.ANDROID})
 
-    def test_test_environment_adds_them(self):
+    def test_test_environment_excludes_production(self):
         env = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_ANDROID": "ab:cd, " + "12" * 32}
         self.assertEqual(
-            cli.authorized("android", date(2026, 11, 29), env=env), {self.ANDROID, "ABCD", "12" * 32}
+            cli.authorized("android", date(2026, 11, 29), env=env), {"ABCD", "12" * 32}
         )
 
     def test_bad_environment_value_is_an_error(self):

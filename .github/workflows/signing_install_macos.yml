@@ -1,0 +1,422 @@
+name: Signing Install macOS
+
+# The REAL published 0.9.98.3 macOS app, on an Apple Silicon and an Intel runner, with throw-away TEST
+# identities (nothing is published, no repository secret is used):
+#   - architectures and entitlements of the published app, and the entitlements after our signing;
+#   - signing with tool/signing/macos/sign_app.sh, verification on both architectures;
+#   - Gatekeeper under a simulated download (quarantine) for THREE signatures of the same app:
+#     ad-hoc as released, self-signed, unsigned. The decision between ad-hoc and self-signed is taken
+#     from these measurements (docs/security/signing-coverage.md);
+#   - the designated requirement across two versions (what Keychain items and privacy permissions
+#     are matched against after an update), for ad-hoc and for a self-signed identity;
+#   - DMG, update zip, FULL tar.zst and the Download Assistant keep valid signatures after the very
+#     commands the release job uses to create them;
+#   - the differential update package: a signed old app patched into the signed new app.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/macos/**'
+      - 'tool/signing/providers/**'
+      - 'tool/signing/tests/**'
+      - 'tool/download_assistant/macos/**'
+      - 'tool/release/build_update_packages.sh'
+      - 'tool/release/generate_update_package.dart'
+      - 'macos/Runner/*.entitlements'
+      - '.github/workflows/signing_install_macos.yml'
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/macos/**'
+      - 'tool/signing/providers/**'
+      - 'tool/signing/tests/**'
+      - 'tool/download_assistant/macos/**'
+      - '.github/workflows/signing_install_macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-install-macos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PUBLISHED_TAG: '0.9.98.3+809'
+  PREVIOUS_TAG: '0.9.98.2+807'
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  real-app:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    # macos-13 no longer has runners (a job queued on it never starts); macos-15-intel is the Intel runner.
+    name: real app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Host
+        run: |
+          uname -m
+          sw_vers
+          spctl --status || true
+          xcodebuild -version || true
+
+      - name: Download the published macOS app and DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .real
+          gh release download "$PUBLISHED_TAG" --repo Otzaria/otzaria --pattern otzaria-macos.zip --pattern otzaria-macos.dmg --dir .real
+          ditto -x -k .real/otzaria-macos.zip .real/published
+          app=$(find .real/published -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "no .app in the published zip"; exit 1; }
+          echo "APP=$PWD/$app" >>"$GITHUB_ENV"
+          ls -la .real
+
+      - name: The published app - architectures, signature, entitlements
+        run: |
+          set -euo pipefail
+          main="$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")"
+          echo "main executable: $main"
+          archs=$(lipo -archs "$main")
+          echo "lipo -archs: $archs"
+          case " $archs " in *" arm64 "*) ;; *) echo "::error::the published app has no arm64 slice"; exit 1 ;; esac
+          case " $archs " in *" x86_64 "*) ;; *) echo "::error::the published app has no x86_64 slice"; exit 1 ;; esac
+          echo "--- every Mach-O object of the bundle that is NOT universal"
+          total=0; single=0
+          while IFS= read -r f; do
+            if file -b "$f" | grep -q 'Mach-O'; then
+              total=$((total + 1))
+              a=$(lipo -archs "$f" 2>/dev/null || echo unknown)
+              case "$a" in *arm64*x86_64* | *x86_64*arm64*) ;; *) single=$((single + 1)); echo "  $a  ${f#$APP/}" ;; esac
+            fi
+          done < <(find "$APP/Contents" -type f)
+          echo "Mach-O objects: $total, not universal: $single"
+          echo "--- signature of the published app (the current ad-hoc signature)"
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|Format|Signature|TeamIdentifier|flags|Authority|Timestamp' || true
+          codesign -d -r- "$APP" 2>&1 | grep designated || true
+          codesign --verify --deep --strict --verbose=2 "$APP" && echo "the published bundle verifies as released"
+          echo "--- entitlements: published app vs macos/Runner/Release.entitlements"
+          codesign -d --entitlements :- "$APP" >"$RUNNER_TEMP/published.ents.plist" 2>/dev/null || true
+          plutil -convert json -r -o "$RUNNER_TEMP/published.ents.json" "$RUNNER_TEMP/published.ents.plist"
+          plutil -convert json -r -o "$RUNNER_TEMP/release.ents.json" macos/Runner/Release.entitlements
+          plutil -convert json -r -o "$RUNNER_TEMP/debug.ents.json" macos/Runner/DebugProfile.entitlements
+          cat "$RUNNER_TEMP/published.ents.json"
+          if diff "$RUNNER_TEMP/published.ents.json" "$RUNNER_TEMP/release.ents.json"; then
+            echo "the published app carries exactly macos/Runner/Release.entitlements"
+          else
+            echo "::error::the published app's entitlements differ from macos/Runner/Release.entitlements"; exit 1
+          fi
+          if diff -q "$RUNNER_TEMP/published.ents.json" "$RUNNER_TEMP/debug.ents.json" >/dev/null; then
+            echo "::error::the published app carries the DEBUG entitlements"; exit 1
+          fi
+          echo "(DebugProfile.entitlements is not what ships: it adds allow-jit and network.server)"
+
+      - name: The published DMG - the app inside verifies
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/published-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" .real/otzaria-macos.dmg >/dev/null
+          trap 'hdiutil detach "$mount" -force >/dev/null 2>&1 || true' EXIT
+          inner=$(find "$mount" -maxdepth 1 -name '*.app' | head -1)
+          codesign --verify --deep --strict "$inner" && echo "the app inside the published DMG verifies"
+          codesign -dvv "$inner" 2>&1 | grep -E 'Signature|Authority' || true
+          codesign -dvv .real/otzaria-macos.dmg 2>&1 | head -3 || true
+
+      - name: Create a TEST identity
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_macos_identity.sh --test --out "$RUNNER_TEMP/keys"
+          {
+            echo "TEST_SHA256=$(awk '/^sha256/{print $2}' "$RUNNER_TEMP/keys/fingerprints.txt")"
+            echo "MACOS_SIGNING_P12_BASE64=$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+            echo "MACOS_SIGNING_P12_PASSWORD=$(cat "$RUNNER_TEMP/keys/test.password")"
+          } >>"$GITHUB_ENV"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/test.password")"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+      - name: Import the TEST identity (its variables reach the next steps)
+        run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
+
+      - name: Sign a copy with the self-signed identity, verify, and compare the entitlements with the published ones
+        run: |
+          set -euo pipefail
+          rm -rf .real/B && mkdir -p .real/B && ditto "$APP" ".real/B/$(basename "$APP")"
+          B=".real/B/$(basename "$APP")"
+          bash tool/signing/macos/sign_app.sh "$B" "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
+          VERIFY_UNIVERSAL=1 VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$B" "$TEST_SHA256"
+          codesign -d --entitlements :- "$B" >"$RUNNER_TEMP/signed.ents.plist" 2>/dev/null
+          plutil -convert json -r -o "$RUNNER_TEMP/signed.ents.json" "$RUNNER_TEMP/signed.ents.plist"
+          diff "$RUNNER_TEMP/published.ents.json" "$RUNNER_TEMP/signed.ents.json" && echo "entitlements are identical before and after our signing"
+          echo "B=$PWD/$B" >>"$GITHUB_ENV"
+
+      - name: Verify each architecture slice on this host (what ran here, not Rosetta)
+        run: |
+          set -uo pipefail
+          echo "host architecture: $(uname -m) (this is native for the $(uname -m) slice only)"
+          main="$B/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$B/Contents/Info.plist")"
+          for arch in arm64 x86_64; do
+            echo "--- codesign --verify of the $arch slice"
+            codesign --verify --strict --verbose=2 --architecture "$arch" "$main" 2>&1 || echo "(slice verification reported a problem for $arch)"
+            codesign -dvv --architecture "$arch" "$main" 2>&1 | grep -E 'CDHash|Signature|Authority' || true
+          done
+          echo "--- whole bundle"
+          codesign --verify --deep --strict --verbose=2 "$B"
+          if [ "$(uname -m)" = x86_64 ]; then echo "Intel host: the x86_64 slice runs natively in the launch tests below"; else echo "Apple Silicon host: the arm64 slice runs natively in the launch tests below"; fi
+
+      - name: Three signatures of the same app under a simulated download (Gatekeeper matrix)
+        run: |
+          set -uo pipefail
+          # A: ad-hoc, exactly as released.  C: every signature removed (inside out).
+          A="$APP"
+          rm -rf .real/C && mkdir -p .real/C && ditto "$APP" ".real/C/$(basename "$APP")"
+          C=".real/C/$(basename "$APP")"
+          while IFS= read -r f; do
+            if file -b "$f" | grep -q 'Mach-O'; then codesign --remove-signature "$f" 2>/dev/null || true; fi
+          done < <(find "$C/Contents" -type f)
+          find "$C" -name _CodeSignature -type d -prune -exec rm -rf {} + 2>/dev/null || true
+          codesign --remove-signature "$C" 2>/dev/null || true
+          echo "unsigned variant: $(codesign -dvv "$C" 2>&1 | head -1)"
+          bash tool/signing/tests/macos_gatekeeper_matrix.sh "$A" "$B" "$C" "$RUNNER_TEMP/matrix"
+
+      - name: The designated requirement across two versions (Keychain / privacy permissions after an update)
+        run: |
+          set -euo pipefail
+          # version 2 = the same app plus one changed resource file (a different content hash, as in any update)
+          name=$(basename "$APP")
+          for kind in adhoc self; do
+            rm -rf ".real/U-$kind" && mkdir -p ".real/U-$kind/v1" ".real/U-$kind/v2"
+            ditto "$APP" ".real/U-$kind/v1/$name"
+            ditto "$APP" ".real/U-$kind/v2/$name"
+            printf 'second version\n' >".real/U-$kind/v2/$name/Contents/Resources/update-marker.txt"
+            identity="-"; [ "$kind" = self ] && identity="$MACOS_SIGNING_IDENTITY"
+            bash tool/signing/macos/sign_app.sh ".real/U-$kind/v1/$name" "$identity" macos/Runner/Release.entitlements
+            bash tool/signing/macos/sign_app.sh ".real/U-$kind/v2/$name" "$identity" macos/Runner/Release.entitlements
+            # codesign prints "designated => <requirement>", with a leading "# " when the requirement is the implicit ad-hoc one
+            dr1=$(codesign -d -r- ".real/U-$kind/v1/$name" 2>&1 | grep designated | sed -E 's/^(# )?designated => //')
+            dr2=$(codesign -d -r- ".real/U-$kind/v2/$name" 2>&1 | grep designated | sed -E 's/^(# )?designated => //')
+            echo "=== $kind"
+            echo "v1 designated requirement: $dr1"
+            echo "v2 designated requirement: $dr2"
+            if [ "$dr1" = "$dr2" ]; then same=yes; else same=no; fi
+            # what the OS asks after an update: does the NEW code satisfy the requirement OLD code was granted under?
+            if codesign --verify --strict --test-requirement="=$dr1" ".real/U-$kind/v2/$name" 2>/dev/null; then satisfies=yes; else satisfies=no; fi
+            echo "same designated requirement: $same; v2 satisfies v1's requirement: $satisfies"
+            echo "$kind same=$same v2-satisfies-v1=$satisfies" >>"$RUNNER_TEMP/dr-result.txt"
+          done
+          {
+            echo "### Designated requirement across an update ($(uname -m))"
+            sed 's/^/- /' "$RUNNER_TEMP/dr-result.txt"
+          } >>"$GITHUB_STEP_SUMMARY"
+          # the self-signed identity must keep the requirement stable; ad-hoc is allowed to change it (documented)
+          grep -q '^self same=yes v2-satisfies-v1=yes' "$RUNNER_TEMP/dr-result.txt" \
+            || { echo "::error::a self-signed update does not satisfy the previous version's designated requirement"; exit 1; }
+
+      - name: DMG, update zip and FULL tar.zst - the app inside each keeps a valid signature
+        run: |
+          set -euo pipefail
+          name=$(basename "$APP")
+          out="$RUNNER_TEMP/packaging"; rm -rf "$out"; mkdir -p "$out"
+          check() { VERIFY_UNIVERSAL=1 VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$1" "$TEST_SHA256"; }
+
+          echo "=== DMG, created as the release job does (create-dmg, hdiutil as the fallback), then signed and verified"
+          command -v create-dmg >/dev/null || brew install create-dmg
+          dmg="$out/otzaria-macos.dmg"
+          create-dmg --volname "Otzaria Installer" --volicon "$B/Contents/Resources/AppIcon.icns" \
+            --window-pos 200 120 --window-size 600 400 --icon-size 100 --icon "$name" 175 190 --hide-extension "$name" \
+            --app-drop-link 425 190 --no-internet-enable "$dmg" "$B" \
+            || hdiutil create -volname "Otzaria" -srcfolder "$B" -ov -format UDZO "$dmg"
+          codesign --force --sign "$MACOS_SIGNING_IDENTITY" --keychain "$MACOS_SIGNING_KEYCHAIN" --timestamp=none "$dmg"
+          bash tool/signing/macos/verify_app.sh "$dmg" "$TEST_SHA256"
+          mount="$out/mnt"; mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
+          inner=$(find "$mount" -maxdepth 1 -name '*.app' | head -1)
+          check "$inner"
+          hdiutil detach "$mount" -force >/dev/null
+          echo "the app inside the signed DMG verifies"
+
+          echo "=== update zip (ditto, as the release job) extracted with ditto and with bsdtar (the update tooling)"
+          ditto -c -k --sequesterRsrc --keepParent "$B" "$out/otzaria-macos.zip"
+          mkdir -p "$out/zip-ditto" "$out/zip-bsdtar"
+          ditto -x -k "$out/otzaria-macos.zip" "$out/zip-ditto"
+          bsdtar -xf "$out/otzaria-macos.zip" -C "$out/zip-bsdtar"
+          check "$out/zip-ditto/$name"
+          check "$out/zip-bsdtar/$name"
+
+          echo "=== FULL tar.zst (cp -R, tar | zstd, exactly as the release job), then extracted"
+          command -v zstd >/dev/null || brew install zstd
+          root="$out/full/otzaria-macos-full"; mkdir -p "$root/library"
+          cp -R "$B" "$root/$name"
+          printf 'stand-in library\n' >"$root/library/seforim.db"
+          printf '#!/bin/bash\nexec "./%s/Contents/MacOS/x"\n' "$name" >"$root/Run Otzaria.command"
+          tar -C "$out/full" -cf - otzaria-macos-full | zstd -19 -T0 --long=27 -o "$out/otzaria-macos-full.tar.zst"
+          mkdir -p "$out/full-extract"
+          zstd -dc --long=27 "$out/otzaria-macos-full.tar.zst" | tar -xf - -C "$out/full-extract"
+          check "$out/full-extract/otzaria-macos-full/$name"
+          # the cp -R copy itself, before packing
+          check "$root/$name"
+          echo "FULL package: the extracted app verifies"
+          find "$out/full-extract" -name '._*' | head -5
+
+      - name: The Download Assistant (real build_app.sh) signed with the same identity
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          export OTZARIA_ASSISTANT_RELEASE_TAG='0.9.98+1'
+          bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/assistant"
+          mkdir -p "$RUNNER_TEMP/assistant/x"
+          ditto -x -k "$RUNNER_TEMP/assistant/Otzaria-Download-Assistant-macos.zip" "$RUNNER_TEMP/assistant/x"
+          app=$(find "$RUNNER_TEMP/assistant/x" -maxdepth 1 -name '*.app' | head -1)
+          VERIFY_UNIVERSAL=1 bash tool/signing/macos/verify_app.sh "$app" "$TEST_SHA256"
+          echo "the Download Assistant in its zip is signed by the test identity and is universal"
+
+      - name: Remove the identity
+        if: always()
+        run: |
+          bash tool/signing/macos/remove_identity.sh
+          if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ -e "$MACOS_SIGNING_KEYCHAIN" ]; then echo "keychain still exists"; exit 1; fi
+
+  update-package:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: differential update package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The project needs the Dart of the pinned custom SDK (.github/otzaria-sdk.json); a stock Flutter stable
+      # cannot resolve pubspec.lock, so this uses the same composite action as every other job.
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+      - name: Dependencies
+        run: |
+          flutter pub get --enforce-lockfile
+          command -v zstd >/dev/null || brew install zstd
+          zstd --version
+      - name: Download two published versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .real/old .real/new
+          gh release download "$PREVIOUS_TAG" --repo Otzaria/otzaria --pattern otzaria-macos.zip --dir .real/old
+          gh release download "$PUBLISHED_TAG" --repo Otzaria/otzaria --pattern otzaria-macos.zip --dir .real/new
+          ditto -x -k .real/old/otzaria-macos.zip .real/old/app
+          ditto -x -k .real/new/otzaria-macos.zip .real/new/app
+          echo "OLD=$PWD/$(find .real/old/app -maxdepth 1 -name '*.app' | head -1)" >>"$GITHUB_ENV"
+          echo "NEW=$PWD/$(find .real/new/app -maxdepth 1 -name '*.app' | head -1)" >>"$GITHUB_ENV"
+      - name: Create and import a TEST identity
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_macos_identity.sh --test --out "$RUNNER_TEMP/keys"
+          {
+            echo "TEST_SHA256=$(awk '/^sha256/{print $2}' "$RUNNER_TEMP/keys/fingerprints.txt")"
+            echo "MACOS_SIGNING_P12_BASE64=$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+            echo "MACOS_SIGNING_P12_PASSWORD=$(cat "$RUNNER_TEMP/keys/test.password")"
+          } >>"$GITHUB_ENV"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/test.password")"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+      - name: The signing provider is chosen by configuration (policy.json), through the release job's own step
+        run: |
+          set -euo pipefail
+          wf=.github/workflows/build-and-announce.yml
+          python3 tool/signing/tests/extract_workflow_step.py "$wf" build_macos "Resolve the macOS signing provider" >"$RUNNER_TEMP/resolve-provider.sh"
+          cp tool/signing/policy.json "$RUNNER_TEMP/policy.original.json"
+          set_provider() {
+            python3 -c "import json,sys; p=json.load(open('tool/signing/policy.json')); p['signing']['macos']={'provider':sys.argv[1],'identity':sys.argv[2]}; json.dump(p,open('tool/signing/policy.json','w'),indent=2)" "$1" "$2"
+          }
+          resolve() { # <provider> <identity> <SIGN_MACOS>
+            set_provider "$1" "$2"
+            rm -f "$RUNNER_TEMP/provider.env"; : >"$RUNNER_TEMP/provider.env"
+            GITHUB_ENV="$RUNNER_TEMP/provider.env" SIGN_MACOS="$3" bash -e "$RUNNER_TEMP/resolve-provider.sh"
+          }
+          trap 'cp "$RUNNER_TEMP/policy.original.json" tool/signing/policy.json' EXIT
+          resolve ad_hoc - true
+          grep -q '^SIGN_MACOS_ACTIVE=false' "$RUNNER_TEMP/provider.env" || { echo "ad_hoc must not import an identity even when the secrets exist"; exit 1; }
+          resolve self_signed otzaria.org true
+          grep -q '^SIGN_MACOS_ACTIVE=true' "$RUNNER_TEMP/provider.env"
+          resolve self_signed otzaria.org false
+          grep -q '^SIGN_MACOS_ACTIVE=false' "$RUNNER_TEMP/provider.env"
+          resolve apple_developer_id "Developer ID Application: Test (ABCDE12345)" true
+          grep -q '^SIGN_MACOS_ACTIVE=true' "$RUNNER_TEMP/provider.env"
+          grep -q '^MACOS_HARDENED_RUNTIME=1' "$RUNNER_TEMP/provider.env"
+          if resolve apple_developer_id "Developer ID Application: Test (ABCDE12345)" false; then echo "apple_developer_id without secrets must fail, never fall back"; exit 1; fi
+          echo "provider selection by configuration behaves as required"
+      - name: Run the release job's OWN provider and import steps (the exact scripts of build_macos)
+        env:
+          SIGN_MACOS: 'true'
+          SIGNING_ENVIRONMENT: test
+        run: |
+          set -euo pipefail
+          export SIGNING_TEST_FINGERPRINTS_MACOS="$TEST_SHA256"
+          wf=.github/workflows/build-and-announce.yml
+          python3 tool/signing/tests/extract_workflow_step.py "$wf" build_macos "Resolve the macOS signing provider" >"$RUNNER_TEMP/resolve.sh"
+          python3 tool/signing/tests/extract_workflow_step.py "$wf" build_macos "Import the macOS signing identity" >"$RUNNER_TEMP/import.sh"
+          bash -e "$RUNNER_TEMP/resolve.sh"
+          grep -q '^SIGN_MACOS_ACTIVE=true' "$GITHUB_ENV" || { echo "the release provider step did not activate signing"; exit 1; }
+          bash -e "$RUNNER_TEMP/import.sh"
+          grep -q '^MACOS_SIGNING_IDENTITY=' "$GITHUB_ENV" || { echo "the release import step did not import the identity"; exit 1; }
+      - name: Sign both versions with the same identity and verify
+        run: |
+          set -euo pipefail
+          for app in "$OLD" "$NEW"; do
+            bash tool/signing/macos/sign_app.sh "$app" "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
+            VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$app" "$TEST_SHA256"
+          done
+      - name: Build the application file manifests of the signed bundles
+        run: |
+          set -euo pipefail
+          mkdir -p manifests/old manifests/new pkgs
+          (cd manifests/old && dart "$GITHUB_WORKSPACE/tool/release/generate_app_file_manifest.dart" --tag "$PREVIOUS_TAG" --version 0.9.98.2 --dir "$OLD" --platform macos --architecture universal)
+          (cd manifests/new && dart "$GITHUB_WORKSPACE/tool/release/generate_app_file_manifest.dart" --tag "$PUBLISHED_TAG" --version 0.9.98.3 --dir "$NEW" --platform macos --architecture universal)
+          ls -l manifests/old manifests/new
+      - name: Generate the update packages (they verify themselves against a copy of the old install)
+        run: |
+          set -euo pipefail
+          dart tool/release/generate_update_package.dart \
+            --old-manifest manifests/old/otzaria-app-files-macos-universal.json --old-dir "$OLD" \
+            --new-manifest manifests/new/otzaria-app-files-macos-universal.json --new-dir "$NEW" \
+            --out-dir pkgs --verify
+          ls -l pkgs
+      - name: Apply each package to a copy of the signed OLD app - the result must verify as the signed NEW app
+        run: |
+          set -euo pipefail
+          for pkg in pkgs/*.zip; do
+            echo "=== $pkg"
+            rm -rf patched && mkdir patched
+            ditto "$OLD" "patched/$(basename "$OLD")"
+            dart tool/signing/tests/apply_tree_package.dart --package "$pkg" --root "patched/$(basename "$OLD")" --platform macos --architecture universal
+            patched="patched/$(basename "$OLD")"
+            VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$patched" "$TEST_SHA256"
+            dr_new=$(codesign -d -r- "$NEW" 2>&1 | grep designated)
+            dr_patched=$(codesign -d -r- "$patched" 2>&1 | grep designated)
+            [ "$dr_new" = "$dr_patched" ] || { echo "::error::the patched app has another designated requirement than the new app"; exit 1; }
+            diff -r "$NEW" "$patched" >/dev/null && echo "the patched tree is byte-identical to the signed new app" \
+              || { echo "::error::the patched tree differs from the signed new app"; diff -rq "$NEW" "$patched" | head; exit 1; }
+          done
+      - name: Remove the identity
+        if: always()
+        run: bash tool/signing/macos/remove_identity.sh

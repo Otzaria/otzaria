@@ -1,8 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/update/differential/swap_plan.dart';
 import 'package:otzaria/update/differential/update_engine.dart';
+import 'package:otzaria/update/my_update_widget.dart';
+import 'package:otzaria/update/signature/release_verification.dart';
+import 'package:otzaria/update/verified_artifact.dart';
 import 'package:path/path.dart' as p;
 
 import '../../tool/updater/updater_swap.dart';
@@ -51,17 +56,88 @@ void main() {
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
 
-    Future<SwapPlan> buildPlan() => fullPackageSwapPlan(
+    Future<SwapPlan> buildPlan({
+      String architecture = 'x64',
+      Map<String, String>? signedFileHashes,
+    }) => fullPackageSwapPlan(
       installRoot: install,
       stagingRoot: staging,
       backupRoot: Directory(p.join(work.path, kSwapBackupDirName)),
       platform: 'windows',
-      architecture: 'x64',
+      architecture: architecture,
       fromReleaseTag: '0.9.97',
       toReleaseTag: '0.9.98',
       relaunchExecutable: p.join(install.path, 'otzaria.exe'),
       waitForPid: 4242,
+      signedFileHashes: signedFileHashes,
     );
+
+    test(
+      'ARM64 portable update retains its signed file list for retry',
+      () async {
+        final url = pickWindowsAssetUrl(
+          [
+            for (final name in [
+              'otzaria-windows.zip',
+              'otzaria-windows_arm64.zip',
+            ])
+              {
+                'name': name,
+                'browser_download_url': 'https://example.com/$name',
+              },
+          ],
+          preferredFormat: 'zip',
+          isArmMachine: true,
+        )!;
+        final entries = [
+          for (final path in [
+            'otzaria.exe',
+            'crashpad_handler.exe',
+            'otzaria_updater.exe',
+            'zstd.exe',
+            'data/app.so',
+            'flutter_windows.dll',
+          ])
+            {
+              'path': path,
+              'sha256': await sha256Hex(File(p.join(staging.path, path))),
+            },
+        ];
+        final verifier = _PortableManifestVerifier(
+          Uint8List.fromList(utf8.encode(jsonEncode({'files': entries}))),
+        );
+        final prepared = await prepareWindowsPortableUpdate(
+          verifier,
+          Uri.parse(url).pathSegments.last,
+        );
+        expect(prepared.signedFileHashes, isNotNull);
+
+        for (var attempt = 0; attempt < 2; attempt++) {
+          final plan = await buildPlan(
+            architecture: prepared.architecture,
+            signedFileHashes: prepared.signedFileHashes,
+          );
+          expect(plan.architecture, 'arm64');
+          expect(plan.files.map((file) => file.path), contains('otzaria.exe'));
+        }
+        expect(verifier.fetches, 1);
+      },
+    );
+
+    test('an unsigned x64 fallback keeps the legacy portable path', () async {
+      final verifier = ReleaseVerifier(
+        releaseTag: '0.9.98',
+        releaseAssets: [],
+        fetch: (_, {required maxBytes}) => fail('unexpected download'),
+        pinnedFingerprints: [],
+      );
+      final prepared = await prepareWindowsPortableUpdate(
+        verifier,
+        'otzaria-windows.zip',
+      );
+      expect(prepared.architecture, 'x64');
+      expect(prepared.signedFileHashes, isNull);
+    });
 
     test('התוכנית כוללת רק קובצי אפליקציה שהשתנו, בלי נתוני משתמש '
         '(issue #2009)', () async {
@@ -107,4 +183,30 @@ void main() {
       expect(read(install, 'flutter_windows.dll'), 'same engine');
     });
   });
+}
+
+class _PortableManifestVerifier extends ReleaseVerifier {
+  _PortableManifestVerifier(this.bytes)
+    : super(
+        releaseTag: '0.9.98',
+        releaseAssets: [],
+        fetch: (_, {required maxBytes}) => fail('unexpected download'),
+      );
+
+  final Uint8List bytes;
+  int fetches = 0;
+
+  @override
+  Future<Uint8List?> fetchVerifiedAsset(
+    String name, {
+    required int maxBytes,
+    Iterable<String>? platforms,
+    Iterable<String>? architectures,
+  }) async {
+    expect(name, 'otzaria-app-files-windows-arm64.json');
+    expect(platforms, ['windows']);
+    expect(architectures, ['arm64']);
+    fetches++;
+    return bytes;
+  }
 }

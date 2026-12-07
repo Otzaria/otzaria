@@ -1,0 +1,98 @@
+name: Signing - in-app update end to end
+
+# The signed update path on real file systems of all three desktop OSes: real update packages
+# (tool/release/generate_update_package.dart), SHA256SUMS and the assets manifest signed with a
+# throw-away gpg key, downloadReleaseFile + ReleaseVerifier + DifferentialUpdateService, the real
+# apply code, and a comparison of the installed files with the new tree and with the SIGNED
+# application-file manifest. Also the TOCTOU, replay/rollback/arch/product tests of lib/update.
+# Test keys only, generated inside the job; no secrets.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-agent-updateflow*'
+  pull_request:
+    branches:
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'lib/update/**'
+      - 'test/update/**'
+      - 'tool/release/generate_*'
+      - 'tool/updater/**'
+      - '.github/workflows/signing_update_e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-update-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-latest }
+          - { name: macos, os: macos-latest }
+    env:
+      OTZARIA_E2E_REQUIRED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Long paths (Windows git dependencies)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.longpaths true
+
+      # the repo's own setup action: pub caches that a pull request only restores, and on Linux the
+      # GTK headers that the native-assets build hooks need even for a plain unit test
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Tools the end-to-end test needs (gpg, zstd)
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ runner.os }}" in
+            Linux) sudo apt-get update -qq && sudo apt-get install -y -qq zstd gnupg libgtk-3-dev ;;
+            macOS) brew install zstd gnupg ;;
+            Windows) export PATH="/c/Program Files/Git/usr/bin:$PATH" ;;
+          esac
+          gpg --version | head -1
+          zstd --version
+          # gpg and zstd must be on PATH for the next steps (also on Windows, where Git ships them)
+          if [ "${{ runner.os }}" = Windows ]; then echo "C:\Program Files\Git\usr\bin" >> "$GITHUB_PATH"; fi
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Signed update end to end + trust-boundary tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter test \
+            test/update/signed_update_e2e_test.dart \
+            test/update/verified_artifact_test.dart \
+            test/update/differential_update_service_test.dart \
+            test/update/download_verification_test.dart \
+            test/update/portable_zip_update_test.dart \
+            test/update/updater_swap_test.dart \
+            test/update/signature \
+            2>&1 | tee test-output.txt
+          tail -n 3 test-output.txt
+          # a skipped signed-update test would be a silent gap
+          if grep -E "\+[0-9]+ ~[0-9]+" test-output.txt | tail -1 | grep -q "~"; then
+            echo "::notice::some tests were skipped (platform-specific ones, e.g. the Linux-only sha256sum test)"
+          fi
