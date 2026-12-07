@@ -35,14 +35,21 @@
   #define VerifierExe AddBackslash(SourcePath) + "..\tool\verify\otzaria_verify.exe"
 #endif
 
+#include "product_identity.iss"
+
 [Setup]
 AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}
 AppName={cm:AppTitle}
-; גרסת הכלי עצמו. היא אינה גרסת אוצריא: תג אוצריא מוטבע ב-AssistantReleaseTag
-; בזמן הבנייה, ולכן tool/version/update_version אינו נוגע בקובץ הזה.
-AppVersion=1.0
-AppPublisher=sivan22
-AppPublisherURL=https://github.com/otzaria/otzaria
+; הגרסה היא תג אוצריא שמוטבע ב-AssistantReleaseTag בזמן הבנייה, ולכן
+; tool/version/update_version אינו נוגע בקובץ הזה. בלי תג: 0.0.0.
+#if TagVersionPart != ""
+AppVersion={#TagVersionPart}
+#else
+AppVersion=0.0.0
+#endif
+AppPublisher={#OtzariaPublisher}
+AppPublisherURL={#OtzariaWebsite}
+AppCopyright={#OtzariaCopyright}
 ; אינו מתקין: בלי תיקיית התקנה, בלי מסיר, בלי רישום ובלי קיצורי דרך.
 CreateAppDir=no
 Uninstallable=no
@@ -63,9 +70,11 @@ OutputBaseFilename=Otzaria-Download-Assistant-windows
 ; מאפייני הקובץ אחידים לכל שפה, ולכן בשתיהן; Inno קוטע כל ערך אחרי 60 תווים.
 VersionInfoProductName=Otzaria Download Assistant · מסייע הורדה לאוצריא
 VersionInfoDescription=Downloads, does not install · מוריד ומכין, אינו מתקין
-VersionInfoCompany=sivan22
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
 #if TagVersionPart != ""
 VersionInfoProductTextVersion={#TagVersionPart}
+VersionInfoVersion={#TagVersionPart}.0
 #endif
 SetupIconFile=download_assistant.ico
 ; החלון כולו מצויר בשכבת התצוגה; תמונות האשף של Inno אינן מוצגות.

@@ -1,0 +1,298 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// הזהות של קבצי Windows ושל מטא-דאטה של אריזות היא מקור אחד:
+/// tool/identity/product_identity.json. הטסט מונע חזרה של שרידי תבנית
+/// (com.example) ושל מפרסם ישן (sivan22) בקבצים של אוצריא עצמה.
+
+String _read(String path) => File(path).readAsStringSync();
+
+final _identity = jsonDecode(
+  _read('tool/identity/product_identity.json'),
+) as Map<String, dynamic>;
+final _components = _identity['components'] as Map<String, dynamic>;
+
+String _define(String text, String name) {
+  final match = RegExp(
+    '^#define\\s+$name\\s+"(.*)"\\s*\$',
+    multiLine: true,
+  ).firstMatch(text);
+  expect(match, isNotNull, reason: '$name חסר');
+  return match!.group(1)!;
+}
+
+String _rcValue(String rc, String key) {
+  final match = RegExp(
+    '^\\s*VALUE "$key",\\s*(.+?)\\s*"[\\\\]0"\\s*\$',
+    multiLine: true,
+  ).firstMatch(rc);
+  expect(match, isNotNull, reason: '$key חסר ב-VERSIONINFO');
+  return match!.group(1)!;
+}
+
+String _rcLiteral(String expression) {
+  final text = expression.trim();
+  return text.startsWith('"') ? text.substring(1, text.length - 1) : text;
+}
+
+void main() {
+  group('מקור הזהות', () {
+    test('הערכים הרשמיים', () {
+      expect(_identity['company'], 'Otzaria Project');
+      expect(_identity['productName'], 'Otzaria / אוצריא');
+      expect(_identity['website'], 'https://otzaria.org');
+    });
+
+    test('זכויות היוצרים תואמות את LICENSE', () {
+      final line = RegExp(
+        r'^Copyright \(c\) (\d{4}) (.+?)(?: \(.+\))?\s*$',
+        multiLine: true,
+      ).firstMatch(_read('LICENSE'))!;
+      expect(
+        _identity['legalCopyright'],
+        'Copyright (c) ${line.group(1)} ${line.group(2)}',
+      );
+      expect(_identity['company'], line.group(2));
+    });
+
+    test('הכותרת של Windows זהה ל-JSON', () {
+      final header = _read('windows/product_identity.h');
+      expect(_define(header, 'OTZ_COMPANY_NAME'), _identity['company']);
+      expect(_define(header, 'OTZ_PRODUCT_NAME'), _identity['productName']);
+      expect(
+        _define(header, 'OTZ_LEGAL_COPYRIGHT'),
+        _identity['legalCopyright'],
+      );
+    });
+
+    test('include של Inno זהה ל-JSON', () {
+      final inc = _read('installer/product_identity.iss');
+      expect(_define(inc, 'OtzariaPublisher'), _identity['company']);
+      expect(_define(inc, 'OtzariaProductName'), _identity['productName']);
+      expect(_define(inc, 'OtzariaWebsite'), _identity['website']);
+      expect(_define(inc, 'OtzariaCopyright'), _identity['legalCopyright']);
+    });
+  });
+
+  group('VERSIONINFO של קבצי ה-rc', () {
+    const rcFiles = {
+      'windows/runner/Runner.rc': 'otzaria.exe',
+      'windows/launcher/launcher.rc': 'otzaria_launcher.exe',
+      'windows/crash_wer/crash_wer.rc': 'otzaria_crash_wer.dll',
+    };
+
+    for (final entry in rcFiles.entries) {
+      test('${entry.key} משתמש בזהות המשותפת', () {
+        final rc = _read(entry.key);
+        final component = _components[entry.value] as Map<String, dynamic>;
+
+        expect(rc, contains('#include "../product_identity.h"'));
+        expect(_rcValue(rc, 'CompanyName'), 'OTZ_COMPANY_NAME');
+        expect(_rcValue(rc, 'ProductName'), 'OTZ_PRODUCT_NAME');
+        expect(_rcValue(rc, 'LegalCopyright'), 'OTZ_LEGAL_COPYRIGHT');
+        expect(_rcValue(rc, 'FileVersion'), 'OTZ_VERSION_AS_STRING');
+        expect(_rcValue(rc, 'ProductVersion'), 'OTZ_VERSION_AS_STRING');
+        expect(_rcLiteral(_rcValue(rc, 'OriginalFilename')), entry.value);
+        expect(
+          _rcLiteral(_rcValue(rc, 'InternalName')),
+          component['internalName'],
+        );
+        expect(
+          _rcLiteral(_rcValue(rc, 'FileDescription')),
+          component['description'],
+        );
+        // Unicode ולא 1252: אחרת העברית ב-Details מושחתת.
+        expect(rc, contains('BLOCK "040904B0"'));
+        expect(rc, contains('0x409, 1200'));
+        expect(rc, isNot(contains('1252')));
+      });
+    }
+
+    test('כל rc נכלל בקובץ ה-CMake שלו', () {
+      expect(_read('windows/runner/CMakeLists.txt'), contains('"Runner.rc"'));
+      expect(
+        _read('windows/launcher/CMakeLists.txt'),
+        contains('"launcher.rc"'),
+      );
+      expect(
+        _read('windows/crash_wer/CMakeLists.txt'),
+        contains('"crash_wer.rc"'),
+      );
+    });
+  });
+
+  group('Inno Setup', () {
+    const installers = [
+      'installer/otzaria.iss',
+      'installer/otzaria_full.iss',
+      'installer/download_assistant.iss',
+    ];
+
+    for (final path in installers) {
+      test('$path: מפרסם וזכויות יוצרים מהזהות המשותפת', () {
+        final iss = _read(path);
+        expect(iss, contains('#include "product_identity.iss"'));
+        expect(iss, contains('AppPublisher='));
+        expect(iss, contains('AppCopyright={#OtzariaCopyright}'));
+        expect(iss, contains('VersionInfoCompany={#OtzariaPublisher}'));
+        expect(iss, contains('VersionInfoCopyright={#OtzariaCopyright}'));
+        expect(iss, contains('VersionInfoVersion='));
+        expect(iss, contains('VersionInfoProductName='));
+        expect(iss, contains('VersionInfoDescription='));
+      });
+    }
+
+    test('המתקינים הרגילים: מפרסם, אתר ושם מוצר', () {
+      for (final path in installers.take(2)) {
+        final iss = _read(path);
+        expect(iss, contains('#define MyAppPublisher OtzariaPublisher'));
+        expect(iss, contains('#define MyAppURL OtzariaWebsite'));
+        expect(iss, contains('VersionInfoProductName={#OtzariaProductName}'));
+        expect(iss, contains('VersionInfoVersion={#MyAppVersion}.0'));
+      }
+    });
+
+    test('מסייע ההורדה: הגרסה מהתג ולא קבועה', () {
+      final iss = _read('installer/download_assistant.iss');
+      expect(iss, isNot(contains('AppVersion=1.0')));
+      expect(iss, contains('AppVersion={#TagVersionPart}'));
+      expect(iss, contains('AppPublisher={#OtzariaPublisher}'));
+      expect(iss, contains('AppPublisherURL={#OtzariaWebsite}'));
+    });
+
+    test('AppId לא השתנה (עדכון משתמשים קיימים)', () {
+      for (final path in installers.take(2)) {
+        expect(
+          _read(path),
+          contains('AppId={{EEC4F712-CD05-4D15-A753-509E840A51A5}'),
+        );
+      }
+      expect(
+        _read('installer/download_assistant.iss'),
+        contains('AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}'),
+      );
+    });
+  });
+
+  group('אריזות macOS ו-Linux', () {
+    test('macOS: זכויות יוצרים ללא תבנית; Bundle ID לא משתנה', () {
+      final xc = _read('macos/Runner/Configs/AppInfo.xcconfig');
+      expect(
+        xc,
+        contains(
+          'PRODUCT_COPYRIGHT = Copyright © 2026 Otzaria Project (אוצריא).',
+        ),
+      );
+      expect(xc, contains('PRODUCT_BUNDLE_IDENTIFIER = com.example.otzaria'));
+    });
+
+    test('deb: Maintainer הוא הפרויקט', () {
+      expect(
+        _read('linux/packaging/deb/make_config.yaml'),
+        contains('name: Otzaria Project'),
+      );
+    });
+
+    test('rpm: ספק, אתר ורישיון', () {
+      final rpm = _read('linux/packaging/rpm/make_config.yaml');
+      expect(rpm, contains('vendor: Otzaria Project'));
+      expect(rpm, contains('packager: Otzaria Project'));
+      expect(rpm, contains('url: https://otzaria.org'));
+      expect(rpm, contains('license: LicenseRef-Otzaria-Personal-Use'));
+      expect(rpm, isNot(contains('UNLICENSE')));
+    });
+
+    test('ה-workflow מוסיף Homepage ל-deb ו-Comment ל-desktop', () {
+      final wf = _read('.github/workflows/build-and-announce.yml');
+      expect(wf, contains("echo 'Homepage: https://otzaria.org'"));
+      expect(
+        RegExp('Comment\\[he\\]=ספריית ספרי קודש').allMatches(wf).length,
+        2,
+      );
+    });
+  });
+
+  group('מעדכן Dart והדוח', () {
+    test('מאפייני המעדכן מוטמעים אחרי הבנייה ולפני כל חתימה', () {
+      final wf = _read('.github/workflows/build-and-announce.yml');
+      for (final arch in const ['x64', 'arm64']) {
+        final build = wf.indexOf(
+          'build\\windows\\$arch\\runner\\Release\\otzaria_updater.exe"\n'
+          '          if (\$LASTEXITCODE',
+        );
+        expect(build, isNonNegative, reason: arch);
+        final embed = wf.indexOf(
+          'Set-OtzariaVersionInfo.ps1 -File '
+          '"build\\windows\\$arch\\runner\\Release\\otzaria_updater.exe"',
+          build,
+        );
+        expect(embed, greaterThan(build), reason: arch);
+        expect(embed - build, lessThan(400), reason: arch);
+      }
+    });
+
+    test('הסקריפט מסרב לקובץ חתום ולקובץ שאינו רכיב של אוצריא', () {
+      final script = _read('tool/windows/Set-OtzariaVersionInfo.ps1');
+      expect(script, contains("-ne 'NotSigned'"));
+      expect(script, contains('is not an Otzaria component'));
+    });
+
+    test('דוח המאפיינים בודק את השדות הנדרשים', () {
+      final script = _read('tool/windows/Get-OtzariaFileProperties.ps1');
+      for (final field in const [
+        'ProductName',
+        'CompanyName',
+        'FileDescription',
+        'FileVersion',
+        'ProductVersion',
+        'OriginalFilename',
+        'LegalCopyright',
+        'Get-AuthenticodeSignature',
+      ]) {
+        expect(script, contains(field));
+      }
+    });
+  });
+
+  group('שרידי תבנית ומפרסם ישן', () {
+    final ownMetadataFiles = <String>[
+      'windows/runner/Runner.rc',
+      'windows/launcher/launcher.rc',
+      'windows/crash_wer/crash_wer.rc',
+      'windows/product_identity.h',
+      'macos/Runner/Configs/AppInfo.xcconfig',
+      'linux/packaging/deb/make_config.yaml',
+      'linux/packaging/rpm/make_config.yaml',
+      'linux/packaging/otzaria.metainfo.xml',
+      'tool/identity/product_identity.json',
+      ...Directory('installer')
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path.replaceAll('\\', '/'))
+          .where((p) => p.endsWith('.iss')),
+    ];
+
+    // תיקיית הנתונים הקיימת של משתמשים וה-Bundle ID נשארים בכוונה.
+    final allowedLine = RegExp(
+      'com\\.example[\\\\/]otzaria|PRODUCT_BUNDLE_IDENTIFIER|'
+      'com\\.example הוא מזהה ברירת המחדל|מחיקת כל com\\.example',
+    );
+    final stalePattern = RegExp(r'com\.example|sivan22', caseSensitive: false);
+
+    for (final path in ownMetadataFiles) {
+      test('$path ללא com.example ו-sivan22', () {
+        final offenders = <String>[];
+        final lines = _read(path).split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (stalePattern.hasMatch(line) && !allowedLine.hasMatch(line)) {
+            offenders.add('${i + 1}: ${line.trim()}');
+          }
+        }
+        expect(offenders, isEmpty);
+      });
+    }
+  });
+}

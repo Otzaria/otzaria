@@ -13,8 +13,9 @@
 
 #define MyAppName "אוצריא"
 #define MyAppVersion "0.9.98"
-#define MyAppPublisher "sivan22"
-#define MyAppURL "https://github.com/otzaria/otzaria"
+#include "product_identity.iss"
+#define MyAppPublisher OtzariaPublisher
+#define MyAppURL OtzariaWebsite
 #define MyAppExeName "otzaria.exe"
 ; שם ה-mutex של windows/runner/main.cpp. נבדק בקוד ולא ב-AppMutex, שמבטל בשקט עדכון שקט.
 #define AppMutexName "OtzariaAppSingleInstance"
@@ -57,6 +58,14 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppCopyright={#OtzariaCopyright}
+; Inno בלי ההגדרות האלה כותב ל-Details גרסה 0.0.0.0 וחברה ריקה.
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
+VersionInfoDescription=Otzaria Setup · מתקין אוצריא
+VersionInfoProductName={#OtzariaProductName}
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoProductTextVersion={#MyAppVersion}
 #if AppArch == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64

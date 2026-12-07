@@ -787,6 +787,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\x64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\x64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
 
       # חותם השחרור נכנס לתיקיית הבנייה לפני האריזה, ולכן הוא נארז ל-ZIP,
       # למתקין ולמניפסט קובצי ההתקנה בלי שינוי ב-otzaria.iss. בלעדיו
@@ -1311,6 +1312,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\arm64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\arm64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
 
       # ראה ההסבר בשלב המקביל ב-build_windows.
       - name: Stamp installed release (ARM64)
@@ -2043,6 +2045,7 @@ jobs:
           if [ -n "$(tail -c1 "$CONTROL_FILE")" ]; then
             echo >> "$CONTROL_FILE"
           fi
+          grep -q '^Homepage:' "$CONTROL_FILE" || echo 'Homepage: https://otzaria.org' >> "$CONTROL_FILE"
 
           # ה-distributor עלול להטביע ארכיטקטורה שגויה בבנייה צולבת-שם — מיישרים למארח.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2077,7 +2080,7 @@ jobs:
           cp linux/packaging/otzaria.metainfo.xml "$DEB_DIR/usr/share/metainfo/otzaria.metainfo.xml"
 
           # make_config תומך רק ב-Name אחד — השם העברי נוסף כתרגום.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$DEB_DIR/usr/share/applications/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$DEB_DIR/usr/share/applications/otzaria.desktop"
 
           # שם קובץ מובחן ל-arm64 — אחרת שני ה-deb מתנגשים באותו שם ב-release.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2149,7 +2152,7 @@ jobs:
           bash /tmp/bundle_wpe.sh "$(dirname "$RPM_LIB_SO")"
 
           # ראה שלב ה-deb: השם העברי כתרגום. %install מעתיק את ה-desktop מ-BUILD/.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
 
           # ארכיוני התוספים המצורפים — ליד ה-executable (ההורה של lib ב-bundle).
           if [ -d installer/bundled_plugins ]; then
