@@ -15,7 +15,9 @@
 ///
 /// Fingerprints are also published in tool/signing/keys/keyring.json and on
 /// https://otzaria.org/security; cross-check all three before editing this list.
-const List<String> kTrustedReleaseKeyFingerprints = <String>[];
+const List<String> kTrustedReleaseKeyFingerprints = <String>[
+  '9C7D57DB621206A60481CEEEF94CEF2388BF47A1',
+];
 
 /// Signing SUBKEYS (v4 fingerprints, 40 hex digits) that must never again be accepted for a
 /// release, whatever the public key file that came with the release says. Mirror of the
