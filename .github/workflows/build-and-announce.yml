@@ -9,6 +9,8 @@ env:
   # כל ריצה אחרת משתמשת ב-keyring של production. הערך נגזר מהקלט בלבד, לעולם לא ממשתנה מאגר.
   SIGNING_VALIDATION: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'true' || 'false' }}
   SIGNING_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'test' || 'production' }}
+  USE_SIGNING_ENVIRONMENT: ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT }}
+  OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
 
 on:
   workflow_dispatch:
@@ -62,10 +64,8 @@ on:
         type: boolean
         default: false
 
-  # טריגר לפרסום בלבד. published נשלח גם על prerelease —
-  # הוספת prereleased לרשימה גורמת להרצה כפולה (שני פוסטים בפורום)
-  release:
-    types: [published, edited]
+  # The verified workflow publishes, deploys and announces in the same run.
+  # An out-of-band GitHub release has no verification evidence from that run.
 
 jobs:
   # שדות new_version ו-hotfix בהרצה ידנית: מריצים את סקריפט הגרסה, דוחפים
@@ -81,10 +81,12 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     outputs:
       sign_release: ${{ steps.route.outputs.sign_release }}
@@ -98,6 +100,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Check the signing policy for this run
         if: env.OFFICIAL_RELEASE == 'true' || env.SIGNING_VALIDATION == 'true'
@@ -128,8 +134,17 @@ jobs:
 
   bump_version:
     needs: [signing_preflight]
+    environment: >-
+      ${{ github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' &&
+          vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.event_name == 'workflow_dispatch' && inputs.new_version != '' &&
+          inputs.create_release && inputs.signing_validation != true &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
+          'release-version-bump' || '' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     outputs:
       sha: ${{ steps.push.outputs.sha || github.sha }}
@@ -187,11 +202,38 @@ jobs:
             exit 1
           fi
 
+      - name: Read the version-push policy without push credentials
+        if: env.OFFICIAL_PRODUCTION == 'true' && inputs.new_version != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: release-policy
+          sparse-checkout: |
+            .github/actions/authorize-production-release
+            tool/signing
+          persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true' && inputs.new_version != ''
+        uses: ./release-policy/.github/actions/authorize-production-release
+
+      - name: Require a protected production run for a dev version bump
+        if: github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && inputs.new_version != '' && inputs.signing_validation != true
+        shell: bash
+        env:
+          HAVE_PUSH_KEY: ${{ secrets.RELEASE_VERSION_BUMP_SSH_KEY != '' }}
+        run: |
+          if [ "$OFFICIAL_PRODUCTION" != true ] || [ "$HAVE_PUSH_KEY" != true ]; then
+            echo "::error::A dev version bump requires an authorized production release and its dedicated deployment key."
+            exit 1
+          fi
+
       - name: Clone branch
         if: github.event_name == 'workflow_dispatch' && inputs.new_version != '' && inputs.signing_validation != true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          ssh-key: ${{ env.OFFICIAL_PRODUCTION == 'true' && github.ref == 'refs/heads/dev' && secrets.RELEASE_VERSION_BUMP_SSH_KEY || '' }}
 
       - name: Run version script and push
         id: push
@@ -218,6 +260,7 @@ jobs:
     needs: [signing_preflight, bump_version]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
       # ריצת signing_validation יוצרת טיוטה זמנית (תג ייחודי, לעולם לא מתפרסמת) כמו שחרור רשמי
@@ -235,6 +278,10 @@ jobs:
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Get version from pubspec.yaml
         if: env.CREATE_RELEASE == 'true'
@@ -492,7 +539,8 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows)"
     needs: [bump_version, prepare_release]
@@ -501,6 +549,7 @@ jobs:
       validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}
     runs-on: windows-2025
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -525,6 +574,10 @@ jobs:
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
@@ -1108,7 +1161,8 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64)"
     needs: [bump_version, prepare_release]
@@ -1117,6 +1171,7 @@ jobs:
       validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}
     runs-on: windows-11-arm
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -1128,6 +1183,10 @@ jobs:
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       # ה-bootstrap מאמת Dart נייטיבי ל-arm64: היעד נקבע לפי Abi.current(),
       # ולכן SDK של x64 באמולציה יבנה x64 גם על ראנר ARM.
@@ -1506,7 +1565,8 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     name: Linux ${{ matrix.target }} ${{ matrix.arch }}
     strategy:
@@ -1523,6 +1583,7 @@ jobs:
     needs: [bump_version, prepare_release]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -1561,6 +1622,10 @@ jobs:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
 
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Set up Flutter
         if: matrix.arch != 'aarch64'
@@ -2472,6 +2537,7 @@ jobs:
       # טביעת האצבע (ציבורית) של מפתח ה-test שחתם את ה-APK בריצת signing_validation; ריק בכל ריצה אחרת
       validation_android_fingerprint: ${{ steps.validation_android_key.outputs.fingerprint }}
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -2485,6 +2551,10 @@ jobs:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
 
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Free up disk space
         run: |
@@ -2944,12 +3014,14 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_macos)"
     needs: [bump_version, prepare_release, build_macos_verifier]
     runs-on: macos-latest
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -2965,6 +3037,10 @@ jobs:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
 
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
@@ -3546,7 +3622,8 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     if: >-
       !cancelled() &&
@@ -3556,6 +3633,7 @@ jobs:
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_library_assets]
     runs-on: windows-2025
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -3568,6 +3646,10 @@ jobs:
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       - name: Download Windows app bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -4038,7 +4120,8 @@ jobs:
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
           inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.ref == 'refs/heads/dev' &&
+          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
     concurrency:
       group: publish-release
@@ -4068,6 +4151,7 @@ jobs:
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_linux, build_library_assets, build_android, build_android_full, build_macos, build_windows_installer, update_packages_windows, update_packages_linux, update_packages_macos]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -4081,6 +4165,10 @@ jobs:
           ref: ${{ needs.bump_version.outputs.sha }}
           fetch-depth: 2
           persist-credentials: false
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true'
+        uses: ./.github/actions/authorize-production-release
 
       # רק הרשומות (שם, גודל, sha256 ומניפסטי JSON) — לא הנכסים, שכבר בטיוטה.
       - name: Download release records
@@ -4644,18 +4732,13 @@ jobs:
       ref: ${{ needs.bump_version.outputs.sha }}
     secrets: inherit
 
-  # האינדקס והווקטורים שמתפרסמים למשתמשים נבנים לגרסה שפורסמה כ-Latest, לא ל-dev.
-  # כאן משגרים את build-library-index.yml שב-SeforimLibrary לקומיט שזה עתה הפך ל-Latest:
-  # ריצת שחרור שולחת את קומיט הבנייה. באירוע published השיגור רץ מגרסת ה-workflow
-  # בתג ורק אם השחרור הוא Latest. ב-SeforimLibrary תג DB ריק בוחר את המסד האחרון.
+  # Dispatch only after this run verified and published the new Latest release.
   dispatch_library_index:
     needs: [bump_version, create_release]
     if: >-
       !cancelled() && github.repository == 'Otzaria/otzaria' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.signing_validation != true &&
-        needs.create_release.result == 'success' &&
-        needs.create_release.outputs.is_latest == 'true') ||
-       (github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'signing-validation-')))
+      github.event_name == 'workflow_dispatch' && inputs.signing_validation != true &&
+      needs.create_release.result == 'success' && needs.create_release.outputs.is_latest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -4673,26 +4756,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
           BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
-          PUBLISHED_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = release ]; then
-            python3 tool/release/dispatch_library_index.py --published-tag "$PUBLISHED_TAG"
-          else
-            python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA"
-          fi
+        run: python3 tool/release/dispatch_library_index.py --otzaria-sha "$BUILD_SHA"
 
   # --- הכרזה על גרסה שפורסמה ---
   announce_release:
     needs: [bump_version, create_release]
     if: >-
-      always() &&
-      ((github.event_name == 'release' && github.event.action == 'published' && !startsWith(github.event.release.tag_name, 'signing-validation-')) ||
-       (github.event_name == 'workflow_dispatch' && inputs.announce_release && inputs.signing_validation != true &&
-        needs.create_release.result == 'success' &&
-        needs.create_release.outputs.is_latest == 'true'))
+      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.announce_release &&
+      inputs.signing_validation != true && needs.create_release.result == 'success' &&
+      needs.create_release.outputs.is_latest == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -4715,8 +4788,7 @@ jobs:
       - name: Install dependencies for webhook script
         run: pip install bs4 requests pyluach astral
 
-      - name: Load release assets for a manual run
-        if: github.event_name == 'workflow_dispatch'
+      - name: Load verified release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.create_release.outputs.tag }}
@@ -4765,11 +4837,11 @@ jobs:
         env:
           ANNOUNCEMENT_PROGRESS_PATH: ${{ runner.temp }}/announcement-progress.json
           # פרטי ה-Release נלקחים מאירוע ה-Webhook של GitHub
-          RELEASE_TAG: ${{ github.event.release.tag_name || needs.create_release.outputs.tag }}
-          RELEASE_NAME: ${{ github.event.release.name || needs.create_release.outputs.title }}
-          RELEASE_URL: ${{ github.event.release.html_url || needs.create_release.outputs.url }}
+          RELEASE_TAG: ${{ needs.create_release.outputs.tag }}
+          RELEASE_NAME: ${{ needs.create_release.outputs.title }}
+          RELEASE_URL: ${{ needs.create_release.outputs.url }}
           # GitHub מתעלם מדריסת משתני GITHUB_* — לכן שם נפרד
-          RELEASE_EVENT_PATH: ${{ github.event_name == 'workflow_dispatch' && format('{0}/release-event.json', runner.temp) || github.event_path }}
+          RELEASE_EVENT_PATH: ${{ format('{0}/release-event.json', runner.temp) }}
 
           # סודות להתחברות לשירותים החיצוניים
           GH_TOKEN: ${{ github.token }}

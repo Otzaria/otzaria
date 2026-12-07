@@ -1,0 +1,11 @@
+name: Authorize a production release attempt
+description: Verify the current attempt before using production credentials
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        cd "$GITHUB_ACTION_PATH/../../.."
+        bash tool/signing/release/authorize_production.sh
