@@ -101,10 +101,14 @@ void main() {
             .replaceFirst(
               '{EXTRACTED_ROUTINES}',
               [
+                _routine(helper, 'function CopyPreservedDirectory('),
                 _routine(helper, 'function CopySemanticModelDirectory('),
                 _routine(helper, 'function CopyExistingPdfFiles('),
                 cleanupHelper,
-                swap,
+                swap.replaceAll(
+                  RegExp(r'#ifdef BundledBavliPdf[\s\S]*?#endif'),
+                  '',
+                ),
               ].join('\n\n'),
             );
         final input = File(p.join(work.path, 'probe.pas'));
@@ -131,8 +135,8 @@ void main() {
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
-        if (!variant.parts)
-          'pdf-copy-fails': 'כשל בשימור PDF קיים עוצר לפני החלפת הספרייה',
+        'pdf-copy-fails': 'כשל בשימור PDF קיים עוצר לפני החלפת הספרייה',
+        'orphaned-bavli': 'גיבוי PDF מהחלפה שנקטעה משוחזר בהתקנה',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
         'occupied-staging': 'תיקיות חילוץ וקובצי גיבוי קיימים נשמרים',

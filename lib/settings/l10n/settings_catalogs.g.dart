@@ -1522,7 +1522,6 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'ניקוד': 'Nekudos',
     'ניקוי גיבויים ישנים': 'Clean up Old Backups',
     'ניתן לחפש ספר במסך ספרייה או להציג ספרים מתיקיית ספרים של אוצר החכמה והיברובוקס': 'You can search for a sefer in the library screen, or show seforim from an Otzar HaChochma or HebrewBooks folder.',
-    'ניתן לייבא קובצי PDF קיימים מתיקייה מקומית': 'You can import existing PDF files from a local folder',
     'ניתן לצרף עד {count} תמונות לדיווח.': 'You can attach up to {count} images per report.',
     'ניתן לתרום מכל מכשיר בנדרים+': 'You can donate from any device via Nedarim Plus',
     'נמצאה ספרייה מקבצים שהורדו (גרסה {version})': 'Found a library in the downloaded files (version {version})',

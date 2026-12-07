@@ -269,13 +269,13 @@ begin
   end;
   ForceDirectories(SelectedBooksPath);
   SaveStringToFile(SelectedBooksPath + '/seforim.db', 'old-library', False);
-  if not PartsVariant then
-  begin
-    ForceDirectories(SelectedBooksPath + '/תלמוד בבלי/notes');
-    SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/existing.pdf', 'old-bavli-pdf', False);
-    SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/notes/personal.pdf', 'nested-personal-pdf', False);
-    SaveStringToFile(SelectedBooksPath + '/personal.pdf', 'root-personal-pdf', False);
-  end;
+  ForceDirectories(SelectedBooksPath + '/תלמוד בבלי/notes');
+  SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/existing.pdf', 'old-bavli-pdf', False);
+  SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/notes/personal.pdf', 'nested-personal-pdf', False);
+  SaveStringToFile(SelectedBooksPath + '/personal.pdf', 'root-personal-pdf', False);
+  if Scenario = 'orphaned-bavli' then
+    Check(RenameFile(SelectedBooksPath + '/תלמוד בבלי',
+      SelectedBooksPath + '/תלמוד בבלי.update-old'), 'fixture could not move Bavli to backup');
   ForceDirectories(IndexPath);
   SaveStringToFile(IndexPath + '/.otzaria_prebuilt_index', 'old-index', False);
   if Scenario = 'occupied-staging' then
@@ -401,12 +401,9 @@ begin
       Check(not DirExists(IndexStaging), 'installation retained index staging')
     else Check(ReadFile(IndexStaging + '/untouched') = 'unrequested-index', 'unrequested index staging changed');
     Check(ReadFile(Root + '/personal notes.txt') = 'user-data', 'installation changed unrelated user data');
-    if not PartsVariant then
-    begin
-      Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/existing.pdf') = 'old-bavli-pdf', 'existing Bavli PDF lost');
-      Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/notes/personal.pdf') = 'nested-personal-pdf', 'nested personal PDF lost');
-      Check(ReadFile(PreservedBooksPath + '/personal.pdf') = 'root-personal-pdf', 'personal PDF lost');
-    end;
+    Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/existing.pdf') = 'old-bavli-pdf', 'existing Bavli PDF lost');
+    Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/notes/personal.pdf') = 'nested-personal-pdf', 'nested personal PDF lost');
+    Check(ReadFile(PreservedBooksPath + '/personal.pdf') = 'root-personal-pdf', 'personal PDF lost');
     Check(ReadFile(Root + '/.otzaria-indexed-install/untouched') = 'legacy-data', 'unowned legacy staging changed');
     Check(ReadFile(Root + '/DownloadAssistant/cache/untouched') = 'download-cache', 'download cache changed');
     if Scenario = 'no-model' then Check(not DirExists(Model), 'fresh install manufactured a model')

@@ -21,6 +21,9 @@
 #define NetworkGatedPlugin "otzaria.plugins_directory.otzplugin"
 ; החלקים של שכבת התצוגה שקיימים רק במתקין המלא (עמוד הספרים, WebView2, החילוץ).
 #define InstallerFull
+#ifexist "library_db\talmud_bavli_latest.tar.zst"
+  #define BundledBavliPdf
+#endif
 
 ; ארכיטקטורת היעד כמו ב-otzaria.iss: "x64" (ברירת מחדל) או ISCC /DAppArch=arm64.
 #ifndef AppArch
@@ -1302,6 +1305,67 @@ begin
   DeleteFile(ArchivePath);
 end;
 
+#ifdef BundledBavliPdf
+procedure ExtractBundledTarArchive(const ArchiveName, TargetDirName, TargetRoot: String);
+var
+  ArchivePath, TarPath, ParentDir, TargetDir, ZstdPath, SevenZipPath, Params, ErrOutput, Hint: String;
+  ResultCode: Integer;
+begin
+  ArchivePath := GetBundledArchiveDir('') + '\' + ArchiveName;
+  if not FileExists(ArchivePath) then
+  begin
+    Log('Bundled archive not found: ' + ArchivePath);
+    InstReportFailure(Msg1('ArchiveMissing', ArchiveName), '', False);
+    Abort;
+  end;
+
+  ParentDir := TargetRoot;
+  TarPath := ParentDir + '\' + ChangeFileExt(ArchiveName, '');
+  TargetDir := TargetRoot + '\' + TargetDirName;
+  ZstdPath := ExpandConstant('{tmp}\zstd.exe');
+  SevenZipPath := ExpandConstant('{tmp}\7za.exe');
+
+  Log('Extracting bundled tar archive from ' + ArchivePath);
+  Params := '-d -f -T0 --long=31 "' + ArchivePath + '" -o "' + TarPath + '"';
+
+  if (not RunAndCaptureErrors(ZstdPath, Params, ResultCode, ErrOutput)) or (ResultCode <> 0) then
+  begin
+    Log('zstd PDF archive extraction failed (' + IntToStr(ResultCode) + '): ' + ErrOutput);
+    Hint := FriendlyErrorHint(ErrOutput);
+    if Hint <> '' then Hint := #13#10#13#10 + Hint;
+    InstReportFailure(CustomMessage('PdfExtractFailed') + Hint,
+      Msg1('ExitCode', IntToStr(ResultCode)) + #13#10 + ErrOutput, True);
+    Abort;
+  end;
+
+  Params := 'x -aos -y "' + TarPath + '" "-o' + ParentDir + '"';
+  if (not RunAndCaptureErrors(SevenZipPath, Params, ResultCode, ErrOutput)) or
+     (ResultCode <> 0) then
+  begin
+    Log('7za PDF archive extraction failed (' + IntToStr(ResultCode) + '): ' + ErrOutput);
+    Hint := FriendlyErrorHint(ErrOutput);
+    if Hint <> '' then Hint := #13#10#13#10 + Hint;
+    InstReportFailure(CustomMessage('PdfOpenFailed') + Hint,
+      Msg1('ExitCode', IntToStr(ResultCode)) + #13#10 + ErrOutput, True);
+    Abort;
+  end;
+
+  DeleteFile(TarPath);
+  // בלי קובץ הגרסה בתיקייה, בדיקת העדכון הראשונה של האפליקציה מורידה את
+  // התלמוד (~440MB) מחדש; ה-sha256 של הארכיון הוא ה-digest שהיא משווה מולו.
+  // GetSHA256OfFile זורק חריגה על כשל קריאה — סימון חסר אינו מכשיל התקנה שהצליחה.
+  try
+    if not FileExists(TargetDir + '\.version') then
+      SaveStringToFile(TargetDir + '\.version',
+      Lowercase(GetSHA256OfFile(ArchivePath)), False);
+  except
+    Log('Talmud version marker was not written: ' + GetExceptionMessage);
+  end;
+  DeleteFile(ArchivePath);
+end;
+
+#endif
+
 #include "preserve_semantic_model.iss"
 #include "library_staging_cleanup.iss"
 
@@ -1373,6 +1437,12 @@ begin
       InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
       Abort;
     end;
+
+#ifdef BundledBavliPdf
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusTalmud');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledTarArchive('talmud_bavli_latest.tar.zst', 'תלמוד בבלי', StagingBooks);
+#endif
 
     WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
     WizardForm.StatusLabel.Update;
@@ -1852,6 +1922,9 @@ Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPlugin
 ; הארכיונים מועתקים לכונן הספרייה כדי למנוע מילוי של כונן המערכת.
 Source: "library_db\seforim.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "library_db\otzar-HB_catalog.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
+#ifdef BundledBavliPdf
+Source: "library_db\talmud_bavli_latest.tar.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
+#endif
 Source: "library_db\lexical.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
 Source: "zstd.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary
 Source: "7za.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldInstallBundledLibrary

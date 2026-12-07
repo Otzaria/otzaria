@@ -24,6 +24,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/zstd_patch_decoder.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 import '../support/zstd_test_lib.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -302,6 +303,45 @@ void main() {
       expectNoLeftovers();
     },
   );
+
+  for (final schema in [7, 8]) {
+    blocTest<EmptyLibraryBloc, EmptyLibraryState>(
+      'offline package reports absent Bavli PDFs according to schema $schema',
+      setUp: () async {
+        if (lib == null) return;
+        final fixture = File(p.join(temp.path, 'fixture.db'));
+        final db = sqlite3.open(fixture.path);
+        db.execute('CREATE TABLE schema_meta (key TEXT, value TEXT)');
+        db.execute("INSERT INTO schema_meta VALUES ('db_schema_version', ?)", [
+          schema,
+        ]);
+        db.dispose();
+        final archive = zstdCompress(
+          lib,
+          buildTar({'books/$_dbName': fixture.readAsBytesSync()}),
+        );
+        writeSplitAsset(source, _library, archive, partSize: 65536);
+        packages = await scanned();
+      },
+      build: build,
+      act: (bloc) async {
+        if (lib == null) return markTestSkipped('libzstd אינו זמין');
+        bloc.add(
+          ImportLibraryPackageRequested(packages: packages, targetPath: books),
+        );
+        await settle(bloc);
+      },
+      verify: (bloc) {
+        if (lib == null) return;
+        final report =
+            (bloc.state as EmptyLibraryDirectorySelected).importReport!;
+        expect(
+          report.missing.contains(LibraryComponent.talmudBavli),
+          schema == 7,
+        );
+      },
+    );
+  }
 
   blocTest<EmptyLibraryBloc, EmptyLibraryState>(
     'ההתקדמות ניתנת לביטול בזמן הפריסה, ולא בזמן ההעברה למקום',

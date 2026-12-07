@@ -8,7 +8,7 @@ import 'package:otzaria/semantic_search/models/semantic_paths.dart'
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
-    show fullDbArchiveNameForSchema;
+    show fullDbArchiveNameForSchema, withFileOperationLock;
 
 /// Database configuration constants
 class DatabaseConstants {
@@ -199,6 +199,22 @@ class DatabaseConstants {
     return marker.readAsStringSync().trim() == talmudBavliInstallingMarker;
   }
 
+  static String get talmudUpdateLockPath =>
+      path.join(Directory.systemTemp.path, 'otzaria_talmud-update');
+
+  /// Call while holding [talmudUpdateLockPath], the same lock as the updater.
+  static Future<bool> recoverTalmudUpdateBackup(String directory) async {
+    final target = await FileSystemEntity.type(directory, followLinks: false);
+    final backup = '$directory.update-old';
+    if (target != FileSystemEntityType.notFound ||
+        await FileSystemEntity.type(backup, followLinks: false) !=
+            FileSystemEntityType.directory) {
+      return false;
+    }
+    await Directory(backup).rename(directory);
+    return true;
+  }
+
   /// מחזיר את קובצי התלמוד מהתיקייה הראשונה שאפשר לקרוא והתקנתה הושלמה.
   static Future<({String path, List<String> files})> findBundledTalmudBavliPdfs(
     List<String> candidatePaths,
@@ -206,7 +222,14 @@ class DatabaseConstants {
     for (final candidate in candidatePaths) {
       try {
         final directory = Directory(candidate);
-        if (!await directory.exists()) continue;
+        if (!await directory.exists()) {
+          if (!await Directory('$candidate.update-old').exists()) continue;
+          await withFileOperationLock(
+            talmudUpdateLockPath,
+            () => recoverTalmudUpdateBackup(candidate),
+          );
+          if (!await directory.exists()) continue;
+        }
         final marker = File(talmudBavliVersionFilePath(candidate));
         if (await marker.exists() &&
             (await marker.readAsString()).trim() ==

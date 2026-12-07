@@ -2079,6 +2079,5 @@
   "לא ניתן לזהות את שורות המקור של הבחירה בספר מוגן. יש לסמן את הקטע שוב.": "The source lines of this selection in a protected book could not be identified. Select the text again.",
   "לבקשת המו\"ל, ניתן להדפיס מספר זה עד {max} שורות בכל פעם": "At the publisher's request, up to {max} lines from this book can be printed at a time.",
   "מיקומים קודמים בספר": "Previous locations in this sefer",
-  "פסקה {number}": "Paragraph {number}",
-  "ניתן לייבא קובצי PDF קיימים מתיקייה מקומית": "You can import existing PDF files from a local folder"
+  "פסקה {number}": "Paragraph {number}"
 }

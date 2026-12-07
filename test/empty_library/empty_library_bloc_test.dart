@@ -17,6 +17,8 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_bloc.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_event.dart';
 import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
+import 'package:otzaria/library_update/services/companion_assets_service.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
@@ -1076,7 +1078,7 @@ void main() {
       );
     });
 
-    test('DownloadLibraryRequested מוריד DB מהרליס האחרון ומחלץ אותו', () async {
+    Future<void> verifyOnlineSchema(int schema) async {
       final tempDir = await Directory.systemTemp.createTemp(
         'otzaria-empty-library-test-',
       );
@@ -1102,6 +1104,7 @@ void main() {
       final catalogBytes = utf8.encode('compressed-catalog');
       final lexicalBytes = utf8.encode('lexical-dictionary');
       final lexicalDigest = sha256.convert(lexicalBytes).toString();
+      var bavliRequests = 0;
       final client = MockClient((request) async {
         // ה-API של המילון: הנכס המועדף lexical-v2.db עם ה-digest שלו.
         if (request.url.path.contains(
@@ -1132,6 +1135,7 @@ void main() {
         if (request.url.path.contains(
           '/repos/Otzaria/otzaria-library/releases/latest',
         )) {
+          bavliRequests++;
           return http.Response(
             jsonEncode({
               'tag_name': 'v5.0.0',
@@ -1146,6 +1150,10 @@ void main() {
             }),
             200,
           );
+        }
+
+        if (request.url.path.endsWith('/otzaria-library/releases')) {
+          return http.Response('[]', 200);
         }
 
         if (request.url.path.endsWith('/releases/latest')) {
@@ -1205,7 +1213,31 @@ void main() {
         return http.Response('not found', 404);
       });
 
+      final bavliFolder = path.join(
+        tempDir.path,
+        DatabaseConstants.talmudBavliFolderName,
+      );
       final bloc = EmptyLibraryBloc(
+        companionAssetsOverride: CompanionAssetsService(
+          clientFactory: () => client,
+          talmudDirsProvider: () => [bavliFolder],
+          invalidateLibraryCaches: () {},
+          extractTarArchive:
+              (
+                archive,
+                stage,
+                progress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                expect(File(archive).readAsBytesSync(), talmudBytes);
+                final folder = Directory(
+                  path.join(stage, DatabaseConstants.talmudBavliFolderName),
+                )..createSync();
+                File(path.join(folder.path, 'ברכות.pdf'))
+                    .writeAsStringSync('fixture PDF');
+              },
+        ),
         verifyDatabase: verifyFixtureDatabase,
         httpClient: client,
         defaultLibraryPathOverride: tempDir.path,
@@ -1222,7 +1254,10 @@ void main() {
               // יכול להיות גם seforim.db.zst וגם otzar-HB_catalog.db.zst
               final basename = path.basename(archivePath);
               if (basename == 'otzaria_seforim.db.zst') {
-                expect(await File(archivePath).readAsBytes(), downloadedBytes);
+                expect(
+                  await File(archivePath).readAsBytes(),
+                  downloadedBytes,
+                );
                 // הכתיבה אטומית: לשם הסופי מגיעים רק ב-rename שבסיום.
                 expect(
                   outputPath,
@@ -1231,9 +1266,13 @@ void main() {
                     '${DatabaseConstants.databaseFileName}.new',
                   ),
                 );
-                await File(
-                  outputPath,
-                ).writeAsBytes(const [1, 2, 3], flush: true);
+                final db = sqlite3.open(outputPath);
+                db.execute('CREATE TABLE schema_meta (key TEXT, value TEXT)');
+                db.execute(
+                  "INSERT INTO schema_meta VALUES ('db_schema_version', ?)",
+                  [schema],
+                );
+                db.dispose();
               } else if (basename == 'otzaria_otzar-HB_catalog.db.zst') {
                 expect(await File(archivePath).readAsBytes(), catalogBytes);
                 await File(
@@ -1242,25 +1281,6 @@ void main() {
               } else {
                 fail('Unexpected archive: $archivePath');
               }
-            },
-        extractTarArchive:
-            (
-              archivePath,
-              outputDir,
-              onProgress, {
-              required maxOutputBytes,
-              isCancelled,
-            }) async {
-              expect(archivePath, startsWith(Directory.systemTemp.path));
-              expect(
-                path.basename(archivePath),
-                'otzaria_talmud_bavli.tar.zst',
-              );
-              expect(await File(archivePath).readAsBytes(), talmudBytes);
-              // מדמים חילוץ: הארכיון האמיתי יוצר את תיקיית התלמוד ביעד.
-              Directory(
-                path.join(outputDir, DatabaseConstants.talmudBavliFolderName),
-              ).createSync(recursive: true);
             },
       );
       addTearDown(bloc.close);
@@ -1277,12 +1297,11 @@ void main() {
       );
 
       expect(selectedState.selectedPath, tempDir.path);
-      expect(
-        File(
-          path.join(tempDir.path, DatabaseConstants.databaseFileName),
-        ).readAsBytesSync(),
-        const [1, 2, 3],
+      final dbPath = path.join(
+        tempDir.path,
+        DatabaseConstants.databaseFileName,
       );
+      expect(const LocalDbVersionReader().read(dbPath).schemaVersion, schema);
       expect(
         Settings.getValue<String>(SettingsRepository.keyLibraryPath),
         tempDir.path,
@@ -1302,7 +1321,10 @@ void main() {
       expect(File('$lexicalPath.next').existsSync(), isFalse);
       expect(File('$lexicalPath.next.version').existsSync(), isFalse);
       // מילון החיפוש המקורב (לא דחוס) הועתק לתיקיית הספרייה ליד seforim.db.
-      expect(File(path.join(tempDir.path, 'lexical.db')).existsSync(), isTrue);
+      expect(
+        File(path.join(tempDir.path, 'lexical.db')).existsSync(),
+        isTrue,
+      );
       // סימון הגרסה הוא ה-digest של lexical-v2.db — בלעדיו בדיקת העדכון
       // הבאה תוריד את המילון מחדש.
       expect(
@@ -1313,13 +1335,22 @@ void main() {
         File(path.join(tempDir.path, 'lexical.db.version')).readAsStringSync(),
         lexicalDigest,
       );
-      expect(
-        Directory(
-          path.join(tempDir.path, DatabaseConstants.talmudBavliFolderName),
-        ).existsSync(),
-        isFalse,
+      expect(Directory(bavliFolder).existsSync(), schema == 7);
+      expect(bavliRequests, schema == 7 ? 1 : 0);
+      if (schema == 7) {
+        expect(
+          File(path.join(bavliFolder, 'ברכות.pdf')).readAsStringSync(),
+          'fixture PDF',
+        );
+      }
+    }
+
+    for (final schema in [7, 8]) {
+      test(
+        'online install selects Bavli from extracted schema $schema',
+        () => verifyOnlineSchema(schema),
       );
-    });
+    }
 
     test(
       'DownloadLibraryRequested מוריד DB מפוצל, מחבר ומחלץ את השלם',

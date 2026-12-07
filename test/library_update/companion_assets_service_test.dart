@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
@@ -13,16 +16,48 @@ void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('companion-assets'));
   tearDown(() => tmp.deleteSync(recursive: true));
+  String dbForSchema(int? schema, {bool legacy = false}) {
+    final file = '${tmp.path}/seforim.db';
+    final db = sqlite3.open(file);
+    try {
+      if (legacy) {
+        for (final table in ['category', 'book', 'line']) {
+          db.execute('CREATE TABLE $table (id INTEGER PRIMARY KEY)');
+        }
+      } else {
+        db.execute('CREATE TABLE schema_meta (key TEXT, value TEXT)');
+        if (schema != null) {
+          db.execute(
+            "INSERT INTO schema_meta VALUES ('db_schema_version', ?)",
+            [schema],
+          );
+        }
+      }
+    } finally {
+      db.dispose();
+    }
+    return file;
+  }
+
   CompanionAssetsService service({
     _FakeCatalogRepository? catalog,
     _FakeDictionaryDownloader? dictionary,
     void Function()? invalidate,
     List<Uri>? requests,
+    CompanionTarExtractor? extract,
+    http.Response Function(http.Request)? respond,
+    String? database,
   }) => CompanionAssetsService(
     clientFactory: () => MockClient((r) async {
       requests?.add(r.url);
-      return http.Response('', 404);
+      return respond?.call(r) ?? http.Response('', 404);
     }),
+    databasePath: () => database ?? '${tmp.path}/missing.db',
+    talmudDirsProvider: () => [
+      '${tmp.path}/${DatabaseConstants.talmudBavliFolderName}',
+    ],
+    extractTarArchive: extract,
+    invalidateLibraryCaches: () {},
     catalogRepository: () => catalog ?? _FakeCatalogRepository(exists: true),
     dictionaryFactory: () => dictionary ?? _FakeDictionaryDownloader(),
     biographiesFactory: _FakeBiographiesDownloader.new,
@@ -75,12 +110,92 @@ void main() {
       final marker = File('${folder.path}/.version')
         ..writeAsStringSync('old release');
       final requests = <Uri>[];
-      await service(requests: requests).verifyAndUpdate();
+      await service(
+        requests: requests,
+        database: dbForSchema(8),
+      ).verifyAndUpdate();
       expect(requests, isEmpty);
       expect(pdf.readAsStringSync(), 'existing PDF');
       expect(marker.readAsStringSync(), 'old release');
     },
   );
+  test(
+    'unrecognized metadata skips network; schema 8 still recovers old PDFs',
+    () async {
+      final requests = <Uri>[];
+      final dbPath = dbForSchema(null);
+      final repository = service(requests: requests, database: dbPath);
+      expect(await repository.verifyAndUpdate(), isFalse);
+      expect(requests, isEmpty);
+
+      final db = sqlite3.open(dbPath);
+      db.execute("INSERT INTO schema_meta VALUES ('db_schema_version', '8')");
+      db.dispose();
+      final targetPath =
+          '${tmp.path}/${DatabaseConstants.talmudBavliFolderName}';
+      final backup = Directory('$targetPath.update-old')..createSync();
+      File('${backup.path}/ברכות.pdf').writeAsStringSync('old PDF');
+      final discovered = await DatabaseConstants.findBundledTalmudBavliPdfs([
+        targetPath,
+      ]);
+      expect(discovered.files, ['$targetPath/ברכות.pdf']);
+      expect(backup.existsSync(), isFalse);
+      expect(requests, isEmpty);
+    },
+  );
+
+  for (final schema in [6, 7, null]) {
+    test(
+      'schema ${schema ?? "legacy without metadata"} installs Bavli PDFs',
+      () async {
+        final dbPath = dbForSchema(schema, legacy: schema == null);
+        final requests = <Uri>[];
+        final serviceWithArchive = service(
+          database: dbPath,
+          requests: requests,
+          respond: (request) => request.url.path.endsWith('/latest')
+              ? http.Response(
+                  jsonEncode({
+                    'tag_name': 'bavli-fixture',
+                    'assets': [
+                      {
+                        'name': DatabaseConstants.talmudBavliArchiveFileName,
+                        'browser_download_url': 'https://example.test/bavli',
+                        'size': 3,
+                      },
+                    ],
+                  }),
+                  200,
+                )
+              : http.Response('pdf', 200),
+          extract:
+              (
+                archive,
+                stage,
+                progress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                expect(File(archive).readAsStringSync(), 'pdf');
+                final folder = Directory(
+                  '$stage/${DatabaseConstants.talmudBavliFolderName}',
+                )..createSync();
+                File('${folder.path}/ברכות.pdf').writeAsStringSync('installed');
+              },
+        );
+        final changed = await IOOverrides.runZoned(
+          serviceWithArchive.verifyAndUpdate,
+          getSystemTempDirectory: () => tmp,
+        );
+        expect(changed, isTrue);
+        expect(requests.map((uri) => uri.path), contains('/bavli'));
+        final folder = '${tmp.path}/${DatabaseConstants.talmudBavliFolderName}';
+        expect(File('$folder/ברכות.pdf').readAsStringSync(), 'installed');
+        expect(File('$folder/.version').readAsStringSync(), 'bavli-fixture');
+      },
+    );
+  }
+
   test('offline preservation still copies personal nested files with its output limit', () async {
     final source = Directory('${tmp.path}/source')..createSync();
     final nested = Directory('${source.path}/notes')..createSync();
