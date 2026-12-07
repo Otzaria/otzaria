@@ -602,6 +602,7 @@ class ContextMenuUtils {
     required String plainText,
     required double fontSize,
     Link? link,
+    SourceSelection? source,
     TextDisplayProfile? copyProfile,
     Future<CommentaryCopyGuard?> Function()? guard,
   }) {
@@ -635,6 +636,7 @@ class ContextMenuUtils {
         headerBookOverride: link == null ? null : _targetBookFromLink(link),
         copyProfile: copyProfile,
         copyTarget: TextTarget.commentary,
+        source: source,
       );
       if (content == null) return null;
       return (

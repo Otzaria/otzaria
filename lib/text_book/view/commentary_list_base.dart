@@ -445,10 +445,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   /// גרירת הטקסט הנבחר החוצה: אותו תוכן ואותה הגבלה כמו Ctrl+C (issue #6780).
   SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
-    final selection = _selectionForCopy(
-      capturedText,
-      _lastSelectedLink.value,
-    );
+    final selection = _selectionForCopy(capturedText, _lastSelectedLink.value);
     final text = selection.text;
     if (text == null) return null;
     return ContextMenuUtils.captureFormattedTextDrag(
@@ -456,6 +453,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       plainText: text,
       fontSize: widget.fontSize,
       link: selection.link,
+      source: selection.source,
       guard: _captureMultiItemCopyGuard(),
     );
   }
@@ -1655,9 +1653,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       return;
     }
     final position = Scrollable.of(note).position;
-    final reveal = RenderAbstractViewport.of(
-      box,
-    ).getOffsetToReveal(box, 0.1, rect: Rect.fromLTWH(0, top, 0, 0));
+    final reveal = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 0.1, rect: Rect.fromLTWH(0, top, 0, 0));
     position.jumpTo(
       reveal.offset.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
@@ -2070,9 +2067,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
         if (selectedCommentators.isNotEmpty) {
           _autoFilterOpenNotified = false;
         }
-        final notesIsActive = _allSelectedCommentators(
-          state,
-        ).contains(kNotesCommentatorTitle);
+        final notesIsActive = _allSelectedCommentators(state)
+            .contains(kNotesCommentatorTitle);
         late final lineRelevantCommentators = lineRelevantRareCommentators(
           rareCommentators: state.rareCommentators,
           currentIndexes: _currentIndexes(state),
