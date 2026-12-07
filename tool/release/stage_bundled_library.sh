@@ -20,11 +20,17 @@ else
 fi
 
 if [ "$bavli_policy" = legacy ]; then
-  archive=$(mktemp)
-  trap 'rm -f "$archive"' EXIT
-  curl --fail --location --retry 3 --silent --show-error \
-    "${OTZARIA_BAVLI_ARCHIVE_URL:-https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst}" \
-    -o "$archive"
+  archive="$src/talmud_bavli_latest.tar.zst"
+  if [ ! -e "$archive" ] && [ ! -L "$archive" ]; then
+    archive=$(mktemp)
+    trap 'rm -f "$archive"' EXIT
+    curl --fail --location --retry 3 --silent --show-error \
+      "${OTZARIA_BAVLI_ARCHIVE_URL:-https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst}" \
+      -o "$archive"
+  elif [ ! -f "$archive" ]; then
+    echo "Bavli archive is not a regular file: $archive" >&2
+    exit 1
+  fi
   zstd -d -c --long=31 --memory=2048MB "$archive" | tar -xf - -C "$dest"
   sha256 "$archive" | cut -d' ' -f1 > "$dest/תלמוד בבלי/.version"
 fi
