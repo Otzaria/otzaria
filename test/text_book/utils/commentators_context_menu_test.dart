@@ -10,6 +10,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
@@ -61,6 +62,81 @@ void main() {
     linksLoading: linksLoading,
   );
 
+  group('בחירה בלעדית (#6183)', () {
+    test('מחליפה את הבחירה ושולחת אותו מפרש לפתיחה ולגלילה', () {
+      var active = ['משנה ברורה', 'ביאור הלכה', 'טורי זהב'];
+      final picked = <String>[];
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => active,
+        availableCommentators: const ['משנה ברורה', 'ביאור הלכה'],
+        commentatorGroups: const [],
+        onCommentatorsChanged: (updated, {required isAdding}) {
+          expect(isAdding, isTrue);
+          active = updated;
+        },
+        onCommentatorPicked: picked.add,
+      );
+      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      expect(only.children!.map((e) => e.label), ['משנה ברורה', 'ביאור הלכה']);
+      // בחירה שהתעדכנה אחרי פתיחת התפריט אינה נשארת במסלול הבלעדי.
+      active.add('מפרש שנטען מאוחר');
+      only.children!.first.onTap!();
+      expect(active, ['משנה ברורה']);
+      expect(picked, ['משנה ברורה']);
+      entryNamed(entries, 'ביאור הלכה').onTap!();
+      expect(active, ['משנה ברורה', 'ביאור הלכה']);
+    });
+
+    test('סימון בלעדי רק לבחירה יחידה וללא שמות כפולים', () {
+      final entries = build(
+        active: const ['רש"י'],
+        availableCommentators: const ['רש"י', 'רש"י', 'רמב"ן'],
+      );
+      final choices = entryNamed(
+        entries,
+        'הצג רק מפרש אחד (נשמר לספר)',
+      ).children!;
+      expect(choices.map((e) => e.label), ['רש"י', 'רמב"ן']);
+      expect(choices.map((e) => e.isSelected), [true, false]);
+      final multiple = build(active: const ['רש"י', 'רמב"ן']);
+      expect(
+        entryNamed(
+          multiple,
+          'הצג רק מפרש אחד (נשמר לספר)',
+        ).children!.every((e) => !e.isSelected),
+        isTrue,
+      );
+    });
+
+    test('orders exclusive choices like the grouped context menu', () {
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => const [],
+        availableCommentators: const ['Ungrouped', 'Later', 'Earlier', 'Later'],
+        commentatorGroups: const [
+          CommentatorGroup(
+            title: 'Era',
+            commentators: ['Later', 'Earlier', 'Unavailable'],
+            deathYears: {'Earlier': 1000, 'Later': 1200, 'Unavailable': 900},
+          ),
+        ],
+        onCommentatorsChanged: (_, {required isAdding}) {},
+        sortOrder: BookSortOrder.chronological,
+      );
+
+      final only = entryNamed(entries, 'הצג רק מפרש אחד (נשמר לספר)');
+      expect(labelsOf(only.children!), ['Earlier', 'Later', 'Ungrouped']);
+    });
+
+    test('טעינה אינה מציעה רשימה ישנה או בחירה ריקה', () {
+      final entries = build(
+        availableCommentators: const [],
+        linksLoading: true,
+      );
+      expect(labelsOf(entries), ['טוען מפרשים…']);
+      expect(entries.single.enabled, isFalse);
+    });
+  });
+
   group('buildCommentatorsContextMenuChildren', () {
     test('uses the given label for showing all commentators', () {
       final entries = buildCommentatorsContextMenuChildren(
@@ -111,6 +187,7 @@ void main() {
       );
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         ...available,
       ]);
     });
@@ -118,6 +195,7 @@ void main() {
     test('מציג את כל הקבוצות והמפרשים בסדר הדורות', () {
       expect(labelsOf(build()), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רש"י',
         'רמב"ן',
@@ -277,7 +355,11 @@ void main() {
         ],
         onCommentatorsChanged: (_, {required isAdding}) {},
       );
-      expect(labelsOf(entries), ['הצג את כל המפרשים על פסקה זו', 'רש"י']);
+      expect(labelsOf(entries), [
+        'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
+        'רש"י',
+      ]);
       expect(entries.where((e) => e.isDivider), hasLength(1));
     });
 
@@ -285,6 +367,7 @@ void main() {
       final entries = build(availableCommentators: const ['רמב"ן']);
       expect(labelsOf(entries), [
         'הצג את כל המפרשים על פסקה זו',
+        'הצג רק מפרש אחד (נשמר לספר)',
         'הצג את כל ראשונים',
         'רמב"ן',
       ]);

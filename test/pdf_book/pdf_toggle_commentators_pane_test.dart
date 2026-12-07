@@ -17,6 +17,7 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
@@ -30,9 +31,11 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -207,6 +210,84 @@ void main() {
 
     expect(paneOpen(bloc), isTrue);
     expect(shownTab(tester), 1);
+  });
+
+  testWidgets('בחירה בלעדית מתפריט ה־PDF מרחיבה מפרש מכווץ', (
+    tester,
+  ) async {
+    AppPaths.debugOverrideDataRootPath(directory.path);
+    addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
+    final (:tab, :bloc) = await pumpScreen(tester);
+    final links = [
+      for (final title in ['מפרש א', 'מפרש ב'])
+        Link(
+          heRef: title,
+          index1: 1,
+          path2: '$title.txt',
+          index2: 1,
+          connectionType: 'COMMENTARY',
+        ),
+    ];
+    tab
+      ..currentTextLineNumber = 1
+      ..currentTextLineNumberEnd = 1
+      ..links = links
+      ..activeCommentators = {'מפרש א', 'מפרש ב'};
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await settle(tester);
+    final panel = find.byType(PdfCommentaryPanel);
+    final target = find.byKey(ValueKey('l:${commentaryLinkKey(links.last)}'));
+    expect(target, findsOneWidget);
+    tester.state<PdfCommentaryPanelState>(panel).toggleAllExpanded();
+    await settle(tester);
+    expect(find.byKey(const ValueKey('h:מפרש ב')), findsOneWidget);
+    expect(target, findsNothing);
+
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await settle(tester);
+    expect(paneOpen(bloc), isFalse);
+    final viewer = find.byType(PdfViewer);
+    final menu = find.descendant(
+      of: viewer,
+      matching: find.byType(AppContextMenuRegion),
+    );
+    void selectOnly() {
+      final entries = tester
+          .widget<AppContextMenuRegion>(menu)
+          .menuBuilder(
+            tester.element(menu),
+            tester.getCenter(viewer),
+          );
+      final commentators = entries.singleWhere(
+        (entry) => entry.label == 'מפרשים',
+      );
+      final entry = commentators.children!
+          .expand((entry) => entry.children ?? const <AppContextMenuEntry>[])
+          .singleWhere(
+            (entry) =>
+                entry.key == const ValueKey('select-only-commentator:מפרש ב'),
+          );
+      entry.onTap!();
+    }
+
+    selectOnly();
+    await settle(tester);
+    final saved = await tester.runAsync(
+      () => PdfBookPerBookSettings.load(tab.book),
+    );
+
+    expect(paneOpen(bloc), isTrue);
+    expect(tab.activeCommentators, {'מפרש ב'});
+    expect(saved?.activeCommentators, ['מפרש ב']);
+    expect(target, findsOneWidget);
+    expect(find.byKey(const ValueKey('h:מפרש א')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('h:מפרש ב')));
+    await settle(tester);
+    expect(target, findsNothing);
+    selectOnly();
+    await settle(tester);
+    expect(target, findsOneWidget);
   });
 
   for (final (name, hidden, delayDocument) in [

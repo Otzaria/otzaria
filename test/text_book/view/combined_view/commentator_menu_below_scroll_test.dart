@@ -104,6 +104,35 @@ void main() {
     expect(_titleVisible(tester, 0, _commentators.last), isTrue);
   });
 
+  testWidgets('exclusive selection reveals the chosen commentator below', (
+    tester,
+  ) async {
+    final harness = await _pump(tester, linksLoaded: false);
+    expect(_card(0), findsNothing);
+
+    final entries = await _children(tester, 0);
+    final exclusive = entries.singleWhere(
+      (entry) => entry.label == 'הצג רק מפרש אחד (נשמר לספר)',
+    );
+    final target = _commentators.last;
+    final choice = exclusive.children!.singleWhere(
+      (entry) => entry.label == target,
+    );
+    expect(choice.enabled, isTrue);
+    choice.onTap!();
+    await _frames(tester, 8);
+    expect(harness.bloc.loaded.activeCommentators, [target]);
+    expect(_card(0), findsNothing);
+
+    harness.bloc.publishLinks(harness.links);
+    await _frames(tester);
+
+    expect(_titleVisible(tester, 0, target), isTrue);
+    expect(harness.bloc.loaded.activeCommentators, [target]);
+    expect(harness.bloc.loaded.selectedIndices, {0});
+    expect(harness.paneRequests, isEmpty);
+  });
+
   testWidgets('בחירת מפרש מכווץ פותחת אותו בלי לשנות את סדר הבחירה', (
     tester,
   ) async {
