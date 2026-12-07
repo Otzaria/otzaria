@@ -39,6 +39,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_commentary_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_print.dart';
@@ -160,6 +161,16 @@ class HostTab extends Fake implements TextBookTab {
   final TextBookBloc bloc;
   @override
   final toggleCommentatorsPaneNotifier = ValueNotifier<int>(0);
+
+  TalmudDafRef? _fixedPage;
+
+  @override
+  TalmudDafRef? get fixedPage => _fixedPage;
+
+  @override
+  void reportFixedPage(TalmudDafRef? page) {
+    _fixedPage = page;
+  }
 }
 
 class FakeTab extends Fake implements TextBookTab {}
