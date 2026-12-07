@@ -537,6 +537,12 @@ dart format lib/file.dart    # Format ONLY files you modified
 > From that point, `dart format` and `dart analyze` run automatically on staged files
 > before every commit. Tests must still be run manually — they are not part of the hook.
 
+### Keep test runs off the disk
+`flutter test` compiles every test file into a kernel file of the whole app (~220MB) and writes it twice to the system temp directory: ~440MB per test file, about 1TB for the full suite. Point that directory at RAM:
+
+- **macOS / Linux:** wherever this file says `flutter test`, run `tool/flutter_test_in_ram.sh` with the same arguments (e.g. `tool/flutter_test_in_ram.sh test/search/`). On macOS it creates a 4GB RAM disk for the run and removes it afterwards; on Linux it uses `/dev/shm`.
+- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk, so the script needs [ImDisk](https://sourceforge.net/projects/imdisk-toolkit/) and an administrator shell; without them it runs the tests from the regular temp directory and prints a warning.
+
 ### When to Run Which Tests
 | Change Type | Tests to Run |
 |-------------|--------------|
