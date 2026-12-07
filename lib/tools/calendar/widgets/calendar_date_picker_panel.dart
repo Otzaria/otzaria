@@ -21,13 +21,14 @@ bool calendarDefaultShowHebrew(CalendarType type) =>
     type != CalendarType.gregorian;
 
 /// דיאלוג בחירת תאריך יחיד: רשת עברית או לועזית לפי [calendarType], עם החלפה
-/// בכותרת. מחזיר null בביטול.
+/// בכותרת (אלא אם [showTypeToggle] כבוי). מחזיר null בביטול.
 Future<DateTime?> showCalendarDatePickerDialog({
   required BuildContext context,
   required DateTime initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
   required CalendarType calendarType,
+  bool showTypeToggle = true,
   String title = 'בחירת תאריך',
   String cancelText = 'ביטול',
   String confirmText = 'אישור',
@@ -41,10 +42,12 @@ Future<DateTime?> showCalendarDatePickerDialog({
       builder: (ctx, setInnerState) => AppDialog.twoActions(
         title: title,
         icon: FluentIcons.calendar_24_regular,
-        headerTrailing: CalendarTypeToggleButton(
-          showHebrew: showHebrew,
-          onPressed: () => setInnerState(() => showHebrew = !showHebrew),
-        ),
+        headerTrailing: showTypeToggle
+            ? CalendarTypeToggleButton(
+                showHebrew: showHebrew,
+                onPressed: () => setInnerState(() => showHebrew = !showHebrew),
+              )
+            : null,
         handleEnterKey: false,
         size: size,
         cancelText: cancelText,
