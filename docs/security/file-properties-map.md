@@ -1,0 +1,52 @@
+# מפת מאפייני הקבצים (Windows ואריזות)
+
+מקור הזהות היחיד: `tool/identity/product_identity.json`. עותקים נגזרים, שנאכפים בטסט `test/installer/product_identity_test.dart`:
+`windows/product_identity.h` (קבצי `.rc`) ו-`installer/product_identity.iss` (מתקיני Inno).
+
+| שדה | ערך |
+|---|---|
+| CompanyName / Publisher | `Otzaria Project` (פרויקט, לא חברה רשומה) |
+| ProductName | `Otzaria / אוצריא` |
+| אתר | `https://otzaria.org` |
+| LegalCopyright | `Copyright (c) 2026 Otzaria Project` (נוסח `LICENSE`: "Copyright (c) 2026 Otzaria Project (אוצריא)") |
+| FileVersion / ProductVersion | `major.minor.patch` מ-`pubspec.yaml`; ב-FILEVERSION המספרי הרכיב הרביעי הוא מספר הבנייה מצומצם ל-16 סיביות |
+
+אין שינוי ב-AppId, ב-Bundle ID וב-applicationId. הנתיב `%APPDATA%\com.example\otzaria` הוא תיקיית נתונים קיימת של משתמשים ונשאר.
+קרדיט למפתחים (`about_settings_data.dart`, `README.md`) אינו נוגע.
+
+## קבצי Windows של אוצריא
+
+| קובץ | מקור המאפיינים | מצב קודם | מצב רצוי (אחרי ה-PR) |
+|---|---|---|---|
+| `otzaria.exe` | `windows/runner/Runner.rc` | Company=`אוצריא`; Description=`אוצריא`; Copyright=`Copyright (C) 2024 com.example...`; Product=`אוצריא`; קידוד 1252 | Company=`Otzaria Project`; Description=`Otzaria · אוצריא`; Product=`Otzaria / אוצריא`; Copyright=`Copyright (c) 2026 Otzaria Project`; Unicode (1200); FileVersion מ-pubspec |
+| `otzaria_launcher.exe` | `windows/launcher/launcher.rc` | Company=`אוצריא`; אין LegalCopyright; 1252 | כנ"ל + Description=`Otzaria portable launcher · מפעיל נייד של אוצריא`; OriginalFilename=`otzaria_launcher.exe` |
+| `otzaria_crash_wer.dll` | אין (`windows/crash_wer/CMakeLists.txt`) | אין VERSIONINFO | חדש: `windows/crash_wer/crash_wer.rc`, Description=`Otzaria crash report module · מודול דיווח קריסות של אוצריא` |
+| `otzaria_updater.exe` | `dart compile exe` ב-CI (`tool/updater/otzaria_updater.dart`) | אין VERSIONINFO | נדרש: הטמעה לפני החתימה (ראו "פער ידוע") |
+| `otzaria_verify.exe` | `dart compile exe` (`tool/verify/`, קיים ב-PR החתימות #6785, לא ב-`dev`) | אין VERSIONINFO | נדרש כנ"ל; יוגדר אחרי מיזוג #6785 |
+| `otzaria-<ver>-windows.exe` / `_arm64.exe` | `installer/otzaria.iss` | Publisher=`sivan22`; אין VersionInfo* (Inno כותב `0.0.0.0` וחברה ריקה) | Publisher=`Otzaria Project`; URL=`https://otzaria.org`; VersionInfoCompany/Copyright/Description=`Otzaria Setup · מתקין אוצריא`/ProductName/Version=`<ver>.0`/ProductTextVersion |
+| `otzaria-<ver>-windows-full.exe` / `_arm64-full.exe` | `installer/otzaria_full.iss` | כנ"ל | כנ"ל; Description=`Otzaria Setup (full) · מתקין אוצריא מלא` |
+| `Otzaria-Download-Assistant-windows.exe` | `installer/download_assistant.iss` | AppVersion=`1.0` קבוע; Publisher/VersionInfoCompany=`sivan22` | AppVersion/VersionInfoVersion מהתג המוטבע; Publisher/Company=`Otzaria Project`; ProductName נשאר `Otzaria Download Assistant · מסייע הורדה לאוצריא` |
+| `unins000.exe` (מסיר) | נוצר על ידי Inno מאותה הגדרת Setup | יורש את ערכי ה-Setup הריקים | יורש את VersionInfo* של המתקין. לא אומת בהרצה (אין Inno מותקן בסביבת הפיתוח) |
+| רשימת "אפליקציות מותקנות" | `AppPublisher`, `AppPublisherURL`, `AppVersion` | Publisher=`sivan22` | `Otzaria Project`, `https://otzaria.org`; DisplayName ללא שינוי |
+
+## צד שלישי (לא משנים)
+
+`flutter_windows.dll`, `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`, `pdfium.dll`, `sqlite3.dll`, `zstd.exe`, `7za.exe`, `onnxruntime.dll`,
+`WebView2Loader.dll`, `MicrosoftEdgeWebview2Setup.exe`, DLL של תוספי pub (`*_plugin.dll`) וקבצי ה-`.dll`/`.exe` שמורדים ל-installer.
+הדוח `tool/windows/Get-OtzariaFileProperties.ps1` מסווג אותם כ-`third-party` ולא שופט אותם.
+DLL נייטיב שמקורם בריפו אחר (למשל מנוע החיפוש) אינם נבנים כאן ולכן לא משתנים כאן.
+
+## מאפיינים בפלטפורמות אחרות
+
+| קובץ | קודם | אחרי |
+|---|---|---|
+| `macos/Runner/Configs/AppInfo.xcconfig` PRODUCT_COPYRIGHT | `Copyright © 2024 com.example...` | `Copyright © 2026 Otzaria Project (אוצריא). All rights reserved.` (Bundle ID נשאר) |
+| `linux/packaging/deb/make_config.yaml` | Maintainer `Sivan22` | `Otzaria Project`; האימייל הקיים נשאר (שאלה לבעלים); Homepage `https://otzaria.org` מוזרק בשלב ה-patch הקיים |
+| `linux/packaging/rpm/make_config.yaml` | vendor/packager `Sivan22`; url github/sivan22; license `UNLICENSE` | `Otzaria Project`; `https://otzaria.org`; `LicenseRef-Otzaria-Personal-Use` |
+| `.desktop` (deb/rpm) | אין Comment | `Comment` ו-`Comment[he]` נוספים ב-sed הקיים. `StartupWMClass` לא נוסף עד אימות WM_CLASS בפועל |
+| Android | `versionName`/`versionCode` מ-`local.properties`; `applicationId` | ללא שינוי (נבדק, תקין) |
+
+## פער ידוע: Dart AOT exe
+
+`otzaria_updater.exe` ו-`otzaria_verify.exe` נוצרים ב-`dart compile exe` ללא VERSIONINFO. הטמעה נעשית על הקובץ הלא-חתום בלבד ולפני החתימה והגיבוב.
+הדוח מסמן חוסר מאפיינים כ-Problems ל-`-Strict`.
