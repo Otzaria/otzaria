@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_state.dart';
@@ -27,6 +28,17 @@ Future<void> waitForAppReportForm(WidgetTester tester) async {
     reason: 'The software report form must finish preparing its attachments.',
   );
   await tester.pump(const Duration(milliseconds: 350));
+}
+
+Future<void> waitForCrashReportForm(WidgetTester tester) async {
+  final button = find.byKey(const ValueKey('crash-prompt-send'));
+  await waitForReportDialog(tester, dialog: button);
+  final bloc = tester.element(button).read<AppReportBloc>();
+  await pumpUntilReport(
+    tester,
+    () => bloc.state is AppReportEditing,
+    reason: 'The crash prompt must finish preparing its attachments.',
+  );
 }
 
 Future<void> waitForReportSubmission(

@@ -10,6 +10,7 @@ import 'package:otzaria/settings/panels/app_reports_panel.dart';
 import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../app_report_test_fakes.dart';
 
@@ -115,7 +116,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await waitForAppReportForm(tester);
       final description = find.byKey(const ValueKey('app-report-description'));
       await tester.enterText(description, _long);
       await tester.enterText(

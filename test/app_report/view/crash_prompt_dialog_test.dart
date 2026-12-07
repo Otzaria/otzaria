@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
-import 'package:otzaria/app_report/bloc/app_report_state.dart';
 import 'package:otzaria/app_report/services/crash_report_decision.dart';
 import 'package:otzaria/app_report/services/unclean_exit_detector.dart';
 import 'package:otzaria/app_report/view/crash_prompt_dialog.dart';
@@ -70,17 +69,6 @@ void main() {
   late FakeAppReportService service;
   final savedModes = <AppCrashReportMode>[];
 
-  Future<void> waitForCrashPrompt(WidgetTester tester) async {
-    final button = find.byKey(const ValueKey('crash-prompt-send'));
-    await waitForReportDialog(tester, dialog: button);
-    final bloc = tester.element(button).read<AppReportBloc>();
-    await pumpUntilReport(
-      tester,
-      () => bloc.state is AppReportEditing,
-      reason: 'The crash prompt must finish preparing its attachments.',
-    );
-  }
-
   Future<void> pumpDialog(
     WidgetTester tester, {
     CrashSignature? sig = signature,
@@ -121,7 +109,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await waitForCrashPrompt(tester);
+    await waitForCrashReportForm(tester);
   }
 
   Future<void> tapKey(WidgetTester tester, String key) async {
@@ -371,7 +359,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await waitForCrashPrompt(tester);
+    await waitForCrashReportForm(tester);
     await tester.ensureVisible(find.text('אל תשאל שוב'));
     await tester.tap(find.text('אל תשאל שוב'));
     await tester.pump();

@@ -811,7 +811,11 @@ void main() {
         matching: find.text('שמור'),
       ),
     );
-    await nativeWork(tester);
+    await pumpUntilReport(
+      tester,
+      () => find.text(ReportMessages.reportUpdated).evaluate().isNotEmpty,
+      reason: 'The edited report must finish redaction and be saved.',
+    );
     final saved = (await tester.runAsync(service.getPendingReports))!.single;
     expect(saved.title, 'קריסה מתוקנת');
     expect(saved.schema, 1);
@@ -977,12 +981,19 @@ void main() {
           'software-queue-edit-low-${language.code}-attachments',
         );
         await tester.tap(save);
-        await nativeWork(tester);
-        expect(find.byType(AppReportEditFields), findsNothing);
-        expect(
-          find.text(label(ReportMessages.appReportInvalidEmail)),
-          findsOneWidget,
+        final invalidEmail = find.text(
+          label(ReportMessages.appReportInvalidEmail),
         );
+        await pumpUntilReport(
+          tester,
+          () =>
+              invalidEmail.evaluate().isNotEmpty &&
+              find.byType(AppReportEditFields).evaluate().isEmpty,
+          reason:
+              'The edit dialog must close and show validation after redaction.',
+        );
+        expect(find.byType(AppReportEditFields), findsNothing);
+        expect(invalidEmail, findsOneWidget);
         expect(
           (await tester.runAsync(service.getPendingReports))!.single.toJson(),
           queued.toJson(),
