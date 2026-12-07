@@ -233,6 +233,17 @@ void main() {
       }
     });
 
+    test('מאפייני המאמת מוטמעים אחרי הקומפילציה', () {
+      final wf = _read('.github/workflows/build-and-announce.yml');
+      final compile = wf.indexOf('dart compile exe otzaria_verify.dart');
+      final embed = wf.indexOf(
+        'Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe',
+      );
+      expect(compile, isNonNegative);
+      expect(embed, greaterThan(compile));
+      expect(embed - compile, lessThan(400));
+    });
+
     test('הסקריפט מסרב לקובץ חתום ולקובץ שאינו רכיב של אוצריא', () {
       final script = _read('tool/windows/Set-OtzariaVersionInfo.ps1');
       expect(script, contains("-ne 'NotSigned'"));
