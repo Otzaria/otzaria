@@ -6,10 +6,12 @@ const String kNotesCommentatorTitle = 'הערות';
 class CommentatorGroup extends Equatable {
   final String title;
   final List<String> commentators;
+  final Map<String, int> deathYears;
 
   const CommentatorGroup({
     required this.title,
     required this.commentators,
+    this.deathYears = const {},
   });
 
   CommentatorGroup copyWith({
@@ -19,11 +21,12 @@ class CommentatorGroup extends Equatable {
     return CommentatorGroup(
       title: title ?? this.title,
       commentators: commentators ?? this.commentators,
+      deathYears: deathYears,
     );
   }
 
   @override
-  List<Object?> get props => [title, commentators];
+  List<Object?> get props => [title, commentators, deathYears];
 
   /// Helper method to find commentator group by title
   static CommentatorGroup groupByTitle(

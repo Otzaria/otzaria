@@ -1,3 +1,7 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -14,6 +18,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_mana
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' show splitByEra;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -37,6 +42,7 @@ const String _noneCommentatorValue = '__NONE__';
 /// כדי שכל שינוי יוחל על המסך בעדכון חי.
 class PageShapeSettingsPanel extends StatefulWidget {
   final List<String> availableCommentators;
+  final Map<String, int> commentatorDeathYears;
   final String bookTitle;
   final String? heCategories; // קטגוריות הספר
 
@@ -65,6 +71,7 @@ class PageShapeSettingsPanel extends StatefulWidget {
   const PageShapeSettingsPanel({
     super.key,
     required this.availableCommentators,
+    this.commentatorDeathYears = const {},
     required this.bookTitle,
     this.heCategories,
     this.bookSource = BookSource.official,
@@ -96,6 +103,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
   List<CommentatorGroup> _groups = [];
   bool _isLoadingGroups = true;
   int _groupsLoadGeneration = 0;
+  StreamSubscription<String>? _bookSortOrderSubscription;
   bool _highlightRelatedCommentators = false;
   Map<String, bool> _columnVisibility = {
     'left': true,
@@ -117,6 +125,17 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     super.initState();
     _loadCurrentSettings();
     _loadCommentatorGroups();
+    _bookSortOrderSubscription = Settings.changes
+        .where((key) => key == SettingsRepository.keyBookSortOrder)
+        .listen((_) {
+          if (mounted) setState(() {});
+        });
+  }
+
+  @override
+  void dispose() {
+    _bookSortOrderSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -242,10 +261,8 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
   Future<void> _loadCommentatorGroups() async {
     final generation = ++_groupsLoadGeneration;
     final available = widget.availableCommentators;
-    final groups = await groupCommentatorsByEra(
-      available,
-      source: widget.bookSource,
-    );
+    final eras = await splitByEra(available, source: widget.bookSource);
+    final groups = buildCommentatorGroups(eras, available);
 
     if (mounted && generation == _groupsLoadGeneration) {
       setState(() {
@@ -858,9 +875,13 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     ];
 
     final eraOf = <String, String>{};
-    final nonEmptyGroups = _groups
-        .where((group) => group.commentators.isNotEmpty)
-        .toList();
+    final nonEmptyGroups = orderCommentatorGroups(
+      _groups,
+      BookSortOrder.fromName(
+        Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
+      ),
+      deathYears: widget.commentatorDeathYears,
+    ).where((group) => group.commentators.isNotEmpty).toList();
     for (final group in nonEmptyGroups) {
       for (final commentator in group.commentators) {
         eraOf[commentator] = group.title;

@@ -776,8 +776,10 @@ void main() {
       );
       final detailed = await repository.getCommentatorsDetailed(book);
       expect(
-        detailed.commentators.map((c) => c.title),
-        contains(_commentaryTitle),
+        detailed.commentators
+            .singleWhere((c) => c.title == _commentaryTitle)
+            .source,
+        BookSource.attached(library.slug),
       );
       final sources = await repository.getExternalCommentatorSources(book);
       expect(sources, {_commentaryTitle: BookSource.attached(library.slug)});
@@ -786,6 +788,40 @@ void main() {
         sourceByTitle: sources,
       );
       expect(eras[_laterEra], [_commentaryTitle]);
+    });
+
+    test('מפרשים באותה כותרת ממסדים מצורפים נשארים בלי מקור יחיד', () async {
+      final first = await attach(
+        attachedDb('first', rows: [_row(0, targetLineIndex: 1)]),
+      );
+      final second = await attach(
+        attachedDb('second', rows: [_row(0, targetLineIndex: 2)]),
+      );
+      await links.sync();
+      final book = await bookOf(
+        BookSource.official,
+        SeforimFixtureIds.bereshitTitle,
+      );
+
+      final sources = await links.commentatorTargetSources(
+        title: book.title,
+        categoryId: book.categoryId,
+        source: book.source,
+      );
+      expect(sources[_commentaryTitle], {
+        BookSource.attached(first.slug),
+        BookSource.attached(second.slug),
+      });
+
+      final detailed = await TextBookRepository(
+        fileSystem: FileSystemData.instance,
+      ).getCommentatorsDetailed(book);
+      expect(
+        detailed.commentators
+            .singleWhere((c) => c.title == _commentaryTitle)
+            .source,
+        isNull,
+      );
     });
 
     test('נבנה מחדש רק כשהקובץ השתנה', () async {

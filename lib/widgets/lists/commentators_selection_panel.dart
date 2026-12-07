@@ -1,3 +1,7 @@
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
+import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -26,6 +30,8 @@ class CommentatorsSelectionPanel extends StatefulWidget {
   final List<String> selectedCommentators;
   final ValueChanged<List<String>> onSelectionChanged;
   final String bookTitle;
+  final BookSortOrder sortOrder;
+  final ValueChanged<BookSortOrder>? onSortOrderChanged;
 
   /// מפרשים "נדירים" שמוסתרים מהרשימה, אלא אם הם ב-[lineRelevantCommentators].
   final Set<String> rareCommentators;
@@ -61,6 +67,8 @@ class CommentatorsSelectionPanel extends StatefulWidget {
     required this.selectedCommentators,
     required this.onSelectionChanged,
     required this.bookTitle,
+    this.sortOrder = BookSortOrder.catalog,
+    this.onSortOrderChanged,
     this.rareCommentators = const {},
     this.lineRelevantCommentators = const {},
     this.typeChipKeys = const [],
@@ -104,6 +112,7 @@ class _CommentatorsSelectionPanelState
   List<String> _acharonim = [];
   List<String> _modern = [];
   List<String> _ungrouped = [];
+  int _updateGeneration = 0;
 
   @override
   void initState() {
@@ -115,6 +124,7 @@ class _CommentatorsSelectionPanelState
   void didUpdateWidget(CommentatorsSelectionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.groups != widget.groups ||
+        oldWidget.sortOrder != widget.sortOrder ||
         oldWidget.bookTitle != widget.bookTitle ||
         !setEquals(oldWidget.rareCommentators, widget.rareCommentators) ||
         !setEquals(
@@ -169,8 +179,11 @@ class _CommentatorsSelectionPanelState
     return allowed;
   }
 
-  Future<List<String>> _filterGroup(String groupTitle) async {
-    final group = CommentatorGroup.groupByTitle(widget.groups, groupTitle);
+  Future<List<String>> _filterGroup(
+    List<CommentatorGroup> groups,
+    String groupTitle,
+  ) async {
+    final group = CommentatorGroup.groupByTitle(groups, groupTitle);
     final allowedByType = _titlesAllowedByType();
     final filteredByQuery = group.commentators
         .where(_isCommentatorVisible)
@@ -198,13 +211,15 @@ class _CommentatorsSelectionPanelState
   }
 
   Future<void> _update() async {
-    final torahShebichtav = await _filterGroup('תורה שבכתב');
-    final chazal = await _filterGroup('חז"ל');
-    final geonim = await _filterGroup('גאונים');
-    final rishonim = await _filterGroup('ראשונים');
-    final acharonim = await _filterGroup('אחרונים');
-    final modern = await _filterGroup('מחברי זמננו');
-    final ungrouped = await _filterGroup('שאר מפרשים');
+    final generation = ++_updateGeneration;
+    final groups = orderCommentatorGroups(widget.groups, widget.sortOrder);
+    final torahShebichtav = await _filterGroup(groups, 'תורה שבכתב');
+    final chazal = await _filterGroup(groups, 'חז"ל');
+    final geonim = await _filterGroup(groups, 'גאונים');
+    final rishonim = await _filterGroup(groups, 'ראשונים');
+    final acharonim = await _filterGroup(groups, 'אחרונים');
+    final modern = await _filterGroup(groups, 'מחברי זמננו');
+    final ungrouped = await _filterGroup(groups, 'שאר מפרשים');
 
     final merged = <String>[];
 
@@ -244,7 +259,7 @@ class _CommentatorsSelectionPanelState
       merged.addAll(ungrouped);
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _updateGeneration) return;
 
     setState(() {
       _torahShebichtav = torahShebichtav;
@@ -263,7 +278,7 @@ class _CommentatorsSelectionPanelState
   }
 
   List<String> _selectionOrder() {
-    return [
+    final displayed = [
       ..._torahShebichtav,
       ..._chazal,
       ..._geonim,
@@ -271,6 +286,24 @@ class _CommentatorsSelectionPanelState
       ..._acharonim,
       ..._modern,
       ..._ungrouped,
+    ];
+    if (widget.sortOrder == BookSortOrder.catalog) return displayed;
+    // מיון התצוגה אינו משנה את חוזה סדר הבחירה בעת הוספה או הסרה.
+    final visible = displayed.toSet();
+    return [
+      for (final era in const [
+        'תורה שבכתב',
+        'חז"ל',
+        'גאונים',
+        'ראשונים',
+        'אחרונים',
+        'מחברי זמננו',
+        'שאר מפרשים',
+      ])
+        ...CommentatorGroup.groupByTitle(
+          widget.groups,
+          era,
+        ).commentators.where(visible.contains),
     ];
   }
 
@@ -570,6 +603,24 @@ class _CommentatorsSelectionPanelState
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (widget.onSortOrderChanged != null)
+                            AppPopupMenuButton<BookSortOrder>(
+                              iconData: FluentIcons.arrow_sort_24_regular,
+                              tooltip: context.settingsText(
+                                'מיון ספרים ומפרשים',
+                              ),
+                              initialValue: widget.sortOrder,
+                              highlighted:
+                                  widget.sortOrder != BookSortOrder.catalog,
+                              entries: [
+                                for (final order in BookSortOrder.values)
+                                  AppMenuEntry(
+                                    value: order,
+                                    label: context.settingsText(order.label),
+                                  ),
+                              ],
+                              onSelected: widget.onSortOrderChanged!,
+                            ),
                           const NavPanelSearchToggle(),
                           ?_buildCategoryDefaultsButton(context),
                         ],

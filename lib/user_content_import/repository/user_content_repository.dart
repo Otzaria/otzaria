@@ -660,6 +660,24 @@ class UserContentRepository {
     String? sourceDb,
     int? sourceCategoryId,
   }) async {
+    final details = await userCommentatorDetails(
+      sourceTitle,
+      sourceIsUserBook: sourceIsUserBook,
+      sourceDb: sourceDb,
+      sourceCategoryId: sourceCategoryId,
+    );
+    return {
+      for (final entry in details.entries) entry.key: entry.value.resolved,
+    };
+  }
+
+  Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
+  userCommentatorDetails(
+    String sourceTitle, {
+    required bool sourceIsUserBook,
+    String? sourceDb,
+    int? sourceCategoryId,
+  }) async {
     final rows = await _userCommentatorRows(
       sourceTitle,
       sourceIsUserBook: sourceIsUserBook,
@@ -667,13 +685,22 @@ class UserContentRepository {
       sourceCategoryId: sourceCategoryId,
       resolvedOnly: false,
     );
-    final availability = <String, bool>{};
+    final details = <String, ({bool resolved, Set<BookSource?> sources})>{};
     for (final row in rows) {
       final title = row['title'] as String;
-      availability[title] =
-          row['isResolved'] == 1 || availability[title] == true;
+      final dbSlug = row['db'] as String?;
+      final source = dbSlug == null
+          ? BookSource.fromUserFlag(row['isUserBook'] == 1)
+          : BookSource.tryParse('d:$dbSlug');
+      final previous = details[title];
+      final sources = previous?.sources ?? <BookSource?>{};
+      sources.add(source);
+      details[title] = (
+        resolved: row['isResolved'] == 1 || previous?.resolved == true,
+        sources: sources,
+      );
     }
-    return availability;
+    return details;
   }
 
   /// יעדי מפרשים שיש להם קישור פתיר, לבדיקת זמינות בלי לטעון שורות.
@@ -721,18 +748,16 @@ class UserContentRepository {
         ? 'AND targetLineIndex IS NOT NULL'
         : '';
     final targetIdentity = resolvedOnly
-        ? ', targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId'
+        ? ''
         : ', targetLineIndex IS NOT NULL AS isResolved';
-    final sourceIdentity = resolvedOnly
-        ? ', sourceIsUserBook, sourceDb, sourceCategoryId'
-        : ', targetLineIndex IS NOT NULL';
+    final sourceIdentity = resolvedOnly ? '' : ', targetLineIndex IS NOT NULL';
     return db.select(
-      'SELECT targetTitle AS title$targetIdentity FROM user_link '
+      'SELECT targetTitle AS title, targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId$targetIdentity FROM user_link '
       'WHERE sourceTitle = ? AND sourceIsUserBook = ? AND sourceDb IS ? '
       '${categoryClause('source')} AND UPPER(connectionType) IN ($depIn) '
       '$resolvedClause '
       'UNION '
-      'SELECT sourceTitle$sourceIdentity FROM user_link '
+      'SELECT sourceTitle, sourceIsUserBook, sourceDb, sourceCategoryId$sourceIdentity FROM user_link '
       'WHERE targetTitle = ? AND targetIsUserBook = ? AND targetDb IS ? '
       "${categoryClause('target')} AND UPPER(connectionType) = "
       "'${LinkTypes.source}' $resolvedClause ORDER BY title",
