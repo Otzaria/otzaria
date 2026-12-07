@@ -22,6 +22,7 @@ class FakeGh:
         self.env = None
         self.branch_policies = []
         self.rulesets = []
+        self.branch_rules = []
         self.immutable = False
         self.variables = {}
         self.secrets = list(secrets)
@@ -37,8 +38,10 @@ class FakeGh:
             if self.env is None:
                 raise C.GhError("Not Found", 404)
             return self.env
-        if path.endswith("/deployment-branch-policies"):
-            return {"branch_policies": self.branch_policies}
+        if "/deployment-branch-policies?" in path:
+            page = int(path.rsplit("=", 1)[1])
+            return {"branch_policies": self.branch_policies[(page - 1) * 100:page * 100],
+                    "total_count": len(self.branch_policies)}
         if path.endswith("/secrets"):
             return {"secrets": [{"name": n} for n in self.secrets]}
         if "/actions/variables/" in path:
@@ -58,6 +61,8 @@ class FakeGh:
             if self.codeowners is None or not path.endswith(".github/CODEOWNERS"):
                 raise C.GhError("Not Found", 404)
             return {"content": base64.b64encode(self.codeowners.encode()).decode()}
+        if "/rules/branches/" in path:
+            return self.branch_rules
         if "/branches/" in path:
             branch = path.split("/branches/")[1].split("/")[0]
             if branch not in self.protection:
@@ -72,9 +77,12 @@ class FakeGh:
         self.mutations.append(key)
         if method == "PUT" and path.endswith(f"/environments/{C.ENVIRONMENT}"):
             self.env = {"deployment_branch_policy": body["deployment_branch_policy"], "protection_rules": [
-                {"type": "required_reviewers", "reviewers": [{"reviewer": {"id": r["id"]}} for r in body["reviewers"]]}] if body["reviewers"] else []}
+                {"type": "required_reviewers", "reviewers": [{"type": r["type"], "reviewer": {"id": r["id"]}} for r in body["reviewers"]]}] if body["reviewers"] else []}
         elif method == "POST" and path.endswith("/deployment-branch-policies"):
-            self.branch_policies.append({"name": body["name"], "type": body["type"]})
+            self.branch_policies.append({"name": body["name"], "type": body["type"],
+                                         "id": max((p["id"] for p in self.branch_policies), default=0) + 1})
+        elif method == "DELETE" and "/deployment-branch-policies/" in path:
+            self.branch_policies = [p for p in self.branch_policies if p["id"] != int(path.rsplit("/", 1)[1])]
         elif method == "POST" and path.endswith("/rulesets"):
             self.rulesets.append({"id": 1, "name": body["name"], "enforcement": body["enforcement"], "rules": body["rules"], "target": body["target"]})
         elif method == "PUT" and path.endswith("/immutable-releases"):
@@ -103,8 +111,8 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(gh.mutations, [], "a dry run must not mutate")
         text = "\n".join(lines)
-        for needle in ("environment production-signing", "tag ruleset", "immutable releases", "deployment policy branch:dev",
-                       "deployment policy tag:*", "production signing secrets", "CODEOWNERS"):
+        for needle in ("environment production-signing", "tag ruleset", "deployment policy branch:dev",
+                       "production signing secrets", "CODEOWNERS"):
             self.assertIn(needle, text)
         self.assertIn("nothing was changed", lines[-1])
 
@@ -139,8 +147,8 @@ class ConfigureRepositoryTest(unittest.TestCase):
         gh = FakeGh(secrets=C.REQUIRED_SECRETS, codeowners=GOOD_CODEOWNERS, protection=PROTECTED)
         code, lines = run(gh, "apply")
         self.assertEqual(code, 0, "\n".join(lines))
-        self.assertTrue(gh.immutable)
-        self.assertEqual({(p["type"], p["name"]) for p in gh.branch_policies}, {("branch", "dev"), ("branch", "main"), ("tag", "*")})
+        self.assertFalse(gh.immutable)
+        self.assertEqual({(p["type"], p["name"]) for p in gh.branch_policies}, {("branch", "dev")})
         self.assertEqual([r["name"] for r in gh.rulesets], [C.RULESET_NAME])
         first = list(gh.mutations)
         code, lines = run(gh, "apply")
@@ -162,7 +170,7 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any(l.startswith("FAILED") and "tag ruleset" in l for l in lines))
         self.assertTrue(any("re-run `apply`" in l for l in lines))
-        self.assertTrue(gh.immutable and gh.env is not None, "the steps before and after the failure were still done")
+        self.assertTrue(gh.branch_policies and gh.env is not None, "the steps before and after the failure were still done")
         gh.fail_on = set()
         before = len(gh.mutations)
         code, lines = run(gh, "apply")
@@ -193,17 +201,50 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertIn("/.github/workflows/", warn)
         self.assertNotIn("@", warn.replace("CODEOWNERS", ""))
 
-    def test_an_extra_deployment_policy_is_flagged(self):
+    def test_legacy_ref_policies_are_removed_before_enabling_the_switch(self):
+        gh = FakeGh(secrets=C.REQUIRED_SECRETS)
+        run(gh, "apply", environment_only=True)
+        gh.branch_policies = [{"id": i, "name": f"extra-{i}", "type": "branch"} for i in range(1, 101)]
+        gh.branch_policies.append({"id": 101, "name": "*", "type": "tag"})
+        self.assertEqual(run(gh, "verify")[0], 1)
+        gh.fail_on.add("POST environments/production-signing/deployment-branch-policies")
+        self.assertEqual(run(gh, "apply")[0], 1)
+        self.assertEqual(len(gh.branch_policies), 101)
+        self.assertNotIn(C.SWITCH_VARIABLE, gh.variables)
+        gh.fail_on.clear()
+        self.assertEqual(run(gh, "apply")[0], 0)
+        self.assertEqual([(p["name"], p["type"]) for p in gh.branch_policies], [("dev", "branch")])
+        self.assertEqual(gh.variables[C.SWITCH_VARIABLE], "true")
+
+    def test_immutable_assets_require_explicit_opt_in(self):
         gh = FakeGh()
         run(gh, "apply")
-        gh.branch_policies.append({"name": "feature/x", "type": "branch"})
-        _, lines = run(gh, "plan")
-        self.assertTrue(any(l.startswith("warn") and "branch:feature/x" in l for l in lines))
+        self.assertFalse(gh.immutable)
+        run(gh, "apply", enable_immutable_releases=True)
+        self.assertTrue(gh.immutable)
+        run(gh, "apply")
+        self.assertTrue(gh.immutable)
+
+    def test_explicit_unattended_mode_clears_a_review_requirement(self):
+        gh = FakeGh()
+        run(gh, "apply")
+        self.assertTrue(gh.env["protection_rules"])
+        run(gh, "apply", reviewers=())
+        self.assertTrue(gh.env["protection_rules"])
+        self.assertEqual(run(gh, "verify", reviewers=(), no_reviewers=True, environment_only=True)[0], 1)
+        run(gh, "apply", reviewers=(), no_reviewers=True)
+        self.assertFalse(gh.env["protection_rules"])
 
     def test_the_tag_ruleset_never_blocks_the_release_workflow_by_default(self):
         body = C._ruleset_body(False)
         self.assertEqual({r["type"] for r in body["rules"]}, {"deletion", "update", "non_fast_forward"})
         self.assertIn("creation", {r["type"] for r in C._ruleset_body(True)["rules"]})
+
+    def test_branch_rulesets_can_enforce_code_owner_reviews(self):
+        gh = FakeGh()
+        gh.branch_rules = [{"type": "pull_request", "parameters": {"require_code_owner_review": True}}]
+        _, lines = run(gh, "plan")
+        self.assertTrue(any(line.startswith("ok") and "branch dev" in line for line in lines))
 
     def test_no_reviewers_must_be_explicit(self):
         gh = FakeGh()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-off (repository owner): creates the GitHub Environment that holds the production signing
-# secrets, restricted to the authorised branches/tags and to required reviewers.
+# secrets, restricted to the dev branch and to required reviewers.
 #
 # usage: setup_github_environment.sh --reviewer LOGIN [--reviewer LOGIN ...] [--repo OWNER/REPO]
 #                                    [--environment production-signing] [--dry-run]
@@ -22,21 +22,14 @@ while [ $# -gt 0 ]; do
 done
 [ ${#reviewers[@]} -gt 0 ] || { echo "at least one --reviewer is required" >&2; exit 2; }
 
-run() { if [ "$dry" = 1 ]; then echo "+ $*"; else "$@"; fi; }
-
-ids=()
-for login in "${reviewers[@]}"; do
-  if [ "$dry" = 1 ]; then ids+=("<id of $login>"); else ids+=("$(gh api "users/$login" --jq .id)"); fi
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+args=(apply --environment-only --repo "$repo" --environment "$env_name")
+for reviewer in "${reviewers[@]}"; do
+  args+=(--reviewer "$reviewer")
 done
-reviewer_json=$(printf '{"type":"User","id":%s},' "${ids[@]}" | sed 's/,$//')
-body="{\"wait_timer\":0,\"prevent_self_review\":false,\"reviewers\":[${reviewer_json}],\"deployment_branch_policy\":{\"protected_branches\":false,\"custom_branch_policies\":true}}"
-
-echo "Creating environment $env_name on $repo (reviewers: ${reviewers[*]})"
-if [ "$dry" = 1 ]; then echo "+ gh api -X PUT repos/$repo/environments/$env_name --input - <<< '$body'"; else
-  gh api -X PUT "repos/$repo/environments/$env_name" --input - <<<"$body" >/dev/null
+if [ "$dry" = 1 ]; then
+  printf '%q ' python3 "$script_dir/configure_repository.py" "${args[@]}"
+  printf '\n'
+  exit 0
 fi
-for branch in dev main; do
-  run gh api -X POST "repos/$repo/environments/$env_name/deployment-branch-policies" -f "name=$branch" -f type=branch
-done
-run gh api -X POST "repos/$repo/environments/$env_name/deployment-branch-policies" -f 'name=*' -f type=tag
-echo "Done. Next: set_signing_secrets.sh, then set SIGNING_USE_PRODUCTION_ENVIRONMENT=true (docs/security/OWNER-ACTIONS.md, step 3)."
+exec python3 "$script_dir/configure_repository.py" "${args[@]}"

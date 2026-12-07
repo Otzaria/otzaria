@@ -57,28 +57,33 @@ python3 tool/signing/scripts/pin_release_key.py          # מקבע את טבי�
 ## 4. הגדרות GitHub (הרשאת admin) — בלי עריכת קבצים
 
 ```bash
-python tool/signing/scripts/configure_repository.py plan   --reviewer <login-שלך>     # קריאה בלבד: מה ישתנה
-python tool/signing/scripts/configure_repository.py apply  --reviewer <login-שלך>     # אידמפוטנטי; אפשר להריץ שוב אחרי כשל חלקי
+python tool/signing/scripts/configure_repository.py plan   --no-reviewers     # קריאה בלבד: מה ישתנה
+python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # אידמפוטנטי; אפשר להריץ שוב אחרי כשל חלקי
 WINDOWS_PASSWORD_FILE=... MACOS_PASSWORD_FILE=... RPM_PASSPHRASE_FILE=... RELEASE_PASSPHRASE_FILE=... \
 bash tool/signing/scripts/set_signing_secrets.sh --windows <dir> --macos <dir> --rpm <dir> --release <dir>   # --dry-run זמין
-python tool/signing/scripts/configure_repository.py apply  --reviewer <login-שלך>     # שוב: מדליק את המתג רק אחרי שהסודות בסביבה
-python tool/signing/scripts/configure_repository.py verify                                # חייב להסתיים ב-VERIFIED
+python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # שוב: מדליק את המתג רק אחרי שהסודות בסביבה
+python tool/signing/scripts/configure_repository.py verify --no-reviewers                 # חייב להסתיים ב-VERIFIED
 ```
-הכלי יוצר/מעדכן: Environment `production-signing` (רק מ-`dev`/`main`/תגים; מאשר חובה אם ניתנו `--reviewer`), חוק תגים (אי אפשר
-להזיז או למחוק תג שפורסם), **Immutable releases**, ואת המשתנה `SIGNING_USE_PRODUCTION_ENVIRONMENT=true` — **רק אחרי** שהסודות
-קיימים בסביבה (בלעדיו ה-workflow ממשיך לעבוד כמו היום, בלי להשתמש ב-Environment). הוא גם בודק (בלי לשנות) שה-CODEOWNERS ומגן
-הענפים מוגדרים, ומסמן משתנים ישנים של מצב בדיקה שאינם בשימוש.
+הכלי מגדיר את `production-signing` לענף `dev` בלבד ומסיר הרשאות פריסה מענפים ותגים אחרים.
+`--no-reviewers` בוחר חתימה אוטומטית. הוא גם מגן על תגי השחרור מפני הזזה או מחיקה ומפעיל את
+`SIGNING_USE_PRODUCTION_ENVIRONMENT` אחרי שווידא את הגבלת הענף ואת קיום הסודות בסביבה.
+הכלי בודק את הגדרת CODEOWNERS ואת הגנת הענף ומדווח על משתני בדיקה ישנים.
 
-ה-workflow מחובר ל-Environment רק בשחרור **רשמי** (הרצה ידנית מהריפו הרשמי, מ-`dev`/`main`/תג, עם `create_release` וכל הבניות, ובלי
-`signing_validation`) ורק ב-jobs שמחזיקים סודות. הרצה ידנית רגילה אחרת אינה מקבלת את מפתחות ה-production.
+בשחרור רשמי מ־`dev` עבודות החתימה מקבלות את הסודות. גם רענון מטא־דאטה של שחרור חתום יכול
+לחתום שוב בריצה מ־`dev`. רענון זה מחליף נכסים לאחר הפרסום, ולכן הקפאת הנכסים בכל המאגר
+(`--enable-immutable-releases`) מיועדת רק למאגרים שהפסיקו להשתמש ברענון הזה.
 אחרי העברת הסודות ל-Environment: למחוק את עותקי ה-repository-level שלהם (סודות Android הקיימים אינם משתנים).
 
 משתני Repository: **לא** מגדירים `SIGNING_ENVIRONMENT`/`SIGNING_TEST_FINGERPRINTS_*` (המצב נגזר מקלט ההרצה בלבד); `ATTESTATIONS=off` אינו נקרא בריפו הרשמי.
 
-## 5. CODEOWNERS (נדרשים שמות; לא נוצר כי אין בריפו בעלי תפקידים מוגדרים)
+העלאת גרסה אוטומטית (`new_version`) משתמשת בסביבה נפרדת, `release-version-bump`, המוגבלת ל־`dev`.
+מפתח הכתיבה שלה, `RELEASE_VERSION_BUMP_SSH_KEY`, משמש לדחיפת קומיט הגרסה. כלל העקיפה מסוג
+`DeployKey` חל ב־GitHub על כל מפתחות הפריסה בעלי הרשאת כתיבה למאגר. יש לבדוק מי מחזיק בכל מפתח כתיבה שמוסיפים.
 
-התבנית: [`CODEOWNERS.proposed`](CODEOWNERS.proposed). ממלאים את הצוות/המשתמש, שומרים כ-`.github/CODEOWNERS`, ומפעילים בהגדרות `dev`/`main`
-"Require review from Code Owners". `configure_repository.py verify` מדווח אם נתיב חסר.
+## 5. אחריות על קוד החתימה
+
+החשבונות `palmoni5` ו־`Y-PLONI` רשומים ב־[`.github/CODEOWNERS`](../../.github/CODEOWNERS).
+כלל סקירת בעלי הקוד על `dev` מגן על שינוי ההגדרות והקוד. החתימה עצמה מתבצעת אוטומטית בכל הרצת שחרור.
 
 ## 6. Android (רק אתה יכול)
 

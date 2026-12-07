@@ -75,7 +75,7 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 
 | ריצה | Environment | סודות |
 |---|---|---|
-| שחרור רשמי: הרצה ידנית מהריפו הרשמי, מ-`dev`/`main`/תג, עם `create_release` וכל ארבע הפלטפורמות, בלי `signing_validation`, **ואחרי** שהבעלים הדליק את `SIGNING_USE_PRODUCTION_ENVIRONMENT` | `production-signing` | סודות production |
+| שחרור רשמי: הרצה ידנית מהריפו הרשמי, מ-`dev`, עם `create_release` וכל ארבע הפלטפורמות, בלי `signing_validation`, **ואחרי** שהבעלים הדליק את `SIGNING_USE_PRODUCTION_ENVIRONMENT` | `production-signing` | סודות production |
 | `signing_validation` | אין | מפתחות test שנוצרו בריצה |
 | כל ריצה אחרת (בנייה לבדיקה, הרצה ידנית רגילה, פורק, PR) | אין | אין חתימה ב-production: הרצה ידנית רגילה אינה מספיקה |
 
@@ -85,7 +85,7 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 
 `signing_preflight` רץ **לפני** `bump_version`, בודק את מדיניות הריצה ואת קיום הסודות, וכשל בו עוצר הכול. כללי "מי ומאיפה" (`hard`) נאכפים **גם ב-`report`**: ב-`report` רק בדיקות השלמות
 (סודות חסרים, Attestation חסר...) מופחתות לאזהרה. ה-job של הבנייה מקבל סוד רק בשלב שחותם (`env` של שלב, לא של job), והמפתחות נמחקים בסוף גם בכישלון.
-התקנת ה-Environment, המתג, כללי הענפים, חוק התגים ו-Immutable releases: `python tool/signing/scripts/configure_repository.py plan|apply|verify` (אידמפוטנטי; `plan` אינו משנה דבר; המתג נדלק רק אחרי שהסודות בסביבה).
+הגבלת סביבת החתימה לענף `dev`, הגדרת המתג והגנת התגים מתבצעות באמצעות `python tool/signing/scripts/configure_repository.py plan|apply|verify` (אידמפוטנטי; `plan` אינו משנה דבר; המתג נדלק רק אחרי שהסודות בסביבה).
 
 ## שער האימות לפני פרסום (Release Gate)
 
@@ -104,14 +104,14 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 | APK חתום במפתח שאינו המורשה (נבדק בבנייה על הקובץ שהועלה; שער השחרור דורש את הראיה שלו) | חסימה |
 | מפתח production שפג תוקפו | חסימה |
 | מפתח שעומד לפוג (90/60/30/7 ימים) | אזהרה |
-| שחרור רשמי מענף שאינו dev/main/תג; מפתח test בריפו הרשמי; ריצת בדיקה שמבקשת לפרסם | **חסימה בכל מצב** |
+| שחרור רשמי מענף שאינו dev; מפתח test בריפו הרשמי; ריצת בדיקה שמבקשת לפרסם | **חסימה בכל מצב** |
 | נכס שהוחלף/נוסף/הוסר בין האימות לפרסום, או אחריו (`recheck`) | **חסימה בכל מצב** |
 | המאגר אינו מגדיר Immutable releases | אזהרה (פעולת בעל הארגון) |
 | תוצר אופציונלי שלא נבנה / שנבנה וחתימתו נכשלה | לא מפורסם; לא חוסם את השחרור (מדיניות קיימת) |
 
 בנוסף, `otzaria-release-manifest.json` (שמסייע ההורדה קורא) הוא **תוצר חובה** בשחרור חתום: אין `continue-on-error` על יצירתו, והשער דורש אותו ואת חתימתו.
 
-בתחילת הריצה `policy-check` ב-`signing_preflight` בודק שהשחרור הרשמי יצא מ-`dev`/`main`/תג ושקבוצות סודות החתימה מוגדרות.
+בתחילת הריצה `policy-check` ב-`signing_preflight` בודק שהשחרור הרשמי יצא מ-`dev` ושקבוצות סודות החתימה מוגדרות.
 
 כל Attestation כולל את רשומת `uploaded-assets.json`, את נכסיה ואת קובץ ראיות החתימה של ה-job. השער מאמת כל רשומה עם GitHub CLI,
 מצליב את הריצה שבתעודה המאומתת ומשווה שם וגיבוב של כל נכס מול הנושאים באותה הוכחה. הנכסים הגדולים נבדקים מול גיבוב הטיוטה ש-GitHub מחשב.
@@ -127,7 +127,7 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 * רק הקבצים שקיימים אך ורק בשחרור חתום (מניפסטים חתומים, `VERIFY.md`) מקבלים Attestation בתנאי `SIGN_RELEASE`.
 
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
-על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply`) לא ניתן לשנות נכס או תג אחרי הפרסום.
+על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply --enable-immutable-releases`) לא ניתן לשנות נכס או תג אחרי הפרסום.
 
 לא משתמשים ב-`continue-on-error` על חתימה או אימות שחיוניים לפרסום (נאכף בבדיקות; תוצר אופציונלי עם `id:` שתוצאתו
 מגדירה אם יועלה — מוחרג).
