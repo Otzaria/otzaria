@@ -32,7 +32,7 @@ void main() {
         PdfBook(
           title: 'שולחן ערוך היברובוקס',
           path: 'hebrewbooks_org_123.pdf',
-          externalLibraryId: 'hebrewbooks',
+          externalLibraryId: 'hb:123',
         ),
       ]);
   });
@@ -56,5 +56,35 @@ void main() {
     );
 
     expect(results.map((b) => b.title), ['שולחן ערוך']);
+  });
+  test('עותק מהעץ מופיע פעם אחת ומכבד את ההגדרה וההסתרה', () async {
+    final local = (await repository.localHebrewBooks).single;
+    final library = await repository.library;
+    library.subCategories.single.books.add(local);
+
+    final visible = await repository.findBooksAndCategories(
+      'שולחן ערוך',
+      library,
+      reuseCatalog: true,
+    );
+    expect(visible.books.where((book) => book.externalLibraryId == 'hb:123'), [
+      local,
+    ]);
+
+    final disabled = await repository.findBooksAndCategories(
+      'שולחן ערוך',
+      library,
+      includeLocalHebrewBooks: false,
+      reuseCatalog: true,
+    );
+    expect(disabled.books.map((book) => book.title), ['שולחן ערוך']);
+
+    final hidden = await repository.findBooksAndCategories(
+      'שולחן ערוך',
+      library,
+      hiddenHebrewBookIds: const {'hb:123'},
+      reuseCatalog: true,
+    );
+    expect(hidden.books.map((book) => book.title), ['שולחן ערוך']);
   });
 }

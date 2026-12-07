@@ -10,7 +10,6 @@ import '../../models/books.dart';
 import '../../utils/navigation/otzar_utils.dart';
 import '../../core/ui_snack.dart';
 import '../bloc/library_bloc.dart';
-import '../bloc/library_event.dart';
 
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -242,7 +241,7 @@ class _HebrewBookDownloadButtonState extends State<_HebrewBookDownloadButton> {
     final folder = HebrewBooksDownloadService.configuredFolder();
     if (folder == null && !await verifySaferModePassword(context)) return;
     if (!mounted || context.read<SettingsBloc>().state.isOfflineMode) return;
-    // נלכד מראש: ההורדה ממשיכה גם אם הדיאלוג נסגר באמצע.
+    // ההורדה ממשיכה גם אם הדיאלוג נסגר באמצע.
     final libraryBloc = context.read<LibraryBloc>();
 
     setState(() {
@@ -285,9 +284,7 @@ class _HebrewBookDownloadButtonState extends State<_HebrewBookDownloadButton> {
         );
       }
 
-      if (savedPath != null && !libraryBloc.isClosed) {
-        libraryBloc.add(const ExternalBooksChanged());
-      }
+      if (savedPath != null) libraryBloc.notifyHebrewBooksChanged();
       if (savedPath == null && result != null) {
         savedPath = await saveFileWithExtension(
           fileName: result.fileName,

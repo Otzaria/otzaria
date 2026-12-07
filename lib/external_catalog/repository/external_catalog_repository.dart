@@ -125,37 +125,44 @@ class ExternalCatalogRepository {
         arguments: [hbId],
       );
 
-  /// ספר האוצריא המתאים ביותר לכל ספר היברובוקס ממופה (מזהה היברובוקס →
-  /// מזהה אוצריא). ספר ללא מיפוי אינו מופיע במפה.
-  Future<Map<int, int>> getBestOtzariaIdsForHebrewBookIds(Iterable<int> hbIds) {
+  /// מזהי אוצריא לכל ספר היברובוקס ממופה, לפי סדר איכות ההתאמה.
+  Future<Map<int, List<int>>> getOtzariaMappingsForHebrewBookIds(
+    Iterable<int> hbIds,
+  ) {
     final ids = hbIds.toSet().toList();
-    if (ids.isEmpty) return Future.value(const <int, int>{});
+    if (ids.isEmpty) return Future.value(const <int, List<int>>{});
     return _runMappingQuery(
-      (dbPath) => _queryBestOtzariaIds(dbPath, ids),
-      const <int, int>{},
+      (dbPath) => _queryOtzariaMappings(dbPath, ids),
+      const <int, List<int>>{},
     );
   }
 
-  static Map<int, int> _queryBestOtzariaIds(String dbPath, List<int> hbIds) {
+  static Map<int, List<int>> _queryOtzariaMappings(
+    String dbPath,
+    List<int> hbIds,
+  ) {
     sqlite3.Database? db;
     try {
       db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);
-      final statement = db.prepare(
-        'SELECT otzaria_id FROM otzaria_hebrew_books WHERE hb_id = ? '
-        'ORDER BY is_best DESC, confidence DESC LIMIT 1',
-      );
-      try {
-        return {
-          for (final hbId in hbIds)
-            if (statement.select([hbId]).firstOrNull?['otzaria_id']
-                case final int otzariaId)
-              hbId: otzariaId,
-        };
-      } finally {
-        statement.close();
+      const batchSize = 900;
+      final result = <int, List<int>>{};
+      for (var offset = 0; offset < hbIds.length; offset += batchSize) {
+        final batch = hbIds.skip(offset).take(batchSize).toList();
+        final placeholders = List.filled(batch.length, '?').join(', ');
+        final rows = db.select(
+          'SELECT hb_id, otzaria_id FROM otzaria_hebrew_books '
+          'WHERE hb_id IN ($placeholders) '
+          'ORDER BY hb_id, is_best DESC, confidence DESC, otzaria_id',
+          batch,
+        );
+        for (final row in rows) {
+          final candidates = result.putIfAbsent(row['hb_id'] as int, () => []);
+          candidates.add(row['otzaria_id'] as int);
+        }
       }
+      return result;
     } catch (e) {
-      debugPrint('ExternalCatalogRepository: best mapping query failed: $e');
+      debugPrint('ExternalCatalogRepository: mapping query failed: $e');
       return const {};
     } finally {
       db?.close();

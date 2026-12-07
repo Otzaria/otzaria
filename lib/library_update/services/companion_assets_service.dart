@@ -129,7 +129,9 @@ class CompanionAssetsService {
            talmudDirsProvider ?? DatabaseConstants.getTalmudBavliDirectoryPaths,
        _invalidateExternalBooksCache =
            invalidateExternalBooksCache ??
-           (() => DataRepository.instance.invalidateExternalBooksCache()),
+           (() => DataRepository.instance.notifyHebrewBooksChanged(
+             catalogUpdated: true,
+           )),
        _invalidateLibraryCaches =
            invalidateLibraryCaches ??
            (() => FileSystemData.instance.clearBookCache()),

@@ -67,8 +67,7 @@ class ExternalCatalogSettingsHelper {
     final shouldDownload = await showTwoActionsDialog(
       context: context,
       title: 'מסד הקטלוגים חסר',
-      content:
-          'כדי להציג ספרים מאוצר החכמה ומהיברובוקס צריך להוריד את מסד הקטלוגים החיצוני. האם להוריד אותו עכשיו?',
+      content: 'כדי להציג ספרים מאוצר החכמה ומהיברובוקס צריך להוריד את מסד הקטלוגים החיצוני. האם להוריד אותו עכשיו?',
       cancelText: 'לא עכשיו',
       confirmText: 'הורד',
     );
@@ -86,7 +85,7 @@ class ExternalCatalogSettingsHelper {
       await repository.downloadLatestDatabase(
         onWaitingForWifi: () => UiSnack.show(CommonMessages.waitingForWifi),
       );
-      DataRepository.instance.invalidateExternalBooksCache();
+      DataRepository.instance.notifyHebrewBooksChanged(catalogUpdated: true);
       UiSnack.showSuccess(SettingsMessages.catalogDbDownloaded);
       return true;
     } catch (e) {

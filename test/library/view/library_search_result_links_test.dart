@@ -74,6 +74,7 @@ class _Repository extends Fake implements DataRepository {
     bool includeLocalHebrewBooks = true,
     List<Book> extraBooks = const [],
     bool extraBooksOnly = false,
+    Set<String> hiddenHebrewBookIds = const {},
     bool sortByRatio = true,
     Object? supersedeKey,
     bool reuseCatalog = false,

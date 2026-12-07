@@ -689,13 +689,6 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             if (q != null && q.trim().length >= 3) _searchWithSettings(ctx, s);
           },
         ),
-        // ספרי היברובוקס שברשות המשתמש ממוזגים לעץ רק כשהם מוצגים.
-        BlocListener<SettingsBloc, SettingsState>(
-          listenWhen: (p, c) =>
-              p.showLocalHebrewBooks != c.showLocalHebrewBooks,
-          listener: (ctx, _) =>
-              ctx.read<LibraryBloc>().add(const ExternalBooksChanged()),
-        ),
       ],
       child: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, settingsState) {
