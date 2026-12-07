@@ -42,4 +42,63 @@ void main() {
       expect(findMatchingCommentator('ספורנו', const ['רש"י']), isNull);
     });
   });
+
+  group('commentaryGroupDisplayTitles', () {
+    const book = 'משנה תורה, הלכות שבת';
+
+    test('strips the exact suffix of the book being studied', () {
+      expect(
+        commentaryGroupDisplayTitles(const [
+          'מגיד משנה על משנה תורה, הלכות שבת',
+          'אור הישר',
+        ], commentedBookTitle: book),
+        {
+          'מגיד משנה על משנה תורה, הלכות שבת': 'מגיד משנה',
+          'אור הישר': 'אור הישר',
+        },
+      );
+    });
+
+    test('leaves a name that refers to another book untouched', () {
+      expect(
+        commentaryGroupDisplayTitles(const [
+          'מגיד משנה על משנה תורה, הלכות שביתת יום טוב',
+          'מעשה רקח על הלכות שבת',
+        ], commentedBookTitle: book),
+        {
+          'מגיד משנה על משנה תורה, הלכות שביתת יום טוב':
+              'מגיד משנה על משנה תורה, הלכות שביתת יום טוב',
+          'מעשה רקח על הלכות שבת': 'מעשה רקח על הלכות שבת',
+        },
+      );
+    });
+
+    test('keeps the full name when stripping would collide with another', () {
+      expect(
+        commentaryGroupDisplayTitles(const [
+          'אור שמח על משנה תורה, הלכות שבת',
+          'אור שמח',
+        ], commentedBookTitle: book),
+        {
+          'אור שמח על משנה תורה, הלכות שבת': 'אור שמח על משנה תורה, הלכות שבת',
+          'אור שמח': 'אור שמח',
+        },
+      );
+    });
+
+    test('a name that is only the suffix, or an empty book, is unchanged', () {
+      expect(
+        commentaryGroupDisplayTitles(const [
+          ' על משנה תורה, הלכות שבת',
+        ], commentedBookTitle: book),
+        {' על משנה תורה, הלכות שבת': ' על משנה תורה, הלכות שבת'},
+      );
+      expect(
+        commentaryGroupDisplayTitles(const [
+          'רש"י על בראשית',
+        ], commentedBookTitle: ''),
+        {'רש"י על בראשית': 'רש"י על בראשית'},
+      );
+    });
+  });
 }
