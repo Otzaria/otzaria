@@ -1890,8 +1890,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     BuildContext context,
     LibraryState state,
     SettingsState settingsState,
-    FocusRepository repo,
-  ) {
+    FocusRepository repo, {
+    bool filteredOutAllResults = false,
+  }) {
     _showsEmptyState = true;
     final searchText = repo.librarySearchController.text;
     final isDeepLink = _isDeepLinkText(searchText);
@@ -1943,9 +1944,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       ),
       showSearchElsewhereHint: keepSearch,
     );
-    final filters = state.searchScope.isActive
+    final filters = filteredOutAllResults
         ? _buildResultFilters(context, state)
-        : null;
+        : _buildSearchScopeFilterRow(context, state);
     return filters == null
         ? emptyState
         : Column(
@@ -1983,7 +1984,13 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                   official.isEmpty &&
                   other.isEmpty)) {
             final repo = context.read<FocusRepository>();
-            return _buildEmptyState(context, state, settingsState, repo);
+            return _buildEmptyState(
+              context,
+              state,
+              settingsState,
+              repo,
+              filteredOutAllResults: !noUnfilteredResults,
+            );
           }
           final filtersHeader = _buildResultFilters(context, state);
           if (settingsState.libraryViewMode == 'grid') {
