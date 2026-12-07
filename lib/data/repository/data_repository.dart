@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
@@ -7,6 +8,7 @@ import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/book_search_worker.dart';
 import 'package:otzaria/data/repository/book_title_search_diagnostics.dart';
+import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/find_ref/book_name_match.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -98,6 +100,34 @@ class DataRepository {
   Future<List<Book>> get localHebrewBooks =>
       _localHebrewBooksFuture ??= _localHebrewBooksScan.then((s) => s.books);
 
+  Future<LocalHebrewBooksForTree>? _localHebrewBooksForTree;
+
+  /// כל החלונות משתמשים באותה סריקה ובאותה שאילתת מיפוי.
+  Future<LocalHebrewBooksForTree> get localHebrewBooksForTree =>
+      _localHebrewBooksForTree ??= localHebrewBooks.then((result) async {
+        final books = result.whereType<PdfBook>().toList();
+        final mapping = await ExternalCatalogRepository.instance
+            .getOtzariaMappingsForHebrewBookIds(
+              books.map((book) => book.id).nonNulls,
+            );
+        return (books: books, mapping: mapping);
+      });
+
+  static final _hebrewBooksChanges =
+      StreamController<DataRepository>.broadcast();
+  static Stream<DataRepository> get hebrewBooksChanges =>
+      _hebrewBooksChanges.stream;
+
+  /// שינוי בתיקייה המקומית או בקטלוג שצריך להשתקף בכל חלונות הספרייה.
+  void notifyHebrewBooksChanged({bool catalogUpdated = false}) {
+    if (catalogUpdated) {
+      invalidateExternalBooksCache();
+    } else {
+      invalidateHebrewBooksCache();
+    }
+    _hebrewBooksChanges.add(this);
+  }
+
   /// קובצי PDF בתיקיית היברובוקס שלא זוהו — מאותה סריקה של [localHebrewBooks].
   Future<int> get unrecognizedHebrewBooksPdfCount =>
       _localHebrewBooksScan.then((s) => s.unrecognizedPdfCount);
@@ -111,8 +141,11 @@ class DataRepository {
       _localHebrewBooksScanFuture = value;
 
   @visibleForTesting
-  set localHebrewBooks(Future<List<Book>> value) =>
-      _localHebrewBooksFuture = value;
+  set localHebrewBooks(Future<List<Book>> value) {
+    _localHebrewBooksFuture = value;
+    _localHebrewBooksForTree = null;
+  }
+
   Future<List<ExternalLibraryBook>> get otzarBooks =>
       _otzarBooksFuture ??= getOtzarBooks();
 
@@ -128,6 +161,7 @@ class DataRepository {
     _hebrewBooksFuture = null;
     _localHebrewBooksFuture = null;
     _localHebrewBooksScanFuture = null;
+    _localHebrewBooksForTree = null;
     _bookSearchCatalog = null;
   }
 
@@ -228,6 +262,7 @@ class DataRepository {
     bool includeLocalHebrewBooks = true,
     List<Book> extraBooks = const [],
     bool extraBooksOnly = false,
+    Set<String> hiddenHebrewBookIds = const {},
     bool sortByRatio = true,
     Object? supersedeKey,
     bool reuseCatalog = false,
@@ -291,6 +326,8 @@ class DataRepository {
         otzar: otzar,
         hebrew: hebrew,
         extras: extraBooks,
+        includeLocalHebrewBooks: includeLocalHebrewBooks,
+        hiddenHebrewBookIds: hiddenHebrewBookIds,
         acronymsRevision: acronyms.revision,
         generationsRevision: generations.revision,
       );
@@ -372,11 +409,18 @@ typedef BooksAndCategoriesSearch = ({
   Map<Book, int> bookMatchKinds,
 });
 
+typedef LocalHebrewBooksForTree = ({
+  List<PdfBook> books,
+  Map<int, List<int>> mapping,
+});
+
 typedef _BookSearchCatalogKey = ({
   Category? scope,
   List<Book> otzar,
   List<Book> hebrew,
   List<Book> extras,
+  bool includeLocalHebrewBooks,
+  Set<String> hiddenHebrewBookIds,
   int acronymsRevision,
   int generationsRevision,
 });
@@ -394,6 +438,8 @@ class _BookSearchCatalog {
       identical(key.otzar, other.otzar) &&
       identical(key.hebrew, other.hebrew) &&
       identical(key.extras, other.extras) &&
+      key.includeLocalHebrewBooks == other.includeLocalHebrewBooks &&
+      identical(key.hiddenHebrewBookIds, other.hiddenHebrewBookIds) &&
       key.acronymsRevision == other.acronymsRevision &&
       key.generationsRevision == other.generationsRevision;
 
@@ -402,10 +448,22 @@ class _BookSearchCatalog {
     AcronymsCache acronyms,
     GenerationCache generations,
   ) {
+    final hebrewIds = <String>{};
+    bool include(Book book) {
+      final id = book.externalLibraryId;
+      if (id == null || !id.startsWith('hb:')) return true;
+      return !key.hiddenHebrewBookIds.contains(id) && hebrewIds.add(id);
+    }
+
     final books = <Book>[
-      ...?key.scope?.getAllBooks(),
+      for (final book in key.scope?.getAllBooks() ?? const <Book>[])
+        if ((key.includeLocalHebrewBooks ||
+                book is! PdfBook ||
+                !(book.externalLibraryId?.startsWith('hb:') ?? false)) &&
+            include(book))
+          book,
       ...key.otzar,
-      ...key.hebrew,
+      ...key.hebrew.where(include),
       ...key.extras,
     ];
     final categories = key.scope?.getAllCategories() ?? const <Category>[];

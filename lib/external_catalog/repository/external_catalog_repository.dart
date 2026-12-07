@@ -1,5 +1,6 @@
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,14 +16,13 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
-typedef ExternalCatalogExtractor =
-    Future<void> Function(
-      String archivePath,
-      String outputPath, {
-      required int maxOutputBytes,
-      bool Function()? isCancelled,
-      void Function(double)? onProgress,
-    });
+typedef ExternalCatalogExtractor = Future<void> Function(
+  String archivePath,
+  String outputPath, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+  void Function(double)? onProgress,
+});
 
 /// מנהל את מסד הקטלוגים החיצוניים (אוצר החכמה והיברובוקס).
 class ExternalCatalogRepository {
@@ -124,6 +124,50 @@ class ExternalCatalogRepository {
         where: 'hb_id = ?',
         arguments: [hbId],
       );
+
+  /// מזהי אוצריא לכל ספר היברובוקס ממופה, לפי סדר איכות ההתאמה.
+  Future<Map<int, List<int>>> getOtzariaMappingsForHebrewBookIds(
+    Iterable<int> hbIds,
+  ) {
+    final ids = hbIds.toSet().toList();
+    if (ids.isEmpty) return Future.value(const <int, List<int>>{});
+    return _runMappingQuery(
+      (dbPath) => _queryOtzariaMappings(dbPath, ids),
+      const <int, List<int>>{},
+    );
+  }
+
+  static Map<int, List<int>> _queryOtzariaMappings(
+    String dbPath,
+    List<int> hbIds,
+  ) {
+    sqlite3.Database? db;
+    try {
+      db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);
+      const batchSize = 900;
+      final result = <int, List<int>>{};
+      for (var offset = 0; offset < hbIds.length; offset += batchSize) {
+        final batch = hbIds.skip(offset).take(batchSize).toList();
+        final placeholders = List.filled(batch.length, '?').join(', ');
+        final rows = db.select(
+          'SELECT hb_id, otzaria_id FROM otzaria_hebrew_books '
+          'WHERE hb_id IN ($placeholders) '
+          'ORDER BY hb_id, is_best DESC, confidence DESC, otzaria_id',
+          batch,
+        );
+        for (final row in rows) {
+          final candidates = result.putIfAbsent(row['hb_id'] as int, () => []);
+          candidates.add(row['otzaria_id'] as int);
+        }
+      }
+      return result;
+    } catch (e) {
+      debugPrint('ExternalCatalogRepository: mapping query failed: $e');
+      return const {};
+    } finally {
+      db?.close();
+    }
+  }
 
   /// ספרי אוצר החכמה הממופים לספר אוצריא, מסודרים לפי איכות ההתאמה
   /// (`is_best` ואז `confidence`), כל אחד עם שם הכרך כפי שבקטלוג.
