@@ -253,7 +253,9 @@ void main() {
 
     expect(settingsBloc.state.showLocalHebrewBooks, isFalse);
     expect(
-      find.text('ספרים מתיקיית היברובוקס לא יוצגו בתוצאות איתור הספר'),
+      find.text(
+        'ספרים מתיקיית היברובוקס לא יוצגו בעץ הספרייה ובתוצאות איתור הספר',
+      ),
       findsOneWidget,
     );
   });
