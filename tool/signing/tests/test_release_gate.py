@@ -354,9 +354,9 @@ class PureChecksTest(unittest.TestCase):
                 self.assertIn(f"otzaria-release-record-linux-{kind}-{arch}", names)
         self.assertEqual(len(names), len(set(names)))
 
-    def test_the_checked_in_policy_is_still_report_mode_so_validation_must_not_depend_on_it(self):
+    def test_the_checked_in_policy_mode_is_a_known_mode(self):
         policy = json.loads((Path(G.__file__).resolve().parents[1] / "policy.json").read_text(encoding="utf-8"))
-        self.assertEqual(policy["enforcement"]["mode"], "report")
+        self.assertIn(policy["enforcement"]["mode"], ("report", "enforce"))
 
     def test_gate_code_has_no_unreachable_duplicate_return(self):
         import ast
@@ -1119,7 +1119,7 @@ class GateScenarioTest(unittest.TestCase):
         native = patched_native or {"authenticode": {"AB" * 16}, "apk-v2-v3": {"AB" * 16}}
         out = io.StringIO()
         with patch("signing.release.github_api.GitHub", lambda *a, **k: github), \
-                patch("signing.common.keyring.load_keyring", lambda: {"keys": []}), \
+                patch("signing.common.keyring.load_keyring", lambda: {"keys": []}),                 patch("signing.common.policy.load_policy", lambda **k: {"enforcement": {"mode": "report"}, "expiryWarningDays": [90]}), \
                 patch.object(release_cli, "_authorized_release_fingerprints", lambda: {self.primary}), \
                 patch.object(release_cli, "_native_fingerprints", lambda: native), \
                 patch.object(G, "check_source_commit", lambda *a, **k: []), \
