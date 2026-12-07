@@ -1697,7 +1697,10 @@ const { data } = await Otzaria.call('library.getLinkContent', {
 לפני שליחת הבקשה.
 
 **חשוב — מתי להשתמש בזה במקום `fetch()` רגיל:** קריאת `fetch()` ישירה מתוך
-ה-WebView של התוסף כפופה ל-CORS (ה-origin הוא `null` כי הדף נטען מ-`file://`).
+ה-WebView של התוסף כפופה ל-CORS. מקור הדפדפן משתמש ב-`otzaria-plugin-isolated:`
+בהתקנות חדשות בווינדוס וב-`otzaria-plugin:` במק ובתוספי רקע ותיקים בווינדוס.
+תוספים ותיקים עם ממשק בווינדוס ותוספים בפלטפורמות האחרות נטענים מ-`file://`
+ושולחים `Origin: null`.
 שרת שלא מחזיר `Access-Control-Allow-Origin` יחסום את הבקשה. `network.fetchStream`
 רץ בצד אוצריא (Flutter) ואינו כפוף ל-CORS — לכן לקריאות ל-APIs חיצוניים
 (במיוחד `POST`) יש להשתמש בו ולא ב-`fetch()` ישיר.
@@ -4696,7 +4699,7 @@ const { data } = await Otzaria.call('fs.stat', { path: 'cache/index.json' });
 > **PDF/בינארי גדול:** הקובץ מוגש דרך שרת `localhost` פנימי (`http://127.0.0.1`)
 > עם תמיכת `Range`. הבייטים **אינם** עוברים דרך גשר ה-JS. מציבים את ה-`url`
 > שמתקבל ב-`<iframe>`/PDF.js (או `fetch`). שרת הקבצים מתיר הטמעה ב-`<iframe>`
-> רק מדף תוסף (`file://` או `otzaria-plugin://`, דרך `frame-ancestors`), מגרסה 0.9.98.1; בגרסאות
+> רק מדף תוסף (`file://` או סכימת תוספים, דרך `frame-ancestors`), מגרסה 0.9.98.1; בגרסאות
 > קודמות הוא שלח `X-Frame-Options: SAMEORIGIN` וה-`<iframe>` נחסם — שם יש
 > לטעון עם `fetch` ← `Blob` ← `iframe src=blob:`. שימו לב: רינדור PDF ב-`<iframe>`
 > מובנה עובד רק ב-Windows/macOS — לתאימות מלאה (Android/Linux) יש לרנדר עם
