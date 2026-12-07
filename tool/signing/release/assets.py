@@ -99,6 +99,61 @@ def record_names(record_dirs: Iterable[Path]) -> set[str]:
     return names
 
 
+def record_contents(record_dirs: Iterable[Path]) -> dict[str, list[str]]:
+    """Job name -> names of the assets it reported. A job that reported an empty record maps to []."""
+    contents: dict[str, list[str]] = {}
+    for directory in record_dirs:
+        for path in sorted(Path(directory).rglob(RECORD_FILE)):
+            contents.setdefault(path.parent.name, []).extend(a.name for a in read_record(path))
+    return contents
+
+
+def arm64_required(result: str) -> bool:
+    """Windows ARM64 is part of the release unless the dispatcher did not request it (`skipped`). A job that
+    failed or was cancelled is never a waiver, on any track."""
+    return result != "skipped"
+
+
+_PART = r"(?:\.part-\d+)?"
+
+
+def required_artifacts(record: str, *, windows_arm64: bool = True) -> list[tuple[str, str]]:
+    """(description, full-match regex) for what a build job's record must contain; one entry per artifact.
+    Only artifacts the job cannot succeed without are listed (symbols, app-file manifests and the download
+    assistants of the other jobs are optional uploads). A split package is matched by its `.part-NNN` names.
+    The same sets apply to an official release and to a signing-validation run: both are complete releases."""
+    job = record[len(RECORD_PREFIX):] if record.startswith(RECORD_PREFIX) else record
+    if job == "library":
+        return [("assemble_split_asset.sh", r"assemble_split_asset\.sh"), ("assemble_split_asset.ps1", r"assemble_split_asset\.ps1")]
+    if job == "windows":
+        return [("the portable ZIP", r"otzaria-windows\.zip" + _PART), ("the FULL installer", r"otzaria-.+-windows-full\.exe" + _PART)]
+    if job == "windows-arm64":
+        return [("the portable ARM64 ZIP", r"otzaria-windows_arm64\.zip" + _PART)]
+    if job == "windows-installer":
+        wanted = [("the x64 installer", r"otzaria-.+-windows\.exe")]
+        if windows_arm64:
+            wanted.append(("the ARM64 installer", r"otzaria-.+-windows_arm64\.exe"))
+        return wanted
+    if job == "android":
+        return [("the APK", r"otzaria-android\.apk"), ("the APK description", r"otzaria-android\.json")]
+    if job == "android-full":
+        return [("the FULL package", r"otzaria-android-full.*\.zip" + _PART)]
+    if job == "macos":
+        return [("the DMG", r"otzaria-macos\.dmg"), ("the ZIP", r"otzaria-macos\.zip" + _PART),
+                ("the FULL package", r"otzaria-macos-full\.tar\.zst" + _PART)]
+    match = re.fullmatch(r"linux-(deb|rpm|raw|full)-(x86_64|aarch64)", job)
+    if match:
+        kind, arch = match.groups()
+        short = "x64" if arch == "x86_64" else "arm64"
+        if kind in ("deb", "rpm"):
+            return [(f"the {kind.upper()} package", r".+\." + kind)]
+        if kind == "raw":
+            return [("the download assistant", rf"Otzaria-Download-Assistant-linux-{short}\.tar\.gz")]
+        full = "otzaria-linux-full" if short == "x64" else "otzaria-linux-full-arm64"
+        return [("the FULL package", re.escape(full) + r"\.tar\.zst" + _PART)]
+    return []
+
+
 def required_records(*, windows_arm64: bool) -> list[str]:
     """The build jobs of an official release, as `otzaria-release-record-<target>`; one source of
     truth for the workflow's draft check and for the release gate."""

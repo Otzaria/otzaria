@@ -132,6 +132,11 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
 על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply --enable-immutable-releases`) לא ניתן לשנות נכס או תג אחרי הפרסום.
+`verified-assets.json` מקבע גם את `id`, `tag_name` ו-`target_commitish` של ה-Release; שינוי באחד מהם (גם כשהנכסים זהים) חוסם בכל מצב (`release-identity`, חמור).
+
+**רשומות הבנייה:** רשומה נדרשת שחסרה (`missing-record`), ריקה (`empty-record`) או חסרת התוצר של הפלטפורמה שלה (`missing-artifact`; הקבוצות ב-`assets.required_artifacts`) חוסמת
+ב-`enforce`. **Windows ARM64** אינו ניתן לוויתור בגלל כשל: רק תוצאת `skipped` (הבנייה לא התבקשה) פוטרת ממנו; `failure` או `cancelled` חוסמים בכל מצב ובכל מסלול (`windows-arm64`, חמור).
+**ריצת `signing_validation`** מריצה תמיד את השער ואת בדיקת המדיניות ב-`enforce`, גם כש-`policy.json` במצב `report`, ובודקת את זהות החותם של Windows ושל APK מול טביעות המפתחות החד-פעמיים של כל Job (macOS ו-RPM: אין להם עדיין פלט טביעה, ולכן זהותם אינה נבדקת בריצת ניסוי).
 
 לא משתמשים ב-`continue-on-error` על חתימה או אימות שחיוניים לפרסום (נאכף בבדיקות; תוצר אופציונלי עם `id:` שתוצאתו
 מגדירה אם יועלה — מוחרג).

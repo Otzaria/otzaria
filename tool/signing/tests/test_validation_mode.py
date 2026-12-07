@@ -134,6 +134,42 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
                 else:
                     self.assertNotIn("--mode", args)
 
+    def _captured_cli_args(self, step, names, **extra):
+        import shutil
+
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("bash is not available")
+        script = 'python3() { printf "%s\\n" "$@"; }\n' + step["run"]
+        env = {**os.environ, **dict.fromkeys(names, "fixture"), **extra}
+        result = subprocess.run([bash, "-c", script], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.splitlines()
+
+    def test_the_policy_check_of_a_validation_run_is_enforced_too(self):
+        step = next(s for s in JOBS["signing_preflight"]["steps"] if s.get("name") == "Check the signing policy for this run")
+        names = ("EVENT_NAME", "RUN_REF", "HAVE_WINDOWS", "HAVE_MACOS", "HAVE_LINUX", "HAVE_RELEASE", "OFFICIAL_RELEASE",
+                 "REQUESTED_RELEASE", "GITHUB_REPOSITORY", "SIGNING_ENVIRONMENT")
+        for validation in (True, False):
+            with self.subTest(validation=validation):
+                args = self._captured_cli_args(step, names, SIGNING_VALIDATION=str(validation).lower())
+                if validation:
+                    self.assertEqual(args[args.index("--mode") + 1], "enforce")
+                else:
+                    self.assertNotIn("--mode", args)
+
+    def test_the_gate_step_hands_the_per_job_test_signers_and_the_arm64_result_to_the_gate(self):
+        gate = next(s for s in JOBS["create_release"]["steps"] if s.get("name") == "Release verification gate")
+        self.assertIn("--windows-arm64-result", gate["run"])
+        self.assertIn('"$ARM64_RESULT"', gate["run"])
+        env = gate["env"]
+        windows = env["SIGNING_TEST_FINGERPRINTS_WINDOWS"]
+        for job in ("build_windows", "build_windows_arm64", "build_windows_installer"):
+            self.assertIn(f"needs.{job}.outputs.validation_windows_fingerprint", windows)
+        self.assertIn("validation_android_fingerprint", env["SIGNING_TEST_FINGERPRINTS_ANDROID"])
+        for job in ("build_windows_installer",):
+            self.assertIn("validation_windows_fingerprint", JOBS[job]["outputs"])
+
     def test_nothing_else_in_the_workflow_can_publish_a_release_or_move_a_tag(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         for pattern in (r"gh release (edit|create)", r"--draft=false", r"draft:\s*false", r"git tag\b", r"git push --tags", r"make_latest"):

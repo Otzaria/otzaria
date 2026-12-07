@@ -118,7 +118,11 @@ jobs:
         run: |
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
-          python3 tool/signing/release/cli.py policy-check \
+          set --
+          if [ "$SIGNING_VALIDATION" = true ]; then
+            set -- --mode enforce
+          fi
+          python3 tool/signing/release/cli.py policy-check "$@" \
             --event "$EVENT_NAME" --ref "$RUN_REF" --create-release "$create" \
             --validation "$SIGNING_VALIDATION" --repository "$GITHUB_REPOSITORY" --signing-environment "$SIGNING_ENVIRONMENT" \
             --windows "$HAVE_WINDOWS" --macos "$HAVE_MACOS" --linux "$HAVE_LINUX" --release "$HAVE_RELEASE"
@@ -3612,6 +3616,9 @@ jobs:
       github.event_name != 'pull_request' &&
       needs.build_windows.result == 'success'
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_library_assets]
+    outputs:
+      # signing_validation: the public fingerprint of the throw-away key that signed the installers (empty in any other run)
+      validation_windows_fingerprint: ${{ steps.validation_windows_key.outputs.fingerprint }}
     runs-on: windows-2025
     permissions:
       actions: read
@@ -3714,6 +3721,7 @@ jobs:
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (windows)
+        id: validation_windows_key
         if: env.SIGNING_VALIDATION == 'true'
         uses: ./.github/actions/validation-test-keys
         with:
@@ -4183,7 +4191,7 @@ jobs:
               required+=("linux-$target-$arch")
             done
           done
-          [ "$ARM64_RESULT" != success ] || required+=(windows-arm64)
+          [ "$ARM64_RESULT" = skipped ] || required+=(windows-arm64)
           flutter pub get --enforce-lockfile
           dart run tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
             "$RUNNER_TEMP/release-assets.json" "${required[@]/#/otzaria-release-record-}"
@@ -4599,6 +4607,8 @@ jobs:
           RUN_REF: ${{ github.ref }}
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
           SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ needs.build_android.outputs.validation_android_fingerprint }}
+          # signing_validation: each Windows job signed with its own throw-away key; the gate accepts exactly these signers
+          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ needs.build_windows.outputs.validation_windows_fingerprint }},${{ needs.build_windows_arm64.outputs.validation_windows_fingerprint }},${{ needs.build_windows_installer.outputs.validation_windows_fingerprint }}
           # build-provenance attestations do not depend on the signing keys (OpenPGP/native): they are produced and
           # verified whenever the repository is the official one, in a validation run, or a fork has not switched them off
           PROVENANCE: ${{ vars.ATTESTATIONS != 'off' || github.repository == 'Otzaria/otzaria' || env.SIGNING_VALIDATION == 'true' }}
@@ -4608,7 +4618,7 @@ jobs:
           for extra in signing-record-1 signing-record-2; do
             [ ! -d "$RUNNER_TEMP/$extra" ] || records+=("$RUNNER_TEMP/$extra")
           done
-          arm64=false; [ "$ARM64_RESULT" != success ] || arm64=true
+          arm64=true; [ "$ARM64_RESULT" != skipped ] || arm64=false
           set --
           if [ "$SIGNING_VALIDATION" = true ]; then
             set -- --mode enforce
@@ -4616,7 +4626,7 @@ jobs:
           python3 tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
             --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
             --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --signing-enabled "$SIGN_RELEASE" --provenance "$PROVENANCE" --records "${records[@]}" \
-            --validation "$SIGNING_VALIDATION" --windows-arm64 "$arm64" --repository-id "$GITHUB_REPOSITORY_ID" \
+            --validation "$SIGNING_VALIDATION" --windows-arm64 "$arm64" --windows-arm64-result "$ARM64_RESULT" --repository-id "$GITHUB_REPOSITORY_ID" \
             --run-attempt "$GITHUB_RUN_ATTEMPT" --verified-out "$RUNNER_TEMP/verified-assets.json" "$@"
 
       # GITHUB_TOKEN בכוונה: אירוע ה-published שלו אינו מפעיל workflows, ולכן
