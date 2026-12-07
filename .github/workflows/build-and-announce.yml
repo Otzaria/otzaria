@@ -2458,12 +2458,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-record
-          # sign_rpm.sh refuses a primary key that the keyring does not authorize and verifies what it signed
-          signer=$(python3 tool/signing/cli.py authorized --purpose linux-rpm --require | head -n 1)
+          # the evidence command reads the real signer out of each RPM header and refuses an unidentified or unauthorized one
           found=0
           while IFS= read -r f; do
             found=1
-            python3 tool/signing/release/cli.py evidence --record-dir release-record --file "$f" --method rpm --signer "$signer"
+            python3 tool/signing/release/cli.py evidence --record-dir release-record --file "$f" --method rpm
           done < <(find dist -type f -name '*.rpm')
           [ "$found" = 1 ] || { echo "::error::no RPM to record evidence for"; exit 1; }
 
@@ -2791,9 +2790,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-record
-          signer=$(python3 tool/signing/cli.py authorized --purpose android --require | head -n 1)
           python3 tool/signing/cli.py verify-android --apk build/android-release/otzaria-android.apk
-          python3 tool/signing/release/cli.py evidence --record-dir release-record --file build/android-release/otzaria-android.apk --method apk-v2-v3 --signer "$signer"
+          python3 tool/signing/release/cli.py evidence --record-dir release-record --file build/android-release/otzaria-android.apk --method apk-v2-v3
 
       - name: Upload release assets
         if: needs.prepare_release.outputs.release_id != ''
