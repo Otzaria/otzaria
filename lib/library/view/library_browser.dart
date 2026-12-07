@@ -203,20 +203,14 @@ class FlatLibraryRow {
 List<FlatLibraryRow> buildFlatLibraryRows({
   required Category category,
   required Set<String> expandedPaths,
-  Set<String> talmudTextTitles = const {},
   BookSortOrder bookSortOrder = BookSortOrder.catalog,
   Map<Book, int> deathYears = const {},
 }) {
   final rows = <FlatLibraryRow>[];
 
   void collect(Category current, int level) {
-    final books =
-        current.books
-            .where(
-              (b) => !isTalmudBavliPdfLibraryDuplicate(b, talmudTextTitles),
-            )
-            .toList()
-          ..sort((a, b) => a.order.compareTo(b.order));
+    final books = current.books.toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
     final orderedBooks = orderBooks(
       books,
       order: bookSortOrder,
@@ -434,7 +428,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }
 
   List<Book> _orderedShelfBooks(Iterable<Book> books) => orderBooks(
-    _visibleBooks(books.toList())..sort((a, b) => a.order.compareTo(b.order)),
+    books.toList()..sort((a, b) => a.order.compareTo(b.order)),
     order: context.read<SettingsBloc>().state.bookSortOrder,
     titleOf: (book) => book.title,
     deathYearOf: (book) => _deathYears[book],
@@ -1359,7 +1353,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       _matchCountsTopics = topics;
       _matchCountsScope = state.searchScope;
       final counts = <LibraryMatchFilter, int>{};
-      for (final book in _filterByTopics(_visibleBooks(results), topics)) {
+      for (final book in _filterByTopics(results, topics)) {
         if (!state.searchScope.matchesBook(book)) continue;
         final bookKinds = kinds[book] ?? 0;
         for (final filter in LibraryMatchFilter.values) {
@@ -1972,12 +1966,10 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         }
         final settingsState = context.read<SettingsBloc>().state;
         if (state.searchResults case final results?) {
-          final visibleBooks = _visibleBooks(results);
-          final displayBooks = _displayedSearchBooks(state, visibleBooks);
+          final displayBooks = _displayedSearchBooks(state, results);
           final (:official, :other) = _displayedSearchCategories(state);
           final noUnfilteredResults =
-              visibleBooks.isEmpty &&
-              (state.searchCategoryResults?.isEmpty ?? true);
+              results.isEmpty && (state.searchCategoryResults?.isEmpty ?? true);
           if (noUnfilteredResults ||
               (state.searchScope.isActive &&
                   displayBooks.isEmpty &&
@@ -2235,8 +2227,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       return null;
     }
     return (state.searchResults?.contains(marked) ?? false) &&
-            state.matchesSearchBook(marked) &&
-            _visibleBooks([marked]).isNotEmpty
+            state.matchesSearchBook(marked)
         ? marked
         : null;
   }
@@ -2300,7 +2291,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     final isGrid = context.read<SettingsBloc>().state.libraryViewMode == 'grid';
     final results = state.searchResults;
     if (results != null) {
-      final books = _displayedSearchBooks(state, _visibleBooks(results));
+      final books = _displayedSearchBooks(state, results);
       return isGrid ? books.take(_kSearchGridBooksCap).toList() : books;
     }
     final category = state.currentCategory;
@@ -2563,7 +2554,6 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       buildFlatLibraryRows(
         category: category,
         expandedPaths: _expandedCategories,
-        talmudTextTitles: _talmudTextTitles(),
         bookSortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         deathYears: _deathYears,
       );
@@ -3234,29 +3224,6 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         ),
       ),
     );
-  }
-
-  Set<String>? _talmudTextTitlesCache;
-  Category? _talmudTextTitlesLibrary;
-
-  /// כותרות מהדורות הטקסט של מסכתות הבבלי, ממוטמנות פר-מופע ספרייה.
-  Set<String> _talmudTextTitles() {
-    final library = context.read<LibraryBloc>().state.library;
-    if (library == null) return const {};
-    if (!identical(library, _talmudTextTitlesLibrary)) {
-      _talmudTextTitlesLibrary = library;
-      _talmudTextTitlesCache = talmudBavliTextTitles(library);
-    }
-    return _talmudTextTitlesCache!;
-  }
-
-  /// מסנן מהתצוגה מהדורות PDF כפולות של מסכתות הבבלי — מוצגת רשומה אחת
-  /// למסכת, והפתיחה נקבעת לפי הגדרת פורמט הבבלי.
-  List<Book> _visibleBooks(List<Book> books) {
-    final titles = _talmudTextTitles();
-    return books
-        .where((b) => !isTalmudBavliPdfLibraryDuplicate(b, titles))
-        .toList();
   }
 
   /// [navigate] ו-[captureHistory] כבויים כשהספר נפתח כחלק מפתיחת כמה ספרים

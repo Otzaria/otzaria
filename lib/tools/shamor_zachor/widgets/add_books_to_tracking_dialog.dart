@@ -17,7 +17,6 @@ import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
@@ -69,38 +68,19 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
     super.dispose();
   }
 
-  Category? _talmudTextTitlesLibrary;
-  Set<String>? _talmudTextTitlesCache;
-
-  /// כותרות מהדורות הטקסט של מסכתות הבבלי, ממוטמנות פר-מופע ספרייה.
-  Set<String> _talmudTextTitles(Library library) {
-    if (!identical(library, _talmudTextTitlesLibrary)) {
-      _talmudTextTitlesLibrary = library;
-      _talmudTextTitlesCache = talmudBavliTextTitles(library);
-      _loadTrackedPdfs(library);
-    }
-    return _talmudTextTitlesCache!;
-  }
-
   /// ספרי ה-PDF בספרייה שכבר במעקב. זהותם נגזרת מתוכן הקובץ, ולכן נטענת
   /// ברקע ומסמנת אותם כשהיא מוכנה.
+  Library? _trackedPdfsLibrary;
   Set<PdfBook> _trackedPdfs = const {};
 
   Future<void> _loadTrackedPdfs(Library library) async {
     final tracked = await widget.dataProvider.trackedPdfBooksAmong(
       library.getAllBooks().whereType<PdfBook>(),
     );
-    if (mounted && identical(library, _talmudTextTitlesLibrary)) {
+    if (mounted && identical(library, _trackedPdfsLibrary)) {
       setState(() => _trackedPdfs = tracked);
     }
   }
-
-  /// מסתיר מהרשימה מהדורת PDF מצורפת של מסכת בבלי — היא שואלת את מזהה ספר
-  /// הטקסט, ולכן מעקב עליה היה כפילות של אותה שורה בדיוק.
-  List<Book> _visibleBooks(List<Book> books, Set<String> talmudTextTitles) =>
-      books
-          .where((b) => !isTalmudBavliPdfLibraryDuplicate(b, talmudTextTitles))
-          .toList();
 
   bool _isTracked(Book book) => _isOfficialSeforimBook(book)
       ? widget.dataProvider.isBookTrackedById(book.id!)
@@ -262,6 +242,11 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
           return const LoadingIndicator();
         }
 
+        if (!identical(library, _trackedPdfsLibrary)) {
+          _trackedPdfsLibrary = library;
+          _loadTrackedPdfs(library);
+        }
+
         return AppCard(
           child: _hasActiveSearch
               ? _buildSearchResults(library, colorScheme)
@@ -275,13 +260,11 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
     final topCategories = [...library.subCategories]
       ..sort((a, b) => a.order.compareTo(b.order));
 
-    final talmudTextTitles = _talmudTextTitles(library);
-
     return ListView(
       padding: EdgeInsets.zero,
       children: [
         for (final category in topCategories)
-          _buildCategoryNode(category, colorScheme, 0, talmudTextTitles),
+          _buildCategoryNode(category, colorScheme, 0),
       ],
     );
   }
@@ -290,7 +273,6 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
     Category category,
     ColorScheme colorScheme,
     int level,
-    Set<String> talmudTextTitles,
   ) {
     final hasChildren =
         category.subCategories.isNotEmpty || category.books.isNotEmpty;
@@ -354,11 +336,10 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
           for (final sub in [
             ...category.subCategories,
           ]..sort((a, b) => a.order.compareTo(b.order)))
-            _buildCategoryNode(sub, colorScheme, level + 1, talmudTextTitles),
-          for (final book in _visibleBooks(
-            category.books,
-            talmudTextTitles,
-          )..sort((a, b) => a.order.compareTo(b.order)))
+            _buildCategoryNode(sub, colorScheme, level + 1),
+          for (final book
+              in category.books.toList()
+                ..sort((a, b) => a.order.compareTo(b.order)))
             _buildBookTile(book, colorScheme, level + 1),
         ],
       ],
@@ -437,10 +418,9 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
 
   Widget _buildSearchResults(Library library, ColorScheme colorScheme) {
     final query = _query;
-    final matches = _visibleBooks(
-      library.getAllBooks().where((b) => b.title.contains(query)).toList(),
-      _talmudTextTitles(library),
-    )..sort((a, b) => a.title.compareTo(b.title));
+    final matches =
+        library.getAllBooks().where((b) => b.title.contains(query)).toList()
+          ..sort((a, b) => a.title.compareTo(b.title));
 
     if (matches.isEmpty) {
       return const OtzariaEmptyState(

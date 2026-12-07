@@ -206,17 +206,6 @@ extension OpenLinkTarget on State {
   }
 }
 
-/// כותרות מנורמלות של מהדורות הטקסט הרשמיות של מסכתות הבבלי — הקלט של
-/// [isTalmudBavliPdfLibraryDuplicate]; ספר אישי אינו מייצג את ה-PDF המובנה.
-Set<String> talmudBavliTextTitles(Category library) => {
-  for (final book in library.getAllBooks())
-    if (book is TextBook && book.source.isOfficial && isTalmudBavliBook(book))
-      normalizeBookTitle(book.title),
-};
-
-bool isTalmudBavliPdfLibraryDuplicate(Book book, Set<String> textTitles) =>
-    false;
-
 /// מעבר מפורש ל־PDF קיים, עם מיפוי מיקום והיסטוריה.
 /// מחזיר false כשהפתיחה הרגילה של ספר הטקסט צריכה להמשיך.
 Future<bool> openLibraryBookPerTalmudBavliFormat(

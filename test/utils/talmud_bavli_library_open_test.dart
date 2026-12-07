@@ -213,15 +213,6 @@ void main() {
     },
   );
 
-  test('existing Bavli PDFs remain visible beside the official text', () {
-    final built = _buildLibrary();
-    final pdf = built.library.getCompanionBook(built.text, PdfBook) as PdfBook;
-    final titles = talmudBavliTextTitles(built.library);
-    expect(titles, contains(normalizeBookTitle(built.text.title)));
-    expect(isTalmudBavliBook(pdf), isTrue);
-    expect(isTalmudBavliPdfLibraryDuplicate(pdf, titles), isFalse);
-  });
-
   group('openLibraryBookPerTalmudBavliFormat', () {
     testWidgets('בחירת PDF מפורשת: מסכת בלי מיקום נפתחת בדף 1', (
       tester,

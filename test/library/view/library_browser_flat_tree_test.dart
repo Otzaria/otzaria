@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 
 Category _category(
@@ -39,11 +40,9 @@ TextBook _book(String title, {int order = 999}) =>
 List<FlatLibraryRow> _rows(
   Category root, {
   Set<String> expanded = const {},
-  Set<String> talmudTextTitles = const {},
 }) => buildFlatLibraryRows(
   category: root,
   expandedPaths: expanded,
-  talmudTextTitles: talmudTextTitles,
 );
 
 void main() {
@@ -195,23 +194,34 @@ void main() {
           'שבת',
         ),
       );
-      final seder = _category('סדר זרעים', books: [_book('ברכות')]);
+      final text = _book('ברכות');
+      final manualPdf = PdfBook(
+        title: 'ברכות',
+        path: '/personal/ברכות.PDF',
+        source: BookSource.user,
+      );
+      final seder = _category('סדר זרעים', books: [text]);
       final bavli = _category(
         'תלמוד בבלי',
         subCategories: [seder],
-        books: [pdf, orphanPdf],
+        books: [pdf, orphanPdf, manualPdf],
       );
       final root = _library([bavli]);
 
       final rows = _rows(
         root,
         expanded: {bavli.path, seder.path},
-        talmudTextTitles: {'ברכות'},
       );
 
-      final pdfRows = rows.where((r) => r.book is PdfBook).toList();
-      expect(pdfRows.map((row) => row.book!.title), ['ברכות', 'שבת']);
-      expect(rows.where((r) => r.book is TextBook).single.book!.title, 'ברכות');
+      expect(
+        rows.map((row) => row.book).whereType<Book>(),
+        unorderedEquals([
+          same(text),
+          same(pdf),
+          same(manualPdf),
+          same(orphanPdf),
+        ]),
+      );
     });
 
     test('parentPath משקף את הקטגוריה המכילה (ייחודיות keys)', () {
