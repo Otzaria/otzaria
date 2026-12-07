@@ -98,6 +98,7 @@ class CrashPromptDialog extends StatefulWidget {
 
   static const String title = 'אוצריא נסגרה באופן לא צפוי';
   static const String hangTitle = 'אוצריא נתקעה';
+  static const String exitTitle = 'אוצריא קרסה בזמן הסגירה';
 
   @override
   State<CrashPromptDialog> createState() => _CrashPromptDialogState();
@@ -208,6 +209,8 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
             title: context.settingsText(
               widget.candidate.isHang
                   ? CrashPromptDialog.hangTitle
+                  : widget.candidate.duringExit
+                  ? CrashPromptDialog.exitTitle
                   : CrashPromptDialog.title,
             ),
             subtitle: _incidentText(context),
@@ -227,6 +230,11 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
 
   String _incidentText(BuildContext context) {
     final candidate = widget.candidate;
+    if (candidate.duringExit) {
+      return context.settingsText(
+        'בפעם הקודמת שסגרת את התוכנה, היא קרסה במהלך הסגירה.',
+      );
+    }
     if (!candidate.isHang) {
       return context.settingsText(
         'בהפעלה הקודמת התוכנה נסגרה בלי סגירה מסודרת.',

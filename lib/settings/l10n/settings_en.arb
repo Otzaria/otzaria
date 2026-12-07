@@ -1858,6 +1858,8 @@
   "לצרף את קובץ הקריסה (minidump)": "Include the crash dump (minidump)",
   "אוצריא נסגרה באופן לא צפוי": "Otzaria closed unexpectedly",
   "אוצריא נתקעה": "Otzaria stopped responding",
+  "אוצריא קרסה בזמן הסגירה": "Otzaria crashed while closing",
+  "בפעם הקודמת שסגרת את התוכנה, היא קרסה במהלך הסגירה.": "The last time you closed the program, it crashed while closing.",
   "בהפעלה הקודמת התוכנה נסגרה בלי סגירה מסודרת.": "During the previous session, the program closed unexpectedly.",
   "בהפעלה הקודמת התוכנה הפסיקה להגיב.": "During the previous session, the program stopped responding.",
   "התוכנה הפסיקה להגיב למשך {seconds} שניות.": "The program stopped responding for {seconds} seconds.",

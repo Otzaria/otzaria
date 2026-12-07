@@ -14,23 +14,34 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 
-/// תוכן `logs/session.lock` — סימן שהתהליך רץ ועוד לא נסגר כראוי.
+/// תוכן `logs/session.lock` — סימן שהתהליך רץ, או שהתחיל לצאת ([exitingAt]).
 @immutable
 class SessionLock {
   const SessionLock({
     required this.pid,
     required this.version,
     required this.startedAt,
+    this.exitingAt,
+    this.errorLogOffset,
   });
 
   final int pid;
   final String version;
   final DateTime startedAt;
 
+  /// תחילת יציאה מסודרת. אחריה רק קריסה נייטיבית נחשבת ראיה.
+  final DateTime? exitingAt;
+
+  /// אורך errors.txt ב-[exitingAt]: בהפעלה הבאה נקרא רק מה שנוסף אחריו.
+  final int? errorLogOffset;
+
   Map<String, dynamic> toJson() => {
     'pid': pid,
     'version': version,
     'startedAt': startedAt.toUtc().toIso8601String(),
+    if (exitingAt case final exitingAt?)
+      'exitingAt': exitingAt.toUtc().toIso8601String(),
+    'errorLogOffset': ?errorLogOffset,
   };
 
   static SessionLock? tryParse(String content) {
@@ -44,6 +55,11 @@ class SessionLock {
         pid: pid,
         version: '${json['version'] ?? ''}',
         startedAt: startedAt,
+        exitingAt: DateTime.tryParse('${json['exitingAt']}'),
+        errorLogOffset: switch (json['errorLogOffset']) {
+          final int offset when offset >= 0 => offset,
+          _ => null,
+        },
       );
     } catch (_) {
       return null;
@@ -66,6 +82,7 @@ class CrashCandidate {
     this.minidumpSignature,
     this.kind = CrashIncidentKind.crash,
     this.details,
+    this.duringExit = false,
   }) : hangDuration = null,
        occurredInPreviousRun = true;
 
@@ -79,6 +96,7 @@ class CrashCandidate {
     this.previousSession,
     this.occurredInPreviousRun = false,
   }) : kind = CrashIncidentKind.hang,
+       duringExit = false,
        hasStartupStall = false,
        hasMinidump = false,
        minidump = null,
@@ -90,6 +108,9 @@ class CrashCandidate {
   final bool occurredInPreviousRun;
 
   bool get isHang => kind == CrashIncidentKind.hang;
+
+  /// הקריסה קרתה אחרי שהמשתמש סגר את התוכנה, בזמן הפירוק.
+  final bool duringExit;
 
   /// משך התקיעה, כשהיא הסתיימה ונמדדה.
   final Duration? hangDuration;
@@ -139,6 +160,7 @@ class UncleanExitDetector {
                ? readSystemExitEvidence
                : _noSystemEvidence),
        _currentPid = currentPid ?? pid,
+       _clock = clock ?? DateTime.now,
        _processStartedAt = processStartedAt ?? (clock ?? DateTime.now)();
 
   static const String lockFileName = 'session.lock';
@@ -157,6 +179,7 @@ class UncleanExitDetector {
   final DateTime? Function(int pid) _processCreatedAt;
   final SystemExitEvidenceReader _systemExitEvidence;
   final int _currentPid;
+  final DateTime Function() _clock;
   final DateTime _processStartedAt;
 
   String get lockPath => p.join(logsDirectory, lockFileName);
@@ -185,29 +208,36 @@ class UncleanExitDetector {
     }
   }
 
-  /// מוחק את הנעילה ביציאה מסודרת (סינכרוני — מסלול הסגירה אינו ממתין).
+  /// מסמן יציאה מסודרת בנעילה, כדי שקריסה בפירוק תדווח בהפעלה הבאה.
+  /// סינכרוני — מסלול הסגירה אינו ממתין. נעילה של תהליך אחר טרם נבדקה.
   void markCleanExitSync() {
     try {
       final file = File(lockPath);
-      if (_ownsLock(file)) file.deleteSync();
+      if (file.existsSync()) {
+        final lock = SessionLock.tryParse(file.readAsStringSync());
+        if (lock == null) {
+          file.deleteSync();
+        } else if (lock.pid == _currentPid && lock.exitingAt == null) {
+          file.writeAsStringSync(
+            jsonEncode(
+              SessionLock(
+                pid: lock.pid,
+                version: lock.version,
+                startedAt: lock.startedAt,
+                exitingAt: _clock(),
+                errorLogOffset: _errorLogLengthSync(),
+              ).toJson(),
+            ),
+          );
+        }
+      }
     } on FileSystemException {
-      // אין נעילה — אין מה לסמן.
+      // אין נעילה, או שאינה נגישה — אין מה לסמן.
     }
     try {
       File(startupLockPath(_currentPid)).deleteSync();
     } on FileSystemException {
       // כבר נמחקה ב-startSession.
-    }
-  }
-
-  /// נעילה של תהליך אחר שייכת להפעלה שטרם נבדקה — מחיקתה תאבד את הקריסה.
-  bool _ownsLock(File file) {
-    try {
-      if (!file.existsSync()) return false;
-      final lock = SessionLock.tryParse(file.readAsStringSync());
-      return lock == null || lock.pid == _currentPid;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -228,6 +258,11 @@ class UncleanExitDetector {
       }
     } catch (_) {}
     if (lock != null && (lock.pid == _currentPid || _isStillRunning(lock))) {
+      lock = null;
+    }
+    if (lock != null &&
+        lock.exitingAt != null &&
+        !await _crashedWhileExiting(lock)) {
       lock = null;
     }
     // הוותיקה מכולן: רשומות של כל ההפעלות שלא נסגרו נכנסות לבדיקה.
@@ -254,8 +289,13 @@ class UncleanExitDetector {
           (b) =>
               b.isAppHangRecovered && !b.timestamp!.isBefore(hang.timestamp!),
         );
+    final exiting = previous.exitingAt != null;
     final evidence = blocks
-        .where((b) => b.isCrashEvidence || unrecoveredHang(b))
+        .where(
+          (b) => exiting
+              ? b.isNativeCrash
+              : b.isCrashEvidence || unrecoveredHang(b),
+        )
         .toList();
     if (evidence.isEmpty && !dump.found) {
       // בלי אירוע מערכת אין להבדיל קריסה שקטה מכיבוי חשמל או הריגה ידנית.
@@ -289,7 +329,58 @@ class UncleanExitDetector {
       kind: evidence.isNotEmpty && evidence.last.isAppHang
           ? CrashIncidentKind.hang
           : CrashIncidentKind.crash,
+      duringExit: exiting,
+      details: exiting
+          ? 'Crashed during exit; close started at '
+                '${previous.exitingAt!.toUtc().toIso8601String()}'
+          : null,
     );
+  }
+
+  /// אחרי תחילת היציאה שגיאות Dart בצעדי הכיבוי, או הריגה בידי ה-watchdog,
+  /// אינן קריסה. נקרא רק מה שנוסף ל-errors.txt מאז, בלי פענוח.
+  Future<bool> _crashedWhileExiting(SessionLock lock) async {
+    if (await _nativeCrashAppendedSince(lock.errorLogOffset ?? 0)) return true;
+    // mtime ב-FAT32 מעוגל ל-2 שניות, וקריסת פירוק קורית שניות אחרי הסימון.
+    final since = lock.exitingAt!.subtract(const Duration(seconds: 2));
+    return (await _minidumpSince(since)).found;
+  }
+
+  static const String _nativeCrashHeader = '=== Native crash ';
+
+  Future<bool> _nativeCrashAppendedSince(int offset) async {
+    try {
+      final file = File(errorLogPath);
+      if (!await file.exists()) return false;
+      final length = await file.length();
+      // קובץ שקוצר מאז נכתב מחדש: בודקים את הזנב כולו.
+      final start = length < offset ? 0 : offset;
+      if (length == start) return false;
+      final from = length - start > maxErrorLogReadBytes
+          ? length - maxErrorLogReadBytes
+          : start;
+      final raf = await file.open();
+      try {
+        await raf.setPosition(from);
+        final bytes = await raf.read(length - from);
+        return utf8
+            .decode(bytes, allowMalformed: true)
+            .contains(_nativeCrashHeader);
+      } finally {
+        await raf.close();
+      }
+    } catch (error) {
+      debugPrint('UncleanExitDetector: errors.txt unreadable: $error');
+      return false;
+    }
+  }
+
+  int? _errorLogLengthSync() {
+    try {
+      return File(errorLogPath).lengthSync();
+    } on FileSystemException {
+      return null;
+    }
   }
 
   Future<({SessionLock session, SystemExitEvidence evidence})?>
