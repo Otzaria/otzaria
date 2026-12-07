@@ -214,7 +214,9 @@ class InstalledPlugin {
       manifest: manifest ?? this.manifest,
       installedAt: installedAt ?? this.installedAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      windowsStorageOrigin: windowsStorageOrigin,
+      windowsStorageOrigin: manifest == null
+          ? windowsStorageOrigin
+          : resolvedWindowsStorageOrigin,
       sourceType: sourceType ?? this.sourceType,
       devRootPath: clearDevRootPath ? null : (devRootPath ?? this.devRootPath),
       userOrder: clearUserOrder ? null : (userOrder ?? this.userOrder),

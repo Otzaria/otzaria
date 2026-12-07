@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -34,7 +33,6 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_content_blockers.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
-import 'package:otzaria/plugins/services/plugin_file_origin_storage_migration.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_fonts.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
@@ -221,17 +219,33 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return PluginNetworkPolicy.none;
       });
 
-  /// Keep the established Windows headless and macOS origins.
-  bool get pluginUsesIsolatedAssetOrigin =>
-      defaultTargetPlatform == TargetPlatform.windows &&
-      plugin.resolvedWindowsStorageOrigin !=
-          PluginWindowsStorageOrigin.legacyHeadless;
+  String? get _pluginAssetOrigin => pluginAssetOriginFor(plugin);
+
+  bool get _pluginUsesFileAssets =>
+      !plugin.isLocalhostDev && _pluginAssetOrigin == null;
+
+  Future<CustomSchemeResponse?> servePluginResource(
+    WebUri url, {
+    String? headlessEntrypoint,
+  }) async {
+    final origin = _pluginAssetOrigin;
+    if (origin == null) return null;
+    return servePluginAsset(
+      url: url,
+      pluginId: plugin.pluginId,
+      rootPath: plugin.resolvedRootPath,
+      origin: origin,
+      headlessEntrypoint: headlessEntrypoint,
+      contentSecurityPolicy: await pluginContentSecurityPolicy(),
+    );
+  }
 
   /// ה-CSP שמצורף לכל קובץ של התוסף שמוגש דרך אוצריא.
   Future<String> pluginContentSecurityPolicy() async =>
       buildPluginContentSecurityPolicy(
         pluginId: plugin.pluginId,
-        isolatedOrigin: pluginUsesIsolatedAssetOrigin,
+        assetOrigin: _pluginAssetOrigin,
+        allowFileAssets: _pluginUsesFileAssets,
         policy: await networkPolicy,
         fileServerPort: await PluginFileServer.instance.ensurePort(),
       );
@@ -240,45 +254,6 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   /// ליצור את ה-WebView: בלעדיהם הוא נטען בלי שום שער רשת.
   List<ContentBlocker>? get pluginContentBlockers =>
       pluginNetworkUsesContentBlockers ? _contentBlockers : const [];
-
-  Future<void>? _storageRestore;
-  bool _storageRestored = false;
-  String? pluginStorageRestoreError;
-
-  /// Wait before opening the plugin so a failed restore cannot race its
-  /// own initialization of localStorage and IndexedDB.
-  bool pluginStorageReady(WebUri entrypoint) {
-    if (_storageRestored ||
-        !PluginFileOriginStorageMigration.applies ||
-        plugin.isLocalhostDev ||
-        plugin.resolvedWindowsStorageOrigin !=
-            PluginWindowsStorageOrigin.legacyFile) {
-      return true;
-    }
-    _storageRestore ??= _restoreStorage(entrypoint);
-    return false;
-  }
-
-  Future<void> _restoreStorage(WebUri entrypoint) async {
-    try {
-      await PluginFileOriginStorageMigration.instance.ensureRestored(
-        plugin.pluginId,
-        entrypoint,
-      );
-      if (mounted) setState(() => _storageRestored = true);
-    } catch (e) {
-      debugPrint('$logTag [${plugin.pluginId}] storage restore: $e');
-      if (mounted) setState(() => pluginStorageRestoreError = e.toString());
-    }
-  }
-
-  void retryPluginStorageRestore() {
-    if (!mounted) return;
-    setState(() {
-      _storageRestore = null;
-      pluginStorageRestoreError = null;
-    });
-  }
 
   Map<String, dynamic> currentThemePayload() {
     if (!mounted) {
@@ -685,20 +660,6 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// ה-URI של נקודת הכניסה — בווינדוס ובמק דרך [pluginAssetScheme], ובשאר
-  /// `file://`.
-  WebUri pluginEntrypointUri(String htmlPath, {required bool assetScheme}) =>
-      plugin.isLocalhostDev
-      ? WebUri(htmlPath)
-      : assetScheme
-      ? pluginAssetUri(
-          pluginId: plugin.pluginId,
-          rootPath: plugin.resolvedRootPath,
-          filePath: htmlPath,
-          isolatedOrigin: pluginUsesIsolatedAssetOrigin,
-        )
-      : WebUri.uri(Uri.file(htmlPath));
-
   /// רושם את ה-controller אצל ה-Dispatcher וה-bridge (ו-[onAttached]);
   /// שרת פיתוח נטען כאן ([entrypoint]) ולא ב-initialUrlRequest.
   /// בכשל מבטל את הרישום ומחזיר false.
@@ -807,9 +768,16 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         await onDeepLink(uri, navigationAction);
         return NavigationActionPolicy.CANCEL;
       }
-      if (isPluginAssetScheme(uri.scheme)) return NavigationActionPolicy.ALLOW;
+      if (isPluginAssetScheme(uri.scheme)) {
+        final origin = Uri.tryParse(_pluginAssetOrigin ?? '');
+        return origin?.scheme == uri.scheme && origin?.host == uri.host
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      }
       if (uri.scheme == 'file') {
-        if (_isInsideRoot(uri)) return NavigationActionPolicy.ALLOW;
+        if (_pluginUsesFileAssets && _isInsideRoot(uri)) {
+          return NavigationActionPolicy.ALLOW;
+        }
       } else if (uri.scheme == 'data' ||
           uri.scheme == 'blob' ||
           uri.scheme == 'about') {
@@ -842,6 +810,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     try {
       final uri = request.url;
       if (headless &&
+          _pluginUsesFileAssets &&
           uri.scheme == 'file' &&
           isPluginHeadlessShellPath(
             uri.toFilePath(),
@@ -855,7 +824,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         );
       }
       if (uri.scheme == 'file') {
-        if (!_isInsideRoot(uri)) return _forbidden();
+        if (!_pluginUsesFileAssets || !_isInsideRoot(uri)) return _forbidden();
         // כל קובץ מוגש מכאן עם ה-CSP, לא רק HTML: גם SVG או XML שנפתחים כמסמך
         // מריצים סקריפט, ו-Worker מקבל את המדיניות מתשובת הסקריפט שלו.
         final path = uri.toFilePath();

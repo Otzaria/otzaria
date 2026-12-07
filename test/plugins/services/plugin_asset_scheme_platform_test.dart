@@ -1,68 +1,130 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
+import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 import 'package:path/path.dart' as p;
 
-/// issue #6809: בווינדוס תוסף עם ממשק נטען מ-`file://`, ולכל דפי `file://`
-/// יש origin אחד — כל התוספים חלקו localStorage ו-IndexedDB, ו-`clear()`
-/// בתוסף אחד מחק את הנתונים של כולם.
 void main() {
+  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  /// ה-origin שבו נטען דף התוסף [pluginId] בפלטפורמה הנוכחית — אותה הכרעה
-  /// שבה משתמשים PluginTabPage ומופע הרקע (`pluginEntrypointUri`).
-  String entrypointOrigin(String pluginId) {
-    final root = p.join('plugins', pluginId);
-    final file = p.join(root, 'index.html');
-    final uri = pluginAssetSchemeEnabled
-        ? pluginAssetUri(
-            pluginId: pluginId,
-            rootPath: root,
-            filePath: file,
-            isolatedOrigin: defaultTargetPlatform == TargetPlatform.windows,
-          )
-        : Uri.file(file);
-    return '${uri.scheme}://${uri.host}';
+  InstalledPlugin plugin({
+    String id = 'com.example.plugin',
+    PluginWindowsStorageOrigin? storageOrigin,
+    bool headless = false,
+  }) {
+    final manifest = PluginManifest.fromJson({
+      'id': id,
+      'name': 'Storage fixture',
+      'version': '1.0.0',
+      'entrypoint': headless ? 'index.js' : 'index.html',
+      'headless': headless,
+    });
+    return InstalledPlugin(
+      pluginId: id,
+      name: manifest.name,
+      version: manifest.version,
+      installPath: p.absolute('plugins', id),
+      entrypointPath: manifest.entrypoint,
+      enabled: true,
+      pinned: false,
+      manifest: manifest,
+      installedAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      windowsStorageOrigin: storageOrigin,
+    );
   }
 
-  test('ווינדוס: לכל תוסף עם ממשק origin משלו, לא file://', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final a = entrypointOrigin('com.bookeditor.leaflets');
-    final b = entrypointOrigin('com.example.luach');
-    expect(a, isNot('file://'));
-    expect(b, isNot('file://'));
-    expect(a, isNot(b));
+  test('Windows visible installs keep their file origin in both hosts', () {
+    final old = plugin();
+    for (final path in ['index.html', 'background.html']) {
+      final url = pluginEntrypointUriFor(old, p.join(old.installPath, path));
+      expect(url.scheme, 'file');
+    }
   });
 
-  test('Windows preserves existing headless origins and distinguishes IDs', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    const first = 'com.example.tool_one';
-    const second = 'com.example.tool-one';
-    expect(entrypointOrigin(first), isNot(entrypointOrigin(second)));
+  test('a legacy headless origin survives a change to a visible entry', () {
+    final old = plugin(headless: true);
+    final visible = old.copyWith(manifest: plugin().manifest);
+    expect(pluginAssetOriginFor(old), startsWith('otzaria-plugin://'));
+    expect(pluginAssetOriginFor(visible), pluginAssetOriginFor(old));
+  });
+
+  test('a legacy visible plugin can load its virtual module shell', () async {
+    final old = plugin();
+    final headless = old.copyWith(manifest: plugin(headless: true).manifest);
+    final shell = pluginEntrypointUriFor(
+      headless,
+      pluginHeadlessShellPath(headless.installPath),
+    );
+    final response = await servePluginAsset(
+      url: shell,
+      pluginId: headless.pluginId,
+      rootPath: headless.installPath,
+      origin: pluginAssetOriginFor(headless),
+      headlessEntrypoint: headless.manifest.entrypoint,
+    );
+    expect(shell.scheme, pluginAssetScheme);
+    expect(String.fromCharCodes(response!.data), contains('type="module"'));
     expect(
-      pluginAssetOrigin(first),
-      'otzaria-plugin://com.example.tool-one',
+      pluginAssetOriginFor(headless.copyWith(manifest: old.manifest)),
+      isNull,
     );
-    expect(entrypointOrigin(first), isNot(pluginAssetOrigin(first)));
   });
 
-  test('ווינדוס: ה-CSP אינו מתיר file: (דף תוסף אחר)', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final csp = buildPluginContentSecurityPolicy(
-      pluginId: 'a.plugin',
-      policy: PluginNetworkPolicy.none,
-      fileServerPort: 1,
-    );
-    expect(csp.split(' '), isNot(contains('file:')));
-    expect(pluginFrameAncestorsDirective('a.plugin'), isNot(contains('file:')));
-  });
+  test(
+    'new Windows foreground and background share only their plugin origin',
+    () {
+      final a = plugin(
+        storageOrigin: PluginWindowsStorageOrigin.isolated,
+      );
+      final b = plugin(
+        storageOrigin: PluginWindowsStorageOrigin.isolated,
+        id: 'com.example.other',
+      );
+      final visible = pluginEntrypointUriFor(
+        a,
+        p.join(a.installPath, 'index.html'),
+      );
+      final background = pluginEntrypointUriFor(
+        a,
+        p.join(a.installPath, 'background.html'),
+      );
+      expect(visible.scheme, isolatedPluginAssetScheme);
+      expect(background.host, visible.host);
+      expect(pluginAssetOriginFor(a), isNot(pluginAssetOriginFor(b)));
+      expect(
+        pluginAssetOriginFor(
+          a.copyWith(manifest: plugin(headless: true).manifest),
+        ),
+        pluginAssetOriginFor(a),
+      );
+      expect(
+        pluginAssetOrigin('com.example.tool_one', isolated: true),
+        isNot(pluginAssetOrigin('com.example.tool-one', isolated: true)),
+      );
+      final csp = buildPluginContentSecurityPolicy(
+        pluginId: a.pluginId,
+        assetOrigin: pluginAssetOriginFor(a),
+        policy: PluginNetworkPolicy.none,
+        fileServerPort: 1,
+      );
+      expect(csp.split(' '), isNot(contains('file:')));
+      expect(csp, contains(pluginAssetOriginFor(a)!));
+    },
+  );
 
-  test('לינוקס ואנדרואיד נשארים על file://', () {
+  test('macOS keeps its scheme and Linux/Android stay on file URLs', () {
+    final fresh = plugin(storageOrigin: PluginWindowsStorageOrigin.isolated);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(pluginAssetOriginFor(fresh), startsWith('otzaria-plugin://'));
     for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
       debugDefaultTargetPlatformOverride = platform;
-      expect(pluginAssetSchemeEnabled, isFalse, reason: '$platform');
+      expect(pluginAssetOriginFor(fresh), isNull, reason: '$platform');
     }
   });
 }
