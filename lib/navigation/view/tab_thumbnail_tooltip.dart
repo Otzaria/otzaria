@@ -91,7 +91,7 @@ class TabThumbnailTooltip extends StatelessWidget {
           child: ExcludeSemantics(
             child: _TabThumbnailBody(
               tab: source.tab,
-              cache: source.cache,
+              cache: source.selected ? null : source.cache,
               message: message,
             ),
           ),
@@ -110,7 +110,7 @@ class _TabThumbnailBody extends StatefulWidget {
   });
 
   final Object tab;
-  final TabThumbnailCache cache;
+  final TabThumbnailCache? cache;
   final String message;
 
   @override
@@ -123,13 +123,14 @@ class _TabThumbnailBodyState extends State<_TabThumbnailBody> {
   @override
   void initState() {
     super.initState();
-    _image = widget.cache.cloneFor(widget.tab);
+    _image = widget.cache?.cloneFor(widget.tab);
     unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
     final tab = widget.tab;
     final cache = widget.cache;
+    if (cache == null) return;
     try {
       await cache.refresh(tab);
     } catch (_) {
@@ -154,7 +155,7 @@ class _TabThumbnailBodyState extends State<_TabThumbnailBody> {
     if (!identical(widget.tab, oldWidget.tab) ||
         !identical(widget.cache, oldWidget.cache)) {
       _image?.dispose();
-      _image = widget.cache.cloneFor(widget.tab);
+      _image = widget.cache?.cloneFor(widget.tab);
       unawaited(_refresh());
     }
   }

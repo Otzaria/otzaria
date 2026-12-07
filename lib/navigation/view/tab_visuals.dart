@@ -449,7 +449,7 @@ class TabTitleTooltip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thumbnail = TabThumbnailScope.maybeOf(context);
-    if (thumbnail != null && !thumbnail.selected) {
+    if (thumbnail != null) {
       return TabThumbnailTooltip(
         source: thumbnail,
         message: message,
