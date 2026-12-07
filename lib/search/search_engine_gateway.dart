@@ -18,6 +18,7 @@ const Object _unset = Object();
 class SearchEngineRequest {
   final String query;
   final List<String> facets;
+  final List<BookLineRange>? lineRanges;
   final int limit;
   final int offset;
   final ResultsOrder order;
@@ -74,6 +75,7 @@ class SearchEngineRequest {
   const SearchEngineRequest({
     required this.query,
     required this.facets,
+    this.lineRanges,
     this.limit = 0,
     this.offset = 0,
     this.order = ResultsOrder.relevance,
@@ -102,6 +104,7 @@ class SearchEngineRequest {
   SearchEngineRequest copyWith({
     String? query,
     List<String>? facets,
+    Object? lineRanges = _unset,
     int? limit,
     int? offset,
     ResultsOrder? order,
@@ -135,6 +138,9 @@ class SearchEngineRequest {
           : expectedSnapshot as String?,
       query: query ?? this.query,
       facets: facets ?? this.facets,
+      lineRanges: identical(lineRanges, _unset)
+          ? this.lineRanges
+          : lineRanges as List<BookLineRange>?,
       limit: limit ?? this.limit,
       offset: offset ?? this.offset,
       order: order ?? this.order,
@@ -189,6 +195,9 @@ class SemanticSearchRequest {
   /// מזהה עימוד מקומי שנשמר בבקשות ההמשך של אותו חיפוש.
   final String? paginationSessionId;
 
+  /// Whether a semantic-only consumer also needs a corpus-wide lexical count.
+  final bool lexicalCount;
+
   const SemanticSearchRequest({
     required this.query,
     required this.facets,
@@ -202,6 +211,7 @@ class SemanticSearchRequest {
     this.matchTaamim = false,
     this.votes = const [],
     this.paginationSessionId,
+    this.lexicalCount = true,
   });
 
   /// מנוע החיפוש תומך במרחק עריכה עד [kMaxFuzzyDistance].
@@ -520,6 +530,7 @@ class RustSearchEngineOperations
     return _engine.search(
       regexTerms: words.map(RegExp.escape).toList(),
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       slop: 0,
@@ -536,6 +547,7 @@ class RustSearchEngineOperations
     return _engine.searchExact(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       order: request.order,
@@ -552,6 +564,7 @@ class RustSearchEngineOperations
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       distance: request.distance,
@@ -580,6 +593,7 @@ class RustSearchEngineOperations
     return _engine.searchFuzzy(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       maxDistance: _fuzzyDistance(request.distance),
@@ -592,11 +606,13 @@ class RustSearchEngineOperations
   }
 
   @override
-  Future<List<SearchResult>> searchSmartLexical(SearchEngineRequest request) {
-    primeSmartHighlightPattern(request);
-    return _engine.searchSmartLexical(
+  Future<List<SearchResult>> searchSmartLexical(
+    SearchEngineRequest request,
+  ) async {
+    final results = await _engine.searchSmartLexical(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       lexicalMode: request.searchMode == SearchMode.exact
@@ -608,13 +624,18 @@ class RustSearchEngineOperations
       matchTaamim: request.matchTaamim,
       cancelRequestId: request.cancelRequestId,
     );
+    if (request.offset == 0 && results.isNotEmpty) {
+      primeSmartHighlightPattern(request);
+    }
+    return results;
   }
 
   @override
   Future<SemanticSearchResponse> searchSemantic(SemanticSearchRequest request) {
     final token = SemanticCancellationToken();
     return _engine
-        .searchSemantic(
+        .searchSemanticWithLexicalCount(
+          lexicalCount: request.lexicalCount,
           query: request.query,
           facets: request.facets,
           limit: request.limit,
@@ -672,6 +693,7 @@ class RustSearchEngineOperations
     return _engine.searchAndCountExact(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       order: request.order,
@@ -690,6 +712,7 @@ class RustSearchEngineOperations
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       distance: request.distance,
@@ -718,6 +741,7 @@ class RustSearchEngineOperations
     return _engine.searchAndCountFuzzy(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       maxDistance: _fuzzyDistance(request.distance),
@@ -741,6 +765,7 @@ class RustSearchEngineOperations
     return _engine.searchExactStream(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       order: request.order,
@@ -761,6 +786,7 @@ class RustSearchEngineOperations
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       distance: request.distance,
@@ -793,6 +819,7 @@ class RustSearchEngineOperations
     return _engine.searchFuzzyStream(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       limit: request.limit,
       offset: request.offset,
       maxDistance: _fuzzyDistance(request.distance),
@@ -812,6 +839,7 @@ class RustSearchEngineOperations
     return _engine.countExact(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       matchNikud: request.matchNikud,
       matchTaamim: request.matchTaamim,
       cancelRequestId: request.cancelRequestId,
@@ -824,6 +852,7 @@ class RustSearchEngineOperations
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       distance: request.distance,
       negativeDistance: request.negativeDistance,
       customSpacing: request.customSpacing,
@@ -848,6 +877,7 @@ class RustSearchEngineOperations
     return _engine.countFuzzy(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       maxDistance: _fuzzyDistance(request.distance),
       matchNikud: request.matchNikud,
       matchTaamim: request.matchTaamim,
@@ -862,6 +892,7 @@ class RustSearchEngineOperations
     return _engine.countByBookExact(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       matchNikud: request.matchNikud,
       matchTaamim: request.matchTaamim,
       cancelRequestId: request.cancelRequestId,
@@ -874,6 +905,7 @@ class RustSearchEngineOperations
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       distance: request.distance,
       negativeDistance: request.negativeDistance,
       customSpacing: request.customSpacing,
@@ -898,6 +930,7 @@ class RustSearchEngineOperations
     return _engine.countByBookFuzzy(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       maxDistance: _fuzzyDistance(request.distance),
       matchNikud: request.matchNikud,
       matchTaamim: request.matchTaamim,
@@ -917,6 +950,7 @@ class RustSearchEngineOperations
     return _engine.getFacetCountsExact(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       facetPrefix: facetPrefix,
       matchNikud: request.matchNikud,
       matchTaamim: request.matchTaamim,
@@ -931,6 +965,7 @@ class RustSearchEngineOperations
     return _engine.getFacetCountsAdvanced(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       facetPrefix: facetPrefix,
       distance: request.distance,
       negativeQuery: request.negativeQuery,
@@ -959,6 +994,7 @@ class RustSearchEngineOperations
     return _engine.getFacetCountsFuzzy(
       query: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       facetPrefix: facetPrefix,
       maxDistance: _fuzzyDistance(request.distance),
       matchNikud: request.matchNikud,
@@ -982,6 +1018,7 @@ class RustSearchEngineOperations
         return _engine.searchExactStreamWithCounts(
           query: request.query,
           facets: request.facets,
+          lineRanges: request.lineRanges,
           limit: request.limit,
           offset: request.offset,
           order: request.order,
@@ -996,6 +1033,7 @@ class RustSearchEngineOperations
           query: request.query,
           negativeQuery: request.negativeQuery,
           facets: request.facets,
+          lineRanges: request.lineRanges,
           limit: request.limit,
           offset: request.offset,
           distance: request.distance,
@@ -1022,6 +1060,7 @@ class RustSearchEngineOperations
         return _engine.searchFuzzyStreamWithCounts(
           query: request.query,
           facets: request.facets,
+          lineRanges: request.lineRanges,
           limit: request.limit,
           offset: request.offset,
           maxDistance: _fuzzyDistance(request.distance),
@@ -1055,6 +1094,7 @@ class RustSearchEngineOperations
       yield* _engine.searchUserRegexStream(
         raw: request.query,
         facets: request.facets,
+        lineRanges: request.lineRanges,
         limit: request.limit,
         offset: request.offset,
         order: request.order,
@@ -1073,6 +1113,7 @@ class RustSearchEngineOperations
         (token) => _engine.countUserRegex(
           raw: request.query,
           facets: request.facets,
+          lineRanges: request.lineRanges,
           cancellation: token,
         ),
       );
@@ -1084,6 +1125,7 @@ class RustSearchEngineOperations
         (token) => _engine.countByBookUserRegex(
           raw: request.query,
           facets: request.facets,
+          lineRanges: request.lineRanges,
           cancellation: token,
         ),
       );
@@ -1097,6 +1139,7 @@ class RustSearchEngineOperations
     (token) => _engine.getFacetCountsUserRegex(
       raw: request.query,
       facets: request.facets,
+      lineRanges: request.lineRanges,
       facetPrefix: facetPrefix,
       cancellation: token,
     ),
@@ -1142,16 +1185,12 @@ class RustSearchEngineOperations
             BigInt.zero) {
       return null;
     }
-    return _generateIndexHighlightPattern(
-      indexed,
-      cancelRequestId: indexed.cancelRequestId,
-    );
+    return _generateIndexHighlightPattern(indexed);
   }
 
   Future<HighlightPattern?> _generateIndexHighlightPattern(
-    SearchEngineRequest request, {
-    int? cancelRequestId,
-  }) => switch (request.searchMode) {
+    SearchEngineRequest request,
+  ) => switch (request.searchMode) {
     SearchMode.advanced => _engine.generateIndexHighlightPattern(
       query: request.query,
       distance: request.distance < 0 ? 0 : request.distance,
@@ -1159,15 +1198,33 @@ class RustSearchEngineOperations
       alternativeWords: request.alternativeWords,
       searchOptions: request.searchOptions,
       anyOrder: request.anyOrder,
-      cancelRequestId: cancelRequestId,
+      cancelRequestId: request.cancelRequestId,
     ),
     SearchMode.fuzzy => _engine.generateIndexFuzzyHighlightPattern(
       query: request.query,
       maxDistance: _fuzzyDistance(request.distance),
-      cancelRequestId: cancelRequestId,
+      cancelRequestId: request.cancelRequestId,
     ),
     SearchMode.exact => Future.value(null),
   };
+
+  // רק המועמד החדש ביותר ממתין לחימום. קורא גלוי נכנס ישירות במסלול שלו,
+  // בבעלות מזהה עצמאי, כדי שביטול החיפוש לא יבטל את ההדגשה המוצגת.
+  static Future<void> Function()? _nextWarmup;
+  static bool _warming = false;
+
+  static Future<void> _drainWarmups() async {
+    _warming = true;
+    try {
+      while (_nextWarmup != null) {
+        final prepare = _nextWarmup!;
+        _nextWarmup = null;
+        await prepare();
+      }
+    } finally {
+      _warming = false;
+    }
+  }
 
   void _primeHighlightPattern(
     SearchEngineRequest request,
@@ -1175,30 +1232,38 @@ class RustSearchEngineOperations
   ) {
     final indexed = indexHighlightRequest(request);
     if (indexed == null) return;
-    request = indexed;
+    _nextWarmup = () => primeReaderHighlightPattern(indexed, semantics);
+    if (!_warming) unawaited(_drainWarmups());
+  }
+
+  Future<void> primeReaderHighlightPattern(
+    SearchEngineRequest request,
+    SearchQuerySemantics semantics, {
+    bool Function()? isVisible,
+  }) {
     if (request.searchMode != SearchMode.fuzzy) {
       semantics = SearchQuerySemantics.regular;
     }
-    unawaited(
-      text_utils.primeHighlightPattern(
-        searchQuery: request.query,
-        searchOptions: request.searchOptions,
-        alternativeWords: request.alternativeWords,
-        spacingValues: request.customSpacing,
-        searchDistance: request.distance,
-        isFuzzy: request.searchMode == SearchMode.fuzzy,
-        anyOrder: request.anyOrder,
-        querySemantics: semantics,
-        fetch: () => semantics == SearchQuerySemantics.smart
-            ? _engine.generateIndexSmartHighlightPattern(
-                query: request.query,
-                lexicalMode: request.searchMode == SearchMode.exact
-                    ? SemanticLexicalMode.exact
-                    : SemanticLexicalMode.fuzzy,
-                maxDistance: _fuzzyDistance(request.distance),
-              )
-            : _generateIndexHighlightPattern(request),
-      ),
+    return text_utils.primeHighlightPattern(
+      searchQuery: request.query,
+      searchOptions: request.searchOptions,
+      alternativeWords: request.alternativeWords,
+      spacingValues: request.customSpacing,
+      searchDistance: request.distance,
+      isFuzzy: request.searchMode == SearchMode.fuzzy,
+      anyOrder: request.anyOrder,
+      querySemantics: semantics,
+      retryIfWaiting: isVisible,
+      fetch: () => semantics == SearchQuerySemantics.smart
+          ? _engine.generateIndexSmartHighlightPattern(
+              query: request.query,
+              lexicalMode: request.searchMode == SearchMode.exact
+                  ? SemanticLexicalMode.exact
+                  : SemanticLexicalMode.fuzzy,
+              maxDistance: _fuzzyDistance(request.distance),
+              cancelRequestId: request.cancelRequestId,
+            )
+          : _generateIndexHighlightPattern(request),
     );
   }
 }
@@ -1323,17 +1388,15 @@ class SearchEngineGateway {
       return (await _userRegexPage(engine, request)).results;
     }
     request = _withHolyNames(request);
-    // בזמן שהחיפוש רץ, תבנית ההדגשה לספר-פתוח נבנית ברקע מאותם פרמטרים —
-    // עד שהמשתמש יפתח תוצאה היא כבר במטמון.
-    engine.primeHighlightPattern(request);
-    switch (request.searchMode) {
-      case SearchMode.exact:
-        return engine.searchExact(request);
-      case SearchMode.advanced:
-        return engine.searchAdvanced(request);
-      case SearchMode.fuzzy:
-        return engine.searchFuzzy(request);
+    final results = await switch (request.searchMode) {
+      SearchMode.exact => engine.searchExact(request),
+      SearchMode.advanced => engine.searchAdvanced(request),
+      SearchMode.fuzzy => engine.searchFuzzy(request),
+    };
+    if (request.offset == 0 && results.isNotEmpty) {
+      engine.primeHighlightPattern(request);
     }
+    return results;
   });
 
   Future<SearchPageResult> searchAndCount(
@@ -1344,15 +1407,15 @@ class SearchEngineGateway {
       return _userRegexPage(engine, request);
     }
     request = _withHolyNames(request);
-    engine.primeHighlightPattern(request);
-    switch (request.searchMode) {
-      case SearchMode.exact:
-        return engine.searchAndCountExact(request);
-      case SearchMode.advanced:
-        return engine.searchAndCountAdvanced(request);
-      case SearchMode.fuzzy:
-        return engine.searchAndCountFuzzy(request);
+    final page = await switch (request.searchMode) {
+      SearchMode.exact => engine.searchAndCountExact(request),
+      SearchMode.advanced => engine.searchAndCountAdvanced(request),
+      SearchMode.fuzzy => engine.searchAndCountFuzzy(request),
+    };
+    if (request.offset == 0 && page.results.isNotEmpty) {
+      engine.primeHighlightPattern(request);
     }
+    return page;
   });
 
   /// Stream משולב (תוצאות + ספירה כוללת + ספירה לפי ספר במעבר אחד);
@@ -1368,8 +1431,25 @@ class SearchEngineGateway {
       );
     }
     request = _withHolyNames(request);
-    engine.primeHighlightPattern(request);
-    return engine.searchStreamWithCounts(request, chunkSize: chunkSize);
+    var warmAfterHit = request.offset == 0;
+    // Forward cancellation immediately, including while waiting for the first
+    // native update. The underlying subscription owns its cancellation future.
+    return engine
+        .searchStreamWithCounts(request, chunkSize: chunkSize)
+        .transform(
+          StreamTransformer<
+            SearchStreamUpdate,
+            SearchStreamUpdate
+          >.fromHandlers(
+            handleData: (update, sink) {
+              sink.add(update);
+              if (warmAfterHit && update.results.isNotEmpty) {
+                warmAfterHit = false;
+                engine.primeHighlightPattern(request);
+              }
+            },
+          ),
+        );
   });
 
   Future<int> count(

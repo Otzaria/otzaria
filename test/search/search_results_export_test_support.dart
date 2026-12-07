@@ -40,8 +40,10 @@ class ExportTestRepository extends SearchRepository {
   }
 
   @override
-  Future<void> verifySearchSnapshot(String expected) async =>
-      onVerifySnapshot?.call(expected);
+  Future<void> verifySearchSnapshot(
+    String expected, {
+    SearchEngineRequest? request,
+  }) async => onVerifySnapshot?.call(expected);
 
   @override
   Future<void> cancelLexicalSearch(int requestId) async {

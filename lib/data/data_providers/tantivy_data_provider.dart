@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
@@ -32,6 +34,81 @@ class TantivyDataProvider {
   Future<SearchEngine> get engine {
     AttachedLibraryRegistry.instance.noteEngineUse();
     return _lifecycleOperation == null ? _availableEngine() : _afterLifecycle();
+  }
+
+  // Only engines opened here own bundled dictionaries. Injected engines keep
+  // the dictionaries installed by their caller. Each reopen gets fresh gates.
+  final _dictionaries =
+      Expando<
+        ({RetryableInit<void> morphology, RetryableInit<void> lexicons})
+      >();
+
+  Future<SearchEngine> engineForSearch(SearchEngineRequest request) {
+    if (request.searchMode == SearchMode.fuzzy) {
+      return _withDictionaries(morphology: true, query: request.query);
+    }
+    if (_usesLexicons(request)) {
+      return _withDictionaries(morphology: false, query: request.query);
+    }
+    return engine;
+  }
+
+  /// Whether [request]'s results depend on a loaded dictionary.
+  static bool usesDictionaries(SearchEngineRequest request) =>
+      request.searchMode == SearchMode.fuzzy || _usesLexicons(request);
+
+  static bool _usesLexicons(SearchEngineRequest request) {
+    bool usesLexicon(Map<String, bool> options) =>
+        options['תרגום ארמי'] == true || options['ראשי תיבות'] == true;
+    return request.searchOptions.values.any(usesLexicon) ||
+        (request.searchMode == SearchMode.advanced &&
+            request.negativeSearchOptions.values.any(usesLexicon));
+  }
+
+  /// Fuzzy and semantic searches can use lexical.db, including passage highlights.
+  Future<SearchEngine> engineForMorphology() =>
+      _withDictionaries(morphology: true);
+
+  Future<SearchEngine> _withDictionaries({
+    required bool morphology,
+    String? query,
+  }) async {
+    while (true) {
+      final opening = engine;
+      final generation = _engineInit.current;
+      final value = await opening;
+      // Access during a lifecycle change can return a wrapper Future. Tie
+      // both the handle and the load to the same underlying generation.
+      if (generation == null || !isCurrentEngine(generation)) continue;
+      if (!identical(opening, generation) &&
+          (!identical(value, await generation) ||
+              !isCurrentEngine(generation))) {
+        continue;
+      }
+      final gates = _dictionaries[value];
+      // Parsing a wrapped regex calls Rust synchronously. The engine must
+      // finish opening first, even for the first search on a cold start.
+      if (gates != null && (query == null || !UserRegexQuery.isValid(query))) {
+        if (morphology) {
+          await gates.morphology.ensure(
+            () => _loadDiagnostics.phase('prepareMagicDictionary', () async {
+              await MagicDictionaryDownloader.installStagedBeforeAttach(
+                await AppPaths.getMagicDictionaryPath(),
+              );
+              await _attachMagicDictionary(value);
+            }),
+          );
+        } else {
+          await gates.lexicons.ensure(
+            () => _loadDiagnostics.phase(
+              'prepareSearchLexicons',
+              () => _attachSearchLexicons(value),
+            ),
+          );
+        }
+      }
+      if (isCurrentEngine(generation)) return value;
+    }
   }
 
   /// בודק את זהות המנוע בלי לאתחל אותו או להמתין לפתיחה מחדש.
@@ -129,6 +206,22 @@ class TantivyDataProvider {
 
   /// מחזיר את הספק רק אם כבר נוצר; תחזוקת זיכרון אינה פותחת מנוע.
   static TantivyDataProvider? get instanceIfCreated => _instance;
+
+  /// Reads native counters only for an already initialized, current index.
+  Future<Map<String, dynamic>?> highlightPatternStatsIfReady() async {
+    final generation = _engineInit.current;
+    if (!isInitialized.value ||
+        generation == null ||
+        !isCurrentEngine(generation)) {
+      return null;
+    }
+    final value = await generation;
+    if (!isCurrentEngine(generation)) return null;
+    final stats = await engineHighlightPatternStats(engine: value);
+    return isCurrentEngine(generation)
+        ? jsonDecode(stats) as Map<String, dynamic>
+        : null;
+  }
 
   final _loadDiagnostics = IndexLoadDiagnostics();
   bool? _indexedBooksLoaded;
@@ -336,84 +429,51 @@ class TantivyDataProvider {
   ) async {
     // מילון פתוח ב-Windows מוחלף בפתיחת המנוע הבאה כשהאינדוקס פעיל.
     if (isIndexing.value) return replace();
-    final searchEngine = await engine;
-    final dictPath = await AppPaths.getMagicDictionaryPath();
-    // פתיחת נתיב שאינו קיים נכשלת, והמנוע משחרר את המילון הקודם.
-    await searchEngine.setMagicDictionaryPath(path: '$dictPath.detached');
-    try {
-      await replace();
-    } finally {
-      await _attachMagicDictionary(searchEngine);
-    }
-  }
-
-  /// מחלץ את מילוני ההרחבה המוטמעים וטוען אותם למנוע החיפוש.
-  Future<void> _attachSearchLexicons(SearchEngine engine) async {
-    final translationPath = await _materializeBundledAsset(
-      'assets/dictionary.json',
-      'dictionary.json',
-    );
-    if (translationPath != null) {
-      final loaded = await engine.setTranslationDictionaryPath(
-        path: translationPath,
-      );
-      debugPrint(
-        loaded
-            ? '🔤 מילון תרגום ארמי נטען: $translationPath'
-            : '⚠️ מילון התרגום הארמי לא נטען ($translationPath)',
-      );
-    }
-    final acronymsPath = await _materializeBundledAsset(
-      'assets/search_acronyms.json',
-      'search_acronyms.json',
-    );
-    if (acronymsPath != null) {
-      final loaded = await engine.setAcronymsDictionaryPath(path: acronymsPath);
-      debugPrint(
-        loaded
-            ? '🔤 מילון ראשי-תיבות נטען: $acronymsPath'
-            : '⚠️ מילון ראשי-התיבות לא נטען ($acronymsPath)',
-      );
-    }
-  }
-
-  /// מחלץ asset לדיסק, או מחזיר null בכשל. השוואת בייטים מזהה
-  /// גם עדכון פירוש שאינו משנה את גודל הקובץ.
-  Future<String?> _materializeBundledAsset(
-    String assetKey,
-    String fileName,
-  ) async {
-    try {
-      final data = await rootBundle.load(assetKey);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-      final dir = Directory(
-        p.join(await AppPaths.getDataRootPath(), 'dictionaries'),
-      );
-      await dir.create(recursive: true);
-      final file = File(p.join(dir.path, fileName));
-      final upToDate =
-          await file.exists() &&
-          await file.length() == bytes.length &&
-          _bytesEqual(await file.readAsBytes(), bytes);
-      if (!upToDate) {
-        await file.writeAsBytes(bytes, flush: true);
+    await _runLifecycle(() async {
+      final searchEngine = await _availableEngine();
+      final gate = _dictionaries[searchEngine]?.morphology;
+      // An automatic download before the first fuzzy search need only move
+      // the file. Keep it unopened until a request actually needs it.
+      if (gate != null && gate.current == null) return replace();
+      await gate?.current?.catchError((Object _) {});
+      final dictPath = await AppPaths.getMagicDictionaryPath();
+      await searchEngine.setMagicDictionaryPath(path: '$dictPath.detached');
+      try {
+        await replace();
+      } finally {
+        await _attachMagicDictionary(searchEngine);
       }
-      return file.path;
+    });
+  }
+
+  Future<SearchLexiconInput?> _bundledLexicon(String path) async {
+    try {
+      final data = await rootBundle.load(path);
+      return SearchLexiconInput(
+        path: path,
+        bytes: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
     } catch (e) {
-      debugPrint('⚠️ חילוץ $assetKey נכשל: $e');
+      debugPrint('⚠️ טעינת $path נכשלה: $e');
       return null;
     }
   }
 
-  static bool _bytesEqual(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+  Future<void> _attachSearchLexicons(SearchEngine engine) async {
+    final translation = await _bundledLexicon('assets/dictionary.json');
+    final acronyms = await _bundledLexicon('assets/search_acronyms.json');
+    final prepared = await prepareSearchLexicons(
+      translation: translation,
+      acronyms: acronyms,
+    );
+    try {
+      final status = await engine.installSearchLexicons(prepared: prepared);
+      debugPrint(
+        'מילוני חיפוש: תרגום=${status.translation}, ר"ת=${status.acronyms}',
+      );
+    } finally {
+      prepared.dispose();
     }
-    return true;
   }
 
   /// מספר ניסיונות הפתיחה שנכשלו לפי תוכן קובץ הסנטינל. תוכן לא-מספרי
@@ -507,18 +567,9 @@ class TantivyDataProvider {
         ),
       );
 
-      // עותק ממתין מותקן לפני הטעינה, כשהמילון עוד אינו פתוח.
-      await _loadDiagnostics.phase('prepareMagicDictionary', () async {
-        await MagicDictionaryDownloader.installStagedBeforeAttach(
-          await AppPaths.getMagicDictionaryPath(),
-        );
-        await _attachMagicDictionary(engine);
-      });
-
-      // מילוני החיפוש המתקדם: תרגום ארמי + ראשי-תיבות (best-effort).
-      await _loadDiagnostics.phase(
-        'prepareSearchLexicons',
-        () => _attachSearchLexicons(engine),
+      _dictionaries[engine] = (
+        morphology: RetryableInit<void>(),
+        lexicons: RetryableInit<void>(),
       );
 
       return engine;
@@ -735,30 +786,31 @@ class TantivyDataProvider {
     bool anyOrder = false,
     int? cancelRequestId,
   }) async {
+    final request = SearchEngineRequest(
+      query: query,
+      facets: facets,
+      searchMode: fuzzy ? SearchMode.fuzzy : searchMode,
+      distance: distance,
+      negativeQuery: negativeQuery,
+      negativeDistance: negativeDistance ?? distance,
+      scope: scope,
+      negativeScope: negativeScope ?? scope,
+      customSpacing: customSpacing ?? const {},
+      negativeCustomSpacing: negativeCustomSpacing ?? const {},
+      alternativeWords: alternativeWords ?? const {},
+      negativeAlternativeWords: negativeAlternativeWords ?? const {},
+      searchOptions: searchOptions ?? const {},
+      negativeSearchOptions: negativeSearchOptions ?? const {},
+      matchNikud: matchNikud,
+      matchTaamim: matchTaamim,
+      wordMatchMode: wordMatchMode,
+      wordMatchCount: wordMatchCount,
+      anyOrder: anyOrder,
+      cancelRequestId: cancelRequestId,
+    );
     final results = await _searchGateway.countByBook(
-      RustSearchEngineOperations(await engine),
-      SearchEngineRequest(
-        query: query,
-        facets: facets,
-        searchMode: fuzzy ? SearchMode.fuzzy : searchMode,
-        distance: distance,
-        negativeQuery: negativeQuery,
-        negativeDistance: negativeDistance ?? distance,
-        scope: scope,
-        negativeScope: negativeScope ?? scope,
-        customSpacing: customSpacing ?? const {},
-        negativeCustomSpacing: negativeCustomSpacing ?? const {},
-        alternativeWords: alternativeWords ?? const {},
-        negativeAlternativeWords: negativeAlternativeWords ?? const {},
-        searchOptions: searchOptions ?? const {},
-        negativeSearchOptions: negativeSearchOptions ?? const {},
-        matchNikud: matchNikud,
-        matchTaamim: matchTaamim,
-        wordMatchMode: wordMatchMode,
-        wordMatchCount: wordMatchCount,
-        anyOrder: anyOrder,
-        cancelRequestId: cancelRequestId,
-      ),
+      RustSearchEngineOperations(await engineForSearch(request)),
+      request,
     );
 
     return Map<String, int>.from(results);
@@ -878,6 +930,17 @@ class TantivyDataProvider {
   }
 
   Future<void> _closeEngine(SearchEngine index) async {
+    final gates = _dictionaries[index];
+    if (gates != null) {
+      // An install or replacement must finish against its original handle
+      // before this generation is disposed. Never start a lazy load for close.
+      for (final pending in [
+        gates.morphology.current,
+        gates.lexicons.current,
+      ]) {
+        if (pending != null) await pending.catchError((Object _) {});
+      }
+    }
     try {
       // שחרור ה-writer מחכה לתהליכוני האינדוקס; ההמתנה רצה ב-worker.
       await index.closeIndexWriter();

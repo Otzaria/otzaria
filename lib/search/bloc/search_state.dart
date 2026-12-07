@@ -8,6 +8,9 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 const Object _unset = Object();
 
 class SearchState {
+  /// The search engine accepts requests whose offset plus limit fits this window.
+  static const engineResultWindow = 1000000;
+
   final String? filterQuery;
   final List<SearchResult> results;
   final bool isLoading;
@@ -26,6 +29,9 @@ class SearchState {
 
   // מידע על ספירות לכל facet - מתעדכן עם כל חיפוש
   final Map<String, int> facetCounts;
+
+  /// הספירה הכוללת עשויה להיות סופית כשהמיפוי לעץ הספרייה עדיין ממתין.
+  final bool facetCountsPending;
 
   // הגדרות החיפוש מרוכזות במחלקה נפרדת
   final SearchConfiguration configuration;
@@ -51,6 +57,7 @@ class SearchState {
     this.totalGroups,
     this.filterQuery,
     this.facetCounts = const {},
+    this.facetCountsPending = false,
     this.configuration = const SearchConfiguration(),
     this.errorMessage,
     this.resultsTruncated = false,
@@ -67,6 +74,7 @@ class SearchState {
     Object? totalGroups = _unset,
     String? filterQuery,
     Map<String, int>? facetCounts,
+    bool? facetCountsPending,
     SearchConfiguration? configuration,
     Object? errorMessage = _unset,
     bool? resultsTruncated,
@@ -86,6 +94,7 @@ class SearchState {
           : totalGroups as int?,
       filterQuery: filterQuery,
       facetCounts: facetCounts ?? this.facetCounts,
+      facetCountsPending: facetCountsPending ?? this.facetCountsPending,
       configuration: configuration ?? this.configuration,
       errorMessage: identical(errorMessage, _unset)
           ? this.errorMessage
@@ -113,4 +122,7 @@ class SearchState {
 
   /// המונה שהרשימה והדפדוף נמדדים בו: קבוצות כשהאיחוד פעיל, אחרת תוצאות.
   int get displayTotal => totalGroups ?? totalResults;
+
+  int get pageableTotal => displayTotal.clamp(0, engineResultWindow);
+  bool get hasMoreEngineResults => results.length < pageableTotal;
 }

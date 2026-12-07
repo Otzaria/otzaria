@@ -99,6 +99,19 @@ class SearchingTab extends OpenedTab {
     return '${String.fromCharCodes(runes.take(maxChars))}…';
   }
 
+  static Future<void> waitForFirstResultFrame() async {
+    // Bloc listeners schedule the result build after emit returns.
+    await Future<void>.delayed(Duration.zero);
+    final binding = WidgetsBinding.instance;
+    if (binding.framesEnabled && binding.hasScheduledFrame) {
+      // A window may be minimized between scheduling and the next vsync.
+      await binding.endOfFrame.timeout(
+        const Duration(milliseconds: 250),
+        onTimeout: () {},
+      );
+    }
+  }
+
   SearchingTab(
     super.title,
     String? searchText, {
@@ -117,6 +130,7 @@ class SearchingTab extends OpenedTab {
     this.searchBloc =
         searchBloc ??
         SearchBloc(
+          waitForFirstResultFrame: waitForFirstResultFrame,
           initialConfiguration:
               initialConfiguration ?? SearchDefaults.withResultPreferences(),
         );

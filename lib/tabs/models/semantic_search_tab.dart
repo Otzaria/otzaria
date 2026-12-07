@@ -89,15 +89,14 @@ class SemanticSearchTab extends SearchingTab {
     final bookFacet = lockedBookFacet;
     if (bookFacet == null) return options;
     return options.copyWith(
-      facets: [
-        bookFacet,
-        ...FacetHelper.dimensionFacetsOf(options.facets),
-      ]..sort(),
+      facets: [bookFacet, ...FacetHelper.dimensionFacetsOf(options.facets)]
+        ..sort(),
     );
   }
 
   static SemanticResultsBloc _defaultResultsBloc(SemanticSearchTab tab) =>
       SemanticResultsBloc(
+        afterResultsFrame: SearchingTab.waitForFirstResultFrame,
         isUserBook: (item) async {
           final resolution = await tab.searchBloc.resolveBookForIndexedPath(
             item.filePath,

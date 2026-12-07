@@ -3,6 +3,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'dart:async';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -339,7 +340,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
 
     final state = context.read<SearchBloc>().state;
     // במצב איחוד הרשימה נספרת בקבוצות — displayTotal מחזיר totalGroups.
-    final hasMoreResults = state.results.length < state.displayTotal;
+    final hasMoreResults = state.hasMoreEngineResults;
 
     if (state.isLoading || !hasMoreResults) {
       return;
@@ -740,7 +741,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
         )) {
       return true;
     }
-    if (!state.isCounting && state.results.length >= state.displayTotal) {
+    if (!state.isCounting && !state.hasMoreEngineResults) {
       return false;
     }
     for (final prefix in const ['/author/', '/era/', '/base']) {
@@ -1301,7 +1302,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     return [
       _buildEngineListSliver(state),
       // אחרי התוצאות האחרונות: המשך החיפוש בתוסף שהצהיר resultsAction.
-      if (state.results.length >= state.displayTotal)
+      if (!state.hasMoreEngineResults)
         SliverToBoxAdapter(
           child: PluginSearchResultsActions(
             tab: widget.tab,
@@ -1314,7 +1315,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
 
   Widget _buildEngineListSliver(SearchState state) {
     // (במצב איחוד הספירה היא בקבוצות — displayTotal).
-    final hasMoreResults = state.results.length < state.displayTotal;
+    final hasMoreResults = state.hasMoreEngineResults;
     final showInlineLoadingIndicator =
         state.isLoading && state.results.isNotEmpty && !hasMoreResults;
     final showLoadMoreButton = hasMoreResults;
@@ -1325,6 +1326,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       query: state.searchQuery,
     );
 
+    final trace = widget.tab.searchBloc.paintTrace;
     return SliverPadding(
       padding: const EdgeInsets.all(16),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
@@ -1359,7 +1361,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             final remainingText =
-                'טען תוצאות נוספות (${state.displayTotal - state.results.length})';
+                'טען תוצאות נוספות (${state.pageableTotal - state.results.length})';
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
@@ -1394,7 +1396,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             );
           }
           final result = state.results[index];
-          return BlocBuilder<SettingsBloc, SettingsState>(
+          final card = BlocBuilder<SettingsBloc, SettingsState>(
             builder: (context, settingsState) {
               final colorScheme = Theme.of(context).colorScheme;
               final previewEnabled =
@@ -1598,6 +1600,9 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
               );
             },
           );
+          return index == 0 && trace != null
+              ? SearchResultPaintProbe(trace: trace, child: card)
+              : card;
         },
       ),
     );

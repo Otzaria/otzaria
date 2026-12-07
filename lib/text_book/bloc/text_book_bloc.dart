@@ -34,11 +34,10 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
+import 'package:otzaria/search/reader_highlight_pattern.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
@@ -387,9 +386,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     SearchEngineRequest request, {
     SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   }) {
-    _highlightRequest = RustSearchEngineOperations.indexHighlightRequest(
-      request,
-    );
+    _highlightRequest = request;
     _highlightSemantics = querySemantics;
     _syncHighlightPattern();
   }
@@ -399,37 +396,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final request = !isClosed && _isTabVisible ? _highlightRequest : null;
     _releaseHighlightPattern = request == null
         ? null
-        : text_utils.retainHighlightPattern(
-            searchQuery: request.query,
-            searchOptions: request.searchOptions,
-            alternativeWords: request.alternativeWords,
-            spacingValues: request.customSpacing,
-            searchDistance: request.distance,
-            isFuzzy: request.searchMode == SearchMode.fuzzy,
-            anyOrder: request.anyOrder,
-            querySemantics: _highlightSemantics,
-          );
+        : retainReaderHighlightPattern(request, _highlightSemantics);
     // Acquire first: reloading the same query must not briefly unpin it.
     previousRelease?.call();
-    if (request == null) return;
-    unawaited(
-      TantivyDataProvider.instance.engine.then(
-        (engine) {
-          if (!isClosed &&
-              _isTabVisible &&
-              identical(request, _highlightRequest)) {
-            final operations = RustSearchEngineOperations(engine);
-            if (_highlightSemantics == SearchQuerySemantics.smart) {
-              operations.primeSmartHighlightPattern(request);
-            } else {
-              operations.primeHighlightPattern(request);
-            }
-          }
-        },
-        onError: (Object error) =>
-            debugPrint('highlight prime skipped: $error'),
-      ),
-    );
   }
 
   /// מפנה הפניות מחוץ לחלון; מפרשים וקישורי מקור נשמרים, כי הסנכרון

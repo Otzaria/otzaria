@@ -23,6 +23,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/search_result_opener.dart';
@@ -400,51 +401,54 @@ class _SemanticSearchResultsScreenState
     bool inBackground = false,
     MergedSibling? sibling,
   }) async {
-    final state = _bloc.state;
+    final bloc = _bloc;
+    final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
-    final searchContext = _bloc.searchContext;
-    final searchId = state.searchId;
     final item = sibling == null ? parent : parent.forSibling(sibling);
-    final opened = await _openLocation(
-      title: item.title,
-      reference: item.reference,
-      segment: item.segment,
-      isPdf: item.isPdf,
-      filePath: item.filePath,
-      marksResultLine: _marksResultLine(item),
-      inBackground: inBackground,
-    );
-    if (opened == null ||
-        !mounted ||
-        searchId != _bloc.state.searchId ||
-        !identical(searchContext, _bloc.searchContext)) {
-      return;
-    }
-    if (searchContext == null ||
-        (sibling == null && _bloc.isUserBookAt(index))) {
-      return;
-    }
-    final bloc = _bloc;
-    final openId = bloc.recordOpen(
+    final resultsTab = widget.tab;
+    final tracker = SemanticDwellBinding.of(
+      context.read<TabsBloc>(),
+      context.read<NavigationBloc>(),
+    ).tracker;
+    final didOpen = Completer<bool>();
+    final feedback = bloc.recordOpenWithContext(
       index,
       via,
       sibling: sibling,
-      expectedContext: searchContext,
       expectedItem: parent,
+      opened: didOpen.future,
     );
-    SemanticDwellBinding.of(
-      context.read<TabsBloc>(),
-      context.read<NavigationBloc>(),
-    ).tracker.begin(
+    OpenedTab? opened;
+    try {
+      opened = await _openLocation(
+        title: item.title,
+        reference: item.reference,
+        segment: item.segment,
+        isPdf: item.isPdf,
+        filePath: item.filePath,
+        marksResultLine: _marksResultLine(item),
+        inBackground: inBackground,
+      );
+    } finally {
+      didOpen.complete(opened != null);
+    }
+    if (opened == null) return;
+    tracker.begin(
       // פתיחה רגילה עשויה למקד כרטיסייה קיימת — נקשרת לפעילה הבאה.
       tab: inBackground ? opened : null,
-      resultsTab: widget.tab,
-      onEnd: (dwell, reason) => openId.then((id) async {
-        if (id != null) {
-          await bloc.recordDwell(searchContext, id, dwell, reason);
+      resultsTab: resultsTab,
+      onEnd: (dwell, reason) async {
+        final recorded = await feedback;
+        if (recorded != null) {
+          await bloc.recordDwell(
+            recorded.context,
+            recorded.openId,
+            dwell,
+            reason,
+          );
         }
-      }),
+      },
     );
   }
 
@@ -846,13 +850,17 @@ class _SemanticSearchResultsScreenState
                     if (index == state.items.length) {
                       return _buildLoadMore(state);
                     }
-                    return _buildCard(
+                    final card = _buildCard(
                       state,
                       index,
                       settings,
                       previewEnabled: previewEnabled,
                       previewTarget: previewTarget,
                     );
+                    final trace = _bloc.paintTrace;
+                    return trace != null && trace.searchId == state.searchId
+                        ? SearchResultPaintProbe(trace: trace, child: card)
+                        : card;
                   },
                 ),
               );
@@ -978,7 +986,9 @@ class _SemanticSearchResultsScreenState
         SearchFeedbackOpenVia.background,
         inBackground: true,
       ),
-      onVote: (vote) => _bloc.add(SemanticVoteToggled(index, vote)),
+      onVote: (vote) => _bloc.add(
+        SemanticVoteToggled(index, vote, searchId: state.searchId),
+      ),
       onCopy: () => _copy(item, shownHtml, settings, reference),
       onOpenSibling: (sibling) =>
           _openItem(index, SearchFeedbackOpenVia.click, sibling: sibling),

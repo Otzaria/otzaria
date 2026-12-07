@@ -420,6 +420,15 @@ void main() {
       }
     });
 
+    test('snapshot survives an unavailable native search report', () async {
+      diagnostics.searchEngineSnapshot = () async => throw StateError('closed');
+      diagnostics.toggle();
+      expect(await diagnostics.snapshot(), output.path);
+      final snapshot = records().firstWhere((r) => r['type'] == 'snapshot');
+      expect(snapshot, contains('dbReads'));
+      expect(snapshot, isNot(contains('searchEngine')));
+    });
+
     test('failed output is retained for one explicit snapshot retry', () async {
       final changes = <bool>[];
       void onChange() => changes.add(diagnostics.collectionState.value);

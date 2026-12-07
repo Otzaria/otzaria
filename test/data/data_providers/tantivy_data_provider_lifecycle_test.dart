@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -14,6 +15,26 @@ import '../../test_helpers/memory_cache_provider.dart';
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test(
+    'a diagnostics snapshot never opens or waits for a cold index',
+    () async {
+      final opening = Completer<SearchEngine>();
+      var opens = 0;
+      final provider = TantivyDataProvider.forTesting(
+        opening.future,
+        createEngine: () async {
+          opens++;
+          return _Engine();
+        },
+      );
+      expect(await provider.highlightPatternStatsIfReady(), isNull);
+      opening.complete(_Engine());
+      await provider.dispose();
+      expect(await provider.highlightPatternStatsIfReady(), isNull);
+      expect(opens, 0);
+    },
+  );
+
   test('concurrent and repeated disposal close each engine once', () async {
     final engine = _Engine()..closeGate = Completer<void>();
     final provider = TantivyDataProvider.forTesting(Future.value(engine));
@@ -81,6 +102,40 @@ void main() {
       expect(current, same(replacement));
       expect(current.isDisposed, isFalse);
       expect(opens, 1);
+      await provider.dispose();
+    },
+  );
+
+  test(
+    'a cold regex request waits for the provider before invoking Rust',
+    () async {
+      final opening = Completer<SearchEngine>();
+      final provider = TantivyDataProvider.forTesting(opening.future);
+      final lookup = provider.engineForSearch(
+        const SearchEngineRequest(
+          query: '/אב.ד/',
+          searchMode: SearchMode.fuzzy,
+          facets: [],
+          limit: 1,
+        ),
+      );
+      final engine = _Engine();
+      opening.complete(engine);
+      expect(await lookup, same(engine));
+      await provider.dispose();
+    },
+  );
+
+  test(
+    'a dictionary request waiting on an old engine returns its replacement',
+    () async {
+      final opening = Completer<SearchEngine>();
+      final provider = TantivyDataProvider.forTesting(opening.future);
+      final read = provider.engineForMorphology();
+      final replacement = _Engine();
+      provider.engine = Future.value(replacement);
+      opening.complete(_Engine());
+      expect(await read, same(replacement));
       await provider.dispose();
     },
   );
