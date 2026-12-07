@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../app_report_test_fakes.dart';
 
@@ -107,13 +109,19 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForCrashReportForm(tester);
   }
 
   Future<void> tapKey(WidgetTester tester, String key) async {
-    await tester.ensureVisible(find.byKey(ValueKey(key)));
-    await tester.tap(find.byKey(ValueKey(key)));
+    final button = find.byKey(ValueKey(key));
+    await tester.ensureVisible(button);
+    if (key == 'crash-prompt-send') {
+      final bloc = tester.element(button).read<AppReportBloc>();
+      await tester.tap(button);
+      await waitForReportSubmission(tester, bloc);
+      return;
+    }
+    await tester.tap(button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -351,8 +359,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForCrashReportForm(tester);
     await tester.ensureVisible(find.text('אל תשאל שוב'));
     await tester.tap(find.text('אל תשאל שוב'));
     await tester.pump();

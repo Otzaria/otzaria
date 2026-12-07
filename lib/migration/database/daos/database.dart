@@ -154,13 +154,44 @@ class MyDatabase {
     // Initialize QueryLoader before creating DAOs
     await QueryLoader.initialize();
     if (_retired) throw StateError('Database $_path was released');
-    _database = _initDatabase();
-    return _database!;
+    return _database ??= _initDatabase();
   }
 
   /// מפת הטבלאות והעמודות של המסד — מקור יחיד לבדיקת קיום טבלה/עמודה.
-  Future<DbCapabilities> get capabilities async =>
-      DbCapabilities.forDatabase(_path, await database);
+  Future<DbCapabilities> get capabilities async {
+    final db = await database;
+    if (!(_official && _readOnly)) return DbCapabilities.forDatabase(_path, db);
+    final entry = _officialCapabilities;
+    final cached = entry != null && identical(entry.db, db) ? entry : null;
+    if (cached != null &&
+        _officialCapabilitiesAge.elapsed < _officialCapabilitiesRecheck) {
+      return cached.capabilities;
+    }
+    final schemaVersion = DbCapabilities.schemaVersion(db);
+    final capabilities = cached != null && cached.schemaVersion == schemaVersion
+        ? cached.capabilities
+        : DbCapabilities.probe(db);
+    _officialCapabilities = (
+      db: db,
+      schemaVersion: schemaVersion,
+      capabilities: capabilities,
+    );
+    _officialCapabilitiesAge
+      ..reset()
+      ..start();
+    return capabilities;
+  }
+
+  /// סכמת המסד הרשמי משתנה רק בעדכון ספרייה, שסוגר בסופו את החיבור; עד אז, או
+  /// עד 30 שניות. כל בדיקת schema_version ניגשת לקובץ ונתקעת ב-UI בדיסק עמוס (#6792).
+  static const Duration _officialCapabilitiesRecheck = Duration(seconds: 30);
+  ({
+    sqlite3.Database db,
+    int schemaVersion,
+    DbCapabilities capabilities,
+  })?
+  _officialCapabilities;
+  final Stopwatch _officialCapabilitiesAge = Stopwatch();
 
   /// `schema_meta.db_schema_version`, או null במסד ישן שאין בו את השדה.
   Future<int?> readDbSchemaVersion() async {
@@ -424,7 +455,7 @@ class MyDatabase {
     _acceptBackgroundWrites = false;
     await _writeQueue;
     _retired = true;
-    DbCapabilities.invalidate(_path);
+    _forgetCapabilities();
     final db = _database;
     _database = null;
     await db?.closeInIsolate(beforeClose: checkpointWal);
@@ -433,8 +464,13 @@ class MyDatabase {
   /// ראה [shrinkMemoryBestEffort]; לא פותח חיבור סגור.
   bool shrinkMemoryIfOpen() => shrinkMemoryBestEffort(_database);
 
-  void close() {
+  void _forgetCapabilities() {
     DbCapabilities.invalidate(_path);
+    _officialCapabilities = null;
+  }
+
+  void close() {
+    _forgetCapabilities();
     final db = _database;
     if (db != null) {
       _readOnly ? db.close() : closeWithCheckpoint(db);
@@ -447,7 +483,7 @@ class MyDatabase {
   Future<void> closeInBackground() async {
     final db = _database;
     if (db == null) return close();
-    DbCapabilities.invalidate(_path);
+    _forgetCapabilities();
     _database = null;
     if (_readOnly) return db.closeInIsolate();
     await closeWithCheckpointInBackground(db, _path);

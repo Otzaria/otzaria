@@ -66,6 +66,7 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:provider/provider.dart';
 
 import '../app_report/app_report_test_fakes.dart';
+import '../reports/reporting_test_pump.dart';
 import '../helpers/memory_settings_cache.dart';
 
 class MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -2523,7 +2524,7 @@ void main() {
         tester.element(find.byType(SizedBox)),
         createBloc: () => reportBloc,
       );
-      await tester.pumpAndSettle();
+      await waitForAppReportForm(tester);
       final description = find.byKey(const ValueKey('app-report-description'));
       await tester.enterText(description, 'דיווח ארוך');
       await tester.pump();
@@ -2565,7 +2566,7 @@ void main() {
           redactor: AppReportRedactor(environment: const {}),
         ),
       );
-      await tester.pumpAndSettle();
+      await waitForAppReportForm(tester);
       await tester.enterText(
         find.byKey(const ValueKey('app-report-description')),
         'דיווח',

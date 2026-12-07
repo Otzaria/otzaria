@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 /// מסתיר מידע אישי בדיווח לפני שהוא יוצא מהמחשב: תיקיית הפרופיל, שם המשתמש
 /// במערכת וכתובות מייל. פונקציה טהורה — הסביבה מוזרקת.
@@ -98,6 +99,22 @@ class AppReportRedactor {
     if (user != null) result = result.replaceAll(user, userPlaceholder);
     return result;
   }
+
+  Future<String> redactTextInBackground(String text) =>
+      text.isEmpty ? Future.value(text) : _redactTextInIsolate(this, text);
+
+  static Future<String> _redactTextInIsolate(
+    AppReportRedactor redactor,
+    String text,
+  ) => Isolate.run(() => redactor.redactText(text));
+
+  Future<Object?> redactJsonInBackground(Object? value) =>
+      _redactJsonInIsolate(this, value);
+
+  static Future<Object?> _redactJsonInIsolate(
+    AppReportRedactor redactor,
+    Object? value,
+  ) => Isolate.run(() => redactor.redactJson(value));
 
   /// מחיל את ההסתרה על כל מחרוזת במבנה JSON, כולל מפתחות של מפות.
   Object? redactJson(Object? value) {

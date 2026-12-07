@@ -295,15 +295,17 @@ class DbCapabilities {
     return DbCapabilities._(tables, columns, indexes);
   }
 
+  static int schemaVersion(sqlite3.Database db) =>
+      firstIntValue(db.select('PRAGMA schema_version')) ?? -1;
+
   /// היכולות של המסד ב-[path]; [db] הוא חיבור פתוח לאותו קובץ.
   /// schema_version עולה בכל DDL מכל חיבור, כך שטבלה שנוצרה אחרי הפתיחה נקלטת.
   static DbCapabilities forDatabase(String path, sqlite3.Database db) {
-    final schemaVersion =
-        firstIntValue(db.select('PRAGMA schema_version')) ?? -1;
+    final version = schemaVersion(db);
     final cached = _byPath[path];
-    if (cached != null && cached.$1 == schemaVersion) return cached.$2;
+    if (cached != null && cached.$1 == version) return cached.$2;
     final capabilities = probe(db);
-    _byPath[path] = (schemaVersion, capabilities);
+    _byPath[path] = (version, capabilities);
     return capabilities;
   }
 

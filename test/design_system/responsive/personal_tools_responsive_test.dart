@@ -74,6 +74,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/memory_personal_notes_search.dart';
 import '../../app_report/app_report_test_fakes.dart';
+import '../../reports/reporting_test_pump.dart';
 import '../../support/golden_fonts.dart' show goldenPlatform;
 import '../../tools/calendar/support/calendar_cubit_fakes.dart';
 import 'responsive_harness.dart';
@@ -758,8 +759,7 @@ void _reportScenes() {
           _opener((context) => showAppReportDialog(context, createBloc: bloc)),
       act: (tester, run) async {
         await tester.tap(find.text('פתח'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await waitForAppReportForm(tester);
       },
       verify: (tester, run) async {
         expectInsideViewport(
@@ -804,8 +804,7 @@ void _reportScenes() {
     ),
     act: (tester, run) async {
       await tester.tap(find.text('פתח'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await waitForCrashReportForm(tester);
     },
     verify: (tester, run) async {
       expectInsideViewport(
