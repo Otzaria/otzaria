@@ -172,21 +172,24 @@ void main() {
       expect(bloc.state.status, LibraryUpdateStatus.idle);
     });
 
-    test('כשל בבדיקה: הודעת מראה שאינה נסגרת לבד, בלי isSourceReachable', () async {
-      final bloc = build(
-        network: _FakeService(nonePlan),
-        mirror: source(_FakeService(nonePlan, checkError: Exception('boom'))),
-      );
-      addTearDown(bloc.close);
+    test(
+      'כשל בבדיקה: הודעת מראה שאינה נסגרת לבד, בלי isSourceReachable',
+      () async {
+        final bloc = build(
+          network: _FakeService(nonePlan),
+          mirror: source(_FakeService(nonePlan, checkError: Exception('boom'))),
+        );
+        addTearDown(bloc.close);
 
-      final done = until(bloc, LibraryUpdateStatus.error);
-      await startMirror(bloc);
-      final state = await done;
+        final done = until(bloc, LibraryUpdateStatus.error);
+        await startMirror(bloc);
+        final state = await done;
 
-      expect(state.message, LibraryMessages.mirrorUpdateCheckError);
-      expect(state.isCheckFailure, isFalse);
-      expect(reachableCalls, 0);
-    });
+        expect(state.message, LibraryMessages.mirrorUpdateCheckError);
+        expect(state.isCheckFailure, isFalse);
+        expect(reachableCalls, 0);
+      },
+    );
 
     test('משתמש בנלווים של המראה ולא של הרשת', () async {
       final mirrorCompanions = _FakeCompanions();

@@ -1106,11 +1106,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// מסתיים כשהספרייה נטענה ואומתה בעלייה; `false` כשאין ספרייה מותקנת או
   /// שלא נטענה תוך כמה דקות, כדי שהמבקש לא ימתין לעולם.
-  Future<bool> _whenLibraryReadyForUpdate() =>
-      _libraryReadyForUpdate().timeout(
-        const Duration(minutes: 2),
-        onTimeout: () => false,
-      );
+  Future<bool> _whenLibraryReadyForUpdate() => _libraryReadyForUpdate().timeout(
+    const Duration(minutes: 2),
+    onTimeout: () => false,
+  );
 
   Future<bool> _libraryReadyForUpdate() async {
     await startupRecoveryVerified;

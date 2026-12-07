@@ -70,17 +70,15 @@ Future<_WorkerOutcome<SourceVerifiedExtraction>> _sourceVerifiedInIsolate(
 ) => Isolate.run(
   () => _workerOutcome(
     progress,
-    () async =>
-        await _decompressWithLib(
-              archivePath,
-              outputPath,
-              openZstandardLib(),
-              progressPort: progress,
-              maxOutputBytes: maxOutputBytes,
-              hashOutput: true,
-              hashSource: true,
-            )
-            as SourceVerifiedExtraction,
+    () async => await _decompressWithLib(
+      archivePath,
+      outputPath,
+      openZstandardLib(),
+      progressPort: progress,
+      maxOutputBytes: maxOutputBytes,
+      hashOutput: true,
+      hashSource: true,
+    ) as SourceVerifiedExtraction,
   ),
 );
 
@@ -271,18 +269,16 @@ Future<SourceVerifiedExtraction> decompressSourceVerifiedForTest(
   int? maxOutputBytes,
   bool Function()? isCancelled,
   void Function(int)? onBytesWritten,
-}) async =>
-    await _decompressWithLib(
-          archivePath,
-          outputPath,
-          lib,
-          maxOutputBytes: maxOutputBytes,
-          isCancelled: isCancelled,
-          onBytesWritten: onBytesWritten,
-          hashOutput: true,
-          hashSource: true,
-        )
-        as SourceVerifiedExtraction;
+}) async => await _decompressWithLib(
+  archivePath,
+  outputPath,
+  lib,
+  maxOutputBytes: maxOutputBytes,
+  isCancelled: isCancelled,
+  onBytesWritten: onBytesWritten,
+  hashOutput: true,
+  hashSource: true,
+) as SourceVerifiedExtraction;
 
 Future<void> extractTarForTest(
   String archivePath,
