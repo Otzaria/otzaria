@@ -229,7 +229,13 @@ class _BiographyCardState extends State<BiographyCard> {
                   if (_bio.born != null)
                     _lifeEvent('נולד', _bio.born!, cs, bodyStyle),
                   if (_bio.died != null)
-                    _lifeEvent('נפטר', _bio.died!, cs, bodyStyle),
+                    _lifeEvent(
+                      'נפטר',
+                      _bio.died!,
+                      cs,
+                      bodyStyle,
+                      yearsAgo: _bio.died!.yearsAgo(DateTime.now()),
+                    ),
                 ],
               ),
             ),
@@ -265,8 +271,9 @@ class _BiographyCardState extends State<BiographyCard> {
     String label,
     LifeEvent event,
     ColorScheme cs,
-    TextStyle bodyStyle,
-  ) {
+    TextStyle bodyStyle, {
+    String? yearsAgo,
+  }) {
     return Text.rich(
       TextSpan(
         text: '$label  ',
@@ -274,7 +281,15 @@ class _BiographyCardState extends State<BiographyCard> {
           fontSize: AppTokens.fontSM,
           color: cs.onSurfaceVariant,
         ),
-        children: [TextSpan(text: event.display, style: bodyStyle)],
+        children: [
+          TextSpan(
+            text: [
+              event.display,
+              ?yearsAgo,
+            ].join(' · '),
+            style: bodyStyle,
+          ),
+        ],
       ),
     );
   }
