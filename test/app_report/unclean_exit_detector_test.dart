@@ -134,10 +134,11 @@ void main() {
       );
     }
 
-    String nativeCrash(DateTime at) => entry(
+    String nativeCrash(DateTime at, {int? processId}) => entry(
       'Native crash',
       at,
       body:
+          "${processId == null ? '' : 'Pid: $processId\n'}"
           'Exception code: 0xc0000005\n'
           'Fault: flutter_windows.dll+0x1551f\n'
           'Access: read 0x1e8\n'
@@ -208,11 +209,51 @@ void main() {
       );
     });
 
+    test('native evidence is bounded by elapsed time and process ID', () async {
+      writeExiting(
+        afterExit:
+            nativeCrash(exitAt.subtract(const Duration(seconds: 5))) +
+            nativeCrash(exitAt, processId: 3000) +
+            nativeCrash(thisStart, processId: 1000),
+      );
+      expect(await detector().detectPreviousCrash(), isNull);
+    });
+
+    test('byte offset distinguishes same-millisecond native records', () async {
+      writeExiting(
+        beforeExit: '${nativeCrash(exitAt, processId: 3000)}עברית\n',
+        afterExit: nativeCrash(exitAt, processId: 1000),
+        exitingAt: exitAt.add(const Duration(microseconds: 900)),
+      );
+      final candidate = await detector().detectPreviousCrash();
+      expect(candidate!.duringExit, isTrue);
+      expect(candidate.entries.single.nativeCrashPid, 1000);
+    });
+
+    test(
+      'prior and subsequent dumps are not attached to an exit crash',
+      () async {
+        writeExiting(afterExit: nativeCrash(exitAt));
+        final reports = Directory(p.join(sentry.path, 'reports'))..createSync();
+        File(p.join(reports.path, 'older.dmp'))
+          ..writeAsBytesSync(buildMinidump())
+          ..setLastModifiedSync(exitAt.subtract(const Duration(minutes: 1)));
+        File(p.join(reports.path, 'newer.dmp'))
+          ..writeAsBytesSync(buildMinidump())
+          ..setLastModifiedSync(thisStart.add(const Duration(minutes: 1)));
+        final candidate = await detector().detectPreviousCrash();
+        expect(candidate!.duringExit, isTrue);
+        expect(candidate.hasMinidump, isFalse);
+        expect(candidate.minidump, isNull);
+      },
+    );
+
     test('minidump בלבד: החתימה מה-dump, לא משגיאות Dart או תקיעה', () async {
       final exiting = DateTime.now().subtract(const Duration(minutes: 1));
       writeExiting(
         startedAt: exiting.subtract(const Duration(hours: 1)),
         exitingAt: exiting,
+        beforeExit: nativeCrash(exiting.subtract(const Duration(minutes: 1))),
         afterExit:
             entry('FlutterError', exiting.add(const Duration(seconds: 1))) +
             entry('App hang', exiting.add(const Duration(seconds: 2))),
@@ -582,8 +623,7 @@ void main() {
       entry(
         'Startup stall',
         previousStart.add(const Duration(seconds: 5)),
-        body:
-            'Stack (module+RVA):\n  0x1f8e8b92bbc\n  flutter_windows.dll+0x81bb05\n',
+        body: 'Stack (module+RVA):\n  0x1f8e8b92bbc\n  flutter_windows.dll+0x81bb05\n',
       ),
     );
     final candidate = await detector().detectPreviousCrash();
