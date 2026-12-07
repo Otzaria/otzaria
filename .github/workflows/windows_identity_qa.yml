@@ -164,7 +164,7 @@ jobs:
           $null = Set-OtzariaVersionEnvironment -Version $version
           foreach ($script in 'otzaria.iss', 'otzaria_full.iss') {
             Write-Host "=== ISCC $script"
-            & $env:ISCC @archArgs "installer\$script"
+            & "$env:ISCC" @archArgs "installer\$script"
             if ($LASTEXITCODE -ne 0) { throw "$script did not compile (ISCC exit $LASTEXITCODE)" }
           }
           if ($env:APP_ARCH -eq 'x64') {
@@ -172,7 +172,7 @@ jobs:
             $env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag
             "ASSISTANT_TAG=$tag" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
             Write-Host '=== ISCC download_assistant.iss'
-            & $env:ISCC installer\download_assistant.iss
+            & "$env:ISCC" installer\download_assistant.iss
             if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile' }
           }
           Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-|Otzaria-Download)' | Select-Object Name, Length | Format-Table | Out-Host
