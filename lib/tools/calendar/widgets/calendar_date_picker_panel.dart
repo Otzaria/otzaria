@@ -345,6 +345,7 @@ abstract class _MonthGridState extends State<_MonthGrid> {
     if (firstYear == lastYear) return heading;
     return AppPopupMenuButton<int>(
       initialValue: _year,
+      scrollToInitialValue: true,
       entries: [
         for (var year = firstYear; year <= lastYear; year++)
           AppMenuEntry(value: year, label: _formatYear(year)),
