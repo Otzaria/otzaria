@@ -21,6 +21,7 @@ on:
       - '.github/workflows/automerge.yml'
       - '.github/workflows/dev_health.yml'
       - '.github/workflows/forum-labels.yml'
+      - '.github/workflows/malicious-commands.yml'
       - '.github/workflows/pr_labels.yml'
       - '.github/workflows/ci-automation-tests.yml'
   pull_request:
@@ -42,6 +43,7 @@ on:
       - '.github/workflows/automerge.yml'
       - '.github/workflows/dev_health.yml'
       - '.github/workflows/forum-labels.yml'
+      - '.github/workflows/malicious-commands.yml'
       - '.github/workflows/pr_labels.yml'
       - '.github/workflows/ci-automation-tests.yml'
 
