@@ -80,12 +80,14 @@ class AppScopeProviders extends StatelessWidget {
             lazy: true,
             create: (context) => LibraryUpdateBloc(
               repository: LibraryUpdateRepository(
-                discovery: LibraryUpdateDiscovery(
-                  client: GithubLibraryReleaseClient(
-                    httpClient: GithubRateLimitAwareClient(),
+                plans: NetworkLibraryUpdatePlans(
+                  LibraryUpdateDiscovery(
+                    client: GithubLibraryReleaseClient(
+                      httpClient: GithubRateLimitAwareClient(),
+                    ),
+                    supportedDbSchemaVersion:
+                        DatabaseConstants.readableDbSchemaVersion,
                   ),
-                  supportedDbSchemaVersion:
-                      DatabaseConstants.readableDbSchemaVersion,
                 ),
                 // זורם לדיסק: patch גדול נפרס בלי לשבת ב-RAM (ראו את המחלקה).
                 downloader: StreamingPatchDownloader(),
