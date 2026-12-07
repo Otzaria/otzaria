@@ -1,0 +1,62 @@
+name: Remove malicious commands
+
+# מסיר "תיקונים" שמבקשים להדביק ב-PowerShell פקודה שמורידה סקריפט ומריצה אותו
+# (iex + irm וכדומה). חשבונות חדשים מפרסמים כאלה על issues פתוחים כדי להפיץ נוזקה.
+# תגובה נמחקת. גוף של issue מוחלף בהודעה, וה-issue נסגר וננעל. כותבים מהצוות לא נבדקים.
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  remove:
+    # סינון זול לפני תפיסת רנר. contains אינו תלוי רישיות; הבדיקה המדויקת בסקריפט.
+    if: >-
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association) &&
+      (contains(github.event.comment.body || github.event.issue.body, 'iex') ||
+      contains(github.event.comment.body || github.event.issue.body, 'invoke-expression') ||
+      contains(github.event.comment.body || github.event.issue.body, '-enc'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+            // Linear-time patterns: the body is untrusted and may be long.
+            const EXEC = /\b(?:iex|invoke-expression)\b/i;
+            const FETCH = /\b(?:irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|start-bitstransfer)\b/i;
+            const ENCODED = /-enc(?:odedcommand)?\s+[A-Za-z0-9+\/=]{40}/i;
+            const isMalicious = (text) => (EXEC.test(text) && FETCH.test(text)) || ENCODED.test(text);
+
+            const payload = context.payload;
+            const isComment = context.eventName === 'issue_comment';
+            const item = isComment ? payload.comment : payload.issue;
+            if (!item) return core.info(`ignored: no ${isComment ? 'comment' : 'issue'} in payload`);
+            if (TRUSTED.has(item.author_association)) return core.info(`ignored: trusted author ${item.user?.login}`);
+            const body = String(item.body || '');
+            if (!isMalicious(body)) return core.info('clean');
+
+            const who = item.user?.login || '?';
+            const { owner, repo } = context.repo;
+            const number = payload.issue.number;
+            core.warning(`Removing a download-and-execute command by ${who} on #${number}: ${body.slice(0, 300)}`);
+            if (isComment) {
+              await github.rest.issues.deleteComment({ owner, repo, comment_id: item.id });
+              return;
+            }
+            await github.rest.issues.update({
+              owner,
+              repo,
+              issue_number: number,
+              body: 'התוכן הוסר אוטומטית: הוא ביקש להריץ פקודה שמורידה סקריפט מהרשת ומריצה אותו. אל תריצו פקודות כאלה.\n\n'
+                + 'Removed automatically: this asked readers to run a command that downloads and executes a remote script. Do not run it.',
+              state: 'closed',
+              state_reason: 'not_planned',
+            });
+            await github.rest.issues.lock({ owner, repo, issue_number: number, lock_reason: 'spam' });
