@@ -14,6 +14,7 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart'
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
+import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 /// האם להציג את הלוח העברי כברירת מחדל לפי סוג הלוח שבהגדרות:
 /// משולב/עברי → עברי, לועזי → לועזי.
@@ -323,10 +324,15 @@ abstract class _MonthGridState extends State<_MonthGrid> {
   late int _year;
   late int _month;
 
-  void _syncToSelected();
   (int, int) _yearAndMonth(DateTime date);
   DateTime _monthStartInYear(int year);
   String _formatYear(int year);
+
+  void _showMonthOf(DateTime date) {
+    final (year, month) = _yearAndMonth(date);
+    _year = year;
+    _month = month;
+  }
 
   Widget _yearMenu(String monthTitle) {
     final heading = Text(
@@ -337,13 +343,11 @@ abstract class _MonthGridState extends State<_MonthGrid> {
     final (firstYear, _) = _yearAndMonth(widget.firstDate);
     final (lastYear, _) = _yearAndMonth(widget.lastDate);
     if (firstYear == lastYear) return heading;
-    return PopupMenuButton<int>(
-      tooltip: 'בחר שנה',
-      padding: EdgeInsets.zero,
+    return AppPopupMenuButton<int>(
       initialValue: _year,
-      itemBuilder: (_) => [
+      entries: [
         for (var year = firstYear; year <= lastYear; year++)
-          PopupMenuItem(value: year, child: Text(_formatYear(year))),
+          AppMenuEntry(value: year, label: _formatYear(year)),
       ],
       onSelected: (year) {
         final first = DateUtils.dateOnly(widget.firstDate);
@@ -354,22 +358,24 @@ abstract class _MonthGridState extends State<_MonthGrid> {
             : monthStart.isAfter(last)
             ? last
             : monthStart;
-        setState(() => (_year, _month) = _yearAndMonth(date));
+        setState(() => _showMonthOf(date));
       },
-      child: heading,
+      child: Tooltip(message: 'בחר שנה', child: heading),
     );
   }
 
   @override
   void initState() {
     super.initState();
-    _syncToSelected();
+    _showMonthOf(widget.selectedDate);
   }
 
   @override
   void didUpdateWidget(covariant _MonthGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedDate != widget.selectedDate) _syncToSelected();
+    if (oldWidget.selectedDate != widget.selectedDate) {
+      _showMonthOf(widget.selectedDate);
+    }
   }
 }
 
@@ -390,11 +396,6 @@ class _HebrewMonthGrid extends _MonthGrid {
 }
 
 class _HebrewMonthGridState extends _MonthGridState {
-  @override
-  void _syncToSelected() {
-    (_year, _month) = _yearAndMonth(widget.selectedDate);
-  }
-
   @override
   (int, int) _yearAndMonth(DateTime date) {
     final jd = JewishDate.fromDateTime(date);
@@ -509,11 +510,6 @@ class _GregorianMonthGrid extends _MonthGrid {
 }
 
 class _GregorianMonthGridState extends _MonthGridState {
-  @override
-  void _syncToSelected() {
-    (_year, _month) = _yearAndMonth(widget.selectedDate);
-  }
-
   @override
   (int, int) _yearAndMonth(DateTime date) => (date.year, date.month);
 
