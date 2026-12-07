@@ -1,5 +1,10 @@
 part of 'commentary_list_base.dart';
 
+String _commentaryGroupHeaderTitle(String title, SettingsState settings) =>
+    settings.replaceHolyNames
+    ? utils.replaceHolyNames(title, style: settings.holyNameStyle)
+    : title;
+
 /// כותרת קבוצת מפרשים ברשימה השטוחה — לחיצה מרחיבה/מכווצת דרך ההורה,
 /// בלי להפריע לבחירת טקסט והעתקה (במקום ExpansionTile).
 class _CommentaryGroupHeader extends StatelessWidget {
@@ -45,15 +50,8 @@ class _CommentaryGroupHeader extends StatelessWidget {
               Expanded(
                 child: BlocBuilder<SettingsBloc, SettingsState>(
                   builder: (context, settingsState) {
-                    String displayTitle = bookTitle;
-                    if (settingsState.replaceHolyNames) {
-                      displayTitle = utils.replaceHolyNames(
-                        displayTitle,
-                        style: settingsState.holyNameStyle,
-                      );
-                    }
                     return Text(
-                      displayTitle,
+                      _commentaryGroupHeaderTitle(bookTitle, settingsState),
                       style: TextStyle(
                         fontSize: fontSize * 0.85,
                         fontWeight: FontWeight.bold,
@@ -114,7 +112,7 @@ class _CommentaryLinkItem extends StatefulWidget {
   final void Function(Link link)? onLinkPointerDown;
 
   /// מדווח את הטקסט המרונדר של פריט מפרש — לשחזור מעברי שורה בהעתקה.
-  final void Function(Link link, String renderedPlainText)? onLinkRendered;
+  final void Function(Link link, SelectionLine line)? onLinkRendered;
 
   /// מדווח את כותרת הפריט המרונדרת (displayReference) — לשחזור מעברי שורה.
   final void Function(
@@ -126,7 +124,7 @@ class _CommentaryLinkItem extends StatefulWidget {
 
   /// משחזר מעברי שורה בטקסט נבחר רב-שורתי (להעתקה מתפריט ההקשר).
   final String? Function(String?)? restoreLineBreaks;
-  final ({String? text, Link? link}) Function(String?, Link?) selectionForCopy;
+  final CommentarySelectionCopy Function(String?, Link?) selectionForCopy;
 
   /// מחרוזת להדגשה מה-BLoC החיצוני, ללא שדה החיפוש הפנימי.
   final ValueListenable<String>? highlightQueryListenable;
@@ -183,7 +181,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
 
   Future<void> _copySelection(
     BuildContext menuContext,
-    ({String? text, Link? link}) selection, {
+    CommentarySelectionCopy selection, {
     bool removeNikud = false,
   }) async {
     final guard = await widget.multiItemCopyGuard();
@@ -193,6 +191,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
       savedSelectedText: selection.text,
       fontSize: widget.fontSize,
       link: selection.link,
+      source: selection.source,
       removeNikud: removeNikud,
       protection: guard?.protection,
       segmentCount: guard?.segmentCount,
@@ -440,8 +439,8 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         ? (snippets) =>
                               widget.updateSearchSnippets!(link, snippets)
                         : null,
-                    onRendered: (text) =>
-                        widget.onLinkRendered?.call(link, text),
+                    onRendered: (line) =>
+                        widget.onLinkRendered?.call(link, line),
                     personalNotes: widget.personalNotes,
                     onOpenPersonalNote: widget.onOpenPersonalNote,
                   ),

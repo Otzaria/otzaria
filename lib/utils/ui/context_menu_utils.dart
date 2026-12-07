@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/selection/selected_text_restore.dart'
+    show SourceSelection;
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
@@ -600,6 +602,7 @@ class ContextMenuUtils {
     required String plainText,
     required double fontSize,
     Link? link,
+    SourceSelection? source,
     TextDisplayProfile? copyProfile,
     Future<CommentaryCopyGuard?> Function()? guard,
   }) {
@@ -633,6 +636,7 @@ class ContextMenuUtils {
         headerBookOverride: link == null ? null : _targetBookFromLink(link),
         copyProfile: copyProfile,
         copyTarget: TextTarget.commentary,
+        source: source,
       );
       if (content == null) return null;
       return (
@@ -654,6 +658,7 @@ class ContextMenuUtils {
     required String? savedSelectedText,
     required double fontSize,
     Link? link,
+    SourceSelection? source,
     bool removeNikud = false,
     TextDisplayProfile? copyProfile,
     bool plainTextOnly = false,
@@ -702,6 +707,7 @@ class ContextMenuUtils {
         removeNikud: removeNikud,
         copyProfile: copyProfile,
         copyTarget: TextTarget.commentary,
+        source: source,
         plainTextOnly: plainTextOnly,
         protection: resolvedProtection,
         segmentCount: 1,

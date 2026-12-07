@@ -20,6 +20,8 @@ import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
 import 'package:otzaria/book_common/view/content_width.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
+import 'package:otzaria/book_common/selection/selected_text_restore.dart'
+    show SelectionLine;
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
@@ -313,7 +315,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       ItemPositionsListener.create();
   final Map<String, GlobalKey> _itemKeys = {};
   // טקסט פשוט מרונדר לכל מפרש מוצג — לשחזור מעברי שורה בהעתקה רב-שורתית.
-  final Map<String, String> _renderedTextByKey = {};
+  final Map<String, SelectionLine> _renderedTextByKey = {};
   // כותרת מרונדרת (displayReference) לכל מפרש מוצג — לשחזור מעברי שורה כשהבחירה
   // כוללת גם כותרות.
   final Map<String, String> _renderedTitleByKey = {};
@@ -443,10 +445,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   /// גרירת הטקסט הנבחר החוצה: אותו תוכן ואותה הגבלה כמו Ctrl+C (issue #6780).
   SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
-    final selection = _selectionForCopy(
-      capturedText,
-      _lastSelectedLink.value,
-    );
+    final selection = _selectionForCopy(capturedText, _lastSelectedLink.value);
     final text = selection.text;
     if (text == null) return null;
     return ContextMenuUtils.captureFormattedTextDrag(
@@ -454,6 +453,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       plainText: text,
       fontSize: widget.fontSize,
       link: selection.link,
+      source: selection.source,
       guard: _captureMultiItemCopyGuard(),
     );
   }
@@ -1653,9 +1653,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       return;
     }
     final position = Scrollable.of(note).position;
-    final reveal = RenderAbstractViewport.of(
-      box,
-    ).getOffsetToReveal(box, 0.1, rect: Rect.fromLTWH(0, top, 0, 0));
+    final reveal = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 0.1, rect: Rect.fromLTWH(0, top, 0, 0));
     position.jumpTo(
       reveal.offset.clamp(position.minScrollExtent, position.maxScrollExtent),
     );
@@ -1907,6 +1906,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
           _selectionOwner,
           selectionText: selection.text,
           selectionLink: selection.link,
+          sourceSelection: selection.source,
           copyGuard: _multiItemCopyGuard,
         );
       }
@@ -1917,28 +1917,60 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     }
   }
 
-  /// משחזר מעברי שורה בטקסט נבחר רב-שורתי (Flutter מחזיר טקסט שטוח), לפי הטקסט
-  /// המרונדר המוטמן של המפרשים המוצגים. אם לא נמצא — מחזיר את הטקסט כמות שהוא.
-  String? _restoreLineBreaks(String? flat) => restoreCommentaryLineBreaks(
-    flat,
-    orderedKeys: _orderedLinks.map(_getLinkKey),
-    titlesByKey: _renderedTitleByKey,
-    textsByKey: _renderedTextByKey,
-  );
+  List<SelectionLine> _renderedSelectionLines() {
+    final settings = context.read<SettingsBloc>().state;
+    final lines = <SelectionLine>[];
+    // Select All traverses the mounted rows, including selectable group headers.
+    for (final item in _flatSnapshot?.items ?? const <CommentaryFlatItem>[]) {
+      final link = item.link;
+      if (link == null) {
+        final title = item.group.bookTitle;
+        if (_headerKeys[title]?.currentContext != null) {
+          lines.add(
+            plainCommentarySelectionLine(
+              _commentaryGroupHeaderTitle(title, settings),
+            ),
+          );
+        }
+        continue;
+      }
+      final key = _getLinkKey(link);
+      if (_itemKeys[key]?.currentContext == null) continue;
+      if (_renderedTitleByKey[key] case final title? when title.isNotEmpty) {
+        lines.add(plainCommentarySelectionLine(title));
+      }
+      if (_renderedTextByKey[key] case final line? when line.text.isNotEmpty) {
+        lines.add(line);
+      }
+    }
+    return lines;
+  }
 
-  ({String? text, Link? link}) _selectionForCopy(String? flat, Link? fallback) {
-    final text = _restoreLineBreaks(flat);
+  String? _restoreLineBreaks(String? flat) =>
+      restoreCommentarySelection(flat, _renderedSelectionLines()).text;
+
+  CommentarySelectionCopy _selectionForCopy(String? flat, Link? fallback) {
+    final lines = _renderedSelectionLines();
+    final restored = restoreCommentarySelection(flat, lines);
+    final text = restored.text;
+    final source = restored.source;
     if (!selectionSpansMultipleItems(_itemKeys)) {
-      return (text: text, link: fallback ?? _singleSelectedLink());
+      return (
+        text: text,
+        link: fallback ?? _singleSelectedLink(),
+        source: source,
+      );
     }
     if (text == null || _shortenedTitleKeys.isEmpty) {
-      return (text: text, link: null);
+      return (text: text, link: null, source: source);
     }
     final links = selectedItemLinks(_itemKeys, _orderedLinks, _getLinkKey);
-    if (links.isEmpty) return (text: text, link: null);
+    if (links.isEmpty) return (text: text, link: null, source: source);
 
     final selectionBounds = commentarySelectionEndpoints(_itemKeys);
-    if (selectionBounds == null) return (text: text, link: null);
+    if (selectionBounds == null) {
+      return (text: text, link: null, source: source);
+    }
     final top = min(selectionBounds.$1.dy, selectionBounds.$2.dy);
     final bottom = max(selectionBounds.$1.dy, selectionBounds.$2.dy);
     final firstTitle = utils.getTitleFromPath(links.first.path2);
@@ -1949,14 +1981,23 @@ class CommentaryListBaseState extends State<CommentaryListBase>
           (key) =>
               _includesShortenedAddress(key, text, top: top, bottom: bottom),
         );
-    if (!fullySelectedAddress) return (text: text, link: null);
+    if (!fullySelectedAddress) return (text: text, link: null, source: source);
+    final header = _headerKeys[firstTitle]?.currentContext?.findRenderObject();
+    if (header is RenderBox &&
+        header.hasSize &&
+        top < header.localToGlobal(Offset(0, header.size.height)).dy) {
+      return (text: text, link: null, source: source);
+    }
 
     final settings = context.read<SettingsBloc>().state;
-    final title = settings.replaceHolyNames
-        ? utils.replaceHolyNames(firstTitle, style: settings.holyNameStyle)
-        : firstTitle;
+    final title = _commentaryGroupHeaderTitle(firstTitle, settings);
     // כששני הקצוות בתוך מקטעים, כותרת הקבוצה הראשונה נמצאת מעל הבחירה.
-    return (text: '$title\n$text', link: null);
+    final withTitle = restoreCommentarySelection(
+      flat,
+      lines,
+      prefix: '$title\n',
+    );
+    return (text: withTitle.text, link: null, source: withTitle.source);
   }
 
   bool _includesShortenedAddress(
@@ -2026,9 +2067,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
         if (selectedCommentators.isNotEmpty) {
           _autoFilterOpenNotified = false;
         }
-        final notesIsActive = _allSelectedCommentators(
-          state,
-        ).contains(kNotesCommentatorTitle);
+        final notesIsActive = _allSelectedCommentators(state)
+            .contains(kNotesCommentatorTitle);
         late final lineRelevantCommentators = lineRelevantRareCommentators(
           rareCommentators: state.rareCommentators,
           currentIndexes: _currentIndexes(state),
@@ -2298,6 +2338,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                         savedSelectedText: selection.text,
                         fontSize: widget.fontSize,
                         link: selection.link,
+                        source: selection.source,
                         protection: guard?.protection,
                         segmentCount: guard?.segmentCount,
                       );
