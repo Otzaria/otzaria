@@ -10,6 +10,11 @@
 
   -Strict exits 1 when an Otzaria-owned file has a wrong or missing property.
   -RequireSigned additionally requires Status=Valid for Otzaria-owned files.
+  -ExpectedVersion (pubspec version, e.g. 0.9.98+99803) makes the version a checked property:
+  components carry it in FileVersion/ProductVersion and in the numeric FILEVERSION; setup
+  installers and unins000.exe carry the numeric version in FileVersion and the text in
+  ProductVersion (rule: tool/windows/OtzariaVersion.ps1). -ExpectedAssistantVersion (a release
+  tag, e.g. 0.9.98.3+809) does the same for the Download Assistant.
 #>
 [CmdletBinding()]
 param(
@@ -18,10 +23,15 @@ param(
   [string]$ReportPath,
   [ValidateSet('csv', 'json', 'md')][string]$Format = 'md',
   [switch]$Strict,
-  [switch]$RequireSigned
+  [switch]$RequireSigned,
+  [string]$ExpectedVersion,
+  [string]$ExpectedAssistantVersion
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'OtzariaVersion.ps1')
+$expected = if ($ExpectedVersion) { ConvertTo-OtzariaWindowsVersion -Version $ExpectedVersion }
+$expectedAssistant = if ($ExpectedAssistantVersion) { ConvertTo-OtzariaWindowsVersion -Version $ExpectedAssistantVersion -ReleaseTag }
 $identity = Get-Content -LiteralPath $IdentityPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $components = @{}
 foreach ($p in $identity.components.PSObject.Properties) { $components[$p.Name.ToLowerInvariant()] = $p.Value }
@@ -57,7 +67,7 @@ $rows = foreach ($file in $files | Sort-Object FullName) {
     if ($kind -eq 'component' -and $info.ProductName -ne $identity.productName) { $problems.Add("ProductName='$($info.ProductName)'") }
     if ([string]::IsNullOrWhiteSpace($info.ProductName)) { $problems.Add('ProductName empty') }
     if ([string]::IsNullOrWhiteSpace($info.FileDescription)) { $problems.Add('FileDescription empty') }
-    if ($info.LegalCopyright -notmatch '^Copyright \(c\) \d{4} Otzaria Project') { $problems.Add("LegalCopyright='$($info.LegalCopyright)'") }
+    if ($info.LegalCopyright -ne $identity.legalCopyright) { $problems.Add("LegalCopyright='$($info.LegalCopyright)'") }
     if ($info.LegalCopyright -match 'com\.example|sivan22') { $problems.Add('stale copyright') }
     if ($info.CompanyName -match 'sivan22' -or $info.FileDescription -match 'com\.example') { $problems.Add('stale value') }
     if ([string]::IsNullOrWhiteSpace($info.FileVersion) -or $info.FileVersion -match '^0([.,]\s*0)*$') { $problems.Add("FileVersion='$($info.FileVersion)'") }
@@ -65,6 +75,16 @@ $rows = foreach ($file in $files | Sort-Object FullName) {
     if ($kind -eq 'component') {
       if ($info.OriginalFilename -ne $file.Name) { $problems.Add("OriginalFilename='$($info.OriginalFilename)'") }
     } elseif ([string]::IsNullOrWhiteSpace($info.OriginalFilename)) { $problems.Add('OriginalFilename empty') }
+    $isAssistant = $file.Name -match 'download-assistant'
+    if ($kind -eq 'installer' -and -not $isAssistant -and $info.ProductName -ne $identity.productName) { $problems.Add("ProductName='$($info.ProductName)'") }
+    $want = if ($isAssistant) { $expectedAssistant } else { $expected }
+    if ($want) {
+      $raw = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+      if ($raw -ne $want.Numeric) { $problems.Add("FILEVERSION=$raw, expected $($want.Numeric)") }
+      $expectedFileVersion = if ($kind -eq 'component') { $want.Text } else { $want.Numeric }
+      if ($info.FileVersion -ne $expectedFileVersion) { $problems.Add("FileVersion='$($info.FileVersion)', expected '$expectedFileVersion'") }
+      if ($info.ProductVersion -ne $want.Text) { $problems.Add("ProductVersion='$($info.ProductVersion)', expected '$($want.Text)'") }
+    }
     if ($RequireSigned -and $signature.Status -ne 'Valid') { $problems.Add("Signature=$($signature.Status)") }
   }
   [pscustomobject][ordered]@{
@@ -74,6 +94,7 @@ $rows = foreach ($file in $files | Sort-Object FullName) {
     CompanyName      = $info.CompanyName
     FileDescription  = $info.FileDescription
     FileVersion      = $info.FileVersion
+    FileVersionRaw   = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
     ProductVersion   = $info.ProductVersion
     OriginalFilename = $info.OriginalFilename
     InternalName     = $info.InternalName
@@ -84,16 +105,16 @@ $rows = foreach ($file in $files | Sort-Object FullName) {
   }
 }
 
-$rows | Format-Table File, Kind, CompanyName, ProductName, FileVersion, SignatureStatus, Problems -AutoSize -Wrap | Out-String -Width 300 | Write-Host
+$rows | Format-Table File, Kind, CompanyName, ProductName, FileVersion, FileVersionRaw, SignatureStatus, Problems -AutoSize -Wrap | Out-String -Width 300 | Write-Host
 
 if ($ReportPath) {
   switch ($Format) {
     'csv' { $rows | Export-Csv -LiteralPath $ReportPath -NoTypeInformation -Encoding UTF8 }
     'json' { $rows | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 }
     'md' {
-      $lines = @('| File | Kind | Product | Company | Description | FileVersion | ProductVersion | OriginalFilename | Copyright | Signer | Signature | Problems |', '|---|---|---|---|---|---|---|---|---|---|---|---|')
+      $lines = @('| File | Kind | Product | Company | Description | FileVersion | FileVersionRaw | ProductVersion | OriginalFilename | Copyright | Signer | Signature | Problems |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|')
       foreach ($r in $rows) {
-        $cells = @($r.File, $r.Kind, $r.ProductName, $r.CompanyName, $r.FileDescription, $r.FileVersion, $r.ProductVersion, $r.OriginalFilename, $r.LegalCopyright, $r.Signer, $r.SignatureStatus, $r.Problems) | ForEach-Object { ([string]$_) -replace '\|', '/' }
+        $cells = @($r.File, $r.Kind, $r.ProductName, $r.CompanyName, $r.FileDescription, $r.FileVersion, $r.FileVersionRaw, $r.ProductVersion, $r.OriginalFilename, $r.LegalCopyright, $r.Signer, $r.SignatureStatus, $r.Problems) | ForEach-Object { ([string]$_) -replace '\|', '/' }
         $lines += '| ' + ($cells -join ' | ') + ' |'
       }
       $lines | Set-Content -LiteralPath $ReportPath -Encoding UTF8

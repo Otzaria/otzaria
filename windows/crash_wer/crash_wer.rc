@@ -3,8 +3,8 @@
 #include "../product_identity.h"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION OTZ_VERSION_AS_NUMBER
- PRODUCTVERSION OTZ_VERSION_AS_NUMBER
+ FILEVERSION OTZ_VERSION_NUMERIC
+ PRODUCTVERSION OTZ_VERSION_NUMERIC
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0x0L
  FILEOS VOS__WINDOWS32
@@ -16,13 +16,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", OTZ_COMPANY_NAME "\0"
-            VALUE "FileDescription", "Otzaria crash report module · מודול דיווח קריסות של אוצריא" "\0"
-            VALUE "FileVersion", OTZ_VERSION_AS_STRING "\0"
-            VALUE "InternalName", "otzaria_crash_wer" "\0"
+            VALUE "FileDescription", OTZ_OTZARIA_CRASH_WER_DESCRIPTION "\0"
+            VALUE "FileVersion", OTZ_VERSION_TEXT "\0"
+            VALUE "InternalName", OTZ_OTZARIA_CRASH_WER_INTERNAL_NAME "\0"
             VALUE "LegalCopyright", OTZ_LEGAL_COPYRIGHT "\0"
-            VALUE "OriginalFilename", "otzaria_crash_wer.dll" "\0"
+            VALUE "OriginalFilename", OTZ_OTZARIA_CRASH_WER_ORIGINAL_FILENAME "\0"
             VALUE "ProductName", OTZ_PRODUCT_NAME "\0"
-            VALUE "ProductVersion", OTZ_VERSION_AS_STRING "\0"
+            VALUE "ProductVersion", OTZ_VERSION_TEXT "\0"
         END
     END
     BLOCK "VarFileInfo"

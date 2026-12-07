@@ -37,6 +37,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTT
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTTER_VERSION_MINOR}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
+otzaria_apply_version_info(${BINARY_NAME})
 
 # ה-commit בדוחות התקיעה. `flutter build`/`run` מריצים configure בכל בנייה,
 # ולכן הערך עדכני; רק הקבצים שמקבלים אותו מקומפלים מחדש כשהוא משתנה.

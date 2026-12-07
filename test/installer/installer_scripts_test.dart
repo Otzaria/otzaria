@@ -2470,8 +2470,8 @@ void main() {
       expect(description, contains('does not install'));
       expect(
         script,
-        contains('VersionInfoProductTextVersion={#TagVersionPart}'),
-        reason: 'הגרסה המוצגת נגזרת מהתג המוטבע ואינה מומצאת',
+        contains('VersionInfoProductTextVersion={#AssistantReleaseTag}'),
+        reason: 'הגרסה המוצגת היא התג המוטבע במלואו, כולל מספר הבנייה, ואינה מומצאת',
       );
     });
 

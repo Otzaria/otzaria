@@ -2,7 +2,9 @@
   "company": "Otzaria Project",
   "productName": "Otzaria / אוצריא",
   "website": "https://otzaria.org",
-  "legalCopyright": "Copyright (c) 2026 Otzaria Project",
+  "legalCopyright": "Copyright (c) 2026 Otzaria Project (אוצריא)",
+  "contactEmail": "otzaria.1@gmail.com",
+  "licenseSpdx": "LicenseRef-Otzaria-Personal-Use",
   "components": {
     "otzaria.exe": {
       "description": "Otzaria · אוצריא",
@@ -23,6 +25,18 @@
     "otzaria_verify.exe": {
       "description": "Otzaria signature verifier · מאמת חתימות של אוצריא",
       "internalName": "otzaria_verify"
+    }
+  },
+  "installers": {
+    "setup": {
+      "description": "Otzaria Setup · מתקין אוצריא"
+    },
+    "setupFull": {
+      "description": "Otzaria Setup (full) · מתקין אוצריא מלא"
+    },
+    "downloadAssistant": {
+      "productName": "Otzaria Download Assistant · מסייע הורדה לאוצריא",
+      "description": "Downloads, does not install · מוריד ומכין, אינו מתקין"
     }
   }
 }

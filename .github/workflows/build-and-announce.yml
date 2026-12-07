@@ -787,7 +787,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\x64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
-          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\x64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\x64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # חותם השחרור נכנס לתיקיית הבנייה לפני האריזה, ולכן הוא נארז ל-ZIP,
       # למתקין ולמניפסט קובצי ההתקנה בלי שינוי ב-otzaria.iss. בלעדיו
@@ -911,6 +911,8 @@ jobs:
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
           Write-Host "Building FULL installer with library and VC++ Redistributable..."
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) {
             throw "FULL installer build failed"
@@ -969,7 +971,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
           dart compile exe otzaria_verify.dart -o otzaria_verify.exe
           if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
-          ../windows/Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe -Version (Select-String -Path ../../pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
+          ../windows/Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe -Version (Select-String -Path ../../pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
       - name: Build Download Assistant (non-fatal helper tool)
@@ -1313,7 +1315,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\arm64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
-          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\arm64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\arm64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # ראה ההסבר בשלב המקביל ב-build_windows.
       - name: Stamp installed release (ARM64)
@@ -1470,6 +1472,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FULL installer assets download failed" }
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "installer\MicrosoftEdgeWebview2Setup.exe"
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) { throw "ARM64 FULL installer build failed" }
           Remove-Item -Path "installer\library_db" -Recurse -Force
@@ -3769,6 +3773,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'Regular installer build failed'
@@ -3780,6 +3786,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'ARM64 installer build failed'

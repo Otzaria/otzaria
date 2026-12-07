@@ -12,13 +12,6 @@ add_library(otzaria_crash_wer SHARED
   "crash_wer.rc"
 )
 apply_standard_settings(otzaria_crash_wer)
-foreach(version_var FLUTTER_VERSION FLUTTER_VERSION_MAJOR FLUTTER_VERSION_MINOR
-        FLUTTER_VERSION_PATCH FLUTTER_VERSION_BUILD)
-  if(version_var STREQUAL "FLUTTER_VERSION")
-    target_compile_definitions(otzaria_crash_wer PRIVATE "${version_var}=\"${${version_var}}\"")
-  else()
-    target_compile_definitions(otzaria_crash_wer PRIVATE "${version_var}=${${version_var}}")
-  endif()
-endforeach()
+otzaria_apply_version_info(otzaria_crash_wer)
 target_compile_definitions(otzaria_crash_wer PRIVATE "NOMINMAX")
 target_link_libraries(otzaria_crash_wer PRIVATE "dbghelp.lib" "psapi.lib")
