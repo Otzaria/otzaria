@@ -843,6 +843,124 @@ textarea {
 
 **תפריט של התוסף לעומת תפריט של אוצריא.** תפריט שנפתח בתוך הדף הוא של התוסף, ואתם מציירים אותו כאן. כדי להוסיף פריט לתפריט הקליק הימני של הקורא או לסרגל הקורא, משתמשים ב-`reader.addContextMenuItem` ו-`reader.addToolbarItem`: אוצריא מציירת אותם, והמראה אינו בשליטתכם (ראו [אייקונים](#אייקונים)).
 
+### רשימה נפתחת בתוך הדף
+
+ב-#6438 דווח שתפריטים נייטיביים של תוסף נסגרים ב-Windows בעת ניסיון לבחור בהם בעכבר. אם נתקלים בכך, אפשר להשתמש ברכיב HTML שמצויר בתוך הדף:
+
+| מספר אפשרויות | רכיב |
+|---|---|
+| עד 4 | קבוצת כפתורים עם `aria-pressed` (`chip chip-filter`, ראו [תגיות](#תגיות)), בלי רשימה צפה |
+| 5 ומעלה | כפתור שפותח רשימה בתוך הדף עם `role="listbox"` ו-`role="option"` |
+| רשימה ארוכה (גופנים, ספרים) | שדה חיפוש וסינון ([שדות וחיפוש](#שדות-וחיפוש)), ומתחתיו רשימת `option` |
+
+הדוגמה הבאה תומכת בעכבר ובמקלדת: חצים למעלה/למטה, Home/End, Enter או רווח לבחירה, ו-Escape לסגירה. רשימת `listbox` דורשת טיפול מקלדת כזה וניהול נכון של מצב הבחירה. ודאו גם שפתיחה, סגירה ולחיצה מחוץ לרשימה נבדקות באפליקציית היעד ובטכנולוגיות העזר שבהן אתם תומכים.
+
+```html
+<span class="popover-anchor" id="city-picker">
+  <button type="button" class="btn" id="city-btn" aria-haspopup="listbox" aria-expanded="false">ירושלים</button>
+  <div class="menu" role="listbox" aria-labelledby="city-btn" hidden>
+    <button type="button" class="menu-item" role="option" aria-selected="true" tabindex="-1" id="city-jerusalem" data-value="jerusalem">ירושלים</button>
+    <button type="button" class="menu-item" role="option" aria-selected="false" tabindex="-1" id="city-bnei-brak" data-value="bnei-brak">בני ברק</button>
+  </div>
+</span>
+```
+
+```css
+.menu[role='listbox'] {
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+
+.menu-item[aria-selected='true'] {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+```
+
+```js
+const anchor = document.querySelector('#city-picker');
+const button = anchor.querySelector('button[aria-haspopup]');
+const list = anchor.querySelector('[role="listbox"]');
+const options = [...list.querySelectorAll('[role="option"]')];
+let activeIndex = options.findIndex((option) => option.getAttribute('aria-selected') === 'true');
+
+function setActive(index) {
+  activeIndex = (index + options.length) % options.length;
+  options[activeIndex].focus();
+  options[activeIndex].scrollIntoView({ block: 'nearest' });
+}
+
+function setOpen(open) {
+  list.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const selectedIndex = options.findIndex((option) => option.dataset.value === button.dataset.value);
+    setActive(selectedIndex < 0 ? 0 : selectedIndex);
+  }
+}
+
+function selectActive() {
+  const option = options[activeIndex];
+  options.forEach((item) => item.setAttribute('aria-selected', String(item === option)));
+  button.textContent = option.textContent;
+  button.dataset.value = option.dataset.value;
+  setOpen(false);
+  button.focus();
+  anchor.dispatchEvent(new CustomEvent('plugin-option-change', {
+    bubbles: true,
+    detail: { value: option.dataset.value },
+  }));
+}
+
+button.dataset.value = options[activeIndex]?.dataset.value ?? '';
+button.addEventListener('click', () => setOpen(list.hidden));
+
+list.addEventListener('click', (event) => {
+  const option = event.target.closest('[role="option"]');
+  const index = options.indexOf(option);
+  if (index < 0) return;
+  setActive(index);
+  selectActive();
+});
+
+anchor.addEventListener('keydown', (event) => {
+  if (list.hidden) return;
+  if (event.key === 'Tab') {
+    setTimeout(() => setOpen(false), 0);
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    setOpen(false);
+    button.focus();
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    setActive(activeIndex + 1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    setActive(activeIndex - 1);
+  } else if (event.key === 'Home') {
+    event.preventDefault();
+    setActive(0);
+  } else if (event.key === 'End') {
+    event.preventDefault();
+    setActive(options.length - 1);
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    selectActive();
+  }
+});
+
+anchor.ownerDocument.addEventListener('click', (event) => {
+  if (!anchor.contains(event.target) && !list.hidden) setOpen(false);
+});
+```
+
+האירוע `plugin-option-change` בדוגמה הוא אירוע מותאם אישית; התאימו את שמו ואת הטיפול בו לתוסף שלכם. לגרסה המלאה של תפריט נפתח, כולל סגירה בלחיצה בחוץ, ראו `examples/design-gallery` (`closeMenus` ב-`js/gallery.js`).
+
 ### תגיות
 
 תגית היא תווית קטנה לא אינטראקטיבית (12px, רדיוס 8). הגוון קובע משמעות:
@@ -1289,6 +1407,7 @@ fullscreenButton.addEventListener('click', async () => {
 | שדה חיפוש בלי מיקוד | `<input autofocus>` או `focus()` |
 | הצהרה על `events.subscribe:theme.changed` ב-manifest | הרשאת בסיס: אין להצהיר (מ-0.9.97) |
 | מסך מלא מ-`setTimeout` | מ-handler של `click` ישירות |
+| `<select>` נייטיבי לבחירה מרשימה (בווינדוס הרשימה עלולה להיסגר מיד) | כפתורים לבחירה קצרה, או רשימה בתוך הדף עם `role="listbox"`, ראו [רשימה נפתחת בתוך הדף](#רשימה-נפתחת-בתוך-הדף) |
 
 ## דוגמה חיה: תוסף design-gallery
 
