@@ -113,6 +113,12 @@ void main() {
             );
       await tester.tap(find.byTooltip('בחר שנה'));
       await tester.pumpAndSettle();
+      final currentYear = type == CalendarType.gregorian
+          ? '${initialDate.year}'
+          : formatHebrewYear(
+              JewishDate.fromDateTime(initialDate).getJewishYear(),
+            );
+      expect(find.text(currentYear).hitTestable(), findsOneWidget);
       await tester.ensureVisible(find.text(year));
       await tester.tap(find.text(year));
       await tester.pumpAndSettle();
