@@ -9,7 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// אותו כלל ממומש ב-PowerShell (tool/windows/OtzariaVersion.ps1) וב-CMake
 /// (windows/product_identity.cmake) והטסט מריץ את שניהם על אותה טבלה.
 
-String _read(String path) => File(path).readAsStringSync(encoding: utf8);
+String _read(String path) =>
+    File(path).readAsStringSync(encoding: utf8).replaceAll('\r\n', '\n');
 
 bool _hasTool(String name, List<String> args) {
   try {
