@@ -987,21 +987,32 @@ void main() {
       },
     );
 
-    test('ספר האוצריא המתאים ביותר לכל ספר היברובוקס', () async {
+    test('מיפויים מדורגים לכל ספר היברובוקס בכמה אצוות', () async {
       final db = sqlite3.open(repository.databasePath);
       createMappingTable(db);
       db.execute(
         "INSERT INTO otzaria_hebrew_books VALUES (10, 1, 'א', 0, 'high'), "
-        "(10, 2, 'ב', 1, 'low'), (11, 3, 'ג', 0, 'high')",
+        "(10, 2, 'ב', 1, 'low'), (11, 3, 'ג', 0, 'high'), "
+        "(11, 4, 'ד', 0, 'high'), (9000, 9, 'ט', 1, 'high')",
       );
       db.close();
 
       expect(
-        await repository.getBestOtzariaIdsForHebrewBookIds([10, 11, 99]),
-        {10: 2, 11: 3},
+        await repository.getOtzariaMappingsForHebrewBookIds([
+          10,
+          11,
+          10,
+          ...List.generate(1000, (i) => i + 100),
+          9000,
+        ]),
+        {
+          10: [2, 1],
+          11: [3, 4],
+          9000: [9],
+        },
       );
       expect(
-        await repository.getBestOtzariaIdsForHebrewBookIds(const []),
+        await repository.getOtzariaMappingsForHebrewBookIds(const []),
         isEmpty,
       );
     });

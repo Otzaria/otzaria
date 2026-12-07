@@ -45,7 +45,7 @@ class LibraryChangedInOtherWindow extends LibraryEvent {
   const LibraryChangedInOtherWindow();
 }
 
-/// קובץ ספר חיצוני נוסף לתיקייה: הקטלוג נסרק מחדש והאיתור המוצג רץ שוב.
+/// עדכון ספרי היברובוקס בעץ וחזרה על האיתור המוצג.
 class ExternalBooksChanged extends LibraryEvent {
   const ExternalBooksChanged();
 }
