@@ -213,7 +213,11 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
           child: PenSelectionGestures(
             onSelectionChanged: _handleSelectionChanged,
             child: AppContextMenuRegion(
-              touchLongPressBehavior: platform == TargetPlatform.windows
+              // Card actions otherwise available only on hover must stay
+              // reachable by a finger on Windows.
+              touchLongPressBehavior:
+                  platform == TargetPlatform.windows &&
+                      widget.extraMenuEntries == null
                   ? TouchLongPressBehavior.selectText
                   : TouchLongPressBehavior.openMenu,
               openOnLongPress: !useNativeTouchMenu,
