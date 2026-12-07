@@ -33,12 +33,14 @@ void main() {
   Future<({BookProtection protection, int segmentCount})> guard(
     List<Link> links, {
     bool selectAll = true,
+    bool countUnmapped = false,
     CommentarySourceSelection? Function(Link)? selection,
     Future<List<String>> Function(Link)? read,
     Future<BookProtection> Function(Link)? protection,
   }) => buildCommentaryCopyGuard(
     links,
     selectAll: selectAll,
+    countUnmapped: countUnmapped,
     selectionOf: selection ?? (_) => null,
     renderSettings: settings,
     sourceResolver: read,
@@ -95,6 +97,23 @@ void main() {
     expect(result.segmentCount, 2);
   });
 
+  test('מעברי שורה בתוך קטע מקור אחד אינם צורכים את מכסת ההעתקה', () async {
+    final first = List.filled(overLimit + 2, 'תוכן');
+    final rendered = first.join('\n');
+    final result = await guard(
+      [link(1, last: overLimit)],
+      selectAll: false,
+      read: (_) async => [first.join('<br>'), ...List.filled(limit, 'המשך')],
+      selection: (_) => (
+        text: '$rendered\n${List.filled(limit, 'המשך').join('\n')}',
+        start: 1,
+        end: rendered.length - 1,
+      ),
+    );
+    expect(result.segmentCount, 1);
+    expect(result.protection.allowsCopyOf(result.segmentCount), isTrue);
+  });
+
   test('בחירה הפוכה וטקסט שטוח מעל המגבלה לא עוקפים את ההגבלה', () async {
     var reads = 0;
     final text = [for (var i = 1; i <= overLimit; i++) 'שורה $i'].join(' ');
@@ -120,6 +139,16 @@ void main() {
       read: (_) async => [],
     );
     expect(result.segmentCount, overLimit);
+  });
+
+  test('פריט נבחר ללא טווח בחירה מדיד נספר במלואו בגרירה', () async {
+    final result = await guard(
+      [link(1, last: overLimit)],
+      selectAll: false,
+      countUnmapped: true,
+    );
+    expect(result.segmentCount, overLimit);
+    expect(result.protection.allowsCopyOf(result.segmentCount), isFalse);
   });
 
   test('כשל קריאת מקור משאיר את טווח הספר המוגן מוגבל', () async {

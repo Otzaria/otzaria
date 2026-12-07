@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter/material.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:otzaria/theme/app_fonts.dart';
@@ -39,6 +40,7 @@ import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
+import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -1136,6 +1138,7 @@ class _LinksListViewState extends State<LinksListView> {
       );
     }
 
+    final bodyKey = GlobalObjectKey(focusNode);
     // בחירה מהמצביע (עכבר, אצבע) וגם מסיום גרירת עט (PenSelectionGestures).
     void onSelectionChanged(SelectedContent? selection) {
       // עדכון מעקב כיוון הגרירה (ל-RtlSelectionShortcuts).
@@ -1161,89 +1164,120 @@ class _LinksListViewState extends State<LinksListView> {
         savedSelectedText: _savedSelectedText,
         fontSize: widget.fontSize,
         link: _savedSelectedLink,
+        copyProfile: widget.copyDisplayProfile,
       ),
       child: RtlSelectionShortcuts(
-        child: SelectionArea(
-          key: ValueKey(
-            'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
-          ),
-          focusNode: focusNode,
-          contextMenuBuilder: (context, selectableRegionState) {
-            return const SizedBox.shrink();
+        child: SelectedTextDragRegion(
+          selectedText: () =>
+              _savedSelectedLink?.contentIdentityKey == link.contentIdentityKey
+              ? _savedSelectedText
+              : null,
+          captureContent: (text) {
+            final selection = CommentarySelectionTracker.selectionIn(bodyKey);
+            final renderSettings = RenderSettings.fromProfile(
+              widget.displayProfile,
+            );
+            return ContextMenuUtils.captureFormattedTextDrag(
+              context: context,
+              plainText: text,
+              fontSize: widget.fontSize,
+              link: link,
+              copyProfile: widget.copyDisplayProfile,
+              guard: () => buildCommentaryCopyGuard(
+                [link],
+                selectionOf: (_) => selection,
+                countUnmapped: true,
+                renderSettings: renderSettings,
+              ),
+            );
           },
-          onSelectionChanged: onSelectionChanged,
-          child: PenSelectionGestures(
+          child: SelectionArea(
+            key: ValueKey(
+              'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
+            ),
+            focusNode: focusNode,
+            contextMenuBuilder: (context, selectableRegionState) {
+              return const SizedBox.shrink();
+            },
             onSelectionChanged: onSelectionChanged,
-            child: AppContextMenuRegion(
-              // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט ייבנה עם
-              // נתונים מוכנים. הלחיצה הימנית מכסה מגע/עט, שאין בהם ריחוף.
-              onHoverEnter: () =>
-                  TargetLineLinksService.instance.prefetchOnHover(link),
-              onSecondaryTapDown: (_) =>
-                  TargetLineLinksService.instance.prefetch(link),
-              // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
-              // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
-              // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
-              // הבחירה ישירות מול הפסקה שעליה לחצו.
-              shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-                final selected = _savedSelectedText;
-                if (selected == null || selected.isEmpty) return false;
-                final root = context.findRenderObject();
-                if (root == null) return true; // סלחני
-                return clickIsOnSelectionWithinArea(
-                      root: root,
-                      globalPosition: globalPosition,
-                      selectedText: selected,
-                    ) ??
-                    true; // לא הוכרע — סלחני
-              },
-              menuBuilder: (menuCtx, _) =>
-                  ContextMenuUtils.buildCommentaryContextMenu(
-                    context: menuCtx,
-                    link: link,
-                    onReportLinkTarget: widget.reportActionForLink?.call(
-                      menuCtx,
-                      link,
-                    ),
-                    openBookCallback: widget.openBookCallback,
-                    fontSize: widget.fontSize,
-                    displayProfile: widget.displayProfile,
-                    copyDisplayProfile: widget.copyDisplayProfile,
-                    savedSelectedText: _savedSelectedText,
-                    onNavigateToLink: _navigateToLink,
-                    onCopySelected: () => ContextMenuUtils.copyFormattedText(
+            child: PenSelectionGestures(
+              onSelectionChanged: onSelectionChanged,
+              child: AppContextMenuRegion(
+                // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט ייבנה עם
+                // נתונים מוכנים. הלחיצה הימנית מכסה מגע/עט, שאין בהם ריחוף.
+                onHoverEnter: () =>
+                    TargetLineLinksService.instance.prefetchOnHover(link),
+                onSecondaryTapDown: (_) =>
+                    TargetLineLinksService.instance.prefetch(link),
+                // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
+                // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
+                // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
+                // הבחירה ישירות מול הפסקה שעליה לחצו.
+                shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
+                  final selected = _savedSelectedText;
+                  if (selected == null || selected.isEmpty) return false;
+                  final root = context.findRenderObject();
+                  if (root == null) return true; // סלחני
+                  return clickIsOnSelectionWithinArea(
+                        root: root,
+                        globalPosition: globalPosition,
+                        selectedText: selected,
+                      ) ??
+                      true; // לא הוכרע — סלחני
+                },
+                menuBuilder: (menuCtx, _) =>
+                    ContextMenuUtils.buildCommentaryContextMenu(
                       context: menuCtx,
-                      savedSelectedText: _savedSelectedText,
+                      link: link,
+                      onReportLinkTarget: widget.reportActionForLink?.call(
+                        menuCtx,
+                        link,
+                      ),
+                      openBookCallback: widget.openBookCallback,
                       fontSize: widget.fontSize,
-                      link: _savedSelectedLink,
+                      displayProfile: widget.displayProfile,
+                      copyDisplayProfile: widget.copyDisplayProfile,
+                      savedSelectedText: _savedSelectedText,
+                      onNavigateToLink: _navigateToLink,
+                      onCopySelected: () => ContextMenuUtils.copyFormattedText(
+                        context: menuCtx,
+                        savedSelectedText: _savedSelectedText,
+                        fontSize: widget.fontSize,
+                        link: _savedSelectedLink,
+                        copyProfile: widget.copyDisplayProfile,
+                      ),
+                      onCopySelectedWithoutNikud: () =>
+                          ContextMenuUtils.copyFormattedText(
+                            context: menuCtx,
+                            savedSelectedText: _savedSelectedText,
+                            fontSize: widget.fontSize,
+                            link: _savedSelectedLink,
+                            copyProfile: widget.copyDisplayProfile,
+                            removeNikud: true,
+                          ),
                     ),
-                    onCopySelectedWithoutNikud: () =>
-                        ContextMenuUtils.copyFormattedText(
-                          context: menuCtx,
-                          savedSelectedText: _savedSelectedText,
-                          fontSize: widget.fontSize,
-                          link: _savedSelectedLink,
-                          removeNikud: true,
-                        ),
-                  ),
-              child: MiddleClickOpen(
-                onMiddleClick: () =>
-                    ContextMenuUtils.openLinkTargetInBackground(context, link),
-                child: _KeyboardActivatableItem(
-                  // הקשה על קישור פנימי מנווטת ליעד שלו, לא ליעד הקטע.
-                  onActivate: () {
-                    if (_anchorHandledTap) {
-                      _anchorHandledTap = false;
-                      return;
-                    }
-                    _navigateToLink(link);
-                  },
-                  // Enter על פריט ממוקד: אין עוגן שנלחץ, ולכן אין מה לדלג עליו.
-                  onKeyboardActivate: () => _navigateToLink(link),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12.0),
-                    child: _buildHighlightedText(content, link),
+                child: MiddleClickOpen(
+                  onMiddleClick: () =>
+                      ContextMenuUtils.openLinkTargetInBackground(
+                        context,
+                        link,
+                      ),
+                  child: _KeyboardActivatableItem(
+                    // הקשה על קישור פנימי מנווטת ליעד שלו, לא ליעד הקטע.
+                    onActivate: () {
+                      if (_anchorHandledTap) {
+                        _anchorHandledTap = false;
+                        return;
+                      }
+                      _navigateToLink(link);
+                    },
+                    // Enter על פריט ממוקד: אין עוגן שנלחץ, ולכן אין מה לדלג עליו.
+                    onKeyboardActivate: () => _navigateToLink(link),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12.0),
+                      child: _buildHighlightedText(content, link, bodyKey),
+                    ),
                   ),
                 ),
               ),
@@ -1254,7 +1288,7 @@ class _LinksListViewState extends State<LinksListView> {
     );
   }
 
-  Widget _buildHighlightedText(String content, Link link) {
+  Widget _buildHighlightedText(String content, Link link, GlobalKey bodyKey) {
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settingsState) {
         // חיפוש בתוכן - בדיקה אם הקישור הזה מכיל תוצאות
@@ -1271,17 +1305,20 @@ class _LinksListViewState extends State<LinksListView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PanelAnchoredText(
-              link: link,
-              html: utils.normalizeHtmlWhitespaceEntities(content),
-              settings: buildSelectedLinkRenderSettings(
-                settingsState: settingsState,
-                displayProfile: widget.displayProfile,
-                searchText: searchText,
+            CommentarySelectionTracker(
+              key: bodyKey,
+              child: PanelAnchoredText(
+                link: link,
+                html: utils.normalizeHtmlWhitespaceEntities(content),
+                settings: buildSelectedLinkRenderSettings(
+                  settingsState: settingsState,
+                  displayProfile: widget.displayProfile,
+                  searchText: searchText,
+                ),
+                enabled: widget.displayProfile.showAnchorMarkers,
+                openBookCallback: widget.openBookCallback,
+                onAnchorActivated: () => _anchorHandledTap = true,
               ),
-              enabled: widget.displayProfile.showAnchorMarkers,
-              openBookCallback: widget.openBookCallback,
-              onAnchorActivated: () => _anchorHandledTap = true,
             ),
             LaazCommentarySubBlock(link: link),
           ],
