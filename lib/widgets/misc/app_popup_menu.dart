@@ -161,6 +161,7 @@ class _AppPopupMenuButtonState<T> extends State<AppPopupMenuButton<T>> {
       itemsBuilder: (metrics) => _buildItems(context, metrics),
       position: widget.position,
       offset: widget.offset,
+      initialValue: widget.initialValue,
     );
     if (mounted) setState(() => _isMenuOpen = false);
     widget.onMenuClosed?.call();
