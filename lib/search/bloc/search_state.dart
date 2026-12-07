@@ -8,6 +8,9 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 const Object _unset = Object();
 
 class SearchState {
+  /// The search engine accepts requests whose offset plus limit fits this window.
+  static const engineResultWindow = 1000000;
+
   final String? filterQuery;
   final List<SearchResult> results;
   final bool isLoading;
@@ -119,4 +122,7 @@ class SearchState {
 
   /// המונה שהרשימה והדפדוף נמדדים בו: קבוצות כשהאיחוד פעיל, אחרת תוצאות.
   int get displayTotal => totalGroups ?? totalResults;
+
+  int get pageableTotal => displayTotal.clamp(0, engineResultWindow);
+  bool get hasMoreEngineResults => results.length < pageableTotal;
 }

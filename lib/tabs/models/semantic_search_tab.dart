@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
@@ -97,10 +96,7 @@ class SemanticSearchTab extends SearchingTab {
 
   static SemanticResultsBloc _defaultResultsBloc(SemanticSearchTab tab) =>
       SemanticResultsBloc(
-        // endOfFrame אינו מסתיים כשהחלון ממוזער (הפריימים מושבתים).
-        afterResultsFrame: () => SchedulerBinding.instance.framesEnabled
-            ? SchedulerBinding.instance.endOfFrame
-            : Future<void>.value(),
+        afterResultsFrame: SearchingTab.waitForFirstResultFrame,
         isUserBook: (item) async {
           final resolution = await tab.searchBloc.resolveBookForIndexedPath(
             item.filePath,

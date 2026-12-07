@@ -1293,6 +1293,7 @@ void main() {
       isNull,
       reason: 'A preview requested before the new search must be invalidated',
     );
+    SemanticDwellBinding.resetForTesting();
   });
 
   for (final isPdf in [false, true]) {
@@ -1518,11 +1519,7 @@ void main() {
     pending.complete(library);
     await settle(tester);
     expect((harness.tabs.opened.single.tab as TextBookTab).book.title, 'ספר 1');
-    expect(
-      harness.recorder.opens,
-      isEmpty,
-      reason: 'A new search invalidates telemetry from the pending old opening',
-    );
+    expect(harness.recorder.opens.single.result.title, 'ספר 1');
     SemanticDwellBinding.resetForTesting();
   });
 

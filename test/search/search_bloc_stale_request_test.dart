@@ -40,6 +40,36 @@ Future<void> main() async {
     Future<void> waitFor(bool Function(SearchState) predicate) =>
         bloc.stream.firstWhere(predicate).timeout(const Duration(seconds: 5));
 
+    test(
+      'deep pagination requests only the remaining native result window',
+      () async {
+        const window = 1000000;
+        unawaited(repository.stream.stream.drain<void>());
+        bloc = SearchBloc(repository: repository);
+        final hit = _result('last');
+        bloc.emit(
+          SearchState(
+            searchQuery: 'query',
+            totalResults: window + 1,
+            results: List.filled(window - 1, hit),
+          ),
+        );
+        bloc.add(LoadMoreResults());
+        await waitFor((s) => s.isLoading);
+        final firstPageRequest = repository.lastPageRequest;
+        repository.loadMore!.complete([hit]);
+        await waitFor((s) => !s.isLoading);
+        expect(firstPageRequest?.offset, window - 1);
+        expect(firstPageRequest?.limit, 1);
+        expect(bloc.state.totalResults, window + 1);
+        expect(bloc.state.results.length, window);
+        final request = repository.lastPageRequest;
+        bloc.add(LoadMoreResults());
+        await pumpEventQueue();
+        expect(repository.lastPageRequest, same(request));
+      },
+    );
+
     test('חיפוש חדש מנקה תוצאות וספירות לפני המקטע הראשון', () async {
       bloc = SearchBloc(repository: repository);
       bloc.emit(
@@ -309,6 +339,7 @@ SearchResult _result(String text) => SearchResult(
 class _ControlledSearchRepository extends SearchRepository {
   final stream = StreamController<SearchStreamUpdate>();
   Completer<List<SearchResult>>? loadMore;
+  SearchEngineRequest? lastPageRequest;
 
   @override
   Stream<SearchStreamUpdate> searchTextsStreamWithCounts(
@@ -318,6 +349,7 @@ class _ControlledSearchRepository extends SearchRepository {
 
   @override
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) {
+    lastPageRequest = request;
     loadMore = Completer<List<SearchResult>>();
     return loadMore!.future;
   }

@@ -405,47 +405,39 @@ class _SemanticSearchResultsScreenState
     final state = bloc.state;
     if (index < 0 || index >= state.items.length) return;
     final parent = state.items[index];
-    final searchId = state.searchId;
     final item = sibling == null ? parent : parent.forSibling(sibling);
-    final opened = await _openLocation(
-      title: item.title,
-      reference: item.reference,
-      segment: item.segment,
-      isPdf: item.isPdf,
-      filePath: item.filePath,
-      marksResultLine: _marksResultLine(item),
-      inBackground: inBackground,
-    );
-    if (opened == null ||
-        !mounted ||
-        !identical(bloc, _bloc) ||
-        searchId != bloc.state.searchId) {
-      return;
-    }
-    final feedback = bloc.feedbackContextFor(searchId).then((
-      searchContext,
-    ) async {
-      if (!identical(bloc, _bloc) ||
-          searchContext == null ||
-          (sibling == null && bloc.isUserBookAt(index))) {
-        return null;
-      }
-      final openId = await bloc.recordOpen(
-        index,
-        via,
-        sibling: sibling,
-        expectedContext: searchContext,
-        expectedItem: parent,
-      );
-      return openId == null ? null : (context: searchContext, openId: openId);
-    });
-    SemanticDwellBinding.of(
+    final resultsTab = widget.tab;
+    final tracker = SemanticDwellBinding.of(
       context.read<TabsBloc>(),
       context.read<NavigationBloc>(),
-    ).tracker.begin(
+    ).tracker;
+    final didOpen = Completer<bool>();
+    final feedback = bloc.recordOpenWithContext(
+      index,
+      via,
+      sibling: sibling,
+      expectedItem: parent,
+      opened: didOpen.future,
+    );
+    OpenedTab? opened;
+    try {
+      opened = await _openLocation(
+        title: item.title,
+        reference: item.reference,
+        segment: item.segment,
+        isPdf: item.isPdf,
+        filePath: item.filePath,
+        marksResultLine: _marksResultLine(item),
+        inBackground: inBackground,
+      );
+    } finally {
+      didOpen.complete(opened != null);
+    }
+    if (opened == null) return;
+    tracker.begin(
       // פתיחה רגילה עשויה למקד כרטיסייה קיימת — נקשרת לפעילה הבאה.
       tab: inBackground ? opened : null,
-      resultsTab: widget.tab,
+      resultsTab: resultsTab,
       onEnd: (dwell, reason) async {
         final recorded = await feedback;
         if (recorded != null) {
@@ -994,7 +986,9 @@ class _SemanticSearchResultsScreenState
         SearchFeedbackOpenVia.background,
         inBackground: true,
       ),
-      onVote: (vote) => _bloc.add(SemanticVoteToggled(index, vote)),
+      onVote: (vote) => _bloc.add(
+        SemanticVoteToggled(index, vote, searchId: state.searchId),
+      ),
       onCopy: () => _copy(item, shownHtml, settings, reference),
       onOpenSibling: (sibling) =>
           _openItem(index, SearchFeedbackOpenVia.click, sibling: sibling),

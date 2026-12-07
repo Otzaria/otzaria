@@ -99,7 +99,7 @@ class SearchingTab extends OpenedTab {
     return '${String.fromCharCodes(runes.take(maxChars))}…';
   }
 
-  static Future<void> _waitForFirstResultFrame() async {
+  static Future<void> waitForFirstResultFrame() async {
     // Bloc listeners schedule the result build after emit returns.
     await Future<void>.delayed(Duration.zero);
     final binding = WidgetsBinding.instance;
@@ -130,7 +130,7 @@ class SearchingTab extends OpenedTab {
     this.searchBloc =
         searchBloc ??
         SearchBloc(
-          waitForFirstResultFrame: _waitForFirstResultFrame,
+          waitForFirstResultFrame: waitForFirstResultFrame,
           initialConfiguration:
               initialConfiguration ?? SearchDefaults.withResultPreferences(),
         );

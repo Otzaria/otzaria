@@ -474,7 +474,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               totalGroups: update.groupCount,
               isLoading: true,
               // דגל התוצאות-החלקיות מגיע באירוע הספירות בלבד.
-              resultsTruncated: update.truncated,
+              resultsTruncated:
+                  update.truncated ||
+                  (update.groupCount ?? update.totalCount!) >
+                      SearchState.engineResultWindow,
             ),
           );
         }
@@ -1389,7 +1392,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
     // במצב איחוד הרשימה והדפדוף נספרים בקבוצות (displayTotal מחזיר את
     // מונה הקבוצות כשהוא קיים).
-    final canLoadMore = state.results.length < state.displayTotal;
+    final canLoadMore = state.hasMoreEngineResults;
 
     if (!canLoadMore) {
       return;
@@ -1416,7 +1419,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         SearchEngineRequest(
           query: SearchQueryBuilder.engineQuery(state.searchQuery),
           facets: state.currentFacets,
-          limit: state.numResults,
+          limit: state.numResults.clamp(
+            1,
+            SearchState.engineResultWindow - state.results.length,
+          ),
           offset: state.results.length,
           distance: state.distance,
           negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
