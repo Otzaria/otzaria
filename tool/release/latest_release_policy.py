@@ -10,6 +10,10 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
+# The one documented way to publish while the gate policy is still `report` (the transition period before the first
+# official signed release, docs/security/OWNER-ACTIONS.md section 7). It is never read when the policy is `enforce`.
+ALLOW_TRANSITION_ENV = "SIGNING_ALLOW_TRANSITION_PUBLISH"
+
 _VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
@@ -58,7 +62,33 @@ def is_latest_release(release, github):
     return latest is not None and release["id"] == latest["id"]
 
 
-def publish(github, release_id, title, body):
+def gate_policy_mode(policy_path=None):
+    """enforcement.mode of tool/signing/policy.json, read with the signing loader (so a malformed policy fails closed)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from signing.common import policy as signing_policy
+    path = Path(policy_path) if policy_path else signing_policy.POLICY_PATH
+    return signing_policy.load_policy(path, require_implemented=False)["enforcement"]["mode"]
+
+
+def require_enforced_gate(policy_path=None):
+    """An official release is signed and gated, so it is published only when the gate blocks on every finding.
+
+    While the policy is `report` the gate only warns about integrity findings, so publishing would let an unsigned or
+    partly verified release out. The transition period is allowed only with the explicit ALLOW_TRANSITION_ENV=true.
+    """
+    mode = gate_policy_mode(policy_path)
+    if mode == "enforce":
+        return
+    if os.environ.get(ALLOW_TRANSITION_ENV) == "true":
+        print(f"::warning::publishing in the transition period: the gate policy is {mode!r}, not 'enforce'")
+        return
+    raise ValueError(
+        f"Refusing to publish an official release: the gate policy mode is {mode!r}, not 'enforce' "
+        f"(set enforcement.mode to enforce, or for a deliberate transition release set {ALLOW_TRANSITION_ENV}=true)")
+
+
+def publish(github, release_id, title, body, *, policy_path=None):
     # A signing-validation run (docs/security/release-verification.md) signs with throw-away test keys and must
     # never publish: refused here as well as by the workflow conditions, so no wiring mistake can publish it.
     if os.environ.get("SIGNING_VALIDATION") == "true":
@@ -71,6 +101,7 @@ def publish(github, release_id, title, body):
         raise ValueError("A draft marked as a prerelease (a signing-validation draft) is never published")
     if release.get("draft") is not True:
         raise ValueError("Only a draft release can be published")
+    require_enforced_gate(policy_path)
     candidate = version_tuple(release["tag_name"])
     latest = github.latest()
     promote = latest is None or candidate > version_tuple(latest["tag_name"])

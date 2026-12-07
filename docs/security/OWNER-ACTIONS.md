@@ -103,6 +103,18 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 לבדיקה עם מפתחות הייצור מפעילים גם `draft_only=true` ומשאירים את `new_version` ריק. גם הטיוטה עוברת את אותו שער.
 לבדיקת הצינור במפתחות זמניים משתמשים ב־`signing_validation` לפי סעיף 1.
 
+### שלושת המצבים (מופרדים בקוד)
+
+| מצב | איך נכנסים אליו | מה מותר | מה אוכף |
+|---|---|---|---|
+| **ניסוי** (`signing_validation`) | הרצה ידנית עם `signing_validation=true` | בונה וחותם במפתחות test, מריץ את השער עם `--mode enforce`, מוחק את הטיוטה. **לעולם לא מפרסם**, בכל ערך של `policy.json` וגם עם דגל המעבר | `latest_release_policy.py` (`SIGNING_VALIDATION`, תג `signing-validation-*`, טיוטת prerelease) ותנאי ה-Workflow |
+| **מעבר** (`policy.json` = `report`) | רק אם המדיניות הוחזרה ל-`report` | שחרור ניסיון `draft_only` בלבד. **פרסום רשמי חסום בקוד**: `latest_release_policy.py --publish` נכשל לפני כל שינוי ב-GitHub. החריג היחיד: הדגל המפורש `allow_transition_publish=true` בהרצה הידנית (מועבר כ-`SIGNING_ALLOW_TRANSITION_PUBLISH=true`), שמדפיס אזהרה בולטת | `require_enforced_gate` ב-`tool/release/latest_release_policy.py` |
+| **רשמי חתום** (`policy.json` = `enforce`) | PR של שורה אחת באישור CODEOWNERS | פרסום רגיל; השער חוסם בכל ממצא. הדגל `allow_transition_publish` אינו נקרא כלל | אותה פונקציה + השער |
+
+כללים: (1) קובץ מדיניות שאינו נקרא או אינו תקין חוסם פרסום (fail closed). (2) רק הערך המדויק `true` פותח את החריג. (3) אחרי המעבר ל-`enforce` אין צורך בדגל,
+ואי אפשר לפרסם גרסה לא מאומתת בטעות: או שהשער עבר, או שהפרסום נעצר. (4) שחרור מעבר שפורסם עם הדגל אינו "רשמי חתום" אלא החריג התיעודי היחיד, ולכן
+לא משתמשים בו אחרי ההחלטה על `enforce`. הדגל קיים רק לשחרור ראשון שאין דרך אחרת להוציא, באישור בעל הארגון.
+
 ## 8. החלטות והמלצות
 
 * **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה (הוא מימוש עצמי; תוצאות הבדיקות והחלופות: [`openpgp-audit.md`](openpgp-audit.md)).

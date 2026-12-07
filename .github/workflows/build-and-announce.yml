@@ -63,6 +63,10 @@ on:
         description: "בדיקת חתימה בלבד: בונה וחותם במפתחות test זמניים שנוצרים בריצה, יוצר Attestations אמיתיים ומריץ את שער האימות על טיוטה זמנית שנמחקת בסוף. אינו מפרסם, אינו יוצר תג, אינו משנה גרסה (new_version חייב להיות ריק), אינו מפעיל חנויות, פורום או שליחה חיצונית, ואינו נוגע במפתחות production. יש לבטל את create_release ו-announce_release"
         type: boolean
         default: false
+      allow_transition_publish:
+        description: "תקופת מעבר בלבד: מתיר פרסום רשמי גם כשמדיניות השער (tool/signing/policy.json) עדיין report. ברירת המחדל חוסמת. אינו משפיע כש-policy היא enforce, ואינו מתיר פרסום בריצת signing_validation. ראו docs/security/OWNER-ACTIONS.md סעיף 7"
+        type: boolean
+        default: false
 
   # The verified workflow publishes, deploys and announces in the same run.
   # An out-of-band GitHub release has no verification evidence from that run.
@@ -4640,6 +4644,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
           RELEASE_TITLE: ${{ needs.prepare_release.outputs.title }}
+          # latest_release_policy.py refuses to publish unless policy.json is enforce; this is the only exception
+          SIGNING_ALLOW_TRANSITION_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_transition_publish == true && 'true' || 'false' }}
         run: |
           python3 tool/release/latest_release_policy.py --publish "$RELEASE_ID" \
             --title "$RELEASE_TITLE" --body-file release-body.md

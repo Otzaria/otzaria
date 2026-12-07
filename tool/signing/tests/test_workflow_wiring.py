@@ -253,6 +253,16 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("is_latest: ${{ steps.publish.outputs.is_latest }}", self.jobs["create_release"])
         self.assertIn("fetch-depth: 2", self.jobs["create_release"])
 
+    def test_transition_publish_flag_comes_only_from_the_dispatch_input_and_defaults_to_off(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        declared = text.split("allow_transition_publish:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("type: boolean", declared)
+        self.assertIn("default: false", declared)
+        publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
+        self.assertIn("SIGNING_ALLOW_TRANSITION_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_transition_publish == true && 'true' || 'false' }}", publish)
+        others = [n for n, body in steps(self.jobs["create_release"]) if n != "Publish the release" and "SIGNING_ALLOW_TRANSITION_PUBLISH" in body]
+        self.assertEqual(others, [], "no other step may open the transition exception")
+
     ENVIRONMENT_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_windows_installer",
                         "build_macos", "build_linux", "create_release")
 

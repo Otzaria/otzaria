@@ -57,7 +57,7 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 ## מצב אכיפה
 
 `policy.json` → `enforcement.mode`: `report` (ברירת מחדל במסירה: הכול נבדק ומודפס כאזהרה, שום דבר לא נחסם, חוץ מכללי "מי ומאיפה" שנחסמים בכל מצב) או
-`enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). הטבלה המלאה של הבדיקות והתגובות:
+`enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). הטבלה המלאה של הבדיקות והתגובות: **פרסום רשמי נחסם בקוד** (`latest_release_policy.py`) כל עוד המצב אינו `enforce`, אלא אם ניתן הדגל המפורש `allow_transition_publish` (תקופת מעבר בלבד); ריצת ניסוי אינה מפרסמת בשום מצב. פירוט בסעיף 7 ב-OWNER-ACTIONS.
 [`release-verification.md`](release-verification.md).
 
 ## Windows: מדיניות רכיבים (`components.json`)

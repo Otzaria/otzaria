@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -10,6 +11,16 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import latest_release_policy as policy
+
+
+def setUpModule():
+    # The publish tests below exercise the version policy, not the gate policy (policy.json is still `report`):
+    # they run as a deliberate transition release. PublishRequiresEnforcedGateTest clears this.
+    os.environ[policy.ALLOW_TRANSITION_ENV] = "true"
+
+
+def tearDownModule():
+    os.environ.pop(policy.ALLOW_TRANSITION_ENV, None)
 
 
 def release(tag="1.0.0+10", id=10, draft=False):
@@ -201,6 +212,95 @@ class SigningValidationNeverPublishesTest(unittest.TestCase):
         with patch.dict("os.environ", {"SIGNING_VALIDATION": "false"}):
             policy.publish(github, 11, "t", "b")
         self.assertTrue([c for c in github.request.call_args_list if c.kwargs.get("method") == "PATCH"])
+
+
+POLICY_JSON = Path(__file__).resolve().parents[1] / "signing" / "policy.json"
+
+
+class PublishRequiresEnforcedGateTest(unittest.TestCase):
+    """Three separate modes: transition (policy report + explicit flag), validation (never publishes), official (policy enforce)."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        env = patch.dict("os.environ", {"SIGNING_VALIDATION": "false"})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(policy.ALLOW_TRANSITION_ENV, None)
+
+    def policy_file(self, mode):
+        document = json.loads(POLICY_JSON.read_text(encoding="utf-8"))
+        document["enforcement"]["mode"] = mode
+        path = Path(self.dir.name) / f"{mode}.json"
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    def github(self):
+        github = fake_github(release("1.0.0+10", id=9))
+        github.request.return_value = release("2.0.0+5", id=11, draft=True)
+        github.latest.side_effect = [release("1.0.0+10", id=9), release("2.0.0+5", id=11)]
+        return github
+
+    def patches(self, github):
+        return [c for c in github.request.call_args_list if c.kwargs.get("method") == "PATCH"]
+
+    def test_report_mode_refuses_an_official_publish_and_changes_nothing(self):
+        github = self.github()
+        with self.assertRaisesRegex(ValueError, "not 'enforce'"):
+            policy.publish(github, 11, "t", "b", policy_path=self.policy_file("report"))
+        self.assertEqual(self.patches(github), [])
+
+    def test_the_checked_in_policy_is_what_is_read_by_default(self):
+        mode = json.loads(POLICY_JSON.read_text(encoding="utf-8"))["enforcement"]["mode"]
+        self.assertEqual(policy.gate_policy_mode(), mode)
+
+    def test_enforce_mode_publishes(self):
+        github = self.github()
+        self.assertTrue(policy.publish(github, 11, "t", "b", policy_path=self.policy_file("enforce")))
+        self.assertEqual(len(self.patches(github)), 1)
+
+    def test_explicit_transition_flag_allows_report_mode(self):
+        github = self.github()
+        with patch.dict("os.environ", {policy.ALLOW_TRANSITION_ENV: "true"}):
+            policy.publish(github, 11, "t", "b", policy_path=self.policy_file("report"))
+        self.assertEqual(len(self.patches(github)), 1)
+
+    def test_only_the_exact_value_true_counts_as_the_transition_flag(self):
+        for value in ["", "1", "yes", "TRUE", "false"]:
+            with self.subTest(value=value), patch.dict("os.environ", {policy.ALLOW_TRANSITION_ENV: value}):
+                github = self.github()
+                with self.assertRaises(ValueError):
+                    policy.publish(github, 11, "t", "b", policy_path=self.policy_file("report"))
+                self.assertEqual(self.patches(github), [])
+
+    def test_validation_never_publishes_in_any_policy_mode_or_with_the_transition_flag(self):
+        for mode in ["report", "enforce"]:
+            with self.subTest(mode=mode), patch.dict("os.environ", {"SIGNING_VALIDATION": "true", policy.ALLOW_TRANSITION_ENV: "true"}):
+                github = self.github()
+                with self.assertRaisesRegex(ValueError, "signing-validation run"):
+                    policy.publish(github, 11, "t", "b", policy_path=self.policy_file(mode))
+                self.assertEqual(self.patches(github), [])
+
+    def test_a_validation_draft_is_refused_for_its_own_reason_even_when_enforced(self):
+        github = self.github()
+        github.request.return_value = release("signing-validation-1-1", id=11, draft=True)
+        with self.assertRaisesRegex(ValueError, "signing-validation"):
+            policy.publish(github, 11, "t", "b", policy_path=self.policy_file("enforce"))
+        self.assertEqual(self.patches(github), [])
+
+    def test_an_unreadable_or_invalid_policy_fails_closed(self):
+        bad = Path(self.dir.name) / "bad.json"
+        bad.write_text("{not json", encoding="utf-8")
+        missing_mode = self.policy_file("enforce")
+        document = json.loads(missing_mode.read_text(encoding="utf-8"))
+        document["enforcement"]["mode"] = "off"
+        missing_mode.write_text(json.dumps(document), encoding="utf-8")
+        for path in [bad, missing_mode, Path(self.dir.name) / "absent.json"]:
+            with self.subTest(path=path.name), patch.dict("os.environ", {policy.ALLOW_TRANSITION_ENV: "true"}):
+                github = self.github()
+                with self.assertRaises(Exception):
+                    policy.publish(github, 11, "t", "b", policy_path=path)
+                self.assertEqual(self.patches(github), [])
 
 
 if __name__ == "__main__":
