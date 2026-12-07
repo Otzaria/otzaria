@@ -371,23 +371,28 @@ class SigningModeTest(unittest.TestCase):
             for event in ("pull_request", "release"):
                 self.assertEqual(X.render(env, context(event=event)), "", (job, event))
 
-    def test_version_bump_key_only_for_a_production_dev_version_push(self):
+    def test_version_bump_uses_a_normal_pr_only_for_an_official_dev_release(self):
         job = JOBS["bump_version"]
-        for kwargs, expected in (
-            ({"new_version": "1.2.3"}, "release-version-bump"),
-            ({}, ""),
-            ({"new_version": "1.2.3", "create_release": False}, ""),
-            ({"new_version": "1.2.3", "validation": True}, ""),
-            ({"new_version": "1.2.3", "ref": "refs/heads/main"}, ""),
-            ({"new_version": "1.2.3", "repository": "fork/otzaria"}, ""),
-            ({"new_version": "1.2.3", "actor_id": "999"}, ""),
-            ({"new_version": "1.2.3", "builds": False}, ""),
-            ({"new_version": "1.2.3", "use_environment": "false"}, ""),
+        self.assertNotIn("environment", job)
+        steps = {step.get("name"): step for step in job["steps"]}
+        reject = steps["Require a protected production run for a dev version bump"]["if"]
+        for kwargs, refused in (
+            ({"new_version": "1.2.3"}, False),
+            ({}, False),
+            ({"new_version": "1.2.3", "create_release": False}, True),
+            ({"new_version": "1.2.3", "validation": True}, False),
+            ({"new_version": "1.2.3", "repository": "fork/otzaria", "create_release": False}, False),
+            ({"new_version": "1.2.3", "builds": False}, True),
         ):
-            self.assertEqual(X.render(job["environment"], context(**kwargs)), expected, kwargs)
-        steps = [step.get("name") for step in job["steps"]]
-        self.assertLess(steps.index("Authorize this production signing attempt"), steps.index("Clone branch"))
-        self.assertLess(steps.index("Clone branch"), steps.index("Run version script and push"))
+            self.assertEqual(X.condition(reject, context(**kwargs)), refused, kwargs)
+        authorize = "Authorize this production signing attempt"
+        push = "Run version script and push"
+        self.assertLess(list(steps).index(authorize), list(steps).index(push))
+        self.assertNotIn("ssh-key", steps["Clone branch"]["with"])
+        script = steps[push]["run"]
+        self.assertLess(script.index("check-source"), script.index("merge_version_bump.py"))
+        self.assertRegex(script, r'else\n\s+git push origin "HEAD:\$BRANCH"')
+        self.assertEqual(job["permissions"]["pull-requests"], "write")
 
     def test_only_the_rpm_legs_of_the_linux_matrix_get_the_production_environment(self):
         env = JOBS["build_linux"]["environment"]
