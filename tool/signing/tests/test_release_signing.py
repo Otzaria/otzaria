@@ -478,6 +478,30 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         self.assertFalse(home.exists())
 
 
+    def test_library_reconciliation_authenticates_metadata_and_binds_the_commit(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
+        import library_release_trust as trust
+
+        (self.release / A.LEGACY_MANIFEST).write_text('{"releaseTag": "1.0+1"}\n')
+        self.sign_all()
+        release = {"tag_name": "1.0+1", "assets": [
+            {"name": p.name, "digest": "sha256:" + S.sha256_file(p)} for p in self.release.iterdir()]}
+        metadata = self.work / "metadata"
+        metadata.mkdir()
+        for name in trust.SIGNED_FILES:
+            shutil.copyfile(self.release / name, metadata / name)
+        with patch.object(trust, "authorized", return_value={self.primary}):
+            self.assertEqual(trust.read_verified_manifest(metadata, release, "s" * 40), {"releaseTag": "1.0+1"})
+            with self.assertRaisesRegex(ValueError, "commit"):
+                trust.read_verified_manifest(metadata, release, "b" * 40)
+            bad = {**release, "assets": release["assets"] + [{"name": "extra.exe", "digest": "sha256:" + "a" * 64}]}
+            with self.assertRaisesRegex(ValueError, "differ from signed checksums"):
+                trust.read_verified_manifest(metadata, bad, "s" * 40)
+            (metadata / A.LEGACY_MANIFEST).write_text("{}")
+            with self.assertRaisesRegex(ValueError, "cannot authenticate"):
+                trust.read_verified_manifest(metadata, release, "s" * 40)
+
     def test_late_semantic_metadata_is_resigned_without_changing_application_bytes(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
         import refresh_release_metadata as refresh

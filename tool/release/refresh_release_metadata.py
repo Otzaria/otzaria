@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from library_release_trust import release_is_signed
+from signing.common.keyring import load_keyring, revoked_subkeys
 from signing.release import assets, sums
 from signing.release.cli import _authorized_release_fingerprints
 from signing.providers.openpgp import OpenPgpProvider
@@ -30,6 +32,7 @@ def prepare(release, work, *, provider=None):
     work = Path(work)
     manifest = work / MANIFEST
     original = work / (MANIFEST + ".original")
+    signed = release_is_signed(release)
     if manifest.read_bytes() == original.read_bytes():
         return []
     current = {a.name: a for a in records(release)}
@@ -39,9 +42,7 @@ def prepare(release, work, *, provider=None):
         raise ValueError('the assistant manifest belongs to another application release')
     current[MANIFEST] = local_asset(manifest)
     uploads = [manifest]
-    if MANIFEST + ".asc" not in current:
-        if assets.ASSETS_MANIFEST in current or assets.SUMS_SIGNATURE in current:
-            raise ValueError("refusing to refresh an incompletely signed release")
+    if not signed:
         return uploads
     if provider is None:
         raise ValueError("a signed release requires its authorized signing key")
@@ -88,8 +89,7 @@ def prepare(release, work, *, provider=None):
 def main():
     release_file, directory = map(Path, sys.argv[1:])
     release = json.loads(release_file.read_text())
-    names = {a["name"] for a in release["assets"]}
-    signed = MANIFEST + ".asc" in names
+    signed = release_is_signed(release)
     if (directory / MANIFEST).read_bytes() == (directory / (MANIFEST + ".original")).read_bytes():
         print("The assistant manifest is already current")
         return
@@ -98,6 +98,7 @@ def main():
         if signed:
             provider = OpenPgpProvider({
                 "authorizedFingerprints": sorted(_authorized_release_fingerprints()),
+                "revokedSubkeys": sorted(revoked_subkeys(load_keyring(), "release-manifest")),
                 "secretKey": os.environ.get("RELEASE_GPG_PRIVATE_SUBKEY", ""),
                 "passphrase": os.environ.get("RELEASE_GPG_PASSPHRASE", ""),
             })
