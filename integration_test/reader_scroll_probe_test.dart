@@ -103,7 +103,6 @@ void main() {
       'fontSize': settings.fontSize,
       'fontFamily': settings.fontFamily,
       'showTeamim': settings.showTeamim,
-      'enableHtmlLinks': settings.enableHtmlLinks,
     });
 
     SmartTextRenderStats.enabled = true;

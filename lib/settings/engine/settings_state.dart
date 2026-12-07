@@ -87,7 +87,6 @@ class SettingsState extends Equatable {
   final bool pdfBookViewByDefault;
   final bool isOfflineMode;
   final bool downloadsWifiOnly;
-  final bool enableHtmlLinks;
   final bool personalNotesCollapsedByDefault;
   final bool protectedModeEnabled;
 
@@ -200,7 +199,6 @@ class SettingsState extends Equatable {
     required this.pdfBookViewByDefault,
     required this.isOfflineMode,
     this.downloadsWifiOnly = false,
-    required this.enableHtmlLinks,
     required this.personalNotesCollapsedByDefault,
     required this.protectedModeEnabled,
     this.protectedModePasswordSet = false,
@@ -274,7 +272,6 @@ class SettingsState extends Equatable {
       enablePerBookSettings: false,
       pdfBookViewByDefault: false,
       isOfflineMode: false,
-      enableHtmlLinks: true,
       personalNotesCollapsedByDefault: true,
       protectedModeEnabled: false,
       softwareAndBookUpdatesEnabled: true,
@@ -330,7 +327,6 @@ class SettingsState extends Equatable {
     bool? pdfBookViewByDefault,
     bool? isOfflineMode,
     bool? downloadsWifiOnly,
-    bool? enableHtmlLinks,
     bool? personalNotesCollapsedByDefault,
     bool? protectedModeEnabled,
     bool? protectedModePasswordSet,
@@ -428,7 +424,6 @@ class SettingsState extends Equatable {
       pdfBookViewByDefault: pdfBookViewByDefault ?? this.pdfBookViewByDefault,
       isOfflineMode: isOfflineMode ?? this.isOfflineMode,
       downloadsWifiOnly: downloadsWifiOnly ?? this.downloadsWifiOnly,
-      enableHtmlLinks: enableHtmlLinks ?? this.enableHtmlLinks,
       personalNotesCollapsedByDefault:
           personalNotesCollapsedByDefault ??
           this.personalNotesCollapsedByDefault,
@@ -533,7 +528,6 @@ class SettingsState extends Equatable {
     pdfBookViewByDefault,
     isOfflineMode,
     downloadsWifiOnly,
-    enableHtmlLinks,
     personalNotesCollapsedByDefault,
     protectedModeEnabled,
     protectedModePasswordSet,

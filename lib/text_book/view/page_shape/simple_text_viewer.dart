@@ -748,8 +748,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           ? decorated
           : _injectOwnAnchorMarkers(decorated, lineIndex, state);
     }
-    final inlineLinks =
-        settingsState.enableHtmlLinks && state.book.versionTitle == null
+    final inlineLinks = state.book.versionTitle == null
         ? (state.linksByLine[lineIndex + 1] ?? const <Link>[])
               .where((link) => link.start != null && link.end != null)
               .toList()
@@ -868,9 +867,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   Link? _sectionSourceFromUrl(String url, TextBookLoaded state) {
-    if (!widget.isMainText ||
-        state.book.versionTitle != null ||
-        !context.read<SettingsBloc>().state.enableHtmlLinks) {
+    if (!widget.isMainText || state.book.versionTitle != null) {
       return null;
     }
     return sectionSourceLinkFromUrl(
@@ -4016,8 +4013,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         marker: _sectionMarkersByLine[lineIndex],
         sourceBookKey: BookIdentity.keyOf(state.book),
         isLineLoaded: state.isContentLineLoaded,
-        sourceAt: (line) =>
-            settingsState.enableHtmlLinks && state.book.versionTitle == null
+        sourceAt: (line) => state.book.versionTitle == null
             ? declaredSectionSourceForLine(state.linksByLine[line + 1])
             : null,
       );

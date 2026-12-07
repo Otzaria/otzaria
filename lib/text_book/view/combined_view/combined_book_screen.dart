@@ -508,8 +508,7 @@ class _CombinedViewState extends State<CombinedView> {
     TextBookLoaded state,
     SettingsState settingsState,
   ) {
-    final inlineLinks =
-        settingsState.enableHtmlLinks && state.book.versionTitle == null
+    final inlineLinks = state.book.versionTitle == null
         ? (state.linksByLine[lineIndex0 + 1] ?? const <Link>[])
               .where((link) => link.start != null && link.end != null)
               .toList()
@@ -684,9 +683,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   Link? _sectionSourceFromUrl(String url) {
     final state = _textBookBloc.state;
-    if (state is! TextBookLoaded ||
-        state.book.versionTitle != null ||
-        !context.read<SettingsBloc>().state.enableHtmlLinks) {
+    if (state is! TextBookLoaded || state.book.versionTitle != null) {
       return null;
     }
     return sectionSourceLinkFromUrl(
@@ -2299,7 +2296,6 @@ class _CombinedViewState extends State<CombinedView> {
         state.linksByLine,
         state.bookNotes,
         state.divineNames,
-        settingsState.enableHtmlLinks,
         hasChavrutaPlainNoteMarkers(state.book),
         state.bodyDisplayProfile.showAnchorMarkers,
         state.book.versionTitle,
@@ -3777,8 +3773,7 @@ class _CombinedViewState extends State<CombinedView> {
       marker: _sectionMarkersByLine[lineIndex],
       sourceBookKey: BookIdentity.keyOf(state.book),
       isLineLoaded: state.isContentLineLoaded,
-      sourceAt: (line) =>
-          settingsState.enableHtmlLinks && state.book.versionTitle == null
+      sourceAt: (line) => state.book.versionTitle == null
           ? declaredSectionSourceForLine(state.linksByLine[line + 1])
           : null,
     );
