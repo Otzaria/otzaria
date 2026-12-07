@@ -1659,11 +1659,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e873c68795b7fb99a3367f2aa040017ec50ea953
-      resolved-ref: e873c68795b7fb99a3367f2aa040017ec50ea953
+      ref: "73c779a66968e0808bf7dbd3321111f3e696c60b"
+      resolved-ref: "73c779a66968e0808bf7dbd3321111f3e696c60b"
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
-    version: "0.9.1"
+    version: "0.10.0"
   sentry:
     dependency: transitive
     description:
@@ -1968,10 +1968,11 @@ packages:
   tzurat_hadaf:
     dependency: "direct main"
     description:
-      name: tzurat_hadaf
-      sha256: "17e38c045ca81fe9687493c80f5a87ccafb61d93689a1d9c6eefb47a4dccc746"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: da2ed144d665dd9fdc49fe3872a603066d9c5fdf
+      resolved-ref: da2ed144d665dd9fdc49fe3872a603066d9c5fdf
+      url: "https://github.com/Otzaria/tzurat_hadaf"
+    source: git
     version: "0.2.0"
   url_launcher:
     dependency: "direct main"

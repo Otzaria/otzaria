@@ -23,13 +23,11 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
@@ -446,16 +444,16 @@ void main() {
       );
     });
 
-    testWidgets('פתיחת כמה תוצאות בבלי בוחרת יעד בכל טאב חלופי', (
+    testWidgets('הגדרת PDF ישנה אינה משנה פתיחת כמה תוצאות בבלי', (
       tester,
     ) async {
       await Settings.setValue<String>(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'pdf',
       );
       addTearDown(
         () => Settings.setValue<String>(
-          SettingsRepository.keyTalmudBavliOpenFormat,
+          'key-talmud-bavli-open-format',
           'text',
         ),
       );
@@ -524,11 +522,8 @@ void main() {
       await tester.tap(find.text('פתח נבחרים'));
       await tester.pumpAndSettle();
 
-      final fallbackTabs = tabs.state.tabs
-          .whereType<ResolvingTab>()
-          .map((tab) => tab.fallbackTab)
-          .whereType<TextBookTab>();
-      expect(fallbackTabs.map((tab) => tab.linkSelectedLine), [3, 8]);
+      final textTabs = tabs.state.tabs.whereType<TextBookTab>();
+      expect(textTabs.map((tab) => tab.linkSelectedLine), [3, 8]);
     });
 
     testWidgets('סגירת הדיאלוג בזמן פתרון היעד מבטלת את הפתיחה', (
@@ -720,16 +715,16 @@ void main() {
     expect(tab.commentators, ['מפרש']);
   });
 
-  testWidgets('בבלי כ-PDF: טאב הטקסט החלופי בשורה 0 שומר את המפרשים', (
+  testWidgets('הגדרת PDF ישנה אינה משנה מפרשים ויעד בשורה 0', (
     tester,
   ) async {
     await Settings.setValue<String>(
-      SettingsRepository.keyTalmudBavliOpenFormat,
+      'key-talmud-bavli-open-format',
       'pdf',
     );
     addTearDown(
       () => Settings.setValue<String>(
-        SettingsRepository.keyTalmudBavliOpenFormat,
+        'key-talmud-bavli-open-format',
         'text',
       ),
     );
@@ -783,7 +778,7 @@ void main() {
       ),
     );
 
-    final fallback = (tab as ResolvingTab).fallbackTab as TextBookTab;
+    final fallback = tab as TextBookTab;
     expect(fallback.index, 0);
     expect(fallback.commentators, ['מפרש']);
     // #5905: גם בטאב הטקסט החלופי היעד נבחר.

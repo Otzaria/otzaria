@@ -3418,22 +3418,41 @@ void main() {
         final talmud = library.subCategories.singleWhere(
           (c) => c.title == DatabaseConstants.talmudBavliFolderName,
         );
-        List<String> visibleTitles(String seder) {
+        List<String> primaryTitles(String seder) {
           final textTitles = talmudBavliTextTitles(library);
           final books =
               talmud.subCategories
                   .singleWhere((c) => c.title == seder)
                   .books
-                  .where(
-                    (b) => !isTalmudBavliPdfLibraryDuplicate(b, textTitles),
-                  )
+                  .where((b) => b is TextBook || !textTitles.contains(b.title))
                   .toList()
                 ..sort((a, b) => a.order.compareTo(b.order));
           return books.map((b) => b.title).toList();
         }
 
-        expect(visibleTitles('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
-        expect(visibleTitles('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        expect(primaryTitles('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
+        expect(primaryTitles('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        final pdfs = talmud.getAllBooks().whereType<PdfBook>();
+        expect(
+          pdfs.map((book) => book.title),
+          unorderedEquals([
+            'פסחים',
+            'שקלים',
+            'יומא',
+            'שבועות',
+            'עדיות',
+            'עבודה זרה',
+          ]),
+        );
+        expect(
+          pdfs.every(
+            (book) => !isTalmudBavliPdfLibraryDuplicate(
+              book,
+              talmudBavliTextTitles(library),
+            ),
+          ),
+          isTrue,
+        );
         expect(
           talmud.subCategories.where((c) => c.title == 'מסכתות נוספות'),
           isEmpty,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'daf_source_coverage.dart';
+import 'integrated_page_database.dart';
 import '../utils/fixed_page_source_index.dart';
 
 import 'package:otzaria/utils/file/native_sha256.dart';
@@ -66,22 +67,23 @@ typedef _DafIndex = ({
   FixedPageSourceIndex? sourceIndex,
 });
 
-/// גישה לקריאה בלבד למסד `tzurat_hadaf.db`.
-///
-/// הפתיחה מאמתת את המסד וקוראת את רשימת העמודים ב-isolate נפרד. אחר כך נפתח
-/// חיבור RO ב-isolate של ה-UI לקריאת עמוד בודד (שאילתה אחת, פחות ממילישנייה);
-/// פירוק ה-JSON רץ מחוץ ל-UI isolate.
-/// חיבור אחד לכל נתיב, משותף לכל התצוגות: [acquire] / [release].
+/// קורא מהדורות משולבות ב־seforim.db או מסד עמודים עצמאי.
+/// acquire/release משתפים קורא; קריאת הספרייה אינה מחזיקה חיבור מתמשך.
 class TalmudDafRepository
     implements TalmudDafPageSource, DafSourceIndexedPages {
-  TalmudDafRepository._(this.path, this._db, _DafIndex index)
+  TalmudDafRepository._(this.path, this._db, _DafIndex index, {this.integrated})
     : tracts = index.tracts,
       _pages = index.pages,
       coverage = index.coverage,
       sourceIndex = index.sourceIndex;
 
   final String path;
-  final DafDatabase _db;
+  final DafDatabase? _db;
+  final IntegratedPageIndex? integrated;
+  static int _libraryEpoch = 0;
+  static bool _libraryWriting = false;
+  static int _temporaryHolds = 0;
+  static bool get libraryWriting => _libraryWriting || _temporaryHolds > 0;
   @override
   final DafSourceCoverage? coverage;
   @override
@@ -91,6 +93,7 @@ class TalmudDafRepository
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
+  final _pendingLoads = <Future<DafPage>>{};
 
   @visibleForTesting
   static Map<String, DafSourceCoverage>? debugApprovedCoverage;
@@ -129,6 +132,7 @@ class TalmudDafRepository
     String path, {
     DafDecompressor? decompressor,
   }) async {
+    if (libraryWriting) throw TalmudDafMissingDataException(path);
     final key = File(path).absolute.path;
     while (_replacing.containsKey(key)) {
       await _replacing[key]!.future;
@@ -144,6 +148,7 @@ class TalmudDafRepository
       if (identical(_open[key], future)) _open.remove(key);
       rethrow;
     }
+    if (libraryWriting) throw TalmudDafMissingDataException(path);
     // המשתמש האחרון שחרר בזמן ההמתנה והחיבור נסגר: פותחים מחדש.
     if (repository._closed) return acquire(path, decompressor: decompressor);
     repository._users++;
@@ -155,7 +160,28 @@ class TalmudDafRepository
     String path, {
     DafDecompressor? decompressor,
   }) async {
+    if (libraryWriting) throw TalmudDafMissingDataException(path);
     if (!await File(path).exists()) throw TalmudDafMissingDataException(path);
+    final epoch = _libraryEpoch;
+    final IntegratedPageIndex? integrated;
+    try {
+      integrated = await Isolate.run(() => readIntegratedPageIndex(path));
+    } on Exception catch (error) {
+      throw TalmudDafInvalidDataException('$error');
+    }
+    if (epoch != _libraryEpoch || libraryWriting) {
+      throw TalmudDafMissingDataException(path);
+    }
+    if (integrated != null) {
+      return TalmudDafRepository._(path, null, (
+        tracts: integrated.tracts,
+        pages: integrated.pages,
+        coverage: integrated.coverage,
+        sourceIndex: FixedPageSourceIndex(integrated.coverage, [
+          for (final refs in integrated.pages.values) ...refs,
+        ]),
+      ), integrated: integrated);
+    }
     final _DafIndex index;
     try {
       final trusted = Map<String, DafSourceCoverage>.unmodifiable(
@@ -225,7 +251,32 @@ class TalmudDafRepository
   @override
   Future<DafPage> load(DafPageRef ref) async {
     if (_closed) throw StateError('tzurat hadaf db is closed');
-    final page = await _db.load(ref);
+    final epoch = _libraryEpoch;
+    final data = integrated;
+    if (data != null && libraryWriting) {
+      throw StateError('Official library is being updated');
+    }
+    final job = data == null
+        ? _db!.load(ref)
+        : Isolate.run(
+            () => loadIntegratedPage(
+              path,
+              ref,
+              data.hashes[DafSourceCoverage.pageKey(ref.tract, ref.page)]!,
+            ),
+          );
+    _pendingLoads.add(job);
+    final DafPage page;
+    try {
+      page = await job;
+    } finally {
+      _pendingLoads.remove(job);
+    }
+    if (_closed ||
+        (data != null && (epoch != _libraryEpoch || libraryWriting))) {
+      throw StateError('Official library changed while loading a fixed page');
+    }
+    if (data != null) data.coverage.verify(page);
     if (page.tract != ref.tract || page.page != ref.page) {
       throw DafFormatException('page data does not match tract and page key');
     }
@@ -234,6 +285,7 @@ class TalmudDafRepository
 
   /// משחרר שימוש של [acquire]; החיבור נסגר עם המשתמש האחרון.
   Future<void> release() async {
+    if (_closed) return;
     if (_users > 0) _users--;
     if (_users > 0 || _closed) return;
     final key = File(path).absolute.path;
@@ -244,7 +296,52 @@ class TalmudDafRepository
   void close() {
     if (_closed) return;
     _closed = true;
-    _db.close();
+    _db?.close();
+  }
+
+  static Future<void> holdForLibraryWrite() async {
+    _libraryWriting = true;
+    await withLibraryReadHold(() async {});
+  }
+
+  static Future<T> withLibraryReadHold<T>(Future<T> Function() action) async {
+    _temporaryHolds++;
+    _libraryEpoch++;
+    try {
+      await _retireIntegratedReaders();
+      return await action();
+    } finally {
+      _temporaryHolds--;
+    }
+  }
+
+  static Future<void> _retireIntegratedReaders() async {
+    final pending = _open.entries.toList();
+    for (final entry in pending) {
+      try {
+        final repository = await entry.value;
+        if (repository.integrated != null) {
+          repository.close();
+          if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
+          await Future.wait(
+            repository._pendingLoads.map((job) async {
+              try {
+                await job;
+              } catch (_) {
+                /* The reader reports load failures. */
+              }
+            }),
+          );
+        }
+      } catch (_) {
+        if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
+      }
+    }
+  }
+
+  static void resumeAfterLibraryWrite() {
+    _libraryWriting = false;
+    _libraryEpoch++;
   }
 
   @visibleForTesting

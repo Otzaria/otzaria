@@ -65,7 +65,7 @@ void main() {
       discovery: _unusedDiscovery(),
       downloader: StreamingPatchDownloader(),
     );
-    expect(DatabaseConstants.readableDbSchemaVersion, 7);
+    expect(DatabaseConstants.readableDbSchemaVersion, 8);
     expect(
       DatabaseConstants.readableDbSchemaVersion,
       lessThanOrEqualTo(kSupportedDbSchemaVersion),

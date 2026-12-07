@@ -439,13 +439,25 @@ void main() {
               path.join(backup.path, 'משותף.pdf'),
             ).writeAsString('old release');
           }
+          var tarExtractions = 0;
+          final requestedUrls = <String>[];
+          final inner = fakeLibraryReleaseClient(() => 'new db');
           final bloc = EmptyLibraryBloc(
             verifyDatabase: verifyFixtureDatabase,
-            httpClient: fakeLibraryReleaseClient(() => 'new db'),
+            httpClient: MockClient((request) async {
+              requestedUrls.add(request.url.toString());
+              return http.Response.fromStream(
+                await inner.send(
+                  http.Request(request.method, request.url)
+                    ..headers.addAll(request.headers),
+                ),
+              );
+            }),
             defaultLibraryPathOverride: target.path,
             extractCompressedDatabase: copyAsExtracted,
             extractTarArchive:
                 (_, output, _, {required maxOutputBytes, isCancelled}) async {
+                  tarExtractions++;
                   final replacement = File(
                     path.join(
                       output,
@@ -485,7 +497,12 @@ void main() {
           );
           expect(
             await File(path.join(talmud, 'תוספות', 'משותף.pdf')).readAsString(),
-            'release content',
+            'user content',
+          );
+          expect(tarExtractions, 0);
+          expect(
+            requestedUrls.where((url) => url.contains('talmud_bavli')),
+            isEmpty,
           );
           expect(await Directory('$talmud.replaced').exists(), isFalse);
         },
@@ -606,7 +623,7 @@ void main() {
     }
 
     test(
-      'redownload output limit leaves existing Talmud content intact',
+      'redownload leaves oversized existing PDF untouched without extracting it',
       () async {
         await Settings.init(cacheProvider: MemoryCacheProvider());
         final target = await Directory.systemTemp.createTemp('talmud-limit-');
@@ -619,12 +636,16 @@ void main() {
         final userFile = File(path.join(talmud, 'הערות.pdf'));
         await userFile.parent.create();
         await userFile.writeAsBytes(List.filled(128, 7));
+        var tarExtractions = 0;
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: fakeLibraryReleaseClient(() => 'new db'),
           defaultLibraryPathOverride: target.path,
           extractCompressedDatabase: copyAsExtracted,
-          extractTarArchive: ignoreTarArchive,
+          extractTarArchive:
+              (_, _, _, {required maxOutputBytes, isCancelled}) async {
+                tarExtractions++;
+              },
           maxExtractedBytes: 64,
         );
         addTearDown(bloc.close);
@@ -637,10 +658,11 @@ void main() {
         bloc.add(DownloadLibraryRequested());
         expect(
           await finished.timeout(const Duration(seconds: 10)),
-          isA<EmptyLibraryError>(),
+          isA<EmptyLibraryDirectorySelected>(),
         );
         expect(await userFile.readAsBytes(), List.filled(128, 7));
-        expect(await db.readAsString(), 'old db');
+        expect(await db.readAsString(), 'new db');
+        expect(tarExtractions, 0);
         expect(await Directory('$talmud.replaced').exists(), isFalse);
         expect(
           await target.list().any(
@@ -1291,17 +1313,11 @@ void main() {
         File(path.join(tempDir.path, 'lexical.db.version')).readAsStringSync(),
         lexicalDigest,
       );
-      // גם לתלמוד נכתב סימון גרסה — digest של הנכס מה-API, כדי שבדיקות עדכון
-      // ישוו תוכן ולא תג (תגי otzaria-library מתחלפים כמעט יומית).
       expect(
-        File(
-          path.join(
-            tempDir.path,
-            DatabaseConstants.talmudBavliFolderName,
-            DatabaseConstants.talmudBavliVersionFileName,
-          ),
-        ).readAsStringSync(),
-        talmudDigest,
+        Directory(
+          path.join(tempDir.path, DatabaseConstants.talmudBavliFolderName),
+        ).existsSync(),
+        isFalse,
       );
     });
 
@@ -1645,7 +1661,6 @@ void main() {
         titles,
         containsAll(<String>[
           'מוריד את ספריית אוצריא',
-          'מוריד את התלמוד הבבלי',
           'מוריד את הקטלוגים',
           'מוריד מילון לחיפוש המקורב',
         ]),
@@ -3601,7 +3616,7 @@ void main() {
     );
 
     test(
-      'משתמש בכתובות ההורדה המדויקות של התלמוד, הקטלוג והמילון',
+      'משתמש בכתובות DB קטלוג ומילון ואינו מוריד תלמוד בבלי',
       () async {
         final tempDir = await Directory.systemTemp.createTemp(
           'otzaria-exact-urls-',
@@ -3699,8 +3714,9 @@ void main() {
         expect(File('$lexicalPath.next.version').existsSync(), isFalse);
         expect(
           requestedUrls,
-          containsAll([seforimUrl, talmudUrl, catalogUrl, lexicalUrl]),
+          containsAll([seforimUrl, catalogUrl, lexicalUrl]),
         );
+        expect(requestedUrls, isNot(contains(talmudUrl)));
       },
     );
 
