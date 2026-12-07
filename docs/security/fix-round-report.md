@@ -1,13 +1,58 @@
 # דוח סבב התיקונים, ה-QA והכיסוי
 
-> **עדכון באינטגרציה (PR 6):** הדוח מתאר את סבב התיקונים כפי שהיה. באינטגרציה על `upstream/dev` אימות ה-Attestations הוחלף ל-`gh attestation verify` בלבד
-> (בלי `attestation.py`/`sigstore`; `test_attestation_crypto.py` הפך ל-`test_attestation_gh.py`), הוכחת ה-commit נעשית לפי תוכן, והחיווט של ה-Environment אוחד.
-> מה נבחר בכל נושא ולמה: [`reconciliation/gate.md`](reconciliation/gate.md).
+> **מבנה המסמך:** סעיף "מצב נוכחי" מתאר את הקוד בענף `fix/signing-7-followup`. כל מה שאחריו (סעיפים 1–7) הוא **היסטוריה**: מה נמצא ותוקן בכל סבב, כפי שנרשם בזמנו.
+> תיאור היסטורי שנבדל מהמצב הנוכחי מסומן "(היסטורי)". באינטגרציה על `upstream/dev` אימות ה-Attestations הוחלף ל-`gh attestation verify` בלבד
+> (בלי `attestation.py`/`sigstore`; `test_attestation_crypto.py` הפך ל-`test_attestation_gh.py`); מה נבחר בכל נושא ולמה: [`reconciliation/gate.md`](reconciliation/gate.md).
 
-> **המערכת אינה מוכנה לייצור.** בדיקות היחידה וה-Smoke ירוקות וגם הורצו הרצות אמיתיות, אבל חסרים דברים שרק בעל הארגון יכול לספק או להריץ
-> (מפתחות production, שחרור רשמי ראשון, בדיקות על מכשירים אמיתיים). הרשימה המלאה של מה שלא נבדק: סעיף 5. הפעולות שלך: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md).
+## מצב נוכחי (7.12.2026)
 
-## 1. איך נבדק
+> **המערכת עדיין אינה מוכנה לפרסום רשמי.** לא פורסם שחרור חתום, והצינור המלא לא עבר מקצה לקצה בריצה אחת (הריצה האחרונה במאגר האימות נעצרה בשער, ראו להלן). הפעולות שנותרו לבעל הארגון: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md).
+
+| נושא | מצב בקוד |
+|---|---|
+| מצב השער | `tool/signing/policy.json`: `enforcement.mode` = `enforce`, `allowFallbackToWeakerProvider` = `false`. אין "חריג מעבר": פרסום רשמי נדחה אם המדיניות אינה `enforce` (`72760527c`); הבדיקות שמדמות `report` עושות זאת בקובץ מדיניות זמני (`f8abff11b`) |
+| Keyring | `tool/signing/keys/keyring.json`, `keyringVersion` 5, חמישה מפתחות production פעילים: `android-release-2026` (הקיים, ללא שינוי), `release-manifest-2026-production`, `linux-rpm-2026-production`, `macos-signing-2026-production`, `windows-signing-2026-production`. באפליקציה מקובעת טביעה אחת (`kTrustedReleaseKeyFingerprints`: ההפצה) |
+| ספק macOS | `self_signed` (זהות `otzaria.org`). חתימת ה-ad-hoc היא רק חזרה של בנייה בלי סודות (לא שחרור רשמי) וספק שנבחר בתצורה בלבד; היא אינה הספק הנוכחי. ראו `code-signing.md` |
+| חוזה תוצרים לכל job | `assets.contract` / `check_job_contract`: לכל job רשימת קבצים `required` / `optional` / `not-required`; רשומה חסרה, ריקה, או בלי תוצר חובה חוסמת (`missing-record`, `empty-record`, `missing-artifact`). ראו `release-verification.md` |
+| הצמדת זהות ה-Release | `verified-assets.json` מקבע `id`, `tag_name`, `target_commitish`; שינוי באחד חוסם בכל מצב (`release-identity`) |
+| Windows ARM64 | בהפצה מלאה חובה: `policy-check` נכשל מוקדם אם `build_windows_arm64` כבוי, והשער נכשל (`windows-arm64`) גם על `skipped`; כש-ARM64 אינו חלק מהשחרור, התוצרים שלו `not-required` |
+| זהות חותם | `signer_identity` קורא את החותם מהתוצר עצמו. ב-RPM: מזהי המפתח בכותרת, ותת-מפתח נפתר לטביעה הראשית; `20d8d53a2` מעביר את המפתח הציבורי הזמני של RPM לשלב הראיות כדי שהפתרון יצליח |
+| ניקוי טיוטת אימות | ה-job `cleanup_validation_draft` רץ ב-`always()` גם כש-`create_release` נכשל או מדולג (`abef35e8e`) |
+| Immutable releases | כבוי בכוונה, בגלל סנכרון הספרייה: [`library-sync-immutable.md`](library-sync-immutable.md) |
+
+### ריצות מלאות של `build-and-announce.yml` במאגר האימות (מפתחות test בלבד)
+
+מאגר: `mmichaelush/otzaria-signing-validation`, ענף `pr6-final`, מצב `signing_validation`, `workflow_dispatch`. ה-jobs בונים תוצרים **אמיתיים** מקוד המאגר (לא fixtures). המפתחות הם מפתחות test שנוצרים בריצה; אף סוד production לא נגע בריצות האלה.
+משכי ה-jobs הם זמן קיר מ-`startedAt` עד `completedAt` ש-GitHub דיווח.
+
+| commit | OS | job | run link | result | fixture או תוצר אמיתי | Test / Production |
+|---|---|---|---|---|---|---|
+| `ad90b4159` | Linux x86_64 | `update_packages_linux` (שלב `Publish differential update packages (Linux)`) | [47699826582](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47699826582) | נכשל אחרי 33 דק' 29 שנ' (שלב שחרג מ-30 דק') | תוצר אמיתי | Test |
+| `ad90b4159` | Windows ARM64 | `build_windows_arm64` (שלב `Upload release assets`) | [47699826582](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47699826582) | בוטל אחרי 6 שע' 0 דק' 16 שנ' (תקיעה בהעלאה); `build_windows_installer` ו-`update_packages_windows` רצו רק אחרי הביטול | תוצר אמיתי | Test |
+| `ad90b4159` | Windows x64, macOS, Linux, Android | `build_windows` (19 דק' 45 שנ'), `build_macos` (45 דק' 4 שנ'), כל 8 ה-jobs של `build_linux`, `build_android`, `build_android_full`, `update_packages_macos` | [47699826582](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47699826582) | הצליחו; `create_release` דולג בגלל הכשלים | תוצר אמיתי | Test |
+| `e537ca3d1` | macOS | `build_macos` (שלב `Upload release assets`) | [47834681012](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47834681012) | נכשל אחרי 46 דק' 30 שנ': חסר GNU `timeout` ב-runner של macOS בהעלאה; תוקן ב-`ae2f31dc1` (כבר ב-upstream); `update_packages_macos` ו-`create_release` דולגו | תוצר אמיתי | Test |
+| `e537ca3d1` | Windows ARM64, Linux, Android, Windows x64 | `build_windows_arm64` (21 דק' 10 שנ'), `update_packages_linux` (26 דק' 20 שנ'), `build_windows`, `build_android`, `build_android_full`, `build_windows_installer`, `update_packages_windows`, כל jobs של Linux | [47834681012](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47834681012) | הצליחו | תוצר אמיתי | Test |
+| `1d08cf6b7` | Linux x86_64 ו-aarch64 | `Linux rpm x86_64` (14 דק' 11 שנ'), `Linux rpm aarch64` (13 דק' 22 שנ'), שלב `Record the native signature evidence (build_linux)` | [47879771084](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47879771084) | נכשלו: ראיית חתימת ה-RPM לא פתרה תת-מפתח למפתח הראשי; תוקן ב-`20d8d53a2`; `update_packages_linux` ו-`create_release` דולגו, `build_macos_verifier` בוטל | תוצר אמיתי | Test |
+| `1d08cf6b7` | Windows, macOS, Android | `build_windows`, `build_windows_arm64` (24 דק' 33 שנ'), `build_macos` (47 דק' 7 שנ'), `build_android`, `build_windows_installer`, `update_packages_windows`, `update_packages_macos`; `cleanup_validation_draft` (3 שנ') | [47879771084](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47879771084) | הצליחו | תוצר אמיתי | Test |
+| `f6131c128` | Linux, Windows, macOS, Android | כל jobs הבנייה והאריזה, כולל שני jobs של RPM (ראיית החתימה עברה אחרי התיקון) ו-`update_packages_*` | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליחו | תוצר אמיתי | Test |
+| `f6131c128` | Linux (runner של `create_release`) | `create_release`, שלב `Release verification gate` (80 שנ'; ה-job כולו 4 דק' 54 שנ') | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | נכשל: `20 finding(s), PUBLICATION BLOCKED`. כל 20 הממצאים מסוג `update-package`: חבילות העדכון (`otzaria-update-{windows,linux,macos}-*`) מצביעות על `0.9.98.3_22` ולא על ה-Release של הריצה (`signing-validation-47897509691-1`). `cleanup_validation_draft` הצליח (5 שנ'). **הסיבה (פגם בשער, ארטיפקט של מצב הבדיקה, או באג בחבילות) טרם נחקרה** | תוצר אמיתי | Test |
+
+הערה: הריצה `47897509691` הייתה בתהליך כשנתבקש העדכון הזה. בזמן הכתיבה GitHub מדווח שהיא הסתיימה ב-`failure`, ולכן השורה האחרונה מתעדת את התוצאה בפועל ולא "בתהליך". ה-HEAD של הענף (`4019f52b0`) מאוחר מ-`f6131c128` (אחריו רק מסמכים ובדיקות עדכון ב-Dart), ולכן אף ריצה אמיתית עדיין לא רצה על ה-HEAD עצמו.
+
+### מה עדיין לא הוכח (מצב נוכחי)
+
+* שחרור רשמי חתום במפתחות production, והשער על שחרור כזה. כל הריצות לעיל הן במפתחות test בלבד.
+* ריצה אחת של `build-and-announce.yml` שמגיעה ל-`create_release` ועוברת את השער (הריצה האחרונה נעצרה ב-20 ממצאי `update-package`).
+* סיבת התקלות של `update_packages_linux` (חריגה מ-30 דק' ב-`ad90b4159`) ושל `build_windows_arm64` (תקיעה בהעלאה): בריצות הבאות שניהם עברו, אבל הסיבה לא נחקרה ולא תועדה.
+* ספרייה אמיתית (20 GB), Gatekeeper בפועל, Developer ID מול Apple, מכשיר Android פיזי: כפי שבסעיף 5.
+
+---
+
+# היסטוריה
+
+הסעיפים שלהלן נכתבו בסבבים קודמים (29.11.2026 עד 6.12.2026). הם מתעדים מה נמצא ותוקן, ולא את הקוד הנוכחי.
+
+## 1. איך נבדק (היסטורי, 29.11.2026)
 
 * **סביבת ניסוי אמיתית:** מאגר ציבורי זמני `mmichaelush/otzaria-signing-validation` (Actions פעיל, בלי סודות; המפתחות נוצרים בריצה). בו הורצו ה-workflows, כולל ריצת `build-and-announce.yml`
   במצב `signing_validation`. אין בו פרסום, חנויות או פורום.
@@ -17,7 +62,12 @@
 * **תוצרים אמיתיים** (0.9.98.3): APK, RPM, DEB, עץ ההתקנה של Windows, ה-app של macOS: בדיקות `signing_real_artifacts_smoke.yml` וההתקנות האמיתיות שבסעיף 4.
 * **ריצה מלאה של `build-and-announce.yml` במצב בדיקה** ([46264445552](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46264445552)): preflight, bump, draft, ספרייה, Windows x64 ו-ARM64, מתקין Windows, Android, כל 8 עבודות Linux (כולל חתימת RPM במפתח test) — **הצליחו**.
   נכשלו: `build_macos` (באג אמיתי שנמצא בריצה ותוקן: `\n` מילולי בשלב ייבוא הזהות), `build_android_full` (חסרה טביעת ה-test; תוקן), `update_packages_*` (אין שחרור קודם במאגר הניסוי; בריפו הרשמי המקור הוא `Otzaria/otzaria`).
-  בגלל הכשלים `create_release` לא רץ בריצה הזו. **ריצה מלאה אחת נוספת, על הענף הסופי, נדרשת** (OWNER-ACTIONS שלב 1, או בסביבת הניסוי).
+  בגלל הכשלים `create_release` לא רץ בריצה הזו. (היסטורי: ריצות מלאות מאוחרות יותר, הכשלים שלהן והתיקונים: סעיף "מצב נוכחי".)
+
+| commit | OS | job | run link | result | fixture או תוצר אמיתי | Test / Production |
+|---|---|---|---|---|---|---|
+| `f4227fb80` | לא נמדד (job אחד ב-Linux לפי ה-workflow) | `Signing E2E Validation` (Attestations אמיתיים, שער ב-`enforce`, ארבעה תרחישי שלילה) | [46262619428](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46262619428) | הצליחה (29.11.2026, כ-1 דק' 25 שנ' בסך הכול) | טיוטה זמנית אמיתית, תוצרי בדיקה | Test |
+| `a55b47b9a` | Windows, Linux, Android, macOS | `Build, Release and Announce` מלא במצב בדיקה | [46264445552](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46264445552) | נכשלה (29.11.2026, כ-41 דק' בסך הכול): `build_macos`, `build_android_full`, `update_packages_*` נכשלו; השאר הצליחו; `create_release` לא רץ | תוצר אמיתי | Test |
 
 ## 2. טבלת ממצאים
 
@@ -68,10 +118,10 @@
 
 הטבלה המלאה, כולל סטטוס מנוסה/לא מנוסה: [`signing-coverage.md`](signing-coverage.md). מיפוי ה-workflows לתפקידים: `python tool/signing/audit_workflows.py` (נאכף ב-CI: workflow חדש שמפרסם/חותם/קורא לחנות חייב להיות מסווג).
 
-## 5. מה לא נבדק, ולמה
+## 5. מה לא נבדק, ולמה (היסטורי, 29.11.2026; המצב הנוכחי: "מצב נוכחי" למעלה)
 
-* **שחרור רשמי חתום במפתחות production**: אין מפתחות (טקס שלך). לכן השער לא הורץ על שחרור אמיתי, ומצב `enforce` לא נוסה על שחרור אמיתי.
-* **ריצה מלאה של `build-and-announce.yml` עד `create_release` על הענף הסופי**: הריצה הקודמת נעצרה בגלל הכשלים שתוקנו (סעיף 1). דורשת הרצה נוספת.
+* **שחרור רשמי חתום במפתחות production**: (היסטורי: "אין מפתחות"; היום `keyring.json` כולל מפתחות production, אבל שחרור חתום עדיין לא פורסם והשער לא הורץ על שחרור אמיתי.)
+* **ריצה מלאה של `build-and-announce.yml` עד `create_release` על הענף הסופי**: (היסטורי; ריצות מאוחרות יותר רשומות בסעיף "מצב נוכחי", ועדיין אין ריצה שעוברת את השער.)
 * **`build_linux` המתוקן** (RPM) הוכח על payload פומבי ו-`rpm 4.18`, לא על ה-spec ש-`flutter_distributor` מייצר בבנייה אמיתית.
 * **ספרייה אמיתית (20 GB)**: FULL נבדק עם payload ממלא-מקום; אשף התקנה עם ממשק, והרצת האפליקציה המותקנת ב-Windows, לא נבדקו.
 * **Gatekeeper בפועל** על משתמש אמיתי (נראה רק שתהליך לא נפתח, ללא חלון), הנחיות TCC/Keychain; הרצה מוקשחת ו-notarization מול Apple (אין חשבון).
@@ -100,9 +150,9 @@
 | בדיקות Windows ב-CI: `bash` הוא WSL ללא distro (9 בדיקות), פורמט בדיקות Dart | CI | `usable_bash` (Git Bash), `dart format` | הרצה מקומית + CI |
 | `update_check_concurrency_test` נכשלת ב-Windows | CI; **נכשלת בדיוק כך גם על `dev` נקי** (3 מתוך 3 ריצות ב-windows-latest) | ההרנס ממתין למצב ולא להופעת הקובץ | probe על `dev` עם התיקון: עבר (47678696937) |
 
-### 7.2 ממצאים שלא תוקנו (P2), ומה ההשלכה
+### 7.2 ממצאי ה-P2 בקוד העדכון והסקירה העצמאית של השער (נסגרו, מלבד המסומן)
 
-מצב נוכחי של שמונת ממצאי ה-P2 בקוד העדכון ב-Dart (אין P0/P1; אין נתיב שבו נכס מזויף, של פלטפורמה שגויה, ישן או משוחזר מותקן כשהטביעות מוגדרות):
+מצב של שמונת ממצאי ה-P2 בקוד העדכון ב-Dart (אין P0/P1; אין נתיב שבו נכס מזויף, של פלטפורמה שגויה, ישן או משוחזר מותקן כשהטביעות מוגדרות):
 
 | # | ממצא | מצב | הוכחה |
 |---|---|---|---|
@@ -117,10 +167,10 @@
 
 סקירה עצמאית של השער וה-workflows:
 
-* **P1 (החלטה שלך, לא שינוי קוד): ברירת המחדל של השער היא `report`.** ב-`report` רוב הממצאים אינם חוסמים, ולכן שחרור רשמי **לא** מוגן עד ההפעלה ב-`enforce`. זה תואם את ההשקה המדורגת ב-OWNER-ACTIONS, אבל **אסור לפרסם שחרור רשמי לפני המעבר ל-`enforce`**. הוספתי את זה כתנאי מפורש ב-OWNER-ACTIONS.
-* רשומה ריקה של job נדרש נחשבת "דווחה" (למשל RPM שלא נבנה בריצה לא חתומה).
+* **(היסטורי, נסגר) P1: ברירת המחדל של השער הייתה `report`.** ב-`report` רוב הממצאים אינם חוסמים, ולכן שחרור רשמי לא היה מוגן. **היום `policy.json` הוא `enforce`** ופרסום רשמי נדחה אם המדיניות אינה `enforce` (ראו "מצב נוכחי"); אין עוד חריג מעבר.
+* (היסטורי, נסגר) רשומה ריקה של job נדרש נחשבה "דווחה". היום רשומה ריקה, חסרה או בלי תוצר חובה חוסמת (`empty-record`, `missing-record`, `missing-artifact`).
 * הראיה ל-APK ול-RPM נקראת מהתוצר עצמו (חתימת ה-APK, כותרת ה-RPM), מושווית לרשימת המורשים ונשמרים החותם, השיטה והגיבוב; ראיה בלי חותם מזוהה נדחית (`tool/signing/release/signer_identity.py`, `test_signer_identity.py`).
 * הדפוס `a && b || secrets.X` יפול לסוד האמיתי אם משתנה `VALIDATION_*` יצא ריק (היום כל השלבים אחרי שלב יצירת המפתח, שנכשל בקול).
-* ה-`recheck` אינו משווה `tag_name` / `target_commitish`; בלי Immutable releases אפשר להחליף נכס אחרי הפרסום (גילוי בלבד, אין rollback).
+* (היסטורי, נסגר) ה-`recheck` לא השווה `tag_name` / `target_commitish`. היום `verified-assets.json` מקבע `id`, `tag_name` ו-`target_commitish`, ושינוי באחד חוסם. נשאר: בלי Immutable releases (כבוי בכוונה) אפשר להחליף נכס אחרי הפרסום; זה גילוי בלבד, אין rollback.
 * טיוטת `signing_validation` נמחקת גם כש-`create_release` מדולג: ה-job `cleanup_validation_draft` רץ אחריו ב-`always()` (`test_validation_mode.py`).
 * `library-release-sync.yml` (`refresh_assistant`) לא נסקר לעומק.

@@ -1,13 +1,45 @@
 # מיפוי כיסוי החתימה — תוצרי הבנייה וההפצה של אוצריא
 
-מסמך זה הוא תוצר שלב 1 (מיפוי) של תוכנית החתימה. הוא נבנה מקריאת
-`.github/workflows/build-and-announce.yml` (ה-jobs, השלבים והארטיפקטים בפועל),
-`tool/release/*`, `installer/*.iss` ו-workflows ההפצה לחנויות. הוא מתעד את
-**המצב לפני החתימה** ואת היעד; עמודת "סטטוס" תתעדכן בכל PR.
+מסמך זה נבנה מקריאת `.github/workflows/build-and-announce.yml` (ה-jobs, השלבים והארטיפקטים בפועל),
+`tool/release/*`, `installer/*.iss` ו-workflows ההפצה לחנויות.
+
+**מבנה:** "מצב נוכחי" (הטבלה הבאה, הריצות האמיתיות והכללים שהשער אוכף) מתאר את הענף `fix/signing-7-followup` ב-7.12.2026.
+כל מה שמתחת לכותרת "היסטוריה: מיפוי המוצא והיעד" הוא תוצר שלב 1 של התוכנית (**המצב לפני החתימה** והיעד שנקבע אז): הוא נשמר כרקע ואינו מתאר את הקוד הנוכחי.
 
 > מקרא סטטוס: ⬜ לא בוצע / מחוץ להיקף · ⚠️ חלקי · ✅ מיושם (ראה עמודת "נבדק בפועל")
 
-## סטטוס מימוש (אחרי PR 5)
+## מצב נוכחי (7.12.2026)
+
+* מדיניות: `policy.json` הוא `enforce`; `keyring.json` (`keyringVersion` 5) כולל חמישה מפתחות production (Android הקיים, הפצה, RPM, macOS, Windows). ספקים: Windows ו-macOS `self_signed`, Linux ו-manifest `openpgp`, Android `existing_keystore`.
+* שחרור רשמי חתום לא פורסם עדיין; כל הריצות המלאות הן במפתחות test (הטבלה בהמשך).
+* השער אוכף: חוזה תוצרים לכל job (`required` / `optional` / `not-required`, `assets.contract`), רשומות חובה ריקות או חסרות חוסמות, הצמדת זהות ה-Release (`id`, `tag_name`, `target_commitish`), Windows ARM64 חובה בהפצה מלאה, וזהות חותם של APK ו-RPM שנקראת מהתוצר עצמו. פירוט: `release-verification.md`.
+* טיוטת `signing_validation` נמחקת תמיד ב-`cleanup_validation_draft` (`always()`).
+
+### כיסוי לפי מערכת בריצות אמיתיות (מאגר האימות, `pr6-final`, `signing_validation`, תוצרים אמיתיים, מפתחות test)
+
+| commit | OS | job | run link | result | fixture או תוצר אמיתי | Test / Production |
+|---|---|---|---|---|---|---|
+| `f6131c128` | Windows x64 | `build_windows`: חתימה (11 שנ'), אימות מתקין FULL, ראיית חתימה, Attestation | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליח | תוצר אמיתי | Test |
+| `f6131c128` | Windows ARM64 | `build_windows_arm64`: חתימה (9 שנ'), אימות מתקין FULL ARM64, ראיית חתימה, Attestation | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליח | תוצר אמיתי | Test |
+| `f6131c128` | Windows | `build_windows_installer`: אימות העצים והמתקינים הרגילים | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליח | תוצר אמיתי | Test |
+| `f6131c128` | macOS | `build_macos`: ספק `self_signed`, חתימת ה-app מבפנים החוצה, חתימת DMG, אימות ה-app בתוך ה-DMG, ב-zip העדכון וב-FULL | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליח | תוצר אמיתי | Test |
+| `f6131c128` | Linux x86_64 + aarch64 | `Linux rpm`: חתימת RPM, ראיית חתימה (תת-מפתח נפתר לראשי), Attestation; `deb`/`raw`/`full`: Attestation | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליחו | תוצר אמיתי | Test |
+| `1d08cf6b7` | Linux x86_64 + aarch64 | `Linux rpm`: ראיית חתימה | [47879771084](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47879771084) | נכשל (תת-מפתח לא נפתר לראשי; תוקן ב-`20d8d53a2`) | תוצר אמיתי | Test |
+| `f6131c128` | Android | `build_android`, `build_android_full`: אימות חתימת ה-APK, Attestation | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | הצליחו | תוצר אמיתי | Test (APK נחתם במפתח test בריצה זו; מפתח ה-production הקיים של Android לא נגע) |
+| `f6131c128` | Linux | `create_release`: חתימת מניפסטים, Attestation, ושער האימות | [47897509691](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47897509691) | החתימה וה-Attestation הצליחו; **השער נכשל** (20 ממצאי `update-package`; סיבה טרם נחקרה) | תוצר אמיתי | Test |
+| `e537ca3d1` | macOS | `build_macos`: העלאת נכסים | [47834681012](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47834681012) | נכשל (חסר GNU `timeout`; תוקן ב-`ae2f31dc1`) | תוצר אמיתי | Test |
+| `ad90b4159` | Windows ARM64 | `build_windows_arm64`: העלאת נכסים | [47699826582](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47699826582) | בוטל אחרי 6 שע' (תקיעה) | תוצר אמיתי | Test |
+| `ad90b4159` | Linux x86_64 | `update_packages_linux` | [47699826582](https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/47699826582) | נכשל אחרי 33 דק' 29 שנ' (חריגה מ-30 דק') | תוצר אמיתי | Test |
+
+הפירוט המלא (משכים, כל ה-jobs): `fix-round-report.md`. מה **לא** נבדק: שחרור במפתחות production, ריצה שעוברת את השער, ו-HEAD הנוכחי (`4019f52b0`) בריצה אמיתית.
+
+---
+
+# היסטוריה: מיפוי המוצא והיעד (שלב 1, לפני החתימה)
+
+המשך המסמך נכתב כשהמצב היה "לפני החתימה" ועודכן בסבבים. עמודות ה"חתימה קיימת" ו"ממצאים מבניים" מתארות את המוצא, לא את הקוד הנוכחי.
+
+## סטטוס מימוש (אחרי PR 5; היסטורי, עדכון נוכחי בשורת macOS)
 
 | תוצר / מערכת | חתימה מקומית | כיסוי במניפסט חתום | Attestation | אימות בבנייה | אימות בתוכנה | נבדק בפועל |
 |---|---|---|---|---|---|---|
@@ -15,7 +47,7 @@
 | Windows: מתקינים (FULL/רגיל, x64/ARM64), מסייע הורדה, uninstaller | ✅ Inno `SignTool` + `SignedUninstaller` (`#ifdef SignInstaller`) | ✅ | ✅ | ✅ | ✅ | ✅ Inno אמיתי + uninstaller |
 | Windows: ZIP נייד | ✅ הבינאריים לפני הארכוב | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows: MSIX | ⬜ לא שונה (חתימת החנות) | — | — | — | — | — |
-| macOS: `.app` (+ frameworks, `zstd`, atomic-swap, ONNX) | ✅ `sign_app.sh` מבפנים החוצה; `self_signed` (זהות otzaria.org) כשהסוד קיים, אחרת ad-hoc כמו קודם | ✅ | ✅ | ✅ `verify_app.sh` | ✅ | ✅ app אמיתי |
+| macOS: `.app` (+ frameworks, `zstd`, atomic-swap, ONNX) | ✅ `sign_app.sh` מבפנים החוצה; הספק הנוכחי `self_signed` (זהות otzaria.org). בנייה בלי סודות (לא שחרור רשמי) נשארת ב-ad-hoc כמו קודם | ✅ | ✅ | ✅ `verify_app.sh` | ✅ | ✅ app אמיתי |
 | macOS: DMG, ZIP עדכון, FULL, מסייע | ✅ DMG ומסייע נחתמים; ZIP/FULL מכוסים במניפסט | ✅ | ✅ | ✅ | ✅ | ⚠️ ZIP round-trip ✅; DMG בדיקה סינתטית |
 | macOS: Developer ID / Notarization | ⬜ מוכן לעתיד (ממשק ספק) | — | — | — | — | — |
 | Linux: RPM | ✅ `sign_rpm.sh` (תת-מפתח) | ✅ | ✅ | ✅ `rpmkeys` | ✅ | ✅ ×3 + RPM אמיתי |
@@ -27,17 +59,17 @@
 | `otzaria-release-manifest.json` | — (נשאר כפי שהיה) | `.asc` | ✅ | ✅ | ✅ | ✅ |
 | `SHA256SUMS`, `*.asc`, מפתח, `VERIFY.md`, מניפסט נכסים | OpenPGP | (SHA256SUMS עצמו מוחרג) | ✅ | ✅ שער | ✅ | ✅ |
 
-"נבדק בפועל" = רכיב הורץ על runner/תוצר אמיתי (ראה `signing-test-report.md`); שחרור שלם אחד מקצה לקצה טרם הורץ.
+"נבדק בפועל" = רכיב הורץ על runner/תוצר אמיתי (ראה `signing-test-report.md`). (היסטורי: "שחרור שלם אחד מקצה לקצה טרם הורץ".) **עדכון:** ריצות מלאות הורצו במאגר האימות במפתחות test, ועדיין אין ריצה שעוברת את השער (ראו "מצב נוכחי").
 
-## ממצאים מבניים שמשפיעים על התכנון
+## ממצאים מבניים שמשפיעים על התכנון (היסטורי: מצב המוצא לפני החתימה)
 
 1. **`otzaria-release-manifest.json` כבר קיים** (נוצר ב-`create_release` על ידי
    `tool/release/generate_release_manifest.dart`, סכימה ב-
    `tool/release/release_manifest.schema.json`) והוא חוזה פעיל של מסייעי ההורדה.
    המניפסט החתום **לא יחליף אותו**: חותמים על הבתים המדויקים שלו (`.asc`) ומוסיפים
    `SHA256SUMS` חדש. הוספת שדות למניפסט הקיים רק בתאימות לאחור לפי הסכימה.
-2. **ה-job `create_release` מייצר את המניפסט עם `continue-on-error: true`**; כישלון
-   מוביל לשחרור ללא מניפסט. בגרסה רשמית חתומה זה חייב להיות כישלון קשיח (PR 5).
+2. **(היסטורי, תוקן)** ה-job `create_release` ייצר את המניפסט עם `continue-on-error: true`; כישלון
+   הוביל לשחרור ללא מניפסט. היום המניפסט וחתימתו חובה בשחרור חתום והשער דורש אותם.
 3. **ההעלאה לטיוטה כבר מבוזרת:** כל job קורא ל-`tool/release/upload_release_assets.sh`
    שכותב `uploaded-assets.json` (שם, גודל, SHA-256) כ-artifact בשם
    `otzaria-release-record-*`. זו נקודת ההרחבה לחתימות ול-attestations (PR 3) — בלי
@@ -46,8 +78,8 @@
    `id-token`/`attestations` יתווספו ברמת ה-job בלבד.
 5. **Secrets קיימים:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (Android בלבד). אין היום שום סוד חתימה
-   ל-Windows, macOS או Linux, ואין שימוש ב-`id-token`/`attestations`.
-6. **macOS (מצב המוצא; היום ספק `self_signed`, ראו `code-signing.md`):** חתימת ad-hoc (`codesign --force --sign -`) רק ב-`build_macos`, בשלב
+   ל-Windows, macOS או Linux, ואין שימוש ב-`id-token`/`attestations`. (היסטורי. היום `keyring.json` כולל מפתחות production, והסביבה `production-signing` אמורה להחזיק שמונה סודות חתימה; האימות מול GitHub נעשה על ידי הבעלים, ראו `OWNER-ACTIONS.md`.)
+6. **macOS (מצב המוצא בלבד; הספק הנוכחי הוא `self_signed`, ראו `code-signing.md`):** חתימת ad-hoc (`codesign --force --sign -`) רק ב-`build_macos`, בשלב
    `Re-sign and verify the app bundle`, על `zstd`, `otzaria-atomic-swap`, ספריות ONNX
    ועל ה-bundle. אין חתימה על ה-DMG.
 7. **שינוי בינארי אחרי הקומפילציה:** `Stamp installed release` (כל הפלטפורמות) כותב
@@ -141,7 +173,7 @@
 * **ארטיפקטים זמניים של Actions** (אינם מופצים, אין לסמוך עליהם): `otzaria-linux-raw*` (מצבי קבצים וקישורים סימבוליים אינם שורדים את `upload-artifact`; נמדד ב-`signing_install_linux.yml`), `otzaria-engine-pin-*`,
   `otzaria-windows-zip`/`-installer-tools` (קלט ל-job הבא), `otzaria-release-record-*` (רשומות העלאה), `otzaria-verify-macos`, דוחות ה-CI (`rpm-report-*`, `deb-report-*`). ארטיפקט כזה אינו נכס Release גם כשהוא נושא קובץ בעל שם דומה.
 
-## זיהוי ה-commit של כל תוצר
+## זיהוי ה-commit של כל תוצר (היסטורי; היום השער בודק ש-`sourceCommit` שונה מ-`triggerCommit` רק בקובצי גרסה, ראו `security-report.md`)
 
 `bump_version` מעדכן את גרסת ה-pubspec לפני הבנייה, ו-`prepare_release` יוצר את טיוטת
 ה-Release. כל job בונה מ-`actions/checkout` של אותו `ref`. ה-commit הבונה נרשם גם ב-
@@ -150,7 +182,7 @@
 מצביע ה-checkout ב-`create_release`; **טרם אומת** כיצד שלב `bump_version` משפיע על כך
 (בדיקה פתוחה ל-PR 3, מתועדת כאן ולא כהנחה).
 
-## מגבלות המיפוי
+## מגבלות המיפוי (היסטורי: נכון לשלב 1; המסמכים והקוד הרלוונטיים נסקרו מאז בסבבי PR 2–6)
 
 נסרקו לעומק ה-jobs של Windows, מסלול ההעלאה והמניפסט, וברמת שמות ארטיפקטים/שלבים
 ה-jobs של Linux, macOS ו-Android. **טרם נבדקו לעומק:** קוד העדכון באפליקציה
