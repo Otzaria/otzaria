@@ -296,8 +296,8 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
       title: context.settingsText('הצג ספרי היברובוקס שברשותך'),
       subtitle: context.settingsText(
         state.showLocalHebrewBooks
-            ? 'ספרים מתיקיית היברובוקס יוצגו בתוצאות איתור הספר'
-            : 'ספרים מתיקיית היברובוקס לא יוצגו בתוצאות איתור הספר',
+            ? 'ספרים מתיקיית היברובוקס יוצגו בעץ הספרייה ובתוצאות איתור הספר'
+            : 'ספרים מתיקיית היברובוקס לא יוצגו בעץ הספרייה ובתוצאות איתור הספר',
       ),
       value: state.showLocalHebrewBooks,
       onChanged: (value) {

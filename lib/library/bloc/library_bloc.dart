@@ -1,7 +1,9 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,11 +17,13 @@ import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/book_search_worker.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/library/services/hebrew_books_tree_merge.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
@@ -46,7 +50,37 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   /// ⚠️ הסינון כאן ולא ב-[DataRepository]: העץ שם משותף עם גשר התוספים ועם
   /// קוד התחזוקה, וההסתרה היא של הממשק בלבד.
   Future<Library> _visibleLibrary() async =>
-      filterHiddenFromLibrary(await _repository.library, hiddenStore.load());
+      _visibleTreeOf(await _repository.library);
+
+  /// ספרי היברובוקס נכנסים לעץ לפני הסינון, כך שהסתרת תיקייה מסתירה גם אותם.
+  Future<Library> _visibleTreeOf(Library library) async =>
+      filterHiddenFromLibrary(
+        await _withLocalHebrewBooks(library),
+        hiddenStore.load(),
+      );
+
+  /// ספרי היברובוקס שברשות המשתמש ממוזגים לעץ, כמו ספרים אישיים במצב ממוזג.
+  Future<Library> _withLocalHebrewBooks(Library library) async {
+    try {
+      final show = Settings.getValue<bool>(
+        SettingsRepository.keyShowLocalHebrewBooks,
+      );
+      if (show == false) return library;
+      final books = (await _repository.localHebrewBooks)
+          .whereType<PdfBook>()
+          .toList();
+      if (books.isEmpty) return library;
+      final mapping = await ExternalCatalogRepository.instance
+          .getBestOtzariaIdsForHebrewBookIds(books.map((b) => b.id).nonNulls);
+      return mergeHebrewBooksIntoLibrary(library, books, mapping);
+    } catch (e) {
+      developer.log(
+        'Merging local HebrewBooks into the tree failed: $e',
+        name: 'LibraryBloc',
+      );
+      return library;
+    }
+  }
 
   /// טוען את העץ הגלוי ומציג את שורש הספרייה במקום התצוגה הקודמת.
   Future<void> _emitLibraryRoot(
@@ -91,9 +125,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<LibraryChangedInOtherWindow>(
       (event, emit) => _rebuildVisibleTree(emit),
     );
-    on<ExternalBooksChanged>((event, emit) {
+    on<ExternalBooksChanged>((event, emit) async {
       _repository.invalidateHebrewBooksCache();
-      _repeatSearch(_showsSearch);
+      if (!await _rebuildVisibleTree(emit)) _repeatSearch(_showsSearch);
     });
     on<UpdateLibraryPath>(_onUpdateLibraryPath);
     on<UpdateHebrewBooksPath>(_onUpdateHebrewBooksPath);
@@ -363,7 +397,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       DataRepository.instance.invalidateExternalBooksCache();
       // ייבוא, מחיקה וסנכרון תיקיות כותבים ל-user_books.db לפני הרענון.
       FindRefRepository.revalidateUserBooks();
-      final library = filterHiddenFromLibrary(fullLibrary, hiddenStore.load());
+      final library = await _visibleTreeOf(fullLibrary);
 
       try {
         await TantivyDataProvider.instance.reopenIndex();
