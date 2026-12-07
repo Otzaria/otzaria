@@ -2165,8 +2165,11 @@ static void test_eta_round(void) {
   }
 }
 
+void otz_register_verify_tests(void);
+
 int main(int argc, char **argv) {
   g_test_init(&argc, &argv, NULL);
+  otz_register_verify_tests();
   g_test_add_func("/selection/fixtures", test_fixtures);
   g_test_add_func("/selection/fixtures-large-full", test_fixtures_large_full);
   g_test_add_func("/selection/library-brings-its-installer",

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "otz_common.h"
+#include "verify.h"
 
 static void free_part(gpointer data) {
   OtzPart *part = data;
@@ -48,6 +49,7 @@ void otz_manifest_free(OtzManifest *manifest) {
   g_free(manifest->release_tag);
   g_free(manifest->release_version);
   g_ptr_array_unref(manifest->components);
+  otz_verification_free(manifest->verification);
   g_free(manifest);
 }
 

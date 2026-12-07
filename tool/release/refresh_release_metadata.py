@@ -13,6 +13,7 @@ from signing.release.cli import _authorized_release_fingerprints
 from signing.providers.openpgp import OpenPgpProvider
 
 MANIFEST = assets.LEGACY_MANIFEST
+UPLOADED_LIST = "refresh-uploaded.txt"
 
 
 def local_asset(path):
@@ -110,6 +111,8 @@ def main():
             raise ValueError("release assets changed while preparing the refresh; retry")
         subprocess.run(["gh", "release", "upload", release["tag_name"], "--repo", "Otzaria/otzaria",
                         "--clobber", *map(str, uploads)], check=True, timeout=300)
+        # what was replaced, so the workflow can attest exactly these files (their digests are new)
+        (directory / UPLOADED_LIST).write_text("".join(f"{Path(u).name}\n" for u in uploads), encoding="utf-8", newline="\n")
     finally:
         if provider is not None:
             provider.cleanup()

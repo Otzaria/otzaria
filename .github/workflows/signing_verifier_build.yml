@@ -1,0 +1,83 @@
+name: Signing - offline verifier
+
+# Builds tool/verify/otzaria_verify.dart (the verifier that ships with the download assistants)
+# natively on every platform it ships for and runs the real binary against the signed test
+# fixtures (tool/verify/smoke_test.py): the good release passes, every bad one is refused with
+# the documented exit code. Test keys only (test/update/signature/fixtures/release), no secrets.
+# `dart compile exe` produces a native binary per OS/CPU and cannot be lipo-combined on macOS,
+# so macOS gets one binary per architecture.
+
+on:
+  push:
+    branches:
+      - 'feat/signing-agent-updateflow*'
+  pull_request:
+    branches:
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/verify/**'
+      - 'lib/update/signature/**'
+      - '.github/workflows/signing_verifier_build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-verifier-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, exe: otzaria_verify.exe }
+          - { name: windows-arm64, os: windows-11-arm, exe: otzaria_verify.exe }
+          - { name: linux-x64, os: ubuntu-latest, exe: otzaria_verify }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, exe: otzaria_verify }
+          - { name: macos-arm64, os: macos-latest, exe: otzaria_verify }
+          - { name: macos-x64, os: macos-15-intel, exe: otzaria_verify }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
+
+      - name: Build the verifier (plain Dart SDK, no Flutter)
+        shell: bash
+        working-directory: tool/verify
+        run: |
+          set -euo pipefail
+          dart --version
+          dart pub get
+          mkdir -p "$RUNNER_TEMP/out"
+          dart compile exe otzaria_verify.dart -o "$RUNNER_TEMP/out/${{ matrix.exe }}"
+          ls -l "$RUNNER_TEMP/out"
+
+      - name: The compiled binary against the signed fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3; command -v python3 >/dev/null || py=python
+          "$py" tool/verify/smoke_test.py "$RUNNER_TEMP/out/${{ matrix.exe }}"
+
+      - name: The pinned list is empty today (production state)
+        shell: bash
+        run: |
+          set -euo pipefail
+          pins=$(bash tool/verify/pinned_fingerprints.sh)
+          echo "pinned fingerprints: [$pins]"
+          [ -z "$pins" ] || echo "::notice::the app pins a key: the assistants will be strict"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: otzaria-verify-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/${{ matrix.exe }}
+          retention-days: 3

@@ -43,7 +43,7 @@ jobs:
   reconcile:
     if: github.repository == 'Otzaria/otzaria'
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: dev
           persist-credentials: false
@@ -52,11 +52,11 @@ jobs:
     if: needs.reconcile.outputs.refresh == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: dev
           persist-credentials: false
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.reconcile.outputs.app_sha }}
           path: released-app
@@ -82,6 +82,13 @@ class LibrarySyncSecretsTest(unittest.TestCase):
     def test_the_reviewed_step_can_use_manifest_secrets(self):
         self.assertEqual(wf(L.LIBRARY_SYNC, LIBRARY_SYNC_OK), [])
         self.assertIn("secret-scope", rules(wf("other.yml", LIBRARY_SYNC_OK)))
+
+    def test_library_sync_still_requires_pinned_actions(self):
+        text = LIBRARY_SYNC_OK.replace(
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "actions/checkout@v7.0.1",
+        )
+        self.assertIn("pin", rules(wf(L.LIBRARY_SYNC, text)))
 
     def test_unreviewed_triggers_are_rejected(self):
         for event in ("pull_request", "pull_request_target", "workflow_run", "push", "'pull_request'"):

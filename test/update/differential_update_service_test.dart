@@ -283,6 +283,55 @@ void main() {
       );
     }, skip: !hasZstd ? 'zstd is not on PATH' : null);
 
+    test(
+      'חבילה חתומה אמיתית של גרסה אחרת שהוגשה תחת שם הגרסה הנכונה נדחית',
+      () async {
+        final install = release.install('install');
+        const verifiedTag = '0.9.99';
+        // ה-patch שבנוי ל-0.9.98 מוגש תחת שם הנכס של 0.9.99 (replay של חבילה חתומה).
+        final misnamed = updatePackageAssetNameFor(
+          platform: 'windows',
+          architecture: 'x64',
+          fromReleaseTag: _oldTag,
+          toReleaseTag: verifiedTag,
+        );
+        final real = release.assets.firstWhere(
+          (a) => a.name == release.patchAssetName,
+        );
+        final replayed = DifferentialUpdateService(
+          installRoot: install,
+          workRoot: Directory(p.join(temp.path, 'work')),
+          architecture: 'x64',
+          installedReleaseTag: _oldTag,
+          zstd: const ZstdRunner(),
+          fetchAssets: (_) async => [
+            UpdatePackageAsset(name: misnamed, url: real.url, size: real.size),
+          ],
+          download: (url, target, {int? expectedSize}) async {
+            File(url.replaceFirst('file://', '')).copySync(target.path);
+            return target;
+          },
+        );
+
+        await expectLater(
+          replayed.prepare(verifiedTag),
+          throwsA(
+            isA<DifferentialUpdateUnavailable>().having(
+              (e) => e.reason,
+              'reason',
+              UpdateAbortReason.targetMismatch,
+            ),
+          ),
+        );
+        expect(
+          File(p.join(install.path, 'otzaria.exe')).readAsBytesSync(),
+          File(p.join(release.oldRoot.path, 'otzaria.exe')).readAsBytesSync(),
+          reason: 'the live install is never touched',
+        );
+      },
+      skip: !hasZstd ? 'zstd is not on PATH' : null,
+    );
+
     test('אין חבילה לגרסה הזאת — אין מסלול מצומצם', () async {
       final install = release.install('install');
       final downloads = <String>[];

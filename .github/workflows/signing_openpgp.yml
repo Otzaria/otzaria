@@ -1,0 +1,83 @@
+name: Signing OpenPGP verifier
+
+# The in-app update verifier uses its own pure-Dart OpenPGP implementation
+# (lib/update/signature/openpgp.dart). This workflow runs its whole test set on the three
+# desktop systems and, on Linux, regenerates the GnuPG differential matrix with the runner's
+# own gpg (throw-away TEST keys from tool/signing/scripts/new_openpgp_keys.sh) and replays it
+# through the Dart verifier. It never signs anything real and has no access to secrets.
+# Details: docs/security/openpgp-audit.md
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'lib/update/signature/**'
+      - 'test/update/signature/**'
+      - 'tool/signing/tests/make_openpgp_matrix.sh'
+      - 'tool/signing/scripts/new_openpgp_keys.sh'
+      - '.github/workflows/signing_openpgp.yml'
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'lib/update/signature/**'
+      - 'test/update/signature/**'
+      - 'tool/signing/tests/make_openpgp_matrix.sh'
+      - '.github/workflows/signing_openpgp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-openpgp-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: OpenPGP verifier (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The repo's own setup action: Flutter SDK + pub caches, and on Linux the GTK headers that
+      # the native-assets build hooks (super_native_extensions) need even for a plain unit test.
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Show the gpg used as oracle
+        shell: bash   # Git Bash on Windows carries gpg
+        run: |
+          gpg --version | head -1 || echo "gpg missing, so the live-gpg test is skipped (the committed table is still checked)"
+
+      # a git dependency has paths longer than 260 characters (flutter_local_notifications)
+      - name: Allow long paths for git dependencies
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.longpaths true
+
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Tests (committed matrix, forged keys, lifecycle, fuzz, fixtures)
+        run: flutter test test/update/signature --reporter expanded
+
+      - name: Fresh GnuPG matrix generated on this runner, replayed through Dart
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/signing/tests/make_openpgp_matrix.sh "$RUNNER_TEMP/matrix" | tail -n 90
+          OPENPGP_MATRIX_DIR="$RUNNER_TEMP/matrix" flutter test test/update/signature/openpgp_matrix_test.dart --reporter expanded

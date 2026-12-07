@@ -59,7 +59,16 @@ def is_latest_release(release, github):
 
 
 def publish(github, release_id, title, body):
+    # A signing-validation run (docs/security/release-verification.md) signs with throw-away test keys and must
+    # never publish: refused here as well as by the workflow conditions, so no wiring mistake can publish it.
+    if os.environ.get("SIGNING_VALIDATION") == "true":
+        raise ValueError("A signing-validation run never publishes a release")
     release = github.request(f"releases/{release_id}")
+    if str(release.get("tag_name", "")).startswith("signing-validation-"):
+        raise ValueError("A signing-validation draft is never published")
+    if release.get("prerelease") is True:
+        # the draft of a signing-validation run is created as a prerelease; this publisher only ever publishes full releases
+        raise ValueError("A draft marked as a prerelease (a signing-validation draft) is never published")
     if release.get("draft") is not True:
         raise ValueError("Only a draft release can be published")
     candidate = version_tuple(release["tag_name"])
