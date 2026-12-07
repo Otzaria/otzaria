@@ -2,16 +2,22 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 
 void main() {
   DateTime? result;
   var completed = false;
 
+  final initialDate = DateTime(2026, 12, 15);
+
   Future<void> open(
     WidgetTester tester,
     CalendarType type, {
+    DateTime? firstDate,
+    DateTime? lastDate,
     bool showTypeToggle = true,
   }) async {
     result = null;
@@ -26,9 +32,9 @@ void main() {
               onPressed: () async {
                 result = await showCalendarDatePickerDialog(
                   context: context,
-                  initialDate: DateTime(2026, 12, 15),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2030),
+                  initialDate: initialDate,
+                  firstDate: firstDate ?? DateTime(2000),
+                  lastDate: lastDate ?? DateTime(2030),
                   calendarType: type,
                   showTypeToggle: showTypeToggle,
                 );
@@ -78,6 +84,46 @@ void main() {
     expect(completed, isTrue);
     expect(result, isNull);
   });
+
+  testWidgets('יום בגבול הטווח ניתן לבחירה בלוח העברי', (tester) async {
+    final bound = DateTime.utc(2026, 12, 15, 0, 0, 0, 0, 1);
+    await open(
+      tester,
+      CalendarType.hebrew,
+      firstDate: bound,
+      lastDate: bound,
+    );
+    final dayLabel = formatHebrewDay(
+      JewishDate.fromDateTime(initialDate).getJewishDayOfMonth(),
+    );
+    final day = find.ancestor(
+      of: find.text(dayLabel),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.widget<InkWell>(day).onTap, isNotNull);
+  });
+
+  for (final type in [CalendarType.gregorian, CalendarType.hebrew]) {
+    testWidgets('$type: בחירת שנה רחוקה מכותרת החודש', (tester) async {
+      await open(tester, type, showTypeToggle: false);
+      final year = type == CalendarType.gregorian
+          ? '2000'
+          : formatHebrewYear(
+              JewishDate.fromDateTime(DateTime(2000)).getJewishYear(),
+            );
+      await tester.tap(find.byTooltip('בחר שנה'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(year));
+      await tester.tap(find.text(year));
+      await tester.pumpAndSettle();
+      final panel = find.byType(CalendarDatePickerPanel);
+      expect(
+        find.descendant(of: panel, matching: find.textContaining(year)),
+        findsOneWidget,
+      );
+      expect(result, isNull);
+    });
+  }
 
   testWidgets('בחירת יום ואישור מחזירים את התאריך', (tester) async {
     await open(tester, CalendarType.gregorian);
