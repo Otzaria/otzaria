@@ -69,6 +69,17 @@ class _StubRegistry extends PluginRegistryRepository {
   }
 }
 
+/// registry שמעניק רק את ההרשאות שב-[granted].
+class _GrantedRegistry extends PluginRegistryRepository {
+  _GrantedRegistry(this.granted);
+
+  final Set<String> granted;
+
+  @override
+  Future<bool?> getPermission(String pluginId, String permission) async =>
+      granted.contains(permission);
+}
+
 class _PendingRegistry extends PluginRegistryRepository {
   final checked = Completer<void>();
   final grant = Completer<bool>();
@@ -1046,6 +1057,80 @@ void main() {
   // ה-RPC חייב לחשוף אותו כ-code כפי ש-API_REFERENCE.md מבטיח לתוספים — ולא
   // לקבע הכל ל-error.internal. הטסטים האלה רצים על נתיב ה-RPC המלא (לא על
   // adapter.execute ישירות) כי שם מתבצע המיפוי.
+  group('ui.showError אחרי קריאה שנדחתה בהרשאה', () {
+    List<dynamic> request(String method, Map<String, dynamic> payload) => [
+      {'method': method, 'payload': payload},
+    ];
+    final menuUpdate = request('reader.updateContextMenuItem', {
+      'id': 'add-to',
+      'patch': <String, dynamic>{},
+    });
+    final showError = request('ui.showError', {'message': 'עדכון התפריט נכשל'});
+
+    ({
+      PluginBridgeHandler handler,
+      _FakeAdapter adapter,
+      void Function(Duration) advance,
+    })
+    build() {
+      var now = DateTime(2026, 12, 7, 18);
+      final adapter = _FakeAdapter(result: true);
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(
+          permissions: const ['reader.context_menu', 'ui.feedback'],
+        ),
+        adapter: adapter,
+        registry: _GrantedRegistry({'ui.feedback'}),
+        now: () => now,
+      );
+      return (
+        handler: handler,
+        adapter: adapter,
+        advance: (d) => now = now.add(d),
+      );
+    }
+
+    test('אינה מוצגת מיד אחרי permission_denied', () async {
+      final t = build();
+      final denied = await t.handler.handleRpcForTesting(
+        menuUpdate,
+      ) as Map<String, dynamic>;
+      expect(denied['error']['code'], 'permission_denied');
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError,
+      ) as Map<String, dynamic>;
+
+      expect(resp['success'], isTrue);
+      expect(resp['data'], isFalse);
+      expect(t.adapter.executeCalls, 0);
+    });
+
+    test('מוצגת כשלא קדמה לה דחייה', () async {
+      final t = build();
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError,
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('מוצגת שוב כשעבר זמן מהדחייה', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      t.advance(PluginBridgeHandler.permissionDenialErrorQuiet);
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError,
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.executeCalls, 1);
+    });
+  });
+
   group('PluginBridgeHandler._handleRpc — מיפוי קודי שגיאה מ-adapter', () {
     // fs.* אינו דורש הרשאת manifest, לכן הקריאה מגיעה ל-execute ללא חסימה.
     List<dynamic> fsDeleteRequest() => [

@@ -43,14 +43,23 @@ class PluginBridgeHandler {
   /// תחילת RPC מחזירה פעולת סיום של אותו מופע ודף.
   final VoidCallback Function()? onWorkStarted;
 
+  final DateTime Function() _now;
+
+  /// הודעת שגיאה מיד אחרי קריאה שנדחתה כי המשתמש לא העניק הרשאה אינה מוצגת:
+  /// המשתמש בחר בכך, ותוסף שמנסה שוב בכל עלייה היה מציג אותה שוב ושוב.
+  static const Duration permissionDenialErrorQuiet = Duration(seconds: 10);
+  DateTime? _lastPermissionDenial;
+
   PluginBridgeHandler(
     this.plugin, {
     required this.adapter,
     PluginRegistryRepository? registry,
     RateLimiter? rateLimiter,
     this.onWorkStarted,
+    @visibleForTesting DateTime Function()? now,
   }) : _registry = registry ?? PluginRegistryRepository(),
-       _rateLimiter = rateLimiter ?? RateLimiter();
+       _rateLimiter = rateLimiter ?? RateLimiter(),
+       _now = now ?? DateTime.now;
 
   /// סוד שמוזרק יחד עם ה-SDK ל-main frame בלבד ונדרש בכל קריאת RPC. iframe
   /// שהתוסף מטמיע (תוכן צד ג') מקבל את `callHandler` מהמנוע אך לא את הסוד,
@@ -385,11 +394,26 @@ class PluginBridgeHandler {
                 ) ==
                 true);
         if (!granted) {
+          _lastPermissionDenial = _now();
           return _errorResp(
             "permission_denied",
             "Permission denied: $requiredPermission",
           );
         }
+      }
+
+      final lastDenial = _lastPermissionDenial;
+      if (request.method == 'ui.showError' &&
+          lastDenial != null &&
+          _now().difference(lastDenial) < permissionDenialErrorQuiet) {
+        unawaited(
+          PluginSystemDatabase.instance.writeLog(
+            plugin.pluginId,
+            'INFO',
+            'ui.showError suppressed: it follows a permission_denied call',
+          ),
+        );
+        return _successResp(false);
       }
 
       checkScopedAccess?.call();
