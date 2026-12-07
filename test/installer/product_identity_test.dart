@@ -116,6 +116,8 @@ void main() {
       'tool/windows/OtzariaVersion.ps1',
       'tool/windows/Set-OtzariaVersionInfo.ps1',
       'tool/windows/Get-OtzariaFileProperties.ps1',
+      'tool/identity/check_linux_package.sh',
+      '.github/workflows/windows_identity_qa.yml',
     ];
 
     test('אף קובץ זהות אינו מסונן ב-.gitignore', () {
@@ -384,6 +386,48 @@ void main() {
       ]) {
         expect(script, contains(field));
       }
+    });
+  });
+
+  group('בדיקת איכות אמיתית ב-CI', () {
+    test('workflow בונה Windows x64 ו-ARM64 ומריץ את הדוח על התוצרים', () {
+      final wf = _read('.github/workflows/windows_identity_qa.yml');
+      expect(wf, contains('windows-2025'));
+      expect(wf, contains('windows-11-arm'));
+      expect(wf, contains('flutter build windows --release'));
+      expect(wf, contains('installer\\download_assistant.iss'));
+      expect(wf, contains('otzaria_full.iss'));
+      expect(wf, contains('otzaria.iss'));
+      expect(wf, contains('Get-OtzariaFileProperties.ps1'));
+      expect(wf, contains('-Strict'));
+      expect(wf, contains('-ExpectedVersion'));
+      expect(wf, contains('ExpectedAssistantVersion'));
+      expect(wf, contains('generate_identity.dart --check'));
+      for (final required in const [
+        'otzaria.exe',
+        'otzaria_launcher.exe',
+        'otzaria_crash_wer.dll',
+        'otzaria_updater.exe',
+        'otzaria_verify.exe',
+        'unins000.exe',
+        'Otzaria-Download-Assistant-windows.exe',
+      ]) {
+        expect(wf, contains("'$required'"), reason: required);
+      }
+      for (final format in const ['csv', 'json', 'md']) {
+        expect(wf, contains("'$format'"), reason: format);
+      }
+      expect(wf, contains('actions/upload-artifact@'));
+      expect(wf, contains('name: Windows identity QA result'));
+    });
+
+    test('חבילות DEB ו-RPM אמיתיות נבדקות עם dpkg-deb ו-rpm בשחרור', () {
+      final wf = _read('.github/workflows/build-and-announce.yml');
+      expect(wf, contains('tool/identity/check_linux_package.sh'));
+      final script = _read('tool/identity/check_linux_package.sh');
+      expect(script, contains('dpkg-deb -f'));
+      expect(script, contains('rpm -qp'));
+      expect(script, contains('StartupWMClass'));
     });
   });
 

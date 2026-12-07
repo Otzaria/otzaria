@@ -10,6 +10,7 @@
 
   -Strict exits 1 when an Otzaria-owned file has a wrong or missing property.
   -RequireSigned additionally requires Status=Valid for Otzaria-owned files.
+  -RequiredFiles (names or wildcards) fails -Strict when an Otzaria file is absent from the scan.
   -ExpectedVersion (pubspec version, e.g. 0.9.98+99803) makes the version a checked property:
   components carry it in FileVersion/ProductVersion and in the numeric FILEVERSION; setup
   installers and unins000.exe carry the numeric version in FileVersion and the text in
@@ -25,7 +26,8 @@ param(
   [switch]$Strict,
   [switch]$RequireSigned,
   [string]$ExpectedVersion,
-  [string]$ExpectedAssistantVersion
+  [string]$ExpectedAssistantVersion,
+  [string[]]$RequiredFiles = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -120,6 +122,12 @@ if ($ReportPath) {
       $lines | Set-Content -LiteralPath $ReportPath -Encoding UTF8
     }
   }
+}
+
+$missing = @($RequiredFiles | Where-Object { $pattern = $_; -not ($rows | Where-Object { $_.File -like $pattern -and $_.Kind -ne 'third-party' }) })
+if ($missing.Count -gt 0) {
+  Write-Host "Required Otzaria files missing from the scan: $($missing -join ', ')"
+  if ($Strict) { exit 1 }
 }
 
 $bad = @($rows | Where-Object { $_.Problems })
