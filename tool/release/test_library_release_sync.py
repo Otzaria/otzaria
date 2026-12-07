@@ -8,6 +8,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sync_library_release as sync
 import refresh_release_metadata as metadata
+import library_release_trust as trust
+from unittest.mock import patch
 
 SHA = 'a' * 40
 DB = 'v42-20261206004418'
@@ -19,7 +21,8 @@ class Github:
 
     def get(self, path, missing=False):
         if path == f'repos/{sync.APP}/releases/latest':
-            return {'tag_name': '0.9.98.3+809', 'target_commitish': SHA,
+            return {'id': trust.LAST_LEGACY_ID, 'published_at': '2026-11-02T21:54:17Z', 'draft': False,
+                    'tag_name': '0.9.98.3+809', 'target_commitish': SHA,
                     'assets': [{'name': 'otzaria-release-manifest.json'}]}
         if path == f'repos/{sync.LIBRARY}/releases/latest':
             return {'tag_name': DB}
@@ -80,6 +83,27 @@ class Reconciliation(unittest.TestCase):
             sync.reconcile(Github(packaged=None), read_token='', dispatch_token='test',
                 legacy_tag=DB, legacy_app_tag='another-release')
 
+    def test_new_unsigned_and_partially_signed_releases_never_dispatch(self):
+        release = Github().get(f'repos/{sync.APP}/releases/latest')
+        for changes in ({'id': trust.LAST_LEGACY_ID + 1}, {'draft': True},
+                        {'published_at': '2026-11-03T00:00:00Z'}, {'published_at': None},
+                        {'published_at': 'yesterday'}, {'published_at': '2026-11-99T00:00:00Z'},
+                        {'assets': [{'name': 'SHA256SUMS.asc'}]}):
+            with self.subTest(changes=changes):
+                gh = Github()
+                with patch.object(gh, 'get', return_value={**release, **changes}), self.assertRaises(ValueError):
+                    self.run_sync(gh)
+                self.assertFalse(self.dispatched)
+
+    def test_unverified_signed_metadata_stops_index_dispatch(self):
+        release = {**Github().get(f'repos/{sync.APP}/releases/latest'),
+                   'assets': [{'name': n} for n in trust.SIGNED_FILES]}
+        gh = Github()
+        with patch.object(gh, 'get', return_value=release), patch.object(
+                sync, 'verified_manifest', side_effect=ValueError('invalid signature')), self.assertRaisesRegex(ValueError, 'invalid signature'):
+            self.run_sync(gh)
+        self.assertFalse(self.dispatched)
+
     def test_backfill_cannot_repoint_an_existing_library(self):
         with self.assertRaisesRegex(ValueError, 'already pinned'):
             sync.reconcile(Github(), read_token='', dispatch_token='test',
@@ -96,7 +120,8 @@ class Metadata(unittest.TestCase):
         self.path = self.work / metadata.MANIFEST
         self.path.write_text('{"components": [{"id":"vectors"}]}\n')
         data = original.read_bytes()
-        self.release = {'assets': [{'name': metadata.MANIFEST, 'size': len(data),
+        self.release = {'id': 7, 'published_at': '2026-10-01T00:00:00Z', 'draft': False,
+                        'assets': [{'name': metadata.MANIFEST, 'size': len(data),
                                    'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}]}
 
     def test_unsigned_release_refreshes_only_the_assistant_metadata(self):
@@ -107,7 +132,8 @@ class Metadata(unittest.TestCase):
         self.assertEqual(metadata.prepare(self.release, self.work), [])
 
     def test_signed_release_cannot_be_replaced_without_a_signer(self):
-        self.release['assets'].append({'name': metadata.MANIFEST + '.asc', 'size': 1, 'digest': 'sha256:' + 'c' * 64})
+        for name in trust.SIGNED_FILES - {metadata.MANIFEST}:
+            self.release['assets'].append({'name': name, 'size': 1, 'digest': 'sha256:' + 'c' * 64})
         with self.assertRaisesRegex(ValueError, 'authorized signing key'):
             metadata.prepare(self.release, self.work)
 

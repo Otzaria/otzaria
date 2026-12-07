@@ -47,11 +47,16 @@ jobs:
           LEGACY_LIBRARY_TAG: ${{ inputs.legacy_library_tag }}
           LEGACY_APP_TAG: ${{ inputs.legacy_app_tag }}
         run: python3 tool/release/sync_library_release.py
+      - name: Require the production environment for signed library refreshes
+        if: steps.sync.outputs.refresh == 'true' && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
+        run: |
+          echo "::error::Enable the production signing environment before refreshing a signed release."
+          exit 1
 
   refresh_assistant:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true'
-    environment: ${{ needs.reconcile.outputs.signed == 'true' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' && 'production-signing' || '' }}
+    if: needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
     concurrency:
       group: publish-release
       cancel-in-progress: false
@@ -105,8 +110,8 @@ jobs:
             "$work/otzaria-release-manifest.json" "$work/components.json" "$LIBRARY_TAG"
       - name: Publish the refreshed metadata and its signatures
         env:
-          RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
-          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY || '' }}
+          RELEASE_GPG_PASSPHRASE: ${{ needs.reconcile.outputs.signed == 'true' && secrets.RELEASE_GPG_PASSPHRASE || '' }}
           # this job only ever re-signs a real release with the production release key; a repository variable cannot
           # choose the signer (the job runs in the official repository only)
           SIGNING_ENVIRONMENT: production

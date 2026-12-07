@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from dispatch_library_index import api, released_commit
+from library_release_trust import release_is_signed, verified_manifest
 
 APP = "Otzaria/otzaria"
 LIBRARY = "Otzaria/SeforimLibrary"
@@ -85,9 +86,14 @@ def vectors_ready(gh, tag, provenance):
 def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', legacy_app_tag=''):
     latest = gh.get(f"repos/{APP}/releases/latest")
     sha = released_commit(latest, token=read_token, repository=APP)
+    signed = release_is_signed(latest)
+    if signed:
+        manifest = verified_manifest(latest, sha)
+    elif any(a["name"] == "otzaria-release-manifest.json" for a in latest["assets"]):
+        manifest = gh.asset(latest["tag_name"], "otzaria-release-manifest.json", APP)
+    else:
+        manifest = {}
     latest_db = gh.get(f"repos/{LIBRARY}/releases/latest")["tag_name"]
-    manifest = gh.asset(latest["tag_name"], "otzaria-release-manifest.json", APP) \
-        if any(a["name"] == "otzaria-release-manifest.json" for a in latest.get("assets", [])) else {}
     packaged = packaged_tag(manifest)
     backfill = bool(legacy_tag)
     if legacy_tag:
@@ -124,7 +130,7 @@ def reconcile(gh, *, read_token, dispatch_token, dispatch=api, legacy_tag='', le
         print(f"Dispatched released index and vector reconciliation: {tag} @ {sha}")
     return {"app_tag": latest["tag_name"], "app_sha": sha,
             "library_tag": packaged or "", "refresh": str(refresh).lower(),
-            "signed": str(any(a['name'] == 'otzaria-release-manifest.json.asc' for a in latest.get('assets', []))).lower()}
+            "signed": str(signed).lower()}
 
 
 def main():

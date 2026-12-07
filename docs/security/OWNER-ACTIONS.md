@@ -92,19 +92,14 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 * **בדיקת עדכון עם מפתח הייצור:** להתקין את ה-APK הרשמי הקודם ועליו את החדש, בלי למחוק נתונים. הבדיקה עם מפתחות test ועם ה-APK הרשמי באמולטור בוצעה; חסרה רק חתימה בפועל במפתח הייצור, שאסור לכלי לגעת בו. בדיקה עם מפתח test **אינה** הוכחה לעדכון עם מפתח הייצור.
 * לוודא את הטביעה הקיימת: `keytool -list -v -keystore otzaria-keystore.jks -alias <alias> | grep SHA256` חייבת להיות `3F:8F:32:60:…:74:F3`. אם שונה — לעצור: נקראה תעודה אחרת.
 
-## 7. שחרור ראשון: `report`, ואז `enforce`
+## 7. חתימה ואימות של שחרור רשמי
 
-`tool/signing/policy.json` → `"enforcement": {"mode": "report"}` (כך נמסר). שחרור ניסיון: הרצה ידנית מ-`dev` עם `create_release=true` ו-`draft_only=true`
-(נשאר טיוטה, בלי פרסום, הכרזה או חנויות; מוחקים אותה אחרי הבדיקה). קוראים את שלבי `Check the signing policy for this run` ו-`Release verification gate`:
+מדיניות הייצור היא `enforce`. מפעילים את **Build, Release and Announce** מהענף `dev` ובוחרים את ארבע הפלטפורמות ואת `create_release`.
+הרשאת ההרצה נבדקת לפי מזהי החשבון הקבועים של `palmoni5` ו־`Y-PLONI`, כולל מי שביקש הרצה חוזרת.
+השער מאמת חתימות, גיבובים, הצהרות מקור והוכחות לכל פלטפורמה. כל כשל נדרש עוצר את הפרסום.
 
-* כל `::warning::` הוא מה שהיה נחסם ב-`enforce`. מתקנים עד שאין.
-* השער מאמת ב-`gh attestation verify` כל רשומה של כל job (ואת קובץ ראיות החתימה שלו), ובודק מחדש את זהות הריצה מהתעודה.
-* אחרי שחרור ניסיון נקי: PR של שורה אחת ל-`"enforce"` (באישור CODEOWNERS). מאותו רגע השער חוסם פרסום בכל כשל.
-
-כללי "מי ומאיפה" (חתימה ב-production מענף לא מורשה, מפתח test בריפו הרשמי, החלפת נכס אחרי האימות) נחסמים כבר ב-`report`.
-
-> **אזהרה:** ב-`report` ממצאי השלמות (חתימת `SHA256SUMS`, התאמת digest, כיסוי Attestations, ראיות חתימה טבעית, הוכחת ה-commit, רשומה ריקה של job נדרש)
-> **אינם חוסמים**. אסור לפרסם שחרור **רשמי** לפני המעבר ל-`enforce`; שחרור ניסיון (`draft_only`) בלבד מותר ב-`report`.
+לבדיקה עם מפתחות הייצור מפעילים גם `draft_only=true` ומשאירים את `new_version` ריק. גם הטיוטה עוברת את אותו שער.
+לבדיקת הצינור במפתחות זמניים משתמשים ב־`signing_validation` לפי סעיף 1.
 
 ## 8. החלטות והמלצות
 
@@ -130,6 +125,6 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 - [ ] 4 `configure_repository.py apply` + סודות + `apply` שוב + `verify`
 - [ ] 5 CODEOWNERS + Require code owners
 - [ ] 6 Android: Play Console + בדיקת עדכון עם מפתח הייצור
-- [ ] 7 שחרור ראשון ב-`report` (`draft_only`), אז `enforce`
+- [ ] 7 בדיקת שחרור בטיוטה במצב `enforce`
 - [ ] 8 ביקורת חיצונית של openpgp.dart
 - [ ] 9 עמוד האתר

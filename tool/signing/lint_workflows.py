@@ -41,15 +41,20 @@ SECRET_PRESENCE = re.compile(
 LIBRARY_SYNC = "library-release-sync.yml"
 SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
 LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
+LIBRARY_REFRESH_CONDITION = (
+    "needs.reconcile.outputs.refresh == 'true' && (needs.reconcile.outputs.signed == 'false' || "
+    "(needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && "
+    "vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))"
+)
+LIBRARY_ENVIRONMENT = "${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}"
 MANIFEST_SECRETS = {
-    key: f"${{{{ secrets.{key} }}}}"
+    key: f"${{{{ needs.reconcile.outputs.signed == 'true' && secrets.{key} || '' }}}}"
     for key in ("RELEASE_GPG_PRIVATE_SUBKEY", "RELEASE_GPG_PASSPHRASE")
 }
 MANIFEST_COMMAND = (
     'python3 tool/release/refresh_release_metadata.py \\\n'
     '  "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"'
 )
-FINGERPRINTS = "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST"
 CHECKOUT_ACTIONS = {
     "actions/checkout@v7.0.1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -137,12 +142,7 @@ def _manifest_signer(step):
     if step.keys() - {"name", "env", "run"} or not isinstance(step.get("run"), str):
         return False
     production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
-    legacy = {
-        **MANIFEST_SECRETS,
-        "SIGNING_ENVIRONMENT": "${{ vars.SIGNING_ENVIRONMENT }}",
-        FINGERPRINTS: f"${{{{ vars.{FINGERPRINTS} }}}}",
-    }
-    return step["run"].rstrip("\n") == MANIFEST_COMMAND and step.get("env") in (production, legacy)
+    return step["run"].rstrip("\n") == MANIFEST_COMMAND and step.get("env") == production
 
 
 def _checkout_steps(steps):
@@ -169,7 +169,8 @@ def _lint_library_sync(text: str) -> list[Finding]:
             or ("release" in events and events["release"] != {"types": ["published", "edited"]})
             or reconcile.get("if") != "github.repository == 'Otzaria/otzaria'"
             or refresh.get("needs") != "reconcile"
-            or refresh.get("if") != "needs.reconcile.outputs.refresh == 'true'"):
+            or refresh.get("if") != LIBRARY_REFRESH_CONDITION
+            or refresh.get("environment") != LIBRARY_ENVIRONMENT):
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "uses unreviewed triggers or repository context"))
 
     checkouts = _checkout_steps(steps)
