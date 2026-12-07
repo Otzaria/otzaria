@@ -68,7 +68,7 @@ void main() {
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
 
-  testWidgets('Ctrl+C ב־PDF מסיר ציון מוכר גם מפריט שטרם נבנה', (
+  testWidgets('העתקה וגרירה ב־PDF מסירות ציון מוכר גם מפריט שטרם נבנה', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -123,6 +123,19 @@ void main() {
 
     expect(copied, isNotNull);
     for (final text in [copied!.plainText, copied!.htmlText]) {
+      expect(text, contains(_title(11)));
+      expect(text, contains('אחרון תוכן (73)'));
+      expect(text, isNot(contains('(149)')));
+    }
+    copied = null;
+    final drag = tester.widget<SelectedTextDragRegion>(
+      find.byType(SelectedTextDragRegion),
+    );
+    expect(drag.selectedText(), contains('(149)'));
+    final dragged = await drag.captureContent(drag.selectedText()!)!();
+    expect(copied, isNull);
+    expect(dragged, isNotNull);
+    for (final text in [dragged!.plainText, dragged.htmlText]) {
       expect(text, contains(_title(11)));
       expect(text, contains('אחרון תוכן (73)'));
       expect(text, isNot(contains('(149)')));

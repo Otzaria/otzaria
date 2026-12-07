@@ -1074,16 +1074,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// הגבלת ההעתקה של הבחירה: בחירה החוצה כמה מפרשים (או "בחר הכול") כפופה
   /// להגבלה המחמירה של המפרשים שבה.
-  Future<CommentaryCopyGuard> _selectionCopyGuard(
-    List<Link> selectedLinks,
-  ) {
+  Future<CommentaryCopyGuard> _selectionCopyGuard(List<Link> selectedLinks) {
     final selectAll = _commentarySelectionDelegate.hasCurrentFullSelection;
     return buildCommentaryCopyGuard(
       selectAll ? _orderedLinks : selectedLinks,
       selectAll: selectAll,
-      selectionOf: (link) => CommentarySelectionTracker.selectionIn(
-        _itemKeys[_getLinkKey(link)]!,
-      ),
+      selectionOf: (link) =>
+          CommentarySelectionTracker.selectionIn(_itemKeys[_getLinkKey(link)]!),
       renderSettings: RenderSettings.fromProfile(widget.displayProfile),
     );
   }
@@ -1120,7 +1117,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
-    final text = _restoreLineBreaks(capturedText);
+    final selection = _restoreSelection(capturedText);
+    final text = selection.text;
     if (text == null) return null;
     final selectAll = _commentarySelectionDelegate.hasCurrentFullSelection;
     final selectedLinks = selectAll
@@ -1129,9 +1127,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     // בחירה מלאה כוללת גם פריטים שטרם נבנו, רק בקבוצות המורחבות.
     final links = selectedLinks.isNotEmpty
         ? selectedLinks
-        : [
-            for (final item in _flatItems) ?item.link,
-          ];
+        : [for (final item in _flatItems) ?item.link];
     final selections = {
       for (final link in selectedLinks)
         link: CommentarySelectionTracker.selectionIn(
@@ -1144,6 +1140,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       plainText: text,
       fontSize: widget.fontSize,
       link: (selectAll ? links : selectedLinks).singleOrNull,
+      source: selection.source,
       copyProfile: widget.copyDisplayProfile,
       guard: () => buildCommentaryCopyGuard(
         links,
