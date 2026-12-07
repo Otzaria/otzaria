@@ -69,6 +69,17 @@ class _StubRegistry extends PluginRegistryRepository {
   }
 }
 
+/// registry שמעניק רק את ההרשאות שב-[granted].
+class _GrantedRegistry extends PluginRegistryRepository {
+  _GrantedRegistry(this.granted);
+
+  final Set<String> granted;
+
+  @override
+  Future<bool?> getPermission(String pluginId, String permission) async =>
+      granted.contains(permission);
+}
+
 class _PendingRegistry extends PluginRegistryRepository {
   final checked = Completer<void>();
   final grant = Completer<bool>();
@@ -666,13 +677,27 @@ void main() {
         {'method': 'feedback.submitBookCorrection', 'payload': {}},
       ];
 
-      test(
-        'הצהרה חסרה חוסמת את השליחה גם כשההרשאה מוענקת',
-        () async {
+      test('הצהרה חסרה חוסמת את השליחה גם כשההרשאה מוענקת', () async {
+        final adapter = _FakeAdapter();
+        final handler = buildHandler(
+          declaredPermissions: const [],
+          granted: true,
+          adapter: adapter,
+        );
+
+        final response = await handler.handleRpcForTesting(request) as Map;
+
+        expect(response['success'], isFalse);
+        expect(response['error']['code'], 'permission_denied');
+        expect(adapter.executeCalls, 0);
+      });
+
+      for (final grant in [false, null]) {
+        test('הרשאה מוצהרת ללא הענקה ($grant) חוסמת את השליחה', () async {
           final adapter = _FakeAdapter();
           final handler = buildHandler(
-            declaredPermissions: const [],
-            granted: true,
+            declaredPermissions: const ['feedback.send_email'],
+            granted: grant,
             adapter: adapter,
           );
 
@@ -681,34 +706,33 @@ void main() {
           expect(response['success'], isFalse);
           expect(response['error']['code'], 'permission_denied');
           expect(adapter.executeCalls, 0);
-        },
-      );
-
-      for (final grant in [false, null]) {
-        test(
-          'הרשאה מוצהרת ללא הענקה ($grant) חוסמת את השליחה',
-          () async {
-            final adapter = _FakeAdapter();
-            final handler = buildHandler(
-              declaredPermissions: const ['feedback.send_email'],
-              granted: grant,
-              adapter: adapter,
-            );
-
-            final response = await handler.handleRpcForTesting(request) as Map;
-
-            expect(response['success'], isFalse);
-            expect(response['error']['code'], 'permission_denied');
-            expect(adapter.executeCalls, 0);
-          },
-        );
+        });
       }
 
-      test(
-        'feedback.send_email בלבד מאפשרת שליחה ושומרת את התוצאה',
-        () async {
-          const result = {'status': 'queued', 'reportId': 'stable-id'};
-          final adapter = _FakeAdapter(result: result);
+      test('feedback.send_email בלבד מאפשרת שליחה ושומרת את התוצאה', () async {
+        const result = {'status': 'queued', 'reportId': 'stable-id'};
+        final adapter = _FakeAdapter(result: result);
+        final handler = buildHandler(
+          declaredPermissions: const ['feedback.send_email'],
+          granted: true,
+          adapter: adapter,
+        );
+
+        final response = await handler.handleRpcForTesting(request) as Map;
+
+        expect(response['success'], isTrue);
+        expect(response['data'], result);
+        expect(adapter.executeCalls, 1);
+        expect(adapter.lastDomain, 'feedback');
+        expect(adapter.lastAction, 'submitBookCorrection');
+      });
+
+      for (final code in ['error.source_changed', 'error.report_id_conflict']) {
+        test('שומרת את קוד השגיאה $code ואת ההודעה', () async {
+          const message = 'הדיווח נדחה';
+          final adapter = _FakeAdapter(
+            errorToThrow: Exception('$code: $message'),
+          );
           final handler = buildHandler(
             declaredPermissions: const ['feedback.send_email'],
             granted: true,
@@ -717,36 +741,11 @@ void main() {
 
           final response = await handler.handleRpcForTesting(request) as Map;
 
-          expect(response['success'], isTrue);
-          expect(response['data'], result);
+          expect(response['success'], isFalse);
+          expect(response['error']['code'], code);
+          expect(response['error']['message'], message);
           expect(adapter.executeCalls, 1);
-          expect(adapter.lastDomain, 'feedback');
-          expect(adapter.lastAction, 'submitBookCorrection');
-        },
-      );
-
-      for (final code in ['error.source_changed', 'error.report_id_conflict']) {
-        test(
-          'שומרת את קוד השגיאה $code ואת ההודעה',
-          () async {
-            const message = 'הדיווח נדחה';
-            final adapter = _FakeAdapter(
-              errorToThrow: Exception('$code: $message'),
-            );
-            final handler = buildHandler(
-              declaredPermissions: const ['feedback.send_email'],
-              granted: true,
-              adapter: adapter,
-            );
-
-            final response = await handler.handleRpcForTesting(request) as Map;
-
-            expect(response['success'], isFalse);
-            expect(response['error']['code'], code);
-            expect(response['error']['message'], message);
-            expect(adapter.executeCalls, 1);
-          },
-        );
+        });
       }
     });
 
@@ -1046,6 +1045,167 @@ void main() {
   // ה-RPC חייב לחשוף אותו כ-code כפי ש-API_REFERENCE.md מבטיח לתוספים — ולא
   // לקבע הכל ל-error.internal. הטסטים האלה רצים על נתיב ה-RPC המלא (לא על
   // adapter.execute ישירות) כי שם מתבצע המיפוי.
+  group('ui.showError אחרי קריאה שנדחתה בהרשאה', () {
+    List<dynamic> request(String method, Map<String, dynamic> payload) => [
+      {'method': method, 'payload': payload},
+    ];
+    final menuUpdate = request('reader.updateContextMenuItem', {
+      'id': 'add-to',
+      'patch': <String, dynamic>{},
+    });
+    List<dynamic> showError(String message) =>
+        request('ui.showError', {'message': message});
+    const permissionDenialReport =
+        'עדכון תפריט "הוסף ל…" נכשל — '
+        'update 2/title: permission_denied - '
+        'Permission denied: reader.context_menu | '
+        'add 2/title: permission_denied - '
+        'Permission denied: reader.context_menu | '
+        'update 1/title: permission_denied - '
+        'Permission denied: reader.context_menu';
+
+    ({
+      PluginBridgeHandler handler,
+      _FakeAdapter adapter,
+      void Function(Duration) advance,
+    })
+    build({
+      List<String> permissions = const ['reader.context_menu', 'ui.feedback'],
+    }) {
+      var now = DateTime(2026, 12, 7, 18);
+      final adapter = _FakeAdapter(result: true);
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: permissions),
+        adapter: adapter,
+        registry: _GrantedRegistry({'ui.feedback'}),
+        now: () => now,
+      );
+      return (
+        handler: handler,
+        adapter: adapter,
+        advance: (d) => now = now.add(d),
+      );
+    }
+
+    test('אינה מוצגת מיד אחרי permission_denied', () async {
+      final t = build();
+      final denied = await t.handler.handleRpcForTesting(
+        menuUpdate,
+      ) as Map<String, dynamic>;
+      expect(denied['error']['code'], 'permission_denied');
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['success'], isTrue);
+      expect(resp['data'], isFalse);
+      expect(t.adapter.executeCalls, 0);
+    });
+
+    test('מוצגת כשלא קדמה לה דחייה', () async {
+      final t = build();
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError('עדכון התפריט נכשל'),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('שגיאה לא קשורה מוצגת גם אחרי permission_denied', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError('שמירת הנתונים נכשלה'),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('אגרגציה עם שגיאה אחרת מוצגת גם אחרי permission_denied', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      const mixedReport =
+          'עדכון תפריט נכשל — '
+          'update 2/title: permission_denied - '
+          'Permission denied: reader.context_menu | '
+          'update 3/icon: error.invalid_params - Invalid icon';
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(mixedReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('דחייה בהרשאה אחרת אינה מסתירה את הודעת השגיאה', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      const otherPermissionReport =
+          'עדכון תפריט נכשל — '
+          'update 2/title: permission_denied - '
+          'Permission denied: reader.open';
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(otherPermissionReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('הרשאה שלא הוצהרה אינה מפעילה דיכוי', () async {
+      final t = build(permissions: const ['ui.feedback']);
+      final denied = await t.handler.handleRpcForTesting(
+        menuUpdate,
+      ) as Map<String, dynamic>;
+      expect(
+        denied['error']['message'],
+        'Missing permission: reader.context_menu',
+      );
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('מטען עם שדות נוספים עדיין מגיע לאימות ה-adapter', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+
+      final resp = await t.handler.handleRpcForTesting(
+        request('ui.showError', {
+          'message': permissionDenialReport,
+          'unexpected': true,
+        }),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.lastAction, 'showError');
+    });
+
+    test('מוצגת שוב כשעבר זמן מהדחייה', () async {
+      final t = build();
+      await t.handler.handleRpcForTesting(menuUpdate);
+      t.advance(PluginBridgeHandler.permissionDenialErrorQuiet);
+
+      final resp = await t.handler.handleRpcForTesting(
+        showError(permissionDenialReport),
+      ) as Map<String, dynamic>;
+
+      expect(resp['data'], isTrue);
+      expect(t.adapter.executeCalls, 1);
+    });
+  });
+
   group('PluginBridgeHandler._handleRpc — מיפוי קודי שגיאה מ-adapter', () {
     // fs.* אינו דורש הרשאת manifest, לכן הקריאה מגיעה ל-execute ללא חסימה.
     List<dynamic> fsDeleteRequest() => [
@@ -1091,18 +1251,14 @@ void main() {
       () async {
         final invalid = await buildHandler(
           _FakeAdapter(
-            errorToThrow: Exception(
-              'error.invalid_params: path required',
-            ),
+            errorToThrow: Exception('error.invalid_params: path required'),
           ),
         ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(invalid['error']['code'], 'error.invalid_params');
 
         final notFound = await buildHandler(
           _FakeAdapter(
-            errorToThrow: Exception(
-              'error.not_found: zip file does not exist',
-            ),
+            errorToThrow: Exception('error.not_found: zip file does not exist'),
           ),
         ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(notFound['error']['code'], 'error.not_found');
@@ -1123,9 +1279,7 @@ void main() {
       'TimeoutException פנימי של search.query מוחזר כ-error.timeout',
       () async {
         final handler = PluginBridgeHandler(
-          _buildInstalledPlugin(
-            permissions: const ['search.fulltext.read'],
-          ),
+          _buildInstalledPlugin(permissions: const ['search.fulltext.read']),
           adapter: _FakeAdapter(errorToThrow: TimeoutException('search')),
           registry: _StubRegistry(true),
         );
@@ -1133,10 +1287,7 @@ void main() {
         final resp = await handler.handleRpcForTesting([
           {
             'method': 'search.query',
-            'payload': {
-              'query': 'בדיקה',
-              '__streamId': 'search_test_1',
-            },
+            'payload': {'query': 'בדיקה', '__streamId': 'search_test_1'},
           },
         ]) as Map;
 

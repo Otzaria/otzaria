@@ -43,14 +43,24 @@ class PluginBridgeHandler {
   /// תחילת RPC מחזירה פעולת סיום של אותו מופע ודף.
   final VoidCallback Function()? onWorkStarted;
 
+  final DateTime Function() _now;
+
+  /// הודעת שגיאה מיד אחרי קריאה שנדחתה כי המשתמש לא העניק הרשאה אינה מוצגת:
+  /// המשתמש בחר בכך, ותוסף שמנסה שוב בכל עלייה היה מציג אותה שוב ושוב.
+  static const Duration permissionDenialErrorQuiet = Duration(seconds: 10);
+  DateTime? _lastPermissionDenial;
+  String? _lastDeniedPermission;
+
   PluginBridgeHandler(
     this.plugin, {
     required this.adapter,
     PluginRegistryRepository? registry,
     RateLimiter? rateLimiter,
     this.onWorkStarted,
+    @visibleForTesting DateTime Function()? now,
   }) : _registry = registry ?? PluginRegistryRepository(),
-       _rateLimiter = rateLimiter ?? RateLimiter();
+       _rateLimiter = rateLimiter ?? RateLimiter(),
+       _now = now ?? DateTime.now;
 
   /// סוד שמוזרק יחד עם ה-SDK ל-main frame בלבד ונדרש בכל קריאת RPC. iframe
   /// שהתוסף מטמיע (תוכן צד ג') מקבל את `callHandler` מהמנוע אך לא את הסוד,
@@ -244,9 +254,7 @@ class PluginBridgeHandler {
           )
         : null;
     final authorization = semantic
-        ? PluginRegistryRepository.semanticAccessGeneration(
-            plugin.pluginId,
-          )
+        ? PluginRegistryRepository.semanticAccessGeneration(plugin.pluginId)
         : null;
     void checkScopedAccess() {
       if (page != null && !adapter.isCurrentPage(page)) {
@@ -385,11 +393,33 @@ class PluginBridgeHandler {
                 ) ==
                 true);
         if (!granted) {
+          _lastPermissionDenial = _now();
+          _lastDeniedPermission = requiredPermission;
           return _errorResp(
             "permission_denied",
             "Permission denied: $requiredPermission",
           );
         }
+      }
+
+      final lastDenial = _lastPermissionDenial;
+      final deniedPermission = _lastDeniedPermission;
+      final errorMessage = request.payload['message'];
+      if (request.method == 'ui.showError' &&
+          request.payload.length == 1 &&
+          lastDenial != null &&
+          deniedPermission != null &&
+          _now().difference(lastDenial) < permissionDenialErrorQuiet &&
+          errorMessage is String &&
+          _reportsOnlyPermissionDenial(errorMessage, deniedPermission)) {
+        unawaited(
+          PluginSystemDatabase.instance.writeLog(
+            plugin.pluginId,
+            'INFO',
+            'ui.showError suppressed: it follows a permission_denied call',
+          ),
+        );
+        return _successResp(false);
       }
 
       checkScopedAccess?.call();
@@ -434,6 +464,34 @@ class PluginBridgeHandler {
       return _errorResp("error.internal", e.toString());
     }
   }
+
+  /// Only suppress the plugin's structured report when every reported failure
+  /// is the exact bridge denial that was just returned. An unrelated message,
+  /// another permission, or any mixed aggregate remains visible.
+  static bool _reportsOnlyPermissionDenial(String message, String permission) {
+    const separatorText = ' — ';
+    final separator = message.indexOf(separatorText);
+    if (separator < 0) return false;
+    final summary = message.substring(0, separator);
+    if (summary.contains('permission_denied') || summary.contains('error.')) {
+      return false;
+    }
+
+    final failures = message
+        .substring(separator + separatorText.length)
+        .split(' | ');
+    if (failures.isEmpty) return false;
+
+    return failures.every((failure) {
+      final match = _permissionDenialReportEntry.firstMatch(failure.trim());
+      return match?.group(1) == permission;
+    });
+  }
+
+  static final RegExp _permissionDenialReportEntry = RegExp(
+    r'^(?:update|add) [012]/(?:title|label):\s*permission_denied - '
+    r'Permission denied: ([a-z0-9_.]+)$',
+  );
 
   Future<Map<String, dynamic>> _dispatchReaderCopySelection(
     Map<String, dynamic> payload,
