@@ -142,9 +142,9 @@ class SearchRepository {
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
     final engine = await _engine(request: request);
     final expected = request.expectedSnapshot;
-    if (expected != null) await _verifySnapshot(engine, expected);
+    if (expected != null) await _verifySnapshot(engine, expected, request);
     final results = await _gateway.search(engine, request);
-    if (expected != null) await _verifySnapshot(engine, expected);
+    if (expected != null) await _verifySnapshot(engine, expected, request);
     return results;
   }
 
@@ -168,18 +168,36 @@ class SearchRepository {
   }
 
   /// מאמת שמקורות החיפוש והאינדקס עדיין תואמים לעמוד שכבר נשלף.
-  Future<void> verifySearchSnapshot(String expected) async =>
-      _verifySnapshot(await _engine(), expected);
+  Future<void> verifySearchSnapshot(
+    String expected, {
+    SearchEngineRequest? request,
+  }) async => _verifySnapshot(await _engine(), expected, request);
 
   Future<void> _verifySnapshot(
     SearchEngineOperations engine,
     String expected,
+    SearchEngineRequest? request,
   ) async {
-    if (engine is! SearchSnapshotEngineOperations ||
-        await (engine as SearchSnapshotEngineOperations).searchSnapshot() !=
-            expected) {
+    if (engine is! SearchSnapshotEngineOperations) {
       throw const SearchSnapshotChanged();
     }
+    final current = await (engine as SearchSnapshotEngineOperations)
+        .searchSnapshot();
+    if (current == expected) return;
+    if (request != null && !TantivyDataProvider.usesDictionaries(request)) {
+      final unchanged = _withoutDictionaryEpoch(current);
+      if (unchanged != null && unchanged == _withoutDictionaryEpoch(expected)) {
+        return;
+      }
+    }
+    throw const SearchSnapshotChanged();
+  }
+
+  // Dictionaries load on first use and bump the snapshot's third field, which
+  // cannot change a request that reads none. Another format compares whole.
+  static String? _withoutDictionaryEpoch(String snapshot) {
+    final fields = snapshot.split(':');
+    return fields.length == 4 ? (fields..removeAt(2)).join(':') : null;
   }
 
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.

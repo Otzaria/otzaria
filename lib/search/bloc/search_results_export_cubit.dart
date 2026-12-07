@@ -188,7 +188,7 @@ class SearchResultsExportCubit extends Cubit<SearchResultsExportState> {
         }
         // ההכנה קוראת מדיניות מהמקור, שעשוי להתחלף אחרי שליפת העמוד.
         if (_request.expectedSnapshot case final expected?) {
-          await _repository.verifySearchSnapshot(expected);
+          await _repository.verifySearchSnapshot(expected, request: _request);
           if (_cancelled || isClosed) return;
         }
         _commitPage(preparedPage, warnings);

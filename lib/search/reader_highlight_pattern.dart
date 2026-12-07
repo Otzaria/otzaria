@@ -6,9 +6,8 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
-/// A visible reader or preview owns its request independently of the search
-/// that found the hit. The returned callback unpins the matcher and cancels any
-/// native preparation still running when the query changes or the reader hides.
+/// Each visible reader or preview owns its highlight request. The returned
+/// callback unpins it and cancels native preparation still running.
 VoidCallback? retainReaderHighlightPattern(
   SearchEngineRequest request,
   SearchQuerySemantics semantics,

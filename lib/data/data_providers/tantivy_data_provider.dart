@@ -47,14 +47,22 @@ class TantivyDataProvider {
     if (request.searchMode == SearchMode.fuzzy) {
       return _withDictionaries(morphology: true, query: request.query);
     }
-    bool usesLexicon(Map<String, bool> options) =>
-        options['תרגום ארמי'] == true || options['ראשי תיבות'] == true;
-    if (request.searchOptions.values.any(usesLexicon) ||
-        (request.searchMode == SearchMode.advanced &&
-            request.negativeSearchOptions.values.any(usesLexicon))) {
+    if (_usesLexicons(request)) {
       return _withDictionaries(morphology: false, query: request.query);
     }
     return engine;
+  }
+
+  /// Whether [request]'s results depend on a loaded dictionary.
+  static bool usesDictionaries(SearchEngineRequest request) =>
+      request.searchMode == SearchMode.fuzzy || _usesLexicons(request);
+
+  static bool _usesLexicons(SearchEngineRequest request) {
+    bool usesLexicon(Map<String, bool> options) =>
+        options['תרגום ארמי'] == true || options['ראשי תיבות'] == true;
+    return request.searchOptions.values.any(usesLexicon) ||
+        (request.searchMode == SearchMode.advanced &&
+            request.negativeSearchOptions.values.any(usesLexicon));
   }
 
   /// Fuzzy and semantic searches can use lexical.db, including passage highlights.
