@@ -4680,6 +4680,21 @@ jobs:
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" || true
 
+  # signing_validation: the draft is also removed when create_release is skipped or fails before its own cleanup step
+  # (a build failed). Runs after create_release finished, so no build is still uploading; deleting twice is harmless.
+  cleanup_validation_draft:
+    if: always() && inputs.signing_validation == true && needs.prepare_release.outputs.release_id != ''
+    needs: [prepare_release, create_release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the validation draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" || true
+
   trigger_google_play_deploy:
     if: "!cancelled() && inputs.signing_validation != true && needs.create_release.result == 'success' && needs.create_release.outputs.is_latest == 'true' && github.event_name != 'release' && github.event_name != 'pull_request'"
     needs: [bump_version, create_release]
