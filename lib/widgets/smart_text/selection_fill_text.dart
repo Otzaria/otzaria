@@ -318,7 +318,8 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
         markNeedsPaint();
       }
     } else {
-      (_markPainter ??= TextPainter()).text = _markBackgroundOnly(value, mark!);
+      (_markPainter ??= TextPainter(textDirection: textDirection)).text =
+          _markBackgroundOnly(value, mark!);
       markNeedsPaint();
     }
     super.text = foreground;
@@ -432,6 +433,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     if (rects.isEmpty) return;
     final bounds = rects.reduce((a, b) => a.expandToInclude(b));
     final mask = _selectionMaskPainter ??= TextPainter(
+      textDirection: textDirection,
       text: _markBackgroundOnly(
         _markInput!.text,
         _markColors!.background,
