@@ -659,6 +659,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                     child: TabThumbnailScope(
                       tab: widget.tabs[i],
                       cache: _thumbnails,
+                      selected: i == widget.selectedIndex,
                       child: widget.tabBuilder(
                         widget.tabs[i],
                         i,
