@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -74,7 +71,6 @@ Future<void> main() async {
 
   late Set<String> selection;
   late ValueChanged<Set<String>> changeSelection;
-  late GlobalKey captureKey;
 
   Future<void> pumpMenu(
     WidgetTester tester,
@@ -97,7 +93,6 @@ Future<void> main() async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     selection = Set.of(selected);
-    captureKey = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
         theme: white
@@ -109,18 +104,15 @@ Future<void> main() async {
                 compactMenuMode: false,
               )
             : appTheme(brightness),
-        builder: (context, child) => RepaintBoundary(
-          key: captureKey,
-          child: Directionality(
-            textDirection: language.textDirection,
-            child: SettingsTextScope(
-              language: language,
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(scale),
-                ),
-                child: child!,
+        builder: (context, child) => Directionality(
+          textDirection: language.textDirection,
+          child: SettingsTextScope(
+            language: language,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(scale),
               ),
+              child: child!,
             ),
           ),
         ),
@@ -202,9 +194,6 @@ Future<void> main() async {
       await filter(tester, 'בראשית');
       expect(listText('בראשית'), findsOneWidget);
       expect(listText('שמות'), findsNothing);
-      if (Platform.environment['OTZARIA_CAPTURE_UI'] == '1') {
-        await _capture(tester, captureKey);
-      }
       expect(
         find.text('שמור את הבחירה הנוכחית…').hitTestable(),
         findsOneWidget,
@@ -494,36 +483,10 @@ Future<void> main() async {
           expect(paragraph.didExceedMaxLines, isFalse);
           expect(text.hitTestable(), findsOneWidget);
         }
-        if (Platform.environment['OTZARIA_CAPTURE_UI'] == '1' &&
-            name == 'en-white-short') {
-          await _capture(tester, captureKey, name: 'unfiltered');
-        }
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(platform),
       skip: !engineReady,
     );
   }
-}
-
-Future<void> _capture(
-  WidgetTester tester,
-  GlobalKey key, {
-  String? name,
-}) async {
-  await tester.runAsync(() async {
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage();
-    try {
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final stage =
-          name ?? Platform.environment['OTZARIA_CAPTURE_STAGE'] ?? 'after';
-      final file = File('docs/screenshots/issue-2830/$stage.png');
-      await file.parent.create(recursive: true);
-      await file.writeAsBytes(bytes!.buffer.asUint8List());
-    } finally {
-      image.dispose();
-    }
-  });
 }
