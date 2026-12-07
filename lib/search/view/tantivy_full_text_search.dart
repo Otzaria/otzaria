@@ -311,11 +311,11 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                 ],
                 // כל מצבי אזור התוצאות (ריק/טעינה/שגיאה/תוצאות) מרונדרים בתוך
                 // TantivySearchResults, כולל תוצאות הספק החיצוני כשהוא פעיל.
-                resultsBuilder: (showPreviewPane) => TantivySearchResults(
-                  key: showPreviewPane ? _resultsKey : null,
+                results: TantivySearchResults(
+                  key: _resultsKey,
                   tab: widget.tab,
                   onEditSearch: _openEditDialog,
-                  showPreviewPane: showPreviewPane,
+                  showPreviewPane: searchPreviewAvailable(context),
                 ),
                 facetPane: facetPane,
               ),
