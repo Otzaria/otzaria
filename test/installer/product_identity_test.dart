@@ -9,7 +9,8 @@ import '../../tool/identity/generate_identity.dart';
 /// tool/identity/product_identity.json. הקבצים הנגזרים נוצרים ממנו
 /// (tool/identity/generate_identity.dart) והטסט מונע סטייה בכל מקום אחר.
 
-String _read(String path) => File(path).readAsStringSync(encoding: utf8);
+String _read(String path) =>
+    File(path).readAsStringSync(encoding: utf8).replaceAll('\r\n', '\n');
 
 final _identity = jsonDecode(
   _read('tool/identity/product_identity.json'),
