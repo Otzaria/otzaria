@@ -390,17 +390,25 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             hasVersionMeta: false,
           )
         : await _readLocalVersion(versionReader, dbPath);
-    return plans.plan(
+    final plan = await plans.plan(
       local: local,
       localDbSizeBytes: await _fileSizeOrNull(dbPath),
       allowPrerelease: allowPrerelease,
     );
+    if (plan.kind == LibraryUpdatePlanKind.none &&
+        await File(unverifiedMarker.unverifiedMarkerPathFor(dbPath)).exists()) {
+      return LibraryUpdatePlan.blocked(
+        localVersion: plan.localVersion,
+        targetVersion: plan.targetVersion,
+        reason: LibraryMessages.libraryUpdateUnverifiedNoUpdate,
+      );
+    }
+    return plan;
   }
 
   bool get _stagesCompressedCopy {
     final current = downloader;
-    return current is! StreamingPatchDownloader ||
-        current.stagesCompressedCopy;
+    return current is! StreamingPatchDownloader || current.stagesCompressedCopy;
   }
 
   Future<T> _runDownload<T>(
@@ -702,16 +710,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     }
     if (verification.toHash &&
         run.verification == LibraryChainVerification.onceOnLastStep) {
-      run.timings.describe(_describeLastStepVerification(stepResult));
+      run.timings.describe('verify (last step, full)');
     }
     await _recordAppliedStep(run, step, stepResult);
   }
-
-  static String _describeLastStepVerification(PatchApplyResult result) =>
-      result.verifiedTables.isEmpty
-      ? 'verify (last step, full)'
-      : 'verify (last step, partial: ${result.verifiedTables.length} tables, '
-            'skipped ${result.deferredTables.length})';
 
   Future<void> _recordAppliedStep(
     _DeltaRun run,
@@ -720,21 +722,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   ) async {
     run.result = run.result.addStep(stepResult);
     final deferred = stepResult.deferredTables.toSet();
-    switch (run.verification) {
-      case LibraryChainVerification.everyStep:
-        run.lastAppliedManifest = step.manifest;
-        final previousDeferred = run.deferredIntersection;
-        run.deferredIntersection = previousDeferred == null
-            ? deferred
-            : previousDeferred.intersection(deferred);
-      case LibraryChainVerification.onceOnLastStep:
-        // הטבלאות שהצעד שינה בפועל מאומתות בצעד האחרון; אין מעבר deferred.
-        if (stepResult.migrations > 0) run.migratedEarlier = true;
-        run.changedEarlier.addAll([
-          for (final counts in [stepResult.upserts, stepResult.deletes])
-            for (final entry in counts.entries)
-              if (entry.value > 0) entry.key,
-        ]);
+    if (run.verification == LibraryChainVerification.everyStep) {
+      run.lastAppliedManifest = step.manifest;
+      final previousDeferred = run.deferredIntersection;
+      run.deferredIntersection = previousDeferred == null
+          ? deferred
+          : previousDeferred.intersection(deferred);
     }
     if (stepResult.verifyTableBytes.isNotEmpty) {
       final mergedTableBytes = {
@@ -2163,17 +2156,12 @@ class _DeltaRun {
   Set<String>? deferredIntersection;
   DeltaManifest? lastAppliedManifest;
 
-  /// הטבלאות שצעדים קודמים שינו; רק ב-[LibraryChainVerification.onceOnLastStep].
-  final changedEarlier = <String>{};
-  var migratedEarlier = false;
-
   StepVerification verificationFor(int index) => stepVerification(
     mode: verification,
-    chain: [for (final step in steps) step.manifest],
-    index: index,
+    manifest: steps[index].manifest,
+    isFirst: index == 0,
+    isLast: index == steps.length - 1,
     startsUnverified: startsUnverified,
-    changedEarlier: changedEarlier,
-    migratedEarlier: migratedEarlier,
   );
 
   /// ה-patch של הצעד הבא, שמובא בזמן שהנוכחי מוחל (רק ב-overlapped).

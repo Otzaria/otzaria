@@ -63,17 +63,22 @@ class LibraryMirrorUpdateCoordinator {
       );
     }
 
+    if (!await confirm(action.mirrorPath)) {
+      await _log.append(
+        requestId: requestId,
+        outcome: LibraryMirrorUpdateOutcome.declined,
+      );
+      return false;
+    }
     final LibraryMirror mirror;
     try {
       mirror = await _openMirror(action.mirrorPath);
     } on LibraryMirrorException catch (e) {
-      await fail(LibraryMirrorUpdateOutcome.failed, e.message);
-      return false;
-    }
-    if (!await confirm(mirror.rootPath)) {
+      showError(e.message);
       await _log.append(
         requestId: requestId,
-        outcome: LibraryMirrorUpdateOutcome.declined,
+        outcome: LibraryMirrorUpdateOutcome.failed,
+        message: LibraryMessages.mirrorUpdateCheckError,
       );
       return false;
     }

@@ -227,6 +227,22 @@ void main() {
       expect(mirror.repository('Otzaria', 'SeforimLibrary'), isNotNull);
     });
 
+    test(
+      'אינדקס שמאוחסן דרך קישור אינו קובץ רגיל של המראה',
+      () async {
+        final index = File(p.join(root.path, 'index.json'));
+        index.writeAsStringSync(jsonEncode(_index()));
+        Link(p.join(root.path, LibraryMirror.indexFileName))
+            .createSync(index.path);
+
+        await expectLater(
+          LibraryMirror.open(root.path),
+          throwsA(isA<LibraryMirrorException>()),
+        );
+      },
+      skip: Platform.isWindows,
+    );
+
     test('אינדקס חסר: הודעת "לא נמצאו עדכונים" עם הנתיב', () async {
       await expectLater(
         LibraryMirror.open(root.path),

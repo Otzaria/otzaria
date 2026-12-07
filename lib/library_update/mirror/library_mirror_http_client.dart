@@ -107,10 +107,10 @@ class LibraryMirrorHttpClient extends http.BaseClient {
     return null;
   }
 
-  static Future<List<Map<String, dynamic>>> _readReleases(String path) async {
+  Future<List<Map<String, dynamic>>> _readReleases(String path) async {
     final String text;
     try {
-      text = await File(path).readAsString();
+      text = await (await mirror.readableFile(path)).readAsString();
     } on FileSystemException {
       throw LibraryMirrorException(
         LibraryMessages.mirrorFileUnavailable(p.basename(path)),
@@ -134,7 +134,7 @@ class LibraryMirrorHttpClient extends http.BaseClient {
     LibraryMirrorFile file, {
     required bool head,
   }) async {
-    final source = File(file.path);
+    final source = await mirror.readableFile(file.path);
     final stat = await source.stat();
     // קובץ קטוע נחשב חסר: ההורדה הייתה ממשיכה ממנו ונכשלת רק באימות שבסוף.
     if (stat.type != FileSystemEntityType.file || stat.size != file.size) {
