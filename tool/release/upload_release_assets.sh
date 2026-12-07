@@ -26,10 +26,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 file_size() { stat -c '%s' "$1" 2>/dev/null || stat -f '%z' "$1"; }
 
 file_sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    timeout 600 sha256sum "$1"
+  local hash=(sha256sum)
+  if ! command -v sha256sum >/dev/null 2>&1; then
+    hash=(shasum -a 256)
+  fi
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 600 "${hash[@]}" "$1"
   else
-    shasum -a 256 "$1"
+    # macOS runners can ship sha256sum without GNU timeout. Keep the same deadline
+    # across exec so the hash process itself receives SIGALRM if it stalls.
+    perl -e 'alarm 600; exec @ARGV or die "cannot run hash command: $!"' -- "${hash[@]}" "$1"
   fi | awk '{print $1}'
 }
 
