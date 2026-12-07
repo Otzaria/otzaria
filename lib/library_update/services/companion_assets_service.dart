@@ -312,8 +312,9 @@ class CompanionAssetsService {
       var recovered = false;
       for (final dir in _talmudDirsProvider()) {
         try {
-          if (await DatabaseConstants.recoverTalmudUpdateBackup(dir))
+          if (await DatabaseConstants.recoverTalmudUpdateBackup(dir)) {
             recovered = true;
+          }
         } on FileSystemException catch (error) {
           debugPrint('[CompanionAssets] Bavli backup recovery failed: $error');
         }
@@ -325,8 +326,9 @@ class CompanionAssetsService {
           '[CompanionAssets] Bavli download deferred: unknown library schema',
         );
       }
-      if (policy != BavliLibrarySchema.legacyPdf || cancelled())
+      if (policy != BavliLibrarySchema.legacyPdf || cancelled()) {
         return recovered;
+      }
       try {
         return await _ensureTalmudLocked(
               onStatus,
