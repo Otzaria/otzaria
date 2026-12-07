@@ -307,6 +307,7 @@ class _PersonalNotesManagerScreenState
       calendarType: _calendarType,
       title: 'בחר תאריך התחלה',
       confirmText: 'הבא',
+      size: AppDialogSize.medium,
     );
     if (!mounted || pickedStart == null) return;
     final start = DateUtils.dateOnly(pickedStart);
@@ -322,6 +323,7 @@ class _PersonalNotesManagerScreenState
       calendarType: _calendarType,
       title: 'בחר תאריך סיום',
       confirmText: 'סנן',
+      size: AppDialogSize.medium,
     );
     if (!mounted || pickedEnd == null) return;
     final end = DateUtils.dateOnly(pickedEnd);

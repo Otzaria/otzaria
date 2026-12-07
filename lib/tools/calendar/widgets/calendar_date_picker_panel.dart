@@ -31,6 +31,7 @@ Future<DateTime?> showCalendarDatePickerDialog({
   String title = 'בחירת תאריך',
   String cancelText = 'ביטול',
   String confirmText = 'אישור',
+  AppDialogSize size = AppDialogSize.small,
 }) async {
   DateTime tempDate = initialDate;
   bool showHebrew = calendarDefaultShowHebrew(calendarType);
@@ -45,7 +46,7 @@ Future<DateTime?> showCalendarDatePickerDialog({
           onPressed: () => setInnerState(() => showHebrew = !showHebrew),
         ),
         handleEnterKey: false,
-        size: AppDialogSize.medium,
+        size: size,
         cancelText: cancelText,
         confirmText: confirmText,
         customContent: SizedBox(
