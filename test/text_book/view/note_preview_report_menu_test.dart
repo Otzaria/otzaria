@@ -1,9 +1,5 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -22,7 +18,6 @@ import '../../support/golden_fonts.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
-const _captureKey = ValueKey('note-preview-report-capture');
 const _note =
     '<sup>ב</sup> הערת העורך על הגירסה בכתב יד: '
     'יש לקרוא את הדברים בהקשרם.';
@@ -32,7 +27,6 @@ Future<void> _openMenu(
   required double width,
   required double scale,
   required String mode,
-  bool includeReport = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 640);
@@ -61,34 +55,31 @@ Future<void> _openMenu(
   await tester.pumpWidget(
     BlocProvider<SettingsBloc>.value(
       value: settings,
-      child: RepaintBoundary(
-        key: _captureKey,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: theme,
-          locale: const Locale('he', 'IL'),
-          supportedLocales: const [Locale('he', 'IL')],
-          localizationsDelegates: const [
-            GlobalCupertinoLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(scale),
-            ),
-            child: child!,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        locale: const Locale('he', 'IL'),
+        supportedLocales: const [Locale('he', 'IL')],
+        localizationsDelegates: const [
+          GlobalCupertinoLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
           ),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                host = context;
-                return const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('חברותא על סוכה'),
-                );
-              },
-            ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              host = context;
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('חברותא על סוכה'),
+              );
+            },
           ),
         ),
       ),
@@ -104,15 +95,13 @@ Future<void> _openMenu(
     host,
     globalPosition: Offset(width / 2, 130),
     contentBuilder: (_) => const InlineBookNotePreviewContent(content: _note),
-    additionalSelectionActions: includeReport
-        ? (previewContext, selection) =>
-              ContextMenuUtils.bookNotePreviewReportActions(
-                context: previewContext,
-                book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
-                target: target,
-                selectedText: selection,
-              )
-        : null,
+    additionalSelectionActions: (previewContext, selection) =>
+        ContextMenuUtils.bookNotePreviewReportActions(
+          context: previewContext,
+          book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
+          target: target,
+          selectedText: selection,
+        ),
   );
   await tester.pumpAndSettle();
   final mouse = await tester.createGesture(
@@ -129,7 +118,6 @@ Future<void> _openMenu(
 }
 
 void main() {
-  final capture = Platform.environment['ISSUE5891_SCREENSHOT'];
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     await loadGoldenFonts();
@@ -162,35 +150,4 @@ void main() {
       }
     }
   }
-
-  testWidgets(
-    'צילום חלונית ההערה ותפריט ההקשר האמיתיים',
-    (tester) async {
-      await _openMenu(
-        tester,
-        width: 360,
-        scale: 1.3,
-        mode: 'light',
-        includeReport: capture != 'before',
-      );
-      expect(
-        find.text('דווח על טעות בספר'),
-        capture == 'before' ? findsNothing : findsOneWidget,
-      );
-      final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(_captureKey),
-      );
-      await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 1);
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File('docs/screenshots/issue-5891/$capture.png');
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(bytes!.buffer.asUint8List());
-        image.dispose();
-      });
-      expect(tester.takeException(), isNull);
-    },
-    skip: capture == null,
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
-  );
 }

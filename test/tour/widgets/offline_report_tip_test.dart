@@ -1,8 +1,4 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +92,6 @@ void main() {
       addTearDown(tester.view.reset);
       final cubit = TourCubit()..registerSession();
       addTearDown(cubit.close);
-      final captureKey = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
           theme: white
@@ -119,15 +114,12 @@ void main() {
                 ),
                 child: BlocProvider.value(
                   value: cubit,
-                  child: RepaintBoundary(
-                    key: captureKey,
-                    child: Scaffold(
-                      body: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          TourOverlayScreen(onStepChanged: (_) {}),
-                        ],
-                      ),
+                  child: Scaffold(
+                    body: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        TourOverlayScreen(onStepChanged: (_) {}),
+                      ],
                     ),
                   ),
                 ),
@@ -136,10 +128,6 @@ void main() {
           ),
         ),
       );
-      final capture =
-          Platform.environment['OTZARIA_CAPTURE_UI'] == '1' &&
-          name == 'he-light-narrow';
-      if (capture) await _capture(tester, captureKey, 'before');
       await tester.pump(const Duration(minutes: 2));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -160,27 +148,10 @@ void main() {
           .hitTestable();
       expect(dismiss, findsOneWidget);
       expect(dismissAll, findsOneWidget);
-      if (capture) await _capture(tester, captureKey, 'after');
       await tester.tap(dismiss);
       await tester.pumpAndSettle();
       expect(find.byType(LiveTipCard), findsNothing);
       expect(cubit.state.resolvedTips, contains(LiveTipId.offlineReportsHint));
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
-}
-
-Future<void> _capture(WidgetTester tester, GlobalKey key, String name) async {
-  await tester.runAsync(() async {
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage();
-    try {
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('docs/screenshots/issue-6274/$name.png');
-      await file.parent.create(recursive: true);
-      await file.writeAsBytes(bytes!.buffer.asUint8List());
-    } finally {
-      image.dispose();
-    }
-  });
 }
