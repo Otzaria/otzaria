@@ -22,6 +22,7 @@ const String kSectionCommentatorsMenuLabel = 'מפרשים על כל הקטע';
 class ParagraphCommentatorsCache {
   final Map<(Object, int, int), List<String>> _values = {};
   final Map<(Object, int, int), List<Link>> _referenceLinks = {};
+  final Map<(Object, int, int), Map<String, int>> _firstSourceIndices = {};
   final Map<(Object, int, int), Completer<List<Link>?>> _pending = {};
   final StreamController<Object?> _changes = StreamController.broadcast();
 
@@ -39,6 +40,14 @@ class ParagraphCommentatorsCache {
     int paragraphIndex, {
     int? endIndex,
   }) => _referenceLinks[_key(book, paragraphIndex, endIndex)];
+
+  /// שורת המקור הראשונה של מפרש בתוך הפסקה או היחידה, באינדקס 0-based.
+  int? firstSourceIndex(
+    TextBook book,
+    int paragraphIndex,
+    String title, {
+    int? endIndex,
+  }) => _firstSourceIndices[_key(book, paragraphIndex, endIndex)]?[title];
 
   /// קישורים מהבקשה הקיימת, לפני שמיון הדורות הושלם.
   Future<List<Link>?>? pendingReferenceLinks(
@@ -75,11 +84,22 @@ class ParagraphCommentatorsCache {
       await CommentaryService.preloadErasForLinks(
         referenceLinks,
       ).catchError((_) {});
-      _values[key] = {
-        for (final link in links)
-          if (LinkTypes.isDependentTextLink(link.connectionType))
-            getTitleFromPath(link.path2),
-      }.toList();
+      final firstSourceIndices = <String, int>{};
+      for (final link in links) {
+        if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+        final sourceIndex = link.index1 - 1;
+        if (sourceIndex < paragraphIndex ||
+            sourceIndex > (endIndex ?? paragraphIndex)) {
+          continue;
+        }
+        final title = getTitleFromPath(link.path2);
+        final previous = firstSourceIndices[title];
+        if (previous == null || sourceIndex < previous) {
+          firstSourceIndices[title] = sourceIndex;
+        }
+      }
+      _values[key] = firstSourceIndices.keys.toList();
+      _firstSourceIndices[key] = firstSourceIndices;
       _referenceLinks[key] = referenceLinks;
     } finally {
       if (!pending.isCompleted) pending.complete(null);
@@ -135,6 +155,47 @@ List<String> paragraphCommentators({
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();
+}
+
+/// שורת המקור הראשונה למפרש בתוך היחידה. הנתון מהשאילתה משלים קישורים
+/// שעדיין אינם בחלון הטעינה; הערות נפתרות מגוף המקור או מטבלת ההערות.
+int? firstCommentatorSourceIndex({
+  required String title,
+  required List<String> content,
+  required int paragraphIndex,
+  required int endIndex,
+  required Map<int, List<Link>> linksByLine,
+  BookNotes? bookNotes,
+  int? queriedSourceIndex,
+}) {
+  if (paragraphIndex < 0 || endIndex < paragraphIndex) return null;
+  final queried =
+      queriedSourceIndex != null &&
+          queriedSourceIndex >= paragraphIndex &&
+          queriedSourceIndex <= endIndex
+      ? queriedSourceIndex
+      : null;
+  for (var index = paragraphIndex; index <= endIndex; index++) {
+    if (title == kNotesCommentatorTitle) {
+      if (inline_notes.notesForLines(
+        content,
+        [index],
+        dbNotes: bookNotes,
+      ).isNotEmpty) {
+        return index;
+      }
+    } else {
+      if (index == queried) return index;
+      for (final link in linksByLine[index + 1] ?? const <Link>[]) {
+        if (link.index1 == index + 1 &&
+            LinkTypes.isDependentTextLink(link.connectionType) &&
+            getTitleFromPath(link.path2) == title) {
+          return index;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 // בלי כתובת מפורטת, שורות יעד שונות נשארות פריטים נפרדים.
