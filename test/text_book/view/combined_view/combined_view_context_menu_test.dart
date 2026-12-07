@@ -1,5 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/rendering.dart' show RenderParagraph, SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,8 @@ void main() {
     bool isPreviewMode = false,
     List<String> content = const ['שורה א'],
     List<Link> referenceLinks = const [],
+    Future<void> Function()? beforeMenuBuild,
+    void Function(String?, int?, int?)? onSelectedTextChanged,
     String? selection,
   }) async {
     final bloc = _TextBookBloc(
@@ -78,6 +81,7 @@ void main() {
               openLeftPaneTab: (_, {searchText}) {},
               textSize: 18,
               showCommentaryAsExpansionTiles: true,
+              onSelectedTextChanged: onSelectedTextChanged,
               isPreviewMode: isPreviewMode,
               onOpenCommentatorsPane: () {},
               onOpenCommentatorsPaneWithFilter: () {},
@@ -98,6 +102,7 @@ void main() {
       await tester.pump();
     }
 
+    await beforeMenuBuild?.call();
     final regionFinder = find.byType(AppContextMenuRegion).first;
     List<String> build() {
       final region = tester.widget<AppContextMenuRegion>(regionFinder);
@@ -114,6 +119,55 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     return build();
+  }
+
+  for (final extend in [false, true]) {
+    testWidgets(
+      '6288 בחירה ראשונה באצבע בקורא המשולב, גרירה: $extend',
+      (tester) async {
+        String? selected;
+        await menuFor(
+          tester,
+          onSelectedTextChanged: (text, _, _) => selected = text,
+          beforeMenuBuild: () async {
+            final text = find.byWidgetPredicate(
+              (widget) =>
+                  widget is RichText && widget.text.toPlainText() == 'שורה א',
+            );
+            expect(text, findsOneWidget);
+            final paragraph = tester.renderObject<RenderParagraph>(text);
+            Offset point(int start, int end) => paragraph.localToGlobal(
+              paragraph
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: start, extentOffset: end),
+                  )
+                  .single
+                  .toRect()
+                  .center,
+            );
+            final gesture = await tester.createGesture(
+              kind: PointerDeviceKind.touch,
+            );
+            addTearDown(gesture.removePointer);
+            await gesture.down(point(0, 4));
+            await tester.pump(
+              kLongPressTimeout + const Duration(milliseconds: 20),
+            );
+            expect(selected, 'שורה');
+            if (extend) {
+              await gesture.moveTo(point(5, 6));
+              await tester.pump();
+            }
+            await gesture.up();
+            await tester.pumpAndSettle();
+            expect(selected, extend ? 'שורה א' : 'שורה');
+            expect(find.byType(MenuItemButton), findsNothing);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
   }
 
   testWidgets('without a selection', (tester) async {

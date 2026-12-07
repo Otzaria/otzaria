@@ -213,6 +213,9 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
           child: PenSelectionGestures(
             onSelectionChanged: _handleSelectionChanged,
             child: AppContextMenuRegion(
+              touchLongPressBehavior: platform == TargetPlatform.windows
+                  ? TouchLongPressBehavior.selectText
+                  : TouchLongPressBehavior.openMenu,
               openOnLongPress: !useNativeTouchMenu,
               // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
               // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.

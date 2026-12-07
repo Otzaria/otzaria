@@ -18,6 +18,9 @@ part 'context_menu_rows.dart';
 part 'lazy_submenu_button.dart';
 part 'menu_keyboard.dart';
 
+/// המחווה הראשונה באצבע באזור, לפני שנבחר טקסט.
+enum TouchLongPressBehavior { openMenu, selectText }
+
 class ContextMenuRegion extends StatefulWidget {
   final MenuPresentation presentation;
   final MenuEscapeRegistrar registerEscape;
@@ -41,6 +44,10 @@ class ContextMenuRegion extends StatefulWidget {
   /// האם לחיצה ארוכה במגע או בעט פותחת את תפריט ההקשר.
   final bool openOnLongPress;
 
+  /// מאפשר ל-SelectionArea העוטף להתחיל בחירה בהחזקה באצבע.
+  /// מחוות התפריט על בחירה קיימת ועל עט נשמרות בשני המצבים.
+  final TouchLongPressBehavior touchLongPressBehavior;
+
   final bool Function(Offset globalPosition)?
   shouldPreserveSelectionOnSecondaryTap;
 
@@ -59,6 +66,7 @@ class ContextMenuRegion extends StatefulWidget {
     this.onHoverEnter,
     this.shouldPreserveSelectionOnSecondaryTap,
     this.openOnLongPress = true,
+    this.touchLongPressBehavior = TouchLongPressBehavior.openMenu,
   });
 
   @override
@@ -579,11 +587,14 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       behavior: HitTestBehavior.deferToChild,
       // לחיצה ארוכה פותחת תפריט הקשר רק במגע/עט; בעכבר/trackpad משתמשים בלחיצה
       // ימנית (מטופלת ב-Listener למטה), אחרת החזקת הלחיצה הייתה פותחת תפריט.
-      supportedDevices: const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      },
+      supportedDevices:
+          widget.touchLongPressBehavior == TouchLongPressBehavior.openMenu
+          ? const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            }
+          : const {PointerDeviceKind.stylus, PointerDeviceKind.invertedStylus},
       onLongPressStart: widget.openOnLongPress
           ? (details) => _openContextMenu(
               details.globalPosition,

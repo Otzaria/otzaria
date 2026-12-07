@@ -3065,6 +3065,9 @@ class _CombinedViewState extends State<CombinedView> {
     );
 
     final theme = Theme.of(context);
+    final touchLongPressBehavior = theme.platform == TargetPlatform.windows
+        ? TouchLongPressBehavior.selectText
+        : TouchLongPressBehavior.openMenu;
     // ברקע ובסמן של פריט רב-שורתי מטפלות השורות עצמן.
     final backgroundColor = isMultiLine
         ? null
@@ -3081,6 +3084,7 @@ class _CombinedViewState extends State<CombinedView> {
         if (sectionHeadings != null)
           Builder(
             builder: (headingContext) => AppContextMenuRegion(
+              touchLongPressBehavior: touchLongPressBehavior,
               shouldPreserveSelectionOnSecondaryTap: (position) {
                 final range = renderedParagraphRangeAtPosition(
                   root: headingContext.findRenderObject()!,
@@ -3376,6 +3380,7 @@ class _CombinedViewState extends State<CombinedView> {
                   ),
                   builder: (context, child) {
                     return AppContextMenuRegion(
+                      touchLongPressBehavior: touchLongPressBehavior,
                       // לחיצה ימנית על הטקסט המסומן (כולל הרווח שבין שורות-תצוגה של
                       // שורת-מקור שנשברה) לא תשחרר את הבחירה; לחיצה על חלק לא-מסומן
                       // מבטלת כרגיל.

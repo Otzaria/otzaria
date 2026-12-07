@@ -3632,6 +3632,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final savedTextAtBuild = _savedSelectedText;
 
     final theme = Theme.of(context);
+    final touchLongPressBehavior = theme.platform == TargetPlatform.windows
+        ? TouchLongPressBehavior.selectText
+        : TouchLongPressBehavior.openMenu;
     final markerColor = widget.isMainText
         ? theme.colorScheme.primary
         : AppSurfaces.relatedLineMarker(theme.colorScheme);
@@ -3813,6 +3816,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             );
           },
           child: AppContextMenuRegion(
+            touchLongPressBehavior: touchLongPressBehavior,
             // שמירת האינדקס דרך ה-Listener של AppContextMenuRegion (מחוסן מהזירה),
             // כך שגם כשלחיצה ימנית חוסמת את SelectableRegion ושומרת בחירה — האינדקס
             // עדיין נשמר עבור פעולות התפריט.
@@ -3904,6 +3908,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       children: [
         Builder(
           builder: (headingContext) => AppContextMenuRegion(
+            touchLongPressBehavior: touchLongPressBehavior,
             shouldPreserveSelectionOnSecondaryTap: (position) {
               final range = renderedParagraphRangeAtPosition(
                 root: headingContext.findRenderObject()!,
