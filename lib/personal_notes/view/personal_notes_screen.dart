@@ -1436,7 +1436,9 @@ class _PersonalNotesManagerScreenState
   Widget _buildDateFilterBanner() {
     final cs = Theme.of(context).colorScheme;
     final range = _dateRange!;
-    final type = _calendarType;
+    final type = context.select<CalendarCubit?, CalendarType>(
+      (cubit) => cubit?.state.calendarType ?? CalendarType.combined,
+    );
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
