@@ -73,7 +73,7 @@ class PluginFileOriginStorageMigration {
       });
 
   Future<void> _ensureRestored(String pluginId, WebUri entrypoint) async {
-    final restored = await (_restored ??= _loadRestored());
+    final restored = await _getRestored();
     if (restored.contains(pluginId)) return;
 
     final result = _restoreQueue.then((_) async {
@@ -206,7 +206,7 @@ class PluginFileOriginStorageMigration {
   }
 
   Future<_Snapshot?> _snapshotFor(String pluginId) async {
-    if ((await (_restored ??= _loadRestored())).contains(pluginId)) {
+    if ((await _getRestored()).contains(pluginId)) {
       return null;
     }
     final snapshot = await (_loadingSnapshot ??= _loadOrCapture().whenComplete(
@@ -222,7 +222,7 @@ class PluginFileOriginStorageMigration {
   /// הבאה.
   Future<void> markRestored(String pluginId) {
     final write = _writes.then((_) async {
-      final restored = await (_restored ??= _loadRestored());
+      final restored = await _getRestored();
       if (restored.contains(pluginId)) return;
       final dir = await directory();
       await _writeAtomic(
@@ -234,6 +234,12 @@ class PluginFileOriginStorageMigration {
     _writes = write.catchError((Object _) {});
     return write;
   }
+
+  Future<Set<String>> _getRestored() =>
+      _restored ??= _loadRestored().onError((error, stackTrace) {
+        _restored = null;
+        Error.throwWithStackTrace(error!, stackTrace);
+      });
 
   Future<Set<String>> _loadRestored() async {
     final file = File(p.join(await directory(), restoredFileName));
@@ -282,7 +288,7 @@ typedef _Snapshot = ({
   List<Object?> indexedDb,
 });
 
-/// קידוד ערכי IndexedDB ל-JSON ובחזרה, לכל מה ש-structured clone שומר:
+/// קידוד ערכי IndexedDB ל-JSON. טיפוסי דפדפן שאינם נתמכים עוצרים את ההגירה:
 /// Blob/File, ArrayBuffer, TypedArray/DataView, Date, RegExp, Map, Set,
 /// BigInt, NaN/±Infinity/-0, undefined, ושיתוף והפניות מעגליות בין אובייקטים.
 /// כל אובייקט מקבל מספר לפי סדר הביקור, וביקור חוזר נשמר כ-`['ref', n]`.
@@ -325,9 +331,9 @@ function () {
       var tag = Object.prototype.toString.call(v).slice(8, -1);
       var out, i;
       if (Array.isArray(v)) {
-        out = new Array(v.length);
-        for (i = 0; i < v.length; i++) out[i] = enc(v[i]);
-        return ['a', out];
+        return ['array', v.length, Object.keys(v).map(function (key) {
+          return [key, enc(v[key])];
+        })];
       }
       switch (tag) {
         case 'Date':
@@ -342,7 +348,9 @@ function () {
           out = [];
           v.forEach(function (val) { out.push(enc(val)); });
           return ['s', out];
-        case 'ArrayBuffer': return ['ab', toB64(new Uint8Array(v))];
+        case 'ArrayBuffer':
+          if (v.resizable) throw new TypeError('Unsupported resizable ArrayBuffer');
+          return ['ab', toB64(new Uint8Array(v))];
         case 'Blob': case 'File':
           out = tag === 'File'
               ? ['f', '', v.type, v.name, v.lastModified]
@@ -351,11 +359,19 @@ function () {
           return out;
         case 'Boolean': case 'Number': case 'String': case 'BigInt':
           return ['w', enc(v.valueOf())];
-        case 'Error': return ['e', String(v.name), String(v.message)];
+        case 'DOMException':
+          return ['dom', v.name, v.message];
+        case 'Error':
+          return ['error', String(v.name), String(v.message), v.stack,
+              Object.hasOwn(v, 'cause') ? [enc(v.cause)] : [],
+              v instanceof AggregateError ? [enc(v.errors)] : []];
       }
       if (ArrayBuffer.isView(v)) {
         return ['view', tag, enc(v.buffer), v.byteOffset,
             tag === 'DataView' ? v.byteLength : v.length];
+      }
+      if (tag !== 'Object') {
+        throw new TypeError('Unsupported IndexedDB value: ' + tag);
       }
       out = {};
       var keys = Object.keys(v);
@@ -387,6 +403,12 @@ function () {
       refs.push(undefined);
       var out, i, bytes;
       switch (e[0]) {
+        case 'array':
+          refs[id] = out = new Array(e[1]);
+          e[2].forEach(function (entry) {
+            define(out, entry[0], dec(entry[1]));
+          });
+          return out;
         case 'a':
           refs[id] = out = new Array(e[1].length);
           for (i = 0; i < e[1].length; i++) out[i] = dec(e[1][i]);
@@ -427,7 +449,22 @@ function () {
               { type: e[2], lastModified: e[4] });
           break;
         case 'w': out = Object(dec(e[1])); break;
+        case 'dom': out = new DOMException(e[2], e[1]); break;
+        case 'error':
+          refs[id] = out = e[5].length
+              ? new AggregateError([], e[2])
+              : new (errors[e[1]] || Error)(e[2]);
+          if (out.name !== e[1]) out.name = e[1];
+          out.stack = e[3];
+          if (e[4].length) {
+            Object.defineProperty(out, 'cause', {
+              value: dec(e[4][0]), writable: true, configurable: true
+            });
+          }
+          if (e[5].length) out.errors = dec(e[5][0]);
+          return out;
         case 'e': out = new (errors[e[1]] || Error)(e[2]); break;
+        default: throw new TypeError('Unknown IndexedDB snapshot value: ' + e[0]);
       }
       refs[id] = out;
       return out;
@@ -654,9 +691,6 @@ Future<Map<String, String>?> captureFileOriginStorage(String directory) async {
       return result?.value;
     });
     return PluginFileOriginStorageMigration._decodeSnapshot(json);
-  } catch (e) {
-    debugPrint('PluginFileOriginStorageMigration: capture failed: $e');
-    return null;
   } finally {
     await webView?.dispose();
   }
@@ -685,45 +719,56 @@ Future<void> captureFileOriginIndexedDb(
   if (await tmp.exists()) await tmp.delete(recursive: true);
   await tmp.create(recursive: true);
 
-  final listed = await run('$prelude\n$_listDatabasesJs', const {});
-  final databases = jsonDecode(listed! as String) as List<Object?>;
-  for (var di = 0; di < databases.length; di++) {
-    final db = databases[di]! as Map<String, Object?>;
-    final stores = db['stores']! as List<Object?>;
-    for (var si = 0; si < stores.length; si++) {
-      final store = stores[si]! as Map<String, Object?>;
-      final storeDir = Directory(p.join(tmp.path, '$di', '$si'));
-      await storeDir.create(recursive: true);
-      String? after;
-      var chunks = 0;
-      while (true) {
-        final raw = await run('$prelude\n$_readChunkJs', {
-          'name': db['name'],
-          'store': store['name'],
-          'after': after,
-          'maxChars': chunkChars,
-        });
-        final chunk = jsonDecode(raw! as String) as Map<String, Object?>;
-        final records = chunk['records']! as List<Object?>;
-        if (records.isNotEmpty) {
-          await File(p.join(storeDir.path, '$chunks.json'))
-              .writeAsString(jsonEncode(records), flush: true);
-          chunks++;
+  try {
+    final listed = await run('$prelude\n$_listDatabasesJs', const {});
+    final databases = jsonDecode(listed! as String) as List<Object?>;
+    for (var di = 0; di < databases.length; di++) {
+      final db = databases[di]! as Map<String, Object?>;
+      final stores = db['stores']! as List<Object?>;
+      for (var si = 0; si < stores.length; si++) {
+        final store = stores[si]! as Map<String, Object?>;
+        final storeDir = Directory(p.join(tmp.path, '$di', '$si'));
+        await storeDir.create(recursive: true);
+        String? after;
+        var chunks = 0;
+        while (true) {
+          final Object? raw;
+          try {
+            raw = await run('$prelude\n$_readChunkJs', {
+              'name': db['name'],
+              'store': store['name'],
+              'after': after,
+              'maxChars': chunkChars,
+            });
+          } catch (error) {
+            throw StateError(
+              'IndexedDB ${db['name']}/${store['name']}: $error',
+            );
+          }
+          final chunk = jsonDecode(raw! as String) as Map<String, Object?>;
+          final records = chunk['records']! as List<Object?>;
+          if (records.isNotEmpty) {
+            await File(p.join(storeDir.path, '$chunks.json'))
+                .writeAsString(jsonEncode(records), flush: true);
+            chunks++;
+          }
+          if (chunk['done'] == true) break;
+          after = jsonEncode(chunk['last']);
         }
-        if (chunk['done'] == true) break;
-        after = jsonEncode(chunk['last']);
+        store['chunks'] = chunks;
       }
-      store['chunks'] = chunks;
     }
+    await File(
+      p.join(
+        tmp.path,
+        PluginFileOriginStorageMigration.indexedDbManifestFileName,
+      ),
+    ).writeAsString(jsonEncode(databases), flush: true);
+    if (await target.exists()) await target.delete(recursive: true);
+    await tmp.rename(target.path);
+  } finally {
+    if (await tmp.exists()) await tmp.delete(recursive: true);
   }
-  await File(
-    p.join(
-      tmp.path,
-      PluginFileOriginStorageMigration.indexedDbManifestFileName,
-    ),
-  ).writeAsString(jsonEncode(databases), flush: true);
-  if (await target.exists()) await target.delete(recursive: true);
-  await tmp.rename(target.path);
 }
 
 const String _openJs = r'''

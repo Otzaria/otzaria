@@ -194,6 +194,58 @@ void main() {
       expect(captures, 1);
     });
 
+    test(
+      'failed capture keeps the previous snapshot and can be retried',
+      () async {
+        final target = Directory(
+          p.join(dir.path, PluginFileOriginStorageMigration.indexedDbDirName),
+        );
+        await target.create();
+        final original = File(p.join(target.path, 'previous.json'));
+        await original.writeAsString('original');
+
+        var rejectRecord = true;
+        Future<Object?> run(String script, Map<String, dynamic> args) async {
+          if (args.isEmpty) return jsonEncode(manifest);
+          if (rejectRecord && args['after'] != null) {
+            throw StateError('Unsupported IndexedDB value');
+          }
+          return jsonEncode({
+            'records': [
+              [1, 'original note'],
+            ],
+            'last': 1,
+            'done': !rejectRecord,
+          });
+        }
+
+        final m = PluginFileOriginStorageMigration(
+          directory: () async => dir.path,
+          capture: (directory) async {
+            await captureFileOriginIndexedDb(directory, run);
+            return shared;
+          },
+          restore: (_, _) async {},
+        );
+        final entrypoint = WebUri('otzaria-plugin-isolated://id-61/index.html');
+        await expectLater(
+          m.ensureRestored('a', entrypoint),
+          throwsA(isA<StateError>()),
+        );
+        expect(await original.readAsString(), 'original');
+        expect(await Directory('${target.path}.tmp').exists(), isFalse);
+        expect(
+          await File(
+            p.join(dir.path, PluginFileOriginStorageMigration.restoredFileName),
+          ).exists(),
+          isFalse,
+        );
+        rejectRecord = false;
+        await m.ensureRestored('a', entrypoint);
+        expect(await original.exists(), isFalse);
+      },
+    );
+
     test('הלכידה מושכת מקטעים עד done ומחליפה עותק קודם', () async {
       final target = Directory(
         p.join(dir.path, PluginFileOriginStorageMigration.indexedDbDirName),
