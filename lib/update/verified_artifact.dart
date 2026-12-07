@@ -8,13 +8,15 @@
 ///    re-hashes the file at the last moment before it is used ([assertUnchanged] /
 ///    [runVerified]): a file modified in between is refused.
 ///
-/// Pure Dart (no Flutter), so it is unit-testable on every platform.
+/// No Flutter imports, so it is unit-testable on every platform.
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:meta/meta.dart';
+import 'package:otzaria/utils/file/native_sha256.dart';
 
 import 'signature/release_data.dart';
 
@@ -46,9 +48,21 @@ Future<Directory> createPrivateDirectory(
 Future<bool> isPrivateDirectory(Directory dir) async {
   if (Platform.isWindows) return true;
   final stat = await dir.stat();
-  return stat.type == FileSystemEntityType.directory &&
-      (stat.mode & 0x3f) == 0 &&
-      !await FileSystemEntity.isLink(dir.path);
+  if (stat.type != FileSystemEntityType.directory ||
+      (stat.mode & 0x3f) != 0 ||
+      await FileSystemEntity.isLink(dir.path)) {
+    return false;
+  }
+  // A 0700 directory that another user created passes the mode check but is not ours:
+  // only a real write proves it can be used.
+  try {
+    final probe = File('${dir.path}/.otzaria_write_probe');
+    await probe.writeAsBytes(const [0]);
+    await probe.delete();
+  } on FileSystemException {
+    return false;
+  }
+  return true;
 }
 
 /// A file whose bytes were vouched for by the signed release lists.
@@ -77,8 +91,9 @@ class VerifiedArtifact {
         '${identity.name} has ${stat.size} bytes, verified ${identity.size}',
       );
     }
-    final digest = await crypto.sha256.bind(file.openRead()).first;
-    if (digest.toString() != identity.sha256) {
+    final path = file.path;
+    final digest = await Isolate.run(() => sha256OfFileFast(path));
+    if (digest != identity.sha256) {
       throw _changed('${identity.name} was modified after it was verified');
     }
   }
