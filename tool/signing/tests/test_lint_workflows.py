@@ -28,6 +28,113 @@ jobs:
 """
 
 
+LIBRARY_SYNC_OK = r"""
+name: Reconcile released library data
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      legacy_app_tag:
+        type: string
+  release:
+    types: [published, edited]
+jobs:
+  reconcile:
+    if: github.repository == 'Otzaria/otzaria'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+  refresh_assistant:
+    needs: reconcile
+    if: needs.reconcile.outputs.refresh == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.reconcile.outputs.app_sha }}
+          path: released-app
+          sparse-checkout: assets/semantic
+          persist-credentials: false
+      - name: Publish refreshed metadata
+        env:
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          # The released metadata uses the production signer.
+          SIGNING_ENVIRONMENT: production
+        run: |
+          python3 tool/release/refresh_release_metadata.py \
+            "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"
+
+      # Later steps can attest the refreshed files.
+      - name: List refreshed files
+        run: echo done
+"""
+
+
+class LibrarySyncSecretsTest(unittest.TestCase):
+    def test_the_reviewed_step_can_use_manifest_secrets(self):
+        self.assertEqual(wf(L.LIBRARY_SYNC, LIBRARY_SYNC_OK), [])
+        self.assertIn("secret-scope", rules(wf("other.yml", LIBRARY_SYNC_OK)))
+
+    def test_unreviewed_triggers_are_rejected(self):
+        for event in ("pull_request", "pull_request_target", "workflow_run", "push", "'pull_request'"):
+            with self.subTest(event=event):
+                text = LIBRARY_SYNC_OK.replace("  release:", f"  {event}:\n  release:")
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+        text = "on: [schedule, pull_request]\njobs:\n" + LIBRARY_SYNC_OK.split("jobs:\n", 1)[1]
+        self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_unreviewed_event_after_a_comment_is_rejected(self):
+        text = LIBRARY_SYNC_OK.replace("  release:", "# Another event\n  push:\n  release:")
+        self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_checkout_or_repository_scope_changes_are_rejected(self):
+        for original, replacement in (
+            ("  refresh_assistant:", "  other_job:"),
+            ("persist-credentials: false", "persist-credentials: true"),
+            ("ref: dev", "ref: branch"),
+            ("path: released-app", "path: ."),
+            ("needs: reconcile", "needs: alternate"),
+            ("github.repository == 'Otzaria/otzaria'", "true"),
+        ):
+            with self.subTest(original=original):
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_only_the_reviewed_step_and_secret_assignments_are_allowed(self):
+        for original, replacement in (
+            ("        env:", "        with:"),
+            ("python3 tool/release/refresh_release_metadata.py", "python3 tool/signing/cli.py"),
+            ("SIGNING_ENVIRONMENT: production", "SIGNING_ENVIRONMENT: other"),
+            ("SIGNING_ENVIRONMENT: production", "SIGNING_ENVIRONMENT: production\n          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: other"),
+            ("SIGNING_ENVIRONMENT: production", "BASH_ENV: unreviewed-script.sh"),
+            ("        run: |", "        shell: custom-shell {0}\n        run: |"),
+            ("refresh_release_metadata.py", "other.py"),
+            ("secrets.RELEASE_GPG_PRIVATE_SUBKEY", "secrets.RELEASE_GPG_PASSPHRASE"),
+            ("          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}\n", ""),
+            ("          SIGNING_ENVIRONMENT: production", "          THIRD_KEY: ${{ secrets.RELEASE_GPG_OTHER }}"),
+        ):
+            with self.subTest(replacement=replacement):
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-use", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_a_second_secret_reference_is_rejected_outside_the_signer(self):
+        for line in (
+            "          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}",
+            "          HAVE_LINUX: ${{ secrets.LINUX_RPM_SIGNING_KEY != '' }}",
+        ):
+            with self.subTest(line=line):
+                text = LIBRARY_SYNC_OK.replace("        run: echo done", f"        env:\n{line}\n        run: echo done")
+                self.assertIn("secret-use", rules(wf(L.LIBRARY_SYNC, text)))
+
+
 class RepositoryLintTest(unittest.TestCase):
     def test_every_workflow_of_the_repository_passes(self):
         findings = L.lint()
