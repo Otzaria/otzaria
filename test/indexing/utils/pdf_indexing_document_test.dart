@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -9,6 +10,7 @@ import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/utils/pdf_indexing_document.dart';
+import 'package:otzaria/indexing/utils/pdf_page_text_batches.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -26,6 +28,11 @@ class _Document extends Fake implements PdfDocument {
   Future<List<PdfOutlineNode>> loadOutline() async => [];
 
   @override
+  Future<T> useNativeDocumentHandle<T>(
+    FutureOr<T> Function(int nativeDocumentHandle) task,
+  ) async => task(1);
+
+  @override
   Future<void> dispose() async {
     disposals++;
     await closeGate?.future;
@@ -33,10 +40,19 @@ class _Document extends Fake implements PdfDocument {
   }
 }
 
+class _Page extends Fake implements PdfPage {}
+
+/// מנת טקסט שרצה ב-worker: הטסט מכתיב מתי היא מסתיימת ובודק את דגל הביטול.
+class _RunningBatch {
+  final started = Completer<PdfTextBatchRequest>();
+  final texts = Completer<List<String>>();
+}
+
 class _Backend extends Fake implements PdfrxEntryFunctions {
   _Backend(this.document);
 
   final PdfDocument document;
+  final batch = _RunningBatch();
 
   @override
   Future<PdfDocument> openFile(
@@ -45,33 +61,15 @@ class _Backend extends Fake implements PdfrxEntryFunctions {
     bool firstAttemptByEmptyPassword = true,
     bool useProgressiveLoading = false,
   }) async => document;
-}
-
-class _RunningPage extends Fake
-    implements PdfPage, PdfPageCancelableTextSource {
-  final started = Completer<void>();
-  final text = Completer<PdfPageRawText>();
-  final token = _PageToken();
 
   @override
-  PdfPageRenderCancellationToken createCancellationToken() => token;
-
-  @override
-  Future<PdfPageRawText> loadTextWithCancellation(
-    PdfPageRenderCancellationToken cancellationToken,
-  ) {
-    expect(cancellationToken, same(token));
-    started.complete();
-    return text.future;
+  Future<R> compute<M, R>(
+    FutureOr<R> Function(M message) callback,
+    M message,
+  ) async {
+    batch.started.complete(message as PdfTextBatchRequest);
+    return await batch.texts.future as R;
   }
-}
-
-class _PageToken implements PdfPageRenderCancellationToken {
-  @override
-  bool isCanceled = false;
-
-  @override
-  void cancel() => isCanceled = true;
 }
 
 class _IndexingProvider extends Fake implements TantivyDataProvider {
@@ -86,7 +84,13 @@ class _CancellationNotifier extends ValueNotifier<bool> {
 }
 
 void main() {
-  Future<({IndexingRepository repository, Future<PdfExtraction> result})>
+  Future<
+    ({
+      IndexingRepository repository,
+      _Backend backend,
+      Future<PdfExtraction> result,
+    })
+  >
   startExtraction(_Document document) async {
     final directory = Directory.systemTemp.createTempSync('pdf_extract_');
     final file = File('${directory.path}/book.pdf')..createSync();
@@ -95,26 +99,32 @@ void main() {
       PdfrxEntryFunctions.instance = previousBackend;
       directory.deleteSync(recursive: true);
     });
-    PdfrxEntryFunctions.instance = _Backend(document);
+    final backend = _Backend(document);
+    PdfrxEntryFunctions.instance = backend;
     final repository = IndexingRepository(_IndexingProvider());
     return (
       repository: repository,
+      backend: backend,
       result: repository.extractPdfPagesGuarded(
         PdfBook(title: 'ספר לבדיקה', path: file.path),
       ),
     );
   }
 
-  test('ביטול מגיע לעמוד מיד, ותוצאה נייטיבית מאוחרת נזרקת', () async {
-    final page = _RunningPage();
-    final document = _Document()..pages.add(page);
+  test('ביטול מגיע ל-worker מיד, ותוצאה נייטיבית מאוחרת נזרקת', () async {
+    final document = _Document()..pages.add(_Page());
     final extraction = await startExtraction(document);
+    final batch = extraction.backend.batch;
 
-    await page.started.future.timeout(const Duration(seconds: 5));
+    final request = await batch.started.future.timeout(
+      const Duration(seconds: 5),
+    );
     extraction.repository.cancelIndexing();
-    final cancelledImmediately = page.token.isCanceled;
+    final cancelledImmediately = Pointer<Bool>.fromAddress(
+      request.cancelFlag,
+    ).value;
     expect(document.disposals, 0);
-    page.text.complete(PdfPageRawText('טקסט מאוחר', []));
+    batch.texts.complete(['טקסט מאוחר']);
     final result = await extraction.result;
     expect(cancelledImmediately, isTrue);
     expect(result.error, isNull);
@@ -123,14 +133,14 @@ void main() {
   });
 
   test('כשל סגירה משאיר את שגיאת החילוץ הראשונית', () async {
-    final page = _RunningPage();
     final document = _Document()
-      ..pages.add(page)
+      ..pages.add(_Page())
       ..closeError = StateError('close failed');
     final extraction = await startExtraction(document);
-    await page.started.future.timeout(const Duration(seconds: 5));
+    final batch = extraction.backend.batch;
+    await batch.started.future.timeout(const Duration(seconds: 5));
     final workerTimeout = PdfIndexingWorkerTimeout('worker stalled');
-    page.text.completeError(workerTimeout);
+    batch.texts.completeError(workerTimeout);
     final result = await extraction.result;
     expect(result.error, same(workerTimeout));
     expect(result.pages, isEmpty);
@@ -151,20 +161,51 @@ void main() {
   });
 
   test('חילוץ שהצליח נשמר גם כשסגירת המסמך איטית (issue #6742)', () async {
-    final page = _RunningPage();
     final document = _Document()
-      ..pages.add(page)
+      ..pages.add(_Page())
       ..closeGate = Completer<void>();
     addTearDown(() {
       if (!document.closeGate!.isCompleted) document.closeGate!.complete();
     });
     final extraction = await startExtraction(document);
-    await page.started.future.timeout(const Duration(seconds: 5));
-    page.text.complete(PdfPageRawText('טקסט הספר', []));
+    final batch = extraction.backend.batch;
+    await batch.started.future.timeout(const Duration(seconds: 5));
+    batch.texts.complete(['טקסט הספר']);
     final result = await extraction.result;
     expect(result.error, isNull);
     expect(result.pages.map((page) => page.text), ['טקסט הספר']);
     expect(document.disposals, 1);
+  });
+
+  test('המסמך נסגר רק אחרי שעבודת ה-worker שוחררה, והפתיחה הבאה ממתינה', () {
+    fakeAsync((clock) {
+      final released = Completer<void>();
+      final document = _Document();
+      final next = _Document();
+      PdfDocument? received;
+      var opens = 0;
+      closeIndexingPdf(document, beforeDispose: () => released.future);
+      openIndexingPdf(
+        open: () async {
+          opens++;
+          return next;
+        },
+        isCancelled: () => false,
+      ).then((value) => received = value);
+      clock.elapse(const Duration(seconds: 10));
+      expect(document.disposals, 0);
+      expect(opens, 0);
+
+      released.complete();
+      clock.flushMicrotasks();
+      expect(document.disposals, 1);
+      expect(received, same(next));
+      expect(opens, 1);
+      closeIndexingPdf(next);
+      clock.flushMicrotasks();
+      expect(next.disposals, 1);
+      expect(clock.pendingTimers, isEmpty);
+    });
   });
 
   test('סגירה תקועה משחררת את האינדוקס ופתיחה חוזרת אחרי שתושלם', () {

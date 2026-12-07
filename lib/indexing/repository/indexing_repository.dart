@@ -37,6 +37,7 @@ import 'package:otzaria/indexing/utils/book_facet_metadata_cache.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart';
 import 'package:otzaria/indexing/utils/pdf_indexing_document.dart';
+import 'package:otzaria/indexing/utils/pdf_page_text_batches.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/indexing/repository/index_change_detector.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
@@ -1934,16 +1935,10 @@ class IndexingRepository {
       cancellationChanges: _tantivyDataProvider.isIndexing,
     );
     if (document == null) return empty;
-    final textTokens = <PdfPageRenderCancellationToken>{};
+    PdfPageTextBatches? batches;
     final indexing = _tantivyDataProvider.isIndexing;
-    void cancelTextJobs() {
-      for (final token in textTokens) {
-        token.cancel();
-      }
-    }
-
     void onIndexingChanged() {
-      if (isCancelled()) cancelTextJobs();
+      if (isCancelled()) batches?.cancel();
     }
 
     indexing.addListener(onIndexingChanged);
@@ -1955,19 +1950,13 @@ class IndexingRepository {
         onTimeout: () => <PdfOutlineNode>[],
       );
 
+      final texts = batches = await PdfPageTextBatches.open(document);
       final extracted = await extractPageTextsWithRetry(
         pageCount: document.pages.length,
         onProgress: onProgress,
         loadPageText: (i) async {
           if (isCancelled()) return null;
-          final page = document.pages[i];
-          final token = page.createCancellationToken();
-          textTokens.add(token);
-          try {
-            return (await page.loadTextCancellable(token))?.fullText;
-          } finally {
-            textTokens.remove(token);
-          }
+          return texts.textOf(i);
         },
         beforeEachPage: () async {
           if (isCancelled()) return false;
@@ -2006,14 +1995,10 @@ class IndexingRepository {
     } finally {
       indexing.removeListener(onIndexingChanged);
       try {
-        cancelTextJobs();
-      } finally {
-        try {
-          await closeIndexingPdf(document);
-        } catch (error) {
-          if (!extractionFailed) rethrow;
-          debugPrint('⚠️ סגירת PDF אחרי כשל חילוץ נכשלה: $error');
-        }
+        await closeIndexingPdf(document, beforeDispose: batches?.close);
+      } catch (error) {
+        if (!extractionFailed) rethrow;
+        debugPrint('⚠️ סגירת PDF אחרי כשל חילוץ נכשלה: $error');
       }
     }
   }

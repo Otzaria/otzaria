@@ -54,13 +54,25 @@ class _PendingPdfWork {
 
 /// משאירה את הסגירה בבעלות המנוע אם הוא עדיין משתמש במסמך.
 /// סגירה איטית נרשמת ביומן אחרי [timeout], והפתיחה הבאה ממתינה לה.
+/// [beforeDispose] משחרר עבודה שאינה במעקב pdfrx, באותה בעלות ולפני הסגירה.
 Future<void> closeIndexingPdf(
   PdfDocument document, {
+  Future<void> Function()? beforeDispose,
   Duration timeout = const Duration(seconds: 5),
 }) async {
   var timedOut = false;
   final close = (_pendingPdfWork ??= _PendingPdfWork())
-      .run(document.dispose)
+      .run(
+        beforeDispose == null
+            ? document.dispose
+            : () async {
+                try {
+                  await beforeDispose();
+                } finally {
+                  await document.dispose();
+                }
+              },
+      )
       .catchError(
         (Object error, StackTrace stackTrace) {
           if (!timedOut) {
