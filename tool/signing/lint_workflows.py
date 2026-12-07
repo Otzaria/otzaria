@@ -2,9 +2,10 @@
 """Security lint for GitHub workflows that touch signing material.
 
 usage: python3 tool/signing/lint_workflows.py [--workflows DIR]
+requires: PyYAML==6.0.2
 
 Rules (each a finding that fails the check):
-  secret-scope     signing secrets only in the release workflow, never in a workflow that
+  secret-scope     signing secrets only in reviewed release workflows, never in a workflow that
                    also runs for pull requests, forks or workflow_run
   secret-use       a signing secret value is mapped only into the `env:` of a step that
                    runs OUR script (`run:`): never into a third-party action, never inline
@@ -25,6 +26,8 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 SECRET_NAME = r"(?:WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
 SIGNING_SECRET = re.compile(rf"\bsecrets(?:\s*\.\s*{SECRET_NAME}|\s*\[\s*'{SECRET_NAME}'\s*\])", re.I)
@@ -32,7 +35,22 @@ SECRET_PRESENCE = re.compile(
     rf"(?: {{6}}| {{10}})(?:SIGN|HAVE)_[A-Z_]+: \$\{{\{{ (?:github\.event_name == 'workflow_dispatch' && )?"
     rf"secrets\.{SECRET_NAME} != '' \}}\}}"
 )
-SECRET_FILES = {"build-and-announce.yml"}
+LIBRARY_SYNC = "library-release-sync.yml"
+SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
+LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
+MANIFEST_SECRETS = {
+    key: f"${{{{ secrets.{key} }}}}"
+    for key in ("RELEASE_GPG_PRIVATE_SUBKEY", "RELEASE_GPG_PASSPHRASE")
+}
+MANIFEST_COMMAND = (
+    'python3 tool/release/refresh_release_metadata.py \\\n'
+    '  "$RUNNER_TEMP/assistant-refresh/release.json" "$RUNNER_TEMP/assistant-refresh"'
+)
+FINGERPRINTS = "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST"
+CHECKOUT_ACTIONS = {
+    "actions/checkout@v7.0.1",
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+}
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
@@ -66,6 +84,102 @@ def split_steps(text: str) -> list[tuple[str, str]]:
     return out
 
 
+class _WorkflowLoader(yaml.BaseLoader):
+    """Keep the workflow key 'on' as a string and reject ambiguous mappings."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise yaml.YAMLError("YAML aliases need signing policy review")
+        return super().compose_node(parent, index)
+
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value) or "<<" in mapping:
+            raise yaml.YAMLError("duplicate or merge key")
+        return mapping
+
+
+def _secret_references(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _secret_references(key)
+            yield from _secret_references(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _secret_references(item)
+    elif any(re.search(r"\bsecrets\b", expression, re.I)
+             for expression in re.findall(r"\$\{\{.*?\}\}", value, re.S)):
+        yield value
+
+
+def _trusted_checkout(step, **options):
+    return (str(step.get("uses")) in CHECKOUT_ACTIONS
+            and step.keys() <= {"name", "uses", "with"}
+            and step.get("with") == {"persist-credentials": "false", **options})
+
+
+def _manifest_signer(step):
+    if step.keys() - {"name", "env", "run"} or not isinstance(step.get("run"), str):
+        return False
+    production = {**MANIFEST_SECRETS, "SIGNING_ENVIRONMENT": "production"}
+    legacy = {
+        **MANIFEST_SECRETS,
+        "SIGNING_ENVIRONMENT": "${{ vars.SIGNING_ENVIRONMENT }}",
+        FINGERPRINTS: f"${{{{ vars.{FINGERPRINTS} }}}}",
+    }
+    return step["run"].rstrip("\n") == MANIFEST_COMMAND and step.get("env") in (production, legacy)
+
+
+def _checkout_steps(steps):
+    return [step for step in steps if str(step.get("uses", "")).lower().startswith("actions/checkout@")]
+
+
+def _lint_library_sync(text: str) -> list[Finding]:
+    try:
+        workflow = yaml.load(text, Loader=_WorkflowLoader)
+        events = workflow["on"]
+        reconcile = workflow["jobs"]["reconcile"]
+        refresh = workflow["jobs"]["refresh_assistant"]
+        reconcile_steps = reconcile["steps"]
+        steps = refresh["steps"]
+        if (not isinstance(events, dict) or not isinstance(steps, list)
+                or not isinstance(reconcile_steps, list)
+                or not all(isinstance(step, dict) for step in reconcile_steps + steps)):
+            raise ValueError("unexpected workflow structure")
+    except (yaml.YAMLError, KeyError, TypeError, ValueError):
+        return [Finding("secret-scope", LIBRARY_SYNC, "cannot verify library release sync structure")]
+
+    findings = []
+    if (not events or not events.keys() <= LIBRARY_SYNC_EVENTS
+            or ("release" in events and events["release"] != {"types": ["published", "edited"]})
+            or reconcile.get("if") != "github.repository == 'Otzaria/otzaria'"
+            or refresh.get("needs") != "reconcile"
+            or refresh.get("if") != "needs.reconcile.outputs.refresh == 'true'"):
+        findings.append(Finding("secret-scope", LIBRARY_SYNC, "uses unreviewed triggers or repository context"))
+
+    checkouts = _checkout_steps(steps)
+    if (len(_checkout_steps(reconcile_steps)) != 1 or not _trusted_checkout(reconcile_steps[0], ref="dev")
+            or len(checkouts) != 2 or checkouts[0] != steps[0]
+            or not _trusted_checkout(checkouts[0], ref="dev")
+            or not _trusted_checkout(checkouts[1], ref="${{ needs.reconcile.outputs.app_sha }}",
+                                     path="released-app", **{"sparse-checkout": "assets/semantic"})
+            or any("defaults" in scope for scope in (workflow, reconcile, refresh))):
+        findings.append(Finding("secret-scope", LIBRARY_SYNC, "does not use the reviewed dev and data-only checkouts"))
+
+    signer_steps = [step for step in steps if _manifest_signer(step)]
+    expected = Counter(MANIFEST_SECRETS.values())
+    dispatch = "${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}"
+    for step in reconcile_steps:
+        env = step.get("env")
+        if (step.get("run") == "python3 tool/release/sync_library_release.py"
+                and isinstance(env, dict) and env.get("SEFORIM_LIBRARY_DISPATCH_TOKEN") == dispatch):
+            expected[dispatch] = 1
+    if (len(signer_steps) != 1 or len(checkouts) != 2 or steps.index(signer_steps[0]) < steps.index(checkouts[1])
+            or Counter(_secret_references(workflow)) != expected):
+        findings.append(Finding("secret-use", LIBRARY_SYNC, "expected the two manifest secrets only in the reviewed signer step"))
+    return findings
+
+
 def _is_signing_step(body: str) -> bool:
     return "tool/signing" in body or SIGNING_SECRET.search(body) is not None or "SIGN_" in body
 
@@ -76,7 +190,7 @@ def _run_section(body: str) -> str:
 
 
 def lint_text(name: str, text: str) -> list[Finding]:
-    findings: list[Finding] = []
+    findings = _lint_library_sync(text) if name == LIBRARY_SYNC else []
     uses_secret = SIGNING_SECRET.search(text) is not None
     on_pr = re.search(r"^  pull_request:", text, re.M) or re.search(r"^  pull_request_target:", text, re.M)
     on_run = re.search(r"^  workflow_run:", text, re.M)
@@ -96,7 +210,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
     for step_name, body in split_steps(text):
         label = f"step '{step_name}'"
         run = _run_section(body)
-        if "tool/signing/" in run:
+        if name != LIBRARY_SYNC and "tool/signing/" in run:
             env = re.search(r"^        env:\s*\n((?: {10}[^\n]*\n)*)", body, re.M)
             if env:
                 allowed_secrets.update(line for line in env[1].splitlines() if SIGNING_SECRET.search(line))
@@ -117,6 +231,8 @@ def lint_text(name: str, text: str) -> list[Finding]:
             for line in re.findall(r"^\s+path:.*(?:\n\s{12,}.*)*", body, re.M):
                 if (uses_secret or "tool/signing" in text) and KEY_PATH.search(line) and "tool/signing" not in line:
                     findings.append(Finding("key-artifact", name, f"{label} uploads/caches a path that can hold key material: {line.strip()[:70]}"))
+    if name == LIBRARY_SYNC:
+        return findings
     for line in text.splitlines():
         if SIGNING_SECRET.search(line):
             if allowed_secrets[line]:
