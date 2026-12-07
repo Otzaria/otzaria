@@ -785,7 +785,8 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           ? null
           : URLRequest(url: _entrypointUri),
       onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
+          await servePluginStorageMigration(request.url) ??
+          await servePluginAsset(
             url: request.url,
             pluginId: widget.plugin.pluginId,
             rootPath: widget.plugin.resolvedRootPath,

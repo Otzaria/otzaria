@@ -455,7 +455,8 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
           ? null
           : URLRequest(url: _entrypointUri),
       onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
+          await servePluginStorageMigration(request.url) ??
+          await servePluginAsset(
             url: request.url,
             pluginId: widget.plugin.pluginId,
             rootPath: widget.plugin.resolvedRootPath,
