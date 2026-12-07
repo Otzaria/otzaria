@@ -161,14 +161,21 @@ class MyDatabase {
   Future<DbCapabilities> get capabilities async {
     final db = await database;
     if (!(_official && _readOnly)) return DbCapabilities.forDatabase(_path, db);
-    final cached = _officialCapabilities;
+    final entry = _officialCapabilities;
+    final cached = entry != null && identical(entry.db, db) ? entry : null;
     if (cached != null &&
-        identical(cached.$1, db) &&
         _officialCapabilitiesAge.elapsed < _officialCapabilitiesRecheck) {
-      return cached.$2;
+      return cached.capabilities;
     }
-    final capabilities = DbCapabilities.probe(db);
-    _officialCapabilities = (db, capabilities);
+    final schemaVersion = DbCapabilities.schemaVersion(db);
+    final capabilities = cached != null && cached.schemaVersion == schemaVersion
+        ? cached.capabilities
+        : DbCapabilities.probe(db);
+    _officialCapabilities = (
+      db: db,
+      schemaVersion: schemaVersion,
+      capabilities: capabilities,
+    );
     _officialCapabilitiesAge
       ..reset()
       ..start();
@@ -178,7 +185,12 @@ class MyDatabase {
   /// סכמת המסד הרשמי משתנה רק בעדכון ספרייה, שסוגר בסופו את החיבור; עד אז, או
   /// עד 30 שניות. כל בדיקת schema_version ניגשת לקובץ ונתקעת ב-UI בדיסק עמוס (#6792).
   static const Duration _officialCapabilitiesRecheck = Duration(seconds: 30);
-  (sqlite3.Database, DbCapabilities)? _officialCapabilities;
+  ({
+    sqlite3.Database db,
+    int schemaVersion,
+    DbCapabilities capabilities,
+  })?
+  _officialCapabilities;
   final Stopwatch _officialCapabilitiesAge = Stopwatch();
 
   /// `schema_meta.db_schema_version`, או null במסד ישן שאין בו את השדה.

@@ -124,8 +124,12 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       errorLog,
       draft == null ? details : '',
     );
-    _diagnosticsBytes = prepared.diagnosticsBytes;
-    _errorLogBytes = prepared.errorLogBytes;
+    _preparedAttachmentBudget = (
+      prepared.diagnostics,
+      errorLog,
+      prepared.diagnosticsBytes,
+      prepared.errorLogBytes,
+    );
     emit(
       AppReportEditing(
         type: draft?.type ?? initialType,
@@ -504,8 +508,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   }
 
   // Compute attachment sizes once, without scanning the log on form rebuilds.
-  int _diagnosticsBytes = 0;
-  int _errorLogBytes = 0;
+  (Map<String, dynamic>?, String?, int, int)? _preparedAttachmentBudget;
 
   static Future<
     ({
@@ -536,10 +539,42 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     );
   });
 
-  int otherAttachmentBytes(AppReportEditing form) =>
-      (form.includeDiagnostics ? _diagnosticsBytes : 0) +
-      (form.includeErrorLog ? _errorLogBytes : 0) +
-      (form.includeMinidump ? form.minidump?.rawByteLength ?? 0 : 0);
+  Map<String, dynamic>? _budgetDiagnostics;
+  String? _budgetLog;
+  AppReportMinidump? _budgetDump;
+  (bool, bool, bool)? _budgetIncludes;
+  int? _attachmentBudget;
+
+  /// Encoding/redacting large diagnostics on each keystroke freezes the form.
+  /// These inputs only change when attachments or their inclusion changes.
+  int otherAttachmentBytes(AppReportEditing form) {
+    final prepared = _preparedAttachmentBudget;
+    if (prepared != null &&
+        identical(form.diagnostics, prepared.$1) &&
+        identical(form.errorLog, prepared.$2)) {
+      return (form.includeDiagnostics ? prepared.$3 : 0) +
+          (form.includeErrorLog ? prepared.$4 : 0) +
+          (form.includeMinidump ? form.minidump?.rawByteLength ?? 0 : 0);
+    }
+
+    final includes = (
+      form.includeDiagnostics,
+      form.includeErrorLog,
+      form.includeMinidump,
+    );
+    if (_attachmentBudget != null &&
+        identical(_budgetDiagnostics, form.diagnostics) &&
+        identical(_budgetLog, form.errorLog) &&
+        identical(_budgetDump, form.minidump) &&
+        _budgetIncludes == includes) {
+      return _attachmentBudget!;
+    }
+    _budgetDiagnostics = form.diagnostics;
+    _budgetLog = form.errorLog;
+    _budgetDump = form.minidump;
+    _budgetIncludes = includes;
+    return _attachmentBudget = buildReport(form).otherAttachmentBytes;
+  }
 
   /// בונה את הדיווח מהמצב הנוכחי, אחרי הסתרת מידע אישי בכל הטקסטים.
   AppReport buildReport(AppReportEditing form) =>
