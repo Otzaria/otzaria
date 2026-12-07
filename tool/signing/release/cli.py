@@ -228,6 +228,7 @@ def run_gate(
     workflow_path: str | None = None,
     validation: bool = False,
     windows_arm64: bool = True,
+    windows_arm64_result: str | None = None,
     native_fingerprints: dict[str, set[str]] | None = None,
     reproduce=None,
     repo_dir: Path | None = None,
@@ -242,10 +243,22 @@ def run_gate(
 
     findings: list[G.Finding] = []
     records = assets_mod.load_records(record_dirs)
+    if windows_arm64_result is not None:
+        windows_arm64 = assets_mod.arm64_required(windows_arm64_result)
+        findings += G.check_windows_arm64(windows_arm64_result)
     findings += G.check_required_records(
-        assets_mod.record_names(record_dirs),
+        assets_mod.record_contents(record_dirs),
         assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
+        lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
     )
+    release_pin: dict[str, object] = {}
+    try:
+        release = github.release()
+        release_pin = {field: release.get(field) for field in G.RELEASE_PIN_FIELDS}
+        if not all(release_pin.values()):
+            findings.append(G.Finding("release-state", f"the release has no {', '.join(k for k, v in release_pin.items() if not v)} to pin", "hard"))
+    except SigningError as error:
+        findings.append(G.Finding("release-state", str(error), "hard"))
     try:
         draft = github.list_assets()
     except SigningError as error:
@@ -327,7 +340,8 @@ def run_gate(
     allowed, lines = G.decide(findings, mode)
     if verified_out is not None:
         verified_out.write_text(
-            json.dumps({"releaseAssets": {n: by_name[n].get("digest") for n in sorted(by_name)}, "attested": verified},
+            json.dumps({"releaseAssets": {n: by_name[n].get("digest") for n in sorted(by_name)}, "release": release_pin,
+                        "attested": verified},
                        indent=2, sort_keys=True) + "\n",
             encoding="utf-8", newline="\n",
         )
@@ -377,7 +391,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
             run_id=args.run_id,
             ref=args.ref,
             record_dirs=[Path(p) for p in args.records],
-            mode=args.mode or policy["enforcement"]["mode"],
+            mode="enforce" if validation else args.mode or policy["enforcement"]["mode"],  # a trial run is never relaxed by the policy
             fingerprints=_authorized_release_fingerprints(),
             keyring=load_keyring(),
             warning_days=policy["expiryWarningDays"],
@@ -389,7 +403,8 @@ def cmd_gate(args: argparse.Namespace) -> int:
             workflow_path=args.workflow_path,
             validation=validation,
             windows_arm64=args.windows_arm64 == "true",
-            native_fingerprints={} if validation else _native_fingerprints(),  # test signers differ per job
+            windows_arm64_result=args.windows_arm64_result,
+            native_fingerprints=_native_fingerprints(),  # in a validation run: the per-job throw-away signers (SIGNING_TEST_FINGERPRINTS_*)
             verified_out=Path(args.verified_out) if args.verified_out else None,
             required_records=args.required_records,
             run_attempt=int(args.run_attempt),
@@ -403,7 +418,7 @@ def cmd_policy_check(args: argparse.Namespace) -> int:
     from signing.common.policy import load_policy
     from signing.release import gate as G
 
-    mode = args.mode or load_policy(require_implemented=False)["enforcement"]["mode"]
+    mode = "enforce" if args.validation == "true" else args.mode or load_policy(require_implemented=False)["enforcement"]["mode"]
     findings = G.check_run_policy(
         event=args.event,
         ref=args.ref,
@@ -585,6 +600,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workflow-path", help="default: the release workflow")
     p.add_argument("--repository-id", default="", help="numeric GITHUB_REPOSITORY_ID the attestations must name")
     p.add_argument("--windows-arm64", default="true", choices=("true", "false"), help="was the Windows ARM64 build part of this run?")
+    p.add_argument("--windows-arm64-result", choices=("success", "skipped", "failure", "cancelled"),
+                   help="result of the ARM64 job: only `skipped` (not requested) may leave it out; overrides --windows-arm64")
     p.add_argument("--bundle-dir", help="verify offline from `gh attestation download` bundles (sha256-<digest>.jsonl) in this directory")
     p.add_argument("--trusted-root", help="Sigstore trusted root (JSON lines) for offline verification: gh --custom-trusted-root")
     p.add_argument("--verified-out", help="write the verified asset digests here (for the publish-time re-check)")

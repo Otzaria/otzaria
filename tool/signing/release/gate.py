@@ -55,6 +55,8 @@ SIGNATURE_FILES = (
     VERIFY_DOC,
 )
 EVIDENCE_FILE = "signature-evidence.json"
+# What identifies a release besides its assets; pinned by the gate in verified-assets.json and compared again by `recheck`.
+RELEASE_PIN_FIELDS = ("id", "tag_name", "target_commitish")
 
 
 @dataclass(frozen=True)
@@ -73,9 +75,32 @@ def check_signature_files(github_assets: Iterable[Mapping[str, object]]) -> list
     return [Finding("missing-file", f"{n} is not in the release") for n in SIGNATURE_FILES if n not in names]
 
 
-def check_required_records(record_names: Iterable[str], required: Iterable[str]) -> list[Finding]:
-    present = set(record_names)
-    return [Finding("missing-record", f"the build job '{r}' reported no assets") for r in required if r not in present]
+def check_required_records(
+    contents: Mapping[str, Sequence[str]],
+    required: Iterable[str],
+    expected: Callable[[str], Sequence[tuple[str, str]]] | None = None,
+) -> list[Finding]:
+    """Every required job reported, its record is not empty, and (`expected`: record name -> [(what, regex)])
+    it holds the artifacts of its platform: the name of a record is not proof that it carries anything."""
+    findings: list[Finding] = []
+    for job in required:
+        if job not in contents:
+            findings.append(Finding("missing-record", f"the build job '{job}' reported no assets"))
+        elif not contents[job]:
+            findings.append(Finding("empty-record", f"the build job '{job}' reported an empty record"))
+        elif expected is not None:
+            for what, pattern in expected(job):
+                if not any(re.fullmatch(pattern, name) for name in contents[job]):
+                    findings.append(Finding("missing-artifact", f"the build job '{job}' did not report {what} (/{pattern}/)"))
+    return findings
+
+
+def check_windows_arm64(result: str) -> list[Finding]:
+    """ARM64 can only be left out when it was not requested (`skipped`): a failed or cancelled job must stop
+    the release, in every mode (`hard`) and on every track."""
+    if result in ("success", "skipped"):
+        return []
+    return [Finding("windows-arm64", f"the Windows ARM64 build ended as {result or 'unknown'}: a release cannot go out without it", "hard")]
 
 
 # --- 2. digests ----------------------------------------------------------------------------
@@ -498,6 +523,13 @@ def recheck_release(
     gate verified, with the same digests: an asset replaced, added or removed in between blocks. Always
     `hard`: it is not a completeness check that `report` mode may relax."""
     findings: list[Finding] = []
+    pinned = verified.get("release")
+    if not isinstance(pinned, Mapping) or not all(pinned.get(k) for k in RELEASE_PIN_FIELDS):
+        findings.append(Finding("release-identity", "the gate recorded no release id, tag_name and target_commitish to compare with", "hard"))
+    else:
+        for field in RELEASE_PIN_FIELDS:
+            if str(release.get(field)) != str(pinned[field]):
+                findings.append(Finding("release-identity", f"{field} changed after verification ({pinned[field]!r} -> {release.get(field)!r})", "hard"))
     if bool(release.get("draft")) != expect_draft:
         findings.append(Finding("release-state", f"the release is {'a draft' if release.get('draft') else 'published'}, expected {'a draft' if expect_draft else 'published'}", "hard"))
     expected = dict(verified.get("releaseAssets") or {})  # type: ignore[arg-type]
@@ -513,7 +545,6 @@ def recheck_release(
             findings.append(Finding("asset-replaced", f"{name} was replaced after verification ({expected[name]} -> {actual[name]})", "hard"))
     if not expect_draft and release.get("immutable") is not True:
         findings.append(Finding("immutable-release", "the published release is not immutable: enable Immutable releases in the repository settings so its assets and tag can no longer change", "warn"))
-    return findings
     return findings
 
 

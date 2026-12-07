@@ -36,6 +36,7 @@ SOURCE = "s" * 40
 RUN = "777"
 REF = "refs/heads/dev"
 WORKFLOW = G.WORKFLOW_PATH
+PINNED = {"id": 42, "tag_name": TAG, "target_commitish": "dev"}
 
 
 def gh_result(subjects, *, repo=REPO, repo_id=REPO_ID, workflow=WORKFLOW, ref=REF, commit=TRIGGER, run=RUN, attempt=1,
@@ -97,6 +98,9 @@ class FakeGitHub:
             self.assets.append({"id": index + 1, "name": path.name, "size": path.stat().st_size,
                                 "digest": f"sha256:{digest}", "state": "uploaded"})
         self.assets += list(extra_assets)
+
+    def release(self):
+        return {"id": 42, "tag_name": TAG, "target_commitish": "dev", "draft": True}
 
     def list_assets(self):
         return [dict(a) for a in self.assets]
@@ -350,10 +354,72 @@ class PureChecksTest(unittest.TestCase):
                 self.assertIn(f"otzaria-release-record-linux-{kind}-{arch}", names)
         self.assertEqual(len(names), len(set(names)))
 
+    def test_the_checked_in_policy_mode_is_a_known_mode(self):
+        policy = json.loads((Path(G.__file__).resolve().parents[1] / "policy.json").read_text(encoding="utf-8"))
+        self.assertIn(policy["enforcement"]["mode"], ("report", "enforce"))
+
+    def test_gate_code_has_no_unreachable_duplicate_return(self):
+        import ast
+
+        tree = ast.parse(Path(G.__file__).read_text(encoding="utf-8"))
+        for function in ast.walk(tree):
+            if isinstance(function, ast.FunctionDef):
+                for first, second in zip(function.body, function.body[1:]):
+                    self.assertFalse(isinstance(first, ast.Return) and isinstance(second, ast.Return), function.name)
+
+    def test_an_empty_required_job_record_is_a_finding(self):
+        findings = G.check_required_records({"otzaria-release-record-android": []}, ["otzaria-release-record-android"])
+        self.assertEqual([f.check for f in findings], ["empty-record"])
+        self.assertEqual(G.check_required_records({}, ["x"])[0].check, "missing-record")
+        self.assertEqual(G.check_required_records({"x": ["a"]}, ["x"]), [])
+
+    def test_each_job_must_report_its_platform_artifacts(self):
+        required = A.required_artifacts
+        job = "otzaria-release-record-windows"
+        self.assertEqual(G.check_required_records({job: ["otzaria-windows.zip"]}, [job], required)[0].check, "missing-artifact")
+        full = {job: ["otzaria-windows.zip", "otzaria-1.0-windows-full.exe.part-001"]}
+        self.assertEqual(G.check_required_records(full, [job], required), [])
+        # a job that reports only a symbols file has not delivered its platform
+        job = "otzaria-release-record-android"
+        found = G.check_required_records({job: ["otzaria-dart-symbols-android-arm.debug"]}, [job], required)
+        self.assertEqual([f.check for f in found], ["missing-artifact", "missing-artifact"], "the APK and its JSON are both required")
+        for kind in ("deb", "rpm"):
+            for arch, suffix in (("x86_64", "amd64"), ("aarch64", "arm64")):
+                job = f"otzaria-release-record-linux-{kind}-{arch}"
+                self.assertEqual(G.check_required_records({job: [f"otzaria_1.0_{suffix}.{kind}"]}, [job], required), [], job)
+                self.assertEqual(G.check_required_records({job: ["README.txt"]}, [job], required)[0].check, "missing-artifact")
+        # the installer job needs the ARM64 installer exactly when ARM64 is part of the release
+        job = "otzaria-release-record-windows-installer"
+        contents = {job: ["otzaria-1.0-windows.exe"]}
+        self.assertEqual(G.check_required_records(contents, [job], lambda r: A.required_artifacts(r, windows_arm64=False)), [])
+        self.assertEqual(G.check_required_records(contents, [job], lambda r: A.required_artifacts(r, windows_arm64=True))[0].check, "missing-artifact")
+
+    def test_windows_arm64_is_only_waived_when_it_was_not_requested(self):
+        for result in ("failure", "cancelled", "", "weird"):
+            findings = G.check_windows_arm64(result)
+            self.assertEqual([(f.check, f.severity) for f in findings], [("windows-arm64", "hard")], result)
+            self.assertFalse(G.decide(findings, "report")[0])
+        self.assertEqual(G.check_windows_arm64("success"), [])
+        self.assertEqual(G.check_windows_arm64("skipped"), [])
+        self.assertFalse(A.arm64_required("skipped"))
+        self.assertTrue(A.arm64_required("success"))
+        self.assertTrue(A.arm64_required("failure"))
+
+    def test_the_tag_alone_changing_after_verification_blocks(self):
+        assets = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}]
+        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64}, "release": PINNED}
+        for field, value in (("tag_name", "9.9+9"), ("target_commitish", "evil-branch"), ("id", 43)):
+            findings = G.recheck_release(dict(PINNED, draft=True, **{field: value}), assets, verified, expect_draft=True)
+            self.assertEqual([(f.check, f.severity) for f in findings], [("release-identity", "hard")], field)
+            self.assertIn(field, findings[0].message)
+            self.assertFalse(G.decide(findings, "report")[0])
+        unpinned = G.recheck_release(dict(PINNED, draft=True), assets, {"releaseAssets": verified["releaseAssets"]}, expect_draft=True)
+        self.assertEqual([(f.check, f.severity) for f in unpinned], [("release-identity", "hard")], "a verified file without the pin proves nothing")
+
     def test_recheck_blocks_an_asset_replaced_added_or_removed_after_verification(self):
-        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64, "b.zip": "sha256:" + "b" * 64}}
+        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64, "b.zip": "sha256:" + "b" * 64}, "release": PINNED}
         same = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}, {"name": "b.zip", "digest": "sha256:" + "b" * 64}]
-        draft = {"draft": True}
+        draft = dict(PINNED, draft=True)
         self.assertEqual(G.recheck_release(draft, same, verified, expect_draft=True), [])
         replaced = [dict(same[0], digest="sha256:" + "c" * 64), same[1]]
         added = same + [{"name": "evil.exe", "digest": "sha256:" + "d" * 64}]
@@ -365,15 +431,15 @@ class PureChecksTest(unittest.TestCase):
             self.assertFalse(G.decide(findings, "report")[0], "report mode must not publish a changed release either")
 
     def test_recheck_checks_the_state_of_the_release_and_warns_when_it_is_not_immutable(self):
-        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64}}
+        verified = {"releaseAssets": {"a.zip": "sha256:" + "a" * 64}, "release": PINNED}
         listed = [{"name": "a.zip", "digest": "sha256:" + "a" * 64}]
-        self.assertEqual([f.check for f in G.recheck_release({"draft": False}, listed, verified, expect_draft=True)], ["release-state"])
-        self.assertEqual([f.check for f in G.recheck_release({"draft": True}, listed, verified, expect_draft=False)], ["release-state", "immutable-release"])
-        published = G.recheck_release({"draft": False, "immutable": True}, listed, verified, expect_draft=False)
+        self.assertEqual([f.check for f in G.recheck_release(dict(PINNED, draft=False), listed, verified, expect_draft=True)], ["release-state"])
+        self.assertEqual([f.check for f in G.recheck_release(dict(PINNED, draft=True), listed, verified, expect_draft=False)], ["release-state", "immutable-release"])
+        published = G.recheck_release(dict(PINNED, draft=False, immutable=True), listed, verified, expect_draft=False)
         self.assertEqual(published, [])
-        warn = G.recheck_release({"draft": False, "immutable": False}, listed, verified, expect_draft=False)
+        warn = G.recheck_release(dict(PINNED, draft=False, immutable=False), listed, verified, expect_draft=False)
         self.assertEqual([(f.check, f.severity) for f in warn], [("immutable-release", "warn")])
-        nothing = G.recheck_release({"draft": True}, [], {"releaseAssets": {}}, expect_draft=True)
+        nothing = G.recheck_release(dict(PINNED, draft=True), [], {"releaseAssets": {}, "release": PINNED}, expect_draft=True)
         self.assertEqual([(f.check, f.severity) for f in nothing], [("release-state", "hard")], "an empty verified list proves nothing")
 
     def test_a_manifest_signed_under_another_keyring_version_is_refused(self):
@@ -529,10 +595,10 @@ class PureChecksTest(unittest.TestCase):
 
         argv = ["gate", "--repository", REPO, "--release-id", "42", "--tag", TAG, "--trigger-commit", TRIGGER,
                 "--source-commit", SOURCE, "--run-id", RUN, "--ref", REF, "--records", "a", "b", "--mode", "enforce",
-                "--signing-enabled", "false", "--provenance", "false", "--validation", "true", "--windows-arm64", "false", "--repository-id", REPO_ID,
+                "--signing-enabled", "false", "--provenance", "false", "--validation", "true", "--windows-arm64", "false", "--windows-arm64-result", "skipped", "--repository-id", REPO_ID,
                 "--run-attempt", "3", "--bundle-dir", "bundles", "--trusted-root", "root.jsonl", "--verified-out", "v.json",
                 "--workflow-path", ".github/workflows/x.yml", "--required-records", "a", "b"]
-        with patch.object(release_cli, "run_gate", fake_run_gate), patch("signing.release.github_api.GitHub", RecordingGitHub),                 contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(release_cli, "run_gate", fake_run_gate), patch("signing.release.github_api.GitHub", RecordingGitHub),                 patch.object(release_cli, "_native_fingerprints", lambda: {"authenticode": {"TEST-SIGNER"}}), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(release_cli.main(argv), 0)
         self.assertEqual(captured["github_args"][:2], (REPO, "42"))
         self.assertEqual({k: str(v) for k, v in captured["github_args"][2].items()}, {"bundle_dir": "bundles", "trusted_root": "root.jsonl"})
@@ -540,7 +606,8 @@ class PureChecksTest(unittest.TestCase):
         self.assertIs(captured["provenance"], False)
         self.assertEqual((captured["repository_id"], captured["run_attempt"], captured["workflow_path"]), (REPO_ID, 3, ".github/workflows/x.yml"))
         self.assertEqual((captured["mode"], captured["required_records"], str(captured["verified_out"])), ("enforce", ["a", "b"], "v.json"))
-        self.assertEqual(captured["native_fingerprints"], {}, "a validation run cannot know its per-job throw-away signers")
+        self.assertEqual(captured["native_fingerprints"], {"authenticode": {"TEST-SIGNER"}}, "a validation run checks the per-job throw-away signers")
+        self.assertEqual(captured["windows_arm64_result"], "skipped")
 
     def test_decide_escapes_annotation_injection(self):
         evil = G.Finding("x", "100% bad\n::error::forged line\r")
@@ -1005,6 +1072,84 @@ class GateScenarioTest(unittest.TestCase):
         # signing checks still run: a missing signature file is found
         github.assets = [a for a in github.assets if a["name"] != "SHA256SUMS.asc"]
         self.assertBlocked(self.gate(github, provenance=False), "SHA256SUMS.asc")
+
+    def test_an_empty_required_job_record_blocks_even_though_the_folder_exists(self):
+        empty = self.work / "records" / "otzaria-release-record-library"
+        empty.mkdir()
+        (empty / A.RECORD_FILE).write_text("[]")
+        self.assertBlocked(self.gate(required_records=["r1", "otzaria-release-record-library"]), "empty-record")
+
+    def test_a_job_record_without_its_platform_artifacts_blocks(self):
+        job = self.work / "records" / "otzaria-release-record-android"
+        job.mkdir()
+        (job / A.RECORD_FILE).write_text(json.dumps([{"name": "otzaria-dart-symbols-android-arm.debug", "size": 1, "sha256": "1" * 64}]))
+        self.assertBlocked(self.gate(required_records=["r1", job.name]), "missing-artifact")
+
+    def test_a_failed_windows_arm64_job_is_not_waived_in_any_mode_or_track(self):
+        for validation in (False, True):
+            for mode in ("enforce", "report"):
+                with self.subTest(validation=validation, mode=mode):
+                    self.assertBlocked(self.gate(mode=mode, validation=validation, windows_arm64=False, windows_arm64_result="failure"), "windows-arm64")
+        code, lines = self.gate(windows_arm64=False, windows_arm64_result="skipped")
+        self.assertEqual(code, 0, "\n".join(lines))
+
+    def test_the_gate_pins_the_release_identity_it_verified(self):
+        out = self.work / "verified.json"
+        self.assertEqual(self.gate(verified_out=out)[0], 0)
+        self.assertEqual(json.loads(out.read_text())["release"], PINNED)
+
+    def test_a_release_that_cannot_be_read_blocks_instead_of_leaving_it_unpinned(self):
+        github = self.github()
+        with patch.object(github, "release", side_effect=SigningError("cannot read the release: boom")):
+            self.assertBlocked(self.gate(github, mode="report"), "cannot read the release")
+
+    def test_a_test_signer_that_is_not_the_job_key_blocks_in_a_validation_run(self):
+        wrong = {"authenticode": {"CD" * 16}, "apk-v2-v3": {"CD" * 16}}
+        self.assertBlocked(self.gate(validation=True, native_fingerprints=wrong), "not an authorised")
+
+    def _gate_command(self, *extra, validation, patched_native=None):
+        import contextlib
+        import io
+
+        github = self.github()
+        argv = ["gate", "--repository", REPO, "--release-id", "42", "--tag", TAG, "--trigger-commit", TRIGGER,
+                "--source-commit", SOURCE, "--run-id", RUN, "--ref", REF, "--records", str(self.work / "records"),
+                "--signing-enabled", "false", "--provenance", "true", "--validation", validation, "--windows-arm64", "false",
+                "--repository-id", "", "--required-records", "r1", *extra]
+        native = patched_native or {"authenticode": {"AB" * 16}, "apk-v2-v3": {"AB" * 16}}
+        out = io.StringIO()
+        with patch("signing.release.github_api.GitHub", lambda *a, **k: github), \
+                patch("signing.common.keyring.load_keyring", lambda: {"keys": []}),                 patch("signing.common.policy.load_policy", lambda **k: {"enforcement": {"mode": "report"}, "expiryWarningDays": [90]}), \
+                patch.object(release_cli, "_authorized_release_fingerprints", lambda: {self.primary}), \
+                patch.object(release_cli, "_native_fingerprints", lambda: native), \
+                patch.object(G, "check_source_commit", lambda *a, **k: []), \
+                contextlib.redirect_stdout(out):
+            code = release_cli.main(argv)
+        return code, out.getvalue()
+
+    def test_a_validation_gate_blocks_on_a_blocking_finding_although_the_policy_says_report(self):
+        """policy.json is `report`; the validation run passes no --mode and the real gate still has to fail the job."""
+        code, output = self._gate_command(validation="true")
+        self.assertEqual(code, 1, output)
+        self.assertIn("release gate (enforce mode)", output)
+        self.assertIn("PUBLICATION BLOCKED", output)
+        self.assertIn("[signing-disabled]", output)
+        # it cannot be loosened from the command line either
+        code, output = self._gate_command("--mode", "report", validation="true")
+        self.assertEqual(code, 1, output)
+        # the same finding is only a warning on a run that is not a validation run (the checked-in policy mode)
+        code, output = self._gate_command(validation="false")
+        self.assertEqual(code, 0, output)
+        self.assertIn("release gate (report mode)", output)
+
+    def test_a_validation_gate_checks_the_per_job_test_signers_it_is_given(self):
+        wrong = {"authenticode": {"CD" * 16}, "apk-v2-v3": {"CD" * 16}}
+        code, output = self._gate_command("--signing-enabled", "true", validation="true", patched_native=wrong)
+        self.assertEqual(code, 1, output)
+        self.assertIn("not an authorised", output)
+        right = {"authenticode": {"AB" * 16}, "apk-v2-v3": {"AB" * 16}}
+        code, output = self._gate_command("--signing-enabled", "true", validation="true", patched_native=right)
+        self.assertEqual(code, 0, output)
 
     def test_missing_signature_material_never_crashes_the_gate(self):
         github = self.github()
