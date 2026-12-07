@@ -12,6 +12,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
+import 'package:otzaria/app_report/bloc/app_report_state.dart';
 import 'package:otzaria/app_report/models/app_report_draft.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
@@ -24,6 +25,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../../reports/reporting_test_pump.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_tabs_bloc.dart';
 import '../app_report_test_fakes.dart';
@@ -110,8 +112,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await waitForAppReportForm(tester);
   }
 
   Future<void> fill(WidgetTester tester, {String email = 'me@x.com'}) async {
@@ -138,10 +139,17 @@ void main() {
   }
 
   Future<void> send(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(const ValueKey('app-report-send')));
-    await tester.tap(find.byKey(const ValueKey('app-report-send')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    final button = find.byKey(const ValueKey('app-report-send'));
+    await tester.ensureVisible(button);
+    final bloc = tester.element(button).read<AppReportBloc>();
+    await tester.tap(button);
+    await pumpUntilReport(tester, () {
+      final state = bloc.state;
+      return state is AppReportEditing &&
+          !state.isSending &&
+          (state.result != null || state.invalidField != null);
+    }, reason: 'Submission must finish redaction and report its result.');
+    await settle(tester);
   }
 
   testWidgets(
@@ -370,7 +378,9 @@ void main() {
     expect(find.text('תיאור שמור'), findsOneWidget);
     expect(find.text('שלב שמור'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('app-report-discard-draft')));
+    final discard = find.byKey(const ValueKey('app-report-discard-draft'));
+    await tester.ensureVisible(discard);
+    await tester.tap(discard);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

@@ -1,21 +1,43 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Advances both the widget test clock and real isolate or database work.
+Future<void> pumpUntilReport(
+  WidgetTester tester,
+  bool Function() ready, {
+  required String reason,
+}) async {
+  await tester.pump();
+  for (var attempt = 0; attempt < 200 && !ready(); attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(ready(), isTrue, reason: reason);
+}
+
+Future<void> waitForAppReportForm(WidgetTester tester) async {
+  final title = find.byKey(const ValueKey('app-report-title'));
+  await pumpUntilReport(
+    tester,
+    () => title.evaluate().isNotEmpty,
+    reason: 'The software report form must finish preparing its attachments.',
+  );
+  await tester.pump(const Duration(milliseconds: 350));
+}
 
 /// ממתין ל-I/O של פתיחת הדיווח ולהופעת הדיאלוג בפועל.
 Future<void> waitForReportDialog(
   WidgetTester tester, {
   required Finder dialog,
 }) async {
-  for (var attempt = 0; attempt < 200 && dialog.evaluate().isEmpty; attempt++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-  expect(
-    dialog,
-    findsOneWidget,
-    reason: 'The report entry must finish I/O and display one dialog.',
+  await pumpUntilReport(
+    tester,
+    () => dialog.evaluate().isNotEmpty,
+    reason: 'The report entry must finish I/O and display a dialog.',
   );
+  expect(dialog, findsOneWidget);
   // משלימים את אנימציית פתיחת הדיאלוג.
   await tester.pump(const Duration(milliseconds: 350));
 }

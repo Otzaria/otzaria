@@ -182,7 +182,7 @@ void main() {
       ),
     );
     try {
-      await tester.pumpAndSettle();
+      await waitForAppReportForm(tester);
       await tester.enterText(
         find.byKey(const ValueKey('app-report-title')),
         'דיווח חדש במהלך הכתיבה',
