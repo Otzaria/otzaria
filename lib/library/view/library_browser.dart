@@ -1943,12 +1943,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       ),
       showSearchElsewhereHint: keepSearch,
     );
-    final scopeRow = _buildSearchScopeFilterRow(context, state);
-    return scopeRow == null
+    final filters = state.searchScope.isActive
+        ? _buildResultFilters(context, state)
+        : null;
+    return filters == null
         ? emptyState
         : Column(
             children: [
-              scopeRow,
+              filters,
               Expanded(child: emptyState),
             ],
           );
@@ -1968,21 +1970,27 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           return const Center(child: _SearchingIndicator());
         }
         final settingsState = context.read<SettingsBloc>().state;
-        if (settingsState.libraryViewMode == 'grid') {
-          if (state.searchResults != null) {
-            final books = _visibleBooks(state.searchResults!);
-            final categories = state.searchCategoryResults ?? const [];
-            if (books.isEmpty && categories.isEmpty) {
-              final repo = context.read<FocusRepository>();
-              return _buildEmptyState(context, state, settingsState, repo);
-            }
-            final displayBooks = _displayedSearchBooks(state, books);
-            final (:official, :other) = _displayedSearchCategories(state);
+        if (state.searchResults case final results?) {
+          final visibleBooks = _visibleBooks(results);
+          final displayBooks = _displayedSearchBooks(state, visibleBooks);
+          final (:official, :other) = _displayedSearchCategories(state);
+          final noUnfilteredResults =
+              visibleBooks.isEmpty &&
+              (state.searchCategoryResults?.isEmpty ?? true);
+          if (noUnfilteredResults ||
+              (state.searchScope.isActive &&
+                  displayBooks.isEmpty &&
+                  official.isEmpty &&
+                  other.isEmpty)) {
+            final repo = context.read<FocusRepository>();
+            return _buildEmptyState(context, state, settingsState, repo);
+          }
+          final filtersHeader = _buildResultFilters(context, state);
+          if (settingsState.libraryViewMode == 'grid') {
             final displayLimit = min(
               displayBooks.length,
               _kSearchGridBooksCap,
             );
-            final filtersHeader = _buildResultFilters(context, state);
             return SingleChildScrollView(
               key: PageStorageKey(state.currentCategory),
               child: Column(
@@ -2003,22 +2011,15 @@ class _LibraryBrowserState extends State<LibraryBrowser>
               ),
             );
           }
-          return _buildCategoryContent(state.currentCategory!);
-        }
-        if (state.searchResults != null) {
-          final visibleResults = _visibleBooks(state.searchResults!);
-          final categories = state.searchCategoryResults ?? const <Category>[];
-          if (visibleResults.isEmpty && categories.isEmpty) {
-            final repo = context.read<FocusRepository>();
-            return _buildEmptyState(context, state, settingsState, repo);
-          }
-          final (:official, :other) = _displayedSearchCategories(state);
           return _buildSearchListView(
-            _displayedSearchBooks(state, visibleResults),
-            _buildResultFilters(context, state),
+            displayBooks,
+            filtersHeader,
             leadingCategories: official,
             categories: other,
           );
+        }
+        if (settingsState.libraryViewMode == 'grid') {
+          return _buildCategoryContent(state.currentCategory!);
         }
         return _buildListView(state.currentCategory!);
       },
@@ -3321,8 +3322,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   List<AppContextMenuEntry> _searchScopeMenuEntries(Book book) {
     final bloc = context.read<LibraryBloc>();
     final state = bloc.state;
-    if (state.searchResults == null ||
-        (state.searchQuery?.trim().length ?? 0) < 3) {
+    final results = state.searchResults;
+    if (results == null ||
+        state.isSearching ||
+        (state.searchQuery?.trim().length ?? 0) < 3 ||
+        !results.contains(book)) {
       return const [];
     }
     final authors = book.authors
@@ -3332,8 +3336,15 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         .toList();
     final category = book.category;
 
-    void selectAuthor(String author) {
-      bloc.add(SelectSearchAuthor(author));
+    void selectScope(LibraryEvent event) {
+      if (!mounted) return;
+      final current = bloc.state;
+      if (current.isSearching ||
+          current.searchQuery != state.searchQuery ||
+          !identical(current.searchResults, results)) {
+        return;
+      }
+      bloc.add(event);
       _refocusSearchBar();
     }
 
@@ -3343,7 +3354,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           label: context.settingsText('צמצם לפי מחבר'),
           icon: FluentIcons.person_24_regular,
           onTap: authors.length == 1
-              ? () => selectAuthor(authors.single)
+              ? () => selectScope(SelectSearchAuthor(authors.single))
               : null,
           children: authors.length == 1
               ? null
@@ -3351,7 +3362,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                   for (final author in authors)
                     AppContextMenuEntry(
                       label: author,
-                      onTap: () => selectAuthor(author),
+                      onTap: () => selectScope(SelectSearchAuthor(author)),
                     ),
                 ],
         ),
@@ -3359,10 +3370,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         AppContextMenuEntry(
           label: context.settingsText('צמצם לפי קטגוריה'),
           icon: FluentIcons.folder_24_regular,
-          onTap: () {
-            bloc.add(SelectSearchCategory(category));
-            _refocusSearchBar();
-          },
+          onTap: () => selectScope(SelectSearchCategory(category)),
         ),
     ];
   }

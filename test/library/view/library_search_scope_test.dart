@@ -479,6 +479,61 @@ void main() {
   }
 
   for (final mode in ['list', 'grid']) {
+    testWidgets('a scope excluding all results shows an empty state in $mode', (
+      tester,
+    ) async {
+      final fixture = await _pump(tester, mode);
+      try {
+        _menu(tester)
+            .singleWhere((entry) => entry.label == 'צמצם לפי קטגוריה')
+            .onTap!();
+        await _settle(tester);
+        fixture.bloc.emit(
+          fixture.bloc.state.copyWith(
+            searchResults: [fixture.books.last],
+            searchCategoryResults: const [],
+          ),
+        );
+        await _settle(tester);
+
+        expect(find.text('אין תוצאות עבור "$_query"'), findsOneWidget);
+        final chip = find.widgetWithText(Chip, 'קטגוריה: /תנ״ך/פירושים');
+        tester.widget<Chip>(chip).onDeleted!();
+        await _settle(tester);
+        expect(find.text(_otherTitle), findsOneWidget);
+        expect(fixture.focus.librarySearchController.text, _query);
+      } finally {
+        await fixture.dispose();
+      }
+    });
+
+    testWidgets(
+      'a menu for replaced results cannot change the scope in $mode',
+      (
+        tester,
+      ) async {
+        final fixture = await _pump(tester, mode);
+        try {
+          final action = _menu(tester)
+              .singleWhere((entry) => entry.label == 'צמצם לפי קטגוריה')
+              .onTap!;
+          fixture.bloc.emit(
+            fixture.bloc.state.copyWith(
+              searchResults: [fixture.books.last],
+              searchCategoryResults: const [],
+            ),
+          );
+          await _settle(tester);
+          action();
+          await _settle(tester);
+          expect(fixture.bloc.state.searchScope.isActive, isFalse);
+          expect(find.text(_otherTitle), findsOneWidget);
+        } finally {
+          await fixture.dispose();
+        }
+      },
+    );
+
     testWidgets('צמצום לפי מחבר וביטולו משמרים את השאילתה ב־$mode (#2856)', (
       tester,
     ) async {

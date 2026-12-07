@@ -28,11 +28,12 @@ class LibrarySearchScope extends Equatable {
 
   bool matchesBook(Book book) =>
       (author == null || book.authors.any((name) => name.trim() == author)) &&
-      _matchesPath(book.category?.path ?? book.categoryPath);
+      (category == null ||
+          _matchesPath(book.category?.path ?? book.categoryPath));
 
   // לתיקייה אין מחבר; היא מוצגת רק כשאין צמצום לפי מחבר.
   bool matchesCategory(Category candidate) =>
-      author == null && _matchesPath(candidate.path);
+      author == null && (category == null || _matchesPath(candidate.path));
 
   bool _matchesPath(String? path) {
     final selected = category?.path;
