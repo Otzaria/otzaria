@@ -4,6 +4,8 @@ import "package:flutter/services.dart";
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show SuperListView;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
@@ -311,7 +313,7 @@ void main() {
   ) async {
     final source = FakeResultsSource(total: 100);
     final setup = await pumpScreen(tester, injectedSource: source);
-    final list = find.byType(ListView);
+    final list = find.byType(SuperListView);
     await tester.drag(list, const Offset(0, -2000));
     await settle(tester);
     final scroll = tester.state<ScrollableState>(
@@ -1019,7 +1021,7 @@ void main() {
 
     // גלילה לסוף הרשימה טוענת את העמוד הבא, כמו "טען תוצאות נוספות".
     for (var i = 0; i < 4; i++) {
-      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.drag(find.byType(SuperListView), const Offset(0, -3000));
       await settle(tester);
     }
 
@@ -1177,6 +1179,71 @@ void main() {
     expect(harness.tabs.opened, isEmpty);
   });
 
+  testWidgets('לחיצה על תוצאה באמצע הרשימה משאירה אותה במקומה (issue #6716)', (
+    tester,
+  ) async {
+    const height = 900.0;
+    tester.view.physicalSize = const Size(1280, height);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // קטע ארוך — ברוחב המצומצם שליד התצוגה המקדימה הכרטיס מתארך.
+    final longHtml = List.filled(
+      6,
+      'ידע תדע כי גר יהיה זרעך בארץ לא להם ועבדום וענו אותם ארבע מאות שנה',
+    ).join(' ');
+    final library = Library(categories: const []);
+    for (var i = 1; i <= 20; i++) {
+      library.books.add(TextBook(id: i, title: 'ספר $i'));
+    }
+    final harness = await pumpScreen(
+      tester,
+      preview: true,
+      library: library,
+      injectedSource: FakeResultsSource(
+        items: [for (var i = 1; i <= 20; i++) resultItem(i, html: longHtml)],
+      ),
+    );
+    harness.tab.isLeftPaneOpen.value = false;
+    await tester.pumpAndSettle();
+
+    final title = find.text('ספר 7, א');
+    final card = find.byKey(const ValueKey('semantic-result-6'));
+    final list = tester.widget<SuperListView>(
+      find.ancestor(
+        of: find.byKey(const ValueKey('semantic-result-0')),
+        matching: find.byType(SuperListView),
+      ),
+    );
+    unawaited(list.listController!.jumpToIndex(6, offset: 220));
+    await tester.pumpAndSettle();
+    final before = tester.getRect(card);
+    void expectInPlace() {
+      expect(tester.getTopLeft(card).dy, closeTo(before.top, 2));
+      expect(tester.getRect(title).bottom, lessThanOrEqualTo(height));
+      expect(title.hitTestable(), findsOneWidget);
+    }
+
+    await tester.tap(title.hitTestable());
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(harness.tab.previewTarget.value?.filePath, 'id:7');
+    expect(tester.getSize(card).width, lessThan(before.width));
+    expect(tester.getSize(card).height, greaterThan(before.height));
+    expectInPlace();
+
+    final eye = find.byTooltip('הסתר תצוגה מקדימה');
+    final settings =
+        tester.element(eye).read<SettingsBloc>() as _MockSettingsBloc;
+    await tester.tap(eye);
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(harness.tab.previewTarget.value, isNull);
+    expect(settings.events, contains(const UpdateSearchShowPreview(false)));
+    expect(tester.getSize(card).width, closeTo(before.width, 1));
+    expectInPlace();
+  });
+
   testWidgets('פתיחה מושהית אינה מיוחסת לתוצאה מהחיפוש החדש', (tester) async {
     final items = [resultItem(1), resultItem(2)];
     final source = FakeResultsSource(items: items);
@@ -1210,7 +1277,7 @@ void main() {
     final harness = await pumpScreen(tester);
     harness.source.error = StateError('injected page failure');
     for (var i = 0; i < 4; i++) {
-      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.drag(find.byType(SuperListView), const Offset(0, -3000));
       await settle(tester);
     }
     expect(harness.tab.resultsBloc.state.message, isNotNull);
