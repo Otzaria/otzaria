@@ -57,10 +57,10 @@ class LibraryMirror {
   /// קורא ומאמת את האינדקס שב-[rootPath]. זורק [LibraryMirrorException].
   static Future<LibraryMirror> open(String rootPath) async {
     final root = p.normalize(p.absolute(rootPath));
-    final indexFile = File(p.join(root, indexFileName));
+    final indexPath = p.join(root, indexFileName);
     final String text;
     try {
-      text = await indexFile.readAsString();
+      text = await (await _readableFile(root, indexPath)).readAsString();
     } on FileSystemException {
       throw LibraryMirrorException(LibraryMessages.mirrorIndexMissing(root));
     }
@@ -134,6 +134,36 @@ class LibraryMirror {
 
   LibraryMirrorFile? file(Uri url) => _files[urlKey(url)];
 
+  /// פותח לקריאה רק קובץ רגיל מתוך המראה, בלי לעבור דרך קישורים.
+  Future<File> readableFile(String path) async {
+    try {
+      return await _readableFile(rootPath, path);
+    } on FileSystemException {
+      throw LibraryMirrorException(
+        LibraryMessages.mirrorFileUnavailable(p.basename(path)),
+      );
+    }
+  }
+
+  static Future<File> _readableFile(String root, String path) async {
+    if (!p.isWithin(root, path)) {
+      throw FileSystemException('File is outside the mirror', path);
+    }
+    final segments = p.split(p.relative(path, from: root));
+    var current = root;
+    for (var i = 0; i < segments.length; i++) {
+      current = p.join(current, segments[i]);
+      final expected = i == segments.length - 1
+          ? FileSystemEntityType.file
+          : FileSystemEntityType.directory;
+      if (await FileSystemEntity.type(current, followLinks: false) !=
+          expected) {
+        throw FileSystemException('Mirror file is unavailable', path);
+      }
+    }
+    return File(path);
+  }
+
   /// מפתח השוואה לכתובת: בלי query ו-fragment, ומקודד באופן אחיד.
   static String urlKey(Uri url) => Uri(
     scheme: url.scheme.toLowerCase(),
@@ -158,7 +188,13 @@ class LibraryMirror {
         p.posix.isAbsolute(relative) ||
         relative.contains(r'\') ||
         relative.contains(':') ||
-        segments.any((s) => s.isEmpty || s == '.' || s == '..');
+        segments.any(
+          (s) =>
+              s.isEmpty ||
+              s == '.' ||
+              s == '..' ||
+              (Platform.isWindows && (s.endsWith('.') || s.endsWith(' '))),
+        );
     if (escapes) throw _invalid();
     return p.joinAll([rootPath, ...segments]);
   }

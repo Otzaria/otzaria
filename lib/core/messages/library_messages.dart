@@ -285,6 +285,9 @@ abstract class LibraryMessages {
   static const String localLibraryContentMismatch =
       'תוכן הספרייה המקומית שונה מהצפוי';
 
+  static const String libraryUpdateUnverifiedNoUpdate =
+      'הספרייה הנוכחית טרם אומתה. נדרש עדכון חדש יותר או התקנה מחדש של הספרייה.';
+
   static const String libraryContentDriftAfterUpdate =
       'העדכון הוחל, אך תוכן הספרייה המקומית סוטה מהגרסה הרשמית';
 

@@ -154,16 +154,25 @@ void main() {
     expect(outcomes(l), ['failed']);
     expect(l.single['request'], 'req1');
     expect(l.single['final'], isTrue);
-    expect(l.single['message'], 'אין אינדקס');
+    expect(l.single['message'], LibraryMessages.mirrorUpdateCheckError);
     expect(errors, ['אין אינדקס']);
   });
 
-  test('המשתמש סירב: declined', () async {
+  test('המשתמש סירב: declined בלי לפתוח את המראה', () async {
+    var opened = false;
     final c = build(
       mirrorService: _FakeService(nonePlan),
-      confirm: (_) async => false,
+      confirm: (path) async {
+        expect(path, action.mirrorPath);
+        return false;
+      },
+      openMirror: (_) async {
+        opened = true;
+        return _mirror;
+      },
     );
     expect(await c.handle(action), isFalse);
+    expect(opened, isFalse);
 
     final l = await lines(1);
     expect(outcomes(l), ['declined']);
@@ -329,6 +338,29 @@ void main() {
     expect(l.last['final'], isTrue);
     expect(l.last['message'], LibraryMessages.mirrorUpdateCompletedUnverified);
   });
+
+  for (final install in [false, true]) {
+    test('תוצאת fallback אחרי החלה לא מאומתת: install=$install', () async {
+      final withFallback = LibraryUpdatePlan.delta(
+        localVersion: 1,
+        targetVersion: 3,
+        steps: const [],
+        fullDownloadFallback: fullPlan,
+      );
+      final c = build(
+        mirrorService: _UnverifiedChainFailureService(withFallback),
+      );
+      expect(await c.handle(action), isTrue);
+      expect(outcomes(await lines(2)), ['started', 'waiting_for_user']);
+
+      bloc.add(
+        install ? const ConfirmFullDownload() : const CancelLibraryUpdate(),
+      );
+      final result = (await lines(3)).last;
+      expect(result['final'], isTrue);
+      expect(result['outcome'], install ? 'completed' : 'completed_unverified');
+    });
+  }
 }
 
 /// הצעדים הראשונים הוחלו בלי אימות, והאימות של הצעד האחרון נכשל.

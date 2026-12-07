@@ -678,6 +678,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
             hasUpdate: true,
             requiresFullIndexRefresh: true,
             appliedReleaseTags: _withFullDbTag(plan),
+            appliedUnverified: false,
           ),
         );
         await _runDelta(followUp, emit, opId);
@@ -688,6 +689,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
         message: 'הספרייה הותקנה מחדש לגרסה ${plan.targetVersion}',
         hasUpdate: true,
         appliedReleaseTags: _withFullDbTag(plan),
+        appliedUnverified: false,
       );
       await _runCompanionAssets(emit, opId, libraryTag: libraryTagOf(plan));
       final completed = _pendingCompleted;
@@ -879,6 +881,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
           changedBookIds: state.changedBookIds,
           requiresFullIndexRefresh: state.requiresFullIndexRefresh,
           appliedReleaseTags: state.appliedReleaseTags,
+          appliedUnverified: state.appliedUnverified,
         ),
       );
       return;

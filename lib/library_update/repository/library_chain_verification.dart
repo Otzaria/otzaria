@@ -6,7 +6,7 @@ enum LibraryChainVerification {
   /// כל צעד מאמת את תוצאתו, והטבלאות שדולגו נבדקות במעבר נפרד בסוף.
   everyStep,
 
-  /// רק הצעד האחרון מאמת, מול הטבלאות ששינתה השרשרת. צעד שאינו מאומת נרשם
+  /// רק הצעד האחרון מאמת את המסד כולו. צעד שאינו מאומת נרשם
   /// קודם ב-`<db>.unverified`, כדי ששרשרת שנקטעה תאומת בריצה הבאה.
   onceOnLastStep,
 }
@@ -21,7 +21,7 @@ class StepVerification {
     required this.clearsUnverified,
   });
 
-  /// המניפסט שמועבר ל-applier; בצעד המאמת של שרשרת הוא מניפסט השרשרת.
+  /// המניפסט שמועבר ל-applier.
   final DeltaManifest manifest;
 
   /// אימות ה-DB המקומי מול `fromContentHash` לפני ההחלה.
@@ -40,18 +40,15 @@ class StepVerification {
   bool get leavesUnverified => !toHash;
 }
 
-/// קובע מה צעד [index] של [chain] מאמת. [startsUnverified]: הצעד הראשון מאמת
-/// גם את מצב ההתחלה. [changedEarlier], [migratedEarlier]: מה צעדים קודמים שינו.
+/// קובע מה הצעד מאמת. שרשרת שמתחילה ממסד מסומן מאמתת גם את מצב ההתחלה.
 StepVerification stepVerification({
   required LibraryChainVerification mode,
-  required List<DeltaManifest> chain,
-  required int index,
+  required DeltaManifest manifest,
+  required bool isFirst,
+  required bool isLast,
   required bool startsUnverified,
-  Set<String> changedEarlier = const {},
-  bool migratedEarlier = false,
 }) {
-  final manifest = chain[index];
-  final fromHash = index == 0 && startsUnverified;
+  final fromHash = isFirst && startsUnverified;
   switch (mode) {
     case LibraryChainVerification.everyStep:
       return StepVerification(
@@ -62,75 +59,12 @@ StepVerification stepVerification({
         clearsUnverified: fromHash,
       );
     case LibraryChainVerification.onceOnLastStep:
-      if (index != chain.length - 1) {
-        return StepVerification(
-          manifest: manifest,
-          fromHash: fromHash,
-          toHash: false,
-          partial: false,
-          clearsUnverified: false,
-        );
-      }
-      final merged = chainVerifyManifest(
-        chain,
-        changedEarlier: changedEarlier,
-        migratedEarlier: migratedEarlier,
-      );
       return StepVerification(
-        manifest: merged ?? manifest,
+        manifest: manifest,
         fromHash: fromHash,
-        toHash: true,
-        partial: merged != null,
-        clearsUnverified: true,
+        toHash: isLast,
+        partial: false,
+        clearsUnverified: isLast,
       );
   }
-}
-
-/// המניפסט האחרון, כשכל טבלה שאינה זהה בכל מפות השרשרת או ששורותיה שונו
-/// ([changedEarlier]) מסומנת כשונה. `null` (אימות מלא) גם אחרי מיגרציה.
-DeltaManifest? chainVerifyManifest(
-  List<DeltaManifest> steps, {
-  Set<String> changedEarlier = const {},
-  bool migratedEarlier = false,
-}) {
-  // מיגרציה היא SQL חופשי שאינו נספר בשורות, ולכן אי אפשר לדעת מה נגעה בו.
-  if (steps.isEmpty || migratedEarlier) return null;
-  final last = steps.last;
-  final lastFrom = last.fromTableContentHashes;
-  if (lastFrom == null || last.toTableContentHashes == null) return null;
-  final earlier = steps.take(steps.length - 1).toList();
-  for (var k = 0; k < earlier.length; k++) {
-    final m = earlier[k];
-    if (m.fromTableContentHashes == null || m.toTableContentHashes == null) {
-      return null;
-    }
-    // פרסום חוזר של אותה גרסה שובר את השרשרת לפי ה-hash.
-    if (m.toContentHash != steps[k + 1].fromContentHash) return null;
-  }
-  final from = {...lastFrom};
-  for (final t in lastFrom.keys) {
-    final same =
-        !changedEarlier.contains(t) &&
-        earlier.every(
-          (m) =>
-              m.fromTableContentHashes![t] == lastFrom[t] &&
-              m.toTableContentHashes![t] == lastFrom[t],
-        );
-    if (!same) from[t] = 'changed-earlier-in-chain';
-  }
-  return DeltaManifest(
-    fromVersion: last.fromVersion,
-    toVersion: last.toVersion,
-    fromSchemaVersion: last.fromSchemaVersion,
-    toSchemaVersion: last.toSchemaVersion,
-    patchFormatVersion: last.patchFormatVersion,
-    fromContentHash: last.fromContentHash,
-    toContentHash: last.toContentHash,
-    fromTableContentHashes: from,
-    toTableContentHashes: last.toTableContentHashes,
-    patchFiles: last.patchFiles,
-    fullRebase: last.fullRebase,
-    booksTouched: last.booksTouched,
-    catalogBlobName: last.catalogBlobName,
-  );
 }

@@ -72,6 +72,7 @@ class LibraryMirrorPatchDownloader extends StreamingPatchDownloader {
         LibraryUpdaterMessages.current.manifestMissingField('file'),
       );
     }
+    await mirror.readableFile(source.path);
     for (final target in [
       extractedPath,
       '$extractedPath.extracting',
@@ -113,7 +114,7 @@ class LibraryMirrorPatchDownloader extends StreamingPatchDownloader {
     // קובץ שהשאירה קריסה: אינו פלט שאומת ולעולם אינו נעשה שימוש חוזר בו.
     await _deleteQuietly(partialPath);
     try {
-      final stat = await File(source.path).stat();
+      final stat = await (await mirror.readableFile(source.path)).stat();
       // כמו לקוח המראה: קובץ חסר או קטוע נחשב לא זמין.
       if (stat.type != FileSystemEntityType.file || stat.size != source.size) {
         throw LibraryMirrorException(

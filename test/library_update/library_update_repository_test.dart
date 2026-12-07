@@ -859,14 +859,13 @@ void main() {
       _localFullDownloadRepository(
         tmp: tmp,
         dbPath: dbPath,
-        fullDbExtractor:
-            (
-              archive,
-              output, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => throw const FileSystemException('disk full'),
+        fullDbExtractor: (
+          archive,
+          output, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => throw const FileSystemException('disk full'),
       ).applyFullDownload(_localFullDownloadPlan()),
       throwsA(isA<FileSystemException>()),
     );
@@ -2406,10 +2405,14 @@ void main() {
 
     _StagingDownloader downloader({
       Future<void> Function(String file, bool Function()? isCancelled)? onFetch,
-    }) => _StagingDownloader({
-      'patch-1-2.db': patch12,
-      'patch-2-3.db': patch23,
-    }, onFetch: onFetch, order: order);
+    }) => _StagingDownloader(
+      {
+        'patch-1-2.db': patch12,
+        'patch-2-3.db': patch23,
+      },
+      onFetch: onFetch,
+      order: order,
+    );
 
     LibraryUpdateRepository build(
       PatchDownloader downloader, {
@@ -2978,23 +2981,23 @@ void main() {
     );
 
     test(
-      'עם hash לכל טבלה הצעד האחרון מאמת חלקית, בלי מעבר deferred',
+      'עם hash לכל טבלה הצעד האחרון עדיין מאמת את המסד כולו',
       () async {
         await build(
           downloader(),
         ).applyDeltaPlan(plan(tableMaps: true), onProgress: events.add);
 
-        expect(appliedSteps().last, '4 from=false to=true partial=true');
+        expect(appliedSteps().last, '4 from=false to=true partial=false');
         expect(events.map((e) => e.stage), isNot(contains('verifyDeferred')));
         final log = await readLog();
-        expect(log, contains('verify (last step, partial: '));
+        expect(log, contains('verify (last step, full)'));
         expect(log, isNot(contains('deferred verification')));
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
 
     test(
-      'טבלה שאף צעד לא נגע בה נשענת על התחלה מהימנה ואינה נבדקת בסוף',
+      'סטייה בטבלה שאף צעד לא נגע בה מזוהה לפני ה-commit האחרון',
       () async {
         File(dbPath).deleteSync();
         _writeSchema4SourceDb(
@@ -3004,11 +3007,19 @@ void main() {
           authorName: 'סוטה',
         );
 
-        final result = await build(
-          downloader(),
-        ).applyDeltaPlan(plan(tableMaps: true), onProgress: events.add);
-
-        expect(result.appliedSteps, 3);
+        await expectLater(
+          build(downloader()).applyDeltaPlan(
+            plan(tableMaps: true),
+            onProgress: events.add,
+          ),
+          throwsA(
+            isA<PartiallyAppliedLibraryDeltaException>()
+                .having((e) => e.appliedResult.appliedSteps, 'applied', 2)
+                .having((e) => e.appliedStepsUnverified, 'unverified', true),
+          ),
+        );
+        expect(markers.unverifiedVersion(dbPath), 3);
+        expect(_readSourceName(dbPath), 'v3');
         expect(events.map((e) => e.stage), isNot(contains('verifyDeferred')));
       },
       timeout: const Timeout(Duration(seconds: 60)),
@@ -3382,9 +3393,9 @@ void main() {
               (e) => e.cause,
               'cause',
               isA<PatchApplyException>().having(
-                (c) => c.mismatchedTables,
-                'tables',
-                contains('author'),
+                (c) => c.hashMismatchStage,
+                'stage',
+                PatchHashMismatchStage.toContentHash,
               ),
             ),
           ),
@@ -3466,14 +3477,13 @@ void main() {
         nowTimestamp: () => '2026-11-28T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
         pipeline: pipeline,
-        fullDbExtractor:
-            (
-              archivePath,
-              outputPath, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => _writeDb(outputPath, version: 2, marker: 'new'),
+        fullDbExtractor: (
+          archivePath,
+          outputPath, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => _writeDb(outputPath, version: 2, marker: 'new'),
       ).applyFullDownload(plan, onProgress: events.add);
       return events;
     }
@@ -3805,6 +3815,13 @@ void main() {
     );
 
     final regular = await repository.checkForUpdate(allowPrerelease: false);
+    const markers = OfflineLibraryDbRecoveryService();
+    markers.markUnverified(dbPath, 2);
+    final marked = await repository.checkForUpdate(allowPrerelease: false);
+    expect(marked.kind, LibraryUpdatePlanKind.blocked);
+    expect(markers.unverifiedVersion(dbPath), 2);
+    markers.clearUnverified(dbPath);
+
     DbReadWorker.corruptDatabaseDetected.value = true;
     addTearDown(() => DbReadWorker.corruptDatabaseDetected.value = false);
     final forced = await repository.checkForUpdate(allowPrerelease: false);
