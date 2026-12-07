@@ -1,3 +1,4 @@
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -7,6 +8,7 @@ import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -65,10 +67,15 @@ void main() {
   Future<void> sweepWidths(
     WidgetTester tester, {
     bool showPageShapeView = false,
+    bool showFixedPageView = false,
   }) async {
     final book = TextBook(title: 'ספר בדיקה');
-    final bloc = StubTextBookBloc(
-      _loadedState(book, showPageShapeView: showPageShapeView),
+    final bloc = _ToolbarTextBookBloc(
+      _loadedState(
+        book,
+        showPageShapeView: showPageShapeView,
+        showFixedPageView: showFixedPageView,
+      ),
     );
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final tabsBloc = _TestTabsBloc(
@@ -93,7 +100,10 @@ void main() {
 
     // רוחב החלון המינימלי בדסקטופ הוא 420 (WindowPersistence.minSize).
     final overflowWidths = <double>[];
-    for (double width = 420; width <= 1400; width += 10) {
+    final widths = showFixedPageView
+        ? <double>[420, 800, 1400]
+        : <double>[for (double width = 420; width <= 1400; width += 10) width];
+    for (final width in widths) {
       tester.view.physicalSize = Size(width, 900);
       await _pumpTextBookScreen(
         tester,
@@ -109,6 +119,21 @@ void main() {
         tourCubit: tourCubit,
         navigationBloc: navigationBloc,
       );
+      if (showFixedPageView) {
+        final actions = tester.widget<ResponsiveActionBar>(
+          find.byKey(const ValueKey('responsive_actions')),
+        );
+        expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
+          'תחילת הספר',
+          'הקודם',
+          'הבא',
+          'סוף הספר',
+        ]);
+        expect(
+          actions.actions.any((a) => a.tooltip == 'מפרשים, קישורים והערות'),
+          isTrue,
+        );
+      }
       final exception = tester.takeException();
       if (exception != null) {
         overflowWidths.add(width);
@@ -122,6 +147,11 @@ void main() {
       reason: 'רוחבים עם overflow בסרגל: $overflowWidths',
     );
   }
+
+  testWidgets(
+    'fixed page host toolbar renders at narrow and wide widths',
+    (tester) async => sweepWidths(tester, showFixedPageView: true),
+  );
 
   final variant = TargetPlatformVariant({
     TargetPlatform.windows,
@@ -191,10 +221,15 @@ Future<void> _pumpTextBookScreen(
   await tester.pump(const Duration(milliseconds: 50));
 }
 
-TextBookLoaded _loadedState(TextBook book, {bool showPageShapeView = false}) {
+TextBookLoaded _loadedState(
+  TextBook book, {
+  bool showPageShapeView = false,
+  bool showFixedPageView = false,
+}) {
   return TextBookLoaded(
     book: book,
     showPageShapeView: showPageShapeView,
+    showFixedPageView: showFixedPageView,
     showLeftPane: false,
     content: const ['שורה א', 'שורה ב', 'שורה ג'],
     fontSize: 18,
@@ -313,4 +348,19 @@ class _MemoryCacheProvider extends CacheProvider {
   @override
   Future<void> setString(String key, String? value) async =>
       _values[key] = value;
+}
+
+// The fixed-page strategy wires commentary access even before any selection.
+class _ToolbarTextBookBloc extends StubTextBookBloc {
+  _ToolbarTextBookBloc(super.initialState);
+
+  final TextBookRepository _repository = _ToolbarRepository();
+
+  @override
+  TextBookRepository get repository => _repository;
+}
+
+class _ToolbarRepository implements TextBookRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

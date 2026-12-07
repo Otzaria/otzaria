@@ -1,3 +1,6 @@
+import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
+import 'package:flutter/foundation.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -19,12 +22,21 @@ import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:otzaria/widgets/misc/ctrl_wheel_zoom.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+import 'package:otzaria/core/focus_repository.dart';
+
+import '../models/daf_reader_actions.dart';
+
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
+import 'package:otzaria/widgets/layout/floating_panel.dart';
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 
 /// עמוד של מסכת בצורת הדף, בפריסת דפוס וילנא, עם חוויית ה-PDF של הש"ס:
 /// התאמה לרוחב בפתיחה, הגדלה בצביטה או Ctrl+גלגלת, גרירה, ודפדוף בחצים,
 /// PageUp/PageDown, החלקה ולחצני הקצה. העמוד הנוכחי ושכניו מוכנים מראש.
-///
-/// הווידג'ט אינו מחובר לשום מסך באפליקציה; הקורא מספק את נתיב המסד.
 class TalmudDafView extends StatelessWidget {
   const TalmudDafView({
     super.key,
@@ -32,7 +44,16 @@ class TalmudDafView extends StatelessWidget {
     required this.tract,
     this.initialStem,
     this.onPageChanged,
+    this.navigator,
     this.prefetchRadius = 1,
+    this.focusKey,
+    this.settingsKey,
+    this.onTextSources,
+    this.onVisiblePagesChanged,
+    this.onToggleCommentary,
+    this.onPrint,
+    this.copyText,
+    this.commands,
   }) : createBloc = null;
 
   /// עם bloc חיצוני (בדיקות, רתמת מדידה).
@@ -40,7 +61,16 @@ class TalmudDafView extends StatelessWidget {
     super.key,
     required TalmudDafBloc Function() this.createBloc,
     this.onPageChanged,
+    this.navigator,
     this.prefetchRadius = 1,
+    this.focusKey,
+    this.settingsKey,
+    this.onTextSources,
+    this.onVisiblePagesChanged,
+    this.onToggleCommentary,
+    this.onPrint,
+    this.copyText,
+    this.commands,
   }) : dbPath = '',
        tract = '',
        initialStem = null;
@@ -50,13 +80,57 @@ class TalmudDafView extends StatelessWidget {
   final String? initialStem;
   final ValueChanged<TalmudDafRef>? onPageChanged;
 
+  /// בקשות מבחוץ לעבור לעמוד (תוכן עניינים, חיפוש, קישור).
+  final TalmudDafNavigator? navigator;
+
   /// כמה עמודים מכל צד מוכנים מראש. 1 מספיק לקצב קריאה (נמדד: כל הדפים מוכנים
   /// בדפדוף כל 300ms, כמו ב-2), וחוסך כ-30MB בשיא מול 2 (עמוד מוכן כ-5–6MB).
   final int prefetchRadius;
+  final Object? focusKey;
+  final String? settingsKey;
+  final ValueChanged<List<DafTextSource>>? onTextSources;
+  final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
+  final VoidCallback? onToggleCommentary;
+  final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<String> Function(DafSelectionController)? copyText;
+  final DafReaderCommands? commands;
+
   final TalmudDafBloc Function()? createBloc;
 
   @override
   Widget build(BuildContext context) {
+    final view = BlocBuilder<TalmudDafBloc, TalmudDafState>(
+      buildWhen: (a, b) =>
+          a.runtimeType != b.runtimeType ||
+          (a is TalmudDafReady &&
+              b is TalmudDafReady &&
+              (a.source != b.source || a.pages != b.pages)),
+      builder: (context, state) => switch (state) {
+        TalmudDafLoading() => const LoadingIndicator(),
+        TalmudDafMissing() => const OtzariaEmptyState(
+          icon: FluentIcons.book_question_mark_24_regular,
+          title: 'נתוני צורת הדף אינם מותקנים',
+        ),
+        TalmudDafFailure(:final details) => OtzariaErrorState(
+          title: 'לא ניתן לפתוח את נתוני צורת הדף',
+          details: details,
+        ),
+        TalmudDafReady(:final pages) => TalmudDafPager(
+          key: ObjectKey(pages),
+          prefetchRadius: prefetchRadius,
+          focusKey: focusKey,
+          settingsKey: settingsKey,
+          onTextSources: onTextSources,
+          onVisiblePagesChanged: onVisiblePagesChanged,
+          onToggleCommentary: onToggleCommentary,
+          onPrint: onPrint,
+          copyText: copyText,
+          commands: commands,
+          onPageChanged: onPageChanged,
+        ),
+      },
+    );
+    final nav = navigator;
     return BlocProvider<TalmudDafBloc>(
       key: ValueKey((dbPath, tract)),
       create: (_) =>
@@ -67,29 +141,81 @@ class TalmudDafView extends StatelessWidget {
                   initialStem: initialStem,
                 ))
             ..add(const TalmudDafOpened()),
-      child: BlocBuilder<TalmudDafBloc, TalmudDafState>(
-        buildWhen: (a, b) =>
-            a.runtimeType != b.runtimeType ||
-            (a is TalmudDafReady &&
-                b is TalmudDafReady &&
-                (a.source != b.source || a.pages != b.pages)),
-        builder: (context, state) => switch (state) {
-          TalmudDafLoading() => const LoadingIndicator(),
-          TalmudDafMissing() => const OtzariaEmptyState(
-            icon: FluentIcons.book_question_mark_24_regular,
-            title: 'נתוני צורת הדף אינם מותקנים',
-          ),
-          TalmudDafFailure(:final details) => OtzariaErrorState(
-            title: 'לא ניתן לפתוח את נתוני צורת הדף',
-            details: details,
-          ),
-          TalmudDafReady(:final pages) => TalmudDafPager(
-            key: ObjectKey(pages),
-            prefetchRadius: prefetchRadius,
-            onPageChanged: onPageChanged,
-          ),
-        },
-      ),
+      child: nav == null ? view : _NavigatorBridge(navigator: nav, child: view),
+    );
+  }
+}
+
+/// בקשה מבחוץ לעבור לעמוד במסכת. בקשה שמגיעה לפני שהמסכת נפתחה ממתינה עד
+/// הפתיחה; כל בקשה מבוצעת גם אם היא לאותו עמוד כמו הקודמת.
+class TalmudDafNavigator extends ChangeNotifier {
+  String? _stem;
+
+  /// העמוד שממתין, אם יש.
+  String? get pendingStem => _stem;
+
+  void goTo(String stem) {
+    _stem = stem;
+    notifyListeners();
+  }
+
+  String? _take() {
+    final stem = _stem;
+    _stem = null;
+    return stem;
+  }
+}
+
+class _NavigatorBridge extends StatefulWidget {
+  const _NavigatorBridge({required this.navigator, required this.child});
+
+  final TalmudDafNavigator navigator;
+  final Widget child;
+
+  @override
+  State<_NavigatorBridge> createState() => _NavigatorBridgeState();
+}
+
+class _NavigatorBridgeState extends State<_NavigatorBridge> {
+  @override
+  void initState() {
+    super.initState();
+    widget.navigator.addListener(_apply);
+  }
+
+  @override
+  void didUpdateWidget(_NavigatorBridge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.navigator != widget.navigator) {
+      oldWidget.navigator.removeListener(_apply);
+      widget.navigator.addListener(_apply);
+      _apply();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.navigator.removeListener(_apply);
+    super.dispose();
+  }
+
+  void _apply() {
+    final bloc = context.read<TalmudDafBloc>();
+    final state = bloc.state;
+    if (state is! TalmudDafReady || widget.navigator.pendingStem == null) {
+      return;
+    }
+    final stem = widget.navigator._take();
+    final index = state.pages.indexWhere((p) => p.page == stem);
+    if (index >= 0) bloc.add(TalmudDafPageRequested(index));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<TalmudDafBloc, TalmudDafState>(
+      listenWhen: (a, b) => a is! TalmudDafReady && b is TalmudDafReady,
+      listener: (_, _) => _apply(),
+      child: widget.child,
     );
   }
 }
@@ -99,10 +225,27 @@ class TalmudDafPager extends StatefulWidget {
   const TalmudDafPager({
     super.key,
     this.prefetchRadius = 1,
+    this.focusKey,
+    this.settingsKey,
+    this.onTextSources,
+    this.onVisiblePagesChanged,
+    this.onToggleCommentary,
+    this.onPrint,
+    this.copyText,
+    this.commands,
     this.onPageChanged,
   });
 
   final int prefetchRadius;
+  final Object? focusKey;
+  final String? settingsKey;
+  final ValueChanged<List<DafTextSource>>? onTextSources;
+  final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
+  final VoidCallback? onToggleCommentary;
+  final Future<void> Function(DafPrintJob)? onPrint;
+  final Future<String> Function(DafSelectionController)? copyText;
+  final DafReaderCommands? commands;
+
   final ValueChanged<TalmudDafRef>? onPageChanged;
 
   @override
@@ -111,97 +254,427 @@ class TalmudDafPager extends StatefulWidget {
 
 /// גלוי לבדיקות ולרתמת המדידה ([cache], [transformationController]).
 class TalmudDafPagerState extends State<TalmudDafPager> {
-  /// ההגדלה המרבית, כמו ב-PDF.
   static const double maxScale = 10;
-
+  static double pageMargin(double width) => math.max(8, width * .025);
   late TalmudDafReady _ready;
   DafPageCache? _cacheOrNull;
+  DafPageCache get cache => _cacheOrNull!;
+  DafPageCache get _cache => cache;
   final _transform = TransformationController();
-
-  /// החלק הגלוי של הדף וההגדלה: הדף מצייר רק את השורות שליד התצוגה.
+  final _continuous = DafContinuousController();
+  final _bookTurn = DafBookTurnController();
+  final _scrollRequests = <int>{};
+  int _navigationRevision = 0;
+  int? _scrollTarget;
+  List<int> _continuousVisible = [];
+  static const _continuousBudget = 32;
+  List<int> get _visiblePages => _mode == DafBookLayout.single
+      ? (_continuousVisible.isEmpty ? [_ready.index] : _continuousVisible)
+      : _spread.whereType<int>().toList();
+  TransformationController get transformationController => _transform;
+  DafContinuousController get continuousController => _continuous;
   late final _dafViewport = DafViewport(controller: _transform);
+  DafViewport get viewport => _viewports[_ready.index] ?? _dafViewport;
   final _focusNode = FocusNode(debugLabel: 'TalmudDafPager');
-  Timer? _styleTimer;
+  final _readerKey = GlobalKey();
+  final _pageKeys = <int, GlobalKey>{};
+  final _viewports = <int, DafViewport>{};
+  final _contextMenu = ContextMenuController();
+  late final DafSelectionController selection;
+  FocusRepository? _focusRepository;
+  Timer? _styleTimer, _edgeTimer, _sourceTimer;
+  int _sourceRevision = 0;
+  String? _reportedPages;
   Size _viewport = Size.zero;
+  double? _lastAspect, _continuousBaseAspect;
+  final _pageAspects = <int, double>{};
+  DafBookLayout _mode = DafBookLayout.single;
+  bool _dragging = false,
+      _movingAnchor = false,
+      _fitPageMode = false,
+      _manualZoom = false;
+  int? _mousePointer;
+  Offset? _dragGlobal;
+  DateTime _lastTurn = DateTime.fromMillisecondsSinceEpoch(0);
+  int? _pendingEdge, _pendingEdgeTarget;
   _Edge? _hoveredEdge;
 
-  /// מטמון העמודים, לבדיקות ולמדידה.
-  DafPageCache get cache => _cacheOrNull!;
-  DafPageCache get _cache => _cacheOrNull!;
-  TransformationController get transformationController => _transform;
-  DafViewport get viewport => _dafViewport;
+  List<int?> get _spread => dafSpread(_ready.index, _ready.pages.length, _mode);
+  DafReaderGeometry? get _geometry {
+    if (_viewport.isEmpty) return null;
+    final pages = _spread
+        .whereType<int>()
+        .map(_cache.peek)
+        .whereType<DafPreparedPage>();
+    if (pages.isEmpty && _lastAspect == null) return null;
+    final aspect = pages.isEmpty
+        ? _lastAspect!
+        : pages.map((p) => p.page.aspect).reduce(math.max);
+    _lastAspect = aspect;
+    return DafReaderGeometry(
+      viewport: _viewport,
+      aspect: aspect,
+      columns: _spread.length,
+    );
+  }
+
+  String? get _preferenceKey => widget.settingsKey == null
+      ? null
+      : 'key-daf-layout-${widget.settingsKey}';
 
   @override
   void initState() {
     super.initState();
     _ready = context.read<TalmudDafBloc>().state as TalmudDafReady;
+    selection = DafSelectionController(
+      length: _ready.pages.length,
+      loader: (i) => _ready.source.load(_ready.pages[i]),
+    )..addListener(_selectionChanged);
+    if (Settings.isInitialized) {
+      final saved = _preferenceKey == null
+          ? null
+          : Settings.getValue<String>(_preferenceKey!);
+      _mode =
+          DafBookLayout.values.where((m) => m.name == saved).firstOrNull ??
+          ((Settings.getValue<bool>(
+                    SettingsRepository.keyPdfBookViewByDefault,
+                  ) ??
+                  false)
+              ? DafBookLayout.cover
+              : DafBookLayout.single);
+    }
+    widget.commands?.attachNavigation(
+      first: () => _go(0),
+      previous: _previous,
+      next: _next,
+      last: () => _go(_ready.pages.length - 1),
+    );
+    _transform.addListener(_syncViewports);
+    _continuous.addListener(_syncViewports);
+    widget.commands?.attach(_requestPrint);
+    widget.commands?.attachViewport(
+      zoomIn: () => _zoomBy(1.2),
+      zoomOut: () => _zoomBy(1 / 1.2),
+      fitWidth: () => _fit(false),
+      fitHeight: () => _fit(true),
+      setLayout: (mode) => unawaited(_setMode(mode)),
+    );
+  }
+
+  void _selectionChanged() {
+    if (mounted) setState(() {});
+    _sourceTimer?.cancel();
+    final revision = ++_sourceRevision;
+    if (widget.onTextSources == null) return;
+    _sourceTimer = Timer(const Duration(milliseconds: 150), () async {
+      try {
+        final sources = await selection.selectedSources();
+        if (mounted && revision == _sourceRevision) {
+          widget.onTextSources?.call(sources);
+        }
+      } catch (_) {
+        if (mounted && revision == _sourceRevision) {
+          widget.onTextSources?.call(const []);
+        }
+      }
+    });
+  }
+
+  void _requestFocus() {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _focusNode.requestFocus();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // נייר ודיו מערכת הנושא: הדף מצויר מחדש בצבעים, בלי היפוך תמונה.
+    if (widget.focusKey != null && _focusRepository == null) {
+      _focusRepository = FocusRepository.of(context);
+      _focusRepository!.registerTabContentFocusRequester(
+        widget.focusKey!,
+        _requestFocus,
+      );
+    }
     final style = DafStyle(
       fonts: _ready.fonts.fonts,
       paper: AppSurfaces.readerBackground(context),
       ink: Theme.of(context).colorScheme.onSurface,
     );
-    final cache = _cacheOrNull;
-    if (cache != null) {
-      // ערכת הנושא מונפשת; בנייה מחדש בכל פריים של המעבר הייתה מהבהבת.
+    if (_cacheOrNull != null) {
       _styleTimer?.cancel();
-      _styleTimer = Timer(kThemeAnimationDuration, () => cache.style = style);
+      _styleTimer = Timer(kThemeAnimationDuration, () => _cache.style = style);
       return;
     }
-    final source = _ready.source;
-    final pages = _ready.pages;
-    _cacheOrNull = DafPageCache(
-      length: pages.length,
-      loader: (i) => source.load(pages[i]),
-      style: style,
-      radius: widget.prefetchRadius,
-    )..focus(_ready.index);
+    _cacheOrNull =
+        DafPageCache(
+            length: _ready.pages.length,
+            loader: (i) => _ready.source.load(_ready.pages[i]),
+            style: style,
+            radius: math.max(1, widget.prefetchRadius),
+            maxPages: math.max(
+              _continuousBudget,
+              2 * widget.prefetchRadius + 1,
+            ),
+          )
+          ..addListener(_prepared)
+          ..focus(_ready.index);
   }
 
   @override
   void dispose() {
+    if (widget.focusKey != null) {
+      _focusRepository?.unregisterTabContentFocusRequester(widget.focusKey!);
+    }
     _styleTimer?.cancel();
+    _edgeTimer?.cancel();
+    _sourceTimer?.cancel();
+    widget.commands?.detachViewport();
+    widget.commands?.detachNavigation();
+    widget.commands?.detach(_requestPrint);
+    _contextMenu.remove();
+    selection.removeListener(_selectionChanged);
+    selection.dispose();
+    _cacheOrNull?.removeListener(_prepared);
     _cacheOrNull?.dispose();
+    _continuous.removeListener(_syncViewports);
+    _continuous.dispose();
+    _transform.removeListener(_syncViewports);
+    for (final v in _viewports.values) {
+      v.dispose();
+    }
     _dafViewport.dispose();
     _transform.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
+  Future<void> _requestPrint(DafPrintKind kind) async {
+    final print = widget.onPrint;
+    if (print == null) return;
+    try {
+      await print(
+        DafPrintJob(
+          pages: _ready.pages,
+          current: _ready.index,
+          spread: List.unmodifiable(_spread),
+          style: _cache.style,
+          layout: _mode,
+          kind: kind,
+        ),
+      );
+    } catch (_) {
+      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+    }
+  }
+
+  void _reportVisiblePages() {
+    final indices = _visiblePages;
+    final signature = '${_ready.index}:${indices.join(',')}';
+    if (_reportedPages == signature) return;
+    _reportedPages = signature;
+    final current = _ready.current;
+    final refs = [
+      for (final i in indices)
+        TalmudDafRef(_ready.pages[i].tract, _ready.pages[i].page),
+    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _reportedPages == signature) {
+        widget.onVisiblePagesChanged?.call(current, refs);
+      }
+    });
+  }
+
+  void _prepared() {
+    for (final i in _visiblePages) {
+      for (
+        var n = math.max(0, i - widget.prefetchRadius);
+        n <= math.min(_ready.pages.length - 1, i + widget.prefetchRadius);
+        n++
+      ) {
+        final page = _cache.peek(n);
+        if (page != null) {
+          _pageAspects[n] = page.page.aspect;
+          _continuousBaseAspect ??= page.page.aspect;
+        }
+      }
+    }
+    _reportVisiblePages();
+    for (final i in _visiblePages) {
+      final page = _cache.peek(i);
+      if (page != null) selection.register(i, page.page);
+    }
+    if (_dragging &&
+        _pendingEdge != null &&
+        _pendingEdgeTarget == _ready.index) {
+      final page = _cache.peek(_ready.index);
+      if (page != null) {
+        final index = DafTextIndex(page.page);
+        final fragments = index.streams[selection.stream];
+        if (fragments != null && fragments.isNotEmpty) {
+          final f = _pendingEdge! > 0 ? fragments.first : fragments.last;
+          selection.extend(
+            _ready.index,
+            f.element,
+            _pendingEdge! > 0 ? 0 : f.text.length,
+            moveAnchor: _movingAnchor,
+          );
+        }
+        _cancelPendingEdge();
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _focusVisibleCache() {
+    final indices = _visiblePages;
+    _cache.focusRange(indices.first, indices.last, current: _ready.index);
+  }
+
   void _onState(BuildContext context, TalmudDafState state) {
     if (state is! TalmudDafReady) return;
-    final moved = state.index != _ready.index;
-    setState(() => _ready = state);
-    if (!moved) return;
-    _cache.focus(state.index);
-    _transform.value = Matrix4.identity();
-    widget.onPageChanged?.call(state.current);
+    final revision = ++_navigationRevision;
+    final previous = _ready.index;
+    final moved = state.index != previous;
+    final fromScroll = _scrollRequests.remove(state.index);
+    Future<void> update() async {
+      if (!mounted || revision != _navigationRevision) return;
+      setState(() {
+        _ready = state;
+        if (_mode == DafBookLayout.single && !fromScroll) {
+          _continuousVisible = [state.index];
+        }
+      });
+      if (!moved) return;
+      _focusVisibleCache();
+      if (_mode != DafBookLayout.single) {
+        await Future.wait([for (final i in _visiblePages) _cache.get(i)]);
+        if (!mounted || revision != _navigationRevision) return;
+      }
+      _prepared();
+      widget.onPageChanged?.call(state.current);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || revision != _navigationRevision) return;
+        if (_mode == DafBookLayout.single && !fromScroll) {
+          _continuous.jumpToPage(state.index);
+          _scrollTarget = null;
+        }
+        if (_mode == DafBookLayout.single && !fromScroll) _applyFit();
+      });
+    }
+
+    final previousSpread = dafSpread(previous, state.pages.length, _mode);
+    final targetSpread = dafSpread(state.index, state.pages.length, _mode);
+    if (moved &&
+        _mode != DafBookLayout.single &&
+        !listEquals(previousSpread, targetSpread)) {
+      unawaited(
+        _bookTurn
+            .turn(forward: state.index > previous, update: update)
+            .then((_) {
+              if (mounted && revision == _navigationRevision) _applyFit();
+            })
+            .catchError((Object error) {
+              if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+            }),
+      );
+    } else {
+      unawaited(update());
+    }
   }
 
-  void _next() => context.read<TalmudDafBloc>().add(const TalmudDafNextPage());
-  void _previous() =>
-      context.read<TalmudDafBloc>().add(const TalmudDafPreviousPage());
-
-  static bool get _noModifiers {
-    final k = HardwareKeyboard.instance;
-    return !k.isShiftPressed &&
-        !k.isControlPressed &&
-        !k.isAltPressed &&
-        !k.isMetaPressed;
+  void _go(int target, {bool fromScroll = false}) {
+    final state = context.read<TalmudDafBloc>().state;
+    if (target < 0 ||
+        target >= _ready.pages.length ||
+        (state is TalmudDafReady && target == state.index)) {
+      return;
+    }
+    if (fromScroll) {
+      if (_scrollTarget != null && target != _scrollTarget) return;
+      _scrollRequests.add(target);
+    } else {
+      _scrollTarget = _mode == DafBookLayout.single ? target : null;
+      _scrollRequests.clear();
+    }
+    context.read<TalmudDafBloc>().add(TalmudDafPageRequested(target));
   }
 
-  // כמו ב-PDF: שמאלה / PageDown קדימה, ימינה / PageUp אחורה.
+  List<int?> get _navigationSpread {
+    final state = context.read<TalmudDafBloc>().state;
+    return state is TalmudDafReady
+        ? dafSpread(state.index, state.pages.length, _mode)
+        : _spread;
+  }
+
+  void _next() {
+    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    _go(_navigationSpread.whereType<int>().last + 1);
+  }
+
+  void _previous() {
+    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    _go(_navigationSpread.whereType<int>().first - 1);
+  }
+
+  Future<void> _setMode(DafBookLayout mode) async {
+    final latest = context.read<TalmudDafBloc>().state;
+    final moved = latest is TalmudDafReady && latest.index != _ready.index;
+    _navigationRevision++;
+    _scrollTarget = null;
+    setState(() {
+      if (latest is TalmudDafReady) _ready = latest;
+      _mode = mode;
+      _continuousVisible = [_ready.index];
+      _reportedPages = null;
+      _manualZoom = false;
+    });
+    _focusVisibleCache();
+    _prepared();
+    _applyFit();
+    _reportCommands();
+    if (moved) widget.onPageChanged?.call(_ready.current);
+    _requestFocus();
+    final key = _preferenceKey;
+    if (key != null && Settings.isInitialized) {
+      await Settings.setValue<String>(key, mode.name);
+    }
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (bookViewMatchesFitShortcut(event)) {
+      final g = _geometry;
+      if (g == null) return KeyEventResult.ignored;
+      _fit(bookViewNextFitIsPage(zoom: _scale, widthZoom: g.fitWidth));
+      return KeyEventResult.handled;
+    }
+    final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
-    if (!_noModifiers) return KeyEventResult.ignored;
+    if ((keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        key == LogicalKeyboardKey.keyP &&
+        widget.onPrint != null) {
+      unawaited(_requestPrint(DafPrintKind.page));
+      return KeyEventResult.handled;
+    }
+    if ((keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        key == LogicalKeyboardKey.keyC &&
+        selection.hasSelection) {
+      unawaited(_copy());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape && selection.anchor != null) {
+      selection.clear();
+      _contextMenu.remove();
+      return KeyEventResult.handled;
+    }
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageDown) {
       _next();
@@ -212,225 +685,793 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       _previous();
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowUp) {
+      _panBy(Offset(0, key == LogicalKeyboardKey.arrowDown ? -40 : 40));
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
-  double get _scale => _transform.value.getMaxScaleOnAxis();
+  Future<void> _copy() async {
+    try {
+      final text =
+          await (widget.copyText?.call(selection) ?? selection.selectedText());
+      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
+    } catch (_) {
+      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+    }
+    _contextMenu.remove();
+  }
 
-  /// כמה פיקסלי גלילה מכפילים את ההגדלה ב-e, כברירת המחדל של
-  /// InteractiveViewer.
-  static const double _wheelScaleFactor = 200;
+  void _showCopyMenu(Offset point) {
+    if (!selection.hasSelection || !mounted) return;
+    _contextMenu.show(
+      context: context,
+      contextMenuBuilder: (context) => AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: TextSelectionToolbarAnchors(primaryAnchor: point),
+        buttonItems: [
+          ContextMenuButtonItem(
+            type: ContextMenuButtonType.copy,
+            onPressed: () => unawaited(_copy()),
+          ),
+        ],
+      ),
+    );
+  }
 
-  /// גלגלת העכבר: בלי Ctrl גוללת את העמוד, עם Ctrl מגדילה סביב הסמן.
-  /// ה-InteractiveViewer אינו מטפל בגלגלת בעצמו (ראו `scaleFactor` שם), כי
-  /// הוא מקבל כל אירוע גלילה ומגדיל גם בלי Ctrl.
+  (int, DafHit)? _hit(Offset global, {bool nearest = false}) {
+    (int, DafHit)? result;
+    var distance = double.infinity;
+    for (final i in _visiblePages) {
+      final box = _pageKeys[i]?.currentContext?.findRenderObject();
+      final page = _cache.peek(i);
+      if (box is! RenderBox || page == null || !box.hasSize) continue;
+      final local = box.globalToLocal(global);
+      if (!nearest && !(Offset.zero & box.size).contains(local)) continue;
+      final p = page.toPage(local, box.size);
+      final hit = page.hitTest(
+        p,
+        stream: nearest ? selection.stream : null,
+        nearest: nearest,
+      );
+      if (hit == null ||
+          page.page.elements[hit.element].selectionStream == null) {
+        continue;
+      }
+      final r = page.elementRect(hit.element)!;
+      final d = (r.center - p).distanceSquared;
+      if (d < distance) {
+        distance = d;
+        result = (i, hit);
+      }
+    }
+    return result;
+  }
+
+  bool _nearHandle(Offset global) {
+    if (!selection.hasSelection) return false;
+    for (final pos in [selection.anchor, selection.extent]) {
+      if (pos == null) continue;
+      final box = _pageKeys[pos.page]?.currentContext?.findRenderObject();
+      final page = _cache.peek(pos.page);
+      if (box is! RenderBox || page == null) continue;
+      final ends = selection.ordered;
+      final isStart = ends != null && identical(pos, ends.$1);
+      final caret = page.caretRect(
+        pos.element,
+        pos.offset,
+        affinity: isStart ? TextAffinity.downstream : TextAffinity.upstream,
+      );
+      if (caret == null) continue;
+      final point = box.localToGlobal(
+        page.fromPage(Offset(caret.left, caret.bottom), box.size),
+      );
+      if ((point - global).distance < 28) return true;
+    }
+    return false;
+  }
+
+  void _cancelPendingEdge() {
+    _pendingEdge = null;
+    _pendingEdgeTarget = null;
+  }
+
+  bool _begin(Offset point, {bool word = false}) {
+    _cancelPendingEdge();
+    _requestFocus();
+    _contextMenu.remove();
+    final h = _hit(point);
+    if (h == null) {
+      selection.clear();
+      return false;
+    }
+    selection.begin(h.$1, h.$2.element, h.$2.offset, word: word);
+    _dragging = true;
+    _movingAnchor = false;
+    _dragGlobal = point;
+    _edgeTimer?.cancel();
+    _edgeTimer = Timer.periodic(
+      const Duration(milliseconds: 100),
+      (_) => _edgeScroll(),
+    );
+    setState(() {});
+    return true;
+  }
+
+  void _extend(Offset point, {bool moveAnchor = false}) {
+    _dragGlobal = point;
+    _movingAnchor = moveAnchor;
+    final h = _hit(point, nearest: true);
+    if (h != null) {
+      selection.extendGlyph(
+        h.$1,
+        h.$2.element,
+        h.$2.offset,
+        moveAnchor: moveAnchor,
+      );
+    }
+  }
+
+  void _finish() {
+    _edgeTimer?.cancel();
+    _cancelPendingEdge();
+    _dragging = false;
+    _mousePointer = null;
+    if (mounted) setState(() {});
+    final point = _dragGlobal;
+    if (point != null) _showCopyMenu(point);
+  }
+
+  void _onTapUp(TapUpDetails details) {
+    if (details.kind == PointerDeviceKind.touch) {
+      _begin(details.globalPosition);
+      _finish();
+    }
+  }
+
+  void _edgeScroll() {
+    final box = _readerKey.currentContext?.findRenderObject();
+    final global = _dragGlobal;
+    if (!_dragging || box is! RenderBox || global == null) return;
+    final p = box.globalToLocal(global);
+    final before = _mode == DafBookLayout.single
+        ? _continuous.offset
+        : _transform.value.getTranslation().y;
+    final top = p.dy < 28, bottom = p.dy > _viewport.height - 28;
+    if (top || bottom) _panBy(Offset(0, top ? 20 : -20));
+    final after = _mode == DafBookLayout.single
+        ? _continuous.offset
+        : _transform.value.getTranslation().y;
+    if (before != after) {
+      _extend(global, moveAnchor: _movingAnchor);
+      return;
+    }
+    if (_mode == DafBookLayout.single) return;
+    final forward = p.dx < 20 || bottom;
+    final backward = p.dx > _viewport.width - 20 || top;
+    if ((!forward && !backward) ||
+        DateTime.now().difference(_lastTurn).inMilliseconds < 900) {
+      return;
+    }
+    final target = forward
+        ? _spread.whereType<int>().last + 1
+        : _spread.whereType<int>().first - 1;
+    if (target < 0 || target >= _ready.pages.length) return;
+    _lastTurn = DateTime.now();
+    _pendingEdge = forward ? 1 : -1;
+    _pendingEdgeTarget = target;
+    _go(target);
+  }
+
+  double get _scale {
+    final m = _transform.value.storage;
+    return math.sqrt(m[0] * m[0] + m[1] * m[1]);
+  }
+
+  void _setTransform(double scale, Offset translation) {
+    final g = _geometry;
+    if (g == null) return;
+    final t = g.constrain(translation, scale);
+    _transform.value = Matrix4.identity()
+      ..setTranslationRaw(t.dx, _mode == DafBookLayout.single ? 0 : t.dy, 0)
+      ..scaleByDouble(scale, scale, scale, 1);
+  }
+
+  void _applyFit() {
+    final g = _geometry;
+    if (g == null) return;
+    if (_manualZoom) {
+      final t = _transform.value.getTranslation();
+      _setTransform(_scale.clamp(_minimumScale(g), maxScale), Offset(t.x, t.y));
+      return;
+    }
+    final target = math.max(
+      _minimumScale(g),
+      _fitPageMode ? g.fitPage : g.fitWidth,
+    );
+    _setTransform(target, Offset(0, _transform.value.getTranslation().y));
+  }
+
+  void _fit(bool page) {
+    _manualZoom = false;
+    _fitPageMode = page;
+    _applyFit();
+    _requestFocus();
+  }
+
+  double _minimumScale(DafReaderGeometry g) => _mode == DafBookLayout.single
+      ? math.max(
+          math.min(.1, g.fitPage),
+          _viewport.height / (g.scene.height * (_continuousBudget - 2)),
+        )
+      : math.min(.1, g.fitPage);
+
+  void _zoomBy(double factor) =>
+      _zoomAt(_transform.toScene(_viewport.center(Offset.zero)), factor);
+
+  void _zoomAt(Offset scenePoint, double factor) {
+    final g = _geometry;
+    if (g == null) return;
+    _manualZoom = true;
+    final s = _scale,
+        next = (_scale * factor).clamp(_minimumScale(g), maxScale).toDouble();
+    final t = _transform.value.getTranslation();
+    final screen = Offset(t.x, t.y) + scenePoint * s;
+    if (_mode == DafBookLayout.single && next != s) {
+      _continuous.anchorResizeAt(screen.dy.clamp(0, _viewport.height));
+    }
+    _setTransform(next, screen - scenePoint * next);
+  }
+
+  void _panBy(Offset delta) {
+    if (_mode == DafBookLayout.single) _continuous.scrollBy(-delta.dy);
+    final t = _transform.value.getTranslation();
+    _setTransform(_scale, Offset(t.x, t.y) + delta);
+  }
+
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent ||
         event.kind == PointerDeviceKind.trackpad) {
       return;
     }
+    if (_mode == DafBookLayout.single &&
+        !HardwareKeyboard.instance.isControlPressed) {
+      return;
+    }
     GestureBinding.instance.pointerSignalResolver.register(event, (e) {
       final scroll = e as PointerScrollEvent;
-      final delta = scroll.scrollDelta;
       if (HardwareKeyboard.instance.isControlPressed) {
-        if (delta.dy != 0) {
-          _zoomAt(
-            scroll.localPosition,
-            math.exp(-delta.dy / _wheelScaleFactor),
-          );
-        }
+        _zoomAt(
+          _transform.toScene(scroll.localPosition),
+          math.exp(-scroll.scrollDelta.dy / 200),
+        );
       } else {
-        _panBy(Offset(-delta.dx, -delta.dy));
+        _panBy(-scroll.scrollDelta);
       }
     });
   }
 
-  /// מגדיל פי [factor] כך שהנקודה [scenePoint] בעמוד נשארת מתחת לסמן.
-  void _zoomAt(Offset scenePoint, double factor) {
-    final s = _scale;
-    final next = (s * factor).clamp(1.0, maxScale).toDouble();
-    if (next == s) return;
-    final t = _transform.value.getTranslation();
-    final screen = Offset(t.x, t.y) + scenePoint * s;
-    final origin = screen - scenePoint * next;
-    _transform.value = Matrix4.identity()
-      ..setTranslationRaw(origin.dx, origin.dy, 0)
-      ..scaleByDouble(next, next, 1, 1);
-    _panBy(Offset.zero);
+  void _reportCommands() {
+    final g = _geometry;
+    widget.commands?.report(
+      layout: _mode,
+      scale: _scale,
+      nextFitIsPage:
+          g != null &&
+          bookViewNextFitIsPage(zoom: _scale, widthZoom: g.fitWidth),
+    );
   }
 
-  void _panBy(Offset delta) {
-    final page = _cache.peek(_ready.index);
-    if (page == null || _viewport.isEmpty) return;
-    final s = _scale;
-    final contentW = _viewport.width * s;
-    final contentH = _viewport.width * page.size.height / page.size.width * s;
-    final m = _transform.value.clone();
-    final t = m.getTranslation();
-    final x = (t.x + delta.dx)
-        .clamp(
-          math.min(0.0, _viewport.width - contentW),
-          0.0,
-        )
-        .toDouble();
-    final y = (t.y + delta.dy)
-        .clamp(
-          math.min(0.0, _viewport.height - contentH),
-          0.0,
-        )
-        .toDouble();
-    m.setTranslationRaw(x, y, t.z);
-    _transform.value = m;
-  }
-
-  void _onInteractionEnd(ScaleEndDetails details) {
-    // החלקה מדפדפת רק כשהעמוד ברוחב התצוגה; בהגדלה הגרירה מזיזה את העמוד.
-    if (details.pointerCount > 1 || _scale > 1.01) return;
-    final v = details.velocity.pixelsPerSecond;
-    if (v.dx.abs() <= v.dy.abs()) return;
-    if (shouldCommitPageTurn(velocity: v.dx, progress: 0)) {
-      _next();
-    } else if (shouldCommitPageTurn(velocity: -v.dx, progress: 0)) {
-      _previous();
+  void _syncViewports() {
+    final g = _geometry;
+    if (g == null) return;
+    _reportCommands();
+    if (_mode == DafBookLayout.single) {
+      final x = _transform.value.getTranslation().x + g.margin * _scale;
+      for (final i in _visiblePages) {
+        final y =
+            _continuous.pageOffset(i) + g.margin * _scale - _continuous.offset;
+        _viewports.putIfAbsent(i, DafViewport.new).viewportSize = _viewport;
+        _viewports[i]!.update(
+          visibleRect: (Offset.zero & _viewport).shift(-Offset(x, y)),
+        );
+      }
+      return;
     }
+    final visible = MatrixUtils.inverseTransformRect(
+      _transform.value,
+      Offset.zero & _viewport,
+    );
+    final spread = _spread;
+    for (var slot = 0; slot < spread.length; slot++) {
+      final i = spread[slot];
+      if (i == null) continue;
+      final x =
+          g.margin + (spread.length - 1 - slot) * (g.pageWidth + g.margin);
+      _viewports.putIfAbsent(i, DafViewport.new).viewportSize = _viewport;
+      _viewports[i]!.update(
+        visibleRect: visible.shift(-Offset(x, g.margin)),
+        scale: _scale,
+      );
+    }
+    // Lazy page widgets may remain alive off screen; their viewports live until dispose.
   }
 
   @override
-  Widget build(BuildContext context) {
-    final paper = AppSurfaces.readerBackground(context);
-    return BlocListener<TalmudDafBloc, TalmudDafState>(
-      listener: _onState,
-      child: Focus(
-        focusNode: _focusNode,
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: ColoredBox(
-          color: paper,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              _viewport = constraints.biggest;
-              _dafViewport.viewportSize = _viewport;
-              return Stack(
-                children: [
-                  Positioned.fill(child: _buildPage(constraints.maxWidth)),
-                  ..._buildTurnButtons(context),
-                ],
-              );
-            },
+  Widget build(BuildContext context) =>
+      BlocListener<TalmudDafBloc, TalmudDafState>(
+        listener: _onState,
+        child: Focus(
+          focusNode: _focusNode,
+          autofocus: widget.focusKey == null,
+          onKeyEvent: _onKey,
+          child: ColoredBox(
+            color: AppSurfaces.readerBackground(context),
+            child: Column(
+              children: [
+                if (widget.focusKey == null)
+                  ListenableBuilder(
+                    listenable: _transform,
+                    builder: (context, _) => _toolbar(),
+                  ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (_viewport != constraints.biggest) {
+                        _viewport = constraints.biggest;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _applyFit();
+                        });
+                      }
+                      return Stack(
+                        key: _readerKey,
+                        children: [
+                          Positioned.fill(
+                            child: DafBookTurn(
+                              controller: _bookTurn,
+                              spreadBounds: _bookSpreadBounds,
+                              enabled: _mode != DafBookLayout.single,
+                              paper: AppSurfaces.readerBackground(context),
+                              shadow: Theme.of(context).colorScheme.shadow,
+                              edge: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
+                              child: _buildScene(),
+                            ),
+                          ),
+                          if (_mode != DafBookLayout.single)
+                            ..._buildTurnButtons(context),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+      );
+
+  Rect? _bookSpreadBounds() {
+    final geometry = _geometry;
+    if (geometry == null) return null;
+    return MatrixUtils.transformRect(
+      _transform.value,
+      Rect.fromLTWH(
+        geometry.margin,
+        geometry.margin,
+        geometry.scene.width - 2 * geometry.margin,
+        geometry.pageWidth * geometry.aspect,
+      ).inflate(
+        _cache.style.showPageBorder
+            ? DafPageView.borderPaddingFor(geometry.pageWidth)
+            : 0,
       ),
     );
   }
 
-  Widget _buildPage(double width) {
-    return ListenableBuilder(
-      listenable: _cache,
-      builder: (context, _) {
-        final index = _ready.index;
-        final page = _cache.peek(index);
-        if (page == null) {
-          final error = _cache.errors[index];
-          if (error != null) {
-            return OtzariaErrorState(
-              title: 'טעינת הדף נכשלה',
-              details: error,
-            );
+  Widget _toolbar() {
+    final compact = AppDensity.of(context).isCompact;
+    ActionButtonData action(
+      IconData icon,
+      String tip,
+      VoidCallback callback,
+      ToolbarActionId id, {
+      bool selected = false,
+    }) => ActionButtonData.simple(
+      icon: icon,
+      tooltip: tip,
+      onPressed: () {
+        callback();
+        _requestFocus();
+      },
+      compact: compact,
+      actionId: id,
+      selected: selected,
+    );
+    final modes = [
+      for (final mode in DafBookLayout.values)
+        action(
+          FluentIcons.book_open_24_regular,
+          switch (mode) {
+            DafBookLayout.single => 'גלילה רציפה',
+            DafBookLayout.cover => 'תצוגת ספר — עמוד ראשון בודד',
+            DafBookLayout.pairs => 'תצוגת ספר — זוגות מההתחלה',
+          },
+          () => unawaited(_setMode(mode)),
+          ToolbarActionId.viewMode,
+          selected: _mode == mode,
+        ),
+    ];
+    return FloatingPanel(
+      child: ResponsiveActionBar(
+        alwaysInMenu: const [],
+        actions: [
+          ActionButtonData.split(
+            icon: FluentIcons.book_open_24_regular,
+            tooltip: 'תצוגת ספר',
+            onPressed: () => unawaited(
+              _setMode(
+                _mode == DafBookLayout.single
+                    ? DafBookLayout.cover
+                    : DafBookLayout.single,
+              ),
+            ),
+            menuItems: modes,
+            compact: compact,
+            selected: _mode != DafBookLayout.single,
+            actionId: ToolbarActionId.viewMode,
+          ),
+          action(
+            FluentIcons.subtract_24_regular,
+            'הקטן',
+            () => _zoomAt(
+              _transform.toScene(_viewport.center(Offset.zero)),
+              1 / 1.2,
+            ),
+            ToolbarActionId.zoomOut,
+          ),
+          action(
+            FluentIcons.add_24_regular,
+            'הגדל',
+            () =>
+                _zoomAt(_transform.toScene(_viewport.center(Offset.zero)), 1.2),
+            ToolbarActionId.zoomIn,
+          ),
+          buildBookViewFitAction(
+            nextIsPage:
+                _geometry != null &&
+                bookViewNextFitIsPage(
+                  zoom: _scale,
+                  widthZoom: _geometry!.fitWidth,
+                ),
+            onPressed: () => _fit(
+              _geometry != null &&
+                  bookViewNextFitIsPage(
+                    zoom: _scale,
+                    widthZoom: _geometry!.fitWidth,
+                  ),
+            ),
+            compact: compact,
+          ),
+          if (widget.onToggleCommentary != null)
+            action(
+              FluentIcons.book_question_mark_24_regular,
+              'מפרשים בצד',
+              widget.onToggleCommentary!,
+              ToolbarActionId.openCommentatorsTab,
+            ),
+          if (widget.onPrint != null)
+            ActionButtonData.split(
+              icon: FluentIcons.print_24_regular,
+              tooltip: 'הדפס',
+              onPressed: () => unawaited(_requestPrint(DafPrintKind.page)),
+              compact: compact,
+              actionId: ToolbarActionId.print,
+              menuItems: [
+                for (final kind in DafPrintKind.values)
+                  action(
+                    FluentIcons.print_24_regular,
+                    switch (kind) {
+                      DafPrintKind.page => 'הדפס עמוד זה',
+                      DafPrintKind.spread => 'הדפס כפולה זו',
+                      DafPrintKind.range => 'הדפס טווח עמודים',
+                    },
+                    () => unawaited(_requestPrint(kind)),
+                    ToolbarActionId.print,
+                  ),
+              ],
+            ),
+          if (selection.hasSelection)
+            action(
+              FluentIcons.copy_24_regular,
+              'העתק',
+              () => unawaited(_copy()),
+              ToolbarActionId.plugin,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScene() => ListenableBuilder(
+    listenable: Listenable.merge([_cache, _transform]),
+    builder: (context, _) {
+      final g = _geometry;
+      if (g == null) {
+        final error = _cache.errors[_ready.index];
+        return error == null
+            ? const _DelayedLoading()
+            : OtzariaErrorState(title: 'טעינת הדף נכשלה', details: error);
+      }
+      _syncViewports();
+      if (_mode == DafBookLayout.single) return _buildContinuous(g);
+      final spread = _spread;
+      final scene = SizedBox(
+        width: g.scene.width,
+        height: g.scene.height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: g.margin),
+            for (var slot = 0; slot < spread.length; slot++) ...[
+              SizedBox(
+                width: g.pageWidth,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: g.margin),
+                  child: _pageSlot(spread[slot], g),
+                ),
+              ),
+              SizedBox(width: g.margin),
+            ],
+          ],
+        ),
+      );
+      return CtrlWheelZoomOptOut(
+        child: Listener(
+          onPointerDown: (e) {
+            _requestFocus();
+            if (e.kind == PointerDeviceKind.mouse &&
+                e.buttons == kPrimaryMouseButton &&
+                !HardwareKeyboard.instance.isControlPressed) {
+              if (!_nearHandle(e.position) && _begin(e.position)) {
+                _mousePointer = e.pointer;
+              }
+            }
+          },
+          onPointerMove: (e) {
+            if (_mousePointer == e.pointer && _dragging) _extend(e.position);
+          },
+          onPointerUp: (e) {
+            if (_mousePointer == e.pointer) _finish();
+          },
+          onPointerCancel: (e) {
+            if (_mousePointer == e.pointer) _finish();
+          },
+          onPointerSignal: _onPointerSignal,
+          child: GestureDetector(
+            onTapUp: _onTapUp,
+            onSecondaryTapUp: (d) => _showCopyMenu(d.globalPosition),
+            onLongPressStart: (d) => _begin(d.globalPosition, word: true),
+            onLongPressMoveUpdate: (d) => _extend(d.globalPosition),
+            onLongPressEnd: (_) => _finish(),
+            child: InteractiveViewer(
+              transformationController: _transform,
+              constrained: false,
+              minScale: _minimumScale(g),
+              maxScale: maxScale,
+              panEnabled: !_dragging,
+              scaleEnabled: !_dragging,
+              scaleFactor: double.maxFinite,
+              onInteractionEnd: (d) {
+                if (_dragging || d.pointerCount > 1 || _scale > 1.01) return;
+                final v = d.velocity.pixelsPerSecond;
+                if (v.dx.abs() <= v.dy.abs()) return;
+                if (shouldCommitPageTurn(velocity: v.dx, progress: 0)) {
+                  _next();
+                } else if (shouldCommitPageTurn(velocity: -v.dx, progress: 0)) {
+                  _previous();
+                }
+              },
+              child: scene,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  double _continuousExtent(DafReaderGeometry g, int page) =>
+      (g.pageWidth * (_pageAspects[page] ?? _continuousBaseAspect ?? g.aspect) +
+          2 * g.margin) *
+      _scale;
+
+  List<double> _continuousExtents(DafReaderGeometry g) => [
+    for (var i = 0; i < _ready.pages.length; i++) _continuousExtent(g, i),
+  ];
+
+  Widget _buildContinuous(DafReaderGeometry g) => CtrlWheelZoomOptOut(
+    child: CtrlWheelZoom(
+      onZoom: (zoomIn) => _zoomBy(zoomIn ? 1.2 : 1 / 1.2),
+      child: Listener(
+        onPointerDown: (e) {
+          _requestFocus();
+          if (e.kind == PointerDeviceKind.mouse &&
+              e.buttons == kPrimaryMouseButton &&
+              !HardwareKeyboard.instance.isControlPressed &&
+              !_nearHandle(e.position) &&
+              _begin(e.position)) {
+            _mousePointer = e.pointer;
           }
-          return const _DelayedLoading();
-        }
-        // Ctrl+גלגלת מגדילה את הדף, לא את גופן הטקסט של מסך הספר.
-        return CtrlWheelZoomOptOut(
-          child: InteractiveViewer(
-            transformationController: _transform,
-            constrained: false,
-            minScale: 1,
-            maxScale: maxScale,
-            // הגלגלת מטופלת ב-_onPointerSignal; כך אירוע גלילה אינו מגדיל.
-            scaleFactor: double.maxFinite,
-            onInteractionEnd: _onInteractionEnd,
-            child: Listener(
-              onPointerSignal: _onPointerSignal,
-              child: SizedBox(
-                width: width,
-                child: Semantics(
-                  label: '${page.page.tract} ${_dafLabel(page.page.page)}',
-                  image: true,
-                  child: DafPageView(page: page, viewport: _dafViewport),
+        },
+        onPointerMove: (e) {
+          if (_mousePointer == e.pointer && _dragging) _extend(e.position);
+        },
+        onPointerUp: (e) {
+          if (_mousePointer == e.pointer) _finish();
+        },
+        onPointerCancel: (e) {
+          if (_mousePointer == e.pointer) _finish();
+        },
+        onPointerSignal: _onPointerSignal,
+        child: GestureDetector(
+          onTapUp: _onTapUp,
+          onSecondaryTapUp: (d) => _showCopyMenu(d.globalPosition),
+          onLongPressStart: (d) => _begin(d.globalPosition, word: true),
+          onLongPressMoveUpdate: (d) => _extend(d.globalPosition),
+          onLongPressEnd: (_) => _finish(),
+          onHorizontalDragUpdate: (d) {
+            if (!_dragging && !_continuous.isPinching) {
+              _panBy(Offset(d.delta.dx, 0));
+            }
+          },
+          child: DafContinuousView(
+            controller: _continuous,
+            pageCount: _ready.pages.length,
+            initialPage: _ready.index,
+            pageExtent: g.scene.height * _scale,
+            pageExtents: _continuousExtents(g),
+            onPinchUpdate: (point, factor) {
+              if (!_dragging) _zoomAt(_transform.toScene(point), factor);
+            },
+            onPageChanged: (index) => _go(index, fromScroll: true),
+            onVisiblePagesChanged: (indices) {
+              if (!mounted || listEquals(indices, _continuousVisible)) return;
+              if (indices.length > _continuousBudget) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _applyFit();
+                });
+                return;
+              }
+              _continuousVisible = indices;
+              _focusVisibleCache();
+              _syncViewports();
+              _prepared();
+            },
+            pageBuilder: (context, index) => Transform.translate(
+              offset: Offset(_transform.value.getTranslation().x, 0),
+              child: OverflowBox(
+                // ui-lint: allow UIL-021 — מערכת הציור משתמשת בקואורדינטות דף פיזיות משמאל לימין, גם בממשק RTL
+                alignment: Alignment.topLeft,
+                minWidth: g.scene.width * _scale,
+                maxWidth: g.scene.width * _scale,
+                child: SizedBox(
+                  width: g.scene.width * _scale,
+                  height: _continuousExtent(g, index),
+                  child: Padding(
+                    padding: EdgeInsets.all(g.margin * _scale),
+                    child: _pageSlot(index, g, displayScale: _scale),
+                  ),
                 ),
               ),
             ),
           ),
-        );
-      },
-    );
-  }
+        ),
+      ),
+    ),
+  );
 
-  static String _dafLabel(String stem) {
-    final pos = TalmudDafPosition.fromStem(stem);
-    return pos?.tocLabel ?? stem;
+  Widget _pageSlot(int? i, DafReaderGeometry g, {double displayScale = 1}) {
+    if (i == null) {
+      return SizedBox(height: g.pageWidth * g.aspect * displayScale);
+    }
+    final page = _cache.peek(i);
+    if (page == null) {
+      final error = _cache.errors[i];
+      return SizedBox(
+        height: g.pageWidth * g.aspect * displayScale,
+        child: error == null
+            ? const _DelayedLoading()
+            : OtzariaErrorState(title: 'טעינת הדף נכשלה', details: error),
+      );
+    }
+    selection.register(i, page.page);
+    final key = _pageKeys.putIfAbsent(i, GlobalKey.new);
+    return SizedBox(
+      key: key,
+      height: g.pageWidth * page.page.aspect * displayScale,
+      child: DafSelectablePage(
+        page: page,
+        index: i,
+        selection: selection,
+        viewport: _viewports[i],
+        screenScale: _mode == DafBookLayout.single ? 1 : _scale,
+        onHandleDrag: (point, anchor) {
+          if (!_dragging) {
+            _dragging = true;
+            _edgeTimer?.cancel();
+            _edgeTimer = Timer.periodic(
+              const Duration(milliseconds: 100),
+              (_) => _edgeScroll(),
+            );
+            setState(() {});
+          }
+          _extend(point, moveAnchor: anchor);
+        },
+        onHandleEnd: _finish,
+      ),
+    );
   }
 
   List<Widget> _buildTurnButtons(BuildContext context) {
-    final size = (_viewport.shortestSide * 0.10).clamp(
+    final size = (_viewport.shortestSide * .1).clamp(
       AppTokens.iconXL,
       AppTokens.iconXL * 1.5,
     );
-    // במגע אין ריחוף — שם הלחצנים גלויים תמיד.
-    final hoverGated = !Platform.isAndroid && !Platform.isIOS;
-    Widget edge({
-      required _Edge side,
-      required IconData icon,
-      required String tooltip,
-      required VoidCallback? onPressed,
-    }) {
+    Widget edge(_Edge side, VoidCallback? callback, IconData icon, String tip) {
       final visible =
-          onPressed != null && (!hoverGated || _hoveredEdge == side);
-      final button = IgnorePointer(
-        ignoring: !visible,
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: AppMotion.duration(context, AppTokens.animFast),
-          alwaysIncludeSemantics: true,
-          child: BookViewTurnButton(
-            icon: icon,
-            tooltip: tooltip,
-            size: size,
-            onPressed: onPressed ?? () {},
-          ),
-        ),
-      );
-      final isStart =
-          (side == _Edge.right) ==
-          (Directionality.of(context) == TextDirection.rtl);
+          !_dragging &&
+          (Platform.isAndroid || Platform.isIOS || _hoveredEdge == side);
       return PositionedDirectional(
         top: 0,
         bottom: 0,
-        start: isStart ? 0 : null,
-        end: isStart ? null : 0,
+        start: side == _Edge.right ? 0 : null,
+        end: side == _Edge.left ? 0 : null,
         width: size + AppTokens.spaceMD * 2,
         child: MouseRegion(
           opaque: false,
           onEnter: (_) => setState(() => _hoveredEdge = side),
           onExit: (_) => setState(() => _hoveredEdge = null),
-          child: Center(child: button),
+          child: Center(
+            child: IgnorePointer(
+              ignoring: !visible,
+              child: AnimatedOpacity(
+                opacity: visible ? 1 : 0,
+                duration: AppMotion.duration(context, AppTokens.animFast),
+                child: BookViewTurnButton(
+                  icon: icon,
+                  tooltip: tip,
+                  size: size,
+                  onPressed: callback == null
+                      ? () {}
+                      : () {
+                          callback();
+                          _requestFocus();
+                        },
+                ),
+              ),
+            ),
+          ),
         ),
       );
     }
 
     return [
-      edge(
-        side: _Edge.right,
-        icon: FluentIcons.chevron_left_24_regular,
-        tooltip: 'הפוך דף אחורה',
-        onPressed: _ready.hasPrevious ? _previous : null,
-      ),
-      edge(
-        side: _Edge.left,
-        icon: FluentIcons.chevron_right_24_regular,
-        tooltip: 'הפוך דף קדימה',
-        onPressed: _ready.hasNext ? _next : null,
-      ),
+      if (_spread.whereType<int>().first > 0)
+        edge(
+          _Edge.right,
+          _previous,
+          FluentIcons.chevron_left_24_regular,
+          'הפוך דף אחורה',
+        ),
+      if (_spread.whereType<int>().last < _ready.pages.length - 1)
+        edge(
+          _Edge.left,
+          _next,
+          FluentIcons.chevron_right_24_regular,
+          'הפוך דף קדימה',
+        ),
     ];
   }
 }

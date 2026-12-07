@@ -195,6 +195,25 @@ void main() {
     ))!;
   }
 
+  test(
+    'a saved PDF preference resolves ordinary Bavli opening to PDF',
+    () async {
+      await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
+      final built = _buildLibrary();
+      DataRepository.instance.library = Future.value(built.library);
+      expect(talmudBavliOpensInPdf(), isTrue);
+      expect(await resolveTalmudBavliPdfBook(built.text), isNotNull);
+      expect(
+        await resolveTalmudBavliPdfBook(built.text, forcePdf: false),
+        isNull,
+      );
+      expect(
+        await resolveTalmudBavliPdfBook(built.text, forcePdf: true),
+        isNotNull,
+      );
+    },
+  );
+
   group('openLibraryBookPerTalmudBavliFormat', () {
     testWidgets('הגדרת PDF: מסכת טקסט בלי מיקום נפתחת כ-PDF בדף 1', (
       tester,

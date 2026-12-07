@@ -124,6 +124,8 @@ void main() {
       });
 
       for (final scenario in {
+        'unrelated-tree-unreadable':
+            'upgrade does not enumerate unrelated linked or unreadable trees',
         'success': 'החלפת הספרייה משמרת את כל קבצי המודל ונתוני ההדגשה',
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',

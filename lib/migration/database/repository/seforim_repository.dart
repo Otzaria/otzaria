@@ -157,11 +157,25 @@ class SeforimRepository {
 
   int? _lastDataVersion;
 
+  static int _dataVersion(sqlite3.Database db) =>
+      db.select('PRAGMA data_version').first.columnAt(0) as int;
+
+  /// מחזיר בדיקה לגרסת הנתונים מאותו חיבור, כולל commits חיצוניים ב-WAL.
+  Future<void Function()> captureDataVersion() async {
+    final db = await _database.database;
+    final version = _dataVersion(db);
+    return () {
+      if (_dataVersion(db) != version) {
+        throw StateError('Library data changed during verification');
+      }
+    };
+  }
+
   /// מנקה את קאש ה-TOC אם חיבור אחר כתב למסד מאז הקריאה הקודמת — לחיבור
   /// קריאה נוסף (worker), שאינו רואה את ה-invalidate של החיבור הכותב.
   Future<void> invalidateTocCacheIfChangedExternally() async {
     final db = await _database.database;
-    final version = db.select('PRAGMA data_version').first.columnAt(0) as int;
+    final version = _dataVersion(db);
     if (_lastDataVersion != null && version != _lastDataVersion) {
       _invalidateTocCache();
     }
@@ -978,6 +992,10 @@ class SeforimRepository {
       rethrow;
     }
   }
+
+  /// קורא את מדיניות הפלט העדכנית גם אחרי commit ללא שינוי סכמה.
+  Future<BookProtectionTables> readFreshBookProtectionTables() async =>
+      _loadBookProtectionTables(await _capabilities);
 
   Future<BookProtectionTables> _loadBookProtectionTables(
     DbCapabilities capabilities,

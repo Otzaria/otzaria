@@ -476,11 +476,11 @@ Future<void> main() async {
     verify: _topBarChecks(),
   );
 
-  // סרגל מלא (ידית גרירה, ניווט, חזרה, צורת דף) בחלונית צרה: נעיצה
-  // וצורת דף עוברות ל"עוד ⋮" כשאין להן מקום, ואינן גולשות מהסרגל. 210 הוא
+  // סרגל מלא (ידית גרירה, ניווט, חזרה, תצוגת טורים) בחלונית צרה: נעיצה
+  // ותצוגת טורים עוברות ל"עוד ⋮" כשאין להן מקום, ואינן גולשות מהסרגל. 210 הוא
   // חלונית של פיצול בחלון הצר ביותר במחשב (420 לשתי חלוניות).
   testResponsive(
-    'קורא: סרגל מלא בחלונית צרה, צורת דף ב"עוד"',
+    'קורא: סרגל מלא בחלונית צרה, תצוגת טורים ב"עוד"',
     wrapApp: _wrapWith(
       () => _Rig.create(
         showLeftPane: true,
@@ -520,7 +520,7 @@ Future<void> main() async {
         of: find.byType(ResponsiveActionBar),
         matching: find.byTooltip('עוד פעולות'),
       );
-      for (final label in const ['הגדרות צורת הדף']) {
+      for (final label in const ['הגדרות תצוגת טורים']) {
         if (tester.any(find.byTooltip(label).hitTestable())) continue;
         if (!tester.any(more.hitTestable())) {
           run.add(

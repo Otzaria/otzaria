@@ -27,7 +27,7 @@ abstract class TextBookMessages {
   // ── ייצוא והדפסה ────────────────────────────────────────────────────────
 
   static const String cannotCapturePageShapeForPrint =
-      'לא ניתן לצלם את תצוגת "צורת הדף" לצורך הדפסה';
+      'לא ניתן לצלם את תצוגת הטורים לצורך הדפסה';
   static const String wordFileSaved = 'קובץ Word נשמר בהצלחה';
   static const String textFileSaved = 'קובץ טקסט נשמר בהצלחה';
   static const String editableExportRestricted =
@@ -73,13 +73,13 @@ abstract class TextBookMessages {
   // ── צורת הדף — הסתרת טורים ──────────────────────────────────────────────
 
   static const String columnHiddenInBook =
-      'הטור הוסתר בספר זה. ניתן לשנות בהגדרות צורת הדף.';
+      'הטור הוסתר בספר זה. ניתן לשנות בהגדרות תצוגת טורים.';
   static const String columnHiddenInWorkspace =
-      'הטור הוסתר בשולחן העבודה הזה. ניתן לשנות בהגדרות צורת הדף.';
+      'הטור הוסתר בשולחן העבודה הזה. ניתן לשנות בהגדרות תצוגת טורים.';
   static const String columnHiddenInTab =
-      'הטור הוסתר בלשונית זו בלבד. ניתן לשנות בהגדרות צורת הדף.';
+      'הטור הוסתר בלשונית זו בלבד. ניתן לשנות בהגדרות תצוגת טורים.';
   static String columnHiddenInCategory(String category) =>
-      'הטור הוסתר בכל ספרי "$category". ניתן לשנות בהגדרות צורת הדף.';
+      'הטור הוסתר בכל ספרי "$category". ניתן לשנות בהגדרות תצוגת טורים.';
 
   // ── מפרשים קבועים לקטגוריה ──────────────────────────────────────────────
 

@@ -20,7 +20,69 @@ typedef TalmudDafTextTarget = ({int index, bool exact});
 /// העוגנים הם כותרות "דף X." / "דף X:" בתוכן העניינים, כמו במיפוי ה-PDF
 /// (`page_converter.dart`); בין עוגנים שורה שייכת לעמוד של העוגן שלפניה.
 class TalmudDafIndexMap {
-  TalmudDafIndexMap._(this.stems, this._anchorIndices, this._anchorPages);
+  TalmudDafIndexMap._(
+    this.stems,
+    this._anchorIndices,
+    this._anchorPages, [
+    this._sourceRanges,
+    this._pageLabels = const {},
+  ]);
+
+  factory TalmudDafIndexMap.fromSourceRanges(
+    List<String> stems,
+    Map<int, List<(int, int)>> ranges, {
+    List<TocEntry> toc = const [],
+  }) {
+    final anchors = [
+      for (final entry in ranges.entries)
+        if (entry.value.isNotEmpty)
+          (
+            page: entry.key,
+            index: entry.value.map((r) => r.$1).reduce((a, b) => a < b ? a : b),
+          ),
+    ]..sort((a, b) => a.index.compareTo(b.index));
+    final orderedToc = flattenToc(toc).toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final labels = <int, String>{};
+    for (final anchor in anchors) {
+      for (final entry in orderedToc) {
+        if (entry.index <= anchor.index) labels[anchor.page] = entry.text;
+      }
+    }
+    return TalmudDafIndexMap._(
+      List.unmodifiable(stems),
+      [for (final a in anchors) a.index],
+      [for (final a in anchors) a.page],
+      Map.unmodifiable({
+        for (final e in ranges.entries)
+          e.key: List<(int, int)>.unmodifiable(e.value),
+      }),
+      Map.unmodifiable(labels),
+    );
+  }
+
+  final Map<int, List<(int, int)>>? _sourceRanges;
+  final Map<int, String> _pageLabels;
+  String? labelForPage(int page) {
+    final label = _pageLabels[page];
+    if (label == null || !hasSourceRanges) return label;
+    return '$label · ${stems[page]}';
+  }
+
+  bool get hasSourceRanges => _sourceRanges != null;
+
+  /// null במסלול תוכן העניינים; רשימה ריקה לעמוד ללא מקור הספר הנבחר.
+  List<int>? sourceLinesOf(int page) {
+    final ranges = _sourceRanges;
+    if (ranges == null) return null;
+    final lines = <int>{};
+    for (final (first, last) in ranges[page] ?? <(int, int)>[]) {
+      for (var i = first; i <= last; i++) {
+        lines.add(i);
+      }
+    }
+    return lines.toList()..sort();
+  }
 
   /// [stems] - עמודי המסכת במסד, בסדר. [toc] - שורשי תוכן העניינים של הספר.
   factory TalmudDafIndexMap.fromToc(List<String> stems, List<TocEntry> toc) {
@@ -39,10 +101,20 @@ class TalmudDafIndexMap {
       anchors.add((index: entry.index, page: page));
     }
     anchors.sort((a, b) => a.index.compareTo(b.index));
+    final orderedToc = flattenToc(toc).toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final labels = <int, String>{};
+    for (final anchor in anchors) {
+      for (final entry in orderedToc) {
+        if (entry.index <= anchor.index) labels[anchor.page] = entry.text;
+      }
+    }
     return TalmudDafIndexMap._(
       List.unmodifiable(stems),
       [for (final a in anchors) a.index],
       [for (final a in anchors) a.page],
+      null,
+      Map.unmodifiable(labels),
     );
   }
 
@@ -59,6 +131,17 @@ class TalmudDafIndexMap {
 
   /// מספר העמוד (במסכת, מ-0) שבו נמצאת השורה [textIndex]; null בלי עוגנים.
   int? pageAt(int textIndex) {
+    final ranges = _sourceRanges;
+    if (ranges != null) {
+      for (var page = 0; page < stems.length; page++) {
+        if ((ranges[page] ?? <(int, int)>[]).any(
+          (r) => r.$1 <= textIndex && textIndex <= r.$2,
+        )) {
+          return page;
+        }
+      }
+      return null;
+    }
     if (_anchorIndices.isEmpty) return null;
     var lo = 0, hi = _anchorIndices.length - 1, found = 0;
     while (lo <= hi) {
@@ -75,6 +158,10 @@ class TalmudDafIndexMap {
 
   /// השורה שבה מתחיל העמוד [page]; null בלי עוגנים.
   TalmudDafTextTarget? textIndexOf(int page) {
+    if (_sourceRanges != null) {
+      final lines = sourceLinesOf(page)!;
+      return lines.isEmpty ? null : (index: lines.first, exact: true);
+    }
     if (_anchorIndices.isEmpty || page < 0 || page >= stems.length) return null;
     var best = -1;
     for (var k = 0; k < _anchorPages.length; k++) {

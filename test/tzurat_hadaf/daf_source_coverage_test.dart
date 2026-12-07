@@ -1,0 +1,269 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+DafPage page(String stem, List<String> runs) => DafPage(
+  tract: 'test',
+  page: stem,
+  width: 100,
+  height: 150,
+  boldEm: 1,
+  leadEm: 1,
+  elements: [
+    DafElement(
+      classes: ['line', 'g'],
+      runs: [for (final text in runs) DafRun(text, const [])],
+    ),
+  ],
+);
+DafCoveredSource source(int id, int first, int last) =>
+    DafCoveredSource(id, 'book$id', first, last, 'content');
+DafSourceCoverage cover(
+  List<DafPage> pages,
+  List<List<DafCoveredSource?>> sources,
+) => DafSourceCoverage({
+  for (var p = 0; p < pages.length; p++)
+    DafSourceCoverage.pageKey('test', pages[p].page): [
+      for (var r = 0; r < pages[p].elements[0].runs.length; r++)
+        DafCoveredRun(
+          0,
+          r,
+          DafSourceCoverage.textHash(pages[p].elements[0].runs[r].text),
+          source: sources[p][r],
+          reviewedUnrestricted: sources[p][r] == null,
+        ),
+    ],
+});
+void main() {
+  test('no public asset is implicitly approved', () {
+    expect(approvedDafCoverage, isEmpty);
+  });
+  test('missing, duplicate, altered, and extra runs fail closed', () {
+    final p = page('a', ['one', 'two']);
+    final coverage = cover(
+      [p],
+      [
+        [source(1, 0, 0), null],
+      ],
+    );
+    expect(coverage.verify(p), hasLength(2));
+    expect(
+      () => coverage.verify(page('a', ['one', 'changed'])),
+      throwsStateError,
+    );
+    expect(() => coverage.verify(page('a', ['one'])), throwsStateError);
+    expect(
+      () => coverage.verify(page('a', ['one', 'two', 'extra'])),
+      throwsStateError,
+    );
+    final records = coverage.pages.values.single;
+    expect(
+      () => DafSourceCoverage({
+        DafSourceCoverage.pageKey('test', 'a'): [...records, records.first],
+      }).verify(p),
+      throwsStateError,
+    );
+  });
+  test('source-free v1 parses but missing coverage never authorizes', () {
+    final p = page('a', ['plain']);
+    expect(p.sourceDetails, isEmpty);
+    expect(() => const DafSourceCoverage({}).verify(p), throwsStateError);
+    expect(
+      () => DafSourceCoverage({
+        DafSourceCoverage.pageKey('test', 'a'): [
+          DafCoveredRun(0, 0, DafSourceCoverage.textHash('plain')),
+        ],
+      }).verify(p),
+      throwsStateError,
+    );
+  });
+  test('source and unrestricted attestations cannot both apply', () {
+    final p = page('a', ['plain']);
+    expect(
+      () => DafSourceCoverage({
+        DafSourceCoverage.pageKey('test', 'a'): [
+          DafCoveredRun(
+            0,
+            0,
+            DafSourceCoverage.textHash('plain'),
+            source: source(1, 0, 0),
+            reviewedUnrestricted: true,
+          ),
+        ],
+      }).verify(p),
+      throwsStateError,
+    );
+  });
+  test('copy and print count unique lines per book across pages', () async {
+    final pages = [
+      page('a', ['one', 'two']),
+      page('b', ['three']),
+    ];
+    final c = cover(pages, [
+      [source(1, 0, 19), source(2, 0, 39)],
+      [source(1, 20, 39)],
+    ]);
+    final policy = DafOutputPolicy(
+      c,
+      resolve: (_) async => const BookProtection(level: 2),
+    );
+    for (final p in pages) {
+      await policy.include(p);
+    }
+    policy.requireCopy();
+    policy.requirePrint();
+    expect(policy.protection.allowsPdfExport, isFalse);
+    await policy.include(pages[0]);
+    policy.requireCopy();
+    policy.requirePrint();
+  });
+  test('41 lines of one book fails copy and print', () async {
+    final p = page('a', ['one']);
+    final policy = DafOutputPolicy(
+      cover(
+        [p],
+        [
+          [source(1, 0, 40)],
+        ],
+      ),
+      resolve: (_) async => const BookProtection(level: 2),
+    );
+    await policy.include(p);
+    expect(policy.requireCopy, throwsStateError);
+    expect(policy.requirePrint, throwsStateError);
+  });
+  test(
+    'base copy counts combined source lines and synthetic elements',
+    () async {
+      final p = page('a', ['one', 'two', 'synthetic']);
+      final policy = DafOutputPolicy(
+        cover(
+          [p],
+          [
+            [source(1, 0, 19), source(2, 0, 18), null],
+          ],
+        ),
+        resolve: (_) async => BookProtection.none,
+      );
+      await policy.include(p);
+      expect(policy.baseCopySegments, 40);
+      policy.requireCopy(baseProtection: const BookProtection(level: 1));
+      final q = page('b', ['more']);
+      final extra = DafOutputPolicy(
+        cover(
+          [p, q],
+          [
+            [source(1, 0, 19), source(2, 0, 18), null],
+            [null],
+          ],
+        ),
+        resolve: (_) async => BookProtection.none,
+      );
+      await extra.include(p);
+      await extra.include(q);
+      expect(
+        () => extra.requireCopy(baseProtection: const BookProtection(level: 1)),
+        throwsStateError,
+      );
+    },
+  );
+  test('partial selection checks only the selected source', () async {
+    final p = page('a', ['allowed ', 'restricted']);
+    final c = cover(
+      [p],
+      [
+        [source(1, 0, 0), source(2, 0, 40)],
+      ],
+    );
+    final calls = <int>[];
+    final selection = DafSelectionController(length: 1, loader: (_) async => p);
+    selection.register(0, p);
+    selection.begin(0, 0, 0);
+    selection.extend(0, 0, 7);
+    final text = await coveredDafSelectionText(
+      selection,
+      (_) async => p,
+      c,
+      resolve: (s) async {
+        calls.add(s.bookId);
+        return const BookProtection(level: 2);
+      },
+    );
+    expect(text, 'allowed');
+    expect(calls, [1]);
+    selection.dispose();
+  });
+  test('selection mutation cannot change authorized copied snapshot', () async {
+    final p = page('a', ['allowed ', 'restricted']);
+    final c = cover(
+      [p],
+      [
+        [source(1, 0, 0), source(2, 0, 40)],
+      ],
+    );
+    final selection = DafSelectionController(length: 1, loader: (_) async => p);
+    selection.register(0, p);
+    selection.begin(0, 0, 0);
+    selection.extend(0, 0, 7);
+    var loads = 0;
+    final text = await coveredDafSelectionText(
+      selection,
+      (_) async {
+        loads++;
+        selection.extend(0, 0, p.elements[0].text.length);
+        return p;
+      },
+      c,
+      resolve: (_) async => const BookProtection(level: 2),
+    );
+    expect(text, 'allowed');
+    expect(loads, 1);
+    selection.dispose();
+  });
+  test(
+    'selection beyond 12-page cache uses verified captured objects',
+    () async {
+      final pages = [
+        for (var i = 0; i < 15; i++) page('$i', ['word$i']),
+      ];
+      final c = cover(pages, [
+        for (var i = 0; i < 15; i++) [source(1, i, i)],
+      ]);
+      final calls = <int, int>{};
+      final selection = DafSelectionController(
+        length: 15,
+        loader: (i) async => pages[i],
+      );
+      selection.register(0, pages.first);
+      selection.register(14, pages.last);
+      selection.begin(0, 0, 0);
+      selection.extend(14, 0, pages.last.elements[0].text.length);
+      final text = await coveredDafSelectionText(
+        selection,
+        (i) async {
+          calls[i] = (calls[i] ?? 0) + 1;
+          return pages[i];
+        },
+        c,
+        resolve: (_) async => const BookProtection(level: 2),
+      );
+      expect(text.split(' '), [for (var i = 0; i < 15; i++) 'word$i']);
+      expect(calls.values, everyElement(1));
+      selection.dispose();
+    },
+  );
+  test('resolver errors do not grant output', () async {
+    final p = page('a', ['one']);
+    final policy = DafOutputPolicy(
+      cover(
+        [p],
+        [
+          [source(1, 0, 0)],
+        ],
+      ),
+      resolve: (_) async => throw StateError('unavailable'),
+    );
+    await expectLater(policy.include(p), throwsStateError);
+  });
+}

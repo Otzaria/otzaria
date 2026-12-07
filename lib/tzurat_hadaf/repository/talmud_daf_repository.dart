@@ -1,5 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+
+import 'daf_source_coverage.dart';
+import '../utils/fixed_page_source_index.dart';
+
+import 'package:otzaria/utils/file/native_sha256.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -38,9 +44,26 @@ abstract interface class TalmudDafPageSource {
   Future<DafPage> load(DafPageRef ref);
 }
 
+/// מקפיא את הפניות העמודים לפני המתנה, כדי שניווט לכרך אחר לא ישנה את הפלט.
+DafPageLoader fixedPageSnapshotLoader(
+  TalmudDafPageSource source,
+  List<DafPageRef> pages,
+) {
+  final snapshot = List<DafPageRef>.unmodifiable(pages);
+  return (index) => source.load(snapshot[index]);
+}
+
+/// מיפוי מקורות מאושר נוסף לממשק העמודים; מקורות בדיקה ישנים אינם נדרשים לו.
+abstract interface class DafSourceIndexedPages {
+  DafSourceCoverage? get coverage;
+  FixedPageSourceIndex? get sourceIndex;
+}
+
 typedef _DafIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
+  DafSourceCoverage? coverage,
+  FixedPageSourceIndex? sourceIndex,
 });
 
 /// גישה לקריאה בלבד למסד `tzurat_hadaf.db`.
@@ -49,20 +72,55 @@ typedef _DafIndex = ({
 /// חיבור RO ב-isolate של ה-UI לקריאת עמוד בודד (שאילתה אחת, פחות ממילישנייה);
 /// פירוק ה-JSON רץ מחוץ ל-UI isolate.
 /// חיבור אחד לכל נתיב, משותף לכל התצוגות: [acquire] / [release].
-class TalmudDafRepository implements TalmudDafPageSource {
+class TalmudDafRepository
+    implements TalmudDafPageSource, DafSourceIndexedPages {
   TalmudDafRepository._(this.path, this._db, _DafIndex index)
     : tracts = index.tracts,
-      _pages = index.pages;
+      _pages = index.pages,
+      coverage = index.coverage,
+      sourceIndex = index.sourceIndex;
 
   final String path;
   final DafDatabase _db;
+  @override
+  final DafSourceCoverage? coverage;
+  @override
+  final FixedPageSourceIndex? sourceIndex;
   @override
   final List<DafTract> tracts;
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
 
+  @visibleForTesting
+  static Map<String, DafSourceCoverage>? debugApprovedCoverage;
+  static Map<String, DafSourceCoverage> get trustedCoverage => kDebugMode
+      ? debugApprovedCoverage ?? approvedDafCoverage
+      : approvedDafCoverage;
+
   static final Map<String, Future<TalmudDafRepository>> _open = {};
+  static final _replacing = <String, Completer<void>>{};
+
+  static bool isInUse(String path) =>
+      _open.containsKey(File(path).absolute.path);
+
+  /// Prevent new acquisitions while an idle database is atomically replaced.
+  static Future<bool> replaceWhenIdle(
+    String path,
+    Future<void> Function() replace,
+  ) async {
+    final key = File(path).absolute.path;
+    if (_open.containsKey(key) || _replacing.containsKey(key)) return false;
+    final done = Completer<void>();
+    _replacing[key] = done;
+    try {
+      await replace();
+      return true;
+    } finally {
+      _replacing.remove(key);
+      done.complete();
+    }
+  }
 
   /// פותח את המסד ב-[path], או מחזיר את החיבור הפתוח אליו. כל קריאה מחייבת
   /// [release] אחת. זורק [TalmudDafMissingDataException] או
@@ -72,6 +130,9 @@ class TalmudDafRepository implements TalmudDafPageSource {
     DafDecompressor? decompressor,
   }) async {
     final key = File(path).absolute.path;
+    while (_replacing.containsKey(key)) {
+      await _replacing[key]!.future;
+    }
     final future = _open.putIfAbsent(
       key,
       () => open(key, decompressor: decompressor),
@@ -97,7 +158,10 @@ class TalmudDafRepository implements TalmudDafPageSource {
     if (!await File(path).exists()) throw TalmudDafMissingDataException(path);
     final _DafIndex index;
     try {
-      index = await Isolate.run(() => _readIndex(path));
+      final trusted = Map<String, DafSourceCoverage>.unmodifiable(
+        trustedCoverage,
+      );
+      index = await Isolate.run(() => _readIndex(path, trusted));
     } on DafFormatException catch (e) {
       throw TalmudDafInvalidDataException(e.message);
     } catch (e) {
@@ -112,7 +176,13 @@ class TalmudDafRepository implements TalmudDafPageSource {
     return TalmudDafRepository._(path, db, index);
   }
 
-  static _DafIndex _readIndex(String path) {
+  static Future<_DafIndex> _readIndex(
+    String path,
+    Map<String, DafSourceCoverage> trusted,
+  ) async {
+    final coverage = trusted.isEmpty
+        ? null
+        : trusted[await sha256OfFileFast(path)];
     final db = DafDatabase.open(path);
     try {
       final tracts = db.tracts;
@@ -128,8 +198,15 @@ class TalmudDafRepository implements TalmudDafPageSource {
       }
       return (
         tracts: tracts,
+        coverage: coverage,
+        sourceIndex: coverage == null
+            ? null
+            : FixedPageSourceIndex(coverage, [
+                for (final refs in pages.values) ...refs,
+              ]),
         pages: {
-          for (final e in pages.entries) e.key: List.unmodifiable(e.value),
+          for (final e in pages.entries)
+            e.key: List<DafPageRef>.unmodifiable(e.value),
         },
       );
     } finally {

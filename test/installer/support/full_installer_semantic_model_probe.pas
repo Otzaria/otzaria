@@ -57,6 +57,10 @@ begin
 end;
 function FindFirst(const Pattern: String; var Rec: TFindRec): Boolean;
 begin
+  // An unrelated linked/inaccessible tree must not be inspected by the upgrade.
+  if (Scenario = 'unrelated-tree-unreadable') and
+     (Pos(SemanticModelFolderName, Pattern) = 0) then
+    raise Exception.Create('unrelated library tree was enumerated');
   Result := SysUtils.FindFirst(NativePath(Pattern), faAnyFile, Rec.Search) = 0;
   if Result then begin Rec.Name := Rec.Search.Name; Rec.Attributes := Rec.Search.Attr; end;
 end;

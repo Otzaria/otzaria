@@ -1,11 +1,11 @@
 // טסטים ייעודיים לסליידר "גודל גופן מפרשים" בהגדרות תצוגת הספרים.
 //
 // רקע: בתצוגה רגילה גודל גופן המפרשים נשלט בהגדרה הכללית
-// (commentatorsFontSize). בצורת הדף קיימת הגדרה ייעודית נפרדת, ולכן שם מוצג
+// (commentatorsFontSize). בתצוגת טורים קיימת הגדרה ייעודית נפרדת, ולכן שם מוצג
 // הסליידר של צורת הדף במקום הכללי (#3244). הלוגיקה:
 //   * TextSettingsTab(pageShapeCommentaryFontSize: true) → הסליידר הכללי מוחלף
-//     ב"גודל גופן מפרשים (צורת הדף)", ה-dropdown "גופן מפרשים" נשאר.
-//   * ReadingSettingsPanel → מזהה אם הטאב הפעיל בצורת הדף ומעביר את הדגל בהתאם.
+//     ב"גודל גופן מפרשים (תצוגת טורים)", ה-dropdown "גופן מפרשים" נשאר.
+//   * ReadingSettingsPanel → מזהה אם הטאב הפעיל בתצוגת טורים ומעביר את הדגל בהתאם.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -212,7 +212,7 @@ void main() {
       expect(find.text('גודל גופן מפרשים'), findsOneWidget);
     });
 
-    testWidgets('טאב בצורת הדף — הסליידר של צורת הדף במקום הכללי', (
+    testWidgets('טאב בתצוגת טורים — הסליידר של צורת הדף במקום הכללי', (
       tester,
     ) async {
       await setWideSurface(tester);
@@ -222,7 +222,7 @@ void main() {
 
       expect(find.text('גודל גופן מפרשים'), findsNothing);
       expect(find.text(_pageShapeLabel), findsOneWidget);
-      // גופן המפרשים עדיין רלוונטי בצורת הדף (מפרשים עליונים).
+      // גופן המפרשים עדיין רלוונטי בתצוגת טורים (מפרשים עליונים).
       expect(find.text('גופן מפרשים'), findsOneWidget);
     });
 
@@ -304,7 +304,7 @@ void main() {
   });
 }
 
-const _pageShapeLabel = 'גודל גופן מפרשים (צורת הדף)';
+const _pageShapeLabel = 'גודל גופן מפרשים (תצוגת טורים)';
 
 // ===== Helpers =====
 
