@@ -18,6 +18,10 @@ on:
       - 'pubspec.yaml'
       - 'LICENSE'
       - '.github/workflows/windows_identity_qa.yml'
+  # Heavy validation runs in a fork: push a branch named identity-qa/<anything>.
+  push:
+    branches:
+      - 'identity-qa/**'
   workflow_dispatch:
 
 permissions:
