@@ -27,8 +27,7 @@ void main() {
       contains("needs.create_release.outputs.is_latest == 'true'"),
     );
     expect(condition, contains("github.event_name == 'workflow_dispatch'"));
-    // פרסום ידני: הסקריפט בודק בעצמו שה-release הוא Latest.
-    expect(condition, contains("github.event_name == 'release'"));
+    expect(condition, isNot(contains("github.event_name == 'release'")));
     expect(condition, contains('!cancelled()'));
     expect(job['permissions'], {'contents': 'read'});
   });
@@ -39,16 +38,11 @@ void main() {
       env['SEFORIM_LIBRARY_DISPATCH_TOKEN'],
       r'${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}',
     );
-    expect(env['PUBLISHED_TAG'], r'${{ github.event.release.tag_name }}');
     expect(
       run,
       contains(r'dispatch_library_index.py --otzaria-sha "$BUILD_SHA"'),
     );
     expect(run, isNot(contains('GITHUB_RUN_ID')));
-    expect(
-      run,
-      contains('dispatch_library_index.py --published-tag "\$PUBLISHED_TAG"'),
-    );
     expect(run, isNot(contains('release_tag')));
     final checkout = steps.first as YamlMap;
     expect(

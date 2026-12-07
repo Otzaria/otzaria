@@ -33,13 +33,13 @@ OFFICIAL = "Otzaria/otzaria"
 
 
 def context(*, validation=False, create_release=True, announce=True, builds=True, new_version="", hotfix="0",
-            event="workflow_dispatch", ref="refs/heads/dev", target="rpm", repository=OFFICIAL, use_environment="true"):
+            event="workflow_dispatch", ref="refs/heads/dev", target="rpm", repository=OFFICIAL, use_environment="true", actor_id="216508796"):
     inputs = {
         "build_windows": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
         "build_macos": builds, "create_release": create_release, "announce_release": announce,
         "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
     }
-    ctx = {"github": {"event_name": event, "ref": ref, "repository": repository, "event": {"action": "published", "release": {"tag_name": "1.0.0+1"}}},
+    ctx = {"github": {"actor_id": actor_id, "event_name": event, "ref": ref, "repository": repository, "event": {"action": "published", "release": {"tag_name": "1.0.0+1"}}},
            "inputs": inputs if event == "workflow_dispatch" else {}, "matrix": {"target": target, "arch": "x86_64"},
            "vars": {"MSSTORE_PRODUCT_ID": "123", "SIGNING_USE_PRODUCTION_ENVIRONMENT": use_environment}, "env": {}}
     top = {k: X.render(v, ctx) for k, v in DOC["env"].items()}
@@ -71,12 +71,13 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         for job in ("trigger_google_play_deploy", "trigger_app_store_deploy", "trigger_microsoft_store_deploy", "announce_release"):
             self.assertTrue(X.condition(JOBS[job]["if"], ctx), job)
 
-    def test_announcing_a_validation_release_that_somebody_published_by_hand_is_refused(self):
+    def test_out_of_band_release_events_do_not_distribute_builds(self):
         ctx = needs_all_success(context(event="release"))
         ctx["github"]["event"]["release"]["tag_name"] = "signing-validation-123-1"
         self.assertFalse(X.condition(JOBS["announce_release"]["if"], ctx))
         ctx["github"]["event"]["release"]["tag_name"] = "1.2.3+4"
-        self.assertTrue(X.condition(JOBS["announce_release"]["if"], ctx))
+        for job in ("announce_release", "dispatch_library_index"):
+            self.assertFalse(X.condition(JOBS[job]["if"], ctx), job)
 
     def test_every_job_that_calls_a_deploy_workflow_is_gated(self):
         callers = [n for n, j in JOBS.items() if str(j.get("uses", "")).startswith("./.github/workflows/deploy-")]
@@ -359,15 +360,34 @@ class SigningModeTest(unittest.TestCase):
             for kwargs in (dict(create_release=False), dict(builds=False), dict(announce=False, create_release=False)):
                 self.assertEqual(X.render(env, context(**kwargs)), "", (job, kwargs))
             # nor does a run from an unauthorised branch, a fork, a pull request, a release event, or without the opt-in
-            for ref in ("refs/heads/feature-x", "refs/pull/5/merge", "refs/heads/dev2"):
+            for ref in ("refs/heads/feature-x", "refs/pull/5/merge", "refs/heads/dev2", "refs/heads/main", "refs/tags/1.2.3+4"):
                 self.assertEqual(X.render(env, context(ref=ref)), "", (job, ref))
-            for ref in ("refs/heads/dev", "refs/heads/main", "refs/tags/1.2.3+4"):
-                self.assertEqual(X.render(env, context(ref=ref)), "production-signing", (job, ref))
+            for owner in ("216508796", "116633732"):
+                self.assertEqual(X.render(env, context(actor_id=owner)), "production-signing", (job, owner))
+            self.assertEqual(X.render(env, context(actor_id="1")), "", job)
             self.assertEqual(X.render(env, context(repository="someone/otzaria")), "", job)
             self.assertEqual(X.render(env, context(use_environment="")), "", job)
             self.assertEqual(X.render(env, context(use_environment="false")), "", job)
             for event in ("pull_request", "release"):
                 self.assertEqual(X.render(env, context(event=event)), "", (job, event))
+
+    def test_version_bump_key_only_for_a_production_dev_version_push(self):
+        job = JOBS["bump_version"]
+        for kwargs, expected in (
+            ({"new_version": "1.2.3"}, "release-version-bump"),
+            ({}, ""),
+            ({"new_version": "1.2.3", "create_release": False}, ""),
+            ({"new_version": "1.2.3", "validation": True}, ""),
+            ({"new_version": "1.2.3", "ref": "refs/heads/main"}, ""),
+            ({"new_version": "1.2.3", "repository": "fork/otzaria"}, ""),
+            ({"new_version": "1.2.3", "actor_id": "999"}, ""),
+            ({"new_version": "1.2.3", "builds": False}, ""),
+            ({"new_version": "1.2.3", "use_environment": "false"}, ""),
+        ):
+            self.assertEqual(X.render(job["environment"], context(**kwargs)), expected, kwargs)
+        steps = [step.get("name") for step in job["steps"]]
+        self.assertLess(steps.index("Authorize this production signing attempt"), steps.index("Clone branch"))
+        self.assertLess(steps.index("Clone branch"), steps.index("Run version script and push"))
 
     def test_only_the_rpm_legs_of_the_linux_matrix_get_the_production_environment(self):
         env = JOBS["build_linux"]["environment"]

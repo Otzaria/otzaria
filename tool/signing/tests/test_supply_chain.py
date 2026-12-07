@@ -117,9 +117,9 @@ class PinningAndTriggersTest(unittest.TestCase):
             for bad in ("pull_request_target", "workflow_run", "issue_comment", "issues", "pull_request_review", "pull_request_review_comment"):
                 self.assertNotIn(bad, triggers, f"{path.name} triggers on {bad}")
 
-    def test_release_publication_is_only_reachable_by_hand_or_by_a_human_publishing(self):
+    def test_publication_and_announcement_share_the_verified_dispatch(self):
         triggers = RELEASE.get("on") or RELEASE.get(True)
-        self.assertEqual(set(triggers), {"workflow_dispatch", "release"})
+        self.assertEqual(set(triggers), {"workflow_dispatch"})
 
     def test_signing_secrets_are_only_used_where_the_lint_allows(self):
         findings = L.lint(WORKFLOWS)

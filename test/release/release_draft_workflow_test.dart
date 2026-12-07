@@ -50,7 +50,10 @@ void main() {
         expect(gate, contains(input));
       }
       for (final s in steps('prepare_release')) {
-        expect(s['if'], "env.CREATE_RELEASE == 'true'", reason: s['name']);
+        final guard = s['name'] == 'Authorize this production signing attempt'
+            ? "env.OFFICIAL_PRODUCTION == 'true'"
+            : "env.CREATE_RELEASE == 'true'";
+        expect(s['if'], guard, reason: s['name']);
       }
     });
 
@@ -335,14 +338,14 @@ void main() {
       );
       expect(needs('announce_release'), contains('create_release'));
       final on = (loadYaml(workflow) as YamlMap)['on'] as YamlMap;
-      expect(on['release']['types'], ['published', 'edited']);
+      expect(on.containsKey('release'), isFalse);
       final announcement = job('announce_release')['if'] as String;
       expect(
         _evaluate(announcement, {
           'github.event_name': 'release',
           'github.event.action': 'published',
         }),
-        isTrue,
+        isFalse,
       );
       // A release of a signing_validation run is never announced, even if one is ever published.
       expect(
