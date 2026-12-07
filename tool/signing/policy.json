@@ -17,7 +17,7 @@
   },
   "attestations": { "enabled": true },
   "enforcement": {
-    "mode": "report",
+    "mode": "enforce",
     "allowFallbackToWeakerProvider": false
   },
   "expiryWarningDays": [90, 60, 30, 7]
