@@ -15,7 +15,7 @@
 | Windows: מתקינים (FULL/רגיל, x64/ARM64), מסייע הורדה, uninstaller | ✅ Inno `SignTool` + `SignedUninstaller` (`#ifdef SignInstaller`) | ✅ | ✅ | ✅ | ✅ | ✅ Inno אמיתי + uninstaller |
 | Windows: ZIP נייד | ✅ הבינאריים לפני הארכוב | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows: MSIX | ⬜ לא שונה (חתימת החנות) | — | — | — | — | — |
-| macOS: `.app` (+ frameworks, `zstd`, atomic-swap, ONNX) | ✅ `sign_app.sh` מבפנים החוצה; ad-hoc כברירת מחדל | ✅ | ✅ | ✅ `verify_app.sh` | ✅ | ✅ app אמיתי |
+| macOS: `.app` (+ frameworks, `zstd`, atomic-swap, ONNX) | ✅ `sign_app.sh` מבפנים החוצה; `self_signed` (זהות otzaria.org) כשהסוד קיים, אחרת ad-hoc כמו קודם | ✅ | ✅ | ✅ `verify_app.sh` | ✅ | ✅ app אמיתי |
 | macOS: DMG, ZIP עדכון, FULL, מסייע | ✅ DMG ומסייע נחתמים; ZIP/FULL מכוסים במניפסט | ✅ | ✅ | ✅ | ✅ | ⚠️ ZIP round-trip ✅; DMG בדיקה סינתטית |
 | macOS: Developer ID / Notarization | ⬜ מוכן לעתיד (ממשק ספק) | — | — | — | — | — |
 | Linux: RPM | ✅ `sign_rpm.sh` (תת-מפתח) | ✅ | ✅ | ✅ `rpmkeys` | ✅ | ✅ ×3 + RPM אמיתי |
@@ -47,7 +47,7 @@
 5. **Secrets קיימים:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (Android בלבד). אין היום שום סוד חתימה
    ל-Windows, macOS או Linux, ואין שימוש ב-`id-token`/`attestations`.
-6. **macOS:** חתימת ad-hoc (`codesign --force --sign -`) רק ב-`build_macos`, בשלב
+6. **macOS (מצב המוצא; היום ספק `self_signed`, ראו `code-signing.md`):** חתימת ad-hoc (`codesign --force --sign -`) רק ב-`build_macos`, בשלב
    `Re-sign and verify the app bundle`, על `zstd`, `otzaria-atomic-swap`, ספריות ONNX
    ועל ה-bundle. אין חתימה על ה-DMG.
 7. **שינוי בינארי אחרי הקומפילציה:** `Stamp installed release` (כל הפלטפורמות) כותב
@@ -106,7 +106,7 @@
 
 | תוצר | חתימה קיימת | חתימה נדרשת | נקודת חתימה | Att. | אימות |
 |---|---|---|---|---|---|
-| `Otzaria.app` (+ Frameworks, plug-ins, dylib, `zstd`, `otzaria-atomic-swap`, ONNX) | **ad-hoc** (`--sign -`) | שדרוג מנגנון קיים: Mach-O מבפנים החוצה, ואז ה-APP; נבחרה זהות עצמית (נמדד שאינה גרועה מ-ad-hoc ויציבה בעדכון); `ad_hoc` זמין כספק בתצורה. ראו `code-signing.md` | `Re-sign and verify the app bundle` | דרך התוצר | `codesign --verify --deep --strict` |
+| `Otzaria.app` (+ Frameworks, plug-ins, dylib, `zstd`, `otzaria-atomic-swap`, ONNX) | **ad-hoc** (`--sign -`) | שדרוג מנגנון קיים: Mach-O מבפנים החוצה, ואז ה-APP; נבחר `self_signed` (נמדד שאינו גרוע מ-ad-hoc ויציב בעדכון); `ad_hoc` זמין כספק בתצורה. ראו `code-signing.md` | `Re-sign and verify the app bundle` | דרך התוצר | `codesign --verify --deep --strict` |
 | `otzaria-macos.dmg` | אין | מניפסט חתום; חתימת DMG (נעשית), וה-app שבתוכו מאומת | אחרי `Create DMG installer` | חובה | `gpg`, `codesign` |
 | `otzaria-macos.zip` (update zip) | אין | מניפסט חתום | אחרי `Create macOS update zip` | חובה | מניפסט |
 | `otzaria-macos-full.tar.zst` | אין | מניפסט חתום, חתימה לפני פיצול | אחרי `Create macOS FULL portable bundle` | חובה | מניפסט |
@@ -167,7 +167,7 @@
 | סדר החתימה ב-Windows (x64 ו-ARM64) | כל שינוי בעץ (כולל zstd מקובע) לפני החתימה; בדיקה סטטית (`test_windows_components.py`, `WorkflowOrderTest`) נכשלת על סדר ישן או על שלב קיבוע שניתן לדילוג |
 | מדיניות רכיבים | העץ האמיתי של 0.9.98.3 (39 PE בכל ארכיטקטורה): לפני החתימה 25 בעיות, אחריה `25 signed by Otzaria, 12 vendor-signed, 1 hash-pinned, 1 pinned engine; 0 problems`; חתימת ספק על רכיב אוצריא, קובץ PE לא מוכר, DLL פגום, ומנוע שונה נדחים |
 | מתקינים אמיתיים | `otzaria.iss`, `otzaria_full.iss`, `download_assistant.iss` מתקמפלים בחתימה; התקנה שקטה (רגיל, FULL, נייד), אימות הקבצים שעל הדיסק, uninstaller חתום שמסיר את התיקייה: `windows-latest` ו-`windows-11-arm` |
-| macOS | אימות כל עותק (DMG, zip, FULL, מסייע, חבילת עדכון מוחלת) על `macos-latest` (arm64) ו-`macos-15-intel`; מטריצת Gatekeeper מדודה (ad-hoc, זהות עצמית, בלי חתימה) והחלטה: זהות עצמית אינה גרועה מ-ad-hoc, ואין טענה שהיא מוכרת ל-Gatekeeper |
+| macOS | אימות כל עותק (DMG, zip, FULL, מסייע, חבילת עדכון מוחלת) על `macos-latest` (arm64) ו-`macos-15-intel`; מטריצת Gatekeeper מדודה (ad-hoc, זהות עצמית, בלי חתימה) והחלטה: `self_signed` אינו גרוע מ-ad-hoc, ואין טענה שהיא מוכרת ל-Gatekeeper |
 | Linux (RPM, DEB; x86_64 ו-aarch64) | התקנה אמיתית בקונטיינרים נקיים של Fedora, Ubuntu ו-Debian; חתימת RPM מאומתת עם המפתח הציבורי בלבד ב-rpmdb ריק; FULL והחלפה אטומית; מסייע ההורדה |
 | Android | AAB (מפתח העלאה מול מפתח החתימה של Google Play), חבילת FULL רב-כרכית, עדכון על אמולטור (אותו מפתח שומר נתונים, מפתח אחר נדחה), וה-APK הרשמי שפורסם; Attestation ל-AAB שמועלה ל-Play |
 
