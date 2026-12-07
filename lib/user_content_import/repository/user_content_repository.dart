@@ -666,7 +666,9 @@ class UserContentRepository {
       sourceDb: sourceDb,
       sourceCategoryId: sourceCategoryId,
     );
-    return {for (final entry in details.entries) entry.key: entry.value.resolved};
+    return {
+      for (final entry in details.entries) entry.key: entry.value.resolved,
+    };
   }
 
   Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
@@ -748,9 +750,7 @@ class UserContentRepository {
     final targetIdentity = resolvedOnly
         ? ''
         : ', targetLineIndex IS NOT NULL AS isResolved';
-    final sourceIdentity = resolvedOnly
-        ? ''
-        : ', targetLineIndex IS NOT NULL';
+    final sourceIdentity = resolvedOnly ? '' : ', targetLineIndex IS NOT NULL';
     return db.select(
       'SELECT targetTitle AS title, targetIsUserBook AS isUserBook, targetDb AS db, targetCategoryId AS categoryId$targetIdentity FROM user_link '
       'WHERE sourceTitle = ? AND sourceIsUserBook = ? AND sourceDb IS ? '
