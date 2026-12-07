@@ -16,7 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
+import 'package:otzaria/plugins/services/plugin_file_origin_storage_migration.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
+import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 
 const _nativeDeadline = Duration(seconds: 10);
@@ -44,6 +47,148 @@ setInterval(() => {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('WebView2 migrates plugin storage once and isolates origins', (
+    tester,
+  ) async {
+    final dataDir = await Directory.systemTemp.createTemp('wv2_storage_check');
+    AppPaths.debugOverrideDataRootPath(dataDir.path);
+    addTearDown(() async {
+      await WebViewEnvironmentHolder.disposeForAppRestart();
+      AppPaths.debugOverrideDataRootPath(null);
+      try {
+        await dataDir.delete(recursive: true);
+      } on FileSystemException {
+        // WebView2 can briefly keep the test profile open during shutdown.
+      }
+    });
+    await WebViewEnvironmentHolder.initialize();
+    final environment = WebViewEnvironmentHolder.environment!;
+    final legacy = File(p.join(dataDir.path, 'legacy.html'));
+    await legacy.writeAsString('<!doctype html><meta charset="utf-8">');
+    await _storagePage(environment, WebUri.uri(Uri.file(legacy.path)), '''
+      localStorage.setItem('draft', 'existing note');
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('workspace', 3);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore('notes').put('page one', 'first');
+          const inline = request.result.createObjectStore('edits', {
+            keyPath: 'revision.id', autoIncrement: true,
+          });
+          inline.put({ revision: { id: 1 } });
+          inline.put({ revision: { id: 21 } });
+          inline.delete(21);
+          const outline = request.result.createObjectStore('events', {
+            autoIncrement: true,
+          });
+          outline.put('opened', 1);
+          outline.put('closed', 31);
+          outline.delete(31);
+          const files = request.result.createObjectStore('assets');
+          const bytes = new Uint8Array((4 << 20) + 1);
+          bytes[bytes.length - 1] = 73;
+          files.put(new Blob([bytes]), 'long-note');
+        };
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          request.result.close();
+          resolve(true);
+        };
+      });
+    ''');
+
+    const oldId = 'com.example.notes_one';
+    const freshId = 'com.example.notes-one';
+    final oldUrl = WebUri(
+      '${pluginAssetOrigin(oldId, isolated: true)}/index.html',
+    );
+    final freshUrl = WebUri(
+      '${pluginAssetOrigin(freshId, isolated: true)}/index.html',
+    );
+    final headlessUrl = WebUri('${pluginAssetOrigin(oldId)}/index.html');
+    await _storagePage(environment, headlessUrl, '''
+      localStorage.setItem('headless', 'scheduled');
+      return true;
+    ''');
+    final migration = PluginFileOriginStorageMigration(
+      directory: () async => p.join(dataDir.path, 'snapshot'),
+      capture: captureFileOriginStorage,
+    );
+
+    await Future.wait([
+      migration.ensureRestored(oldId, oldUrl),
+      migration.ensureRestored(oldId, oldUrl),
+    ]);
+    expect(
+      await _storagePage(environment, oldUrl, '''
+      const draft = localStorage.getItem('draft');
+      const data = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('workspace');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction(['notes', 'edits', 'events', 'assets'], 'readwrite');
+          const note = tx.objectStore('notes').get('first');
+          const inline = tx.objectStore('edits').add({});
+          const outline = tx.objectStore('events').add('reopened');
+          const file = tx.objectStore('assets').get('long-note');
+          const editCount = tx.objectStore('edits').count();
+          const eventCount = tx.objectStore('events').count();
+          tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+          tx.oncomplete = async () => {
+            db.close();
+            const blob = file.result;
+            const tail = new Uint8Array(await blob.slice(-1).arrayBuffer())[0];
+            resolve([note.result, inline.result, outline.result,
+                blob.size, tail, editCount.result, eventCount.result]);
+          };
+        };
+      });
+      return [draft, data, localStorage.getItem('headless')];
+    '''),
+      [
+        'existing note',
+        ['page one', 22, 32, (4 << 20) + 1, 73, 2, 2],
+        null,
+      ],
+    );
+    expect(
+      await _storagePage(environment, freshUrl, '''
+      const databases = await indexedDB.databases();
+      const before = localStorage.getItem('draft');
+      localStorage.setItem('draft', 'fresh');
+      return [before, databases.length];
+    '''),
+      [null, 0],
+    );
+    expect(
+      await _storagePage(environment, oldUrl, '''
+      const draft = localStorage.getItem('draft');
+      localStorage.clear();
+      return draft;
+    '''),
+      'existing note',
+    );
+    await migration.ensureRestored(oldId, oldUrl);
+    expect(
+      await _storagePage(environment, oldUrl, '''
+      return localStorage.getItem('draft');
+    '''),
+      isNull,
+    );
+    expect(
+      await _storagePage(environment, freshUrl, '''
+      return localStorage.getItem('draft');
+    '''),
+      'fresh',
+    );
+    expect(
+      await _storagePage(environment, headlessUrl, '''
+      return localStorage.getItem('headless');
+    '''),
+      'scheduled',
+    );
+  }, skip: !Platform.isWindows);
 
   testWidgets(
     'WebView2 confirms suspend, preserves drafts, and releases repeated hosts',
@@ -986,4 +1131,49 @@ void _report(Map<String, Object?> values) {
       ...values,
     })}',
   );
+}
+
+Future<Object?> _storagePage(
+  WebViewEnvironment environment,
+  WebUri url,
+  String body,
+) async {
+  final ready = Completer<InAppWebViewController>();
+  final view = HeadlessInAppWebView(
+    webViewEnvironment: environment,
+    initialUrlRequest: URLRequest(url: url),
+    initialSettings: InAppWebViewSettings(
+      resourceCustomSchemes: isPluginAssetScheme(url.scheme)
+          ? [url.scheme]
+          : [],
+    ),
+    onLoadResourceWithCustomScheme: (_, request) async =>
+        request.url.uriValue == url.uriValue
+        ? CustomSchemeResponse(
+            data: utf8.encode('<!doctype html><meta charset="utf-8">'),
+            contentType: 'text/html',
+          )
+        : null,
+    onLoadStop: (controller, loadedUrl) {
+      if (!ready.isCompleted && loadedUrl?.uriValue == url.uriValue) {
+        ready.complete(controller);
+      }
+    },
+    onReceivedError: (_, request, error) {
+      if (!ready.isCompleted && request.isForMainFrame != false) {
+        ready.completeError(StateError(error.description));
+      }
+    },
+  );
+  try {
+    await view.run();
+    final controller = await ready.future.timeout(_firstLoadDeadline);
+    final result = await controller
+        .callAsyncJavaScript(functionBody: body)
+        .timeout(_loadDeadline);
+    expect(result?.error, isNull);
+    return result?.value;
+  } finally {
+    await view.dispose();
+  }
 }

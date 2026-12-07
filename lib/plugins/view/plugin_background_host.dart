@@ -446,8 +446,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     }
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
-    final storageRestore = pluginStorageRestore;
-    if (storageRestore == null) return const SizedBox.shrink();
+    if (!pluginStorageReady(_entrypointUri)) return const SizedBox.shrink();
 
     return InAppWebView(
       webViewEnvironment: WebViewEnvironmentHolder.environment,
@@ -455,11 +454,11 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
           ? null
           : URLRequest(url: _entrypointUri),
       onLoadResourceWithCustomScheme: (controller, request) async =>
-          await servePluginStorageMigration(request.url) ??
-          await servePluginAsset(
+          servePluginAsset(
             url: request.url,
             pluginId: widget.plugin.pluginId,
             rootPath: widget.plugin.resolvedRootPath,
+            isolatedOrigin: pluginUsesIsolatedAssetOrigin,
             headlessEntrypoint: _isHeadless
                 ? widget.plugin.entrypointPath
                 : null,
@@ -480,9 +479,7 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         isInspectable: kDebugMode,
         // הפורק מנתק והורס renderer מת ומשלים את בקשות ה-JavaScript הממתינות.
         useOnRenderProcessGone: true,
-        resourceCustomSchemes: pluginAssetSchemeEnabled
-            ? const [pluginAssetScheme]
-            : const [],
+        resourceCustomSchemes: pluginAssetResourceSchemes,
       ),
       initialUserScripts: UnmodifiableListView<UserScript>([
         UserScript(
@@ -491,7 +488,6 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
         ),
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
-        ?storageRestore.script,
       ]),
       onShowFileChooser: verifyPluginFileChooser,
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
@@ -542,7 +538,6 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
       },
       onLoadStop: (controller, url) async {
         if (!mounted || !isCurrentWebView(controller)) return;
-        unawaited(confirmPluginStorageRestore(controller));
         final lazy = PluginLazyActivationService.instance;
         final activationGeneration = widget.activationGeneration;
         final generation = _loadGeneration.begin();

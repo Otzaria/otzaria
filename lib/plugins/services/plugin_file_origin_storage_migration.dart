@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 
@@ -19,6 +20,7 @@ class PluginFileOriginStorageMigration {
   PluginFileOriginStorageMigration({
     required this.directory,
     required this.capture,
+    this.restore,
   });
 
   static PluginFileOriginStorageMigration instance =
@@ -44,7 +46,7 @@ class PluginFileOriginStorageMigration {
   static const indexedDbChunkPath = '/__otzaria_file_origin_storage__/idb/';
 
   /// Promise שסקריפט השחזור מציב, ומתממש ל-`true` אחרי שכל המסדים הועתקו
-  /// (או דולגו כי כבר היו). המארח ממתין לו ב-onLoadStop.
+  /// (או דולגו כי כבר היו). דף ההגירה ממתין לו לפני טעינת התוסף.
   static const donePromise = '__otzariaFileOriginStorageRestore';
 
   /// התיקייה שבה נשמרים העותק וסימוני השחזור.
@@ -53,19 +55,114 @@ class PluginFileOriginStorageMigration {
   /// קורא את המאגר המשותף של `file://`; `null` בכשל. את IndexedDB הוא כותב
   /// ל-[indexedDbDirName] שבתיקייה, ומחזיר את localStorage.
   final Future<Map<String, String>?> Function(String directory) capture;
-  Future<_Snapshot?>? _snapshot;
+  @visibleForTesting
+  final Future<void> Function(WebUri entrypoint, String script)? restore;
+  Future<_Snapshot>? _loadingSnapshot;
+  final _activeRestores = <String, Future<void>>{};
   Future<Set<String>>? _restored;
   Future<void> _writes = Future<void>.value();
+  Future<void> _restoreQueue = Future<void>.value();
+
+  /// Both the visible tab and the background host wait on the same restore.
+  /// No plugin code runs in the migration document.
+  Future<void> ensureRestored(String pluginId, WebUri entrypoint) =>
+      _activeRestores.putIfAbsent(pluginId, () {
+        return _ensureRestored(pluginId, entrypoint).whenComplete(() {
+          _activeRestores.remove(pluginId);
+        });
+      });
+
+  Future<void> _ensureRestored(String pluginId, WebUri entrypoint) async {
+    final restored = await (_restored ??= _loadRestored());
+    if (restored.contains(pluginId)) return;
+
+    final result = _restoreQueue.then((_) async {
+      final snapshot = await _snapshotFor(pluginId);
+      if (snapshot != null) {
+        final script = buildFileOriginRestoreScript(
+          snapshot.localStorage,
+          indexedDb: snapshot.indexedDb,
+          scheme: entrypoint.scheme,
+        );
+        await (restore ?? _restoreInWebView)(entrypoint, script);
+      }
+      await markRestored(pluginId);
+    });
+    _restoreQueue = result.catchError((Object _) {});
+    await result;
+  }
+
+  Future<void> _restoreInWebView(
+    WebUri entrypoint,
+    String script,
+  ) async {
+    final environment = WebViewEnvironmentHolder.environment;
+    if (environment == null) throw StateError('WebView2 is unavailable');
+    final uri = entrypoint.replace(
+      path: '/__otzaria_file_origin_storage__/restore.html',
+    );
+    final loaded = Completer<InAppWebViewController>();
+    final webView = HeadlessInAppWebView(
+      webViewEnvironment: environment,
+      initialUrlRequest: URLRequest(url: WebUri.uri(uri)),
+      initialSettings: InAppWebViewSettings(
+        resourceCustomSchemes: [uri.scheme],
+        cacheEnabled: false,
+        useOnRenderProcessGone: true,
+      ),
+      onLoadResourceWithCustomScheme: (_, request) async {
+        final url = request.url;
+        if (url.scheme != uri.scheme || url.host != uri.host) return null;
+        if (url.path == uri.path) {
+          return CustomSchemeResponse(
+            data: utf8.encode('<!doctype html><meta charset="utf-8">'),
+            contentType: 'text/html',
+          );
+        }
+        if (!url.path.startsWith(indexedDbChunkPath)) return null;
+        final data = await _readChunk(
+          url.path.substring(indexedDbChunkPath.length),
+        );
+        return data == null
+            ? null
+            : CustomSchemeResponse(data: data, contentType: 'application/json');
+      },
+      onLoadStop: (controller, url) {
+        if (!loaded.isCompleted && url?.uriValue == uri) {
+          loaded.complete(controller);
+        }
+      },
+      onReceivedError: (_, request, error) {
+        if (request.isForMainFrame != false && !loaded.isCompleted) {
+          loaded.completeError(StateError(error.description));
+        }
+      },
+    );
+    try {
+      await webView.run();
+      final controller = await loaded.future.timeout(
+        const Duration(seconds: 30),
+      );
+      final result = await controller
+          .callAsyncJavaScript(
+            functionBody:
+                '$script\nreturn (await window.$donePromise) === true;',
+          )
+          .timeout(const Duration(minutes: 5));
+      if (result?.value != true) {
+        throw StateError(result?.error ?? 'Plugin storage migration failed');
+      }
+    } finally {
+      await webView.dispose();
+    }
+  }
 
   /// סקריפט השחזור ל-[pluginId], או `null` כשאין מה לשחזר או שכבר שוחזר.
-  /// תוסף שהותקן ([installedAt]) אחרי הלכידה מעולם לא רץ ב-`file://`:
-  /// מפתחות של תוספים אחרים רק היו מתנגשים עם שלו.
-  Future<String?> restoreScriptFor(
-    String pluginId, {
-    required DateTime installedAt,
-  }) async {
+  /// The caller checks the installation's eligibility before requesting data.
+  @visibleForTesting
+  Future<String?> restoreScriptFor(String pluginId) async {
     try {
-      final snapshot = await _snapshotFor(pluginId, installedAt: installedAt);
+      final snapshot = await _snapshotFor(pluginId);
       if (snapshot == null) return null;
       return buildFileOriginRestoreScript(
         snapshot.localStorage,
@@ -79,49 +176,45 @@ class PluginFileOriginStorageMigration {
 
   /// מקטע רשומות IndexedDB שסקריפט השחזור מבקש ב-[path] (יחסית
   /// ל-[indexedDbChunkPath]), רק לתוסף שעדיין מקבל את העותק.
+  @visibleForTesting
   Future<Uint8List?> indexedDbChunkFor(
     String pluginId, {
-    required DateTime installedAt,
     required String path,
   }) async {
-    final match = RegExp(r'^(\d+)/(\d+)/(\d+)\.json$').firstMatch(path);
-    if (match == null) return null;
     try {
-      if (await _snapshotFor(pluginId, installedAt: installedAt) == null) {
-        return null;
-      }
-      final file = File(
-        p.join(
-          await directory(),
-          indexedDbDirName,
-          match[1],
-          match[2],
-          '${match[3]}.json',
-        ),
-      );
-      return await file.exists() ? await file.readAsBytes() : null;
+      if (await _snapshotFor(pluginId) == null) return null;
+      return await _readChunk(path);
     } catch (e) {
       debugPrint('PluginFileOriginStorageMigration [$pluginId]: $e');
       return null;
     }
   }
 
-  Future<_Snapshot?> _snapshotFor(
-    String pluginId, {
-    required DateTime installedAt,
-  }) async {
+  Future<Uint8List?> _readChunk(String path) async {
+    final match = RegExp(r'^(\d+)/(\d+)/(\d+)\.json$').firstMatch(path);
+    if (match == null) return null;
+    final file = File(
+      p.join(
+        await directory(),
+        indexedDbDirName,
+        match[1],
+        match[2],
+        '${match[3]}.json',
+      ),
+    );
+    return await file.exists() ? await file.readAsBytes() : null;
+  }
+
+  Future<_Snapshot?> _snapshotFor(String pluginId) async {
     if ((await (_restored ??= _loadRestored())).contains(pluginId)) {
       return null;
     }
-    final snapshot = await (_snapshot ??= _loadOrCapture());
-    if (snapshot == null ||
-        (snapshot.localStorage.isEmpty && snapshot.indexedDb.isEmpty)) {
+    final snapshot = await (_loadingSnapshot ??= _loadOrCapture().whenComplete(
+      () => _loadingSnapshot = null,
+    ));
+    if (snapshot.localStorage.isEmpty && snapshot.indexedDb.isEmpty) {
       return null;
     }
-    final capturedAt = await File(
-      p.join(await directory(), snapshotFileName),
-    ).lastModified();
-    if (!installedAt.isBefore(capturedAt)) return null;
     return snapshot;
   }
 
@@ -130,17 +223,16 @@ class PluginFileOriginStorageMigration {
   Future<void> markRestored(String pluginId) {
     final write = _writes.then((_) async {
       final restored = await (_restored ??= _loadRestored());
-      if (!restored.add(pluginId)) return;
+      if (restored.contains(pluginId)) return;
       final dir = await directory();
       await _writeAtomic(
         p.join(dir, restoredFileName),
-        jsonEncode(restored.toList()..sort()),
+        jsonEncode([...restored, pluginId]..sort()),
       );
+      restored.add(pluginId);
     });
-    _writes = write.catchError((Object e) {
-      debugPrint('PluginFileOriginStorageMigration: mark failed: $e');
-    });
-    return _writes;
+    _writes = write.catchError((Object _) {});
+    return write;
   }
 
   Future<Set<String>> _loadRestored() async {
@@ -153,13 +245,12 @@ class PluginFileOriginStorageMigration {
   /// התמונה נלקחת פעם אחת ונשמרת: אחרי המעבר אף דף אינו כותב עוד ל-`file://`,
   /// וכל תוסף מקבל את אותו עותק גם אם נטען לראשונה רק בעוד חודש.
   /// local_storage.json נכתב אחרון — הוא הסימן שהלכידה הושלמה.
-  Future<_Snapshot?> _loadOrCapture() async {
+  Future<_Snapshot> _loadOrCapture() async {
     final dir = await directory();
     final file = File(p.join(dir, snapshotFileName));
     if (!await file.exists()) {
       final captured = await capture(dir);
-      // כשל בלכידה אינו נשמר: בהפעלה הבאה ננסה שוב.
-      if (captured == null) return null;
+      if (captured == null) throw StateError('Plugin storage capture failed');
       await _writeAtomic(file.path, jsonEncode(captured));
     }
     final manifest = File(
@@ -263,8 +354,8 @@ function () {
         case 'Error': return ['e', String(v.name), String(v.message)];
       }
       if (ArrayBuffer.isView(v)) {
-        return ['v', tag,
-            toB64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))];
+        return ['view', tag, enc(v.buffer), v.byteOffset,
+            tag === 'DataView' ? v.byteLength : v.length];
       }
       out = {};
       var keys = Object.keys(v);
@@ -320,6 +411,11 @@ function () {
         case 'd': out = new Date(e[1] === null ? NaN : e[1]); break;
         case 'r': out = new RegExp(e[1], e[2]); break;
         case 'ab': out = fromB64(e[1]).buffer; break;
+        case 'view':
+          var buffer = dec(e[2]);
+          var View = globalThis[e[1]];
+          out = new View(buffer, e[3], e[4]);
+          break;
         case 'v':
           bytes = fromB64(e[2]);
           var View = e[1] === 'DataView' ? DataView : globalThis[e[1]];
@@ -349,16 +445,18 @@ function () {
 /// התוסף עצמו ממתינה בתור עד שהיא מסתיימת. מסד שכבר קיים במקור החדש אינו
 /// נוגע — השדרוג מבוטל או נכשל ב-VersionError. הרשומות נמשכות במקטעים מ-
 /// [PluginFileOriginStorageMigration.indexedDbChunkPath], ובזמן ההמתנה בקשות
-/// count שומרות על הטרנזקציה פעילה.
+/// getKey שומרות על הטרנזקציה פעילה בלי לסרוק את ה-store.
 @visibleForTesting
 String buildFileOriginRestoreScript(
   Map<String, String> data, {
   List<Object?> indexedDb = const [],
+  String scheme = pluginAssetScheme,
 }) =>
     '''
 (function () {
-  if (location.protocol !== 'otzaria-plugin:') return;
-  var data = ${jsonEncode(data)};
+  if (location.protocol !== '$scheme:') return;
+  var data = JSON.parse(${jsonEncode(jsonEncode(data))});
+  var localRestored = true;
   try {
     for (var key in data) {
       if (Object.prototype.hasOwnProperty.call(data, key) &&
@@ -366,18 +464,26 @@ String buildFileOriginRestoreScript(
         localStorage.setItem(key, data[key]);
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error('otzaria localStorage migration', e);
+    localRestored = false;
+  }
   var databases = ${jsonEncode(indexedDb)};
   var codec = ($fileOriginIndexedDbCodecJs)();
   var base = '${PluginFileOriginStorageMigration.indexedDbChunkPath}';
 $_restoreIndexedDbJs
-  window.${PluginFileOriginStorageMigration.donePromise} = Promise.all(
-    databases.map(restore)
-  ).then(function (results) {
-    return results.every(Boolean);
-  });
+  window.${PluginFileOriginStorageMigration.donePromise} = $_restoreSerialJs;
 })();
 ''';
+
+const String _restoreSerialJs = r'''
+(async function () {
+    if (!localRestored) return false;
+    for (var i = 0; i < databases.length; i++) {
+      if (!await restore(databases[i], i)) return false;
+    }
+    return true;
+  })()''';
 
 const String _restoreIndexedDbJs = r'''
   function restore(d, di) {
@@ -408,6 +514,24 @@ const String _restoreIndexedDbJs = r'''
               unique: i.unique, multiEntry: i.multiEntry
             });
           });
+          // Explicit numeric keys advance the generator. Remove the probe
+          // before restoring real records, which can also include this key.
+          if (s.autoIncrement && s.generatorFloor > 0) {
+            var key = s.generatorFloor;
+            var value = Object.create(null);
+            if (s.keyPath === null) {
+              store.add(value, key);
+            } else {
+              var parts = s.keyPath.split('.');
+              var node = value;
+              for (var i = 0; i < parts.length - 1; i++) {
+                node = node[parts[i]] = Object.create(null);
+              }
+              node[parts[parts.length - 1]] = key;
+              store.add(value);
+            }
+            store.delete(key);
+          }
           return store;
         });
         var si = 0, ci = 0, pending = null, fetching = false, failed = false;
@@ -443,15 +567,21 @@ const String _restoreIndexedDbJs = r'''
           if (pending) {
             var store = stores[pending.store];
             var inline = d.stores[pending.store].keyPath !== null;
-            pending.records.forEach(function (r) {
-              var value = codec.decode(r[1]);
-              if (inline) store.put(value);
-              else store.put(value, codec.decode(r[0]));
-            });
+            try {
+              pending.records.forEach(function (r) {
+                var value = codec.decode(r[1]);
+                if (inline) store.put(value);
+                else store.put(value, codec.decode(r[0]));
+              });
+            } catch (e) {
+              console.error('otzaria storage migration', d.name, e);
+              tx.abort();
+              return;
+            }
             pending = null;
           }
           if (!fetching && !fetchNext()) return;
-          stores[0].count().onsuccess = pump;
+          stores[0].getKey(Infinity).onsuccess = pump;
         }
         pump();
       };
@@ -503,7 +633,7 @@ Future<Map<String, String>?> captureFileOriginStorage(String directory) async {
     final json = await controller.evaluateJavascript(
       source: '''
 (function () {
-  var out = {};
+  var out = Object.create(null);
   for (var i = 0; i < localStorage.length; i++) {
     var key = localStorage.key(i);
     out[key] = localStorage.getItem(key);
@@ -512,17 +642,17 @@ Future<Map<String, String>?> captureFileOriginStorage(String directory) async {
 })()''',
     );
     if (json is! String) return null;
-    await captureFileOriginIndexedDb(
-      directory,
-      (functionBody, arguments) async {
-        final result = await controller.callAsyncJavaScript(
-          functionBody: functionBody,
-          arguments: arguments,
-        );
-        if (result?.error != null) throw StateError(result!.error!);
-        return result?.value;
-      },
-    );
+    await captureFileOriginIndexedDb(directory, (
+      functionBody,
+      arguments,
+    ) async {
+      final result = await controller.callAsyncJavaScript(
+        functionBody: functionBody,
+        arguments: arguments,
+      );
+      if (result?.error != null) throw StateError(result!.error!);
+      return result?.value;
+    });
     return PluginFileOriginStorageMigration._decodeSnapshot(json);
   } catch (e) {
     debugPrint('PluginFileOriginStorageMigration: capture failed: $e');
@@ -540,7 +670,7 @@ typedef FileOriginJsRunner = Future<Object?> Function(
 
 /// כותב את כל מסדי IndexedDB של הדף ל-[directory]/indexeddb: קודם לתיקייה
 /// זמנית, ורק בסוף מחליף. הרשומות עוברות במקטעים של כ-[chunkChars] תווים,
-/// כך שגם מאות מגה של Blob אינם עוברים כמחרוזת אחת.
+/// רשומה בודדת יכולה לעבור את הגודל הזה, אבל לא נטענות רשומות נוספות במקביל.
 @visibleForTesting
 Future<void> captureFileOriginIndexedDb(
   String directory,
@@ -576,9 +706,8 @@ Future<void> captureFileOriginIndexedDb(
         final chunk = jsonDecode(raw! as String) as Map<String, Object?>;
         final records = chunk['records']! as List<Object?>;
         if (records.isNotEmpty) {
-          await File(
-            p.join(storeDir.path, '$chunks.json'),
-          ).writeAsString(jsonEncode(records), flush: true);
+          await File(p.join(storeDir.path, '$chunks.json'))
+              .writeAsString(jsonEncode(records), flush: true);
           chunks++;
         }
         if (chunk['done'] == true) break;
@@ -609,8 +738,33 @@ function open(name) {
 }''';
 
 const String _listDatabasesJs = r'''
+function readGeneratorFloor(db, name) {
+  return new Promise(function (resolve, reject) {
+    var tx = db.transaction(name, 'readwrite');
+    var floor;
+    var request = tx.objectStore(name).add({});
+    tx.onabort = function () {
+      if (floor === undefined) reject(tx.error);
+      else resolve(floor);
+    };
+    request.onsuccess = function () {
+      floor = request.result - 1;
+      tx.abort();
+    };
+    request.onerror = function (event) {
+      // An empty object has no indexed values. ConstraintError here means
+      // the generator has passed its last representable key, 2^53.
+      if (request.error.name === 'ConstraintError') {
+        event.preventDefault();
+        floor = Number.MAX_SAFE_INTEGER + 1;
+        tx.abort();
+      }
+    };
+  });
+}
+
 var out = [];
-var infos = indexedDB.databases ? await indexedDB.databases() : [];
+var infos = await indexedDB.databases();
 for (var info of infos) {
   var db = await open(info.name);
   try {
@@ -634,6 +788,11 @@ for (var info of infos) {
         });
       });
     }
+    for (var store of stores) {
+      if (store.autoIncrement) {
+        store.generatorFloor = await readGeneratorFloor(db, store.name);
+      }
+    }
     out.push({ name: db.name, version: db.version, stores: stores });
   } finally {
     db.close();
@@ -649,30 +808,49 @@ try {
   var range = after === null
       ? null
       : IDBKeyRange.lowerBound(codec.decode(JSON.parse(after)), true);
-  var batch = 64;
-  var got = await new Promise(function (resolve, reject) {
-    var tx = db.transaction(store, 'readonly');
-    var s = tx.objectStore(store);
-    var keys = s.getAllKeys(range, batch);
-    var values = s.getAll(range, batch);
-    tx.oncomplete = function () { resolve([keys.result, values.result]); };
-    tx.onerror = tx.onabort = function () { reject(tx.error); };
-  });
   var records = [];
   var size = 0;
   var last = null;
-  for (var i = 0; i < got[0].length; i++) {
-    var record = [await codec.encode(got[0][i]), await codec.encode(got[1][i])];
-    size += JSON.stringify(record).length;
-    records.push(record);
-    last = record[0];
-    if (size >= maxChars) break;
-  }
-  return JSON.stringify({
-    records: records,
-    last: last,
-    done: records.length === got[0].length && got[0].length < batch
+  var done = await new Promise(function (resolve, reject) {
+    var tx = db.transaction(store, 'readonly');
+    var s = tx.objectStore(store);
+    var request = s.openCursor(range);
+    tx.onerror = tx.onabort = function () { reject(tx.error); };
+
+    request.onsuccess = function () {
+      var cursor = request.result;
+      if (!cursor) {
+        resolve(true);
+        return;
+      }
+      var encoded, finished = false;
+      Promise.all([codec.encode(cursor.primaryKey), codec.encode(cursor.value)])
+        .then(function (record) {
+          encoded = record;
+          finished = true;
+        }, function (error) {
+          reject(error);
+          finished = true;
+        });
+
+      // Blob conversion can yield to the event loop. Keep one point lookup
+      // pending so the cursor can advance in an active transaction callback.
+      function advance() {
+        if (!finished) {
+          s.getKey(Infinity).onsuccess = advance;
+          return;
+        }
+        if (!encoded) return;
+        records.push(encoded);
+        last = encoded[0];
+        size += JSON.stringify(encoded).length;
+        if (size >= maxChars) resolve(false);
+        else cursor.continue();
+      }
+      advance();
+    };
   });
+  return JSON.stringify({ records: records, last: last, done: done });
 } finally {
   db.close();
 }''';

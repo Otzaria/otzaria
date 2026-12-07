@@ -9,6 +9,16 @@ import 'package:path/path.dart' as p;
 
 /// הסכימה שדרכה מוגשים קובצי התוסף במקום `file://`.
 const String pluginAssetScheme = 'otzaria-plugin';
+const String isolatedPluginAssetScheme = 'otzaria-plugin-isolated';
+
+bool isPluginAssetScheme(String scheme) =>
+    scheme == pluginAssetScheme || scheme == isolatedPluginAssetScheme;
+
+List<String> get pluginAssetResourceSchemes => !pluginAssetSchemeEnabled
+    ? const []
+    : defaultTargetPlatform == TargetPlatform.windows
+    ? const [pluginAssetScheme, isolatedPluginAssetScheme]
+    : const [pluginAssetScheme];
 
 /// האם התוסף מוגש דרך [pluginAssetScheme] בפלטפורמה הנוכחית.
 ///
@@ -27,17 +37,30 @@ bool get pluginAssetSchemeEnabled =>
 String pluginAssetHost(String pluginId) =>
     pluginId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.-]'), '-');
 
+/// The Windows origin for plugins that did not have an origin under the old
+/// scheme. Encoding the full ID keeps punctuation distinct in the host.
+String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
+  if (!isolated) return '$pluginAssetScheme://${pluginAssetHost(pluginId)}';
+  final host = utf8
+      .encode(pluginId)
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '$isolatedPluginAssetScheme://id-$host';
+}
+
 /// ה-URI שבו מוגש [filePath] שבתוך [rootPath] של התוסף.
 WebUri pluginAssetUri({
   required String pluginId,
   required String rootPath,
   required String filePath,
+  bool isolatedOrigin = false,
 }) {
   final relative = p
       .split(p.relative(p.normalize(filePath), from: p.normalize(rootPath)))
       .map(Uri.encodeComponent)
       .join('/');
-  return WebUri('$pluginAssetScheme://${pluginAssetHost(pluginId)}/$relative');
+  final origin = pluginAssetOrigin(pluginId, isolated: isolatedOrigin);
+  return WebUri('$origin/$relative');
 }
 
 /// מגישה קובץ מתוך [rootPath] עבור בקשת [pluginAssetScheme].
@@ -53,13 +76,16 @@ Future<CustomSchemeResponse?> servePluginAsset({
   required String rootPath,
   String? headlessEntrypoint,
   String? contentSecurityPolicy,
+  bool isolatedOrigin = false,
 }) async {
   final headers = contentSecurityPolicy == null
       ? null
       : {pluginContentSecurityPolicyHeader: contentSecurityPolicy};
   // host אחר הוא origin אחר — התוסף אינו רשאי לייצר לעצמו כאלה.
-  if (url.scheme != pluginAssetScheme ||
-      url.host != pluginAssetHost(pluginId)) {
+  final origin = Uri.parse(
+    pluginAssetOrigin(pluginId, isolated: isolatedOrigin),
+  );
+  if (url.scheme != origin.scheme || url.host != origin.host) {
     return null;
   }
   if (headlessEntrypoint != null &&

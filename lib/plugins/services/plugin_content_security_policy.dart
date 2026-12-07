@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 
@@ -11,10 +12,11 @@ String buildPluginContentSecurityPolicy({
   required String pluginId,
   required PluginNetworkPolicy policy,
   required int fileServerPort,
+  bool isolatedOrigin = false,
 }) {
   final sources = <String>[
     "'self'",
-    '$pluginAssetScheme://${pluginAssetHost(pluginId)}',
+    pluginAssetOrigin(pluginId, isolated: isolatedOrigin),
     if (!pluginAssetSchemeEnabled) 'file:',
     'data:',
     'blob:',
@@ -75,5 +77,6 @@ String pluginFrameAncestorsDirective(
   String pluginId, {
   bool? assetSchemeOnly,
 }) =>
-    'frame-ancestors $pluginAssetScheme://${pluginAssetHost(pluginId)}'
-    '${(assetSchemeOnly ?? pluginAssetSchemeEnabled) ? '' : ' file:'}';
+    'frame-ancestors ${pluginAssetOrigin(pluginId)}'
+    '${(assetSchemeOnly ?? pluginAssetSchemeEnabled) ? '' : ' file:'}'
+    '${defaultTargetPlatform == TargetPlatform.windows ? ' ${pluginAssetOrigin(pluginId, isolated: true)}' : ''}';

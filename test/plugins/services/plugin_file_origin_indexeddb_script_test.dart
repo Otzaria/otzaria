@@ -52,6 +52,8 @@ const assert = require('node:assert/strict');
     err: new TypeError('bad'), wrapped: new String('w'),
     list: [shared, shared, [1, [2]]], cyclic: cyclic,
   };
+  value.sharedView = new Uint8Array(value.buf, 1, 2);
+  value.sharedDataView = new DataView(value.buf, 2);
   Object.defineProperty(value, '__proto__',
       { value: 7, enumerable: true, writable: true, configurable: true });
 
@@ -72,6 +74,11 @@ const assert = require('node:assert/strict');
   assert.equal(String(out.re), '/a+b/gi');
   assert.deepEqual([...out.map.get(1)], ['x']);
   assert.deepEqual([...new Uint8Array(out.buf)], [1, 2, 3]);
+  assert.equal(out.sharedView.buffer, out.buf);
+  assert.equal(out.sharedView.byteOffset, 1);
+  assert.deepEqual([...out.sharedView], [2, 3]);
+  assert.equal(out.sharedDataView.buffer, out.buf);
+  assert.equal(out.sharedDataView.byteOffset, 2);
   assert.ok(out.f32 instanceof Float32Array);
   assert.deepEqual([...out.f32], [1.5, -2.25]);
   assert.ok(out.sub instanceof Uint16Array);
@@ -112,6 +119,7 @@ const assert = require('node:assert/strict');
             'name': 'projects',
             'keyPath': 'id',
             'autoIncrement': true,
+            'generatorFloor': 9,
             'indexes': [
               {
                 'name': 'byName',
@@ -147,6 +155,7 @@ const assert = require('node:assert/strict');
     ];
     final script = buildFileOriginRestoreScript(const {
       'ls': 'v',
+      '__proto__': 'stored value',
     }, indexedDb: manifest);
     await runNode(
       'const restoreScript = ${jsonEncode(script)};\n'
@@ -189,12 +198,25 @@ function fakeIndexedDb(dbs) {
         };
         const storeApi = (s) => ({
           createIndex(n, kp, o) { guard(); s.indexes.push({ name: n, keyPath: kp, unique: o.unique, multiEntry: o.multiEntry }); },
+          add(v, k) {
+            const key = s.keyPath === null ? k : v[s.keyPath];
+            return request(() => {
+              s.generatorFloor = Math.max(s.generatorFloor || 0, key);
+              s.records.push([key, v]);
+              return key;
+            });
+          },
+          delete(key) {
+            return request(() => {
+              s.records = s.records.filter(record => record[0] !== key);
+            });
+          },
           put(v, k) {
             if (s.keyPath !== null && k !== undefined) throw new Error('DataError');
             const key = s.keyPath !== null ? v[s.keyPath] : k;
             return request(() => { s.records.push([key, v]); return key; });
           },
-          count() { return request(() => s.records.length); },
+          getKey() { return request(() => undefined); },
         });
         function finish() {
           if (finished || pending > 0 || active) return;
@@ -226,11 +248,11 @@ const chunks = {
   '1/0/0.json': [['answer', 42]],
 };
 
-async function load({ dbs = new Map(), protocol = 'otzaria-plugin:', missing = null } = {}) {
+async function load({ dbs = new Map(), protocol = 'otzaria-plugin:', missing = null, quota = false } = {}) {
   const store = new Map();
   global.window = globalThis;
   global.location = { protocol };
-  global.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) };
+  global.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { if (quota) throw new DOMException('Full', 'QuotaExceededError'); store.set(k, String(v)); } };
   global.indexedDB = fakeIndexedDb(dbs);
   delete globalThis[promiseName];
   let fetched = 0;
@@ -260,11 +282,13 @@ async function load({ dbs = new Map(), protocol = 'otzaria-plugin:', missing = n
   let r = await load();
   assert.equal(r.ok, true);
   assert.equal(r.store.get('ls'), 'v');
+  assert.equal(r.store.get('__proto__'), 'stored value');
   const leaflets = r.dbs.get('leaflets');
   assert.equal(leaflets.version, 3);
   assert.deepEqual(leaflets.stores.projects.indexes,
       [{ name: 'byName', keyPath: 'name', unique: true, multiEntry: false }]);
   assert.equal(leaflets.stores.projects.autoIncrement, true);
+  assert.equal(leaflets.stores.projects.generatorFloor, 9);
   assert.deepEqual(leaflets.stores.projects.records.map(x => x[0]), [1, 2]);
   assert.equal(leaflets.stores.projects.records[1][1].name, 'עלון ב');
   const logo = leaflets.stores.files.records[0];
@@ -288,7 +312,11 @@ async function load({ dbs = new Map(), protocol = 'otzaria-plugin:', missing = n
   r = await load({ missing: '0/0/1.json' });
   assert.equal(r.ok, false);
   assert.deepEqual(r.dbs.get('leaflets').stores, {});
-  assert.equal(r.dbs.get('other').stores.kv.records.length, 1);
+  assert.equal(r.dbs.has('other'), false);
+
+  r = await load({ quota: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.fetched, 0);
 
   // מחוץ ל-origin של התוסף אין שחזור כלל.
   r = await load({ protocol: 'file:' });

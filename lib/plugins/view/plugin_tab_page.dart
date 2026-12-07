@@ -118,9 +118,7 @@ InAppWebViewSettings buildPluginTabWebViewSettings({
     // הפורק מנתק והורס renderer מת ומשלים את בקשות ה-JavaScript הממתינות.
     useOnRenderProcessGone: true,
     isInspectable: isDevelopment || kDebugMode,
-    resourceCustomSchemes: pluginAssetSchemeEnabled
-        ? const [pluginAssetScheme]
-        : const [],
+    resourceCustomSchemes: pluginAssetResourceSchemes,
   );
 }
 
@@ -751,8 +749,15 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
 
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
-    final storageRestore = pluginStorageRestore;
-    if (storageRestore == null) return const LoadingIndicator();
+    if (pluginStorageRestoreError != null) {
+      return PluginWebViewFailedView(
+        pluginName: widget.plugin.name,
+        errorDetails: pluginStorageRestoreError,
+        isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
+        onRetry: retryPluginStorageRestore,
+      );
+    }
+    if (!pluginStorageReady(_entrypointUri)) return const LoadingIndicator();
     if (!_crashGuardArmed()) return const LoadingIndicator();
     final crashGuardOwner = _crashGuardOwner;
     final webViewKey = _webViewKey;
@@ -785,11 +790,11 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           ? null
           : URLRequest(url: _entrypointUri),
       onLoadResourceWithCustomScheme: (controller, request) async =>
-          await servePluginStorageMigration(request.url) ??
-          await servePluginAsset(
+          servePluginAsset(
             url: request.url,
             pluginId: widget.plugin.pluginId,
             rootPath: widget.plugin.resolvedRootPath,
+            isolatedOrigin: pluginUsesIsolatedAssetOrigin,
             contentSecurityPolicy: await pluginContentSecurityPolicy(),
           ),
       initialSettings: buildPluginTabWebViewSettings(
@@ -809,7 +814,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         buildPluginDropGuardScript(),
         buildPluginWebRtcBlockScript(),
         buildPluginLinkifyScript(auto: widget.plugin.manifest.autoLinkify),
-        ?storageRestore.script,
       ]),
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
@@ -875,7 +879,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       },
       onLoadStop: (controller, url) async {
         if (!currentAttempt()) return;
-        unawaited(confirmPluginStorageRestore(controller));
         final viewId = View.of(context).viewId;
         final generation = _loadGeneration.begin();
         bool stale() =>
@@ -1014,7 +1017,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         // באנדרואיד גם משאבי משנה מפעילים onReceivedError.
         // רק כשל במסמך הראשי מפיל את התוסף.
         if (request.url.scheme == 'file' ||
-            request.url.scheme == pluginAssetScheme) {
+            isPluginAssetScheme(request.url.scheme)) {
           if (request.isForMainFrame == false) {
             debugPrint(
               'Plugin [${widget.plugin.pluginId}] subresource load failed: '

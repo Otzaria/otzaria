@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -220,10 +221,17 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return PluginNetworkPolicy.none;
       });
 
+  /// Keep the established Windows headless and macOS origins.
+  bool get pluginUsesIsolatedAssetOrigin =>
+      defaultTargetPlatform == TargetPlatform.windows &&
+      plugin.resolvedWindowsStorageOrigin !=
+          PluginWindowsStorageOrigin.legacyHeadless;
+
   /// ה-CSP שמצורף לכל קובץ של התוסף שמוגש דרך אוצריא.
   Future<String> pluginContentSecurityPolicy() async =>
       buildPluginContentSecurityPolicy(
         pluginId: plugin.pluginId,
+        isolatedOrigin: pluginUsesIsolatedAssetOrigin,
         policy: await networkPolicy,
         fileServerPort: await PluginFileServer.instance.ensurePort(),
       );
@@ -233,88 +241,43 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   List<ContentBlocker>? get pluginContentBlockers =>
       pluginNetworkUsesContentBlockers ? _contentBlockers : const [];
 
-  ({UserScript? script})? _storageRestore;
-  bool _storageRestoreRequested = false;
+  Future<void>? _storageRestore;
+  bool _storageRestored = false;
+  String? pluginStorageRestoreError;
 
-  /// סקריפט ההגירה מ-`file://` ל-`initialUserScripts` (issue #6809), או
-  /// `null` כל עוד לא הוכרע — ואז אין ליצור את ה-WebView: התוסף היה עולה
-  /// בטעינה הראשונה במקור החדש בלי הנתונים ששמר. תוסף ללא ממשק כבר רץ
-  /// בווינדוס מ-[pluginAssetScheme] (bc44abc706), ואין לו מה להעביר.
-  ({UserScript? script})? get pluginStorageRestore {
-    if (_storageRestore != null) return _storageRestore;
-    if (!PluginFileOriginStorageMigration.applies ||
+  /// Wait before opening the plugin so a failed restore cannot race its
+  /// own initialization of localStorage and IndexedDB.
+  bool pluginStorageReady(WebUri entrypoint) {
+    if (_storageRestored ||
+        !PluginFileOriginStorageMigration.applies ||
         plugin.isLocalhostDev ||
-        plugin.manifest.headless) {
-      return _storageRestore = const (script: null);
+        plugin.resolvedWindowsStorageOrigin !=
+            PluginWindowsStorageOrigin.legacyFile) {
+      return true;
     }
-    if (!_storageRestoreRequested) {
-      _storageRestoreRequested = true;
-      unawaited(_resolveStorageRestore());
-    }
-    return null;
+    _storageRestore ??= _restoreStorage(entrypoint);
+    return false;
   }
 
-  Future<void> _resolveStorageRestore() async {
-    final source = await PluginFileOriginStorageMigration.instance
-        .restoreScriptFor(plugin.pluginId, installedAt: plugin.installedAt);
-    if (!mounted) return;
-    setState(
-      () => _storageRestore = (
-        script: source == null
-            ? null
-            : UserScript(
-                source: source,
-                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-              ),
-      ),
-    );
-  }
-
-  /// נקרא ב-onLoadStop. אחרי שהעותק הועתק התוסף מסומן והסקריפט מוסר — אחרת
-  /// `localStorage.clear()` ואחריו טעינה מחדש היו מחזירים את הנתונים.
-  Future<void> confirmPluginStorageRestore(
-    InAppWebViewController controller,
-  ) async {
-    final script = _storageRestore?.script;
-    if (script == null) return;
+  Future<void> _restoreStorage(WebUri entrypoint) async {
     try {
-      // IndexedDB מועתק אסינכרונית; מסמנים רק אחרי שכל המסדים נכתבו.
-      final done = await controller.callAsyncJavaScript(
-        functionBody:
-            'return (await window.'
-            '${PluginFileOriginStorageMigration.donePromise}) === true;',
-      );
-      if (done?.value != true || !identical(script, _storageRestore?.script)) {
-        return;
-      }
-      _storageRestore = const (script: null);
-      await PluginFileOriginStorageMigration.instance.markRestored(
+      await PluginFileOriginStorageMigration.instance.ensureRestored(
         plugin.pluginId,
+        entrypoint,
       );
-      await controller.removeUserScript(userScript: script);
+      if (mounted) setState(() => _storageRestored = true);
     } catch (e) {
       debugPrint('$logTag [${plugin.pluginId}] storage restore: $e');
+      if (mounted) setState(() => pluginStorageRestoreError = e.toString());
     }
   }
 
-  /// מגיש לסקריפט השחזור את מקטעי IndexedDB שנלכדו מ-`file://`, או `null`
-  /// כשהבקשה אינה כזו (ואז היא מוגשת כקובץ של התוסף).
-  Future<CustomSchemeResponse?> servePluginStorageMigration(WebUri url) async {
-    const prefix = PluginFileOriginStorageMigration.indexedDbChunkPath;
-    if (!PluginFileOriginStorageMigration.applies ||
-        url.host != pluginAssetHost(plugin.pluginId) ||
-        !url.path.startsWith(prefix)) {
-      return null;
-    }
-    final data = await PluginFileOriginStorageMigration.instance
-        .indexedDbChunkFor(
-          plugin.pluginId,
-          installedAt: plugin.installedAt,
-          path: url.path.substring(prefix.length),
-        );
-    return data == null
-        ? null
-        : CustomSchemeResponse(data: data, contentType: 'application/json');
+  void retryPluginStorageRestore() {
+    if (!mounted) return;
+    setState(() {
+      _storageRestore = null;
+      pluginStorageRestoreError = null;
+    });
   }
 
   Map<String, dynamic> currentThemePayload() {
@@ -732,6 +695,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
           pluginId: plugin.pluginId,
           rootPath: plugin.resolvedRootPath,
           filePath: htmlPath,
+          isolatedOrigin: pluginUsesIsolatedAssetOrigin,
         )
       : WebUri.uri(Uri.file(htmlPath));
 
@@ -843,7 +807,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         await onDeepLink(uri, navigationAction);
         return NavigationActionPolicy.CANCEL;
       }
-      if (uri.scheme == pluginAssetScheme) return NavigationActionPolicy.ALLOW;
+      if (isPluginAssetScheme(uri.scheme)) return NavigationActionPolicy.ALLOW;
       if (uri.scheme == 'file') {
         if (_isInsideRoot(uri)) return NavigationActionPolicy.ALLOW;
       } else if (uri.scheme == 'data' ||

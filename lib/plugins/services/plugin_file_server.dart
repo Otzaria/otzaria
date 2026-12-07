@@ -502,7 +502,7 @@ class PluginFileServer {
     if (origin == 'null') return true;
     final uri = Uri.tryParse(origin);
     if (uri == null) return false;
-    if (uri.scheme == pluginAssetScheme) return true;
+    if (isPluginAssetScheme(uri.scheme)) return true;
     const loopbacks = {'127.0.0.1', 'localhost', '::1'};
     return loopbacks.contains(uri.host.toLowerCase());
   }
