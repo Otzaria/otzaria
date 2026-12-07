@@ -28,10 +28,12 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
   }
 
-  test('הקידוד שומר כל מה ש-structured clone שומר', () async {
-    await runNode(
-      'const codec = ($fileOriginIndexedDbCodecJs)();\n'
-      r'''
+  test(
+    'codec preserves supported values and rejects unsupported types',
+    () async {
+      await runNode(
+        'const codec = ($fileOriginIndexedDbCodecJs)();\n'
+        r'''
 const assert = require('node:assert/strict');
 (async () => {
   const shared = { s: 1 };
@@ -52,6 +54,13 @@ const assert = require('node:assert/strict');
     err: new TypeError('bad'), wrapped: new String('w'),
     list: [shared, shared, [1, [2]]], cyclic: cyclic,
   };
+  value.sparse = [, undefined];
+  value.sparse.note = shared;
+  value.err.cause = value.err;
+  value.aggregate = new AggregateError([value.err], 'summary');
+  value.domError = new DOMException('out of room', 'QuotaExceededError');
+  await assert.rejects(codec.encode(new URL('https://example.com/notes')),
+      /Unsupported IndexedDB value: URL/);
   value.sharedView = new Uint8Array(value.buf, 1, 2);
   value.sharedDataView = new DataView(value.buf, 2);
   Object.defineProperty(value, '__proto__',
@@ -95,6 +104,15 @@ const assert = require('node:assert/strict');
   assert.equal(await out.file.text(), '<b>x</b>');
   assert.ok(out.err instanceof TypeError);
   assert.equal(out.err.message, 'bad');
+  assert.equal(out.err.cause, out.err);
+  assert.equal(out.err.stack, value.err.stack);
+  assert.ok(out.aggregate instanceof AggregateError);
+  assert.equal(out.aggregate.errors[0], out.err);
+  assert.equal(out.domError.name, 'QuotaExceededError');
+  assert.equal(out.domError.message, 'out of room');
+  assert.equal(0 in out.sparse, false);
+  assert.equal(1 in out.sparse, true);
+  assert.equal(out.sparse.note, out.list[0]);
   assert.ok(out.wrapped instanceof String);
   assert.equal(String(out.wrapped), 'w');
   // שיתוף והפניה מעגלית נשמרים.
@@ -106,8 +124,9 @@ const assert = require('node:assert/strict');
   assert.equal(Object.getOwnPropertyDescriptor(out, '__proto__').value, 7);
 })().catch(e => { console.error(e); process.exit(1); });
 ''',
-    );
-  });
+      );
+    },
+  );
 
   test('שחזור: רק מסד שחסר במקור החדש, אטומי, ולפני פתיחת התוסף', () async {
     final manifest = [
