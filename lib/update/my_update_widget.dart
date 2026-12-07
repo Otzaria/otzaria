@@ -1406,7 +1406,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final verifier = _newVerifier(release);
 
     final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    clearDifferentialWorkDirectory(work);
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,

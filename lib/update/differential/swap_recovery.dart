@@ -19,6 +19,23 @@ import 'swap_plan.dart';
 Directory differentialWorkDirectory() =>
     Directory(p.join(Directory.systemTemp.path, 'otzaria_small_update'));
 
+/// מרוקנת את [dir] ושומרת את התוכנית והגיבוי של החלפה שנקטעה: השחזור אחרי קריסה זקוק לשניהם.
+void clearDifferentialWorkDirectory(Directory dir) {
+  if (FileSystemEntity.isLinkSync(dir.path)) {
+    Link(dir.path).deleteSync();
+    return;
+  }
+  if (!dir.existsSync()) return;
+  final keep = pendingInterruptedSwapPlan(dir) == null
+      ? const <String>{}
+      : const {kSwapPlanFileName, kSwapBackupDirName};
+  for (final entry in dir.listSync(followLinks: false)) {
+    if (!keep.contains(p.basename(entry.path))) {
+      entry.deleteSync(recursive: true);
+    }
+  }
+}
+
 /// תיקיית עבודה לעדכון עץ (macOS, Linux). ב-Windows נשארת התיקייה הקבועה, כי השחזור אחרי
 /// קריסה מחפש בה את התוכנית; במערכות האחרות נוצרת תיקייה אקראית פרטית ושאריות קודמות נמחקות.
 Future<Directory> createDifferentialWorkDirectory({
@@ -28,7 +45,7 @@ Future<Directory> createDifferentialWorkDirectory({
   final root = temp ?? Directory.systemTemp;
   if (isWindows ?? Platform.isWindows) {
     final fixed = Directory(p.join(root.path, 'otzaria_small_update'));
-    if (fixed.existsSync()) fixed.deleteSync(recursive: true);
+    clearDifferentialWorkDirectory(fixed);
     return fixed;
   }
   const prefix = 'otzaria_small_update';
