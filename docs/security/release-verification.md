@@ -1,7 +1,9 @@
 # אימות תוצרי הפצה
 
-> **סטטוס:** `SHA256SUMS`, חתימותיהם, המניפסט החתום, `VERIFY.md` ו-Attestations נוצרים בשחרור רשמי
-> **כשסודות החתימה מוגדרים**; עד טקס המפתחות (`OWNER-ACTIONS.md`) אין ב-Release חתימות של אוצריא.
+> **סטטוס:** המפתחות הציבוריים של production רשומים ב-`tool/signing/keys/keyring.json`, והמדיניות היא `enforce`.
+> `SHA256SUMS`, חתימותיהם, המניפסט החתום, `VERIFY.md` ו-Attestations נוצרים בשחרור רשמי חתום.
+> נכון ל-7.12.2026 **עדיין לא פורסם שחרור חתום**; הגרסה האחרונה (`0.9.98.3+809`) היסטורית וללא חתימות של אוצריא.
+> מה שנשאר לבעלים עד השחרור החתום הראשון: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md).
 > אין לטעון שהחתימה העצמאית מוכרת ל-Microsoft או ל-Apple.
 
 ## מה מאומת ובאיזה כלי
@@ -120,23 +122,79 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 כל Attestation כולל את רשומת `uploaded-assets.json`, את נכסיה ואת קובץ ראיות החתימה של ה-job. השער מאמת כל רשומה עם GitHub CLI,
 מצליב את הריצה שבתעודה המאומתת ומשווה שם וגיבוב של כל נכס מול הנושאים באותה הוכחה. הנכסים הגדולים נבדקים מול גיבוב הטיוטה ש-GitHub מחשב.
 
-**מצב מעבר: provenance בלי חתימה עצמאית.** Attestations (מקור הבנייה) ו"חתימת ההפצה" (חתימות טבעיות, מניפסטים חתומים ב-OpenPGP) הן שתי שכבות נפרדות,
-והשער מדווח על כל אחת בנפרד. בשורת הסיכום: `coverage: provenance verified for N of M assets; release signing active | NOT active (transition: provenance only)`.
+**שתי שכבות נפרדות: provenance וחתימת הפצה.** Attestations (מקור הבנייה) ו"חתימת ההפצה" (חתימות טבעיות, מניפסטים חתומים ב-OpenPGP) הן שתי שכבות,
+והשער מדווח על כל אחת בנפרד. בשורת הסיכום: `coverage: provenance verified for N of M assets; release signing active | NOT active`.
 
-* Attestation לכל נכס נוצר ומאומת בכל שחרור רשמי, בכל ריצת `signing_validation`, ובפורק שלא כיבה אותו, גם כשאין מפתחות production
-  (`sign_release=false`). המשתנה `vars.ATTESTATIONS=off` מתעלמים ממנו ב-`Otzaria/otzaria` ובריצת בדיקה.
-* כשהחתימה אינה פעילה השער מוסיף ממצא `signing-disabled` (חוסם ב-`enforce`, אזהרה ב-`report`). Attestation אינו מחליף חתימת Authenticode או OpenPGP,
-  ולכן הוא לעולם לא מנקה את הממצא הזה.
-* הממצא `attestation-missing` נשמר רק עבור הפעלה שבה ה-provenance כובה במפורש (`--provenance false`), וגם הוא נפרד מהחתימה.
+* Attestation לכל נכס נוצר ומאומת בכל שחרור רשמי, בכל ריצת `signing_validation`, ובפורק שלא כיבה אותו. המשתנה `vars.ATTESTATIONS=off` מתעלמים ממנו ב-`Otzaria/otzaria` ובריצת בדיקה.
+* **אין חריג מעבר** (הוסר לגמרי). שחרור בלי חתימה פעילה מקבל את הממצא `signing-disabled`, והוא חוסם ב-`enforce`. Attestation אינו מחליף חתימת Authenticode או OpenPGP,
+  ולכן אינו מנקה אותו. `latest_release_policy.py --publish` נכשל לפני כל שינוי ב-GitHub כשהמדיניות אינה `enforce`, ואין קלט או משתנה שעוקפים זאת.
+* הממצא `attestation-missing` נשמר רק עבור הפעלה שבה ה-provenance כובה במפורש (`--provenance false`), והוא נפרד מהחתימה.
 * רק הקבצים שקיימים אך ורק בשחרור חתום (מניפסטים חתומים, `VERIFY.md`) מקבלים Attestation בתנאי `SIGN_RELEASE`.
 
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
 על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply --enable-immutable-releases`) לא ניתן לשנות נכס או תג אחרי הפרסום, וסנכרון הספרייה נעצר ([`library-sync-immutable.md`](library-sync-immutable.md)).
 `verified-assets.json` מקבע גם את `id`, `tag_name` ו-`target_commitish` של ה-Release; שינוי באחד מהם (גם כשהנכסים זהים) חוסם בכל מצב (`release-identity`, חמור).
 
-**רשומות הבנייה:** רשומה נדרשת שחסרה (`missing-record`), ריקה (`empty-record`) או חסרת התוצר של הפלטפורמה שלה (`missing-artifact`; הקבוצות ב-`assets.required_artifacts`) חוסמת
-ב-`enforce`. **Windows ARM64** אינו ניתן לוויתור בגלל כשל: רק תוצאת `skipped` (הבנייה לא התבקשה) פוטרת ממנו; `failure` או `cancelled` חוסמים בכל מצב ובכל מסלול (`windows-arm64`, חמור).
-**ריצת `signing_validation`** מריצה תמיד את השער ואת בדיקת המדיניות ב-`enforce`, גם כש-`policy.json` במצב `report`, ובודקת את זהות החותם של Windows ושל APK מול טביעות המפתחות החד-פעמיים של כל Job (macOS ו-RPM: אין להם עדיין פלט טביעה, ולכן זהותם אינה נבדקת בריצת ניסוי).
+## חוזה התוצרים לכל job (`assets.contract`, `check_job_contract`)
+
+כל job בנייה מעלה את נכסיו לטיוטה ומדווח עליהם ברשומה `uploaded-assets.json` (שם, גודל, sha256 לכל קובץ סופי, כולל חלקי פיצול) בתיקייה `otzaria-release-record-<job>`.
+`assets.contract(record)` מחזיר לכל job רשימת `Expected` (שם הקובץ **השלם** כביטוי רגולרי) עם שני שדות:
+
+* **`level`:** `required` (בלעדיו השחרור נחסם: `missing-artifact`), `optional` (קובץ עזר או סמלים שה-workflow מעלה במאמץ מיטבי; נבדק כשהוא קיים), `not-required` (שייך לפלטפורמה שאינה חלק מהשחרור: נוכחותו היא חוסר עקביות, `unexpected-artifact`).
+* **`split`:** `never` (חלק `.part-NNN` ממנו הוא שגיאה), `allowed` (שלם, או חלקים + מניפסט מעל סף הפיצול), `always` (רק חלקים + מניפסט).
+
+| job | תוצרי חובה | אופציונלי |
+|---|---|---|
+| `library` | `otzaria-<גרסה>-library.tar.zst` ו-`otzaria-<גרסה>-library-index.tar.zst` (**תמיד** בחלקים), `assemble_split_asset.sh`, `assemble_split_asset.ps1` | |
+| `windows` | `otzaria-windows.zip`; `otzaria-<גרסה>-windows-full.exe` (שלם או בחלקים) | עוזר ההורדה, סמלי Dart ו-native, `otzaria-app-files-windows-x64.json` |
+| `windows-arm64` | `otzaria-windows_arm64.zip` | `otzaria-<גרסה>-windows_arm64-full.exe` (נבנה אחרון, וכשלו אינו עוצר את השחרור), סמלים, מניפסט קבצים |
+| `windows-installer` | `otzaria-<גרסה>-windows.exe`; `otzaria-<גרסה>-windows_arm64.exe` (רק כש-ARM64 חלק מהשחרור) | |
+| `android` | `otzaria-android.apk`, `otzaria-android.json` | סמלי Dart |
+| `android-full` | `otzaria-android-full.zip` או כרכים `otzaria-android-full-partN.zip` (בלי מניפסט) | |
+| `macos` | `otzaria-macos.dmg`, `otzaria-macos.zip`, `otzaria-macos-full.tar.zst` (שלם או בחלקים) | עוזר ההורדה, מניפסט קבצים |
+| `linux-{deb,rpm,raw,full}-{x86_64,aarch64}` | deb: החבילה; rpm: החבילה; raw: `Otzaria-Download-Assistant-linux-<arch>.tar.gz`; full: `otzaria-linux-full[-arm64].tar.zst` (שלם או בחלקים) | raw: ה-ZIP הנייד; full: מניפסט קבצים |
+| `update-packages-{windows,linux,macos}` | אין חובה לפי שם (חבילות הפרש קיימות רק מול שחרור קודם עם מניפסט) | כולן |
+
+כללי `check_job_contract`, נוסף על החובה (שנבדקת ב-`check_required_records`):
+
+* קובץ שאינו ברשימת ה-job: אזהרה בלבד (`unknown-artifact`); הוא נבדק, מגובב ומאושר ב-Attestation בכל מקרה.
+* חלק או מניפסט של קובץ שאינו מפוצל לעולם, או קובץ שלם שמפוצל תמיד: `split-contract`.
+* כרכי Android FULL חייבים להיות `1..N` בלי חוסר או כפילות, לא כרך יחיד, ולא גם שלם וגם בכרכים.
+* כל נכס שנושא גרסה (`otzaria-<גרסה>-...`) חייב לשאת את אותה גרסה, אחרת `version-mismatch`.
+* חבילות עדכון: כל מעבר כולל זוג (patch + `-files`), היעד הוא תג השחרור הזה, ואין עדכון של גרסה לעצמה (`update-package`).
+* תוצר של Windows ARM64 כשהוא אינו חלק מהשחרור: `unexpected-artifact`; רשומת `windows-arm64` שדווחה בלי שהתבקשה: `unexpected-record`.
+* אותו חוזה חל על שחרור רשמי ועל `signing_validation`: שניהם שחרור שלם.
+
+## ארכיבי פיצול (`check_split_archives`)
+
+כל ארכיב שמתפרסם כ-`<archive>.part-NNN` או עם `<archive>.manifest.json` נבדק מול המניפסט שלו, שהוא העותק המאושר של ה-job שבנה אותו:
+
+* המניפסט עקבי: `schemaVersion=1`, `archive` תואם, שמות החלקים `.part-000`, `.part-001`, ... ברצף וללא חור, גודלי החלקים מסתכמים לגודל הארכיב, כל חלק חוץ מהאחרון בדיוק `partSizeLimit`, אף חלק אינו מגיע ל-`githubAssetLimit` (2147483648), וכל sha256 הוא 64 תווי hex.
+* העותק שבתיקיית הרשומה הוא הקובץ שהועלה (אותו sha256), ואין מניפסט כפול (גם לא זהה) בשתי תיקיות או בשני jobs.
+* כל חלק שהמניפסט מונה נמצא ברשומות עם אותם גודל ו-sha256; אין חלק חסר, עודף או כפול; החלקים והמניפסט מאותו job.
+* הארכיב אינו מפורסם גם שלם וגם בחלקים.
+* `size`, `sha256`, `manifestAsset` והחלקים זהים למה ש**מניפסט ההפצה החתום** (`otzaria-release-manifest.json`) מתאר; ארכיב שהמניפסט החתום אינו מתאר הוא ממצא.
+* הבדיקה חלה על כל ארכיב, עם חתימה טבעית או בלעדיה. ראיית החתימה הטבעית של מתקין מפוצל נקשרת לגיבוב הקובץ השלם שהמניפסט מתאר, וכל חלק חייב להיות אחד מחלקי המניפסט.
+
+## הפצה מלאה ו-Windows ARM64
+
+* `FULL_DISTRIBUTION` (משתנה סביבה ב-workflow): שחרור רשמי (המאגר `Otzaria/otzaria`, `create_release`, ארבע הפלטפורמות, בלי `signing_validation`) **או** `signing_validation` עם `validation_full_distribution=true`.
+* `ARM64_REQUESTED` הוא `inputs.build_windows_arm64` (ובאירוע שאינו הרצה ידנית: `true`). שני הערכים מועברים ל-`policy-check` ב-`signing_preflight` ולשער (`--windows-arm64-requested`, `--full-distribution`).
+* בהפצה מלאה Windows ARM64 **חובה**: `policy-check` נכשל מוקדם (לפני בנייה ו-commit) אם `build_windows_arm64` כבוי, והשער נכשל (`windows-arm64`, חמור) על כל תוצאה שאינה `success`, כולל `skipped`.
+* בנייה חלקית (פורק, או בלי `create_release`): `skipped` שלא התבקש פוטר; `skipped` שהתבקש (תנאי או תלות שנכשלה) חוסם; `failure` ו-`cancelled` חוסמים תמיד, בכל מצב ובכל מסלול.
+* כש-ARM64 אינו חלק מהשחרור לא נדרשת רשומת `windows-arm64`, והמתקין והחבילות שלו הם `not-required`.
+* המקור היחיד לכלל: `assets.arm64_required` ו-`gate.check_windows_arm64`.
+
+## רשומות הבנייה וזהות החותם בריצת בדיקה
+
+רשומה נדרשת שחסרה (`missing-record`), ריקה (`empty-record`) או חסרת תוצר חובה של ה-job שלה (`missing-artifact`) חוסמת ב-`enforce`; רשימת ה-jobs הרשמית היא `assets.required_records`.
+**ריצת `signing_validation`** מריצה תמיד את השער ואת בדיקת המדיניות ב-`enforce`, גם כש-`policy.json` במצב `report`.
+
+בריצת בדיקה כל job חותם במפתח חד-פעמי משלו, והשער מקבל בדיוק את החותמים האלה, נוסף על רשומות ה-test שב-keyring:
+`SIGNING_TEST_FINGERPRINTS_WINDOWS` (שלושת ה-jobs `windows`, `windows-arm64`, `windows-installer`), `SIGNING_TEST_FINGERPRINTS_ANDROID`, `SIGNING_TEST_FINGERPRINTS_MACOS` ו-`SIGNING_TEST_FINGERPRINTS_LINUX_RPM` (`x86_64` ו-`aarch64`).
+המפתחות נוצרים בפעולה `validation-test-keys` והטביעות עוברות כפלטי ה-jobs. `signer_identity` קורא את החותם מהקובץ עצמו (APK: תעודות בלוק החתימה; RPM: מזהי המפתח בכותרת ומיפוים לטביעה הראשית דרך תת-המפתחות)
+ומסרב לחותם לא מורשה, לא מזוהה או דו-משמעי. רשימה ריקה לשיטה שדורשת חותם אינה "עבר" אלא נכשלת (`hard` בריצת בדיקה).
+מחוץ לריצת בדיקה אין קריאה למשתני `SIGNING_TEST_FINGERPRINTS_*`, והמדיניות אוסרת מפתח test ב-`Otzaria/otzaria`.
 
 לא משתמשים ב-`continue-on-error` על חתימה או אימות שחיוניים לפרסום (נאכף בבדיקות; תוצר אופציונלי עם `id:` שתוצאתו
 מגדירה אם יועלה — מוחרג).

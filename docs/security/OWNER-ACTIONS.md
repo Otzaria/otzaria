@@ -1,149 +1,223 @@
-# פעולות שנדרשות מבעל הארגון (OWNER-ACTIONS)
+# פעולות שנותרו לבעל הארגון (OWNER-ACTIONS)
 
-חמשת ה-PRs של תשתית החתימה (`#6247`, `#6248`, `#6253`, `#6255`, `#6256`) **כבר מוזגו** ל-`dev`; אין מה למזג ואין restack.
-כל מה שאפשר להכין בקוד הוכן ונבדק עם מפתחות test. כאן נשארו **רק** פעולות שדורשות הרשאת מנהל, גישה אנושית למפתחות, או החלטה שלך.
+מסמך זה כולל **רק** מה שעדיין פתוח. הפקודות הן PowerShell, בסדר הביצוע, מוכנות להעתקה, ומורצות מתיקיית השורש של ריפו `Otzaria/otzaria` על `dev` העדכני.
+פקודות `gh api` על הגדרות הארגון דורשות הרשאת admin: הן מיועדות לבעלים. אף פקודה כאן אינה מדפיסה ערכי סודות.
 
-* **אין** כאן עריכת קובצי YAML.
-* **אין** שום מצב שבו מבקשים ממך לעצור הרצה ידנית. מסלול הבדיקה (`signing_validation`) אינו יכול לפרסם (נחסם בתנאי ה-workflow
-  ובקוד הפרסום עצמו), `draft_only` משאיר טיוטה, והשחרור הרשמי עובר בשער לפני כל פרסום.
+> מפתחות production נוצרים ונשמרים על מחשב אמין, על ידי הבעלים בלבד: לא בתוך CI ולא בסשן של כלי AI.
 
-> מפתחות production נוצרים **על מחשב אמין, מנותק ככל האפשר, על ידך** — לא בתוך CI, לא בסשן של כלי AI.
+## מצב נוכחי (נכון ל-7.12.2026)
 
-## 1. בדיקת חתימה אחת בריפו הרשמי (אופציונלי, דורש הרשאת הרצה)
+* תשתית החתימה מוזגה ל-`dev` (`#6247`, `#6248`, `#6253`, `#6255`, `#6256`). המשך התיקונים והשער המדויק: PR `#6841` (ענף `fix/signing-7-followup`).
+* `tool/signing/keys/keyring.json` (`keyringVersion` 5) כולל מפתחות production: Android (הקיים, ללא שינוי), הפצה OpenPGP, RPM, macOS, Windows.
+* `tool/signing/policy.json`: `enforcement.mode` הוא `enforce`, בלי חזרה אוטומטית לספק חלש יותר.
+* **לא פורסם עדיין שחרור חתום.** הגרסה האחרונה (`0.9.98.3+809`) היסטורית, בלי `SHA256SUMS` חתום ובלי Attestations.
+* חוזה התוצרים, ארכיבי הפיצול, מדיניות ARM64 והשער: [`release-verification.md`](release-verification.md).
 
-Actions → "Build, Release and Announce" → Run workflow: `signing_validation` מסומן, **`create_release` ו-`announce_release` כבויים**,
-כל הבניות דלוקות, `new_version` ריק. זה בונה, חותם במפתחות test שנוצרים בריצה, יוצר Attestations אמיתיים ומריץ את השער על
-טיוטה זמנית שנמחקת בסוף. אינו מפרסם, אינו יוצר תג, אינו דוחף commit, אינו מפעיל חנויות, פורום או ימות המשיח.
-(בנוסף: `signing_e2e_validation.yml` — הוכחה קלה על טיוטה זמנית, כולל בדיקה לא-מקוונת מ-bundles מיוצאים.)
+היסטוריה (לא דורשת פעולה): ממצאי הביקורת והתיקונים בכל סבבי העבודה נמצאים ב-[`fix-round-report.md`](fix-round-report.md), [`security-report.md`](security-report.md) ו-[`signing-test-report.md`](signing-test-report.md).
 
-**מגבלה ידועה (אינדקס הספרייה):** משימת `build_library_assets` דורשת אינדקס חיפוש מוכן (`SeforimLibrary`) לגרסת הספרייה שנארזת. אם לגרסה האחרונה אין אינדקס תואם לסכמת המנוע,
-ריצת בדיקה (`signing_validation`) אורזת קובץ **placeholder מסומן במפורש** במקום אינדקס (הוא אינו אינדקס חיפוש, והריצה מוצהרת ככזו באזהרה), כדי שהשער ובדיקות החתימה יעברו על הרצף המלא.
-ריצה רשמית לעולם אינה עושה זאת: היא נכשלת עד שמריצים את `build-library-index.yml` ב-`Otzaria/SeforimLibrary` עם `release_tag` ו-`otzaria_ref` שבהודעת השגיאה.
-בריצת בדיקה אפשר לנעוץ גרסת ספרייה אחרת בקלט `library_tag` (נדחה בכל ריצה שאינה `signing_validation`; הפורמט והקיום נבדקים מול ה-API).
-`library-release-sync.yml` (רענון מטא-דאטה של הספרייה) מקבל Attestation לכל קובץ שהועלה, ורץ תמיד בהקשר production.
+## א. בדיקה לקריאה בלבד של הגדרות GitHub (admin)
 
-## 2. טקס המפתחות (פעם אחת)
+הסביבה `production-signing` קיימת (אומת). מה שנותר הוא לוודא את תוכנה, בלי להדפיס ערכים.
 
-על המחשב האמין, בתיקיות יעד **חדשות מחוץ לכל ריפו**, עם קובצי סיסמה חזקים (שורה אחת) שתשמור גם בגיבוי מוצפן:
+```powershell
+$repo = 'Otzaria/otzaria'
 
-```bash
-bash tool/signing/scripts/new_openpgp_keys.sh --production --passphrase-file ~/pp-release.txt --out ~/otzaria-keys/release
-bash tool/signing/scripts/new_openpgp_keys.sh --production --purpose linux-rpm --passphrase-file ~/pp-rpm.txt --out ~/otzaria-keys/rpm
-bash tool/signing/scripts/new_macos_identity.sh --production --password-file ~/pw-mac.txt --out ~/otzaria-keys/macos
-pwsh tool/signing/scripts/new_windows_certificate.ps1 -Production -PasswordFile C:\secure\pw-win.txt -OutDir D:\otzaria-keys\windows
+# הסביבה קיימת ומוגבלת לענף dev בלבד (מצופה: dev)
+gh api "repos/$repo/environments/production-signing" --jq '.name'
+gh api "repos/$repo/environments/production-signing/deployment-branch-policies" --jq '.branch_policies[].name'
+
+# שמות הסודות בסביבה, בלי ערכים. מצופים בדיוק שמונת השמות:
+# LINUX_RPM_SIGNING_KEY, LINUX_RPM_SIGNING_PASSPHRASE, MACOS_SIGNING_P12_BASE64, MACOS_SIGNING_P12_PASSWORD,
+# RELEASE_GPG_PASSPHRASE, RELEASE_GPG_PRIVATE_SUBKEY, WINDOWS_SIGNING_PFX_BASE64, WINDOWS_SIGNING_PFX_PASSWORD
+gh api "repos/$repo/environments/production-signing/secrets" --jq '.secrets[].name' | Sort-Object
+
+# מתג ההפעלה (מצופה: true). בלעדיו ה-workflow אינו נכנס לסביבה ואינו חותם
+gh api "repos/$repo/actions/variables/SIGNING_USE_PRODUCTION_ENVIRONMENT" --jq '.value'
+
+# משתני בדיקה ישנים שאסור שיישארו בריפו הרשמי (מצופה: אין פלט)
+gh api "repos/$repo/actions/variables" --jq '.variables[].name' |
+    Select-String -Pattern '^(SIGNING_ENVIRONMENT|SIGNING_TEST_FINGERPRINTS_.*|ATTESTATIONS)$'
+
+# הבדיקה המסכמת של הכלי (חייבת להסתיים ב-VERIFIED)
+python tool/signing/scripts/configure_repository.py verify --no-reviewers
 ```
-* **במדיה מוצפנת ונפרדת, לא ב-GitHub:** `primary-key.secret.asc` (שני המפתחות) ו-`revocation-certificate.asc` — בנפרד זה מזה.
-* ל-GitHub **רק** `release-signing-subkey.secret.asc` ו-PFX/P12 (שלב 4). אחרי ההעלאה למחוק את קובצי ה-base64.
 
-## 3. פרסום החלק הציבורי בריפו (PR קטן)
+אם חסר סוד, או שהמתג אינו `true`: להריץ `apply` (אידמפוטנטי), ואז `verify` שוב. הסודות עצמם מועלים מקבצים בלבד, בלי הדפסה:
 
-```bash
-python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/release/keyring-entry.json \
-    --public-file ~/otzaria-keys/release/otzaria-release-signing-key.asc
-python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/rpm/keyring-entry.json \
-    --public-file ~/otzaria-keys/rpm/otzaria-linux-rpm-signing-key.asc
-python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/macos/keyring-entry.json \
-    --public-file ~/otzaria-keys/macos/otzaria-macos-signing.crt.pem
-python3 tool/signing/scripts/add_keyring_entry.py D:\otzaria-keys\windows\keyring-entry.json \
-    --public-file D:\otzaria-keys\windows\otzaria-windows-signing.cer
-python3 tool/signing/scripts/pin_release_key.py          # מקבע את טביעת מפתח ההפצה באפליקציה
+```powershell
+python tool/signing/scripts/configure_repository.py plan  --no-reviewers
+bash tool/signing/scripts/set_signing_secrets.sh --windows <dir> --macos <dir> --rpm <dir> --release <dir> --dry-run
 ```
-* בדוק ש-`keyring.json` מכיל `purpose: release-manifest` (ההפצה), `linux-rpm`, `windows`, `macos` ושה-`environment` הוא `production`.
-* `add_keyring_entry.py` מעלה את `keyringVersion` לבד (הגנת rollback; ה-CI מסרב לשינוי בלי העלאה).
-* **הקובץ המקובע באפליקציה הוא ההפעלה של אימות העדכונים:** מרגע שנכנס לשם מפתח, גרסה בלי חתימה תקפה לא תותקן אצל המשתמשים
-  (`update-verification.md`: סדר ההפעלה והגשר). `pin_release_key.py` מסרב להסיר את מפתח האמון האחרון; החלפת מפתח נעשית לפי
-  [`certificate-migration.md`](certificate-migration.md).
 
-## 4. הגדרות GitHub (הרשאת admin) — בלי עריכת קבצים
+(`WINDOWS_PASSWORD_FILE`, `MACOS_PASSWORD_FILE`, `RPM_PASSPHRASE_FILE`, `RELEASE_PASSPHRASE_FILE` הם משתני סביבה שמצביעים לקובצי הסיסמה; הסרת `--dry-run` מעלה בפועל; אחר כך `apply` ו-`verify`.)
+אחרי שהסודות בסביבה: למחוק את עותקי ה-repository-level שלהם (סודות Android הקיימים אינם משתנים).
 
-```bash
-python tool/signing/scripts/configure_repository.py plan   --no-reviewers     # קריאה בלבד: מה ישתנה
-python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # אידמפוטנטי; אפשר להריץ שוב אחרי כשל חלקי
-WINDOWS_PASSWORD_FILE=... MACOS_PASSWORD_FILE=... RPM_PASSPHRASE_FILE=... RELEASE_PASSPHRASE_FILE=... \
-bash tool/signing/scripts/set_signing_secrets.sh --windows <dir> --macos <dir> --rpm <dir> --release <dir>   # --dry-run זמין
-python tool/signing/scripts/configure_repository.py apply  --no-reviewers     # שוב: מדליק את המתג רק אחרי שהסודות בסביבה
-python tool/signing/scripts/configure_repository.py verify --no-reviewers                 # חייב להסתיים ב-VERIFIED
+## ב. הצלבת המפתחות הציבוריים מול ה-keyring
+
+הטביעות ב-`keyring.json` חייבות להיות זהות לקובצי המפתחות שבריפו (ולסודות שבסביבה נוצרו מאותו טקס). קריאה בלבד:
+
+```powershell
+$keys = 'tool\signing\keys'
+$keyring = Get-Content "$keys\keyring.json" -Raw | ConvertFrom-Json
+
+# OpenPGP: הראשי ותת-מפתח החתימה (הפצה ו-RPM)
+foreach ($f in 'otzaria-release-signing-key.asc', 'otzaria-linux-rpm-signing-key.asc') {
+    "== $f"
+    gpg --show-keys --with-colons "$keys\$f" | Select-String '^(pub|sub|fpr):'
+}
+# השוו ל-fingerprint ול-signingSubkeyFingerprint של release-manifest-2026-production ו-linux-rpm-2026-production
+$keyring.keys | Where-Object purpose -in 'release-manifest', 'linux-rpm' |
+    Select-Object purpose, fingerprint, signingSubkeyFingerprint, notAfter
+
+# תעודות: SHA-256 (מול fingerprint) ו-SHA-1 (מול sha1Thumbprint). Windows ו-Android בפורמט DER, macOS בפורמט PEM
+openssl x509 -inform der -in "$keys\otzaria-windows-signing.cer" -noout -fingerprint -sha256 -sha1 -enddate
+openssl x509 -inform der -in "$keys\otzaria-android-release.cer" -noout -fingerprint -sha256 -enddate
+openssl x509 -in "$keys\otzaria-macos-signing.crt.pem" -noout -fingerprint -sha256 -sha1 -enddate
+$keyring.keys | Where-Object purpose -in 'windows', 'macos', 'android' |
+    Select-Object purpose, fingerprint, sha1Thumbprint, notAfter
 ```
-הכלי מגדיר את `production-signing` לענף `dev` בלבד ומסיר הרשאות פריסה מענפים ותגים אחרים.
-`--no-reviewers` בוחר חתימה אוטומטית. הוא גם מגן על תגי השחרור מפני הזזה או מחיקה ומפעיל את
-`SIGNING_USE_PRODUCTION_ENVIRONMENT` אחרי שווידא את הגבלת הענף ואת קיום הסודות בסביבה.
-הכלי בודק את הגדרת CODEOWNERS ואת הגנת הענף ומדווח על משתני בדיקה ישנים.
 
-בשחרור רשמי מ־`dev` עבודות החתימה מקבלות את הסודות. גם רענון מטא־דאטה של שחרור חתום יכול
-לחתום שוב בריצה מ־`dev`. רענון זה מחליף נכסים לאחר הפרסום, ולכן הקפאת הנכסים בכל המאגר
-(`--enable-immutable-releases`) מיועדת רק למאגרים שהפסיקו להשתמש ברענון הזה. הניתוח, התכנון והמשך העבודה: [`library-sync-immutable.md`](library-sync-immutable.md). אם הוא כבר מופעל, הכלי מזהיר ואינו מכבה אותו בעצמו.
-אחרי העברת הסודות ל-Environment: למחוק את עותקי ה-repository-level שלהם (סודות Android הקיימים אינם משתנים).
+ההשוואה: ל-`openssl` יש נקודותיים בין הבתים (`AA:BB:...`) ול-`keyring.json` אין; ההשוואה היא ללא נקודותיים ובלי הבדל אותיות.
+מפתח Android חייב להיות `3F8F3260622BCC744645700AD9A0E802BD0AB222E865D51310B82347D23774F3` (אם שונה: לעצור, נקראה תעודה אחרת).
+המפתח המקובע באפליקציה (`pin_release_key.py`) חייב להיות טביעת ההפצה ממה ש-`keyring.json` מציג.
 
-משתני Repository: **לא** מגדירים `SIGNING_ENVIRONMENT`/`SIGNING_TEST_FINGERPRINTS_*` (המצב נגזר מקלט ההרצה בלבד); `ATTESTATIONS=off` אינו נקרא בריפו הרשמי.
+## ג. Immutable Releases נשאר כבוי
 
-בהרצת שחרור עם מספר גרסה חדש (`new_version`), ה־workflow בודק מחדש מי הפעיל את הריצה ומוודא
-שתוכן השינוי זהה לפלט של סקריפט הגרסה. הוא פותח PR זמני וממזג אותו לפי כללי ההגנה הרגילים של
-`dev`, באמצעות `GITHUB_TOKEN`. נדרשת הרשאת GitHub Actions ליצור PR במאגר. לפני הבנייה נבדקים
-הקומיט שממנו יצאה הריצה ותוכן המיזוג. שינוי מקביל ב־`dev` עוצר את השחרור. הענף הזמני נמחק אחרי הצלחה.
-הרצה עם `new_version` ריק בונה מהקומיט שנבחר בלי ליצור PR.
+רענון מטא-דאטה של הספרייה מחליף נכסים אחרי הפרסום, ולכן Immutable releases חוסם אותו. ההפעלה נדחית עד סיום הפרדת המטא-דאטה ([`library-sync-immutable.md`](library-sync-immutable.md)).
+**לא להפעיל, ולא להריץ `configure_repository.py` עם `--enable-immutable-releases`.** לוודא שהוא כבוי (מצופה: `false`, או 404 כשלא הוגדר):
 
-## 5. אחריות על קוד החתימה
+```powershell
+gh api "repos/Otzaria/otzaria/immutable-releases" --jq '.enabled'
+```
 
-החשבונות `palmoni5` ו־`Y-PLONI` רשומים ב־[`.github/CODEOWNERS`](../../.github/CODEOWNERS).
-כלל סקירת בעלי הקוד על `dev` מגן על שינוי ההגדרות והקוד. החתימה עצמה מתבצעת אוטומטית בכל הרצת שחרור.
+השער מדווח על כך כאזהרה בלבד (`immutable-release`), בכוונה.
 
-## 6. Android (רק אתה יכול)
+## ד. שחרור Production רשמי כטיוטה (draft) בלבד
 
-מפתח ה-Android **לא** מוחלף.
-* **Play Console:** להעתיק את ה-SHA-256 של "App signing key certificate" ושל "Upload key certificate". אם שונה מ-`3F8F3260…74F3`, להוסיף ל-`keyring.json` רשומה עם `artifacts: ["play-app-signing"]` (הרשומה הקיימת אינה משתנה).
-* **בדיקת עדכון עם מפתח הייצור:** להתקין את ה-APK הרשמי הקודם ועליו את החדש, בלי למחוק נתונים. הבדיקה עם מפתחות test ועם ה-APK הרשמי באמולטור בוצעה; חסרה רק חתימה בפועל במפתח הייצור, שאסור לכלי לגעת בו. בדיקה עם מפתח test **אינה** הוכחה לעדכון עם מפתח הייצור.
-* לוודא את הטביעה הקיימת: `keytool -list -v -keystore otzaria-keystore.jks -alias <alias> | grep SHA256` חייבת להיות `3F:8F:32:60:…:74:F3`. אם שונה — לעצור: נקראה תעודה אחרת.
+מטרה: להוכיח את הצינור המלא עם מפתחות ה-production הקיימים, בלי לפרסם. הטיוטה עוברת את אותו שער כמו פרסום.
+הריצה חייבת להתחיל מהמאגר הרשמי, מהענף `dev`, ידנית, על ידי `palmoni5` או `Y-PLONI` (זהות החשבון מאומתת לפי מזהה קבוע, גם בהרצה חוזרת).
 
-## 7. חתימה ואימות של שחרור רשמי
+**קלטים (שמות מדויקים מ-`.github/workflows/build-and-announce.yml`):**
 
-מדיניות הייצור היא `enforce`. מפעילים את **Build, Release and Announce** מהענף `dev` ובוחרים את ארבע הפלטפורמות ואת `create_release`.
-הרשאת ההרצה נבדקת לפי מזהי החשבון הקבועים של `palmoni5` ו־`Y-PLONI`, כולל מי שביקש הרצה חוזרת.
-השער מאמת חתימות, גיבובים, הצהרות מקור והוכחות לכל פלטפורמה. כל כשל נדרש עוצר את הפרסום.
+| קלט | ערך | למה |
+|---|---|---|
+| `build_windows`, `build_linux`, `build_android`, `build_macos` | `true` | שחרור רשמי דורש את ארבע הפלטפורמות |
+| `build_windows_arm64` | `true` | בהפצה מלאה ARM64 חובה; כבוי או דולג נכשל מוקדם |
+| `create_release` | `true` | יוצר את הטיוטה |
+| `draft_only` | `true` | שלב הפרסום אינו רץ |
+| `signing_validation` | `false` | חתימה במפתחות production, לא במפתחות test |
+| `announce_release` | `false` | בלי פורום וימות המשיח |
+| `new_version` | ריק (לא להזין) | הזנה דוחפת commit ופותחת PR זמני ל-`dev`; לא רלוונטי לטיוטת אימות |
+| `hotfix` | ברירת מחדל (`0`) | מתעלמים ממנו כש-`new_version` ריק |
+| `library_tag` | ריק | מותר רק ב-`signing_validation` |
 
-לבדיקה עם מפתחות הייצור מפעילים גם `draft_only=true` ומשאירים את `new_version` ריק. גם הטיוטה עוברת את אותו שער.
-לבדיקת הצינור במפתחות זמניים משתמשים ב־`signing_validation` לפי סעיף 1.
+**שם ותג:** אין קלט לשם או לתג. הם נגזרים: התג הוא `<version>[.<hotfix>]+<run_number>` לפי `tool/version/version.json` (ו-`pubspec.yaml`) ומספר הריצה, והשם הוא `Otzaria <tag>` (`tool/version/release_tag.sh`).
+עם הקבצים הנוכחיים (`0.9.98`, hotfix `3`) התג יהיה `0.9.98.3+<מספר הריצה>`. מספר ריצה גדל תמיד, ולכן התג חדש ואינו מתנגש עם `0.9.98.3+809` או עם שחרור מפורסם אחר. טיוטה אינה יוצרת תג git.
+אם בכל זאת קיים שחרור **מפורסם** באותו תג, ה-workflow נכשל ("already published") לפני כל פעולה. טיוטה ישנה באותו תג נמחקת ונוצרת מחדש.
 
-### המצבים (מופרדים בקוד)
+```powershell
+# 1. לוודא שהענף והמדיניות נכונים
+git fetch origin dev
+(Get-Content tool\signing\policy.json -Raw | ConvertFrom-Json).enforcement.mode     # חייב להיות: enforce
 
-| מצב | איך נכנסים אליו | מה מותר | מה אוכף |
-|---|---|---|---|
-| **ניסוי** (`signing_validation`) | הרצה ידנית עם `signing_validation=true` | בונה וחותם במפתחות test, מריץ את השער עם `--mode enforce`, מוחק את הטיוטה. **לעולם לא מפרסם**, בכל ערך של `policy.json` | `latest_release_policy.py` (`SIGNING_VALIDATION`, תג `signing-validation-*`, טיוטת prerelease) ותנאי ה-Workflow |
-| **טיוטה** (`draft_only=true`) | הרצה ידנית עם מפתחות הייצור | עובר את השער המלא ונשאר טיוטה; שלב הפרסום אינו רץ | תנאי שלב הפרסום (`!inputs.draft_only`) |
-| **פרסום רשמי** (`policy.json` = `enforce`) | PR של שורה אחת באישור CODEOWNERS | פרסום רגיל; השער חוסם בכל ממצא | `require_enforced_gate` ב-`tool/release/latest_release_policy.py` + השער |
+# 2. הרצה (התנאי: מחוברים ל-gh כאחד משני בעלי החתימה)
+gh workflow run build-and-announce.yml -R Otzaria/otzaria --ref dev `
+    -f build_windows=true -f build_windows_arm64=true -f build_linux=true -f build_android=true -f build_macos=true `
+    -f create_release=true -f draft_only=true -f signing_validation=false -f announce_release=false
 
-אין מצב שבו מפרסמים כשהמדיניות אינה `enforce`: אם `policy.json` הוחזר ל-`report`, `latest_release_policy.py --publish` נכשל לפני כל שינוי ב-GitHub, ושום קלט, משתנה או
-משתנה סביבה אינו עוקף זאת (חריג המעבר הוסר לגמרי). בשלב `report` מותר רק `draft_only` או `signing_validation`.
+# 3. מזהה הריצה
+Start-Sleep -Seconds 10
+$runId = gh run list -R Otzaria/otzaria --workflow build-and-announce.yml --branch dev --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch $runId -R Otzaria/otzaria --exit-status
 
-כללים: (1) קובץ מדיניות שאינו נקרא או אינו תקין חוסם פרסום (fail closed). (2) אי אפשר לפרסם גרסה לא מאומתת בטעות: או שהשער עבר תחת `enforce`, או שהפרסום נעצר.
+# 4. התג והטיוטה שנוצרו (draft חייב להיות true). gh release view/download לפי תג אינם מוצאים טיוטה, ולכן לפי ה-API
+gh api "repos/Otzaria/otzaria/releases?per_page=5" --jq '.[] | {id, tag_name, name, draft, prerelease}'
+```
 
-**הפצה מלאה ו-Windows ARM64.** שחרור רשמי (המאגר הרשמי, `create_release`, ארבע הפלטפורמות) וכן `signing_validation` עם `validation_full_distribution=true` הם "הפצה מלאה":
-`build_windows_arm64` חייב להיות מסומן, ו-job של ARM64 שדולג (לא התבקש, דולג בגלל תנאי, או דולג בגלל תלות שנכשלה) אינו הצלחה: הבדיקה המקדימה והשער נכשלים.
-בנייה חלקית (פורק, או בלי `create_release`) ממשיכה לאפשר לדלג על ARM64 כשלא התבקש; job שהתבקש ודולג, נכשל או בוטל חוסם תמיד.
+**אימות הטיוטה (חובה, לפני כל החלטה):**
 
-## 8. החלטות והמלצות
+```powershell
+$tag = '<tag_name מהפקודה האחרונה, למשל 0.9.98.3+NNNN>'
+$releaseId = gh api "repos/Otzaria/otzaria/releases?per_page=20" --jq ".[] | select(.tag_name == `"$tag`") | .id"
+$dir = Join-Path $env:TEMP 'otzaria-draft-check'; New-Item -ItemType Directory -Force $dir | Out-Null
 
-* **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה (הוא מימוש עצמי; תוצאות הבדיקות והחלופות: [`openpgp-audit.md`](openpgp-audit.md)).
-* **macOS:** בלי Apple Developer ID המסלול הוא `self_signed` (זהות otzaria.org מ-`new_macos_identity.sh`, כפי ש-`policy.json` קובע) + חתימת ההפצה (מניפסט חתום ו-Attestation). Gatekeeper חוסם אותה כמו ad-hoc (לא מוכרת, בלי notarization); היתרון הנמדד הוא designated requirement יציב בין גרסאות (`code-signing.md`). בלי הסוד `MACOS_SIGNING_P12_BASE64` ה-build חותם ad-hoc כמו קודם.
-* **zstd.exe** נשאר ב-v1.5.7 המקובע; שדרוג הוא עדכון pin מכוון ב-`tool/signing/windows/components.json`.
+# א. הטיוטה נשארה טיוטה, ולשער יש תוצאה
+gh api "repos/Otzaria/otzaria/releases/$releaseId" --jq '{draft, tag_name, target_commitish}'
+gh run view $runId -R Otzaria/otzaria --log | Select-String 'coverage: provenance verified|signing-disabled|windows-arm64|missing-artifact|split-archive'
 
-## 9. אתר ופרסום
+# ב. הקבצים החתומים (כלי הריפו מורידים נכס בודד מהטיוטה לפי שם)
+foreach ($n in 'SHA256SUMS', 'SHA256SUMS.asc', 'otzaria-release-assets.json', 'otzaria-release-assets.json.asc',
+               'otzaria-release-manifest.json', 'otzaria-release-manifest.json.asc', 'VERIFY.md') {
+    python tool/signing/release/cli.py fetch-asset --repository Otzaria/otzaria --release-id $releaseId --name $n --out (Join-Path $dir $n)
+}
 
-* להעתיק את `docs/security/website-security-page.md` ל-`https://otzaria.org/security` (ריפו `Otzaria_Website`, PR נפרד) עם הטביעות האמיתיות.
-* ההודעות הרשמיות נשלחות רק על ידי `announce_release` אחרי שהשער עבר.
+# ג. החתימה נעשתה במפתח שבריפו (לא במפתח שהגיע עם ההורדה): ייבוא מפתח הריפו לשרשרת זמנית
+$gnupg = Join-Path $dir 'gnupg'; New-Item -ItemType Directory -Force $gnupg | Out-Null
+gpg --homedir $gnupg --import tool\signing\keys\otzaria-release-signing-key.asc
+gpg --homedir $gnupg --status-fd 1 --verify "$dir\SHA256SUMS.asc" "$dir\SHA256SUMS" | Select-String 'VALIDSIG|GOODSIG|BADSIG'
+# ב-VALIDSIG: השדה הראשון הוא תת-מפתח החתימה F0A72246DB3BB6AB52C0D79EE73AA44FC840EA32, והאחרון הוא הראשי
+# 9C7D57DB621206A60481CEEEF94CEF2388BF47A1. אותה בדיקה גם ל-otzaria-release-assets.json.asc ול-otzaria-release-manifest.json.asc
 
-## 10. תעודה מוכרת בעתיד
+# ד. גיבובים של הקבצים שהורדו (נכסים גדולים נבדקים ע"י השער מול הגיבוב ש-GitHub מחשב)
+Get-Content "$dir\SHA256SUMS" | ForEach-Object {
+    $hash, $name = $_ -split '\s+\*?', 2
+    $file = Join-Path $dir $name
+    if (Test-Path $file) { "{0}  {1}" -f ((Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -eq $hash ? 'OK  ' : 'FAIL'), $name }
+}
 
-ראה `certificate-migration.md`: ספק חדש ב-`tool/signing/providers/` (עד היום הוכח עם ספק מרוחק מדומה), טביעה חדשה ב-`keyring.json`, שינוי `provider` ב-`policy.json`.
-בלי חזרה אוטומטית לחתימה חלשה יותר כשספק נכשל.
+# ה. כלי האימות של הריפו (ללא רשת, מול הטביעה המקובעת ב-keyring)
+python tool/signing/release/cli.py verify --dir $dir
 
-## רשימת בדיקה מרוכזת
+# ו. מקור הבנייה, על קובץ אחד לפחות מכל פלטפורמה
+gh attestation verify "$dir\SHA256SUMS" --repo Otzaria/otzaria
+```
 
-- [ ] 1 (אופציונלי) הרצת `signing_validation` אחת בריפו הרשמי
-- [ ] 2 טקס מפתחות + גיבוי אופליין של הראשי והביטול
-- [ ] 3 `add_keyring_entry` + `pin_release_key` + PR
-- [ ] 4 `configure_repository.py apply` + סודות + `apply` שוב + `verify`
-- [ ] 5 CODEOWNERS + Require code owners
-- [ ] 6 Android: Play Console + בדיקת עדכון עם מפתח הייצור
-- [ ] 7 בדיקת שחרור בטיוטה במצב `enforce`
-- [ ] 8 ביקורת חיצונית של openpgp.dart
-- [ ] 9 עמוד האתר
+חתימות טבעיות, לפי טביעות ה-keyring:
+
+* Windows: `(Get-AuthenticodeSignature .\otzaria-<גרסה>-windows.exe).SignerCertificate.Thumbprint` חייב להיות `AE92B73EF4344EE440E257712B7EA6CB129DFC6B`.
+* Android: `apksigner verify --print-certs otzaria-android.apk` חייב להציג SHA-256 `3F8F3260…74F3`.
+* macOS (במחשב Mac): `codesign -dv --verbose=4 Otzaria.app` והשוואת SHA-1 ל-`956E81AE0964D0D4F090424728CFF689849FCD51`.
+* RPM: `rpmkeys --checksig --verbose pkg.rpm` אחרי ייבוא מפתח ה-RPM מהריפו.
+
+**כללי עצירה:** כל כשל בשער, חתימה שאינה תואמת טביעה ציבורית, או ראיה חסרה = לא ממשיכים; להשאיר את הטיוטה ולדווח.
+**לעולם לא לפרסם טיוטה (`Publish release` או `gh release edit --draft=false`) בלי אישור מפורש.** לפרסום רשמי נפרד: הרצה חדשה בלי `draft_only` ובלי `signing_validation`, באישור הבעלים. אחרי הבדיקה אפשר למחוק את הטיוטה: `gh release delete $tag -R Otzaria/otzaria --yes`.
+
+תוצאות ריצות האימות (למילוי ידני):
+
+| מזהה ריצה | commit | תוצאה |
+|---|---|---|
+| | | |
+| | | |
+
+## ה. מצב האכיפה
+
+המדיניות היא `enforce` (`tool/signing/policy.json`), וזה המצב היחיד שמאפשר פרסום: `latest_release_policy.py --publish` נכשל לפני כל שינוי כשהמדיניות אחרת, ואין משתנה שעוקף. אין מצב `report` בייצור.
+לא משנים דבר: רק מוודאים לפני כל הרצה את הפקודה הראשונה בסעיף ד. שינוי בקובץ המדיניות הוא PR באישור CODEOWNERS (`palmoni5`, `Y-PLONI`).
+
+## ו. עמוד האבטחה באתר: `Otzaria/Otzaria_Website#353`
+
+העמוד `/security` נכתב עם הצהרה שנכון ל-7.12.2026 **לא פורסמה עדיין גרסה חתומה**. למזג **רק אחרי** שהשחרור החתום הראשון פורסם ואומת (הסעיף הקודם, ואישורך לפרסום):
+
+```powershell
+gh pr checkout 353 -R Otzaria/Otzaria_Website
+# ב-src/app/security/page.jsx: למחוק את משפט "עדיין לא פורסמה גרסה חתומה", לעדכן את תג הגרסה החתומה הראשונה ואת הטביעות מול keyring.json
+npx vitest run src/app/security
+gh pr merge 353 -R Otzaria/Otzaria_Website --squash
+```
+
+## ז. משימות נוספות שרק הבעלים יכול לבצע
+
+* **Android, Play Console:** להעתיק את SHA-256 של "App signing key certificate" ושל "Upload key certificate". אם שונה מ-`3F8F3260…74F3`, להוסיף ל-`keyring.json` רשומה עם `artifacts: ["play-app-signing"]` (הקיימת אינה משתנה). בדיקת עדכון עם מפתח הייצור (התקנת ה-APK הרשמי הקודם ועליו החדש, בלי מחיקת נתונים) טרם בוצעה: בדיקה עם מפתח test אינה הוכחה לכך.
+* **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה בצד האפליקציה ([`openpgp-audit.md`](openpgp-audit.md)).
+* **macOS:** בלי Apple Developer ID המסלול הוא `self_signed`; Gatekeeper חוסם כמו ad-hoc ([`code-signing.md`](code-signing.md)).
+* **ספרייה:** `build_library_assets` דורש אינדקס חיפוש מוכן ב-`Otzaria/SeforimLibrary`. אם חסר לגרסה האחרונה, ריצה רשמית נכשלת עד שמריצים שם `build-library-index.yml` עם `release_tag` ו-`otzaria_ref` שבהודעת השגיאה.
+
+## רשימת בדיקה
+
+- [ ] א. `configure_repository.py verify` מסתיים ב-VERIFIED; שמונת הסודות והמתג `true`
+- [ ] ב. טביעות הקבצים הציבוריים זהות ל-`keyring.json`
+- [ ] ג. Immutable releases כבוי
+- [ ] ד. ריצת Production כטיוטה עברה; החתימות תואמות לטביעות; הטבלה מולאה
+- [ ] ה. `policy.json` נשאר `enforce`
+- [ ] ו. `Otzaria_Website#353` מוזג אחרי הפרסום החתום הראשון
+- [ ] ז. Play Console, ביקורת `openpgp.dart`
