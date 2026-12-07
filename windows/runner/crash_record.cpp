@@ -134,6 +134,9 @@ bool WriteRecord() {
 #ifdef FLUTTER_VERSION
   report += std::string("Version: ") + FLUTTER_VERSION + "\n";
 #endif
+  snprintf(line, sizeof(line), "Pid: %lu\n",
+           static_cast<unsigned long>(::GetCurrentProcessId()));
+  report += line;
   snprintf(line, sizeof(line), "Exception code: 0x%08lx\n",
            static_cast<unsigned long>(g_record.ExceptionCode));
   report += line;

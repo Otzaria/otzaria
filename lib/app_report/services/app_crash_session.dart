@@ -64,12 +64,6 @@ abstract class AppCrashSession {
   static Future<void> restoreSessionLockIfReleased() async {
     if (!isSupported) return;
     final detector = UncleanExitDetector(processStartedAt: processStartTime());
-    final file = File(detector.lockPath);
-    if (file.existsSync()) {
-      final lock = SessionLock.tryParse(file.readAsStringSync());
-      // נעילת יציאה של תהליך אחר עוד לא נבדקה; דריסתה תאבד את הקריסה שלו.
-      if (lock?.exitingAt == null || lock!.pid != pid) return;
-    }
-    await detector.startSession(version: ErrorLogFile.appVersion);
+    detector.restoreSessionLockSync(version: ErrorLogFile.appVersion);
   }
 }

@@ -241,6 +241,30 @@ class UncleanExitDetector {
     }
   }
 
+  /// Restores a running marker when Windows cancels a pending shutdown.
+  /// Keep the read and write on the same isolate turn as close marking.
+  void restoreSessionLockSync({required String version}) {
+    final file = File(lockPath);
+    try {
+      if (file.existsSync()) {
+        final lock = SessionLock.tryParse(file.readAsStringSync());
+        if (lock == null || lock.exitingAt == null || lock.pid != _currentPid) {
+          return;
+        }
+      } else {
+        file.parent.createSync(recursive: true);
+      }
+      final running = SessionLock(
+        pid: _currentPid,
+        version: version,
+        startedAt: _processStartedAt,
+      );
+      file.writeAsStringSync(jsonEncode(running.toJson()));
+    } on FileSystemException catch (error) {
+      debugPrint('UncleanExitDetector: could not restore session lock: $error');
+    }
+  }
+
   /// מחזיר מועמד לקריסה רק כשנשארה נעילה של תהליך שאינו חי, ויש ראיה לקריסה:
   /// רשומת שגיאה מאז תחילתו, `Startup stall`, minidump של Sentry, או אירוע
   /// מערכת על אותו pid (קריסה, תקיעה שנסגרה, הריגת OOM).
@@ -249,7 +273,6 @@ class UncleanExitDetector {
     for (final dir in _sentryDirs ?? defaultSentryDatabaseDirs()) {
       await pruneRecoveredMinidumps(dir);
     }
-    final abandoned = await _takeAbandonedStartupLocks();
     SessionLock? lock;
     try {
       final file = File(lockPath);
@@ -260,13 +283,13 @@ class UncleanExitDetector {
     if (lock != null && (lock.pid == _currentPid || _isStillRunning(lock))) {
       lock = null;
     }
-    if (lock != null &&
-        lock.exitingAt != null &&
-        !await _crashedWhileExiting(lock)) {
+    if (lock != null && lock.exitingAt != null) {
+      final crash = await _detectExitCrash(lock);
+      if (crash != null) return crash;
       lock = null;
     }
     // הוותיקה מכולן: רשומות של כל ההפעלות שלא נסגרו נכנסות לבדיקה.
-    final dead = [?lock, ...abandoned];
+    final dead = [?lock, ...await _takeAbandonedStartupLocks()];
     final previous = dead.fold<SessionLock?>(
       null,
       (oldest, next) =>
@@ -289,13 +312,8 @@ class UncleanExitDetector {
           (b) =>
               b.isAppHangRecovered && !b.timestamp!.isBefore(hang.timestamp!),
         );
-    final exiting = previous.exitingAt != null;
     final evidence = blocks
-        .where(
-          (b) => exiting
-              ? b.isNativeCrash
-              : b.isCrashEvidence || unrecoveredHang(b),
-        )
+        .where((b) => b.isCrashEvidence || unrecoveredHang(b))
         .toList();
     if (evidence.isEmpty && !dump.found) {
       // בלי אירוע מערכת אין להבדיל קריסה שקטה מכיבוי חשמל או הריגה ידנית.
@@ -329,55 +347,89 @@ class UncleanExitDetector {
       kind: evidence.isNotEmpty && evidence.last.isAppHang
           ? CrashIncidentKind.hang
           : CrashIncidentKind.crash,
-      duringExit: exiting,
-      details: exiting
-          ? 'Crashed during exit; close started at '
-                '${previous.exitingAt!.toUtc().toIso8601String()}'
-          : null,
     );
   }
 
-  /// אחרי תחילת היציאה שגיאות Dart בצעדי הכיבוי, או הריגה בידי ה-watchdog,
-  /// אינן קריסה. נקרא רק מה שנוסף ל-errors.txt מאז, בלי פענוח.
-  Future<bool> _crashedWhileExiting(SessionLock lock) async {
-    if (await _nativeCrashAppendedSince(lock.errorLogOffset ?? 0)) return true;
-    // mtime ב-FAT32 מעוגל ל-2 שניות, וקריסת פירוק קורית שניות אחרי הסימון.
-    final since = lock.exitingAt!.subtract(const Duration(seconds: 2));
-    return (await _minidumpSince(since)).found;
+  Future<CrashCandidate?> _detectExitCrash(SessionLock lock) async {
+    final exitingAt = lock.exitingAt!;
+    // Windows records have millisecond timestamps. The byte offset separates
+    // records written in the same millisecond, when the file was not rotated.
+    final since = DateTime.fromMillisecondsSinceEpoch(
+      exitingAt.millisecondsSinceEpoch,
+      isUtc: true,
+    );
+    final blocks = await _nativeCrashesDuringExit(lock, since);
+    // FAT32 stores file modification times at two-second granularity.
+    final dump = await _minidumpSince(
+      exitingAt.subtract(const Duration(seconds: 2)),
+      until: _processStartedAt,
+    );
+    if (blocks.isEmpty && !dump.found) return null;
+
+    final file = dump.newest;
+    final dumpSignature = file == null
+        ? null
+        : await readMinidumpSignature(file);
+    return CrashCandidate(
+      previousSession: lock,
+      entries: blocks,
+      signature: blocks.isEmpty ? dumpSignature : blocks.last.signature,
+      hasStartupStall: false,
+      hasMinidump: dump.found,
+      minidump: file,
+      minidumpSignature: dumpSignature,
+      duringExit: true,
+      details:
+          'Crashed during exit; close started at ${exitingAt.toUtc().toIso8601String()}',
+    );
   }
 
-  static const String _nativeCrashHeader = '=== Native crash ';
-
-  Future<bool> _nativeCrashAppendedSince(int offset) async {
+  Future<List<ErrorLogBlock>> _nativeCrashesDuringExit(
+    SessionLock lock,
+    DateTime since,
+  ) async {
     try {
       final file = File(errorLogPath);
-      if (!await file.exists()) return false;
-      final length = await file.length();
-      // קובץ שקוצר מאז נכתב מחדש: בודקים את הזנב כולו.
-      final start = length < offset ? 0 : offset;
-      if (length == start) return false;
-      final from = length - start > maxErrorLogReadBytes
-          ? length - maxErrorLogReadBytes
-          : start;
+      if (!await file.exists()) return const [];
       final raf = await file.open();
       try {
+        final length = await raf.length();
+        final offset = lock.errorLogOffset ?? 0;
+        final start = length < offset ? 0 : offset;
+        if (length == start) return const [];
+        final from = length - start > maxErrorLogReadBytes
+            ? length - maxErrorLogReadBytes
+            : start;
         await raf.setPosition(from);
-        final bytes = await raf.read(length - from);
-        return utf8
-            .decode(bytes, allowMalformed: true)
-            .contains(_nativeCrashHeader);
+        final content = utf8.decode(
+          await raf.read(length - from),
+          allowMalformed: true,
+        );
+        if (!content.contains('=== Native crash ')) return const [];
+        final blocks = await _blocksInIsolate(
+          content,
+          since,
+          _processStartedAt,
+        );
+        return blocks.where((block) {
+          if (!block.isNativeCrash) return false;
+          final recordPid = block.nativeCrashPid;
+          return recordPid == null || recordPid == lock.pid;
+        }).toList();
       } finally {
         await raf.close();
       }
     } catch (error) {
       debugPrint('UncleanExitDetector: errors.txt unreadable: $error');
-      return false;
+      return const [];
     }
   }
 
   int? _errorLogLengthSync() {
     try {
       return File(errorLogPath).lengthSync();
+    } on PathNotFoundException {
+      return 0;
     } on FileSystemException {
       return null;
     }
@@ -517,7 +569,13 @@ class UncleanExitDetector {
 
   /// sentry-native כותב `last_crash` ו-minidumps תחת `.sentry-native`.
   /// [newest] — ה-dump החדש ביותר מאז [since], לחתימה.
-  Future<({bool found, File? newest})> _minidumpSince(DateTime since) async {
+  Future<({bool found, File? newest})> _minidumpSince(
+    DateTime since, {
+    DateTime? until,
+  }) async {
+    bool inWindow(DateTime modified) =>
+        !modified.isBefore(since) &&
+        (until == null || modified.isBefore(until));
     var found = false;
     File? newest;
     DateTime? newestModified;
@@ -527,7 +585,7 @@ class UncleanExitDetector {
         await recoverBreakpadMinidumps(dir, since);
         final lastCrash = File(p.join(dir, 'last_crash'));
         if (await lastCrash.exists() &&
-            !(await lastCrash.stat()).modified.isBefore(since)) {
+            inWindow((await lastCrash.stat()).modified)) {
           found = true;
         }
         for (final name in ['reports', recoveredMinidumpsDirName]) {
@@ -536,7 +594,7 @@ class UncleanExitDetector {
           await for (final entity in reports.list()) {
             if (entity is! File || !entity.path.endsWith('.dmp')) continue;
             final modified = (await entity.stat()).modified;
-            if (modified.isBefore(since)) continue;
+            if (!inWindow(modified)) continue;
             found = true;
             if (newestModified == null || modified.isAfter(newestModified)) {
               newest = entity;
