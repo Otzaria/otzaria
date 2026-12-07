@@ -80,7 +80,10 @@ void main() {
     addTearDown(repository.release);
     final ref = repository.pages(repository.tracts.first.name).first;
 
-    final pages = await Future.wait([repository.load(ref), repository.load(ref)]);
+    final pages = await Future.wait([
+      repository.load(ref),
+      repository.load(ref),
+    ]);
     expect(pages.map((page) => page.page), [ref.page, ref.page]);
   });
 
