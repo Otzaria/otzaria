@@ -289,7 +289,7 @@ typedef _Snapshot = ({
 });
 
 /// קידוד ערכי IndexedDB ל-JSON. טיפוסי דפדפן שאינם נתמכים עוצרים את ההגירה:
-/// Blob/File, ArrayBuffer, TypedArray/DataView, Date, RegExp, Map, Set,
+/// Blob/File/FileList, ImageData, ArrayBuffer, TypedArray/DataView, Date, RegExp, Map, Set,
 /// BigInt, NaN/±Infinity/-0, undefined, ושיתוף והפניות מעגליות בין אובייקטים.
 /// כל אובייקט מקבל מספר לפי סדר הביקור, וביקור חוזר נשמר כ-`['ref', n]`.
 @visibleForTesting
@@ -357,6 +357,11 @@ function () {
               : ['b', '', v.type];
           blobs.push([out, v]);
           return out;
+        case 'FileList':
+          return ['files', Array.from(v, enc)];
+        case 'ImageData':
+          return ['pixels', v.width, v.height, v.colorSpace || 'srgb',
+              v.pixelFormat || 'rgba-unorm8', enc(v.data)];
         case 'Boolean': case 'Number': case 'String': case 'BigInt':
           return ['w', enc(v.valueOf())];
         case 'DOMException':
@@ -447,6 +452,19 @@ function () {
         case 'f':
           out = new File([fromB64(e[1])], e[3],
               { type: e[2], lastModified: e[4] });
+          break;
+        case 'files':
+          var transfer = new DataTransfer();
+          e[1].forEach(function (file) { transfer.items.add(dec(file)); });
+          out = transfer.files;
+          if (out.length !== e[1].length) {
+            throw new TypeError('Could not restore IndexedDB FileList');
+          }
+          break;
+        case 'pixels':
+          out = new ImageData(dec(e[5]), e[1], e[2], {
+            colorSpace: e[3], pixelFormat: e[4]
+          });
           break;
         case 'w': out = Object(dec(e[1])); break;
         case 'dom': out = new DOMException(e[2], e[1]); break;

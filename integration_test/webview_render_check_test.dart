@@ -88,6 +88,13 @@ void main() {
           const bytes = new Uint8Array((4 << 20) + 1);
           bytes[bytes.length - 1] = 73;
           files.put(new Blob([bytes]), 'long-note');
+          files.put(new ImageData(new Uint8ClampedArray([7, 19, 31, 151]), 1, 1,
+              {colorSpace: 'display-p3'}), 'pixel');
+          const filesToImport = new DataTransfer();
+          filesToImport.items.add(new File(['sample'], 'draft.txt', {
+            type: 'text/plain', lastModified: 1700000000000
+          }));
+          files.put(filesToImport.files, 'uploads');
         };
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
@@ -132,6 +139,8 @@ void main() {
           const inline = tx.objectStore('edits').add({});
           const outline = tx.objectStore('events').add('reopened');
           const file = tx.objectStore('assets').get('long-note');
+          const pixel = tx.objectStore('assets').get('pixel');
+          const uploads = tx.objectStore('assets').get('uploads');
           const editCount = tx.objectStore('edits').count();
           const eventCount = tx.objectStore('events').count();
           tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
@@ -139,8 +148,14 @@ void main() {
             db.close();
             const blob = file.result;
             const tail = new Uint8Array(await blob.slice(-1).arrayBuffer())[0];
+            const image = pixel.result;
+            const upload = uploads.result.item(0);
             resolve([note.result, inline.result, outline.result,
-                blob.size, tail, editCount.result, eventCount.result]);
+                blob.size, tail, editCount.result, eventCount.result,
+                image instanceof ImageData, image.width, image.height,
+                image.colorSpace, Array.from(image.data),
+                uploads.result instanceof FileList, upload.name, upload.type,
+                upload.lastModified, await upload.text()]);
           };
         };
       });
@@ -148,9 +163,38 @@ void main() {
     '''),
       [
         'existing note',
-        ['page one', 22, 32, (4 << 20) + 1, 73, 2, 2],
+        [
+          'page one',
+          22,
+          32,
+          (4 << 20) + 1,
+          73,
+          2,
+          2,
+          true,
+          1,
+          1,
+          'display-p3',
+          [7, 19, 31, 151],
+          true,
+          'draft.txt',
+          'text/plain',
+          1700000000000,
+          'sample',
+        ],
         null,
       ],
+    );
+    const secondOldId = 'com.example.local_notes';
+    final secondOldUrl = WebUri(
+      '${pluginAssetOrigin(secondOldId, isolated: true)}/index.html',
+    );
+    await migration.ensureRestored(secondOldId, secondOldUrl);
+    expect(
+      await _storagePage(environment, secondOldUrl, '''
+      return localStorage.getItem('draft');
+    '''),
+      'existing note',
     );
     expect(
       await _storagePage(environment, freshUrl, '''
