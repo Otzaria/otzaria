@@ -16,13 +16,14 @@ What it configures (names of secrets are checked, values are never read or writt
 set_signing_secrets.sh, which streams them from files):
 
   1. Environment `production-signing`: the only place the production signing secrets live; reachable
-     only from dev, main and tags (deployment branch policies); optional required reviewers.
+     only from the dev branch. A release may use required reviewers or run unattended.
   2. A tag ruleset that stops published release tags from being moved or deleted.
-  3. Immutable releases (a published release's assets and tag can no longer change).
+  3. Immutable releases only with --enable-immutable-releases. Locking release assets prevents the
+     library reconciliation workflow from refreshing the signed assistant manifest after publication.
   4. The owner's switch, the repository variable SIGNING_USE_PRODUCTION_ENVIRONMENT=true: the release workflow
      uses the environment (and so reaches the production keys) only once it is "true". It is set ONLY after
      the secrets are in the environment, never before, so a half-configured repository cannot lose its signing.
-  5. Checks (no change): leftover test-mode variables, the secrets exist, CODEOWNERS covers the signing paths, and dev/main require
+  5. Checks (no change): leftover test-mode variables, the secrets exist, CODEOWNERS covers the signing paths, and dev requires
      review by code owners. These depend on what the organisation can do and who the owners are, so the
      tool reports them and never invents names.
 """
@@ -36,8 +37,7 @@ import sys
 from dataclasses import dataclass, field
 
 ENVIRONMENT = "production-signing"
-BRANCHES = ("dev", "main")
-TAG_PATTERN = "*"
+BRANCHES = ("dev",)
 RULESET_NAME = "otzaria-release-tags"
 SWITCH_VARIABLE = "SIGNING_USE_PRODUCTION_ENVIRONMENT"
 # Variables of the test setup that the release workflow no longer reads (the signing mode comes from the run's
@@ -124,42 +124,53 @@ def _maybe(gh: Gh, path: str):
 
 
 def inspect_state(gh: Gh, repo: str, reviewers: list[str], restrict_tag_creation: bool = False,
-                  no_reviewers: bool = False) -> Plan:
+                  no_reviewers: bool = False, *, enable_immutable_releases: bool = False,
+                  environment: str = ENVIRONMENT, environment_only: bool = False) -> Plan:
     plan = Plan()
     base = f"repos/{repo}"
 
     # 1. the environment ---------------------------------------------------------------------------------------
-    env = _maybe(gh, f"{base}/environments/{ENVIRONMENT}")
-    wanted_ids = []
-    for login in reviewers:
-        wanted_ids.append(int(gh.get(f"users/{login}")["id"]))
-    current_ids = sorted(
-        r["reviewer"]["id"] for rule in (env or {}).get("protection_rules", []) if rule.get("type") == "required_reviewers"
+    env_path = f"{base}/environments/{environment}"
+    env = _maybe(gh, env_path)
+    current_reviewers = [
+        {"type": r["type"], "id": r["reviewer"]["id"]}
+        for rule in (env or {}).get("protection_rules", []) if rule.get("type") == "required_reviewers"
         for r in rule.get("reviewers", [])
-    )
+    ]
+    wanted = current_reviewers
+    if reviewers or no_reviewers:
+        wanted = [{"type": "User", "id": gh.get(f"users/{login}")["id"]} for login in reviewers]
     policy = (env or {}).get("deployment_branch_policy") or {}
-    env_ok = env is not None and policy.get("custom_branch_policies") is True and (
-        no_reviewers or sorted(wanted_ids) == current_ids)
-    if env is None:
-        plan.add(f"environment {ENVIRONMENT}", "change", "does not exist",
-                 lambda: _put_environment(gh, repo, wanted_ids))
-    elif not env_ok:
-        plan.add(f"environment {ENVIRONMENT}", "change", "reviewers or branch policy differ",
-                 lambda: _put_environment(gh, repo, wanted_ids))
+    env_ok = policy.get("custom_branch_policies") is True and (
+        {(r["type"], r["id"]) for r in wanted} == {(r["type"], r["id"]) for r in current_reviewers})
+    if env_ok:
+        plan.add(f"environment {environment}", "ok")
     else:
-        plan.add(f"environment {ENVIRONMENT}", "ok")
-    if not wanted_ids and not no_reviewers and not current_ids:
-        plan.add("required reviewers", "warn", "none: any run on an allowed ref uses the keys unattended (pass --reviewer, or --no-reviewers to accept this)")
+        plan.add(f"environment {environment}", "change", "reviewers or branch policy differ" if env else "does not exist",
+                 lambda: _put_environment(gh, env_path, wanted))
+    if not wanted and not no_reviewers:
+        plan.add("required reviewers", "warn", "none: any run on dev may use the keys unattended (pass --reviewer, or --no-reviewers to accept this)")
 
-    existing = {(p["type"], p["name"]) for p in ((_maybe(gh, f"{base}/environments/{ENVIRONMENT}/deployment-branch-policies") or {}).get("branch_policies", []))} if env is not None else set()
-    for kind, name in [("branch", b) for b in BRANCHES] + [("tag", TAG_PATTERN)]:
-        if (kind, name) in existing:
-            plan.add(f"deployment policy {kind}:{name}", "ok")
+    policies_path = f"{env_path}/deployment-branch-policies"
+    policies = _deployment_policies(gh, policies_path) if policy.get("custom_branch_policies") else []
+    has_dev = any(p["type"] == "branch" and p["name"] == "dev" for p in policies)
+    extras = [p for p in policies if (p["type"], p["name"]) != ("branch", "dev")]
+    if has_dev:
+        plan.add("deployment policy branch:dev", "ok")
+    else:
+        plan.add("deployment policy branch:dev", "change", "missing",
+                 lambda: gh.send("POST", policies_path, {"name": "dev", "type": "branch"}))
+    for extra in extras:
+        # Keep at least one policy installed, even if the POST above fails.
+        name = f"deployment policy {extra['type']}:{extra['name']}"
+        if has_dev:
+            plan.add(name, "change", "remove access to production signing",
+                     lambda pid=extra["id"]: gh.send("DELETE", f"{policies_path}/{pid}"))
         else:
-            plan.add(f"deployment policy {kind}:{name}", "change", "missing",
-                     (lambda k=kind, n=name: gh.send("POST", f"{base}/environments/{ENVIRONMENT}/deployment-branch-policies", {"name": n, "type": k})))
-    for kind, name in sorted(existing - {("branch", b) for b in BRANCHES} - {("tag", TAG_PATTERN)}):
-        plan.add(f"deployment policy {kind}:{name}", "warn", "an extra ref may use the production keys: remove it unless it is intended")
+            plan.add(name, "warn", "will remove after GitHub confirms the dev policy")
+
+    if environment_only:
+        return plan
 
     # 2. tag ruleset ---------------------------------------------------------------------------------------------
     rulesets = gh.get(f"{base}/rulesets") or []
@@ -174,12 +185,13 @@ def inspect_state(gh: Gh, repo: str, reviewers: list[str], restrict_tag_creation
         plan.add(f"tag ruleset {RULESET_NAME}", "ok")
 
     # 3. immutable releases ------------------------------------------------------------------------------------------
-    immutable = _maybe(gh, f"{base}/immutable-releases")
-    if immutable is not None and immutable.get("enabled") is True:
-        plan.add("immutable releases", "ok")
-    else:
-        plan.add("immutable releases", "change", "a published release can still be edited",
-                 lambda: gh.send("PUT", f"{base}/immutable-releases"))
+    if enable_immutable_releases:
+        immutable = _maybe(gh, f"{base}/immutable-releases")
+        if (immutable or {}).get("enabled") is True:
+            plan.add("immutable releases", "ok")
+        else:
+            plan.add("immutable releases", "change", "blocks library metadata refresh after publication",
+                     lambda: gh.send("PUT", f"{base}/immutable-releases"))
 
     # 4. checks that never change anything ------------------------------------------------------------------------------
     names = {s["name"] for s in ((_maybe(gh, f"{base}/environments/{ENVIRONMENT}/secrets") or {}).get("secrets", []))} if env is not None else set()
@@ -188,20 +200,34 @@ def inspect_state(gh: Gh, repo: str, reviewers: list[str], restrict_tag_creation
         plan.add("production signing secrets", "missing", "not set in the environment: " + ", ".join(missing) + " (set_signing_secrets.sh)")
     else:
         plan.add("production signing secrets", "ok")
-    plan.steps.extend(_switch_steps(gh, repo, secrets_ready=not missing))
+    plan.steps.extend(_switch_steps(gh, repo, secrets_ready=not missing, refs_ready=env_ok and has_dev and not extras))
     plan.steps.extend(_stale_variable_steps(gh, repo))
     plan.steps.extend(_codeowners_steps(gh, repo))
     plan.steps.extend(_branch_steps(gh, repo))
     return plan
 
 
-def _switch_steps(gh: Gh, repo: str, *, secrets_ready: bool) -> list[Step]:
+def _deployment_policies(gh: Gh, path: str) -> list[dict]:
+    policies = []
+    page = 1
+    while True:
+        result = gh.get(f"{path}?per_page=100&page={page}")
+        chunk = result["branch_policies"]
+        policies.extend(chunk)
+        if not chunk or len(policies) >= result["total_count"]:
+            return policies
+        page += 1
+
+
+def _switch_steps(gh: Gh, repo: str, *, secrets_ready: bool, refs_ready: bool) -> list[Step]:
     path = f"repos/{repo}/actions/variables"
     current = _maybe(gh, f"{path}/{SWITCH_VARIABLE}")
     if current is not None and current.get("value") == "true":
         return [Step(f"variable {SWITCH_VARIABLE}", "ok")]
     if not secrets_ready:
         return [Step(f"variable {SWITCH_VARIABLE}", "warn", "not enabled yet: it is set only after the secrets are in the environment (re-run apply)")]
+    if not refs_ready:
+        return [Step(f"variable {SWITCH_VARIABLE}", "warn", "waiting for GitHub to confirm the dev-only environment")]
     body = {"name": SWITCH_VARIABLE, "value": "true"}
     if current is None:
         return [Step(f"variable {SWITCH_VARIABLE}", "change", "the release workflow does not use the environment yet",
@@ -216,14 +242,14 @@ def _stale_variable_steps(gh: Gh, repo: str) -> list[Step]:
             for name in STALE_VARIABLES if name in present]
 
 
-def _put_environment(gh: Gh, repo: str, reviewer_ids: list[int]):
+def _put_environment(gh: Gh, env_path: str, reviewers: list[dict]):
     body = {
         "wait_timer": 0,
         "prevent_self_review": False,
-        "reviewers": [{"type": "User", "id": i} for i in reviewer_ids],
+        "reviewers": reviewers,
         "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},
     }
-    return gh.send("PUT", f"repos/{repo}/environments/{ENVIRONMENT}", body)
+    return gh.send("PUT", env_path, body)
 
 
 def _ruleset_body(restrict_creation: bool) -> dict:
@@ -256,17 +282,26 @@ def _branch_steps(gh: Gh, repo: str) -> list[Step]:
     for branch in BRANCHES:
         protection = _maybe(gh, f"repos/{repo}/branches/{branch}/protection")
         reviews = (protection or {}).get("required_pull_request_reviews") or {}
-        if protection is None:
-            steps.append(Step(f"branch {branch}", "warn", "no branch protection (rulesets may apply: check them)"))
-        elif not reviews.get("require_code_owner_reviews"):
-            steps.append(Step(f"branch {branch}", "warn", "code owner review is not required"))
-        else:
+        if reviews.get("require_code_owner_reviews"):
             steps.append(Step(f"branch {branch}", "ok"))
+            continue
+        rules = gh.get(f"repos/{repo}/rules/branches/{branch}")
+        if any(r["type"] == "pull_request" and r.get("parameters", {}).get("require_code_owner_review")
+               for r in rules):
+            steps.append(Step(f"branch {branch}", "ok"))
+        else:
+            steps.append(Step(f"branch {branch}", "warn", "code owner review is not required"))
     return steps
 
 
-def run(gh: Gh, repo: str, command: str, reviewers: list[str], *, restrict_tag_creation=False, no_reviewers=False, out=print) -> int:
-    plan = inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers)
+def run(gh: Gh, repo: str, command: str, reviewers: list[str], *, restrict_tag_creation=False, no_reviewers=False,
+        enable_immutable_releases=False, environment=ENVIRONMENT, environment_only=False, out=print) -> int:
+    def inspect():
+        return inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers,
+                             enable_immutable_releases=enable_immutable_releases,
+                             environment=environment, environment_only=environment_only)
+
+    plan = inspect()
     for step in plan.steps:
         out(step.line())
     if command == "plan":
@@ -293,8 +328,8 @@ def run(gh: Gh, repo: str, command: str, reviewers: list[str], *, restrict_tag_c
                 failed += 1
                 out(f"FAILED  {step.name}: {error}")
                 out("        re-run `apply` after fixing the cause: the steps already done are skipped.")
-        plan = inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers)
-    after = inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers)
+        plan = inspect()
+    after = inspect()
     left = [s for s in after.steps if s.state == "change"]
     out("applied; verification pass:" if not left else f"applied with {len(left)} step(s) still pending:")
     for step in after.steps:
@@ -306,12 +341,20 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("plan", "apply", "verify"))
     parser.add_argument("--repo", default="Otzaria/otzaria")
-    parser.add_argument("--reviewer", action="append", default=[], help="GitHub login allowed to approve use of the keys (repeatable)")
-    parser.add_argument("--no-reviewers", action="store_true", help="accept an environment without required reviewers")
+    reviewers = parser.add_mutually_exclusive_group()
+    reviewers.add_argument("--reviewer", action="append", default=[], help="GitHub login allowed to approve use of the keys (repeatable)")
+    reviewers.add_argument("--no-reviewers", action="store_true", help="configure unattended signing without required reviewers")
     parser.add_argument("--restrict-tag-creation", action="store_true", help="also stop non-admins from creating tags (the release workflow's token is then NOT exempt: use only with an exemption for it)")
+    parser.add_argument("--enable-immutable-releases", action="store_true",
+                        help="also lock published assets; prevents library metadata refresh")
+    parser.add_argument("--environment-only", action="store_true", help="configure only the deployment environment and its refs")
+    parser.add_argument("--environment", default=ENVIRONMENT, help="environment name for --environment-only")
     args = parser.parse_args(argv)
+    if args.environment != ENVIRONMENT and not args.environment_only:
+        parser.error("--environment requires --environment-only")
     try:
-        return run(Gh(), args.repo, args.command, args.reviewer, restrict_tag_creation=args.restrict_tag_creation, no_reviewers=args.no_reviewers)
+        return run(Gh(), args.repo, args.command, args.reviewer, restrict_tag_creation=args.restrict_tag_creation, no_reviewers=args.no_reviewers,
+                   enable_immutable_releases=args.enable_immutable_releases, environment=args.environment, environment_only=args.environment_only)
     except GhError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
