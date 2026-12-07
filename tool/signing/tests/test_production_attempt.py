@@ -9,12 +9,15 @@ import unittest
 
 import yaml
 
+from .shell import usable_bash
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tool/signing/release/authorize_production.sh"
+BASH = usable_bash()
 OWNERS = (216508796, 116633732)
 
 
-@unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "requires bash and jq")
+@unittest.skipUnless(BASH and shutil.which("jq"), "requires bash and jq")
 class ProductionAttemptTest(unittest.TestCase):
     def run_guard(self, origin, trigger, *, returned_origin=None, attempt=2, mode="enforce", **env):
         with tempfile.TemporaryDirectory() as temp:
@@ -29,7 +32,8 @@ class ProductionAttemptTest(unittest.TestCase):
                         "actor": {"id": origin if returned_origin is None else returned_origin},
                         "triggering_actor": {"id": trigger}}
             variables = {
-                "PATH": os.environ["PATH"], "GITHUB_REPOSITORY": "Otzaria/otzaria",
+                **{key: os.environ[key] for key in ("PATH", "SystemRoot", "TEMP", "TMP") if key in os.environ},
+                "GITHUB_REPOSITORY": "Otzaria/otzaria",
                 "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "GITHUB_API_URL": "https://example.invalid", "GITHUB_RUN_ID": "11",
                 "GITHUB_RUN_ATTEMPT": "2", "GITHUB_ACTOR_ID": str(origin),
@@ -39,18 +43,19 @@ class ProductionAttemptTest(unittest.TestCase):
             # Prepend the fixture inside Bash so Git Bash uses its POSIX path
             # and separator after converting the native Windows environment.
             result = subprocess.run(
-                ["bash", "-c", 'export PATH="$PWD:$PATH"; exec bash "$1"', "bash", SCRIPT.as_posix()],
+                [BASH, "-c", 'export PATH="$PWD:$PATH"; source "$1"', "bash", SCRIPT.as_posix()],
                 cwd=root,
                 env=variables,
                 capture_output=True,
             )
-            return result.returncode
+            return result
 
     def test_each_owner_can_start_or_resume_the_other_owners_run(self):
         for original in OWNERS:
             for trigger in OWNERS:
                 with self.subTest(original=original, trigger=trigger):
-                    self.assertEqual(self.run_guard(original, trigger), 0)
+                    result = self.run_guard(original, trigger)
+                    self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
 
     def test_unauthorized_actors_untrusted_attempts_and_report_mode_are_refused(self):
         for original, trigger, overrides in (
@@ -60,7 +65,7 @@ class ProductionAttemptTest(unittest.TestCase):
             (OWNERS[0], OWNERS[0], {"USE_SIGNING_ENVIRONMENT": ""}),
         ):
             with self.subTest(original=original, trigger=trigger, overrides=overrides):
-                self.assertNotEqual(self.run_guard(original, trigger, **overrides), 0)
+                self.assertNotEqual(self.run_guard(original, trigger, **overrides).returncode, 0)
 
     def test_privileged_jobs_recheck_the_actual_attempt(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/build-and-announce.yml").read_text(encoding="utf-8"))

@@ -57,8 +57,48 @@ jobs:
       contents: read
       pull-requests: read
 
-  real-app:
+  verifier:
+    name: Verifier slices (arm64 + x86_64)
     needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Dart (arm64)
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          architecture: arm64
+
+      - name: Remember the arm64 SDK
+        shell: bash
+        run: echo "DART_ARM64=$DART_HOME/bin/dart" >> "$GITHUB_ENV"
+
+      - name: Set up Dart (x64, runs under Rosetta)
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          architecture: x64
+
+      - name: Compile both slices
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/download_assistant/macos/build_verifier.sh "$RUNNER_TEMP/slices" "$DART_ARM64" "$DART_HOME/bin/dart"
+          file "$RUNNER_TEMP"/slices/*
+
+      - name: Upload the slices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verifier-slices
+          path: ${{ runner.temp }}/slices
+          if-no-files-found: error
+
+  real-app:
+    needs: [gate, verifier]
     if: needs.gate.outputs.run == 'true'
     # macos-13 no longer has runners (a job queued on it never starts); macos-15-intel is the Intel runner.
     name: real app (${{ matrix.os }})
@@ -278,10 +318,18 @@ jobs:
           echo "FULL package: the extracted app verifies"
           find "$out/full-extract" -name '._*' | head -5
 
+      - name: Download the verifier slices for the signed assistant
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verifier-slices
+          path: ${{ runner.temp }}/slices
+
       - name: The Download Assistant (real build_app.sh) signed with the same identity
         timeout-minutes: 25
         run: |
           set -euo pipefail
+          chmod +x "$RUNNER_TEMP"/slices/otzaria_verify-*
+          export OTZARIA_VERIFY_SLICES_DIR="$RUNNER_TEMP/slices"
           export OTZARIA_ASSISTANT_RELEASE_TAG='0.9.98+1'
           bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/assistant"
           mkdir -p "$RUNNER_TEMP/assistant/x"
