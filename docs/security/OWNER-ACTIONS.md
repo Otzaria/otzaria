@@ -103,17 +103,22 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 לבדיקה עם מפתחות הייצור מפעילים גם `draft_only=true` ומשאירים את `new_version` ריק. גם הטיוטה עוברת את אותו שער.
 לבדיקת הצינור במפתחות זמניים משתמשים ב־`signing_validation` לפי סעיף 1.
 
-### שלושת המצבים (מופרדים בקוד)
+### המצבים (מופרדים בקוד)
 
 | מצב | איך נכנסים אליו | מה מותר | מה אוכף |
 |---|---|---|---|
-| **ניסוי** (`signing_validation`) | הרצה ידנית עם `signing_validation=true` | בונה וחותם במפתחות test, מריץ את השער עם `--mode enforce`, מוחק את הטיוטה. **לעולם לא מפרסם**, בכל ערך של `policy.json` וגם עם דגל המעבר | `latest_release_policy.py` (`SIGNING_VALIDATION`, תג `signing-validation-*`, טיוטת prerelease) ותנאי ה-Workflow |
-| **מעבר** (`policy.json` = `report`) | רק אם המדיניות הוחזרה ל-`report` | שחרור ניסיון `draft_only` בלבד. **פרסום רשמי חסום בקוד**: `latest_release_policy.py --publish` נכשל לפני כל שינוי ב-GitHub. החריג היחיד: הדגל המפורש `allow_transition_publish=true` בהרצה הידנית (מועבר כ-`SIGNING_ALLOW_TRANSITION_PUBLISH=true`), שמדפיס אזהרה בולטת | `require_enforced_gate` ב-`tool/release/latest_release_policy.py` |
-| **רשמי חתום** (`policy.json` = `enforce`) | PR של שורה אחת באישור CODEOWNERS | פרסום רגיל; השער חוסם בכל ממצא. הדגל `allow_transition_publish` אינו נקרא כלל | אותה פונקציה + השער |
+| **ניסוי** (`signing_validation`) | הרצה ידנית עם `signing_validation=true` | בונה וחותם במפתחות test, מריץ את השער עם `--mode enforce`, מוחק את הטיוטה. **לעולם לא מפרסם**, בכל ערך של `policy.json` | `latest_release_policy.py` (`SIGNING_VALIDATION`, תג `signing-validation-*`, טיוטת prerelease) ותנאי ה-Workflow |
+| **טיוטה** (`draft_only=true`) | הרצה ידנית עם מפתחות הייצור | עובר את השער המלא ונשאר טיוטה; שלב הפרסום אינו רץ | תנאי שלב הפרסום (`!inputs.draft_only`) |
+| **פרסום רשמי** (`policy.json` = `enforce`) | PR של שורה אחת באישור CODEOWNERS | פרסום רגיל; השער חוסם בכל ממצא | `require_enforced_gate` ב-`tool/release/latest_release_policy.py` + השער |
 
-כללים: (1) קובץ מדיניות שאינו נקרא או אינו תקין חוסם פרסום (fail closed). (2) רק הערך המדויק `true` פותח את החריג. (3) אחרי המעבר ל-`enforce` אין צורך בדגל,
-ואי אפשר לפרסם גרסה לא מאומתת בטעות: או שהשער עבר, או שהפרסום נעצר. (4) שחרור מעבר שפורסם עם הדגל אינו "רשמי חתום" אלא החריג התיעודי היחיד, ולכן
-לא משתמשים בו אחרי ההחלטה על `enforce`. הדגל קיים רק לשחרור ראשון שאין דרך אחרת להוציא, באישור בעל הארגון.
+אין מצב שבו מפרסמים כשהמדיניות אינה `enforce`: אם `policy.json` הוחזר ל-`report`, `latest_release_policy.py --publish` נכשל לפני כל שינוי ב-GitHub, ושום קלט, משתנה או
+משתנה סביבה אינו עוקף זאת (חריג המעבר הוסר לגמרי). בשלב `report` מותר רק `draft_only` או `signing_validation`.
+
+כללים: (1) קובץ מדיניות שאינו נקרא או אינו תקין חוסם פרסום (fail closed). (2) אי אפשר לפרסם גרסה לא מאומתת בטעות: או שהשער עבר תחת `enforce`, או שהפרסום נעצר.
+
+**הפצה מלאה ו-Windows ARM64.** שחרור רשמי (המאגר הרשמי, `create_release`, ארבע הפלטפורמות) וכן `signing_validation` עם `validation_full_distribution=true` הם "הפצה מלאה":
+`build_windows_arm64` חייב להיות מסומן, ו-job של ARM64 שדולג (לא התבקש, דולג בגלל תנאי, או דולג בגלל תלות שנכשלה) אינו הצלחה: הבדיקה המקדימה והשער נכשלים.
+בנייה חלקית (פורק, או בלי `create_release`) ממשיכה לאפשר לדלג על ARM64 כשלא התבקש; job שהתבקש ודולג, נכשל או בוטל חוסם תמיד.
 
 ## 8. החלטות והמלצות
 

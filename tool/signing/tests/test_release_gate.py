@@ -383,10 +383,12 @@ class PureChecksTest(unittest.TestCase):
         job = "otzaria-release-record-android"
         found = G.check_required_records({job: ["otzaria-dart-symbols-android-arm.debug"]}, [job], required)
         self.assertEqual([f.check for f in found], ["missing-artifact", "missing-artifact"], "the APK and its JSON are both required")
+        real = {("deb", "x86_64"): "otzaria-1.0-linux.deb", ("deb", "aarch64"): "otzaria-1.0-linux-arm64.deb",
+                ("rpm", "x86_64"): "otzaria-1.0-1.x86_64.rpm", ("rpm", "aarch64"): "otzaria-1.0-1.aarch64.rpm"}
         for kind in ("deb", "rpm"):
-            for arch, suffix in (("x86_64", "amd64"), ("aarch64", "arm64")):
+            for arch in ("x86_64", "aarch64"):
                 job = f"otzaria-release-record-linux-{kind}-{arch}"
-                self.assertEqual(G.check_required_records({job: [f"otzaria_1.0_{suffix}.{kind}"]}, [job], required), [], job)
+                self.assertEqual(G.check_required_records({job: [real[kind, arch]]}, [job], required), [], job)
                 self.assertEqual(G.check_required_records({job: ["README.txt"]}, [job], required)[0].check, "missing-artifact")
         # the installer job needs the ARM64 installer exactly when ARM64 is part of the release
         job = "otzaria-release-record-windows-installer"
@@ -480,6 +482,78 @@ class PureChecksTest(unittest.TestCase):
             self.assertIn("no authorised authenticode signer", findings[0].message)
         # a validation run uses throw-away keys that differ per job: it cannot know them, and says so by opting out
         self.assertEqual(G.check_native_signatures([exe], evidence, {}, require_authorized=False), [])
+
+    def test_a_binding_run_makes_an_empty_signer_list_hard_for_every_method(self):
+        cases = {"authenticode": "otzaria-1.0-windows.exe", "rpm": "otzaria-1.0-1.x86_64.rpm", "apk-v2-v3": "otzaria-android.apk",
+                 "codesign": "otzaria-macos.dmg"}
+        for method, name in cases.items():
+            with self.subTest(method=method):
+                asset = A.Asset(name, 5, "e" * 64)
+                evidence = {name: {"name": name, "sha256": asset.sha256, "method": method, "verified": True, "signer": "AA"}}
+                loose = G.check_native_signatures([asset], evidence, {})
+                strict = G.check_native_signatures([asset], evidence, {method: set()}, binding=True)
+                self.assertEqual([f.severity for f in loose], ["block"])
+                self.assertEqual([f.severity for f in strict], ["hard"])
+                self.assertFalse(G.decide(strict, "report")[0], "report mode never accepts it")
+                self.assertTrue(G.decide(loose, "report")[0])
+                # with the job's own signer handed over it passes, and another signer still fails
+                self.assertEqual(G.check_native_signatures([asset], evidence, {method: {"AA"}}, binding=True), [])
+                self.assertEqual(len(G.check_native_signatures([asset], evidence, {method: {"BB"}}, binding=True)), 1)
+
+    def test_windows_arm64_decision_matrix(self):
+        for result, requested, full, severity in [
+            ("success", True, True, None), ("success", False, False, None),
+            ("skipped", False, False, None), ("skipped", None, False, None),
+            ("skipped", True, False, "hard"), ("skipped", False, True, "hard"), ("skipped", None, True, "hard"),
+            ("failure", False, False, "hard"), ("cancelled", None, True, "hard"), ("", False, False, "hard"),
+        ]:
+            with self.subTest(result=result, requested=requested, full=full):
+                findings = G.check_windows_arm64(result, requested=requested, full_distribution=full)
+                self.assertEqual([f.severity for f in findings], [severity] if severity else [])
+                self.assertEqual(A.arm64_required(result, requested=requested, full_distribution=full), severity is not None or result == "success")
+
+    def test_the_run_policy_stops_a_full_distribution_that_did_not_request_arm64(self):
+        ok = {"windows": True}
+        common = dict(event="workflow_dispatch", ref=REF, create_release=True, secrets_present=ok)
+        self.assertEqual(G.check_run_policy(full_distribution=True, windows_arm64_requested=True, **common), [])
+        self.assertEqual(G.check_run_policy(full_distribution=False, windows_arm64_requested=False, **common), [])
+        findings = G.check_run_policy(full_distribution=True, windows_arm64_requested=False, **common)
+        self.assertEqual([(f.check, f.severity) for f in findings], [("run-policy", "hard")])
+        validation = dict(event="workflow_dispatch", ref="refs/heads/x", create_release=False, secrets_present={}, validation=True, signing_environment="test")
+        self.assertEqual(G.check_run_policy(full_distribution=True, windows_arm64_requested=True, **validation), [])
+        self.assertEqual([f.severity for f in G.check_run_policy(full_distribution=True, windows_arm64_requested=False, **validation)], ["hard"])
+
+    def test_update_packages_are_a_patch_and_files_pair_into_this_release(self):
+        job = "otzaria-release-record-update-packages-windows"
+        pair = ["otzaria-update-windows-x64-1.0-to-1.1.zip", "otzaria-update-windows-x64-1.0-to-1.1-files.zip"]
+        self.assertEqual(G.check_job_contract({job: pair}, release_tag="1.1"), [])
+        self.assertEqual(G.check_job_contract({job: []}, release_tag="1.1"), [], "no earlier release with a manifest: nothing is required by name")
+        self.assertIn("has no files package", G.check_job_contract({job: pair[:1]}, release_tag="1.1")[0].message)
+        self.assertIn("has no patch package", G.check_job_contract({job: pair[1:]}, release_tag="1.1")[0].message)
+        self.assertIn("not to this release", G.check_job_contract({job: pair}, release_tag="1.2")[0].message)
+        itself = ["otzaria-update-windows-x64-1.1-to-1.1.zip", "otzaria-update-windows-x64-1.1-to-1.1-files.zip"]
+        self.assertTrue(any("to itself" in f.message for f in G.check_job_contract({job: itself})))
+        # the workflow turns an unsafe tag into underscores
+        tagged = ["otzaria-update-windows-x64-1.0-to-1.1_5.zip", "otzaria-update-windows-x64-1.0-to-1.1_5-files.zip"]
+        self.assertEqual(G.check_job_contract({job: tagged}, release_tag="1.1+5"), [])
+        # ARM64 packages of a release without ARM64 are an inconsistency
+        arm = ["otzaria-update-windows-arm64-1.0-to-1.1.zip", "otzaria-update-windows-arm64-1.0-to-1.1-files.zip"]
+        self.assertEqual({f.check for f in G.check_job_contract({job: arm}, windows_arm64=False, release_tag="1.1")}, {"unexpected-artifact"})
+
+    def test_split_copies_of_one_manifest_that_differ_are_conflicting(self):
+        archive = "otzaria-1.0-library.tar.zst"
+        name = archive + ".manifest.json"
+        part = A.Asset(archive + ".part-000", 5, "a" * 64)
+        document = {"schemaVersion": 1, "archive": archive, "size": 5, "sha256": "b" * 64, "partSizeLimit": 10,
+                    "githubAssetLimit": G.GITHUB_ASSET_LIMIT, "parts": [{"name": part.name, "size": 5, "sha256": "a" * 64}]}
+        manifest = A.Asset(name, 10, "c" * 64)
+        jobs = {"otzaria-release-record-library": [part, manifest]}
+        copies = [G.ManifestCopy("otzaria-release-record-library", name, "c" * 64, document),
+                  G.ManifestCopy("other", name, "d" * 64, document)]
+        findings = G.check_split_archives(jobs, copies)
+        self.assertTrue(any("CONFLICTING" in f.message for f in findings), [f.message for f in findings])
+        same = G.check_split_archives(jobs, [copies[0], G.ManifestCopy("other", name, "c" * 64, document)])
+        self.assertTrue(any("identical" in f.message for f in same))
 
     def test_evidence_for_another_signature_method_is_not_accepted(self):
         # an .exe whose evidence claims an rpm signature by a key that IS authorised for rpm must not pass
@@ -788,15 +862,44 @@ class GateScenarioTest(unittest.TestCase):
         self.work = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
         self.release = self.work / "release"
+        self._populate({})
+
+    def _populate(self, jobs, legacy_edit=None):
+        """(Re)build the release folder and the job records. `jobs`: record name -> {asset name: bytes}; a
+        `*.manifest.json` asset is copied into its record directory (as upload_release_assets.sh does) and described in
+        the signed legacy manifest the way build_release_manifest.py does (`legacy_edit` may then tamper with it)."""
+        shutil.rmtree(self.release, ignore_errors=True)
+        shutil.rmtree(self.work / "records", ignore_errors=True)
+        shutil.rmtree(self.work / "gate", ignore_errors=True)
         self.release.mkdir()
+        splits = []
+        for files in jobs.values():
+            for name, content in files.items():
+                document = json.loads(content) if name.endswith(".manifest.json") else None
+                if isinstance(document, dict) and "archive" in document:
+                    splits.append((name, document))
+        legacy = {"legacy": True, "components": [{"assets": [
+            {"kind": "split", "name": doc["archive"], "size": doc["size"], "sha256": doc["sha256"], "manifestAsset": name, "parts": doc["parts"]}
+            for name, doc in splits]}]} if splits else {"legacy": True}
+        if legacy_edit:
+            legacy_edit(legacy)
         for name, content in {"otzaria-1.0-windows.exe": b"exe" * 50, "otzaria-android.apk": b"apk" * 50, "otzaria-1.0-linux.deb": b"deb" * 50}.items():
             (self.release / name).write_bytes(content)
-        (self.release / A.LEGACY_MANIFEST).write_text('{"legacy": true}\n')
+        (self.release / A.LEGACY_MANIFEST).write_text(json.dumps(legacy) + "\n")
         # job records exactly as upload_release_assets.sh writes them
         records = self.work / "records" / "r1"
         records.mkdir(parents=True)
         (records / A.RECORD_FILE).write_text(json.dumps([{"name": a.name, "size": a.size, "sha256": a.sha256} for a in real_assets(self.release)]))
         self._write_evidence(records)
+        for record, files in jobs.items():
+            directory = self.work / "records" / record
+            directory.mkdir(parents=True)
+            for name, content in files.items():
+                (self.release / name).write_bytes(content)
+                if name.endswith(".json"):
+                    (directory / name).write_bytes(content)
+            (directory / A.RECORD_FILE).write_text(json.dumps([
+                {"name": n, "size": len(c), "sha256": hashlib.sha256(c).hexdigest()} for n, c in files.items()]))
         self._build_and_sign()
 
     def _write_evidence(self, records):
@@ -1092,6 +1195,171 @@ class GateScenarioTest(unittest.TestCase):
                     self.assertBlocked(self.gate(mode=mode, validation=validation, windows_arm64=False, windows_arm64_result="failure"), "windows-arm64")
         code, lines = self.gate(windows_arm64=False, windows_arm64_result="skipped")
         self.assertEqual(code, 0, "\n".join(lines))
+
+    def test_the_windows_arm64_matrix_through_the_whole_gate(self):
+        """(job result, was it requested, full distribution) -> may the release go out. GitHub reports not requested,
+        skipped by a condition and skipped by a failed dependency all as `skipped`; only `requested` tells them apart."""
+        cases = [
+            ("success", True, False, True), ("success", False, True, True), ("success", None, False, True),
+            ("skipped", False, False, True),   # a partial dev build that did not ask for ARM64
+            ("skipped", None, False, True),    # an older caller that cannot say: the partial-build behaviour
+            ("skipped", True, False, False),   # asked for, then skipped by a condition or a failed dependency
+            ("skipped", False, True, False),   # a full distribution never waives it
+            ("skipped", None, True, False),
+            ("skipped", True, True, False),
+            ("failure", False, False, False), ("failure", True, True, False),
+            ("cancelled", False, False, False), ("cancelled", None, True, False),
+        ]
+        for result, requested, full, ok in cases:
+            for mode in ("enforce", "report"):
+                for validation in (False, True):
+                    with self.subTest(result=result, requested=requested, full=full, mode=mode, validation=validation):
+                        code, lines = self.gate(mode=mode, validation=validation, windows_arm64_result=result,
+                                                windows_arm64_requested=requested, full_distribution=full)
+                        if ok:
+                            self.assertEqual(code, 0, "\n".join(lines))
+                        else:
+                            self.assertBlocked((code, lines), "windows-arm64")
+                            self.assertTrue(any("[windows-arm64]" in l for l in lines))
+
+    def test_a_full_distribution_requires_the_arm64_record(self):
+        record = "otzaria-release-record-windows-arm64"
+        self.assertBlocked(self.gate(required_records=None, full_distribution=True, windows_arm64_result="success"), record)
+
+    # --- the exact artifact contract, through the whole gate --------------------------------------
+    LIBRARY = "otzaria-release-record-library"
+
+    @staticmethod
+    def _split(archive, payload, limit=10, doc_edit=None):
+        chunks = [payload[i:i + limit] for i in range(0, len(payload), limit)]
+        files = {f"{archive}.part-{i:03d}": chunk for i, chunk in enumerate(chunks)}
+        doc = {"schemaVersion": 1, "archive": archive, "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+               "partSizeLimit": limit, "githubAssetLimit": G.GITHUB_ASSET_LIMIT,
+               "parts": [{"name": n, "size": len(c), "sha256": hashlib.sha256(c).hexdigest()} for n, c in files.items()]}
+        if doc_edit:
+            doc_edit(doc)
+        files[f"{archive}.manifest.json"] = json.dumps(doc).encode()
+        return files
+
+    def _library(self, edit=None, doc_edit=None):
+        files = {"assemble_split_asset.sh": b"#!/bin/sh\n", "assemble_split_asset.ps1": b"# ps\n"}
+        files.update(self._split("otzaria-1.0-library.tar.zst", b"L" * 25, doc_edit=doc_edit))
+        files.update(self._split("otzaria-1.0-library-index.tar.zst", b"I" * 23))
+        if edit:
+            edit(files)
+        return files
+
+    def _contract_gate(self, jobs, legacy_edit=None, **override):
+        self._populate(jobs, legacy_edit)
+        return self.gate(required_records=["r1", *[j for j in jobs if j == self.LIBRARY or j.endswith(("-arm64", "-full"))]], **override)
+
+    def test_a_complete_split_library_passes_without_any_native_signature(self):
+        code, lines = self._contract_gate({self.LIBRARY: self._library()})
+        self.assertEqual(code, 0, "\n".join(lines))
+        for validation in (False, True):
+            self.assertEqual(self._contract_gate({self.LIBRARY: self._library()}, validation=validation)[0], 0)
+
+    def test_a_library_record_with_only_the_two_scripts_blocks(self):
+        files = {"assemble_split_asset.sh": b"#!/bin/sh\n", "assemble_split_asset.ps1": b"# ps\n"}
+        code, lines = self._contract_gate({self.LIBRARY: files})
+        self.assertBlocked((code, lines), "[missing-artifact]")
+        self.assertBlocked((code, lines), "the library archive")
+        self.assertBlocked((code, lines), "the library index archive")
+
+    def test_an_arm64_record_with_a_single_zip_part_blocks(self):
+        arm = "otzaria-release-record-windows-arm64"
+        for files in ({"otzaria-windows_arm64.zip.part-000": b"z" * 7},
+                      {"otzaria-windows_arm64.zip.part-000": b"z" * 7, "otzaria-windows_arm64.zip.manifest.json": b"{}"}):
+            code, lines = self._contract_gate({self.LIBRARY: self._library(), arm: files}, full_distribution=True, windows_arm64_result="success")
+            self.assertBlocked((code, lines), "the portable ARM64 ZIP")
+            self.assertBlocked((code, lines), "never split")
+
+    def test_a_missing_part_blocks(self):
+        files = self._library(lambda f: f.pop("otzaria-1.0-library.tar.zst.part-001"))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}), "otzaria-1.0-library.tar.zst.part-001 is listed")
+
+    def test_an_extra_part_blocks(self):
+        files = self._library(lambda f: f.update({"otzaria-1.0-library.tar.zst.part-003": b"extra"}))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}), "an extra part")
+
+    def test_a_part_with_other_bytes_than_the_manifest_lists_blocks(self):
+        files = self._library(lambda f: f.update({"otzaria-1.0-library.tar.zst.part-001": b"X" * 10}))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}), "part-001 differs from")
+        files = self._library(lambda f: f.update({"otzaria-1.0-library.tar.zst.part-002": b"Y" * 6}))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}), "part-002 differs from")
+
+    def test_a_manifest_that_lists_the_parts_out_of_order_or_with_a_wrong_total_blocks(self):
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(doc_edit=lambda d: d["parts"].reverse())}), "consecutive, in order")
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(doc_edit=lambda d: d.update(size=d["size"] + 1))}), "the parts add up to")
+
+    def test_parts_without_their_manifest_block(self):
+        files = self._library(lambda f: f.pop("otzaria-1.0-library.tar.zst.manifest.json"))
+        self.assertBlocked(self._contract_gate({self.LIBRARY: files}), "published without otzaria-1.0-library.tar.zst.manifest.json")
+
+    def test_the_archive_published_whole_and_in_parts_blocks(self):
+        files = self._library(lambda f: f.update({"otzaria-1.0-library.tar.zst": b"L" * 25}))
+        result = self._contract_gate({self.LIBRARY: files})
+        self.assertBlocked(result, "only one form may exist")
+        self.assertBlocked(result, "must be published in parts")
+
+    def test_the_same_manifest_in_two_build_jobs_is_a_duplicate(self):
+        files = self._library()
+        manifest = "otzaria-1.0-library.tar.zst.manifest.json"
+        result = self._contract_gate({self.LIBRARY: files, "otzaria-release-record-windows": {manifest: files[manifest]}})
+        self.assertBlocked(result, "duplicate manifest")
+
+    def test_two_conflicting_manifests_are_refused_before_anything_is_signed(self):
+        files = self._library()
+        manifest = "otzaria-1.0-library.tar.zst.manifest.json"
+        other = json.loads(files[manifest])
+        other["sha256"] = "0" * 64
+        with self.assertRaisesRegex(SigningError, "two different contents"):
+            self._contract_gate({self.LIBRARY: files, "otzaria-release-record-windows": {manifest: json.dumps(other).encode()}})
+
+    def test_the_signed_release_manifest_must_agree_with_the_split_manifest(self):
+        def wrong_hash(legacy):
+            legacy["components"][0]["assets"][0]["sha256"] = "0" * 64
+
+        def wrong_part(legacy):
+            legacy["components"][0]["assets"][0]["parts"][0]["sha256"] = "1" * 64
+
+        def forgotten(legacy):
+            legacy["components"][0]["assets"].pop(0)
+
+        for edit, needle in ((wrong_hash, "disagrees with otzaria-1.0-library"), (wrong_part, "about parts"), (forgotten, "does not describe this split archive")):
+            with self.subTest(needle=needle):
+                self.assertBlocked(self._contract_gate({self.LIBRARY: self._library()}, legacy_edit=edit), needle)
+
+    def test_android_full_volumes_must_be_consecutive(self):
+        record = "otzaria-release-record-android-full"
+        ok = {"otzaria-android-full-part1.zip": b"a" * 5, "otzaria-android-full-part2.zip": b"b" * 5}
+        self.assertEqual(self._contract_gate({self.LIBRARY: self._library(), record: ok})[0], 0)
+        gap = {"otzaria-android-full-part1.zip": b"a" * 5, "otzaria-android-full-part3.zip": b"b" * 5}
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(), record: gap}), "expected 1..2")
+        both = dict(ok, **{"otzaria-android-full.zip": b"w" * 5})
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(), record: both}), "both whole")
+        single = {"otzaria-android-full-part1.zip": b"a" * 5}
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(), record: single}), "at least two")
+
+    def test_a_release_naming_two_versions_blocks(self):
+        def newer_index(files):
+            for name in [n for n in files if "otzaria-1.0-library-index" in n]:
+                del files[name]
+            files.update(self._split("otzaria-1.1-library-index.tar.zst", b"I" * 23))
+
+        self.assertBlocked(self._contract_gate({self.LIBRARY: self._library(newer_index)}), "more than one version")
+
+    def test_an_empty_signer_list_is_hard_in_a_binding_validation_run_in_every_mode(self):
+        for mode in ("enforce", "report"):
+            for method in ("authenticode", "apk-v2-v3"):
+                with self.subTest(mode=mode, method=method):
+                    native = {"authenticode": {"AB" * 16}, "apk-v2-v3": {"AB" * 16}, method: set()}
+                    code, lines = self.gate(mode=mode, validation=True, native_fingerprints=native)
+                    self.assertEqual(code, 1, "\n".join(lines))
+                    self.assertTrue(any("no authorised" in l and method in l for l in lines), "\n".join(lines))
+        # outside a validation run an empty list is only a completeness block, which report mode relaxes
+        self.assertEqual(self.gate(mode="report", native_fingerprints={})[0], 0)
+        self.assertEqual(self.gate(mode="enforce", native_fingerprints={})[0], 1)
 
     def test_the_gate_pins_the_release_identity_it_verified(self):
         out = self.work / "verified.json"

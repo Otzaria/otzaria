@@ -108,11 +108,14 @@ def identify_rpm(
     for key_id in ids:
         if key_id in revoked:
             raise SigningError(f"{path.name}: signed by a revoked signing subkey ({key_id})")
-        owner = next((p for p in sorted(allowed) if p.endswith(key_id)), None)
-        if owner is None:
-            owner = next((p for p, sub in sorted((known_keys or {}).items()) if p in allowed and key_id in sub), None)
-        if owner is None:
+        # every primary that claims the id (an authorized primary's own tail, or a subkey in the public keys): more
+        # than one is an ambiguous signer, never settled by picking the first (a key id is only 64 bits)
+        claimants = {p for p in allowed if p.endswith(key_id)}
+        claimants |= {normalize_fingerprint(p) for p, sub in (known_keys or {}).items() if key_id in {s.upper() for s in sub}}
+        if not claimants & allowed:
             raise SigningError(f"{path.name}: signing key {key_id} does not belong to an authorized rpm key")
-        resolved.add(owner)
+        if len(claimants) > 1:
+            raise SigningError(f"{path.name}: signing key id {key_id} is ambiguous: it belongs to {', '.join(sorted(claimants))}")
+        resolved.add(next(iter(claimants)))
     ordered = sorted(resolved)
     return SignerIdentity(ordered[0], tuple(ordered), tuple(ids), "rpm-header-pgpsig")

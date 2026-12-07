@@ -114,6 +114,42 @@ class RpmIdentityTest(unittest.TestCase):
             ident.identify_rpm(self.PATH, [PRIMARY_1], [SUBKEY_OF_1], known, revoked_subkeys=["0" * 24 + SUBKEY_OF_1])
 
 
+class RpmAmbiguityAndSubkeyTest(unittest.TestCase):
+    PATH = Path("otzaria.rpm")
+
+    def test_primary_with_a_different_signing_subkey_resolves_to_the_primary(self):
+        # the package is signed by the subkey, whose id shares nothing with the primary's tail
+        self.assertNotEqual(SUBKEY_OF_2, PRIMARY_2[-16:])
+        known = {PRIMARY_2: {PRIMARY_2[-16:], SUBKEY_OF_2}}
+        found = ident.identify_rpm(self.PATH, [PRIMARY_2], [SUBKEY_OF_2], known)
+        self.assertEqual((found.signer, found.signers), (PRIMARY_2, (PRIMARY_2,)))
+        with self.assertRaisesRegex(SigningError, "does not belong"):
+            ident.identify_rpm(self.PATH, [PRIMARY_2], [SUBKEY_OF_2], {})  # without the public key the subkey is unknown
+
+    def test_a_key_id_claimed_by_two_primaries_is_ambiguous_even_when_both_are_authorized(self):
+        known = {PRIMARY_1: {SUBKEY_OF_2}, PRIMARY_2: {SUBKEY_OF_2}}
+        with self.assertRaisesRegex(SigningError, "ambiguous"):
+            ident.identify_rpm(self.PATH, [PRIMARY_1, PRIMARY_2], [SUBKEY_OF_2], known)
+
+    def test_an_authorized_primary_does_not_hide_an_unauthorized_claimant_of_the_same_id(self):
+        known = {PRIMARY_1: {SUBKEY_OF_2}, PRIMARY_2: {SUBKEY_OF_2}}
+        with self.assertRaisesRegex(SigningError, "ambiguous"):
+            ident.identify_rpm(self.PATH, [PRIMARY_2], [SUBKEY_OF_2], known)
+
+    def test_two_authorized_primaries_each_with_their_own_subkey_resolve_both(self):
+        known = {PRIMARY_1: {SUBKEY_OF_1}, PRIMARY_2: {SUBKEY_OF_2}}
+        found = ident.identify_rpm(self.PATH, [PRIMARY_1, PRIMARY_2], [SUBKEY_OF_2, SUBKEY_OF_1], known)
+        self.assertEqual(found.signers, tuple(sorted((PRIMARY_1, PRIMARY_2))))
+        self.assertEqual(found.signer, min(PRIMARY_1, PRIMARY_2))
+
+    def test_a_revoked_subkey_fails_even_next_to_a_valid_one_and_never_resolves_to_its_primary(self):
+        known = {PRIMARY_1: {SUBKEY_OF_1}, PRIMARY_2: {SUBKEY_OF_2}}
+        with self.assertRaisesRegex(SigningError, "revoked"):
+            ident.identify_rpm(self.PATH, [PRIMARY_1, PRIMARY_2], [SUBKEY_OF_2, SUBKEY_OF_1], known, revoked_subkeys=[SUBKEY_OF_1])
+        # the primary itself stays usable: only the revoked subkey is refused
+        self.assertEqual(ident.identify_rpm(self.PATH, [PRIMARY_1, PRIMARY_2], [SUBKEY_OF_2], known, revoked_subkeys=[SUBKEY_OF_1]).signer, PRIMARY_2)
+
+
 class EvidenceCommandIdentityTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

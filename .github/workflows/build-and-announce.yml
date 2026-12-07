@@ -11,6 +11,9 @@ env:
   SIGNING_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'test' || 'production' }}
   USE_SIGNING_ENVIRONMENT: ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT }}
   OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
+  # הפצה מלאה: שחרור רשמי (Production) או signing_validation שהוכרז כבדיקת הפצה מלאה. בה Windows ARM64 חובה, ו-job שדולג אינו הצלחה.
+  # בנייה חלקית (פורק, או ללא create_release) ממשיכה לאפשר לדלג על ARM64.
+  FULL_DISTRIBUTION: ${{ (github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos) || (github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && inputs.validation_full_distribution == true) }}
 
 on:
   workflow_dispatch:
@@ -63,8 +66,8 @@ on:
         description: "בדיקת חתימה בלבד: בונה וחותם במפתחות test זמניים שנוצרים בריצה, יוצר Attestations אמיתיים ומריץ את שער האימות על טיוטה זמנית שנמחקת בסוף. אינו מפרסם, אינו יוצר תג, אינו משנה גרסה (new_version חייב להיות ריק), אינו מפעיל חנויות, פורום או שליחה חיצונית, ואינו נוגע במפתחות production. יש לבטל את create_release ו-announce_release"
         type: boolean
         default: false
-      allow_transition_publish:
-        description: "תקופת מעבר בלבד: מתיר פרסום רשמי גם כשמדיניות השער (tool/signing/policy.json) עדיין report. ברירת המחדל חוסמת. אינו משפיע כש-policy היא enforce, ואינו מתיר פרסום בריצת signing_validation. ראו docs/security/OWNER-ACTIONS.md סעיף 7"
+      validation_full_distribution:
+        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה. אז Windows ARM64 חייב להיבנות ולהצליח, ו-job שדולג אינו הצלחה. בכל ריצה אחרת אין לו השפעה"
         type: boolean
         default: false
 
@@ -119,6 +122,7 @@ jobs:
           HAVE_MACOS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
           HAVE_LINUX: ${{ env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
           HAVE_RELEASE: ${{ env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+          ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}
         run: |
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
@@ -127,6 +131,7 @@ jobs:
             set -- --mode enforce
           fi
           python3 tool/signing/release/cli.py policy-check "$@" \
+            --windows-arm64-requested "$ARM64_REQUESTED" --full-distribution "$FULL_DISTRIBUTION" \
             --event "$EVENT_NAME" --ref "$RUN_REF" --create-release "$create" \
             --validation "$SIGNING_VALIDATION" --repository "$GITHUB_REPOSITORY" --signing-environment "$SIGNING_ENVIRONMENT" \
             --windows "$HAVE_WINDOWS" --macos "$HAVE_MACOS" --linux "$HAVE_LINUX" --release "$HAVE_RELEASE"
@@ -1577,6 +1582,11 @@ jobs:
     # bookworm, DEVELOPER_MODE=ON) ל-/opt/wpe-sdk ובונים מולו.
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && (github.event_name != 'workflow_dispatch' || inputs.build_linux)"
     needs: [bump_version, prepare_release]
+    outputs:
+      # signing_validation: the public primary fingerprint of the throw-away RPM key of each arch (one output per arch, so
+      # the legs of the matrix do not overwrite each other; empty in any other run and in the legs that sign no RPM)
+      validation_rpm_fingerprint_x86_64: ${{ matrix.arch == 'x86_64' && steps.validation_rpm_key.outputs.fingerprint || '' }}
+      validation_rpm_fingerprint_aarch64: ${{ matrix.arch == 'aarch64' && steps.validation_rpm_key.outputs.fingerprint || '' }}
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
       actions: read
@@ -2178,6 +2188,7 @@ jobs:
       # חתימת RPM אחרי שהחבילה הושלמה: כל שינוי אחריה היה מבטל אותה. רק כשהסוד קיים.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (linux-rpm)
+        id: validation_rpm_key
         if: matrix.target == 'rpm' && env.SIGNING_VALIDATION == 'true'
         uses: ./.github/actions/validation-test-keys
         with:
@@ -3013,6 +3024,9 @@ jobs:
           'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_macos)"
     needs: [bump_version, prepare_release, build_macos_verifier]
+    outputs:
+      # signing_validation: the public fingerprint of the throw-away identity that signed the app (empty in any other run)
+      validation_macos_fingerprint: ${{ steps.validation_macos_key.outputs.fingerprint }}
     runs-on: macos-latest
     permissions:
       actions: read
@@ -3234,6 +3248,7 @@ jobs:
       # קיים. בלעדיו נשארים בחתימת ה-ad-hoc הקיימת, בדיוק כמו קודם.
       # ריצת signing_validation: מפתח test זמני שנוצר כאן ומת עם הריצה (לא סוד, לא נשמר)
       - name: Throw-away test signing key (macos)
+        id: validation_macos_key
         if: env.SIGNING_VALIDATION == 'true'
         uses: ./.github/actions/validation-test-keys
         with:
@@ -4609,9 +4624,13 @@ jobs:
           TRIGGER_COMMIT: ${{ github.sha }}
           RUN_REF: ${{ github.ref }}
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
+          ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}
           SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ needs.build_android.outputs.validation_android_fingerprint }}
           # signing_validation: each Windows job signed with its own throw-away key; the gate accepts exactly these signers
           SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ needs.build_windows.outputs.validation_windows_fingerprint }},${{ needs.build_windows_arm64.outputs.validation_windows_fingerprint }},${{ needs.build_windows_installer.outputs.validation_windows_fingerprint }}
+          # signing_validation: the throw-away signers of the macOS job and of the two RPM jobs (x86_64, aarch64); an empty list is never accepted
+          SIGNING_TEST_FINGERPRINTS_MACOS: ${{ needs.build_macos.outputs.validation_macos_fingerprint }}
+          SIGNING_TEST_FINGERPRINTS_LINUX_RPM: ${{ needs.build_linux.outputs.validation_rpm_fingerprint_x86_64 }},${{ needs.build_linux.outputs.validation_rpm_fingerprint_aarch64 }}
           # build-provenance attestations do not depend on the signing keys (OpenPGP/native): they are produced and
           # verified whenever the repository is the official one, in a validation run, or a fork has not switched them off
           PROVENANCE: ${{ vars.ATTESTATIONS != 'off' || github.repository == 'Otzaria/otzaria' || env.SIGNING_VALIDATION == 'true' }}
@@ -4630,6 +4649,7 @@ jobs:
             --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
             --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --signing-enabled "$SIGN_RELEASE" --provenance "$PROVENANCE" --records "${records[@]}" \
             --validation "$SIGNING_VALIDATION" --windows-arm64 "$arm64" --windows-arm64-result "$ARM64_RESULT" --repository-id "$GITHUB_REPOSITORY_ID" \
+            --windows-arm64-requested "$ARM64_REQUESTED" --full-distribution "$FULL_DISTRIBUTION" \
             --run-attempt "$GITHUB_RUN_ATTEMPT" --verified-out "$RUNNER_TEMP/verified-assets.json" "$@"
 
       # GITHUB_TOKEN בכוונה: אירוע ה-published שלו אינו מפעיל workflows, ולכן
@@ -4653,8 +4673,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
           RELEASE_TITLE: ${{ needs.prepare_release.outputs.title }}
-          # latest_release_policy.py refuses to publish unless policy.json is enforce; this is the only exception
-          SIGNING_ALLOW_TRANSITION_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_transition_publish == true && 'true' || 'false' }}
+        # latest_release_policy.py refuses to publish unless policy.json is enforce (there is no override)
         run: |
           python3 tool/release/latest_release_policy.py --publish "$RELEASE_ID" \
             --title "$RELEASE_TITLE" --body-file release-body.md

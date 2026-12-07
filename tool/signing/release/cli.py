@@ -231,6 +231,8 @@ def run_gate(
     validation: bool = False,
     windows_arm64: bool = True,
     windows_arm64_result: str | None = None,
+    windows_arm64_requested: bool | None = None,
+    full_distribution: bool = False,
     native_fingerprints: dict[str, set[str]] | None = None,
     reproduce=None,
     repo_dir: Path | None = None,
@@ -246,13 +248,21 @@ def run_gate(
     findings: list[G.Finding] = []
     records = assets_mod.load_records(record_dirs)
     if windows_arm64_result is not None:
-        windows_arm64 = assets_mod.arm64_required(windows_arm64_result)
-        findings += G.check_windows_arm64(windows_arm64_result)
+        windows_arm64 = assets_mod.arm64_required(
+            windows_arm64_result, requested=windows_arm64_requested, full_distribution=full_distribution)
+        findings += G.check_windows_arm64(
+            windows_arm64_result, requested=windows_arm64_requested, full_distribution=full_distribution)
+    elif full_distribution:
+        if not windows_arm64:
+            findings += G.check_windows_arm64("skipped", full_distribution=True)
+        windows_arm64 = True
+    contents = assets_mod.record_contents(record_dirs)
     findings += G.check_required_records(
-        assets_mod.record_contents(record_dirs),
+        contents,
         assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
         lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
     )
+    findings += G.check_job_contract(contents, windows_arm64=windows_arm64, release_tag=tag)
     release_pin: dict[str, object] = {}
     try:
         release = github.release()
@@ -272,6 +282,7 @@ def run_gate(
 
     by_name = {str(a["name"]): a for a in draft}
     workdir.mkdir(parents=True, exist_ok=True)
+    legacy_manifest = None  # the OpenPGP-signed release manifest, once downloaded and verified: the independent record of the split archives
     if all(name in by_name for name in SMALL_SIGNED_FILES[:5]):
         try:
             for name in SMALL_SIGNED_FILES:
@@ -290,6 +301,11 @@ def run_gate(
             findings.append(G.Finding("signature", str(error)))
         else:
             findings += G.check_sums_against_github(sums_text, draft)
+            if not any(f.check == "signature" for f in findings):
+                try:
+                    legacy_manifest = json.loads((workdir / assets_mod.LEGACY_MANIFEST).read_text(encoding="utf-8"))
+                except (ValueError, OSError):
+                    findings.append(G.Finding("manifest-mismatch", f"unreadable {assets_mod.LEGACY_MANIFEST}"))
             try:
                 manifest = json.loads((workdir / assets_mod.ASSETS_MANIFEST).read_text(encoding="utf-8"))
                 findings += G.check_manifest(
@@ -300,6 +316,8 @@ def run_gate(
             except (ValueError, OSError, SigningError) as error:
                 findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
     findings += G.check_source_commit(trigger_commit, source_commit, reproduce=reproduce, repo=repo_dir)
+    findings += G.check_split_archives(
+        assets_mod.record_assets(record_dirs), G.load_manifest_copies(record_dirs), legacy_manifest=legacy_manifest)
 
     # What must be attested is every file of the draft as GitHub itself hashed it (the signature files and
     # SHA256SUMS included), plus every record: a file the records do not know is a finding above and is still
@@ -336,7 +354,7 @@ def run_gate(
     trusted_dirs = sorted(attested_dirs)
     findings += G.check_native_signatures(
         records, G.load_evidence(trusted_dirs), native_fingerprints or {},
-        require_authorized=not validation, splits=G.load_split_manifests(trusted_dirs, {a.name: a.sha256 for a in records}),
+        require_authorized=True, binding=validation, splits=G.load_split_manifests(trusted_dirs, {a.name: a.sha256 for a in records}),
     )
     findings += G.check_key_validity(keyring, today, warning_days)
     allowed, lines = G.decide(findings, mode)
@@ -406,6 +424,8 @@ def cmd_gate(args: argparse.Namespace) -> int:
             validation=validation,
             windows_arm64=args.windows_arm64 == "true",
             windows_arm64_result=args.windows_arm64_result,
+            windows_arm64_requested=None if args.windows_arm64_requested is None else args.windows_arm64_requested == "true",
+            full_distribution=args.full_distribution == "true",
             native_fingerprints=_native_fingerprints(),  # in a validation run: the per-job throw-away signers (SIGNING_TEST_FINGERPRINTS_*)
             verified_out=Path(args.verified_out) if args.verified_out else None,
             required_records=args.required_records,
@@ -434,6 +454,8 @@ def cmd_policy_check(args: argparse.Namespace) -> int:
         validation=args.validation == "true",
         repository=args.repository,
         signing_environment=args.signing_environment,
+        windows_arm64_requested=None if args.windows_arm64_requested is None else args.windows_arm64_requested == "true",
+        full_distribution=args.full_distribution == "true",
     )
     allowed, lines = G.decide(findings, mode)
     for line in lines:
@@ -639,6 +661,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--windows-arm64", default="true", choices=("true", "false"), help="was the Windows ARM64 build part of this run?")
     p.add_argument("--windows-arm64-result", choices=("success", "skipped", "failure", "cancelled"),
                    help="result of the ARM64 job: only `skipped` (not requested) may leave it out; overrides --windows-arm64")
+    p.add_argument("--windows-arm64-requested", choices=("true", "false"),
+                   help="did the dispatcher ask for the ARM64 build (inputs.build_windows_arm64)? GitHub reports a build that was not requested, "
+                        "skipped by a condition and skipped by a failed dependency all as `skipped`; unset keeps the partial-build behaviour")
+    p.add_argument("--full-distribution", default="false", choices=("true", "false"),
+                   help="an official Production release, or a validation run declared as a full distribution check: a skipped ARM64 job is not a success")
     p.add_argument("--bundle-dir", help="verify offline from `gh attestation download` bundles (sha256-<digest>.jsonl) in this directory")
     p.add_argument("--trusted-root", help="Sigstore trusted root (JSON lines) for offline verification: gh --custom-trusted-root")
     p.add_argument("--verified-out", help="write the verified asset digests here (for the publish-time re-check)")
@@ -656,6 +683,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--validation", default="false", choices=("true", "false"))
     p.add_argument("--repository", default="")
     p.add_argument("--signing-environment", default="production", choices=("production", "test"))
+    p.add_argument("--windows-arm64-requested", choices=("true", "false"), help="inputs.build_windows_arm64")
+    p.add_argument("--full-distribution", default="false", choices=("true", "false"),
+                   help="an official Production release, or a validation run declared as a full distribution check: ARM64 must be requested")
     p.set_defaults(func=cmd_policy_check)
 
     p = sub.add_parser("check-source", help="is the built commit the triggering commit plus the version bump?")

@@ -60,7 +60,7 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 `enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). הטבלה המלאה של הבדיקות והתגובות:
 [`release-verification.md`](release-verification.md).
 
-**פרסום רשמי נחסם בקוד** (`latest_release_policy.py`) כל עוד המצב אינו `enforce`, אלא אם ניתן הדגל המפורש `allow_transition_publish` (תקופת מעבר בלבד); ריצת ניסוי אינה מפרסמת בשום מצב. פירוט בסעיף 7 ב-OWNER-ACTIONS.
+**פרסום רשמי נחסם בקוד** (`latest_release_policy.py`) כל עוד המצב אינו `enforce`, בלי שום דגל עוקף; ריצת ניסוי ו-`draft_only` אינן מפרסמות בשום מצב. פירוט בסעיף 7 ב-OWNER-ACTIONS.
 
 ## Windows: מדיניות רכיבים (`components.json`)
 

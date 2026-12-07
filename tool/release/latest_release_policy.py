@@ -10,10 +10,6 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
-# The one documented way to publish while the gate policy is still `report` (the transition period before the first
-# official signed release, docs/security/OWNER-ACTIONS.md section 7). It is never read when the policy is `enforce`.
-ALLOW_TRANSITION_ENV = "SIGNING_ALLOW_TRANSITION_PUBLISH"
-
 _VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
@@ -75,17 +71,13 @@ def require_enforced_gate(policy_path=None):
     """An official release is signed and gated, so it is published only when the gate blocks on every finding.
 
     While the policy is `report` the gate only warns about integrity findings, so publishing would let an unsigned or
-    partly verified release out. The transition period is allowed only with the explicit ALLOW_TRANSITION_ENV=true.
+    partly verified release out. There is no override: no input, variable or environment value changes this.
     """
     mode = gate_policy_mode(policy_path)
-    if mode == "enforce":
-        return
-    if os.environ.get(ALLOW_TRANSITION_ENV) == "true":
-        print(f"::warning::publishing in the transition period: the gate policy is {mode!r}, not 'enforce'")
-        return
-    raise ValueError(
-        f"Refusing to publish an official release: the gate policy mode is {mode!r}, not 'enforce' "
-        f"(set enforcement.mode to enforce, or for a deliberate transition release set {ALLOW_TRANSITION_ENV}=true)")
+    if mode != "enforce":
+        raise ValueError(
+            f"Refusing to publish an official release: the gate policy mode is {mode!r}, not 'enforce' "
+            "(set enforcement.mode to enforce in tool/signing/policy.json by a reviewed change)")
 
 
 def publish(github, release_id, title, body, *, policy_path=None):

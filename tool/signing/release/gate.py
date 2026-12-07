@@ -26,14 +26,20 @@ from typing import Callable, Iterable, Mapping, Sequence
 from ..common.key_expiry import evaluate
 from ..common.provider import SigningError
 from .assets import (
+    ALWAYS,
     ASSETS_MANIFEST,
     EXCLUDED_FROM_SUMS,
     LEGACY_MANIFEST,
+    NEVER,
+    NOT_REQUIRED,
+    RECORD_FILE,
+    RECORD_PREFIX,
     SIGNING_KEY_NAME,
     SUMS_NAME,
     SUMS_SIGNATURE,
     Asset,
     classify,
+    contract,
     read_record,
 )
 from .sums import parse_sums, sha256_file
@@ -95,12 +101,282 @@ def check_required_records(
     return findings
 
 
-def check_windows_arm64(result: str) -> list[Finding]:
-    """ARM64 can only be left out when it was not requested (`skipped`): a failed or cancelled job must stop
-    the release, in every mode (`hard`) and on every track."""
-    if result in ("success", "skipped"):
+def check_windows_arm64(result: str, *, requested: bool | None = None, full_distribution: bool = False) -> list[Finding]:
+    """ARM64 can only be left out of a PARTIAL build that did not ask for it (`skipped`). GitHub reports "not
+    requested", "skipped by a condition" and "skipped because a dependency failed" all as `skipped`, so what tells
+    them apart is `requested` (the dispatcher's input) and `full_distribution` (an official Production release, or a
+    validation run declared as a full distribution check): there a skipped build is never a success. A failed or
+    cancelled job stops the release in every mode (`hard`) and on every track. `requested=None` is an unknown input
+    (an older caller) and keeps the partial-build behaviour."""
+    if result == "success":
+        return []
+    if result == "skipped":
+        if full_distribution:
+            return [Finding("windows-arm64", "this is a full distribution and the Windows ARM64 build was skipped (not requested, "
+                            "skipped by a condition or because a dependency failed): a skipped build is not a success", "hard")]
+        if requested is True:
+            return [Finding("windows-arm64", "the Windows ARM64 build was requested but skipped (a condition or a failed dependency): "
+                            "it cannot be waived", "hard")]
         return []
     return [Finding("windows-arm64", f"the Windows ARM64 build ended as {result or 'unknown'}: a release cannot go out without it", "hard")]
+
+
+# --- 1b. the exact artifact contract of every build job ----------------------------------------------------
+_UPDATE_PACKAGE = re.compile(r"^otzaria-update-(?P<platform>windows|linux|macos)-(?P<arch>x64|arm64|universal)-(?P<frm>.+?)-to-(?P<to>.+?)(?P<files>-files)?\.zip$")
+_VOLUME = re.compile(r"^otzaria-android-full-part(?P<n>\d+)\.zip$")
+_UNSAFE_TAG = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def check_job_contract(contents: Mapping[str, Sequence[str]], *, windows_arm64: bool = True, release_tag: str = "") -> list[Finding]:
+    """What each official build job reported against its exact contract (assets.contract): a file of a platform that
+    is not part of this release, a file split where the workflow never splits it (or whole where it is always
+    split), Android FULL volumes that are not 1..N, one release naming two versions, and update packages that are not a
+    patch + `-files` pair into THIS release. Required artifacts are `check_required_records`' business; a name the
+    contract does not list is only a warning (every file is hashed, attested and signed anyway)."""
+    findings: list[Finding] = []
+    versions: dict[str, set[str]] = {}
+    for record, names in sorted(contents.items()):
+        expected = contract(record, windows_arm64=windows_arm64)
+        if not expected:
+            continue
+        job = record[len(RECORD_PREFIX):] if record.startswith(RECORD_PREFIX) else record
+        if job == "windows-arm64" and not windows_arm64:
+            findings.append(Finding("unexpected-record", f"'{record}' reported although Windows ARM64 is not part of this release"))
+        volumes: list[int] = []
+        wholes: list[str] = []
+        for name in sorted(names):
+            hit = next(((e, role) for e in expected if (role := e.role(name))), None)
+            if hit is None:
+                findings.append(Finding("unknown-artifact", f"'{record}' reported {name}, which the contract of this job does not list", "warn"))
+                continue
+            entry, role = hit
+            suffix = {"whole": "", "part": r"\.part-\d+", "manifest": r"\.manifest\.json"}[role]
+            match = re.fullmatch(entry.pattern + suffix, name)
+            if match and match.groupdict().get("ver"):
+                versions.setdefault(match.group("ver"), set()).add(name)
+            if entry.level == NOT_REQUIRED:
+                findings.append(Finding("unexpected-artifact", f"{name} ({entry.what}) is not part of this release (Windows ARM64 was not requested)"))
+            elif entry.volumes:
+                volume = _VOLUME.match(name)
+                (volumes.append(int(volume.group("n"))) if volume else wholes.append(name))
+            elif role == "whole" and entry.split == ALWAYS:
+                findings.append(Finding("split-contract", f"{name} ({entry.what}) must be published in parts with a manifest, never whole"))
+            elif role in ("part", "manifest") and entry.split == NEVER:
+                findings.append(Finding("split-contract", f"{name}: {entry.what} is never split, so it has no {role}"))
+        if wholes and volumes:
+            findings.append(Finding("split-contract", f"'{record}' has the Android FULL package both whole ({wholes[0]}) and in volumes"))
+        if volumes and sorted(volumes) != list(range(1, len(volumes) + 1)):
+            findings.append(Finding("split-contract", f"'{record}': the Android FULL volumes are {sorted(volumes)}, expected 1..{len(volumes)} with none missing or repeated"))
+        elif len(volumes) == 1:
+            findings.append(Finding("split-contract", f"'{record}': a single Android FULL volume ({volumes[0]}): volumes exist only when there are at least two"))
+    if len(versions) > 1:
+        findings.append(Finding("version-mismatch", "the release's assets name more than one version: " + ", ".join(sorted(versions))))
+    findings += _check_update_packages(contents, windows_arm64=windows_arm64, release_tag=release_tag)
+    return findings
+
+
+def _check_update_packages(contents: Mapping[str, Sequence[str]], *, windows_arm64: bool, release_tag: str) -> list[Finding]:
+    findings: list[Finding] = []
+    packages: dict[tuple[str, str, str, str], set[str]] = {}
+    target = _UNSAFE_TAG.sub("_", release_tag.strip()) if release_tag else ""
+    for record, names in sorted(contents.items()):
+        if not re.fullmatch(RECORD_PREFIX + r"update-packages-(windows|linux|macos)", record):
+            continue
+        for name in names:
+            match = _UPDATE_PACKAGE.match(name)
+            if match is None:
+                continue
+            platform, arch, frm, to = (match.group(k) for k in ("platform", "arch", "frm", "to"))
+            if target and to != target:
+                findings.append(Finding("update-package", f"{name} updates to {to}, not to this release ({target})"))
+            if frm == to:
+                findings.append(Finding("update-package", f"{name} updates a release to itself"))
+            packages.setdefault((platform, arch, frm, to), set()).add("files" if match.group("files") else "patch")
+    for (platform, arch, frm, to), kinds in sorted(packages.items()):
+        for missing in sorted({"patch", "files"} - kinds):
+            findings.append(Finding("update-package", f"update {platform} {arch} {frm} -> {to} has no {missing} package: every transition ships both"))
+    return findings
+
+
+# --- 1c. split archives: manifest, parts, sizes and hashes -------------------------------------------------
+SPLIT_MANIFEST_SUFFIX = ".manifest.json"
+GITHUB_ASSET_LIMIT = 2147483648
+_SPLIT_PART = re.compile(r"^(?P<archive>.+)\.part-(?P<index>\d+)$")
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+@dataclass(frozen=True)
+class ManifestCopy:
+    job: str  # the record directory the copy sits in
+    name: str
+    sha256: str
+    document: object  # the parsed JSON, or None when it is not JSON
+
+
+def load_manifest_copies(record_dirs: Iterable[Path]) -> list[ManifestCopy]:
+    """Every `<archive>.manifest.json` that upload_release_assets.sh copied into a job's record directory."""
+    import hashlib
+
+    copies: list[ManifestCopy] = []
+    for directory in record_dirs:
+        for record in sorted(Path(directory).rglob(RECORD_FILE)):
+            for path in sorted(record.parent.glob("*" + SPLIT_MANIFEST_SUFFIX)):
+                raw = path.read_bytes()
+                try:
+                    document = json.loads(raw.decode("utf-8"))
+                except (ValueError, UnicodeDecodeError):
+                    document = None
+                copies.append(ManifestCopy(record.parent.name, path.name, hashlib.sha256(raw).hexdigest(), document))
+    return copies
+
+
+def _is_size(value: object, *, positive: bool = True) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and (value > 0 if positive else value >= 0)
+
+
+def split_manifest_problems(document: object, archive: str) -> list[str]:
+    """Is the manifest well formed and self-consistent: names `<archive>.part-000`, `-001`, ... in order, sizes that
+    add up to the archive, every part but the last exactly `partSizeLimit` (as split_release_asset.sh cuts them)."""
+    if not isinstance(document, Mapping):
+        return ["it is not a JSON object"]
+    problems: list[str] = []
+    if document.get("schemaVersion") != 1:
+        problems.append(f"schemaVersion is {document.get('schemaVersion')!r}, expected 1")
+    if document.get("archive") != archive:
+        problems.append(f"it describes {document.get('archive')!r}, not {archive!r}")
+    if not _is_size(document.get("size")):
+        problems.append("the archive size is not a positive integer")
+    if not (isinstance(document.get("sha256"), str) and _HEX64.fullmatch(document["sha256"])):
+        problems.append("the archive sha256 is not 64 lowercase hex characters")
+    limit = document.get("partSizeLimit")
+    if not _is_size(limit):
+        problems.append("partSizeLimit is not a positive integer")
+    github_limit = document.get("githubAssetLimit", GITHUB_ASSET_LIMIT)
+    if github_limit != GITHUB_ASSET_LIMIT:
+        problems.append(f"githubAssetLimit is {github_limit!r}, expected {GITHUB_ASSET_LIMIT}")
+    parts = document.get("parts")
+    if not isinstance(parts, list) or not parts:
+        return problems + ["it lists no parts"]
+    total = 0
+    for index, part in enumerate(parts):
+        if not isinstance(part, Mapping):
+            problems.append(f"part {index} is not an object")
+            continue
+        expected_name = f"{archive}.part-{index:03d}"
+        if part.get("name") != expected_name:
+            problems.append(f"part {index} is named {part.get('name')!r}, expected {expected_name!r} (consecutive, in order, from .part-000)")
+        size = part.get("size")
+        if not _is_size(size):
+            problems.append(f"{expected_name}: the size is not a positive integer")
+            continue
+        total += size
+        if size >= GITHUB_ASSET_LIMIT:
+            problems.append(f"{expected_name}: {size} bytes exceeds GitHub's per-asset limit")
+        if _is_size(limit):
+            if size > limit or (index < len(parts) - 1 and size != limit):
+                problems.append(f"{expected_name}: {size} bytes does not fit the part size limit {limit} (all parts but the last are exactly that big)")
+        if not (isinstance(part.get("sha256"), str) and _HEX64.fullmatch(part["sha256"])):
+            problems.append(f"{expected_name}: the sha256 is not 64 lowercase hex characters")
+    if _is_size(document.get("size")) and total != document["size"]:
+        problems.append(f"the parts add up to {total} bytes, the archive is {document['size']}")
+    return problems
+
+
+def _legacy_split_entries(legacy: object) -> dict[str, Mapping[str, object]]:
+    entries: dict[str, Mapping[str, object]] = {}
+    components = legacy.get("components") if isinstance(legacy, Mapping) else None
+    for component in components if isinstance(components, list) else []:
+        for asset in component.get("assets", []) if isinstance(component, Mapping) else []:
+            if isinstance(asset, Mapping) and asset.get("kind") == "split" and isinstance(asset.get("name"), str):
+                entries[asset["name"]] = asset
+    return entries
+
+
+def check_split_archives(
+    job_assets: Mapping[str, Sequence[Asset]], copies: Sequence[ManifestCopy], *, legacy_manifest: object | None = None,
+) -> list[Finding]:
+    """Every split archive (anything published as `<archive>.part-NNN`, or with an `<archive>.manifest.json`) against
+    its manifest: the manifest is the one attested copy of the job that built the archive and describes it; every
+    listed part is in the records with the listed size and sha256; no part is missing, extra or repeated; the archive is
+    not also published whole; and the whole-file sha256 and the parts agree with the OpenPGP-signed release manifest
+    (`legacy_manifest`, None when it could not be read: that is its own finding). This holds for every archive, with
+    or without a native signature (the native-signature check ties its evidence to the same whole-file hash)."""
+    findings: list[Finding] = []
+    parts_of: dict[str, dict[str, Asset]] = {}
+    part_jobs: dict[str, set[str]] = {}
+    manifest_jobs: dict[str, list[tuple[str, Asset]]] = {}
+    whole_jobs: dict[str, list[str]] = {}
+    for job, assets in job_assets.items():
+        for asset in assets:
+            part = _SPLIT_PART.match(asset.name)
+            if part:
+                parts_of.setdefault(part.group("archive"), {})[asset.name] = asset
+                part_jobs.setdefault(part.group("archive"), set()).add(job)
+            elif asset.name.endswith(SPLIT_MANIFEST_SUFFIX) and len(asset.name) > len(SPLIT_MANIFEST_SUFFIX):
+                manifest_jobs.setdefault(asset.name[: -len(SPLIT_MANIFEST_SUFFIX)], []).append((job, asset))
+            whole_jobs.setdefault(asset.name, []).append(job)
+    copies_by_name: dict[str, list[ManifestCopy]] = {}
+    for copy in copies:
+        copies_by_name.setdefault(copy.name, []).append(copy)
+    legacy = _legacy_split_entries(legacy_manifest) if legacy_manifest is not None else None
+    for archive in sorted(set(parts_of) | set(manifest_jobs)):
+        name = archive + SPLIT_MANIFEST_SUFFIX
+        recorded = manifest_jobs.get(archive, [])
+        found = parts_of.get(archive, {})
+
+        def bad(message: str) -> None:
+            findings.append(Finding("split-archive", f"{archive}: {message}"))
+
+        if archive in whole_jobs:
+            bad("it is published whole and also in parts / with a manifest: only one form may exist")
+        if not recorded:
+            bad(f"its parts are published without {name}")
+            continue
+        if len(recorded) > 1:
+            bad(f"{name} is reported by more than one build job ({', '.join(sorted(j for j, _ in recorded))}): duplicate manifest")
+            continue
+        job, asset = recorded[0]
+        mine = copies_by_name.get(name, [])
+        if len(mine) > 1:
+            same = len({c.sha256 for c in mine}) == 1
+            bad(f"{name} exists in {len(mine)} record directories ({'identical' if same else 'CONFLICTING'} copies): a duplicate manifest")
+            continue
+        if not mine:
+            bad(f"{name} is recorded but its bytes are not in the job's record directory")
+            continue
+        copy = mine[0]
+        if copy.sha256 != asset.sha256:
+            bad(f"the copy of {name} is not the file the job uploaded")
+            continue
+        problems = split_manifest_problems(copy.document, archive)
+        for problem in problems:
+            bad(f"{name}: {problem}")
+        if problems:
+            continue
+        document = copy.document  # type: ignore[assignment]
+        listed = {p["name"]: p for p in document["parts"]}  # type: ignore[index]
+        for part_name, part in listed.items():
+            have = found.get(part_name)
+            if have is None:
+                bad(f"{part_name} is listed in {name} but is not in the release")
+            elif (have.size, have.sha256) != (part["size"], part["sha256"]):
+                bad(f"{part_name} differs from {name} (reported {have.size} bytes / {have.sha256[:12]}, listed {part['size']} bytes / {part['sha256'][:12]})")
+        for part_name in sorted(set(found) - set(listed)):
+            bad(f"{part_name} is in the release but {name} does not list it: an extra part")
+        owners = part_jobs.get(archive, set()) | {job}
+        if len(owners) > 1:
+            bad(f"its parts and manifest come from different build jobs ({', '.join(sorted(owners))})")
+        if legacy is not None:
+            entry = legacy.get(archive)
+            if entry is None:
+                bad("the signed release manifest does not describe this split archive")
+            else:
+                wanted = {"size": document["size"], "sha256": document["sha256"], "manifestAsset": name,  # type: ignore[index]
+                          "parts": [{"name": p["name"], "size": p["size"], "sha256": p["sha256"]} for p in document["parts"]]}  # type: ignore[index]
+                for key, value in wanted.items():
+                    if entry.get(key) != value:
+                        bad(f"the signed release manifest disagrees with {name} about {key}")
+    return findings
 
 
 # --- 2. digests ----------------------------------------------------------------------------
@@ -460,12 +736,13 @@ def load_split_manifests(record_dirs: Iterable[Path], recorded: Mapping[str, str
 
 def check_native_signatures(
     assets: Iterable[Asset], evidence: Mapping[str, Mapping[str, object]], authorized: Mapping[str, set[str]],
-    *, require_authorized: bool = True, splits: Mapping[str, Mapping[str, object]] | None = None,
+    *, require_authorized: bool = True, splits: Mapping[str, Mapping[str, object]] | None = None, binding: bool = False,
 ) -> list[Finding]:
     """An asset whose platform requires a native signature (.exe Authenticode, .rpm, .apk, .dmg)
     must come with evidence, from the job that built it, that this exact file (same sha256 as
     uploaded) verified against an authorised signer. `authorized` maps method -> fingerprints; an EMPTY
-    list for a method that needs one is itself a failure (nobody is authorised: that is not a pass).
+    list for a method that needs one is itself a failure (nobody is authorised: that is not a pass; `binding` makes it
+    `hard`, for a signing-validation run).
     Conflicting evidence for one file fails. A split FULL package: each part must be one of the parts its
     split manifest lists, and the evidence must be for that manifest's whole-file sha256. The evidence is trusted only from a record directory whose
     attestation verified (see check_attestations / run_gate)."""
@@ -509,7 +786,9 @@ def check_native_signatures(
         signer = str(entry.get("signer", "")).upper()
         if not accepted:
             if require_authorized:
-                findings.append(Finding("native-signature", f"{name}: no authorised {method} signer is configured, so the signature cannot be accepted"))
+                # a binding validation run exists to prove who signed: with nobody to compare to, no mode may accept it
+                findings.append(Finding("native-signature", f"{name}: no authorised {method} signer is configured, so the signature cannot be accepted",
+                                        "hard" if binding else "block"))
         elif signer not in accepted:
             findings.append(Finding("native-signature", f"{name}: signed by {signer or 'nobody'}, not an authorised {method} key"))
     return findings
@@ -590,6 +869,8 @@ def check_run_policy(
     repository: str = "",
     official_repository: str = "Otzaria/otzaria",
     signing_environment: str = "production",
+    windows_arm64_requested: bool | None = None,
+    full_distribution: bool = False,
 ) -> list[Finding]:
     """Who may sign with what. The rules about WHO and WHERE are `hard`: `report` mode is a
     roll-out aid for completeness checks, never a way to use production keys from the wrong place.
@@ -603,6 +884,10 @@ def check_run_policy(
     findings: list[Finding] = []
     if signing_environment not in ("production", "test"):
         return [Finding("run-policy", f"SIGNING_ENVIRONMENT must be production or test, not {signing_environment!r}", "hard")]
+    if full_distribution and windows_arm64_requested is False:
+        # stopped before anything is built or pushed, not after the gate: the gate would refuse the skipped job anyway
+        findings.append(Finding("run-policy", "a full distribution (an official Production release, or a validation run declared as a full "
+                                "distribution check) must build Windows ARM64: enable build_windows_arm64", "hard"))
     if validation:
         if create_release:
             findings.append(Finding("run-policy", "a signing-validation run must not create a release", "hard"))

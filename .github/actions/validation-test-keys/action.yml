@@ -11,8 +11,8 @@ inputs:
     required: true
 outputs:
   fingerprint:
-    description: Public fingerprint of the Android or Windows test key (for the jobs that verify what it signed); empty for other kinds.
-    value: ${{ steps.android.outputs.fingerprint || steps.windows.outputs.fingerprint }}
+    description: Public fingerprint of the test key (Windows certificate, macOS identity, Android keystore, or the OpenPGP primary of the RPM / release key), for the gate and the jobs that verify what it signed.
+    value: ${{ steps.android.outputs.fingerprint || steps.windows.outputs.fingerprint || steps.macos.outputs.fingerprint || steps.pgp.outputs.fingerprint }}
 runs:
   using: composite
   steps:
@@ -42,6 +42,7 @@ runs:
         exit 0
 
     - name: macOS test identity
+      id: macos
       if: inputs.kind == 'macos'
       shell: bash
       run: |
@@ -53,9 +54,12 @@ runs:
         echo "::add-mask::$b64"; echo "::add-mask::$pw"
         { echo "VALIDATION_MACOS_P12_BASE64=$b64"; echo "VALIDATION_MACOS_P12_PASSWORD=$pw"
           echo "SIGNING_TEST_FINGERPRINTS_MACOS=$sha"; } >> "$GITHUB_ENV"
+        [ -n "$sha" ] || { echo "::error::cannot read the macOS test identity fingerprint"; exit 1; }
+        echo "fingerprint=$sha" >> "$GITHUB_OUTPUT"
         rm -rf "$out"
 
     - name: OpenPGP test key (RPM or release manifest)
+      id: pgp
       if: inputs.kind == 'linux-rpm' || inputs.kind == 'release'
       shell: bash
       env:
@@ -72,6 +76,7 @@ runs:
         rm -f "$RUNNER_TEMP/validation-pgp-pass-$KIND"
         fpr=$(awk '/^primary key/{print $3; exit}' "$out/fingerprints.txt")
         [ -n "$fpr" ] || { echo "::error::no primary fingerprint"; exit 1; }
+        echo "fingerprint=$fpr" >> "$GITHUB_OUTPUT"
         while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done < "$out/release-signing-subkey.secret.asc"
         if [ "$KIND" = release ]; then
           {

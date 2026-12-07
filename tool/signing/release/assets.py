@@ -108,50 +108,135 @@ def record_contents(record_dirs: Iterable[Path]) -> dict[str, list[str]]:
     return contents
 
 
-def arm64_required(result: str) -> bool:
-    """Windows ARM64 is part of the release unless the dispatcher did not request it (`skipped`). A job that
-    failed or was cancelled is never a waiver, on any track."""
-    return result != "skipped"
+def record_assets(record_dirs: Iterable[Path]) -> dict[str, list[Asset]]:
+    """Job name -> the assets it reported (name, size, sha256), for the checks that compare sizes and hashes."""
+    assets: dict[str, list[Asset]] = {}
+    for directory in record_dirs:
+        for path in sorted(Path(directory).rglob(RECORD_FILE)):
+            assets.setdefault(path.parent.name, []).extend(read_record(path))
+    return assets
 
 
-_PART = r"(?:\.part-\d+)?"
+def arm64_required(result: str, *, requested: bool | None = None, full_distribution: bool = False) -> bool:
+    """Is Windows ARM64 part of this release? Only a job that was not requested (`skipped`, and the dispatcher did not
+    ask for it) may be left out, and never in a full distribution. A job that failed or was cancelled is never a
+    waiver, and neither is one that was requested but skipped (a condition or a failed dependency)."""
+    if full_distribution:
+        return True
+    if result == "skipped":
+        return requested is True
+    return True
 
 
-def required_artifacts(record: str, *, windows_arm64: bool = True) -> list[tuple[str, str]]:
-    """(description, full-match regex) for what a build job's record must contain; one entry per artifact.
-    Only artifacts the job cannot succeed without are listed (symbols, app-file manifests and the download
-    assistants of the other jobs are optional uploads). A split package is matched by its `.part-NNN` names.
-    The same sets apply to an official release and to a signing-validation run: both are complete releases."""
+# --- the artifact contract: exactly what each build job must report --------------------------------------
+# Derived from .github/workflows/build-and-announce.yml (each job's `Upload release assets` step) and from
+# tool/release/upload_release_assets.sh / split_oversized_assets.sh (what is split, and into which names).
+REQUIRED, OPTIONAL, NOT_REQUIRED = "required", "optional", "not-required"
+NEVER, ALLOWED, ALWAYS = "never", "allowed", "always"  # may the file be published in `.part-NNN` pieces?
+_PART_SUFFIX = r"\.part-\d+"
+_MANIFEST_SUFFIX = r"\.manifest\.json"
+VERSION = r"(?P<ver>\d+(?:\.\d+)*)"
+
+
+@dataclass(frozen=True)
+class Expected:
+    """One artifact (by the name of the WHOLE file) a job reports.
+
+    level: required (the job fails the release without it), optional (a helper or symbols file the workflow
+    uploads best-effort; checked when present), not-required (belongs to a platform that is not part of this
+    release: its presence is an inconsistency).
+    split: never (a `.part-NNN` of it is an error), allowed (whole, or parts + manifest above the split
+    threshold), always (only parts + manifest are ever uploaded)."""
+
+    what: str
+    pattern: str
+    level: str = REQUIRED
+    split: str = NEVER
+    volumes: bool = False  # Android FULL: standalone `-partN.zip` volumes, no manifest
+
+    def role(self, name: str) -> str | None:
+        if re.fullmatch(self.pattern, name):
+            return "whole"
+        if re.fullmatch(self.pattern + _PART_SUFFIX, name):
+            return "part"
+        if re.fullmatch(self.pattern + _MANIFEST_SUFFIX, name):
+            return "manifest"
+        return None
+
+    def required_pattern(self) -> str:
+        if self.split == ALWAYS:
+            return self.pattern + _PART_SUFFIX
+        if self.split == ALLOWED:
+            return self.pattern + "(?:" + _PART_SUFFIX + ")?"
+        return self.pattern
+
+
+def contract(record: str, *, windows_arm64: bool = True) -> list[Expected]:
+    """The artifacts a build job's record must (or may) hold; [] for a name that is no official build job."""
     job = record[len(RECORD_PREFIX):] if record.startswith(RECORD_PREFIX) else record
+    E = Expected
     if job == "library":
-        return [("assemble_split_asset.sh", r"assemble_split_asset\.sh"), ("assemble_split_asset.ps1", r"assemble_split_asset\.ps1")]
+        return [E("the library archive", rf"otzaria-{VERSION}-library\.tar\.zst", REQUIRED, ALWAYS),
+                E("the library index archive", rf"otzaria-{VERSION}-library-index\.tar\.zst", REQUIRED, ALWAYS),
+                E("assemble_split_asset.sh", r"assemble_split_asset\.sh"), E("assemble_split_asset.ps1", r"assemble_split_asset\.ps1")]
     if job == "windows":
-        return [("the portable ZIP", r"otzaria-windows\.zip" + _PART), ("the FULL installer", r"otzaria-.+-windows-full\.exe" + _PART)]
+        return [E("the portable ZIP", r"otzaria-windows\.zip"),
+                E("the FULL installer", rf"otzaria-{VERSION}-windows-full\.exe", REQUIRED, ALLOWED),
+                E("the Windows download assistant", r"Otzaria-Download-Assistant-windows\.exe", OPTIONAL),
+                E("the Dart symbols", r"otzaria-dart-symbols-windows-x64\.debug", OPTIONAL),
+                E("the native symbols", r"otzaria-native-symbols-x64\.zip", OPTIONAL),
+                E("the application file manifest", r"otzaria-app-files-windows-x64\.json", OPTIONAL)]
     if job == "windows-arm64":
-        return [("the portable ARM64 ZIP", r"otzaria-windows_arm64\.zip" + _PART)]
+        return [E("the portable ARM64 ZIP", r"otzaria-windows_arm64\.zip"),
+                # built last, and the workflow does not let its failure stop the release
+                E("the ARM64 FULL installer", rf"otzaria-{VERSION}-windows_arm64-full\.exe", OPTIONAL, ALLOWED),
+                E("the Dart symbols", r"otzaria-dart-symbols-windows-arm64\.debug", OPTIONAL),
+                E("the native symbols", r"otzaria-native-symbols-arm64\.zip", OPTIONAL),
+                E("the application file manifest", r"otzaria-app-files-windows-arm64\.json", OPTIONAL)]
     if job == "windows-installer":
-        wanted = [("the x64 installer", r"otzaria-.+-windows\.exe")]
-        if windows_arm64:
-            wanted.append(("the ARM64 installer", r"otzaria-.+-windows_arm64\.exe"))
-        return wanted
+        return [E("the x64 installer", rf"otzaria-{VERSION}-windows\.exe"),
+                E("the ARM64 installer", rf"otzaria-{VERSION}-windows_arm64\.exe", REQUIRED if windows_arm64 else NOT_REQUIRED)]
     if job == "android":
-        return [("the APK", r"otzaria-android\.apk"), ("the APK description", r"otzaria-android\.json")]
+        return [E("the APK", r"otzaria-android\.apk"), E("the APK description", r"otzaria-android\.json"),
+                E("the Dart symbols", r"otzaria-dart-symbols-android-.+\.debug", OPTIONAL)]
     if job == "android-full":
-        return [("the FULL package", r"otzaria-android-full.*\.zip" + _PART)]
+        return [E("the FULL package", r"otzaria-android-full(?:-part\d+)?\.zip", REQUIRED, NEVER, volumes=True)]
     if job == "macos":
-        return [("the DMG", r"otzaria-macos\.dmg"), ("the ZIP", r"otzaria-macos\.zip" + _PART),
-                ("the FULL package", r"otzaria-macos-full\.tar\.zst" + _PART)]
+        return [E("the DMG", r"otzaria-macos\.dmg"), E("the ZIP", r"otzaria-macos\.zip"),
+                E("the FULL package", r"otzaria-macos-full\.tar\.zst", REQUIRED, ALLOWED),
+                E("the macOS download assistant", r"Otzaria-Download-Assistant-macos\.zip", OPTIONAL),
+                E("the application file manifest", r"otzaria-app-files-macos-universal\.json", OPTIONAL)]
     match = re.fullmatch(r"linux-(deb|rpm|raw|full)-(x86_64|aarch64)", job)
     if match:
         kind, arch = match.groups()
         short = "x64" if arch == "x86_64" else "arm64"
-        if kind in ("deb", "rpm"):
-            return [(f"the {kind.upper()} package", r".+\." + kind)]
+        if kind == "deb":
+            return [E("the DEB package", r"otzaria-.+-linux\.deb" if short == "x64" else r"otzaria-.+-linux-arm64\.deb")]
+        if kind == "rpm":
+            return [E("the RPM package", rf"otzaria-.+\.{arch}\.rpm")]
         if kind == "raw":
-            return [("the download assistant", rf"Otzaria-Download-Assistant-linux-{short}\.tar\.gz")]
+            return [E("the download assistant", rf"Otzaria-Download-Assistant-linux-{short}\.tar\.gz"),
+                    E("the portable ZIP", r"otzaria-linux-raw\.zip" if short == "x64" else r"otzaria-linux-raw-arm64\.zip", OPTIONAL)]
         full = "otzaria-linux-full" if short == "x64" else "otzaria-linux-full-arm64"
-        return [("the FULL package", re.escape(full) + r"\.tar\.zst" + _PART)]
+        return [E("the FULL package", re.escape(full) + r"\.tar\.zst", REQUIRED, ALLOWED),
+                E("the application file manifest", rf"otzaria-app-files-linux-{short}\.json", OPTIONAL)]
+    match = re.fullmatch(r"update-packages-(windows|linux|macos)", job)
+    if match:
+        # differential packages exist only against an earlier release that has a manifest: never required by name
+        platform = match.group(1)
+        arches = {"windows": ("x64", "arm64"), "linux": ("x64", "arm64"), "macos": ("universal",)}[platform]
+        return [E(f"the {arch} update packages", rf"otzaria-update-{platform}-{arch}-.+-to-.+?(?:-files)?\.zip",
+                  NOT_REQUIRED if (platform == "windows" and arch == "arm64" and not windows_arm64) else OPTIONAL)
+                for arch in arches]
     return []
+
+
+def required_artifacts(record: str, *, windows_arm64: bool = True) -> list[tuple[str, str]]:
+    """(description, full-match regex) for what a build job's record must contain; one entry per REQUIRED artifact.
+    Optional uploads (symbols, app-file manifests, helper download assistants of the other jobs) are not listed.
+    A split package is matched by its `.part-NNN` names, and only where the workflow really splits it.
+    The same sets apply to an official release and to a signing-validation run: both are complete releases."""
+    return [(e.what, e.required_pattern()) for e in contract(record, windows_arm64=windows_arm64) if e.level == REQUIRED]
 
 
 def required_records(*, windows_arm64: bool) -> list[str]:
