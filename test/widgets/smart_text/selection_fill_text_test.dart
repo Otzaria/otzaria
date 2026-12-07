@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
+import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/selection_fill_text.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
@@ -675,6 +676,77 @@ void main() {
       expect(selected, contains(text));
     }
   });
+
+  // issue #6769: בקורא ה-strut מקבע את גובה השורה (כאן 37.5), ותיבות הבחירה
+  // בגובה max מתחילות מתחת לראש הפסקה. הפינה שהבחירה מבקשת (flutter#196327)
+  // נופלת אז בתוך הפסקה, והספרה שבתחילת שורה ממוספרת נשארת מחוץ לבחירה.
+  for (final downward in [true, false]) {
+    testWidgets(
+      'בחירה בגרירה כוללת את מספר השורה בפסקאות הקורא: '
+      '${downward ? 'למטה' : 'למעלה'}',
+      (tester) async {
+        const style = TextStyle(
+          fontFamily: 'FrankRuhlCLM',
+          fontSize: 25,
+          height: 1.5,
+        );
+        const lines = [
+          '6. של"ה (פר\' וישב ד"ה ויבא) – החילוק בין מוציא דיבה לאומר',
+          '7. אברבנאל (בראשית פרק ל"ז השאלה הה\') – ואם היתה הדבה כוזבת',
+          '8. כלי יקר (פר\' וישב פרק ל"ז פסוק ב\') – שאמרו המפרשים שלשון',
+        ];
+        String? selected;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: SelectionArea(
+                  onSelectionChanged: (content) =>
+                      selected = content?.plainText,
+                  child: SizedBox(
+                    width: 260,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final text in lines)
+                          SelectionFillText.rich(
+                            TextSpan(text: text),
+                            style: style,
+                            textAlign: TextAlign.justify,
+                            strutStyle: exactLineHeightStrut(
+                              style,
+                              TextSpan(text: text),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final paragraphs = find.byType(SelectionFillRichText);
+        final first =
+            tester.getTopRight(paragraphs.first) + const Offset(-40, 10);
+        final last = tester.getCenter(paragraphs.last);
+        final gesture = await tester.startGesture(
+          downward ? first : last,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveTo(downward ? last : first);
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(selected, contains(lines[1]));
+        expect(selected, contains('8. כלי יקר'));
+      },
+    );
+  }
 
   // issue #1402: מי שממקם ציור ביחס לאותיות (סימונים מורמים, הדגשות תוספים)
   // חייב לקבל תיבות בגובה הגליף גם כשהבחירה ממופה לגובה השורה.
