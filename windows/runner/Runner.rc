@@ -75,8 +75,8 @@ IDR_SPLASH_BOOK_200     RCDATA                  "..\\..\\native\\splash\\splash_
 #include "../product_identity.h"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION OTZ_VERSION_AS_NUMBER
- PRODUCTVERSION OTZ_VERSION_AS_NUMBER
+ FILEVERSION OTZ_VERSION_NUMERIC
+ PRODUCTVERSION OTZ_VERSION_NUMERIC
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 #ifdef _DEBUG
  FILEFLAGS VS_FF_DEBUG
@@ -92,13 +92,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", OTZ_COMPANY_NAME "\0"
-            VALUE "FileDescription", "Otzaria · אוצריא" "\0"
-            VALUE "FileVersion", OTZ_VERSION_AS_STRING "\0"
-            VALUE "InternalName", "otzaria" "\0"
+            VALUE "FileDescription", OTZ_OTZARIA_DESCRIPTION "\0"
+            VALUE "FileVersion", OTZ_VERSION_TEXT "\0"
+            VALUE "InternalName", OTZ_OTZARIA_INTERNAL_NAME "\0"
             VALUE "LegalCopyright", OTZ_LEGAL_COPYRIGHT "\0"
-            VALUE "OriginalFilename", "otzaria.exe" "\0"
+            VALUE "OriginalFilename", OTZ_OTZARIA_ORIGINAL_FILENAME "\0"
             VALUE "ProductName", OTZ_PRODUCT_NAME "\0"
-            VALUE "ProductVersion", OTZ_VERSION_AS_STRING "\0"
+            VALUE "ProductVersion", OTZ_VERSION_TEXT "\0"
         END
     END
     BLOCK "VarFileInfo"

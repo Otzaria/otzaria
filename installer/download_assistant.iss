@@ -36,6 +36,20 @@
 #endif
 
 #include "product_identity.iss"
+; מספר הגרסה במאפייני הקובץ: major.minor.patch.hotfix מהתג (tool/windows/OtzariaVersion.ps1),
+; ללא מספר הבנייה שנשמר רק בטקסט. תג בן שלושה חלקים מקבל hotfix 0; בלי תג מוטבע: 0.0.0.0.
+; מחושב כאן ולא ממשתנה סביבה נוסף: הרשימה המותרת של GetEnv בקובץ הזה סגורה (installer_scripts_test).
+#define TagRest1 Copy(TagVersionPart, Pos(".", TagVersionPart) + 1)
+#define TagRest2 Copy(TagRest1, Pos(".", TagRest1) + 1)
+#if TagVersionPart == ""
+  #define OtzariaVersionNumeric "0.0.0.0"
+#else
+  #if Pos(".", TagRest2) > 0
+    #define OtzariaVersionNumeric TagVersionPart
+  #else
+    #define OtzariaVersionNumeric TagVersionPart + ".0"
+  #endif
+#endif
 
 [Setup]
 AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}
@@ -73,8 +87,8 @@ VersionInfoDescription=Downloads, does not install · מוריד ומכין, א�
 VersionInfoCompany={#OtzariaPublisher}
 VersionInfoCopyright={#OtzariaCopyright}
 #if TagVersionPart != ""
-VersionInfoProductTextVersion={#TagVersionPart}
-VersionInfoVersion={#TagVersionPart}.0
+VersionInfoProductTextVersion={#AssistantReleaseTag}
+VersionInfoVersion={#OtzariaVersionNumeric}
 #endif
 SetupIconFile=download_assistant.ico
 ; החלון כולו מצויר בשכבת התצוגה; תמונות האשף של Inno אינן מוצגות.

@@ -4,7 +4,8 @@
   (Dart AOT executables such as otzaria_updater.exe / otzaria_verify.exe).
 
 .DESCRIPTION
-  Values come from tool/identity/product_identity.json. Run it before signing, hashing,
+  Values come from tool/identity/product_identity.json; -Version is the pubspec version
+  (major.minor.patch+code) and the numbers follow tool/windows/OtzariaVersion.ps1. Run it before signing, hashing,
   manifests and attestation: a signed file is refused, because editing it would invalidate
   the signature. Third-party files must never be passed to this script.
 #>
@@ -21,9 +22,11 @@ $name = [IO.Path]::GetFileName($target)
 $identity = Get-Content -LiteralPath $IdentityPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $component = $identity.components.PSObject.Properties | Where-Object { $_.Name -ieq $name } | Select-Object -First 1
 if (-not $component) { throw "$name is not an Otzaria component listed in product_identity.json" }
-if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$') { throw "Version must be major.minor.patch[.build]: $Version" }
-$numbers = 1..4 | ForEach-Object { if ($Matches[$_]) { [int]$Matches[$_] } else { 0 } }
-$shortVersion = "$($numbers[0]).$($numbers[1]).$($numbers[2])"
+# Numeric fields: major.minor.patch.hotfix; text fields: the full version with the build number.
+. (Join-Path $PSScriptRoot 'OtzariaVersion.ps1')
+$resolved = ConvertTo-OtzariaWindowsVersion -Version $Version
+$numbers = @($resolved.Major, $resolved.Minor, $resolved.Patch, $resolved.Hotfix)
+$textVersion = $resolved.Text
 
 $signature = Get-AuthenticodeSignature -LiteralPath $target
 if ($signature.Status -ne 'NotSigned') { throw "$name is already signed ($($signature.Status)); embed properties before signing" }
@@ -60,12 +63,12 @@ foreach ($v in @([Convert]::ToUInt32("FEEF04BD", 16), [uint32]0x00010000, $ms, $
 $strings = [ordered]@{
   CompanyName      = $identity.company
   FileDescription  = $component.Value.description
-  FileVersion      = $shortVersion
+  FileVersion      = $textVersion
   InternalName     = $component.Value.internalName
   LegalCopyright   = $identity.legalCopyright
   OriginalFilename = $name
   ProductName      = $identity.productName
-  ProductVersion   = $shortVersion
+  ProductVersion   = $textVersion
 }
 $stringNodes = foreach ($entry in $strings.GetEnumerator()) { , (New-StringNode $entry.Key $entry.Value) }
 $table = New-Node '040904B0' $null 0 1 $stringNodes
@@ -88,4 +91,4 @@ if ($handle -eq [IntPtr]::Zero) { throw "BeginUpdateResource failed: $([Runtime.
 $ok = [Otzaria.Win32Res]::UpdateResource($handle, [IntPtr]16, [IntPtr]1, 0x0409, $root, [uint32]$root.Length)
 if (-not $ok) { [void][Otzaria.Win32Res]::EndUpdateResource($handle, $true); throw "UpdateResource failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
 if (-not [Otzaria.Win32Res]::EndUpdateResource($handle, $false)) { throw "EndUpdateResource failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-Write-Host "Embedded VERSIONINFO $shortVersion into $name"
+Write-Host "Embedded VERSIONINFO $($resolved.Numeric) ($textVersion) into $name"
