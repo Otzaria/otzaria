@@ -118,7 +118,7 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 ## 8. החלטות והמלצות
 
 * **ביקורת חיצונית של `lib/update/signature/openpgp.dart`** לפני הפעלת האכיפה (הוא מימוש עצמי; תוצאות הבדיקות והחלופות: [`openpgp-audit.md`](openpgp-audit.md)).
-* **macOS:** בלי Apple Developer ID המסלול הוא `ad_hoc` + חתימת ההפצה (מניפסט חתום ו-Attestation); לא נטען ש-self-signed עדיף על ad-hoc (`code-signing.md`).
+* **macOS:** בלי Apple Developer ID המסלול הוא `self_signed` (זהות otzaria.org מ-`new_macos_identity.sh`, כפי ש-`policy.json` קובע) + חתימת ההפצה (מניפסט חתום ו-Attestation). Gatekeeper חוסם אותה כמו ad-hoc (לא מוכרת, בלי notarization); היתרון הנמדד הוא designated requirement יציב בין גרסאות (`code-signing.md`). בלי הסוד `MACOS_SIGNING_P12_BASE64` ה-build חותם ad-hoc כמו קודם.
 * **zstd.exe** נשאר ב-v1.5.7 המקובע; שדרוג הוא עדכון pin מכוון ב-`tool/signing/windows/components.json`.
 
 ## 9. אתר ופרסום

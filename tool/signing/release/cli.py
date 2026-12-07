@@ -28,6 +28,8 @@ from signing.common.provider import SigningError, normalize_fingerprint  # noqa:
 from signing.providers.openpgp import OpenPgpProvider  # noqa: E402
 from signing.release import assets as assets_mod  # noqa: E402
 from signing.release import sums as sums_mod  # noqa: E402
+
+KEYS_DIR = Path(__file__).resolve().parents[1] / "keys"
 from signing.release import verify_doc  # noqa: E402
 from signing.release.gate import EVIDENCE_FILE  # noqa: E402
 
@@ -464,6 +466,36 @@ def cmd_recheck(args: argparse.Namespace) -> int:
     return 0 if allowed else 1
 
 
+def _identified_signer(args: argparse.Namespace, path: Path) -> dict:
+    """The signer of the file. An APK and an RPM are read from the file itself and compared to the authorized
+    list; for the other methods the caller passes the fingerprint its verification step proved. Never empty."""
+    from signing.release import signer_identity as ident
+
+    if args.method in ("rpm", "apk-v2-v3"):
+        if args.signer:
+            raise SigningError(f"--signer is not accepted for {args.method}: the signer is read from the file")
+        accepted = _native_fingerprints().get(args.method) or set()
+        if not accepted:
+            raise SigningError(f"no authorized {args.method} signer is configured")
+        if args.method == "apk-v2-v3":
+            found = ident.identify_apk(path, accepted)
+        else:
+            keyring = load_keyring()
+            files = [Path(p) for p in args.public_key] + [
+                KEYS_DIR / k["file"] for k in keyring["keys"] if k["purpose"] == "linux-rpm" and k.get("file")
+            ]
+            found = ident.identify_rpm(
+                path, accepted, ident.rpm_key_ids(path),
+                ident.public_key_ids([f for f in files if f.is_file()], args.gpg),
+                revoked_subkeys(keyring, "linux-rpm"),
+            )
+        return {"signer": found.signer, "signers": list(found.signers), "signerKeyIds": list(found.key_ids),
+                "identifiedBy": found.identified_by}
+    if not args.signer:
+        raise SigningError(f"the {args.method} signer is not identified")
+    return {"signer": normalize_fingerprint(args.signer), "identifiedBy": "verification-step"}
+
+
 def cmd_evidence(args: argparse.Namespace) -> int:
     """Record that a build job verified the native signature of the FINAL file it is about to upload.
 
@@ -477,16 +509,21 @@ def cmd_evidence(args: argparse.Namespace) -> int:
         print(f"::error::{path} does not exist")
         return 1
     methods = ("authenticode", "rpm", "apk-v2-v3", "codesign")
+    if args.method not in methods:
+        print(f"::error::method must be one of {methods}")
+        return 1
     entry = {
         "name": args.name or path.name,
         "sha256": sums_mod.sha256_file(path),
         "method": args.method,
         "verified": True,
-        "signer": normalize_fingerprint(args.signer) if args.signer else "",
+        "signer": "",
         "job": os.environ.get("GITHUB_JOB", ""),
     }
-    if args.method not in methods:
-        print(f"::error::method must be one of {methods}")
+    try:
+        entry.update(_identified_signer(args, path))
+    except SigningError as error:
+        print(f"::error::no evidence recorded: {error}")
         return 1
     directory = Path(args.record_dir)
     directory.mkdir(parents=True, exist_ok=True)
@@ -639,7 +676,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--file", required=True)
     p.add_argument("--name", help="asset name (default: the file name; for a split FULL installer, the whole file's name)")
     p.add_argument("--method", required=True, choices=("authenticode", "rpm", "apk-v2-v3", "codesign"))
-    p.add_argument("--signer", default="", help="fingerprint of the signer that verified")
+    p.add_argument("--signer", default="", help="fingerprint of the signer that verified (authenticode, codesign; an APK and an RPM are read from the file)")
+    p.add_argument("--public-key", action="append", default=[], help="RPM only: an extra public key file to resolve signing subkeys")
+    p.add_argument("--gpg", default="gpg")
     p.set_defaults(func=cmd_evidence)
 
     p = sub.add_parser("required-records", help="print the build records an official release must have")

@@ -194,6 +194,21 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         self.assertFalse(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], context(validation=False, create_release=False))))
 
 
+    def test_the_draft_is_deleted_even_when_create_release_does_not_run(self):
+        job = JOBS["cleanup_validation_draft"]
+        self.assertIn("create_release", job["needs"])
+        self.assertIn("prepare_release", job["needs"])
+        ctx = context(validation=True, create_release=False)
+        ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "9"}}, "create_release": {"result": "skipped"}}
+        self.assertTrue(X.condition(job["if"], ctx), "must run when create_release was skipped")
+        ctx["needs"]["prepare_release"]["outputs"]["release_id"] = ""
+        self.assertFalse(X.condition(job["if"], ctx), "nothing to delete without a draft")
+        ctx = context(validation=False, create_release=True)
+        ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "9"}}, "create_release": {"result": "skipped"}}
+        self.assertFalse(X.condition(job["if"], ctx), "an official run never deletes its draft here")
+        self.assertIn("-X DELETE", job["steps"][0]["run"])
+
+
 class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCase):
     def attest_steps(self):
         steps = []

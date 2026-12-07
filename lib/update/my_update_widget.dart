@@ -407,7 +407,7 @@ Future<Map<String, dynamic>?> fetchLatestAppRelease() async {
       release['prerelease'] == true ||
       tag is! String ||
       !RegExp(
-        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+[0-9A-Za-z.-]+)?$',
+        r'^v?\d+\.\d+\.\d+(?:\.\d+)?(?:\+\d{1,9})?$',
       ).hasMatch(tag)) {
     throw const FormatException('Invalid latest release');
   }
@@ -1339,8 +1339,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     final toReleaseTag = release['tag_name'] as String;
     final verifier = _newVerifier(release);
 
-    final work = differentialWorkDirectory();
-    if (work.existsSync()) work.deleteSync(recursive: true);
+    final work = await createDifferentialWorkDirectory();
 
     final service = DifferentialUpdateService(
       installRoot: installRoot,
@@ -1574,8 +1573,8 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
           expectedSha256: signedSha256,
         );
         return;
-      } catch (_) {
-        // נפילה ל-openInstaller למטה.
+      } on NoSupportedPackageManagerException {
+        // רק היעדר מנהל חבילות נופל למתקין הגרפי; כשל אחר מגיע ל-_launchInstallerOnce.
       }
     }
 

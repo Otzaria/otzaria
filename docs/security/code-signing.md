@@ -106,6 +106,8 @@ Apple Silicon (macOS 26.7.2, arm64) ועל runner של Intel (macOS 15.7.9, x86_
 נשאר בתור לנצח, ולכן הרצנו על `macos-15-intel`). זהות הבדיקה נוצרת בכל ריצה ונמחקת בסופה.
 
 **ההחלטה: נשארים ב-`self_signed` (`policy.json`) — לא נמצא שום מדד שבו היא גרועה מ-ad-hoc, ויש מדד אחד שבו היא טובה ממנו.**
+**מגבלות `self_signed`:** Gatekeeper חוסם אותו כמו ad-hoc (אין notarization ואין Developer ID), והזהות נוצרת ידנית (`new_macos_identity.sh`, [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md)). מעבר ל-`ad_hoc` דורש גם שינוי בשער ההפצה: ראיות `codesign` נדרשות היום ל-DMG ולמסייע, ו-`ad_hoc` אינו מפיק ראיה כזאת. ההכנה ל-Developer ID ול-notarization נשמרת (`apple_developer_id`).
+
 ספק `ad_hoc` קיים בכל זאת (`tool/signing/providers/ad_hoc.py`) ונבחר בתצורה בלבד: שינוי `signing.macos.provider` ל-`ad_hoc`
 ב-`policy.json` (עם `"identity": "-"`) גורם ל-`build_macos` לא לטעון זהות ולחתום ad-hoc, בלי שום שינוי בשלבי האריזה
 (שלב `Resolve the macOS signing provider`; הבדיקה `test_the_policy_can_select_each_macos_provider_by_configuration`

@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../verified_artifact.dart';
 import '../windows_installer.dart';
 import 'swap_plan.dart';
 
@@ -17,6 +18,31 @@ import 'swap_plan.dart';
 /// הגיבוי שבתוכה הוא מה שמשחזר התקנה שההחלפה נקטעה באמצעה.
 Directory differentialWorkDirectory() =>
     Directory(p.join(Directory.systemTemp.path, 'otzaria_small_update'));
+
+/// תיקיית עבודה לעדכון עץ (macOS, Linux). ב-Windows נשארת התיקייה הקבועה, כי השחזור אחרי
+/// קריסה מחפש בה את התוכנית; במערכות האחרות נוצרת תיקייה אקראית פרטית ושאריות קודמות נמחקות.
+Future<Directory> createDifferentialWorkDirectory({
+  Directory? temp,
+  bool? isWindows,
+}) async {
+  final root = temp ?? Directory.systemTemp;
+  if (isWindows ?? Platform.isWindows) {
+    final fixed = Directory(p.join(root.path, 'otzaria_small_update'));
+    if (fixed.existsSync()) fixed.deleteSync(recursive: true);
+    return fixed;
+  }
+  const prefix = 'otzaria_small_update';
+  for (final entry in root.listSync(followLinks: false)) {
+    final name = p.basename(entry.path);
+    if (name != prefix && !name.startsWith('${prefix}_')) continue;
+    try {
+      entry.deleteSync(recursive: true);
+    } on FileSystemException {
+      // שארית שאינה שלנו או נעולה אינה סיבה להכשיל את העדכון.
+    }
+  }
+  return createPrivateDirectory(root, prefix: '${prefix}_');
+}
 
 /// שם קובץ המעדכן העצמאי בתיקיית ההתקנה.
 const String kUpdaterHelperFileName = 'otzaria_updater.exe';
