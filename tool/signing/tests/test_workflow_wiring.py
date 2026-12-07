@@ -272,11 +272,10 @@ class WorkflowWiringTest(unittest.TestCase):
                 self.assertEqual(expression, route, name)
 
     def test_only_the_jobs_that_hold_secrets_use_the_environment(self):
-        """Only the bump job can see the deployment key, and it cannot see the signing environment."""
+        """The version PR uses the repository token; only signing jobs need the protected environment."""
         with_environment = {n for n, b in self.jobs.items() if re.search(r"^    environment:", b, re.M)}
-        self.assertEqual(with_environment, set(self.ENVIRONMENT_JOBS) | {"bump_version"})
-        self.assertIn("'release-version-bump' || ''", self.jobs["bump_version"])
-        self.assertNotIn("'production-signing'", self.jobs["bump_version"])
+        self.assertEqual(with_environment, set(self.ENVIRONMENT_JOBS))
+        self.assertNotIn("secrets.", self.jobs["bump_version"])
         self.assertNotIn("secrets.", self.jobs["prepare_release"])
         self.assertIn("needs.signing_preflight.outputs.sign_release", self.jobs["prepare_release"])
         for name in with_environment - {"create_release"}:

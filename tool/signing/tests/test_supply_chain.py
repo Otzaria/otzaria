@@ -57,7 +57,9 @@ class TokenPermissionsTest(unittest.TestCase):
                 self.assertIn(name, WRITERS, f"{name} has contents: write")
             for key, value in perms.items():
                 self.assertIn(value, ("read", "write", "none"))
-                self.assertNotIn(key, ("actions", "packages", "pull-requests", "issues", "deployments", "checks", "statuses", "security-events", "pages", "repository-projects")
+                if key == "pull-requests" and value == "write":
+                    self.assertEqual(name, "bump_version", "only version metadata needs a pull request")
+                self.assertNotIn(key, ("actions", "packages", "issues", "deployments", "checks", "statuses", "security-events", "pages", "repository-projects")
                                  if value == "write" else (), f"{name} gets {key}: write")
             if perms.get("id-token") == "write" or perms.get("attestations") == "write":
                 self.assertIn(name, ATTESTING, f"{name} can mint attestations/OIDC tokens but does not attest")

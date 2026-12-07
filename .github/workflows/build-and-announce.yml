@@ -134,18 +134,11 @@ jobs:
 
   bump_version:
     needs: [signing_preflight]
-    environment: >-
-      ${{ github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' &&
-          vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
-          github.event_name == 'workflow_dispatch' && inputs.new_version != '' &&
-          inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
-          (github.actor_id == '216508796' || github.actor_id == '116633732') &&
-          'release-version-bump' || '' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: write
+      pull-requests: write
     outputs:
       sha: ${{ steps.push.outputs.sha || github.sha }}
       library_tag: ${{ steps.library_release.outputs.tag }}
@@ -202,43 +195,28 @@ jobs:
             exit 1
           fi
 
-      - name: Read the version-push policy without push credentials
-        if: env.OFFICIAL_PRODUCTION == 'true' && inputs.new_version != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: release-policy
-          sparse-checkout: |
-            .github/actions/authorize-production-release
-            tool/signing
-          persist-credentials: false
-
-      - name: Authorize this production signing attempt
-        if: env.OFFICIAL_PRODUCTION == 'true' && inputs.new_version != ''
-        uses: ./release-policy/.github/actions/authorize-production-release
-
       - name: Require a protected production run for a dev version bump
-        if: github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && inputs.new_version != '' && inputs.signing_validation != true
+        if: github.repository == 'Otzaria/otzaria' && github.ref == 'refs/heads/dev' && inputs.new_version != '' && inputs.signing_validation != true && env.OFFICIAL_PRODUCTION != 'true'
         shell: bash
-        env:
-          HAVE_PUSH_KEY: ${{ secrets.RELEASE_VERSION_BUMP_SSH_KEY != '' }}
         run: |
-          if [ "$OFFICIAL_PRODUCTION" != true ] || [ "$HAVE_PUSH_KEY" != true ]; then
-            echo "::error::A dev version bump requires an authorized production release and its dedicated deployment key."
-            exit 1
-          fi
+          echo "::error::A dev version bump requires an owner-authorized production release."
+          exit 1
 
       - name: Clone branch
         if: github.event_name == 'workflow_dispatch' && inputs.new_version != '' && inputs.signing_validation != true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          ssh-key: ${{ env.OFFICIAL_PRODUCTION == 'true' && github.ref == 'refs/heads/dev' && secrets.RELEASE_VERSION_BUMP_SSH_KEY || '' }}
+
+      - name: Authorize this production signing attempt
+        if: env.OFFICIAL_PRODUCTION == 'true' && inputs.new_version != ''
+        uses: ./.github/actions/authorize-production-release
 
       - name: Run version script and push
         id: push
         if: github.event_name == 'workflow_dispatch' && inputs.new_version != '' && inputs.signing_validation != true
         env:
+          GH_TOKEN: ${{ github.token }}
           NEW_VERSION: ${{ inputs.new_version }}
           HOTFIX: ${{ inputs.hotfix }}
           BRANCH: ${{ github.ref_name }}
@@ -247,9 +225,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           printf '{\n  "version": "%s",\n  "hotfix": %s\n}\n' "$NEW_VERSION" "$HOTFIX" > tool/version/version.json
+          if [ "$OFFICIAL_PRODUCTION" = true ]; then
+            # The version branch must have an identical commit ID on every retry of this run.
+            GIT_AUTHOR_DATE=$(git show -s --format=%cI "$GITHUB_SHA")
+            export GIT_AUTHOR_DATE GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+          fi
           bash tool/version/update_version.sh
-          git push origin "HEAD:$BRANCH"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$OFFICIAL_PRODUCTION" = true ]; then
+            python3 tool/signing/release/cli.py check-source --trigger-commit "$GITHUB_SHA" --source-commit "$(git rev-parse HEAD)"
+            source_sha=$(python3 tool/release/merge_version_bump.py)
+          else
+            git push origin "HEAD:$BRANCH"
+            source_sha=$(git rev-parse HEAD)
+          fi
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
 
   # השחרור נוצר כטיוטה לפני הבנייה, וכל job מעלה אליה את נכסיו בסופו
   # (upload_release_assets.sh): create_release אינו מוריד ומעלה שוב כ-20 GB.
