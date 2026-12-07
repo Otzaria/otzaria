@@ -278,10 +278,15 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     final script = _storageRestore?.script;
     if (script == null) return;
     try {
-      final done = await controller.evaluateJavascript(
-        source: 'window.${PluginFileOriginStorageMigration.doneFlag} === true',
+      // IndexedDB מועתק אסינכרונית; מסמנים רק אחרי שכל המסדים נכתבו.
+      final done = await controller.callAsyncJavaScript(
+        functionBody:
+            'return (await window.'
+            '${PluginFileOriginStorageMigration.donePromise}) === true;',
       );
-      if (done != true || !identical(script, _storageRestore?.script)) return;
+      if (done?.value != true || !identical(script, _storageRestore?.script)) {
+        return;
+      }
       _storageRestore = const (script: null);
       await PluginFileOriginStorageMigration.instance.markRestored(
         plugin.pluginId,
@@ -290,6 +295,26 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     } catch (e) {
       debugPrint('$logTag [${plugin.pluginId}] storage restore: $e');
     }
+  }
+
+  /// מגיש לסקריפט השחזור את מקטעי IndexedDB שנלכדו מ-`file://`, או `null`
+  /// כשהבקשה אינה כזו (ואז היא מוגשת כקובץ של התוסף).
+  Future<CustomSchemeResponse?> servePluginStorageMigration(WebUri url) async {
+    const prefix = PluginFileOriginStorageMigration.indexedDbChunkPath;
+    if (!PluginFileOriginStorageMigration.applies ||
+        url.host != pluginAssetHost(plugin.pluginId) ||
+        !url.path.startsWith(prefix)) {
+      return null;
+    }
+    final data = await PluginFileOriginStorageMigration.instance
+        .indexedDbChunkFor(
+          plugin.pluginId,
+          installedAt: plugin.installedAt,
+          path: url.path.substring(prefix.length),
+        );
+    return data == null
+        ? null
+        : CustomSchemeResponse(data: data, contentType: 'application/json');
   }
 
   Map<String, dynamic> currentThemePayload() {
