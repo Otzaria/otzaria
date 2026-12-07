@@ -49,6 +49,14 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn('--public-key "$VALIDATION_LINUX_RPM_PUBLIC_KEY"', step)
         self.assertIn("--method rpm", step)
 
+    def test_the_gate_checks_update_packages_against_the_version_tag_not_the_temporary_draft_tag(self):
+        # A validation draft is tagged signing-validation-<run>-<attempt>; its update packages still target the app's version tag.
+        step = self.text.split("cli.py gate --repository", 1)[1].split("--run-attempt", 1)[0]
+        self.assertIn('--update-target-tag "$UPDATE_TARGET_TAG"', step)
+        self.assertIn("UPDATE_TARGET_TAG=$(bash tool/version/release_tag.sh", self.text)
+        cli = (WORKFLOW.parents[2] / "tool" / "signing" / "release" / "cli.py").read_text(encoding="utf-8")
+        self.assertIn("release_tag=update_target_tag or tag", cli)
+
     def test_every_iscc_call_goes_through_the_signing_arguments(self):
         calls = [l for l in self.text.splitlines() if '"$env:ISCC"' in l and "&" in l]
         self.assertGreaterEqual(len(calls), 5)

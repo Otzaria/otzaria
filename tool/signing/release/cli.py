@@ -239,6 +239,7 @@ def run_gate(
     verified_out: Path | None = None,
     required_records: list[str] | None = None,
     run_attempt: int = 1,
+    update_target_tag: str = "",
 ) -> tuple[int, list[str]]:
     """Runs every release check; returns (exit code, annotation lines). Pure of `gh` and of the
     network when `github` is a fake (its `list_assets`, `download_asset`, `verify_attestations`), which is how
@@ -262,7 +263,7 @@ def run_gate(
         assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
         lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
     )
-    findings += G.check_job_contract(contents, windows_arm64=windows_arm64, release_tag=tag)
+    findings += G.check_job_contract(contents, windows_arm64=windows_arm64, release_tag=update_target_tag or tag)
     release_pin: dict[str, object] = {}
     try:
         release = github.release()
@@ -406,6 +407,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
             ),
             repository=args.repository,
             tag=args.tag,
+            update_target_tag=args.update_target_tag,
             trigger_commit=args.trigger_commit,
             source_commit=args.source_commit,
             run_id=args.run_id,
@@ -645,6 +647,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repository", required=True)
     p.add_argument("--release-id", required=True)
     p.add_argument("--tag", required=True)
+    p.add_argument("--update-target-tag", default="",
+                   help="the tag the update packages must target when it differs from --tag (a validation draft has a temporary tag)")
     p.add_argument("--trigger-commit", required=True)
     p.add_argument("--source-commit", required=True)
     p.add_argument("--run-id", required=True)

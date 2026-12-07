@@ -122,7 +122,7 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
         script = 'python3() { printf "%s\\n" "$@"; }\n' + gate["run"]
         names = ("RUNNER_TEMP", "ARM64_RESULT", "GITHUB_REPOSITORY", "RELEASE_ID", "RELEASE_TAG",
                  "TRIGGER_COMMIT", "SOURCE_COMMIT", "GITHUB_RUN_ID", "RUN_REF", "SIGN_RELEASE",
-                 "PROVENANCE", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ATTEMPT", "ARM64_REQUESTED", "FULL_DISTRIBUTION")
+                 "PROVENANCE", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ATTEMPT", "ARM64_REQUESTED", "FULL_DISTRIBUTION", "UPDATE_TARGET_TAG")
         for validation in (True, False):
             with self.subTest(validation=validation):
                 env = {**os.environ, **dict.fromkeys(names, "fixture")}

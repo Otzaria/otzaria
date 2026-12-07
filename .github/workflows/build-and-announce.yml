@@ -4614,6 +4614,14 @@ jobs:
 
       # ה-APK מאומת לפני ההעלאה. השער משווה את גיבוב הרשומה לגיבוב של GitHub
       # ומאמת את מקור הרשומה והנכסים, בלי להוריד שוב את ה-APK.
+      # חבילות העדכון מכוונות לתג הגרסה של האפליקציה; טיוטת ניסוי נושאת תג זמני
+      - name: Work out the tag the update packages target
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(grep '^version:' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
+          echo "UPDATE_TARGET_TAG=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")" >> "$GITHUB_ENV"
+
       - name: Release verification gate
         shell: bash
         env:
@@ -4646,7 +4654,7 @@ jobs:
             set -- --mode enforce
           fi
           python3 tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
-            --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
+            --tag "$RELEASE_TAG" --update-target-tag "$UPDATE_TARGET_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
             --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --signing-enabled "$SIGN_RELEASE" --provenance "$PROVENANCE" --records "${records[@]}" \
             --validation "$SIGNING_VALIDATION" --windows-arm64 "$arm64" --windows-arm64-result "$ARM64_RESULT" --repository-id "$GITHUB_REPOSITORY_ID" \
             --windows-arm64-requested "$ARM64_REQUESTED" --full-distribution "$FULL_DISTRIBUTION" \
