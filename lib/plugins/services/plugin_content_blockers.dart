@@ -26,19 +26,22 @@ String _escape(String literal) =>
 /// התוסף עצמו, את הנתיבים שלו בשרת הקבצים ([fileServerPort]) ואת היעדים
 /// שב-[policy].
 ///
-/// [devServerOrigin] — שרת הפיתוח של תוסף שנטען מ-localhost.
+/// [assetOrigin] — המקור שממנו מוגשים קבצי התוסף ([pluginAssetOriginFor]);
+/// `null` כשהם נטענים מ-file://. [devServerOrigin] — שרת הפיתוח של תוסף
+/// שנטען מ-localhost.
 List<ContentBlocker> buildPluginContentBlockers({
   required String pluginId,
   required PluginNetworkPolicy policy,
   required int fileServerPort,
+  String? assetOrigin,
   String? devServerOrigin,
 }) {
   final allowed = <String>[
     '^about:',
     '^data:',
     '^blob:',
-    if (pluginAssetSchemeEnabled)
-      '^${_escape('$pluginAssetScheme://${pluginAssetHost(pluginId)}/')}'
+    if (assetOrigin != null)
+      '^${_escape('$assetOrigin/')}'
     else
       // דף התוסף עצמו נטען מ-file://; הקריאה מוגבלת בנפרד לתיקיית התוסף.
       '^file:',

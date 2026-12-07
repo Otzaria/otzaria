@@ -506,7 +506,7 @@ class PluginFileServer {
 
   /// `null` הוא ה-origin של דף file:// (ה-WebView הארוז); loopback הוא שרת
   /// הפיתוח המקומי של תוסף development; [pluginAssetScheme] הוא ה-origin של
-  /// תוסף שמוגש דרך הסכימה הייעודית (במק) — בלעדיו fetch מהדף נחסם ב-CORS
+  /// תוסף שמוגש דרך הסכימה הייעודית — בלעדיו fetch מהדף נחסם ב-CORS
   /// ("Load failed") וכל שמירה בינארית נכשלת.
   static bool isAllowedOrigin(String origin) {
     if (origin == 'null') return true;
