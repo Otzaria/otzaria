@@ -180,6 +180,7 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/services/plugin_fs_service.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
@@ -7157,10 +7158,14 @@ class PluginBridgeAdapter {
     String? token,
   }) async {
     _checkFileAccess();
+    final frameAncestorOrigin = plugin.isLocalhostDev
+        ? null
+        : pluginAssetOriginFor(plugin) ?? 'file:';
     final registration = token == null
         ? await _fileServer.register(
             pluginId: plugin.pluginId,
             canonicalPath: canonicalPath,
+            frameAncestorOrigin: frameAncestorOrigin,
             checkAccess: _checkFileAccess,
           )
         : (
@@ -7168,6 +7173,7 @@ class PluginBridgeAdapter {
             url: await _fileServer.registerWithToken(
               pluginId: plugin.pluginId,
               canonicalPath: canonicalPath,
+              frameAncestorOrigin: frameAncestorOrigin,
               checkAccess: _checkFileAccess,
               token: token,
             ),

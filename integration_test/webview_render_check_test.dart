@@ -17,7 +17,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
-import 'package:otzaria/plugins/services/plugin_file_origin_storage_migration.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
@@ -48,14 +50,16 @@ setInterval(() => {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('WebView2 migrates plugin storage once and isolates origins', (
+  testWidgets('WebView2 preserves legacy storage and isolates new installs', (
     tester,
   ) async {
     final dataDir = await Directory.systemTemp.createTemp('wv2_storage_check');
     AppPaths.debugOverrideDataRootPath(dataDir.path);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() async {
       await WebViewEnvironmentHolder.disposeForAppRestart();
       AppPaths.debugOverrideDataRootPath(null);
+      debugDefaultTargetPlatformOverride = null;
       try {
         await dataDir.delete(recursive: true);
       } on FileSystemException {
@@ -64,174 +68,148 @@ void main() {
     });
     await WebViewEnvironmentHolder.initialize();
     final environment = WebViewEnvironmentHolder.environment!;
-    final legacy = File(p.join(dataDir.path, 'legacy.html'));
-    await legacy.writeAsString('<!doctype html><meta charset="utf-8">');
-    await _storagePage(environment, WebUri.uri(Uri.file(legacy.path)), '''
-      localStorage.setItem('draft', 'existing note');
+
+    Future<InstalledPlugin> install(
+      String id, {
+      bool isolated = false,
+      bool headless = false,
+    }) async {
+      final root = await dataDir.createTemp('plugin-');
+      final manifest = PluginManifest.fromJson({
+        'id': id,
+        'name': 'Storage fixture',
+        'version': '1.0.0',
+        'entrypoint': headless ? 'index.js' : 'index.html',
+        'headless': headless,
+      });
+      await File(p.join(root.path, manifest.entrypoint)).writeAsString(
+        headless
+            ? 'window.fixtureModuleLoaded = true;'
+            : '<!doctype html><meta charset="utf-8">',
+      );
+      await File(p.join(root.path, 'background.html')).writeAsString(
+        '<!doctype html><meta charset="utf-8">',
+      );
+      return InstalledPlugin(
+        pluginId: id,
+        name: manifest.name,
+        version: manifest.version,
+        installPath: root.path,
+        entrypointPath: manifest.entrypoint,
+        enabled: true,
+        pinned: false,
+        manifest: manifest,
+        installedAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        windowsStorageOrigin: isolated
+            ? PluginWindowsStorageOrigin.isolated
+            : null,
+      );
+    }
+
+    Future<Object?> run(
+      InstalledPlugin plugin,
+      String body, {
+      bool background = false,
+    }) {
+      final path = plugin.manifest.headless
+          ? pluginHeadlessShellPath(plugin.resolvedRootPath)
+          : p.join(
+              plugin.resolvedRootPath,
+              background ? 'background.html' : plugin.entrypointPath,
+            );
+      return _storagePage(
+        environment,
+        plugin,
+        pluginEntrypointUriFor(plugin, path),
+        body,
+      );
+    }
+
+    String seed(String draft) =>
+        '''
+      localStorage.setItem('draft', ${jsonEncode(draft)});
       return new Promise((resolve, reject) => {
-        const request = indexedDB.open('workspace', 3);
-        request.onupgradeneeded = () => {
-          request.result.createObjectStore('notes').put('page one', 'first');
-          const inline = request.result.createObjectStore('edits', {
-            keyPath: 'revision.id', autoIncrement: true,
-          });
-          inline.put({ revision: { id: 1 } });
-          inline.put({ revision: { id: 21 } });
-          inline.delete(21);
-          const outline = request.result.createObjectStore('events', {
-            autoIncrement: true,
-          });
-          outline.put('opened', 1);
-          outline.put('closed', 31);
-          outline.delete(31);
-          const files = request.result.createObjectStore('assets');
-          const bytes = new Uint8Array((4 << 20) + 1);
-          bytes[bytes.length - 1] = 73;
-          files.put(new Blob([bytes]), 'long-note');
-          files.put(new ImageData(new Uint8ClampedArray([7, 19, 31, 151]), 1, 1,
-              {colorSpace: 'display-p3'}), 'pixel');
-          const filesToImport = new DataTransfer();
-          filesToImport.items.add(new File(['sample'], 'draft.txt', {
-            type: 'text/plain', lastModified: 1700000000000
-          }));
-          files.put(filesToImport.files, 'uploads');
-        };
+        const request = indexedDB.open('workspace', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('notes');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
-          request.result.close();
-          resolve(true);
+          const db = request.result;
+          const tx = db.transaction('notes', 'readwrite');
+          tx.objectStore('notes').put(${jsonEncode(draft)}, 'first');
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
         };
       });
-    ''');
+    ''';
 
-    const oldId = 'com.example.notes_one';
-    const freshId = 'com.example.notes-one';
-    final oldUrl = WebUri(
-      '${pluginAssetOrigin(oldId, isolated: true)}/index.html',
-    );
-    final freshUrl = WebUri(
-      '${pluginAssetOrigin(freshId, isolated: true)}/index.html',
-    );
-    final headlessUrl = WebUri('${pluginAssetOrigin(oldId)}/index.html');
-    await _storagePage(environment, headlessUrl, '''
-      localStorage.setItem('headless', 'scheduled');
-      return true;
-    ''');
-    final migration = PluginFileOriginStorageMigration(
-      directory: () async => p.join(dataDir.path, 'snapshot'),
-      capture: captureFileOriginStorage,
-    );
-
-    await Future.wait([
-      migration.ensureRestored(oldId, oldUrl),
-      migration.ensureRestored(oldId, oldUrl),
-    ]);
-    expect(
-      await _storagePage(environment, oldUrl, '''
+    const read = '''
       const draft = localStorage.getItem('draft');
-      const data = await new Promise((resolve, reject) => {
+      const infos = await indexedDB.databases();
+      if (!infos.some((db) => db.name === 'workspace')) return [draft, null];
+      return new Promise((resolve, reject) => {
         const request = indexedDB.open('workspace');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
-          const tx = db.transaction(['notes', 'edits', 'events', 'assets'], 'readwrite');
-          const note = tx.objectStore('notes').get('first');
-          const inline = tx.objectStore('edits').add({});
-          const outline = tx.objectStore('events').add('reopened');
-          const file = tx.objectStore('assets').get('long-note');
-          const pixel = tx.objectStore('assets').get('pixel');
-          const uploads = tx.objectStore('assets').get('uploads');
-          const editCount = tx.objectStore('edits').count();
-          const eventCount = tx.objectStore('events').count();
-          tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
-          tx.oncomplete = async () => {
-            db.close();
-            const blob = file.result;
-            const tail = new Uint8Array(await blob.slice(-1).arrayBuffer())[0];
-            const image = pixel.result;
-            const upload = uploads.result.item(0);
-            resolve([note.result, inline.result, outline.result,
-                blob.size, tail, editCount.result, eventCount.result,
-                image instanceof ImageData, image.width, image.height,
-                image.colorSpace, Array.from(image.data),
-                uploads.result instanceof FileList, upload.name, upload.type,
-                upload.lastModified, await upload.text()]);
-          };
+          const read = db.transaction('notes').objectStore('notes').get('first');
+          read.onsuccess = () => { db.close(); resolve([draft, read.result]); };
+          read.onerror = () => { db.close(); reject(read.error); };
         };
       });
-      return [draft, data, localStorage.getItem('headless')];
-    '''),
-      [
-        'existing note',
-        [
-          'page one',
-          22,
-          32,
-          (4 << 20) + 1,
-          73,
-          2,
-          2,
-          true,
-          1,
-          1,
-          'display-p3',
-          [7, 19, 31, 151],
-          true,
-          'draft.txt',
-          'text/plain',
-          1700000000000,
-          'sample',
-        ],
-        null,
-      ],
+    ''';
+
+    final oldA = await install('com.example.legacy_a');
+    final oldB = await install('com.example.legacy-b');
+    final legacyHeadless = await install(
+      'com.example.headless',
+      headless: true,
     );
-    const secondOldId = 'com.example.local_notes';
-    final secondOldUrl = WebUri(
-      '${pluginAssetOrigin(secondOldId, isolated: true)}/index.html',
+    final newA = await install(
+      'com.example.notes_one',
+      isolated: true,
     );
-    await migration.ensureRestored(secondOldId, secondOldUrl);
+    final newB = await install(
+      'com.example.notes-one',
+      isolated: true,
+    );
+    expect(await run(oldA, seed('existing')), isTrue);
+    expect(await run(oldB, read), ['existing', 'existing']);
+    expect(await run(oldB, read, background: true), ['existing', 'existing']);
     expect(
-      await _storagePage(environment, secondOldUrl, '''
-      return localStorage.getItem('draft');
+      await run(legacyHeadless, '''
+      localStorage.setItem('draft', 'legacy headless');
+      return window.fixtureModuleLoaded === true;
     '''),
-      'existing note',
+      isTrue,
     );
+    expect(await run(newA, read), [null, null]);
+    expect(await run(newB, read), [null, null]);
+    expect(await run(newA, seed('new A')), isTrue);
+    expect(await run(newA, read, background: true), ['new A', 'new A']);
+    expect(await run(newB, seed('new B')), isTrue);
     expect(
-      await _storagePage(environment, freshUrl, '''
-      const databases = await indexedDB.databases();
-      const before = localStorage.getItem('draft');
-      localStorage.setItem('draft', 'fresh');
-      return [before, databases.length];
-    '''),
-      [null, 0],
-    );
-    expect(
-      await _storagePage(environment, oldUrl, '''
-      const draft = localStorage.getItem('draft');
+      await run(newA, '''
       localStorage.clear();
-      return draft;
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase('workspace');
+        request.onsuccess = () => resolve(true);
+        request.onerror = () => reject(request.error);
+      });
     '''),
-      'existing note',
+      isTrue,
     );
-    await migration.ensureRestored(oldId, oldUrl);
+    expect(await run(newA, read), [null, null]);
+    expect(await run(newB, read), ['new B', 'new B']);
+    expect(await run(oldA, read), ['existing', 'existing']);
     expect(
-      await _storagePage(environment, oldUrl, '''
-      return localStorage.getItem('draft');
-    '''),
-      isNull,
+      await run(legacyHeadless, "return localStorage.getItem('draft');"),
+      'legacy headless',
     );
-    expect(
-      await _storagePage(environment, freshUrl, '''
-      return localStorage.getItem('draft');
-    '''),
-      'fresh',
-    );
-    expect(
-      await _storagePage(environment, headlessUrl, '''
-      return localStorage.getItem('headless');
-    '''),
-      'scheduled',
-    );
+    final reinstalledLegacy = await install(oldA.pluginId, isolated: true);
+    expect(await run(reinstalledLegacy, read), [null, null]);
+    final reinstalledIsolated = await install(newB.pluginId, isolated: true);
+    expect(await run(reinstalledIsolated, read), ['new B', 'new B']);
   }, skip: !Platform.isWindows);
 
   testWidgets(
@@ -1179,6 +1157,7 @@ void _report(Map<String, Object?> values) {
 
 Future<Object?> _storagePage(
   WebViewEnvironment environment,
+  InstalledPlugin plugin,
   WebUri url,
   String body,
 ) async {
@@ -1191,13 +1170,15 @@ Future<Object?> _storagePage(
           ? [url.scheme]
           : [],
     ),
-    onLoadResourceWithCustomScheme: (_, request) async =>
-        request.url.uriValue == url.uriValue
-        ? CustomSchemeResponse(
-            data: utf8.encode('<!doctype html><meta charset="utf-8">'),
-            contentType: 'text/html',
-          )
-        : null,
+    onLoadResourceWithCustomScheme: (_, request) => servePluginAsset(
+      url: request.url,
+      pluginId: plugin.pluginId,
+      rootPath: plugin.resolvedRootPath,
+      origin: pluginAssetOriginFor(plugin),
+      headlessEntrypoint: plugin.manifest.headless
+          ? plugin.entrypointPath
+          : null,
+    ),
     onLoadStop: (controller, loadedUrl) {
       if (!ready.isCompleted && loadedUrl?.uriValue == url.uriValue) {
         ready.complete(controller);

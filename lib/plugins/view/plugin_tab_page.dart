@@ -572,7 +572,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   WebUri get _entrypointUri =>
-      pluginEntrypointUri(localHtmlPath, assetScheme: pluginAssetSchemeEnabled);
+      pluginEntrypointUriFor(widget.plugin, localHtmlPath);
 
   /// ה-URL שהטאב הזה ביקש ליצור — מפתח ההתאמה מול אירוע כשל.
   String _expectedCreationUrl() => _entrypointUri.toString();
@@ -749,15 +749,6 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
 
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
-    if (pluginStorageRestoreError != null) {
-      return PluginWebViewFailedView(
-        pluginName: widget.plugin.name,
-        errorDetails: pluginStorageRestoreError,
-        isEmulatedOnArm: WindowsArchInfo.isEmulatedOnArm,
-        onRetry: retryPluginStorageRestore,
-      );
-    }
-    if (!pluginStorageReady(_entrypointUri)) return const LoadingIndicator();
     if (!_crashGuardArmed()) return const LoadingIndicator();
     final crashGuardOwner = _crashGuardOwner;
     final webViewKey = _webViewKey;
@@ -789,14 +780,8 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       initialUrlRequest: widget.plugin.isLocalhostDev
           ? null
           : URLRequest(url: _entrypointUri),
-      onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
-            url: request.url,
-            pluginId: widget.plugin.pluginId,
-            rootPath: widget.plugin.resolvedRootPath,
-            isolatedOrigin: pluginUsesIsolatedAssetOrigin,
-            contentSecurityPolicy: await pluginContentSecurityPolicy(),
-          ),
+      onLoadResourceWithCustomScheme: (_, request) =>
+          servePluginResource(request.url),
       initialSettings: buildPluginTabWebViewSettings(
         isDevelopment: widget.plugin.isDevelopment,
         contentBlockers: contentBlockers,

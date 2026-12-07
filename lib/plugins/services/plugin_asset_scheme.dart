@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:path/path.dart' as p;
@@ -20,7 +21,7 @@ List<String> get pluginAssetResourceSchemes => !pluginAssetSchemeEnabled
     ? const [pluginAssetScheme, isolatedPluginAssetScheme]
     : const [pluginAssetScheme];
 
-/// האם התוסף מוגש דרך [pluginAssetScheme] בפלטפורמה הנוכחית.
+/// האם הפלטפורמה תומכת בטעינה מסכימת תוספים ייעודית.
 ///
 /// במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
 /// `allowFileAccessFromFileURLs` היה נותן ל-JS של התוסף לקרוא כל קובץ בדיסק.
@@ -37,8 +38,8 @@ bool get pluginAssetSchemeEnabled =>
 String pluginAssetHost(String pluginId) =>
     pluginId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.-]'), '-');
 
-/// The Windows origin for plugins that did not have an origin under the old
-/// scheme. Encoding the full ID keeps punctuation distinct in the host.
+/// The isolated Windows host encodes the full plugin ID, preserving
+/// punctuation differences and keeping browser storage stable across installs.
 String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
   if (!isolated) return '$pluginAssetScheme://${pluginAssetHost(pluginId)}';
   final host = utf8
@@ -48,19 +49,52 @@ String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
   return '$isolatedPluginAssetScheme://id-$host';
 }
 
+/// Both the visible and background hosts use the installed origin. An old
+/// file-backed plugin that becomes headless needs the virtual module shell;
+/// its original file origin remains available if its UI returns.
+String? pluginAssetOriginFor(InstalledPlugin plugin) {
+  if (plugin.isLocalhostDev || !pluginAssetSchemeEnabled) return null;
+  if (defaultTargetPlatform != TargetPlatform.windows) {
+    return pluginAssetOrigin(plugin.pluginId);
+  }
+  return switch (plugin.resolvedWindowsStorageOrigin) {
+    PluginWindowsStorageOrigin.isolated => pluginAssetOrigin(
+      plugin.pluginId,
+      isolated: true,
+    ),
+    PluginWindowsStorageOrigin.legacyHeadless => pluginAssetOrigin(
+      plugin.pluginId,
+    ),
+    PluginWindowsStorageOrigin.legacyFile =>
+      plugin.manifest.headless ? pluginAssetOrigin(plugin.pluginId) : null,
+  };
+}
+
+WebUri pluginEntrypointUriFor(InstalledPlugin plugin, String filePath) {
+  if (plugin.isLocalhostDev) return WebUri(filePath);
+  final origin = pluginAssetOriginFor(plugin);
+  return origin == null
+      ? WebUri.uri(Uri.file(filePath))
+      : pluginAssetUri(
+          pluginId: plugin.pluginId,
+          rootPath: plugin.resolvedRootPath,
+          filePath: filePath,
+          origin: origin,
+        );
+}
+
 /// ה-URI שבו מוגש [filePath] שבתוך [rootPath] של התוסף.
 WebUri pluginAssetUri({
   required String pluginId,
   required String rootPath,
   required String filePath,
-  bool isolatedOrigin = false,
+  String? origin,
 }) {
   final relative = p
       .split(p.relative(p.normalize(filePath), from: p.normalize(rootPath)))
       .map(Uri.encodeComponent)
       .join('/');
-  final origin = pluginAssetOrigin(pluginId, isolated: isolatedOrigin);
-  return WebUri('$origin/$relative');
+  return WebUri('${origin ?? pluginAssetOrigin(pluginId)}/$relative');
 }
 
 /// מגישה קובץ מתוך [rootPath] עבור בקשת [pluginAssetScheme].
@@ -76,16 +110,14 @@ Future<CustomSchemeResponse?> servePluginAsset({
   required String rootPath,
   String? headlessEntrypoint,
   String? contentSecurityPolicy,
-  bool isolatedOrigin = false,
+  String? origin,
 }) async {
   final headers = contentSecurityPolicy == null
       ? null
       : {pluginContentSecurityPolicyHeader: contentSecurityPolicy};
   // host אחר הוא origin אחר — התוסף אינו רשאי לייצר לעצמו כאלה.
-  final origin = Uri.parse(
-    pluginAssetOrigin(pluginId, isolated: isolatedOrigin),
-  );
-  if (url.scheme != origin.scheme || url.host != origin.host) {
+  final authority = Uri.parse(origin ?? pluginAssetOrigin(pluginId));
+  if (url.scheme != authority.scheme || url.host != authority.host) {
     return null;
   }
   if (headlessEntrypoint != null &&

@@ -11,9 +11,7 @@ import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 
 /// ה-frame-ancestors שמצופה לתוסף p1 בפלטפורמה הנוכחית: במק רק הסכימה הייעודית,
 /// ובשאר גם דפי file://.
-String get _p1Ancestors => defaultTargetPlatform == TargetPlatform.windows
-    ? 'frame-ancestors otzaria-plugin://p1 otzaria-plugin-isolated://id-7031'
-    : defaultTargetPlatform == TargetPlatform.macOS
+String get _p1Ancestors => defaultTargetPlatform == TargetPlatform.macOS
     ? 'frame-ancestors otzaria-plugin://p1'
     : 'frame-ancestors otzaria-plugin://p1 file:';
 
@@ -226,6 +224,25 @@ void main() {
     await response.drain();
   });
 
+  test(
+    'frame-ancestors uses the actual installation origin on a grant',
+    () async {
+      final pdf = await writeFile('book.pdf', '%PDF-1.4 fake');
+      const origin = 'otzaria-plugin-isolated://id-7031-install';
+      final reg = await server.register(
+        pluginId: 'p1',
+        canonicalPath: pdf.path,
+        frameAncestorOrigin: origin,
+      );
+      final response = await get(reg.url);
+      expect(
+        response.headers.value('content-security-policy'),
+        'frame-ancestors $origin',
+      );
+      await response.drain();
+    },
+  );
+
   test('revokeAllForPlugin מסיר רק את הקבצים של אותו תוסף', () async {
     final fileA = await writeFile('a.txt', 'a');
     final fileB = await writeFile('b.txt', 'b');
@@ -385,18 +402,15 @@ void main() {
   test('frame-ancestors: סכימה ייעודית במק, ובשאר גם file:', () {
     expect(
       pluginFrameAncestorsDirective('p1', assetSchemeOnly: true),
-      'frame-ancestors otzaria-plugin://p1'
-      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-7031' : ''}',
+      'frame-ancestors otzaria-plugin://p1',
     );
     expect(
       pluginFrameAncestorsDirective('p1', assetSchemeOnly: false),
-      'frame-ancestors otzaria-plugin://p1 file:'
-      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-7031' : ''}',
+      'frame-ancestors otzaria-plugin://p1 file:',
     );
     expect(
       pluginFrameAncestorsDirective('My.Plugin_2', assetSchemeOnly: false),
-      'frame-ancestors otzaria-plugin://my.plugin-2 file:'
-      '${defaultTargetPlatform == TargetPlatform.windows ? ' otzaria-plugin-isolated://id-4d792e506c7567696e5f32' : ''}',
+      'frame-ancestors otzaria-plugin://my.plugin-2 file:',
     );
   });
 

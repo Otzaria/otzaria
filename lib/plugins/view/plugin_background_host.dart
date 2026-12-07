@@ -373,10 +373,8 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     if (mounted) setState(() => _entryExists = _entryExists == true || exists);
   }
 
-  WebUri get _entrypointUri => pluginEntrypointUri(
-    _localHtmlPath,
-    assetScheme: pluginAssetSchemeEnabled,
-  );
+  WebUri get _entrypointUri =>
+      pluginEntrypointUriFor(widget.plugin, _localHtmlPath);
 
   Future<void> _reloadFromDisk() async {
     if (!mounted) return;
@@ -446,24 +444,16 @@ class _BackgroundPluginRunnerState extends State<_BackgroundPluginRunner>
     }
     final contentBlockers = pluginContentBlockers;
     if (contentBlockers == null) return const SizedBox.shrink();
-    if (!pluginStorageReady(_entrypointUri)) return const SizedBox.shrink();
 
     return InAppWebView(
       webViewEnvironment: WebViewEnvironmentHolder.environment,
       initialUrlRequest: widget.plugin.isLocalhostDev
           ? null
           : URLRequest(url: _entrypointUri),
-      onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
-            url: request.url,
-            pluginId: widget.plugin.pluginId,
-            rootPath: widget.plugin.resolvedRootPath,
-            isolatedOrigin: pluginUsesIsolatedAssetOrigin,
-            headlessEntrypoint: _isHeadless
-                ? widget.plugin.entrypointPath
-                : null,
-            contentSecurityPolicy: await pluginContentSecurityPolicy(),
-          ),
+      onLoadResourceWithCustomScheme: (_, request) => servePluginResource(
+        request.url,
+        headlessEntrypoint: _isHeadless ? widget.plugin.entrypointPath : null,
+      ),
       initialSettings: InAppWebViewSettings(
         contentBlockers: contentBlockers,
         consoleMessageLevels: pluginConsoleMessageLevels,

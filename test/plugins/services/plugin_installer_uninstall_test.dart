@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -67,6 +70,52 @@ void main() {
     expect(await dataDir.exists(), isFalse);
     expect(await cacheDir.exists(), isFalse);
   });
+
+  test(
+    'legacy uninstall and reinstall switches to the isolated plugin origin',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final installer = PluginInstallerService(repository: repository);
+      Future<InstalledPlugin> install(String version) async {
+        final stage = await root.createTemp('stage-');
+        await File(p.join(stage.path, 'index.html')).writeAsString('<html/>');
+        await installer.finalizeInstall(
+          stage.path,
+          fixture
+              .installedPlugin(pluginId, stage.path, version: version)
+              .manifest,
+          grantedPermissions: const {},
+        );
+        return (await repository.getPlugin(pluginId))!;
+      }
+
+      final legacyUpdated = await install('1.1.0');
+      expect(
+        legacyUpdated.resolvedWindowsStorageOrigin,
+        PluginWindowsStorageOrigin.legacyFile,
+      );
+      expect(pluginAssetOriginFor(legacyUpdated), isNull);
+
+      await installer.uninstallPlugin(pluginId);
+      final fresh = await install('1.2.0');
+      expect(
+        fresh.resolvedWindowsStorageOrigin,
+        PluginWindowsStorageOrigin.isolated,
+      );
+      final origin = pluginAssetOriginFor(fresh);
+      expect(origin, startsWith('$isolatedPluginAssetScheme://'));
+      final updated = await install('1.3.0');
+      expect(pluginAssetOriginFor(updated), origin);
+      await installer.uninstallPlugin(pluginId);
+      final reinstalled = await install('1.4.0');
+      expect(pluginAssetOriginFor(reinstalled), origin);
+      expect(
+        reinstalled.resolvedWindowsStorageOrigin,
+        PluginWindowsStorageOrigin.isolated,
+      );
+    },
+  );
 
   test('איפוס נתונים מוחק data ו-cache ומשאיר את קבצי התוסף', () async {
     await PluginInstallerService(

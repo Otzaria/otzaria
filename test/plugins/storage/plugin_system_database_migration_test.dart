@@ -68,7 +68,7 @@ void main() {
     });
 
     test(
-      'pre-existing installations remain eligible for storage migration',
+      'pre-existing installations keep their implicit storage origin',
       () {
         db.execute(_legacyCreateTable);
         _seedLegacyRow(db, 'legacy.a');
