@@ -11,16 +11,12 @@ final RegExp _oracleHolyName = RegExp(
 
 String _oracle(String s, HolyNameStyle style) {
   return s.replaceAllMapped(_oracleHolyName, (match) {
-    var letters = 0;
-    for (var index = match.start - 1; index >= 0; index--) {
-      final char = s[index];
-      if (RegExp(r'[\p{Mn}]', unicode: true).hasMatch(char)) continue;
-      if (RegExp(r'[א-ת]').hasMatch(char)) {
-        if (++letters >= 3) return match.group(0)!;
-        continue;
-      }
-      break;
-    }
+    final before = s
+        .substring(0, match.start)
+        .replaceAll(RegExp(r'[\p{Mn}]', unicode: true), '');
+    final prefix = RegExp(r'[א-ת]*$').firstMatch(before)![0]!;
+    final isName = RegExp(r'^([ובכלמשהד]|[והמש][בכלמ])?$').hasMatch(prefix);
+    if (!isName) return match.group(0)!;
     return switch (style) {
       HolyNameStyle.kufKuf =>
         'י${match[1]}ק${match[2]}ו${match[3]}ק${match[4]}',

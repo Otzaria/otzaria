@@ -258,8 +258,8 @@ final RegExp _vowelsAndCantillation = RegExp(r'[֑-ׇ]');
 
 /// רגקס בסיסי לזיהוי שם הקודש (יהוה) עם ניקוד.
 ///
-/// הסינון של מקרים כמו "ויגביהוהו" מתבצע בקוד, כדי שנוכל להתעלם מסימני
-/// ניקוד וטעמים שלפני השם בלי לפספס מקרים כמו "לַֽיהֹוָֽה".
+/// הסינון של מקרים כמו "ויגביהוהו" או "ניהוה" מתבצע בקוד, כדי שנוכל להתעלם
+/// מסימני ניקוד וטעמים שלפני השם בלי לפספס מקרים כמו "לַֽיהֹוָֽה".
 final RegExp _holyName = RegExp(
   r"י([\p{Mn}]*)ה([\p{Mn}]*)ו([\p{Mn}]*)ה([\p{Mn}]*)",
   unicode: true,
@@ -2515,7 +2515,7 @@ List<Match> findReplaceableHolyNames(String s) {
     final match = _holyName.matchAsPrefix(s, i);
     if (match == null) continue;
     i = match.end - 1;
-    if (_hasThreeContiguousHebrewLettersBeforeMatch(s, match.start)) continue;
+    if (!_hasHolyNamePrefixBeforeMatch(s, match.start)) continue;
     (matches ??= <Match>[]).add(match);
   }
   return matches ?? const <Match>[];
@@ -2539,16 +2539,26 @@ bool _mayBeHolyName(String s, int yod) {
 
 final RegExp _nonspacingMark = RegExp(r'[\p{Mn}]', unicode: true);
 
-bool _hasThreeContiguousHebrewLettersBeforeMatch(String text, int matchStart) {
-  var contiguousLetters = 0;
+// ד נחוצה ל"יקרא דיהוה" (ארמית); אסור להחליף ברשימת divine_name_forms.
+const String _holyNameSinglePrefixes = 'ובכלמשהד';
+const String _holyNameOuterPrefixes = 'והמש';
+const String _holyNameInnerPrefixes = 'בכלמ';
 
+/// האם הרצף שלפני ההתאמה הוא תחילית אמיתית (אות שימוש, או שתיים כמו "ומ"),
+/// ולא חלק ממילה כמו "ניהוה" או "הגביהוהו".
+bool _hasHolyNamePrefixBeforeMatch(String text, int matchStart) {
+  var inner = -1;
+  var outer = -1;
   for (var index = matchStart - 1; index >= 0; index--) {
     final c = text.codeUnitAt(index);
 
     if (c >= 0x05D0 && c <= 0x05EA) {
-      contiguousLetters++;
-      if (contiguousLetters >= 3) {
-        return true;
+      if (inner < 0) {
+        inner = c;
+      } else if (outer < 0) {
+        outer = c;
+      } else {
+        return false;
       }
       continue;
     }
@@ -2561,7 +2571,12 @@ bool _hasThreeContiguousHebrewLettersBeforeMatch(String text, int matchStart) {
     break;
   }
 
-  return false;
+  if (inner < 0) return true;
+  if (outer < 0) {
+    return _holyNameSinglePrefixes.contains(String.fromCharCode(inner));
+  }
+  return _holyNameInnerPrefixes.contains(String.fromCharCode(inner)) &&
+      _holyNameOuterPrefixes.contains(String.fromCharCode(outer));
 }
 
 bool _isTeamimMark(int c) =>
