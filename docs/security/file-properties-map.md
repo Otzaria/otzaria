@@ -21,8 +21,8 @@
 | `otzaria.exe` | `windows/runner/Runner.rc` | Company=`אוצריא`; Description=`אוצריא`; Copyright=`Copyright (C) 2024 com.example...`; Product=`אוצריא`; קידוד 1252 | Company=`Otzaria Project`; Description=`Otzaria · אוצריא`; Product=`Otzaria / אוצריא`; Copyright=`Copyright (c) 2026 Otzaria Project`; Unicode (1200); FileVersion מ-pubspec |
 | `otzaria_launcher.exe` | `windows/launcher/launcher.rc` | Company=`אוצריא`; אין LegalCopyright; 1252 | כנ"ל + Description=`Otzaria portable launcher · מפעיל נייד של אוצריא`; OriginalFilename=`otzaria_launcher.exe` |
 | `otzaria_crash_wer.dll` | אין (`windows/crash_wer/CMakeLists.txt`) | אין VERSIONINFO | חדש: `windows/crash_wer/crash_wer.rc`, Description=`Otzaria crash report module · מודול דיווח קריסות של אוצריא` |
-| `otzaria_updater.exe` | `dart compile exe` ב-CI (`tool/updater/otzaria_updater.dart`) | אין VERSIONINFO | נדרש: הטמעה לפני החתימה (ראו "פער ידוע") |
-| `otzaria_verify.exe` | `dart compile exe` (`tool/verify/`, קיים ב-PR החתימות #6785, לא ב-`dev`) | אין VERSIONINFO | נדרש כנ"ל; יוגדר אחרי מיזוג #6785 |
+| `otzaria_updater.exe` | `dart compile exe` ב-CI (`tool/updater/otzaria_updater.dart`) | אין VERSIONINFO | `tool/windows/Set-OtzariaVersionInfo.ps1` מיד אחרי הקומפילציה, לפני `sign_tree.ps1` (x64 ו-ARM64) |
+| `otzaria_verify.exe` | `dart compile exe` (`tool/verify/`) ב-job של מסייע ההורדה | אין VERSIONINFO | הטמעה מיד אחרי הקומפילציה ולפני בניית מסייע ההורדה שאורז אותו |
 | `otzaria-<ver>-windows.exe` / `_arm64.exe` | `installer/otzaria.iss` | Publisher=`sivan22`; אין VersionInfo* (Inno כותב `0.0.0.0` וחברה ריקה) | Publisher=`Otzaria Project`; URL=`https://otzaria.org`; VersionInfoCompany/Copyright/Description=`Otzaria Setup · מתקין אוצריא`/ProductName/Version=`<ver>.0`/ProductTextVersion |
 | `otzaria-<ver>-windows-full.exe` / `_arm64-full.exe` | `installer/otzaria_full.iss` | כנ"ל | כנ"ל; Description=`Otzaria Setup (full) · מתקין אוצריא מלא` |
 | `Otzaria-Download-Assistant-windows.exe` | `installer/download_assistant.iss` | AppVersion=`1.0` קבוע; Publisher/VersionInfoCompany=`sivan22` | AppVersion/VersionInfoVersion מהתג המוטבע; Publisher/Company=`Otzaria Project`; ProductName נשאר `Otzaria Download Assistant · מסייע הורדה לאוצריא` |
@@ -46,7 +46,11 @@ DLL נייטיב שמקורם בריפו אחר (למשל מנוע החיפוש)
 | `.desktop` (deb/rpm) | אין Comment | `Comment` ו-`Comment[he]` נוספים ב-sed הקיים. `StartupWMClass` לא נוסף עד אימות WM_CLASS בפועל |
 | Android | `versionName`/`versionCode` מ-`local.properties`; `applicationId` | ללא שינוי (נבדק, תקין) |
 
-## פער ידוע: Dart AOT exe
+## Dart AOT exe
 
-`otzaria_updater.exe` ו-`otzaria_verify.exe` נוצרים ב-`dart compile exe` ללא VERSIONINFO. הטמעה נעשית על הקובץ הלא-חתום בלבד ולפני החתימה והגיבוב.
-הדוח מסמן חוסר מאפיינים כ-Problems ל-`-Strict`.
+`dart compile exe` אינו יוצר VERSIONINFO. `Set-OtzariaVersionInfo.ps1` מטמיע אותו (UpdateResource) על קובץ לא חתום בלבד, ומסרב לקובץ חתום ולקובץ שאינו ב-`product_identity.json`. נבדק מקומית: הקובץ ממשיך לרוץ אחרי ההטמעה.
+הדוח `Get-OtzariaFileProperties.ps1 -Strict` מסמן חוסר מאפיינים ברכיבי אוצריא.
+
+## סדר הפעולות בבנייה
+
+קומפילציה, הטמעת VERSIONINFO (rc בקומפילציה, `Set-OtzariaVersionInfo.ps1` ל-Dart), `sign_tree.ps1`, אריזת ZIP/מתקינים, מניפסט, attestation. אין שינוי של קובץ אחרי החתימה.

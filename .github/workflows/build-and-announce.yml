@@ -969,6 +969,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
           dart compile exe otzaria_verify.dart -o otzaria_verify.exe
           if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+          ../windows/Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe -Version (Select-String -Path ../../pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
       - name: Build Download Assistant (non-fatal helper tool)
