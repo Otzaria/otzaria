@@ -4,12 +4,7 @@ import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
-import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
-import 'package:otzaria/data/repository/text_book_repository.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart'
-    show getTitleFromPath;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 /// הבחירה בגוף מפרש, באופסטים של הטקסט המרונדר ללא כותרות הפריט.
@@ -122,29 +117,25 @@ Set<int> selectedCommentarySourceSegments(
 }
 
 Future<List<String>> _readSourceLines(Link link) async {
-  final range =
-      await TextBookRepository(
-        fileSystem: FileSystemData.instance,
-      ).getBookContentRange(
-        TextBook(
-          id: link.targetBookId,
-          title: getTitleFromPath(link.path2),
-          categoryId: link.targetCategoryId,
-          fileType: link.targetFileType,
-          source: link.targetSource,
-        ),
-        startLine: link.index2 - 1,
-        endLine: link.index2End ?? link.index2,
-      );
-  return range?.lines ?? const [];
+  final lines = await link.contentLines;
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.lineIndex != link.index2 - 1 + i ||
+        line.content.startsWith('שגיאה')) {
+      return const [];
+    }
+  }
+  return lines.map((line) => line.content).toList();
 }
 
 /// סופר רק קטעים נבחרים, בנפרד לכל ספר מוגן ובמסד שלו.
+/// [countUnmapped] סופר טווח מלא לפריט שנכלל בבחירה ואין לו מדידת גוף.
 Future<CommentaryCopyGuard> buildCommentaryCopyGuard(
   Iterable<Link> links, {
   required CommentarySourceSelection? Function(Link) selectionOf,
   required RenderSettings renderSettings,
   bool selectAll = false,
+  bool countUnmapped = false,
   Future<BookProtection> Function(Link)? protectionResolver,
   Future<List<String>> Function(Link)? sourceResolver,
 }) async {
@@ -155,7 +146,7 @@ Future<CommentaryCopyGuard> buildCommentaryCopyGuard(
   final segmentsByBook = <String, Set<int>>{};
   for (final link in links) {
     final selection = selectAll ? null : selectionOf(link);
-    if (!selectAll && selection == null) continue;
+    if (!selectAll && !countUnmapped && selection == null) continue;
     final key = link.targetIdentityKey;
     final protection = protectionByBook[key] ??= await protectionOf(link);
     if (!protection.isProtected) continue;
@@ -165,11 +156,11 @@ Future<CommentaryCopyGuard> buildCommentaryCopyGuard(
         selection != null &&
         ((selection.start == 0 && selection.end == selection.text.length) ||
             (selection.end == 0 && selection.start == selection.text.length));
-    if (!selectAll && !fullBody && last != link.index2) {
+    if (selection != null && !fullBody && last != link.index2) {
       try {
         selected = selectedCommentarySourceSegments(
           link,
-          selection!,
+          selection,
           (await read(link))
               .map(
                 (raw) => renderSelectionLine(

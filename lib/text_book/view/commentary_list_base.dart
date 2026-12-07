@@ -94,6 +94,7 @@ import 'dart:math' show min, max;
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -415,18 +416,45 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   String _getLinkKey(Link link) => commentaryLinkKey(link);
 
-  Future<CommentaryCopyGuard?> _multiItemCopyGuard() async {
+  Future<CommentaryCopyGuard?> _multiItemCopyGuard() async =>
+      _captureMultiItemCopyGuard()?.call();
+
+  /// הבחירה נלכדת עכשיו, וההגבלה נבדקת רק בקריאה לתוצאה: בגרירה החוצה
+  /// הבחירה כבר משתנה עד שהגרירה מתחילה.
+  Future<CommentaryCopyGuard> Function()? _captureMultiItemCopyGuard() {
     final links = selectedItemLinks(_itemKeys, _orderedLinks, _getLinkKey);
     if (links.isEmpty) return null;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return null;
-    return buildCommentaryCopyGuard(
+    final selections = {
+      for (final link in links)
+        _getLinkKey(link): CommentarySelectionTracker.selectionIn(
+          _itemKeys[_getLinkKey(link)]!,
+        ),
+    };
+    return () => buildCommentaryCopyGuard(
       links,
-      selectionOf: (link) =>
-          CommentarySelectionTracker.selectionIn(_itemKeys[_getLinkKey(link)]!),
+      selectionOf: (link) => selections[_getLinkKey(link)],
       renderSettings: RenderSettings.fromProfile(
         state.commentaryDisplayProfile,
       ),
+    );
+  }
+
+  /// גרירת הטקסט הנבחר החוצה: אותו תוכן ואותה הגבלה כמו Ctrl+C (issue #6780).
+  SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
+    final selection = _selectionForCopy(
+      capturedText,
+      _lastSelectedLink.value,
+    );
+    final text = selection.text;
+    if (text == null) return null;
+    return ContextMenuUtils.captureFormattedTextDrag(
+      context: context,
+      plainText: text,
+      fontSize: widget.fontSize,
+      link: selection.link,
+      guard: _captureMultiItemCopyGuard(),
     );
   }
 
@@ -2413,26 +2441,31 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                                   fontSize: widget.fontSize,
                                 ),
                             child: RtlSelectionShortcuts(
-                              child: SelectionArea(
-                                key: _selectionAreaKey,
-                                focusNode: _selectionAreaFocusNode,
-                                contextMenuBuilder: (context, _) =>
-                                    const SizedBox.shrink(),
-                                onSelectionChanged: (selection) =>
-                                    _onListSelectionChanged(
-                                      selection?.plainText,
-                                    ),
-                                child: PenSelectionGestures(
+                              child: SelectedTextDragRegion(
+                                selectedText: () => _savedSelectedText.value,
+                                captureContent: _captureSelectedTextDrag,
+                                child: SelectionArea(
+                                  key: _selectionAreaKey,
+                                  focusNode: _selectionAreaFocusNode,
+                                  contextMenuBuilder: (context, _) =>
+                                      const SizedBox.shrink(),
                                   onSelectionChanged: (selection) =>
                                       _onListSelectionChanged(
                                         selection?.plainText,
                                       ),
-                                  child: ScrollablePositionedListScrollbar(
-                                    scrollController: _itemScrollController,
-                                    itemCount: flatItems.length,
-                                    onNavigationStart: _cancelPendingNavigation,
-                                    child: SmoothWheelScroll(
-                                      child: _trackHeaderScroll(listView),
+                                  child: PenSelectionGestures(
+                                    onSelectionChanged: (selection) =>
+                                        _onListSelectionChanged(
+                                          selection?.plainText,
+                                        ),
+                                    child: ScrollablePositionedListScrollbar(
+                                      scrollController: _itemScrollController,
+                                      itemCount: flatItems.length,
+                                      onNavigationStart:
+                                          _cancelPendingNavigation,
+                                      child: SmoothWheelScroll(
+                                        child: _trackHeaderScroll(listView),
+                                      ),
                                     ),
                                   ),
                                 ),

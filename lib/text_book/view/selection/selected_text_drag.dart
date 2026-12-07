@@ -364,6 +364,9 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       return widget.child;
     }
     return Listener(
+      // Some selection regions only contribute translucent hit-test entries.
+      // Observe their pointer events without taking over selection gestures.
+      behavior: HitTestBehavior.translucent,
       onPointerDown: _down,
       onPointerMove: _move,
       onPointerUp: _up,

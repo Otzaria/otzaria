@@ -9,10 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -27,6 +29,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -63,6 +66,47 @@ void main() {
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
+
+  for (final fullScreen in [false, true]) {
+    testWidgets(
+      'גרירה ממפרשי PDF כוללת בחירה מלאה עצלה והגבלת מו״ל (טאב: $fullScreen)',
+      (tester) async {
+        final tab = _bigGroupTab(100, group: 8);
+        addTearDown(tab.dispose);
+        final protection = BookProtectionRepository.instance;
+        addTearDown(protection.debugReset);
+        protection.debugRepositoryFor = (_) async =>
+            _ProtectedCommentaryRepository(tab.activeCommentators.single);
+        await tester.pumpWidget(
+          _wrap(_panel(tab, isFullScreen: fullScreen)),
+        );
+        await tester.pumpAndSettle();
+
+        final dragFinder = find.byType(SelectedTextDragRegion);
+        final drag = tester.widget<SelectedTextDragRegion>(dragFinder);
+        final region = tester.state<SelectableRegionState>(
+          find.descendant(
+            of: dragFinder,
+            matching: find.byType(SelectableRegion),
+          ),
+        );
+        region.selectAll();
+        await tester.pump();
+        final text = drag.selectedText()!;
+        expect('טָהוֹר'.allMatches(text), hasLength(100));
+        final protectedDrag = drag.captureContent(text)!;
+        region.clearSelection();
+        await tester.pump();
+        expect(await protectedDrag(), isNull);
+
+        protection.debugRepositoryFor = (_) async => null;
+        region.selectAll();
+        await tester.pump();
+        final content = await drag.captureContent(drag.selectedText()!)!();
+        expect('טָהוֹר'.allMatches(content!.plainText), hasLength(100));
+      },
+    );
+  }
 
   testWidgets('בחירה מלאה מעתיקה גם קטעים שטרם נבנו', (tester) async {
     final tab = _bigGroupTab(100);
@@ -619,8 +663,10 @@ PdfCommentaryPanel _panel(
   PdfBookTab tab, {
   TextDisplayProfile profile = TextDisplayProfile.defaults,
   double? contentMaxWidth,
+  bool isFullScreen = false,
 }) => PdfCommentaryPanel(
   displayProfile: profile,
+  isFullScreen: isFullScreen,
   tab: tab,
   linksCount: tab.links.length,
   openBookCallback: (_) {},
@@ -630,6 +676,21 @@ PdfCommentaryPanel _panel(
     LinkGroup(bookTitle: tab.activeCommentators.single, links: links),
   ],
 );
+
+class _ProtectedCommentaryRepository extends Fake implements SeforimRepository {
+  _ProtectedCommentaryRepository(this.title);
+
+  final String title;
+
+  @override
+  Future<BookProtectionTables> getBookProtectionTables() async => (
+    levels: {1: 2},
+    banners: <int, String>{},
+    booksByTitle: <String, List<({int id, int? categoryId})>>{
+      title: [(id: 1, categoryId: 1)],
+    },
+  );
+}
 
 /// One commentator with [count] commentaries on the shown range.
 PdfBookTab _bigGroupTab(int count, {int group = 1}) {

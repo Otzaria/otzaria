@@ -34,6 +34,7 @@ import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -1067,8 +1068,45 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
                 fallbackLink ??
                 (selectedLinks.length == 1 ? selectedLinks.single : null),
       removeNikud: removeNikud,
+      copyProfile: widget.copyDisplayProfile,
       protection: guard.protection,
       segmentCount: guard.segmentCount,
+    );
+  }
+
+  SelectedTextDragPreparation? _captureSelectedTextDrag(String capturedText) {
+    final text = _restoreLineBreaks(capturedText);
+    if (text == null) return null;
+    final selectAll = _commentarySelectionDelegate.hasCurrentFullSelection;
+    final selectedLinks = selectAll
+        ? const <Link>[]
+        : selectedItemLinks(_itemKeys, _orderedLinks, _getLinkKey);
+    // בחירה מלאה כוללת גם פריטים שטרם נבנו, רק בקבוצות המורחבות.
+    final links = selectedLinks.isNotEmpty
+        ? selectedLinks
+        : [
+            for (final item in _flatItems) ?item.link,
+          ];
+    final selections = {
+      for (final link in selectedLinks)
+        link: CommentarySelectionTracker.selectionIn(
+          _itemKeys[_getLinkKey(link)]!,
+        ),
+    };
+    final renderSettings = RenderSettings.fromProfile(widget.displayProfile);
+    return ContextMenuUtils.captureFormattedTextDrag(
+      context: context,
+      plainText: text,
+      fontSize: widget.fontSize,
+      link: (selectAll ? links : selectedLinks).singleOrNull,
+      copyProfile: widget.copyDisplayProfile,
+      guard: () => buildCommentaryCopyGuard(
+        links,
+        selectionOf: (link) => selections[link],
+        selectAll: selectAll,
+        countUnmapped: true,
+        renderSettings: renderSettings,
+      ),
     );
   }
 
@@ -1209,7 +1247,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         selectedText: _currentSelectedText,
         fontSize: widget.fontSize,
       ),
-      child: _wrapWithSelection(child),
+      child: SelectedTextDragRegion(
+        selectedText: () => _currentSelectedText,
+        captureContent: _captureSelectedTextDrag,
+        child: _wrapWithSelection(child),
+      ),
     );
   }
 
