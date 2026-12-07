@@ -184,12 +184,14 @@ class _DelayedFileServer extends PluginFileServer {
   Future<PluginFileRegistration> register({
     required String pluginId,
     required String canonicalPath,
+    String? frameAncestorOrigin,
     void Function()? checkAccess,
   }) async {
     await _delay();
     return super.register(
       pluginId: pluginId,
       canonicalPath: canonicalPath,
+      frameAncestorOrigin: frameAncestorOrigin,
       checkAccess: checkAccess,
     );
   }
@@ -198,6 +200,7 @@ class _DelayedFileServer extends PluginFileServer {
   Future<String> registerWithToken({
     required String pluginId,
     required String canonicalPath,
+    String? frameAncestorOrigin,
     void Function()? checkAccess,
     required String token,
   }) async {
@@ -205,6 +208,7 @@ class _DelayedFileServer extends PluginFileServer {
     return super.registerWithToken(
       pluginId: pluginId,
       canonicalPath: canonicalPath,
+      frameAncestorOrigin: frameAncestorOrigin,
       checkAccess: checkAccess,
       token: token,
     );

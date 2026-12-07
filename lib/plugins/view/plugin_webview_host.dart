@@ -219,10 +219,33 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return PluginNetworkPolicy.none;
       });
 
+  String? get _pluginAssetOrigin => pluginAssetOriginFor(plugin);
+
+  bool get _pluginUsesFileAssets =>
+      !plugin.isLocalhostDev && _pluginAssetOrigin == null;
+
+  Future<CustomSchemeResponse?> servePluginResource(
+    WebUri url, {
+    String? headlessEntrypoint,
+  }) async {
+    final origin = _pluginAssetOrigin;
+    if (origin == null) return null;
+    return servePluginAsset(
+      url: url,
+      pluginId: plugin.pluginId,
+      rootPath: plugin.resolvedRootPath,
+      origin: origin,
+      headlessEntrypoint: headlessEntrypoint,
+      contentSecurityPolicy: await pluginContentSecurityPolicy(),
+    );
+  }
+
   /// ה-CSP שמצורף לכל קובץ של התוסף שמוגש דרך אוצריא.
   Future<String> pluginContentSecurityPolicy() async =>
       buildPluginContentSecurityPolicy(
         pluginId: plugin.pluginId,
+        assetOrigin: _pluginAssetOrigin,
+        allowFileAssets: _pluginUsesFileAssets,
         policy: await networkPolicy,
         fileServerPort: await PluginFileServer.instance.ensurePort(),
       );
@@ -637,19 +660,6 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// ה-URI של נקודת הכניסה — `file://` ברוב הפלטפורמות, ובמק דרך
-  /// [pluginAssetScheme].
-  WebUri pluginEntrypointUri(String htmlPath, {required bool assetScheme}) =>
-      plugin.isLocalhostDev
-      ? WebUri(htmlPath)
-      : assetScheme
-      ? pluginAssetUri(
-          pluginId: plugin.pluginId,
-          rootPath: plugin.resolvedRootPath,
-          filePath: htmlPath,
-        )
-      : WebUri.uri(Uri.file(htmlPath));
-
   /// רושם את ה-controller אצל ה-Dispatcher וה-bridge (ו-[onAttached]);
   /// שרת פיתוח נטען כאן ([entrypoint]) ולא ב-initialUrlRequest.
   /// בכשל מבטל את הרישום ומחזיר false.
@@ -758,9 +768,16 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         await onDeepLink(uri, navigationAction);
         return NavigationActionPolicy.CANCEL;
       }
-      if (uri.scheme == pluginAssetScheme) return NavigationActionPolicy.ALLOW;
+      if (isPluginAssetScheme(uri.scheme)) {
+        final origin = Uri.tryParse(_pluginAssetOrigin ?? '');
+        return origin?.scheme == uri.scheme && origin?.host == uri.host
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      }
       if (uri.scheme == 'file') {
-        if (_isInsideRoot(uri)) return NavigationActionPolicy.ALLOW;
+        if (_pluginUsesFileAssets && _isInsideRoot(uri)) {
+          return NavigationActionPolicy.ALLOW;
+        }
       } else if (uri.scheme == 'data' ||
           uri.scheme == 'blob' ||
           uri.scheme == 'about') {
@@ -793,6 +810,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
     try {
       final uri = request.url;
       if (headless &&
+          _pluginUsesFileAssets &&
           uri.scheme == 'file' &&
           isPluginHeadlessShellPath(
             uri.toFilePath(),
@@ -806,7 +824,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         );
       }
       if (uri.scheme == 'file') {
-        if (!_isInsideRoot(uri)) return _forbidden();
+        if (!_pluginUsesFileAssets || !_isInsideRoot(uri)) return _forbidden();
         // כל קובץ מוגש מכאן עם ה-CSP, לא רק HTML: גם SVG או XML שנפתחים כמסמך
         // מריצים סקריפט, ו-Worker מקבל את המדיניות מתשובת הסקריפט שלו.
         final path = uri.toFilePath();

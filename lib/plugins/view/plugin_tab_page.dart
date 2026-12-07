@@ -118,9 +118,7 @@ InAppWebViewSettings buildPluginTabWebViewSettings({
     // הפורק מנתק והורס renderer מת ומשלים את בקשות ה-JavaScript הממתינות.
     useOnRenderProcessGone: true,
     isInspectable: isDevelopment || kDebugMode,
-    resourceCustomSchemes: pluginAssetSchemeEnabled
-        ? const [pluginAssetScheme]
-        : const [],
+    resourceCustomSchemes: pluginAssetResourceSchemes,
   );
 }
 
@@ -574,7 +572,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   WebUri get _entrypointUri =>
-      pluginEntrypointUri(localHtmlPath, assetScheme: pluginAssetSchemeEnabled);
+      pluginEntrypointUriFor(widget.plugin, localHtmlPath);
 
   /// ה-URL שהטאב הזה ביקש ליצור — מפתח ההתאמה מול אירוע כשל.
   String _expectedCreationUrl() => _entrypointUri.toString();
@@ -782,13 +780,8 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       initialUrlRequest: widget.plugin.isLocalhostDev
           ? null
           : URLRequest(url: _entrypointUri),
-      onLoadResourceWithCustomScheme: (controller, request) async =>
-          servePluginAsset(
-            url: request.url,
-            pluginId: widget.plugin.pluginId,
-            rootPath: widget.plugin.resolvedRootPath,
-            contentSecurityPolicy: await pluginContentSecurityPolicy(),
-          ),
+      onLoadResourceWithCustomScheme: (_, request) =>
+          servePluginResource(request.url),
       initialSettings: buildPluginTabWebViewSettings(
         isDevelopment: widget.plugin.isDevelopment,
         contentBlockers: contentBlockers,
@@ -1009,7 +1002,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         // באנדרואיד גם משאבי משנה מפעילים onReceivedError.
         // רק כשל במסמך הראשי מפיל את התוסף.
         if (request.url.scheme == 'file' ||
-            request.url.scheme == pluginAssetScheme) {
+            isPluginAssetScheme(request.url.scheme)) {
           if (request.isForMainFrame == false) {
             debugPrint(
               'Plugin [${widget.plugin.pluginId}] subresource load failed: '

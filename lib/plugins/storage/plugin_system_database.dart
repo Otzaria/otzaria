@@ -231,6 +231,12 @@ class PluginSystemDatabase {
         'ALTER TABLE plugin_installation ADD COLUMN user_order INTEGER',
       );
     }
+    if (!cols.any((c) => c['name'] == 'windows_storage_origin')) {
+      db.execute(
+        'ALTER TABLE plugin_installation ADD COLUMN '
+        'windows_storage_origin TEXT',
+      );
+    }
     final hasHiddenCol = cols.any((c) => c['name'] == 'hidden_from_tools');
     if (!hasHiddenCol) {
       db.execute(
@@ -309,7 +315,8 @@ class PluginSystemDatabase {
         updated_at TEXT NOT NULL,
         source_type TEXT NOT NULL DEFAULT 'packaged',
         dev_root_path TEXT,
-        user_order INTEGER
+        user_order INTEGER,
+        windows_storage_origin TEXT
       )
     ''');
 
