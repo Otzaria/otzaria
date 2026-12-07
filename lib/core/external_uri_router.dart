@@ -204,6 +204,15 @@ class ReindexLibraryAction extends ExternalUriAction {
   const ReindexLibraryAction();
 }
 
+/// עדכון הספרייה מהמראה שהמעדכן הלא-מקוון כתב לכונן, אחרי אישור המשתמש.
+///
+/// [requestId] — מזהה שהמבקש מצפה למצוא ביומן התוצאות; `null` כשלא נשלח.
+class UpdateLibraryFromMirrorAction extends ExternalUriAction {
+  final String mirrorPath;
+  final String? requestId;
+  const UpdateLibraryFromMirrorAction(this.mirrorPath, {this.requestId});
+}
+
 /// פתיחת חלון אוצריא חדש וריק (ללא כרטיסיה).
 class OpenNewWindowAction extends ExternalUriAction {
   const OpenNewWindowAction();
@@ -281,10 +290,13 @@ class ShowInfoAction extends ExternalUriAction {
 ///     (ה-callback חייב להיות באותו origin של כתובת ההורדה)
 /// * `otzaria://plugin/install-local?path=<abs-path>` – התקנת תוסף מקובץ מקומי
 ///   (משמש לשיוך קובץ `.otzplugin` במערכת ההפעלה). הנתיב חייב להיות מוחלט,
-///   להסתיים ב-`.otzplugin`, ואינו נתיב UNC/התקן (ראה `_localPluginPathRejection`).
+///   להסתיים ב-`.otzplugin`, ואינו נתיב UNC/התקן (ראה `_untrustedPathRejection`).
 /// * `otzaria://window/new`                – פתיחת חלון אוצריא חדש וריק
 /// * `otzaria://library/reindex`            – רענון הספרייה מהדיסק ועדכון האינדקס
 ///   (מיועד לתוכנה חיצונית שמעדכנת את קבצי הספרייה)
+/// * `otzaria://library/update-from-mirror?path=<abs-path>` – עדכון הספרייה
+///   מהמראה שבתיקייה, אחרי אישור המשתמש. הנתיב נבדק כמו ב-install-local
+///   - `&request=<id>` מזהה הבקשה ביומן התוצאות (`[A-Za-z0-9_-]`, עד 64 תווים)
 /// * `otzaria://info`                       – דוח JSON מלא (תוכנה + ספרייה + תוספים + שגיאות)
 /// * `otzaria://info/app`                   – מידע על התוכנה (גרסה, תאריכי התקנה/עדכון, סוג התקנה)
 /// * `otzaria://info/library`               – מידע על הספרייה (גרסה, תאריך עדכון, מספרי ספרים)
@@ -429,7 +441,14 @@ class ExternalUriRouter {
       if (segments.length == 1 && segments.first.toLowerCase() == 'reindex') {
         return const ReindexLibraryAction();
       }
-      return null;
+      final mirror = _rawMirrorUpdate(uri);
+      if (mirror == null || _mirrorUpdateRejection(mirror) != null) {
+        return null;
+      }
+      return UpdateLibraryFromMirrorAction(
+        mirror.path,
+        requestId: mirror.requestId,
+      );
     }
     if (host == 'window') {
       final segments = uri.pathSegments
@@ -577,19 +596,79 @@ class ExternalUriRouter {
     return reason == null ? null : (path: rawPath, reason: reason);
   }
 
-  /// הקשר הנתיבים לאימות `install-local` — סמנטיקת הפלטפורמה הנוכחית.
+  static ({String path, String? requestId})? _rawMirrorUpdate(Uri uri) {
+    final segments = uri.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    if (segments.length != 1 ||
+        segments.first.toLowerCase() != 'update-from-mirror') {
+      return null;
+    }
+    final parameters = _queryParametersOf(uri);
+    final path = parameters['path']?.trim();
+    if (path == null || path.isEmpty) return null;
+    final requestId = parameters['request']?.trim();
+    return (
+      path: path,
+      requestId: requestId == null || requestId.isEmpty ? null : requestId,
+    );
+  }
+
+  static final _requestIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+  static String? _mirrorUpdateRejection(
+    ({String path, String? requestId}) request,
+  ) {
+    final requestId = request.requestId;
+    if (requestId != null && !_requestIdPattern.hasMatch(requestId)) {
+      return 'invalid request id';
+    }
+    return _untrustedPathRejection(request.path);
+  }
+
+  /// קישור update-from-mirror שנדחה: הנתיב, מזהה הבקשה כשהוא תקין, והסיבה.
+  static ({String path, String? requestId, String reason})?
+  rejectedMirrorUpdate(Uri uri) {
+    if (uri.scheme.toLowerCase() != 'otzaria' ||
+        uri.host.toLowerCase() != 'library') {
+      return null;
+    }
+    final request = _rawMirrorUpdate(uri);
+    if (request == null) return null;
+    final reason = _mirrorUpdateRejection(request);
+    if (reason == null) return null;
+    final requestId = request.requestId;
+    return (
+      path: request.path,
+      // מזהה פגום לא נכתב ליומן: הקורא אינו יכול להתאים אותו ממילא.
+      requestId: requestId != null && _requestIdPattern.hasMatch(requestId)
+          ? requestId
+          : null,
+      reason: reason,
+    );
+  }
+
+  /// הקשר הנתיבים לאימות נתיבים מקישור — סמנטיקת הפלטפורמה הנוכחית.
   /// ניתן להחלפה בבדיקות כדי לאמת התנהגות Windows/POSIX מכל פלטפורמה.
   @visibleForTesting
   static p.Context pathContext = p.context;
 
-  /// הסיבה לדחיית נתיב מקומי להתקנת תוסף, או `null` כשהוא בטוח. קישור `otzaria://` ניתן להפעלה
-  /// מדף אינטרנט, ולכן הנתיב אינו מהימן:
+  /// הסיבה לדחיית נתיב מקומי להתקנת תוסף, או `null` כשהוא בטוח. מעבר
+  /// ל-[_untrustedPathRejection], חובה סיומת `.otzplugin` כדי לא לקרוא קובץ
+  /// שרירותי מהדיסק.
+  static String? _localPluginPathRejection(String path) =>
+      _untrustedPathRejection(path) ??
+      (path.toLowerCase().endsWith('.otzplugin')
+          ? null
+          : 'not a .otzplugin file');
+
+  /// הסיבה לדחיית נתיב מקישור, או `null` כשהוא בטוח. קישור `otzaria://` ניתן
+  /// להפעלה מדף אינטרנט, ולכן הנתיב אינו מהימן:
   /// - נתיב UNC/התקן (`\\server\share`, `\\.\`, `\\?\`, `//host`) נדחה —
   ///   עצם קריאתו גורמת ל-Windows לפתוח חיבור SMB ולדלוף אישורי NTLM לתוקף.
   /// - חובה נתיב מוחלט בסמנטיקת הפלטפורמה הנוכחית (החוזה הוא `<abs-path>`);
   ///   נתיב יחסי נפתר מול תיקיית העבודה ולכן אינו מהימן מקישור חיצוני.
-  /// - חובה סיומת `.otzplugin` כדי לא לקרוא קובץ שרירותי מהדיסק.
-  static String? _localPluginPathRejection(String path) {
+  static String? _untrustedPathRejection(String path) {
     if (path.startsWith(r'\\') || path.startsWith('//')) {
       return 'UNC or device paths are not allowed';
     }
@@ -600,9 +679,7 @@ class ExternalUriRouter {
         !RegExp(r'^[A-Za-z]:').hasMatch(path)) {
       return 'path has no drive letter';
     }
-    return path.toLowerCase().endsWith('.otzplugin')
-        ? null
-        : 'not a .otzplugin file';
+    return null;
   }
 
   static ExternalUriAction? _parseOpen(Uri uri) {

@@ -1,3 +1,4 @@
+import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 /// מחלץ קובץ `.zst` אל הדיסק. אינו נתמך ללא dart:ffi.
@@ -14,6 +15,14 @@ Future<FileExtractionResult> extractVerifiedToFile(
   String outputPath, {
   required int maxOutputBytes,
   int? maxWindowLog,
+  bool Function()? isCancelled,
+  void Function(int bytesWritten)? onProgress,
+}) => throw UnsupportedError('חילוץ zst אינו נתמך בפלטפורמה זו');
+
+Future<SourceVerifiedExtraction> extractSourceVerifiedToFile(
+  String archivePath,
+  String outputPath, {
+  required int maxOutputBytes,
   bool Function()? isCancelled,
   void Function(int bytesWritten)? onProgress,
 }) => throw UnsupportedError('חילוץ zst אינו נתמך בפלטפורמה זו');
