@@ -9,6 +9,8 @@
 /tool/release/                 @palmoni5 @Y-PLONI
 /tool/verify/                  @palmoni5 @Y-PLONI
 /tool/version/                 @palmoni5 @Y-PLONI
+# The version bump workflow updates this data on each numbered release.
+/tool/version/version.json
 /docs/security/                @palmoni5 @Y-PLONI
 /lib/update/                   @palmoni5 @Y-PLONI
 /CODE_SIGNING_POLICY.md        @palmoni5 @Y-PLONI
