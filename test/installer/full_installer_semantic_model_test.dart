@@ -105,10 +105,7 @@ void main() {
                 _routine(helper, 'function CopySemanticModelDirectory('),
                 _routine(helper, 'function CopyExistingPdfFiles('),
                 cleanupHelper,
-                swap.replaceAll(
-                  RegExp(r'#ifdef BundledBavliPdf[\s\S]*?#endif'),
-                  '',
-                ),
+                swap,
               ].join('\n\n'),
             );
         final input = File(p.join(work.path, 'probe.pas'));

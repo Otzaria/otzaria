@@ -199,11 +199,11 @@ class DatabaseConstants {
     return marker.readAsStringSync().trim() == talmudBavliInstallingMarker;
   }
 
-  static String get talmudUpdateLockPath =>
+  static String get _talmudUpdateLockPath =>
       path.join(Directory.systemTemp.path, 'otzaria_talmud-update');
 
-  /// Call while holding [talmudUpdateLockPath], the same lock as the updater.
-  static Future<bool> recoverTalmudUpdateBackup(String directory) async {
+  /// Call while holding the lock used by earlier versions of the updater.
+  static Future<bool> _recoverTalmudUpdateBackup(String directory) async {
     final target = await FileSystemEntity.type(directory, followLinks: false);
     final backup = '$directory.update-old';
     if (target != FileSystemEntityType.notFound ||
@@ -225,8 +225,8 @@ class DatabaseConstants {
         if (!await directory.exists()) {
           if (!await Directory('$candidate.update-old').exists()) continue;
           await withFileOperationLock(
-            talmudUpdateLockPath,
-            () => recoverTalmudUpdateBackup(candidate),
+            _talmudUpdateLockPath,
+            () => _recoverTalmudUpdateBackup(candidate),
           );
           if (!await directory.exists()) continue;
         }

@@ -1,78 +1,29 @@
-import 'package:otzaria/library_update/services/bavli_library_schema.dart';
 import 'package:otzaria/core/download_http_client.dart';
 import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:otzaria/core/error_log_file.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/tools/biographies/data/biographies_downloader.dart';
 import 'package:otzaria/utils/download_sidecar.dart';
-import 'package:otzaria/utils/file/tar_zst_extractor.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
-/// מוודא שהקבצים הנלווים לספרייה — התלמוד הבבלי, קטלוג otzar-HB ומילון
-/// החיפוש — קיימים ומעודכנים, כחלק מזרימת עדכון הספרייה.
-///
-/// פרטי נכס התלמוד ב-release (ראה [CompanionAssetsService.findLatestTalmudRelease]).
-typedef TalmudRelease = ({
-  String tag,
-  String assetUrl,
-  int size,
-  String id,
-  String updatedAt,
-  String? sha256,
-});
-
 enum CompanionAssetPhase { checking, downloading, extracting, applying }
-
-typedef CompanionTarExtractor = Future<void> Function(
-  String archivePath,
-  String outputDir,
-  void Function(double progress)? onProgress, {
-  required int maxOutputBytes,
-  bool Function()? isCancelled,
-});
 
 typedef CompanionAssetStatusCallback = void Function(
   String message,
   CompanionAssetPhase phase,
 );
 
-/// נזרק כשסריקת ה-releases הושלמה בלי למצוא את נכס התלמוד באף אחד מהם —
-/// להבדיל מכשל רשת/API, שבו ייתכן שהנכס קיים אך לא ניתן היה לאתרו.
-class TalmudAssetNotFoundException implements Exception {
-  @override
-  String toString() =>
-      'לא נמצא ${DatabaseConstants.talmudBavliArchiveFileName} באף release';
-}
-
-/// כל פריט הוא best-effort: כשל (אין רשת, קובץ נעול) נרשם ללוג ולא מפיל את
-/// העדכון. הקטלוג והמילון משתמשים במנגנוני הגרסה הקיימים שלהם; לתלמוד נוסף
-/// כאן סימון גרסה בקובץ בתוך התיקייה — digest של הנכס (או תג ה-release
-/// כ-fallback כשאין digest).
 class CompanionAssetsService {
-  static const String talmudReleaseApi =
-      'https://api.github.com/repos/Otzaria/otzaria-library/releases/latest';
-  static const String talmudVersionFileName =
-      DatabaseConstants.talmudBavliVersionFileName;
-
-  /// נכתב לקובץ הגרסה לפני החילוץ; חילוץ שנקטע משאיר אותו, וכך שכבת הספרייה
-  /// מתעלמת מההתקנה החלקית וההרצה הבאה מורידה מחדש.
-  static const String talmudInstallingMarker =
-      DatabaseConstants.talmudBavliInstallingMarker;
-  static const Duration _apiTimeout = Duration(seconds: 15);
   static const Duration _downloadConnectTimeout = Duration(seconds: 20);
   static const Duration _downloadStallTimeout = Duration(seconds: 60);
 
@@ -80,13 +31,8 @@ class CompanionAssetsService {
   final ExternalCatalogRepository Function() _catalogRepository;
   final MagicDictionaryDownloader Function() _dictionaryFactory;
   final BiographiesDownloader Function() _biographiesFactory;
-  final CompanionTarExtractor _extractTarArchive;
   final int maxExtractedBytes;
-  final List<String> Function() _talmudDirsProvider;
-  final String Function() _databasePath;
   final VoidCallback _invalidateExternalBooksCache;
-  final VoidCallback _invalidateLibraryCaches;
-  final String _talmudReleaseApiUrl;
   final void Function(String? libraryTag)? _scheduleSemanticVectorsUpdate;
 
   CompanionAssetsService({
@@ -94,13 +40,8 @@ class CompanionAssetsService {
     ExternalCatalogRepository Function()? catalogRepository,
     MagicDictionaryDownloader Function()? dictionaryFactory,
     BiographiesDownloader Function()? biographiesFactory,
-    CompanionTarExtractor? extractTarArchive,
     this.maxExtractedBytes = kDefaultMaxExtractedBytes,
-    List<String> Function()? talmudDirsProvider,
-    String Function()? databasePath,
     VoidCallback? invalidateExternalBooksCache,
-    VoidCallback? invalidateLibraryCaches,
-    String? talmudReleaseApiUrl,
     this._scheduleSemanticVectorsUpdate,
   }) : _clientFactory = clientFactory ?? http.Client.new,
        _catalogRepository =
@@ -112,37 +53,13 @@ class CompanionAssetsService {
                  TantivyDataProvider.instance.replaceMagicDictionaryDetached,
            )),
        _biographiesFactory = biographiesFactory ?? BiographiesDownloader.new,
-       _extractTarArchive =
-           extractTarArchive ??
-           ((
-             archive,
-             outputDir,
-             onProgress, {
-             required maxOutputBytes,
-             isCancelled,
-           }) => extractTarZstToDir(
-             archive,
-             outputDir,
-             onProgress: onProgress,
-             maxOutputBytes: maxOutputBytes,
-             isCancelled: isCancelled,
-           )),
-       _databasePath = databasePath ?? DatabaseConstants.getDatabasePath,
-       _talmudDirsProvider =
-           talmudDirsProvider ?? DatabaseConstants.getTalmudBavliDirectoryPaths,
        _invalidateExternalBooksCache =
            invalidateExternalBooksCache ??
            (() => DataRepository.instance.notifyHebrewBooksChanged(
              catalogUpdated: true,
-           )),
-       _invalidateLibraryCaches =
-           invalidateLibraryCaches ??
-           (() => FileSystemData.instance.clearBookCache()),
-       _talmudReleaseApiUrl = talmudReleaseApiUrl ?? talmudReleaseApi;
+           ));
 
-  /// מריץ אימות ועדכון של הפריטים הנלווים, לפי הסדר: תלמוד, קטלוג, מילון,
-  /// ביוגרפיות. מחזיר האם תוכן הספרייה השתנה (תלמוד/קטלוג הותקנו או עודכנו)
-  /// — אז נדרש ריענון ספרייה; עדכון מילון וביוגרפיות אינו משנה את הספרייה.
+  /// מעדכן קטלוגים, מילון וביוגרפיות דרך מנגנוני הגרסה שלהם.
   Future<bool> verifyAndUpdate({
     CompanionAssetStatusCallback? onStatus,
     void Function(int received, int? total)? onDownloadProgress,
@@ -151,27 +68,6 @@ class CompanionAssetsService {
   }) async {
     bool cancelled() => isCancelled?.call() ?? false;
     var libraryChanged = false;
-
-    try {
-      if (await ensureTalmudForDatabase(
-        _databasePath(),
-        onStatus: onStatus,
-        onDownloadProgress: onDownloadProgress,
-        isCancelled: cancelled,
-      )) {
-        libraryChanged = true;
-      }
-    } on PatchDownloadCancelled {
-      // ביטול של המשתמש אינו תקלה.
-    } catch (e, stackTrace) {
-      debugPrint('[CompanionAssets] talmud update failed: $e');
-      ErrorLogFile.appendInBackground(
-        title: 'Talmud Bavli update failed',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-    if (cancelled()) return libraryChanged;
 
     try {
       if (await _ensureCatalog(onStatus, onDownloadProgress, cancelled)) {
@@ -296,226 +192,6 @@ class CompanionAssetsService {
     await resume.delete().catchError((_) => resume);
   }
 
-  // ── תלמוד בבלי ────────────────────────────────────────────────────────
-
-  /// בודק את המסד הפעיל או את המסד שזה עתה נפרס לפני הורדת PDF.
-  Future<bool> ensureTalmudForDatabase(
-    String dbPath, {
-    CompanionAssetStatusCallback? onStatus,
-    void Function(int received, int? total)? onDownloadProgress,
-    bool Function()? isCancelled,
-  }) => withFileOperationLock(
-    DatabaseConstants.talmudUpdateLockPath,
-    () async {
-      bool cancelled() => isCancelled?.call() ?? false;
-      if (cancelled()) return false;
-      var recovered = false;
-      for (final dir in _talmudDirsProvider()) {
-        try {
-          if (await DatabaseConstants.recoverTalmudUpdateBackup(dir)) {
-            recovered = true;
-          }
-        } on FileSystemException catch (error) {
-          debugPrint('[CompanionAssets] Bavli backup recovery failed: $error');
-        }
-      }
-      if (recovered) _invalidateLibraryCaches();
-      final policy = await readBavliLibrarySchema(dbPath);
-      if (policy == BavliLibrarySchema.unknown) {
-        debugPrint(
-          '[CompanionAssets] Bavli download deferred: unknown library schema',
-        );
-      }
-      if (policy != BavliLibrarySchema.legacyPdf || cancelled()) {
-        return recovered;
-      }
-      try {
-        return await _ensureTalmudLocked(
-              onStatus,
-              onDownloadProgress,
-              cancelled,
-            ) ||
-            recovered;
-      } on PatchDownloadCancelled {
-        rethrow;
-      } catch (_) {
-        if (recovered) return true;
-        rethrow;
-      }
-    },
-  );
-
-  Future<bool> _ensureTalmudLocked(
-    CompanionAssetStatusCallback? onStatus,
-    void Function(int received, int? total)? onDownloadProgress,
-    bool Function() cancelled,
-  ) async {
-    if (maxExtractedBytes <= 0) {
-      throw ArgumentError.value(maxExtractedBytes, 'maxExtractedBytes');
-    }
-    if (cancelled()) return false;
-    onStatus?.call('בודק את התלמוד הבבלי', CompanionAssetPhase.checking);
-    final dirs = _talmudDirsProvider();
-    // רק IO אסינכרוני על תיקיית התלמוד: מאות קבצים מול אנטי-וירוס או דיסק
-    // איטי חוסמים את ה-UI לשניות ארוכות.
-    String? existingDir;
-    for (final d in dirs) {
-      // תיקייה שאינה נגישה לקריאה (הרשאות, אחסון חיצוני) נחשבת כלא קיימת.
-      try {
-        if (await _hasLegacyTalmudBackup(d) ||
-            await Directory('$d.update-old').exists()) {
-          return false;
-        }
-        final dir = Directory(d);
-        if (await dir.exists() &&
-            await dir.list().any(
-              (e) => e is File && p.extension(e.path).toLowerCase() == '.pdf',
-            )) {
-          existingDir = d;
-          break;
-        }
-      } on FileSystemException {
-        continue;
-      }
-    }
-
-    final client = _clientFactory();
-    try {
-      final release = await findLatestTalmudRelease(
-        client,
-        apiUrl: _talmudReleaseApiUrl,
-      );
-      if (existingDir != null) {
-        final marker = File(p.join(existingDir, talmudVersionFileName));
-        final installed = await marker.exists()
-            ? (await marker.readAsString()).trim()
-            : '';
-        if (installed.isNotEmpty &&
-            await _isInstalledUpToDate(client, installed, release)) {
-          // תגי הספרייה מתחלפים כמעט יומית גם כשקובץ התלמוד זהה — מרעננים את
-          // הסימון ל-digest כדי שהבדיקות הבאות ישוו תוכן ולא תג.
-          if (release.sha256 != null && installed != release.sha256) {
-            await marker.writeAsString(release.sha256!);
-          }
-          return false;
-        }
-      }
-      if (cancelled()) return false;
-
-      onStatus?.call('מוריד את התלמוד הבבלי', CompanionAssetPhase.downloading);
-      final targetDir = existingDir ?? dirs.first;
-      final tempPath = p.join(
-        Directory.systemTemp.path,
-        'otzaria_${DatabaseConstants.talmudBavliArchiveFileName}',
-      );
-      // כשל/ביטול משאירים את הקובץ החלקי בכוונה — ההרצה הבאה תמשיך דרך Range.
-      // הזהות (תג+גודל+id+updated_at) קושרת את השריד להעלאה מסוימת של הנכס.
-      final source = await _oldestTalmudReleaseWithSameContent(client, release);
-      await _downloadToFile(
-        client,
-        source.assetUrl,
-        tempPath,
-        '${source.tag}|${source.size}|${source.id}|${source.updatedAt}',
-        source.size,
-        source.sha256,
-        onDownloadProgress,
-        cancelled,
-        onWaitingForWifi: () => onStatus?.call(
-          CommonMessages.waitingForWifi,
-          CompanionAssetPhase.downloading,
-        ),
-      );
-      if (cancelled()) return false;
-
-      onStatus?.call('מחלץ את התלמוד הבבלי', CompanionAssetPhase.extracting);
-      final parent = Directory(p.dirname(targetDir));
-      await parent.create(recursive: true);
-      final stage = await parent.createTemp('.otzaria-talmud-');
-      // הארכיון מכיל את התיקייה 'תלמוד בבלי/' — מחולץ לתיקיית האב.
-      // ההתקדמות מכסה את שלב ה-zst; שלב פריסת ה-tar ללא מדידה — עוברים
-      // להודעת ספינר כדי שהמד לא ייתקע על 100%.
-      var zstDone = false;
-      try {
-        await _extractTarArchive(
-          tempPath,
-          stage.path,
-          (progress) {
-            if (zstDone) return;
-            if (progress >= 0.999) {
-              zstDone = true;
-              onStatus?.call(
-                'פורס את קבצי התלמוד',
-                CompanionAssetPhase.extracting,
-              );
-            } else {
-              onDownloadProgress?.call((progress * 10000).round(), 10000);
-            }
-          },
-          maxOutputBytes: maxExtractedBytes,
-          isCancelled: cancelled,
-        );
-        if (cancelled()) throw PatchDownloadCancelled();
-        final extracted = Directory(
-          p.join(stage.path, DatabaseConstants.talmudBavliFolderName),
-        );
-        if (!await extracted.exists()) {
-          throw const FormatException(
-            'Talmud archive is missing its directory',
-          );
-        }
-        if (!await extracted.list().any(
-          (entry) =>
-              entry is File && p.extension(entry.path).toLowerCase() == '.pdf',
-        )) {
-          throw const FormatException('Talmud archive contains no PDF files');
-        }
-        final previous = Directory(targetDir);
-        if (await previous.exists()) {
-          await preserveTalmudEntries(
-            previous
-                .list(followLinks: false)
-                .where(
-                  (entry) => p.basename(entry.path) != talmudVersionFileName,
-                ),
-            extracted,
-            maxOutputBytes: maxExtractedBytes,
-            isCancelled: cancelled,
-            onProgress: onDownloadProgress,
-          );
-        }
-        await File(
-          p.join(extracted.path, talmudVersionFileName),
-        ).writeAsString(release.sha256 ?? release.tag, flush: true);
-        if (cancelled()) throw PatchDownloadCancelled();
-        onStatus?.call('מתקין את התלמוד הבבלי', CompanionAssetPhase.applying);
-        if (cancelled()) throw PatchDownloadCancelled();
-        if (await _hasLegacyTalmudBackup(targetDir)) return false;
-        await _replaceDirectory(extracted, Directory(targetDir));
-      } catch (e) {
-        // ארכיון פגום שנשאר שלם יחזיר 416 (דילוג הורדה) ולולאה — מוחקים; כשל
-        // מערכת-קבצים (קובץ יעד נעול) אינו ארכיון פגום — ה-temp נשמר ל-resume.
-        if (e is FormatException) {
-          await deleteDownloadWithSidecars(tempPath);
-        }
-        rethrow;
-      } finally {
-        await _cleanupDirectory(stage);
-      }
-      // מחיקת הקובץ הזמני לאחר חילוץ מוצלח.
-      await deleteDownloadWithSidecars(tempPath);
-      // קיום תיקיית התלמוד ממוטמן ב-DatabaseLibraryProvider — בלי ניקוי,
-      // הריענון שאחרי העדכון לא יגלה את התיקייה החדשה עד הפעלה מחדש.
-      _invalidateLibraryCaches();
-      return true;
-    } finally {
-      client.close();
-    }
-  }
-
-  static Future<bool> _hasLegacyTalmudBackup(String target) async =>
-      await FileSystemEntity.type('$target.replaced', followLinks: false) !=
-      FileSystemEntityType.notFound;
-
   /// משמר פריטים חסרים ב-staging לפני החלפה, במגבלת הפלט וביטול בין נתחים.
   static Future<void> preserveTalmudEntries(
     Stream<FileSystemEntity> entries,
@@ -606,201 +282,6 @@ class CompanionAssetsService {
     }
   }
 
-  static Future<void> _cleanupDirectory(Directory directory) async {
-    try {
-      if (await directory.exists()) await directory.delete(recursive: true);
-    } on FileSystemException catch (error) {
-      debugPrint('[CompanionAssets] directory cleanup failed: $error');
-    }
-  }
-
-  static Future<void> _replaceDirectory(
-    Directory staged,
-    Directory target,
-  ) async {
-    final backup = Directory('${target.path}.update-old');
-    var moved = false;
-    var installed = false;
-    await DatabaseConstants.recoverTalmudUpdateBackup(target.path);
-    if (await backup.exists()) {
-      throw FileSystemException(
-        'Previous Bavli backup still exists',
-        backup.path,
-      );
-    }
-    try {
-      if (await target.exists()) {
-        await target.rename(backup.path);
-        moved = true;
-      }
-      await staged.rename(target.path);
-      installed = true;
-    } catch (_) {
-      if (moved && !await target.exists()) {
-        try {
-          await backup.rename(target.path);
-          moved = false;
-        } catch (_) {
-          // Leave the backup intact if rollback cannot complete.
-        }
-      }
-      rethrow;
-    } finally {
-      if (installed && moved) await _cleanupDirectory(backup);
-    }
-  }
-
-  /// האם ההתקנה המסומנת ב-[installed] עדכנית מול [release]: תג או digest
-  /// זהים, או שהתג המותקן ישן אך נכס התלמוד בו זהה בתוכנו ל-release האחרון.
-  Future<bool> _isInstalledUpToDate(
-    http.Client client,
-    String installed,
-    TalmudRelease release,
-  ) async {
-    if (installed == release.tag) return true;
-    final sha = release.sha256;
-    if (sha == null) return false;
-    if (installed == sha) return true;
-    if (installed == talmudInstallingMarker) return false;
-    // תגי הספרייה מתחלפים כמעט יומית עם אותו קובץ תלמוד בדיוק — משווים את
-    // ה-digest של התג המותקן כדי לא להוריד ~440MB על שינוי תג בלבד.
-    try {
-      final json = await _getGithubJson(
-        client,
-        _talmudReleaseApiUrl.replaceFirst(
-          '/releases/latest',
-          '/releases/tags/${Uri.encodeComponent(installed)}',
-        ),
-      );
-      return json is Map<String, dynamic> && _talmudAssetSha256(json) == sha;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// ה-sha256 של נכס התלמוד מתוך JSON של release, או `null` אם אין digest.
-  static String? _talmudAssetSha256(Map<String, dynamic> json) {
-    final assets = (json['assets'] as List?) ?? const [];
-    for (final a in assets) {
-      final asset = a as Map<String, dynamic>;
-      if (asset['name'] == DatabaseConstants.talmudBavliArchiveFileName) {
-        return switch (asset['digest']) {
-          final String digest when digest.startsWith('sha256:') =>
-            digest.substring('sha256:'.length),
-          _ => null,
-        };
-      }
-    }
-    return null;
-  }
-
-  /// ה-release העדכני ביותר שמכיל את נכס התלמוד: קודם `releases/latest`, ואם
-  /// הנכס חסר בו (למשל release של fordb) — נסרקים ה-releases עמוד אחר עמוד.
-  /// זורק [TalmudAssetNotFoundException] כשהסריקה הסתיימה בלי למצוא את הנכס.
-  static Future<TalmudRelease> findLatestTalmudRelease(
-    http.Client client, {
-    String apiUrl = talmudReleaseApi,
-  }) async {
-    final latest = await _getGithubJson(client, apiUrl);
-    if (latest is Map<String, dynamic>) {
-      final release = _talmudReleaseFrom(latest);
-      if (release != null) return release;
-    }
-    // תקרת העמודים שומרת על מגבלת ה-rate של GitHub; 300 releases רצופים בלי
-    // הנכס פירושם שהוא כבר לא מתפרסם.
-    for (var page = 1; page <= 3; page++) {
-      final list = await _getGithubJson(
-        client,
-        apiUrl.replaceFirst(
-          '/releases/latest',
-          '/releases?per_page=100&page=$page',
-        ),
-      );
-      if (list is! List || list.isEmpty) break;
-      for (final r in list) {
-        if (r is! Map<String, dynamic> || r['prerelease'] == true) continue;
-        final release = _talmudReleaseFrom(r);
-        if (release != null) return release;
-      }
-    }
-    throw TalmudAssetNotFoundException();
-  }
-
-  /// ה-release הישן ביותר שנכס התלמוד בו זהה בתוכנו ל-[latest]. הנכס מועלה
-  /// מחדש בכל release, ולכל העלאה URL ו-ETag משלה — ההמשך דורש מקור יציב.
-  Future<TalmudRelease> _oldestTalmudReleaseWithSameContent(
-    http.Client client,
-    TalmudRelease latest,
-  ) async {
-    if (latest.sha256 == null) return latest;
-    var oldest = latest;
-    // כשל סריקה חייב לעצור לפני שינוי המקור, כדי לא לאבד הורדה חלקית.
-    for (var page = 1; page <= 3; page++) {
-      final list = await _getGithubJson(
-        client,
-        _talmudReleaseApiUrl.replaceFirst(
-          '/releases/latest',
-          '/releases?per_page=100&page=$page',
-        ),
-      );
-      if (list is! List) {
-        throw const FormatException('Invalid Talmud releases response');
-      }
-      if (list.isEmpty) return oldest;
-      for (final r in list) {
-        if (r is! Map<String, dynamic> || r['prerelease'] == true) continue;
-        final release = _talmudReleaseFrom(r);
-        if (release == null) continue;
-        if (release.sha256 != latest.sha256) return oldest;
-        oldest = release;
-      }
-      if (page == 3 && list.length >= 100) {
-        throw StateError('Talmud source lookup exceeds 300 releases');
-      }
-    }
-    return oldest;
-  }
-
-  static Future<dynamic> _getGithubJson(http.Client client, String url) async {
-    final response = await client
-        .get(
-          Uri.parse(url),
-          headers: const {
-            'Accept': 'application/vnd.github+json',
-            'User-Agent': 'otzaria',
-          },
-        )
-        .timeout(_apiTimeout);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('GitHub API החזיר ${response.statusCode}');
-    }
-    return jsonDecode(response.body);
-  }
-
-  /// פרטי נכס התלמוד מתוך JSON של release, או `null` כשהתג/הנכס חסרים.
-  static TalmudRelease? _talmudReleaseFrom(Map<String, dynamic> json) {
-    final tag = (json['tag_name'] as String?)?.trim();
-    if (tag == null || tag.isEmpty) return null;
-    final assets = (json['assets'] as List?) ?? const [];
-    for (final a in assets) {
-      final asset = a as Map<String, dynamic>;
-      if (asset['name'] == DatabaseConstants.talmudBavliArchiveFileName) {
-        return (
-          tag: tag,
-          assetUrl: asset['browser_download_url'] as String,
-          size: (asset['size'] as num?)?.toInt() ?? 0,
-          id: asset['id']?.toString() ?? '',
-          updatedAt: asset['updated_at']?.toString() ?? '',
-          sha256: _talmudAssetSha256(json),
-        );
-      }
-    }
-    return null;
-  }
-
-  /// מוריד את [url] דרך מנגנון ה-resume המאומת של חבילת העדכון. [identity]
-  /// קושר את השריד ל-release, ו-ETag חזק שנשמר ב-sidecar קושר את הבייטים לייצוג
-  /// השרת דרך If-Range. 206/416, אורך, digest, timeout וביטול מאומתים בחבילה.
   Future<void> _downloadToFile(
     http.Client client,
     String url,

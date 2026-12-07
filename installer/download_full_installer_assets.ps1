@@ -90,21 +90,6 @@ try {
   & "$PSScriptRoot\..\tool\signing\windows\stage_third_party.ps1" -Destination "installer" -Tool zstd.exe, 7za.exe
   Write-Host "zstd.exe and 7za.exe prepared successfully"
 
-  # קובץ הארכיון יכול להיות שלם או מפוצל; קוראים את הסכמה מהמסד עצמו.
-  $dbProbe = Join-Path ([IO.Path]::GetTempPath()) ("otzaria-schema-" + [guid]::NewGuid() + ".db")
-  try {
-    & "installer\zstd.exe" -d -f --long=31 --memory=2048MB "installer\library_db\seforim.db.zst" -o $dbProbe
-    if ($LASTEXITCODE -ne 0) { throw "Could not decompress the delivered library DB for schema detection" }
-    $bavliPolicy = & python "$PSScriptRoot\..\tool\release\bavli_library_schema.py" $dbProbe
-    if ($LASTEXITCODE -ne 0) { throw "Could not identify the delivered library schema" }
-    if ($bavliPolicy -eq "legacy") {
-      $talmudArchiveUrl = "https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst"
-      Invoke-WebRequest -Uri $talmudArchiveUrl -OutFile "installer\library_db\talmud_bavli_latest.tar.zst" -UseBasicParsing
-    }
-  } finally {
-    Remove-Item -LiteralPath $dbProbe -Force -ErrorAction SilentlyContinue
-  }
-
   # מילון המורפולוגיה (lexical.db) של החיפוש המקורב. ב-release הוא אינו
   # דחוס, לכן דוחסים כאן עם zstd שכבר הוכן, כדי שה-installer יחלץ אותו
   # כמו שאר מסדי הנתונים.

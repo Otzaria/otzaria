@@ -1917,29 +1917,23 @@ void main() {
             lessThan(body.indexOf('RenameFile(SelectedBooksPath')),
           ),
         );
-        expect(body, contains('#ifdef BundledBavliPdf'));
-        expect(
-          body.indexOf('CopyExistingPdfFiles('),
-          lessThan(body.indexOf('ExtractBundledTarArchive(')),
-        );
+        expect(body, isNot(contains('ExtractBundledTarArchive')));
       },
     );
     test(
-      'Windows stages Bavli only after classifying the extracted database',
+      'no new Bavli PDF archive is downloaded or packaged on any platform',
       () {
-        final script = File('installer/download_full_installer_assets.ps1')
-            .readAsStringSync();
-        expect(
-          script.indexOf('bavli_library_schema.py'),
-          lessThan(script.indexOf('talmud_bavli_latest.tar.zst')),
-        );
-        expect(script, contains(r'if ($bavliPolicy -eq "legacy")'));
-        final full = _script(_full);
-        expect(
-          full,
-          contains('#ifexist "library_db\\talmud_bavli_latest.tar.zst"'),
-        );
-        expect(full, contains("Params := 'x -aos -y"));
+        for (final path in [
+          'installer/download_full_installer_assets.ps1',
+          '.github/workflows/build-and-announce.yml',
+          'tool/release/stage_bundled_library.sh',
+        ]) {
+          expect(
+            File(path).readAsStringSync(),
+            isNot(contains('talmud_bavli_latest.tar.zst')),
+            reason: path,
+          );
+        }
       },
     );
   });
@@ -1996,13 +1990,8 @@ void main() {
     test('Create macOS FULL portable bundle: הסימון נכתב ליד lexical.db', () {
       final step = _workflowStep('Create macOS FULL portable bundle');
 
-      expect(
-        step,
-        contains(
-          'bash tool/release/stage_bundled_library.sh '
-          'full_installer/library_db "\$BUNDLE_ROOT/אוצריא"',
-        ),
-      );
+      expect(step, contains('shasum -a 256'));
+      expect(step, contains(r'$BUNDLE_ROOT/אוצריא/lexical.db.version'));
     });
 
     test('Linux FULL ונכס הספרייה: הסימון נכתב ליד lexical.db', () {
@@ -2305,7 +2294,7 @@ void main() {
       final archives = files.where(
         (line) => line.startsWith(r'Source: "library_db\'),
       );
-      expect(archives, hasLength(4));
+      expect(archives, hasLength(3));
       for (final archive in archives) {
         expect(archive, contains('DestDir: "{code:GetBundledArchiveDir}"'));
         expect(archive, contains('Flags: deleteafterinstall nocompression'));

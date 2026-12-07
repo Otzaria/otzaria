@@ -36,7 +36,6 @@ import 'package:otzaria/empty_library/services/library_package/library_source.da
 import 'package:otzaria/empty_library/services/archive_size_probe.dart';
 import 'package:otzaria/empty_library/services/library_space_estimate.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
-import 'package:otzaria/library_update/services/bavli_library_schema.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -81,7 +80,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     this.downloadSpaceChecker,
     Future<DiskSpaceInfo> Function(String dirPath)? diskSpaceProvider,
     LibraryAccessGate? accessGate,
-    this._companionAssetsOverride,
     LibraryPackageImporter? packageImporter,
     ForegroundWork? foregroundWork,
     void Function(String title, Object error, StackTrace stackTrace)? logError,
@@ -131,7 +129,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   /// מוודא שהמסד שוחרר לפני הזזתו לגיבוי: מסד פתוח אינו זז ב-Windows.
   final LibraryAccessGate _accessGate;
   final LibraryPackageImporter _packageImporter;
-  final CompanionAssetsService? _companionAssetsOverride;
 
   /// דגל הביטול של פריסת חבילה שרצה כעת.
   ZstdCancelFlag? _activeImportCancel;
@@ -1303,10 +1300,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final present = imported == null
           ? null
           : await _presentComponents(directoryPath);
-      final expectsBavli =
-          imported != null &&
-          await readBavliLibrarySchema(dbFilePath) ==
-              BavliLibrarySchema.legacyPdf;
       if (imported?.contains(LibraryComponent.libraryDb) == true) {
         DbReadWorker.corruptDatabaseDetected.value = false;
       }
@@ -1321,8 +1314,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
                   missing: {
                     for (final component in LibraryComponent.values)
                       if (component != LibraryComponent.searchIndex &&
-                          (component != LibraryComponent.talmudBavli ||
-                              expectsBavli) &&
+                          component != LibraryComponent.talmudBavli &&
                           !imported.contains(component) &&
                           !present!.contains(component))
                         component,
@@ -1783,62 +1775,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         );
       } finally {
         etaTicker.cancel();
-      }
-      _checkDownloadCancelled();
-
-      // The archive name is advisory. Inspect the extracted database before
-      // starting any Bavli request, including when a split asset was selected.
-      final companions =
-          _companionAssetsOverride ??
-          CompanionAssetsService(
-            talmudDirsProvider: () => [
-              path.join(libraryPath, DatabaseConstants.talmudBavliFolderName),
-            ],
-            maxExtractedBytes: maxExtractedBytes,
-          );
-      ({String message, CompanionAssetPhase phase})? bavliStatus;
-      void reportBavli(double progress) {
-        final status = bavliStatus;
-        if (status == null || emit.isDone) return;
-        if (status.phase == CompanionAssetPhase.downloading) {
-          emit(
-            EmptyLibraryDownloading(
-              progress: progress,
-              message: status.message,
-              cancellable: true,
-            ),
-          );
-        } else {
-          emit(
-            EmptyLibraryExtracting(
-              selectedPath: '',
-              progress: progress,
-              message: status.message,
-              cancellable: true,
-            ),
-          );
-        }
-      }
-
-      try {
-        await companions.ensureTalmudForDatabase(
-          _dbPathIn(libraryPath),
-          isCancelled: () => _isDownloadCancelled,
-          onStatus: (message, phase) {
-            if (phase == CompanionAssetPhase.checking) return;
-            bavliStatus = (message: message, phase: phase);
-            reportBavli(0);
-          },
-          onDownloadProgress: (received, total) {
-            if (total != null && total > 0) {
-              reportBavli((received / total).clamp(0.0, 1.0));
-            }
-          },
-        );
-      } on PatchDownloadCancelled {
-        rethrow;
-      } catch (error, stack) {
-        _logError('Bavli PDF installation failed', error, stack);
       }
       _checkDownloadCancelled();
 

@@ -1028,6 +1028,9 @@ String _missingConsequence(BuildContext context, LibraryComponent component) =>
 
 /// מה לעשות כשהרכיב חסר אחרי ההתקנה.
 String _missingRemedy(BuildContext context, LibraryComponent component) {
+  if (component == LibraryComponent.talmudBavli) {
+    return context.settingsText('ניתן לייבא קובצי PDF קיימים מתיקייה מקומית');
+  }
   final file = switch (component) {
     LibraryComponent.libraryDb => DatabaseConstants.databaseArchiveFileName,
     LibraryComponent.talmudBavli =>
