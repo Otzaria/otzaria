@@ -20,6 +20,7 @@ set_signing_secrets.sh, which streams them from files):
   2. A tag ruleset that stops published release tags from being moved or deleted.
   3. Immutable releases only with --enable-immutable-releases. Locking release assets prevents the
      library reconciliation workflow from refreshing the signed assistant manifest after publication.
+     Blocked until the library metadata is separated: docs/security/library-sync-immutable.md.
   4. The owner's switch, the repository variable SIGNING_USE_PRODUCTION_ENVIRONMENT=true: the release workflow
      uses the environment (and so reaches the production keys) only once it is "true". It is set ONLY after
      the secrets are in the environment, never before, so a half-configured repository cannot lose its signing.
@@ -192,6 +193,13 @@ def inspect_state(gh: Gh, repo: str, reviewers: list[str], restrict_tag_creation
         else:
             plan.add("immutable releases", "change", "blocks library metadata refresh after publication",
                      lambda: gh.send("PUT", f"{base}/immutable-releases"))
+    else:
+        immutable = _maybe(gh, f"{base}/immutable-releases")
+        if (immutable or {}).get("enabled") is True:
+            plan.add("immutable releases", "warn", "enabled, but the library sync replaces assets of published releases and will fail: "
+                     f"turn it off (gh api -X DELETE repos/{repo}/immutable-releases) until the metadata is separated (docs/security/library-sync-immutable.md)")
+        else:
+            plan.add("immutable releases", "ok", "deliberately NOT enabled: blocked until the library metadata is separated (docs/security/library-sync-immutable.md)")
 
     # 4. checks that never change anything ------------------------------------------------------------------------------
     names = {s["name"] for s in ((_maybe(gh, f"{base}/environments/{ENVIRONMENT}/secrets") or {}).get("secrets", []))} if env is not None else set()

@@ -71,7 +71,7 @@ python tool/signing/scripts/configure_repository.py verify --no-reviewers       
 
 בשחרור רשמי מ־`dev` עבודות החתימה מקבלות את הסודות. גם רענון מטא־דאטה של שחרור חתום יכול
 לחתום שוב בריצה מ־`dev`. רענון זה מחליף נכסים לאחר הפרסום, ולכן הקפאת הנכסים בכל המאגר
-(`--enable-immutable-releases`) מיועדת רק למאגרים שהפסיקו להשתמש ברענון הזה.
+(`--enable-immutable-releases`) מיועדת רק למאגרים שהפסיקו להשתמש ברענון הזה. הניתוח, התכנון והמשך העבודה: [`library-sync-immutable.md`](library-sync-immutable.md). אם הוא כבר מופעל, הכלי מזהיר ואינו מכבה אותו בעצמו.
 אחרי העברת הסודות ל-Environment: למחוק את עותקי ה-repository-level שלהם (סודות Android הקיימים אינם משתנים).
 
 משתני Repository: **לא** מגדירים `SIGNING_ENVIRONMENT`/`SIGNING_TEST_FINGERPRINTS_*` (המצב נגזר מקלט ההרצה בלבד); `ATTESTATIONS=off` אינו נקרא בריפו הרשמי.

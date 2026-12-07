@@ -43,7 +43,7 @@
 |---|---|---|---|
 | `otzaria-release-manifest.json` + חתימה | אופציונלי | חובה בשחרור חתום (`SIGNATURE_FILES`, בלי `continue-on-error`) | חובה (הסבב) |
 | ראיית חתימה טבעית לכל נכס | – | `cli.py evidence` + `check_native_signatures` (sha256 של הקובץ הסופי, חותם מורשה) | נשמר, **ומוקשח:** (א) קובץ הראיות נכנס ל-Attestation יחד עם הרשומה, וראיות מרשומה שלא אומתה אינן נחשבות; (ב) רשימת חותמים מורשים **ריקה נכשלת** (לא עוברת); (ג) ראיות סותרות לאותו קובץ נכשלות; (ד) חלקי FULL מפוצלים נקשרים למניפסט הפיצול (חלק שאינו ברשימה / sha של המקור שונה נכשלים) |
-| `recheck` לפני/אחרי פרסום | – | נכס שהוחלף/נוסף/הוסר חוסם (`hard`) | נשמר + רשימה ריקה של נכסים מאומתים היא כשל; Immutable releases: אזהרה כשהמאגר לא מגדיר, `configure_repository.py` מפעיל |
+| `recheck` לפני/אחרי פרסום | – | נכס שהוחלף/נוסף/הוסר חוסם (`hard`) | נשמר + רשימה ריקה של נכסים מאומתים היא כשל; Immutable releases: אזהרה כשהמאגר לא מגדיר (מכוון: `configure_repository.py` אינו מפעיל אותו כברירת מחדל, ראו `library-sync-immutable.md`) |
 | Records חובה לפי מטריצת הבנייה | – | `assets.required_records` | נשמר |
 | `signing_enabled` / חתימה כבויה | `--signing-enabled` מדווח `attestation-missing` | – | נשמר; הראיות לא מהימנות כשאין Attestation, ולכן ב-`enforce` נכשל |
 | בדיקות | – | – | `test_release_gate.py` (49), `test_release_signing.py` |

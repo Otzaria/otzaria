@@ -110,7 +110,7 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 | מפתח שעומד לפוג (90/60/30/7 ימים) | אזהרה |
 | שחרור רשמי מענף שאינו dev; מפתח test בריפו הרשמי; ריצת בדיקה שמבקשת לפרסם | **חסימה בכל מצב** |
 | נכס שהוחלף/נוסף/הוסר בין האימות לפרסום, או אחריו (`recheck`) | **חסימה בכל מצב** |
-| המאגר אינו מגדיר Immutable releases | אזהרה (פעולת בעל הארגון) |
+| המאגר אינו מגדיר Immutable releases | אזהרה בלבד, ובכוונה: ההפעלה חסומה עד הפרדת המטא-דאטה ([`library-sync-immutable.md`](library-sync-immutable.md)) |
 | תוצר אופציונלי שלא נבנה / שנבנה וחתימתו נכשלה | לא מפורסם; לא חוסם את השחרור (מדיניות קיימת) |
 
 בנוסף, `otzaria-release-manifest.json` (שמסייע ההורדה קורא) הוא **תוצר חובה** בשחרור חתום: אין `continue-on-error` על יצירתו, והשער דורש אותו ואת חתימתו.
@@ -131,7 +131,7 @@ Attestations: בזמן שיש רשת מורידים `gh attestation download FIL
 * רק הקבצים שקיימים אך ורק בשחרור חתום (מניפסטים חתומים, `VERIFY.md`) מקבלים Attestation בתנאי `SIGN_RELEASE`.
 
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
-על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply --enable-immutable-releases`) לא ניתן לשנות נכס או תג אחרי הפרסום.
+על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply --enable-immutable-releases`) לא ניתן לשנות נכס או תג אחרי הפרסום, וסנכרון הספרייה נעצר ([`library-sync-immutable.md`](library-sync-immutable.md)).
 
 לא משתמשים ב-`continue-on-error` על חתימה או אימות שחיוניים לפרסום (נאכף בבדיקות; תוצר אופציונלי עם `id:` שתוצאתו
 מגדירה אם יועלה — מוחרג).
