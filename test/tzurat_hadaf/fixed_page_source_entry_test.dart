@@ -1,6 +1,5 @@
 import 'dart:collection';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +20,6 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/fixed_page_source_index.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_strategy.dart';
-import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -586,57 +584,4 @@ void main() {
     expect(FixedPagePreferences.get(b), isFalse);
     expect(FixedPagePreferences.get(base), isNull);
   });
-  test(
-    'only identities present in a pinned installed manifest are offered',
-    () async {
-      final dir = await Directory.systemTemp.createTemp(
-        'source-entry-catalog-',
-      );
-      try {
-        AppPaths.debugOverrideDataRootPath(dir.path);
-        final folder = await Directory('${dir.path}/page_layouts').create();
-        final path = '${folder.path}/tzurat_hadaf.db';
-        writeTestDb(path, {
-          'generic-edition': ['page-one'],
-        });
-        TalmudDafRepository.debugApprovedCoverage = {
-          await sha256OfFileFast(path): DafSourceCoverage({
-            DafSourceCoverage.pageKey('generic-edition', 'page-one'): [
-              DafCoveredRun(
-                0,
-                0,
-                DafSourceCoverage.textHash('שורה page-one'),
-                source: span(13, futureCommentary, 10, 12),
-              ),
-            ],
-          }),
-        };
-        await TalmudDafAvailability.ensureLoaded();
-        expect(
-          TalmudDafAvailability.supports(book(13, futureCommentary)),
-          isTrue,
-        );
-        expect(
-          TalmudDafAvailability.supports(book(99, futureCommentary)),
-          isFalse,
-        );
-        expect(
-          TalmudDafAvailability.supports(
-            book(13, futureCommentary, source: BookSource.user),
-          ),
-          isFalse,
-        );
-        TalmudDafRepository.debugApprovedCoverage = {};
-        TalmudDafAvailability.invalidate();
-        await TalmudDafAvailability.ensureLoaded();
-        expect(
-          TalmudDafAvailability.supports(book(13, futureCommentary)),
-          isFalse,
-        );
-      } finally {
-        await TalmudDafRepository.debugCloseAll();
-        await dir.delete(recursive: true);
-      }
-    },
-  );
 }

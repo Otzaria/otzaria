@@ -12,11 +12,6 @@ dest=${2:?$usage}
 mkdir -p "$dest"
 zstd -d -c --long=31 --memory=2048MB "$src/seforim.db.zst" > "$dest/seforim.db"
 zstd -d -c --long=31 --memory=2048MB "$src/otzar-HB_catalog.db.zst" > "$dest/otzar-HB_catalog.db"
-zstd -d -c --long=31 --memory=2048MB "$src/talmud_bavli_latest.tar.zst" | tar -xf - -C "$dest"
-# בלי קובץ הגרסה בתיקייה, בדיקת העדכון הראשונה של האפליקציה מורידה את
-# התלמוד (~440MB) מחדש; ה-sha256 של הארכיון הוא ה-digest שהיא משווה מולו.
-sha256sum "$src/talmud_bavli_latest.tar.zst" \
-  | cut -d' ' -f1 > "$dest/תלמוד בבלי/.version"
 # מילון החיפוש המקורב (lexical.db) — אינו דחוס, מועתק כמות שהוא ליד seforim.db.
 cp "$src/lexical.db" "$dest/lexical.db"
 # אותו כלל כמו בתלמוד: בלי סימון גרסה המילון (~57MB) יורד מחדש בבדיקה הראשונה.

@@ -45,14 +45,7 @@ class DesignSettingsTab extends StatelessWidget {
       subtitle: 'מעבר בין מצב בהיר למצב כהה',
       tab: SettingsTab.design,
       cardId: 'design.theme',
-      keywords: [
-        'ערכת נושא',
-        'בהיר',
-        'אפל',
-        'dark mode',
-        'מופעל',
-        'לא מופעל',
-      ],
+      keywords: ['ערכת נושא', 'בהיר', 'אפל', 'dark mode', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'design.theme.seed_color',
@@ -68,14 +61,7 @@ class DesignSettingsTab extends StatelessWidget {
       subtitle: 'הצגת פריטים קומפקטית או מרווחת',
       tab: SettingsTab.design,
       cardId: 'design.display',
-      keywords: [
-        'קומפקטי',
-        'צפוף',
-        'נוח',
-        'מרווח',
-        'מופעל',
-        'לא מופעל',
-      ],
+      keywords: ['קומפקטי', 'צפוף', 'נוח', 'מרווח', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'design.display.open_books_in_new_tab',
@@ -134,39 +120,12 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
-      id: 'design.pdf.talmud_bavli_format',
-      title: 'פורמט פתיחת תלמוד בבלי',
-      subtitle:
-          'פתיחת מסכתות הבבלי בטקסט או ב-PDF — '
-          'בספרייה, בתצוגה המקדימה ובכל מקום אחר',
-      tab: SettingsTab.design,
-      cardId: 'design.pdf',
-      keywords: [
-        'תלמוד',
-        'בבלי',
-        'גמרא',
-        'צורת הדף',
-        'pdf',
-        'טקסט',
-        'מסכת',
-        'ספרייה',
-        'תצוגה מקדימה',
-      ],
-    ),
-    SettingsSearchEntry(
       id: 'design.layout.sidebar_mode',
       title: 'פתיחת חלונית הניווט בפתיחת ספר',
       subtitle: 'חלונית הניווט בין כותרות',
       tab: SettingsTab.design,
       cardId: 'design.layout',
-      keywords: [
-        'סייד-בר',
-        'תפריט',
-        'ניווט',
-        'כותרות',
-        'הצגה',
-        'הסתרה',
-      ],
+      keywords: ['סייד-בר', 'תפריט', 'ניווט', 'כותרות', 'הצגה', 'הסתרה'],
     ),
     SettingsSearchEntry(
       id: 'design.layout.notes_collapsed',
@@ -174,14 +133,7 @@ class DesignSettingsTab extends StatelessWidget {
       subtitle: 'תצוגת רשימות הערות בפתיחה',
       tab: SettingsTab.design,
       cardId: 'design.layout',
-      keywords: [
-        'הערות',
-        'אישיות',
-        'סגורות',
-        'פתוחות',
-        'מופעל',
-        'לא מופעל',
-      ],
+      keywords: ['הערות', 'אישיות', 'סגורות', 'פתוחות', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'design.layout.split_view',
@@ -368,9 +320,7 @@ class DesignSettingsTab extends StatelessWidget {
                     ),
                     SettingsSwitchTile(
                       icon: FluentIcons.document_copy_24_regular,
-                      title: context.settingsText(
-                        'פתיחת ספרים בכרטיסייה חדשה',
-                      ),
+                      title: context.settingsText('פתיחת ספרים בכרטיסייה חדשה'),
                       subtitle: context.settingsText(
                         state.openBooksInNewTab
                             ? 'פתיחה מהספרייה, מאיתור, מחיפוש או '
@@ -450,38 +400,6 @@ class DesignSettingsTab extends StatelessWidget {
                       onChanged: (value) {
                         context.read<SettingsBloc>().add(
                           UpdatePdfBookViewByDefault(value),
-                        );
-                      },
-                    ),
-                    SettingsSegmentedTile<String>(
-                      icon: FluentIcons.book_number_24_regular,
-                      title: context.settingsText('פורמט פתיחת תלמוד בבלי'),
-                      options: [
-                        SegmentOption(
-                          value: 'text',
-                          label: context.settingsText('טקסט'),
-                          icon: OtzariaIcons.book_alef_24_regular,
-                          subtitle: context.settingsText(
-                            'מסכתות הבבלי ייפתחו במהדורת הטקסט '
-                            '(מהספרייה, מתוצאות חיפוש, מאיתור מקורות '
-                            'ומקישורים)',
-                          ),
-                        ),
-                        SegmentOption(
-                          value: 'pdf',
-                          label: 'PDF',
-                          icon: OtzariaIcons.book_pdf_24_regular,
-                          subtitle: context.settingsText(
-                            'מסכתות הבבלי ייפתחו במהדורת ה-PDF '
-                            'בדף המתאים, גם בפתיחה מהספרייה '
-                            'ובתצוגה המקדימה',
-                          ),
-                        ),
-                      ],
-                      currentValue: state.talmudBavliOpenFormat,
-                      onChanged: (value) {
-                        context.read<SettingsBloc>().add(
-                          UpdateTalmudBavliOpenFormat(value),
                         );
                       },
                     ),

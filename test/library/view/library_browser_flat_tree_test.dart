@@ -180,7 +180,7 @@ void main() {
       );
     });
 
-    test('מהדורות PDF כפולות של מסכתות הבבלי מסוננות מהעץ', () {
+    test('מהדורות PDF קיימות של הבבלי נגישות לצד מהדורת הטקסט', () {
       final pdf = PdfBook(
         title: 'ברכות',
         path: r'C:\books\תלמוד בבלי\ברכות.pdf',
@@ -210,13 +210,7 @@ void main() {
       );
 
       final pdfRows = rows.where((r) => r.book is PdfBook).toList();
-      expect(
-        pdfRows.single.book!.title,
-        'שבת',
-        reason:
-            'מסכת עם מהדורת טקסט מוצגת פעם אחת — דרך הטקסט; '
-            'PDF ללא מהדורת טקסט נשאר מוצג',
-      );
+      expect(pdfRows.map((row) => row.book!.title), ['ברכות', 'שבת']);
       expect(rows.where((r) => r.book is TextBook).single.book!.title, 'ברכות');
     });
 

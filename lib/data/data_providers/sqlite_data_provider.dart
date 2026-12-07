@@ -1,4 +1,8 @@
 import 'dart:async';
+
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -263,10 +267,7 @@ class SqliteDataProvider {
   /// עקיפת פרמטרי ההמתנה ל-gate בטסטים בלבד, כדי לבדוק את חסימת הקיפאון
   /// בלי להמתין את התקרה המלאה (~30ש').
   @visibleForTesting
-  void debugSetExternalWriteWait({
-    Duration? pollInterval,
-    int? maxPolls,
-  }) {
+  void debugSetExternalWriteWait({Duration? pollInterval, int? maxPolls}) {
     if (pollInterval != null) _externalWriteWaitPollInterval = pollInterval;
     if (maxPolls != null) _maxExternalWriteWaitPolls = maxPolls;
   }
@@ -305,6 +306,9 @@ class SqliteDataProvider {
     _externalWriteGate ??= Completer<void>();
     _activeWriteSessions++;
     try {
+      await TalmudDafRepository.holdForLibraryWrite();
+      await TalmudDafAvailability.waitForReads();
+      TalmudDafAvailability.invalidate();
       await LibraryLineSource.holdForExternalWrite();
       try {
         await _initializationFuture;
@@ -340,6 +344,8 @@ class SqliteDataProvider {
     if (_activeWriteSessions > 0) {
       return;
     }
+    TalmudDafRepository.resumeAfterLibraryWrite();
+    TalmudDafAvailability.invalidate();
     try {
       if (reopenDatabase) {
         // המונה כבר 0, ולכן initialize() לא ייכנס לבלוק ההמתנה ל-gate (אין

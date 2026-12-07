@@ -35,3 +35,31 @@ begin
     FindClose(FindRec);
   end;
 end;
+
+// ה-PDFים הקיימים הם קובצי משתמש; אריזת ספרייה חדשה אינה מחליפה אותם.
+function CopyExistingPdfFiles(const SourceRoot, TargetRoot: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := CopySemanticModelDirectory(SourceRoot + '\תלמוד בבלי',
+    TargetRoot + '\תלמוד בבלי');
+  if not Result then
+    exit;
+  if not DirExists(SourceRoot) then
+    exit;
+  if not FindFirst(SourceRoot + '\*.pdf', FindRec) then
+    exit;
+  try
+    repeat
+      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
+      begin
+        Result := CopyFile(SourceRoot + '\' + FindRec.Name,
+          TargetRoot + '\' + FindRec.Name, True);
+        if not Result then
+          exit;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;

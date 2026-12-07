@@ -1191,8 +1191,8 @@ packages:
         },
       );
 
-      Future<void> publishSplit() async {
-        final source = File(p.join(temp.path, 'seforim-schema6.db.zst'))
+      Future<void> publishSplit([int schema = 6]) async {
+        final source = File(p.join(temp.path, 'seforim-schema$schema.db.zst'))
           ..writeAsBytesSync(db);
         final split = await run('tool/release/split_release_asset.sh', [
           source.path,
@@ -1210,6 +1210,28 @@ packages:
         expect(result.exitCode, 0, reason: '${result.stderr}');
         expect(File(out).readAsBytesSync(), db);
       });
+
+      for (final split in [false, true]) {
+        test('schema 8 preferred over schema 7 (split=$split)', () async {
+          if (split) {
+            await publishSplit(8);
+          } else {
+            File(p.join(tagDir.path, 'seforim-schema8.db.zst'))
+                .writeAsBytesSync(db);
+          }
+          File(p.join(tagDir.path, 'seforim-schema7.db.zst'))
+              .writeAsBytesSync([1, 2, 3]);
+          final out = p.join(temp.path, 'seforim.db.zst');
+          final result = await download(out);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stdout}\n${result.stderr}',
+          );
+          expect(File(out).readAsBytesSync(), db);
+          expect(result.stdout, contains('seforim-schema8.db.zst'));
+        });
+      }
 
       test('DB מפוצל מחובר ומאומת', () async {
         await publishSplit();
@@ -1239,6 +1261,22 @@ packages:
         part.deleteSync();
         result = await download(out);
         expect(result.exitCode, isNot(0));
+        expect(File(out).existsSync(), isFalse);
+      });
+
+      test('חתימת הארכיון השלם שגויה אינה משאירה DB', () async {
+        await publishSplit(8);
+        final manifest = File(
+          p.join(tagDir.path, 'seforim-schema8.db.zst.manifest.json'),
+        );
+        final data =
+            jsonDecode(manifest.readAsStringSync()) as Map<String, dynamic>;
+        data['sha256'] = '0' * 64;
+        manifest.writeAsStringSync(jsonEncode(data));
+        final out = p.join(temp.path, 'seforim.db.zst');
+        final result = await download(out);
+        expect(result.exitCode, isNot(0));
+        expect(result.stderr, contains('archive checksum mismatch'));
         expect(File(out).existsSync(), isFalse);
       });
 

@@ -65,7 +65,7 @@ void main() {
 
   test('ה-planner של האפליקציה מצהיר על הסכמה שהיא קוראת', () {
     final plans = NetworkLibraryUpdatePlans(_unusedDiscovery());
-    expect(DatabaseConstants.readableDbSchemaVersion, 7);
+    expect(DatabaseConstants.readableDbSchemaVersion, 8);
     expect(
       DatabaseConstants.readableDbSchemaVersion,
       lessThanOrEqualTo(kSupportedDbSchemaVersion),

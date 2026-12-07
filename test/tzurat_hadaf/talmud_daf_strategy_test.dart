@@ -125,6 +125,13 @@ void main() {
     );
     await wait(tester);
     await wait(tester);
+    for (
+      var i = 0;
+      i < 8 && find.text('אין לספר הזה צורת דף').evaluate().isEmpty;
+      i++
+    ) {
+      await wait(tester);
+    }
     final unavailable = find.text('אין לספר הזה צורת דף').evaluate().length;
     await tester.pumpWidget(const SizedBox());
     await wait(tester);

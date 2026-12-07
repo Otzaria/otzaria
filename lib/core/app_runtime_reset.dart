@@ -1,3 +1,4 @@
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
@@ -37,7 +38,8 @@ import 'package:otzaria/tools/calendar/services/notification_service.dart';
 Future<void> resetRuntimeStateForAppRestart({
   String? correctionStorageMoveRequestId,
   Future<void> Function()? afterLibraryDbRelease,
-}) async {
+}) => TalmudDafRepository.withLibraryReadHold(() async {
+  await TalmudDafAvailability.waitForReads();
   await _prepareLibraryRuntimeReset(
     correctionStorageMoveRequestId: correctionStorageMoveRequestId,
     requireDbRelease: afterLibraryDbRelease != null,
@@ -58,13 +60,15 @@ Future<void> resetRuntimeStateForAppRestart({
   // תיקיות אישיות ששוחזרו מגיבוי צריכות להיסרק שוב לאחר הבנייה מחדש.
   BackgroundSyncInitializer.resetForAppRestart();
   TocExpansionSettings.reload();
-}
+});
 
 /// מאפס משאבים תלויי מקור ומטמוני ספרייה, בלי לסגור מסדי משתמש עצמאיים.
-Future<void> resetLibraryRuntimeState() async {
-  await _prepareLibraryRuntimeReset(requireDbRelease: true);
-  _invalidateLibraryRuntimeCaches();
-}
+Future<void> resetLibraryRuntimeState() =>
+    TalmudDafRepository.withLibraryReadHold(() async {
+      await TalmudDafAvailability.waitForReads();
+      await _prepareLibraryRuntimeReset(requireDbRelease: true);
+      _invalidateLibraryRuntimeCaches();
+    });
 
 Future<void> _prepareLibraryRuntimeReset({
   String? correctionStorageMoveRequestId,
