@@ -9,6 +9,7 @@ import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/tools/biographies/data/biographies_downloader.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory tmp;
@@ -70,10 +71,12 @@ void main() {
   test(
     'no Bavli or separate page database is requested and existing PDFs remain',
     () async {
-      final folder = Directory('${tmp.path}/תלמוד בבלי')..createSync();
-      final pdf = File('${folder.path}/ברכות.pdf')
+      final folder = Directory(
+        p.join(tmp.path, DatabaseConstants.talmudBavliFolderName),
+      )..createSync();
+      final pdf = File(p.join(folder.path, 'ברכות.pdf'))
         ..writeAsStringSync('existing PDF');
-      final marker = File('${folder.path}/.version')
+      final marker = File(p.join(folder.path, '.version'))
         ..writeAsStringSync('old release');
       final requests = <Uri>[];
       await service(requests: requests).verifyAndUpdate();
@@ -85,26 +88,26 @@ void main() {
   test(
     'library discovery recovers the Bavli backup from an interrupted swap',
     () async {
-      final target = '${tmp.path}/${DatabaseConstants.talmudBavliFolderName}';
+      final target = p.join(tmp.path, DatabaseConstants.talmudBavliFolderName);
       final backup = Directory('$target.update-old')..createSync();
-      File('${backup.path}/ברכות.pdf').writeAsStringSync('existing PDF');
+      File(p.join(backup.path, 'ברכות.pdf')).writeAsStringSync('existing PDF');
 
       final discovered = await DatabaseConstants.findBundledTalmudBavliPdfs([
         target,
       ]);
 
       expect(discovered.path, target);
-      expect(discovered.files, ['$target/ברכות.pdf']);
+      expect(discovered.files, [p.join(target, 'ברכות.pdf')]);
       expect(backup.existsSync(), isFalse);
       expect(File(discovered.files.single).readAsStringSync(), 'existing PDF');
     },
   );
 
   test('offline preservation still copies personal nested files with its output limit', () async {
-    final source = Directory('${tmp.path}/source')..createSync();
-    final nested = Directory('${source.path}/notes')..createSync();
-    File('${nested.path}/personal.pdf').writeAsStringSync('123456');
-    final staged = Directory('${tmp.path}/staged')..createSync();
+    final source = Directory(p.join(tmp.path, 'source'))..createSync();
+    final nested = Directory(p.join(source.path, 'notes'))..createSync();
+    File(p.join(nested.path, 'personal.pdf')).writeAsStringSync('123456');
+    final staged = Directory(p.join(tmp.path, 'staged'))..createSync();
     await expectLater(
       CompanionAssetsService.preserveTalmudEntries(
         source.list(),
@@ -114,7 +117,10 @@ void main() {
       ),
       throwsA(isA<ZstdOutputLimitExceeded>()),
     );
-    expect(File('${nested.path}/personal.pdf').readAsStringSync(), '123456');
+    expect(
+      File(p.join(nested.path, 'personal.pdf')).readAsStringSync(),
+      '123456',
+    );
   });
 }
 
