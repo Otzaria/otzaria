@@ -8,13 +8,8 @@
 /// does, so the previous and the next fingerprint are both listed during a migration
 /// (docs/security/certificate-migration.md).
 ///
-/// EMPTY until the production key ceremony (docs/security/key-management.md) has produced
-/// the real key: with no pinned key the app cannot verify anything, so verification is
-/// reported as "not configured" and updates behave as before. Once a fingerprint is listed
-/// here, every update download MUST come with a valid signature.
-///
-/// Fingerprints are also published in tool/signing/keys/keyring.json and on
-/// https://otzaria.org/security; cross-check all three before editing this list.
+/// A configured client requires a valid signature for every update download. Compare changes
+/// to this trust anchor against the public keyring and the signing owners' offline record.
 const List<String> kTrustedReleaseKeyFingerprints = <String>[
   '9C7D57DB621206A60481CEEEF94CEF2388BF47A1',
 ];
