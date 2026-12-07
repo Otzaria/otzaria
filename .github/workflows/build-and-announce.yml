@@ -2466,7 +2466,8 @@ jobs:
           found=0
           while IFS= read -r f; do
             found=1
-            python3 tool/signing/release/cli.py evidence --record-dir release-record --file "$f" --method rpm
+            # a validation run signs with a throw-away SUBKEY: its public key links the subkey id to the authorized primary
+            python3 tool/signing/release/cli.py evidence --record-dir release-record --file "$f" --method rpm               ${VALIDATION_LINUX_RPM_PUBLIC_KEY:+--public-key "$VALIDATION_LINUX_RPM_PUBLIC_KEY"}
           done < <(find dist -type f -name '*.rpm')
           [ "$found" = 1 ] || { echo "::error::no RPM to record evidence for"; exit 1; }
 

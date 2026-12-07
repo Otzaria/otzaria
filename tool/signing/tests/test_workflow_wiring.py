@@ -41,6 +41,14 @@ class WorkflowWiringTest(unittest.TestCase):
         cls.text = WORKFLOW.read_text(encoding="utf-8")
         cls.jobs = jobs(cls.text)
 
+    def test_rpm_evidence_gets_the_throw_away_public_key_in_a_validation_run(self):
+        # The validation RPM is signed by a subkey; only its public key ties the subkey id to the authorized primary.
+        action = (WORKFLOW.parents[1] / "actions" / "validation-test-keys" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("VALIDATION_LINUX_RPM_PUBLIC_KEY=$out/otzaria-linux-rpm-signing-key.asc", action)
+        step = self.text.split("Record the native signature evidence (build_linux)", 1)[1].split("- name:", 1)[0]
+        self.assertIn('--public-key "$VALIDATION_LINUX_RPM_PUBLIC_KEY"', step)
+        self.assertIn("--method rpm", step)
+
     def test_every_iscc_call_goes_through_the_signing_arguments(self):
         calls = [l for l in self.text.splitlines() if '"$env:ISCC"' in l and "&" in l]
         self.assertGreaterEqual(len(calls), 5)

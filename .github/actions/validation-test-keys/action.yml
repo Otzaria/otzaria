@@ -90,6 +90,7 @@ runs:
             echo "VALIDATION_KEY_END"
             echo "VALIDATION_LINUX_RPM_PASSPHRASE=$pass"
             echo "SIGNING_TEST_FINGERPRINTS_LINUX_RPM=$fpr"
+            echo "VALIDATION_LINUX_RPM_PUBLIC_KEY=$out/otzaria-linux-rpm-signing-key.asc"
           } >> "$GITHUB_ENV"
         fi
         rm -f "$out/primary-key.secret.asc" "$out/revocation-certificate.asc"
