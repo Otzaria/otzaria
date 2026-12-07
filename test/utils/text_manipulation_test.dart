@@ -1243,6 +1243,27 @@ Future<void> main() async {
       }
     });
 
+    test('טווחי השמות נשמרים עם תגיות, ניקוד וטעמים', () {
+      const name = 'יְהוָ֖ה';
+      const line = '<b>נִיהְוָה, וְלַֽ$name</b>־$name';
+      const style = HolyNameStyle.hehApostrophe;
+
+      final matches = findReplaceableHolyNames(line);
+
+      expect(matches.map((match) => match.start), [
+        line.indexOf(name),
+        line.lastIndexOf(name),
+      ]);
+      expect(matches.map((match) => match.end), [
+        line.indexOf(name) + name.length,
+        line.length,
+      ]);
+      expect(
+        replaceHolyNames(line, style: style),
+        "<b>נִיהְוָה, וְלַֽה'</b>־ה'",
+      );
+    });
+
     test('שם בתחילת השורה מוחלף', () {
       expect(replaceHolyNames('יהוה אלהים'), equals('יקוק אלהים'));
     });
