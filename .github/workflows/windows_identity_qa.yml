@@ -1,0 +1,237 @@
+name: Windows identity QA
+
+# Builds the REAL Windows x64 and ARM64 trees, the Dart helpers (updater, verifier) and the three Inno
+# installers, installs the regular one silently (that is where unins000.exe appears) and runs
+# tool/windows/Get-OtzariaFileProperties.ps1 -Strict on every Otzaria-owned file with the expected
+# version. The CSV/JSON/Markdown report is uploaded as an artifact. A wrong or missing property fails the job.
+# DEB/RPM metadata is checked on the real packages in build-and-announce.yml
+# (tool/identity/check_linux_package.sh). No secret is used, so it also runs in forks.
+
+on:
+  pull_request:
+    paths:
+      - 'windows/**'
+      - 'installer/**'
+      - 'tool/identity/**'
+      - 'tool/windows/**'
+      - 'tool/version/**'
+      - 'pubspec.yaml'
+      - 'LICENSE'
+      - '.github/workflows/windows_identity_qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: file properties (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, arch: x64, cache: 'true' }
+          - { os: windows-11-arm, arch: arm64, cache: 'false' }
+    env:
+      APP_ARCH: ${{ matrix.arch }}
+      UseMultiToolTask: 'true'
+      EnforceProcessCountAcrossBuilds: 'true'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
+          cache: ${{ matrix.cache }}
+
+      - name: Verify permanent Flutter Windows engine
+        uses: ./.github/actions/patched-flutter-engine
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Fetch biographies data
+        uses: ./.github/actions/fetch-biographies
+
+      - name: Prepare Flutter dependencies
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart run tool/generate_search_index.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart run tool/generate_settings_l10n.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The generated identity files must equal what the generator produces from product_identity.json.
+      - name: Generated identity files are up to date
+        shell: pwsh
+        run: |
+          dart tool/identity/generate_identity.dart --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # App-local runtime DLLs: CMake installs installer/vcredist/<arch>. They are third-party files,
+      # staged here only so the tree has the same shape as a release tree.
+      - name: Stage VC++ runtime DLLs
+        shell: pwsh
+        run: |
+          $destDir = "installer\vcredist\$env:APP_ARCH"
+          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+          foreach ($d in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_threads.dll', 'concrt140.dll') {
+            $src = Join-Path $env:SystemRoot "System32\$d"
+            if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $destDir -Force }
+          }
+
+      - name: Build Flutter Windows app (release)
+        shell: pwsh
+        run: |
+          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "build\windows\$env:APP_ARCH\runner\Release" -File | Where-Object Extension -in '.exe', '.dll' | Select-Object Name, Length | Format-Table | Out-Host
+
+      - name: Build and brand the Dart helpers (updater, verifier)
+        shell: pwsh
+        run: |
+          . ./tool/windows/OtzariaVersion.ps1
+          $version = Get-OtzariaPubspecVersion
+          $tree = "build\windows\$env:APP_ARCH\runner\Release"
+          dart compile exe tool/updater/otzaria_updater.dart -o "$tree\otzaria_updater.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'updater helper build failed' }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "$tree\otzaria_updater.exe" -Version $version
+          Push-Location tool/verify
+          dart pub get
+          if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
+          dart compile exe otzaria_verify.dart -o otzaria_verify.exe
+          if ($LASTEXITCODE -ne 0) { throw 'verifier build failed' }
+          Pop-Location
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File tool/verify/otzaria_verify.exe -Version $version
+
+      - name: Stage pinned installer tools and a stand-in library payload
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/stage_third_party.ps1 -Destination "build\windows\$env:APP_ARCH\runner\Release" -Tool zstd.exe
+          ./tool/signing/windows/stage_third_party.ps1 -Destination installer -Tool zstd.exe, 7za.exe
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile installer\MicrosoftEdgeWebview2Setup.exe -UseBasicParsing
+          $lib = 'installer\library_db'
+          New-Item -ItemType Directory -Force -Path $lib | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP 'library-src'
+          New-Item -ItemType Directory -Force -Path "$work\talmud" | Out-Null
+          Set-Content "$work\seforim.db" 'stand-in seforim database'
+          Set-Content "$work\otzar-HB_catalog.db" 'stand-in catalog database'
+          Set-Content "$work\lexical.db" 'stand-in lexical database'
+          Set-Content "$work\talmud\stand-in.txt" 'stand-in talmud'
+          foreach ($n in 'seforim', 'otzar-HB_catalog', 'lexical') {
+            & installer\zstd.exe -q -f "$work\$n.db" -o "$lib\$n.db.zst"
+            if ($LASTEXITCODE -ne 0) { throw "zstd failed for $n" }
+          }
+          & "$env:SystemRoot\System32\tar.exe" -cf "$work\talmud.tar" -C $work talmud
+          if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
+          & installer\zstd.exe -q -f "$work\talmud.tar" -o "$lib\talmud_bavli_latest.tar.zst"
+          if ($LASTEXITCODE -ne 0) { throw 'zstd failed for the talmud archive' }
+
+      - name: Install Inno Setup and fetch the pinned UI art
+        shell: pwsh
+        run: |
+          .\installer\install_inno_setup.ps1
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw 'ISCC.exe not found' }
+          "ISCC=$iscc" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          ./tool/release/fetch_assistant_art.ps1
+
+      - name: Compile the installers (regular, FULL, Download Assistant)
+        shell: pwsh
+        run: |
+          . ./tool/windows/OtzariaVersion.ps1
+          $version = Get-OtzariaPubspecVersion
+          $archArgs = @()
+          if ($env:APP_ARCH -eq 'arm64') { $archArgs += '/DAppArch=arm64' }
+          $null = Set-OtzariaVersionEnvironment -Version $version
+          foreach ($script in 'otzaria.iss', 'otzaria_full.iss') {
+            Write-Host "=== ISCC $script"
+            & $env:ISCC @archArgs "installer\$script"
+            if ($LASTEXITCODE -ne 0) { throw "$script did not compile (ISCC exit $LASTEXITCODE)" }
+          }
+          if ($env:APP_ARCH -eq 'x64') {
+            $tag = & ./tool/version/release_tag.ps1 ($version.Split('+')[0]) $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
+            $env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag
+            "ASSISTANT_TAG=$tag" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host '=== ISCC download_assistant.iss'
+            & $env:ISCC installer\download_assistant.iss
+            if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile' }
+          }
+          Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-|Otzaria-Download)' | Select-Object Name, Length | Format-Table | Out-Host
+
+      # unins000.exe is created by the installer: install the regular one silently to get the real file.
+      - name: Install the regular installer silently
+        shell: pwsh
+        run: |
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          $setup = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'regular-install'
+          Invoke-Setup -Exe $setup.FullName -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', "/DIR=$dir")
+          Stop-AppUnder -Dir $dir
+          "INSTALL_DIR=$dir" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem $dir -Filter unins*.exe | Select-Object Name, Length | Format-Table | Out-Host
+
+      - name: Report and check the file properties of the built artifacts
+        shell: pwsh
+        run: |
+          . ./tool/windows/OtzariaVersion.ps1
+          $version = Get-OtzariaPubspecVersion
+          $report = Join-Path $env:RUNNER_TEMP 'file-properties'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $tree = "build\windows\$env:APP_ARCH\runner\Release"
+          $paths = @($tree, $env:INSTALL_DIR) + @(Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-.*-windows|Otzaria-Download-Assistant-windows)' | ForEach-Object FullName) + @('tool\verify\otzaria_verify.exe')
+          $required = @('otzaria.exe', 'otzaria_launcher.exe', 'otzaria_crash_wer.dll', 'otzaria_updater.exe', 'otzaria_verify.exe', 'unins000.exe', 'otzaria-*-windows*.exe', 'otzaria-*-windows*-full.exe')
+          $extra = @{}
+          if ($env:APP_ARCH -eq 'x64') {
+            $required += 'Otzaria-Download-Assistant-windows.exe'
+            $extra['ExpectedAssistantVersion'] = $env:ASSISTANT_TAG
+          }
+          foreach ($format in 'csv', 'json', 'md') {
+            ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -ReportPath "$report\file-properties-$env:APP_ARCH.$format" -Format $format -ExpectedVersion $version -RequiredFiles $required @extra | Out-Null
+          }
+          Get-Content "$report\file-properties-$env:APP_ARCH.md" -Encoding UTF8 | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding UTF8
+          ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -Strict -ExpectedVersion $version -RequiredFiles $required @extra
+          if ($LASTEXITCODE -ne 0) { throw 'An Otzaria-owned file has a wrong or missing property (see the table above).' }
+
+      - name: Upload the file-properties report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-properties-${{ matrix.arch }}
+          path: ${{ runner.temp }}/file-properties/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  result:
+    name: Windows identity QA result
+    needs: [gate, windows]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key' <<< "$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "::error::Failed jobs: $(echo $failed)"
+            exit 1
+          fi
+          echo "All jobs passed."
