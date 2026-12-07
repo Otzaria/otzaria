@@ -273,6 +273,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   void performLayout() {
     super.performLayout();
     _hardBreakShifts = null;
+    _selectionBounds = null;
     final pending = _pendingRegistrar;
     if (pending != null) {
       _pendingRegistrar = null;
@@ -492,17 +493,18 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     return const [];
   }
 
-  /// בחירה מבקשת מיקום בפינת הפסקה, ובשורה שמתחילה ברצף בכיוון ההפוך זו אינה
-  /// תחילת הטקסט. TODO: להסיר כש-flutter#196327 יתוקן.
+  // Flutter מבקש את פינת תיבות הבחירה, שב-RTL עשויה להצביע אחרי הספרה הראשונה.
+  // TODO: להסיר כש-https://github.com/flutter/flutter/issues/196327 יתוקן.
   @override
   TextPosition getPositionForOffset(Offset offset) {
     if (textDirection != TextDirection.rtl) {
       return super.getPositionForOffset(offset);
     }
-    if (offset.dy <= 0) return const TextPosition(offset: 0);
-    if (offset.dy >= size.height) {
+    final bounds = _selectionBounds ??= _measureSelectionBounds();
+    if (offset.dy <= bounds.top) return const TextPosition(offset: 0);
+    if (offset.dy >= bounds.bottom) {
       return TextPosition(
-        offset: text.toPlainText(includeSemanticsLabels: false).length,
+        offset: bounds.length,
         affinity: TextAffinity.upstream,
       );
     }
@@ -549,6 +551,21 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     final edge = before == rtl ? box.left : box.right;
     final dx = rtl ? edge - caretPrototype.width : edge;
     return Offset(dx.clamp(0, size.width), offset.dy);
+  }
+
+  ({double top, double bottom, int length})? _selectionBounds;
+
+  ({double top, double bottom, int length}) _measureSelectionBounds() {
+    final length = text.toPlainText(includeSemanticsLabels: false).length;
+    final boxes = getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: length),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    return (
+      top: boxes.firstOrNull?.top ?? 0,
+      bottom: boxes.lastOrNull?.bottom ?? size.height,
+      length: length,
+    );
   }
 
   List<ui.TextBox> _glyphBoxesForSelection(TextSelection selection) =>
