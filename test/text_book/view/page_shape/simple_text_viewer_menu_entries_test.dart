@@ -181,6 +181,9 @@ void main() {
         '  בחר מפרשים מרובים',
         '  ---',
         '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '    רמב"ן',
         '  ---',
         '  הצג את כל ראשונים',
         '  רש"י',
@@ -233,9 +236,7 @@ void main() {
   for (final source in [BookSource.official, BookSource.attached('test-db')]) {
     testWidgets(
       'commentary link highlights source text from ${source.wireKey}',
-      (
-        tester,
-      ) async {
+      (tester) async {
         const sourceText = 'בראשית ברא העולם';
         final checkedSources = <BookSource>[];
         BookProtectionRepository.instance.debugRepositoryFor = (source) async {

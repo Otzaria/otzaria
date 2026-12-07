@@ -547,6 +547,35 @@ void main() {
       expect(legacyJson['continuousReadingMode'], isTrue);
     });
 
+    test('ספר אישי אינו יורש בחירת מפרשים מהגדרות ישנות לפי שם', () async {
+      final official = TextBook(title: 'ספר משותף', categoryId: 1);
+      final personal = TextBook(
+        title: official.title,
+        categoryId: 1,
+        source: BookSource.user,
+      );
+      await writeLegacy('ספר_משותף', {
+        'fontSize': 27.5,
+        'activeCommentators': ['רש"י'],
+      });
+
+      final migrated = await TextBookPerBookSettings.load(personal);
+      expect(migrated?.fontSize, 27.5);
+      expect(migrated?.activeCommentators, isNull);
+      expect(
+        (await TextBookPerBookSettings.load(official))?.activeCommentators,
+        ['רש"י'],
+      );
+
+      await TextBookPerBookSettings.mutate(
+        personal,
+        (settings) => settings!.copyWith(activeCommentators: const []),
+      );
+      final saved = await TextBookPerBookSettings.load(personal);
+      expect(saved?.fontSize, 27.5);
+      expect(saved?.activeCommentators, isEmpty);
+    });
+
     test('כשכל השדות זהים לברירת המחדל נכתב tombstone', () async {
       // בלי tombstone, שינוי עתידי של ברירת המחדל היה מפעיל מיגרציה חוזרת
       // שמחיה את ה-override הישן מה-legacy.

@@ -64,6 +64,40 @@ void main() {
     expect(restored.applyBookSelection, isFalse);
   });
 
+  test('בחירה בלעדית נשמרת לפתיחת PDF הבאה ושומרת זום (#6183)', () async {
+    var active = {'משנה ברורה', 'ביאור הלכה', 'טורי זהב'};
+    await PdfBookPerBookSettings(
+      activeCommentators: active.toList(),
+      zoom: 2,
+    ).save(book);
+    var opens = 0;
+    final entries = buildCommentatorsContextMenuChildren(
+      availableCommentators: const ['משנה ברורה', 'ביאור הלכה'],
+      commentatorGroups: const [],
+      getActiveCommentators: () => active,
+      onCommentatorsChanged: (updated, {required isAdding}) =>
+          applyPdfCommentatorSelection(
+            activeCommentators: active,
+            updated: updated.toSet(),
+            onChanged: () => unawaited(
+              PdfBookPerBookSettings(activeCommentators: active.toList())
+                  .save(book),
+            ),
+            onOpenPane: () => opens++,
+          ),
+    );
+    entries
+        .firstWhere((e) => e.label == 'הצג רק מפרש אחד (נשמר לספר)')
+        .children!
+        .first
+        .onTap!();
+    await PerBookSettings.settle();
+    final restored = await PdfBookPerBookSettings.load(book);
+    expect(restored?.activeCommentators, ['משנה ברורה']);
+    expect(restored?.zoom, 2);
+    expect(opens, 1);
+  });
+
   for (final initial in [
     {'רש"י'},
     {'רש"י', 'רמב"ן'},
