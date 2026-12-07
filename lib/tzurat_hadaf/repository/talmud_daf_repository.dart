@@ -93,7 +93,7 @@ class TalmudDafRepository
   final Map<String, List<DafPageRef>> _pages;
   int _users = 0;
   bool _closed = false;
-  final _pendingLoads = <Future<DafPage>>{};
+  static final _pendingIntegratedLoads = <Future<DafPage>>{};
 
   @visibleForTesting
   static Map<String, DafSourceCoverage>? debugApprovedCoverage;
@@ -161,8 +161,12 @@ class TalmudDafRepository
     DafDecompressor? decompressor,
   }) async {
     if (libraryWriting) throw TalmudDafMissingDataException(path);
-    if (!await File(path).exists()) throw TalmudDafMissingDataException(path);
     final epoch = _libraryEpoch;
+    if (!await File(path).exists() ||
+        epoch != _libraryEpoch ||
+        libraryWriting) {
+      throw TalmudDafMissingDataException(path);
+    }
     final IntegratedPageIndex? integrated;
     try {
       integrated = await Isolate.run(() => readIntegratedPageIndex(path));
@@ -258,19 +262,17 @@ class TalmudDafRepository
     }
     final job = data == null
         ? _db!.load(ref)
-        : Isolate.run(
-            () => loadIntegratedPage(
-              path,
-              ref,
-              data.hashes[DafSourceCoverage.pageKey(ref.tract, ref.page)]!,
-            ),
+        : _readIntegratedPage(
+            path,
+            ref,
+            data.hashes[DafSourceCoverage.pageKey(ref.tract, ref.page)]!,
           );
-    _pendingLoads.add(job);
+    if (data != null) _pendingIntegratedLoads.add(job);
     final DafPage page;
     try {
       page = await job;
     } finally {
-      _pendingLoads.remove(job);
+      if (data != null) _pendingIntegratedLoads.remove(job);
     }
     if (_closed ||
         (data != null && (epoch != _libraryEpoch || libraryWriting))) {
@@ -282,6 +284,12 @@ class TalmudDafRepository
     }
     return page;
   }
+
+  static Future<DafPage> _readIntegratedPage(
+    String path,
+    DafPageRef ref,
+    String hash,
+  ) => Isolate.run(() => loadIntegratedPage(path, ref, hash));
 
   /// משחרר שימוש של [acquire]; החיבור נסגר עם המשתמש האחרון.
   Future<void> release() async {
@@ -323,20 +331,21 @@ class TalmudDafRepository
         if (repository.integrated != null) {
           repository.close();
           if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
-          await Future.wait(
-            repository._pendingLoads.map((job) async {
-              try {
-                await job;
-              } catch (_) {
-                /* The reader reports load failures. */
-              }
-            }),
-          );
         }
       } catch (_) {
         if (identical(_open[entry.key], entry.value)) _open.remove(entry.key);
       }
     }
+    // A widget may release and evict its reader while SQLite is still open.
+    await Future.wait(
+      _pendingIntegratedLoads.toList().map((job) async {
+        try {
+          await job;
+        } catch (_) {
+          // The caller of load receives the error.
+        }
+      }),
+    );
   }
 
   static void resumeAfterLibraryWrite() {

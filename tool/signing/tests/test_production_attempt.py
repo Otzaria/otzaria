@@ -23,20 +23,28 @@ class ProductionAttemptTest(unittest.TestCase):
             policy.parent.mkdir(parents=True)
             policy.write_text(json.dumps({"enforcement": {"mode": mode}}), encoding="utf-8")
             curl = root / "curl"
-            curl.write_text('#!/bin/sh\nprintf "%s\\n" "$ATTEMPT_RESPONSE"\n', encoding="utf-8")
+            curl.write_text('#!/bin/sh\nprintf "%s\\n" "$ATTEMPT_RESPONSE"\n', encoding="utf-8", newline="\n")
             curl.chmod(0o700)
             response = {"id": 11, "run_attempt": attempt,
                         "actor": {"id": origin if returned_origin is None else returned_origin},
                         "triggering_actor": {"id": trigger}}
             variables = {
-                "PATH": str(root) + os.pathsep + os.environ["PATH"], "GITHUB_REPOSITORY": "Otzaria/otzaria",
+                "PATH": os.environ["PATH"], "GITHUB_REPOSITORY": "Otzaria/otzaria",
                 "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "GITHUB_API_URL": "https://example.invalid", "GITHUB_RUN_ID": "11",
                 "GITHUB_RUN_ATTEMPT": "2", "GITHUB_ACTOR_ID": str(origin),
                 "USE_SIGNING_ENVIRONMENT": "true", "GH_TOKEN": "fixture", "ATTEMPT_RESPONSE": json.dumps(response),
                 **env,
             }
-            return subprocess.run(["bash", str(SCRIPT)], cwd=root, env=variables, capture_output=True).returncode
+            # Prepend the fixture inside Bash so Git Bash uses its POSIX path
+            # and separator after converting the native Windows environment.
+            result = subprocess.run(
+                ["bash", "-c", 'export PATH="$PWD:$PATH"; exec bash "$1"', "bash", SCRIPT.as_posix()],
+                cwd=root,
+                env=variables,
+                capture_output=True,
+            )
+            return result.returncode
 
     def test_each_owner_can_start_or_resume_the_other_owners_run(self):
         for original in OWNERS:

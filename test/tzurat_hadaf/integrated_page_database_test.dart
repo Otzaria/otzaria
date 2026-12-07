@@ -75,6 +75,31 @@ void main() {
     },
   );
 
+  test('integrated reader supports overlapping page loads', () async {
+    final repository = await TalmudDafRepository.acquire(fixture.path);
+    addTearDown(repository.release);
+    final ref = repository.pages(repository.tracts.first.name).first;
+
+    final pages = await Future.wait([repository.load(ref), repository.load(ref)]);
+    expect(pages.map((page) => page.page), [ref.page, ref.page]);
+  });
+
+  test('runtime reset drains reads from an already released reader', () async {
+    final repository = await TalmudDafRepository.acquire(fixture.path);
+    final ref = repository.pages(repository.tracts.first.name).first;
+    var settled = false;
+    final rejected = expectLater(
+      repository.load(ref).whenComplete(() => settled = true),
+      throwsStateError,
+    );
+    await repository.release();
+
+    await TalmudDafRepository.withLibraryReadHold(() async {
+      expect(settled, isTrue);
+    });
+    await rejected;
+  });
+
   test('legacy library without fixed-page tables has no integrated index', () {
     final path = '${fixture.directory.path}/legacy.db';
     final db = sqlite3.open(path);
