@@ -34,9 +34,12 @@ packages/*/pubspec.lock
 .pub/
 build/
 windows/*
+!windows/product_identity.h
+!windows/product_identity.cmake
 !windows/crash_wer/
 windows/crash_wer/*
 !windows/crash_wer/CMakeLists.txt
+!windows/crash_wer/crash_wer.rc
 !windows/launcher/
 !windows/runner/
 windows/runner/*
