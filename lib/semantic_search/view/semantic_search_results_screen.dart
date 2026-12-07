@@ -99,10 +99,10 @@ class _SemanticSearchResultsScreenState
     extends State<SemanticSearchResultsScreen>
     with AutomaticKeepAliveClientMixin {
   static const double _loadMoreThreshold = 200;
-  static const double _previewMinWidth = 800;
 
   final ScrollController _scrollController = ScrollController();
   final ListController _listController = ListController();
+  final FocusNode _resultsFocusNode = FocusNode(skipTraversal: true);
   final Map<String, List<InlineSpan>> _snippetCache = {};
   double? _previewPaneWidthOverride;
 
@@ -112,6 +112,7 @@ class _SemanticSearchResultsScreenState
   Future<void> _freshnessChecks = Future.value();
   int _freshnessResultCount = 0;
   int _previewRequestId = 0;
+  bool? _previewAvailable;
 
   /// צמצום שממתין לספרים המכוסים מוחלף בצמצום שאחריו.
   int _narrowRequestId = 0;
@@ -145,10 +146,23 @@ class _SemanticSearchResultsScreenState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // בקשת תצוגה שעוד ממתינה לפתרון הספר שייכת למצב התצוגה שבו נלחצה: מעבר
+    // סף התצוגה (גם הלוך וחזור) מבטל אותה, והתצוגה נפתחת רק מלחיצה במצב הנוכחי.
+    final previewAvailable = searchPreviewAvailable(context);
+    if (_previewAvailable != null && _previewAvailable != previewAvailable) {
+      _previewRequestId++;
+    }
+    _previewAvailable = previewAvailable;
+  }
+
+  @override
   void dispose() {
     _anchor.dispose();
     _listController.dispose();
     _scrollController.dispose();
+    _resultsFocusNode.dispose();
     super.dispose();
   }
 
@@ -634,13 +648,22 @@ class _SemanticSearchResultsScreenState
                 if (isWholeLibraryScope(_currentFacets))
                   const _NarrowScopeBanner(),
               ],
-              resultsBuilder: (showPreviewPane) => LayoutBuilder(
+              results: LayoutBuilder(
                 builder: (context, constraints) {
-                  final body = _buildBody(constraints);
-                  if (!showPreviewPane ||
-                      constraints.maxWidth < _previewMinWidth) {
-                    return body;
-                  }
+                  // לחיצה אינה מעבירה פוקוס ב-Flutter; בלעדיו Escape אינו מגיע
+                  // לחלונית הצפה וסוגר אותה (כמו בתוצאות החיפוש הרגיל).
+                  final body = Listener(
+                    onPointerDown: (_) {
+                      if (!_resultsFocusNode.hasFocus) {
+                        _resultsFocusNode.requestFocus();
+                      }
+                    },
+                    child: Focus(
+                      focusNode: _resultsFocusNode,
+                      child: _buildBody(),
+                    ),
+                  );
+                  if (!searchPreviewAvailable(context)) return body;
                   return _wrapWithPreviewPane(body, constraints);
                 },
               ),
@@ -707,7 +730,7 @@ class _SemanticSearchResultsScreenState
     );
   }
 
-  Widget _buildBody(BoxConstraints constraints) {
+  Widget _buildBody() {
     return BlocBuilder<SemanticResultsBloc, SemanticResultsState>(
       builder: (context, state) {
         switch (state.status) {
@@ -793,18 +816,18 @@ class _SemanticSearchResultsScreenState
                 ),
               );
             }
-            return _buildList(state, constraints);
+            return _buildList(state);
         }
       },
     );
   }
 
-  Widget _buildList(SemanticResultsState state, BoxConstraints constraints) {
-    final showPreview = constraints.maxWidth >= _previewMinWidth;
+  Widget _buildList(SemanticResultsState state) {
     final itemCount = state.items.length + (state.hasMore ? 1 : 0);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settings) {
-        final previewEnabled = showPreview && settings.searchShowPreview;
+        final previewEnabled =
+            searchPreviewAvailable(context) && settings.searchShowPreview;
         return ValueListenableBuilder<SearchPreviewTarget?>(
           valueListenable: widget.tab.previewTarget,
           builder: (context, previewTarget, _) => LayoutBuilder(
