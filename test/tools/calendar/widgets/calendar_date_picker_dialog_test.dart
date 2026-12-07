@@ -9,7 +9,11 @@ void main() {
   DateTime? result;
   var completed = false;
 
-  Future<void> open(WidgetTester tester, CalendarType type) async {
+  Future<void> open(
+    WidgetTester tester,
+    CalendarType type, {
+    bool showTypeToggle = true,
+  }) async {
     result = null;
     completed = false;
     await tester.pumpWidget(
@@ -26,6 +30,7 @@ void main() {
                   firstDate: DateTime(2000),
                   lastDate: DateTime(2030),
                   calendarType: type,
+                  showTypeToggle: showTypeToggle,
                 );
                 completed = true;
               },
@@ -58,6 +63,13 @@ void main() {
       expect(showHebrew(tester), isFalse);
     });
   }
+
+  testWidgets('בלי כפתור החלפה: הרשת לפי הגדרת הלוח בלבד', (tester) async {
+    await open(tester, CalendarType.combined, showTypeToggle: false);
+    expect(showHebrew(tester), isTrue);
+    expect(find.text('הצג בלוח לועזי'), findsNothing);
+    expect(find.text('הצג בלוח עברי'), findsNothing);
+  });
 
   testWidgets('ביטול מחזיר null', (tester) async {
     await open(tester, CalendarType.gregorian);

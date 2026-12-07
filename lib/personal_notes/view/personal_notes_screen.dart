@@ -305,6 +305,7 @@ class _PersonalNotesManagerScreenState
       lastDate: today,
       initialDate: _dateRange?.start ?? today,
       calendarType: _calendarType,
+      showTypeToggle: false,
       title: 'בחר תאריך התחלה',
       confirmText: 'הבא',
       size: AppDialogSize.medium,
@@ -321,6 +322,7 @@ class _PersonalNotesManagerScreenState
           ? previousEnd
           : today,
       calendarType: _calendarType,
+      showTypeToggle: false,
       title: 'בחר תאריך סיום',
       confirmText: 'סנן',
       size: AppDialogSize.medium,
