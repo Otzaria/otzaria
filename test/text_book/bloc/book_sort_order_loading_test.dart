@@ -28,6 +28,7 @@ import '../../test_helpers/memory_cache_provider.dart';
 
 const _titles = ['מאוחר', 'מוקדם', 'הערות על מוקדם'];
 const _selection = ['מוקדם', 'מאוחר'];
+const _unresolved = {'הערות על מוקדם'};
 
 class _Settings extends MemoryCacheProvider {
   final events = StreamController<String>.broadcast();
@@ -48,15 +49,14 @@ class _Repository extends TextBookRepository {
   Completer<void>? openingGate;
 
   @override
-  Future<({List<String> all, Set<String> rare})> getCommentatorsWithRarity(
-    TextBook book,
-  ) async {
+  Future<({List<String> all, Set<String> rare, Set<String> unresolved})>
+  getCommentatorsWithRarity(TextBook book) async {
     if (++calls == 1) {
       started.complete();
       await openingGate?.future;
     }
     if (calls >= 2 && !reloaded.isCompleted) reloaded.complete();
-    return (all: _titles, rare: <String>{});
+    return (all: _titles, rare: <String>{}, unresolved: _unresolved);
   }
 
   @override
@@ -68,6 +68,7 @@ class _Repository extends TextBookRepository {
         for (final title in result.all)
           CommentatorInfo(
             title: title,
+            hasResolvedLinks: !_unresolved.contains(title),
             source: title == 'הערות על מוקדם'
                 ? BookSource.user
                 : BookSource.official,
@@ -194,10 +195,8 @@ void main() {
     await dataRoot.delete(recursive: true);
   });
 
-  Future<void> select(BookSortOrder order) => Settings.setValue(
-    SettingsRepository.keyBookSortOrder,
-    order.name,
-  );
+  Future<void> select(BookSortOrder order) =>
+      Settings.setValue(SettingsRepository.keyBookSortOrder, order.name);
 
   test(
     'שינוי מיון בפתיחה משאיר את שחזור הבחירה וטעינת הקישורים פעילים',
@@ -241,6 +240,7 @@ void main() {
       final loaded = await restored.timeout(const Duration(seconds: 3));
       expect(loaded.activeCommentators, ['מוקדם']);
       expect(loaded.links.map((link) => link.path2), ['מוקדם']);
+      expect(loaded.unresolvedCommentators, _unresolved);
       expect(chronology.result.isCompleted, isFalse);
 
       final sorted = states.firstWhere(
@@ -279,6 +279,7 @@ void main() {
           .first
           .timeout(const Duration(seconds: 3));
       expect(loaded.activeCommentators, _selection);
+      expect(loaded.unresolvedCommentators, _unresolved);
       expect(
         orderCommentatorGroups(
           loaded.commentatorGroups,
@@ -323,6 +324,7 @@ void main() {
         _titles,
       );
       expect(loaded.activeCommentators, _selection);
+      expect(loaded.unresolvedCommentators, _unresolved);
     },
   );
 }
