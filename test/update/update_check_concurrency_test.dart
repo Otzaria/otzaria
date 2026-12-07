@@ -132,8 +132,11 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
+    // The mock releases carry no signed lists; signing has its own e2e tests.
+    releasePinsForTesting = const [];
   });
   tearDown(() async {
+    releasePinsForTesting = null;
     network.release();
     await settings.close();
     await tour.close();
