@@ -45,6 +45,29 @@ void main() {
     expect((await database.capabilities).hasCategories, isTrue);
   });
 
+  test('קריאות מקבילות למסד הרשמי משתמשות באותו חיבור ובאותו מטמון', () async {
+    final path = SeforimFixtureDb.create(
+      tempDir,
+      SeforimFixtureVariant.minimal,
+    );
+    final database = MyDatabase.withPath(path, readOnly: true, official: true);
+    addTearDown(database.close);
+
+    final connections = await Future.wait([
+      database.database,
+      database.database,
+    ]);
+    expect(connections.last, same(connections.first));
+    final capabilities = await Future.wait([
+      database.capabilities,
+      database.capabilities,
+    ]);
+    expect(capabilities.last, same(capabilities.first));
+
+    await database.closeInBackground();
+    expect(await database.capabilities, isNot(same(capabilities.first)));
+  });
+
   test('מסד מצורף קולט מיד טבלה שנוצרה מחיבור אחר', () async {
     final path = SeforimFixtureDb.create(
       tempDir,

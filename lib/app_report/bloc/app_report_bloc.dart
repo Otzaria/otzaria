@@ -1,5 +1,7 @@
-import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -115,6 +117,15 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     final draft = await _loadDraft();
     _restoredDraft = draft;
     _reportId = draft?.reportId ?? _reportId;
+    final errorLog = draft != null ? draft.errorLog : attachments?.errorLog;
+    final prepared = await _prepareAttachments(
+      _redactor,
+      draft != null ? draft.diagnostics : attachments?.diagnostics,
+      errorLog,
+      draft == null ? details : '',
+    );
+    _diagnosticsBytes = prepared.diagnosticsBytes;
+    _errorLogBytes = prepared.errorLogBytes;
     emit(
       AppReportEditing(
         type: draft?.type ?? initialType,
@@ -122,15 +133,8 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
         description: draft?.description ?? '',
         steps: draft?.steps ?? '',
         email: draft?.email ?? _initialEmail,
-        diagnostics: draft != null
-            ? draft.diagnostics
-            : (details.isEmpty
-                  ? attachments?.diagnostics
-                  : {
-                      ...?attachments?.diagnostics,
-                      'hangDetails': _redactor.redactText(details),
-                    }),
-        errorLog: draft != null ? draft.errorLog : attachments?.errorLog,
+        diagnostics: prepared.diagnostics,
+        errorLog: errorLog,
         includeDiagnostics: draft?.includeDiagnostics ?? true,
         includeErrorLog: draft?.includeErrorLog ?? true,
         images: draft?.images ?? const [],
@@ -374,13 +378,14 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     // Unchanged retries keep their identity; actual edits get a new one.
     if (contentChanged) _reportId = AppReport.generateReportId();
     emit(updated);
-    if (!contentChanged) return;
-    if (supportsDraft) {
-      _autosaveTimer?.cancel();
-      _autosaveTimer = Timer(autosaveDelay, () {
-        if (!isClosed) add(AppReportAutosaveRequested(_draftEpoch));
-      });
-    }
+    if (contentChanged && supportsDraft) _scheduleAutosave();
+  }
+
+  void _scheduleAutosave() {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(autosaveDelay, () {
+      if (!isClosed) add(AppReportAutosaveRequested(_draftEpoch));
+    });
   }
 
   Future<void> _onSubmitted(
@@ -401,16 +406,19 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       return;
     }
 
-    final report = buildReport(current);
-    final invalidField = report.validate();
-    if (invalidField != null) {
-      emit(current.copyWith(invalidField: invalidField));
-      return;
-    }
-
+    final autosavePending = _autosaveTimer?.isActive ?? false;
     _autosaveTimer?.cancel();
     emit(current.copyWith(submission: AppReportSubmission.sending));
     try {
+      final report = await _buildReport(current)
+          .redactedInBackground(_redactor);
+      final invalidField = report.validate();
+      if (invalidField != null) {
+        emit(current.copyWith(invalidField: invalidField));
+        if (autosavePending) _scheduleAutosave();
+        return;
+      }
+
       await _saveCurrentDraft(current);
       await _saveSenderEmail(report.reporterEmail);
       final result = event.queueOnly
@@ -495,36 +503,49 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     return super.close();
   }
 
-  Map<String, dynamic>? _budgetDiagnostics;
-  String? _budgetLog;
-  AppReportMinidump? _budgetDump;
-  (bool, bool, bool)? _budgetIncludes;
-  int? _attachmentBudget;
+  // Compute attachment sizes once, without scanning the log on form rebuilds.
+  int _diagnosticsBytes = 0;
+  int _errorLogBytes = 0;
 
-  /// Encoding/redacting large diagnostics on each keystroke freezes the form.
-  /// These inputs only change when attachments or their inclusion changes.
-  int otherAttachmentBytes(AppReportEditing form) {
-    final includes = (
-      form.includeDiagnostics,
-      form.includeErrorLog,
-      form.includeMinidump,
+  static Future<
+    ({
+      Map<String, dynamic>? diagnostics,
+      int diagnosticsBytes,
+      int errorLogBytes,
+    })
+  >
+  _prepareAttachments(
+    AppReportRedactor redactor,
+    Map<String, dynamic>? diagnostics,
+    String? errorLog,
+    String details,
+  ) => Isolate.run(() {
+    final displayedDiagnostics = details.isEmpty
+        ? diagnostics
+        : {...?diagnostics, 'hangDetails': redactor.redactText(details)};
+    return (
+      diagnostics: displayedDiagnostics,
+      diagnosticsBytes: displayedDiagnostics == null
+          ? 0
+          : utf8
+                .encode(jsonEncode(redactor.redactJson(displayedDiagnostics)))
+                .length,
+      errorLogBytes: errorLog == null
+          ? 0
+          : utf8.encode(redactor.redactText(errorLog)).length,
     );
-    if (_attachmentBudget != null &&
-        identical(_budgetDiagnostics, form.diagnostics) &&
-        identical(_budgetLog, form.errorLog) &&
-        identical(_budgetDump, form.minidump) &&
-        _budgetIncludes == includes) {
-      return _attachmentBudget!;
-    }
-    _budgetDiagnostics = form.diagnostics;
-    _budgetLog = form.errorLog;
-    _budgetDump = form.minidump;
-    _budgetIncludes = includes;
-    return _attachmentBudget = buildReport(form).otherAttachmentBytes;
-  }
+  });
+
+  int otherAttachmentBytes(AppReportEditing form) =>
+      (form.includeDiagnostics ? _diagnosticsBytes : 0) +
+      (form.includeErrorLog ? _errorLogBytes : 0) +
+      (form.includeMinidump ? form.minidump?.rawByteLength ?? 0 : 0);
 
   /// בונה את הדיווח מהמצב הנוכחי, אחרי הסתרת מידע אישי בכל הטקסטים.
-  AppReport buildReport(AppReportEditing form) {
+  AppReport buildReport(AppReportEditing form) =>
+      _buildReport(form).redactedWith(_redactor);
+
+  AppReport _buildReport(AppReportEditing form) {
     return AppReport(
       reportId: _reportId,
       type: form.type,
@@ -543,7 +564,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       errorLog: form.includeErrorLog ? form.errorLog : null,
       images: form.images,
       minidump: form.includeMinidump ? form.minidump : null,
-    ).redactedWith(_redactor);
+    );
   }
 
   Future<void> _saveSenderEmail(String email) async {

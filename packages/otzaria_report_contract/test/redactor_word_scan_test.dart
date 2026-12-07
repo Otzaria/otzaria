@@ -2,7 +2,7 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('AppReportRedactor: סריקה בלי RegExp (#6820)', () {
+  group('AppReportRedactor (#6820)', () {
     test('שם משתמש בעברית מוחלף רק כמילה שלמה', () {
       final r = AppReportRedactor(environment: const {'USERNAME': 'משה'});
       expect(r.redactText('שלום משה, משהו ומשה'), 'שלום <user>, משהו ומשה');
@@ -35,6 +35,16 @@ void main() {
       expect(r.redactText('۔Kobi ;kobi kobi℃'), '۔<user> ;<user> <user>℃');
     });
 
+    test('גבולות Unicode וקיפולי רישיות בשמות משתמש', () {
+      final r = AppReportRedactor(environment: const {'USERNAME': 'Kost'});
+      expect(r.redactText('།Koſt།'), '།<user>།');
+      expect(r.redactText('Koſt𐐀'), 'Koſt𐐀');
+      final deseret = AppReportRedactor(
+        environment: const {'USERNAME': '𐐀abc'},
+      );
+      expect(deseret.redactText('𐐨ABC'), '<user>');
+    });
+
     test('כשהשם הארוך נכשל בגבול, הקצר באותו מקום נבדק', () {
       final r = AppReportRedactor(
         environment: const {'USERNAME': 'User.Name', 'USER': 'User'},
@@ -49,6 +59,12 @@ void main() {
       );
       expect(r.redactText(r'C:\Users\Moshe-old\x'), r'C:\Users\Moshe-old\x');
       expect(r.redactText(r'c:\users\MOSHE\x'), r'%USERPROFILE%\x');
+    });
+
+    test('הסתרה ברקע שומרת על אותם כללי Unicode', () async {
+      final r = AppReportRedactor(environment: const {'USERNAME': 'Kost'});
+      final input = '།Koſt། %USERPROFILE%';
+      expect(await r.redactTextInBackground(input), '།<user>། %USERPROFILE%');
     });
 
     test('טקסט ארוך עם הרבה מופעים חלקיים מסתיים מהר', () {

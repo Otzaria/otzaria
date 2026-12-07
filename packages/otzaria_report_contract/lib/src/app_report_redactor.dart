@@ -1,11 +1,12 @@
 import 'dart:io';
+import 'dart:isolate';
 
 /// מסתיר מידע אישי בדיווח לפני שהוא יוצא מהמחשב: תיקיית הפרופיל, שם המשתמש
 /// במערכת וכתובות מייל. פונקציה טהורה — הסביבה מוזרקת.
 class AppReportRedactor {
   AppReportRedactor({required Map<String, String> environment})
-    : _profileVariants = _buildProfileVariants(environment),
-      _userNames = _buildUserNames(environment);
+    : _profilePatterns = _buildProfilePatterns(environment),
+      _userPattern = _buildUserPattern(environment);
 
   /// לפי משתני הסביבה של התהליך הנוכחי.
   factory AppReportRedactor.fromPlatform() {
@@ -85,31 +86,35 @@ class AppReportRedactor {
   static bool _isLocal(int c) =>
       _isLabel(c) || c == 0x2E || c == 0x5F || c == 0x25 || c == 0x2B;
 
-  final List<String> _profileVariants;
-  final List<String> _userNames;
+  final List<RegExp> _profilePatterns;
+  final RegExp? _userPattern;
 
   String redactText(String text) {
     if (text.isEmpty) return text;
     var result = _redactEmails(text);
-    for (final variant in _profileVariants) {
-      result = _replaceWords(
-        result,
-        [variant],
-        profilePlaceholder,
-        after: _endsProfile,
-      );
+    for (final pattern in _profilePatterns) {
+      result = result.replaceAll(pattern, profilePlaceholder);
     }
-    if (_userNames.isNotEmpty) {
-      result = _replaceWords(
-        result,
-        _userNames,
-        userPlaceholder,
-        before: _startsUserName,
-        after: _endsUserName,
-      );
-    }
+    final user = _userPattern;
+    if (user != null) result = result.replaceAll(user, userPlaceholder);
     return result;
   }
+
+  Future<String> redactTextInBackground(String text) =>
+      text.isEmpty ? Future.value(text) : _redactTextInIsolate(this, text);
+
+  static Future<String> _redactTextInIsolate(
+    AppReportRedactor redactor,
+    String text,
+  ) => Isolate.run(() => redactor.redactText(text));
+
+  Future<Object?> redactJsonInBackground(Object? value) =>
+      _redactJsonInIsolate(this, value);
+
+  static Future<Object?> _redactJsonInIsolate(
+    AppReportRedactor redactor,
+    Object? value,
+  ) => Isolate.run(() => redactor.redactJson(value));
 
   /// מחיל את ההסתרה על כל מחרוזת במבנה JSON, כולל מפתחות של מפות.
   Object? redactJson(Object? value) {
@@ -125,7 +130,7 @@ class AppReportRedactor {
   }
 
   /// כל צורות הנתיב: שני סוגי הלוכסנים, וגם `\\` כפי שנכתב בתוך JSON.
-  static List<String> _buildProfileVariants(Map<String, String> env) {
+  static List<RegExp> _buildProfilePatterns(Map<String, String> env) {
     final variants = <String>{};
     for (final key in const ['USERPROFILE', 'HOME']) {
       var path = env[key]?.trim() ?? '';
@@ -140,159 +145,33 @@ class AppReportRedactor {
         ..add(segments.join('/'))
         ..add(segments.join(r'\\'));
     }
-    return variants.toList()..sort((a, b) => b.length.compareTo(a.length));
+    final sorted = variants.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    return [
+      for (final variant in sorted)
+        RegExp(
+          '${RegExp.escape(variant)}(?![A-Za-z0-9_\\-.])',
+          caseSensitive: false,
+        ),
+    ];
   }
 
-  static List<String> _buildUserNames(Map<String, String> env) {
+  static RegExp? _buildUserPattern(Map<String, String> env) {
     final names = <String>{
       for (final key in const ['USERNAME', 'USER'])
         if ((env[key]?.trim() ?? '').length >= minUserNameLength)
           env[key]!.trim(),
     };
-    return names.toList()..sort((a, b) => b.length.compareTo(a.length));
+    if (names.isEmpty) return null;
+    final alternatives =
+        (names.toList()..sort((a, b) => b.length.compareTo(a.length)))
+            .map(RegExp.escape)
+            .join('|');
+    // `<` / `>`: הסתרה חוזרת לא תהפוך את `<user>` של שם המשתמש User ל-`<<user>>`.
+    return RegExp(
+      r'(?<![\p{L}\p{N}_<])(?:' + alternatives + r')(?![\p{L}\p{N}_>])',
+      caseSensitive: false,
+      unicode: true,
+    );
   }
-
-  /// מחליף כל מופע של אחת מ-[words] בלי תלות ברישיות, משמאל לימין, כשהראשונה
-  /// שמתאימה במקום נבחרת. בלי RegExp: הידור בלי רישיות מאתחל את טבלאות ICU (#6820).
-  static String _replaceWords(
-    String text,
-    List<String> words,
-    String placeholder, {
-    bool Function(String text, int index)? before,
-    required bool Function(String text, int end) after,
-  }) {
-    StringBuffer? out;
-    var copied = 0;
-    var i = 0;
-    while (i < text.length) {
-      String? hit;
-      if (before == null || before(text, i)) {
-        for (final word in words) {
-          if (_matchesAt(text, i, word) && after(text, i + word.length)) {
-            hit = word;
-            break;
-          }
-        }
-      }
-      if (hit == null) {
-        i++;
-        continue;
-      }
-      (out ??= StringBuffer())
-        ..write(text.substring(copied, i))
-        ..write(placeholder);
-      i += hit.length;
-      copied = i;
-    }
-    return out == null ? text : (out..write(text.substring(copied))).toString();
-  }
-
-  static bool _matchesAt(String text, int index, String word) {
-    if (index + word.length > text.length) return false;
-    for (var k = 0; k < word.length; k++) {
-      final a = text.codeUnitAt(index + k);
-      final b = word.codeUnitAt(k);
-      if (a == b) continue;
-      if (b < 0x80) {
-        if (_asciiLower(a) != _asciiLower(b) || a >= 0x80) return false;
-      } else if (_lower(a) != _lower(b)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static int _asciiLower(int c) => c >= 0x41 && c <= 0x5A ? c + 0x20 : c;
-
-  /// קיפול רישיות לתו יחיד: lower ואז upper, כך ש-ς/σ/Σ ו-µ/μ/Μ שווים.
-  /// תו שאינו ASCII לעולם אינו מתקפל ל-ASCII (ı, ſ, סימן קלווין).
-  static int _lower(int c) {
-    if (c < 0x80) return _asciiLower(c);
-    final lower = String.fromCharCode(c).toLowerCase();
-    if (lower.length != 1 || lower.codeUnitAt(0) < 0x80) return c;
-    final upper = lower.toUpperCase();
-    if (upper.length == 1 && upper.codeUnitAt(0) >= 0x80) {
-      return upper.codeUnitAt(0);
-    }
-    return lower.codeUnitAt(0);
-  }
-
-  /// סוף נתיב הפרופיל: אחריו אין המשך של שם תיקייה (`[A-Za-z0-9_\-.]`).
-  static bool _endsProfile(String text, int end) {
-    if (end >= text.length) return true;
-    final c = text.codeUnitAt(end);
-    return !(_isAlnum(c) || c == 0x5F || c == 0x2D || c == 0x2E);
-  }
-
-  /// `<` / `>`: הסתרה חוזרת לא תהפוך את `<user>` של שם המשתמש User ל-`<<user>>`.
-  static bool _startsUserName(String text, int index) {
-    if (index == 0) return true;
-    final c = text.codeUnitAt(index - 1);
-    return c != 0x3C && !_isWordUnit(c);
-  }
-
-  static bool _endsUserName(String text, int end) {
-    if (end >= text.length) return true;
-    final c = text.codeUnitAt(end);
-    return c != 0x3E && !_isWordUnit(c);
-  }
-
-  /// אות, ספרה או `_`. מחוץ ל-ASCII זה קירוב בלי ICU: פיסוק, רווחים, סימנים
-  /// וניקוד הם גבול מילה, וכל תו אחר נחשב אות.
-  static bool _isWordUnit(int c) {
-    if (c < 0x80) return _isAlnum(c) || c == 0x5F;
-    for (final (first, last) in _nonWordRanges) {
-      if (c < first) return true;
-      if (c <= last) return false;
-    }
-    return true;
-  }
-
-  /// טווחים ממוינים של תווים שאינם אות או ספרה.
-  static const List<(int, int)> _nonWordRanges = [
-    (0x80, 0xA9),
-    (0xAB, 0xB1),
-    (0xB4, 0xB4),
-    (0xB6, 0xB8),
-    (0xBB, 0xBB),
-    (0xBF, 0xBF),
-    (0xD7, 0xD7),
-    (0xF7, 0xF7),
-    (0x02C2, 0x02C5),
-    (0x02D2, 0x02DF),
-    (0x0300, 0x036F), // סימנים מצטרפים
-    (0x037E, 0x037E),
-    (0x0384, 0x0385),
-    (0x0387, 0x0387),
-    (0x0591, 0x05CF), // ניקוד, טעמים ופיסוק עברי
-    (0x05F3, 0x061F),
-    (0x064B, 0x065F),
-    (0x066A, 0x066D),
-    (0x06D4, 0x06D4),
-    (0x06DD, 0x06DE),
-    (0x06E9, 0x06E9),
-    (0x06FD, 0x06FE),
-    (0x0964, 0x0965),
-    (0x1680, 0x1680),
-    (0x180E, 0x180E),
-    (0x2000, 0x206F), // רווחים, פיסוק ותווי כיווניות
-    (0x20A0, 0x214F),
-    (0x2190, 0x245F),
-    (0x2500, 0x2775),
-    (0x2794, 0x2BFF),
-    (0x2E00, 0x2E7F),
-    (0x3000, 0x3004),
-    (0x3008, 0x3020),
-    (0x3030, 0x3030),
-    (0x303D, 0x303D),
-    (0xD800, 0xF8FF), // surrogates ושימוש פרטי
-    (0xFE00, 0xFE6F),
-    (0xFEFF, 0xFEFF),
-    (0xFF01, 0xFF0F),
-    (0xFF1A, 0xFF20),
-    (0xFF3B, 0xFF40),
-    (0xFF5B, 0xFF65),
-    (0xFFE0, 0xFFEE),
-    (0xFFF0, 0xFFFF),
-  ];
 }

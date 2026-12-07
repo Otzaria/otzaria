@@ -154,8 +154,7 @@ class MyDatabase {
     // Initialize QueryLoader before creating DAOs
     await QueryLoader.initialize();
     if (_retired) throw StateError('Database $_path was released');
-    _database = _initDatabase();
-    return _database!;
+    return _database ??= _initDatabase();
   }
 
   /// מפת הטבלאות והעמודות של המסד — מקור יחיד לבדיקת קיום טבלה/עמודה.
@@ -168,7 +167,7 @@ class MyDatabase {
         _officialCapabilitiesAge.elapsed < _officialCapabilitiesRecheck) {
       return cached.$2;
     }
-    final capabilities = DbCapabilities.forDatabase(_path, db);
+    final capabilities = DbCapabilities.probe(db);
     _officialCapabilities = (db, capabilities);
     _officialCapabilitiesAge
       ..reset()

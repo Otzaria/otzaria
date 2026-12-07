@@ -218,7 +218,7 @@ class AppReportCollector {
       parts.add('[shutdown log unavailable: $error]');
     }
 
-    return _redactInIsolate(_redactor, parts.join('\n\n'));
+    return _redactor.redactTextInBackground(parts.join('\n\n'));
   }
 
   /// מערכת ההפעלה, ארכיטקטורה, שפה ומסכים — בלי להריץ תהליכים חיצוניים.
@@ -367,9 +367,11 @@ class AppReportCollector {
     }
   }
 
-  Map<String, dynamic> _redact(Map<String, dynamic> map) {
+  Future<Map<String, dynamic>> _redact(Map<String, dynamic> map) async {
     try {
-      return Map<String, dynamic>.from(_redactor.redactJson(map) as Map);
+      return Map<String, dynamic>.from(
+        await _redactor.redactJsonInBackground(map) as Map,
+      );
     } catch (error) {
       // מפה שאי אפשר להסתיר בה בוודאות לא יוצאת מהמחשב.
       return {'error': 'redaction failed: $error'};
@@ -385,19 +387,6 @@ class AppReportCollector {
           maxBytes: maxErrorLogBytes,
         ),
       );
-
-  /// לוג של מאות KB לא נסרק ב-UI (#6820). redactor שאי אפשר להעביר — כאן.
-  static Future<String> _redactInIsolate(
-    AppReportRedactor redactor,
-    String text,
-  ) async {
-    if (text.isEmpty) return text;
-    try {
-      return await Isolate.run(() => redactor.redactText(text));
-    } catch (_) {
-      return redactor.redactText(text);
-    }
-  }
 
   static String? _defaultShutdownLogPath() {
     if (!Platform.isWindows) return null;
