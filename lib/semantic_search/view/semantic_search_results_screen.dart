@@ -425,8 +425,7 @@ class _SemanticSearchResultsScreenState
     final feedback = bloc.feedbackContextFor(searchId).then((
       searchContext,
     ) async {
-      if (!mounted ||
-          !identical(bloc, _bloc) ||
+      if (!identical(bloc, _bloc) ||
           searchContext == null ||
           (sibling == null && bloc.isUserBookAt(index))) {
         return null;

@@ -69,6 +69,33 @@ void main() {
     expect(source.endedSessions, 1);
   });
 
+  test('הצבעה נרשמת לרשימה שלה גם כשחיפוש חדש מתחיל בזמן הכנתה', () async {
+    final passage = Completer<String?>();
+    final recorder = RecordingRecorder();
+    final bloc = SemanticResultsBloc(
+      resolveSource: () async => FakeResultsSource(total: 3),
+      feedback: SemanticFeedbackPorts(
+        recorder: () => recorder,
+        consent: () => FakeConsentStore(),
+        newId: () => 'id',
+      ),
+      isUserBook: (_) async => false,
+      resolvePassage: (_) => passage.future,
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchSubmitted(_options));
+    await _settle(bloc);
+    final voted = bloc.state.items.first.title;
+    bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
+    await _settle(bloc);
+    bloc.add(const SemanticSearchSubmitted(SemanticQueryOptions(query: 'אחר')));
+    await _settle(bloc);
+    passage.complete(null);
+    await _settle(bloc);
+
+    expect(recorder.votes.map((entry) => entry.result.title), [voted]);
+  });
+
   group('כשל החלק הסמנטי (fallbackKind)', () {
     test('בלי תוצאות — failed עם הודעת כשל, לא "אין תוצאות"', () async {
       final source = FakeResultsSource(items: const [])

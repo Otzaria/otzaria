@@ -97,7 +97,10 @@ class SemanticSearchTab extends SearchingTab {
 
   static SemanticResultsBloc _defaultResultsBloc(SemanticSearchTab tab) =>
       SemanticResultsBloc(
-        afterResultsFrame: () => SchedulerBinding.instance.endOfFrame,
+        // endOfFrame אינו מסתיים כשהחלון ממוזער (הפריימים מושבתים).
+        afterResultsFrame: () => SchedulerBinding.instance.framesEnabled
+            ? SchedulerBinding.instance.endOfFrame
+            : Future<void>.value(),
         isUserBook: (item) async {
           final resolution = await tab.searchBloc.resolveBookForIndexedPath(
             item.filePath,

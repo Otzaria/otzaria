@@ -447,7 +447,7 @@ class SemanticResultsBloc
     final context = _context;
     if (context == null || isUserBook || !_isCollecting) return;
     final snapshot = await _fullSnapshot(item, index, isUserBook: false);
-    if (identical(context, _context) && _isCollecting && !isClosed) {
+    if (_isCollecting && !isClosed) {
       _feedback.recorder.recordVote(context, snapshot, recorded);
     }
   }
