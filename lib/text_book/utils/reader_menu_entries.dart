@@ -244,9 +244,12 @@ List<Link> paragraphLinksMenuVisibleLinks(
   final sourceIdentity = displayedSourceLink?.contentIdentityKey;
   if (sourceIdentity == null) return links;
   return links
-      .where((link) => link.contentIdentityKey != sourceIdentity)
+      .where((link) => _isParagraphLinkMenuVisible(link, sourceIdentity))
       .toList();
 }
+
+bool _isParagraphLinkMenuVisible(Link link, String? sourceIdentity) =>
+    sourceIdentity == null || link.contentIdentityKey != sourceIdentity;
 
 /// Whether the "קישורים" row has anything to open: a link beyond the source
 /// item, or links still loading. Otherwise the row is shown disabled.
@@ -254,9 +257,13 @@ bool hasParagraphLinksMenuItems({
   required List<Link> links,
   required bool isLoading,
   Link? displayedSourceLink,
-}) =>
-    isLoading ||
-    paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isNotEmpty;
+}) {
+  if (isLoading) return true;
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  return links.any(
+    (link) => _isParagraphLinkMenuVisible(link, sourceIdentity),
+  );
+}
 
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
