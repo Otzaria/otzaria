@@ -317,6 +317,26 @@ class _StubPluginRegistryRepository extends PluginRegistryRepository {
   }
 
   @override
+  Future<void> updateKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) async {
+    final storageKey = '$namespace/$key';
+    final items = (jsonDecode(kv[storageKey] ?? '[]') as List)
+        .whereType<String>()
+        .toSet();
+    if (include) {
+      items.add(item);
+    } else {
+      items.remove(item);
+    }
+    kv[storageKey] = jsonEncode(items.toList());
+  }
+
+  @override
   Future<String?> getKV(String pluginId, String namespace, String key) async {
     return kv['$namespace/$key'];
   }
@@ -1281,7 +1301,9 @@ Future<void> main() async {
         addTearDown(() => UrlLauncherPlatform.instance = previous);
       });
 
-      PluginBridgeAdapter buildAdapter() => PluginBridgeAdapter(
+      PluginBridgeAdapter buildAdapter({
+        String instanceId = PluginInstanceIds.defaultForeground,
+      }) => PluginBridgeAdapter(
         _buildInstalledPlugin(permissions: const ['app.open_url']),
         dependencies: PluginBridgeDependencies(
           historyBloc: _MockHistoryBloc(),
@@ -1313,6 +1335,7 @@ Future<void> main() async {
           }) async => true,
         ),
         pluginRepository: repo,
+        instanceId: instanceId,
       );
 
       Future<Object?> open(String url) =>
@@ -1364,6 +1387,25 @@ Future<void> main() async {
         expect(prompts, hasLength(2));
       });
 
+      test('אמון נשמר לפי origin של IPv6 ומשמש גם מופע רקע', () async {
+        expect(await open('https://[::1]:8443/one'), isTrue);
+        answer = (confirmed: false, remember: false);
+        final background = buildAdapter(
+          instanceId: PluginInstanceIds.background,
+        );
+        Future<Object?> openInBackground(String url) =>
+            background.execute('app', 'openUrl', {'url': url});
+
+        expect(await openInBackground('https://[::1]:8443/two'), isTrue);
+        expect(await openInBackground('https://[::1]/two'), isFalse);
+        expect(await openInBackground('https://[::2]:8443/two'), isFalse);
+        await PluginTrustedLinkTargets(repo).revoke(
+          'test.plugin',
+          'https://[::1]:8443',
+        );
+        expect(await openInBackground('https://[::1]:8443/three'), isFalse);
+      });
+
       test('targetOf: סכמה לאפליקציה, סכמה ואתר לדף', () {
         expect(
           PluginTrustedLinkTargets.targetOf(Uri.parse('zayit://x/y?q=1')),
@@ -1378,6 +1420,20 @@ Future<void> main() async {
         expect(
           PluginTrustedLinkTargets.targetOf(Uri.parse('https://a.org:443/p')),
           'https://a.org',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(
+            Uri.parse('https://user@[2001:DB8::1]:8443/p?q=1'),
+          ),
+          'https://[2001:db8::1]:8443',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https://[::1]:443/p')),
+          'https://[::1]',
+        );
+        expect(
+          PluginTrustedLinkTargets.targetOf(Uri.parse('https:empty')),
+          isNull,
         );
       });
     });

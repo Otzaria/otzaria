@@ -1307,6 +1307,40 @@ class PluginSystemDatabase {
     );
   }
 
+  /// קורא ומעדכן את הרשימה באותה טרנזקציה, גם כשחלונות שונים כותבים.
+  Future<void> updatePluginKVStringList(
+    String pluginId,
+    String namespace,
+    String key,
+    String item, {
+    required bool include,
+  }) {
+    final updatedAt = DateTime.now().toIso8601String();
+    return _enqueueTransaction([
+      if (include)
+        (
+          "INSERT OR IGNORE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, '[]', ?)",
+          [pluginId, namespace, key, updatedAt],
+        ),
+      (
+        '''
+        UPDATE plugin_kv_store SET value_json = (
+          SELECT json_group_array(value) FROM (
+            SELECT value FROM json_each(
+              CASE WHEN json_valid(value_json) THEN
+                CASE WHEN json_type(value_json) = 'array' THEN value_json END
+              END
+            ) WHERE type = 'text' AND value <> ?
+            UNION ALL SELECT ? WHERE ?
+          )
+        ), updated_at = ?
+        WHERE plugin_id = ? AND namespace = ? AND key = ?
+        ''',
+        [item, item, include ? 1 : 0, updatedAt, pluginId, namespace, key],
+      ),
+    ]);
+  }
+
   /// מעליו הקריאה רצה ב-isolate: ערך גדול נקרא מהדיסק דף אחר דף ותוקע את ה-UI (#3644).
   static const int maxInlineKVReadBytes = 64 * 1024;
 

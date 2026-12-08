@@ -16,11 +16,10 @@ class PluginTrustedLinkTargets {
   static const String key = 'trusted_link_targets';
 
   /// המפתח של היעד ש-[uri] פותח: הסכמה לאפליקציה, ה-origin לדף אינטרנט.
-  static String targetOf(Uri uri) {
-    final scheme = uri.scheme.toLowerCase();
+  static String? targetOf(Uri uri) {
+    final scheme = uri.scheme;
     if (scheme != 'http' && scheme != 'https') return '$scheme:';
-    final port = uri.hasPort ? ':${uri.port}' : '';
-    return '$scheme://${uri.host.toLowerCase()}$port';
+    return uri.host.isEmpty ? null : uri.origin;
   }
 
   Future<List<String>> list(String pluginId) async {
@@ -38,26 +37,28 @@ class PluginTrustedLinkTargets {
     }
   }
 
-  Future<bool> isTrusted(String pluginId, Uri uri) async =>
-      (await list(pluginId)).contains(targetOf(uri));
+  Future<bool> isTrusted(String pluginId, Uri uri) async {
+    final target = targetOf(uri);
+    return target != null && (await list(pluginId)).contains(target);
+  }
 
   Future<void> trust(String pluginId, Uri uri) async {
-    final targets = await list(pluginId);
     final target = targetOf(uri);
-    if (targets.contains(target)) return;
-    await _write(pluginId, [...targets, target]);
+    if (target != null) await _update(pluginId, target, include: true);
   }
 
-  Future<void> revoke(String pluginId, String target) async {
-    final targets = await list(pluginId);
-    if (!targets.contains(target)) return;
-    await _write(pluginId, [...targets]..remove(target));
-  }
+  Future<void> revoke(String pluginId, String target) =>
+      _update(pluginId, target, include: false);
 
-  Future<void> _write(String pluginId, List<String> targets) => _repo.setKV(
+  Future<void> _update(
+    String pluginId,
+    String target, {
+    required bool include,
+  }) => _repo.updateKVStringList(
     pluginId,
     PluginUserFolderGrants.namespace,
     key,
-    jsonEncode(targets),
+    target,
+    include: include,
   );
 }
