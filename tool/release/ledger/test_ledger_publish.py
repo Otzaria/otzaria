@@ -248,8 +248,11 @@ class NoMutationOfPublishedReleases(unittest.TestCase):
         for forbidden in ("--clobber", "delete-asset", '"delete"', "release upload", "-X\", \"DELETE", "git/refs/tags"):
             self.assertNotIn(forbidden, source, forbidden)
         edits = re.findall(r'"release", "edit"[^\]]*\]', source)
-        self.assertEqual(len(edits), 1)
+        self.assertEqual(len(edits), 2)
         self.assertIn("--draft=false", edits[0])
+        # the only other edit repairs the Latest pointer; it can touch neither assets nor the draft state
+        self.assertIn("--latest", edits[1])
+        self.assertNotIn("--draft", edits[1])
 
     def test_the_workflow_template_is_split_into_a_keyless_plan_and_a_gated_publish(self):
         text = (HERE / "ledger-publish.yml").read_text(encoding="utf-8")
