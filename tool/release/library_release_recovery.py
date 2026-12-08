@@ -1,6 +1,6 @@
 """Tell a healthy signed release from one left half-refreshed, and refuse everything else.
 
-A metadata refresh replaces six documents one upload at a time (`gh release upload --clobber` deletes the old
+A metadata refresh replaces six documents one upload at a time (replacing an asset deletes the old
 asset before it uploads the new one), so an interrupted run can leave a release the strict verification
 rejects. Three states are told apart:
 
@@ -223,6 +223,8 @@ def authenticated_release(release, sha, *, provider_factory=verifier, download=N
         for name in names:
             command.extend(["--pattern", name])
         for number in range(DOWNLOAD_ATTEMPTS):
+            for leftover in Path(directory).iterdir():
+                leftover.unlink()
             try:
                 return subprocess.run(command, check=True, timeout=DOWNLOAD_TIMEOUT)
             except (subprocess.SubprocessError, OSError):

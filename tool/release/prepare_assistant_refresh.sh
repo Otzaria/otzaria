@@ -51,7 +51,7 @@ if ! grep -qx 'otzaria-release-manifest.json' <<< "$names"; then
   exit 1
 fi
 while IFS= read -r name; do
-  retry gh release download "$APP_TAG" --clobber --dir "$work" --pattern "$name"
+  retry bash -c 'rm -f "$0/$1" && gh release download "$2" --dir "$0" --pattern "$1"' "$work" "$name" "$APP_TAG"
 done <<< "$names"
 cp "$work/otzaria-release-manifest.json" "$work/otzaria-release-manifest.json.original"
 if [ "${REFRESH_WANTED:-true}" = "false" ]; then
