@@ -463,7 +463,11 @@ int _runLibraryMetadata(
     }
   } on _Usage catch (e) {
     err.writeln(e.message);
-    return finish({'ok': false, 'code': 'usage', 'detail': e.message}, exitUsage);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': e.message,
+    }, exitUsage);
   }
   final appTag = values['--app-tag']!;
   final statePath = values['--state'];
@@ -562,7 +566,11 @@ int _runLibraryMetadata(
       'detail': e.detail,
     }, exitLibraryMetadataRejected);
   } on FormatException catch (e) {
-    return finish({'ok': false, 'code': 'usage', 'detail': e.message}, exitUsage);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': e.message,
+    }, exitUsage);
   } on FileSystemException catch (e) {
     err.writeln('cannot read ${e.path}');
     return finish({

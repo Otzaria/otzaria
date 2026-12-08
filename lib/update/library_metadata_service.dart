@@ -38,8 +38,10 @@ class PermanentReleaseFiles {
 /// otherwise the caller keeps working from the permanent manifest, exactly like a release without ledger
 /// entries ([fallbackReason] is for the log, never for the user).
 class LibraryMetadataOutcome {
-  const LibraryMetadataOutcome.used(LibraryMetadataVerdict this.verdict) : fallbackReason = null;
-  const LibraryMetadataOutcome.permanentOnly(String this.fallbackReason) : verdict = null;
+  const LibraryMetadataOutcome.used(LibraryMetadataVerdict this.verdict)
+    : fallbackReason = null;
+  const LibraryMetadataOutcome.permanentOnly(String this.fallbackReason)
+    : verdict = null;
 
   final LibraryMetadataVerdict? verdict;
   final String? fallbackReason;
@@ -58,7 +60,8 @@ class LibraryMetadataService {
     required this.store,
     this.fetch,
     DateTime Function()? clock,
-    this.ledgerBase = 'https://github.com/$kLibraryMetadataRepository/releases/latest/download/',
+    this.ledgerBase =
+        'https://github.com/$kLibraryMetadataRepository/releases/latest/download/',
     this.pinnedFingerprints = kTrustedReleaseKeyFingerprints,
     this.revokedSubkeys = kRevokedReleaseSigningSubkeys,
     this.minimumSequence = kMinimumLibraryMetadataSequence,
@@ -80,11 +83,21 @@ class LibraryMetadataService {
     final download = fetch;
     if (download == null) return null;
     try {
-      final document = await download(Uri.parse('$ledgerBase$kLibraryMetadataAsset'));
-      final signature = await download(Uri.parse('$ledgerBase$kLibraryMetadataSignatureAsset'));
-      final key = await download(Uri.parse('$ledgerBase$kLibraryMetadataKeyAsset'));
+      final document = await download(
+        Uri.parse('$ledgerBase$kLibraryMetadataAsset'),
+      );
+      final signature = await download(
+        Uri.parse('$ledgerBase$kLibraryMetadataSignatureAsset'),
+      );
+      final key = await download(
+        Uri.parse('$ledgerBase$kLibraryMetadataKeyAsset'),
+      );
       if (document == null || signature == null || key == null) return null;
-      return LibraryMetadataBundle(document: document, signature: signature, key: key);
+      return LibraryMetadataBundle(
+        document: document,
+        signature: signature,
+        key: key,
+      );
     } on Object {
       return null;
     }
@@ -129,7 +142,8 @@ class LibraryMetadataService {
     } on LibraryMetadataException catch (e) {
       return LibraryMetadataOutcome.permanentOnly(e.code);
     }
-    if (verdict.expired) return const LibraryMetadataOutcome.permanentOnly('expired');
+    if (verdict.expired)
+      return const LibraryMetadataOutcome.permanentOnly('expired');
     final next = verdict.state;
     if (next != null && next != stored) {
       try {

@@ -22,7 +22,8 @@ import 'release_data.dart';
 /// Ledger repository and asset names; the latest ledger release is the current issuance.
 const String kLibraryMetadataRepository = 'Otzaria/otzaria-library-metadata';
 const String kLibraryMetadataAsset = 'otzaria-library-metadata.json';
-const String kLibraryMetadataSignatureAsset = 'otzaria-library-metadata.json.asc';
+const String kLibraryMetadataSignatureAsset =
+    'otzaria-library-metadata.json.asc';
 const String kLibraryMetadataKeyAsset = 'otzaria-release-signing-key.asc';
 
 /// The sequence of the ledger when this build was made. A first install rejects documents below it.
@@ -119,7 +120,8 @@ String _canonical(Object? value) {
   if (value is List) return '[${value.map(_canonical).join(',')}]';
   if (value is Map) {
     final keys = value.keys.map((k) {
-      if (k is! String) throw const FormatException('object keys must be strings');
+      if (k is! String)
+        throw const FormatException('object keys must be strings');
       return k;
     }).toList()..sort(_compareByCodePoint);
     return '{${keys.map((k) => '${_quote(k)}:${_canonical(value[k])}').join(',')}}';
@@ -134,13 +136,15 @@ Uint8List canonicalJsonBytes(Object? value) =>
 String sha256Hex(List<int> data) => crypto.sha256.convert(data).toString();
 
 /// `sha256` of the canonical `{libraryReleaseTag, components}`.
-String libraryContentDigest(String libraryReleaseTag, List<Object?> components) =>
-    sha256Hex(
-      canonicalJsonBytes({
-        'libraryReleaseTag': libraryReleaseTag,
-        'components': components,
-      }),
-    );
+String libraryContentDigest(
+  String libraryReleaseTag,
+  List<Object?> components,
+) => sha256Hex(
+  canonicalJsonBytes({
+    'libraryReleaseTag': libraryReleaseTag,
+    'components': components,
+  }),
+);
 
 // --- time -----------------------------------------------------------------------------------
 
@@ -192,14 +196,16 @@ class LibraryMetadataDocument {
   String get repository => fields['repository']! as String;
   String get appReleaseTag => fields['appReleaseTag']! as String;
   String get appSha256sumsDigest => fields['appSha256sumsDigest']! as String;
-  String get permanentManifestDigest => fields['permanentManifestDigest']! as String;
+  String get permanentManifestDigest =>
+      fields['permanentManifestDigest']! as String;
   int get sequence => fields['sequence']! as int;
   String get issuedAtText => fields['issuedAt']! as String;
   String get notAfterText => fields['notAfter']! as String;
   String get contentDigest => fields['contentDigest']! as String;
   String get libraryReleaseTag => fields['libraryReleaseTag']! as String;
   List<Map<String, Object?>> get components => [
-    for (final c in fields['components']! as List) (c as Map).cast<String, Object?>(),
+    for (final c in fields['components']! as List)
+      (c as Map).cast<String, Object?>(),
   ];
 
   /// Strict parse: the exact field set and types, and the bytes must be the canonical form
@@ -236,7 +242,10 @@ class LibraryMetadataDocument {
     check('appSha256sumsDigest', digest);
     check('permanentManifestDigest', digest);
     check('contentDigest', digest);
-    check('sequence', (v) => v is int && v >= 1 && v <= kMaxLibraryMetadataSequence);
+    check(
+      'sequence',
+      (v) => v is int && v >= 1 && v <= kMaxLibraryMetadataSequence,
+    );
     check('issuedAt', (v) => v is String && _timestamp.hasMatch(v));
     check('notAfter', (v) => v is String && _timestamp.hasMatch(v));
     check(
@@ -308,7 +317,12 @@ class LibraryMetadataState {
     if (json is! Map) return null;
     final sequence = json['sequence'];
     final texts = [
-      for (final k in ['documentDigest', 'contentDigest', 'notAfter', 'highWaterIssuedAt'])
+      for (final k in [
+        'documentDigest',
+        'contentDigest',
+        'notAfter',
+        'highWaterIssuedAt',
+      ])
         json[k],
     ];
     if (sequence is! int ||
@@ -339,7 +353,13 @@ class LibraryMetadataState {
       other.highWaterIssuedAt == highWaterIssuedAt;
 
   @override
-  int get hashCode => Object.hash(sequence, documentDigest, contentDigest, notAfter, highWaterIssuedAt);
+  int get hashCode => Object.hash(
+    sequence,
+    documentDigest,
+    contentDigest,
+    notAfter,
+    highWaterIssuedAt,
+  );
 }
 
 enum LibraryMetadataKind { first, unchanged, renewal, update }
@@ -412,9 +432,14 @@ LibraryMetadataVerdict evaluateLibraryMetadata(
     );
   }
   final highWater = state == null ? null : _parseTime(state.highWaterIssuedAt);
-  final effectiveNow = highWater != null && highWater.isAfter(now) ? highWater : now;
+  final effectiveNow = highWater != null && highWater.isAfter(now)
+      ? highWater
+      : now;
   if (document.issuedAt.isAfter(effectiveNow.add(kLibraryMetadataFutureSkew))) {
-    _reject(LibraryMetadataRejection.futureIssuedAt, 'issuedAt is more than 24 hours ahead');
+    _reject(
+      LibraryMetadataRejection.futureIssuedAt,
+      'issuedAt is more than 24 hours ahead',
+    );
   }
   final sequence = document.sequence;
   if (sequence < minimumSequence) {
@@ -455,7 +480,9 @@ LibraryMetadataVerdict evaluateLibraryMetadata(
           contentDigest: document.contentDigest,
           notAfter: document.notAfterText,
           highWaterIssuedAt: formatLibraryMetadataTime(
-            highWater != null && highWater.isAfter(document.issuedAt) ? highWater : document.issuedAt,
+            highWater != null && highWater.isAfter(document.issuedAt)
+                ? highWater
+                : document.issuedAt,
           ),
         );
   return LibraryMetadataVerdict.accepted(
@@ -528,7 +555,10 @@ LibraryMetadataVerdict verifyLibraryMetadata({
     );
   }
   if (parsed.appSha256sumsDigest != sha256Hex(sums)) {
-    _reject(LibraryMetadataRejection.wrongSums, 'the document is bound to other SHA256SUMS');
+    _reject(
+      LibraryMetadataRejection.wrongSums,
+      'the document is bound to other SHA256SUMS',
+    );
   }
   final actual = sha256Hex(manifest);
   if (parsed.permanentManifestDigest != actual ||
@@ -538,8 +568,12 @@ LibraryMetadataVerdict verifyLibraryMetadata({
       'the permanent manifest is not the bound, signed one',
     );
   }
-  if (parsed.contentDigest != libraryContentDigest(parsed.libraryReleaseTag, parsed.components)) {
-    _reject(LibraryMetadataRejection.contentDigest, 'contentDigest does not match the content');
+  if (parsed.contentDigest !=
+      libraryContentDigest(parsed.libraryReleaseTag, parsed.components)) {
+    _reject(
+      LibraryMetadataRejection.contentDigest,
+      'contentDigest does not match the content',
+    );
   }
   return evaluateLibraryMetadata(
     parsed,

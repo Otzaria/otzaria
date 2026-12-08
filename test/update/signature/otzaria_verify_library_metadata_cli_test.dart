@@ -63,50 +63,79 @@ void main() {
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
-  test('an authentic document exits 0, reports freshness and records the state', () async {
-    final r = await _run(state: state);
-    expect(r.code, 0);
-    expect(r.json['result'], 'accepted');
-    expect(r.json['kind'], 'first');
-    expect(r.json['freshness'], 'fresh');
-    expect(r.json['allowAutomaticUpdate'], isTrue);
-    expect(r.json['libraryReleaseTag'], 'v42-20261206004418');
-    final stored = jsonDecode(File(state).readAsStringSync()) as Map;
-    expect((stored['releases'] as Map)['0.9.98.3+809']['sequence'], 5);
-  });
+  test(
+    'an authentic document exits 0, reports freshness and records the state',
+    () async {
+      final r = await _run(state: state);
+      expect(r.code, 0);
+      expect(r.json['result'], 'accepted');
+      expect(r.json['kind'], 'first');
+      expect(r.json['freshness'], 'fresh');
+      expect(r.json['allowAutomaticUpdate'], isTrue);
+      expect(r.json['libraryReleaseTag'], 'v42-20261206004418');
+      final stored = jsonDecode(File(state).readAsStringSync()) as Map;
+      expect((stored['releases'] as Map)['0.9.98.3+809']['sequence'], 5);
+    },
+  );
 
-  test('a rollback exits 20 and leaves the state file byte for byte as it was', () async {
-    expect((await _run(document: 'docs/d7-update.json', state: state)).code, 0);
-    final before = File(state).readAsStringSync();
-    final r = await _run(state: state);
-    expect((r.code, r.json['code']), (20, 'rollback'));
-    expect(File(state).readAsStringSync(), before);
-    expect((await _run(state: state, offline: true)).json['code'], 'rollback');
-  });
+  test(
+    'a rollback exits 20 and leaves the state file byte for byte as it was',
+    () async {
+      expect(
+        (await _run(document: 'docs/d7-update.json', state: state)).code,
+        0,
+      );
+      final before = File(state).readAsStringSync();
+      final r = await _run(state: state);
+      expect((r.code, r.json['code']), (20, 'rollback'));
+      expect(File(state).readAsStringSync(), before);
+      expect(
+        (await _run(state: state, offline: true)).json['code'],
+        'rollback',
+      );
+    },
+  );
 
-  test('an expired document is ignored online (exit 21) and stored nowhere', () async {
-    final r = await _run(state: state, now: '2026-12-30T12:00:00Z');
-    expect((r.code, r.json['result'], r.json['code']), (21, 'ignored', 'expired'));
-    expect(File(state).existsSync(), isFalse);
-  });
+  test(
+    'an expired document is ignored online (exit 21) and stored nowhere',
+    () async {
+      final r = await _run(state: state, now: '2026-12-30T12:00:00Z');
+      expect(
+        (r.code, r.json['result'], r.json['code']),
+        (21, 'ignored', 'expired'),
+      );
+      expect(File(state).existsSync(), isFalse);
+    },
+  );
 
-  test('offline never reports fresh; an expired copy carries the stale warning', () async {
-    final unverified = await _run(offline: true);
-    expect(unverified.json['freshness'], 'unverified-offline');
-    expect(unverified.json['allowAutomaticUpdate'], isFalse);
-    final stale = await _run(offline: true, now: '2027-01-30T12:00:00Z');
-    expect(stale.code, 0);
-    expect(stale.json['freshness'], 'stale-offline');
-    expect(stale.json['warning'], contains('may not be current'));
-  });
+  test(
+    'offline never reports fresh; an expired copy carries the stale warning',
+    () async {
+      final unverified = await _run(offline: true);
+      expect(unverified.json['freshness'], 'unverified-offline');
+      expect(unverified.json['allowAutomaticUpdate'], isFalse);
+      final stale = await _run(offline: true, now: '2027-01-30T12:00:00Z');
+      expect(stale.code, 0);
+      expect(stale.json['freshness'], 'stale-offline');
+      expect(stale.json['warning'], contains('may not be current'));
+    },
+  );
 
   test('no pinned fingerprint, a missing signature file and a missing option all fail closed', () async {
     expect((await _run(pin: false)).json['code'], 'bad-signature');
     final unsigned = await _run(document: 'docs/d-unsigned.json');
-    expect((unsigned.code, unsigned.json['code']), (cli.exitUnreadable, 'unreadable'));
+    expect(
+      (unsigned.code, unsigned.json['code']),
+      (cli.exitUnreadable, 'unreadable'),
+    );
     final out = StringBuffer();
     expect(
-      await cli.run(['library-metadata', '--app-tag', 'x'], out: out, err: StringBuffer(), environment: const {}),
+      await cli.run(
+        ['library-metadata', '--app-tag', 'x'],
+        out: out,
+        err: StringBuffer(),
+        environment: const {},
+      ),
       cli.exitUsage,
     );
   });
