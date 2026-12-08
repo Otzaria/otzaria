@@ -194,12 +194,28 @@ void main() {
       expect(companionPairOf(swapped, active: bh)?.primary, same(bh));
     });
 
-    test('only Peri Megadim follows by headings', () {
+    test('only Peri Megadim and Torat HaBayit follow by headings', () {
       expect(
         syncsByHeadings(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
         isTrue,
       );
+      expect(syncsByHeadings(TextBook(title: 'תורת הבית הארוך')), isTrue);
+      expect(syncsByHeadings(TextBook(title: 'תורת הבית הקצר')), isTrue);
       expect(syncsByHeadings(TextBook(title: 'משנה ברורה')), isFalse);
+    });
+
+    test('תורת הבית הקצר נפתח לצד הארוך (Otzaria/otzaria#6775)', () {
+      expect(
+        companionTitleOf(TextBook(title: 'תורת הבית הארוך')),
+        'תורת הבית הקצר',
+      );
+      expect(companionTitleOf(TextBook(title: 'תורת הבית הקצר')), isNull);
+      expect(
+        partnerTitleOf(TextBook(title: 'תורת הבית הקצר')),
+        'תורת הבית הארוך',
+      );
+      expect(companionLabelOf('תורת הבית הקצר'), 'הבית הקצר');
+      expect(companionLabelOf('תורת הבית הארוך'), 'הבית הארוך');
     });
 
     test('another book beside Mishnah Berurah is not its companion', () {
@@ -361,6 +377,128 @@ void main() {
 
     test('a line before any siman does not move the companion', () {
       expect(CompanionBookSync.sameSimanLine(zahav, 3, eshel), isNull);
+    });
+
+    group('תורת הבית (Otzaria/otzaria#6775)', () {
+      const ordinals = [
+        'הראשון',
+        'השני',
+        'השלישי',
+        'הרביעי',
+        'החמישי',
+        'השישי',
+        'השביעי',
+      ];
+
+      // שורות הכותרות של הבתים והשערים כמו במסד v42.
+      List<TocEntry> bayit(
+        String title,
+        List<(int, List<int>)> houses, {
+        String? lastHouseName,
+        int? lastHouseIntro,
+        int? intro,
+      }) {
+        final root = TocEntry(text: title, index: 0);
+        if (intro != null) {
+          root.children.add(
+            TocEntry(text: 'הקדמה', index: intro, level: 2, parent: root),
+          );
+        }
+        for (final (i, (line, gates)) in houses.indexed) {
+          var name = 'הבית ${ordinals[i]}';
+          if (i == houses.length - 1 && lastHouseName != null) {
+            name = '$name: $lastHouseName';
+          }
+          final house = TocEntry(
+            text: name,
+            index: line,
+            level: 2,
+            parent: root,
+          );
+          root.children.add(house);
+          if (i == houses.length - 1 && lastHouseIntro != null) {
+            house.children.add(
+              TocEntry(
+                text: 'הקדמה',
+                index: lastHouseIntro,
+                level: 3,
+                parent: house,
+              ),
+            );
+          }
+          for (final (g, gate) in gates.indexed) {
+            house.children.add(
+              TocEntry(
+                text: 'השער ${ordinals[g]}',
+                index: gate,
+                level: 3,
+                parent: house,
+              ),
+            );
+          }
+        }
+        return [root];
+      }
+
+      final aroch = bayit(
+        'תורת הבית הארוך',
+        [
+          (52, [53, 57, 61, 63, 65]),
+          (68, [69, 75, 77, 96, 99]),
+          (103, [104, 108, 110, 119, 122, 124, 126]),
+          (128, [129, 139, 144, 146]),
+          (151, [152, 154, 160, 162, 167, 170]),
+          (175, [176, 178, 181, 183, 185]),
+          (187, [192, 194, 197, 202, 210, 213, 216]),
+        ],
+        intro: 2,
+        lastHouseName: 'בית הנשים',
+        lastHouseIntro: 188,
+      );
+      final katzar = bayit('תורת הבית הקצר', [
+        (2, [3, 5, 7, 9, 11]),
+        (13, [14, 20, 22, 45, 47]),
+        (49, [50, 58, 60, 76, 79, 82, 84]),
+        (86, [87, 98, 101, 103]),
+        (107, [108, 111, 116, 118, 123, 126]),
+        (129, [130, 132, 134, 136, 139]),
+        (141, [142, 144, 147, 150, 155, 158, 162]),
+      ]);
+
+      List<int> gateLines(List<TocEntry> toc) => [
+        for (final house in toc.single.children)
+          for (final gate in house.children)
+            if (gate.text.startsWith('השער ')) gate.index,
+      ];
+
+      test('כל שער מסתנכרן לאותו שער בספר השני, בשני הכיוונים', () {
+        final arochGates = gateLines(aroch);
+        final katzarGates = gateLines(katzar);
+        expect(arochGates, hasLength(39));
+        expect(katzarGates, hasLength(39));
+        for (var i = 0; i < 39; i++) {
+          // השורה הראשונה של השער, אחרי הכותרת.
+          expect(
+            CompanionBookSync.sameSimanLine(aroch, arochGates[i] + 1, katzar),
+            katzarGates[i],
+          );
+          expect(
+            CompanionBookSync.sameSimanLine(katzar, katzarGates[i] + 1, aroch),
+            arochGates[i],
+          );
+        }
+      });
+
+      test('בית הנשים של הארוך הוא הבית השביעי של הקצר', () {
+        expect(CompanionBookSync.sameSimanLine(aroch, 187, katzar), 141);
+        // ההקדמה לבית הנשים מגיעה לראש הבית בקצר.
+        expect(CompanionBookSync.sameSimanLine(aroch, 190, katzar), 141);
+        expect(CompanionBookSync.sameSimanLine(katzar, 141, aroch), 187);
+      });
+
+      test('הקדמת הארוך אינה מזיזה את הקצר', () {
+        expect(CompanionBookSync.sameSimanLine(aroch, 30, katzar), isNull);
+      });
     });
   });
 

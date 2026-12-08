@@ -254,8 +254,8 @@ class _SimanIndex {
   Map<(String, String?), int> _indexLines() {
     final lines = <(String, String?), int>{};
     for (final entry in _headings) {
-      final label = entry.text.trim();
-      if (!label.startsWith('סימן ') && !label.startsWith('סעיף ')) continue;
+      final label = _label(entry);
+      if (!_isOuter(label) && !_isInner(label)) continue;
       final location = _locationOf(entry);
       if (location != null) lines.putIfAbsent(location, () => entry.index);
     }
@@ -276,12 +276,26 @@ class _SimanIndex {
     return low == 0 ? null : _locationOf(_headings[low - 1]);
   }
 
+  // סימן וסעיף, ובתורת הבית בית ושער.
+  static bool _isOuter(String label) =>
+      label.startsWith('סימן ') || label.startsWith('הבית ');
+
+  static bool _isInner(String label) =>
+      label.startsWith('סעיף ') || label.startsWith('השער ');
+
+  /// "הבית השביעי: בית הנשים" בארוך הוא "הבית השביעי" בקצר.
+  static String _label(TocEntry entry) {
+    final text = entry.text.trim();
+    final colon = text.indexOf(':');
+    return colon < 0 ? text : text.substring(0, colon).trim();
+  }
+
   static (String, String?)? _locationOf(TocEntry heading) {
     String? seif;
     for (TocEntry? entry = heading; entry != null; entry = entry.parent) {
-      final label = entry.text.trim();
-      if (label.startsWith('סימן ')) return (label, seif);
-      if (label.startsWith('סעיף ')) seif ??= label;
+      final label = _label(entry);
+      if (_isOuter(label)) return (label, seif);
+      if (_isInner(label)) seif ??= label;
     }
     return null;
   }
