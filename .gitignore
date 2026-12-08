@@ -68,6 +68,7 @@ windows/runner/*
 !windows/runner/crash_wer.def
 !windows/runner/crash_wer_context.h
 !windows/runner/incident_context.h
+!windows/runner/in_page_error.h
 !windows/runner/image_identity.cpp
 !windows/runner/image_identity.h
 !windows/runner/webview_backend.h

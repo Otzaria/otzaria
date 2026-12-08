@@ -153,6 +153,13 @@ void main() {
         expect(CommentaryService.eraCacheVersion, version);
 
         await tester.enterText(find.byType(TextField), 'ספר');
+        // הטעינה שההקלדה מפעילה רצה ב-isolate, ש-FakeAsync אינו מקדם.
+        for (var i = 0; i < 250 && !isEraTableLoaded; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
         await tester.pumpAndSettle();
 
         expect(_top(tester, 'ספר ב'), lessThan(_top(tester, 'ספר א')));
