@@ -225,7 +225,12 @@ class BiographiesRepository extends ChangeNotifier {
       } else {
         // Only without a name match: a work title ranks after every name.
         final works = _searchWorks[bio] ??= [
-          for (final work in bio.works) _SearchText(_normalize(work.title)),
+          for (final work in bio.works)
+            for (final text in {
+              _normalize(work.title),
+              for (final book in work.books) _normalize(book),
+            })
+              _SearchText(text),
         ];
         var workRank = _noMatch;
         for (final work in works) {

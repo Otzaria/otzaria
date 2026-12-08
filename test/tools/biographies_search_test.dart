@@ -6,11 +6,15 @@ Biography _bio(
   String name, {
   List<String> appelations = const [],
   List<String> works = const [],
+  Map<String, List<String>> books = const {},
 }) => Biography(
   id: name,
   name: name,
   knownAs: appelations,
-  works: [for (final title in works) BiographyWork(title: title)],
+  works: [
+    for (final title in works)
+      BiographyWork(title: title, books: books[title] ?? const []),
+  ],
 );
 
 void main() {
@@ -334,6 +338,56 @@ void main() {
         BiographiesRepository.filter(entries, 'אוה"ח').single.name,
         'רבי חיים בן עטר',
       );
+    });
+
+    test('שם ספר מלא מהספרייה מוצא את המחבר', () {
+      final entries = [
+        _bio('רבי אליהו מווילנא'),
+        _bio(
+          'רבי יוסף קארו',
+          works: ['שולחן ערוך'],
+          books: {
+            'שולחן ערוך': ['שולחן ערוך אורח חיים'],
+          },
+        ),
+      ];
+
+      expect(
+        BiographiesRepository.filter(entries, 'שולחן ערוך אורח חיים').single.name,
+        'רבי יוסף קארו',
+      );
+    });
+
+    test('התאמה בשם קודמת להתאמה בשם ספר מהספרייה', () {
+      final entries = [
+        _bio(
+          'רבי יוסף קארו',
+          works: ['שולחן ערוך'],
+          books: {
+            'שולחן ערוך': ['בית יוסף'],
+          },
+        ),
+        _bio('רבי יוסף חיים'),
+      ];
+
+      expect(
+        BiographiesRepository.filter(entries, 'יוסף').map((b) => b.name),
+        ['רבי יוסף חיים', 'רבי יוסף קארו'],
+      );
+    });
+
+    test('שם ספר זהה לשם החיבור לא מכפיל תוצאה', () {
+      final entries = [
+        _bio(
+          'רבי יוסף קארו',
+          works: ['בית יוסף'],
+          books: {
+            'בית יוסף': ['בית יוסף'],
+          },
+        ),
+      ];
+
+      expect(BiographiesRepository.filter(entries, 'בית יוסף'), hasLength(1));
     });
   });
 
