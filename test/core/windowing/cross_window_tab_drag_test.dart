@@ -465,6 +465,68 @@ void main() {
       expect(tabsBloc.events, isEmpty);
     });
 
+    test(
+      '⚠️ יציאה מהחלון מבקשת גרירת OLE — שורת המשימות נגישה (#6844)',
+      () async {
+        runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+
+        startDrag(firstTab());
+        await settleUntil(() => runner.systemDragCalls == 1);
+
+        final args = runner.systemDragArgs.single as Map;
+        expect(args['ole'], isTrue);
+        expect(args['withHwnd'], isTrue);
+      },
+    );
+
+    test('⚠️ שחרור OLE בקצה אזור העבודה אינו כליאה ופותח חלון', () async {
+      // `atTaskbarEdge` נכון רק בלולאת ההזזה, שכולאת את הסמן; ב-OLE לא.
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': false, 'atTaskbarEdge': true};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.openWindowCalls == 1);
+
+      expect(runner.openWindowCalls, 1);
+    });
+
+    test('כליאה בקצה בלולאת ההזזה עדיין מבטלת', () async {
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': true, 'atTaskbarEdge': true};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.endCalls == 1);
+
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
+    test('שחרור OLE מעל חלון המקור מבוטל', () async {
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': false};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.endCalls == 1);
+
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
+    test('ESC בגרירת OLE אינו פותח ואינו מעביר', () async {
+      final peer = _FakePeer(2, accept: true)..register();
+      addTearDown(peer.dispose);
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragExtra = const {'ran': false, 'moveLoop': false};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.endCalls == 1);
+
+      expect(runner.openWindowCalls, 0);
+      expect(peer.receivedTabs, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
     test('גם הכרטיסיה האחרונה יוצאת לחלון חדש', () async {
       tabsBloc.emitState(TabsState(tabs: [firstTab()], currentTabIndex: 0));
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
@@ -815,6 +877,15 @@ void main() {
         reason: 'בלי המסירה מסדר החלונות אינו נפתח כלל',
       );
       expect(cancelled(), isTrue, reason: 'גרירת Flutter מבוטלת במסירה');
+    });
+
+    test('⚠️ המסירה בתוך החלון נשארת בלולאת ההזזה, בלי OLE', () async {
+      await startDragAt(firstTab(), 200, leftStrip: true);
+      moveToTop(20);
+      await settleUntil(() => runner.systemDragCalls > 0);
+
+      final args = runner.systemDragArgs.single;
+      expect(args is Map ? args['ole'] : null, isNull);
     });
 
     test('⚠️ המסירה מקדימה את הקצה ומשאירה נסיעה ללולאת ההזזה', () async {
@@ -1361,6 +1432,10 @@ class _FakeRunner {
   ({int? slot, bool isSelf, bool isShellTray})? systemDragTarget;
   int systemDragCalls = 0;
 
+  /// הארגומנטים של כל `dragOutToSystem`, ושדות נוספים לתשובה.
+  final List<Object?> systemDragArgs = [];
+  Map<String, Object?> systemDragExtra = const {};
+
   /// שער שמדמה את **החסימה** האמיתית: `dragOutToSystem` נענה רק כשהמשתמש
   /// שחרר, כי התשובה היא המסגרת הסופית. בלי השער המדומה עונה מיד, וכל
   /// המסלול היה מסתיים באותה מיקרו-משימה — כלומר "לא נפתח חלון בזמן
@@ -1411,6 +1486,7 @@ class _FakeRunner {
               return null;
             case 'dragOutToSystem':
               systemDragCalls++;
+              systemDragArgs.add(call.arguments);
               await systemDragGate?.future;
               final target = systemDragTarget ?? cursorTarget;
               return {
@@ -1425,6 +1501,7 @@ class _FakeRunner {
                 'isShellTray': target.isShellTray,
                 'x': 100,
                 'y': 200,
+                ...systemDragExtra,
               };
             case 'freezeTabDrag':
               freezeCalls++;

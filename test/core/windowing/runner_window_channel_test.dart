@@ -60,6 +60,69 @@ void main() {
     });
   });
 
+  group('dragOutToSystem', () {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    Map<String, Object?> reply = const {};
+
+    setUp(() {
+      RunnerWindowChannel.debugSupportedOverride = true;
+      calls.clear();
+      messenger.setMockMethodCallHandler(RunnerWindowChannel.channel, (
+        call,
+      ) async {
+        calls.add(call);
+        return reply;
+      });
+    });
+
+    tearDown(() {
+      RunnerWindowChannel.debugSupportedOverride = null;
+      messenger.setMockMethodCallHandler(RunnerWindowChannel.channel, null);
+    });
+
+    test('גרירת OLE מסומנת, ובלעדיה הארגומנטים כמו קודם', () async {
+      reply = const {'ran': true};
+      const channel = RunnerWindowChannel();
+      await channel.dragOutToSystem(selfHwnd: 7, withHwnd: true, ole: true);
+      await channel.dragOutToSystem(selfHwnd: 7, withHwnd: true);
+      await channel.dragOutToSystem();
+
+      expect(calls[0].arguments, {
+        'ole': true,
+        'withHwnd': true,
+        'selfHwnd': 7,
+      });
+      expect(calls[1].arguments, {'selfHwnd': 7});
+      expect(calls[2].arguments, isNull);
+    });
+
+    test('runner ישן בלי moveLoop: לולאת ההזזה רצה כש-ran', () async {
+      const channel = RunnerWindowChannel();
+      reply = const {'ran': true, 'atTaskbarEdge': true};
+      final ran = await channel.dragOutToSystem();
+      reply = const {'ran': false};
+      final notRan = await channel.dragOutToSystem();
+
+      expect(ran!.moveLoop, isTrue);
+      expect(ran.atTaskbarEdge, isTrue);
+      expect(notRan!.moveLoop, isFalse);
+    });
+
+    test('שחרור OLE: moveLoop=false ו-atTaskbarEdge=false', () async {
+      reply = const {'ran': true, 'moveLoop': false, 'atTaskbarEdge': false};
+      final outcome = await const RunnerWindowChannel().dragOutToSystem(
+        ole: true,
+      );
+
+      expect(outcome!.ran, isTrue);
+      expect(outcome.moveLoop, isFalse);
+      expect(outcome.atTaskbarEdge, isFalse);
+      expect(outcome.inWorkArea, isTrue);
+    });
+  });
+
   group('canTransfer', () {
     test('כרטיסיית כלי ניתנת להעברה', () {
       expect(
