@@ -122,9 +122,13 @@ class SelectedTextDragRegion extends StatefulWidget {
     required this.selectedText,
     required this.captureContent,
     required this.child,
+    this.isOnSelection,
   });
 
   final String? Function() selectedText;
+
+  /// For a view that paints its own selection instead of a [SelectionContainer].
+  final bool Function(Offset globalPosition)? isOnSelection;
 
   /// Captures source indices, protection and formatting before selection changes.
   /// The returned preparation runs only after the drag threshold is crossed.
@@ -172,7 +176,7 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     }
     final selected = widget.selectedText();
     if (selected == null || selected.trim().isEmpty) return;
-    if (!_isOnSelection(event.position)) return;
+    if (!(widget.isOnSelection ?? _isOnSelection)(event.position)) return;
     final prepare = widget.captureContent(selected);
     if (prepare == null) return;
     _prepareAtDown = prepare;

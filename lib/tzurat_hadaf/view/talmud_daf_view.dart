@@ -2,6 +2,7 @@ import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:flutter/foundation.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -30,6 +31,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
@@ -293,7 +295,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       _movingAnchor = false,
       _fitPageMode = false,
       _manualZoom = false;
-  int? _mousePointer;
+  int? _mousePointer, _pressOnSelection;
+  String? _dragText;
   Offset? _dragGlobal;
   DateTime _lastTurn = DateTime.fromMillisecondsSinceEpoch(0);
   int? _pendingEdge, _pendingEdgeTarget;
@@ -365,6 +368,14 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (mounted) setState(() {});
     _sourceTimer?.cancel();
     final revision = ++_sourceRevision;
+    _dragText = null;
+    if (selection.hasSelection) {
+      unawaited(
+        selection.selectedText().then((text) {
+          if (revision == _sourceRevision) _dragText = text;
+        }, onError: (_) {}),
+      );
+    }
     if (widget.onTextSources == null) return;
     _sourceTimer = Timer(const Duration(milliseconds: 150), () async {
       try {
@@ -704,6 +715,69 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _contextMenu.remove();
   }
 
+  /// גרירת הבחירה החוצה: אותו טקסט ואותה הגבלה כמו Ctrl+C (issue #6780).
+  SelectedTextDragPreparation? _captureSelectedTextDrag(String _) {
+    final copyText = widget.copyText;
+    return () async {
+      try {
+        final text =
+            await (copyText?.call(selection) ?? selection.selectedText());
+        if (text.trim().isEmpty) return null;
+        return (
+          plainText: text,
+          htmlText: const HtmlEscape(HtmlEscapeMode.element).convert(text),
+          fontFamily:
+              Settings.getValue<String>(SettingsRepository.keyFontFamily) ??
+              AppFonts.defaultFont,
+          fontSize:
+              Settings.getValue<double>(SettingsRepository.keyFontSize) ??
+              AppFonts.defaultReadingSize,
+        );
+      } catch (_) {
+        if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+        return null;
+      }
+    };
+  }
+
+  bool _onSelection(Offset global) {
+    final hit = _hit(global);
+    if (hit == null) return false;
+    final range = selection.ranges(hit.$1)[hit.$2.element];
+    return range != null &&
+        hit.$2.offset >= range.$1 &&
+        hit.$2.offset < range.$2;
+  }
+
+  void _pointerDown(PointerDownEvent e) {
+    _requestFocus();
+    if (e.kind != PointerDeviceKind.mouse ||
+        e.buttons != kPrimaryMouseButton ||
+        HardwareKeyboard.instance.isControlPressed ||
+        _nearHandle(e.position)) {
+      return;
+    }
+    // לחיצה על הבחירה שומרת אותה: אולי זו תחילת גרירה החוצה.
+    if (_onSelection(e.position)) {
+      setState(() => _pressOnSelection = e.pointer);
+    } else if (_begin(e.position)) {
+      _mousePointer = e.pointer;
+    }
+  }
+
+  void _pointerMove(PointerMoveEvent e) {
+    if (_mousePointer == e.pointer && _dragging) _extend(e.position);
+  }
+
+  void _pointerEnd(PointerEvent e) {
+    if (_pressOnSelection == e.pointer) {
+      setState(() => _pressOnSelection = null);
+      // שחרור בלי גרירה הוא לחיצה רגילה, שמבטלת את הבחירה.
+      if (e is PointerUpEvent && _begin(e.position)) _finish();
+    }
+    if (_mousePointer == e.pointer) _finish();
+  }
+
   void _showCopyMenu(Offset point) {
     if (!selection.hasSelection || !mounted) return;
     _contextMenu.show(
@@ -1037,7 +1111,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                               edge: Theme.of(context)
                                   .colorScheme
                                   .outlineVariant,
-                              child: _buildScene(),
+                              child: SelectedTextDragRegion(
+                                selectedText: () =>
+                                    selection.hasSelection ? _dragText : null,
+                                isOnSelection: _onSelection,
+                                captureContent: _captureSelectedTextDrag,
+                                child: _buildScene(),
+                              ),
                             ),
                           ),
                           if (_mode != DafBookLayout.single)
@@ -1230,25 +1310,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       );
       return CtrlWheelZoomOptOut(
         child: Listener(
-          onPointerDown: (e) {
-            _requestFocus();
-            if (e.kind == PointerDeviceKind.mouse &&
-                e.buttons == kPrimaryMouseButton &&
-                !HardwareKeyboard.instance.isControlPressed) {
-              if (!_nearHandle(e.position) && _begin(e.position)) {
-                _mousePointer = e.pointer;
-              }
-            }
-          },
-          onPointerMove: (e) {
-            if (_mousePointer == e.pointer && _dragging) _extend(e.position);
-          },
-          onPointerUp: (e) {
-            if (_mousePointer == e.pointer) _finish();
-          },
-          onPointerCancel: (e) {
-            if (_mousePointer == e.pointer) _finish();
-          },
+          onPointerDown: _pointerDown,
+          onPointerMove: _pointerMove,
+          onPointerUp: _pointerEnd,
+          onPointerCancel: _pointerEnd,
           onPointerSignal: _onPointerSignal,
           child: GestureDetector(
             onTapUp: _onTapUp,
@@ -1261,8 +1326,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               constrained: false,
               minScale: _minimumScale(g),
               maxScale: maxScale,
-              panEnabled: !_dragging,
-              scaleEnabled: !_dragging,
+              panEnabled: !_dragging && _pressOnSelection == null,
+              scaleEnabled: !_dragging && _pressOnSelection == null,
               scaleFactor: double.maxFinite,
               onInteractionEnd: (d) {
                 if (_dragging || d.pointerCount > 1 || _scale > 1.01) return;
@@ -1295,25 +1360,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     child: CtrlWheelZoom(
       onZoom: (zoomIn) => _zoomBy(zoomIn ? 1.2 : 1 / 1.2),
       child: Listener(
-        onPointerDown: (e) {
-          _requestFocus();
-          if (e.kind == PointerDeviceKind.mouse &&
-              e.buttons == kPrimaryMouseButton &&
-              !HardwareKeyboard.instance.isControlPressed &&
-              !_nearHandle(e.position) &&
-              _begin(e.position)) {
-            _mousePointer = e.pointer;
-          }
-        },
-        onPointerMove: (e) {
-          if (_mousePointer == e.pointer && _dragging) _extend(e.position);
-        },
-        onPointerUp: (e) {
-          if (_mousePointer == e.pointer) _finish();
-        },
-        onPointerCancel: (e) {
-          if (_mousePointer == e.pointer) _finish();
-        },
+        onPointerDown: _pointerDown,
+        onPointerMove: _pointerMove,
+        onPointerUp: _pointerEnd,
+        onPointerCancel: _pointerEnd,
         onPointerSignal: _onPointerSignal,
         child: GestureDetector(
           onTapUp: _onTapUp,
@@ -1322,7 +1372,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           onLongPressMoveUpdate: (d) => _extend(d.globalPosition),
           onLongPressEnd: (_) => _finish(),
           onHorizontalDragUpdate: (d) {
-            if (!_dragging && !_continuous.isPinching) {
+            if (!_dragging &&
+                _pressOnSelection == null &&
+                !_continuous.isPinching) {
               _panBy(Offset(d.delta.dx, 0));
             }
           },
