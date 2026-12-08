@@ -251,5 +251,25 @@ class NoMutationOfPublishedReleases(unittest.TestCase):
         self.assertIn("vars.OTZARIA_TOOLS_SHA", text)
 
 
+class PublishAppTag(unittest.TestCase):
+    """Found by the first real Actions run: the publish job gets no workflow input, only the plan artifact."""
+
+    def test_an_explicit_plan_tag_is_used_without_asking_for_the_latest_release(self):
+        def boom():
+            raise AssertionError("must not look up the latest release")
+        decided = {"issue": True, "appTag": "0.0.1-test+1", "explicitAppTag": True}
+        self.assertEqual(lp.publish_app_tag(decided, None, boom), "0.0.1-test+1")
+
+    def test_an_implicit_plan_is_published_only_while_the_latest_release_is_unchanged(self):
+        decided = {"issue": True, "appTag": "1.0.0+1", "explicitAppTag": False}
+        self.assertEqual(lp.publish_app_tag(decided, None, lambda: "1.0.0+1"), "1.0.0+1")
+        self.assertIsNone(lp.publish_app_tag(decided, None, lambda: "1.0.0+2"))
+
+    def test_a_tag_given_to_publish_must_match_the_plan(self):
+        decided = {"issue": True, "appTag": "1.0.0+1", "explicitAppTag": True}
+        self.assertEqual(lp.publish_app_tag(decided, "1.0.0+1", lambda: "x"), "1.0.0+1")
+        self.assertIsNone(lp.publish_app_tag(decided, "1.0.0+2", lambda: "x"))
+
+
 if __name__ == "__main__":
     unittest.main()
