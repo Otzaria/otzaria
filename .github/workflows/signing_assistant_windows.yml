@@ -198,7 +198,23 @@ jobs:
           # 4. the strict dev build carries the REAL verifier
           Copy-Item "$env:RUNNER_TEMP\verifier\otzaria_verify.exe" $defaultVerifier -Force
           Invoke-Iscc 'strict-dev' @('/DDevVerifyDump=1')
+          # 5. the optional library-metadata step (LedgerMetadata) must compile; it is off in production builds
+          Invoke-Iscc 'strict-dev-ledger' @('/DDevVerifyDump=1', '/DLedgerMetadata=1')
           Remove-Item $defaultVerifier -Force
+
+      - name: The real verifier honours the library-metadata exit codes the assistant relies on
+        run: |
+          $fx = 'test/update/signature/fixtures/library_metadata'
+          $pin = ((Get-Content "$fx/vectors.json" -Raw | ConvertFrom-Json).fingerprint)
+          $v = "$env:RUNNER_TEMP\verifier\otzaria_verify.exe"
+          $common = @('library-metadata', '--fingerprint', $pin, '--document-key', "$fx/key.asc", '--sums', "$fx/SHA256SUMS",
+            '--sums-sig', "$fx/SHA256SUMS.asc", '--sums-key', "$fx/key.asc", '--manifest', "$fx/otzaria-release-manifest.json",
+            '--app-tag', '0.9.98.3+809', '--now', '2026-12-08T12:00:00Z')
+          & $v @common --document "$fx/docs/d5.json" --document-sig "$fx/docs/d5.json.asc" | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "good document: exit $LASTEXITCODE, expected 0" }
+          & $v @common --document "$fx/docs/d-tampered.json" --document-sig "$fx/docs/d-tampered.json.asc" | Out-Host
+          if ($LASTEXITCODE -ne 20) { throw "tampered document: exit $LASTEXITCODE, expected 20" }
+          $global:LASTEXITCODE = 0
 
       - name: Drive the compiled assistants against the signed fixtures
         run: |
