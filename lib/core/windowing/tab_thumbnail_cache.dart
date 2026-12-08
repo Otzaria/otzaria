@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:ui' as ui;
 
-/// צילומים בבעלות רצועה אחת; כל עותק לתצוגה מועבר לבעלות המבקש.
+/// צילומים בבעלות חלון אחד; כל עותק לתצוגה מועבר לבעלות המבקש.
 class TabThumbnailCache {
   TabThumbnailCache({
     required this.capture,

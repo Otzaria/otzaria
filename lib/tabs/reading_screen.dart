@@ -516,8 +516,10 @@ class _ReadingScreenState extends State<ReadingScreen>
             _ensurePageController(validIndex);
           }
           // שינוי כרטיסיות באותו אורך אינו מגיע ל-BlocListener.
-          final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
+          final windowKeys = AppWindowKeys.of(context);
+          final boundaries = windowKeys.tabContentBoundaries;
           boundaries.retainOnly(state.tabs);
+          windowKeys.tabThumbnails.retainOnly(state.tabs);
           _pruneTabViewCache(state);
           // Scaffold יחיד לשני המצבים; גם Scaffold-ים פנימיים מקבלים את רקע הקריאה.
           return LayoutBuilder(

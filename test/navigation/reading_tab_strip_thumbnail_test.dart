@@ -78,6 +78,11 @@ class _HostState extends State<_Host> {
   int selected = 0;
   int activations = 0;
 
+  /// מסך שאינו עיון: הרצועה יורדת מהעץ והתוכן נשאר חי בלי להצטייר.
+  bool reading = true;
+
+  void setReading(bool value) => setState(() => reading = value);
+
   void select(int index) {
     setState(() {
       selected = index;
@@ -132,23 +137,26 @@ class _HostState extends State<_Host> {
       ),
     );
     final pages = Expanded(
-      child: RepaintBoundary(
-        key: AppWindowKeys.current.windowContentBoundary,
-        child: PageView(
-          controller: _pages,
-          children: [
-            for (final tab in tabs)
-              _Page(
-                key: ObjectKey(tab),
-                tab: tab,
-                color: _colors[widget.tabs.indexOf(tab)],
-                onBuild: () => widget.builds.update(
-                  tab,
-                  (count) => count + 1,
-                  ifAbsent: () => 1,
+      child: Offstage(
+        offstage: !reading,
+        child: RepaintBoundary(
+          key: AppWindowKeys.current.windowContentBoundary,
+          child: PageView(
+            controller: _pages,
+            children: [
+              for (final tab in tabs)
+                _Page(
+                  key: ObjectKey(tab),
+                  tab: tab,
+                  color: _colors[widget.tabs.indexOf(tab)],
+                  onBuild: () => widget.builds.update(
+                    tab,
+                    (count) => count + 1,
+                    ifAbsent: () => 1,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -169,7 +177,10 @@ class _HostState extends State<_Host> {
                 )
               : Column(
                   children: [
-                    SizedBox(height: 40, child: strip),
+                    SizedBox(
+                      height: 40,
+                      child: reading ? strip : const Text('ספרייה'),
+                    ),
                     pages,
                   ],
                 ),
@@ -330,6 +341,28 @@ void main() {
     expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
     expect(host.currentState!.selected, 0);
     expect(host.currentState!.activations, 2);
+  });
+
+  testWidgets('thumbnails survive leaving the reading screen and returning', (
+    tester,
+  ) async {
+    final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
+    final host = await mount(tester, tabs, {});
+    host.currentState!.select(1);
+    await tester.pumpAndSettle();
+    host.currentState!.select(2);
+    await tester.pumpAndSettle();
+    host.currentState!.setReading(false);
+    await tester.pumpAndSettle();
+    host.currentState!.setReading(true);
+    await tester.pumpAndSettle();
+
+    final mouse = await _hover(tester, tabs[0]);
+    expect(await _centerColor(tester, await _shownImage(tester)), _colors[0]);
+    await mouse.moveTo(tester.getCenter(_tab(tabs[1])));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
   });
 
   testWidgets('hovering the selected tab shows its title without a thumbnail', (

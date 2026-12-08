@@ -2437,6 +2437,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<FocusRepository>().cancelPendingTabContentFocus();
         PluginRuntimeDispatcher.instance.cancelPendingKeyboardFocus();
       }
+      if (_lastScreen == Screen.reading) {
+        // אחרי המעבר תוכן הכרטיסייה אינו מצויר, ואין ממה לצלם תמונה ממוזערת.
+        final tab = context.read<TabsBloc>().state.currentTab;
+        if (tab != null) {
+          unawaited(
+            _windowKeys.tabThumbnails.refresh(tab).catchError((Object _) {}),
+          );
+        }
+      }
       _lastScreen = state.currentScreen;
     }
 
