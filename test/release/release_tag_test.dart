@@ -94,11 +94,23 @@ void main() {
     final workflow = File(
       '.github/workflows/build-and-announce.yml',
     ).readAsStringSync();
+    final calls = RegExp(
+      r'tool/version/release_tag\.(sh|ps1)[^\n]*',
+    ).allMatches(workflow).map((m) => m.group(0)!).toList();
     expect(
-      RegExp(r'tool/version/release_tag\.(sh|ps1)').allMatches(workflow).length,
-      12,
-      reason: 'חותם ומניפסט בכל פלטפורמה, מסייעי ההורדה ו-prepare_release',
+      calls.length,
+      13,
+      reason:
+          'חותם ומניפסט בכל פלטפורמה, מסייעי ההורדה, prepare_release '
+          'ויעד חבילות העדכון בשער ההפצה',
     );
+    for (final call in calls) {
+      expect(
+        call,
+        matches(RegExp(r'GITHUB_REF.*(GITHUB_RUN_NUMBER|run_number)')),
+        reason: 'כל חישוב תג מקבל את הגרסה, ה-ref ומספר הריצה: $call',
+      );
+    }
     expect(workflow, isNot(contains(r'"$version+${{ github.run_number }}"')));
     expect(
       workflow,
