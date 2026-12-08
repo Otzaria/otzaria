@@ -103,6 +103,26 @@ void main() {
     );
   });
 
+  test('מצב ביניים של ה-bloc (דיאלוג הרשאות) אינו מרוקן את הסרגל', () {
+    final loaded = PluginSystemLoaded([_plugin('com.example.a')]);
+    final dialogState = PluginSystemInstallRequiresPermissions(
+      manifest: _plugin('com.example.a').manifest,
+      tempDirPath: '/tmp/x',
+    );
+
+    expect(
+      MainWindowScreenState.pinnedNavRailIdsChanged(loaded, dialogState),
+      isFalse,
+    );
+    expect(
+      MainWindowScreenState.pinnedNavRailIdsChanged(
+        PluginSystemLoading(),
+        loaded,
+      ),
+      isTrue,
+    );
+  });
+
   test('מזהה בסדר השמור שאינו מוצמד אינו מוסיף פריט', () {
     expect(
       _pinned(

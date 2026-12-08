@@ -524,16 +524,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// `buildWhen` עבור `BlocBuilder<PluginSystemBloc, PluginSystemState>` —
   /// בנוי מחדש רק כשרשימת מזהי התוספים המוצמדים-לסרגל משתנה (סינון יציב).
-  static bool _pinnedNavRailIdsChanged(
+  @visibleForTesting
+  static bool pinnedNavRailIdsChanged(
     PluginSystemState prev,
     PluginSystemState curr,
   ) {
+    // מצבי ביניים (דיאלוג הרשאות, טעינה) אינם "אין תוספים" - הסרגל נשאר כפי שהיה.
+    if (curr is! PluginSystemLoaded) return false;
     final prevPlugins = prev is PluginSystemLoaded
         ? prev.pluginsPinnedToNavRail
         : const <InstalledPlugin>[];
-    final currPlugins = curr is PluginSystemLoaded
-        ? curr.pluginsPinnedToNavRail
-        : const <InstalledPlugin>[];
+    final currPlugins = curr.pluginsPinnedToNavRail;
     if (prevPlugins.length != currPlugins.length) return true;
     for (var i = 0; i < prevPlugins.length; i++) {
       final p = prevPlugins[i];
@@ -556,17 +557,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
               )
               .length
         : -1;
-    final currVisible = curr is PluginSystemLoaded
-        ? curr.plugins
-              .where(
-                (p) =>
-                    p.enabled &&
-                    p.showInTools &&
-                    p.hasToolPage &&
-                    !p.pinnedToNavRail,
-              )
-              .length
-        : -1;
+    final currVisible = curr.plugins
+        .where(
+          (p) =>
+              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
+        )
+        .length;
     return prevVisible != currVisible;
   }
 
@@ -4476,7 +4472,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       color: AppSurfaces.navPanelBackground(context),
       surfaceTintColor: Colors.transparent,
       child: BlocBuilder<PluginSystemBloc, PluginSystemState>(
-        buildWhen: _pinnedNavRailIdsChanged,
+        buildWhen: pinnedNavRailIdsChanged,
         builder: (context, pluginState) {
           final settingsState = context.select<SettingsBloc, SettingsState>(
             (b) => b.state,
@@ -4544,7 +4540,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// סרגל הניווט התחתון (מצב גובה), עם אותם יעדים כמו העמודה.
   Widget _buildBottomNavBar(NavigationState state) =>
       BlocBuilder<PluginSystemBloc, PluginSystemState>(
-        buildWhen: _pinnedNavRailIdsChanged,
+        buildWhen: pinnedNavRailIdsChanged,
         builder: (context, pluginState) {
           final settingsState = context.select<SettingsBloc, SettingsState>(
             (b) => b.state,
