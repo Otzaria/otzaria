@@ -213,6 +213,13 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
           child: PenSelectionGestures(
             onSelectionChanged: _handleSelectionChanged,
             child: AppContextMenuRegion(
+              // פעולות כרטיס ודיווח על הערה שלמה זמינים גם ללא בחירת טקסט.
+              touchLongPressBehavior:
+                  platform == TargetPlatform.windows &&
+                      widget.extraMenuEntries == null &&
+                      widget.additionalActionsBuilder == null
+                  ? TouchLongPressBehavior.selectText
+                  : TouchLongPressBehavior.openMenu,
               openOnLongPress: !useNativeTouchMenu,
               // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
               // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
