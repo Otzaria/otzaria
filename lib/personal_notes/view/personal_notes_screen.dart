@@ -56,7 +56,9 @@ import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
+import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 
 class PersonalNotesManagerScreen extends StatefulWidget {
   const PersonalNotesManagerScreen({
@@ -290,38 +292,43 @@ class _PersonalNotesManagerScreenState
 
   /// פתיחת בורר טווח תאריכים לסינון ההערות לפי תאריך עדכון.
   ///
-  /// משתמש בשני דיאלוגי [showDatePicker] קומפקטיים ברצף (תחילה תאריך התחלה ואז
-  /// תאריך סיום) במקום [showDateRangePicker] מסך-מלא — כך מקבלים דיאלוג קטן רגיל
-  /// עם ניווט נוח בין חודשים ושנים.
+  /// שני דיאלוגים ברצף (תחילה תאריך התחלה ואז תאריך סיום), בבורר הלוח המשותף
+  /// לפי הגדרת סוג הלוח.
   Future<void> _pickDateRange() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final firstDate = DateTime(2000);
 
-    final start = await showDatePicker(
+    final pickedStart = await showCalendarDatePickerDialog(
       context: context,
       firstDate: firstDate,
       lastDate: today,
       initialDate: _dateRange?.start ?? today,
-      helpText: 'בחר תאריך התחלה',
-      cancelText: 'ביטול',
+      calendarType: _calendarType,
+      showTypeToggle: false,
+      title: 'בחר תאריך התחלה',
       confirmText: 'הבא',
+      size: AppDialogSize.medium,
     );
-    if (!mounted || start == null) return;
+    if (!mounted || pickedStart == null) return;
+    final start = DateUtils.dateOnly(pickedStart);
 
     final previousEnd = _dateRange?.end;
-    final end = await showDatePicker(
+    final pickedEnd = await showCalendarDatePickerDialog(
       context: context,
       firstDate: start,
       lastDate: today,
       initialDate: (previousEnd != null && !previousEnd.isBefore(start))
           ? previousEnd
           : today,
-      helpText: 'בחר תאריך סיום',
-      cancelText: 'ביטול',
+      calendarType: _calendarType,
+      showTypeToggle: false,
+      title: 'בחר תאריך סיום',
       confirmText: 'סנן',
+      size: AppDialogSize.medium,
     );
-    if (!mounted || end == null) return;
+    if (!mounted || pickedEnd == null) return;
+    final end = DateUtils.dateOnly(pickedEnd);
 
     setState(() {
       _dateRange = DateTimeRange(start: start, end: end);
@@ -336,8 +343,9 @@ class _PersonalNotesManagerScreenState
     _scheduleSearch();
   }
 
-  /// פורמט תאריך לועזי קצר להצגה בבאנר הסינון.
-  String _formatDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
+  CalendarType get _calendarType =>
+      context.read<CalendarCubit?>()?.state.calendarType ??
+      CalendarType.combined;
 
   void requestKeyboardFocus() {
     if (!mounted || !_windowFocusNode.canRequestFocus) return;
@@ -1428,6 +1436,9 @@ class _PersonalNotesManagerScreenState
   Widget _buildDateFilterBanner() {
     final cs = Theme.of(context).colorScheme;
     final range = _dateRange!;
+    final type = context.select<CalendarCubit?, CalendarType>(
+      (cubit) => cubit?.state.calendarType ?? CalendarType.combined,
+    );
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1445,7 +1456,7 @@ class _PersonalNotesManagerScreenState
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'מציג הערות מ-${_formatDate(range.start)} עד ${_formatDate(range.end)}',
+              'מציג הערות מ-${formatNotesFilterDate(range.start, type)} עד ${formatNotesFilterDate(range.end, type)}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: cs.onSecondaryContainer,
                 fontWeight: FontWeight.w600,
@@ -1885,6 +1896,18 @@ class _PersonalNotesManagerScreenState
     tab.requestPersonalNotesPane();
     coordinator.openTab(tab);
   }
+}
+
+/// תאריך לבאנר סינון ההערות לפי סוג הלוח שבהגדרות.
+@visibleForTesting
+String formatNotesFilterDate(DateTime date, CalendarType type) {
+  final gregorian = '${date.day}/${date.month}/${date.year}';
+  return switch (type) {
+    CalendarType.gregorian => gregorian,
+    CalendarType.hebrew => getHebrewDateFormattedAsString(date),
+    CalendarType.combined =>
+      '${getHebrewDateFormattedAsString(date)} ($gregorian)',
+  };
 }
 
 /// בודקת אם הערה נכללת בטווח התאריכים שנבחר לסינון.
