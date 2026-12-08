@@ -55,6 +55,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT || 'production' }}
+          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
           APP_TAG: ${{ inputs.app_tag || github.event.client_payload.app_tag }}
           CONTENT_JSON: ${{ inputs.content_json || (github.event.client_payload.content && toJSON(github.event.client_payload.content)) }}
         run: |

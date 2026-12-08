@@ -86,6 +86,7 @@ LibraryMetadataCheck productionLibraryMetadataCheck() => LibraryMetadataCheck(
         ),
       ),
     ),
+    latestTag: resolveLatestLedgerTag,
     fetch: (url) async {
       try {
         return await fetchSmallFile(url, maxBytes: kMaxLibraryMetadataBytes);
