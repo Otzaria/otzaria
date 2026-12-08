@@ -352,6 +352,7 @@ void main() {
       expect(_allowed(dev, 'http://localhost:5173/src/main.ts'), isTrue);
       expect(_allowed(dev, 'ws://localhost:5173/'), isTrue);
       expect(_allowed(dev, 'http://localhost:5174/'), isFalse);
+      expect(_allowed(dev, 'file:///plugin/index.html'), isFalse);
     });
   });
 }

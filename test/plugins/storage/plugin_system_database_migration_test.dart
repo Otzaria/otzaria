@@ -77,10 +77,12 @@ void main() {
 
         final row = db
             .select(
-              'SELECT windows_storage_origin FROM plugin_installation',
+              'SELECT windows_storage_origin, linux_isolated_storage '
+              'FROM plugin_installation',
             )
             .single;
         expect(row['windows_storage_origin'], isNull);
+        expect(row['linux_isolated_storage'], 0);
       },
     );
 

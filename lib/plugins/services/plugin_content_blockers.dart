@@ -27,8 +27,8 @@ String _escape(String literal) =>
 /// שב-[policy].
 ///
 /// [assetOrigin] — המקור שממנו מוגשים קבצי התוסף ([pluginAssetOriginFor]);
-/// `null` כשהם נטענים מ-file://. [devServerOrigin] — שרת הפיתוח של תוסף
-/// שנטען מ-localhost.
+/// [devServerOrigin] — המקור של שרת הפיתוח; במקרה זה אין טעינה מ-file://.
+/// כששניהם `null`, קובצי התוסף נטענים מ-file://.
 List<ContentBlocker> buildPluginContentBlockers({
   required String pluginId,
   required PluginNetworkPolicy policy,
@@ -42,7 +42,7 @@ List<ContentBlocker> buildPluginContentBlockers({
     '^blob:',
     if (assetOrigin != null)
       '^${_escape('$assetOrigin/')}'
-    else
+    else if (devServerOrigin == null)
       // דף התוסף עצמו נטען מ-file://; הקריאה מוגבלת בנפרד לתיקיית התוסף.
       '^file:',
   ];

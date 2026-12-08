@@ -42,7 +42,7 @@ bool get pluginAssetSchemeEnabled =>
 String pluginAssetHost(String pluginId) =>
     pluginId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.-]'), '-');
 
-/// The isolated Windows host encodes the full plugin ID, preserving
+/// The isolated host encodes the full plugin ID, preserving
 /// punctuation differences and keeping browser storage stable across installs.
 String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
   if (!isolated) return '$pluginAssetScheme://${pluginAssetHost(pluginId)}';
@@ -61,19 +61,21 @@ String? pluginAssetOriginFor(InstalledPlugin plugin) {
   if (defaultTargetPlatform == TargetPlatform.macOS) {
     return pluginAssetOrigin(plugin.pluginId);
   }
-  // בלינוקס כל התקנה ישנה רצה מ-`file://`, ושם נשאר האחסון שלה.
-  final linux = defaultTargetPlatform == TargetPlatform.linux;
+  if (defaultTargetPlatform == TargetPlatform.linux) {
+    return plugin.linuxIsolatedStorage
+        ? pluginAssetOrigin(plugin.pluginId, isolated: true)
+        : null;
+  }
   return switch (plugin.resolvedWindowsStorageOrigin) {
     PluginWindowsStorageOrigin.isolated => pluginAssetOrigin(
       plugin.pluginId,
       isolated: true,
     ),
-    PluginWindowsStorageOrigin.legacyHeadless =>
-      linux ? null : pluginAssetOrigin(plugin.pluginId),
+    PluginWindowsStorageOrigin.legacyHeadless => pluginAssetOrigin(
+      plugin.pluginId,
+    ),
     PluginWindowsStorageOrigin.legacyFile =>
-      plugin.manifest.headless && !linux
-          ? pluginAssetOrigin(plugin.pluginId)
-          : null,
+      plugin.manifest.headless ? pluginAssetOrigin(plugin.pluginId) : null,
   };
 }
 

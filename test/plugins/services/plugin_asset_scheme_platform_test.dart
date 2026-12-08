@@ -16,6 +16,7 @@ void main() {
     String id = 'com.example.plugin',
     PluginWindowsStorageOrigin? storageOrigin,
     bool headless = false,
+    bool linuxIsolatedStorage = false,
   }) {
     final manifest = PluginManifest.fromJson({
       'id': id,
@@ -36,6 +37,7 @@ void main() {
       installedAt: DateTime(2026),
       updatedAt: DateTime(2026),
       windowsStorageOrigin: storageOrigin,
+      linuxIsolatedStorage: linuxIsolatedStorage,
     );
   }
 
@@ -117,7 +119,10 @@ void main() {
   );
 
   test('macOS and Linux use the scheme and Android stays on file URLs', () {
-    final fresh = plugin(storageOrigin: PluginWindowsStorageOrigin.isolated);
+    final fresh = plugin(
+      storageOrigin: PluginWindowsStorageOrigin.isolated,
+      linuxIsolatedStorage: true,
+    );
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(pluginAssetOriginFor(fresh), startsWith('otzaria-plugin://'));
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -129,6 +134,14 @@ void main() {
       pluginAssetScheme,
       isolatedPluginAssetScheme,
     ]);
+    final roundTrip = InstalledPlugin.fromDbMap(fresh.toDbMap());
+    expect(pluginAssetOriginFor(roundTrip), pluginAssetOriginFor(fresh));
+    expect(
+      pluginAssetOriginFor(
+        roundTrip.copyWith(manifest: plugin(headless: true).manifest),
+      ),
+      pluginAssetOriginFor(fresh),
+    );
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(pluginAssetOriginFor(fresh), isNull);
   });
@@ -140,6 +153,12 @@ void main() {
       plugin(headless: true),
       plugin(storageOrigin: PluginWindowsStorageOrigin.legacyFile),
       plugin(storageOrigin: PluginWindowsStorageOrigin.legacyHeadless),
+      // Pre-scheme dev installs and portable Windows installs have this marker.
+      plugin(storageOrigin: PluginWindowsStorageOrigin.isolated),
+      plugin(
+        storageOrigin: PluginWindowsStorageOrigin.isolated,
+        headless: true,
+      ),
     ]) {
       expect(pluginAssetOriginFor(old), isNull);
       final updated = old.copyWith(manifest: plugin(headless: true).manifest);

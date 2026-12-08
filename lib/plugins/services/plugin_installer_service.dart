@@ -245,6 +245,9 @@ class PluginInstallerService {
         windowsStorageOrigin:
             existingPlugin?.resolvedWindowsStorageOrigin ??
             PluginWindowsStorageOrigin.isolated,
+        linuxIsolatedStorage:
+            existingPlugin?.linuxIsolatedStorage ??
+            (defaultTargetPlatform == TargetPlatform.linux),
         updatedAt: DateTime.now(),
         userOrder: newUserOrder,
       );
