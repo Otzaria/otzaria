@@ -82,7 +82,7 @@ def main():
     say(f"python {sys.version.split()[0]}, gh {subprocess.run(['gh', '--version'], capture_output=True, text=True).stdout.splitlines()[0]}")
 
     # test keys, outside any checkout
-    run(["bash", RELEASE.parent / "signing/scripts/new_openpgp_keys.sh", "--test", "--out", work / "keys", "--subkey-expiry", "5y"],
+    run([shutil.which("bash") or "bash", RELEASE.parent / "signing/scripts/new_openpgp_keys.sh", "--test", "--out", work / "keys", "--subkey-expiry", "5y"],
         label="new_openpgp_keys.sh --test (throw-away key)")
     fingerprints = (work / "keys/fingerprints.txt").read_text()
     primary = re.search(r"primary key\s+(\w+)", fingerprints).group(1)
