@@ -770,6 +770,8 @@ void main() {
               newRange,
               closeTo(oldRange + 400 * (estimatedHeight - 100), 0.01),
             );
+            await tester.pump();
+            _expectPhysicalThumb(tester, fixture);
 
             final pixelsPerDragPixel =
                 (reverse ? -1 : 1) * _dragRatio(tester, position);
@@ -864,6 +866,7 @@ void main() {
             tester,
             heights: List.filled(1000, 100.0),
             reverse: reverse,
+            label: (index) => 'יעד $index',
           );
           final position = fixture.pixels.position;
           fixture.pixels.jumpTo(position.maxScrollExtent / 2);
@@ -898,6 +901,10 @@ void main() {
           } else {
             await tester.pump(const Duration(milliseconds: 16));
             expect(position.pixels, closeTo(target, 0.01));
+            _expectPhysicalThumb(tester, fixture);
+            final index = fixture.item.indexForScrollOffset(position.pixels);
+            expect(index, isNotNull);
+            expect(find.text('יעד $index'), findsOneWidget);
             await gesture.up();
           }
           await tester.pumpAndSettle();

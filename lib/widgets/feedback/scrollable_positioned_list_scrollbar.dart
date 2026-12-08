@@ -65,6 +65,7 @@ class _ScrollablePositionedListScrollbarState
   Duration? _lastDragFrame;
   double? _pendingDragDelta;
   int? _dragFrameCallback;
+  Offset? _dragPointer;
 
   final ScrollbarTargetLabelController _labelController =
       ScrollbarTargetLabelController();
@@ -141,6 +142,7 @@ class _ScrollablePositionedListScrollbarState
   }
 
   void _hideLabel() {
+    _dragPointer = null;
     _labelIndex = null;
     _labelText = null;
     _labelController.hide();
@@ -169,6 +171,7 @@ class _ScrollablePositionedListScrollbarState
     final viewport = metrics.viewportDimension;
     if (!range.isFinite || !viewport.isFinite || viewport <= 0) return;
     final couldScroll = _canScroll;
+    final previous = _metrics;
     _metrics = metrics.copyWith();
     final height = (viewport / (range + viewport)).clamp(0.05, 1.0);
     final top = _progress(metrics.pixels, metrics) * (1 - height);
@@ -177,16 +180,20 @@ class _ScrollablePositionedListScrollbarState
       _cancelPendingDrag();
       _isDragging = false;
     }
+    final pointer = _dragPointer;
+    if (pointer != null &&
+        (previous?.pixels != metrics.pixels ||
+            previous?.minScrollExtent != metrics.minScrollExtent ||
+            previous?.maxScrollExtent != metrics.maxScrollExtent)) {
+      _showLabel(metrics.pixels, pointer);
+    }
     final thumbChanged =
-        !_isDragging &&
-        ((_thumbHeight - height).abs() > 1e-5 ||
-            (_thumbPosition - top).abs() > 1e-5);
+        (_thumbHeight - height).abs() > 1e-5 ||
+        (_thumbPosition - top).abs() > 1e-5;
     if (couldScroll == _canScroll && !thumbChanged) return;
     setState(() {
-      if (!_isDragging) {
-        _thumbHeight = height;
-        _thumbPosition = top;
-      }
+      _thumbHeight = height;
+      _thumbPosition = top;
     });
   }
 
@@ -297,13 +304,11 @@ class _ScrollablePositionedListScrollbarState
         delta *
             pixelsPerDragPixel *
             (metrics.axisDirection == AxisDirection.up ? -1 : 1);
-    final target = _targetFromDragDelta(pending);
+    _dragPointer = pointer;
+    final pixels = metrics.pixels;
     _requestDragJump(pending);
-    // האגודל מראה את המקום שאליו הגיע התוכן בפועל, לא את מקום הסמן.
-    setState(
-      () => _thumbPosition = _progress(target, metrics) * (1 - _thumbHeight),
-    );
-    _showLabel(target, pointer);
+    // כשהקפיצה ממתינה לפריים הבא, רק מיקום התווית ליד הסמן משתנה.
+    if (pixels == metrics.pixels) _showLabel(pixels, pointer);
   }
 
   void _onDragEnd({bool canceled = false}) {
