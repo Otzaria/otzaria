@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/repository/integrated_page_database.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/fixed_page_source_index.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -142,6 +143,19 @@ void main() {
     for (final entry in index.pages.entries) {
       expect(fixture.load(entry.value.single).tract, entry.key);
     }
+  });
+
+  test('an edition pinned to Frank Ruehl is drawn in it', () {
+    fixture.edition(
+      'mishna-berura',
+      fonts: {'FrankRuehlCLM-Medium.ttf': 'digest'},
+    );
+    final faces = fixture.index.squareFaces;
+    expect(
+      faces[jsonEncode(['mishna-berura', 'הלכות תשובה'])],
+      DafSquareFace.frankRuehl,
+    );
+    expect(faces[jsonEncode(['rambam', 'הלכות תשובה'])], isNull);
   });
 
   test('page ordinals determine volume page order', () {

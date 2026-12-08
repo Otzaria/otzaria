@@ -4,12 +4,14 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'daf_source_coverage.dart';
+import 'talmud_daf_fonts.dart';
 
 typedef IntegratedPageIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
   DafSourceCoverage coverage,
   Map<String, String> hashes,
+  Map<String, DafSquareFace> squareFaces,
 });
 
 const _readyEdition = r'''
@@ -39,14 +41,26 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
     final records = <String, List<DafCoveredRun>>{};
     final pages = <String, List<DafPageRef>>{};
     final hashes = <String, String>{};
+    // בדיקת התלויות והגופן פעם אחת לכל מהדורה, באותה תמונת מצב של העמודים.
     final rows = db.select('''
-      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson
-      FROM fixed_page_page p JOIN fixed_page_edition e ON e.id=p.editionId
-      WHERE $_readyEdition
+      WITH ready AS MATERIALIZED (
+        SELECT e.id, EXISTS(
+          SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
+          WHERE f.key LIKE 'FrankRuehlCLM%'
+        ) AS frankRuehl
+        FROM fixed_page_edition e WHERE $_readyEdition
+      )
+      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson,
+        e.frankRuehl
+      FROM fixed_page_page p JOIN ready e ON e.id=p.editionId
       ORDER BY p.editionId,p.volume,p.ordinal
     ''');
+    final squareFaces = <String, DafSquareFace>{};
     for (final row in rows) {
       final tract = jsonEncode([row['editionId'], row['volume']]);
+      if (row['frankRuehl'] == 1) {
+        squareFaces[tract] = DafSquareFace.frankRuehl;
+      }
       final page = row['page'] as String;
       if (row['ordinal'] != (pages[tract]?.length ?? 0)) {
         throw StateError('Fixed-page order is not contiguous and unique');
@@ -68,6 +82,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       pages: pages,
       coverage: DafSourceCoverage(records),
       hashes: hashes,
+      squareFaces: squareFaces,
     );
   } finally {
     db.dispose();

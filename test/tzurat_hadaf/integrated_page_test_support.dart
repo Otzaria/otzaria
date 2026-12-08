@@ -43,12 +43,12 @@ class IntegratedPageFixture {
   late final String path;
   late final Database db;
 
-  void edition(String id) {
+  void edition(String id, {Map<String, String>? fonts}) {
     db.execute('INSERT INTO fixed_page_edition VALUES(?,?,1,?,?,?)', [
       id,
       id,
       jsonEncode({
-        'recipe': {'generator': 'v1'},
+        'recipe': {'generator': 'v1', 'fonts': ?fonts},
         'books': [101, 102, 103],
       }),
       'input-1',

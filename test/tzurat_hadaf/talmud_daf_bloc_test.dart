@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -5,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:path/path.dart' as p;
 
+import 'integrated_page_test_support.dart';
 import 'talmud_daf_test_support.dart';
 
 void main() {
@@ -100,6 +103,67 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await bloc.close();
     expect(released, 1);
+  });
+
+  test('the selected edition and volume keep their own square font', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final fixture = IntegratedPageFixture();
+    addTearDown(fixture.close);
+    addTearDown(TalmudDafRepository.debugCloseAll);
+    const edition = 'frank';
+    const volume = 'הלכות תשובה';
+    fixture.edition(
+      edition,
+      fonts: {'FrankRuehlCLM-Medium.ttf': 'test digest'},
+    );
+    fixture.page(edition: edition, volume: 'כרך שני');
+
+    final original = await TalmudDafRepository.acquire(fixture.path);
+    addTearDown(original.release);
+
+    Future<TalmudDafReady> openAt(String edition, String volume) async {
+      final bloc = TalmudDafBloc.forDatabase(
+        dbPath: fixture.path,
+        tract: jsonEncode([edition, volume]),
+      );
+      final result = bloc.stream.firstWhere(
+        (state) => state is! TalmudDafLoading,
+      );
+      bloc.add(const TalmudDafOpened());
+      try {
+        final state = await result;
+        expect(state, isA<TalmudDafReady>());
+        return state as TalmudDafReady;
+      } finally {
+        await bloc.close();
+      }
+    }
+
+    final states = await Future.wait([
+      openAt('rambam', volume),
+      openAt(edition, volume),
+      openAt(edition, 'כרך שני'),
+    ]);
+    expect(states.map((state) => state.fonts.fonts.square), [
+      TalmudDafFontLoader.squareFamily,
+      TalmudDafFontLoader.frankRuehlFamily,
+      TalmudDafFontLoader.frankRuehlFamily,
+    ]);
+    expect(
+      states.map((state) => state.fonts.fonts.rashi),
+      everyElement(TalmudDafFontLoader.rashiFamily),
+    );
+
+    await TalmudDafRepository.withLibraryReadHold(() async {
+      fixture.db.execute(
+        'UPDATE fixed_page_edition SET recipeJson=json_remove(recipeJson, ?) '
+        'WHERE id=?',
+        [r'$.recipe.fonts', edition],
+      );
+    });
+    expect(original.isClosed, isTrue);
+    final reopened = await openAt(edition, volume);
+    expect(reopened.fonts.fonts.square, TalmudDafFontLoader.squareFamily);
   });
 
   test('repeated opening acquires only one database lease', () async {

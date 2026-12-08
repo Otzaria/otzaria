@@ -15,9 +15,12 @@ class TalmudDafFontSet {
   bool get isComplete => fallbackRoles.isEmpty;
 }
 
-/// טוען את גופני הדף מנכסי האפליקציה, פעם אחת, רק כשהתצוגה נפתחת.
+/// הגופן המרובע של מהדורה: OT Vilna של הש"ס, או פרנק־ריהל של דפוסים כמו המשנה ברורה.
+enum DafSquareFace { vilna, frankRuehl }
+
+/// טוען את גופני הדף מנכסי האפליקציה, פעם אחת לכל גופן מרובע, רק כשהתצוגה נפתחת.
 ///
-/// המרובע: OT Vilna (`fonts/tzurat_hadaf`). כתב רש"י: Mekorot, אותו גופן
+/// המרובע: OT Vilna (`fonts/tzurat_hadaf`) או פרנק־ריהל של האפליקציה. כתב רש"י: Mekorot, אותו גופן
 /// שהאפליקציה כבר כוללת. הכותרות בגופן המרובע. הגופנים נרשמים ב-[FontLoader]
 /// בשמות משלהם, ולכן הם זמינים גם בבדיקות.
 class TalmudDafFontLoader {
@@ -35,7 +38,13 @@ class TalmudDafFontLoader {
     'packages/otzaria_mekorot/Mekorot-Bold.ttf',
   ];
 
+  static const frankRuehlAssets = [
+    'fonts/FrankRuehlCLM-Medium.ttf',
+    'fonts/FrankRuehlCLM-Bold.ttf',
+  ];
+
   static const squareFamily = 'TzuratHadafSquare';
+  static const frankRuehlFamily = 'TzuratHadafFrankRuehl';
   static const rashiFamily = 'TzuratHadafRashi';
 
   /// גופני האפליקציה הרשומים ב-pubspec, כשנכס לא נטען, עם קו הבסיס שלהם
@@ -45,54 +54,88 @@ class TalmudDafFontLoader {
   static const appSquareFamily = 'FrankRuhlCLM';
   static const appSquareBaseline = 0.775;
 
-  static Future<TalmudDafFontSet>? _loaded;
+  static var _loaded = Expando<Map<DafSquareFace, Future<TalmudDafFontSet>>>();
+  static var _families = Expando<Map<String, Future<Uint8List?>>>();
 
-  /// טוען (פעם אחת לכל תהליך) ומחזיר את [DafFonts]. טעינה שנכשלה, או
-  /// שנפלה לגופן חלופי, אינה נשמרת, והקריאה הבאה מנסה שוב.
-  static Future<TalmudDafFontSet> load({AssetBundle? bundle}) {
-    final pending = _loaded;
-    if (pending != null) return pending;
-    final f = _load(bundle ?? rootBundle);
-    _loaded = f;
-    f.then<void>(
-      (set) {
-        if (!set.isComplete && identical(_loaded, f)) _loaded = null;
-      },
-      onError: (Object _) {
-        if (identical(_loaded, f)) _loaded = null;
-      },
+  /// טוען סט לכל גופן מרובע. תפקיד עם גופן חלופי אינו נשמר במטמון הסטים.
+  static Future<TalmudDafFontSet> load({
+    AssetBundle? bundle,
+    DafSquareFace face = DafSquareFace.vilna,
+  }) {
+    final assets = bundle ?? rootBundle;
+    final cache = _loaded[assets] ??= {};
+    return _loadCached(
+      cache,
+      face,
+      () => _load(assets, face),
+      (set) => set.isComplete,
     );
-    return f;
   }
 
-  static Future<TalmudDafFontSet> _load(AssetBundle bundle) async {
-    /// רושם את הנכסים שנטענו ומחזיר את הראשון שבהם (null: אף אחד לא נטען).
-    Future<Uint8List?> register(String family, List<String> assets) async {
-      final bytes = <Uint8List>[];
-      for (final a in assets) {
-        try {
-          final d = await bundle.load(a);
-          bytes.add(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
-        } catch (e) {
-          debugPrint('[TalmudDaf] font asset $a not loaded: $e');
-        }
-      }
-      if (bytes.isEmpty) return null;
-      final loader = FontLoader(family);
-      for (final b in bytes) {
-        loader.addFont(Future.value(ByteData.sublistView(b)));
-      }
-      await loader.load();
-      return bytes.first;
+  static Future<T> _loadCached<K, T>(
+    Map<K, Future<T>> cache,
+    K key,
+    Future<T> Function() load,
+    bool Function(T) isComplete,
+  ) => cache.putIfAbsent(key, () {
+    final pending = load();
+    void evict() {
+      if (identical(cache[key], pending)) cache.remove(key);
     }
 
+    pending.then<void>(
+      (value) {
+        if (!isComplete(value)) evict();
+      },
+      onError: (Object _) => evict(),
+    );
+    return pending;
+  });
+
+  static Future<Uint8List?> _registerFamily(
+    AssetBundle bundle,
+    String family,
+    List<String> assets,
+  ) {
+    final cache = _families[bundle] ??= {};
+    return _loadCached(cache, family, () async {
+      final bytes = <ByteData>[];
+      for (final asset in assets) {
+        try {
+          bytes.add(await bundle.load(asset));
+        } catch (error) {
+          debugPrint('[TalmudDaf] font asset $asset not loaded: $error');
+          return null;
+        }
+      }
+      // רישום חלקי של המשקלים לא מאפשר חזרה בטוחה לגופן בחלון שכבר פתוח.
+      final loader = FontLoader(family);
+      for (final data in bytes) {
+        loader.addFont(Future.value(data));
+      }
+      await loader.load();
+      final first = bytes.first;
+      return first.buffer.asUint8List(first.offsetInBytes, first.lengthInBytes);
+    }, (data) => data != null);
+  }
+
+  static Future<TalmudDafFontSet> _load(
+    AssetBundle bundle,
+    DafSquareFace face,
+  ) async {
     const defaults = DafFonts();
-    final squareData = await register(squareFamily, squareAssets);
-    final rashiData = await register(rashiFamily, rashiAssets);
+    final vilna = face == DafSquareFace.vilna;
+    final family = vilna ? squareFamily : frankRuehlFamily;
+    final fontData = await Future.wait([
+      _registerFamily(bundle, family, vilna ? squareAssets : frankRuehlAssets),
+      _registerFamily(bundle, rashiFamily, rashiAssets),
+    ]);
+    final squareData = fontData[0];
+    final rashiData = fontData[1];
     final square = squareData != null;
     final rashi = rashiData != null;
 
-    final squareName = square ? squareFamily : appSquareFamily;
+    final squareName = square ? family : appSquareFamily;
     // קווי הבסיס נגזרים מטבלאות הקבצים שנטענו בפועל, כך שגרסה אחרת של
     // גופן לא מזיזה את השורות.
     final derived =
@@ -101,8 +144,10 @@ class TalmudDafFontLoader {
           rashi: rashi ? rashiFamily : appRashiFamily,
           title: squareName,
           fallback: const [appSquareFamily],
-          squareSizeAdjust: square ? defaults.squareSizeAdjust : 1.0,
-          squareBaseline: square ? defaults.squareBaseline : appSquareBaseline,
+          squareSizeAdjust: square && vilna ? defaults.squareSizeAdjust : 1.0,
+          squareBaseline: square && vilna
+              ? defaults.squareBaseline
+              : appSquareBaseline,
           rashiBaseline: rashi ? defaults.rashiBaseline : appRashiBaseline,
         ).withMetrics(
           square: metricsOf(squareData),
@@ -137,5 +182,8 @@ class TalmudDafFontLoader {
   }
 
   @visibleForTesting
-  static void debugReset() => _loaded = null;
+  static void debugReset() {
+    _loaded = Expando();
+    _families = Expando();
+  }
 }

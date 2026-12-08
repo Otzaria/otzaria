@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'daf_source_coverage.dart';
 import 'integrated_page_database.dart';
+import 'talmud_daf_fonts.dart';
 import '../utils/fixed_page_source_index.dart';
 
 import 'package:otzaria/utils/file/native_sha256.dart';
@@ -251,6 +252,10 @@ class TalmudDafRepository
 
   @override
   List<DafPageRef> pages(String tract) => _pages[tract] ?? const [];
+
+  /// הגופן המרובע שהמהדורה של [tract] נבנתה בו.
+  DafSquareFace squareFace(String tract) =>
+      integrated?.squareFaces[tract] ?? DafSquareFace.vilna;
 
   @override
   Future<DafPage> load(DafPageRef ref) async {
