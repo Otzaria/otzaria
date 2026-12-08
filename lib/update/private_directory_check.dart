@@ -161,7 +161,12 @@ const Set<String> _alwaysTrusted = {
 /// (and, when the SDDL carries an owner, whether that owner is one of them). Deny entries
 /// are ignored: they can only narrow access, so ignoring them is the strict reading.
 bool windowsSddlIsPrivate(String sddl, String currentUserSid) {
-  final trusted = {..._alwaysTrusted, currentUserSid.toUpperCase()};
+  // SDDL writes the built-in Administrator account (RID 500) as the alias LA, not as a SID.
+  final trusted = {
+    ..._alwaysTrusted,
+    currentUserSid.toUpperCase(),
+    if (currentUserSid.endsWith('-500')) 'LA',
+  };
 
   final owner = RegExp(r'O:([^:()]+?)(?=[GDS]:|$)').firstMatch(sddl)?.group(1);
   if (owner != null && !trusted.contains(owner.toUpperCase())) return false;

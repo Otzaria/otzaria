@@ -60,6 +60,26 @@ void main() {
       );
     });
 
+    test('the built-in Administrator (RID 500) is written as the alias LA', () {
+      // The DACL a GitHub Windows runner produces (user runneradmin, SID ...-500).
+      const sddl = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)';
+      expect(
+        windowsSddlIsPrivate(
+          sddl,
+          'S-1-5-21-3844424287-2097225502-1594716964-500',
+        ),
+        isTrue,
+      );
+      expect(
+        windowsSddlIsPrivate(
+          sddl,
+          'S-1-5-21-3844424287-2097225502-1594716964-1001',
+        ),
+        isFalse,
+        reason: 'LA is another account for an ordinary user',
+      );
+    });
+
     test('another user with modify rights: not private', () {
       expect(
         windowsSddlIsPrivate(
@@ -244,7 +264,15 @@ void main() {
         markTestSkipped('needs root or passwordless sudo: ${chown.stderr}');
         return;
       }
-      expect(await isPrivateDirectory(dir), isFalse);
+      try {
+        expect(await isPrivateDirectory(dir), isFalse);
+      } finally {
+        // Hand it back, or the cleanup of the temp directory cannot delete it.
+        final me = '${id.stdout}'.trim();
+        await (isRoot
+            ? Process.run('chown', [me, dir.path])
+            : Process.run('sudo', ['-n', 'chown', me, dir.path]));
+      }
     }, skip: posix ? false : 'POSIX only');
 
     test('createPrivateDirectory makes a 0700 directory of ours', () async {
