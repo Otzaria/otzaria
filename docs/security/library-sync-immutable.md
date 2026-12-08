@@ -123,7 +123,7 @@ Immutable releases (הגדרה ברמת המאגר) נועל Release שפורס�
 
 ## 4. תנאי להפעלת Immutable
 Immutable (`configure_repository.py apply --enable-immutable-releases`) יופעל רק כשכל התנאים מתקיימים ומתועדים בקישורי הרצה:
-1. **הוכחה במאגר ניסוי** (PR-F), בלי החלפת נכסים קבועים: פרסום Release של תוכנה, עדכון ספרייה (הנפקת מסמך חדש ביומן), ואימות כל הנכסים (`verify_release_folder` על ה-Release הקבוע ואימות המסמך בכל הלקוחות), כשה-Immutable **פעיל במאגר הניסוי לאורך כל התהליך**, כולל חידוש בלי שינוי תוכן וניסיון rollback/equivocation.
+1. **הוכחה במאגר ניסוי** (PR-F; הוכח חלקית, סעיף 9.3), בלי החלפת נכסים קבועים: פרסום Release של תוכנה, עדכון ספרייה (הנפקת מסמך חדש ביומן), ואימות כל הנכסים (`verify_release_folder` על ה-Release הקבוע ואימות המסמך בכל הלקוחות), כשה-Immutable **פעיל במאגר הניסוי לאורך כל התהליך**, כולל חידוש בלי שינוי תוכן וניסיון rollback/equivocation.
 2. בהרצה אין `--clobber`, `delete-asset`, `release edit` או העלאה ל-Release שפורסם (`test_no_other_post_publish_asset_mutation` ובדיקה חדשה על הנתיב החדש).
 3. הרענון הישן כבוי (דגל legacy refresh) ו-`refresh_release_metadata.py` אינו נקרא מאף workflow.
 4. כל גרסת אפליקציה ומסייע הורדה נתמכים קוראים את המסמך החדש עם נפילה למניפסט הקבוע.
@@ -165,7 +165,65 @@ Immutable (`configure_repository.py apply --enable-immutable-releases`) יופע
 * תיעוד: `OWNER-ACTIONS.md`, `release-verification.md`, `reconciliation/gate.md`.
 * הממצא `immutable-release` ב-`tool/signing/release/gate.py` נשאר אזהרה (`warn`): זה תואם, כי כיבוי מכוון אינו שגיאה. הנוסח שלו ("enable Immutable releases") מטעה עד הפרדה ויש לעדכנו בבעלות מי שעורך את `gate.py`.
 
-## 8. מה לא נעשה כאן ולמה
-* מסמך זה הוא החלטה ותוכנית בלבד: לא שונה קוד, לא נוצר המאגר הייעודי, ולא הופעל Immutable.
-* **לא בוצעה בדיקה אמיתית** של עדכון ספרייה אחרי פרסום גרסת תוכנה במאגר ניסוי תחת Immutable. היא PR-F ותנאי הכרחי להפעלה (סעיף 4).
+## 8. מה לא נעשה בגרסה הראשונה של המסמך ולמה
+* (היסטורי; מצב המימוש בסעיף 9.) הגרסה הראשונה הייתה החלטה ותוכנית בלבד: בלי קוד, בלי המאגר הייעודי, בלי Immutable.
+* **הבדיקה האמיתית** תחת Immutable במאגר ניסוי בוצעה אחר כך חלקית: סעיף 9.3. עדיין לא הורצה ב-Actions ולא על מסייעי ההורדה.
 * L-5 כבר ב-`dev` ונשמר; L-1/L-3/L-9 ב-#6851 וטרם מוזגו בזמן כתיבת המסמך.
+## 9. מצב המימוש: PR-B..E וההוכחה במאגר ניסוי
+
+PR "Signed library metadata ledger (PR-B..E)", ענף `feat/library-metadata-ledger`. אין בו הפעלת Immutable במאגר הרשמי, אין מפתח חדש ואין עוגן אמון חדש.
+
+### 9.1 מה מומש
+
+| רכיב | קבצים | בדיקות |
+|---|---|---|
+| סכמה, JSON קנוני, בנייה, חתימה ואימות (פייתון) | `tool/release/library_metadata.py` | `tool/release/test_library_metadata.py` |
+| אימות דארט טהור (בלי Flutter), כללי sequence, שעון, פקיעה, אופליין | `lib/update/signature/library_metadata.dart` | `test/update/signature/library_metadata_test.dart` |
+| מצב לקוח מתמשך לכל `appReleaseTag` ושירות עם נפילה למניפסט הקבוע | `lib/update/library_metadata_store.dart`, `lib/update/library_metadata_service.dart` | `test/update/library_metadata_service_test.dart` |
+| וקטורים משותפים (מסמכים חתומים במפתחות ניסוי) | `test/update/signature/fixtures/library_metadata/`, `tool/release/make_library_metadata_fixtures.py` | אותם 27 מקרים באימות פייתון (`SharedVectors`) ובדארט |
+| פקודת `library-metadata` ב-`otzaria_verify` (הקובץ שמסייעי ההורדה מריצים) | `tool/verify/otzaria_verify.dart` | `test/update/signature/otzaria_verify_library_metadata_cli_test.dart` |
+| מפרסם היומן, workflow, README, סקריפט ההוכחה | `tool/release/ledger/` | `tool/release/ledger/test_ledger_publish.py` |
+
+### 9.2 כללים שנקבעו במימוש (מעבר לסעיף 3.4)
+* **סדר הבדיקות:** חתימת `SHA256SUMS` של ה-Release הקבוע, חתימת המסמך, סכמה קנונית קפדנית (בייטים = הצורה הקנונית; כפילות מפתח, רווחים ומספר עשרוני נדחים), קשירה (`project`, `repository`, `appReleaseTag`, `appSha256sumsDigest`, `permanentManifestDigest` גם מול הרשום ב-`SHA256SUMS`), `contentDigest`, ואז כללי הסדר. קודי הדחייה זהים בפייתון ובדארט: `bad-signature`, `malformed`, `wrong-app-release`, `wrong-sums`, `wrong-manifest`, `content-digest`, `lifetime`, `future-issued-at`, `below-floor`, `rollback`, `equivocation`.
+* **פקיעה, מקוון:** מסמך שפג תוקפו מקבל את התוצאה `ignored/expired`. אין שימוש בו, אין שינוי במצב השמור, והמניפסט הקבוע נשאר המקור. `allowAutomaticUpdate` נכון רק למסמך `fresh` שאומת במצב מקוון.
+* **אופליין (מוגדר במפורש):** נבדקת אמינות בלבד. התוצאה אינה `fresh` לעולם: `unverified-offline` בתוך חלון התוקף, ו-`stale-offline` עם אזהרה ("ייתכן שאינו עדכני") אחרי `notAfter`. בשני המקרים `allowAutomaticUpdate=false`. כללי rollback והרצפה חלים כרגיל, ומסמך אופליין אמין מקדם את המצב השמור (מסמך אמין שנראה אינו נבלע).
+* **שעון:** "עכשיו" = המקסימום בין השעון ל-`highWaterIssuedAt`; `issuedAt` מעבר ל-24 שעות קדימה נדחה; `notAfter - issuedAt` מעל 30 יום או לא חיובי נדחה (מאמת) ונמנע (מפיק).
+* **תת-מפתח:** המפיק מסרב לחתום כשתת-מפתח החתימה פג לפני `notAfter` (`sign_document`).
+* **הקצאת sequence:** `max(sequence של ה-Latest המאומת, כל תג meta-* קיים) + 1`, ויצירת התג נכשלת על תג קיים. תג שנשרף (העלאה שנכשלה) הוא פער תקין. Latest לא מאומת, בעל נכסים לא צפויים או שתגו אינו שווה ל-sequence החתום עוצר בקול ולפני יצירת תג. מסמך חדש לגרסת אפליקציה חדשה מתחיל מ-`new-application-release`.
+* **פרסום:** תג, אז טיוטה עם שלושת הנכסים, אז פרסום כ-Latest. אין `--clobber`, `delete-asset` או העלאה ל-Release שפורסם (בדיקת מקור ב-`test_ledger_publish.py`; `prove_in_test_repo.py` רשום ב-`test_no_other_post_publish_asset_mutation` כי הוא רק מנסה ומצפה לסירוב).
+* **`kMinimumLibraryMetadataSequence`** קיים (ברירת מחדל 0) ונאכף; קביעתו בבנייה (ה-sequence של היומן ברגע הבנייה) טרם חוברה לתהליך הבנייה.
+
+### 9.3 הוכחה במאגר ניסוי (הורצה בפועל)
+מאגרים פרטיים תחת `mmichaelush`, Immutable Releases **פעיל לאורך כל התהליך** (`gh api repos/<repo>/immutable-releases` החזיר `{"enabled":true}`), מפתח ניסוי חד-פעמי בלבד, בלי סודות production:
+`mmichaelush/otzaria-library-metadata-test` (היומן) ו-`mmichaelush/otzaria-library-metadata-test-app` (Release קבוע מדומה `0.0.1-test+1`, `immutable: true`).
+ההרצה: `py -3 tool/release/ledger/prove_in_test_repo.py --ledger ... --app ... --probe-delete` **מעותק נקי** של הענף (`git clone` ל-commit `2d7058c`).
+
+| מה | תוצאה |
+|---|---|
+| תכנון על יומן ריק, פרסום | `plan` -> `first`; `meta-1` פורסם (תג, טיוטה, פרסום), `immutable=True` |
+| חידוש | `plan` -> `renewal`; `meta-2`, אותו `contentDigest`, `notAfter` חדש |
+| אין מה להנפיק | `plan` -> `issue: false` כשהמסמך עדכני והתוכן לא השתנה |
+| שינוי תוכן | `plan` -> `content`; `meta-3`; Latest = `meta-3` |
+| לקוח פייתון מעותק נקי, לפי הסדר | `first`, `renewal`, `update`, כולם `fresh` |
+| rollback | `meta-1` ו-`meta-2` אחרי `meta-3`: `rollback` (גם `--offline`); מצב נשמר ללא שינוי |
+| equivocation | מסמך אחר עם sequence 3 החתום במפתח הניסוי: `equivocation` |
+| אופליין | רק קבצים מקומיים, `gh` לא ב-PATH, פרוקסי מת: `unverified-offline`, `allowAutomaticUpdate=false` |
+| העלאת נכס ל-`meta-3` | `HTTP 422: Cannot upload assets to an immutable release.` |
+| החלפת נכס (`--clobber`) | `HTTP 422 ... Cannot delete asset from an immutable release` |
+| מחיקת נכס | `HTTP 422 ... Cannot delete asset from an immutable release` |
+| מחיקת תג | `Repository rule violations found ... Cannot delete this tag` |
+| הזזת תג ל-commit אחר (נבדק ידנית על `meta-1`, commit `c76aad3`) | `Cannot update this protected ref.`; התג נשאר ב-`fa4667f` |
+| יצירה מחדש של תג קיים | `HTTP 422 Reference update failed` |
+| נכסי `meta-1..3` אחרי כל הניסיונות | זהים (3 נכסים לכל אחד) |
+
+**ממצא בבדיקת מחיקה (`--probe-delete`):** מחיקת **ה-Release** עצמו מותרת גם תחת Immutable. אחרי `gh release delete meta-3`, `releases/latest` חזר ל-`meta-2`. יצירה מחדש של `meta-3` נדחתה: `tag_name was used by an immutable release`, כלומר אי אפשר להציג שני מסמכים תחת אותו מספר. משמעות: כותב עם הרשאה יכול להחזיר את ה-Latest למסמך קודם (השבתה או replay בתוך חלון התוקף). לקוח שכבר קיבל את המסמך החדש דוחה אותו (rollback), והתקנה ראשונה מוגנת רק ברצפה ובתוקף. לכן ההרשאות במאגר היומן (כתיבה, מחיקת Release) חייבות להיות צרות כמו מפתח החתימה: זו דרישת הגדרה לבעל הארגון, לא משהו שהקוד יכול לאכוף.
+
+**מה לא הוכח:** ה-workflow (`ledger-publish.yml`) לא הורץ ב-Actions (הסקריפטים הורצו מקומית עם `gh` מאומת); לא נבדק Environment עם reviewers; לא נבדקו מסייעי ההורדה (Windows, Linux, macOS) ולא האפליקציה המותקנת מול המאגר הייעודי; לא הורץ שימוש בחבילה אופליין אמיתית של Release שפורסם ב-`Otzaria/otzaria`; כל ההוכחה במפתחות ניסוי ולא באמצעות מפתח הייצור.
+
+### 9.4 מה נשאר לפני שאפשר לשקול הפעלה (סעיף 4)
+1. יצירת `Otzaria/otzaria-library-metadata` בידי בעל הארגון: הרשאות, `CODEOWNERS`, Environment `ledger-signing` עם reviewers, משתנה `OTZARIA_TOOLS_SHA`, ו-Immutable (הוראות ב-`tool/release/ledger/README.md`).
+2. חיבור הסנכרון הקיים (`library-release-sync`) לשליחת התוכן ל-workflow של היומן, והרצת ה-workflow ב-Actions במאגר הניסוי.
+3. מסייעי ההורדה: קריאה ל-`otzaria_verify library-metadata` (Windows `.iss`, Linux C, macOS Swift), רשימות היתר ובדיקות התקנה. הפקודה והחוזה (קוד יציאה 0 מתקבל, 20 נדחה, 21 פג תוקף: בכל קוד אחר ממשיכים עם המניפסט הקבוע) קיימים ונבדקים; החיווט הנייטיבי לא בוצע כי אין כאן קומפיילר C, Swift או Inno Setup להרצת בדיקות.
+4. האפליקציה: חיבור `LibraryMetadataService` ל-UI/זרימת העדכון ולמקום שבו נקבע `libraryReleaseTag`, וקביעת `kMinimumLibraryMetadataSequence` בבנייה.
+5. כיבוי הרענון הישן (תנאי 3 בסעיף 4) והפעלת Immutable במאגר הרשמי נשארים החלטה והרצה של בעל הארגון.
