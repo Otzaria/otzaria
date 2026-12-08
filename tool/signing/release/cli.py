@@ -263,6 +263,10 @@ def run_gate(
         assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
         lambda record: assets_mod.required_artifacts(record, windows_arm64=windows_arm64),
     )
+    if not validation and update_target_tag and update_target_tag != tag:
+        # Only a validation draft (temporary tag) may target another tag; a real release targets its own.
+        findings.append(G.Finding(
+            "update-package-tag", f"update target tag {update_target_tag!r} differs from the release tag {tag!r}", "hard"))
     findings += G.check_job_contract(contents, windows_arm64=windows_arm64, release_tag=update_target_tag or tag)
     release_pin: dict[str, object] = {}
     try:

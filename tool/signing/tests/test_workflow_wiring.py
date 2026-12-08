@@ -19,6 +19,16 @@ SIGNING_SECRETS = re.compile(
 )
 
 
+def _json_tool_works():
+    """release_tag.sh needs jq or python3 inside bash; a Windows python3 App Execution Alias stub does not count."""
+    if not BASH:
+        return False
+    for probe in ("jq --version", "python3 -c pass"):
+        if subprocess.run([BASH, "-c", probe], capture_output=True).returncode == 0:
+            return True
+    return False
+
+
 def jobs(text):
     """{job name: text of its block}."""
     matches = list(re.finditer(r"^  ([a-z_0-9]+):\s*$", text, re.M))
@@ -56,6 +66,51 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("UPDATE_TARGET_TAG=$(bash tool/version/release_tag.sh", self.text)
         cli = (WORKFLOW.parents[2] / "tool" / "signing" / "release" / "cli.py").read_text(encoding="utf-8")
         self.assertIn("release_tag=update_target_tag or tag", cli)
+
+    def _update_target_step(self):
+        return self.text.split("- name: Work out the tag the update packages target", 1)[1].split("\n      - name:", 1)[0]
+
+    @staticmethod
+    def _pubspec_version(root):
+        line = next(l for l in (root / "pubspec.yaml").read_text(encoding="utf-8").splitlines() if l.startswith("version:"))
+        return line.split()[1].split("+")[0]
+
+    def test_update_target_tag_is_written_once_from_the_official_version_and_never_from_an_input(self):
+        # No input, expression, job or workflow env may supply the value: the single writer is the derivation step.
+        self.assertEqual(len(re.findall(r"UPDATE_TARGET_TAG\s*:", self.text)), 0, "UPDATE_TARGET_TAG must not be set through an env mapping")
+        self.assertEqual(len(re.findall(r"UPDATE_TARGET_TAG=", self.text)), 1)
+        step = self._update_target_step()
+        self.assertNotIn("${{", step)
+        self.assertNotIn("inputs.", step)
+        self.assertIn("grep '^version:' pubspec.yaml", step)
+        self.assertIn('bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER"', step)
+        dispatch = self.text.split("workflow_dispatch:", 1)[1].split("\njobs:", 1)[0]
+        names = re.findall(r"^      ([a-z_0-9]+):\s*$", dispatch, re.M)
+        self.assertTrue(names, "workflow_dispatch inputs not found")
+        for name in names:
+            self.assertNotRegex(name, r"(?i)update|target", f"input {name} could steer the update target")
+        for line in self.text.splitlines():
+            if "inputs." in line:
+                self.assertNotIn("UPDATE_TARGET_TAG", line)
+
+    @unittest.skipUnless(BASH and _json_tool_works(), "bash with a working jq or python3 needed")
+    def test_update_target_tag_step_ignores_a_preset_environment_value(self):
+        import os
+        import tempfile
+
+        root = WORKFLOW.parents[2]
+        script = textwrap.dedent(self._update_target_step().split("run: |\n", 1)[1])
+        expected = subprocess.run(
+            [BASH, "tool/version/release_tag.sh", self._pubspec_version(root), "refs/heads/dev", "77"],
+            cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "github_env"
+            env_file.write_text("", encoding="utf-8")
+            env = dict(os.environ, GITHUB_ENV=str(env_file), GITHUB_REF="refs/heads/dev", GITHUB_RUN_NUMBER="77",
+                       UPDATE_TARGET_TAG="9.9.9+1", INPUT_UPDATE_TARGET_TAG="9.9.9+1", RELEASE_TAG="9.9.9+1")
+            subprocess.run([BASH, "-c", script], cwd=root, env=env, check=True, capture_output=True)
+            self.assertEqual(env_file.read_text(encoding="utf-8").strip(), f"UPDATE_TARGET_TAG={expected}")
+        self.assertNotIn("9.9.9", expected)
 
     def test_every_iscc_call_goes_through_the_signing_arguments(self):
         calls = [l for l in self.text.splitlines() if '"$env:ISCC"' in l and "&" in l]

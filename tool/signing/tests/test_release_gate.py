@@ -968,6 +968,15 @@ class GateScenarioTest(unittest.TestCase):
         self.assertEqual(code, 1, "\n".join(lines))
         self.assertTrue(any(needle in l for l in lines), f"{needle!r} not in\n" + "\n".join(lines))
 
+    def test_a_production_gate_rejects_an_update_target_tag_that_differs_from_the_release_tag(self):
+        self.assertBlocked(self.gate(update_target_tag="9.9+1"), "[update-package-tag]")
+        self.assertEqual(self.gate(update_target_tag=TAG)[0], 0)
+        self.assertEqual(self.gate(update_target_tag="")[0], 0)
+
+    def test_a_validation_gate_may_target_the_version_tag_of_a_temporary_draft(self):
+        code, lines = self.gate(validation=True, update_target_tag="9.9+1")
+        self.assertNotIn("[update-package-tag]", "\n".join(lines))
+
     def test_a_complete_correct_release_passes(self):
         code, lines = self.gate()
         self.assertEqual(code, 0, "\n".join(lines))
