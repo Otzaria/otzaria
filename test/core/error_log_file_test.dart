@@ -13,9 +13,7 @@ void main() {
   test('resolvePath uses LocalAppData on Windows', () {
     final path = ErrorLogFile.resolvePath(
       platform: ErrorLogPlatform.windows,
-      environment: {
-        'LOCALAPPDATA': r'C:\Users\tester\AppData\Local',
-      },
+      environment: {'LOCALAPPDATA': r'C:\Users\tester\AppData\Local'},
       tempPath: r'C:\Temp',
     );
 
@@ -45,9 +43,7 @@ void main() {
         error: 'boom',
         stackTrace: StackTrace.fromString('stack-line'),
         timestamp: DateTime.utc(2026, 4, 15, 12, 0, 0),
-        details: const {
-          'Context': 'while testing',
-        },
+        details: const {'Context': 'while testing'},
       );
 
       expect(entry, contains('2026-04-15T12:00:00.000Z'));
@@ -203,7 +199,7 @@ void main() {
 
     // כל כתיבה היא write-through, ובכונן C של runner ב-Windows היא איטית.
     test('כותבים מ-isolates שונים משמרים כל רשומה בשלמותה', () async {
-      const perWriter = 10;
+      const perWriter = 30;
       final root = tempDir.path;
       final payload = 'שלום' * 1024;
       final workers = [

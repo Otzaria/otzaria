@@ -114,28 +114,44 @@ jobs:
             --jq '.workflow_runs[] | [.workflow_id, .run_number, .id, .name] | @tsv' \
             | sort -t$'\t' -k1,1n -k2,2nr | sort -s -t$'\t' -u -k1,1n)
           [ -n "$runs" ] || { echo "No pull_request runs for $SHA"; exit 0; }
-          # 502 בודד מה-API לא יפיל את ה-job (bash -e); סטטוס לא ידוע = "not rerun".
           run_status() {
-            for _ in 1 2 3; do
-              out=$(gh api "repos/$R/actions/runs/$1" --jq .status) && { echo "$out"; return 0; }
-              sleep 5
+            local attempt status
+            for attempt in 1 2 3; do
+              if status=$(gh api "repos/$R/actions/runs/$1" --jq .status); then
+                case "$status" in
+                  completed|queued|in_progress|requested|waiting|pending)
+                    printf '%s\n' "$status"
+                    return 0
+                    ;;
+                esac
+              fi
+              [ "$attempt" = 3 ] || sleep 5
             done
             return 1
           }
+          status_read_failed=0
           while IFS=$'\t' read -r _ _ id name; do
             if grep -qxE "$ungated" <<< "$name"; then
               echo "$name: not gated"
               continue
             fi
             require_current_pr
-            status=$(run_status "$id") || status=unknown
+            if ! status=$(run_status "$id"); then
+              echo "::error::$name: could not verify status of run $id; leaving it untouched"
+              status_read_failed=1
+              continue
+            fi
             if [ "$status" != completed ]; then
               require_current_pr
               echo "$name: run $id is $status; cancelling before rerun"
               gh run cancel "$id" -R "$R" || true
               for _ in $(seq 60); do
                 require_current_pr
-                status=$(run_status "$id") || status=unknown
+                if ! status=$(run_status "$id"); then
+                  echo "::error::$name: could not verify cancellation of run $id"
+                  status_read_failed=1
+                  continue 2
+                fi
                 [ "$status" = completed ] && break
                 sleep 5
               done
@@ -148,3 +164,4 @@ jobs:
             echo "$name: rerunning run $id"
             gh run rerun "$id" -R "$R" || echo "::warning::$name: rerun of $id failed"
           done <<< "$runs"
+          exit "$status_read_failed"

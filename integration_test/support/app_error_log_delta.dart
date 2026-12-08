@@ -1,17 +1,17 @@
-/// The records the app appended to errors.txt during a probe, without
-/// `=== Slow startup` diagnostics: a slow debug launch on a loaded CI host is
-/// not an app error, while every other record still fails the probe.
+final _slowStartupRecord = RegExp(
+  r'^=== Slow startup (\S+) ===\r?\n'
+  r'Version: [^\r\n]*\r?\n'
+  r'Window shown after: \d+ms\r?\n(?:(?!=== )[^\r\n]+\r?\n)*\r?\n',
+  multiLine: true,
+);
+
+/// Keeps unexpected changes and every new error, excluding complete slow
+/// startup diagnostics emitted by StartupTimeline.
 String appErrorsAddedDuringProbe(String before, String after) {
-  final added = after.startsWith(before)
-      ? after.substring(before.length)
-      : after;
-  final kept = StringBuffer();
-  var skipping = false;
-  for (final line in added.split('\n')) {
-    if (line.startsWith('=== ')) {
-      skipping = line.startsWith('=== Slow startup ');
-    }
-    if (!skipping) kept.writeln(line);
-  }
-  return kept.toString().trim();
+  if (!after.startsWith(before)) return 'Error log was rewritten:\n$after';
+
+  final added = after.substring(before.length);
+  return added.replaceAllMapped(_slowStartupRecord, (match) {
+    return DateTime.tryParse(match.group(1)!) != null ? '' : match.group(0)!;
+  }).trim();
 }

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'integration_test/installed_plugin_resource_probe_test.dart'
+      - 'integration_test/support/app_error_log_delta.dart'
       - 'integration_test/perf_resource_probe_test.dart'
       - 'integration_test/support/installed_plugin_*.dart'
       - 'integration_test/support/perf_*.dart'

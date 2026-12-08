@@ -5,7 +5,11 @@ import '../../../integration_test/support/app_error_log_delta.dart';
 void main() {
   const before = '=== FlutterError 2026-12-01T00:00:00Z ===\nold\n';
   const slow =
-      '=== Slow startup 2026-12-06T14:00:00Z ===\nWindow shown after: 22773ms\n';
+      '=== Slow startup 2026-12-06T14:00:00Z ===\n'
+      'Version: 0.30.0\n'
+      'Window shown after: 22773ms\n'
+      'Phases (start → duration):\n'
+      '  searchEngine: @0ms 10938ms\n\n';
   const error = '=== Unhandled Error 2026-12-06T14:01:00Z ===\nboom\n';
 
   test('a Slow startup record alone is not an app error', () {
@@ -19,11 +23,30 @@ void main() {
     expect(added, isNot(contains('Slow startup')));
   });
 
+  test('unknown or incomplete records still fail', () {
+    for (final entry in [
+      slow.replaceFirst('Slow startup ', 'Slow startup failure '),
+      slow.replaceFirst('2026-12-06T14:00:00Z', 'missing-timestamp'),
+      slow.trimRight(),
+      '=== Slow startup 2026-12-06T14:00:00Z ===\nException: failed\n\n',
+    ]) {
+      expect(appErrorsAddedDuringProbe(before, before + entry), isNotEmpty);
+    }
+  });
+
+  test('unstructured text after a complete diagnostic is an error', () {
+    expect(
+      appErrorsAddedDuringProbe(before, '$before${slow}native failure'),
+      'native failure',
+    );
+  });
+
   test('an unchanged log adds nothing', () {
     expect(appErrorsAddedDuringProbe(before, before), isEmpty);
   });
 
   test('a rewritten log is compared as a whole', () {
     expect(appErrorsAddedDuringProbe(before, error), contains('boom'));
+    expect(appErrorsAddedDuringProbe(before, ''), contains('rewritten'));
   });
 }

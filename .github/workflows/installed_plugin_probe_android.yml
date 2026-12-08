@@ -6,6 +6,7 @@ on:
       - '.github/workflows/installed_plugin_probe_android.yml'
       - 'android/**'
       - 'integration_test/installed_plugin_resource_probe_test.dart'
+      - 'integration_test/support/app_error_log_delta.dart'
       - 'integration_test/support/installed_plugin_*.dart'
       - 'integration_test/support/perf_fixture.dart'
       - 'integration_test/support/webview_probe_*.dart'

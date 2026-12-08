@@ -42,8 +42,7 @@ void main() {
     'physicalPrinter': 'notRun',
     'webViewScenario': {
       'status': 'notRun',
-      'reason':
-          'Independent PDF scenario; the manual WKWebView scroll-restoration test is unchanged.',
+      'reason': 'Independent PDF scenario; the manual WKWebView scroll-restoration test is unchanged.',
     },
     'bootstrap': <String, Object?>{'status': 'notRun'},
     'pdfRuntime': <String, Object?>{'status': 'notRun'},
@@ -83,9 +82,7 @@ void main() {
     }
   });
 
-  testWidgets('installed iOS Simulator PDF runtime', (
-    tester,
-  ) async {
+  testWidgets('installed iOS Simulator PDF runtime', (tester) async {
     final previousFlutterError = FlutterError.onError;
     final previousPlatformError = PlatformDispatcher.instance.onError;
     final errors = report['errors'] as List<String>;

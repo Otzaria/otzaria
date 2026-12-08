@@ -98,9 +98,13 @@ jobs:
         if: >-
           steps.revised-version.outputs.version != steps.baseline-version.outputs.version
           || hashFiles('revised/.github/otzaria-sdk.json') != hashFiles('baseline/.github/otzaria-sdk.json')
+          || hashFiles('revised/.github/actions/setup-flutter/action.yml') != hashFiles('baseline/.github/actions/setup-flutter/action.yml')
+          || hashFiles('revised/tool/ci/setup_flutter_sdk.py') != hashFiles('baseline/tool/ci/setup_flutter_sdk.py')
+          || hashFiles('revised/tool/ci/flutter_sdk_identity.py') != hashFiles('baseline/tool/ci/flutter_sdk_identity.py')
         uses: ./revised/.github/actions/setup-flutter
         with:
           flutter-version: ${{ steps.revised-version.outputs.version }}
+          cache-suffix: db-admission-revised
 
       - name: Remember the revised SDK root
         id: revised-sdk
