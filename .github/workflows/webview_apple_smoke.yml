@@ -12,6 +12,7 @@ on:
       - 'integration_test/support/perf_*.dart'
       - 'integration_test/support/webview_probe_*.dart'
       - 'integration_test/installed_plugin_resource_probe_test.dart'
+      - 'integration_test/support/app_error_log_delta.dart'
       - 'integration_test/installed_pdf_ios_probe_test.dart'
       - 'integration_test/support/installed_plugin_*.dart'
       - 'test_driver/installed_plugin_resource_probe.dart'

@@ -213,12 +213,17 @@ jobs:
       # קלט לדוח העיצוב (job design_report): הדוח המלא של ה-lint וה-baseline של
       # הבסיס, להפרש. רץ גם כשהשער נכשל, כדי שהדוח יראה מה נכשל.
       - name: Collect design report inputs
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/design"
-          dart tool/ui_lint_cli.dart --format=json > "$RUNNER_TEMP/design/lint.json" || true
+          if dart tool/ui_lint_cli.dart --format=json > "$RUNNER_TEMP/lint.json" \
+              && [ -s "$RUNNER_TEMP/lint.json" ]; then
+            mv "$RUNNER_TEMP/lint.json" "$RUNNER_TEMP/design/lint.json"
+          else
+            echo "::warning::UI lint report was not produced."
+          fi
           if [ -n "$BASE_SHA" ]; then
             git fetch --depth=1 origin "$BASE_SHA" \
               && git show "$BASE_SHA:tool/ui_lint/baseline.json" > "$RUNNER_TEMP/design/base_baseline.json" \
@@ -226,7 +231,7 @@ jobs:
           fi
 
       - name: Upload design report inputs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: design-lint
@@ -853,14 +858,14 @@ jobs:
 
   # סיכום עיצוב ו-UI ל-Step Summary (tool/ci/design_report.dart): חריגות לפי כלל
   # והפרש baseline מול הבסיס, מודולים עם חוב, כשלי responsive ו-golden, מצב
-  # הפלטפורמות ופקודות שחזור. רץ תמיד, כולל PR בלי run-ci (אז הדוח אומר
-  # שהבדיקות החוסמות לא רצו), ואינו חוסם בעצמו: continue-on-error, כי כשל של
+  # הפלטפורמות ופקודות שחזור. רץ תמיד חוץ מריצה שבוטלה, כולל PR בלי run-ci (אז
+  # הדוח אומר שהבדיקות החוסמות לא רצו), ואינו חוסם בעצמו: continue-on-error, כי כשל של
   # workflow על PR מעביר אותו לטיוטה (auto-draft-failed-ci.yml), וכשל בדוח
   # (חסר artifact, שינוי בפורמט) אינו כשל של הקוד.
   design_report:
     name: Design report
     needs: [gate, analyze, test, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
