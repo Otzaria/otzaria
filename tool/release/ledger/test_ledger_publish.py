@@ -45,6 +45,8 @@ class FakeGh:
                     "assets": [{"name": n} for n in self.releases[tag]["assets"]]}
         if path.startswith(f"repos/{LEDGER}/git/matching-refs/tags/"):
             return [{"ref": f"refs/tags/{t}"} for t in sorted(self.tags)]
+        if path.startswith(f"repos/{LEDGER}/releases?"):
+            return [{"tag_name": t, "draft": r["draft"]} for t, r in self.releases.items()]
         if path == f"repos/{LEDGER}":
             return {"default_branch": "main"}
         if path == f"repos/{LEDGER}/git/ref/heads/main":
@@ -74,6 +76,20 @@ class FakeGh:
         if self.fail_draft:
             raise RuntimeError("upload failed")
         self.releases[tag] = {"draft": True, "latest": False, "assets": {Path(f).name: Path(f).read_bytes() for f in files}}
+
+    def set_latest(self, repo, tag):
+        self.calls.append(("set_latest", tag))
+        for release in self.releases.values():
+            release["latest"] = False
+        self.releases[tag]["latest"] = True
+
+    def delete_release(self, tag):
+        """What a writer can do even with Immutable Releases: the release goes, the tag stays burnt."""
+        was_latest = self.releases.pop(tag)["latest"]
+        if was_latest:
+            remaining = sorted((int(t[5:]), t) for t, r in self.releases.items() if not r["draft"])
+            if remaining:
+                self.releases[remaining[-1][1]]["latest"] = True
 
     def publish(self, repo, tag):
         self.calls.append(("publish", tag))
@@ -249,6 +265,61 @@ class NoMutationOfPublishedReleases(unittest.TestCase):
         self.assertNotIn("--clobber", text)
         self.assertNotIn("ref: dev", text)
         self.assertIn("vars.OTZARIA_TOOLS_SHA", text)
+
+
+@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
+class Competition(Ledger):
+    def test_a_lower_sequence_never_becomes_latest_when_a_higher_one_is_already_published(self):
+        original = self.gh.create_draft
+
+        def competing_draft(repo, tag, title, notes, files):
+            original(repo, tag, title, notes, files)
+            # while meta-1 is a draft, another run allocates and publishes meta-2
+            self.gh.releases["meta-2"] = {"draft": False, "latest": True, "assets": {}}
+            self.gh.tags.add("meta-2")
+
+        self.gh.create_draft = competing_draft
+        with self.assertRaises(lp.Superseded):
+            self.publish()
+        self.assertNotIn(("publish", "meta-1"), self.gh.calls)
+        self.assertTrue(self.gh.releases["meta-2"]["latest"])
+        self.assertTrue(self.gh.releases["meta-1"]["draft"])
+
+    def test_latest_is_repaired_when_a_higher_sequence_appears_during_the_publish(self):
+        original = self.gh.publish
+
+        def racing_publish(repo, tag):
+            self.gh.releases["meta-2"] = {"draft": False, "latest": False, "assets": {}}
+            self.gh.tags.add("meta-2")
+            original(repo, tag)
+
+        self.gh.publish = racing_publish
+        self.assertEqual(self.publish(), "meta-1")
+        self.assertIn(("set_latest", "meta-2"), self.gh.calls)
+        self.assertTrue(self.gh.releases["meta-2"]["latest"] and not self.gh.releases["meta-1"]["latest"])
+
+
+@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
+class DeletedLatest(Ledger):
+    def test_deleting_the_latest_release_falls_back_and_the_next_sequence_skips_the_burnt_tag(self):
+        self.publish()
+        self.publish(CONTENT_B)
+        self.assertEqual(self.publish(CONTENT_B, now=NOW + timedelta(days=10)), "meta-3")
+        self.gh.delete_release("meta-3")
+        self.assertTrue(self.gh.releases["meta-2"]["latest"], "Latest falls back to the previous issuance")
+        self.assertIn("meta-3", self.gh.tags, "the tag of a deleted release stays")
+        decision = self.plan(CONTENT_B, now=NOW + timedelta(days=10))
+        self.assertEqual(decision["issue"], True, "the older latest is due for renewal")
+        self.assertEqual(self.publish(CONTENT_B, now=NOW + timedelta(days=10)), "meta-4")
+        self.assertTrue(self.gh.releases["meta-4"]["latest"])
+        self.assertNotIn("meta-3", self.gh.releases)
+
+    def test_deleting_the_only_release_leaves_an_empty_ledger_that_still_skips_the_burnt_tag(self):
+        self.publish()
+        self.gh.delete_release("meta-1")
+        self.assertIsNone(self.gh.get(f"repos/{LEDGER}/releases/latest"))
+        self.assertEqual(self.plan()["reason"], "first")
+        self.assertEqual(self.publish(), "meta-2")
 
 
 class PublishAppTag(unittest.TestCase):
