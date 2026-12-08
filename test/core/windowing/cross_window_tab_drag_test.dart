@@ -479,24 +479,8 @@ void main() {
       },
     );
 
-    test('⚠️ שחרור OLE בשורה התחתונה של אזור העבודה פותח חלון', () async {
-      // `atTaskbarEdge` קיים רק כי לולאת ההזזה כולאת את הסמן; ב-OLE לא.
-      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
-      runner.systemDragExtra = const {
-        'moveLoop': false,
-        'atTaskbarEdge': false,
-        'inWorkArea': true,
-      };
-
-      startDrag(firstTab());
-      await settleUntil(() => runner.openWindowCalls == 1);
-
-      expect(runner.openWindowCalls, 1);
-      expect(tabsBloc.events.whereType<RemoveTab>(), hasLength(1));
-    });
-
-    test('קצה אזור העבודה בלי לולאת הזזה אינו נחשב כליאה', () async {
-      // runner שדיווח `atTaskbarEdge` גם לשחרור OLE אינו מבטל את הפתיחה.
+    test('⚠️ שחרור OLE בקצה אזור העבודה אינו כליאה ופותח חלון', () async {
+      // `atTaskbarEdge` נכון רק בלולאת ההזזה, שכולאת את הסמן; ב-OLE לא.
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
       runner.systemDragExtra = const {'moveLoop': false, 'atTaskbarEdge': true};
 
@@ -517,29 +501,29 @@ void main() {
       expect(tabsBloc.events, isEmpty);
     });
 
-    test('שחרור OLE מעל חלון אוצריא אחר מעביר אליו', () async {
+    test('שחרור OLE מעל חלון המקור מבוטל', () async {
+      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
+      runner.systemDragTarget = (slot: 1, isSelf: true, isShellTray: false);
+      runner.systemDragExtra = const {'moveLoop': false};
+
+      startDrag(firstTab());
+      await settleUntil(() => runner.endCalls == 1);
+
+      expect(runner.openWindowCalls, 0);
+      expect(tabsBloc.events, isEmpty);
+    });
+
+    test('ESC בגרירת OLE אינו פותח ואינו מעביר', () async {
       final peer = _FakePeer(2, accept: true)..register();
       addTearDown(peer.dispose);
       runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
-      runner.systemDragTarget = (slot: 2, isSelf: false, isShellTray: false);
-      runner.systemDragExtra = const {'moveLoop': false};
+      runner.systemDragExtra = const {'ran': false, 'moveLoop': false};
 
       startDrag(firstTab());
-      await settleUntil(() => peer.receivedTabs == 1);
-
-      expect(peer.receivedTabs, 1);
-      expect(runner.openWindowCalls, 0);
-    });
-
-    test('שחרור OLE מעל שורת המשימות מבוטל', () async {
-      runner.cursorTarget = (slot: null, isSelf: false, isShellTray: false);
-      runner.systemDragTarget = (slot: null, isSelf: false, isShellTray: true);
-      runner.systemDragExtra = const {'moveLoop': false};
-
-      startDrag(firstTab());
-      await Future<void>.delayed(settle);
+      await settleUntil(() => runner.endCalls == 1);
 
       expect(runner.openWindowCalls, 0);
+      expect(peer.receivedTabs, 0);
       expect(tabsBloc.events, isEmpty);
     });
 

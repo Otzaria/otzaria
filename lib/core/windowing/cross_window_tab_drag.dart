@@ -360,8 +360,6 @@ class CrossWindowTabDrag {
   ///
   /// ⚠️ מרגע שלולאת ההזזה לוכדת את העכבר Flutter לא יראה את השחרור, ולכן
   /// `_cancelFlutterDrag`; משם [_handedOff] מונע טיפול כפול.
-  ///
-  /// [ole]: גרירת OLE ולא לולאת ההזזה — ראו [RunnerWindowChannel.dragOutToSystem].
   Future<void> _handOffToSystem({bool ole = false}) async {
     if (_handedOff) return;
     final tab = _draggedTab;
@@ -407,11 +405,8 @@ class CrossWindowTabDrag {
       // הייתה פותחת חלון.
       if (outcome.isSelf) return _hideSystemPreview();
 
-      // ⚠️ שורת המשימות אינה מחווה של "פתח חלון כאן". היא נגישה גם בחלון
-      // ממוקסם, ולכן שחרור עליה הוא כמעט תמיד החטאה.
-      // ⚠️ לולאת ההזזה כולאת את הסמן באזור העבודה: מה שתחתיו אינו היעד,
-      // ולכן גם חלון אוצריא שם אינו קולט.
-      // שחרור OLE אינו נכלא, ולכן קצה אזור העבודה הוא שחרור אמיתי שם.
+      // ⚠️ שחרור על שורת המשימות הוא כמעט תמיד החטאה. קצה אזור העבודה
+      // הוא כליאה רק בלולאת ההזזה; ב-OLE זה שחרור אמיתי.
       if (outcome.isShellTray ||
           (outcome.atTaskbarEdge && outcome.moveLoop) ||
           _outsideWorkArea(outcome.slot, outcome.inWorkArea)) {

@@ -226,7 +226,7 @@ Flutter אינו יודע דבר מחוץ לחלון שלו. שלושה חלקי
 
 1. **`drag_preview_window`** — חלון layered שעוקב אחרי הסמן ומצייר את
    הכרטיסיה. מוצג רק **מחוץ** לחלונות התהליך; בפנים ה-`feedback` של
-   Flutter כבר עושה זאת.
+   Flutter כבר עושה זאת. בשלב ה-OLE (להלן) הוא גלוי בכל מקום.
 
 2. **`windowAtCursor`** — `GetCursorPos` → `WindowFromPoint` →
    `GetAncestor(GA_ROOT)`. העלייה ל-root חיונית: `WindowFromPoint` מחזיר
@@ -296,6 +296,8 @@ Flutter אינו יודע דבר מחוץ לחלון שלו. שלושה חלקי
   והשחרור מחזיר `DRAGDROP_S_CANCEL` ולא `DROP` — כך `Drop` של אף יעד אינו
   רץ, גם לא של WebView2 שבחלונות שלנו. ההחלטה נשארת אצלנו, לפי מה שתחת
   הסמן, כמו קודם; התשובה היא `ran=true`, `moveLoop=false` ומסגרת התצוגה.
+  ⚠️ `DragEnter`/`DragOver`/`DragLeave` כן מגיעים ליעדים: דף ב-WebView
+  (תוסף) מקבל `dragenter`/`dragover` ואחריהם `dragleave`, בלי `drop`.
 - **התצוגה `WS_EX_TRANSPARENT` בשלב הזה בלבד.** פינתה על הסמן, ובלי הדגל
   היא היעד של OLE ושורת המשימות לא מקבלת `DragEnter`. היא גלויה גם מעל
   חלון המקור (ה-feedback של Flutter כבר בוטל). לפני לולאת ההזזה הסגנון
