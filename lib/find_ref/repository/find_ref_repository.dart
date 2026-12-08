@@ -4267,6 +4267,15 @@ class FindRefRepository {
     final punctuationAgrees = <String, bool>{};
 
     final query = FindRefRankQuery(queryTokens);
+    final rawRef = rawQuery.trimRight();
+    // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
+    final canPromoteMishnahLine =
+        query.isDafCitation &&
+        !rawRef.endsWith('.') &&
+        !rawRef.endsWith(':') &&
+        !queryTokens.contains('דף') &&
+        !queryTokens.contains('עמוד');
+    var hasPromotedMishnahLine = false;
     // ה-dedupe עשוי לשמור תוצאת ספר שהופיעה לפני AltToc גלובלי באותו מקטע.
     // גם במקרה הזה התוצאה ששרדה מייצגת התאמה ישירה, ולא שם ספר מקורב בלבד.
     final directSegments = {
@@ -4352,6 +4361,14 @@ class FindRefRepository {
                 () => _fuzzyTitleMatch(query, title.normTitle, title.match),
               )
             : title.match;
+        late final officialBookRank = _officialBookRank(r.bookId, r.title);
+        final isMishnahSourceLine =
+            canPromoteMishnahLine &&
+            r.isSourceLine &&
+            r.bookId > 0 &&
+            r.source.isOfficial &&
+            officialBookRank.foundationalTier == 2;
+        hasPromotedMishnahLine |= isMishnahSourceLine;
         return FindRefRankKey(
           item: r,
           normTitle: title.normTitle,
@@ -4385,14 +4402,13 @@ class FindRefRepository {
                 () => _spellsQuotedWords(r, quotedWords),
               ),
           titleWordMatches: title.match.titleWordMatches,
-          citationMatch: findRefCitationMatch(
-            query.isDafCitation,
-            r.reference,
-          ),
+          citationMatch:
+              isMishnahSourceLine ||
+              findRefCitationMatch(query.isDafCitation, r.reference),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial
-              ? _officialBookRank(r.bookId, r.title)
+              ? officialBookRank
               : _bookRankFor(null, r.title),
           isOfficial: r.source.isOfficial,
           orderIndex: r.orderIndex,
@@ -4421,9 +4437,14 @@ class FindRefRepository {
       },
     );
 
+    // רק אם שורת משנה מדויקת קודמה, משמרים את הבבלי לפניה בציון דו-משמעי.
     final rankQuery = FindRefRankQuery(
       queryTokens,
-      preferBavli: preferBavli,
+      preferBavli:
+          preferBavli ||
+          (hasPromotedMishnahLine &&
+              (queryTokens.length < 3 ||
+                  queryTokens[queryTokens.length - 3] != 'פרק')),
       aliasFoundationalTiers: {
         for (final key in decorated)
           if (key.exactAliasMatch && key.bookRank.foundationalTier != null)
