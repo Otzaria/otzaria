@@ -293,5 +293,69 @@ void main() {
         getSystemTempDirectory: () => isolatedTemp,
       );
     });
+
+    testWidgets('a new update does not start while a swap is unfinished', (
+      tester,
+    ) async {
+      await IOOverrides.runZoned(
+        () => http.runWithClient(() async {
+          final work = Directory(
+            p.join(isolatedTemp.path, 'otzaria_small_update'),
+          )..createSync();
+          File(p.join(work.path, kSwapPlanFileName)).writeAsStringSync('{}');
+          final backup = Directory(p.join(work.path, kSwapBackupDirName))
+            ..createSync();
+          File(p.join(backup.path, 'otzaria.exe'))
+              .writeAsStringSync('old build');
+
+          final window = _Window();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MultiBlocProvider(
+                providers: [
+                  BlocProvider<SettingsBloc>.value(value: settings),
+                  BlocProvider<TourCubit>.value(value: tour),
+                ],
+                child: AppWindowScope(
+                  controller: window,
+                  geometry: window,
+                  child: ManagedUpdateHost(
+                    child: Builder(
+                      builder: (context) {
+                        update = ManagedUpdateScope.maybeOf(context)!;
+                        return const SizedBox();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(update.status, UpdatStatus.availableWithChangelog);
+
+          await tester.runAsync(() async {
+            update.startUpdate();
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+          });
+          await tester.pump();
+
+          expect(
+            update.status,
+            UpdatStatus.availableWithChangelog,
+            reason: 'recovery goes first: the update does not even start downloading',
+          );
+          expect(server.downloadHosts, isEmpty);
+          expect(pendingInterruptedSwapPlan(work), isNotNull);
+          expect(
+            File(p.join(backup.path, 'otzaria.exe')).readAsStringSync(),
+            'old build',
+            reason: 'the old backup is kept untouched',
+          );
+          await tester.pumpWidget(const SizedBox());
+        }, () => server.client),
+        getSystemTempDirectory: () => isolatedTemp,
+      );
+    });
   });
 }
