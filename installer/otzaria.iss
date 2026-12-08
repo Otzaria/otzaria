@@ -100,8 +100,10 @@ OutputDir=.\
 #if AppArch == "arm64"
 ; "_" ולא "-": הוא ממוין אחרי "-windows.exe", וגרסאות עד 0.9.96 בוחרות את ה-exe הראשון בשם.
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows_arm64
+VersionInfoOriginalFileName=otzaria-{#MyAppVersion}-windows_arm64.exe
 #else
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows
+VersionInfoOriginalFileName=otzaria-{#MyAppVersion}-windows.exe
 #endif
 SetupIconFile=white_sketch128x128.ico
 ; האשף מצויר כולו בשכבת התצוגה. התמונה הקטנה נשארת בשביל חלון ההסרה, שאין לו את העיצוב.

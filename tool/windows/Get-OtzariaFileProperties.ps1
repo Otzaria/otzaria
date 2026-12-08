@@ -60,10 +60,21 @@ $files = foreach ($root in $Path) {
 }
 
 $rows = foreach ($file in $files | Sort-Object FullName) {
-  $info = $file.VersionInfo
+  $vi = $file.VersionInfo
+  # Inno Setup stores its string values padded with trailing blanks; the Properties dialog shows them trimmed.
+  $info = [pscustomobject]@{
+    CompanyName = "$($vi.CompanyName)".Trim(); ProductName = "$($vi.ProductName)".Trim()
+    FileDescription = "$($vi.FileDescription)".Trim(); LegalCopyright = "$($vi.LegalCopyright)".Trim()
+    FileVersion = "$($vi.FileVersion)".Trim(); ProductVersion = "$($vi.ProductVersion)".Trim()
+    OriginalFilename = "$($vi.OriginalFilename)".Trim(); InternalName = "$($vi.InternalName)".Trim()
+    FileMajorPart = $vi.FileMajorPart; FileMinorPart = $vi.FileMinorPart
+    FileBuildPart = $vi.FileBuildPart; FilePrivatePart = $vi.FilePrivatePart
+  }
   $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
   $kind = Get-OwnerKind $file.Name
   $problems = New-Object System.Collections.Generic.List[string]
+  # Inno builds unins000.exe from its own runtime: the numeric FILEVERSION and OriginalFilename are Inno's; the text fields are ours.
+  $isUninstaller = $file.Name -match '^unins\d{3}\.exe$'
   if ($kind -ne 'third-party') {
     if ($info.CompanyName -ne $identity.company) { $problems.Add("CompanyName='$($info.CompanyName)'") }
     if ($kind -eq 'component' -and $info.ProductName -ne $identity.productName) { $problems.Add("ProductName='$($info.ProductName)'") }
@@ -76,15 +87,15 @@ $rows = foreach ($file in $files | Sort-Object FullName) {
     if ([string]::IsNullOrWhiteSpace($info.ProductVersion) -or $info.ProductVersion -match '^0([.,]\s*0)*$') { $problems.Add("ProductVersion='$($info.ProductVersion)'") }
     if ($kind -eq 'component') {
       if ($info.OriginalFilename -ne $file.Name) { $problems.Add("OriginalFilename='$($info.OriginalFilename)'") }
-    } elseif ([string]::IsNullOrWhiteSpace($info.OriginalFilename)) { $problems.Add('OriginalFilename empty') }
+    } elseif (-not $isUninstaller -and [string]::IsNullOrWhiteSpace($info.OriginalFilename)) { $problems.Add('OriginalFilename empty') }
     $isAssistant = $file.Name -match 'download-assistant'
     if ($kind -eq 'installer' -and -not $isAssistant -and $info.ProductName -ne $identity.productName) { $problems.Add("ProductName='$($info.ProductName)'") }
     $want = if ($isAssistant) { $expectedAssistant } else { $expected }
     if ($want) {
       $raw = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
-      if ($raw -ne $want.Numeric) { $problems.Add("FILEVERSION=$raw, expected $($want.Numeric)") }
+      if (-not $isUninstaller -and $raw -ne $want.Numeric) { $problems.Add("FILEVERSION=$raw, expected $($want.Numeric)") }
       $expectedFileVersion = if ($kind -eq 'component') { $want.Text } else { $want.Numeric }
-      if ($info.FileVersion -ne $expectedFileVersion) { $problems.Add("FileVersion='$($info.FileVersion)', expected '$expectedFileVersion'") }
+      if (-not $isUninstaller -and $info.FileVersion -ne $expectedFileVersion) { $problems.Add("FileVersion='$($info.FileVersion)', expected '$expectedFileVersion'") }
       if ($info.ProductVersion -ne $want.Text) { $problems.Add("ProductVersion='$($info.ProductVersion)', expected '$($want.Text)'") }
     }
     if ($RequireSigned -and $signature.Status -ne 'Valid') { $problems.Add("Signature=$($signature.Status)") }

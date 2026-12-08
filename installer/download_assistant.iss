@@ -81,6 +81,7 @@ OutputDir=.\
 ; שם הנכס חייב להישאר ASCII: GitHub מוחק תווים שאינם [A-Za-z0-9._-] משם נכס
 ; שמועלה. הזיהוי העברי מגיע ממאפייני הקובץ שלמטה.
 OutputBaseFilename=Otzaria-Download-Assistant-windows
+VersionInfoOriginalFileName=Otzaria-Download-Assistant-windows.exe
 ; מאפייני הקובץ אחידים לכל שפה, ולכן בשתיהן; Inno קוטע כל ערך אחרי 60 תווים.
 VersionInfoProductName=Otzaria Download Assistant · מסייע הורדה לאוצריא
 VersionInfoDescription=Downloads, does not install · מוריד ומכין, אינו מתקין
