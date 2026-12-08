@@ -173,6 +173,21 @@ void main() {
     },
   );
 
+  test('cached years by book id load once in the background (#6877)', () async {
+    final books = [
+      TextBook(title: 'ישן', author: 'א', id: 7),
+      TextBook(title: 'חדש', author: 'ב', id: 8),
+      TextBook(title: 'לא ידוע', author: 'מחבר', id: 9),
+    ];
+    final repo = repository(books);
+    // הקריאה הראשונה מתחילה טעינה ואינה ממתינה לה.
+    expect(repo.cachedDeathYearById(7), isNull);
+    await pumpEventQueue(times: 50);
+    expect(repo.cachedDeathYearById(7), 1204);
+    expect(repo.cachedDeathYearById(8), 1500);
+    expect(repo.cachedDeathYearById(9), isNull);
+  });
+
   test('missing biographies preserve availability of the catalog', () async {
     final repo = BookChronologyRepository(
       biographies: BiographiesRepository(
