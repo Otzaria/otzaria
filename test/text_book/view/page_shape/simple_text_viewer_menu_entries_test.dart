@@ -108,7 +108,10 @@ void main() {
           .singleWhere(
             (text) => text.contains(content[selectLine].split(' ').first),
           );
-      expect(renderedText, contains('(ז)'));
+      expect(
+        renderedText,
+        contains('בראשית זברא'),
+      ); // הציון ז בלי סוגריים (#4394).
       tester
           .widget<SelectableRegion>(find.byType(SelectableRegion))
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
