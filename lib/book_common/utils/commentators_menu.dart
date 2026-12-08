@@ -139,9 +139,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
     ),
   ];
 
-  final grouped = {
-    for (final group in orderedGroups) ...group.commentators,
-  };
+  final grouped = {for (final group in orderedGroups) ...group.commentators};
   final ungrouped = availableCommentators.where((c) => !grouped.contains(c));
   final exclusiveChoices = {
     ...grouped.where(availableSet.contains),

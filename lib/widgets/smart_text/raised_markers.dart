@@ -244,7 +244,6 @@ class RaisedMarkers {
       } else {
         // אות מפרש — צבע קישור, וריאנט טיפוגרפי קבוע למפרש, רקע כשפעילה.
         rawContent = match[7] ?? '';
-        scale = kLinkAnchorMarkerScale;
         clickable = true;
         useLinkColor = true;
         final extraClasses = match[6] ?? '';
@@ -256,6 +255,7 @@ class RaisedMarkers {
             parsedVariant < kLinkAnchorVariants.length) {
           variantIndex = parsedVariant;
         }
+        scale = linkAnchorVariantScale(variantIndex);
         active = extraClasses.contains('link-anchor-active');
       }
 
@@ -597,7 +597,12 @@ class RenderRaisedMarkerOverlay extends RenderProxyBox {
         );
       }
       if (marker.useLinkColor && _linkColor != null) {
-        style = style.copyWith(color: _linkColor);
+        style = style.copyWith(
+          color: linkAnchorVariantColor(
+            variantIndex == null ? null : kLinkAnchorVariants[variantIndex],
+            _linkColor!,
+          ),
+        );
       }
       // רק רקע, בלי הדגשה: אות רחבה יותר הייתה פורסת מחדש את השורה.
       if (marker.active && _activeBackground != null) {
@@ -764,9 +769,13 @@ class RenderRaisedMarkerOverlay extends RenderProxyBox {
         localStart + math.max(visible, 0),
       );
       final painter = _painterFor(marker, glyphStyle);
+      // ציון מפרש בקומה שאינה עילית יושב על קו הבסיס (#4394).
+      final variantIndex = marker.variantIndex;
       final raise =
-          _textScaler.scale(painter.text!.style!.fontSize!) *
-          kRaisedMarkerRaiseFactor;
+          variantIndex != null && !kLinkAnchorVariants[variantIndex].tier.raised
+          ? 0.0
+          : _textScaler.scale(painter.text!.style!.fontSize!) *
+                kRaisedMarkerRaiseFactor;
       // אותו גופן ואותו גודל: תחתית התיבה ההדוקה מגדירה את קו הבסיס בשניהם, בלי
       // תלות במטריקות ה-ascent של הגופן. הצמדה לראש השכבה מונעת חיתוך.
       final dx = anchorRect.center.dx - painter.width / 2;

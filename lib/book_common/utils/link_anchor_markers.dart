@@ -27,13 +27,9 @@ import 'package:otzaria/utils/text/text_manipulation.dart' show isHeadingLine;
 /// לתצוגה — קישור כזה לא מקבל סמן.
 String? anchorMarkerLetter(Link link) => _letterFor(link, link.anchorLabel);
 
-/// סמן העוגן כפי שהוא מודפס בטקסט, בסוגרי הווריאנט של המפרש ([kLinkAnchorVariants]).
+/// סמן העוגן כפי שהוא מודפס בטקסט: האות בלבד, בלי סוגריים (#4394).
 /// ⚠️ פאנלים חייבים לעבור דרך כאן — סוגריים קבועים לא יתאימו לטקסט.
-String? anchorMarkerText(Link link) {
-  final letter = anchorMarkerLetter(link);
-  if (letter == null) return null;
-  return wrapLinkAnchorLetter(letter, _stableStyleIndex(link.path2));
-}
+String? anchorMarkerText(Link link) => anchorMarkerLetter(link);
 
 const _beerHagolah = 'באר הגולה על שולחן ערוך אורח חיים';
 
@@ -79,7 +75,8 @@ String? _letterFor(Link link, String? storedLabel) {
 String _textPresentation(String label) => label.replaceAll('♦', '◆');
 
 /// הקצאת וריאנט טיפוגרפי קבוע לכל מפרש שיש לו עוגני-מילה — לסמני-האות
-/// (עוגן-נקודה) בלבד, כדי שאפשר יהיה להבדיל בין מפרשים על אותו דף.
+/// (עוגן-נקודה) בלבד: הקומה שלו בהיררכיה וכתב מרובע או רש"י
+/// ([kLinkAnchorCommentatorTiers]).
 ///
 /// הווריאנט נגזר מהכותרת עצמה, ולכן אינו משתנה כשטעינת חלון גלילה מוסיפה
 /// מפרשים חדשים לרשימה.
@@ -88,15 +85,60 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
       .where((link) => link.anchorStart != null)
       .map((link) => link.path2)
       .toSet();
-  return {for (final title in titles) title: _stableStyleIndex(title)};
+  return {for (final title in titles) title: linkAnchorStyleIndexFor(title)};
 }
 
-int _stableStyleIndex(String title) {
+/// הקומה והכתב של ציוני המפרשים, לפי תחילת שם הספר (#4394, העקרונות של
+/// Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל "באר היטב אורח
+/// חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
+const Map<String, (LinkAnchorTier, {bool rashi})> kLinkAnchorCommentatorTiers =
+    {
+      // נושאי כלים ראשיים — מרובע למפרש, רש"י למחדש שלצדו.
+      'מגן אברהם': (LinkAnchorTier.primary, rashi: false),
+      'טורי זהב': (LinkAnchorTier.primary, rashi: true),
+      'משנה ברורה': (LinkAnchorTier.primary, rashi: false),
+      'שפתי כהן': (LinkAnchorTier.primary, rashi: false),
+      'מאירת עיניים': (LinkAnchorTier.primary, rashi: false),
+      'חלקת מחוקק': (LinkAnchorTier.primary, rashi: false),
+      'בית שמואל': (LinkAnchorTier.primary, rashi: true),
+      'אשל אברהם': (LinkAnchorTier.primary, rashi: false),
+      'משבצות זהב': (LinkAnchorTier.primary, rashi: true),
+      // נושאי כלים שניים.
+      'באר היטב': (LinkAnchorTier.secondary, rashi: false),
+      'שערי תשובה': (LinkAnchorTier.secondary, rashi: true),
+      'ביאור הגר"א': (LinkAnchorTier.secondary, rashi: true),
+      'שער הציון': (LinkAnchorTier.secondary, rashi: false),
+      'פתחי תשובה': (LinkAnchorTier.secondary, rashi: true),
+      // שלישיים: הערות על הערות — כתב עילי.
+      'באר הגולה': (LinkAnchorTier.tertiary, rashi: false),
+      'נקודות הכסף': (LinkAnchorTier.tertiary, rashi: true),
+      'יכין': (LinkAnchorTier.tertiary, rashi: false),
+      'בועז': (LinkAnchorTier.tertiary, rashi: true),
+      'הגהות': (LinkAnchorTier.tertiary, rashi: false),
+    };
+
+/// אינדקס הווריאנט של המפרש [title]. מפרש שאינו בטבלה הוא בקומה השנייה, והכתב
+/// נגזר מהשם — כדי ששני מפרשים לא מוכרים על אותו דף יובחנו לעתים קרובות.
+int linkAnchorStyleIndexFor(String title) {
+  final entry = _tierEntryFor(title);
+  if (entry != null) {
+    return linkAnchorVariantIndex(entry.$1, rashiScript: entry.rashi);
+  }
   var hash = 0x811c9dc5;
   for (final rune in title.runes) {
     hash = ((hash ^ rune) * 0x01000193) & 0xffffffff;
   }
-  return hash % kLinkAnchorStyleCount;
+  return linkAnchorVariantIndex(
+    LinkAnchorTier.secondary,
+    rashiScript: hash.isOdd,
+  );
+}
+
+(LinkAnchorTier, {bool rashi})? _tierEntryFor(String title) {
+  for (final MapEntry(:key, :value) in kLinkAnchorCommentatorTiers.entries) {
+    if (title == key || title.startsWith('$key ')) return value;
+  }
+  return null;
 }
 
 /// מזריק את סמני העוגן לשורת ה-HTML הגולמית. הליכה אחת על השורה ממירה את
@@ -151,11 +193,8 @@ String injectLinkAnchorMarkers({
   // כל המרה היא סריקה של השורה מתחילתה; שורה עם כמה מפרשים מעוגנים שואלת
   // לא פעם על אותו אופסט, ולכן שומרים את התוצאה לאורך הקריאה.
   final visibleAtRaw = <int, int>{};
-  int toVisible(int rawOffset) =>
-      visibleAtRaw[rawOffset] ??= _visibleOffsetAtRaw(
-        sourceRawLine ?? rawLine,
-        rawOffset,
-      );
+  int toVisible(int rawOffset) => visibleAtRaw[rawOffset] ??=
+      _visibleOffsetAtRaw(sourceRawLine ?? rawLine, rawOffset);
   _VisibleChars? visibleChars;
   ({int count, int maxEnd})? rangeBounds;
   List<Match>? noteMarkers;
@@ -240,7 +279,7 @@ String injectLinkAnchorMarkers({
           order: 1,
           html:
               '<$tag class="link-anchor link-anchor-$styleIndex$activeClass"$href>'
-              '${wrapLinkAnchorLetter(letter, styleIndex)}</$tag>',
+              '$letter</$tag>',
         ));
       }
     }
