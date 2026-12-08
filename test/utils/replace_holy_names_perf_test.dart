@@ -9,17 +9,25 @@ final RegExp _oracleHolyName = RegExp(
   unicode: true,
 );
 
-String _oracle(String s, HolyNameStyle style) {
+final RegExp _oracleAllowedPrefix = RegExp(r'^([ובכלמשהד]|[והמש][בכלמ])?$');
+
+String _oracle(
+  String s,
+  HolyNameStyle style, {
+  bool usePreviousPrefixRule = false,
+}) {
   return s.replaceAllMapped(_oracleHolyName, (match) {
     var letters = 0;
+    var prefix = '';
     for (var index = match.start - 1; index >= 0; index--) {
       final char = s[index];
       if (RegExp(r'[\p{Mn}]', unicode: true).hasMatch(char)) continue;
-      if (RegExp(r'[א-ת]').hasMatch(char)) {
-        if (++letters >= 3) return match.group(0)!;
-        continue;
-      }
-      break;
+      if (!RegExp(r'[א-ת]').hasMatch(char)) break;
+      if (++letters >= 3) return match.group(0)!;
+      if (!usePreviousPrefixRule) prefix = char + prefix;
+    }
+    if (!usePreviousPrefixRule && !_oracleAllowedPrefix.hasMatch(prefix)) {
+      return match.group(0)!;
     }
     return switch (style) {
       HolyNameStyle.kufKuf =>
@@ -39,7 +47,16 @@ const _line =
 void main() {
   group('replaceHolyNames', () {
     test('זהה לאורקל בקלט קצה ובקלט אקראי', () {
-      final inputs = <String>['', 'י', 'יה', 'יהו', 'יהוה', _line, 'אבגיהוה'];
+      final inputs = <String>[
+        '',
+        'י',
+        'יה',
+        'יהו',
+        'יהוה',
+        _line,
+        'אבגיהוה',
+        'נ\u{1D167}יהוה',
+      ];
       final random = Random(11);
       const pool = [
         'י',
@@ -109,9 +126,14 @@ void main() {
         return best;
       }
 
+      // למדוד מול קו הבסיס הקודם, בלי עלות הסינון החדש.
+      String previousOracle() =>
+          _oracle(line, HolyNameStyle.kufKuf, usePreviousPrefixRule: true);
+
       expect(replaceHolyNames(line), _oracle(line, HolyNameStyle.kufKuf));
+      expect(replaceHolyNames(line), previousOracle());
       final current = best(() => replaceHolyNames(line));
-      final oracle = best(() => _oracle(line, HolyNameStyle.kufKuf));
+      final oracle = best(previousOracle);
       expect(current * 3, lessThan(oracle), reason: '$current vs $oracle');
     });
   });

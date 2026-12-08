@@ -1195,6 +1195,75 @@ Future<void> main() async {
       expect(replaceHolyNames('מגביהוהי'), equals('מגביהוהי'));
     });
 
+    test('"ניהוה" הארמית (סוטה י ע"א) אינה מוחלפת - #6848', () {
+      const line = 'וְדִלְמָא בְּזַרְעַיְיהוּ נִיהְוָה הֲוָה?';
+      for (final style in HolyNameStyle.values) {
+        expect(replaceHolyNames(line, style: style), line);
+      }
+    });
+
+    test('מילים רגילות עם "יהוה" אחרי אות שאינה אות שימוש אינן מוחלפות', () {
+      for (final w in [
+        'ניהוה',
+        'תיהוה',
+        'איהוה',
+        'זיהוה',
+        'הגיהוה',
+        'הניהוהו',
+        'למיהוה',
+        'כשיהוה',
+        'ושיהוה',
+        'דמיהוה',
+        'דליהוה',
+        'דתיהוה',
+        'שתיהוה',
+      ]) {
+        expect(replaceHolyNames(w), w, reason: w);
+      }
+    });
+
+    test('תחיליות אמיתיות לפני שם הקודש - מוחלפות', () {
+      expect(replaceHolyNames('בריך יקרא דיהוה'), 'בריך יקרא דיקוק');
+      expect(replaceHolyNames('היהוה אין בציון'), 'היקוק אין בציון');
+      expect(replaceHolyNames('הליהוה תגמלו'), 'הליקוק תגמלו');
+      expect(replaceHolyNames('ומיהוה אשה משכלת'), 'ומיקוק אשה משכלת');
+      expect(replaceHolyNames('אשרי העם שיהוה אלהיו'), 'אשרי העם שיקוק אלהיו');
+      for (final w in [
+        'ליהוה',
+        'ביהוה',
+        'ויהוה',
+        'מיהוה',
+        'כיהוה',
+        'וליהוה',
+        'וביהוה',
+        'מליהוה',
+        'שביהוה',
+      ]) {
+        expect(replaceHolyNames(w), w.replaceFirst('יהוה', 'יקוק'), reason: w);
+      }
+    });
+
+    test('טווחי השמות נשמרים עם תגיות, ניקוד וטעמים', () {
+      const name = 'יְהוָ֖ה';
+      const line = '<b>נִיהְוָה, וְלַֽ$name</b>־$name';
+      const style = HolyNameStyle.hehApostrophe;
+
+      final matches = findReplaceableHolyNames(line);
+
+      expect(matches.map((match) => match.start), [
+        line.indexOf(name),
+        line.lastIndexOf(name),
+      ]);
+      expect(matches.map((match) => match.end), [
+        line.indexOf(name) + name.length,
+        line.length,
+      ]);
+      expect(
+        replaceHolyNames(line, style: style),
+        "<b>נִיהְוָה, וְלַֽה'</b>־ה'",
+      );
+    });
+
     test('שם בתחילת השורה מוחלף', () {
       expect(replaceHolyNames('יהוה אלהים'), equals('יקוק אלהים'));
     });
