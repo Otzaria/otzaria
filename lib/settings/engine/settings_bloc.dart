@@ -237,7 +237,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       downloadsWifiOnly: settings['downloadsWifiOnly'] ?? false,
       softwareAndBookUpdatesEnabled:
           settings['softwareAndBookUpdatesEnabled'] ?? true,
-      enableHtmlLinks: settings['enableHtmlLinks'] ?? true,
       personalNotesCollapsedByDefault:
           settings['personalNotesCollapsedByDefault'] ?? true,
       compactMenuMode: settings['compactMenuMode'] ?? false,

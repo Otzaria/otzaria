@@ -102,12 +102,36 @@ class _Controller extends PdfViewerController {
 
 class _Session extends CenteredTextSearchSession {
   _Session(super.controller);
+  Completer<PdfPageText?>? firstPage;
   Completer<PdfPageText?>? secondPage;
+  final scanStarts = <int?>[];
+  @override
+  void startTextSearch(
+    Pattern pattern, {
+    bool caseInsensitive = true,
+    bool goToFirstMatch = true,
+    bool searchImmediately = false,
+    int? startPageNumber,
+    int? maxResults,
+  }) {
+    scanStarts.add(startPageNumber);
+    super.startTextSearch(
+      pattern,
+      caseInsensitive: caseInsensitive,
+      goToFirstMatch: goToFirstMatch,
+      searchImmediately: searchImmediately,
+      startPageNumber: startPageNumber,
+      maxResults: maxResults,
+    );
+  }
+
   @override
   Future<PdfPageText?> loadText({required int pageNumber}) async =>
-      pageNumber == 2 && secondPage != null
-      ? secondPage!.future
-      : _text(pageNumber);
+      switch (pageNumber) {
+        1 when firstPage != null => firstPage!.future,
+        2 when secondPage != null => secondPage!.future,
+        _ => _text(pageNumber),
+      };
 }
 
 class _Repository extends SearchRepository {
@@ -172,7 +196,9 @@ _pump(
   SearchMode mode, {
   String query = 'שלום',
   _Repository? repository,
+  Completer<PdfPageText?>? firstPage,
   Completer<PdfPageText?>? secondPage,
+  int startPage = 1,
 }) async {
   final settings = _SettingsBloc();
   final bloc = _PdfBloc();
@@ -193,8 +219,10 @@ _pump(
   );
   final text = TextEditingController(text: query);
   final focus = FocusNode();
-  final controller = _Controller();
-  final session = _Session(controller)..secondPage = secondPage;
+  final controller = _Controller().._page = startPage;
+  final session = _Session(controller)
+    ..firstPage = firstPage
+    ..secondPage = secondPage;
   final repo = repository ?? _Repository();
   addTearDown(settings.close);
   addTearDown(bloc.close);
@@ -244,6 +272,17 @@ Future<void> _submit(WidgetTester tester) async {
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await _flush(tester);
 }
+
+Future<void> _navigate(WidgetTester tester, {required bool forward}) async {
+  tester
+      .state<PdfBookSearchViewState>(find.byType(PdfBookSearchView))
+      .navigateSearchMatch(forward: forward);
+  await _flush(tester);
+}
+
+// מרכז ההתאמה הוא pageNumber * 100 - 95 (ראו _Controller.calcRectForRectInsidePage).
+const _page1Dy = 5.0;
+const _page2Dy = 105.0;
 
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -381,4 +420,170 @@ Future<void> main() async {
       },
     );
   }, skip: engineReady ? false : searchEngineSkipReason);
+
+  group('Search starts from the displayed page', () {
+    for (final mode in [SearchMode.exact, SearchMode.advanced]) {
+      testWidgets('Enter goes to the first match from the page ($mode)', (
+        tester,
+      ) async {
+        final h = await _pump(tester, mode, startPage: 2);
+        await _submit(tester);
+        expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
+      });
+
+      testWidgets('Previous goes to the last match before the page ($mode)', (
+        tester,
+      ) async {
+        final h = await _pump(tester, mode, startPage: 2);
+        await _navigate(tester, forward: false);
+        expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
+        expect(h.controller.centers.single.dx, greaterThan(0));
+      });
+    }
+
+    testWidgets('simple scan starts at the displayed page', (tester) async {
+      final h = await _pump(tester, SearchMode.exact, startPage: 2);
+      expect(h.session.scanStarts, contains(2));
+      expect(h.session.matches.map((m) => m.pageNumber), [1, 1, 2]);
+    });
+
+    testWidgets('no matches ahead wraps to the first match', (tester) async {
+      final h = await _pump(
+        tester,
+        SearchMode.exact,
+        query: 'שלום שלום',
+        startPage: 2,
+      );
+      await _submit(tester);
+      expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
+    });
+
+    testWidgets('no matches behind wraps to the last match', (tester) async {
+      final h = await _pump(
+        tester,
+        SearchMode.exact,
+        query: 'עולם',
+        startPage: 1,
+      );
+      await _navigate(tester, forward: false);
+      expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
+    });
+
+    testWidgets('advanced: no matches ahead wraps to the first match', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        SearchMode.advanced,
+        query: 'שלום שלום',
+        startPage: 2,
+      );
+      await _submit(tester);
+      expect(h.controller.centers.map((c) => c.dy), [_page1Dy]);
+    });
+
+    testWidgets('Next waits for the displayed page before wrapping', (
+      tester,
+    ) async {
+      final gate = Completer<PdfPageText?>();
+      final h = await _pump(tester, SearchMode.exact, secondPage: gate);
+      expect(h.session.matches.map((m) => m.pageNumber), [1, 1]);
+      h.controller._page = 2;
+      await _submit(tester);
+      expect(h.controller.centers, isEmpty);
+      gate.complete(_text(2));
+      await _flush(tester);
+      expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
+    });
+
+    testWidgets('Previous waits for the last page before wrapping', (
+      tester,
+    ) async {
+      final gate = Completer<PdfPageText?>();
+      final h = await _pump(tester, SearchMode.exact, secondPage: gate);
+      expect(h.session.matches.map((m) => m.pageNumber), [1, 1]);
+      await _navigate(tester, forward: false);
+      expect(h.controller.centers, isEmpty);
+      gate.complete(_text(2));
+      await _flush(tester);
+      expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
+    });
+
+    testWidgets('a new query cancels a Next request before debounce', (
+      tester,
+    ) async {
+      final gate = Completer<PdfPageText?>();
+      final h = await _pump(tester, SearchMode.exact, secondPage: gate);
+      h.controller._page = 2;
+      await _submit(tester);
+      await tester.enterText(find.byType(EditableText), 'עולם');
+      gate.complete(_text(2));
+      await _flush(tester);
+      expect(h.controller.centers, isEmpty);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('a displayed-page change cancels pending navigation', (
+      tester,
+    ) async {
+      final gate = Completer<PdfPageText?>();
+      final h = await _pump(tester, SearchMode.exact, secondPage: gate);
+      h.controller._page = 2;
+      await _submit(tester);
+      h.session.onDisplayedPageChanged(1);
+      gate.complete(_text(2));
+      await _flush(tester);
+      expect(h.controller.centers, isEmpty);
+    });
+
+    testWidgets('selection keeps its identity when earlier pages arrive', (
+      tester,
+    ) async {
+      final gate = Completer<PdfPageText?>();
+      final h = await _pump(
+        tester,
+        SearchMode.exact,
+        startPage: 2,
+        firstPage: gate,
+      );
+      await _submit(tester);
+      expect(h.session.currentIndex, 0);
+      final selected = h.session.matches.single;
+      await _navigate(tester, forward: false);
+      expect(h.controller.centers.map((c) => c.dy), [_page2Dy]);
+      gate.complete(_text(1));
+      await _flush(tester);
+      expect(h.session.matches[2], same(selected));
+      expect(h.controller.centers.map((c) => c.dy), [_page2Dy, _page1Dy]);
+      expect(h.session.currentIndex, 1);
+    });
+
+    test('navigationStartIndex picks the nearest match in each direction', () {
+      List<PdfTextSearchResult> at(List<int> pages) => [
+        for (final page in pages) _FakeMatch(page),
+      ];
+      int? start(List<int> pages, int current, {required bool forward}) =>
+          CenteredTextSearchSession.navigationStartIndex(
+            at(pages),
+            currentPage: current,
+            forward: forward,
+          );
+
+      const pages = [2, 2, 5, 9];
+      expect(start(pages, 5, forward: true), 2);
+      expect(start(pages, 3, forward: true), 2);
+      expect(start(pages, 1, forward: true), 0);
+      expect(start(pages, 5, forward: false), 1);
+      expect(start(pages, 6, forward: false), 2);
+      expect(start(pages, 10, forward: true), 0);
+      expect(start(pages, 2, forward: false), 3);
+      expect(start(const [], 3, forward: true), isNull);
+    });
+  }, skip: engineReady ? false : searchEngineSkipReason);
+}
+
+class _FakeMatch extends Fake implements PdfTextSearchResult {
+  _FakeMatch(this.pageNumber);
+  @override
+  final int pageNumber;
 }

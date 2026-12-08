@@ -61,6 +61,7 @@ class AppPopupMenuButton<T> extends StatefulWidget {
   final Offset offset;
   final bool enabled;
   final T? initialValue;
+  final bool scrollToInitialValue;
 
   /// כשמוגדר, הכפתור יוצג כ-BarButton.icon (סרגל) במקום IconButton.
   /// הערך [icon] (Widget) ישמש כ-iconWidget ב-BarButton.icon.
@@ -90,6 +91,7 @@ class AppPopupMenuButton<T> extends StatefulWidget {
     this.offset = const Offset(0, 4),
     this.enabled = true,
     this.initialValue,
+    this.scrollToInitialValue = false,
     this.iconData,
     this.highlighted = false,
     this.onMenuOpened,
@@ -161,6 +163,7 @@ class _AppPopupMenuButtonState<T> extends State<AppPopupMenuButton<T>> {
       itemsBuilder: (metrics) => _buildItems(context, metrics),
       position: widget.position,
       offset: widget.offset,
+      initialValue: widget.scrollToInitialValue ? widget.initialValue : null,
     );
     if (mounted) setState(() => _isMenuOpen = false);
     widget.onMenuClosed?.call();

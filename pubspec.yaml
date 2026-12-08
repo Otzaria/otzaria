@@ -173,7 +173,7 @@ dependencies:
   flutter_inappwebview:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview
   # נדרש ישירות עבור WindowsFileDropManager (גרירת קבצים אל החלון).
   flutter_inappwebview_windows: any
@@ -188,22 +188,22 @@ dependency_overrides:
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 323ce855c64975218aa7bb4cda173c870064d741
+      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
       path: packages/pdfrx
   pdfrx_engine:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 323ce855c64975218aa7bb4cda173c870064d741
+      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
       path: packages/pdfrx_engine
   pdfium_dart:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 323ce855c64975218aa7bb4cda173c870064d741
+      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
       path: packages/pdfium_dart
   pdfium_flutter:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 323ce855c64975218aa7bb4cda173c870064d741
+      ref: 862ba1017fce89e427f8e68a9354f36052bfee64
       path: packages/pdfium_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
@@ -311,33 +311,33 @@ dependency_overrides:
   flutter_inappwebview_windows:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_windows
   flutter_inappwebview_platform_interface:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_platform_interface
   flutter_inappwebview_ios:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_ios
   flutter_inappwebview_macos:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_macos
   flutter_inappwebview_linux:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_linux
   # הגרסה שב-pub.dev קוראת ל-setStatusBarColor שהוצא משימוש ב-Android 15.
   flutter_inappwebview_android:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       path: flutter_inappwebview_android
 
   # Retain platform behavior still missing from the stable upstream packages.
