@@ -1636,6 +1636,42 @@ Future<void> main() async {
       expect(removeTeamim('אֲ־׀בְ'), 'אֲ בְ');
     });
 
+    test('תגים שומרים מאפיינים ופסק אינו חוצה מעבר שורה', () {
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(
+          clean('א&thinsp;<small title="x> ׀ y">׀</small>&thinsp;ב'),
+          'א<small title="x> ׀ y"> </small>ב',
+        );
+        for (final boundary in ['<br>', '<BR />', '</p><p>', '<hr>']) {
+          expect(clean('א $boundary׀ ב'), 'א $boundary ב');
+        }
+      }
+    });
+
+    test('רווחי HTML מספריים מסביב לפסק שקולים לישויות בשמן', () {
+      for (final clean in [removeVolwels, removeTeamim]) {
+        expect(clean('א&#8201;<b>׀</b>&#x2009;ב'), 'א<b> </b>ב');
+        expect(clean('א&#xA0;<b>׀</b>&#160;ב'), 'א&#xA0;<b></b>ב');
+      }
+    });
+
+    test('היסטים קיימים נשמרים גם בתג קישור עם סימני פיסוק', () {
+      const anchor = '<a href="x>y|z">';
+      const source = 'א&thinsp;$anchor׀</a>&thinsp;ב';
+      const expected = 'א$anchor </a>ב';
+      final map = List<int>.generate(source.length, (i) => 50 + 3 * i);
+
+      expect(removeVolwels(source, sourceOffsets: map), expected);
+      expect(map, [
+        50,
+        for (var i = 0; i < anchor.length; i++)
+          50 + 3 * (source.indexOf(anchor) + i),
+        50 + 3 * source.indexOf('׀'),
+        for (var i = 0; i < 4; i++) 50 + 3 * (source.indexOf('</a>') + i),
+        50 + 3 * (source.length - 1),
+      ]);
+    });
+
     test('removeMarks לפי הדגלים', () {
       for (final input in [...shared.keys, 'אֲ ׀ בַ֣', 'א |׀ ב']) {
         expect(

@@ -384,7 +384,8 @@ String removeVolwels(String s, {List<int>? sourceOffsets}) {
     firstChange++;
   }
   if (firstChange == s.length) return s;
-  if (s.contains('\u05C0')) {
+  // מיפוי ההיסטים נכתב במקום, ולכן מזהים פסק לפני כתיבה שעלולה לדרוס מקור.
+  if (sourceOffsets != null && s.contains('\u05C0')) {
     return _removeMarksCollapsingPaseq(s, sourceOffsets, nikud: true);
   }
 
@@ -392,12 +393,14 @@ String removeVolwels(String s, {List<int>? sourceOffsets}) {
   var n = 0;
   for (var i = 0; i < s.length; i++) {
     final c = s.codeUnitAt(i);
-    if (c == 0x05BE || c == 0x05C0 || c == 0x7C) {
+    if (c == 0x05BE || c == 0x7C) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = 0x20;
     } else if (c < 0x0591 || c > 0x05C7) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = c;
+    } else if (c == 0x05C0) {
+      return _removeMarksCollapsingPaseq(s, null, nikud: true, buffer: units);
     }
   }
   if (sourceOffsets != null) sourceOffsets.length = n;
@@ -2655,7 +2658,7 @@ String removeTeamim(String s, {List<int>? sourceOffsets}) {
     firstChange++;
   }
   if (firstChange == s.length) return s;
-  if (s.contains('\u05C0')) {
+  if (sourceOffsets != null && s.contains('\u05C0')) {
     return _removeMarksCollapsingPaseq(s, sourceOffsets, nikud: false);
   }
 
@@ -2666,6 +2669,8 @@ String removeTeamim(String s, {List<int>? sourceOffsets}) {
     if (c == 0x05BE) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = 0x20;
+    } else if (c == 0x05C0) {
+      return _removeMarksCollapsingPaseq(s, null, nikud: false, buffer: units);
     } else if (c != 0x05BD && (c < 0x0591 || c > 0x05AF)) {
       sourceOffsets?[n] = sourceOffsets[i];
       units[n++] = c;
@@ -2675,55 +2680,45 @@ String removeTeamim(String s, {List<int>? sourceOffsets}) {
   return String.fromCharCodes(units, 0, n);
 }
 
-/// סוף התג (האינדקס של ">") שמתחיל ב-[i], או -1 כשאין שם תג תקין.
-int _tagEnd(String s, int i) {
-  if (i + 1 >= s.length) return -1;
-  final first = s.codeUnitAt(i + 1) | 0x20;
-  if (s.codeUnitAt(i + 1) != 0x2F && (first < 0x61 || first > 0x7A)) return -1;
-  for (var j = i + 2; j < s.length; j++) {
-    final c = s.codeUnitAt(j);
-    if (c == 0x3E) return j;
-    if (c == 0x3C) return -1;
+final RegExp _paseqInlineTag = RegExp(
+  r'</?(?:a|b|bdi|bdo|big|cite|code|del|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?=[\s/>])',
+  caseSensitive: false,
+);
+final RegExp _numericThinSpace = RegExp(r'&#(?:0*8201|[xX]0*2009);');
+final RegExp _numericNbsp = RegExp(r'&#(?:0*160|[xX]0*[aA]0);');
+
+// רוחב חיובי לרווח רגיל, רוחב שלילי לרווח דק, ו-0 לתו אחר.
+int _paseqSpaceWidth(String s, int i, int c, bool nikud) {
+  if (c == 0x20 || c == 0xA0 || c == 0x05BE || (nikud && c == 0x7C)) {
+    return 1;
   }
-  return -1;
+  if (c == 0x2009) return -1;
+  if (c != 0x26) return 0;
+  if (s.startsWith('&thinsp;', i)) return -8;
+  if (s.startsWith('&nbsp;', i)) return 6;
+  if (i + 1 >= s.length || s.codeUnitAt(i + 1) != 0x23) return 0;
+  final thin = _numericThinSpace.matchAsPrefix(s, i);
+  if (thin != null) return i - thin.end;
+  final nbsp = _numericNbsp.matchAsPrefix(s, i);
+  return nbsp == null ? 0 : nbsp.end - i;
 }
 
-/// אורך הרווח הדק (תו או `&thinsp;`) ב-[i], או 0.
-int _thinSpaceLength(String s, int i) {
-  final c = s.codeUnitAt(i);
-  if (c == 0x2009) return 1;
-  return c == 0x26 && s.startsWith('&thinsp;', i) ? 8 : 0;
+int _keptUnit(int c, bool nikud) {
+  if (c == 0x05BE || (nikud && c == 0x7C)) return 0x20;
+  if (nikud) return c < 0x0591 || c > 0x05C7 ? c : -1;
+  return c == 0x05BD || (c >= 0x0591 && c <= 0x05AF) ? -1 : c;
 }
 
-/// אורך הרווח הקשיח (תו או `&nbsp;`) ב-[i], או 0.
-int _nbspLength(String s, int i) {
-  final c = s.codeUnitAt(i);
-  if (c == 0xA0) return 1;
-  return c == 0x26 && s.startsWith('&nbsp;', i) ? 6 : 0;
-}
-
-/// יחידת קוד כפי ש-removeVolwels/removeTeamim משאירים אותה, או -1 כשנמחקת.
-int _keptUnit(int c, {required bool nikud}) {
-  if (nikud) {
-    if (c == 0x05BE || c == 0x05C0 || c == 0x7C) return 0x20;
-    return c < 0x0591 || c > 0x05C7 ? c : -1;
-  }
-  if (c == 0x05BE) return 0x20;
-  return c == 0x05BD || c == 0x05C0 || (c >= 0x0591 && c <= 0x05AF) ? -1 : c;
-}
-
-/// הסרת סימנים כשבשורה יש פסק. ריצה של רווחים, רווחים דקים, מקפים, פסקים
-/// וסימנים שנמחקים (כשתגים יכולים לשבת בתוכה), שיש בה פסק, הופכת לרווח אחד:
-/// הרווח הרגיל הראשון נשאר, והשאר נמחקים; בלי רווח רגיל נכנס ' ' במקום הפסק.
-/// הפסק בתנ"ך תחום ברווחים דקים וברווח (`&thinsp;<small>׀</small>&thinsp;`),
-/// והמרתו לרווח הייתה מציגה שלושה.
+/// רווחים סביב פסק מתכווצים לרווח רגיל אחד. תגי עיצוב שבתוך הרצף
+/// נשמרים, ומעבר שורה, אלמנט בלוק ותוכן ממשי מפרידים בין רצפים.
 String _removeMarksCollapsingPaseq(
   String s,
   List<int>? sourceOffsets, {
   required bool nikud,
+  Uint16List? buffer,
 }) {
   final length = s.length;
-  final units = Uint16List(length);
+  final units = buffer ?? Uint16List(length);
   var n = 0;
 
   void emit(int c, int at) {
@@ -2731,104 +2726,82 @@ String _removeMarksCollapsingPaseq(
     units[n++] = c;
   }
 
-  // אורך האלמנט הרגיל (רווח/NBSP/מקף/|) ב-[i], או 0.
-  int regularLength(int i) {
-    final c = s.codeUnitAt(i);
-    if (c == 0x20 || c == 0x05BE || (nikud && c == 0x7C)) return 1;
-    return _nbspLength(s, i);
-  }
-
-  bool isRunMember(int i) =>
-      regularLength(i) > 0 ||
-      _thinSpaceLength(s, i) > 0 ||
-      _keptUnit(s.codeUnitAt(i), nikud: nikud) < 0 ||
-      s.codeUnitAt(i) == 0x05C0;
-
   var i = 0;
   while (i < length) {
     final c = s.codeUnitAt(i);
-
+    if (c >= 0x05D0 && c <= 0x05EA) {
+      emit(c, i++);
+      continue;
+    }
     if (c == 0x3C) {
-      final end = _tagEnd(s, i);
-      if (end >= 0) {
-        for (; i <= end; i++) {
-          final kept = _keptUnit(s.codeUnitAt(i), nikud: nikud);
-          if (kept >= 0) emit(kept, i);
+      final tagEnd = _htmlTagEnd(s, i);
+      if (tagEnd >= 0) {
+        for (; i <= tagEnd; i++) {
+          emit(s.codeUnitAt(i), i);
         }
         continue;
       }
     }
-
-    if (!isRunMember(i)) {
-      emit(c, i);
+    final spaceWidth = _paseqSpaceWidth(s, i, c, nikud);
+    if (c != 0x05C0 && spaceWidth == 0) {
+      final kept = _keptUnit(c, nikud);
+      if (kept >= 0) emit(kept, i);
       i++;
       continue;
     }
 
-    // סוף הריצה; תגים שבתוכה (או צמודים לסופה) נפלטים כמות שהם.
-    var end = i;
-    var hasPaseq = false;
-    var hasRegular = false;
+    var end = i + (spaceWidth == 0 ? 1 : spaceWidth.abs());
+    var firstPaseq = c == 0x05C0 ? i : -1;
+    var firstSpace = spaceWidth > 0 ? i : -1;
+    var firstSpaceWidth = spaceWidth > 0 ? spaceWidth : 0;
     while (end < length) {
       final u = s.codeUnitAt(end);
+      if (u == 0x05C0) {
+        if (firstPaseq < 0) firstPaseq = end;
+        end++;
+        continue;
+      }
       if (u == 0x3C) {
-        final tagEnd = _tagEnd(s, end);
+        if (_paseqInlineTag.matchAsPrefix(s, end) == null) break;
+        final tagEnd = _htmlTagEnd(s, end);
         if (tagEnd < 0) break;
         end = tagEnd + 1;
         continue;
       }
-      if (u == 0x05C0) {
-        hasPaseq = true;
-        end++;
-      } else if (regularLength(end) > 0) {
-        hasRegular = true;
-        end += regularLength(end);
-      } else if (_thinSpaceLength(s, end) > 0) {
-        end += _thinSpaceLength(s, end);
-      } else if (_keptUnit(u, nikud: nikud) < 0) {
+      final width = _paseqSpaceWidth(s, end, u, nikud);
+      if (width > 0 && firstSpace < 0) {
+        firstSpace = end;
+        firstSpaceWidth = width;
+      }
+      if (width != 0) {
+        end += width.abs();
+      } else if (_keptUnit(u, nikud) < 0) {
         end++;
       } else {
         break;
       }
     }
 
-    var needSpace = hasPaseq && !hasRegular;
-    var keptRegular = false;
     while (i < end) {
       final u = s.codeUnitAt(i);
       if (u == 0x3C) {
-        final tagEnd = _tagEnd(s, i);
+        final tagEnd = _htmlTagEnd(s, i);
         for (; i <= tagEnd; i++) {
-          final kept = _keptUnit(s.codeUnitAt(i), nikud: nikud);
-          if (kept >= 0) emit(kept, i);
+          emit(s.codeUnitAt(i), i);
         }
-        continue;
-      }
-      final regular = hasPaseq ? regularLength(i) : 0;
-      if (!hasPaseq) {
-        final kept = _keptUnit(u, nikud: nikud);
+      } else if (firstPaseq < 0) {
+        final kept = _keptUnit(u, nikud);
         if (kept >= 0) emit(kept, i);
         i++;
-      } else if (u == 0x05C0) {
-        if (needSpace) {
-          emit(0x20, i);
-          needSpace = false;
+      } else if (i == firstSpace) {
+        final spaceEnd = i + firstSpaceWidth;
+        for (; i < spaceEnd; i++) {
+          emit(_keptUnit(s.codeUnitAt(i), nikud), i);
         }
-        i++;
-      } else if (regular > 0) {
-        if (!keptRegular) {
-          keptRegular = true;
-          if (regular == 1) {
-            emit(_keptUnit(u, nikud: nikud), i);
-          } else {
-            for (var k = 0; k < regular; k++) {
-              emit(s.codeUnitAt(i + k), i + k);
-            }
-          }
-        }
-        i += regular;
       } else {
-        i += _thinSpaceLength(s, i) > 0 ? _thinSpaceLength(s, i) : 1;
+        if (firstSpace < 0 && i == firstPaseq) emit(0x20, i);
+        final width = _paseqSpaceWidth(s, i, u, nikud);
+        i += width == 0 ? 1 : width.abs();
       }
     }
   }
