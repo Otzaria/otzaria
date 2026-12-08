@@ -541,7 +541,8 @@ dart format lib/file.dart    # Format ONLY files you modified
 `flutter test` compiles every test file into a kernel file of the whole app (~220MB) and writes it twice to the system temp directory: ~440MB per test file, about 1TB for the full suite. Point that directory at RAM:
 
 - **macOS / Linux:** wherever this file says `flutter test`, run `tool/flutter_test_in_ram.sh` with the same arguments (e.g. `tool/flutter_test_in_ram.sh test/search/`). On macOS it creates a 4GB RAM disk for the run and removes it afterwards; on Linux it uses `/dev/shm`.
-- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk, so the script needs [ImDisk](https://sourceforge.net/projects/imdisk-toolkit/) and an administrator shell; without them it runs the tests from the regular temp directory and prints a warning.
+- **Windows:** run `powershell -ExecutionPolicy Bypass -File tool\flutter_test_in_ram.ps1` with the same arguments. Windows has no built-in RAM disk. Set one up once: install [AIM Toolkit](https://sourceforge.net/projects/aim-toolkit/) (it supersedes ImDisk), create a RAM disk that mounts at startup, and set the user environment variable `OTZARIA_TEST_TMP` to a folder on it. Runs then need no administrator rights, and parallel runs share the disk, each in its own subfolder. Without it, an administrator shell with `aim_ll.exe` or `imdisk.exe` gets a 4GB RAM disk per run; otherwise the tests use the regular temp directory and the script prints a warning.
+- Both scripts use `OTZARIA_TEST_TMP` first when it is set, and fall back to the regular temp directory when it has less than 2GB free.
 
 ### When to Run Which Tests
 | Change Type | Tests to Run |
