@@ -82,11 +82,10 @@ OutputDir=.
 #if AppArch == "arm64"
 ; "full" בשם מונע מהעדכון שבתוך התוכנה לבחור בו כמתקין עדכון.
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows_arm64-full
-VersionInfoOriginalFileName=otzaria-{#MyAppVersion}-windows_arm64-full.exe
 #else
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows-full
-VersionInfoOriginalFileName=otzaria-{#MyAppVersion}-windows-full.exe
 #endif
+VersionInfoOriginalFileName={#SetupSetting("OutputBaseFilename")}.exe
 SetupIconFile=white_sketch128x128.ico
 ; האשף מצויר כולו בשכבת התצוגה. התמונה הקטנה נשארת בשביל חלון ההסרה, שאין לו את העיצוב.
 WizardImageFile=
