@@ -521,6 +521,51 @@ void main() {
     );
   });
 
+  group('hasParagraphLinksMenuItems', () {
+    Link target(String type, int index2) => Link(
+      heRef: 'מנחות, לו., א',
+      index1: 1,
+      path2: 'מנחות',
+      index2: index2,
+      connectionType: type,
+    );
+
+    test('is disabled with no links unless they are still loading', () {
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: false),
+        isFalse,
+      );
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: true),
+        isTrue,
+      );
+    });
+
+    test('is disabled when the only link is the displayed source', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('is enabled when a link other than the source remains', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source, target('reference', 10)],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('buildReaderDictionaryEntries', () {
     final repository = DictionaryLookupRepository(
       loadAcronyms: () async => <String, List<String>>{

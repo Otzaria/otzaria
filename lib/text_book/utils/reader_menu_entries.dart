@@ -235,6 +235,29 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
   );
 }
 
+/// The links listed in a paragraph's "קישורים" submenu: [links] without the
+/// one already shown by the direct source item.
+List<Link> paragraphLinksMenuVisibleLinks(
+  List<Link> links,
+  Link? displayedSourceLink,
+) {
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  if (sourceIdentity == null) return links;
+  return links
+      .where((link) => link.contentIdentityKey != sourceIdentity)
+      .toList();
+}
+
+/// Whether the "קישורים" row has anything to open: a link beyond the source
+/// item, or links still loading. Otherwise the row is shown disabled.
+bool hasParagraphLinksMenuItems({
+  required List<Link> links,
+  required bool isLoading,
+  Link? displayedSourceLink,
+}) =>
+    isLoading ||
+    paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isNotEmpty;
+
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
@@ -255,12 +278,10 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
-  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
-  final visibleLinks = sourceIdentity == null
-      ? links
-      : links
-            .where((link) => link.contentIdentityKey != sourceIdentity)
-            .toList();
+  final visibleLinks = paragraphLinksMenuVisibleLinks(
+    links,
+    displayedSourceLink,
+  );
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,

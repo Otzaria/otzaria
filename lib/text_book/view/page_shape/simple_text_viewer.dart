@@ -2285,13 +2285,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
         );
 
-    final hasLinkItems =
-        currentLineLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(
-          state.book,
-          index,
-          endIndex: section?.end,
-        );
+    final hasLinkItems = hasParagraphLinksMenuItems(
+      links: currentLineLinks(),
+      displayedSourceLink: displayedSourceLink,
+      isLoading: _paragraphCommentatorsCache.isLoading(
+        state.book,
+        index,
+        endIndex: section?.end,
+      ),
+    );
 
     final entries = <AppContextMenuEntry>[];
     final sourceText = source.text;

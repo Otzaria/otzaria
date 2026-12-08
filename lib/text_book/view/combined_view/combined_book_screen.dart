@@ -1610,13 +1610,15 @@ class _CombinedViewState extends State<CombinedView> {
         endIndex: section?.end,
       ),
     );
-    final hasParagraphLinks =
-        currentParagraphLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(
-          state.book,
-          paragraphIndex,
-          endIndex: section?.end,
-        );
+    final hasParagraphLinks = hasParagraphLinksMenuItems(
+      links: currentParagraphLinks(),
+      displayedSourceLink: displayedSourceLink,
+      isLoading: _paragraphCommentatorsCache.isLoading(
+        state.book,
+        paragraphIndex,
+        endIndex: section?.end,
+      ),
+    );
     final isCommentatorsTabActive =
         widget.isCommentatorsTabActive?.call() ?? false;
     final shouldShowOpenPaneEntry = shouldShowOpenCommentatorsPaneEntry(
