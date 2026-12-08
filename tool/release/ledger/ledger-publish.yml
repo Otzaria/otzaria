@@ -1,0 +1,107 @@
+# Workflow for the library metadata ledger repository (copy to .github/workflows/ there).
+# See README.md in this folder. It publishes `meta-<sequence>` releases; Immutable Releases is enabled on that
+# repository, so a published issuance can never be changed.
+name: Library metadata ledger
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_tag:
+        description: "Application release the document is bound to (empty: the latest release of the application)"
+        required: false
+        type: string
+      content_json:
+        description: 'JSON {"libraryReleaseTag": ..., "components": [...]}; empty: renew the latest content'
+        required: false
+        type: string
+  repository_dispatch:
+    types: [library-content]
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions: {}
+
+concurrency:
+  group: library-metadata-ledger
+  cancel-in-progress: false
+
+env:
+  OTZARIA_APP_REPO: Otzaria/otzaria
+
+jobs:
+  plan:
+    # Read-only, no key: decides whether an issuance is needed. A cron run with nothing to do ends here.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      issue: ${{ steps.plan.outputs.issue }}
+    steps:
+      - name: Require a pinned tools commit
+        env:
+          TOOLS_SHA: ${{ vars.OTZARIA_TOOLS_SHA }}
+        run: |
+          [[ "$TOOLS_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::set the repository variable OTZARIA_TOOLS_SHA to a full commit SHA"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Otzaria/otzaria
+          ref: ${{ vars.OTZARIA_TOOLS_SHA }}
+          path: tools
+          sparse-checkout: |
+            tool/release
+            tool/signing
+          persist-credentials: false
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TAG: ${{ inputs.app_tag || github.event.client_payload.app_tag }}
+          CONTENT_JSON: ${{ inputs.content_json || (github.event.client_payload.content && toJSON(github.event.client_payload.content)) }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --app-repo "$OTZARIA_APP_REPO" --out plan.json)
+          [ -n "$APP_TAG" ] && args+=(--app-tag "$APP_TAG")
+          if [ -n "$CONTENT_JSON" ]; then printf '%s' "$CONTENT_JSON" > content.json; args+=(--content content.json); fi
+          python3 tools/tool/release/ledger/ledger_publish.py plan "${args[@]}"
+          echo "issue=$(python3 -c 'import json;print(str(json.load(open("plan.json"))["issue"]).lower())')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: plan.json
+
+  publish:
+    # The only job with the signing key. It allocates the sequence by creating the tag, signs, verifies as a
+    # client would, then publishes the release with its three assets.
+    needs: plan
+    if: needs.plan.outputs.issue == 'true'
+    runs-on: ubuntu-latest
+    environment: ledger-signing
+    permissions:
+      contents: write
+    steps:
+      - name: Require a pinned tools commit
+        env:
+          TOOLS_SHA: ${{ vars.OTZARIA_TOOLS_SHA }}
+        run: |
+          [[ "$TOOLS_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::set the repository variable OTZARIA_TOOLS_SHA to a full commit SHA"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Otzaria/otzaria
+          ref: ${{ vars.OTZARIA_TOOLS_SHA }}
+          path: tools
+          sparse-checkout: |
+            tool/release
+            tool/signing
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          LEDGER_PUBLIC_KEY_FILE: ${{ github.workspace }}/tools/tool/signing/keys/otzaria-release-signing-key.asc
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT || 'production' }}
+          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
+        run: |
+          python3 tools/tool/release/ledger/ledger_publish.py publish --repo "$GITHUB_REPOSITORY" --app-repo "$OTZARIA_APP_REPO" --plan plan.json
