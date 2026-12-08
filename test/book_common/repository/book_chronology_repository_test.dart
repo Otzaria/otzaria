@@ -182,7 +182,10 @@ void main() {
     final repo = repository(books);
     // הקריאה הראשונה מתחילה טעינה ואינה ממתינה לה.
     expect(repo.cachedDeathYearById(7), isNull);
-    await pumpEventQueue(times: 50);
+    // הטעינה קוראת קבצים (I/O אמיתי), ולכן ממתינים בזמן אמת ולא בתור האירועים.
+    for (var i = 0; i < 250 && repo.cachedDeathYearById(7) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
     expect(repo.cachedDeathYearById(7), 1204);
     expect(repo.cachedDeathYearById(8), 1500);
     expect(repo.cachedDeathYearById(9), isNull);
