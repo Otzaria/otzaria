@@ -96,7 +96,6 @@ void main() {
     // קורא בלי שכבת סימונים מורמים (hideRaisedMarkers: false) מקבל את המראה
     // המלא בשורה — כמו לפני שהאות עברה לציור המורם.
     test('קורא בלי שכבה — רקע על הגליף עצמו, בלי הדגשה', () {
-      // וריאנט 1 (נטוי) — לא מודגש מעצמו.
       final style = continuousStyleOf(
         activeMarker(1),
         '(א)',
@@ -104,7 +103,11 @@ void main() {
       );
       expect(_background(style), activeBackground.toARGB32());
       expect(style.fontWeight, isNot(FontWeight.bold));
-      expect(style.color, linkColor);
+      // הגוון הבהיר של הקומה (#4394).
+      expect(
+        style.color,
+        linkAnchorVariantColor(kLinkAnchorVariants[1], linkColor),
+      );
     });
 
     test('ברירת המחדל (עם שכבה): הגליף שקוף והרקע עובר לציור המורם', () {
@@ -139,14 +142,18 @@ void main() {
         ).fontFamily,
         kLinkAnchorRashiFont,
       );
-      // וריאנט 1 = נטוי, סימנו המבחין של המפרש — חייב לשרוד את המצב הפעיל.
+      // גודל הקומה — חייב לשרוד את המצב הפעיל.
       expect(
         continuousStyleOf(
-          activeMarker(1),
+          activeMarker(4),
           '(א)',
           hideRaisedMarkers: false,
-        ).fontStyle,
-        FontStyle.italic,
+        ).fontSize,
+        continuousStyleOf(
+          activeMarker(4).replaceAll(' link-anchor-active', ''),
+          '(א)',
+          hideRaisedMarkers: false,
+        ).fontSize,
       );
       // הווריאנט נשאר גם על הגליף השקוף — רוחב המקום חייב להתאים לציור.
       expect(
@@ -204,8 +211,8 @@ void main() {
         );
         // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש.
         expect(
-          htmlStyle.fontWeight == FontWeight.bold,
-          kLinkAnchorVariants[index].bold,
+          htmlStyle.fontWeight ?? FontWeight.normal,
+          FontWeight.normal,
           reason: 'וריאנט $index',
         );
 

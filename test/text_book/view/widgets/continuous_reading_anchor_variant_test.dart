@@ -19,7 +19,7 @@ void main() {
   String marker(int variantIndex, String letter) =>
       'לפני <a class="link-anchor link-anchor-$variantIndex" '
       'href="otzaria://anchor?ref=3_0">'
-      '${wrapLinkAnchorLetter(letter, variantIndex)}</a> אחרי';
+      '$letter</a> אחרי';
 
   // הייצור מריץ processText על השורה לפני הפירסור בשני המסלולים; בלעדיו
   // עיצוב הסוגריים (<small> סביב "(א)") היה חסר כאן ומקלקל את ההשוואה.
@@ -40,71 +40,61 @@ void main() {
 
   group('קריאה רציפה — הווריאנט מיושם', () {
     test('כתב רש"י (וריאנט 3) מוחל על סמן-האות', () {
-      final style = continuousStyleOf(marker(3, 'א'), '(א)');
+      final style = continuousStyleOf(marker(3, 'א'), 'א');
       expect(style.fontFamily, kLinkAnchorRashiFont);
     });
 
-    test('מודגש (וריאנט 0) — בלי נטייה כפויה', () {
-      final style = continuousStyleOf(marker(0, 'ב'), '(ב)');
-      expect(style.fontWeight, FontWeight.bold);
-      expect(style.fontStyle, isNot(FontStyle.italic));
-      expect(style.fontFamily, 'FrankRuhlCLM');
-    });
-
-    test('נטוי (וריאנט 1) — נטוי בלי הדגשה', () {
-      final style = continuousStyleOf(marker(1, 'ג'), '(ג)');
-      expect(style.fontStyle, FontStyle.italic);
-      expect(style.fontWeight ?? FontWeight.normal, FontWeight.normal);
-    });
-
-    test('כל הווריאנטים נבדלים זה מזה בפועל', () {
-      // הסוגריים נכתבים לתוך הטקסט ולא ל-TextStyle, ולכן הם חלק מהחתימה:
-      // שני וריאנטים באותו סגנון נבדלים בעטיפת האות בלבד.
-      final signatures =
-          <
-            (
-              String?,
-              FontWeight?,
-              FontStyle?,
-              TextDecoration?,
-              LinkAnchorDelimiter,
-            )
-          >{};
+    test('אף וריאנט אינו מודגש או נטוי (#4394)', () {
       for (var index = 0; index < kLinkAnchorVariants.length; index++) {
-        final letter = wrapLinkAnchorLetter('א', index);
-        final style = continuousStyleOf(marker(index, 'א'), letter);
-        signatures.add((
-          style.fontFamily,
-          style.fontWeight,
-          style.fontStyle,
-          style.decoration,
-          kLinkAnchorVariants[index].delimiter,
-        ));
+        final style = continuousStyleOf(marker(index, 'ב'), 'ב');
+        expect(
+          style.fontWeight ?? FontWeight.normal,
+          FontWeight.normal,
+          reason: 'וריאנט $index',
+        );
+        expect(
+          style.fontStyle ?? FontStyle.normal,
+          FontStyle.normal,
+          reason: 'וריאנט $index',
+        );
+      }
+    });
+
+    test('כל הווריאנטים נבדלים זה מזה בפועל: גודל וגופן', () {
+      final signatures = <(String?, double?)>{};
+      for (var index = 0; index < kLinkAnchorVariants.length; index++) {
+        final style = continuousStyleOf(marker(index, 'א'), 'א');
+        signatures.add((style.fontFamily, style.fontSize));
       }
       expect(signatures.length, kLinkAnchorVariants.length);
     });
 
-    test('הסמן מוקטן ביחס לטקסט הסובב', () {
-      final style = continuousStyleOf(marker(0, 'א'), '(א)');
+    test('הסמן מוקטן ביחס לטקסט הסובב לפי הקומה', () {
       final around = continuousStyleOf(marker(0, 'א'), 'לפני');
-      expect(style.fontSize, lessThan(around.fontSize!));
-      expect(
-        style.fontSize,
-        closeTo(around.fontSize! * kLinkAnchorMarkerScale, 0.001),
-      );
+      for (var index = 0; index < kLinkAnchorVariants.length; index++) {
+        final style = continuousStyleOf(marker(index, 'א'), 'א');
+        expect(
+          style.fontSize,
+          closeTo(around.fontSize! * linkAnchorVariantScale(index), 0.001),
+          reason: 'וריאנט $index',
+        );
+      }
     });
 
     test('צבע הנושא מוחל על הסמן אצל קורא בלי שכבת ציור', () {
       final style = continuousStyleOf(
         marker(2, 'א'),
-        '(א)',
+        'א',
         hideRaisedMarkers: false,
       );
-      expect(style.color, linkStyle.color);
+      expect(
+        style.color,
+        linkAnchorVariantColor(kLinkAnchorVariants[2], linkStyle.color!),
+      );
     });
 
     test('עם שכבת הציור הגליף שקוף — הצבע עובר לציור המורם', () {
-      final style = continuousStyleOf(marker(2, 'א'), '(א)');
+      final style = continuousStyleOf(marker(2, 'א'), 'א');
       expect(style.color!.toARGB32() >> 24, 0);
     });
 
@@ -177,7 +167,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final letter = wrapLinkAnchorLetter('א', index);
+        const letter = 'א';
         final htmlStyle = _findWidgetStyle(tester, letter)!;
         final continuousStyle = continuousStyleOf(html, letter);
 
