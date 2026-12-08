@@ -1066,6 +1066,7 @@ var
 begin
   Whole := CurlWholePath(I);
   CurlDropPartials(QueueFile[I], ExtractFileName(CurlBase(I)) + '.');
+  CurlAdoptLegacyPartials(QueueFile[I], QueueSha[I]);
   Restarted := False;
   ForceSingle := False;
   while True do

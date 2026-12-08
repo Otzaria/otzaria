@@ -4754,6 +4754,104 @@ void main() {
         ),
       );
     });
+
+    test(
+      '$_assistant: אזור הורדה בבעלות מזוהה עם סנכרון ושמירת המטמון הישן לקריאה בלבד',
+      () {
+        final script = _script(_assistant);
+        final legacyDir = _routine(script, 'function LegacyCacheDir(');
+        final cacheDir = _routine(script, 'function CacheDir(');
+        final beginSession = _routine(script, 'procedure CacheBeginSession(');
+        final endSession = _routine(script, 'procedure CacheEndSession(');
+        final lockMutex = _routine(script, 'function CacheLockMutex(');
+        final other = _routine(script, 'function OtherAssistantActive(');
+        final inside = _routine(script, 'function PathInsideCacheDir(');
+        final prune = _routine(script, 'procedure PruneManagedCache(');
+        final cleanup = _routine(script, 'procedure CleanupManagedCache(');
+        final remove = _routine(script, 'procedure RemoveCachedAsset(');
+        final adopt = _routine(script, 'procedure AdoptLegacyCacheFile(');
+        final resume = _routine(script, 'procedure CurlAdoptLegacyPartials(');
+        final buildQueue = _routine(script, 'function BuildQueue(');
+        final prepare = _routine(script, 'function PrepareOutput(');
+        final next = _routine(script, 'function NextButtonClick(');
+        final deinit = _routine(script, 'procedure DeinitializeSetup(');
+        final curlFetch = _routine(script, 'function CurlFetchLocked(');
+
+        expect(legacyDir, contains(r'DownloadAssistant\cache'));
+        expect(cacheDir, contains(r'DownloadAssistant\managed-cache'));
+        expect(
+          _routine(script, 'function LegacyFileMatches('),
+          isNot(contains('DeleteFile(')),
+        );
+        expect(
+          _routine(script, 'function LegacyFileMatches('),
+          isNot(contains('WriteMarker(')),
+        );
+
+        expect(lockMutex, contains('CacheCreateMutex('));
+        expect(lockMutex, contains('CacheWaitForSingleObject('));
+        expect(beginSession, contains('CacheLockMutex()'));
+        expect(beginSession, contains('CacheAcquireLease()'));
+        expect(beginSession, contains('CacheUnlockMutex()'));
+        expect(endSession, contains('CacheLockMutex()'));
+        expect(endSession, contains('CacheReleaseLease()'));
+
+        expect(next, contains('CacheBeginSession();'));
+        expect(next, contains('CacheEndSession();'));
+        expect(deinit, contains('CacheEndSession();'));
+        expect(deinit, contains('CacheCloseMutex();'));
+
+        expect(other, contains(r'\.assistant-*.lease'));
+        expect(other, contains(r'\*.partial.lock'));
+        expect(inside, contains('Pos(AddBackslash(Cache), Target) = 1'));
+
+        expect(buildQueue, contains('PruneManagedCache();'));
+        expect(
+          RegExp('AdoptLegacyCacheFile').allMatches(buildQueue).length,
+          3,
+        );
+        expect(
+          curlFetch,
+          contains('CurlAdoptLegacyPartials(QueueFile[I], QueueSha[I]);'),
+        );
+
+        final strictVerify = prepare.indexOf('StrictVerifyOutput()');
+        final placeZmanenu = prepare.indexOf('PlaceZmanenu(ZmanenuFolder');
+        final cleanupCall = prepare.indexOf(
+          'CleanupManagedCache(ZmanenuFolder)',
+        );
+        expect(strictVerify, greaterThanOrEqualTo(0));
+        expect(placeZmanenu, greaterThanOrEqualTo(0));
+        expect(cleanupCall, greaterThan(strictVerify));
+        expect(cleanupCall, greaterThan(placeZmanenu));
+
+        expect(
+          prune,
+          contains('if not ManifestLoaded or not CacheSessionActive then'),
+        );
+        expect(prune, contains('if not CacheLockMutex() then'));
+        expect(prune, contains('if OtherAssistantActive() then'));
+        expect(prune, contains('CacheUnlockMutex();'));
+
+        expect(
+          cleanup,
+          contains('if not CacheSessionActive or not CacheLockMutex() then'),
+        );
+        expect(cleanup, contains('if OtherAssistantActive() then'));
+        expect(cleanup, contains('CacheUnlockMutex();'));
+        expect(remove, contains('PathInsideCacheDir(OutputTargetDir)'));
+        expect(
+          remove,
+          contains("CacheFileIsLocked(CachePath(Name) + '.partial.lock')"),
+        );
+
+        expect(adopt, contains('CreateHardLink(Dest, Src, 0)'));
+        expect(adopt, contains('CopyFile(Src, Staged, False)'));
+        expect(adopt, isNot(contains('DeleteFile(Src)')));
+        expect(resume, contains('LegacyCacheDir()'));
+        expect(resume, isNot(contains('DeleteFile(Src)')));
+      },
+    );
   });
 
   group('המתקינים בשכבת התצוגה של אוצריא', () {
