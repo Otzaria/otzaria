@@ -2169,11 +2169,16 @@ Future<void> _loadCsvCache() async {
     final map = await db.authorDao.getAllBookTitleToGeneration();
     // מיזוג דורות ספרי-משתמש (אם user_books.db פתוח) — כדי שמפרש-משתמש
     // ימוין לפי דורו. בהתנגשות כותרת נשמר הערך הרשמי.
-    final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+    final userHolder = UserBooksDatabaseHolder.instance;
+    final userRepo = userHolder.repositoryIfInitialized;
     if (userRepo != null) {
       try {
-        final userMap = await userRepo.database.authorDao
-            .getAllBookTitleToGeneration();
+        var userMap = const <String, String>{};
+        // close() ממתין לקריאה, כדי שהחיבור ב-isolate לא יחזיק את הקובץ.
+        await userHolder.trackRead(() async {
+          userMap = await userRepo.database.authorDao
+              .getAllBookTitleToGeneration();
+        });
         userMap.forEach((k, v) => map.putIfAbsent(k, () => v));
       } catch (e) {
         debugPrint('⚠️ user_books era cache skipped: $e');
@@ -2203,7 +2208,10 @@ Future<Map<String, String>> _eraOverlayFor(BookSource source) {
         source.slug,
       );
       if (repo == null) return const <String, String>{};
-      return await repo.database.authorDao.getAllBookTitleToGeneration();
+      // מסד בכונן שנותק לא יתקע את המיון של כל ספרי המסד.
+      return await repo.database.authorDao
+          .getAllBookTitleToGeneration()
+          .timeout(AttachedLibraryRegistry.openTimeout);
     } catch (e) {
       debugPrint('⚠️ attached era cache skipped (${source.slug}): $e');
       return const <String, String>{};
