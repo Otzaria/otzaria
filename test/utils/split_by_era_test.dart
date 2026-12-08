@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart';
 import 'package:otzaria/migration/models/category.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:path/path.dart' as p;
@@ -192,5 +197,69 @@ void main() {
     final after = await splitByEra(['רמב"ם']);
     expect(after['גאונים'], ['רמב"ם']);
     expect(after['ראשונים'], isNot(contains('רמב"ם')));
+  });
+  test('מאגר משתמש שנסגר אינו מקבע דור שגוי ואינו טוען שוב את הרשמי', () async {
+    const title = 'מפרש ממסד המשתמש בלבד';
+    final holder = UserBooksDatabaseHolder.instance;
+    final dataRoot = AppPaths.cachedDataRootPath;
+    AppPaths.debugOverrideDataRootPath(tempDir.path);
+    final reopened = Completer<void>();
+    addTearDown(() async {
+      if (!reopened.isCompleted) reopened.complete();
+      await holder.close();
+      CommentaryService.clearEraCache();
+      AppPaths.debugOverrideDataRootPath(dataRoot);
+    });
+    CommentaryService.clearEraCache();
+    expect((await splitByEra(['רמב"ם']))['ראשונים'], ['רמב"ם']);
+    final userRepo = await holder.repository;
+    final userDb = await userRepo.database.database;
+    final userCategory = await userRepo.insertCategory(
+      const Category(title: 'ספרי משתמש'),
+    );
+    final userSource = await userRepo.insertSource('user', -1);
+    final bookId = await userRepo.insertBook(
+      Book(
+        id: 0,
+        categoryId: userCategory,
+        sourceId: userSource,
+        title: title,
+        fileType: 'txt',
+      ),
+    );
+    userDb.execute("INSERT INTO generation (id, name) VALUES (90, 'גאונים')");
+    userDb.execute(
+      'INSERT INTO book_generation (bookId, generationId) VALUES (?, 90)',
+      [bookId],
+    );
+
+    final close = holder.close(reopenAfter: reopened.future);
+    await CommentaryService.preloadEras([title], source: BookSource.official);
+    final pending = await splitByEraWithStatus([
+      title,
+    ], source: BookSource.user);
+    expect(pending.cacheable, isFalse);
+    expect(pending.byEra['מפרשים נוספים'], [title]);
+    await close;
+
+    final mutationDb = MyDatabase.withPath(dbPath);
+    try {
+      final db = await mutationDb.database;
+      db.execute(
+        "UPDATE book_generation SET generationId = 2 WHERE bookId = "
+        "(SELECT id FROM book WHERE title = ?)",
+        ['רמב"ם'],
+      );
+    } finally {
+      mutationDb.close();
+    }
+    reopened.complete();
+    await holder.repository;
+    await CommentaryService.preloadEras([title], source: BookSource.user);
+    expect(
+      CommentaryService.getCachedBookEra(title, source: BookSource.user),
+      CommentaryEra.geonim,
+    );
+    expect((await splitByEra(['רמב"ם']))['ראשונים'], ['רמב"ם']);
   });
 }

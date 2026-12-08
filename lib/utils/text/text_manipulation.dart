@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/migration/database/daos/author_dao.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
@@ -2012,14 +2013,36 @@ Map<String, String>? _csvCache;
 // במקום לראות cache ריק באמצע ה-await ולסווג מפרשים כ"שאר מפרשים".
 Future<void>? _csvCacheLoading;
 bool _csvCacheUnavailable = false;
-bool _userEraReadFailed = false;
+Map<String, String>? _userEraCache;
+WeakReference<SeforimRepository>? _userEraRepository;
+DateTime? _userEraRetryAfter;
 int _eraTableRevision = 0;
 
 // אחרי כשל טעינה מנסים שוב רק כשה-DB חזר להיות זמין. בלי התנאי הזה כל קריאה
 // בנתיב תצוגה חם הייתה ממתינה מחדש ל-gate של עדכון ספרייה (עד 30 שניות).
-bool _shouldLoadCsvCache() =>
-    (_csvCache == null || _userEraReadFailed) &&
-    (!_csvCacheUnavailable || SqliteDataProvider.instance.isInitialized);
+bool _shouldLoadCsvCache() {
+  if (_csvCache == null) {
+    return !_csvCacheUnavailable || SqliteDataProvider.instance.isInitialized;
+  }
+  final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+  if (userRepo == null) return false;
+  if (!identical(userRepo, _userEraRepository?.target)) return true;
+  final retryAfter = _userEraRetryAfter;
+  return retryAfter != null && !DateTime.now().isBefore(retryAfter);
+}
+
+Future<void> _ensureEraTablesLoaded() async {
+  final pending = _csvCacheLoading;
+  if (pending != null) return pending;
+  if (!_shouldLoadCsvCache()) return;
+  final load = _loadCsvCache();
+  _csvCacheLoading = load;
+  try {
+    await load;
+  } finally {
+    if (identical(_csvCacheLoading, load)) _csvCacheLoading = null;
+  }
+}
 
 // Era categories constant - used across multiple functions
 const List<String> _eraCategories = [
@@ -2130,9 +2153,7 @@ Future<bool> hasTopic(
   BookSource source = BookSource.official,
 }) async {
   // Load CSV data once and cache it (קריאות מקבילות חולקות את אותה טעינה)
-  if (_shouldLoadCsvCache()) {
-    await (_csvCacheLoading ??= _loadCsvCache());
-  }
+  await _ensureEraTablesLoaded();
   final overlay = await _eraOverlayFor(source);
 
   // For non-era topics (like 'על ברכות'), check if the commentator title contains the topic.
@@ -2142,7 +2163,7 @@ Future<bool> hasTopic(
   }
 
   // הטבלה עשויה להיות null אם הטעינה נכשלה; אז אין סיווג ידוע.
-  final generationRaw = overlay?[title] ?? _csvCache?[title];
+  final generationRaw = _generationForTitle(title, overlay);
   if (generationRaw != null) {
     return generationRaw
         .split(',')
@@ -2156,56 +2177,51 @@ Future<bool> hasTopic(
 /// טוען את ה-cache של תקופות מפרשים מה-DB
 Future<void> _loadCsvCache() async {
   final revision = _eraTableRevision;
-  // _csvCache מקבל ערך רק בהצלחה. קריאה מקבילה שתבדוק `_csvCache == null`
-  // באמצע ה-await תמתין לאותה טעינה ולא תראה מפה ריקה.
-  try {
-    final provider = SqliteDataProvider.instance;
-    if (!provider.isInitialized) {
-      await provider.initialize();
-    }
-    if (revision != _eraTableRevision) return;
-    final db = provider.repository?.database;
-    if (db == null) {
-      debugPrint('⚠️ SqliteDataProvider repository is null');
+  if (_csvCache == null) {
+    try {
+      final provider = SqliteDataProvider.instance;
+      if (!provider.isInitialized) await provider.initialize();
+      if (revision != _eraTableRevision) return;
+      final db = provider.repository?.database;
+      if (db == null) {
+        _csvCacheUnavailable = true;
+        return;
+      }
+      final map = await db.authorDao.getAllBookTitleToGeneration();
+      if (revision != _eraTableRevision) return;
+      _csvCache = map;
+      _csvCacheUnavailable = false;
+    } catch (e) {
+      if (revision != _eraTableRevision) return;
+      debugPrint('⚠️ Failed to load era cache from DB: $e');
       _csvCacheUnavailable = true;
-      _csvCacheLoading = null;
       return;
     }
-    final map = await db.authorDao.getAllBookTitleToGeneration();
-    if (revision != _eraTableRevision) return;
-    // מיזוג דורות ספרי-משתמש (אם user_books.db פתוח) — כדי שמפרש-משתמש
-    // ימוין לפי דורו. בהתנגשות כותרת נשמר הערך הרשמי.
-    final userHolder = UserBooksDatabaseHolder.instance;
-    final userRepo = userHolder.repositoryIfInitialized;
-    var userReadFailed = false;
-    if (userRepo != null) {
-      try {
-        Map<String, String>? userMap;
-        // close() ממתין לקריאה, כדי שהחיבור ב-isolate לא יחזיק את הקובץ.
-        await userHolder.trackRead(() async {
-          userMap = await userRepo.database.authorDao
-              .getAllBookTitleToGeneration();
-        });
-        userReadFailed = userMap == null;
-        userMap?.forEach((k, v) => map.putIfAbsent(k, () => v));
-      } catch (e) {
-        userReadFailed = true;
-        debugPrint('⚠️ user_books era cache skipped: $e');
-      }
-    }
-    if (revision != _eraTableRevision) return;
-    _csvCache = map;
-    _csvCacheUnavailable = false;
-    _userEraReadFailed = userReadFailed;
-    if (userReadFailed) _csvCacheLoading = null;
-  } catch (e) {
-    if (revision != _eraTableRevision) return;
-    debugPrint('⚠️ Failed to load era cache from DB: $e');
-    // כשל זמני (DB נעול, עדכון ספרייה) — משאירים null כדי שניסיון חוזר יתאפשר
-    // כשה-DB יחזור, במקום לקבע את כל הספרייה כ"מפרשים נוספים" עד הפעלה מחדש.
-    _csvCacheUnavailable = true;
-    _csvCacheLoading = null;
   }
+
+  final userHolder = UserBooksDatabaseHolder.instance;
+  final userRepo = userHolder.repositoryIfInitialized;
+  if (userRepo == null ||
+      (identical(userRepo, _userEraRepository?.target) &&
+          _userEraCache != null)) {
+    return;
+  }
+
+  // מסד המשתמש נטען בנפרד כדי שכשל זמני בו לא יגרור קריאה של המסד הרשמי.
+  Map<String, String>? userMap;
+  try {
+    await userHolder.trackRead(() async {
+      userMap = await userRepo.database.authorDao.getAllBookTitleToGeneration();
+    });
+  } catch (e) {
+    debugPrint('⚠️ user_books era cache skipped: $e');
+  }
+  if (revision != _eraTableRevision) return;
+  _userEraRepository = WeakReference(userRepo);
+  _userEraCache = userMap;
+  _userEraRetryAfter = userMap == null
+      ? DateTime.now().add(const Duration(seconds: 1))
+      : null;
 }
 
 final _attachedEraMaps = <String, Future<Map<String, String>?>>{};
@@ -2261,7 +2277,9 @@ void clearCommentatorOrderCache() {
   _eraTableRevision++;
   _attachedEraMaps.clear();
   _csvCache = null;
-  _userEraReadFailed = false;
+  _userEraCache = null;
+  _userEraRepository = null;
+  _userEraRetryAfter = null;
   _csvCacheLoading = null;
   _csvCacheUnavailable = false;
 }
@@ -2678,9 +2696,7 @@ splitByEraWithStatus(
   final revision = _eraTableRevision;
   // טעינת ה-cache פעם אחת בהתחלה (אם עדיין לא נטען).
   // קריאות מקבילות חולקות את אותה טעינה ולא רואות מפה ריקה באמצע.
-  if (_shouldLoadCsvCache()) {
-    await (_csvCacheLoading ??= _loadCsvCache());
-  }
+  await _ensureEraTablesLoaded();
   final sources = {source, ...sourceByTitle.values};
   final overlays = <BookSource, Map<String, String>?>{
     for (final source in sources) source: await _eraOverlayFor(source),
@@ -2692,28 +2708,31 @@ splitByEraWithStatus(
     _defaultCategory: [],
   };
 
-  // ממיינים כל פרשן לקטגוריה הראשונה שמתאימה לו (סינכרוני!)
-  for (final t in titles) {
-    final overlay =
-        overlays[sourceByTitle[t] ?? source] ?? const <String, String>{};
-    final category = _getTopicSync(t, overlay);
-    byEra[category]!.add(t);
+  final userRepo = UserBooksDatabaseHolder.instance.repositoryIfInitialized;
+  final userFallbackPending =
+      _userEraRetryAfter != null ||
+      (userRepo != null && !identical(userRepo, _userEraRepository?.target));
+  var cacheable =
+      revision == _eraTableRevision &&
+      isEraTableLoaded &&
+      !overlays.containsValue(null);
+  for (final title in titles) {
+    final raw = _generationForTitle(
+      title,
+      overlays[sourceByTitle[title] ?? source],
+    );
+    // גם פנייה מן המסד הרשמי יכולה להשתמש בנתון של ספר משתמש.
+    if (raw == null && userFallbackPending) cacheable = false;
+    byEra[_getTopicSync(raw)]!.add(title);
   }
 
-  return (
-    byEra: byEra,
-    cacheable:
-        revision == _eraTableRevision &&
-        isEraTableLoaded &&
-        (!_userEraReadFailed || !sources.any((source) => source.isUser)) &&
-        !overlays.containsValue(null),
-  );
+  return (byEra: byEra, cacheable: cacheable);
 }
 
-/// גרסה סינכרונית של hasTopic - משתמשת ב-cache שכבר נטען
-String _getTopicSync(String title, [Map<String, String> overlay = const {}]) {
-  // הדור נלקח מטבלת book_generation ב-DB; ספר שאינו מתויג -> "מפרשים נוספים"
-  final generationRaw = overlay[title] ?? _csvCache?[title];
+String? _generationForTitle(String title, Map<String, String>? overlay) =>
+    overlay?[title] ?? _csvCache?[title] ?? _userEraCache?[title];
+
+String _getTopicSync(String? generationRaw) {
   if (generationRaw != null) {
     final parsedCategories = generationRaw
         .split(',')
