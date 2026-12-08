@@ -165,6 +165,11 @@ class AppSurfaces {
   /// גל הלחיצה של חצי ב־BarSplitButton.
   static Color barSplitPressed(Color fg) => fg.withValues(alpha: 0.1);
 
+  /// ציון מפרש בטקסט (#4394): צבע הקישור בגוון בהיר יותר, [opacity] לפי
+  /// קומת המפרש — מפריע פחות לרצף הקריאה.
+  static Color anchorMarkerTone(Color link, double opacity) =>
+      link.withValues(alpha: link.a * opacity);
+
   /// תג "לפי הגדרה אחרת" ("כמו הניקוד", DD-32) כשהוא בחור: מילוי ומסגרת.
   static Color followChipFill(ColorScheme cs) =>
       cs.primary.withValues(alpha: 0.10);
