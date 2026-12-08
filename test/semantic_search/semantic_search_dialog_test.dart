@@ -452,8 +452,7 @@ void main() {
       expect(
         _semanticSegment,
         findsOneWidget,
-        reason:
-            'Unverified availability must not turn smart history into a literal query.',
+        reason: 'Unverified availability must not turn smart history into a literal query.',
       );
       expect(submitButton(tester).onPressed, isNull);
       expect(harness.addedEvents, isEmpty);
