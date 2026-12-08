@@ -61,14 +61,17 @@ void main() {
     expect(projection.visibleOffset(3), 2);
   });
 
-  test('רווח שנמחק לפני פסק הוא הרווח הראשון, והנשאר גלוי הוא השני', () {
+  test('רווחים סביב פסק: הרווח הראשון נשאר גלוי, הפסק והשני נמחקים', () {
     final projection = CorrectionProjection(
       'אב ׀ גד',
       nikud: false,
       teamim: true,
     );
     expect(projection.visible, 'אב גד');
-    expect(projection.fullOffset(2), 4);
+    expect(
+      [for (var i = 0; i < 5; i++) projection.fullOffset(i)],
+      [0, 1, 2, 5, 6],
+    );
   });
 
   test('שני רווחים לפני פסק: הגלוי הוא הראשון, והשני נמחק עם הפסק', () {

@@ -4,11 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 
 // אורקל: המימוש מבוסס-הרגקס, שהמימוש הנוכחי חייב להחזיר בדיוק כמוהו.
-final RegExp _oracleVowels = RegExp(r'[֑-ׇ]');
+// מקף ו-| כבר הומרו לרווח, ולכן אינם בטווח הנמחק; הפסק נשאר לשלב הכיווץ.
+final RegExp _oracleVowels = RegExp('[\u0591-\u05BD\u05BF\u05C1-\u05C7]');
+final RegExp _oraclePasekRun = RegExp(
+  '[ \u00A0\u2009׀]*׀[ \u00A0\u2009׀]*',
+);
+final RegExp _oracleRegularSpace = RegExp('[ \u00A0]');
+
+/// רצף רווחים עם פסק (#6935) הופך לרווח יחיד: הרווח הרגיל הראשון, או ' '.
+String _oracleCollapsePasek(String s) => s.replaceAllMapped(
+  _oraclePasekRun,
+  (m) => _oracleRegularSpace.firstMatch(m[0]!)?[0] ?? ' ',
+);
 
 String _oracleRemoveVolwels(String s) {
-  s = s.replaceAll('־', ' ').replaceAll('׀', ' ').replaceAll('|', ' ');
-  return s.replaceAll(_oracleVowels, '');
+  s = s.replaceAll('־', ' ').replaceAll('|', ' ');
+  return _oracleCollapsePasek(s.replaceAll(_oracleVowels, ''));
 }
 
 const _vocalizedLine =
@@ -36,8 +47,10 @@ void main() {
       final range = String.fromCharCodes([
         for (var c = 0x0591; c <= 0x05C7; c++) c,
       ]);
+      // הטווח כולל מקף ופסק: יחד עם הרווח שבסוף הקידומת ו-| — רווח אחד.
       final input = '$prefix$range|\u0590\u05C8😀';
-      expect(removeVolwels(input), '$prefix   \u0590\u05C8😀');
+      expect(removeVolwels(input), '$prefix\u0590\u05C8😀');
+      expect(removeVolwels('x$range|y'), 'x y');
     });
 
     test('identical to the regex oracle on edge and random input', () {
@@ -49,9 +62,15 @@ void main() {
         // גבולות הטווח: U+0590 ו-U+05C8 נשמרים, U+0591 ו-U+05C7 נמחקים.
         '\u0590\u0591\u05C7\u05C8\u05BD\u05BF',
         'a\u{1F600}b\u05B0',
+        // רווח קשיח ראשון נשמר כמות שהוא; רווח דק בלי פסק לא משתנה.
+        'א\u2009\u00A0׀ ב',
+        'א\u2009ב ׀',
       ];
       final random = Random(7);
-      const pool = [0x20, 0x7C, 0x41, 0x05BE, 0x05C0, 0x05D0, 0x05EA, 0xD83D];
+      const pool = [
+        0x20, 0x7C, 0x41, 0x00A0, 0x2009, 0x05BE, 0x05C0, 0x05D0, //
+        0x05EA, 0xD83D,
+      ];
       for (var i = 0; i < 2000; i++) {
         final length = random.nextInt(40);
         inputs.add(
