@@ -60,6 +60,7 @@ void main() {
             onPrevMinor: () {},
             onNextMinor: () {},
             onNextMajor: () {},
+            onToggleAllExpanded: () {},
           ),
           child: const SizedBox.expand(),
         ),
@@ -77,6 +78,54 @@ void main() {
     expect(deltas, [3, -3]);
     expect(resets, 1);
   });
+
+  testWidgets(
+    'קיצור הרחב/כווץ את כל המפרשים מפעיל את פעולת הסרגל (issue #6836)',
+    (tester) async {
+      await Settings.setValue<String>(
+        'key-shortcut-toggle-all-commentaries',
+        'ctrl+shift+e',
+      );
+      addTearDown(
+        () => Settings.setValue<String>(
+          'key-shortcut-toggle-all-commentaries',
+          '',
+        ),
+      );
+      var toggles = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Focus(
+            autofocus: true,
+            onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+              event,
+              onZoom: (_) {},
+              onResetZoom: () {},
+              onPrint: () {},
+              onSearch: () {},
+              onToggleNavPane: () {},
+              onPrevMajor: () {},
+              onPrevMinor: () {},
+              onNextMinor: () {},
+              onNextMajor: () {},
+              onToggleAllExpanded: () => toggles++,
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final modifier = ShortcutHelper.usesMacModifiers
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(modifier);
+      expect(toggles, 1);
+    },
+  );
 
   testWidgets('shows the title and runs the screen actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1600, 400));
