@@ -446,8 +446,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   late final VoidCallback _toggleTextViewListener;
 
   void _onSearchQueryChanged() {
-    if (widget.tab.searchController.text.isEmpty ||
-        _searchViewKey.currentState != null) {
+    final query = widget.tab.searchController.text;
+    if (query != widget.tab.searchText) _searchIndexRestorer.discard();
+    if (query.isEmpty || _searchViewKey.currentState != null) {
       return;
     }
     _leftPaneTabController!.index = 1;
@@ -593,8 +594,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       final restoreIndex = _searchIndexRestorer.onSearcherUpdate(
         session: searcher.searchSession,
         isSearching: searcher.isSearching,
+        isSearchComplete: searcher.isSearchComplete,
         matchCount: searcher.matches.length,
-        hasCurrentMatch: searcher.currentIndex != null,
+        hasCurrentMatch:
+            searcher.currentIndex != null ||
+            (searcher is CenteredTextSearchSession &&
+                searcher.hasPendingSearchNavigation),
       );
       if (restoreIndex != null) {
         unawaited(searcher.goToMatchOfIndex(restoreIndex));
@@ -603,7 +608,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // בלי setState: ה-searcher מודיע אחרי כל עמוד, ורשימת התוצאות מאזינה לו בעצמה.
     // שחזור ממתין מחזיק את האינדקס השמור; null כאן היה מוחק אותו מה-session.
     if (!_searchIndexRestorer.isPending) {
-      widget.tab.pdfSearchCurrentMatchIndex = searcher?.currentIndex;
+      widget.tab.pdfSearchCurrentMatchIndex = searcher?.isSearchComplete == true
+          ? searcher?.currentIndex
+          : null;
     }
   }
 
@@ -1416,6 +1423,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             !pdfController.isReady ||
             pdfController.pageNumber != pageNumber) {
           return;
+        }
+        final searcher = textSearcher;
+        if (searcher is CenteredTextSearchSession) {
+          searcher.onDisplayedPageChanged(pageNumber);
         }
         _pageNumberNotifier.value = pageNumber;
         _onPdfViewerControllerUpdate();
@@ -5267,6 +5278,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _navigateSearchMatch({required bool forward}) {
+    if (widget.tab.searchController.text.trim().isEmpty) return;
     final searchView = _searchViewKey.currentState;
     if (searchView != null) {
       searchView.navigateSearchMatch(forward: forward);
@@ -5275,12 +5287,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     widget.tab.takeCenterSearchMatchPage();
     final searcher = textSearcher;
     if (searcher == null) return;
-    if (searcher is CenteredTextSearchSession && searcher.isPageHighlighting) {
-      unawaited(
-        searcher.navigatePageHighlight(
-          forward: forward,
-          beforeNavigate: _preparePdfJump,
-        ),
+    if (searcher is CenteredTextSearchSession) {
+      searcher.navigateSearchMatch(
+        forward: forward,
+        beforeNavigate: _preparePdfJump,
       );
       return;
     }
