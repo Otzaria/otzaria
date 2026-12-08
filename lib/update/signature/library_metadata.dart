@@ -19,16 +19,14 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'release_data.dart';
 
+export 'library_metadata_floor.g.dart' show kMinimumLibraryMetadataSequence;
+
 /// Ledger repository and asset names; the latest ledger release is the current issuance.
 const String kLibraryMetadataRepository = 'Otzaria/otzaria-library-metadata';
 const String kLibraryMetadataAsset = 'otzaria-library-metadata.json';
 const String kLibraryMetadataSignatureAsset =
     'otzaria-library-metadata.json.asc';
 const String kLibraryMetadataKeyAsset = 'otzaria-release-signing-key.asc';
-
-/// The sequence of the ledger when this build was made. A first install rejects documents below it.
-/// Set by the build; 0 means "no floor".
-const int kMinimumLibraryMetadataSequence = 0;
 
 const int kLibraryMetadataSchemaVersion = 1;
 const int kMaxLibraryMetadataBytes = 1024 * 1024;

@@ -20,6 +20,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
+import 'package:otzaria/update/library_metadata_check.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
@@ -109,6 +110,7 @@ class AppScopeProviders extends StatelessWidget {
               // עדכוני ספרייה תמיד ליציב בלבד — מנותק מערוץ הפיתוח, שמשפיע רק
               // על עדכוני התוכנה.
               allowPrerelease: () => false,
+              libraryMetadataCheck: productionLibraryMetadataCheck().run,
               onCheckSucceeded: () => recordSuccessfulUpdateCheck(
                 SettingsRepository.keyLastLibraryUpdateCheck,
               ),
