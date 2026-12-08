@@ -2229,21 +2229,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentLineLinks({
-      TextBookLoaded? sectionState,
-      LinkAnchorSelection? selection,
-    }) => paragraphReferenceLinks(
-      linksByLine: state.linksByLine,
-      paragraphIndex: index,
-      endIndex: section?.end,
-      sectionState: sectionState,
-      selection: selection,
-      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-        state.book,
-        index,
-        endIndex: section?.end,
-      ),
-    );
     final source = SourceSelection.resolve(
       _sourceSelection,
       capturedText,
@@ -2253,12 +2238,32 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         _selectionLineStart == index && _selectionLineEnd == index
         ? linkAnchorSelection(index, source.text, source.column)
         : null;
+    List<Link> currentLineLinks() => paragraphReferenceLinks(
+      linksByLine: state.linksByLine,
+      paragraphIndex: index,
+      endIndex: section?.end,
+      sectionState: widget.isMainText ? state : null,
+      selection: linkSelection,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        index,
+        endIndex: section?.end,
+      ),
+    );
+    final loadingAtOpen = _paragraphCommentatorsCache.isLoading(
+      state.book,
+      index,
+      endIndex: section?.end,
+    );
+    final readyLinks = loadingAtOpen ? null : currentLineLinks();
+    final hasLinkItems = hasParagraphLinksMenuItems(
+      links: readyLinks ?? const [],
+      displayedSourceLink: displayedSourceLink,
+      isLoading: loadingAtOpen,
+    );
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
-          links: currentLineLinks(
-            sectionState: widget.isMainText ? state : null,
-            selection: linkSelection,
-          ),
+          links: readyLinks ?? currentLineLinks(),
           displayedSourceLink: displayedSourceLink,
           isLoading: _paragraphCommentatorsCache.isLoading(
             state.book,
@@ -2284,16 +2289,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           onOpenLink: (link) =>
               openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
         );
-
-    final hasLinkItems = hasParagraphLinksMenuItems(
-      links: currentLineLinks(),
-      displayedSourceLink: displayedSourceLink,
-      isLoading: _paragraphCommentatorsCache.isLoading(
-        state.book,
-        index,
-        endIndex: section?.end,
-      ),
-    );
 
     final entries = <AppContextMenuEntry>[];
     final sourceText = source.text;

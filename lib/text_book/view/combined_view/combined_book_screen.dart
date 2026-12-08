@@ -1595,30 +1595,6 @@ class _CombinedViewState extends State<CombinedView> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentParagraphLinks({
-      TextBookLoaded? sectionState,
-      LinkAnchorSelection? selection,
-    }) => buildCombinedViewContextMenuLinksForParagraph(
-      linksByLine: state.linksByLine,
-      paragraphIndex: paragraphIndex,
-      endIndex: section?.end,
-      sectionState: sectionState,
-      selection: selection,
-      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-        state.book,
-        paragraphIndex,
-        endIndex: section?.end,
-      ),
-    );
-    final hasParagraphLinks = hasParagraphLinksMenuItems(
-      links: currentParagraphLinks(),
-      displayedSourceLink: displayedSourceLink,
-      isLoading: _paragraphCommentatorsCache.isLoading(
-        state.book,
-        paragraphIndex,
-        endIndex: section?.end,
-      ),
-    );
     final isCommentatorsTabActive =
         widget.isCommentatorsTabActive?.call() ?? false;
     final shouldShowOpenPaneEntry = shouldShowOpenCommentatorsPaneEntry(
@@ -1727,16 +1703,37 @@ class _CombinedViewState extends State<CombinedView> {
         ? linkAnchorSelection(paragraphIndex, source.text, source.column)
         : null;
 
+    List<Link> currentParagraphLinks() =>
+        buildCombinedViewContextMenuLinksForParagraph(
+          linksByLine: state.linksByLine,
+          paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
+          sectionState: state,
+          selection: linkSelection,
+          queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+            state.book,
+            paragraphIndex,
+            endIndex: section?.end,
+          ),
+        );
+    final loadingAtOpen = _paragraphCommentatorsCache.isLoading(
+      state.book,
+      paragraphIndex,
+      endIndex: section?.end,
+    );
+    final readyLinks = loadingAtOpen ? null : currentParagraphLinks();
+    final hasParagraphLinks = hasParagraphLinksMenuItems(
+      links: readyLinks ?? const [],
+      displayedSourceLink: displayedSourceLink,
+      isLoading: loadingAtOpen,
+    );
     List<AppContextMenuEntry> buildLinkChildren() {
       final showOpenLinksPaneEntry = shouldShowOpenLinksPaneEntry(
         hasLinks: true,
         isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
       );
       return buildParagraphLinksMenuChildren(
-        links: currentParagraphLinks(
-          sectionState: state,
-          selection: linkSelection,
-        ),
+        links: readyLinks ?? currentParagraphLinks(),
         displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
