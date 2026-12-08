@@ -1967,12 +1967,11 @@ packages:
   tzurat_hadaf:
     dependency: "direct main"
     description:
-      path: "."
-      ref: da2ed144d665dd9fdc49fe3872a603066d9c5fdf
-      resolved-ref: da2ed144d665dd9fdc49fe3872a603066d9c5fdf
-      url: "https://github.com/Otzaria/tzurat_hadaf"
-    source: git
-    version: "0.2.0"
+      name: tzurat_hadaf
+      sha256: "cb6f1e1bf1b37cdeb2b91c196a391e6ce273695a3ee438e08f1fb1bd22949dcf"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   url_launcher:
     dependency: "direct main"
     description:
