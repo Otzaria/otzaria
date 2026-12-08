@@ -155,7 +155,12 @@ def main():
     must_fail(["gh", "release", "delete-asset", "meta-3", lm.METADATA_NAME, "--yes", "--repo", args.ledger], "delete an asset")
     sha = gh_json(f"repos/{args.ledger}/git/ref/tags/meta-3")["object"]["sha"]
     other = gh_json(f"repos/{args.ledger}/git/ref/tags/meta-1")["object"]["sha"]
-    must_fail(["gh", "api", "-X", "PATCH", f"repos/{args.ledger}/git/refs/tags/meta-3", "-f", f"sha={'1' * 40}", "-F", "force=true"], "move the tag")
+    # a real, different commit to move the tag to (a bogus object id would be refused for the wrong reason)
+    moved_to = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{args.ledger}/contents/proof-tag-move.txt", "-f", "message=proof commit",
+                               "-f", "content=eA==", "--jq", ".commit.sha"], capture_output=True, text=True, check=True).stdout.strip()
+    say(f"another commit on the default branch: {moved_to} (meta-3 points at {sha})")
+    assert moved_to != sha
+    must_fail(["gh", "api", "-X", "PATCH", f"repos/{args.ledger}/git/refs/tags/meta-3", "-f", f"sha={moved_to}", "-F", "force=true"], "move the tag")
     must_fail(["gh", "api", "-X", "DELETE", f"repos/{args.ledger}/git/refs/tags/meta-3"], "delete the tag")
     must_fail(["gh", "api", "-X", "POST", f"repos/{args.ledger}/git/refs", "-f", "ref=refs/tags/meta-3", "-f", f"sha={other}"], "recreate an existing sequence")
     after = {r["tag_name"]: r for r in gh_json(f"repos/{args.ledger}/releases")}

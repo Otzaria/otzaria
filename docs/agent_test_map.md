@@ -94,6 +94,10 @@
 | הורדה והרכבה ב-isolate (HTTP אמיתי, ביטול דרך הפורט) | `test/attached_libraries/update/attached_update_downloader_test.dart` |
 | כרטיס המסדים: צ'יפ מקור העדכונים, שורת העדכון, דיאלוג האישור, סיכום הצירוף | `test/attached_libraries/update/attached_library_update_panel_test.dart` |
 | כלי המפרסם `tool/personal_db_update.dart` (keygen/pack/sign/verify, הלוך-חזור עם zstd) ודיווח המאמת על שדות העדכון | `test/tool/personal_db_update_tool_test.dart` |
+| מסמך מטא-דאטה חתום של הספרייה (יומן): כללי sequence/חידוש/rollback/equivocation, שעון ופקיעה, אופליין, וקטורים משותפים לפייתון ולדארט | `test/update/signature/library_metadata_test.dart`, `tool/release/test_library_metadata.py` |
+| שירות המטא-דאטה בלקוח ומצב לכל גרסה (נפילה למניפסט הקבוע, אופליין, מצב פגום) | `test/update/library_metadata_service_test.dart` |
+| פקודת `library-metadata` של `otzaria_verify` (קוד יציאה, מצב, אזהרה אופליין) | `test/update/signature/otzaria_verify_library_metadata_cli_test.dart` |
+| מפרסם היומן (תכנון בלי מפתח, הקצאת sequence דרך תג, עצירה בקול על latest לא מאומת) | `tool/release/ledger/test_ledger_publish.py` |
 
 **Search**
 | Area | Test File |
