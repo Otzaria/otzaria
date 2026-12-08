@@ -2681,6 +2681,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     ),
   ];
 
+  /// סיכום הטווח הנבחר; כשהטווח הוא הספר כולו אומרים זאת במפורש.
+  String _rangeSummary(int totalLines) {
+    final selected = (_limitPrintEnd(startLine, endLine) - startLine).clamp(
+      0,
+      totalLines,
+    );
+    return totalLines > 0 && selected == totalLines
+        ? 'כל הספר נבחר ($totalLines שורות)'
+        : '$selected שורות נבחרו מתוך $totalLines';
+  }
+
   /// הגדרות ההדפסה של טקסט: טווח, טקסט ועמוד.
   List<Widget> _buildTextSettings(
     ColorScheme colorScheme, {
@@ -2700,7 +2711,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                '${(_limitPrintEnd(startLine, endLine) - startLine).clamp(0, totalLines)} שורות נבחרו מתוך $totalLines',
+                _rangeSummary(totalLines),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.primary,
                   fontWeight: FontWeight.w500,
