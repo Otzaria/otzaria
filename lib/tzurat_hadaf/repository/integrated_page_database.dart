@@ -4,12 +4,14 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'daf_source_coverage.dart';
+import 'talmud_daf_fonts.dart';
 
 typedef IntegratedPageIndex = ({
   List<DafTract> tracts,
   Map<String, List<DafPageRef>> pages,
   DafSourceCoverage coverage,
   Map<String, String> hashes,
+  Map<String, DafSquareFace> squareFaces,
 });
 
 const _readyEdition = r'''
@@ -45,8 +47,21 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       WHERE $_readyEdition
       ORDER BY p.editionId,p.volume,p.ordinal
     ''');
+    // מתכון שמצמיד את פרנק־ריהל נבנה ונמדד בגופן הזה.
+    final frankRuehl = {
+      for (final row in db.select('''
+        SELECT e.id FROM fixed_page_edition e WHERE $_readyEdition
+          AND EXISTS(SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
+            WHERE f.key LIKE 'FrankRuehlCLM%')
+      '''))
+        row['id'] as String,
+    };
+    final squareFaces = <String, DafSquareFace>{};
     for (final row in rows) {
       final tract = jsonEncode([row['editionId'], row['volume']]);
+      if (frankRuehl.contains(row['editionId'])) {
+        squareFaces[tract] = DafSquareFace.frankRuehl;
+      }
       final page = row['page'] as String;
       if (row['ordinal'] != (pages[tract]?.length ?? 0)) {
         throw StateError('Fixed-page order is not contiguous and unique');
@@ -68,6 +83,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       pages: pages,
       coverage: DafSourceCoverage(records),
       hashes: hashes,
+      squareFaces: squareFaces,
     );
   } finally {
     db.dispose();

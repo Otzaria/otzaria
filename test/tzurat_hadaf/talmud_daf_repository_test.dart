@@ -54,6 +54,20 @@ void main() {
       expect(identical(await TalmudDafFontLoader.load(), set), isTrue);
     });
 
+    test('Frank Ruehl editions load their own square font', () async {
+      final vilna = await TalmudDafFontLoader.load();
+      final set = await TalmudDafFontLoader.load(
+        face: DafSquareFace.frankRuehl,
+      );
+      expect(set.isComplete, isTrue);
+      final f = set.fonts;
+      expect(f.square, TalmudDafFontLoader.frankRuehlFamily);
+      expect(f.title, TalmudDafFontLoader.frankRuehlFamily);
+      expect(f.squareSizeAdjust, 1.0);
+      expect(f.squareBaseline, inInclusiveRange(0.6, 1.0));
+      expect(identical(await TalmudDafFontLoader.load(), vilna), isTrue);
+    });
+
     test('missing assets fall back to the app fonts', () async {
       final set = await TalmudDafFontLoader.load(bundle: _EmptyBundle());
       expect(set.isComplete, isFalse);
