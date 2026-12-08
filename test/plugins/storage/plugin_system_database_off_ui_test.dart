@@ -133,8 +133,12 @@ void main() {
     });
   });
 
-  test('ייצוא הנתונים הנלווים לגיבוי אינו חוסם (#6889)', () async {
-    await db.close();
+  test('ייצוא נתונים נלווים לגיבוי מתוך מסד פתוח אינו חוסם (#6889)', () async {
+    final primary = await db.database;
+    expect(
+      primary.select('PRAGMA journal_mode=DELETE').single['journal_mode'],
+      'delete',
+    );
 
     final aux = await whileLocked(
       () => db.exportPluginAuxData('p1'),

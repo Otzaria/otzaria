@@ -1679,23 +1679,28 @@ class PluginSystemDatabase {
     Database db,
     String pluginId,
   ) {
-    final permissions = db.select(
-      'SELECT permission, granted, granted_at FROM plugin_permission_grant WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    final kvStore = db.select(
-      'SELECT namespace, key, value_json, updated_at FROM plugin_kv_store WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    final publishedRecords = db.select(
-      'SELECT type, scope, record_key, payload_json, version, created_at, updated_at, expires_at FROM plugin_published_record WHERE plugin_id = ?',
-      [pluginId],
-    ).toMapList();
-    return {
-      'permissions': permissions,
-      'kvStore': kvStore,
-      'publishedRecords': publishedRecords,
-    };
+    // שלוש השאילתות קוראות אותה תמונת מצב גם אם כתיבה מסתיימת במקביל.
+    late Map<String, List<Map<String, dynamic>>> snapshot;
+    withTransaction(db, () {
+      final permissions = db.select(
+        'SELECT permission, granted, granted_at FROM plugin_permission_grant WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      final kvStore = db.select(
+        'SELECT namespace, key, value_json, updated_at FROM plugin_kv_store WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      final publishedRecords = db.select(
+        'SELECT type, scope, record_key, payload_json, version, created_at, updated_at, expires_at FROM plugin_published_record WHERE plugin_id = ?',
+        [pluginId],
+      ).toMapList();
+      snapshot = {
+        'permissions': permissions,
+        'kvStore': kvStore,
+        'publishedRecords': publishedRecords,
+      };
+    });
+    return snapshot;
   }
 
   /// מייבא רשומות נלוות של תוסף משחזור גיבוי.
