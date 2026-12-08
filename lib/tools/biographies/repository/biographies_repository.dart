@@ -83,6 +83,9 @@ class BiographiesRepository extends ChangeNotifier {
     };
   }
 
+  /// All books of the library, as given to the constructor.
+  Future<List<Book>> libraryBooks() => _libraryBooks();
+
   /// Books of the official library by title, leaving out a title that
   /// several of them share.
   Future<Map<String, Book>> libraryBooksByTitle() async {

@@ -444,6 +444,11 @@ class FindRefRepository {
   /// In production: [GenerationCache].
   final int? Function(int bookId)? cachedEraOrder;
 
+  /// שנת פטירת המחבר של ספר רשמי מקאש בזיכרון, או null כשאינה ידועה או
+  /// שהקאש עוד לא נטען (#6877).
+  /// In production: [BookChronologyRepository.cachedDeathYearById].
+  final int? Function(int bookId)? cachedDeathYear;
+
   /// דורות המפרשים שאין להם דור בקאש, לפי שם — בבקשה אחת.
   /// In production: [FindRefDbIsolate.getBookEras].
   final Future<List<CommentaryEra>> Function(List<String> bookTitles)?
@@ -614,6 +619,7 @@ class FindRefRepository {
     this.loadBookBaseTexts,
     this.loadCollectiveWorks,
     this.cachedEraOrder,
+    this.cachedDeathYear,
     this.getBookEras,
     this.getCategoryPathSync,
     this.beginSearchEpoch,
@@ -4410,6 +4416,9 @@ class FindRefRepository {
           bookRank: r.bookId > 0 && r.source.isOfficial
               ? officialBookRank
               : _bookRankFor(null, r.title),
+          deathYear: r.bookId > 0 && r.source.isOfficial
+              ? cachedDeathYear?.call(r.bookId)
+              : null,
           isOfficial: r.source.isOfficial,
           orderIndex: r.orderIndex,
           specificity: _specificityRank(r),

@@ -37,6 +37,38 @@ class BookChronologyRepository {
     return commonYear;
   }
 
+  Map<int, int>? _yearsById;
+  int? _yearsRevision;
+  Future<void>? _loadingYearsById;
+
+  /// שנת הפטירה של ספר רשמי לפי מזההו, לשימוש סינכרוני (דירוג באיתור,
+  /// #6877). הקריאה הראשונה מתחילה טעינה ברקע ומחזירה null עד שתסתיים;
+  /// עדכון הביוגרפיות טוען מחדש.
+  int? cachedDeathYearById(int bookId) {
+    if (_yearsRevision != _biographies.revision) {
+      _loadingYearsById ??= _loadYearsById().whenComplete(
+        () => _loadingYearsById = null,
+      );
+    }
+    return _yearsById?[bookId];
+  }
+
+  Future<void> _loadYearsById() async {
+    final revision = _biographies.revision;
+    Map<Book, int> years;
+    try {
+      years = await forBooks(await _biographies.libraryBooks());
+    } catch (error) {
+      debugPrint('Book chronology by id unavailable: $error');
+      years = const {};
+    }
+    _yearsById = {
+      for (final MapEntry(:key, :value) in years.entries)
+        if (key.id case final int id) id: value,
+    };
+    _yearsRevision = revision;
+  }
+
   Future<Map<Book, int>> forBooks(Iterable<Book> books) async {
     final official = books.where((book) => book.isOfficialLibraryBook).toList();
     final names = {for (final book in official) ...book.authors};
