@@ -42,7 +42,7 @@
 | `otzaria-<ver>-windows.exe` / `_arm64.exe` | `installer/otzaria.iss` | Publisher=`sivan22`; אין VersionInfo* (Inno כותב `0.0.0.0` וחברה ריקה) | Publisher=`Otzaria Project`; URL=`https://otzaria.org`; VersionInfoCompany/Copyright/Description=`Otzaria Setup · מתקין אוצריא`/ProductName/Version=`<ver>.0`/ProductTextVersion |
 | `otzaria-<ver>-windows-full.exe` / `_arm64-full.exe` | `installer/otzaria_full.iss` | כנ"ל | כנ"ל; Description=`Otzaria Setup (full) · מתקין אוצריא מלא` |
 | `Otzaria-Download-Assistant-windows.exe` | `installer/download_assistant.iss` | AppVersion=`1.0` קבוע; Publisher/VersionInfoCompany=`sivan22` | AppVersion/VersionInfoVersion מהתג המוטבע; Publisher/Company=`Otzaria Project`; ProductName נשאר `Otzaria Download Assistant · מסייע הורדה לאוצריא` |
-| `unins000.exe` (מסיר) | נוצר על ידי Inno מאותה הגדרת Setup | יורש את ערכי ה-Setup הריקים | יורש את VersionInfo* של המתקין. לא אומת בהרצה (אין Inno מותקן בסביבת הפיתוח) |
+| `unins000.exe` (מסיר) | נוצר על ידי Inno מאותה הגדרת Setup | יורש את ערכי ה-Setup הריקים | אומת ב-CI (Inno 6.7.1) על הקובץ המותקן: Company/Copyright/ProductName/ProductVersion (טקסט) יורשים מהמתקין; FILEVERSION המספרי (`51.1054.0.0`) ו-OriginalFilename ריק הם של ריצת Inno עצמה ואי אפשר לקבוע אותם, ולכן `Get-OtzariaFileProperties.ps1` אינו בודק אותם ב-`unins*.exe`. Inno מרפד ערכי מחרוזת ברווחים בסוף; הסקריפט חותך אותם (כמו חלון המאפיינים). המתקינים מקבלים OriginalFilename דרך `VersionInfoOriginalFileName` |
 | רשימת "אפליקציות מותקנות" | `AppPublisher`, `AppPublisherURL`, `AppVersion` | Publisher=`sivan22` | `Otzaria Project`, `https://otzaria.org`; DisplayName ללא שינוי |
 
 ## צד שלישי (לא משנים)
