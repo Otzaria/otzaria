@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/utils/text/find_ref_text_matching.dart';
@@ -73,7 +72,15 @@ void main() {
   FindRefRepository buildRepo() => FindRefRepository(
     resolveLineRefs: (bookIds, key) async => {
       if (bookIds.contains(mishnah) && key == 'כג ב')
-        mishnah: (lineIndex: 10, lineId: 10, heRef: 'משנה שבת כג, ב'),
+        mishnah: (lineIndex: 10, lineId: 110, heRef: 'משנה שבת כג, ב'),
+      if (bookIds.contains(mishnah) && key == 'כג א')
+        mishnah: (lineIndex: 9, lineId: 109, heRef: 'משנה שבת כג, א'),
+      if (bookIds.contains(firstCommentary) && key == 'כג ב')
+        firstCommentary: (
+          lineIndex: 21,
+          lineId: 121,
+          heRef: '${commentaryTitle(firstCommentary)} כג, ב',
+        ),
     },
     dataRepository: MockDataRepository(),
     isReferenceBooksCacheLoaded: () => true,
@@ -91,6 +98,11 @@ void main() {
     getTocEntriesForReference: (bookId, bookTitle, {queryTokens}) async =>
         tocFor(bookId, bookTitle, queryTokens),
     getCategoryPath: (bookId) async => '',
+    getCategoryPathSync: (bookId) => switch (bookId) {
+      bavli => 'תלמוד בבלי, סדר מועד',
+      mishnah => 'משנה, סדר מועד',
+      _ => '',
+    },
   );
 
   Future<List<String>> refsOf(String query) async => [
@@ -98,8 +110,13 @@ void main() {
   ];
 
   test('"שבת כג ב" — שורת המשנה נשארת למרות עשרות מפרשי גמרא', () async {
-    final refs = await refsOf('שבת כג ב');
-    expect(refs, contains('משנה שבת כג, ב'));
+    final refs = await buildRepo().findRefs('שבת כג ב');
+    expect(refs.take(2).map((r) => r.reference), [
+      'שבת דף כג:',
+      'משנה שבת כג, ב',
+    ]);
+    expect(refs[1].segment, 10);
+    expect(refs[1].sourceLineId, 110);
     // החיתוך הבסיסי של הרשימה: התרחיש חייב להגיע אליו.
     expect(refs, hasLength(20));
   });
@@ -115,97 +132,27 @@ void main() {
     expect(refs.where((r) => r.contains('משנה')), isEmpty);
   });
 
+  test('שורת מקור בספר אחר אינה מקודמת יחד עם המשנה', () async {
+    final refs = await refsOf('שבת כג ב');
+    expect(refs, isNot(contains('${commentaryTitle(firstCommentary)} כג, ב')));
+  });
+
+  for (final (query, heading) in [
+    ('שבת כג: ', 'שבת דף כג:'),
+    ('שבת כג.', 'שבת דף כג.'),
+    ('שבת כג עמוד ב', 'שבת דף כג:'),
+    ('שבת כג ע"ב', 'שבת דף כג:'),
+  ]) {
+    test('"$query" — סימון עמוד מפורש אינו מקדם משנה', () async {
+      final refs = await refsOf(query);
+      expect(refs.first, heading);
+      expect(refs.where((r) => r.startsWith('משנה שבת')), isEmpty);
+    });
+  }
+
   test('"שבת עא ב" — אין פרק עא: רק גמרא, בלי זיהוי שווא של משנה', () async {
     final refs = await refsOf('שבת עא ב');
     expect(refs, isNotEmpty);
     expect(refs.every((r) => r.contains('דף עא:')), isTrue);
-  });
-
-  group('findRefCitationMatch', () {
-    FindRefRankQuery query(List<String> tokens) => FindRefRankQuery(tokens);
-
-    test('שאילתה שאינה ציון דף — הכול מתאים', () {
-      expect(
-        findRefCitationMatch(query(['שבת', 'כג']), 'משנה שבת פרק כג'),
-        true,
-      );
-    });
-
-    test('ציון דף: ערך עם "דף" מתאים, ערך אחר נדחק', () {
-      final q = query(['שבת', 'כג', 'ב']);
-      expect(findRefCitationMatch(q, 'שבת דף כג:'), isTrue);
-      expect(findRefCitationMatch(q, 'משנה שבת פרק כג'), isFalse);
-    });
-
-    test('ציון דף: שורת מקור מדויקת אינה נדחקת', () {
-      final q = query(['שבת', 'כג', 'ב']);
-      expect(
-        findRefCitationMatch(q, 'משנה שבת כג, ב', isSourceLine: true),
-        isTrue,
-      );
-    });
-
-    test('"דף"/"עמוד" מפורשים: גם שורת מקור נדחקת', () {
-      for (final tokens in [
-        ['שבת', 'דף', 'כג', 'ב'],
-        ['שבת', 'כג', 'עמוד', 'ב'],
-      ]) {
-        expect(
-          findRefCitationMatch(
-            query(tokens),
-            'משנה שבת כג, ב',
-            isSourceLine: true,
-          ),
-          isFalse,
-          reason: tokens.join(' '),
-        );
-      }
-    });
-  });
-
-  group('סדר בין משנה לבבלי בציון דף', () {
-    FindRefRankKey<String> key(
-      FindRefRankQuery query,
-      String title,
-      int? tier,
-    ) {
-      final match = query.titleMatch(title);
-      return FindRefRankKey(
-        item: title,
-        normTitle: title,
-        fuzzyBookMatch: false,
-        exactMatch: match.exactMatch,
-        startsWithMatch: match.startsWithMatch,
-        titleWordMatches: match.titleWordMatches,
-        citationMatch: true,
-        bookRank: (foundationalTier: tier, eraOrder: 10),
-        isOfficial: true,
-        orderIndex: 5000,
-        specificity: 1,
-        reference: title,
-        segment: 0,
-        bookId: tier ?? 0,
-      );
-    }
-
-    List<String> rank(List<String> tokens) {
-      final query = FindRefRankQuery(tokens);
-      return [
-        for (final k in [
-          key(query, 'מפרש', null),
-          key(query, 'משנה', 2),
-          key(query, 'בבלי', 3),
-        ]..sort((a, b) => compareFindRefRelevance(a, b, query)))
-          k.item,
-      ];
-    }
-
-    test('"שבת כג ב" — בבלי, משנה, מפרש', () {
-      expect(rank(['שבת', 'כג', 'ב']), ['בבלי', 'משנה', 'מפרש']);
-    });
-
-    test('"שבת פרק כג" — הסדר הרגיל: משנה לפני בבלי', () {
-      expect(rank(['שבת', 'פרק', 'כג']), ['משנה', 'בבלי', 'מפרש']);
-    });
   });
 }

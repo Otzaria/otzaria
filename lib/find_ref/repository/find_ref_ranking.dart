@@ -66,15 +66,8 @@ bool queryEndsWithBareNumber(
     isHebrewNumeral(tokens.last);
 
 /// בציון גמרא ערך שמכיל "דף" קודם לשאינו מכיל (גמרא לפני משנה ב"שבת עא ב").
-/// שורת מקור מדויקת ("משנה שבת כג, ב") אינה נדחקת, אלא אם נכתב "דף"/"עמוד".
-bool findRefCitationMatch(
-  FindRefRankQuery query,
-  String reference, {
-  bool isSourceLine = false,
-}) =>
-    !query.isDafCitation ||
-    (isSourceLine && !query.hasDafMark) ||
-    reference.contains('דף');
+bool findRefCitationMatch(bool isDafCitation, String reference) =>
+    !isDafCitation || reference.contains('דף');
 
 /// סדר הספציפיות בתוך אותו ספר: שורת מקור מדויקת < התאמת TOC מלאה <
 /// התאמה חלקית; בתוך כל אחת: TOC L1 < TOC L2 < AltToc < TOC L3+.
@@ -117,8 +110,7 @@ class FindRefRankQuery {
     this.preferBavli = false,
   }) : text = tokens.join(' '),
        matchTokens = tokens.map(bookNameMatchToken).toList(growable: false),
-       isDafCitation = queryLooksDafCitation(tokens),
-       hasDafMark = tokens.contains('דף') || tokens.contains('עמוד');
+       isDafCitation = queryLooksDafCitation(tokens);
 
   final List<String> tokens;
   final Set<int> aliasFoundationalTiers;
@@ -127,9 +119,6 @@ class FindRefRankQuery {
   /// [tokens] ב-[bookNameMatchToken], להשוואה מול כותרות.
   final List<String> matchTokens;
   final bool isDafCitation;
-
-  /// נכתב "דף" או "עמוד" במפורש — הכוונה גמרא בלבד.
-  final bool hasDafMark;
   final bool preferBavli;
 
   bool get needsTokenWiseRanking => tokens.length >= 2;
@@ -341,9 +330,8 @@ int compareFindRefMatchClass(
   if (aTier != bTier) {
     if (aTier == null) return 1;
     if (bTier == null) return -1;
-    // מספר בודד אחרי שם מסכת, או ציון דף ("שבת כג ב"), הוא לרוב דף: בבלי (3)
-    // לפני משנה (2).
-    if ((query.preferBavli || query.isDafCitation) &&
+    // מספר בודד אחרי שם מסכת הוא לרוב דף, לכן בבלי (3) לפני משנה (2).
+    if (query.preferBavli &&
         ((aTier == 2 && bTier == 3) || (aTier == 3 && bTier == 2))) {
       return bTier.compareTo(aTier);
     }
