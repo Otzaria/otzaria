@@ -150,6 +150,19 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
   });
 
   @override
+  Future<bool> retirePreviousGeneration(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) => _withToken(cancel, (token) async {
+    final report = await (await _engine())
+        .retirePreviousOpenedSemanticGeneration(
+          vectorsDir: vectorsDir,
+          cancellation: token,
+        );
+    return report.retired;
+  });
+
+  @override
   Future<void> disable() async => (await _engine()).disableSemantic();
 
   @override

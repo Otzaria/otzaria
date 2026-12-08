@@ -316,6 +316,9 @@ class SemanticSearchRepository {
   Future<void>? _compaction;
   SemanticCancelHandle _compactCancel = SemanticCancelHandle();
 
+  /// הדור שהגיבוי שלו כבר פונה (או שהמנוע סירב לפנות), בסשן הפתוח.
+  int? _retiredGeneration;
+
   /// ה-base שהשרשרת אליו נכשלה; אליו מורידים base בלבד.
   String? _deltaChainFailedFor;
   SemanticAvailabilityPhase? _jobPhase;
@@ -1086,7 +1089,8 @@ class SemanticSearchRepository {
       throw const SemanticFailure(SemanticFailureKind.cancelled);
     }
     _openQuantization = quantization;
-    unawaited(_warmUp());
+    _retiredGeneration = null;
+    unawaited(_warmUp().whenComplete(_compactIfNeeded));
   }
 
   Future<void> _warmUp() async {
@@ -1802,11 +1806,13 @@ class SemanticSearchRepository {
     return true;
   }
 
-  /// מאחד ברקע סט שהמנוע מבקש לאחד (אחרי deltas); לעולם לא בעליית התוכנה.
+  /// מאחד ברקע סט שהמנוע מבקש לאחד (אחרי deltas), ומפנה את הגיבוי של דור
+  /// שהסשן הפתוח משרת; לעולם לא בעליית התוכנה.
   void _compactIfNeeded() {
-    if (_vectors?.needsCompaction != true ||
+    if ((_vectors?.needsCompaction != true && !_shouldRetirePrevious) ||
         _compaction != null ||
-        _moveInProgress) {
+        _moveInProgress ||
+        _removingData) {
       return;
     }
     final cancel = _compactCancel = SemanticCancelHandle();
@@ -1818,10 +1824,26 @@ class SemanticSearchRepository {
       final dir = (await _paths()).vectorsDirectory;
       // גרסת המסד אינה מוכיחה שהאינדקס מלא ועדכני; בלי גרסת אינדקס מאומתת
       // מאחדים בלי לנפות רשומות מול האינדקס, שעשוי להיות חלקי.
-      await _backend.compactVectors(dir, cancel: cancel);
-      _invalidateCoveredBooks();
-      if (!cancel.isCancelled) _vectors = await _backend.vectorsInfo(dir);
+      if (_vectors?.needsCompaction == true) {
+        await _backend.compactVectors(dir, cancel: cancel);
+        _invalidateCoveredBooks();
+        if (!cancel.isCancelled) _vectors = await _backend.vectorsInfo(dir);
+      }
+      if (!_shouldRetirePrevious || cancel.isCancelled) return;
+      _retiredGeneration = _vectors!.generation;
+      // המנוע מפנה רק אם הסשן שלו משרת את הדור החי השלם, תחת נעילת הסט.
+      final retired = await _backend.retirePreviousGeneration(
+        dir,
+        cancel: cancel,
+      );
+      if (retired && !cancel.isCancelled) {
+        _vectors = await _backend.vectorsInfo(dir);
+      }
     } on SemanticFailure catch (failure) {
+      if (failure.kind == SemanticFailureKind.vectorsBusy ||
+          failure.kind == SemanticFailureKind.cancelled) {
+        _retiredGeneration = null;
+      }
       if (failure.kind == SemanticFailureKind.vectorsBusy) {
         _scheduleBusyRetry();
       } else if (failure.kind != SemanticFailureKind.cancelled) {
@@ -1831,6 +1853,11 @@ class SemanticSearchRepository {
       _log('compact', error, stackTrace);
     }
   }
+
+  bool get _shouldRetirePrevious =>
+      _openQuantization != null &&
+      _vectors?.present == true &&
+      _vectors?.generation != _retiredGeneration;
 
   /// מבטל איחוד שרץ וממתין לו: התקנה, מחיקה והעברה צריכות את הסט פנוי.
   Future<void> _stopCompaction() async {
