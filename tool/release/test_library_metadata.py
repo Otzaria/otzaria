@@ -438,5 +438,36 @@ class SignatureChain(unittest.TestCase):
         self.assertEqual(json.loads(done.stdout)["code"], "rollback")
 
 
+VECTORS = Path(__file__).resolve().parents[2] / "test/update/signature/fixtures/library_metadata"
+
+
+@unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
+class SharedVectors(unittest.TestCase):
+    """The same fixtures are verified by test/update/signature/library_metadata_test.dart."""
+
+    def test_fixtures_hold_no_secret_key_material(self):
+        for path in VECTORS.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"PRIVATE KEY BLOCK", path.read_bytes(), path.name)
+
+    def test_every_vector_gives_the_expected_verdict(self):
+        vectors = json.loads((VECTORS / "vectors.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(vectors["cases"]), 25)
+        for case in vectors["cases"]:
+            with self.subTest(case["name"]):
+                kw = dict(document=VECTORS / case["document"], key_file=VECTORS / case["key"], sums=VECTORS / case["sums"],
+                          sums_key_file=VECTORS / case["sumsKey"], manifest=VECTORS / case["manifest"],
+                          app_tag=case["appTag"], pinned=[vectors["fingerprint"]], state=case["state"],
+                          now=lm._parse_time(case["now"]), offline=case["offline"],
+                          minimum_sequence=case["minimumSequence"], revoked_subkeys=case["revokedSubkeys"])
+                expect = case["expect"]
+                if expect["result"] == "rejected":
+                    rejected(self, expect["code"], lambda: lm.verify_files(**kw))
+                    continue
+                actual = lm.verify_files(**kw).as_json()
+                for key, value in expect.items():
+                    self.assertEqual(actual[key], value, key)
+
+
 if __name__ == "__main__":
     unittest.main()
