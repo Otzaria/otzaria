@@ -721,6 +721,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       );
     }
     _lastScreen = context.read<NavigationBloc>().state.currentScreen;
+    _windowKeys.tabThumbnails.retainOnly(context.read<TabsBloc>().state.tabs);
 
     // כשהמסך ההתחלתי אינו קריאה (אין טאבים שמורים) אין ספר להמתין לו, ולכן
     // אין סיבה להסתיר את התוכן: הוא נצבע כבר מהפריים הראשון — בעוד החלון
@@ -2414,6 +2415,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       FullscreenHelper.toggleFullscreen(context, false);
     }
 
+    final targetPage = _pageIndexForScreen(state.currentScreen);
     if (state.currentScreen != _lastScreen) {
       // גם מסלולי ניווט שאינם סרגל הניווט (קיצורי מקלדת, סימניות, קישור עמוק)
       // חייבים לסגור את הפאנל — ה-scrim שלו מכסה רק את אזור התוכן.
@@ -2437,11 +2439,21 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<FocusRepository>().cancelPendingTabContentFocus();
         PluginRuntimeDispatcher.instance.cancelPendingKeyboardFocus();
       }
+      if (_currentPageIndex == _pageIndexForScreen(Screen.reading) &&
+          targetPage != null &&
+          targetPage != _currentPageIndex) {
+        // אחרי המעבר תוכן הכרטיסייה אינו מצויר, ואין ממה לצלם תמונה ממוזערת.
+        final tab = context.read<TabsBloc>().state.currentTab;
+        if (tab != null) {
+          unawaited(
+            _windowKeys.tabThumbnails.refresh(tab).catchError((Object _) {}),
+          );
+        }
+      }
       _lastScreen = state.currentScreen;
     }
 
     var pageTransition = Future<void>.value();
-    final targetPage = _pageIndexForScreen(state.currentScreen);
     if (targetPage != null && _currentPageIndex != targetPage) {
       if (_isCrossSliding) {
         // הגיע מעבר חדש באמצע slide פעיל — מסיימים אותו מיד ונוחתים על היעד
@@ -3772,6 +3784,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 }
               }
             },
+          ),
+          // המטמון שייך לחלון ומקבל שינויי רשימה גם כשעמוד הכרטיסיות מוסתר.
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                !identical(previous.tabs, current.tabs),
+            listener: (context, state) =>
+                _windowKeys.tabThumbnails.retainOnly(state.tabs),
           ),
           // כותרת החלון עוקבת אחרי הכרטיסיה הפעילה, כמו בדפדפן.
           //

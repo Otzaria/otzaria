@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
-import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -166,7 +165,7 @@ class ReadingTabStrip extends StatefulWidget {
 
 class _ReadingTabStripState extends State<ReadingTabStrip> {
   late _TabStripGeometry _geometry;
-  late final _thumbnails = TabThumbnailCache(capture: _captureThumbnail);
+  late final _thumbnails = AppWindowKeys.of(context).tabThumbnails;
 
   /// מיקום ההכנסה הנוכחי בטווח `0..tabs.length`, או `null` כשאין גרירה מעל.
   final ValueNotifier<int?> _insertIndex = ValueNotifier(null);
@@ -281,37 +280,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         : null;
   }
 
-  Future<ui.Image?> _captureThumbnail(Object tab) async {
-    final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
-    final key = boundaries.maybeKeyFor(tab);
-    final boundary = key?.currentContext?.findRenderObject();
-    if (key == null ||
-        boundary is! RenderTabContentBoundary ||
-        !boundary.canCapture ||
-        !boundary.hasSize ||
-        boundary.size.isEmpty) {
-      return null;
-    }
-    final ratio =
-        math.min(
-          kMiniPreviewWidth / boundary.size.width,
-          kMiniPreviewMaxHeight / boundary.size.height,
-        ) *
-        math.min(MediaQuery.devicePixelRatioOf(context), 2);
-    final image = await boundary.toImage(pixelRatio: ratio);
-    if (!mounted ||
-        !identical(
-          AppWindowKeys.of(context).tabContentBoundaries,
-          boundaries,
-        ) ||
-        !identical(boundaries.maybeKeyFor(tab), key) ||
-        !identical(key.currentContext?.findRenderObject(), boundary)) {
-      image.dispose();
-      return null;
-    }
-    return image;
-  }
-
   void _refreshThumbnail(Object tab) {
     // צילום חסר אינו פוגע בכותרת או בניווט.
     unawaited(_thumbnails.refresh(tab).catchError((Object _) {}));
@@ -341,7 +309,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
-    _thumbnails.dispose();
     super.dispose();
   }
 
