@@ -530,10 +530,13 @@ void main() {
     },
   );
 
-  testWidgets('בורר המצב: ארבעה מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (
+  testWidgets('בורר המצב: מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (
     tester,
   ) async {
-    await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.consentRequired, consent: false),
+    );
 
     double heightOf(Finder label) => tester
         .getSize(
@@ -556,6 +559,37 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('חכם שמיש מסתיר את "מקורב" (#6679)', (tester) async {
+    await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
+    expect(find.text('מקורב'), findsNothing);
+    expect(find.text('מתקדם'), findsOneWidget);
+  });
+
+  testWidgets('בלי נתוני חכם "מקורב" נשאר בבורר (#6679)', (tester) async {
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.needsDownload),
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+  });
+
+  testWidgets('בעריכת חיפוש מקורב שמור המצב נשאר בבורר (#6679)', (
+    tester,
+  ) async {
+    final tab = SearchingTab.newSearch('חיפוש', 'צדקה', mode: SearchMode.fuzzy);
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      editTab: tab,
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+    await tester.tap(find.text('מתקדם'));
+    await tester.pumpAndSettle();
+    expect(find.text('מקורב'), findsNothing);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
   });
 
   testWidgets('בורר המצב בארבעה מקטעים אינו גולש במסך צר', (tester) async {
@@ -2062,13 +2096,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(SearchDefaults.loadSemanticDefault(), isTrue);
 
-    await tester.tap(find.text('מקורב'));
+    await tester.tap(find.text('מתקדם'));
     await tester.pumpAndSettle();
     await setCurrentModeAsDefault();
     await tester.tap(find.text('קבע כברירת מחדל'));
     await tester.pumpAndSettle();
     expect(SearchDefaults.loadSemanticDefault(), isFalse);
-    expect(SearchDefaults.loadModeDefault(), SearchMode.fuzzy);
+    expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
   });
 }
 
