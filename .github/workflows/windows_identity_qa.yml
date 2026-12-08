@@ -215,6 +215,90 @@ jobs:
           ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -Strict -ExpectedVersion $version -RequiredFiles $required @extra
           if ($LASTEXITCODE -ne 0) { throw 'An Otzaria-owned file has a wrong or missing property (see the table above).' }
 
+      # AFTER signing: a throw-away TEST certificate (never a production key) signs the same files through
+      # the production scripts; the properties must be unchanged and every Otzaria-owned file must be signed.
+      - name: Sign with a throw-away TEST certificate and re-check the file properties
+        shell: pwsh
+        run: |
+          . ./tool/windows/OtzariaVersion.ps1
+          $version = Get-OtzariaPubspecVersion
+          $out = Join-Path $env:RUNNER_TEMP 'idq-keys'
+          & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test
+          $global:LASTEXITCODE = 0
+          $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+          $b64 = (Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw).Trim()
+          $pw = (Get-Content "$out\test.password" -Raw).Trim()
+          Write-Host "::add-mask::$b64"
+          Write-Host "::add-mask::$pw"
+          $env:WINDOWS_SIGNING_PFX_BASE64 = $b64
+          $env:WINDOWS_SIGNING_PFX_PASSWORD = $pw
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $sha
+          "WINDOWS_SIGNING_THUMBPRINT=$env:WINDOWS_SIGNING_THUMBPRINT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $cer = "$out\otzaria-windows-signing.cer"
+          Remove-Item "$out\test.password", "$out\WINDOWS_SIGNING_PFX_BASE64.txt", "$out\otzaria-windows-signing.pfx" -Force
+          # Trust is machine-wide on this isolated runner only, so Status=Valid can be required.
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          "TEST_CER=$cer" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+          $tree = "build\windows\$env:APP_ARCH\runner\Release"
+          ./tool/signing/windows/sign_tree.ps1 -Root $tree
+          $installers = @(Get-ChildItem installer\*.exe | Where-Object Name -match '^(otzaria-.*-windows|Otzaria-Download-Assistant-windows)' | ForEach-Object FullName)
+          # The installed uninstaller is signed as a COPY (a release signs it at compile time); the
+          # uninstall step below must run the untouched original.
+          $copies = Join-Path $env:RUNNER_TEMP 'signed-copies'
+          New-Item -ItemType Directory -Force -Path $copies | Out-Null
+          Copy-Item (Join-Path $env:INSTALL_DIR 'unins000.exe') $copies -Force
+          $single = $installers + @('tool\verify\otzaria_verify.exe', "$copies\unins000.exe")
+          ./tool/signing/windows/sign_file.ps1 @single
+
+          $report = Join-Path $env:RUNNER_TEMP 'file-properties'
+          $paths = @($tree) + $single
+          $required = @('otzaria.exe', 'otzaria_launcher.exe', 'otzaria_crash_wer.dll', 'otzaria_updater.exe', 'otzaria_verify.exe', 'unins000.exe', 'otzaria-*-windows*.exe', 'otzaria-*-windows*-full.exe')
+          $extra = @{}
+          if ($env:APP_ARCH -eq 'x64') {
+            $required += 'Otzaria-Download-Assistant-windows.exe'
+            $extra['ExpectedAssistantVersion'] = $env:ASSISTANT_TAG
+          }
+          foreach ($format in 'csv', 'json', 'md') {
+            ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -ReportPath "$report\file-properties-signed-$env:APP_ARCH.$format" -Format $format -ExpectedVersion $version -RequiredFiles $required @extra | Out-Null
+          }
+          Get-Content "$report\file-properties-signed-$env:APP_ARCH.md" -Encoding UTF8 | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding UTF8
+          ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -Strict -RequireSigned -ExpectedVersion $version -RequiredFiles $required @extra
+          if ($LASTEXITCODE -ne 0) { throw 'After signing an Otzaria-owned file has a wrong property or no valid signature.' }
+
+      # Best effort (needs an interactive desktop): File Properties, Digital Signatures, Apps & features.
+      - name: Screenshots of File Properties, Digital Signatures and Apps and features
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $shots = Join-Path $env:RUNNER_TEMP 'file-properties\screenshots'
+          $tree = "build\windows\$env:APP_ARCH\runner\Release"
+          $setup = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          $files = @("$tree\otzaria.exe", "$tree\otzaria_updater.exe", $setup.FullName, (Join-Path $env:INSTALL_DIR 'unins000.exe'))
+          ./tool/windows/Capture-OtzariaIdentityScreens.ps1 -File $files -OutDir $shots
+
+      - name: Silent uninstall leaves no Apps and features entry
+        shell: pwsh
+        run: |
+          $unins = Join-Path $env:INSTALL_DIR 'unins000.exe'
+          $p = Start-Process -FilePath $unins -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall exit code $($p.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (Test-Path -LiteralPath (Join-Path $env:INSTALL_DIR 'otzaria.exe')) { throw 'otzaria.exe is still installed after uninstall' }
+          $left = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -match 'Otzaria'
+          if ($left) { throw 'An Otzaria uninstall entry is still registered' }
+          Write-Host 'Uninstall removed the files and the registry entry.'
+
+      - name: Remove the TEST certificate
+        if: always()
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/remove_certificate.ps1
+          if ($env:TEST_CER -and (Test-Path -LiteralPath $env:TEST_CER)) {
+            $t = (Get-PfxCertificate -FilePath $env:TEST_CER).Thumbprint
+            Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$t" -ErrorAction SilentlyContinue
+          }
+
       - name: Upload the file-properties report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
