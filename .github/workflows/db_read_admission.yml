@@ -92,7 +92,12 @@ jobs:
           --legacy-workflow .github/workflows/db_read_admission.yml
           --github-output "$GITHUB_OUTPUT"
 
+      # אותו SDK מותקן לאותו נתיב: התקנה שנייה משחזרת cache מעל ה-SDK הקיים, ו-git fetch
+      # נכשל ב-"shallow file has changed". ה-SDK של ה-baseline כבר ב-PATH.
       - name: Setup revised Flutter
+        if: >-
+          steps.revised-version.outputs.version != steps.baseline-version.outputs.version
+          || hashFiles('revised/.github/otzaria-sdk.json') != hashFiles('baseline/.github/otzaria-sdk.json')
         uses: ./revised/.github/actions/setup-flutter
         with:
           flutter-version: ${{ steps.revised-version.outputs.version }}
