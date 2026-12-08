@@ -27,7 +27,7 @@ class AppWindowKeys {
 
   final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
 
-  /// חי כחלון ולא כרצועת הכרטיסיות, שיורדת מהעץ בכל מסך שאינו עיון.
+  /// נשמר בחלון גם כשהרצועה אינה מוצגת, למשל בספרייה ובהגדרות.
   late final TabThumbnailCache tabThumbnails = TabThumbnailCache(
     capture: tabContentBoundaries.captureThumbnail,
   );
