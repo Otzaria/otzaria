@@ -158,28 +158,6 @@ class PdfBookSearchView extends StatefulWidget {
     return lastHeaderIndex;
   }
 
-  /// ההתאמה הראשונה שאליה עוברים כשטרם נבחרה תוצאה: מהעמוד הנוכחי ואילך
-  /// (בחזרה: האחרונה שלפניו), ובלי כאלה עוטפים לצד השני. null כשאין התאמות.
-  static int? navigationStartIndex(
-    List<PdfTextSearchResult> matches, {
-    required int currentPage,
-    required bool forward,
-  }) {
-    if (matches.isEmpty) return null;
-    var low = 0;
-    var high = matches.length;
-    while (low < high) {
-      final mid = (low + high) >> 1;
-      if (matches[mid].pageNumber < currentPage) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-    if (forward) return low < matches.length ? low : 0;
-    return low > 0 ? low - 1 : matches.length - 1;
-  }
-
   /// הודעה כשמסלול המנוע החזיר 0 תוצאות והספר כלל אינו באינדקס —
   /// בלעדיה "אין תוצאות" הגנרי מסתיר מהמשתמש את הסיבה האמיתית.
   @visibleForTesting
@@ -636,7 +614,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   void _cancelPageScanWait() {
     final searcher = widget.textSearcher;
     if (searcher is CenteredTextSearchSession) {
-      searcher.cancelPageHighlightNavigation();
+      searcher.cancelSearchNavigation();
     }
     final waiter = _pageScanWaiter;
     _pageScanWaiter = null;
@@ -842,6 +820,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       _onIncomingSearchConfiguration,
     );
     widget.textSearcher.addListener(_onTextSearcherMatchesChanged);
+    widget.searchController.addListener(_onNavigationQueryChanged);
     // Keep the loading state until the first engine query is dispatched.
     _isSearching =
         !_isSimpleSearch &&
@@ -854,6 +833,10 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   @override
   void didUpdateWidget(covariant PdfBookSearchView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchController != widget.searchController) {
+      oldWidget.searchController.removeListener(_onNavigationQueryChanged);
+      widget.searchController.addListener(_onNavigationQueryChanged);
+    }
     final searcherChanged = !identical(
       oldWidget.textSearcher,
       widget.textSearcher,
@@ -867,11 +850,15 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     if (!searcherChanged) {
       if (oldWidget.bookTitle != widget.bookTitle ||
           oldWidget.pdfFilePath != widget.pdfFilePath) {
+        _cancelPageScanWait();
         final showingSimpleResults = identical(_searchResults, _simpleResults);
         _simpleResults.reset();
         if (showingSimpleResults) _updateSimpleResults();
       }
       return;
+    }
+    if (oldWidget.textSearcher case final CenteredTextSearchSession old) {
+      old.cancelSearchNavigation();
     }
     oldWidget.textSearcher.removeListener(_onTextSearcherMatchesChanged);
     widget.textSearcher.addListener(_onTextSearcherMatchesChanged);
@@ -1131,15 +1118,20 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     if (_searchResults.isEmpty && !isScanning) return null;
     final current = searcher.currentIndex;
     final hasResults = _searchResults.isNotEmpty;
+    final canWaitForResults =
+        searcher is CenteredTextSearchSession && isScanning;
     return SearchResultNavigator(
       previousTooltip: 'התוצאה הקודמת',
       nextTooltip: 'התוצאה הבאה',
       onStop: isScanning ? searcher.stopTextSearch : null,
-      onPrevious: hasResults && (current ?? 0) > 0
+      onPrevious:
+          canWaitForResults || (hasResults && (current == null || current > 0))
           ? () => navigateSearchMatch(forward: false)
           : null,
       onNext:
-          hasResults && (current == null || current < _searchResults.length - 1)
+          canWaitForResults ||
+              (hasResults &&
+                  (current == null || current < _searchResults.length - 1))
           ? () => navigateSearchMatch(forward: true)
           : null,
     );
@@ -1172,31 +1164,31 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     return ++_navigationRequest;
   }
 
-  void _submitSearch() {
-    final query = widget.searchController.text;
-    if (_navigationQuery != query ||
-        searchableInBookQuery(query) == null ||
-        !widget.textSearcher.isActive) {
-      return;
-    }
-    navigateSearchMatch(forward: true);
+  void _onNavigationQueryChanged() {
+    if (_navigationQuery != widget.searchController.text) _cancelPageScanWait();
   }
 
+  void _submitSearch() => navigateSearchMatch(forward: true);
+
   void navigateSearchMatch({required bool forward}) {
-    _beginResultNavigation();
+    final query = widget.searchController.text;
     final searcher = widget.textSearcher;
-    if (searcher is CenteredTextSearchSession && searcher.isPageHighlighting) {
-      unawaited(
-        searcher.navigatePageHighlight(
-          forward: forward,
-          beforeNavigate: widget.onNavigationStarted,
-        ),
+    if (_navigationQuery != query ||
+        searchableInBookQuery(query) == null ||
+        !searcher.isActive) {
+      return;
+    }
+    _beginResultNavigation();
+    if (searcher is CenteredTextSearchSession) {
+      searcher.navigateSearchMatch(
+        forward: forward,
+        beforeNavigate: widget.onNavigationStarted,
       );
       return;
     }
     final currentPage = searcher.controller?.pageNumber;
     if (searcher.currentIndex == null && currentPage != null) {
-      final start = PdfBookSearchView.navigationStartIndex(
+      final start = CenteredTextSearchSession.navigationStartIndex(
         searcher.matches,
         currentPage: currentPage,
         forward: forward,
@@ -1246,6 +1238,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
     widget.incomingSearchConfiguration?.removeListener(
       _onIncomingSearchConfiguration,
     );
+    widget.searchController.removeListener(_onNavigationQueryChanged);
     widget.textSearcher.removeListener(_onTextSearcherMatchesChanged);
     _cancelPageScanWait();
     _engineSearch.cancel();

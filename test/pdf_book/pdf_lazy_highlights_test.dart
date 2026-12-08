@@ -526,6 +526,7 @@ Future<void> main() async {
         final index = restorer.onSearcherUpdate(
           session: session.searchSession,
           isSearching: session.isSearching,
+          isSearchComplete: session.isSearchComplete,
           matchCount: session.matches.length,
           hasCurrentMatch: session.currentIndex != null,
         );
