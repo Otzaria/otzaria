@@ -345,12 +345,17 @@ class SemanticModePanel extends StatelessWidget {
                   coveredFilePaths: coveredBookFilePaths,
                   onChanged: onScopeChanged,
                 ),
-              FilterChip(
-                key: const ValueKey('semantic-include-lexical'),
-                label: Text(context.settingsText('שלב גם התאמה מילולית')),
-                visualDensity: VisualDensity.compact,
-                selected: includeLexical,
-                onSelected: onIncludeLexicalChanged,
+              Tooltip(
+                message: context.settingsText(
+                  'כבוי: רק קטעים שנמצאו לפי המשמעות. פעיל: גם קטעים שמכילים את מילות החיפוש או צורות שלהן.',
+                ),
+                child: FilterChip(
+                  key: const ValueKey('semantic-include-lexical'),
+                  label: Text(context.settingsText('שלב גם התאמה מילולית')),
+                  visualDensity: VisualDensity.compact,
+                  selected: includeLexical,
+                  onSelected: onIncludeLexicalChanged,
+                ),
               ),
               FilterChip(
                 key: const ValueKey('semantic-group-identical'),
