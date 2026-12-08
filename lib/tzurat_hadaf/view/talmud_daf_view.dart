@@ -297,7 +297,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       _manualZoom = false;
   int? _mousePointer, _pressOnSelection;
   String? _dragText;
-  Offset? _dragGlobal;
+  Offset? _dragGlobal, _pressAt;
   DateTime _lastTurn = DateTime.fromMillisecondsSinceEpoch(0);
   int? _pendingEdge, _pendingEdgeTarget;
   _Edge? _hoveredEdge;
@@ -759,6 +759,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     // לחיצה על הבחירה שומרת אותה: אולי זו תחילת גרירה החוצה.
     if (_onSelection(e.position)) {
+      _pressAt = e.position;
       setState(() => _pressOnSelection = e.pointer);
     } else if (_begin(e.position)) {
       _mousePointer = e.pointer;
@@ -772,8 +773,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   void _pointerEnd(PointerEvent e) {
     if (_pressOnSelection == e.pointer) {
       setState(() => _pressOnSelection = null);
-      // שחרור בלי גרירה הוא לחיצה רגילה, שמבטלת את הבחירה.
-      if (e is PointerUpEvent && _begin(e.position)) _finish();
+      // שחרור בלי גרירה הוא לחיצה רגילה, שמבטלת את הבחירה; אחרי גרירה החוצה
+      // הבחירה נשארת.
+      if (e is PointerUpEvent &&
+          (e.position - _pressAt!).distance < kTouchSlop &&
+          _begin(e.position)) {
+        _finish();
+      }
     }
     if (_mousePointer == e.pointer) _finish();
   }

@@ -100,6 +100,22 @@ void main() {
     await inside.up();
     await settle(t);
     expect(pager.selection.hasSelection, isFalse);
+
+    // אחרי גרירה החוצה מגיע שחרור רחוק מנקודת הלחיצה: הבחירה נשארת.
+    await select.down(point(0));
+    await t.pump();
+    await select.moveTo(point(text.length - 1));
+    await t.pump();
+    await select.up();
+    await settle(t);
+    final dragged = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await dragged.down(point(2));
+    await t.pump();
+    await dragged.moveTo(point(2) + const Offset(0, 60));
+    await t.pump();
+    await dragged.up();
+    await settle(t);
+    expect(await pager.selection.selectedText(), selected);
     debugDefaultTargetPlatformOverride = null;
     await t.pumpWidget(const SizedBox());
     await settle(t);
