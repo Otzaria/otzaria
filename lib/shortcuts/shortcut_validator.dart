@@ -28,6 +28,10 @@ class ShortcutValidator {
   /// פתיחת רשימת קיצורי המקשים (הגדרות ← קיצורים), ללא ברירת מחדל.
   static const String openShortcutsListKey = 'key-shortcut-open-shortcuts-list';
 
+  /// הרחבה/כיווץ של כל המפרשים, כמו כפתור הסרגל — אופציונלי, ללא ברירת מחדל.
+  static const String toggleAllCommentariesKey =
+      'key-shortcut-toggle-all-commentaries';
+
   /// חזרה לכרטיסייה האחרונה שנצפתה — אופציונלי, ללא ברירת מחדל.
   static const String lastViewedTabKey = 'key-shortcut-last-viewed-tab';
 
@@ -267,6 +271,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane',
     'key-shortcut-toggle-commentators-pane',
     'key-shortcut-open-commentators-tab',
+    toggleAllCommentariesKey,
     'key-shortcut-prev-segment',
     'key-shortcut-next-segment',
     'key-shortcut-prev-toc',
@@ -351,6 +356,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane': 'ctrl+shift+l',
     'key-shortcut-toggle-commentators-pane': 'ctrl+shift+c',
     'key-shortcut-open-commentators-tab': '',
+    toggleAllCommentariesKey: '',
     'key-shortcut-prev-segment': 'alt+arrowup',
     'key-shortcut-next-segment': 'alt+arrowdown',
     'key-shortcut-prev-toc': 'alt+pageup',
@@ -428,6 +434,7 @@ class ShortcutValidator {
     'key-shortcut-toggle-nav-pane': 'פתח/סגור חלונית ניווט',
     'key-shortcut-toggle-commentators-pane': 'פתח/סגור חלונית מפרשים',
     'key-shortcut-open-commentators-tab': 'פתח כרטיסיית מפרשים',
+    toggleAllCommentariesKey: 'הרחב/כווץ את כל המפרשים',
     'key-shortcut-prev-segment': 'הקטע הקודם',
     'key-shortcut-next-segment': 'הקטע הבא',
     'key-shortcut-prev-toc': 'הדף/פרק הקודם',

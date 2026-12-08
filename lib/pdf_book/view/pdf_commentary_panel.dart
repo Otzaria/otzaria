@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
@@ -1293,19 +1294,21 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       autofocus: widget.isFullScreen,
       scrollController: _itemScrollController,
       onNavigationStart: _cancelPendingNavigation,
-      onKeyEvent: (_, event) => ContextMenuUtils.reportCommentaryErrorShortcut(
-        context,
-        event,
-        link:
-            _lastSelectedLink ??
-            selectedItemLinks(
-              _itemKeys,
-              _orderedLinks,
-              _getLinkKey,
-            ).singleOrNull,
-        selectedText: _currentSelectedText,
-        fontSize: widget.fontSize,
-      ),
+      onKeyEvent: (_, event) =>
+          toggleAllCommentariesShortcut(event, toggleAllExpanded) ??
+          ContextMenuUtils.reportCommentaryErrorShortcut(
+            context,
+            event,
+            link:
+                _lastSelectedLink ??
+                selectedItemLinks(
+                  _itemKeys,
+                  _orderedLinks,
+                  _getLinkKey,
+                ).singleOrNull,
+            selectedText: _currentSelectedText,
+            fontSize: widget.fontSize,
+          ),
       child: SelectedTextDragRegion(
         selectedText: () => _currentSelectedText,
         captureContent: _captureSelectedTextDrag,

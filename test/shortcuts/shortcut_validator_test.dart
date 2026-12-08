@@ -201,6 +201,16 @@ void main() {
     });
   });
 
+  test(
+    'קיצור אופציונלי להרחבת/כיווץ כל המפרשים, בלי ברירת מחדל (issue #6836)',
+    () {
+      const key = 'key-shortcut-toggle-all-commentaries';
+      expect(ShortcutValidator.shortcutKeys, contains(key));
+      expect(ShortcutValidator.defaultShortcuts[key], '');
+      expect(ShortcutValidator.shortcutNames[key], 'הרחב/כווץ את כל המפרשים');
+    },
+  );
+
   group('openToolShortcutKeys', () {
     test(
       'כל מפתח רשום ב-shortcutKeys, defaultShortcuts (ריק) ו-shortcutNames',
