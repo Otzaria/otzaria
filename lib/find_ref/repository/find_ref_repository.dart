@@ -4386,8 +4386,9 @@ class FindRefRepository {
               ),
           titleWordMatches: title.match.titleWordMatches,
           citationMatch: findRefCitationMatch(
-            query.isDafCitation,
+            query,
             r.reference,
+            isSourceLine: r.isSourceLine,
           ),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.

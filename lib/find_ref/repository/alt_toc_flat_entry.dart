@@ -752,7 +752,7 @@ _BookRows<T> _rankedBookRows<T>(
     (hit == null ? rows : replacers).add(
       book.key(
         e,
-        citationMatch: findRefCitationMatch(query.isDafCitation, reference),
+        citationMatch: findRefCitationMatch(query, reference),
         reference: reference,
         segment: segment,
       ),
