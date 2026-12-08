@@ -133,6 +133,19 @@ void main() {
     });
   });
 
+  test('ייצוא הנתונים הנלווים לגיבוי אינו חוסם (#6889)', () async {
+    await db.close();
+
+    final aux = await whileLocked(
+      () => db.exportPluginAuxData('p1'),
+      exclusive: true,
+    );
+
+    expect(aux['permissions']!.single['permission'], 'network.access');
+    expect(aux['kvStore']!.single['value_json'], '"v"');
+    expect(aux['publishedRecords']!.single['record_key'], 'e1');
+  });
+
   test('סגירה אינה חוסמת כשכותב אחר מחזיק את המסד (#6395)', () async {
     await db.database;
     final observer = sqlite3.open(dbPath)

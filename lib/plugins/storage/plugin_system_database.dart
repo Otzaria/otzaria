@@ -1670,7 +1670,15 @@ class PluginSystemDatabase {
   Future<Map<String, List<Map<String, dynamic>>>> exportPluginAuxData(
     String pluginId,
   ) async {
-    final db = await database;
+    await database;
+    // ה-KV והרשומות יכולים להגיע לכמה MB, ופענוח המחרוזות ב-UI תוקע אותו (#6889).
+    return _readInIsolate(_selectPluginAuxData, pluginId);
+  }
+
+  static Map<String, List<Map<String, dynamic>>> _selectPluginAuxData(
+    Database db,
+    String pluginId,
+  ) {
     final permissions = db.select(
       'SELECT permission, granted, granted_at FROM plugin_permission_grant WHERE plugin_id = ?',
       [pluginId],
