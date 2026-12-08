@@ -4721,6 +4721,115 @@ void main() {
         ),
       );
     });
+
+    test(
+      '$_assistant: המטמון מנקה שאריות ישנות ואת הרכיבים שהושלמו אחרי האימות',
+      () {
+        final script = _script(_assistant);
+        final buildQueue = _routine(script, 'function BuildQueue(');
+        final prepare = _routine(script, 'function PrepareOutput(');
+        final next = _routine(script, 'function NextButtonClick(');
+        final deinit = _routine(script, 'procedure DeinitializeSetup(');
+        final other = _routine(script, 'function OtherAssistantActive(');
+        final inside = _routine(script, 'function PathInsideCacheDir(');
+        final prune = _routine(script, 'procedure PruneStaleCache(');
+        final current = _routine(script, 'function CacheEntryIsCurrent(');
+        final matches = _routine(script, 'function CacheMatchesEntry(');
+        final remove = _routine(script, 'procedure RemoveCachedAsset(');
+        final cleanup = _routine(script, 'procedure CleanupPreparedCache(');
+
+        expect(next, contains('CacheAcquireLease();'));
+        expect(next, contains('CacheReleaseLease();'));
+        expect(deinit, contains('CacheReleaseLease();'));
+        expect(buildQueue, contains('PruneStaleCache();'));
+        final strictVerify = prepare.indexOf('StrictVerifyOutput()');
+        final placeZmanenu = prepare.indexOf('PlaceZmanenu(ZmanenuFolder');
+        final cleanupCall = prepare.indexOf(
+          'CleanupPreparedCache(ZmanenuFolder)',
+        );
+        expect(strictVerify, greaterThanOrEqualTo(0));
+        expect(placeZmanenu, greaterThanOrEqualTo(0));
+        expect(cleanupCall, greaterThan(strictVerify));
+        expect(cleanupCall, greaterThan(placeZmanenu));
+
+        expect(other, contains(r'\.assistant-*.lease'));
+        expect(other, contains(r'\*.partial.lock'));
+        expect(other, contains('CacheFileIsLocked('));
+        expect(inside, contains('Pos(AddBackslash(Cache), Target) = 1'));
+
+        expect(prune, contains('if not ManifestLoaded then'));
+        expect(prune, contains('PathInsideCacheDir(OutputBaseDir())'));
+        expect(prune, contains('PathInsideCacheDir(OutputDir())'));
+        expect(prune, contains('if OtherAssistantActive() then'));
+        expect(
+          prune,
+          contains('(Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0'),
+        );
+        expect(prune, contains('not CacheEntryIsCurrent(Rec.Name)'));
+        expect(prune, contains('Log('));
+
+        expect(current, contains('CacheLeaseName'));
+        expect(
+          current,
+          contains('CacheMatchesEntry(FileName, AssetName[I], AssetSha[I])'),
+        );
+        expect(
+          current,
+          contains('CacheMatchesEntry(FileName, PartName[I], PartSha[I])'),
+        );
+        expect(current, contains('if not ZmanenuLoaded then'));
+        expect(current, contains('ZmanenuArchive'));
+        expect(
+          current,
+          contains(
+            'CacheMatchesEntry(FileName, ZmanenuName[I], ZmanenuSha[I])',
+          ),
+        );
+
+        expect(matches, contains("Name + '.sha256'"));
+        expect(matches, contains("Name + '.partial.lock'"));
+        expect(matches, contains('if Length(Sha) < 12 then'));
+        expect(
+          matches,
+          contains("not EndsWithText(FileName, '.probe.partial')"),
+        );
+
+        expect(remove, contains('PathInsideCacheDir(OutputTargetDir)'));
+        expect(
+          remove,
+          contains("CacheFileIsLocked(CachePath(Name) + '.partial.lock')"),
+        );
+        expect(remove, contains('DeleteFile(MarkerPath(Name))'));
+        expect(remove, contains("Path + '.download'"));
+        expect(
+          remove,
+          contains('(Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0'),
+        );
+        expect(remove, contains("not EndsWithText(Rec.Name, '.lock')"));
+
+        expect(cleanup, contains('if OtherAssistantActive() then'));
+        expect(cleanup, contains('if not CompSelected[C] then'));
+        expect(cleanup, contains('if ZmanenuSelected() then'));
+        expect(
+          cleanup,
+          contains(
+            'RemoveCachedAsset(PartName[P], PartSha[P], AssetOutputDir(A))',
+          ),
+        );
+        expect(
+          cleanup,
+          contains(
+            'RemoveCachedAsset(AssetName[A], AssetSha[A], AssetOutputDir(A))',
+          ),
+        );
+        expect(
+          cleanup,
+          contains(
+            'RemoveCachedAsset(ZmanenuName[Z], ZmanenuSha[Z], ZmanenuFolder)',
+          ),
+        );
+      },
+    );
   });
 
   group('המתקינים בשכבת התצוגה של אוצריא', () {
