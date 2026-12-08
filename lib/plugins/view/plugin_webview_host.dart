@@ -595,6 +595,7 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
       pluginId: plugin.pluginId,
       policy: await policy,
       fileServerPort: await PluginFileServer.instance.ensurePort(),
+      assetOrigin: _pluginAssetOrigin,
       devServerOrigin: plugin.isLocalhostDev ? plugin.devRootPath : null,
     );
     if (!mounted || !identical(policy, _networkPolicy)) return;

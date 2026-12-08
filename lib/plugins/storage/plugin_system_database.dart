@@ -237,6 +237,12 @@ class PluginSystemDatabase {
         'windows_storage_origin TEXT',
       );
     }
+    if (!cols.any((c) => c['name'] == 'linux_isolated_storage')) {
+      db.execute(
+        'ALTER TABLE plugin_installation ADD COLUMN '
+        'linux_isolated_storage INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     final hasHiddenCol = cols.any((c) => c['name'] == 'hidden_from_tools');
     if (!hasHiddenCol) {
       db.execute(
@@ -316,7 +322,8 @@ class PluginSystemDatabase {
         source_type TEXT NOT NULL DEFAULT 'packaged',
         dev_root_path TEXT,
         user_order INTEGER,
-        windows_storage_origin TEXT
+        windows_storage_origin TEXT,
+        linux_isolated_storage INTEGER NOT NULL DEFAULT 0
       )
     ''');
 

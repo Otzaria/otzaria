@@ -17,7 +17,8 @@ bool isPluginAssetScheme(String scheme) =>
 
 List<String> get pluginAssetResourceSchemes => !pluginAssetSchemeEnabled
     ? const []
-    : defaultTargetPlatform == TargetPlatform.windows
+    : defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux
     ? const [pluginAssetScheme, isolatedPluginAssetScheme]
     : const [pluginAssetScheme];
 
@@ -27,18 +28,21 @@ List<String> get pluginAssetResourceSchemes => !pluginAssetSchemeEnabled
 /// `allowFileAccessFromFileURLs` היה נותן ל-JS של התוסף לקרוא כל קובץ בדיסק.
 /// בווינדוס: לכל דפי `file://` יש origin אחד, ולכן כל התוספים חלקו
 /// localStorage ו-IndexedDB — `clear()` בתוסף אחד מחק את כל השאר (issue #6809).
+/// בלינוקס: WebKit נותן לדף `file://` בלי גישה לקבצים origin אטום, וחוסם
+/// סקריפט מודול ו-`fetch()` יחסי (issue #6499).
 /// מ-origin אמיתי אפשר גם לטעון מודולים (Chromium חוסם אותם מ-`file://`).
 bool get pluginAssetSchemeEnabled =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows);
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux);
 
 /// ה-host שבו מוגש [pluginId] — origin נפרד לכל תוסף, כך שאחסון הדפדפן
 /// (localStorage/IndexedDB) מבודד ביניהם.
 String pluginAssetHost(String pluginId) =>
     pluginId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.-]'), '-');
 
-/// The isolated Windows host encodes the full plugin ID, preserving
+/// The isolated host encodes the full plugin ID, preserving
 /// punctuation differences and keeping browser storage stable across installs.
 String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
   if (!isolated) return '$pluginAssetScheme://${pluginAssetHost(pluginId)}';
@@ -54,8 +58,13 @@ String pluginAssetOrigin(String pluginId, {bool isolated = false}) {
 /// its original file origin remains available if its UI returns.
 String? pluginAssetOriginFor(InstalledPlugin plugin) {
   if (plugin.isLocalhostDev || !pluginAssetSchemeEnabled) return null;
-  if (defaultTargetPlatform != TargetPlatform.windows) {
+  if (defaultTargetPlatform == TargetPlatform.macOS) {
     return pluginAssetOrigin(plugin.pluginId);
+  }
+  if (defaultTargetPlatform == TargetPlatform.linux) {
+    return plugin.linuxIsolatedStorage
+        ? pluginAssetOrigin(plugin.pluginId, isolated: true)
+        : null;
   }
   return switch (plugin.resolvedWindowsStorageOrigin) {
     PluginWindowsStorageOrigin.isolated => pluginAssetOrigin(

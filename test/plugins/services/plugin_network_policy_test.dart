@@ -311,18 +311,22 @@ void main() {
     test('דף התוסף עצמו ותוכן מקומי מותרים', () {
       expect(_allowed(rules, 'data:image/png;base64,AAAA'), isTrue);
       expect(_allowed(rules, 'blob:null/1234'), isTrue);
-      if (pluginAssetSchemeEnabled) {
-        expect(
-          _allowed(rules, '$pluginAssetScheme://test.plugin/index.html'),
-          isTrue,
-        );
-        expect(
-          _allowed(rules, '$pluginAssetScheme://other.plugin/index.html'),
-          isFalse,
-        );
-      } else {
-        expect(_allowed(rules, 'file:///plugins/test/index.html'), isTrue);
-      }
+      expect(_allowed(rules, 'file:///plugins/test/index.html'), isTrue);
+    });
+
+    test('קבצים שמוגשים בסכימה: רק המקור של התוסף, בלי file://', () {
+      final own = pluginAssetOrigin('test.plugin', isolated: true);
+      final served = buildPluginContentBlockers(
+        pluginId: 'test.plugin',
+        fileServerPort: 53111,
+        policy: PluginNetworkPolicy.none,
+        assetOrigin: own,
+      );
+      final other = pluginAssetOrigin('other.plugin', isolated: true);
+
+      expect(_allowed(served, '$own/index.html'), isTrue);
+      expect(_allowed(served, '$other/index.html'), isFalse);
+      expect(_allowed(served, 'file:///plugins/test/index.html'), isFalse);
     });
 
     test('קידומת עם תו שאינו בטוח לביטוי נפסלת ולא מותרת', () async {
@@ -348,6 +352,7 @@ void main() {
       expect(_allowed(dev, 'http://localhost:5173/src/main.ts'), isTrue);
       expect(_allowed(dev, 'ws://localhost:5173/'), isTrue);
       expect(_allowed(dev, 'http://localhost:5174/'), isFalse);
+      expect(_allowed(dev, 'file:///plugin/index.html'), isFalse);
     });
   });
 }

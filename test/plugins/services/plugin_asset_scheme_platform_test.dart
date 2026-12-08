@@ -16,6 +16,7 @@ void main() {
     String id = 'com.example.plugin',
     PluginWindowsStorageOrigin? storageOrigin,
     bool headless = false,
+    bool linuxIsolatedStorage = false,
   }) {
     final manifest = PluginManifest.fromJson({
       'id': id,
@@ -36,6 +37,7 @@ void main() {
       installedAt: DateTime(2026),
       updatedAt: DateTime(2026),
       windowsStorageOrigin: storageOrigin,
+      linuxIsolatedStorage: linuxIsolatedStorage,
     );
   }
 
@@ -79,9 +81,7 @@ void main() {
   test(
     'new Windows foreground and background share only their plugin origin',
     () {
-      final a = plugin(
-        storageOrigin: PluginWindowsStorageOrigin.isolated,
-      );
+      final a = plugin(storageOrigin: PluginWindowsStorageOrigin.isolated);
       final b = plugin(
         storageOrigin: PluginWindowsStorageOrigin.isolated,
         id: 'com.example.other',
@@ -118,13 +118,51 @@ void main() {
     },
   );
 
-  test('macOS keeps its scheme and Linux/Android stay on file URLs', () {
-    final fresh = plugin(storageOrigin: PluginWindowsStorageOrigin.isolated);
+  test('macOS and Linux use the scheme and Android stays on file URLs', () {
+    final fresh = plugin(
+      storageOrigin: PluginWindowsStorageOrigin.isolated,
+      linuxIsolatedStorage: true,
+    );
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(pluginAssetOriginFor(fresh), startsWith('otzaria-plugin://'));
-    for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
-      debugDefaultTargetPlatformOverride = platform;
-      expect(pluginAssetOriginFor(fresh), isNull, reason: '$platform');
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(
+      pluginAssetOriginFor(fresh),
+      pluginAssetOrigin(fresh.pluginId, isolated: true),
+    );
+    expect(pluginAssetResourceSchemes, [
+      pluginAssetScheme,
+      isolatedPluginAssetScheme,
+    ]);
+    final roundTrip = InstalledPlugin.fromDbMap(fresh.toDbMap());
+    expect(pluginAssetOriginFor(roundTrip), pluginAssetOriginFor(fresh));
+    expect(
+      pluginAssetOriginFor(
+        roundTrip.copyWith(manifest: plugin(headless: true).manifest),
+      ),
+      pluginAssetOriginFor(fresh),
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(pluginAssetOriginFor(fresh), isNull);
+  });
+
+  test('Linux installs that predate the scheme keep their file origin', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    for (final old in [
+      plugin(),
+      plugin(headless: true),
+      plugin(storageOrigin: PluginWindowsStorageOrigin.legacyFile),
+      plugin(storageOrigin: PluginWindowsStorageOrigin.legacyHeadless),
+      // Pre-scheme dev installs and portable Windows installs have this marker.
+      plugin(storageOrigin: PluginWindowsStorageOrigin.isolated),
+      plugin(
+        storageOrigin: PluginWindowsStorageOrigin.isolated,
+        headless: true,
+      ),
+    ]) {
+      expect(pluginAssetOriginFor(old), isNull);
+      final updated = old.copyWith(manifest: plugin(headless: true).manifest);
+      expect(pluginAssetOriginFor(updated), isNull);
     }
   });
 }
