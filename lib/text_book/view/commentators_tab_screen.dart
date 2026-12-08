@@ -833,6 +833,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                   onPrevMinor: () => _navigateToPrevVerse(chapters),
                   onNextMinor: () => _navigateToNextVerse(chapters),
                   onNextMajor: () => _navigateToNextChapter(chapters),
+                  onToggleAllExpanded: () =>
+                      _commentaryKey.currentState?.toggleAllExpanded(),
                 ),
                 child: Scaffold(
                   body: AppTopBarLayout(

@@ -293,6 +293,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['מפרשים', 'כרטיסייה', 'טאב', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.toggle_all_commentaries',
+      title: 'קיצור להרחבת/כיווץ כל המפרשים',
+      subtitle: 'פתח הכל / כווץ הכל בחלונית ובכרטיסיית המפרשים',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.toggleAllCommentariesKey,
+      keywords: ['מפרשים', 'הרחב', 'כווץ', 'פתח הכל', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.toggle_pdf_view',
       title: 'קיצור להחלפת מצב תצוגה PDF/טקסט',
       subtitle: 'מעבר בין תצוגת PDF לתצוגת טקסט',
@@ -1145,6 +1154,12 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: 'key-shortcut-open-commentators-tab',
               label: context.settingsText('פתח כרטיסיית מפרשים'),
               icon: FluentIcons.open_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.toggleAllCommentariesKey,
+              label: context.settingsText('הרחב/כווץ את כל המפרשים'),
+              icon: FluentIcons.arrow_expand_all_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(

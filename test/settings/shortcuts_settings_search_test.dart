@@ -41,7 +41,7 @@ void main() {
               entry.id != 'shortcuts.reset' && entry.id != 'shortcuts.fixed',
         )
         .toList();
-    expect(entries, hasLength(55));
+    expect(entries, hasLength(56));
     expect(
       entries.map((entry) => entry.expandSection).toSet(),
       hasLength(entries.length),

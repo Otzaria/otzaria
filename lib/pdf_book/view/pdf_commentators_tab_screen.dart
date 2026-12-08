@@ -816,6 +816,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         onPrevMinor: _navigateToPrevParagraph,
         onNextMinor: _navigateToNextParagraph,
         onNextMajor: _navigateToNextHeading,
+        onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),
       ),
       child: Scaffold(
         body: AppTopBarLayout(

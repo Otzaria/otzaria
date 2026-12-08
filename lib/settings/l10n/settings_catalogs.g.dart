@@ -849,6 +849,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הרחב': 'Expand',
     'הרחב את עמודת הכרטיסיות': 'Expand the tab column',
     'הרחב הכל': 'Expand all',
+    'הרחב/כווץ את כל המפרשים': 'Expand/Collapse All Meforshim',
     'הרחבה וכיווץ של הכותרות': 'Expand and collapse headings',
     'הרחבת המילה בתרגומיה מהמילון הארמי-עברי, בשני הכיוונים (איתא↔יש).': 'Expands the word with its translations from the Aramaic-Hebrew dictionary, in both directions (איתא↔יש).',
     'הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב.': 'The saved record does not match the book currently available. The record has been kept unchanged. You can update the library or reload the record.',

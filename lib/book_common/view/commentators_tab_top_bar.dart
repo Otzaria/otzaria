@@ -27,6 +27,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
   required VoidCallback onPrevMinor,
   required VoidCallback onNextMinor,
   required VoidCallback onNextMajor,
+  required VoidCallback onToggleAllExpanded,
 }) {
   if (ShortcutHelper.shouldIgnoreWhileEditing(event)) {
     return KeyEventResult.ignored;
@@ -40,6 +41,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
       ('key-shortcut-prev-segment', onPrevMinor),
       ('key-shortcut-next-segment', onNextMinor),
       ('key-shortcut-next-toc', onNextMajor),
+      (ShortcutValidator.toggleAllCommentariesKey, onToggleAllExpanded),
       (
         ShortcutValidator.zoomInKey,
         () => onZoom(readingFontSizeStep),
@@ -60,6 +62,27 @@ KeyEventResult handleCommentatorsTabShortcuts(
     }
   }
   return KeyEventResult.ignored;
+}
+
+/// קיצור "הרחב/כווץ את כל המפרשים" בחלונית מפרשים שבפוקוס (issue #6836).
+/// null כשהאירוע אינו הקיצור, כדי שהטיפול הרגיל של החלונית ימשיך.
+KeyEventResult? toggleAllCommentariesShortcut(
+  KeyEvent event,
+  VoidCallback onToggleAllExpanded,
+) {
+  if (ShortcutHelper.shouldIgnoreWhileEditing(event) ||
+      ShortcutHelper.isEditingText ||
+      !ShortcutHelper.matchesShortcut(
+        event,
+        ShortcutValidator.getShortcutValue(
+              ShortcutValidator.toggleAllCommentariesKey,
+            ) ??
+            '',
+      )) {
+    return null;
+  }
+  onToggleAllExpanded();
+  return KeyEventResult.handled;
 }
 
 /// The top bar of a commentators tab, for text and PDF books: the side pane
