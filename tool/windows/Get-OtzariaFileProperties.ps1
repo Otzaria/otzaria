@@ -146,3 +146,6 @@ if ($bad.Count -gt 0) {
   Write-Host "Otzaria-owned files with problems: $($bad.Count)"
   if ($Strict) { exit 1 }
 }
+
+# Explicit success code: the callers test $LASTEXITCODE, which is $null when nothing native ran.
+exit 0
