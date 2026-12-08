@@ -638,11 +638,8 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
                 animatedOccupied - _wideOuterSideGap - kPaneHandleInnerReach;
             final outreach = BarButton.isTouch(context) && !paneOnRight
                 ? handleHitOutreach(context)
-                : math.min(
-                    handleHitOutreach(context),
-                    // הרווח שבין דופן החלונית לתוכן.
-                    animatedOccupied - inset - kPaneHandleInnerReach,
-                  );
+                // הרווח שבין דופן החלונית לתוכן.
+                : math.min(handleHitOutreach(context), _wideOuterSideGap);
             return Stack(
               children: [
                 // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
