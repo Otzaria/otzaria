@@ -3153,6 +3153,10 @@ void main() {
         "SignedListAssetName = 'otzaria-release-assets.json';",
         "SignedListSigAssetName = 'otzaria-release-assets.json.asc';",
         "VerifierExeName = 'otzaria_verify.exe';",
+        "LedgerRepository = 'Otzaria/otzaria-library-metadata';",
+        "LedgerApiUrl = 'https://api.github.com/repos/Otzaria/otzaria-library-metadata/releases/latest';",
+        "LedgerDocumentAsset = 'otzaria-library-metadata.json';",
+        "LedgerDocumentSigAsset = 'otzaria-library-metadata.json.asc';",
       ];
       for (final signed in signedConsts) {
         expect(script, contains(signed));
@@ -3251,7 +3255,8 @@ void main() {
         7,
         reason:
             'רק רשימות ה-release והמניפסטים יורדים בלי hash, וקובצי החתימה '
-            '(FetchSignatureAsset): החתימה היא שמאמתת, ולא hash',
+            '(FetchSignatureAsset ו-FetchLedgerAsset, מסמך המטא-דאטה של הספרייה): '
+            'החתימה היא שמאמתת, ולא hash',
       );
       expect(
         _routine(script, 'procedure FetchSignatureAsset('),
@@ -3292,8 +3297,10 @@ void main() {
       );
       expect(
         RegExp(r'FetchReleaseJson\(').allMatches(script).length,
-        2,
-        reason: 'FetchReleaseJson נקרא רק לרשימת ה-release',
+        3,
+        reason:
+            'FetchReleaseJson נקרא רק לרשימת ה-release, ולהנפקה האחרונה של '
+            'מאגר המטא-דאטה (LatestLedgerTag)',
       );
       expect(
         _routine(script, 'function LoadReleaseManifest('),
