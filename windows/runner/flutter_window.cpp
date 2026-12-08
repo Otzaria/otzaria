@@ -300,6 +300,9 @@ flutter::EncodableValue DescribeSystemDrag(
     bool report_hwnd = false) {
   flutter::EncodableMap info =
       DescribeTarget(drag.under, drag.cursor, self, main, report_hwnd);
+  if (drag.released_on_taskbar) {
+    info[flutter::EncodableValue("isShellTray")] = flutter::EncodableValue(true);
+  }
   info[flutter::EncodableValue("ran")] = flutter::EncodableValue(drag.ran);
   // רק לולאת ההזזה כולאת את הסמן; שחרור OLE ליד הקצה הוא שחרור אמיתי שם.
   info[flutter::EncodableValue("atTaskbarEdge")] = flutter::EncodableValue(

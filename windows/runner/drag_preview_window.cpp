@@ -412,7 +412,7 @@ std::wstring Utf16FromUtf8(const std::string& utf8) {
 HWND WindowUnderCursor(POINT pt) {
   // בלי התצוגה השאלה פשוטה. העלייה ל-root חיונית: `WindowFromPoint`
   // מחזיר את החלון הפנימי ביותר, בדרך כלל ה-view של Flutter או WebView2.
-  if (!g_window || !::IsWindowVisible(g_window)) {
+  if (g_ole_dragging.load() || !g_window || !::IsWindowVisible(g_window)) {
     const HWND under = ::WindowFromPoint(pt);
     return under ? ::GetAncestor(under, GA_ROOT) : nullptr;
   }
@@ -619,8 +619,10 @@ SystemDragResult DragWithOle() {
   // הלכידה של ה-view של Flutter; `DoDragDrop` לוכד בעצמו.
   ::ReleaseCapture();
   tab_drag_ole::Outcome outcome = tab_drag_ole::Outcome::kNotStarted;
+  std::optional<tab_drag_ole::ReleaseTarget> release;
   try {
-    outcome = tab_drag_ole::Run({g_window, g_source.load(), &MovePreviewTo});
+    outcome = tab_drag_ole::Run({g_window, g_source.load(), &MovePreviewTo},
+                                release);
   } catch (...) {
     LeaveOlePhase();
     throw;
@@ -646,10 +648,16 @@ SystemDragResult DragWithOle() {
   // התצוגה נשארת במקום השחרור; Dart פותח את החלון בפינתה.
   ::KillTimer(g_window, kFollowTimerId);
   out.ran = true;
-  ::GetCursorPos(&out.cursor);
+  if (release) {
+    out.cursor = release->cursor;
+    out.under = release->window;
+    out.released_on_taskbar = release->is_taskbar;
+  } else {
+    ::GetCursorPos(&out.cursor);
+    out.under = WindowUnderCursor(out.cursor);
+  }
   Compose(&out.cursor);
   ::GetWindowRect(g_window, &out.rect);
-  out.under = WindowUnderCursor(out.cursor);
   return out;
 }
 

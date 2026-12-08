@@ -124,6 +124,7 @@ struct SystemDragResult {
   bool snapped = false;
   // האם לולאת ההזזה רצה בפועל. רק בה הסמן נכלא בקצה אזור העבודה.
   bool move_loop_ran = false;
+  bool released_on_taskbar = false;
   POINT cursor{};
   // מה שתחת הסמן בשחרור, בהתעלמות מהתצוגה.
   HWND under = nullptr;

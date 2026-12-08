@@ -382,7 +382,14 @@ class DropSource final : public IDropSource {
     const bool have_pt = ::GetCursorPos(&pt) != FALSE;
     if (have_pt && follow_) follow_(pt);
     if (escape) return Finish(Outcome::kEscaped);
-    if (!ButtonDown(keys)) return Finish(Outcome::kReleased);
+    if (!ButtonDown(keys)) {
+      // DragLeave עלול להסתיר את חלונית התמונות לפני ש-DoDragDrop חוזר.
+      if (have_pt) {
+        const HWND under = drag_preview::WindowUnderCursor(pt);
+        release_ = ReleaseTarget{pt, under, IsTaskbarWindow(under)};
+      }
+      return Finish(Outcome::kReleased);
+    }
     // מעל חלון אוצריא (למשל רצועת הכרטיסיות שלו) — לא ללולאת ההזזה.
     if (have_pt && snap_.Update(pt) && !OverOwnWindow(pt)) {
       return Finish(Outcome::kHandOff);
@@ -399,6 +406,7 @@ class DropSource final : public IDropSource {
   bool started() const { return started_; }
   bool finished() const { return finished_; }
   Outcome outcome() const { return outcome_; }
+  const std::optional<ReleaseTarget>& release() const { return release_; }
 
  private:
   ~DropSource() = default;
@@ -431,6 +439,7 @@ class DropSource final : public IDropSource {
   bool started_ = false;
   bool finished_ = false;
   Outcome outcome_ = Outcome::kReleased;
+  std::optional<ReleaseTarget> release_;
 };
 
 // ── גלאי הריחוף: רשת ביטחון כשה-shell אינו שולח `SC_RESTORE` ──────────────
@@ -533,7 +542,7 @@ DWORD WINAPI LookupThread(void* param) {
         static_cast<std::shared_ptr<LookupChannel>*>(param));
     channel = std::move(*arg);
   }
-  const HRESULT co = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  if (FAILED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 0;
   {
     const ComPtr<IUIAutomation> automation = CreateAutomation();
     uint64_t taken = 0;
@@ -562,7 +571,7 @@ DWORD WINAPI LookupThread(void* param) {
       }
     }
   }
-  if (SUCCEEDED(co)) ::CoUninitialize();
+  ::CoUninitialize();
   return 0;
 }
 
@@ -606,9 +615,9 @@ class Session {
   Session& operator=(const Session&) = delete;
 
  private:
-  static void CALLBACK TimerProc(HWND, UINT, UINT_PTR, DWORD) {
+  static void CALLBACK TimerProc(HWND, UINT, UINT_PTR id, DWORD) {
     // שחזור חלון שולח הודעות; השמירה מונעת כניסה חוזרת של הטיימר.
-    if (!g_session || g_session->in_tick_) return;
+    if (!g_session || g_session->timer_ != id || g_session->in_tick_) return;
     g_session->in_tick_ = true;
     g_session->Tick();
     g_session->in_tick_ = false;
@@ -627,7 +636,13 @@ class Session {
       return;
     }
     if (awaiting_ != 0) {
-      PollLookup();
+      const HWND under = ::WindowFromPoint(pt);
+      if (PhysicalDragButtonDown() &&
+          IsTaskbarWindow(under ? ::GetAncestor(under, GA_ROOT) : nullptr)) {
+        PollLookup();
+      } else {
+        awaiting_ = 0;
+      }
       return;
     }
     if (done_ || now - since_ < kDwellMs) return;
@@ -672,11 +687,12 @@ class Session {
 
   void RequestLookup(POINT pt) {
     if (!EnsureWorker()) return;
+    const DWORD tray_pid = TaskbarProcessId();
     {
       std::lock_guard<std::mutex> lock(channel_->mutex);
       awaiting_ = ++channel_->request_gen;
       channel_->pt = pt;
-      channel_->tray_pid = TaskbarProcessId();
+      channel_->tray_pid = tray_pid;
       channel_->app_id = app_id_;
     }
     channel_->wake.notify_one();
@@ -770,7 +786,7 @@ bool IsTaskbarWindow(HWND root) {
          (::GetWindowLongPtrW(root, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
 }
 
-Outcome Run(const Options& options) {
+Outcome Run(const Options& options, std::optional<ReleaseTarget>& release) {
   if (g_running) return Outcome::kBusy;
   static const UINT format = ::RegisterClipboardFormatW(kFormatName);
   if (format == 0) return Outcome::kNotStarted;
@@ -783,6 +799,12 @@ Outcome Run(const Options& options) {
     ~Reset() { g_running = false; }
   } reset;
 
+  // רק הגרירה זקוקה ל-OLE. ה-COM של ה-runner נשאר פעיל במשך חיי ה-thread.
+  if (FAILED(::OleInitialize(nullptr))) return Outcome::kNotStarted;
+  struct UninitializeOle {
+    ~UninitializeOle() { ::OleUninitialize(); }
+  } uninitialize_ole;
+
   Session session(options);
   ComPtr<IDataObject> data;
   data.Attach(new DataObject(static_cast<CLIPFORMAT>(format)));
@@ -793,6 +815,7 @@ Outcome Run(const Options& options) {
   const HRESULT hr =
       ::DoDragDrop(data.Get(), source.Get(), DROPEFFECT_MOVE, &effect);
   if (!source->started()) return Outcome::kNotStarted;
+  release = source->release();
   // `DROP` אינו אמור לקרות (השחרור מחזיר `CANCEL`), אבל משמעותו זהה.
   if (hr == DRAGDROP_S_DROP) return Outcome::kReleased;
   // כשל באמצע: כפתור לחוץ — ממשיכים בלולאת ההזזה; אחרת זה שחרור.

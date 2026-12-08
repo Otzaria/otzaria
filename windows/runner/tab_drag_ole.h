@@ -3,6 +3,8 @@
 
 #include <windows.h>
 
+#include <optional>
+
 // שלב ה-OLE של גרירת כרטיסיה מחוץ לחלון (#6844): שורת המשימות מגיבה לריחוף
 // רק בגרירת OLE, ולולאת ההזזה נכנסת רק במחוות הצמדה ([Outcome::kHandOff]).
 namespace tab_drag_ole {
@@ -41,8 +43,14 @@ struct Options {
   void (*follow)(POINT) = nullptr;
 };
 
+struct ReleaseTarget {
+  POINT cursor;
+  HWND window;
+  bool is_taskbar;
+};
+
 // מריץ את גרירת ה-OLE וחוסם עד שהיא מסתיימת.
-Outcome Run(const Options& options);
+Outcome Run(const Options& options, std::optional<ReleaseTarget>& release);
 
 }  // namespace tab_drag_ole
 
