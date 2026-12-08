@@ -216,6 +216,23 @@ void main() {
       );
       expect(companionLabelOf('תורת הבית הקצר'), 'הבית הקצר');
       expect(companionLabelOf('תורת הבית הארוך'), 'הבית הארוך');
+      expect(
+        usesHouseAndGateHeadings(TextBook(title: 'תורת הבית הארוך')),
+        isTrue,
+      );
+      expect(
+        usesHouseAndGateHeadings(TextBook(title: 'תורת הבית הקצר')),
+        isTrue,
+      );
+      expect(
+        usesHouseAndGateHeadings(
+          TextBook(
+            title: 'תורת הבית הארוך',
+            source: BookSource.attached('test'),
+          ),
+        ),
+        isFalse,
+      );
     });
 
     test('another book beside Mishnah Berurah is not its companion', () {
@@ -379,6 +396,29 @@ void main() {
       expect(CompanionBookSync.sameSimanLine(zahav, 3, eshel), isNull);
     });
 
+    test('כותרות סימן וסעיף נשמרות במלואן', () {
+      final source = toc('משבצות זהב', {
+        'סימן א: נוסח א': [('סעיף א', 11)],
+        'סימן א: נוסח ב': [('סעיף א: ביאור', 21), ('סעיף א: השלמה', 25)],
+      });
+      final target = toc('אשל אברהם', {
+        'סימן א: נוסח א': [('סעיף א', 101)],
+        'סימן א: נוסח ב': [('סעיף א: ביאור', 201), ('סעיף א: השלמה', 205)],
+      });
+      final seif = source.single.children.last.children.last;
+      seif.children.add(
+        TocEntry(text: 'הבית הראשון', index: 26, level: 4, parent: seif),
+      );
+      seif.children.add(
+        TocEntry(text: 'השער הראשון', index: 27, level: 4, parent: seif),
+      );
+
+      for (final line in [25, 26, 27]) {
+        expect(CompanionBookSync.sameSimanLine(source, line, target), 205);
+      }
+      expect(CompanionBookSync.sameSimanLine(target, 205, source), 25);
+    });
+
     group('תורת הבית (Otzaria/otzaria#6775)', () {
       const ordinals = [
         'הראשון',
@@ -471,6 +511,30 @@ void main() {
             if (gate.text.startsWith('השער ')) gate.index,
       ];
 
+      int? houseAndGateLine(
+        List<TocEntry> from,
+        int line,
+        List<TocEntry> to,
+      ) => CompanionBookSync.sameSimanLine(from, line, to, houseAndGate: true);
+
+      test('כל בית מסתנכרן לאותו בית בספר השני, בשני הכיוונים', () {
+        final arochHouses = aroch.single.children.skip(1);
+        final katzarHouses = katzar.single.children;
+        expect(arochHouses, hasLength(7));
+        expect(katzarHouses, hasLength(7));
+        for (final (i, house) in arochHouses.indexed) {
+          final shortHouse = katzarHouses[i];
+          expect(
+            houseAndGateLine(aroch, house.index, katzar),
+            shortHouse.index,
+          );
+          expect(
+            houseAndGateLine(katzar, shortHouse.index, aroch),
+            house.index,
+          );
+        }
+      });
+
       test('כל שער מסתנכרן לאותו שער בספר השני, בשני הכיוונים', () {
         final arochGates = gateLines(aroch);
         final katzarGates = gateLines(katzar);
@@ -479,25 +543,25 @@ void main() {
         for (var i = 0; i < 39; i++) {
           // השורה הראשונה של השער, אחרי הכותרת.
           expect(
-            CompanionBookSync.sameSimanLine(aroch, arochGates[i] + 1, katzar),
+            houseAndGateLine(aroch, arochGates[i] + 1, katzar),
             katzarGates[i],
           );
           expect(
-            CompanionBookSync.sameSimanLine(katzar, katzarGates[i] + 1, aroch),
+            houseAndGateLine(katzar, katzarGates[i] + 1, aroch),
             arochGates[i],
           );
         }
       });
 
       test('בית הנשים של הארוך הוא הבית השביעי של הקצר', () {
-        expect(CompanionBookSync.sameSimanLine(aroch, 187, katzar), 141);
+        expect(houseAndGateLine(aroch, 187, katzar), 141);
         // ההקדמה לבית הנשים מגיעה לראש הבית בקצר.
-        expect(CompanionBookSync.sameSimanLine(aroch, 190, katzar), 141);
-        expect(CompanionBookSync.sameSimanLine(katzar, 141, aroch), 187);
+        expect(houseAndGateLine(aroch, 190, katzar), 141);
+        expect(houseAndGateLine(katzar, 141, aroch), 187);
       });
 
       test('הקדמת הארוך אינה מזיזה את הקצר', () {
-        expect(CompanionBookSync.sameSimanLine(aroch, 30, katzar), isNull);
+        expect(houseAndGateLine(aroch, 30, katzar), isNull);
       });
     });
   });

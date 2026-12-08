@@ -110,13 +110,20 @@ TextBookTab? openCompanionPane(List<OpenedTab> tabs, TextBookTab primary) {
   return null;
 }
 
+const Set<String> _kHouseAndGateTitles = {
+  'תורת הבית הארוך',
+  'תורת הבית הקצר',
+};
+
+bool usesHouseAndGateHeadings(TextBook book) =>
+    book.source.isOfficial && _kHouseAndGateTitles.contains(book.title);
+
 /// בפרי מגדים הכותרות מזהות סימן וסעיף גם כשקישורי הבסיס חלקיים או מרובים.
 /// לשני חיבורי תורת הבית אין בסיס משותף, ושניהם מחולקים לאותם בתים ושערים.
 const Set<String> _kHeadingSyncedTitles = {
   'פרי מגדים משבצות זהב על אורח חיים',
   'פרי מגדים אשל אברהם על אורח חיים',
-  'תורת הבית הארוך',
-  'תורת הבית הקצר',
+  ..._kHouseAndGateTitles,
 };
 
 bool syncsByHeadings(TextBook book) =>
