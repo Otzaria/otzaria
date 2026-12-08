@@ -1722,16 +1722,30 @@ class _CombinedViewState extends State<CombinedView> {
       endIndex: section?.end,
     );
     final readyLinks = loadingAtOpen ? null : currentParagraphLinks();
-    final hasParagraphLinks = hasParagraphLinksMenuItems(
+    final canOpenLinksPane = shouldShowOpenLinksPaneEntry(
+      hasLinks: true,
+      isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
+    );
+    final openLinksPaneDirectly = shouldOpenLinksPaneDirectly(
       links: readyLinks ?? const [],
       displayedSourceLink: displayedSourceLink,
       isLoading: loadingAtOpen,
+      canOpenLinksPane: canOpenLinksPane,
     );
+    final hasParagraphLinks =
+        hasParagraphLinksMenuItems(
+          links: readyLinks ?? const [],
+          displayedSourceLink: displayedSourceLink,
+          isLoading: loadingAtOpen,
+        ) ||
+        openLinksPaneDirectly;
+    void openLinksPane() {
+      if (section != null) _selectParagraphForContextMenu(paragraphIndex);
+      widget.onOpenLinksPane?.call();
+    }
+
     List<AppContextMenuEntry> buildLinkChildren() {
-      final showOpenLinksPaneEntry = shouldShowOpenLinksPaneEntry(
-        hasLinks: true,
-        isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
-      );
+      final showOpenLinksPaneEntry = canOpenLinksPane;
       return buildParagraphLinksMenuChildren(
         links: readyLinks ?? currentParagraphLinks(),
         displayedSourceLink: displayedSourceLink,
@@ -1745,12 +1759,7 @@ class _CombinedViewState extends State<CombinedView> {
         maxFontSize: widget.textSize,
         openPaneEntry: showOpenLinksPaneEntry
             ? buildOpenLinksPaneEntry(
-                onTap: () {
-                  if (section != null) {
-                    _selectParagraphForContextMenu(paragraphIndex);
-                  }
-                  widget.onOpenLinksPane?.call();
-                },
+                onTap: openLinksPane,
               )
             : null,
         onOpenLink: (link) => openLinkTarget(link, _openTab),
@@ -1835,6 +1844,17 @@ class _CombinedViewState extends State<CombinedView> {
         enabled: hasParagraphLinks,
         childrenBuilder: buildLinkChildren,
         childrenRefreshStream: _paragraphCommentatorsCache.changes,
+        onEmptySubmenuTap: canOpenLinksPane ? openLinksPane : null,
+        emptySubmenuActionEnabled: () => shouldOpenLinksPaneDirectly(
+          links: currentParagraphLinks(),
+          displayedSourceLink: displayedSourceLink,
+          isLoading: _paragraphCommentatorsCache.isLoading(
+            state.book,
+            paragraphIndex,
+            endIndex: section?.end,
+          ),
+          canOpenLinksPane: canOpenLinksPane,
+        ),
       ),
       ...() {
         final entry = _siblingController.buildEntry(

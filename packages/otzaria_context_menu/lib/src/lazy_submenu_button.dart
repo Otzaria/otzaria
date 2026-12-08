@@ -10,6 +10,7 @@ class _LazyAppSubmenuButton extends StatefulWidget {
   final MenuController? controller;
   final VoidCallback onControllerUnmounted;
   final VoidCallback? onOpen;
+  final VoidCallback? onEmptySubmenuTap;
   final _MenuKeyboard keyboard;
   final String kbId;
   final List<Widget> Function(
@@ -33,6 +34,7 @@ class _LazyAppSubmenuButton extends StatefulWidget {
     required this.onControllerUnmounted,
     this.controller,
     this.onOpen,
+    this.onEmptySubmenuTap,
   });
 
   @override
@@ -44,6 +46,7 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
   List<AppContextMenuEntry>? _entries;
   List<Widget>? _menuChildren;
   bool? _hasEnabledChildren;
+  bool _emptyActionEnabled = false;
   StreamSubscription<Object?>? _refreshSubscription;
   MenuPresentation get presentation => widget.presentation;
 
@@ -109,6 +112,10 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
     final hasEnabledChildren = hasEnabledAppContextMenuEntries(entries);
     setState(() {
       _hasEnabledChildren = hasEnabledChildren;
+      _emptyActionEnabled =
+          !hasEnabledChildren &&
+          widget.onEmptySubmenuTap != null &&
+          widget.entry.emptySubmenuActionEnabled?.call() == true;
       _menuChildren = hasEnabledChildren
           ? widget.buildChildren(entries, widget.maxWidth, _refreshChildren)
           : const <Widget>[];
@@ -153,7 +160,11 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
     final controller = widget.controller;
     widget.keyboard.register(
       widget.kbId,
-      _hasEnabledChildren == false || controller == null
+      _hasEnabledChildren == false
+          ? (_emptyActionEnabled && widget.onEmptySubmenuTap != null
+                ? _KbNode.action(widget.onEmptySubmenuTap!)
+                : null)
+          : controller == null
           ? null
           : _KbNode.submenu(open: _openForKeyboard, controller: controller),
     );
@@ -166,8 +177,8 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
           widget.metrics,
           presentation: presentation,
         ),
-        onPressed: null,
-        child: row(context, widget.entry.trailing, false),
+        onPressed: _emptyActionEnabled ? widget.onEmptySubmenuTap : null,
+        child: row(context, widget.entry.trailing, _emptyActionEnabled),
       );
     }
     return Listener(

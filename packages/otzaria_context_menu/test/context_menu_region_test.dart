@@ -126,6 +126,48 @@ void main() {
     },
   );
 
+  testWidgets('an empty lazy submenu can resolve into its fallback action', (
+    tester,
+  ) async {
+    final changes = StreamController<Object?>();
+    addTearDown(changes.close);
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    var ready = false;
+    var activated = 0;
+    final key = await _mount(
+      tester,
+      escapes: escapes,
+      focus: focus,
+      entries: () => [
+        AppContextMenuEntry(
+          label: 'קישורים',
+          enabled: true,
+          childrenBuilder: () => ready
+              ? const <AppContextMenuEntry>[]
+              : const [AppContextMenuEntry(label: 'טוען', enabled: false)],
+          childrenRefreshStream: changes.stream,
+          onEmptySubmenuTap: () => activated++,
+          emptySubmenuActionEnabled: () => ready,
+        ),
+      ],
+    );
+
+    await key.currentState!.openMenuAt(const Offset(100, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('קישורים'), findsOneWidget);
+    expect(activated, 0);
+
+    ready = true;
+    changes.add(null);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('קישורים'));
+    await tester.pumpAndSettle();
+    expect(activated, 1);
+    expect(find.text('קישורים'), findsNothing);
+    expect(escapes.handlers, isEmpty);
+  });
+
   testWidgets('a deferred action fits a menu near the bottom edge', (
     tester,
   ) async {

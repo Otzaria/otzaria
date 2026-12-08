@@ -265,6 +265,23 @@ bool hasParagraphLinksMenuItems({
   );
 }
 
+/// Whether the links row should open the sidebar directly when its only link
+/// is already available as the direct source entry.
+bool shouldOpenLinksPaneDirectly({
+  required List<Link> links,
+  required bool isLoading,
+  required bool canOpenLinksPane,
+  required Link? displayedSourceLink,
+}) {
+  if (isLoading ||
+      !canOpenLinksPane ||
+      links.isEmpty ||
+      displayedSourceLink == null) {
+    return false;
+  }
+  return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
+}
+
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
