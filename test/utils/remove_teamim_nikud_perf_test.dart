@@ -7,12 +7,23 @@ import 'package:otzaria/utils/text/text_manipulation.dart';
 final RegExp _oracleCantillation = RegExp('[֑-֯]');
 final RegExp _oracleVowels = RegExp('[ְ-ׇּֿׁׂׅׄ]');
 
-String _oracleRemoveTeamim(String s) => s
-    .replaceAll('־', ' ')
-    .replaceAll(' ׀', '')
-    .replaceAll('ֽ', '')
-    .replaceAll('׀', '')
-    .replaceAll(_oracleCantillation, '');
+final RegExp _oraclePasekRun = RegExp(
+  '[ \u00A0\u2009׀]*׀[ \u00A0\u2009׀]*',
+);
+final RegExp _oracleRegularSpace = RegExp('[ \u00A0]');
+
+/// רצף רווחים עם פסק (#6935) הופך לרווח יחיד: הרווח הרגיל הראשון, או ' '.
+String _oracleCollapsePasek(String s) => s.replaceAllMapped(
+  _oraclePasekRun,
+  (m) => _oracleRegularSpace.firstMatch(m[0]!)?[0] ?? ' ',
+);
+
+String _oracleRemoveTeamim(String s) => _oracleCollapsePasek(
+  s
+      .replaceAll('־', ' ')
+      .replaceAll('ֽ', '')
+      .replaceAll(_oracleCantillation, ''),
+);
 
 String _oracleRemoveNikudOnly(String s) => s.replaceAll(_oracleVowels, '');
 
@@ -36,13 +47,20 @@ void main() {
           '',
           _vocalizedLine,
           oracle(_vocalizedLine),
-          // פסק אחרי רווח או מקף נמחק יחד איתם; טעם ביניהם מפריד.
+          // כל הרצף — רווחים, מקפים, פסקים וטעם שנמחק — הופך לרווח יחיד.
           ' ׀ ׀׀־׀־ ׀ ֑׀׀',
+          // ניקוד נשאר ומפריד בין רצפים; | אינו רווח כאן.
+          'א ׀ְ׀ ב|׀|',
+          'א\u2009\u00A0׀ ב',
+          'א\u2009ב ׀',
           '֐ְּֽ֑֯־ֿ׀׃׆ׇ׈',
           'a\u{1F600}bְ',
         ];
         final random = Random(7);
-        const pool = [0x20, 0x7C, 0x41, 0x05BE, 0x05C0, 0x05D0, 0xD83D];
+        const pool = [
+          0x20, 0x7C, 0x41, 0x00A0, 0x2009, 0x05BE, 0x05C0, 0x05D0, //
+          0xD83D,
+        ];
         for (var i = 0; i < 5000; i++) {
           final length = random.nextInt(40);
           inputs.add(

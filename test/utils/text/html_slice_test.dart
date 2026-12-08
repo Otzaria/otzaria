@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/html_slice.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
 
 void main() {
   group('sliceHtmlBySelection', () {
@@ -219,6 +220,33 @@ void main() {
 
       final few = List.filled(12, 'אב').join(' ');
       expect(sliceHtmlBySelection(html: few, selectedText: 'אב'), 'אב');
+    });
+
+    test('פסק בין רווחים דקים: בחירה מהטקסט המוצג נחתכת (#6935)', () {
+      // התצוגה בולעת את &thinsp; סביב הפסק; במקור הם נשארים ומפרידים כרווח.
+      const lines = {
+        'אֱלֹהִ֤ים&thinsp;<small>׀</small>&thinsp;לָאוֹר֙': (
+          'אלהים לאור',
+          'אֱלֹהִים לָאוֹר',
+        ),
+        'עֵ֣שֶׂב&thinsp;<b>׀</b> זֹרֵ֣עַ': ('עשב זרע', 'עֵשֶׂב זֹרֵעַ'),
+      };
+      for (final MapEntry(key: html, value: (allHidden, teamimHidden))
+          in lines.entries) {
+        for (final (display, shown) in [
+          (removeVolwels, allHidden),
+          (removeTeamim, teamimHidden),
+        ]) {
+          final selectedText = removeHtmlTags(display(html));
+          expect(selectedText, shown);
+          final slice = sliceHtmlBySelection(
+            html: html,
+            selectedText: selectedText,
+          );
+          expect(slice, isNotNull, reason: shown);
+          expect(removeHtmlTags(slice!), shown);
+        }
+      }
     });
 
     test('מחזיר null כשהבחירה אינה נמצאת בשורה', () {
