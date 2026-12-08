@@ -8,8 +8,7 @@
 #include <cstdio>
 #include <string>
 
-// ב-EXCEPTION_IN_PAGE_ERROR ה-NTSTATUS והקובץ הממופה מבחינים בין כונן שנותק,
-// ענן או רשת לבין באג, גם בלי minidump.
+// ה-NTSTATUS ונתיב המיפוי מספקים הקשר לכשל קריאת הדף.
 inline void AppendInPageError(HANDLE process, const EXCEPTION_RECORD& record,
                               std::string* report) {
   if (record.ExceptionCode != EXCEPTION_IN_PAGE_ERROR ||
@@ -22,7 +21,8 @@ inline void AppendInPageError(HANDLE process, const EXCEPTION_RECORD& record,
   snprintf(line, sizeof(line), "In-page error: %s 0x%llx, status 0x%08lx\n",
            kind == 0 ? "read" : kind == 8 ? "execute" : "write",
            static_cast<unsigned long long>(address),
-           static_cast<unsigned long>(record.ExceptionInformation[2]));
+           static_cast<unsigned long>(
+               static_cast<DWORD>(record.ExceptionInformation[2])));
   *report += line;
   wchar_t path[MAX_PATH * 2] = {0};
   const DWORD length = ::GetMappedFileNameW(

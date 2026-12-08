@@ -251,7 +251,7 @@ under the crash-report setting (`lib/app_report/services/app_hang_report.dart`).
 `native_exception_log.cpp` records only the UI thread’s exception code, address and time in a fixed buffer.
 The hang report includes the metadata when the captured stack contains that address.
 A `Native crash` record for `0xc0000006` (EXCEPTION_IN_PAGE_ERROR) adds `In-page error:` with the NTSTATUS of the failed page read, and `Mapped file:` with the file's device path.
-A device or network status (e.g. `0xc000009d`, `0xc0000185`, `0xc000020c`, with a `\Device\Mup\` path for a network share) or a cloud-file status (`0xc000cfxx`) means the drive failed. `0xc000009a` means the system ran out of memory. Neither is a code bug.
+A device, network, or cloud-file status points to the affected I/O layer. 0xc000009a (STATUS_INSUFFICIENT_RESOURCES) indicates an allocation or resource failure. Use the status, mapped path, and crash context together to investigate the cause.
 
 **Reading a hang stack.** Every Dart-code hang ends in the same engine frames (`DartEntry::Invoke*`
 called from `BeginFrame` or a platform message). The cause is in the `app.so+0x…` frames above them.
