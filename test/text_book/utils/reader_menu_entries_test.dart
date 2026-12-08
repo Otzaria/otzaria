@@ -471,6 +471,26 @@ void main() {
       expect(loading.single.enabled, isFalse);
     });
 
+    test(
+      'a source resolved while the menu is open leaves no pane-only submenu',
+      () {
+        List<AppContextMenuEntry> refresh({required bool loading}) =>
+            buildParagraphLinksMenuChildren(
+              links: [link],
+              displayedSourceLink: link,
+              isLoading: loading,
+              removeNikud: false,
+              removePunctuation: false,
+              maxFontSize: 18,
+              openPaneEntry: const AppContextMenuEntry(label: 'פתח'),
+              onOpenLink: (_) {},
+            );
+
+        expect(refresh(loading: true).single.enabled, isFalse);
+        expect(refresh(loading: false), isEmpty);
+      },
+    );
+
     test('puts the open pane entry and a divider above the links', () {
       final opened = <Link>[];
       final entries = children(
@@ -519,6 +539,51 @@ void main() {
         expect(opened, [other, link]);
       },
     );
+  });
+
+  group('hasParagraphLinksMenuItems', () {
+    Link target(String type, int index2) => Link(
+      heRef: 'מנחות, לו., א',
+      index1: 1,
+      path2: 'מנחות',
+      index2: index2,
+      connectionType: type,
+    );
+
+    test('is disabled with no links unless they are still loading', () {
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: false),
+        isFalse,
+      );
+      expect(
+        hasParagraphLinksMenuItems(links: const [], isLoading: true),
+        isTrue,
+      );
+    });
+
+    test('is disabled when the only link is the displayed source', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('is enabled when a link other than the source remains', () {
+      final source = target('source', 15);
+      expect(
+        hasParagraphLinksMenuItems(
+          links: [source, target('reference', 10)],
+          displayedSourceLink: source,
+          isLoading: false,
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('buildReaderDictionaryEntries', () {

@@ -235,6 +235,53 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
   );
 }
 
+/// The links listed in a paragraph's "קישורים" submenu: [links] without the
+/// one already shown by the direct source item.
+List<Link> paragraphLinksMenuVisibleLinks(
+  List<Link> links,
+  Link? displayedSourceLink,
+) {
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  if (sourceIdentity == null) return links;
+  return links
+      .where((link) => _isParagraphLinkMenuVisible(link, sourceIdentity))
+      .toList();
+}
+
+bool _isParagraphLinkMenuVisible(Link link, String? sourceIdentity) =>
+    sourceIdentity == null || link.contentIdentityKey != sourceIdentity;
+
+/// Whether the "קישורים" row has anything to open: a link beyond the source
+/// item, or links still loading. Otherwise the row is shown disabled.
+bool hasParagraphLinksMenuItems({
+  required List<Link> links,
+  required bool isLoading,
+  Link? displayedSourceLink,
+}) {
+  if (isLoading) return true;
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  return links.any(
+    (link) => _isParagraphLinkMenuVisible(link, sourceIdentity),
+  );
+}
+
+/// Whether the links row should open the sidebar directly when its only link
+/// is already available as the direct source entry.
+bool shouldOpenLinksPaneDirectly({
+  required List<Link> links,
+  required bool isLoading,
+  required bool canOpenLinksPane,
+  required Link? displayedSourceLink,
+}) {
+  if (isLoading ||
+      !canOpenLinksPane ||
+      links.isEmpty ||
+      displayedSourceLink == null) {
+    return false;
+  }
+  return paragraphLinksMenuVisibleLinks(links, displayedSourceLink).isEmpty;
+}
+
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
@@ -250,21 +297,19 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
 }) {
-  if (links.isEmpty) {
+  final visibleLinks = paragraphLinksMenuVisibleLinks(
+    links,
+    displayedSourceLink,
+  );
+  if (visibleLinks.isEmpty) {
     return isLoading
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
-  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
-  final visibleLinks = sourceIdentity == null
-      ? links
-      : links
-            .where((link) => link.contentIdentityKey != sourceIdentity)
-            .toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
+      const AppContextMenuEntry.divider(),
     ],
     for (final link in visibleLinks)
       buildLinkContextMenuEntry(

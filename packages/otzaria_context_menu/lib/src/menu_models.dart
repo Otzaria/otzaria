@@ -118,6 +118,10 @@ class AppContextMenuEntry {
   /// פריט פעולה שמופיע ברמה העליונה רק לאחר קבלת תוצאה.
   final Future<AppContextMenuEntry?>? deferredEntry;
 
+  /// Action to run when a lazy submenu refreshes to no enabled children.
+  final VoidCallback? onEmptySubmenuTap;
+  final bool Function()? emptySubmenuActionEnabled;
+
   /// כשמוגדר, הערך מרונדר כשורה אופקית של כפתורי אייקון בראש התפריט
   /// (סגנון Windows 11) במקום שורת טקסט רגילה.
   final List<AppContextMenuIconAction>? iconRowActions;
@@ -140,6 +144,8 @@ class AppContextMenuEntry {
     this.childrenRefreshStream,
     this.hoverPreviewBuilder,
     this.deferredEntry,
+    this.onEmptySubmenuTap,
+    this.emptySubmenuActionEnabled,
   }) : iconRowActions = null,
        colorRowActions = null,
        isDivider = false;
@@ -165,7 +171,9 @@ class AppContextMenuEntry {
       childrenBuilder = null,
       childrenRefreshStream = null,
       hoverPreviewBuilder = null,
-      deferredEntry = null;
+      deferredEntry = null,
+      onEmptySubmenuTap = null,
+      emptySubmenuActionEnabled = null;
 
   const AppContextMenuEntry.colorRow(List<AppContextMenuColorAction> actions)
     : assert(actions.length > 0, 'colorRow דורש לפחות צבע אחד'),
@@ -187,7 +195,9 @@ class AppContextMenuEntry {
       childrenBuilder = null,
       childrenRefreshStream = null,
       hoverPreviewBuilder = null,
-      deferredEntry = null;
+      deferredEntry = null,
+      onEmptySubmenuTap = null,
+      emptySubmenuActionEnabled = null;
 
   const AppContextMenuEntry.divider()
     : key = null,
@@ -208,7 +218,9 @@ class AppContextMenuEntry {
       hoverPreviewBuilder = null,
       iconRowActions = null,
       colorRowActions = null,
-      deferredEntry = null;
+      deferredEntry = null,
+      onEmptySubmenuTap = null,
+      emptySubmenuActionEnabled = null;
 }
 
 bool hasEnabledAppContextMenuEntries(List<AppContextMenuEntry> entries) {

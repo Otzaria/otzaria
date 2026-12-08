@@ -2229,21 +2229,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       onSourceResolved: (link) => displayedSourceLink = link,
     );
 
-    List<Link> currentLineLinks({
-      TextBookLoaded? sectionState,
-      LinkAnchorSelection? selection,
-    }) => paragraphReferenceLinks(
-      linksByLine: state.linksByLine,
-      paragraphIndex: index,
-      endIndex: section?.end,
-      sectionState: sectionState,
-      selection: selection,
-      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-        state.book,
-        index,
-        endIndex: section?.end,
-      ),
-    );
     final source = SourceSelection.resolve(
       _sourceSelection,
       capturedText,
@@ -2253,12 +2238,51 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         _selectionLineStart == index && _selectionLineEnd == index
         ? linkAnchorSelection(index, source.text, source.column)
         : null;
+    List<Link> currentLineLinks() => paragraphReferenceLinks(
+      linksByLine: state.linksByLine,
+      paragraphIndex: index,
+      endIndex: section?.end,
+      sectionState: widget.isMainText ? state : null,
+      selection: linkSelection,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        index,
+        endIndex: section?.end,
+      ),
+    );
+    final loadingAtOpen = _paragraphCommentatorsCache.isLoading(
+      state.book,
+      index,
+      endIndex: section?.end,
+    );
+    final readyLinks = loadingAtOpen ? null : currentLineLinks();
+    final canOpenLinksPane =
+        widget.onOpenSidebarTab != null &&
+        shouldShowOpenLinksPaneEntry(
+          hasLinks: true,
+          isLinksTabActive: widget.isLinksTabActive,
+        );
+    final openLinksPaneDirectly = shouldOpenLinksPaneDirectly(
+      links: readyLinks ?? const [],
+      displayedSourceLink: displayedSourceLink,
+      isLoading: loadingAtOpen,
+      canOpenLinksPane: canOpenLinksPane,
+    );
+    final hasLinkItems =
+        hasParagraphLinksMenuItems(
+          links: readyLinks ?? const [],
+          displayedSourceLink: displayedSourceLink,
+          isLoading: loadingAtOpen,
+        ) ||
+        openLinksPaneDirectly;
+    void openLinksPane() {
+      if (section != null) _selectParagraphForContextMenu(index);
+      widget.onOpenSidebarTab!(kLinksTabIndex);
+    }
+
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
-          links: currentLineLinks(
-            sectionState: widget.isMainText ? state : null,
-            selection: linkSelection,
-          ),
+          links: readyLinks ?? currentLineLinks(),
           displayedSourceLink: displayedSourceLink,
           isLoading: _paragraphCommentatorsCache.isLoading(
             state.book,
@@ -2268,29 +2292,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           removeNikud: state.commentaryRemoveNikud,
           removePunctuation: state.commentaryRemovePunctuation,
           maxFontSize: widget.fontSize,
-          openPaneEntry:
-              widget.onOpenSidebarTab != null &&
-                  shouldShowOpenLinksPaneEntry(
-                    hasLinks: true,
-                    isLinksTabActive: widget.isLinksTabActive,
-                  )
-              ? buildOpenLinksPaneEntry(
-                  onTap: () {
-                    if (section != null) _selectParagraphForContextMenu(index);
-                    widget.onOpenSidebarTab!(kLinksTabIndex);
-                  },
-                )
+          openPaneEntry: canOpenLinksPane
+              ? buildOpenLinksPaneEntry(onTap: openLinksPane)
               : null,
           onOpenLink: (link) =>
               openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
-        );
-
-    final hasLinkItems =
-        currentLineLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(
-          state.book,
-          index,
-          endIndex: section?.end,
         );
 
     final entries = <AppContextMenuEntry>[];
@@ -2441,6 +2447,17 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           enabled: hasLinkItems,
           childrenBuilder: buildLinksItems,
           childrenRefreshStream: _paragraphCommentatorsCache.changes,
+          onEmptySubmenuTap: canOpenLinksPane ? openLinksPane : null,
+          emptySubmenuActionEnabled: () => shouldOpenLinksPaneDirectly(
+            links: currentLineLinks(),
+            displayedSourceLink: displayedSourceLink,
+            isLoading: _paragraphCommentatorsCache.isLoading(
+              state.book,
+              index,
+              endIndex: section?.end,
+            ),
+            canOpenLinksPane: canOpenLinksPane,
+          ),
         ),
       );
     } else {
