@@ -199,6 +199,44 @@ void main() {
     });
   });
 
+  group('ציטוטי הלינקר נשמרים כקישור בהעתקה (#5290)', () {
+    const line = 'כמו שנאמר ישעיהו לב והלאה';
+    final citation = Link(
+      heRef: 'ישעיהו לב',
+      index1: 1,
+      path2: 'ישעיהו',
+      index2: 32,
+      connectionType: 'LINKER',
+      targetBookId: 42,
+      anchorStart: line.indexOf('ישעיהו'),
+      anchorEnd: line.indexOf(' והלאה'),
+    );
+    const href = 'otzaria://open/book/42?index=31';
+
+    Future<({String plainText, String htmlText})> copy(String selected) async =>
+        (await buildSelectedTextCopy(
+          plainText: selected,
+          selectedIndex: 0,
+          sourceContent: [line],
+          textBookState: _state(line, citation, const TextDisplayPatch()),
+          settingsState: SettingsState.initial(),
+          copyTarget: TextTarget.body,
+        ))!;
+
+    test('בחירת השורה כולה', () async {
+      final copied = await copy(line);
+      expect(copied.htmlText, contains('<a href="$href">ישעיהו לב</a>'));
+      expect(copied.plainText, line);
+    });
+
+    test('בחירה חלקית שמכסה את הציטוט', () async {
+      final copied = await copy('שנאמר ישעיהו לב');
+      expect(copied.htmlText, contains('<a href="$href">ישעיהו לב</a>'));
+      expect(copied.htmlText, isNot(contains('והלאה')));
+      expect(copied.plainText, 'שנאמר ישעיהו לב');
+    });
+  });
+
   group('העתקת בחירה לפי ערוץ ההעתקה (#1859)', () {
     final link = Link(
       heRef: 'מפרש בדיקה א, ב',
