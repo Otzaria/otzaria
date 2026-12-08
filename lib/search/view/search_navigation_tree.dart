@@ -85,6 +85,10 @@ class SearchNavigationTree extends StatelessWidget {
   });
 
   static const double _iconBoxSize = 26;
+
+  /// ההזחה לכל רמה — קטנה מזו של שאר עצי הניווט, כי בתוצאות החיפוש ספרים
+  /// יושבים עמוק בתתי-תיקיות והחלונית צרה; כך נשאר יותר מקום לשם (#6821).
+  static const double _indentPerLevel = 8;
   static const double _iconSize = 14;
 
   // רענון הקטלוג מפרסם שורש חדש. עדכוני ספירה ובחירה משתמשים באותו העץ.
@@ -372,6 +376,7 @@ class SearchNavigationTree extends StatelessWidget {
             child: NavTreeTile.book(
               title: row.extraTitle!,
               level: row.level - 1,
+              indentPerLevel: _indentPerLevel,
               isSelected: _isSelected(row.facet!),
               count: row.count,
               onTap: () => _isMultiSelectPressed()
@@ -498,6 +503,7 @@ class SearchNavigationTree extends StatelessWidget {
     return NavTreeTile.category(
       title: category.title,
       level: level,
+      indentPerLevel: _indentPerLevel,
       isSelected: _isSelected(facet),
       isExpanded: isExpanded,
       hasChildren: hasChildren,
@@ -565,6 +571,7 @@ class SearchNavigationTree extends StatelessWidget {
     final tile = NavTreeTile.book(
       title: book.title,
       level: level,
+      indentPerLevel: _indentPerLevel,
       subtitle: book.author,
       isSelected: _isSelected(facet),
       count: count == -1 ? null : count,
