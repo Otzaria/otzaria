@@ -338,7 +338,11 @@ Future<void> main() async {
 
     final marked = await source.passageHighlights('כבוד אב', items, cancel);
 
-    expect(backend.calls.last, 'highlight:כבוד אב:2');
+    // אחרי הפתיחה רץ ברקע גם פינוי הגיבוי (#2467); בודקים את קריאת הסימון.
+    expect(
+      backend.calls.lastWhere((call) => call.startsWith('highlight:')),
+      'highlight:כבוד אב:2',
+    );
     expect(backend.highlightTargets.map((t) => t.window), [3, 0]);
     expect(identical(backend.highlightHandles.single, cancel), isTrue);
     expect(marked.map((h) => h.id), [BigInt.from(4), BigInt.from(2)]);
