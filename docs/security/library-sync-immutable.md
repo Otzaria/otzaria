@@ -221,9 +221,28 @@ PR "Signed library metadata ledger (PR-B..E)", ענף `feat/library-metadata-led
 
 **מה לא הוכח:** ה-workflow (`ledger-publish.yml`) לא הורץ ב-Actions (הסקריפטים הורצו מקומית עם `gh` מאומת); לא נבדק Environment עם reviewers; לא נבדקו מסייעי ההורדה (Windows, Linux, macOS) ולא האפליקציה המותקנת מול המאגר הייעודי; לא הורץ שימוש בחבילה אופליין אמיתית של Release שפורסם ב-`Otzaria/otzaria`; כל ההוכחה במפתחות ניסוי ולא באמצעות מפתח הייצור.
 
-### 9.4 מה נשאר לפני שאפשר לשקול הפעלה (סעיף 4)
-1. יצירת `Otzaria/otzaria-library-metadata` בידי בעל הארגון: הרשאות, `CODEOWNERS`, Environment `ledger-signing` עם reviewers, משתנה `OTZARIA_TOOLS_SHA`, ו-Immutable (הוראות ב-`tool/release/ledger/README.md`).
-2. חיבור הסנכרון הקיים (`library-release-sync`) לשליחת התוכן ל-workflow של היומן, והרצת ה-workflow ב-Actions במאגר הניסוי.
-3. מסייעי ההורדה: קריאה ל-`otzaria_verify library-metadata` (Windows `.iss`, Linux C, macOS Swift), רשימות היתר ובדיקות התקנה. הפקודה והחוזה (קוד יציאה 0 מתקבל, 20 נדחה, 21 פג תוקף: בכל קוד אחר ממשיכים עם המניפסט הקבוע) קיימים ונבדקים; החיווט הנייטיבי לא בוצע כי אין כאן קומפיילר C, Swift או Inno Setup להרצת בדיקות.
-4. האפליקציה: חיבור `LibraryMetadataService` ל-UI/זרימת העדכון ולמקום שבו נקבע `libraryReleaseTag`, וקביעת `kMinimumLibraryMetadataSequence` בבנייה.
-5. כיבוי הרענון הישן (תנאי 3 בסעיף 4) והפעלת Immutable במאגר הרשמי נשארים החלטה והרצה של בעל הארגון.
+### 9.4 מצב החיווט (עדכון)
+
+* **האפליקציה:** `LibraryUpdateBloc` מקבל `libraryMetadataCheck` (אופציונלי). אחרי בדיקת עדכון ספרייה מהרשת שהצליחה, ובלי עיכוב הבדיקה, `LibraryMetadataCheck` (`lib/update/library_metadata_check.dart`) מוריד את קבצי ה-release הקבוע של ההתקנה (תג מקובץ החותם של ההתקנה; כרגע Windows בלבד, בשאר הפלטפורמות הבדיקה מדלגת), מאמת מול ה-ledger ושומר את התוצאה ב-`lastLibraryMetadata`. הבדיקה אינה על נתיב ההפעלה, אינה זורקת, ו-`permanentOnly` משאיר את המניפסט הקבוע בתוקף. כרגע התוצאה אינה משנה איזו גרסת ספרייה מותקנת: זה צעד נפרד שייעשה כשיש מסמכים מונפקים ב-ledger הרשמי.
+* **רצפת הרצף:** `tool/release/library_metadata_floor.txt` הוא מקור האמת; `set_library_metadata_floor.py --from-ledger` מעדכן אותו ואת `library_metadata_floor.g.dart` (רק כלפי מעלה), ובדיקות מוודאות שהקבוע שווה לקובץ. שלב ההרצה לפני `flutter build` ב-`build-and-announce.yml` לא נוסף (קובץ שבבעלות אחרים); הערך ההתחלתי 0 פירושו "אין רצפה".
+* **הורדה:** התג האחרון נפתר פעם אחת (הפניה של `/releases/latest`), שלושת הקבצים יורדים מאותו תג, והתג חייב להיות `meta-<הרצף החתום>`.
+* **מצב מקומי:** כתיבה תחת נעילה בין-תהליכית, קובץ זמני + flush + שינוי שם, סירוב לאותו רצף עם מסמך אחר. כתיבה שנכשלה לא נותנת למסמך להניע דבר (`state-unwritable`) והמניפסט הקבוע ממשיך.
+* **מסייע Windows:** שלב אופציונלי `LedgerMetadata` (דגל בנייה, כבוי בייצור) מוריד את ההנפקה האחרונה מתג אחד, מריץ `otzaria_verify library-metadata` ורושם את קוד היציאה; הוא אינו משנה מה יורד. נקמפל ב-CI (ISCC) והחוזה של קודי היציאה נבדק מול מאמת אמיתי. לא נבדקה התקנה מלאה מול ledger חי.
+* **Linux (C) ו-macOS (Swift):** לא חוברו. הסיבה: אין קומפיילר מקומי, וה-CI שמקמפל אותם (`signing_assistant_linux/macos.yml`) לא הורץ על שינוי כזה. התוכנית: אותו שלב (פתרון תג אחד, שלושה קבצים, הרצת המאמת עם `library-metadata`, קוד 0 מתקבל, כל קוד אחר משאיר את המניפסט הקבוע) ב-`verify.c`/`ReleaseVerification.swift`, עם בדיקות הקיימות של כל פלטפורמה.
+* **סדר ושחזור ב-ledger:** `publish` מסרב לפרסם Latest כשרצף גבוה יותר כבר פורסם, ומתקן את Latest אם רצף גבוה הופיע בין הבדיקה לפרסום. מחיקת Release (מותרת גם תחת Immutable) מחזירה את Latest לקודם, התג נשאר שרוף, והרצף הבא מדלג עליו.
+
+### 9.5 הרשאות מינימליות ל-ledger העתידי (פעולת בעל הארגון)
+
+לא נוצר `Otzaria/otzaria-library-metadata`, ו-Immutable לא הופעל באף מאגר רשמי.
+
+* מאגר נפרד, Immutable Releases פעיל, ענף ראשי מוגן, `CODEOWNERS` על `.github/` ו-`keys/`.
+* הרשאת כתיבה (write) רק לחשבון/אפליקציה שמריצים את ה-workflow ולבעלים; מחיקת Release מותרת לכל מי שיש לו write גם תחת Immutable, ולכן אין לתת write ליותר מצומצם הנדרש, ו-admin רק לבעלים.
+* Environment `ledger-signing`: reviewers נדרשים (דורש תוכנית תשלום; במאגר הניסוי הוא נדחה, `HTTP 422`), מוגבל לענף הראשי; הסודות `RELEASE_GPG_PRIVATE_SUBKEY` ו-`RELEASE_GPG_PASSPHRASE` רק בו, לא ברמת המאגר.
+* `permissions: {}` ברמת ה-workflow; `plan` עם `contents: read` בלבד ובלי סודות; `publish` עם `contents: write` בלבד. אין `pull_request_target`, אין deploy keys, Actions מוגבלים לפעולות מוצמדות ב-SHA, ו-`OTZARIA_TOOLS_SHA` מתעדכן בשינוי מסוקר.
+* ה-`GITHUB_TOKEN` של ה-ledger קורא את מאגר האפליקציה הציבורי בלבד.
+
+### 9.6 מה נשאר
+
+1. יצירת המאגר והגדרתו בידי בעל הארגון (9.5), וחיבור `library-release-sync` ל-`repository_dispatch` מסוג `library-content` (לא בוצע כאן כדי לא להתנגש ב-#6851: שלב dispatch נפרד וקטן אחרי מיזוגו).
+2. הוספת `set_library_metadata_floor.py --from-ledger` לתהליך הבנייה, חיבור Linux/macOS, ושימוש בתוצאה בבחירת גרסת הספרייה.
+3. כיבוי הרענון הישן והפעלת Immutable במאגר הרשמי נשארים החלטה והרצה של בעל הארגון.
