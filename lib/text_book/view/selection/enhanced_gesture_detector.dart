@@ -50,6 +50,9 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   double _mouseDragDistance = 0;
   int? _tapDownButtons;
   static final _pendingTaps = Expando<_EnhancedGestureDetectorState>();
+  static final _contactsByGroup =
+      Expando<Map<int, _EnhancedGestureDetectorState>>();
+  Map<int, _EnhancedGestureDetectorState>? _contacts;
   ScrollPosition? _scrollPosition;
   Object? _pendingGroup;
   int? _tapPointer;
@@ -74,7 +77,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     super.didChangeDependencies();
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _scrollPosition) {
-      _cancelPendingTap();
+      _cancelPointerTracking();
       _scrollPosition = position;
     }
   }
@@ -83,7 +86,20 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   void didUpdateWidget(EnhancedGestureDetector oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.coordinationGroup, widget.coordinationGroup)) {
-      _cancelPendingTap();
+      _cancelPointerTracking();
+    }
+  }
+
+  void _cancelPointerTracking() {
+    _contacts?.removeWhere((_, owner) => identical(owner, this));
+    _contacts = null;
+    _cancelPendingTap();
+  }
+
+  void _removeContact(int pointer) {
+    final contacts = _contacts;
+    if (contacts != null && identical(contacts[pointer], this)) {
+      contacts.remove(pointer);
     }
   }
 
@@ -133,13 +149,13 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
 
   @override
   void deactivate() {
-    _cancelPendingTap();
+    _cancelPointerTracking();
     super.deactivate();
   }
 
   @override
   void dispose() {
-    _cancelPendingTap();
+    _cancelPointerTracking();
     super.dispose();
   }
 
@@ -151,6 +167,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
       onPointerUp: _handlePointerUp,
       onPointerMove: _handlePointerMove,
       onPointerCancel: (event) {
+        _removeContact(event.pointer);
         if (event.pointer == _tapPointer) _cancelPendingTap();
       },
       onPointerSignal: (_) => _cancelPendingTap(),
@@ -159,6 +176,26 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    final isTouchOrPen =
+        event.buttons == kPrimaryMouseButton &&
+        (event.kind == PointerDeviceKind.touch ||
+            event.kind == PointerDeviceKind.stylus ||
+            event.kind == PointerDeviceKind.invertedStylus);
+    if (isTouchOrPen) {
+      final contacts = _contacts ??=
+          (_contactsByGroup[_coordinationGroup ?? this] ??= {});
+      if (contacts.containsKey(event.pointer)) return;
+      final overlapping = contacts.isNotEmpty;
+      // ביטול לחיצה לא מסיר אצבע שעדיין מונחת על המסך, גם במעבר בין פסקאות.
+      for (final owner in contacts.values) {
+        owner._cancelPendingTap();
+      }
+      contacts[event.pointer] = this;
+      if (overlapping) {
+        _cancelPendingTap();
+        return;
+      }
+    }
     _longPressTimer?.cancel();
     _longPressTimer = null;
     final group = _coordinationGroup;
@@ -173,10 +210,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     _tapDownButtons = event.buttons;
 
     // בחירה בהחזקה אינה לחיצה על הפסקה כשמשחררים את האצבע או העט.
-    if (event.buttons == kPrimaryMouseButton &&
-        (event.kind == PointerDeviceKind.touch ||
-            event.kind == PointerDeviceKind.stylus ||
-            event.kind == PointerDeviceKind.invertedStylus)) {
+    if (isTouchOrPen) {
       _longPressTimer = Timer(kLongPressTimeout, _cancelPendingTap);
     }
 
@@ -209,6 +243,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   }
 
   void _handlePointerUp(PointerUpEvent event) {
+    _removeContact(event.pointer);
     if (event.pointer != _tapPointer) return;
     _longPressTimer?.cancel();
     _longPressTimer = null;

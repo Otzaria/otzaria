@@ -27,6 +27,8 @@ Future<void> _openMenu(
   required double width,
   required double scale,
   required String mode,
+  bool touch = false,
+  void Function(String?)? onReportSelection,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 640);
@@ -95,20 +97,29 @@ Future<void> _openMenu(
     host,
     globalPosition: Offset(width / 2, 130),
     contentBuilder: (_) => const InlineBookNotePreviewContent(content: _note),
-    additionalSelectionActions: (previewContext, selection) =>
-        ContextMenuUtils.bookNotePreviewReportActions(
-          context: previewContext,
-          book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
-          target: target,
-          selectedText: selection,
-        ),
+    additionalSelectionActions: (previewContext, selection) {
+      onReportSelection?.call(selection);
+      return ContextMenuUtils.bookNotePreviewReportActions(
+        context: previewContext,
+        book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
+        target: target,
+        selectedText: selection,
+      );
+    },
   );
   await tester.pumpAndSettle();
+  final point = tester.getCenter(find.byType(InlineBookNotePreviewContent));
+  if (touch) {
+    final gesture = await tester.startGesture(point);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 20));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    return;
+  }
   final mouse = await tester.createGesture(
     kind: PointerDeviceKind.mouse,
     buttons: kSecondaryButton,
   );
-  final point = tester.getCenter(find.byType(InlineBookNotePreviewContent));
   await mouse.addPointer(location: point);
   addTearDown(mouse.removePointer);
   await mouse.down(point);
@@ -127,6 +138,25 @@ void main() {
         .load();
   });
   tearDown(LinkPreviewOverlay.dismiss);
+
+  testWidgets(
+    'החזקה ראשונה במגע מציעה דיווח על הערת שוליים שלמה ב-Windows',
+    (tester) async {
+      final selections = <String?>[];
+      await _openMenu(
+        tester,
+        width: 360,
+        scale: 1.3,
+        mode: 'light',
+        touch: true,
+        onReportSelection: selections.add,
+      );
+      expect(find.text('דווח על טעות בספר'), findsOneWidget);
+      expect(selections, isNotEmpty);
+      expect(selections, everyElement(isNull));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   for (final mode in ['light', 'dark', 'white']) {
     for (final width in [360.0, 1100.0]) {

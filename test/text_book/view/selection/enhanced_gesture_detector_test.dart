@@ -115,6 +115,71 @@ void main() {
     expect(taps, isEmpty);
   });
 
+  for (final acrossRows in [false, true]) {
+    for (final cancelFirst in [false, true]) {
+      testWidgets(
+        'overlapping touches do not tap a paragraph: '
+        'acrossRows=$acrossRows cancelFirst=$cancelFirst',
+        (tester) async {
+          final taps = <String>[];
+          final downPointers = <(int, int)>[];
+          final group = Object();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Listener(
+                onPointerDown: (event) =>
+                    downPointers.add((event.pointer, event.device)),
+                child: Column(
+                  children: [
+                    for (final name in ['A', 'B'])
+                      Expanded(
+                        child: EnhancedGestureDetector(
+                          key: ValueKey(name),
+                          coordinationGroup: group,
+                          behavior: HitTestBehavior.opaque,
+                          onSingleTap: () => taps.add(name),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          final point = tester.getCenter(find.byKey(const ValueKey('A')));
+          final secondPoint = acrossRows
+              ? tester.getCenter(find.byKey(const ValueKey('B')))
+              : point + const Offset(10, 0);
+          final first = TestGesture(
+            dispatcher: tester.sendEventToBinding,
+            pointer: 11,
+            device: 7,
+          );
+          final second = TestGesture(
+            dispatcher: tester.sendEventToBinding,
+            pointer: 12,
+            device: 7,
+          );
+          await first.down(point);
+          await second.down(secondPoint);
+          expect(downPointers, [(11, 7), (12, 7)]);
+          await second.up();
+          if (cancelFirst) {
+            await first.cancel();
+          } else {
+            await first.up();
+          }
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(taps, isEmpty);
+
+          await tester.tapAt(point);
+          await tester.pump(const Duration(milliseconds: 301));
+          expect(taps, ['A']);
+        },
+      );
+    }
+  }
+
   testWidgets('a held mouse click keeps its paragraph action', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
