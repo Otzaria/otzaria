@@ -537,8 +537,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "6.2.0-beta.3"
@@ -546,8 +546,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_android
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -563,8 +563,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_ios
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -572,8 +572,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_linux
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.1.0-beta.1"
@@ -581,8 +581,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_macos
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -590,8 +590,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_platform_interface
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.4.0-beta.3"
@@ -599,8 +599,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_web
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -608,8 +608,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_windows
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.7.0-beta.3"
