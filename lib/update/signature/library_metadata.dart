@@ -120,8 +120,9 @@ String _canonical(Object? value) {
   if (value is List) return '[${value.map(_canonical).join(',')}]';
   if (value is Map) {
     final keys = value.keys.map((k) {
-      if (k is! String)
+      if (k is! String) {
         throw const FormatException('object keys must be strings');
+      }
       return k;
     }).toList()..sort(_compareByCodePoint);
     return '{${keys.map((k) => '${_quote(k)}:${_canonical(value[k])}').join(',')}}';
