@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -63,6 +65,7 @@ class _ScrollablePositionedListScrollbarState
   Duration? _lastDragFrame;
   double? _pendingDragDelta;
   int? _dragFrameCallback;
+  Offset? _dragPointer;
 
   final ScrollbarTargetLabelController _labelController =
       ScrollbarTargetLabelController();
@@ -139,6 +142,7 @@ class _ScrollablePositionedListScrollbarState
   }
 
   void _hideLabel() {
+    _dragPointer = null;
     _labelIndex = null;
     _labelText = null;
     _labelController.hide();
@@ -167,29 +171,38 @@ class _ScrollablePositionedListScrollbarState
     final viewport = metrics.viewportDimension;
     if (!range.isFinite || !viewport.isFinite || viewport <= 0) return;
     final couldScroll = _canScroll;
+    final previous = _metrics;
     _metrics = metrics.copyWith();
     final height = (viewport / (range + viewport)).clamp(0.05, 1.0);
-    var progress = range > 0
-        ? ((metrics.pixels - metrics.minScrollExtent) / range).clamp(0.0, 1.0)
-        : 0.0;
-    if (metrics.axisDirection == AxisDirection.up) progress = 1 - progress;
-    final top = progress * (1 - height);
+    final top = _progress(metrics.pixels, metrics) * (1 - height);
     if (!_canScroll) {
       _hideLabel();
       _cancelPendingDrag();
       _isDragging = false;
     }
+    final pointer = _dragPointer;
+    if (pointer != null &&
+        (previous?.pixels != metrics.pixels ||
+            previous?.minScrollExtent != metrics.minScrollExtent ||
+            previous?.maxScrollExtent != metrics.maxScrollExtent)) {
+      _showLabel(metrics.pixels, pointer);
+    }
     final thumbChanged =
-        !_isDragging &&
-        ((_thumbHeight - height).abs() > 1e-5 ||
-            (_thumbPosition - top).abs() > 1e-5);
+        (_thumbHeight - height).abs() > 1e-5 ||
+        (_thumbPosition - top).abs() > 1e-5;
     if (couldScroll == _canScroll && !thumbChanged) return;
     setState(() {
-      if (!_isDragging) {
-        _thumbHeight = height;
-        _thumbPosition = top;
-      }
+      _thumbHeight = height;
+      _thumbPosition = top;
     });
+  }
+
+  double _progress(double pixels, ScrollMetrics metrics) {
+    final range = metrics.maxScrollExtent - metrics.minScrollExtent;
+    final progress = range > 0
+        ? ((pixels - metrics.minScrollExtent) / range).clamp(0.0, 1.0)
+        : 0.0;
+    return metrics.axisDirection == AxisDirection.up ? 1 - progress : progress;
   }
 
   double _targetFromThumbPosition(double position) {
@@ -235,13 +248,6 @@ class _ScrollablePositionedListScrollbarState
 
   double _targetFromDragDelta(double delta) {
     final metrics = _position ?? _metrics!;
-    final reverse = metrics.axisDirection == AxisDirection.up;
-    if (_thumbPosition <= 0) {
-      return reverse ? metrics.maxScrollExtent : metrics.minScrollExtent;
-    }
-    if (_thumbPosition >= 1 - _thumbHeight) {
-      return reverse ? metrics.minScrollExtent : metrics.maxScrollExtent;
-    }
     return (metrics.pixels + delta).clamp(
       metrics.minScrollExtent,
       metrics.maxScrollExtent,
@@ -281,25 +287,28 @@ class _ScrollablePositionedListScrollbarState
     _pendingDragDelta = null;
   }
 
-  void _onDragUpdate(double delta, Offset pointer) {
+  void _onDragUpdate(double delta, double trackHeight, Offset pointer) {
     if (!_canScroll) return;
-    final previous = _thumbPosition;
-    setState(
-      () => _thumbPosition = (_thumbPosition + delta).clamp(
-        0.0,
-        1 - _thumbHeight,
-      ),
-    );
     final metrics = _position ?? _metrics!;
-    final pixelsDelta =
-        (_thumbPosition - previous) /
-        (1 - _thumbHeight) *
-        (metrics.maxScrollExtent - metrics.minScrollExtent) *
-        (metrics.axisDirection == AxisDirection.up ? -1 : 1);
-    final pending = (_pendingDragDelta ?? 0) + pixelsDelta;
-    final target = _targetFromDragDelta(pending);
+    final thumbTravel = (1 - _thumbHeight) * trackHeight;
+    if (thumbTravel <= 0) return;
+    // היחס המלא מצמיד את האגודל לסמן, אך בספר ארוך פיקסל בו שווה כמה מסכים
+    // והטקסט שביניהם מדולג. לכן פיקסל גרירה מזיז לכל היותר רבע מסך;
+    // למקום רחוק מגיעים בלחיצה על המסילה.
+    final pixelsPerDragPixel = math.min(
+      (metrics.maxScrollExtent - metrics.minScrollExtent) / thumbTravel,
+      metrics.viewportDimension / 4,
+    );
+    final pending =
+        (_pendingDragDelta ?? 0) +
+        delta *
+            pixelsPerDragPixel *
+            (metrics.axisDirection == AxisDirection.up ? -1 : 1);
+    _dragPointer = pointer;
+    final pixels = metrics.pixels;
     _requestDragJump(pending);
-    _showLabel(target, pointer);
+    // כשהקפיצה ממתינה לפריים הבא, רק מיקום התווית ליד הסמן משתנה.
+    if (pixels == metrics.pixels) _showLabel(pixels, pointer);
   }
 
   void _onDragEnd({bool canceled = false}) {
@@ -368,7 +377,8 @@ class _ScrollablePositionedListScrollbarState
                     onVerticalDragUpdate: (details) {
                       if (height > 0) {
                         _onDragUpdate(
-                          details.delta.dy / height,
+                          details.delta.dy,
+                          height,
                           details.globalPosition,
                         );
                       }

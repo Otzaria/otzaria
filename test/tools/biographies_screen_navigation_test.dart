@@ -308,9 +308,10 @@ void main() {
     await pumpScreen(tester, repository: _LargeRepository(entries));
     entries.reads = 0;
 
+    // פיקסל גרירה מזיז עד רבע מסך (#5594), ולכן הגרירה ארוכה מהמסילה.
     await tester.drag(
       find.byKey(ScrollablePositionedListScrollbar.thumbKey),
-      const Offset(0, 2000),
+      const Offset(0, 6000),
     );
     await tester.pumpAndSettle();
 
