@@ -1,7 +1,10 @@
 /// מחזיר את שם המפרש בלי שם הספר שהוא מפרש.
 /// "רמב"ן על ברכות" → "רמב"ן"; "יכין מקואות" עם [commentedBookTitle]
 /// "משנה מקואות" → "יכין". יש משפחות מפרשים שאינן כוללות "על" בשם.
-String? commentatorBaseName(String? fullName, {String? commentedBookTitle}) {
+String? commentatorBaseName(
+  String? fullName, {
+  String? commentedBookTitle,
+}) {
   if (fullName == null) return null;
 
   final onIndex = fullName.indexOf(' על ');

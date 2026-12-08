@@ -134,7 +134,9 @@ List<CommentatorGroup> orderCommentatorGroups(
 /// ספר "הערות על XX" מוצב מיד אחרי XX ובאותה קבוצת דור.
 /// כשספר הבסיס אינו זמין, ספר ההערות נשאר במקומו.
 List<CommentatorGroup> _anchorNotesAfterBase(List<CommentatorGroup> groups) {
-  final allCommentators = <String>{for (final g in groups) ...g.commentators};
+  final allCommentators = <String>{
+    for (final g in groups) ...g.commentators,
+  };
 
   final notesByBase = <String, List<String>>{};
   for (final c in allCommentators) {
