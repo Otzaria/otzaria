@@ -861,6 +861,7 @@ void main() {
     );
 
     expect(event.navigateToPositionIfReused, isTrue);
+    expect(event.reuseOnlyAtSameLocation, isTrue);
     expect((event.tab as TextBookTab).index, 12);
   });
 
@@ -887,6 +888,7 @@ void main() {
       expect(tab.highlightText, isEmpty);
       expect(tab.permanentHighlightLine, isNull);
       expect(event.navigateToPositionIfReused, isTrue);
+      expect(event.reuseOnlyAtSameLocation, isTrue);
     });
 
     testWidgets('תוצאה רגילה אינה נושאת הפניה', (tester) async {
@@ -942,6 +944,7 @@ void main() {
     );
 
     expect(event.navigateToPositionIfReused, isTrue);
+    expect(event.reuseOnlyAtSameLocation, isTrue);
   });
 
   testWidgets('תוצאת PDF נפתחת עם הספר מהעץ ולא עם עותק לפי נתיב', (
