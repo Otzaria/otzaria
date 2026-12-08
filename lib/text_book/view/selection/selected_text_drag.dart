@@ -53,7 +53,6 @@ Uint8List buildWindowsHtmlDragData(String html) {
 /// Platforms where selected reader text can be dragged out to another app.
 /// Desktop only: it starts from a primary-button mouse drag. On touch devices
 /// a drag starting on a selection would compete with the selection handles.
-@visibleForTesting
 bool supportsSelectedTextDrag(TargetPlatform platform) =>
     platform == TargetPlatform.windows ||
     platform == TargetPlatform.macOS ||
@@ -122,9 +121,23 @@ class SelectedTextDragRegion extends StatefulWidget {
     required this.selectedText,
     required this.captureContent,
     required this.child,
-  });
+  }) : _captureAtPointerDown = null;
+
+  /// לגרירה מתצוגה שמנהלת ומציירת את הבחירה בעצמה.
+  const SelectedTextDragRegion.customSelection({
+    super.key,
+    required SelectedTextDragPreparation? Function(PointerDownEvent) capture,
+    required this.child,
+  }) : _captureAtPointerDown = capture,
+       selectedText = _noSelectedText,
+       captureContent = _noCaptureContent;
+
+  static String? _noSelectedText() => null;
+  static SelectedTextDragPreparation? _noCaptureContent(String _) => null;
 
   final String? Function() selectedText;
+  final SelectedTextDragPreparation? Function(PointerDownEvent)?
+  _captureAtPointerDown;
 
   /// Captures source indices, protection and formatting before selection changes.
   /// The returned preparation runs only after the drag threshold is crossed.
@@ -170,10 +183,17 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
         event.buttons != kPrimaryMouseButton) {
       return;
     }
-    final selected = widget.selectedText();
-    if (selected == null || selected.trim().isEmpty) return;
-    if (!_isOnSelection(event.position)) return;
-    final prepare = widget.captureContent(selected);
+    final capture = widget._captureAtPointerDown;
+    String? selected;
+    final SelectedTextDragPreparation? prepare;
+    if (capture != null) {
+      prepare = capture(event);
+    } else {
+      selected = widget.selectedText();
+      if (selected == null || selected.trim().isEmpty) return;
+      if (!_isOnSelection(event.position)) return;
+      prepare = widget.captureContent(selected);
+    }
     if (prepare == null) return;
     _prepareAtDown = prepare;
     _pointer = event.pointer;
@@ -213,7 +233,6 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     if (_dragging ||
         _pointer != event.pointer ||
         start == null ||
-        selected == null ||
         prepare == null) {
       return;
     }
@@ -252,7 +271,7 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     Future<SelectedTextDragContent?> prepared, {
     required Offset position,
     required int pointer,
-    required String fallbackText,
+    required String? fallbackText,
   }) async {
     bool isActive() => mounted && _pointer == pointer;
     // לפני ה-await הראשון, כדי לא לקרוא ל-Theme.of(context) אחרי פער אסינכרוני.
@@ -282,7 +301,7 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       if (!isActive()) return;
       final dragContext = await DragContext.instance();
       if (!isActive()) return;
-      final snapshot = await _preview(fallbackText);
+      final snapshot = await _preview(fallbackText ?? plain);
       if (!isActive()) {
         snapshot.dispose();
         return;
