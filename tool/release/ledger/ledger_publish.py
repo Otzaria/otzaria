@@ -41,6 +41,10 @@ class TagExists(Exception):
     pass
 
 
+class Superseded(Exception):
+    """A higher sequence was published while this one was being prepared; this one must not become Latest."""
+
+
 class Gh:
     """The only place that talks to GitHub. Tests replace it."""
 
@@ -73,10 +77,19 @@ class Gh:
     def publish(self, repo, tag):
         subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"], check=True, timeout=120)
 
+    def set_latest(self, repo, tag):
+        subprocess.run(["gh", "release", "edit", tag, "--repo", repo, "--latest"], check=True, timeout=120)
+
 
 def tag_numbers(gh, repo) -> list[int]:
     refs = gh.get(f"repos/{repo}/git/matching-refs/tags/{TAG_PREFIX}") or []
     return [int(m.group(1)) for r in refs if (m := TAG_PATTERN.fullmatch(r["ref"].removeprefix("refs/tags/")))]
+
+
+def published_sequences(gh, repo) -> list[int]:
+    """Sequences of the published (non-draft) issuances."""
+    releases = gh.get(f"repos/{repo}/releases?per_page=100") or []
+    return [int(m.group(1)) for r in releases if not r.get("draft") and (m := TAG_PATTERN.fullmatch(r.get("tag_name", "")))]
 
 
 def pins():
@@ -191,7 +204,14 @@ def publish(gh, repo, app_repo, *, app_tag, content, now, pinned, revoked, sign,
         raise RuntimeError("the freshly signed document does not verify as a client would see it")
     gh.create_draft(repo, tag, f"Library metadata {sequence}", f"sequence {sequence} for {app_tag} ({content['libraryReleaseTag']})",
                     [document, Path(str(document) + ".asc"), key])
+    higher = [n for n in published_sequences(gh, repo) if n > sequence]
+    if higher:
+        raise Superseded(f"{tag} was not published: meta-{max(higher)} is already published and stays Latest")
     gh.publish(repo, tag)
+    newest = max(published_sequences(gh, repo), default=sequence)
+    if newest > sequence:
+        # a competing issuance published between the check and our publish: Latest must be the highest sequence
+        gh.set_latest(repo, f"{TAG_PREFIX}{newest}")
     return tag
 
 
