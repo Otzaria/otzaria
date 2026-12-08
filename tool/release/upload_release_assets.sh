@@ -39,6 +39,19 @@ file_sha256() {
   fi | awk '{print $1}'
 }
 
+# curl's own --max-time did not stop an upload that stalled for 38 minutes on a Windows ARM runner (a 1 GB part right after
+# a 2 GB one that went up in 83 s); an outer deadline kills the process so the attempt is retried on a new connection.
+attempt_timeout=${RELEASE_UPLOAD_ATTEMPT_TIMEOUT:-900}
+with_deadline() { # with_deadline <seconds> <command...>
+  local seconds=$1
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout -k 15 "$seconds" "$@"
+  else
+    perl -e 'my $s = shift; alarm $s; exec @ARGV or die "cannot run: $!"' "$seconds" "$@"
+  fi
+}
+
 # Bounded tightly: a Windows ARM runner sat silent for over an hour between two uploads (cause not found), and
 # each upload makes several of these calls, so a loose bound multiplies into hours.
 github_api() { # github_api <method> <url>
@@ -79,7 +92,7 @@ upload() { # upload <path> <name> <size> <sha256>
     done
     # '+' (DEB/RPM build numbers) would turn into a space unencoded.
     name_enc=$(jq -rn --arg name "$2" '$name|@uri' | tr -d '\r')
-    if curl -fsS -X POST --connect-timeout 30 --max-time 1800 --speed-limit 1024 --speed-time 120 \
+    if with_deadline "$attempt_timeout" curl -fsS -X POST --connect-timeout 30 --max-time 1800 --speed-limit 1024 --speed-time 120 \
       -H "Authorization: Bearer $GH_TOKEN" \
       -H "Accept: application/vnd.github+json" \
       -H "Content-Type: application/octet-stream" \

@@ -60,6 +60,8 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 `enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). הטבלה המלאה של הבדיקות והתגובות:
 [`release-verification.md`](release-verification.md).
 
+**פרסום רשמי נחסם בקוד** (`latest_release_policy.py`) כל עוד המצב אינו `enforce`, בלי שום דגל עוקף; ריצת ניסוי ו-`draft_only` אינן מפרסמות בשום מצב. פירוט בסעיף 7 ב-OWNER-ACTIONS.
+
 ## Windows: מדיניות רכיבים (`components.json`)
 
 כל קובץ PE בעץ ההפצה (`build\windows\<arch>\runner\Release`, וכל מה שהמתקינים מתקינים ממנו) שייך לאחת
@@ -104,6 +106,8 @@ Apple Silicon (macOS 26.7.2, arm64) ועל runner של Intel (macOS 15.7.9, x86_
 נשאר בתור לנצח, ולכן הרצנו על `macos-15-intel`). זהות הבדיקה נוצרת בכל ריצה ונמחקת בסופה.
 
 **ההחלטה: נשארים ב-`self_signed` (`policy.json`) — לא נמצא שום מדד שבו היא גרועה מ-ad-hoc, ויש מדד אחד שבו היא טובה ממנו.**
+**מגבלות `self_signed`:** Gatekeeper חוסם אותו כמו ad-hoc (אין notarization ואין Developer ID), והזהות נוצרת ידנית (`new_macos_identity.sh`, [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md)). מעבר ל-`ad_hoc` דורש גם שינוי בשער ההפצה: ראיות `codesign` נדרשות היום ל-DMG ולמסייע, ו-`ad_hoc` אינו מפיק ראיה כזאת. ההכנה ל-Developer ID ול-notarization נשמרת (`apple_developer_id`).
+
 ספק `ad_hoc` קיים בכל זאת (`tool/signing/providers/ad_hoc.py`) ונבחר בתצורה בלבד: שינוי `signing.macos.provider` ל-`ad_hoc`
 ב-`policy.json` (עם `"identity": "-"`) גורם ל-`build_macos` לא לטעון זהות ולחתום ad-hoc, בלי שום שינוי בשלבי האריזה
 (שלב `Resolve the macOS signing provider`; הבדיקה `test_the_policy_can_select_each_macos_provider_by_configuration`
