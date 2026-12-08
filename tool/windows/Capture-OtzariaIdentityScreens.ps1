@@ -26,7 +26,16 @@ using System.Text;
 public static class OtzShell {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern bool SHObjectProperties(IntPtr hwnd, uint type, string obj, string page);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  public static IntPtr FindDialog(string needle) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { if (IsWindowVisible(h)) { var c = new StringBuilder(64); GetClassName(h, c, 64); var t = new StringBuilder(512); GetWindowText(h, t, 512); if (c.ToString() == "#32770" && t.ToString().IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) { found = h; return false; } } return true; }, IntPtr.Zero);
+    return found;
+  }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
@@ -46,7 +55,7 @@ function Save-PropertiesPage([string]$file, [string]$page, [string]$out) {
   $hwnd = [IntPtr]::Zero
   for ($i = 0; $i -lt 20 -and $hwnd -eq [IntPtr]::Zero; $i++) {
     Start-Sleep -Milliseconds 500
-    $hwnd = [OtzShell]::FindWindow('#32770', "$name Properties")
+    $hwnd = [OtzShell]::FindDialog($name)
   }
   if ($hwnd -eq [IntPtr]::Zero) { Write-Warning "No Properties window for $name ($page)"; return }
   [void][OtzShell]::SetForegroundWindow($hwnd)
@@ -81,3 +90,11 @@ try {
   Save-Region $b.X $b.Y $b.Width $b.Height (Join-Path $OutDir 'apps-and-features.png')
   Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 } catch { Write-Warning "Apps & features capture failed: $($_.Exception.Message)" }
+
+try {
+  Start-Process control.exe -ArgumentList 'appwiz.cpl'
+  Start-Sleep -Seconds 6
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  Save-Region $b.X $b.Y $b.Width $b.Height (Join-Path $OutDir 'programs-and-features.png')
+  Get-Process control, rundll32 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+} catch { Write-Warning "Programs and Features capture failed: $($_.Exception.Message)" }

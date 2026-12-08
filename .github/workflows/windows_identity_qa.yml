@@ -246,6 +246,39 @@ jobs:
           ./tool/windows/Get-OtzariaFileProperties.ps1 $paths -Strict -ExpectedVersion $version -RequiredFiles $required @extra
           if ($LASTEXITCODE -ne 0) { throw 'An Otzaria-owned file has a wrong or missing property (see the table above).' }
 
+      # FULL installer (stand-in library) and PORTABLE installs: the installed files carry the identity, and the
+      # portable app starts. The Download Assistant downloads multi-GB assets, so only its properties are checked.
+      - name: FULL silent install, portable install and launch (file properties of the installed trees)
+        shell: pwsh
+        run: |
+          . ./tool/windows/OtzariaVersion.ps1
+          . ./tool/signing/tests/windows_install_helpers.ps1
+          $version = Get-OtzariaPubspecVersion
+          $required = @('otzaria.exe', 'otzaria_launcher.exe', 'otzaria_crash_wer.dll', 'otzaria_updater.exe', 'unins000.exe')
+          $full = Get-ChildItem installer\otzaria-*-windows*-full.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'full-install'
+          Invoke-Setup -Exe $full.FullName -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', "/DIR=$dir") -TimeoutSec 1200
+          Stop-AppUnder -Dir $dir
+          ./tool/windows/Get-OtzariaFileProperties.ps1 $dir -Strict -ExpectedVersion $version -RequiredFiles $required
+          if ($LASTEXITCODE -ne 0) { throw 'FULL install: wrong file properties' }
+          $unins = Join-Path $dir 'unins000.exe'
+          $p = Start-Process -FilePath $unins -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "FULL uninstall exit code $($p.ExitCode)" }
+
+          $setup = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          $port = Join-Path $env:RUNNER_TEMP 'portable-install'
+          Invoke-Setup -Exe $setup.FullName -Arguments @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOLAUNCH=1', '/PORTABLE', "/DIR=$port")
+          Stop-AppUnder -Dir $port
+          ./tool/windows/Get-OtzariaFileProperties.ps1 $port -Strict -ExpectedVersion $version -RequiredFiles @('otzaria.exe', 'otzaria_launcher.exe', 'otzaria_crash_wer.dll', 'otzaria_updater.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'Portable install: wrong file properties' }
+          $app = Start-Process -FilePath (Join-Path $port 'otzaria.exe') -WorkingDirectory $port -PassThru
+          Start-Sleep -Seconds 25
+          $alive = -not $app.HasExited
+          Write-Host "portable otzaria.exe alive after 25s: $alive (pid $($app.Id))"
+          Stop-AppUnder -Dir $port
+          if (-not $alive) { throw 'The portable app exited within 25 seconds of launch.' }
+          Remove-Item -LiteralPath $port -Recurse -Force
+
       # AFTER signing: a throw-away TEST certificate (never a production key) signs the same files through
       # the production scripts; the properties must be unchanged and every Otzaria-owned file must be signed.
       - name: Sign with a throw-away TEST certificate and re-check the file properties
@@ -305,7 +338,7 @@ jobs:
           $shots = Join-Path $env:RUNNER_TEMP 'file-properties\screenshots'
           $tree = "build\windows\$env:APP_ARCH\runner\Release"
           $setup = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
-          $files = @("$tree\otzaria.exe", "$tree\otzaria_updater.exe", $setup.FullName, (Join-Path $env:INSTALL_DIR 'unins000.exe'))
+          $files = @("$tree\otzaria.exe", "$tree\otzaria_updater.exe", $setup.FullName, (Join-Path $env:RUNNER_TEMP 'signed-copies\unins000.exe'))
           ./tool/windows/Capture-OtzariaIdentityScreens.ps1 -File $files -OutDir $shots
 
       - name: Silent uninstall leaves no Apps and features entry
