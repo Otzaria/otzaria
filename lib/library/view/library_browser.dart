@@ -1,5 +1,6 @@
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/library/models/catalog_order.dart';
 
 import 'dart:async';
 
@@ -209,8 +210,7 @@ List<FlatLibraryRow> buildFlatLibraryRows({
   final rows = <FlatLibraryRow>[];
 
   void collect(Category current, int level) {
-    final books = current.books.toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final books = current.books.toList()..sort(compareBooksByCatalog);
     final orderedBooks = orderBooks(
       books,
       order: bookSortOrder,
@@ -428,7 +428,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }
 
   List<Book> _orderedShelfBooks(Iterable<Book> books) => orderBooks(
-    books.toList()..sort((a, b) => a.order.compareTo(b.order)),
+    books.toList()..sort(compareBooksByCatalog),
     order: context.read<SettingsBloc>().state.bookSortOrder,
     titleOf: (book) => book.title,
     deathYearOf: (book) => _deathYears[book],

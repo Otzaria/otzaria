@@ -413,7 +413,7 @@ void main() {
 
       for (final (library, expected) in [
         (before, ['ויקרא']),
-        (after, ['ויקרא רבה', 'ויקרא']),
+        (after, ['ויקרא', 'ויקרא רבה']),
         (before, ['ויקרא']),
       ]) {
         await pumpTree(

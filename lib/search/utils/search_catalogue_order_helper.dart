@@ -1,3 +1,4 @@
+import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
 
 /// Utilities for reproducing the same catalogue order used by the search tree.
@@ -46,8 +47,7 @@ class SearchCatalogueOrderHelper {
 
       // ספרי הקטגוריה קודמים לתת-הקטגוריות: "מפרשים" הוא תת-קטגוריה של
       // הספר שהוא מפרש, וסריקתו קודם הציבה את המפרשים לפני המדרש עצמו.
-      final sortedBooks = category.books.toList()
-        ..sort((a, b) => a.order.compareTo(b.order));
+      final sortedBooks = category.books.toList()..sort(compareBooksByCatalog);
 
       for (final book in sortedBooks) {
         (book.source.isAttached ? attachedKeys : orderedKeys).add(keyOf(book));
@@ -96,9 +96,13 @@ class SearchCatalogueOrderHelper {
   static Comparator<Category> subCategoryOrder(Category parent) =>
       parent is Library ? _compareTopCategories : _compareNestedCategories;
 
-  static int _compareTopCategories(Category a, Category b) =>
-      topCategoryOrder(a).compareTo(topCategoryOrder(b));
+  static int _compareTopCategories(Category a, Category b) {
+    final byOrder = topCategoryOrder(a).compareTo(topCategoryOrder(b));
+    return byOrder != 0 ? byOrder : a.title.compareTo(b.title);
+  }
 
-  static int _compareNestedCategories(Category a, Category b) =>
-      normalizeOrder(a.order).compareTo(normalizeOrder(b.order));
+  static int _compareNestedCategories(Category a, Category b) {
+    final byOrder = normalizeOrder(a.order).compareTo(normalizeOrder(b.order));
+    return byOrder != 0 ? byOrder : a.title.compareTo(b.title);
+  }
 }
