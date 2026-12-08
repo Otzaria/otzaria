@@ -34,6 +34,37 @@ jobs:
       contents: read
       pull-requests: read
 
+  # The identity tests on a fresh checkout of the commit under test (no local state), with the pinned SDK.
+  identity-tests:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: identity tests (clean checkout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+          cache-suffix: patched-engine
+          cache: 'false'
+
+      - name: Prepare Flutter dependencies
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run tool/generate_settings_l10n.dart
+
+      - name: Generated identity files are up to date
+        run: dart tool/identity/generate_identity.dart --check
+
+      - name: Run the identity tests
+        run: flutter test --reporter expanded test/installer/product_identity_test.dart test/installer/product_identity_version_test.dart test/installer/installer_scripts_test.dart
+
   windows:
     needs: gate
     if: needs.gate.outputs.run == 'true'
@@ -310,7 +341,7 @@ jobs:
 
   result:
     name: Windows identity QA result
-    needs: [gate, windows]
+    needs: [gate, identity-tests, windows]
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:
