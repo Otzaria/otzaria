@@ -78,6 +78,25 @@ File? pendingInterruptedSwapPlan(Directory workRoot) {
   return plan;
 }
 
+/// עדכון חדש התבקש בזמן שהחלפה קודמת עוד לא הסתיימה. הגיבוי שלה הוא ההתקנה
+/// היחידה שאפשר לשחזר, ולכן שום עדכון אינו מתחיל לפני שהשחזור הסתיים.
+class InterruptedSwapPendingException implements Exception {
+  InterruptedSwapPendingException(this.planFile);
+
+  final File planFile;
+
+  @override
+  String toString() =>
+      'InterruptedSwapPendingException: an earlier swap is unfinished '
+      '(${planFile.path})';
+}
+
+/// זורקת [InterruptedSwapPendingException] כשבתיקיית [workRoot] יש החלפה שנקטעה.
+void assertNoInterruptedSwap(Directory workRoot) {
+  final plan = pendingInterruptedSwapPlan(workRoot);
+  if (plan != null) throw InterruptedSwapPendingException(plan);
+}
+
 /// משגר את המעדכן כדי שישלים או יבטל את ההחלפה שנקטעה. מחזיר `true` רק אם
 /// התהליך נוצר בפועל.
 bool requestInterruptedSwapRecovery({

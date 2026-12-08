@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../signed_app_files.dart';
 import 'managed_paths.dart';
 import 'swap_plan.dart';
+import 'swap_recovery.dart' show assertNoInterruptedSwap;
 import 'tree_fs.dart';
 import 'update_package.dart';
 import 'zstd_runner.dart';
@@ -114,7 +115,11 @@ class StagedUpdate {
 
 /// כותב את תוכנית ההחלפה לשורש תיקיית העבודה, שם המעדכן והשחזור בעלייה
 /// מחפשים אותה.
+///
+/// זורקת [InterruptedSwapPendingException] ולא נוגעת בדבר כשבאותה תיקייה עוד יושבים
+/// התוכנית והגיבוי של החלפה שנקטעה: תוכנית חדשה לצדם הייתה דורסת אותם.
 Future<File> writeSwapPlanFile(SwapPlan plan, Directory workRoot) async {
+  assertNoInterruptedSwap(workRoot);
   final file = File(p.join(workRoot.path, kSwapPlanFileName));
   await file.parent.create(recursive: true);
   // סימן מוויתור קודם היה מחזיר את הממשק ל"מוכן" מיד עם השיגור החדש.
