@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 
 /// גופן כתב רש"י של הווריאנטים.
 const String kLinkAnchorRashiFont = 'NotoRashiHebrew';
@@ -120,4 +121,4 @@ TextStyle applyLinkAnchorVariant(LinkAnchorVariant? variant, TextStyle style) {
 Color linkAnchorVariantColor(LinkAnchorVariant? variant, Color color) =>
     variant == null
     ? color
-    : color.withValues(alpha: color.a * variant.tier.opacity);
+    : AppSurfaces.anchorMarkerTone(color, variant.tier.opacity);
