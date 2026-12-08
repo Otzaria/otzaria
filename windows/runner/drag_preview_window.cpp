@@ -518,7 +518,8 @@ void SetImage(const unsigned char* rgba, size_t rgba_size, int width,
 
 SystemDragResult DragWithSystem() {
   SystemDragResult out;
-  if (!g_window || !g_active.load()) return out;
+  // לולאת הזזה מקוננת בתוך `DoDragDrop` הייתה נאבקת בו על הלכידה.
+  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
 
   POINT cursor{};
   if (!::GetCursorPos(&cursor)) return out;
@@ -597,7 +598,8 @@ SystemDragResult DragWithSystem() {
 
 SystemDragResult DragWithOle() {
   SystemDragResult out;
-  if (!g_window || !g_active.load()) return out;
+  // כניסה חוזרת מתוך הלולאה המודאלית: לא לגעת בגרירה שכבר רצה.
+  if (!g_window || !g_active.load() || tab_drag_ole::IsRunning()) return out;
   // `DoDragDrop` אינו אמין ממגע — שם נשארת לולאת ההזזה.
   if (tab_drag_ole::LastInputFromTouchOrPen()) return DragWithSystem();
 
@@ -628,6 +630,8 @@ SystemDragResult DragWithOle() {
   switch (outcome) {
     case tab_drag_ole::Outcome::kNotStarted:
       return DragWithSystem();
+    case tab_drag_ole::Outcome::kBusy:
+      return out;  // ran=false, בלי לולאת הזזה
     case tab_drag_ole::Outcome::kHandOff:
       // הכפתור שוחרר בינתיים — שחרור רגיל, בלי לולאה שתיתפס לסמן.
       if (DragButtonDown()) return DragWithSystem();

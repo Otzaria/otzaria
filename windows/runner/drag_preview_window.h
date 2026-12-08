@@ -152,9 +152,8 @@ struct SystemDragResult {
 // (`End`) או להחליף אותה בחלון אמיתי — אחרת היא נשארת תלויה.
 SystemDragResult DragWithSystem();
 
-// גרירה מחוץ לחלון: `DoDragDrop` (ראו tab_drag_ole.h), כך ששורת המשימות
-// נגישה ומשחזרת חלונות. מחוות הצמדה ממשיכה ב-[DragWithSystem]; כך גם
-// כשגרירת OLE אינה אפשרית (מגע, כשל). שחרור: `ran` ומסגרת התצוגה.
+// גרירה מחוץ לחלון ב-`DoDragDrop` (tab_drag_ole.h), כדי ששורת המשימות תגיב.
+// הצמדה, מגע או כשל ממשיכים ב-[DragWithSystem]; שחרור: `ran` ומסגרת התצוגה.
 SystemDragResult DragWithOle();
 
 }  // namespace drag_preview

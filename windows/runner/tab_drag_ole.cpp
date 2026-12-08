@@ -4,15 +4,21 @@
 #include <commctrl.h>
 #include <flutter_windows.h>
 #include <ole2.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
 #include <cwchar>
 #include <cwctype>
 #include <iterator>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "drag_preview_window.h"
@@ -42,6 +48,9 @@ constexpr int kDwellSlop = 4;
 // מזהה ה-subclass שמשחזר חלונות שלנו ממזעור בזמן הגרירה.
 constexpr UINT_PTR kRestoreSubclassId = 0x6844;
 
+// תקרה לכל קריאת UIA של ה-worker; ברירת המחדל של Windows היא כ-20 שניות.
+constexpr DWORD kUiaTimeoutMs = 300;
+
 HHOOK g_mouse_hook = nullptr;
 bool g_touch_input = false;
 
@@ -69,13 +78,36 @@ std::wstring WindowText(HWND hwnd) {
   return buffer;
 }
 
-bool IsTaskbarClass(HWND root) {
-  wchar_t name[64] = {0};
-  if (!root || !::GetClassNameW(root, name, static_cast<int>(std::size(name))))
-    return false;
-  return ::wcscmp(name, L"Shell_TrayWnd") == 0 ||
-         ::wcscmp(name, L"Shell_SecondaryTrayWnd") == 0 ||
-         ::wcscmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0;
+DWORD TaskbarProcessId() {
+  const HWND tray = ::FindWindowW(L"Shell_TrayWnd", nullptr);
+  DWORD pid = 0;
+  if (tray) ::GetWindowThreadProcessId(tray, &pid);
+  return pid;
+}
+
+// כפתור הגרירה הלוגי, לפי מצבו הפיזי (מתחשב בהחלפת כפתורים).
+bool PhysicalDragButtonDown() {
+  const int physical =
+      ::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+  return (::GetAsyncKeyState(physical) & 0x8000) != 0;
+}
+
+// האם החלון העליון שתחת הסמן (בלי התצוגה) שייך לתהליך הזה.
+bool OverOwnWindow(POINT pt) {
+  const HWND under = drag_preview::WindowUnderCursor(pt);
+  DWORD pid = 0;
+  if (under) ::GetWindowThreadProcessId(under, &pid);
+  return pid != 0 && pid == ::GetCurrentProcessId();
+}
+
+std::wstring ProcessAppId() {
+  PWSTR id = nullptr;
+  std::wstring out;
+  if (SUCCEEDED(::GetCurrentProcessExplicitAppUserModelID(&id)) && id) {
+    out = id;
+  }
+  if (id) ::CoTaskMemFree(id);
+  return out;
 }
 
 // ── חלונות התהליך ────────────────────────────────────────────────────────
@@ -157,11 +189,15 @@ class SnapGesture {
         drag_preview::kTopApproachLogicalHeight * kApproachBandFactor, dpi, 96);
     const int travel = ::MulDiv(drag_preview::kUpwardTravelLogical, dpi, 96);
     const RECT& mon = info.rcMonitor;
-    const RECT& work = info.rcWork;
+    if (monitor != monitor_) {
+      monitor_ = monitor;
+      auto_hide_ = AutoHideEdges(mon);
+    }
+    const RECT work = EffectiveWork(info.rcWork, mon, auto_hide_);
 
     // ⚠️ אף פעם לא אל קצה שגובל בשורת משימות: זו המטרה שהגרירה מכוונת אליה.
     if (dy < 0 && work.top == mon.top && pt.y - mon.top <= band &&
-        deepest_y_ - pt.y >= travel) {
+        deepest_y_ - pt.y >= travel && !HasNeighbor({pt.x, mon.top - 1})) {
       return true;
     }
 
@@ -184,6 +220,32 @@ class SnapGesture {
     return ::MonitorFromPoint(pt, MONITOR_DEFAULTTONULL) != nullptr;
   }
 
+  // קצוות הצג שיש בהם שורת משימות מוסתרת אוטומטית (ביט לכל `ABE_*`).
+  static UINT AutoHideEdges(const RECT& mon) {
+    UINT edges = 0;
+    for (UINT edge : {ABE_LEFT, ABE_TOP, ABE_RIGHT, ABE_BOTTOM}) {
+      APPBARDATA data{};
+      data.cbSize = sizeof(data);
+      data.uEdge = edge;
+      data.rc = mon;
+      if (::SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &data) != 0) {
+        edges |= 1u << edge;
+      }
+    }
+    return edges;
+  }
+
+  // שורה מוסתרת אוטומטית אינה מקטינה את `rcWork`; פיקסל אחד מסמן את הקצה כשמור.
+  static RECT EffectiveWork(RECT work, const RECT& mon, UINT edges) {
+    if ((edges & (1u << ABE_LEFT)) && work.left == mon.left) ++work.left;
+    if ((edges & (1u << ABE_TOP)) && work.top == mon.top) ++work.top;
+    if ((edges & (1u << ABE_RIGHT)) && work.right == mon.right) --work.right;
+    if ((edges & (1u << ABE_BOTTOM)) && work.bottom == mon.bottom) {
+      --work.bottom;
+    }
+    return work;
+  }
+
   // פינה ליד שורת משימות עליונה/תחתונה: הדרך אליה אינה מחוות הצמדה.
   static bool NearReservedRow(POINT pt, const RECT& work, const RECT& mon,
                               int band) {
@@ -195,6 +257,8 @@ class SnapGesture {
   int deepest_y_;
   int min_x_;
   int max_x_;
+  HMONITOR monitor_ = nullptr;
+  UINT auto_hide_ = 0;
 };
 
 // ── IDataObject / IDropSource ────────────────────────────────────────────
@@ -319,7 +383,10 @@ class DropSource final : public IDropSource {
     if (have_pt && follow_) follow_(pt);
     if (escape) return Finish(Outcome::kEscaped);
     if (!ButtonDown(keys)) return Finish(Outcome::kReleased);
-    if (have_pt && snap_.Update(pt)) return Finish(Outcome::kHandOff);
+    // מעל חלון אוצריא (למשל רצועת הכרטיסיות שלו) — לא ללולאת ההזזה.
+    if (have_pt && snap_.Update(pt) && !OverOwnWindow(pt)) {
+      return Finish(Outcome::kHandOff);
+    }
     return S_OK;
   }
 
@@ -330,6 +397,7 @@ class DropSource final : public IDropSource {
   }
 
   bool started() const { return started_; }
+  bool finished() const { return finished_; }
   Outcome outcome() const { return outcome_; }
 
  private:
@@ -337,6 +405,7 @@ class DropSource final : public IDropSource {
 
   HRESULT Finish(Outcome outcome) {
     outcome_ = outcome;
+    finished_ = true;
     return DRAGDROP_S_CANCEL;
   }
 
@@ -351,9 +420,7 @@ class DropSource final : public IDropSource {
       }
     }
     if (tracked_ != 0) return (keys & tracked_) != 0;
-    const int physical =
-        ::GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-    return (::GetAsyncKeyState(physical) & 0x8000) != 0;
+    return PhysicalDragButtonDown();
   }
 
   ULONG refs_ = 1;
@@ -362,10 +429,142 @@ class DropSource final : public IDropSource {
   DWORD tracked_ = 0;
   bool tracked_resolved_ = false;
   bool started_ = false;
+  bool finished_ = false;
   Outcome outcome_ = Outcome::kReleased;
 };
 
 // ── גלאי הריחוף: רשת ביטחון כשה-shell אינו שולח `SC_RESTORE` ──────────────
+
+// ⚠️ UIA הוא קריאה בין-תהליכית ל-explorer ועלול להיתקע; לכן הוא רץ ב-worker
+// משלו (MTA), וה-UI רק דוגם את התוצאה בטיימר.
+struct LookupResult {
+  bool on_taskbar = false;
+  bool app_id = false;
+  std::vector<std::wstring> names;
+};
+
+// משותף ל-worker ול-Session; ה-worker מנותק ומחזיק עותק עד שהוא מסיים.
+struct LookupChannel {
+  std::mutex mutex;
+  std::condition_variable wake;
+  bool stop = false;
+  uint64_t request_gen = 0;
+  POINT pt{};
+  DWORD tray_pid = 0;
+  std::wstring app_id;
+  uint64_t result_gen = 0;
+  LookupResult result;
+};
+
+ComPtr<IUIAutomation> CreateAutomation() {
+  ComPtr<IUIAutomation> automation;
+  if (FAILED(::CoCreateInstance(__uuidof(CUIAutomation8), nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&automation))) &&
+      FAILED(::CoCreateInstance(__uuidof(CUIAutomation), nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&automation)))) {
+    return nullptr;
+  }
+  ComPtr<IUIAutomation2> timeouts;
+  if (SUCCEEDED(automation.As(&timeouts))) {
+    timeouts->put_ConnectionTimeout(kUiaTimeoutMs);
+    timeouts->put_TransactionTimeout(kUiaTimeoutMs);
+  }
+  return automation;
+}
+
+std::wstring TakeBstr(BSTR text) {
+  std::wstring out;
+  if (text) {
+    out = Lower(std::wstring(text, ::SysStringLen(text)));
+    ::SysFreeString(text);
+  }
+  return out;
+}
+
+// ב-Windows 11 ה-AutomationId של כפתור הוא "Appid: <AUMID>".
+bool MatchesAppId(std::wstring id, const std::wstring& app_id) {
+  if (app_id.empty()) return false;
+  constexpr wchar_t kPrefix[] = L"appid:";
+  constexpr size_t kPrefixLength = std::size(kPrefix) - 1;
+  if (id.compare(0, kPrefixLength, kPrefix) == 0) {
+    id.erase(0, kPrefixLength);
+    const size_t first = id.find_first_not_of(L' ');
+    id.erase(0, first == std::wstring::npos ? id.size() : first);
+  }
+  return id == app_id;
+}
+
+// הכפתור שתחת הסמן והוריו — רק כל עוד הם של תהליך שורת המשימות.
+void Lookup(IUIAutomation* automation, POINT pt, DWORD tray_pid,
+            const std::wstring& app_id, LookupResult* out) {
+  if (tray_pid == 0) return;
+  ComPtr<IUIAutomationTreeWalker> walker;
+  if (FAILED(automation->get_ControlViewWalker(&walker)) || !walker) return;
+  ComPtr<IUIAutomationElement> element;
+  if (FAILED(automation->ElementFromPoint(pt, &element)) || !element) return;
+  for (int depth = 0; depth < 4 && element; ++depth) {
+    int pid = 0;
+    if (FAILED(element->get_CurrentProcessId(&pid)) ||
+        static_cast<DWORD>(pid) != tray_pid) {
+      break;
+    }
+    out->on_taskbar = true;
+    BSTR id = nullptr;
+    if (SUCCEEDED(element->get_CurrentAutomationId(&id)) &&
+        MatchesAppId(TakeBstr(id), app_id)) {
+      out->app_id = true;
+    }
+    BSTR name = nullptr;
+    if (SUCCEEDED(element->get_CurrentName(&name)) && name) {
+      out->names.push_back(TakeBstr(name));
+    }
+    ComPtr<IUIAutomationElement> parent;
+    if (FAILED(walker->GetParentElement(element.Get(), &parent))) break;
+    element = parent;
+  }
+}
+
+DWORD WINAPI LookupThread(void* param) {
+  std::shared_ptr<LookupChannel> channel;
+  {
+    std::unique_ptr<std::shared_ptr<LookupChannel>> arg(
+        static_cast<std::shared_ptr<LookupChannel>*>(param));
+    channel = std::move(*arg);
+  }
+  const HRESULT co = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  {
+    const ComPtr<IUIAutomation> automation = CreateAutomation();
+    uint64_t taken = 0;
+    for (;;) {
+      POINT pt{};
+      DWORD tray_pid = 0;
+      std::wstring app_id;
+      {
+        std::unique_lock<std::mutex> lock(channel->mutex);
+        channel->wake.wait(lock, [&] {
+          return channel->stop || channel->request_gen != taken;
+        });
+        if (channel->stop) break;
+        taken = channel->request_gen;
+        pt = channel->pt;
+        tray_pid = channel->tray_pid;
+        app_id = channel->app_id;
+      }
+      LookupResult result;
+      if (automation) Lookup(automation.Get(), pt, tray_pid, app_id, &result);
+      std::lock_guard<std::mutex> lock(channel->mutex);
+      // בקשה חדשה יותר כבר ממתינה — התוצאה הזו ישנה.
+      if (channel->request_gen == taken) {
+        channel->result_gen = taken;
+        channel->result = std::move(result);
+      }
+    }
+  }
+  if (SUCCEEDED(co)) ::CoUninitialize();
+  return 0;
+}
 
 class Session;
 Session* g_session = nullptr;
@@ -392,6 +591,14 @@ class Session {
         ::RemoveWindowSubclass(hwnd, RestoreSubclassProc, kRestoreSubclassId);
       }
     }
+    // ה-worker אינו מצורף: חיפוש תקוע יסתיים בעצמו ויראה את `stop`.
+    if (channel_) {
+      {
+        std::lock_guard<std::mutex> lock(channel_->mutex);
+        channel_->stop = true;
+      }
+      channel_->wake.notify_all();
+    }
     g_session = nullptr;
   }
 
@@ -400,13 +607,10 @@ class Session {
 
  private:
   static void CALLBACK TimerProc(HWND, UINT, UINT_PTR, DWORD) {
-    // ⚠️ קריאת UIA יוצאת שואבת הודעות; בלי השמירה הטיימר נכנס לעצמו.
+    // שחזור חלון שולח הודעות; השמירה מונעת כניסה חוזרת של הטיימר.
     if (!g_session || g_session->in_tick_) return;
     g_session->in_tick_ = true;
-    try {
-      g_session->Tick();
-    } catch (...) {
-    }
+    g_session->Tick();
     g_session->in_tick_ = false;
   }
 
@@ -419,6 +623,11 @@ class Session {
       anchor_ = pt;
       since_ = now;
       done_ = false;
+      awaiting_ = 0;
+      return;
+    }
+    if (awaiting_ != 0) {
+      PollLookup();
       return;
     }
     if (done_ || now - since_ < kDwellMs) return;
@@ -426,74 +635,89 @@ class Session {
     // ה-shell כבר שחזר (דרך ה-subclass) — אין מה להוסיף.
     if (g_last_restore >= since_) return;
     const HWND under = ::WindowFromPoint(pt);
-    if (!IsTaskbarClass(under ? ::GetAncestor(under, GA_ROOT) : nullptr)) {
+    if (!IsTaskbarWindow(under ? ::GetAncestor(under, GA_ROOT) : nullptr)) {
       return;
     }
+    if (MinimizedWindows().empty()) return;
+    RequestLookup(pt);
+  }
+
+  std::vector<HWND> MinimizedWindows() const {
     std::vector<HWND> minimized;
-    std::vector<HWND> own = OwnTopLevelWindows(options_.preview);
-    for (HWND hwnd : own) {
+    for (HWND hwnd : OwnTopLevelWindows(options_.preview)) {
       if (hwnd != options_.source && ::IsIconic(hwnd)) {
         minimized.push_back(hwnd);
       }
     }
-    if (minimized.empty()) return;
+    return minimized;
+  }
 
-    std::vector<std::wstring> names;
-    if (!HoveredNames(pt, &names)) return;
-    std::vector<std::wstring> app_names = {Lower(L"אוצריא"), L"otzaria"};
-    for (HWND hwnd : own) {
-      const std::wstring text = Lower(WindowText(hwnd));
-      if (!text.empty()) app_names.push_back(text);
+  bool EnsureWorker() {
+    if (channel_) return true;
+    if (worker_failed_) return false;
+    auto channel = std::make_shared<LookupChannel>();
+    auto* arg = new std::shared_ptr<LookupChannel>(channel);
+    const HANDLE thread =
+        ::CreateThread(nullptr, 0, &LookupThread, arg, 0, nullptr);
+    if (!thread) {
+      delete arg;
+      worker_failed_ = true;
+      return false;
     }
+    ::CloseHandle(thread);
+    channel_ = std::move(channel);
+    app_id_ = Lower(ProcessAppId());
+    return true;
+  }
+
+  void RequestLookup(POINT pt) {
+    if (!EnsureWorker()) return;
+    {
+      std::lock_guard<std::mutex> lock(channel_->mutex);
+      awaiting_ = ++channel_->request_gen;
+      channel_->pt = pt;
+      channel_->tray_pid = TaskbarProcessId();
+      channel_->app_id = app_id_;
+    }
+    channel_->wake.notify_one();
+  }
+
+  void PollLookup() {
+    LookupResult result;
+    {
+      std::lock_guard<std::mutex> lock(channel_->mutex);
+      if (channel_->result_gen != awaiting_) return;
+      result = std::move(channel_->result);
+    }
+    awaiting_ = 0;
+    Apply(result);
+  }
+
+  // משחזר רק התאמה חד-משמעית; בקבוצה עמומה התמונות של ה-shell נותנות לבחור.
+  void Apply(const LookupResult& result) {
+    if (!result.on_taskbar || g_last_restore >= since_) return;
+    const std::vector<HWND> minimized = MinimizedWindows();
+    if (minimized.empty()) return;
     const auto mentions = [&](const std::wstring& needle) {
-      return std::any_of(names.begin(), names.end(),
+      return std::any_of(result.names.begin(), result.names.end(),
                          [&](const std::wstring& name) {
                            return name.find(needle) != std::wstring::npos;
                          });
     };
-    if (!std::any_of(app_names.begin(), app_names.end(), mentions)) return;
-
-    // חלון אחד ממוזער — הוא. כמה — זה שכותרתו בשם הכפתור, ואחרת כולם.
-    std::vector<HWND> targets;
-    if (minimized.size() > 1) {
-      for (HWND hwnd : minimized) {
-        const std::wstring text = Lower(WindowText(hwnd));
-        if (!text.empty() && mentions(text)) targets.push_back(hwnd);
-      }
+    std::vector<HWND> titled;
+    for (HWND hwnd : minimized) {
+      const std::wstring text = Lower(WindowText(hwnd));
+      if (!text.empty() && mentions(text)) titled.push_back(hwnd);
     }
-    if (targets.size() != 1) targets = minimized;
-    for (HWND hwnd : targets) RestoreOwnWindow(hwnd);
-  }
-
-  // שמות הכפתור שתחת הסמן והוריו הקרובים, באותיות קטנות.
-  // ⚠️ רק מעל שורת המשימות (תהליך אחר): UIA על חלונות שלנו כאן היה ננעל.
-  bool HoveredNames(POINT pt, std::vector<std::wstring>* names) {
-    if (!automation_) {
-      if (FAILED(::CoCreateInstance(__uuidof(CUIAutomation), nullptr,
-                                    CLSCTX_INPROC_SERVER,
-                                    IID_PPV_ARGS(&automation_)))) {
-        return false;
-      }
+    HWND target = nullptr;
+    if (titled.size() == 1) {
+      target = titled.front();
+    } else if (titled.empty() && minimized.size() == 1 &&
+               (result.app_id || mentions(L"otzaria") ||
+                mentions(Lower(L"אוצריא")))) {
+      target = minimized.front();
     }
-    ComPtr<IUIAutomationTreeWalker> walker;
-    if (FAILED(automation_->get_ControlViewWalker(&walker)) || !walker) {
-      return false;
-    }
-    ComPtr<IUIAutomationElement> element;
-    if (FAILED(automation_->ElementFromPoint(pt, &element)) || !element) {
-      return false;
-    }
-    for (int depth = 0; depth < 4 && element; ++depth) {
-      BSTR name = nullptr;
-      if (SUCCEEDED(element->get_CurrentName(&name)) && name) {
-        names->push_back(Lower(std::wstring(name, ::SysStringLen(name))));
-        ::SysFreeString(name);
-      }
-      ComPtr<IUIAutomationElement> parent;
-      if (FAILED(walker->GetParentElement(element.Get(), &parent))) break;
-      element = parent;
-    }
-    return !names->empty();
+    if (target && ::IsIconic(target)) RestoreOwnWindow(target);
   }
 
   Options options_;
@@ -503,7 +727,10 @@ class Session {
   ULONGLONG since_ = 0;
   bool done_ = false;
   bool in_tick_ = false;
-  ComPtr<IUIAutomation> automation_;
+  std::shared_ptr<LookupChannel> channel_;
+  bool worker_failed_ = false;
+  uint64_t awaiting_ = 0;
+  std::wstring app_id_;
 };
 
 }  // namespace
@@ -522,8 +749,29 @@ void EndInputTracking() {
 
 bool LastInputFromTouchOrPen() { return g_touch_input; }
 
+bool IsRunning() { return g_running; }
+
+bool IsTaskbarWindow(HWND root) {
+  wchar_t name[64] = {0};
+  if (!root || !::GetClassNameW(root, name, static_cast<int>(std::size(name))))
+    return false;
+  if (::wcscmp(name, L"Shell_TrayWnd") == 0 ||
+      ::wcscmp(name, L"Shell_SecondaryTrayWnd") == 0 ||
+      ::wcscmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0) {
+    return true;
+  }
+  DWORD pid = 0;
+  ::GetWindowThreadProcessId(root, &pid);
+  const DWORD tray = TaskbarProcessId();
+  if (tray == 0 || pid != tray) return false;
+  // חלונות צפים של שורת המשימות הם topmost; שולחן העבודה וחלונות Explorer אינם.
+  return ::wcscmp(name, L"TaskListThumbnailWnd") == 0 ||
+         ::wcscmp(name, L"XamlExplorerHostIslandWindow") == 0 ||
+         (::GetWindowLongPtrW(root, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+}
+
 Outcome Run(const Options& options) {
-  if (g_running) return Outcome::kNotStarted;
+  if (g_running) return Outcome::kBusy;
   static const UINT format = ::RegisterClipboardFormatW(kFormatName);
   if (format == 0) return Outcome::kNotStarted;
 
@@ -547,6 +795,11 @@ Outcome Run(const Options& options) {
   if (!source->started()) return Outcome::kNotStarted;
   // `DROP` אינו אמור לקרות (השחרור מחזיר `CANCEL`), אבל משמעותו זהה.
   if (hr == DRAGDROP_S_DROP) return Outcome::kReleased;
+  // כשל באמצע: כפתור לחוץ — ממשיכים בלולאת ההזזה; אחרת זה שחרור.
+  if (FAILED(hr) && !source->finished()) {
+    return PhysicalDragButtonDown() ? Outcome::kNotStarted
+                                    : Outcome::kReleased;
+  }
   return source->outcome();
 }
 

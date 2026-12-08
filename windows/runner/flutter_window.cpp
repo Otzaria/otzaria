@@ -20,6 +20,7 @@
 #include "shift_key_normalizer.h"
 #include "snap_layouts.h"
 #include "splash_window.h"
+#include "tab_drag_ole.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -205,18 +206,9 @@ flutter::EncodableMap DescribeTarget(HWND under, POINT cursor, HWND self,
   info[flutter::EncodableValue("y")] =
       flutter::EncodableValue(static_cast<int>(cursor.y));
 
-  // ⚠️ שורת המשימות מדווחת בנפרד. היא נגישה גם כשהחלון ממוקסם, ולכן
-  // שחרור עליה הוא כמעט תמיד החטאה ולא בקשה לפתוח חלון — ומשתמש בחלון
-  // יחיד שאינו מכיר את הפיצ'ר גילה פתאום חלון שני.
-  wchar_t class_name[64] = {0};
-  if (under) {
-    ::GetClassNameW(under, class_name,
-                    sizeof(class_name) / sizeof(class_name[0]));
-  }
-  const bool is_shell_tray =
-      ::wcscmp(class_name, L"Shell_TrayWnd") == 0 ||
-      ::wcscmp(class_name, L"Shell_SecondaryTrayWnd") == 0 ||
-      ::wcscmp(class_name, L"TopLevelWindowForOverflowXamlIsland") == 0;
+  // ⚠️ שחרור על שורת המשימות (כולל התמונות הממוזערות שלה) הוא כמעט תמיד
+  // החטאה ולא בקשה לפתוח חלון; לכן היא מדווחת בנפרד.
+  const bool is_shell_tray = tab_drag_ole::IsTaskbarWindow(under);
   info[flutter::EncodableValue("isShellTray")] =
       flutter::EncodableValue(is_shell_tray);
 
