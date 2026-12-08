@@ -58,6 +58,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
+import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     show bookNoteMarkers;
@@ -2918,12 +2919,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     return result;
   }
 
-  /// מסכתות PDF בלי טקסט בבלי תואם: הסדר שלהן והמסכת שאחריה הן מוצגות.
-  static const _talmudBavliPdfSederPlacement = {
-    'שקלים': (seder: 'סדר מועד', after: 'פסחים'),
-    'עדיות': (seder: 'סדר נזיקין', after: 'שבועות'),
-  };
-
   void _addBundledTalmudBavliPdfBooksToCategory(
     Category category,
     Map<String, Map<String, dynamic>> metadata,
@@ -2955,7 +2950,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
       final placement = titleToSubCategory.containsKey(title)
           ? null
-          : _talmudBavliPdfSederPlacement[title];
+          : talmudBavliPdfSederPlacement[title];
       final placementSeder = placement == null
           ? null
           : category.subCategories
@@ -2985,7 +2980,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           isOfficial: true,
         );
         category.subCategories.add(orphanCategory);
-        category.subCategories.sort((a, b) => a.order.compareTo(b.order));
+        category.subCategories.sort(compareCategoriesByCatalog);
       }
       final targetCategory =
           titleToSubCategory[title] ??
@@ -3040,9 +3035,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           DatabaseConstants.talmudBavliFolderName;
     }
 
-    // Re-sort only the categories that were modified.
     for (final cat in modifiedCategories) {
-      cat.books.sort((a, b) => a.order.compareTo(b.order));
+      cat.books.sort(compareBooksByCatalog);
     }
   }
 
@@ -3953,7 +3947,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     // Build catalog tree starting from root categories (parentId = null)
     // Sort root categories by orderIndex
     final rootCategories = (categoriesByParent[null] ?? [])
-      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      ..sort(compareDbCategoriesByCatalog);
     final Library library = Library(categories: []);
 
     debugPrint('💾 Found ${rootCategories.length} root categories');
@@ -4092,11 +4086,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
     // Get books for this category and sort by order
     final dbBooks = (booksByCategory[dbCategory.id] ?? [])
-      ..sort((a, b) {
-        final orderA = (a['orderIndex'] as num?)?.toDouble() ?? 999.0;
-        final orderB = (b['orderIndex'] as num?)?.toDouble() ?? 999.0;
-        return orderA.compareTo(orderB);
-      });
+      ..sort(compareBookRowsByCatalog);
     final categoryPathInfo = _categoryPathInfo(category);
     for (final dbBook in dbBooks) {
       final book = _convertMinimalBookMapToBook(
@@ -4123,7 +4113,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
     // Get subcategories sorted by orderIndex
     final children = (categoriesByParent[dbCategory.id] ?? [])
-      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      ..sort(compareDbCategoriesByCatalog);
 
     for (final child in children) {
       final subCategory = _buildCatalogCategoryRecursiveOptimized(
@@ -4269,16 +4259,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       // מהווה קטגוריה מבחינת המשתמש — הוא רק מצביע על מיקום בדיסק.
       final pickedFolders = [
         ...?categoriesByParent[personalRootInUserDb.id],
-      ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      ]..sort(compareDbCategoriesByCatalog);
 
       // ספרים שיושבים ישירות תחת "ספרים אישיים" (בד"כ אין כאלה — תיקיות
       // הן רמה אחת מתחת — אבל מטפלים ליתר ביטחון).
       final directBooksUnderRoot =
-          (booksByCategory[personalRootInUserDb.id] ?? [])..sort((a, b) {
-            final orderA = (a['orderIndex'] as num?)?.toDouble() ?? 999.0;
-            final orderB = (b['orderIndex'] as num?)?.toDouble() ?? 999.0;
-            return orderA.compareTo(orderB);
-          });
+          (booksByCategory[personalRootInUserDb.id] ?? [])
+            ..sort(compareBookRowsByCatalog);
 
       // "ספרים אישיים" נוצרת רק אם יש לה תוכן: תיקייה שאינה ממוזגת, או
       // ספרים בודדים שאין להם תת-תיקייה להתמזג אליה.
@@ -4376,11 +4363,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         // ספרים בתוך התיקייה הנבחרת עצמה — אין להם תת-תיקייה להתמזג
         // אליה, ולכן הם מצטרפים ל"ספרים אישיים".
         final booksInPickedFolder = (booksByCategory[pickedFolder.id] ?? [])
-          ..sort((a, b) {
-            final orderA = (a['orderIndex'] as num?)?.toDouble() ?? 999.0;
-            final orderB = (b['orderIndex'] as num?)?.toDouble() ?? 999.0;
-            return orderA.compareTo(orderB);
-          });
+          ..sort(compareBookRowsByCatalog);
         for (final dbBook in booksInPickedFolder) {
           final looseBooksParent = ensurePersonalCategory();
           final book = _convertMinimalBookMapToBook(
@@ -4408,7 +4391,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         // תת-תיקיות של התיקייה הנבחרת — מתמזגות בשורש הספרייה לפי שם.
         final grandchildren = [
           ...?categoriesByParent[pickedFolder.id],
-        ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+        ]..sort(compareDbCategoriesByCatalog);
         final rootTargets = CategoryMergeTargets(
           library.subCategories,
           DatabaseLibraryProvider._mergeTitleKey,
@@ -4620,7 +4603,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     }
 
     final roots = [...?build.categoriesByParent[null]]
-      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      ..sort(compareDbCategoriesByCatalog);
     final merge =
         build.library.rootFolder == null &&
         build.library.placement == AttachedLibraryPlacement.mergeIntoLibrary;
@@ -4700,7 +4683,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       build,
     );
     final children = [...?build.categoriesByParent[dbCategory.id]]
-      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      ..sort(compareDbCategoriesByCatalog);
     final targets = CategoryMergeTargets(
       category.subCategories,
       DatabaseLibraryProvider._mergeTitleKey,
@@ -4795,12 +4778,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
   static List<Map<String, dynamic>> _sortedByOrder(
     List<Map<String, dynamic>> rows,
-  ) => rows
-    ..sort((a, b) {
-      final orderA = (a['orderIndex'] as num?)?.toDouble() ?? 999.0;
-      final orderB = (b['orderIndex'] as num?)?.toDouble() ?? 999.0;
-      return orderA.compareTo(orderB);
-    });
+  ) => rows..sort(compareBookRowsByCatalog);
 
   /// שורש "ספרים אישיים" בעץ — קיים (מהספרים האישיים) או חדש בסוף הספרייה.
   Category _personalRootFor(
@@ -4915,14 +4893,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     final nativeCategoryId = dbCategory.id;
     _userBooksCategoryIds.add(nativeCategoryId);
 
-    final dbBooks =
-        [
-          ...?booksByCategory[dbCategory.id],
-        ]..sort((a, b) {
-          final orderA = (a['orderIndex'] as num?)?.toDouble() ?? 999.0;
-          final orderB = (b['orderIndex'] as num?)?.toDouble() ?? 999.0;
-          return orderA.compareTo(orderB);
-        });
+    final dbBooks = [
+      ...?booksByCategory[dbCategory.id],
+    ]..sort(compareBookRowsByCatalog);
     final categoryPathInfo = _categoryPathInfo(category);
     for (final dbBook in dbBooks) {
       final book = _convertMinimalBookMapToBook(
@@ -4950,7 +4923,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
     final children = [
       ...?categoriesByParent[dbCategory.id],
-    ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    ]..sort(compareDbCategoriesByCatalog);
     final targets = CategoryMergeTargets(
       category.subCategories,
       DatabaseLibraryProvider._mergeTitleKey,

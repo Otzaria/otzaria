@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperListView;
 import 'package:flutter/services.dart';
+import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/models/books.dart';
@@ -711,7 +712,7 @@ class _CategoryProjection {
     for (final book in category.books) {
       unique[_dedupKey(book)] ??= book;
     }
-    return unique.values.toList()..sort((a, b) => a.order.compareTo(b.order));
+    return unique.values.toList()..sort(compareBooksByCatalog);
   }
 
   String _dedupKey(Book book) {

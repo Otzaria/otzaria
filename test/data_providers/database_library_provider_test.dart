@@ -23,6 +23,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart' as library_models;
+import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/migration/models/author.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
@@ -3431,6 +3432,17 @@ void main() {
 
         expect(tractateOrder('סדר מועד'), ['פסחים', 'שקלים', 'יומא']);
         expect(tractateOrder('סדר נזיקין'), ['שבועות', 'עדיות', 'עבודה זרה']);
+        final nezikin = talmud.subCategories.singleWhere(
+          (category) => category.title == 'סדר נזיקין',
+        );
+        final rows = buildFlatLibraryRows(
+          category: nezikin,
+          expandedPaths: const {},
+        );
+        expect(
+          rows.map((row) => row.book!.title).toSet().toList(),
+          ['שבועות', 'עדיות', 'עבודה זרה'],
+        );
         final pdfs = talmud.getAllBooks().whereType<PdfBook>();
         expect(
           pdfs.map((book) => book.title),

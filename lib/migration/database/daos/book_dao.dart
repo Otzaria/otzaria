@@ -1,10 +1,13 @@
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
+
 import '../../models/book.dart';
 import '../book_read.dart';
 import '../db_capabilities.dart';
 import '../sqlite3_utils.dart';
 import '../query_loader.dart';
+
 import 'package:otzaria/attached_libraries/utils/attached_file_path.dart';
+
 import 'database.dart';
 
 class BookDao {
@@ -101,8 +104,8 @@ class BookDao {
         ? 'categoryId'
         : '0 AS categoryId';
     final order = capabilities.hasColumn('book', 'orderIndex')
-        ? 'orderIndex, title'
-        : 'title';
+        ? 'orderIndex, title, id'
+        : 'title, id';
 
     if (withFileColumns) {
       return db.select('''
