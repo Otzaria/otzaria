@@ -208,6 +208,7 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
   }
 
   /// קיצור הבא/הקודם מחפש מעבר לעמוד הנוכחי רק כשהמשתמש מבקש לעבור.
+  /// ללא בחירה מתחילים מהעמוד המוצג, ואם אין התאמות בכיוון — עוטפים לצד השני.
   Future<void> navigatePageHighlight({
     required bool forward,
     ValueChanged<int>? beforeNavigate,
@@ -224,31 +225,54 @@ class CenteredTextSearchSession extends PdfTextSearchSession {
       return;
     }
     final selected = _highlightSelection;
-    var page =
-        selected?.pageNumber ?? (forward ? 1 : viewer.document.pages.length);
-    while (page >= 1 && page <= viewer.document.pages.length) {
-      final matches = await ensurePageHighlights(page, forNavigation: true);
-      if (_disposed ||
-          !isActive ||
-          navigation != _highlightNavigation ||
-          generation != _pageHighlights.generation) {
-        return;
-      }
-      if (matches == null) return;
-      final candidates = forward ? matches : matches.reversed;
-      for (final match in candidates) {
-        if (selected != null &&
-            page == selected.pageNumber &&
-            (forward
-                ? match.start <= selected.start
-                : match.start >= selected.start)) {
-          continue;
+    final total = viewer.document.pages.length;
+    if (total == 0) return;
+    final end = forward ? total : 1;
+
+    /// true: עברנו להתאמה; false: אין התאמה בטווח; null: הניווט בוטל או התיישן.
+    Future<bool?> scan(int from, int to) async {
+      for (
+        var page = from;
+        forward ? page <= to : page >= to;
+        page += forward ? 1 : -1
+      ) {
+        final matches = await ensurePageHighlights(page, forNavigation: true);
+        if (_disposed ||
+            !isActive ||
+            navigation != _highlightNavigation ||
+            generation != _pageHighlights.generation ||
+            matches == null) {
+          return null;
         }
-        beforeNavigate?.call(page);
-        await goToPageHighlight(match);
-        return;
+        final candidates = forward ? matches : matches.reversed;
+        for (final match in candidates) {
+          if (selected != null &&
+              page == selected.pageNumber &&
+              (forward
+                  ? match.start <= selected.start
+                  : match.start >= selected.start)) {
+            continue;
+          }
+          beforeNavigate?.call(page);
+          await goToPageHighlight(match);
+          return true;
+        }
       }
-      page += forward ? 1 : -1;
+      return false;
+    }
+
+    if (selected != null) {
+      await scan(selected.pageNumber, end);
+      return;
+    }
+    final shown = viewer.pageNumber?.clamp(1, total);
+    if (shown == null) {
+      await scan(forward ? 1 : total, end);
+      return;
+    }
+    final found = await scan(forward ? shown : shown - 1, end);
+    if (found == false) {
+      await scan(forward ? 1 : total, forward ? shown - 1 : shown);
     }
   }
 

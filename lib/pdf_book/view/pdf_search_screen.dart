@@ -158,6 +158,28 @@ class PdfBookSearchView extends StatefulWidget {
     return lastHeaderIndex;
   }
 
+  /// ההתאמה הראשונה שאליה עוברים כשטרם נבחרה תוצאה: מהעמוד הנוכחי ואילך
+  /// (בחזרה: האחרונה שלפניו), ובלי כאלה עוטפים לצד השני. null כשאין התאמות.
+  static int? navigationStartIndex(
+    List<PdfTextSearchResult> matches, {
+    required int currentPage,
+    required bool forward,
+  }) {
+    if (matches.isEmpty) return null;
+    var low = 0;
+    var high = matches.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (matches[mid].pageNumber < currentPage) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    if (forward) return low < matches.length ? low : 0;
+    return low > 0 ? low - 1 : matches.length - 1;
+  }
+
   /// הודעה כשמסלול המנוע החזיר 0 תוצאות והספר כלל אינו באינדקס —
   /// בלעדיה "אין תוצאות" הגנרי מסתיר מהמשתמש את הסיבה האמיתית.
   @visibleForTesting
@@ -1072,6 +1094,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       reversed.regExp,
       goToFirstMatch: false,
       searchImmediately: true,
+      startPageNumber: widget.textSearcher.controller?.pageNumber,
     );
   }
 
@@ -1169,6 +1192,18 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
           beforeNavigate: widget.onNavigationStarted,
         ),
       );
+      return;
+    }
+    final currentPage = searcher.controller?.pageNumber;
+    if (searcher.currentIndex == null && currentPage != null) {
+      final start = PdfBookSearchView.navigationStartIndex(
+        searcher.matches,
+        currentPage: currentPage,
+        forward: forward,
+      );
+      if (start == null) return;
+      widget.onNavigationStarted?.call(searcher.matches[start].pageNumber);
+      unawaited(searcher.goToMatchOfIndex(start));
       return;
     }
     final index = forward
@@ -1376,6 +1411,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         userRegex ?? literal?.regExp ?? query,
         goToFirstMatch: false,
         searchImmediately: true,
+        startPageNumber: widget.textSearcher.controller?.pageNumber,
       );
       _navigationQuery = rawQuery;
       _centerOpenTargetMatch();
