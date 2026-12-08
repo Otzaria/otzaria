@@ -1,0 +1,635 @@
+{
+ "schemaVersion": 1,
+ "fingerprint": "49A4CF725F31F30C864A4EAFE1B6BC4D046FC89F",
+ "revokedSubkey": "B824ED33A54BCBF8CBE3ABC79174378DCF52A3C9",
+ "appTag": "0.9.98.3+809",
+ "cases": [
+  {
+   "name": "first document",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "accepted",
+    "kind": "first",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "same document read again",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-09T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "accepted",
+    "kind": "unchanged",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "rollback",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 7,
+    "documentDigest": "bed0c9cfc7bb0eabeb552a4a9484bf1b2c118223df3fe750d7313bb7fdedccdb",
+    "contentDigest": "f7256847ed0d63274e8c86ac98e62a3f69e646cb87727073aa496918d4952fd8",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "rejected",
+    "code": "rollback"
+   }
+  },
+  {
+   "name": "equivocation: same sequence, other content",
+   "document": "docs/d5-other-content.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "rejected",
+    "code": "equivocation"
+   }
+  },
+  {
+   "name": "renewal in place at the same sequence",
+   "document": "docs/d5-reissued.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-18T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "rejected",
+    "code": "equivocation"
+   }
+  },
+  {
+   "name": "renewal: higher sequence, same content",
+   "document": "docs/d6-renewal.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-18T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "accepted",
+    "kind": "renewal",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 6,
+     "documentDigest": "15d67ec5678a891b441d4b88dac8ee42328ddd06ea4dd4ce7f6d082d326c2a4b",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2027-01-01T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-18T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "content update",
+   "document": "docs/d7-update.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "accepted",
+    "kind": "update",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 7,
+     "documentDigest": "bed0c9cfc7bb0eabeb552a4a9484bf1b2c118223df3fe750d7313bb7fdedccdb",
+     "contentDigest": "f7256847ed0d63274e8c86ac98e62a3f69e646cb87727073aa496918d4952fd8",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "gap in the sequence",
+   "document": "docs/d9-old-issue.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "accepted",
+    "kind": "renewal",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 9,
+     "documentDigest": "6526c81acf3389e7a7cbd43f197da1e52ae6907279f179f37477c53d53cfb1aa",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "below the built-in floor",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 6,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "below-floor"
+   }
+  },
+  {
+   "name": "at the built-in floor",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 5,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "accepted",
+    "kind": "first",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "canonical form with Hebrew, astral and control characters",
+   "document": "docs/d-unicode.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "accepted",
+    "kind": "first",
+    "freshness": "fresh",
+    "allowAutomaticUpdate": true,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "9dc8f2124c9c35969244ccbff7d01f430ecbf97f5f636984200e2c44b1f47206",
+     "contentDigest": "1bbd4000dfaa355baa851aaf67368e93466293730e3c57874b1c069fc6b8c101",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "replay of another application release",
+   "document": "docs/d-other-app.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "wrong-app-release"
+   }
+  },
+  {
+   "name": "bound to other checksums",
+   "document": "docs/d-wrong-sums.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "wrong-sums"
+   }
+  },
+  {
+   "name": "permanent manifest differs from the bound digest",
+   "document": "docs/d-wrong-manifest.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "wrong-manifest"
+   }
+  },
+  {
+   "name": "content digest mismatch",
+   "document": "docs/d-bad-content.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "content-digest"
+   }
+  },
+  {
+   "name": "issued too far in the future",
+   "document": "docs/d-future.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "future-issued-at"
+   }
+  },
+  {
+   "name": "lifetime over 30 days",
+   "document": "docs/d-long-life.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "lifetime"
+   }
+  },
+  {
+   "name": "signed by a key that is not pinned",
+   "document": "docs/d-other-key.json",
+   "key": "other-key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "bad-signature"
+   }
+  },
+  {
+   "name": "document changed after signing",
+   "document": "docs/d-tampered.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "bad-signature"
+   }
+  },
+  {
+   "name": "no signature file",
+   "document": "docs/d-unsigned.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "bad-signature"
+   }
+  },
+  {
+   "name": "revoked signing subkey",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [
+    "B824ED33A54BCBF8CBE3ABC79174378DCF52A3C9"
+   ],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "bad-signature"
+   }
+  },
+  {
+   "name": "sums signed by an unpinned key",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "other-key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "rejected",
+    "code": "bad-signature"
+   }
+  },
+  {
+   "name": "expired, online: ignored, state untouched",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-23T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "ignored",
+    "code": "expired",
+    "state": null,
+    "allowAutomaticUpdate": false
+   }
+  },
+  {
+   "name": "expired, offline: used with a stale warning",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2027-01-17T12:00:00Z",
+   "offline": true,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "accepted",
+    "kind": "first",
+    "freshness": "stale-offline",
+    "allowAutomaticUpdate": false,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "fresh, offline: authenticity only",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": true,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": null,
+   "expect": {
+    "result": "accepted",
+    "kind": "first",
+    "freshness": "unverified-offline",
+    "allowAutomaticUpdate": false,
+    "state": {
+     "sequence": 5,
+     "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+     "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+     "notAfter": "2026-12-22T12:00:00Z",
+     "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "offline keeps rollback protection",
+   "document": "docs/d5.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": true,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 7,
+    "documentDigest": "bed0c9cfc7bb0eabeb552a4a9484bf1b2c118223df3fe750d7313bb7fdedccdb",
+    "contentDigest": "f7256847ed0d63274e8c86ac98e62a3f69e646cb87727073aa496918d4952fd8",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-08T12:00:00Z"
+   },
+   "expect": {
+    "result": "rejected",
+    "code": "rollback"
+   }
+  },
+  {
+   "name": "clock set back cannot revive an expired document",
+   "document": "docs/d9-old-issue.json",
+   "key": "key.asc",
+   "sums": "SHA256SUMS",
+   "sumsKey": "key.asc",
+   "manifest": "otzaria-release-manifest.json",
+   "appTag": "0.9.98.3+809",
+   "now": "2026-12-08T12:00:00Z",
+   "offline": false,
+   "minimumSequence": 0,
+   "revokedSubkeys": [],
+   "state": {
+    "sequence": 5,
+    "documentDigest": "5cf3898116c29dacc62e7eca14309682c7df7211755ad8797638a652858b8660",
+    "contentDigest": "a860f5b9fc45f7d82e5aaafc42190e8a68f555d16844e3d3376b3fc8c435a185",
+    "notAfter": "2026-12-22T12:00:00Z",
+    "highWaterIssuedAt": "2026-12-28T12:00:00Z"
+   },
+   "expect": {
+    "result": "ignored",
+    "code": "expired",
+    "state": null,
+    "allowAutomaticUpdate": false
+   }
+  }
+ ]
+}
