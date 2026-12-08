@@ -68,6 +68,49 @@ void main() {
       expect(identical(await TalmudDafFontLoader.load(), vilna), isTrue);
     });
 
+    test('concurrent square faces share the same Rashi registration', () async {
+      final bundle = _TrackingFontBundle();
+      final frank = TalmudDafFontLoader.load(
+        bundle: bundle,
+        face: DafSquareFace.frankRuehl,
+      );
+      expect(
+        TalmudDafFontLoader.load(
+          bundle: bundle,
+          face: DafSquareFace.frankRuehl,
+        ),
+        same(frank),
+      );
+      final sets = await Future.wait([
+        frank,
+        TalmudDafFontLoader.load(bundle: bundle),
+      ]);
+      expect(sets.every((set) => set.isComplete), isTrue);
+      for (final asset in TalmudDafFontLoader.rashiAssets) {
+        expect(bundle.requests[asset], 1, reason: asset);
+      }
+    });
+
+    test('an incomplete Frank Ruehl asset pair is retried', () async {
+      final bold = TalmudDafFontLoader.frankRuehlAssets.last;
+      final bundle = _TrackingFontBundle(failOnce: bold);
+      final first = await TalmudDafFontLoader.load(
+        bundle: bundle,
+        face: DafSquareFace.frankRuehl,
+      );
+      expect(first.fallbackRoles, {DafFontRole.square, DafFontRole.title});
+      final second = await TalmudDafFontLoader.load(
+        bundle: bundle,
+        face: DafSquareFace.frankRuehl,
+      );
+      expect(second.isComplete, isTrue);
+      expect(second.fonts.square, TalmudDafFontLoader.frankRuehlFamily);
+      expect(bundle.requests[bold], 2);
+      for (final asset in TalmudDafFontLoader.rashiAssets) {
+        expect(bundle.requests[asset], 1, reason: asset);
+      }
+    });
+
     test('missing assets fall back to the app fonts', () async {
       final set = await TalmudDafFontLoader.load(bundle: _EmptyBundle());
       expect(set.isComplete, isFalse);
@@ -211,4 +254,18 @@ Future<Uint8List> _decodeOtherPage(Uint8List frame) async {
   final page = jsonDecode(utf8.decode(frame)) as Map<String, Object?>;
   page['page'] = 'ג-א';
   return Uint8List.fromList(utf8.encode(jsonEncode(page)));
+}
+
+class _TrackingFontBundle extends CachingAssetBundle {
+  _TrackingFontBundle({this.failOnce});
+
+  final String? failOnce;
+  final requests = <String, int>{};
+
+  @override
+  Future<ByteData> load(String key) async {
+    final count = requests.update(key, (count) => count + 1, ifAbsent: () => 1);
+    if (key == failOnce && count == 1) throw StateError('temporary miss');
+    return rootBundle.load(key);
+  }
 }

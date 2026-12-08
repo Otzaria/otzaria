@@ -41,25 +41,24 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
     final records = <String, List<DafCoveredRun>>{};
     final pages = <String, List<DafPageRef>>{};
     final hashes = <String, String>{};
+    // בדיקת התלויות והגופן פעם אחת לכל מהדורה, באותה תמונת מצב של העמודים.
     final rows = db.select('''
-      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson
-      FROM fixed_page_page p JOIN fixed_page_edition e ON e.id=p.editionId
-      WHERE $_readyEdition
+      WITH ready AS MATERIALIZED (
+        SELECT e.id, EXISTS(
+          SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
+          WHERE f.key LIKE 'FrankRuehlCLM%'
+        ) AS frankRuehl
+        FROM fixed_page_edition e WHERE $_readyEdition
+      )
+      SELECT p.editionId,p.volume,p.page,p.ordinal,p.payloadSha256,p.coverageJson,
+        e.frankRuehl
+      FROM fixed_page_page p JOIN ready e ON e.id=p.editionId
       ORDER BY p.editionId,p.volume,p.ordinal
     ''');
-    // מתכון שמצמיד את פרנק־ריהל נבנה ונמדד בגופן הזה.
-    final frankRuehl = {
-      for (final row in db.select('''
-        SELECT e.id FROM fixed_page_edition e WHERE $_readyEdition
-          AND EXISTS(SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') f
-            WHERE f.key LIKE 'FrankRuehlCLM%')
-      '''))
-        row['id'] as String,
-    };
     final squareFaces = <String, DafSquareFace>{};
     for (final row in rows) {
       final tract = jsonEncode([row['editionId'], row['volume']]);
-      if (frankRuehl.contains(row['editionId'])) {
+      if (row['frankRuehl'] == 1) {
         squareFaces[tract] = DafSquareFace.frankRuehl;
       }
       final page = row['page'] as String;
