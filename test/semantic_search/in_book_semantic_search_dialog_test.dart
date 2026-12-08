@@ -314,6 +314,7 @@ void main() {
     SearchDefaults.rememberSessionSemantic(true);
     await pumpInBookDialog(tester, coveredBook);
     expect(_semanticSegment, findsOneWidget);
+    expect(find.text('מקורב'), findsNothing);
     expect(_queryField, findsNothing);
   });
 
@@ -321,9 +322,11 @@ void main() {
     final gate = Completer<void>();
     await pumpInBookDialog(tester, coveredBook, answerGate: gate);
     expect(_semanticSegment, findsNothing);
+    expect(find.text('מקורב'), findsOneWidget);
     gate.complete();
     await tester.pumpAndSettle();
     expect(_semanticSegment, findsOneWidget);
+    expect(find.text('מקורב'), findsNothing);
   });
 
   testWidgets('ספר בלי וקטורים: אין מצב חכם, גם כשהסשן זוכר חכם', (
@@ -332,6 +335,7 @@ void main() {
     SearchDefaults.rememberSessionSemantic(true);
     await pumpInBookDialog(tester, {'id:2'});
     expect(_semanticSegment, findsNothing);
+    expect(find.text('מקורב'), findsOneWidget);
     expect(_queryField, findsNothing);
   });
 

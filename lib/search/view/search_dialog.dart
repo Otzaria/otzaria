@@ -1797,10 +1797,13 @@ class _SearchDialogState extends State<SearchDialog> {
         ? _ModeChoice.semantic
         : _ModeChoice.of(state.configuration.searchMode);
 
-    // החיפוש החכם עם התאמה מילולית כולל את המקורב; בלי נתוני חכם המקורב נשאר.
-    final showFuzzy =
-        !(semanticAvailability?.isUsable ?? false) ||
-        current == _ModeChoice.fuzzy;
+    // ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
+    final smartSearchUsable =
+        semanticVisible &&
+        semanticAvailability != null &&
+        semanticAvailability.isUsable &&
+        _semanticBookCovered(semanticAvailability);
+    final showFuzzy = !smartSearchUsable || current == _ModeChoice.fuzzy;
 
     return AppSegmentedControl<_ModeChoice>(
       expandToFillWidth: true,

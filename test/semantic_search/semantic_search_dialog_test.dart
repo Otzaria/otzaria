@@ -575,6 +575,23 @@ void main() {
     expect(find.text('מקורב'), findsOneWidget);
   });
 
+  testWidgets('בעריכת חיפוש מקורב שמור המצב נשאר בבורר (#6679)', (
+    tester,
+  ) async {
+    final tab = SearchingTab.newSearch('חיפוש', 'צדקה', mode: SearchMode.fuzzy);
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      editTab: tab,
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+    await tester.tap(find.text('מתקדם'));
+    await tester.pumpAndSettle();
+    expect(find.text('מקורב'), findsNothing);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
+  });
+
   testWidgets('בורר המצב בארבעה מקטעים אינו גולש במסך צר', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
