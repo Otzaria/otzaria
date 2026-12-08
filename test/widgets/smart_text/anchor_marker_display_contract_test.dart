@@ -153,7 +153,10 @@ TextStyle _continuousStyle(String raw, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    if (span.text?.contains(needle) ?? false) {
+    // אות ציון בודדת (#4394, בלי סוגריים) מזוהה רק כספאן שלם.
+    if (needle.length == 1
+        ? span.text == needle
+        : span.text?.contains(needle) ?? false) {
       found = style;
       return;
     }
@@ -173,7 +176,10 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    if (span.text?.contains(needle) ?? false) {
+    // אות ציון בודדת (#4394, בלי סוגריים) מזוהה רק כספאן שלם.
+    if (needle.length == 1
+        ? span.text == needle
+        : span.text?.contains(needle) ?? false) {
       found = style;
       return;
     }
@@ -290,7 +296,7 @@ void main() {
     );
 
     testWidgets(
-      'd2d50be: כל וריאנט מוצג זהה במסך עיון ובקריאה רציפה, בגודל 0.7 (issue #2075)',
+      'd2d50be: כל וריאנט מוצג זהה במסך עיון ובקריאה רציפה, בגודל הקומה (issue #2075, #4394)',
       (tester) async {
         for (var index = 0; index < kLinkAnchorVariants.length; index++) {
           final raw = _inject(
@@ -299,7 +305,7 @@ void main() {
             styles: {'מפרש': index},
           );
           await _pumpSmart(tester, raw);
-          final letter = wrapLinkAnchorLetter('א', index);
+          const letter = 'א';
           final html = _widgetStyle(tester, letter);
           final continuous = _continuousStyle(raw, letter);
           final reason = 'וריאנט $index';
@@ -323,7 +329,7 @@ void main() {
           for (final style in [html, continuous]) {
             expect(
               style.fontSize,
-              closeTo(20 * kLinkAnchorMarkerScale, 0.01),
+              closeTo(20 * linkAnchorVariantScale(index), 0.01),
               reason: reason,
             );
           }
@@ -452,12 +458,16 @@ void main() {
               final marker = RaisedMarkers.extract(processed).single;
               expect(
                 marker.text,
-                wrapLinkAnchorLetter('א', index),
+                'א',
                 reason: reason,
               );
               expect(marker.variantIndex, index, reason: reason);
               expect(marker.active, active, reason: reason);
-              expect(marker.scale, kLinkAnchorMarkerScale, reason: reason);
+              expect(
+                marker.scale,
+                linkAnchorVariantScale(index),
+                reason: reason,
+              );
               expect(marker.clickable && marker.useLinkColor, isTrue);
             }
           }
@@ -490,11 +500,11 @@ void main() {
     testWidgets(
       '008145f: הציון אינו מוקטן פעמיים, והציור בגודל הגליף גם בתוך small/big (issue #2075)',
       (tester) async {
+        final own = linkAnchorVariantScale(linkAnchorStyleIndexFor('מפרש'));
         final cases = {
-          line: kLinkAnchorMarkerScale,
-          '(פסקה בתוך סוגריים)': kLinkAnchorMarkerScale * kHtmlSmallerFontScale,
-          '<big>טקסט מוגדל כאן</big>':
-              kLinkAnchorMarkerScale * kHtmlLargerFontScale,
+          line: own,
+          '(פסקה בתוך סוגריים)': own * kHtmlSmallerFontScale,
+          '<big>טקסט מוגדל כאן</big>': own * kHtmlLargerFontScale,
         };
         for (final MapEntry(key: raw, value: scale) in cases.entries) {
           final injected = _inject(raw, [_point('מפרש', 5)]);
@@ -569,12 +579,13 @@ void main() {
                 [
                   _point('מפרש', 20),
                 ],
-                styles: {'מפרש': 1},
+                // וריאנט 4: קומה שלישית, כתב עילי, בגופן הקריאה (#4394).
+                styles: {'מפרש': 4},
               ),
               settings: RenderSettings(fontSize: 24, fontFamily: family),
             );
             final placement = _placements(tester).single;
-            final size = 24 * kLinkAnchorMarkerScale;
+            final size = 24 * linkAnchorVariantScale(4);
             final painter = TextPainter(
               text: TextSpan(
                 text: placement.text,
@@ -690,7 +701,9 @@ void main() {
             processed,
             _base,
           )!.document;
-          final anchorSize = _base.fontSize! * kLinkAnchorMarkerScale;
+          final anchorSize =
+              _base.fontSize! *
+              linkAnchorVariantScale(linkAnchorStyleIndexFor('מפרש'));
           final anchorRuns = document.runs.where(
             (run) => (run.style?.fontSize ?? 0) == anchorSize,
           );

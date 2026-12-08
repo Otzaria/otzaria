@@ -21,11 +21,11 @@ String _anchor(
   int ref = 0,
 }) =>
     '<a class="link-anchor link-anchor-$variant${active ? ' link-anchor-active' : ''}" '
-    'href="otzaria://anchor?ref=3_$ref">${wrapLinkAnchorLetter(letter, variant)}</a>';
+    'href="otzaria://anchor?ref=3_$ref">$letter</a>';
 
 String _spanAnchor(int variant, String letter) =>
     '<span class="link-anchor link-anchor-$variant">'
-    '${wrapLinkAnchorLetter(letter, variant)}</span>';
+    '$letter</span>';
 
 final Map<String, List<String>> _cases = {
   'עוגני מפרשים': [

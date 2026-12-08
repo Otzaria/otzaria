@@ -481,7 +481,8 @@ void main() {
         source: SourceSelection.strip(
           shownText: marker,
           lines: [shown],
-          startColumn: shown.text.indexOf(marker),
+          // הציון יושב בעוגן (7); האות לבדה מופיעה גם קודם בשורה.
+          startColumn: link.anchorStart!,
         ),
       );
       expect(copied, isNull);

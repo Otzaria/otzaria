@@ -7,7 +7,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart'
-    show kLinkAnchorMarkerScale;
+    show kLinkAnchorMarkerScale, linkAnchorVariantScale;
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
@@ -803,7 +803,7 @@ void main() {
       );
       final marker = markers.single;
       expect(marker.text, '(א)');
-      expect(marker.scale, kLinkAnchorMarkerScale);
+      expect(marker.scale, linkAnchorVariantScale(3));
       expect(marker.italic, isFalse);
       expect(marker.clickable, isTrue);
       expect(marker.useLinkColor, isTrue);
@@ -939,7 +939,7 @@ void main() {
         ),
       );
       expect(markers, hasLength(1));
-      expect(markers.single.scale, kLinkAnchorMarkerScale);
+      expect(markers.single.scale, linkAnchorVariantScale(0));
     });
 
     test('סמן עוגן בתוך סוגריים חיצוניים תואם את גודל הגליף', () {
@@ -953,7 +953,7 @@ void main() {
       expect(markers, hasLength(1));
       expect(
         markers.single.scale,
-        closeTo(kLinkAnchorMarkerScale * kHtmlSmallerFontScale, 0.0001),
+        closeTo(linkAnchorVariantScale(0) * kHtmlSmallerFontScale, 0.0001),
       );
     });
 
@@ -1053,10 +1053,11 @@ void main() {
     }
 
     // הסימון בשורה השנייה כדי שההרמה לא תיחסם בגבול העליון של הקטע.
+    // וריאנט 4: קומה שלישית, מורם (קומות א-ב יושבות על קו הבסיס, #4394).
     const twoLineAnchor =
         'ובני ישראל יוצאים ביד רמה והמצרים רודפים אחריהם '
         'וישיגו אותם חונים על הים '
-        '<a class="link-anchor link-anchor-0" href="otzaria://anchor?ref=5_0">'
+        '<a class="link-anchor link-anchor-4" href="otzaria://anchor?ref=5_0">'
         '(א)</a> ואחרי הדברים האלה';
 
     testWidgets('אות מפרש מצוירת מורמת מעל העוגן שבשורה', (tester) async {
