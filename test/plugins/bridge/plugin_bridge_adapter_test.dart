@@ -246,6 +246,7 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     OpenedTab tab, {
     bool insertAdjacent = false,
     bool navigateToPositionIfReused = false,
+    bool reuseOnlyAtSameLocation = false,
     bool matchBookOnly = false,
     bool inSidePane = false,
     bool navigate = true,

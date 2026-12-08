@@ -209,7 +209,6 @@ class SettingsRepository {
   /// חבילות שנדחו במיקום האיסוף (JSON: שם ⇒ גודל ומועד של קובציה).
   static const String keyRejectedOfficialPackages =
       'key-rejected-official-packages';
-  static const String keyEnableHtmlLinks = 'key-enable-html-links';
   static const String keyPersonalNotesCollapsedByDefault =
       'key-personal-notes-collapsed';
   static const String keyCompactMenuMode = 'key-compact-menu-mode';
@@ -414,7 +413,6 @@ class SettingsRepository {
     keyDeclinedOfficialLibraries,
     keyOfficialAdoptionAttempts,
     keyRejectedOfficialPackages,
-    keyEnableHtmlLinks,
     keyPersonalNotesCollapsedByDefault,
     keyCompactMenuMode,
     keyFullscreenAutoHideToolbar,
@@ -656,10 +654,6 @@ class SettingsRepository {
       ),
       'softwareAndBookUpdatesEnabled': _settings.getValue<bool>(
         keySoftwareAndBookUpdatesEnabled,
-        defaultValue: true,
-      ),
-      'enableHtmlLinks': _settings.getValue<bool>(
-        keyEnableHtmlLinks,
         defaultValue: true,
       ),
       'personalNotesCollapsedByDefault': _settings.getValue<bool>(
@@ -1056,10 +1050,6 @@ class SettingsRepository {
 
   Future<void> updateSoftwareAndBookUpdatesEnabled(bool value) async {
     await _settings.setValue(keySoftwareAndBookUpdatesEnabled, value);
-  }
-
-  Future<void> updateEnableHtmlLinks(bool value) async {
-    await _settings.setValue(keyEnableHtmlLinks, value);
   }
 
   Future<void> updatePersonalNotesCollapsedByDefault(bool value) async {

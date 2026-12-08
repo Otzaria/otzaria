@@ -671,7 +671,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       return;
     }
     final ignoreLocation =
-        event.matchBookOnly || event.navigateToPositionIfReused;
+        event.matchBookOnly ||
+        (event.navigateToPositionIfReused && !event.reuseOnlyAtSameLocation);
     // צריך כותרת (ולפעמים TOC) רק כשמשווים מיקומים באותו ספר.
     final needsTitle =
         targetPane == null &&

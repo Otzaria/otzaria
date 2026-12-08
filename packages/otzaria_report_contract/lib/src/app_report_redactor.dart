@@ -5,8 +5,10 @@ import 'dart:isolate';
 /// במערכת וכתובות מייל. פונקציה טהורה — הסביבה מוזרקת.
 class AppReportRedactor {
   AppReportRedactor({required Map<String, String> environment})
-    : _profilePatterns = _buildProfilePatterns(environment),
-      _userPattern = _buildUserPattern(environment);
+    : _environment = {
+        for (final key in const ['USERPROFILE', 'HOME', 'USERNAME', 'USER'])
+          key: ?environment[key],
+      };
 
   /// לפי משתני הסביבה של התהליך הנוכחי.
   factory AppReportRedactor.fromPlatform() {
@@ -86,8 +88,14 @@ class AppReportRedactor {
   static bool _isLocal(int c) =>
       _isLabel(c) || c == 0x2E || c == 0x5F || c == 0x25 || c == 0x2B;
 
-  final List<RegExp> _profilePatterns;
-  final RegExp? _userPattern;
+  final Map<String, String> _environment;
+
+  // נבנים בשימוש הראשון: בנייה ראשונה של RegExp יוניקוד מאתחלת ICU, ורוב
+  // המשחירים נוצרים על ה-UI אבל רצים ב-isolate.
+  late final List<RegExp> _profilePatterns = _buildProfilePatterns(
+    _environment,
+  );
+  late final RegExp? _userPattern = _buildUserPattern(_environment);
 
   String redactText(String text) {
     if (text.isEmpty) return text;

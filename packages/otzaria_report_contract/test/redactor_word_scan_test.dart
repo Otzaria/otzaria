@@ -67,6 +67,18 @@ void main() {
       expect(await r.redactTextInBackground(input), '།<user>། %USERPROFILE%');
     });
 
+    test('הדפוסים נבנים מהסביבה של רגע היצירה, גם כשנבנים ברקע', () async {
+      final env = {'USERPROFILE': r'C:\Users\Moshe', 'USERNAME': 'Moshe'};
+      final r = AppReportRedactor(environment: env);
+      env
+        ..['USERPROFILE'] = r'C:\Users\Other'
+        ..['USERNAME'] = 'Other';
+      const input = r'C:\Users\Moshe\a Moshe Other';
+      const expected = r'%USERPROFILE%\a <user> Other';
+      expect(await r.redactTextInBackground(input), expected);
+      expect(r.redactText(input), expected);
+    });
+
     test('טקסט ארוך עם הרבה מופעים חלקיים מסתיים מהר', () {
       final r = AppReportRedactor(
         environment: const {

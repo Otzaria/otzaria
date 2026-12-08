@@ -537,8 +537,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "6.2.0-beta.3"
@@ -546,8 +546,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_android
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -563,8 +563,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_ios
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -572,8 +572,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_linux
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.1.0-beta.1"
@@ -581,8 +581,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_macos
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -590,8 +590,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_platform_interface
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.4.0-beta.3"
@@ -599,8 +599,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_web
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -608,8 +608,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview_windows
-      ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
-      resolved-ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
+      ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
+      resolved-ref: 72254eddef3a1e38a5c9331bbcb7bbf89602766d
       url: "https://github.com/Otzaria/flutter_inappwebview"
     source: git
     version: "0.7.0-beta.3"
@@ -1371,8 +1371,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfium_dart"
-      ref: "323ce855c64975218aa7bb4cda173c870064d741"
-      resolved-ref: "323ce855c64975218aa7bb4cda173c870064d741"
+      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
+      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
@@ -1380,8 +1380,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/pdfium_flutter"
-      ref: "323ce855c64975218aa7bb4cda173c870064d741"
-      resolved-ref: "323ce855c64975218aa7bb4cda173c870064d741"
+      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
+      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.4.4"
@@ -1389,8 +1389,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfrx"
-      ref: "323ce855c64975218aa7bb4cda173c870064d741"
-      resolved-ref: "323ce855c64975218aa7bb4cda173c870064d741"
+      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
+      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "3.2.0"
@@ -1398,8 +1398,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/pdfrx_engine"
-      ref: "323ce855c64975218aa7bb4cda173c870064d741"
-      resolved-ref: "323ce855c64975218aa7bb4cda173c870064d741"
+      ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
+      resolved-ref: "862ba1017fce89e427f8e68a9354f36052bfee64"
       url: "https://github.com/Otzaria/pdfrx"
     source: git
     version: "0.10.0"

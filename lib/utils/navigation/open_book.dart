@@ -37,6 +37,7 @@ void openBook(
   bool selectLine = false,
   bool insertAdjacent = false,
   bool navigateToPositionIfReused = false,
+  bool reuseOnlyAtSameLocation = false,
   List<String>? initialCommentators,
   String? markerReference,
 }) {
@@ -55,6 +56,7 @@ void openBook(
     insertAdjacent: insertAdjacent,
     initialCommentators: initialCommentators,
     navigateToPositionIfReused: navigateToPositionIfReused,
+    reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
     markerReference: markerReference,
   );
 }

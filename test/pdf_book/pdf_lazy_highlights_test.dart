@@ -350,17 +350,32 @@ Future<void> main() async {
     expect(controller.selections, isEmpty);
   });
 
-  test('לפני הבחירה הראשונה הבא/הקודם מתחילים בראש/בסוף הספר', () async {
+  test('לפני הבחירה הראשונה הבא/הקודם מתחילים מהעמוד המוצג', () async {
     for (final forward in [true, false]) {
       final (controller, session) = create();
       controller.currentPage = 5;
       session.startPageHighlights(RegExp('שלום'));
       await session.ensurePageHighlights(5);
       await session.navigatePageHighlight(forward: forward);
-      expect(controller.selections, [forward ? 1 : 10]);
-      expect(session.loadedPages, [5, forward ? 1 : 10]);
+      expect(controller.selections, [forward ? 5 : 4]);
+      expect(session.loadedPages, forward ? [5] : [5, 4]);
     }
   });
+
+  test(
+    'לפני הבחירה הראשונה, בלי התאמות בכיוון הניווט עוטפים לצד השני',
+    () async {
+      for (final (forward, matchPage) in [(true, 2), (false, 8)]) {
+        final (controller, session) = create();
+        controller.currentPage = 5;
+        session.defaultText = 'עולם';
+        session.textByPage[matchPage] = 'שלום עולם';
+        session.startPageHighlights(RegExp('שלום'));
+        await session.navigatePageHighlight(forward: forward);
+        expect(controller.selections, [matchPage]);
+      }
+    },
+  );
 
   test('כשל חילוץ אינו מדלג מעל עמוד כאילו אין בו התאמה', () async {
     final (controller, session) = create();
@@ -511,6 +526,7 @@ Future<void> main() async {
         final index = restorer.onSearcherUpdate(
           session: session.searchSession,
           isSearching: session.isSearching,
+          isSearchComplete: session.isSearchComplete,
           matchCount: session.matches.length,
           hasCurrentMatch: session.currentIndex != null,
         );
