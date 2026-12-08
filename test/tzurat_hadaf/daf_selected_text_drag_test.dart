@@ -1,22 +1,50 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:irondash_message_channel/irondash_message_channel.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
+import 'package:super_native_extensions/src/native/context.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import 'talmud_daf_test_support.dart';
 
-/// גרירת טקסט נבחר החוצה (#3921, #6780) קיימת בקורא, במפרשים ובקישורים,
-/// וחסרה בצורת הדף החדשה (palmoni5, issue #6780).
 void main() {
-  setUp(() async => Settings.init(cacheProvider: MemorySettingsCache()));
+  final mock = MockMessageChannelContext();
+  setContextOverride(mock);
+  final nativeMessages = <String>[];
+  Object? providerArgs;
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    nativeMessages.clear();
+    providerArgs = null;
+    mock.registerMockMethodCallHandler('DataProviderManager', (call) {
+      nativeMessages.add(call.method);
+      if (call.method == 'registerDataProvider') {
+        providerArgs = call.arguments;
+        return 1;
+      }
+      return null;
+    });
+    mock.registerMockMethodCallHandler('DragManager', (call) {
+      nativeMessages.add(call.method);
+      if (call.method == 'needsCombinedDragImage') return false;
+      if (call.method == 'startDrag') return 1;
+      return null;
+    });
+  });
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 15; i++) {
@@ -24,24 +52,27 @@ void main() {
     }
   }
 
-  Widget app() => MaterialApp(
+  Widget app(
+    DafReaderCommands commands,
+    Future<String> Function(DafSelectionController) copyText,
+  ) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
         AppSeedColors.defaultLight,
         Brightness.light,
       ),
       compactMenuMode: false,
-    ),
+    ).copyWith(platform: TargetPlatform.windows),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         body: TalmudDafView.withBloc(
+          commands: commands,
+          copyText: copyText,
           createBloc: () => TalmudDafBloc(
             tract: 'ברכות',
             initialStem: 'ב-ב',
-            openSource: () async => FakeDafSource({
-              'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
-            }),
+            openSource: () async => _DragDafSource(),
             loadFonts: () async => fakeFonts,
           ),
         ),
@@ -49,75 +80,134 @@ void main() {
     ),
   );
 
-  testWidgets('טקסט נבחר בצורת הדף נגרר החוצה כמו בקורא', (t) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await t.pumpWidget(app());
-    await settle(t);
-    final pager = t.state<TalmudDafPagerState>(find.byType(TalmudDafPager));
-    final page = t.widget<DafPageView>(find.byType(DafPageView)).page;
-    final box = t.renderObject<RenderDafPage>(find.byType(DafPageView));
-    final text = page.page.elements[0].text;
-    Offset point(int offset) {
-      final r = page.boxesForRange(0, offset, offset + 1).first;
-      return box.localToGlobal(page.fromPage(r.center, box.size));
-    }
+  for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
+    testWidgets('selected text starts native drag in ${layout.name}', (
+      t,
+    ) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.irondash.engine_context'),
+        (_) async => 1,
+      );
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      final copied = <String>[];
+      Completer<String>? pendingCopy;
+      await t.pumpWidget(
+        app(commands, (selection) async {
+          final text = await selection.selectedText();
+          copied.add(text);
+          return pendingCopy?.future ?? Future.value(text);
+        }),
+      );
+      await settle(t);
+      commands.setLayout(layout);
+      await settle(t);
+      final pager = t.state<TalmudDafPagerState>(find.byType(TalmudDafPager));
+      final view = find.byWidgetPredicate(
+        (widget) => widget is DafPageView && widget.page.page.page == 'ב-ב',
+      );
+      final page = t.widget<DafPageView>(view).page;
+      final box = t.renderObject<RenderDafPage>(view);
+      Offset point(int offset, {double heightFraction = .5}) {
+        final r = page.boxesForRange(0, offset, offset + 1).first;
+        final point = Offset(r.center.dx, r.top + r.height * heightFraction);
+        return box.localToGlobal(page.fromPage(point, box.size));
+      }
 
-    final select = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await select.down(point(0));
-    await t.pump();
-    await select.moveTo(point(text.length - 1));
-    await t.pump();
-    await select.up();
-    await settle(t);
-    final selected = await pager.selection.selectedText();
-    expect(selected, isNotEmpty);
+      Future<String> select() async {
+        final pointer = await t.startGesture(
+          point(0),
+          kind: PointerDeviceKind.mouse,
+        );
+        await t.pump();
+        await pointer.moveTo(point(24));
+        await t.pump();
+        await pointer.up();
+        await settle(t);
+        final selected = await pager.selection.selectedText();
+        expect(selected, isNotEmpty);
+        return selected;
+      }
 
-    final regionFinder = find.byType(SelectedTextDragRegion);
-    expect(
-      regionFinder,
-      findsOneWidget,
-      reason: 'צורת הדף צריכה לאפשר גרירה החוצה כמו הקורא',
-    );
+      final selected = await select();
+      // סרגל ההעתקה מתחיל בגובה השחרור ומשאיר את ראש השורה גלוי.
+      final inside = point(10, heightFraction: .2);
+      Future<TestGesture> press() => t.startGesture(
+        inside,
+        kind: PointerDeviceKind.mouse,
+      );
 
-    // לחיצה בתוך הבחירה (רחוק מהידיות ומסרגל ההעתקה שבנקודת השחרור) לא
-    // מתחילה בחירה חדשה, כדי שהגרירה החוצה תוכל להתחיל.
-    final inside = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await inside.down(point(2));
-    await t.pump();
-    expect(await pager.selection.selectedText(), selected);
+      final click = await press();
+      expect(await pager.selection.selectedText(), selected);
+      await click.up();
+      await settle(t);
+      expect(pager.selection.hasSelection, isFalse);
+      expect(copied, isEmpty);
 
-    final region = t.widget<SelectedTextDragRegion>(regionFinder);
-    final captured = region.selectedText();
-    expect(captured, isNotNull);
-    final prepare = region.captureContent(captured!)!;
-    final content = await prepare();
-    expect(content, isNotNull);
-    expect(content!.plainText, selected);
-    expect(content.htmlText, contains(selected.split('\n').first));
+      expect(await select(), selected);
+      pendingCopy = Completer<String>();
+      final reversed = await press();
+      await t.pump();
+      await reversed.moveBy(const Offset(60, 0));
+      await t.pump();
+      await reversed.moveTo(inside);
+      await reversed.up();
+      await settle(t);
+      expect(await pager.selection.selectedText(), selected);
+      expect(copied, [selected]);
+      pendingCopy.complete(selected);
+      pendingCopy = null;
+      await t.pump();
+      expect(nativeMessages, isEmpty);
 
-    // שחרור בלי גרירה מנקה את הבחירה, כמו לחיצה רגילה על טקסט.
-    await inside.up();
-    await settle(t);
-    expect(pager.selection.hasSelection, isFalse);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      final modified = await press();
+      await modified.moveBy(const Offset(0, 60));
+      await modified.cancel();
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(t);
+      expect(copied, [selected]);
 
-    // אחרי גרירה החוצה מגיע שחרור רחוק מנקודת הלחיצה: הבחירה נשארת.
-    await select.down(point(0));
-    await t.pump();
-    await select.moveTo(point(text.length - 1));
-    await t.pump();
-    await select.up();
-    await settle(t);
-    final dragged = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await dragged.down(point(2));
-    await t.pump();
-    await dragged.moveTo(point(2) + const Offset(0, 60));
-    await t.pump();
-    await dragged.up();
-    await settle(t);
-    expect(await pager.selection.selectedText(), selected);
-    debugDefaultTargetPlatformOverride = null;
-    await t.pumpWidget(const SizedBox());
-    await settle(t);
-  });
+      final dragged = await press();
+      await t.pump();
+      await dragged.moveBy(const Offset(0, 60));
+      await t.pump();
+      await t.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await t.pump();
+      expect(nativeMessages, contains('startDrag'));
+      final representations =
+          (providerArgs as Map)['representations'] as Iterable;
+      final data = {
+        for (final representation in representations)
+          (representation as Map)['format']: representation['data'],
+      };
+      expect(data['NativeShell_CF_13'], selected);
+      expect(utf8.decode(data['HTML Format'] as List<int>), contains(selected));
+      expect(copied, [selected, selected]);
+      expect(await pager.selection.selectedText(), selected);
+      expect(pager.cache.current, 1);
+      await dragged.up();
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+    });
+  }
+}
+
+class _DragDafSource extends FakeDafSource {
+  _DragDafSource()
+    : super({
+        'ברכות': ['ב-א', 'ב-ב', 'ג-א'],
+      });
+
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    final json = pageJson(ref.tract, ref.page);
+    final element = (json['els'] as List<Map<String, Object?>>).single;
+    element['runs'] = [
+      ['אבגדהוזחטיכלמנסעפצקרשת אבגדהוזחט', <String>[]],
+    ];
+    return DafPage.fromJson(json);
+  }
 }
