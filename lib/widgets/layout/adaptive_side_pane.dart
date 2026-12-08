@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
@@ -397,12 +398,21 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     _resolvePendingPaneExit();
   }
 
-  Widget _buildResizeHandle(bool paneOnRight, bool currentlyWide) {
+  Widget _buildResizeHandle(
+    bool paneOnRight,
+    bool currentlyWide, {
+    double? hitSize,
+  }) {
     return ResizableDragHandle(
       isVertical: true,
       showDivider: false,
+      hitSize: hitSize,
       invertSemanticDirection: paneOnRight,
-      gripOffset: paneHandleGripOffset(context, paneOnRight: paneOnRight),
+      gripOffset: paneHandleGripOffset(
+        context,
+        paneOnRight: paneOnRight,
+        hitSize: hitSize,
+      ),
       onDragStart: () => _onDragStart(currentlyWide),
       onDragDelta: (delta) => _onDragDelta(delta, paneOnRight),
       onDragEnd: _onDragEnd,
@@ -620,9 +630,19 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
           builder: (context, animatedOccupied, _) {
             if (!widget.isOpen) return const SizedBox.shrink();
             // הקצה הפנימי של הידית נכנס [kPaneHandleInnerReach] אל תוך
-            // החלונית; שאר שטח הלחיצה יוצא החוצה, אל התוכן.
+            // החלונית; שאר שטח הלחיצה יוצא החוצה רק עד קצה התוכן, כמו לפני
+            // 57347abe7: בקצה התוכן יושב פס הגלילה ([EdgeScrollbarBehavior]),
+            // והידית מעליו בולעת את הגרירה (#6751). רק במגע ומול חלונית
+            // משמאל, שם קצה התוכן פנוי, היתרה נכנסת לתוכן (הכרעה 12).
             final inset =
                 animatedOccupied - _wideOuterSideGap - kPaneHandleInnerReach;
+            final outreach = BarButton.isTouch(context) && !paneOnRight
+                ? handleHitOutreach(context)
+                : math.min(
+                    handleHitOutreach(context),
+                    // הרווח שבין דופן החלונית לתוכן.
+                    animatedOccupied - inset - kPaneHandleInnerReach,
+                  );
             return Stack(
               children: [
                 // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
@@ -631,7 +651,11 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
                   bottom: _wideBottomGap,
                   right: paneOnRight ? inset : null,
                   left: paneOnRight ? null : inset,
-                  child: _buildResizeHandle(paneOnRight, true),
+                  child: _buildResizeHandle(
+                    paneOnRight,
+                    true,
+                    hitSize: kPaneHandleInnerReach + outreach,
+                  ),
                 ),
               ],
             );
