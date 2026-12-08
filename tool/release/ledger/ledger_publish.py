@@ -131,6 +131,16 @@ def app_latest_tag(gh, app_repo) -> str:
     return release["tag_name"]
 
 
+def publish_app_tag(decided: dict, given: str | None, latest) -> str | None:
+    """The application tag a plan may be published for, or None when it no longer applies. A plan made for an
+    explicit tag is final; one made for "the latest release" is published only while that is still the latest."""
+    if given is not None and given != decided.get("appTag"):
+        return None
+    if decided.get("explicitAppTag"):
+        return decided.get("appTag")
+    return decided.get("appTag") if latest() == decided.get("appTag") else None
+
+
 def plan(gh, repo, app_repo, *, app_tag, content, now, pinned, revoked) -> dict:
     with tempfile.TemporaryDirectory() as temporary:
         latest, empty = latest_verified(gh, repo, app_repo, now=now, pinned=pinned, revoked=revoked, work=Path(temporary))
@@ -208,14 +218,16 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     gh, now = Gh(), _now()
     pinned, revoked = pins()
-    app_tag = args.app_tag or app_latest_tag(gh, args.app_repo)
     if args.command == "plan":
+        app_tag = args.app_tag or app_latest_tag(gh, args.app_repo)
         result = plan(gh, args.repo, args.app_repo, app_tag=app_tag, content=_content(args.content), now=now, pinned=pinned, revoked=revoked)
+        result["explicitAppTag"] = bool(args.app_tag)
         Path(args.out).write_text(json.dumps(result, sort_keys=True, indent=1) + "\n", encoding="utf-8")
         print(json.dumps({k: v for k, v in result.items() if k != "content"}))
         return 0
     decided = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-    if not decided.get("issue") or decided.get("appTag") != app_tag:
+    app_tag = publish_app_tag(decided, args.app_tag, lambda: app_latest_tag(gh, args.app_repo)) if decided.get("issue") else None
+    if app_tag is None:
         print("nothing to publish")
         return 0
     key = os.environ.get("RELEASE_GPG_PRIVATE_SUBKEY", "")
