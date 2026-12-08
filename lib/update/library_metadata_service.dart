@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:otzaria/update/library_metadata_store.dart';
@@ -11,7 +12,11 @@ class LibraryMetadataBundle {
     required this.document,
     required this.signature,
     required this.key,
+    this.releaseTag,
   });
+
+  /// The ledger release the three files came from; when set it must be `meta-<signed sequence>`.
+  final String? releaseTag;
   final Uint8List document;
   final Uint8List signature;
   final Uint8List key;
@@ -53,15 +58,45 @@ class LibraryMetadataOutcome {
 
 typedef LibraryMetadataFetch = Future<Uint8List?> Function(Uri url);
 
+/// The tag of the ledger's latest release (`meta-<n>`), or null when unknown.
+typedef LibraryMetadataLatestTag = Future<String?> Function();
+
+final RegExp _ledgerTag = RegExp(r'^meta-[1-9][0-9]*$');
+
+/// Reads the latest tag from the redirect of `/releases/latest` (no API quota). Done once per check: every
+/// file of the issuance is then downloaded from that one tag.
+Future<String?> resolveLatestLedgerTag({
+  String repository = kLibraryMetadataRepository,
+}) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final request = await client
+        .getUrl(Uri.parse('https://github.com/$repository/releases/latest'))
+        .timeout(const Duration(seconds: 30));
+    request.followRedirects = false;
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    await response.drain<void>();
+    final location = response.headers.value(HttpHeaders.locationHeader);
+    if (location == null) return null;
+    final tag = Uri.parse(location).pathSegments.last;
+    return _ledgerTag.hasMatch(tag) ? tag : null;
+  } on Object {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// Verifies the ledger's current document for one permanent release, keeps the per-release client state and never
 /// throws for a bad, missing or expired document: those leave the permanent manifest in charge.
 class LibraryMetadataService {
   LibraryMetadataService({
     required this.store,
     this.fetch,
+    this.latestTag,
     DateTime Function()? clock,
     this.ledgerBase =
-        'https://github.com/$kLibraryMetadataRepository/releases/latest/download/',
+        'https://github.com/$kLibraryMetadataRepository/releases/download/',
     this.pinnedFingerprints = kTrustedReleaseKeyFingerprints,
     this.revokedSubkeys = kRevokedReleaseSigningSubkeys,
     this.minimumSequence = kMinimumLibraryMetadataSequence,
@@ -71,32 +106,39 @@ class LibraryMetadataService {
 
   /// Online download of one asset (null = not available). Null for an offline-only service.
   final LibraryMetadataFetch? fetch;
+
+  /// Resolves the latest ledger tag; null disables the online download.
+  final LibraryMetadataLatestTag? latestTag;
   final DateTime Function() _clock;
   final String ledgerBase;
   final List<String> pinnedFingerprints;
   final List<String> revokedSubkeys;
   final int minimumSequence;
 
-  /// Downloads the latest issuance. The three assets are separate redirects, so a ledger release published
-  /// between them yields a mismatching pair; that fails closed and the next call succeeds.
+  /// Downloads the latest issuance: the latest tag is resolved once and the three files come from that tag,
+  /// so an issuance published in between cannot produce a mixed set. The tag is checked against the signed
+  /// sequence in [resolve].
   Future<LibraryMetadataBundle?> fetchLatest() async {
     final download = fetch;
-    if (download == null) return null;
+    final resolveTag = latestTag;
+    if (download == null || resolveTag == null) return null;
     try {
+      final tag = await resolveTag();
+      if (tag == null || !_ledgerTag.hasMatch(tag)) return null;
+      final base = '$ledgerBase$tag/';
       final document = await download(
-        Uri.parse('$ledgerBase$kLibraryMetadataAsset'),
+        Uri.parse('$base$kLibraryMetadataAsset'),
       );
       final signature = await download(
-        Uri.parse('$ledgerBase$kLibraryMetadataSignatureAsset'),
+        Uri.parse('$base$kLibraryMetadataSignatureAsset'),
       );
-      final key = await download(
-        Uri.parse('$ledgerBase$kLibraryMetadataKeyAsset'),
-      );
+      final key = await download(Uri.parse('$base$kLibraryMetadataKeyAsset'));
       if (document == null || signature == null || key == null) return null;
       return LibraryMetadataBundle(
         document: document,
         signature: signature,
         key: key,
+        releaseTag: tag,
       );
     } on Object {
       return null;
@@ -146,11 +188,17 @@ class LibraryMetadataService {
       return const LibraryMetadataOutcome.permanentOnly('expired');
     }
     final next = verdict.state;
+    final tag = issuance.releaseTag;
+    if (tag != null && next != null && tag != 'meta-${next.sequence}') {
+      return const LibraryMetadataOutcome.permanentOnly('tag-mismatch');
+    }
     if (next != null && next != stored) {
       try {
         await store.write(release.appTag, next);
       } on Object {
-        // An unwritable state only weakens rollback memory for the next run; the verified document is still valid.
+        // Without a durable record of what was accepted, rollback protection is gone: do not let this document
+        // drive anything. The permanent manifest stays in charge.
+        return const LibraryMetadataOutcome.permanentOnly('state-unwritable');
       }
     }
     return LibraryMetadataOutcome.used(verdict);

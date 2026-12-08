@@ -54,6 +54,7 @@ void main() {
         store: LibraryMetadataStateStore(File('${temp.path}/state.json')),
         clock: () => _now,
         pinnedFingerprints: [fingerprint],
+        latestTag: () async => 'meta-5',
         fetch: (url) async {
           if (!ledgerAvailable) return null;
           return switch (url.pathSegments.last) {
