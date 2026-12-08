@@ -142,8 +142,9 @@ class LibraryMetadataService {
     } on LibraryMetadataException catch (e) {
       return LibraryMetadataOutcome.permanentOnly(e.code);
     }
-    if (verdict.expired)
+    if (verdict.expired) {
       return const LibraryMetadataOutcome.permanentOnly('expired');
+    }
     final next = verdict.state;
     if (next != null && next != stored) {
       try {
