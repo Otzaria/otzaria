@@ -27,9 +27,12 @@ void main() {
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('library_metadata_test');
-    store = LibraryMetadataStateStore(File('${temp.path}/state/library_metadata_state.json'));
+    store = LibraryMetadataStateStore(
+      File('${temp.path}/state/library_metadata_state.json'),
+    );
     fingerprint =
-        (jsonDecode(File('$_dir/vectors.json').readAsStringSync()) as Map)['fingerprint']
+        (jsonDecode(File('$_dir/vectors.json').readAsStringSync())
+                as Map)['fingerprint']
             as String;
     release = PermanentReleaseFiles(
       appTag: _app,
@@ -68,7 +71,12 @@ void main() {
     ).resolve(release);
     expect(outcome.usesPermanentManifestOnly, isFalse);
     expect(outcome.verdict!.allowAutomaticUpdate, isTrue);
-    expect(urls.first, startsWith('https://github.com/Otzaria/otzaria-library-metadata/releases/latest/download/'));
+    expect(
+      urls.first,
+      startsWith(
+        'https://github.com/Otzaria/otzaria-library-metadata/releases/latest/download/',
+      ),
+    );
     expect((await store.read(_app))!.sequence, 5);
   });
 
@@ -85,22 +93,30 @@ void main() {
   });
 
   test('rollback is refused and the stored state is not lowered', () async {
-    expect((await service().resolve(release, bundle: _bundle('d7-update'))).verdict, isNotNull);
+    expect(
+      (await service().resolve(release, bundle: _bundle('d7-update'))).verdict,
+      isNotNull,
+    );
     final outcome = await service().resolve(release, bundle: _bundle('d5'));
     expect(outcome.fallbackReason, 'rollback');
     expect((await store.read(_app))!.sequence, 7);
   });
 
-  test('a damaged state file is treated as empty and the floor still applies', () async {
-    await store.file.parent.create(recursive: true);
-    await store.file.writeAsString('{not json');
-    expect(await store.read(_app), isNull);
-    final outcome = await service(minimumSequence: 6).resolve(release, bundle: _bundle('d5'));
-    expect(outcome.fallbackReason, 'below-floor');
-  });
+  test(
+    'a damaged state file is treated as empty and the floor still applies',
+    () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString('{not json');
+      expect(await store.read(_app), isNull);
+      final outcome = await service(minimumSequence: 6)
+          .resolve(release, bundle: _bundle('d5'));
+      expect(outcome.fallbackReason, 'below-floor');
+    },
+  );
 
   test('an expired document is ignored online and leaves no state', () async {
-    final outcome = await service(now: _d0.add(const Duration(days: 15))).resolve(release, bundle: _bundle('d5'));
+    final outcome = await service(now: _d0.add(const Duration(days: 15)))
+        .resolve(release, bundle: _bundle('d5'));
     expect(outcome.fallbackReason, 'expired');
     expect(await store.read(_app), isNull);
   });
@@ -118,11 +134,19 @@ void main() {
   });
 
   test('offline never claims freshness; an expired copy carries a warning and is not automatic', () async {
-    final fresh = await service().resolve(release, bundle: _bundle('d5'), offline: true);
-    expect(fresh.verdict!.freshness, LibraryMetadataFreshness.unverifiedOffline);
+    final fresh = await service().resolve(
+      release,
+      bundle: _bundle('d5'),
+      offline: true,
+    );
+    expect(
+      fresh.verdict!.freshness,
+      LibraryMetadataFreshness.unverifiedOffline,
+    );
     expect(fresh.verdict!.allowAutomaticUpdate, isFalse);
     expect(fresh.warning, isNull);
-    final stale = await service(now: _d0.add(const Duration(days: 40))).resolve(release, bundle: _bundle('d5'), offline: true);
+    final stale = await service(now: _d0.add(const Duration(days: 40)))
+        .resolve(release, bundle: _bundle('d5'), offline: true);
     expect(stale.verdict!.freshness, LibraryMetadataFreshness.staleOffline);
     expect(stale.verdict!.allowAutomaticUpdate, isFalse);
     expect(stale.warning, kLibraryMetadataStaleWarning);

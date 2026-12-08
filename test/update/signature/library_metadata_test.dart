@@ -15,17 +15,23 @@ Uint8List _bytes(String name) => File('$_dir/$name').readAsBytesSync();
 LibraryMetadataState? _state(Object? json) =>
     json == null ? null : LibraryMetadataState.tryFromJson(json);
 
-Map<String, Object?> _expectedState(LibraryMetadataState? s) => s?.toJson() ?? {};
+Map<String, Object?> _expectedState(LibraryMetadataState? s) =>
+    s?.toJson() ?? {};
 
 void main() {
-  final vectors =
-      jsonDecode(File('$_dir/vectors.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final vectors = jsonDecode(
+    File('$_dir/vectors.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
 
   group('canonical JSON (same bytes as Python)', () {
     test('sorted keys, no whitespace, UTF-8', () {
       expect(
-        utf8.decode(canonicalJsonBytes({'b': [1, 'ש'], 'a': null})),
+        utf8.decode(
+          canonicalJsonBytes({
+            'b': [1, 'ש'],
+            'a': null,
+          }),
+        ),
         '{"a":null,"b":[1,"ש"]}',
       );
     });
@@ -46,7 +52,12 @@ void main() {
 
     test('floating point numbers are refused', () {
       expect(() => canonicalJsonBytes(1.5), throwsFormatException);
-      expect(() => canonicalJsonBytes({'a': [2.0]}), throwsFormatException);
+      expect(
+        () => canonicalJsonBytes({
+          'a': [2.0],
+        }),
+        throwsFormatException,
+      );
     });
 
     test('content digest covers the tag and the components only', () {
@@ -63,7 +74,10 @@ void main() {
 
   group('shared vectors', () {
     final cases = (vectors['cases'] as List).cast<Map<String, dynamic>>();
-    test('there are enough of them', () => expect(cases.length, greaterThanOrEqualTo(25)));
+    test(
+      'there are enough of them',
+      () => expect(cases.length, greaterThanOrEqualTo(25)),
+    );
     for (final c in cases) {
       test(c['name'] as String, () {
         final expected = c['expect'] as Map<String, dynamic>;
@@ -134,8 +148,17 @@ void main() {
         highWaterIssuedAt: '2026-12-08T12:00:00Z',
       );
       expect(LibraryMetadataState.tryFromJson(s.toJson()), s);
-      expect(LibraryMetadataState.tryFromJson({...s.toJson(), 'sequence': 0}), isNull);
-      expect(LibraryMetadataState.tryFromJson({...s.toJson(), 'documentDigest': 'x'}), isNull);
+      expect(
+        LibraryMetadataState.tryFromJson({...s.toJson(), 'sequence': 0}),
+        isNull,
+      );
+      expect(
+        LibraryMetadataState.tryFromJson({
+          ...s.toJson(),
+          'documentDigest': 'x',
+        }),
+        isNull,
+      );
       expect(LibraryMetadataState.tryFromJson('nope'), isNull);
     });
   });
