@@ -1,7 +1,13 @@
 final _slowStartupRecord = RegExp(
   r'^=== Slow startup (\S+) ===\r?\n'
   r'Version: [^\r\n]*\r?\n'
-  r'Window shown after: \d+ms\r?\n(?:(?!=== )[^\r\n]+\r?\n)*\r?\n',
+  r'Window shown after: \d+ms\r?\n'
+  r'Measured from Dart main\(\); native/engine startup before it is not '
+  r'included\. A gap between one phase end and the next start is time '
+  r'spent outside the measured phases\.\r?\n'
+  r'Phases \(start → duration\):\r?\n'
+  r'(?:  [^\r\n]+: @\d+ms \d+ms\r?\n)*'
+  r'(?:Marks:\r?\n(?:  [^\r\n]+: @\d+ms\r?\n)+)?\r?\n',
   multiLine: true,
 );
 

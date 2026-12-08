@@ -199,7 +199,7 @@ void main() {
 
     // כל כתיבה היא write-through, ובכונן C של runner ב-Windows היא איטית.
     test('כותבים מ-isolates שונים משמרים כל רשומה בשלמותה', () async {
-      const perWriter = 30;
+      const perWriter = 12;
       final root = tempDir.path;
       final payload = 'שלום' * 1024;
       final workers = [

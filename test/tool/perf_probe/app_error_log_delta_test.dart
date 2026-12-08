@@ -8,12 +8,29 @@ void main() {
       '=== Slow startup 2026-12-06T14:00:00Z ===\n'
       'Version: 0.30.0\n'
       'Window shown after: 22773ms\n'
+      'Measured from Dart main(); native/engine startup before it is not '
+      'included. A gap between one phase end and the next start is time '
+      'spent outside the measured phases.\n'
       'Phases (start → duration):\n'
       '  searchEngine: @0ms 10938ms\n\n';
   const error = '=== Unhandled Error 2026-12-06T14:01:00Z ===\nboom\n';
 
   test('a Slow startup record alone is not an app error', () {
     expect(appErrorsAddedDuringProbe(before, before + slow), isEmpty);
+  });
+
+  test('the diagnostic may include marks and Windows line endings', () {
+    final marked = slow.replaceFirst(
+      '10938ms\n\n',
+      '10938ms\nMarks:\n  reveal: @22773ms\n\n',
+    );
+    expect(
+      appErrorsAddedDuringProbe(
+        before,
+        before + marked.replaceAll('\n', '\r\n'),
+      ),
+      isEmpty,
+    );
   });
 
   test('a real error is kept, also next to a Slow startup record', () {
@@ -28,6 +45,8 @@ void main() {
       slow.replaceFirst('Slow startup ', 'Slow startup failure '),
       slow.replaceFirst('2026-12-06T14:00:00Z', 'missing-timestamp'),
       slow.trimRight(),
+      slow.replaceFirst('searchEngine: @0ms 10938ms', 'Exception: failed'),
+      slow.replaceFirst('Phases (start → duration):\n', ''),
       '=== Slow startup 2026-12-06T14:00:00Z ===\nException: failed\n\n',
     ]) {
       expect(appErrorsAddedDuringProbe(before, before + entry), isNotEmpty);
