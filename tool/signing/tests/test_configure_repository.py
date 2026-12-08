@@ -249,8 +249,9 @@ class ConfigureRepositoryTest(unittest.TestCase):
         releases and must be added here and to docs/security/library-sync-immutable.md."""
         root = Path(__file__).resolve().parents[3]
         pattern = re.compile(r"gh release upload|--clobber|delete-asset|gh release edit")
+        # prove_in_test_repo.py only ATTEMPTS these against a test repository, to show Immutable refuses them.
         allowed = {"tool/release/refresh_release_metadata.py", "tool/release/upload_release_assets.sh",
-                   "tool/signing/scripts/configure_repository.py"}
+                   "tool/signing/scripts/configure_repository.py", "tool/release/ledger/prove_in_test_repo.py"}
         found = set()
         for folder in (".github", "tool"):
             for path in (root / folder).rglob("*"):
