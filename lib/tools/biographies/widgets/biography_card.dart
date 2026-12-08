@@ -230,6 +230,8 @@ class _BiographyCardState extends State<BiographyCard> {
                     _lifeEvent('נולד', _bio.born!, cs, bodyStyle),
                   if (_bio.died != null)
                     _lifeEvent('נפטר', _bio.died!, cs, bodyStyle),
+                  if (_bio.died?.yearsAgo(DateTime.now()) case final ago?)
+                    Text(ago, style: mutedStyle),
                 ],
               ),
             ),

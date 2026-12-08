@@ -14,12 +14,8 @@ class BookChronologyRepository {
   BookChronologyRepository({BiographiesRepository? biographies})
     : _biographies = biographies ?? BiographiesRepository.instance;
 
-  static int? knownDeathYear(Biography biography) {
-    final value = biography.died?.gregorian?.trim();
-    if (value == null || !RegExp(r'^-?\d{1,4}$').hasMatch(value)) return null;
-    final year = int.tryParse(value);
-    return year == 0 ? null : year;
-  }
+  static int? knownDeathYear(Biography biography) =>
+      biography.died?.gregorianYear;
 
   /// דרושה אותה שנה מוכרת לכל המחברים. סדר שמותיהם בקטלוג אלפביתי,
   /// ולכן אין קדימות למחבר הראשון.
