@@ -70,15 +70,18 @@ KeyEventResult? toggleAllCommentariesShortcut(
   KeyEvent event,
   VoidCallback onToggleAllExpanded,
 ) {
-  if (ShortcutHelper.shouldIgnoreWhileEditing(event) ||
-      ShortcutHelper.isEditingText ||
-      !ShortcutHelper.matchesShortcut(
-        event,
-        ShortcutValidator.getShortcutValue(
-              ShortcutValidator.toggleAllCommentariesKey,
-            ) ??
-            '',
-      )) {
+  final shortcut =
+      ShortcutValidator.getShortcutValue(
+        ShortcutValidator.toggleAllCommentariesKey,
+      ) ??
+      '';
+  if (shortcut.isEmpty || !ShortcutHelper.matchesShortcut(event, shortcut)) {
+    return null;
+  }
+  // matchesShortcut already filters ordinary typing while editing. For a
+  // configured modified shortcut, also leave the editor in control, but only
+  // after the key actually matched so unrelated panel keystrokes stay cheap.
+  if (ShortcutHelper.isEditingText) {
     return null;
   }
   onToggleAllExpanded();
