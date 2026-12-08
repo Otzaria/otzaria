@@ -780,10 +780,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
         return;
       }
       navigator.pop();
+      // נגלל בטאב קיים רק באותה כותרת; אחרת נפתח טאב חדש (#6798, #2587).
       coordinator.openTab(
         target.tab,
         navigateToPositionIfReused:
             target.tab is! ResolvingTab && ref.reference != ref.title,
+        reuseOnlyAtSameLocation: true,
       );
       _recordOpenedRef(ref, query: state.query);
     } finally {
@@ -978,6 +980,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       explicitIndex: true,
       selectLine: entry.targetSegment != null,
       navigateToPositionIfReused: true,
+      reuseOnlyAtSameLocation: true,
     );
     if (_openRecorded) return;
     _openRecorded = true;
