@@ -34,6 +34,8 @@ jobs:
       library_tag: ${{ steps.sync.outputs.library_tag }}
       refresh: ${{ steps.sync.outputs.refresh }}
       signed: ${{ steps.sync.outputs.signed }}
+      state: ${{ steps.sync.outputs.state }}
+      repair: ${{ steps.sync.outputs.repair }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,17 +50,18 @@ jobs:
           LEGACY_APP_TAG: ${{ inputs.legacy_app_tag }}
         run: python3 tool/release/sync_library_release.py
       - name: Require the production environment for signed library refreshes
-        if: steps.sync.outputs.refresh == 'true' && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
+        if: (steps.sync.outputs.refresh == 'true' || steps.sync.outputs.repair == 'true') && steps.sync.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT != 'true'
         run: |
           echo "::error::Enable the production signing environment before refreshing a signed release."
           exit 1
 
   # Decides, before the signing environment (and its reviewers) is involved, whether anything must change:
   # either the desired manifest differs from the published one, or the signed documents are inconsistent
-  # (an earlier refresh was interrupted). It holds no secrets and cannot write to the release.
+  # (an earlier refresh was interrupted: the reconcile job reports state `recoverable` and repair=true, and this
+  # job then plans a repair that keeps the published manifest). It holds no secrets and cannot write to the release.
   plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true'
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -69,6 +72,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
       LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +100,7 @@ jobs:
 
   refresh_assistant:
     needs: [reconcile, plan_refresh]
-    if: needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
     environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
     concurrency:
       group: publish-release
@@ -112,6 +116,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       APP_TAG: ${{ needs.reconcile.outputs.app_tag }}
       LIBRARY_TAG: ${{ needs.reconcile.outputs.library_tag }}
+      REFRESH_WANTED: ${{ needs.reconcile.outputs.refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

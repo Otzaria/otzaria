@@ -102,7 +102,7 @@ class Reconciliation(unittest.TestCase):
                    'assets': [{'name': n} for n in trust.SIGNED_FILES]}
         gh = Github()
         with patch.object(gh, 'get', return_value=release), patch.object(
-                sync, 'verified_manifest', side_effect=ValueError('invalid signature')), self.assertRaisesRegex(ValueError, 'invalid signature'):
+                sync, 'authenticated_release', side_effect=sync.UntrustedRelease('invalid signature')), self.assertRaisesRegex(ValueError, 'invalid signature'):
             self.run_sync(gh)
         self.assertFalse(self.dispatched)
 
@@ -269,7 +269,7 @@ def build_release(manifest=None):
             return [metadata.local_asset(p) for p in sorted(directory.iterdir())]
 
         document = metadata.sums.build_assets_manifest(
-            table(), repository=metadata.APP, release_tag=TAG, source_commit='s' * 40, trigger_commit='t' * 40,
+            table(), repository=metadata.APP, release_tag=TAG, source_commit=SHA, trigger_commit='t' * 40,
             workflow_run_id='1', workflow_ref='w', signing_policy='release')
         (directory / metadata.assets.ASSETS_MANIFEST).write_bytes(document.encode())
         provider.sign(directory / metadata.assets.ASSETS_MANIFEST)

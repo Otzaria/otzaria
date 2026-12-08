@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
   plan_refresh:
     needs: reconcile
-    if: needs.reconcile.outputs.refresh == 'true'
+    if: needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'
     permissions:
       contents: read
     steps:
@@ -67,7 +67,7 @@ jobs:
         run: python3 tool/release/refresh_release_metadata.py --plan release.json work
   refresh_assistant:
     needs: [reconcile, plan_refresh]
-    if: needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
+    if: (needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && needs.plan_refresh.outputs.needed == 'true' && (needs.reconcile.outputs.signed == 'false' || (needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))
     environment: ${{ needs.reconcile.outputs.signed == 'true' && 'production-signing' || '' }}
     runs-on: ubuntu-latest
     steps:
@@ -134,6 +134,17 @@ class LibrarySyncSecretsTest(unittest.TestCase):
             ("github.repository == 'Otzaria/otzaria'", "true"),
         ):
             with self.subTest(original=original):
+                text = LIBRARY_SYNC_OK.replace(original, replacement)
+                self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
+
+    def test_the_repair_of_an_interrupted_refresh_must_reach_the_planning_and_signing_jobs(self):
+        both = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
+        for original, replacement in (
+            ("    if: " + both + "\n    permissions", "    if: needs.reconcile.outputs.refresh == 'true'\n    permissions"),
+            ("(" + both + ") && needs.plan_refresh", "needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh"),
+        ):
+            with self.subTest(original=original):
+                self.assertIn(original, LIBRARY_SYNC_OK)
                 text = LIBRARY_SYNC_OK.replace(original, replacement)
                 self.assertIn("secret-scope", rules(wf(L.LIBRARY_SYNC, text)))
 

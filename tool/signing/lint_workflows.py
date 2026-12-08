@@ -41,8 +41,10 @@ SECRET_PRESENCE = re.compile(
 LIBRARY_SYNC = "library-release-sync.yml"
 SECRET_FILES = {"build-and-announce.yml", LIBRARY_SYNC}
 LIBRARY_SYNC_EVENTS = {"schedule", "workflow_dispatch", "release"}
+LIBRARY_PLAN_CONDITION = "needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true'"
 LIBRARY_REFRESH_CONDITION = (
-    "needs.reconcile.outputs.refresh == 'true' && needs.plan_refresh.outputs.needed == 'true' && "
+    "(needs.reconcile.outputs.refresh == 'true' || needs.reconcile.outputs.repair == 'true') && "
+    "needs.plan_refresh.outputs.needed == 'true' && "
     "(needs.reconcile.outputs.signed == 'false' || "
     "(needs.reconcile.outputs.signed == 'true' && github.ref == 'refs/heads/dev' && "
     "vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'))"
@@ -178,7 +180,7 @@ def _lint_library_sync(text: str) -> list[Finding]:
         findings.append(Finding("secret-scope", LIBRARY_SYNC, "uses unreviewed triggers or repository context"))
 
     # The planning job decides before the signing environment: it may read and compute, never sign or write.
-    if (plan.get("needs") != "reconcile" or plan.get("if") != "needs.reconcile.outputs.refresh == 'true'"
+    if (plan.get("needs") != "reconcile" or plan.get("if") != LIBRARY_PLAN_CONDITION
             or "environment" in plan or plan.get("permissions") != {"contents": "read"}
             or "defaults" in plan or any("secrets" in str(step) for step in plan_steps)
             or [step for step in plan_steps if _trusted_checkout(step, ref="dev")] != plan_steps[:1]

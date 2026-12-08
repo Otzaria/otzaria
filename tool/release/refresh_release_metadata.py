@@ -17,24 +17,17 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from library_release_trust import SIGNED_FILES, release_is_signed
+from library_release_recovery import (LEGACY, MANIFEST, PINNED_RELEASE_KEY, UPLOAD_ORDER, VOLATILE,
+                                      authenticate, release_records, sha256_of, signing_class, uploaded_assets)
+from library_release_trust import SIGNED_FILES
 from signing.common.keyring import load_keyring, revoked_subkeys
-from signing.common.provider import SigningError
+from signing.common.provider import SigningError  # noqa: F401  (re-exported for callers)
 from signing.release import assets, sums
 from signing.release.cli import _authorized_release_fingerprints
 from signing.providers.openpgp import OpenPgpProvider
 
 APP = "Otzaria/otzaria"
-MANIFEST = assets.LEGACY_MANIFEST
 UPLOADED_LIST = "refresh-uploaded.txt"
-PINNED_RELEASE_KEY = Path(__file__).resolve().parents[1] / "signing" / "keys" / assets.SIGNING_KEY_NAME
-
-# The documents a refresh may replace, in upload order. A detached signature goes up before its document, so
-# an interruption leaves either a document whose old signature still matches, or a document and a signature
-# that both come from this run (a signature the authorized key made is the proof that its bytes are ours).
-UPLOAD_ORDER = (MANIFEST + ".asc", MANIFEST, assets.ASSETS_MANIFEST + ".asc", assets.ASSETS_MANIFEST,
-                assets.SUMS_SIGNATURE, assets.SUMS_NAME)
-VOLATILE = frozenset(UPLOAD_ORDER[:4])
 ATTEMPTS = 3
 RETRY_DELAY = 5
 UPLOAD_TIMEOUT = 120
@@ -45,22 +38,7 @@ def local_asset(path):
     return assets.Asset(path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
 
 
-def records(release):
-    return assets.parse_record([
-        {"name": a["name"], "size": a["size"], "sha256": (a.get("digest") or "").removeprefix("sha256:")}
-        for a in release["assets"]], "GitHub release assets")
-
-
-def sha256_of(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def signature_ok(provider, path):
-    try:
-        provider.verify(path)
-    except SigningError:
-        return False
-    return True
+records = release_records
 
 
 def retry(action, *, attempts=ATTEMPTS, delay=RETRY_DELAY, sleep=time.sleep):
@@ -111,51 +89,30 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
     work = Path(work)
     manifest = work / MANIFEST
     original = work / (MANIFEST + ".original")
-    signed = release_is_signed(release)
+    kind = signing_class(release)
+    release = uploaded_assets(release)
     changed = manifest.read_bytes() != original.read_bytes()
     current = {a.name: a for a in records(release)}
-    if not signed:
+    if kind == LEGACY:
         if not changed:
             return []
         _check_original(release, current, original)
         return [manifest]
-    _check_original(release, current, original)
     if provider is None:
         raise ValueError("a signed release requires its authorized signing key")
 
     detailed = work / assets.ASSETS_MANIFEST
     checksum_file = work / assets.SUMS_NAME
-    # Which of the published documents can be trusted as they are. This must not depend on comparing the
-    # manifest with anything: after an interrupted refresh the manifest may already be the new one.
-    shutil.copyfile(work / (MANIFEST + ".asc"), Path(str(original) + ".asc"))
-    manifest_signed = signature_ok(provider, original)
-    assets_signed = signature_ok(provider, detailed)
-    sums_signed = signature_ok(provider, checksum_file)
-    authenticated = sums.parse_sums(checksum_file.read_text()) if sums_signed else None
-    if not (manifest_signed or (authenticated is not None and authenticated.get(MANIFEST) == sha256_of(original))):
-        raise ValueError("the published manifest is neither signed nor listed in a signed checksum file; "
-                         "refusing to sign it")
-    if not (assets_signed or (authenticated is not None and authenticated.get(assets.ASSETS_MANIFEST) == sha256_of(detailed))):
-        raise ValueError("the published assets manifest is neither signed nor listed in a signed checksum file; "
-                         "refusing to sign it")
-
-    binaries = current.keys() - VOLATILE - assets.EXCLUDED_FROM_SUMS
-    if authenticated is not None:
-        if authenticated.keys() - VOLATILE != binaries:
-            raise ValueError("the signed checksum set differs from GitHub")
-        for name in binaries:
-            if authenticated[name] != current[name].sha256:
-                raise ValueError(f"signed checksum {name} differs from GitHub")
-    document = json.loads(detailed.read_text())
-    if release.get('tag_name') and (document.get('repository') != repository or document.get('releaseTag') != release['tag_name']):
-        raise ValueError('the signed assets manifest belongs to another application release')
-    expected = {row["name"]: row for row in document["assets"]}
-    if authenticated is None and expected.keys() - {MANIFEST, MANIFEST + ".asc"} != binaries:
-        raise ValueError("the signed assets manifest differs from GitHub")
-    for name, row in expected.items():
-        if name not in {MANIFEST, MANIFEST + ".asc"} and (
-                name not in current or row["sha256"] != current[name].sha256 or row["size"] != current[name].size):
-            raise ValueError(f"signed asset {name} differs from GitHub")
+    original_signature = Path(str(original) + ".asc")
+    original_signature.unlink(missing_ok=True)
+    if (work / (MANIFEST + ".asc")).is_file():
+        shutil.copyfile(work / (MANIFEST + ".asc"), original_signature)
+    # Which published documents can be trusted as they are is decided by the same code the reconcile job uses.
+    state = authenticate(release, work, original, provider, repository)
+    if release.get('tag_name') and json.loads(original.read_text()).get('releaseTag') != release['tag_name']:
+        raise ValueError('the assistant manifest belongs to another application release')
+    current = dict(state.current)
+    document = state.document
 
     def rebuild(assets_now):
         rebuilt = dict(document)
@@ -166,10 +123,10 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
             signing_policy=document["signingPolicy"]))["assets"]
         return json.dumps(rebuilt, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
-    healthy = manifest_signed and assets_signed and sums_signed
+    healthy = state.manifest_signed and state.assets_signed and state.sums_signed
     if healthy:
-        healthy = (rebuild(current.values()) == detailed.read_text()
-                   and sums.build_sums(current.values()) == checksum_file.read_text())
+        healthy = (rebuild(current.values()) == state.detailed_text
+                   and sums.build_sums(current.values()) == state.sums_text)
     if not changed and healthy:
         return []
     if dry_run:
@@ -182,21 +139,21 @@ def prepare(release, work, *, provider=None, repository=APP, dry_run=False):
             current[path.name] = local_asset(path)
             replaced.add(path.name)
 
-    if changed or not manifest_signed:
+    if changed or not state.manifest_signed:
         provider.sign(manifest)
         remember(work / (MANIFEST + ".asc"))
         if changed:
             remember(manifest)
     text = rebuild(current.values())
-    if text != detailed.read_text() or not assets_signed:
-        if text != detailed.read_text():
+    if text != state.detailed_text or not state.assets_signed:
+        if text != state.detailed_text:
             detailed.write_bytes(text.encode())
             remember(detailed)
         provider.sign(detailed)
         remember(work / (detailed.name + ".asc"))
     text = sums.build_sums(current.values())
-    if text != checksum_file.read_text() or not sums_signed:
-        if text != checksum_file.read_text():
+    if text != state.sums_text or not state.sums_signed:
+        if text != state.sums_text:
             checksum_file.write_bytes(text.encode())
             remember(checksum_file)
         provider.sign(checksum_file)
@@ -220,7 +177,7 @@ def confirm_upload(release_id, path, gh):
 
     def check():
         row = next((a for a in gh.release(release_id)["assets"] if a["name"] == path.name), None)
-        if row is None or row.get("digest") != expected:
+        if row is None or row.get("digest") != expected or row.get("state", "uploaded") != "uploaded":
             raise ValueError(f"{path.name} is not on GitHub with the uploaded digest")
     retry(check, sleep=gh.sleep)
 
@@ -268,7 +225,7 @@ def main(argv=None):
     plan = "--plan" in arguments
     release_file, directory = map(Path, [a for a in arguments if a != "--plan"])
     release = json.loads(release_file.read_text())
-    provider = _provider(release_is_signed(release), signing=not plan)
+    provider = _provider(signing_class(release) != LEGACY, signing=not plan)
     try:
         if plan:
             # Runs outside the signing environment: decides, without any key, whether a refresh is needed.
