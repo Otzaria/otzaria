@@ -277,6 +277,109 @@ void main() {
     );
   });
 
+  group('active workspace name shown in the title bar (issue #7033)', () {
+    final study = Workspace(id: 'a', name: 'עיון', tabs: const []);
+    final lesson = Workspace(id: 'b', name: 'שיעור', tabs: const []);
+    const nameKey = ValueKey('title-bar-workspace-name');
+
+    Future<void> pump(
+      WidgetTester tester, {
+      WorkspaceBloc? workspaceBloc,
+      Size size = const Size(1200, 800),
+    }) async {
+      final tab = _makeTextTab('ספר א');
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final navigationBloc = _TestNavigationBloc(
+        const NavigationState(currentScreen: Screen.reading),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        tab.dispose();
+        await tabsBloc.close();
+        await navigationBloc.close();
+        await settingsBloc.close();
+      });
+      await _setSurfaceSize(tester, size);
+      await _pumpTitleBar(
+        tester,
+        tabsBloc: tabsBloc,
+        navigationBloc: navigationBloc,
+        settingsBloc: settingsBloc,
+        workspaceBloc: workspaceBloc,
+      );
+    }
+
+    String? shownName(WidgetTester tester) {
+      final finder = find.byKey(nameKey);
+      if (finder.evaluate().isEmpty) return null;
+      return tester
+          .widget<Text>(
+            find.descendant(of: finder, matching: find.byType(Text)),
+          )
+          .data;
+    }
+
+    testWidgets('with several workspaces the active name is shown and follows '
+        'a switch and a rename', (tester) async {
+      final workspaceBloc = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
+      );
+      addTearDown(workspaceBloc.close);
+      await pump(tester, workspaceBloc: workspaceBloc);
+      expect(shownName(tester), 'עיון');
+
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור');
+
+      final renamed = lesson.copyWith(name: 'שיעור ערב');
+      workspaceBloc.push(
+        WorkspaceState(workspaces: [study, renamed], activeWorkspaceId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      expect(shownName(tester), 'שיעור ערב');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a long name is cut on one line and does not overflow', (
+      tester,
+    ) async {
+      final long = study.copyWith(name: 'שולחן עבודה ' * 12);
+      final workspaceBloc = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: [long, lesson], activeWorkspaceId: 'a'),
+      );
+      addTearDown(workspaceBloc.close);
+      await pump(tester, workspaceBloc: workspaceBloc);
+      expect(tester.takeException(), isNull);
+      final box = tester.getSize(find.byKey(nameKey));
+      expect(box.width, lessThanOrEqualTo(160));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
+        'show no name', (tester) async {
+      final single = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: [study], activeWorkspaceId: 'a'),
+      );
+      addTearDown(single.close);
+      await pump(tester, workspaceBloc: single);
+      expect(find.byKey(nameKey), findsNothing);
+
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(nameKey), findsNothing);
+
+      final several = _TestWorkspaceBloc(
+        WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
+      );
+      addTearDown(several.close);
+      await pump(tester, workspaceBloc: several, size: const Size(500, 800));
+      expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  });
+
   testWidgets(
     'שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות',
     (tester) async {
