@@ -154,7 +154,7 @@
   "פתיחת ספרים בכרטיסייה חדשה": "Open books in a new tab",
   "שמירת מקומות נפרדים באותו ספר": "Keep separate reading locations in the same book",
   "פתיחה מהספרייה, מאיתור, מחיפוש או מקישור תיצור עותק חדש של הספר": "Opening from the library, reference lookup, search or a link creates a new copy of the book",
-  "ספר שכבר פתוח באותו מקום יוצג בכרטיסייה הקיימת שלו, ובמקום אחר ייפתח בכרטיסייה חדשה": "A book already open at the same place is shown in its existing tab; elsewhere it opens in a new tab",
+  "ספר שכבר פתוח ייפתח בכרטיסייה הקיימת שלו. מהספרייה, מאיתור או מחיפוש, רק כשהיא באותו מקום": "A book that is already open opens in its existing tab. From the library, reference lookup or search, only when that tab is at the same place",
   "מיקום הכרטיסיות": "Tab strip position",
   "למעלה": "Top",
   "הכרטיסיות יוצגו ברצועה שבשורת הכותרת": "Tabs appear in the title bar strip",

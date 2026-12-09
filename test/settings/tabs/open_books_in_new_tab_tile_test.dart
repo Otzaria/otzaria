@@ -173,10 +173,11 @@ void main() {
         expect(
           find.text(
             language == SettingsLanguage.english
-                ? 'A book already open at the same place is shown in its '
-                      'existing tab; elsewhere it opens in a new tab'
-                : 'ספר שכבר פתוח באותו מקום יוצג בכרטיסייה הקיימת שלו, '
-                      'ובמקום אחר ייפתח בכרטיסייה חדשה',
+                ? 'A book that is already open opens in its existing tab. '
+                      'From the library, reference lookup or search, only '
+                      'when that tab is at the same place'
+                : 'ספר שכבר פתוח ייפתח בכרטיסייה הקיימת שלו. מהספרייה, '
+                      'מאיתור או מחיפוש, רק כשהיא באותו מקום',
           ),
           findsOneWidget,
         );

@@ -1620,7 +1620,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'ספר זה': 'This Sefer',
     'ספר זה בשולחן': 'Workspace Sefer',
     'ספר זה מקורו בדיקטה — התיקון ייפתח באתר אוצריא ישירות בקטע שנבחר. לחילופין, ניתן להמשיך בדיווח רגיל.': 'This book comes from Dicta. Editing opens on the Otzaria website at the selected passage. You can also continue with a regular report.',
-    'ספר שכבר פתוח באותו מקום יוצג בכרטיסייה הקיימת שלו, ובמקום אחר ייפתח בכרטיסייה חדשה': 'A book already open at the same place is shown in its existing tab; elsewhere it opens in a new tab',
+    'ספר שכבר פתוח ייפתח בכרטיסייה הקיימת שלו. מהספרייה, מאיתור או מחיפוש, רק כשהיא באותו מקום': 'A book that is already open opens in its existing tab. From the library, reference lookup or search, only when that tab is at the same place',
     'ספרדי': 'Sephardic',
     'ספרי PDF ייפתחו בתצוגה רגילה': 'PDF seforim will open in the regular view',
     'ספרי PDF ייפתחו בתצוגת ספר': 'PDF seforim will open in Sefer view',
