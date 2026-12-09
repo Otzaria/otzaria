@@ -54,6 +54,30 @@ void main() {
       );
       // חלון שנסגר לפני הבדיקה אינו בעיה במסגרת.
       expect(Win32ViewWindowNative.frameProblem(const {}), isNull);
+      // ממוזער: ה-runner מחזיר בלי מידות.
+      expect(
+        Win32ViewWindowNative.frameProblem({'applied': true}, applying: true),
+        isNull,
+      );
+    });
+
+    test('הראשי (#7011): בלי hook, רק הכותרת נבדקת', () {
+      // מוגדל ב-150%: גבול של 12 מתחת לכותרת של 34 תקין; 46 — כותרת חזרה.
+      const main = {'subclassed': false, 'captionHeight': 34};
+      expect(
+        Win32ViewWindowNative.frameProblem({
+          ...main,
+          'clientTop': 12,
+        }, requireHook: false),
+        isNull,
+      );
+      expect(
+        Win32ViewWindowNative.frameProblem({
+          ...main,
+          'clientTop': 46,
+        }, requireHook: false),
+        'system caption visible',
+      );
     });
   });
 

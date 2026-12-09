@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/windowing/multiview/cocoa_view_window_native.dart';
 import 'package:otzaria/core/windowing/multiview/gtk_view_window_native.dart';
+import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:win32/win32.dart';
 import 'package:window_manager/window_manager.dart' show ResizeEdge;
 
@@ -261,20 +262,50 @@ class Win32ViewWindowNative implements ViewWindowNative {
   /// מה לא תקין במסגרת לפי תשובת ה-runner, או null. כותרת המערכת גלויה
   /// כשאזור הלקוח מתחיל בגובה הכותרת או נמוך ממנו (#6970).
   @visibleForTesting
-  static String? frameProblem(Object? state, {bool applying = false}) {
+  static String? frameProblem(
+    Object? state, {
+    bool applying = false,
+    bool requireHook = true,
+  }) {
     if (state is! Map) return 'unexpected reply: $state';
     // מפה ריקה: החלון כבר נהרס, ואין מה לבדוק.
     if (state.isEmpty && !applying) return null;
     if (applying && state['applied'] != true) {
       return 'not applied: ${state['reason'] ?? 'unknown'}';
     }
-    if (state['subclassed'] != true) return 'frame hook missing';
+    // בלי מידות (חלון ממוזער): אין מה לבדוק.
+    if (!state.containsKey('clientTop')) return null;
+    if (requireHook && state['subclassed'] != true) {
+      return 'frame hook missing';
+    }
     final clientTop = state['clientTop'];
     final caption = state['captionHeight'];
     if (clientTop is int && caption is int && caption > 0) {
       if (clientTop >= caption) return 'system caption visible';
     }
     return null;
+  }
+
+  static Timer? _mainFrameCheck;
+
+  /// החלון הראשי (#7011): המסגרת שלו של window_manager, בלי ה-hook שלנו.
+  /// אחרי שינוי גודל או מצב נבדק פעם אחת, כשהחלון נרגע.
+  static void scheduleMainFrameCheck() {
+    // בלי בעלים אמיתי (בבדיקות) אין runner שיענה.
+    if (!Platform.isWindows || !MultiViewMode.ownerInstalled) return;
+    _mainFrameCheck?.cancel();
+    _mainFrameCheck = Timer(const Duration(seconds: 1), () async {
+      try {
+        final state = await _channel.invokeMethod<Object?>('frameState');
+        _reportFrame(
+          'main window',
+          frameProblem(state, requireHook: false),
+          state,
+        );
+      } catch (e, st) {
+        _reportFrame('main window', 'channel error: $e', null, st);
+      }
+    });
   }
 
   /// ב-Windows אין כאן מה לחשוף; רק בודקים שכותרת המערכת הוסרה בפועל.

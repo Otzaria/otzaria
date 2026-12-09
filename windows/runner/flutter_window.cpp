@@ -457,7 +457,8 @@ const char* InstallFramelessViewFrame(HWND root) {
 // מצב המסגרת בפועל, לדוח: כותרת מערכת גלויה נראית כ-clientTop בגובה הכותרת.
 flutter::EncodableMap FrameState(HWND root) {
   flutter::EncodableMap state;
-  if (!::IsWindow(root)) return state;
+  // ממוזער: המידות אינן של מסגרת אמיתית, ומפה ריקה אינה נרשמת.
+  if (!::IsWindow(root) || ::IsIconic(root)) return state;
   DWORD_PTR existing = 0;
   const LONG_PTR style = ::GetWindowLongPtr(root, GWL_STYLE);
   RECT window = {};
@@ -833,10 +834,11 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
-        // מצב המסגרת של חלון Dart אחרי הפריים הראשון, לדוח (#6970).
+        // מצב המסגרת לדוח: של חלון Dart (#6970), ובלי hwnd של הראשי (#7011).
         if (call.method_name() == "frameState") {
+          const HWND hwnd = HwndArgument(call.arguments());
           result->Success(
-              flutter::EncodableValue(FrameState(HwndArgument(call.arguments()))));
+              flutter::EncodableValue(FrameState(hwnd ? hwnd : GetHandle())));
           return;
         }
 
