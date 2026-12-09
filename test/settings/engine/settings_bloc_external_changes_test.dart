@@ -37,7 +37,6 @@ void main() {
       final state = newBloc().state;
       expect(state.autoSync, isTrue);
       expect(state.updateCheckFrequency, '');
-      expect(state.restoreAllWindows, isFalse);
       expect(state.backupPath, '');
       expect(state.autoBackupFrequency, 'weekly');
       expect(state.backupRetentionProfile, '');
@@ -72,7 +71,6 @@ void main() {
       bloc
         ..add(const UpdateAutoSync(false))
         ..add(const UpdateUpdateCheckFrequency('weekly'))
-        ..add(const UpdateRestoreAllWindows(true))
         ..add(const UpdateBackupPath('C:/backups'))
         ..add(const UpdateAutoBackupFrequency('daily'))
         ..add(const UpdateBackupRetentionProfile('keepAll'))
@@ -92,10 +90,6 @@ void main() {
         'weekly',
       );
       expect(
-        Settings.getValue<bool>(SettingsRepository.keyRestoreAllWindows),
-        isTrue,
-      );
-      expect(
         Settings.getValue<String>(SettingsRepository.keyBackupPath),
         'C:/backups',
       );
@@ -113,7 +107,6 @@ void main() {
       final state = bloc.state;
       expect(state.autoSync, isFalse);
       expect(state.updateCheckFrequency, 'weekly');
-      expect(state.restoreAllWindows, isTrue);
       expect(state.backupPath, 'C:/backups');
       expect(state.autoBackupFrequency, 'daily');
       expect(state.backupRetentionProfile, 'keepAll');

@@ -1741,18 +1741,10 @@ Future<void> initHive() async {
   await PersonalDataMissingWarning.detect();
   // סידור הסשנים חייב לרוץ פעם אחת לפני TabsBloc ו-NavigationBloc,
   // כי שניהם טוענים כרטיסיות וסדר הטעינה ביניהם תלוי בתזמון.
-  if (_restoresAllWindows) {
-    _windowSlotsToRestore = await TabsRepository.compactWindowSessions();
-  } else {
-    await TabsRepository.adoptOrphanWindowSessions();
-  }
+  _windowSlotsToRestore = await TabsRepository.prepareStartupWindowSessions(
+    canOpenWindows: RunnerWindowChannel.canOpenWindows,
+  );
 }
-
-/// "שחזר את כל החלונות בהפעלה" — כל סשן שנשאר נפתח בחלון משלו במקום
-/// להתמזג לחלון הראשון. בחלון יחיד הסשנים תמיד מתמזגים לראשי.
-bool get _restoresAllWindows =>
-    RunnerWindowChannel.canOpenWindows &&
-    (Settings.getValue<bool>(SettingsRepository.keyRestoreAllWindows) ?? false);
 
 /// המשבצות שסשנים ממתינים בהן לחלון, כפי ש-[initHive] סידר אותן.
 List<int> _windowSlotsToRestore = const [];
