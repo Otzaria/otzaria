@@ -102,7 +102,7 @@ dependencies:
   otzaria_mekorot:
     git:
       url: https://github.com/palmoni5/mekorot.git
-      ref: v1.4.1
+      ref: v1.4.2
       path: package
   # ed25519 לאימות עדכוני מסדים מצורפים — Dart טהור, בלי תלויות.
   pinenacl: ^0.6.0
@@ -126,7 +126,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.3.0
+  tzurat_hadaf: ^0.6.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
@@ -454,6 +454,10 @@ flutter:
     - fonts/tzurat_hadaf/OTVilna-Regular.otf
     - fonts/tzurat_hadaf/OTVilna-Bold.otf
     - packages/otzaria_mekorot/Mekorot-SemiBold.ttf
+    # גופנים שעמוד רשאי לבקש בשמם (מהדורת הרמב"ם); Light ו-Bold כבר כלולים
+    # במשפחת Mekorot שלמטה.
+    - fonts/tzurat_hadaf/RommVilna-Regular.ttf
+    - packages/otzaria_mekorot/Mekorot-Regular.ttf
 
   fonts:
     # החבילה מספקת את הגופן אך אינה מצהירה עליו, ולכן שני אייקוני ה-light

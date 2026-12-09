@@ -4,9 +4,18 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 /// הגופנים של הדף והתפקידים שנפלו לגופן חלופי של האפליקציה.
 class TalmudDafFontSet {
-  const TalmudDafFontSet(this.fonts, {this.fallbackRoles = const {}});
+  const TalmudDafFontSet(
+    this.fonts, {
+    this.fallbackRoles = const {},
+    this.faces = const {},
+  });
 
   final DafFonts fonts;
+
+  /// הגופנים של אוצריא שעמוד רשאי לבקש בשמם במפתח `fonts` שלו
+  /// ([DafPage.fonts]). רק גופן שנטען בפועל מופיע כאן; תפקיד שהעמוד מבקש
+  /// בו גופן חסר נשאר בגופן של [fonts].
+  final Map<String, DafFace> faces;
 
   /// תפקידים שהגופן שלהם לא נטען והוצגו בגופן אחר של אוצריא. הדף עדיין
   /// מוצג, אבל המדידה שונה.
@@ -43,6 +52,44 @@ class TalmudDafFontLoader {
     'fonts/FrankRuehlCLM-Bold.ttf',
   ];
 
+  /// השמות שבהם עמוד מבקש את גופני אוצריא: שם הקובץ של משקל הטקסט.
+  static const vilnaFaceName = 'OTVilna-Regular';
+  static const frankRuehlFaceName = 'FrankRuehlCLM-Medium';
+  static const rashiFaceName = 'Mekorot-SemiBold';
+
+  /// גופנים נוספים שעמוד רשאי לבקש בשמם, למשל מהדורת הרמב"ם: Romm Vilna
+  /// המרובע ושני משקלים של Mekorot. אין להם תפקיד במהדורות הש"ס: הם נרשמים
+  /// עם שאר גופני הדף, ומוצגים רק בעמוד שמבקש אותם. שם, משפחה ונכסים (משקל
+  /// הטקסט, ואחריו משקל ההדגשה אם יש).
+  static const extraFaces = <String, (String, List<String>)>{
+    'RommVilna-Regular': (
+      'TzuratHadafRommVilna',
+      ['fonts/tzurat_hadaf/RommVilna-Regular.ttf'],
+    ),
+    'Mekorot-Regular': (
+      'TzuratHadafMekorotRegular',
+      [
+        'packages/otzaria_mekorot/Mekorot-Regular.ttf',
+        'packages/otzaria_mekorot/Mekorot-Bold.ttf',
+      ],
+    ),
+    'Mekorot-Light': (
+      'TzuratHadafMekorotLight',
+      [
+        'packages/otzaria_mekorot/Mekorot-Light.ttf',
+        'packages/otzaria_mekorot/Mekorot-Bold.ttf',
+      ],
+    ),
+  };
+
+  /// כל השמות שעמוד רשאי לבקש.
+  static final faceNames = {
+    vilnaFaceName,
+    frankRuehlFaceName,
+    rashiFaceName,
+    ...extraFaces.keys,
+  };
+
   static const squareFamily = 'TzuratHadafSquare';
   static const frankRuehlFamily = 'TzuratHadafFrankRuehl';
   static const rashiFamily = 'TzuratHadafRashi';
@@ -68,7 +115,7 @@ class TalmudDafFontLoader {
       cache,
       face,
       () => _load(assets, face),
-      (set) => set.isComplete,
+      (set) => set.isComplete && set.faces.length == faceNames.length,
     );
   }
 
@@ -92,17 +139,20 @@ class TalmudDafFontLoader {
     return pending;
   });
 
+  /// [read]: הנכסים שכבר נקראו בטעינה הזאת, כדי שמשקל משותף (Mekorot Bold
+  /// של כמה משפחות) ייקרא פעם אחת.
   static Future<Uint8List?> _registerFamily(
     AssetBundle bundle,
     String family,
     List<String> assets,
+    Map<String, Future<ByteData>> read,
   ) {
     final cache = _families[bundle] ??= {};
     return _loadCached(cache, family, () async {
       final bytes = <ByteData>[];
       for (final asset in assets) {
         try {
-          bytes.add(await bundle.load(asset));
+          bytes.add(await read.putIfAbsent(asset, () => bundle.load(asset)));
         } catch (error) {
           debugPrint('[TalmudDaf] font asset $asset not loaded: $error');
           return null;
@@ -126,12 +176,20 @@ class TalmudDafFontLoader {
     const defaults = DafFonts();
     final vilna = face == DafSquareFace.vilna;
     final family = vilna ? squareFamily : frankRuehlFamily;
+    // שני הגופנים המרובעים נרשמים, כדי שעמוד יוכל לבקש כל אחד מהם.
+    final read = <String, Future<ByteData>>{};
     final fontData = await Future.wait([
-      _registerFamily(bundle, family, vilna ? squareAssets : frankRuehlAssets),
-      _registerFamily(bundle, rashiFamily, rashiAssets),
+      _registerFamily(bundle, squareFamily, squareAssets, read),
+      _registerFamily(bundle, frankRuehlFamily, frankRuehlAssets, read),
+      _registerFamily(bundle, rashiFamily, rashiAssets, read),
+      for (final (family, assets) in extraFaces.values)
+        _registerFamily(bundle, family, assets, read),
     ]);
-    final squareData = fontData[0];
-    final rashiData = fontData[1];
+    final extraData = fontData.sublist(3);
+    final vilnaData = fontData[0];
+    final frankRuehlData = fontData[1];
+    final squareData = vilna ? vilnaData : frankRuehlData;
+    final rashiData = fontData[2];
     final square = squareData != null;
     final rashi = rashiData != null;
 
@@ -158,13 +216,47 @@ class TalmudDafFontLoader {
       titleBaseline: derived.squareBaseline,
       titleSizeAdjust: derived.squareSizeAdjust,
     );
+    final vilnaMetrics = metricsOf(vilnaData);
+    final frankRuehlMetrics = metricsOf(frankRuehlData);
     return TalmudDafFontSet(
       fonts,
       fallbackRoles: {
         if (!square) ...{DafFontRole.square, DafFontRole.title},
         if (!rashi) DafFontRole.rashi,
       },
+      faces: {
+        if (vilnaData != null)
+          vilnaFaceName: DafFace(
+            squareFamily,
+            baseline:
+                vilnaMetrics?.baseline(sizeAdjust: defaults.squareSizeAdjust) ??
+                defaults.squareBaseline,
+            sizeAdjust: defaults.squareSizeAdjust,
+          ),
+        if (frankRuehlData != null)
+          frankRuehlFaceName: frankRuehlMetrics == null
+              ? const DafFace(frankRuehlFamily, baseline: appSquareBaseline)
+              : DafFace.fromMetrics(frankRuehlFamily, frankRuehlMetrics),
+        if (rashi)
+          rashiFaceName: DafFace(
+            rashiFamily,
+            baseline: fonts.rashiBaseline,
+            sizeAdjust: fonts.rashiSizeAdjust,
+          ),
+        for (final (i, MapEntry(key: name, value: (family, _)))
+            in extraFaces.entries.indexed)
+          if (extraData[i] case final data?) name: _faceOf(family, data),
+      },
     );
+  }
+
+  /// גופן נוסף עם קו הבסיס מהקובץ שנטען. קובץ לא קריא: קו הבסיס של כתב
+  /// רש"י, כמו בגופן החלופי של האפליקציה.
+  static DafFace _faceOf(String family, Uint8List data) {
+    final metrics = metricsOf(data);
+    return metrics == null
+        ? DafFace(family, baseline: appRashiBaseline)
+        : DafFace.fromMetrics(family, metrics);
   }
 
   /// המדדים האנכיים מקובץ הגופן; null לקובץ חסר או לא קריא (נשאר קו הבסיס
