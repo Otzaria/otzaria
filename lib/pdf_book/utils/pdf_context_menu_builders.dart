@@ -1,10 +1,35 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show VoidCallback, setEquals;
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart' as otz_links;
+import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+
+/// המפרשים והקישורים של שורות העמוד [startLine]–[endLine] (1-based) לתפריט ההקשר.
+({List<String> commentators, List<otz_links.Link> links}) pdfPageMenuContent(
+  List<otz_links.Link> pageLinks, {
+  required int startLine,
+  required int endLine,
+}) {
+  final commentators = {
+    for (final link in pageLinks)
+      if (LinkTypes.isDependentTextLink(link.connectionType))
+        utils.getTitleFromPath(link.path2),
+  };
+  // בעמוד PDF אין סימון לשורת המקור, ולכן כתובת זהה מאוחדת בכל העמוד.
+  return (
+    commentators: commentators.toList()..sort(),
+    links: paragraphReferenceLinks(
+      linksByLine: const {},
+      paragraphIndex: startLine - 1,
+      queriedLinks: pageLinks,
+    ),
+  );
+}
 
 /// בונה את תת־תפריט הקישורים בטעינה עצלה, כדי שפתיחת התפריט הראשי
 /// לא תמתין לפתרון ההפניות של הקישורים.
