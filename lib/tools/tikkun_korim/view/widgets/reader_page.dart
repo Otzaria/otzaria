@@ -12,6 +12,7 @@ import 'package:otzaria/tools/tikkun_korim/view/tikkun_render_metrics.dart';
 import 'package:otzaria/tools/tikkun_korim/view/widgets/markers_column.dart';
 import 'package:otzaria/tools/tikkun_korim/view/widgets/reader_row.dart';
 import 'package:otzaria/tools/tikkun_korim/view/widgets/special_row.dart';
+import 'package:otzaria/widgets/misc/touch_pinch_scale_recognizer.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 /// מה שמוצג בעמודת המסמנים של שורה — מספר הפרק מוצג רק כשהוא חדש.
@@ -243,9 +244,9 @@ class _ReaderPageState extends State<ReaderPage> {
       },
       child: RawGestureDetector(
         gestures: {
-          ScaleGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-                () => ScaleGestureRecognizer(supportedDevices: _pinchDevices),
+          _TouchPinchRecognizer:
+              GestureRecognizerFactoryWithHandlers<_TouchPinchRecognizer>(
+                _TouchPinchRecognizer.new,
                 (instance) => instance
                   ..onStart = ((_) {
                     _pinchStartZoom = widget.settings.zoom;
@@ -261,7 +262,15 @@ class _ReaderPageState extends State<ReaderPage> {
                   },
               ),
         },
-        child: child,
+        // עמוד מוגדל נגלל לרוחב, וגרירת הגלילה זכתה בצביטה שנסחפה מעט (#6607).
+        child: TrackpadPinchListener(
+          onStart: () => _pinchStartZoom = widget.settings.zoom,
+          onUpdate: (scale) => widget.onZoomChanged!(
+            (_pinchStartZoom * scale).clamp(kTikkunMinZoom, kTikkunMaxZoom),
+          ),
+          onEnd: () {},
+          child: child,
+        ),
       ),
     );
   }
@@ -391,3 +400,11 @@ const Set<PointerDeviceKind> _pinchDevices = {
   PointerDeviceKind.stylus,
   PointerDeviceKind.invertedStylus,
 };
+
+/// צביטת מסך בלבד; צביטה בלוח מגע עוברת ב-[TrackpadPinchListener].
+class _TouchPinchRecognizer extends ScaleGestureRecognizer {
+  _TouchPinchRecognizer() : super(supportedDevices: _pinchDevices);
+
+  @override
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) => false;
+}
