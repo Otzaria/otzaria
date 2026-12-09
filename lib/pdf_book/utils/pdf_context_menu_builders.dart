@@ -1,11 +1,13 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show VoidCallback, setEquals;
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart' as otz_links;
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 
 /// המפרשים והקישורים של שורות העמוד [startLine]–[endLine] (1-based) לתפריט ההקשר.
 ({List<String> commentators, List<otz_links.Link> links}) pdfPageMenuContent(
@@ -29,30 +31,37 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
   );
 }
 
-/// הפריט "קישורים" של עמוד PDF, באותו מקור כמו בספרי טקסט: בעמוד PDF אין
-/// טעינה ממתינה ואין פריט מקור ישיר.
+/// בונה את תת־תפריט הקישורים בטעינה עצלה, כדי שפתיחת התפריט הראשי
+/// לא תמתין לפתרון ההפניות של הקישורים.
 AppContextMenuEntry buildPdfLinksContextMenuEntry({
   required List<otz_links.Link> relevantLinks,
   required bool showOpenLinksPaneEntry,
   required VoidCallback onOpenLinksPane,
   required void Function(otz_links.Link link) onOpenLink,
 }) {
-  return buildReaderLinksMenuEntry(
+  List<AppContextMenuEntry> buildLinkChildren() {
+    return <AppContextMenuEntry>[
+      if (showOpenLinksPaneEntry) ...[
+        AppContextMenuEntry(
+          label: 'פתח קישורים בחלונית צד',
+          onTap: onOpenLinksPane,
+        ),
+        const AppContextMenuEntry.divider(),
+      ],
+      ...relevantLinks.map(
+        (link) => buildLinkContextMenuEntry(
+          link: link,
+          onTap: () => onOpenLink(link),
+        ),
+      ),
+    ];
+  }
+
+  return AppContextMenuEntry(
+    label: kReaderLinksMenuLabel,
+    icon: kReaderLinksMenuIcon,
     enabled: relevantLinks.isNotEmpty,
-    childrenBuilder: () => buildParagraphLinksMenuChildren(
-      links: relevantLinks,
-      isLoading: false,
-      removeNikud: null,
-      removePunctuation: null,
-      maxFontSize: null,
-      openPaneEntry: showOpenLinksPaneEntry
-          ? AppContextMenuEntry(
-              label: 'פתח קישורים בחלונית צד',
-              onTap: onOpenLinksPane,
-            )
-          : null,
-      onOpenLink: onOpenLink,
-    ),
+    childrenBuilder: buildLinkChildren,
   );
 }
 
@@ -91,7 +100,7 @@ List<AppContextMenuEntry> buildPdfContextMenuEntries({
     actionsRow: buildReaderActionsRow(
       selection: selection ?? ReaderMenuSelection(null),
       searchEnabled: hasTextSelection && (selection?.hasText ?? true),
-      onSearch: onSearchAllBooks,
+      onSearchAllBooks: onSearchAllBooks,
       copyEnabled: canCopySelection,
       onCopy: onCopySelection,
       noteTooltip: 'הוסף הערה אישית',
@@ -99,7 +108,7 @@ List<AppContextMenuEntry> buildPdfContextMenuEntries({
     ),
     searchLabel: 'חיפוש בספר',
     searchIcon: FluentIcons.search_24_regular,
-    onSearch: onSearchInBook,
+    onSearchInBook: onSearchInBook,
     commentatorsLabel: 'מפרשים',
     // התת-תפריט פעיל אם יש בדף מפרשים זמינים, או אם ניתן לפתוח את
     // חלונית בחירת המפרשים (כדי לאפשר בחירה התחלתית גם בדף ללא מפרשים).

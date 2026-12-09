@@ -2,8 +2,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
-import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
@@ -14,9 +14,7 @@ import 'package:otzaria/utils/text/global_search_helper.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
-import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// בחירת טקסט לחיפוש: ללא ניקוד וטעמים, ועם רווחים ומעברי שורה מכווצים.
 class ReaderMenuSelection {
@@ -162,10 +160,9 @@ class ReaderMenuSelection {
   }
 }
 
-/// שורת פעולות לטקסט הראשי: חיפוש, העתקה, שיתוף (כש-[onShare] ניתן: מובייל),
-/// הערה וקישור.
+/// שורת האייקונים של הטקסט הראשי; שיתוף מוצג כש-[onShare] ניתן (מובייל).
 /// [selectedText] מועתק כפי שהוצג; [sourceSelectedText] משמש להדגשה במקור.
-AppContextMenuEntry buildReaderIconRow({
+AppContextMenuEntry buildTextBookActionsRow({
   required BuildContext context,
   required ReaderMenuSelection selection,
   required Book book,
@@ -181,7 +178,7 @@ AppContextMenuEntry buildReaderIconRow({
   final bookId = book.id;
   return buildReaderActionsRow(
     selection: selection,
-    onSearch: () =>
+    onSearchAllBooks: () =>
         openGlobalSearch(context, selection.cleaned, insertAdjacent: true),
     copyEnabled: selectedText?.trim().isNotEmpty == true,
     onCopy: onCopy,
@@ -200,179 +197,9 @@ AppContextMenuEntry buildReaderIconRow({
   );
 }
 
-/// שורת האייקונים שבראש תפריט ההקשר של כל קורא — טקסט, מפרש ו-PDF: חיפוש
-/// בכל הספרים, העתקה, שיתוף (כש-[onShare] ניתן), הערה, וקישור ישיר (כש-
-/// [linkAction] ניתן). [searchEnabled] נקבע לפי הבחירה אם לא סופק.
-AppContextMenuEntry buildReaderActionsRow({
-  required ReaderMenuSelection selection,
-  bool? searchEnabled,
-  required VoidCallback onSearch,
-  required bool copyEnabled,
-  required VoidCallback onCopy,
-  VoidCallback? onShare,
-  required VoidCallback onAddNote,
-  String? noteTooltip,
-  AppContextMenuIconAction? linkAction,
-}) {
-  return AppContextMenuEntry.iconRow([
-    buildSearchAllBooksIconAction(
-      selection: selection,
-      enabled: searchEnabled,
-      onTap: onSearch,
-    ),
-    AppContextMenuIconAction(
-      label: 'העתקה',
-      icon: FluentIcons.copy_24_regular,
-      enabled: copyEnabled,
-      onTap: onCopy,
-    ),
-    if (onShare != null)
-      AppContextMenuIconAction(
-        label: 'שיתוף',
-        icon: OtzariaIcons.document_share_24_regular,
-        enabled: copyEnabled,
-        onTap: onShare,
-      ),
-    AppContextMenuIconAction(
-      label: 'הערה',
-      tooltip: noteTooltip,
-      icon: FluentIcons.note_add_24_regular,
-      onTap: onAddNote,
-    ),
-    ?linkAction,
-  ]);
-}
-
-/// פעולת "קישור" בשורת האייקונים: העתקת קישור ישיר לשורה [index] בספר
-/// [bookId].
-AppContextMenuIconAction buildReaderDirectLinkAction({
-  required int bookId,
-  required BookSource source,
-  required int index,
-  required String? selectedText,
-  TextMarkSelection? markSelection,
-  required Future<BookProtection> Function() protection,
-}) {
-  return AppContextMenuIconAction(
-    label: 'קישור',
-    icon: OtzariaIcons.link_24_regular,
-    submenuBuilder: () => buildDirectLinkSubmenuActions(
-      bookId: bookId,
-      source: source,
-      index: index,
-      selectedText: selectedText,
-      markSelection: markSelection,
-      protection: protection,
-    ),
-  );
-}
-
-/// תפריט ההקשר של קורא ספר — טקסט או PDF — ממקור אחד: שורת האייקונים,
-/// חיפוש בספר, מפרשים, קישורים, סימניה ודיווח, העתקת הפסקה ופריטי התוספים.
-/// מה ששונה בין סוגי הספרים מועבר במפורש; פריט שלא ניתן לו ערך לא מוצג.
-/// [commentatorChildren] מוכנים מראש (PDF), ו-[commentatorChildrenBuilder]
-/// נבנים בפתיחת תת־התפריט ומתרעננים מ-[childrenRefreshStream] (טקסט).
-List<AppContextMenuEntry> buildReaderContextMenu({
-  required AppContextMenuEntry actionsRow,
-  AppContextMenuEntry? copyAsEntry,
-  required String searchLabel,
-  required IconData searchIcon,
-  required VoidCallback onSearch,
-  required String commentatorsLabel,
-  required bool commentatorsEnabled,
-  List<AppContextMenuEntry>? commentatorChildren,
-  List<AppContextMenuEntry> Function()? commentatorChildrenBuilder,
-  Stream<Object?>? childrenRefreshStream,
-  required AppContextMenuEntry linksEntry,
-  List<AppContextMenuEntry> sourceEntries = const [],
-  List<AppContextMenuEntry> dictionaryEntries = const [],
-  required String bookmarkLabel,
-  required VoidCallback onAddBookmark,
-  VoidCallback? onReportError,
-  ({bool enabled, VoidCallback onTap})? copyParagraph,
-  List<AppContextMenuEntry> pluginEntries = const [],
-}) {
-  return [
-    actionsRow,
-    ?copyAsEntry,
-    const AppContextMenuEntry.divider(),
-    AppContextMenuEntry(label: searchLabel, icon: searchIcon, onTap: onSearch),
-    AppContextMenuEntry(
-      label: commentatorsLabel,
-      icon: OtzariaIcons.book_24_regular,
-      enabled: commentatorsEnabled,
-      children: commentatorChildren,
-      childrenBuilder: commentatorChildrenBuilder,
-      childrenRefreshStream: childrenRefreshStream,
-    ),
-    linksEntry,
-    ...sourceEntries,
-    ...dictionaryEntries,
-    const AppContextMenuEntry.divider(),
-    AppContextMenuEntry(
-      label: bookmarkLabel,
-      icon: FluentIcons.bookmark_add_24_regular,
-      onTap: onAddBookmark,
-    ),
-    if (onReportError != null)
-      AppContextMenuEntry(
-        label: 'דווח על טעות בספר',
-        icon: FluentIcons.error_circle_24_regular,
-        onTap: onReportError,
-      ),
-    if (copyParagraph != null) ...[
-      const AppContextMenuEntry.divider(),
-      AppContextMenuEntry(
-        label: 'העתק את כל הפסקה',
-        icon: FluentIcons.document_copy_24_regular,
-        enabled: copyParagraph.enabled,
-        onTap: copyParagraph.onTap,
-      ),
-    ],
-    ...pluginEntries,
-  ];
-}
-
-/// הפריט "קישורים" של תפריט ההקשר, בטקסט וב-PDF. תת־התפריט נבנה בעצלתיים,
-/// כדי שפתיחת התפריט הראשי לא תמתין לפתרון ההפניות של הקישורים.
-AppContextMenuEntry buildReaderLinksMenuEntry({
-  required bool enabled,
-  required List<AppContextMenuEntry> Function() childrenBuilder,
-  Stream<Object?>? childrenRefreshStream,
-  VoidCallback? onEmptySubmenuTap,
-  bool Function()? emptySubmenuActionEnabled,
-}) {
-  return AppContextMenuEntry(
-    label: 'קישורים',
-    icon: OtzariaIcons.links_24_regular,
-    enabled: enabled,
-    childrenBuilder: childrenBuilder,
-    childrenRefreshStream: childrenRefreshStream,
-    onEmptySubmenuTap: onEmptySubmenuTap,
-    emptySubmenuActionEnabled: emptySubmenuActionEnabled,
-  );
-}
-
 /// תווית "חיפוש בספר" של קורא טקסט: מצטטת את הבחירה כשיש כזו.
 String readerSearchInBookLabel(ReaderMenuSelection selection) =>
     selection.hasText ? 'חפש "${selection.quote(10)}" בספר זה' : 'חיפוש';
-
-/// פעולת חיפוש בכל הספרים; [enabled] נקבע לפי הבחירה אם לא סופק.
-AppContextMenuIconAction buildSearchAllBooksIconAction({
-  required ReaderMenuSelection selection,
-  required VoidCallback onTap,
-  bool? enabled,
-}) {
-  return AppContextMenuIconAction(
-    label: 'חיפוש',
-    tooltip: selection.hasText
-        ? 'חיפוש "${selection.quote(14)}" בכל הספרים'
-        : 'חיפוש בכל הספרים',
-    icon: FluentIcons.library_24_regular,
-    enabled: enabled ?? selection.hasText,
-    onTap: onTap,
-  );
-}
 
 /// The links listed in a paragraph's "קישורים" submenu: [links] without the
 /// one already shown by the direct source item.
@@ -429,9 +256,9 @@ bool shouldOpenLinksPaneDirectly({
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
-  required bool? removeNikud,
-  required bool? removePunctuation,
-  required double? maxFontSize,
+  required bool removeNikud,
+  required bool removePunctuation,
+  required double maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,

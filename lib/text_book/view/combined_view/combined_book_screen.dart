@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
@@ -1789,7 +1790,7 @@ class _CombinedViewState extends State<CombinedView> {
 
     return buildReaderContextMenu(
       // שורת אייקונים עליונה בסגנון Windows 11 — הרשימה המלאה נשארת מתחת.
-      actionsRow: buildReaderIconRow(
+      actionsRow: buildTextBookActionsRow(
         context: context,
         selection: menuSelection,
         book: state.book,
@@ -1826,7 +1827,7 @@ class _CombinedViewState extends State<CombinedView> {
       copyAsEntry: _copyAsEntry(state, selectedText),
       searchLabel: readerSearchInBookLabel(menuSelection),
       searchIcon: FluentIcons.search_24_regular,
-      onSearch: menuSelection.hasText
+      onSearchInBook: menuSelection.hasText
           ? () => widget.openLeftPaneTab(1, searchText: menuSelection.cleaned)
           : () => widget.openLeftPaneTab(1),
       commentatorsLabel: section == null
@@ -1834,8 +1835,10 @@ class _CombinedViewState extends State<CombinedView> {
           : kSectionCommentatorsMenuLabel,
       commentatorsEnabled: state.availableCommentators.isNotEmpty,
       commentatorChildrenBuilder: buildCommentatorChildren,
-      childrenRefreshStream: _paragraphCommentatorsCache.changes,
-      linksEntry: buildReaderLinksMenuEntry(
+      commentatorsRefreshStream: _paragraphCommentatorsCache.changes,
+      linksEntry: AppContextMenuEntry(
+        label: kReaderLinksMenuLabel,
+        icon: kReaderLinksMenuIcon,
         enabled: hasParagraphLinks,
         childrenBuilder: buildLinkChildren,
         childrenRefreshStream: _paragraphCommentatorsCache.changes,

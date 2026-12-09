@@ -5,6 +5,7 @@ import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
@@ -2315,7 +2316,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       return _normalizeEntries(
         buildReaderContextMenu(
           // שורת אייקונים עליונה בסגנון Windows 11 — הרשימה המלאה נשארת מתחת.
-          actionsRow: buildReaderIconRow(
+          actionsRow: buildTextBookActionsRow(
             context: context,
             selection: menuSelection,
             book: state.book,
@@ -2351,7 +2352,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           searchIcon: OtzariaIcons.book_search_24_regular,
           // Without a selection the search opens empty, as in the combined
           // view.
-          onSearch: () {
+          onSearchInBook: () {
             final openSearch = widget.onOpenSearch;
             if (openSearch == null) {
               UiSnack.show(TextBookMessages.searchUnavailableInThisView);
@@ -2365,8 +2366,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           commentatorsEnabled: state.availableCommentators.isNotEmpty,
           commentatorChildrenBuilder: () =>
               _buildCommentatorsMenuItems(state, index),
-          childrenRefreshStream: _paragraphCommentatorsCache.changes,
-          linksEntry: buildReaderLinksMenuEntry(
+          commentatorsRefreshStream: _paragraphCommentatorsCache.changes,
+          linksEntry: AppContextMenuEntry(
+            label: kReaderLinksMenuLabel,
+            icon: kReaderLinksMenuIcon,
             enabled: hasLinkItems,
             childrenBuilder: buildLinksItems,
             childrenRefreshStream: _paragraphCommentatorsCache.changes,
@@ -2407,7 +2410,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           ),
           bookmarkLabel: 'הוסף סימניה לקטע זה',
           onAddBookmark: () => addTextSectionBookmark(context, state, index),
-          onReportError: state.book.isOfficialLibraryBook
+          onReportError: (widget.reportBook ?? state.book).isOfficialLibraryBook
               ? () => _openErrorReportDialog(capturedText ?? '')
               : null,
           copyParagraph: (
@@ -2461,7 +2464,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       entries.add(
         buildReaderActionsRow(
           selection: menuSelection,
-          onSearch: () => openGlobalSearch(menuContext, menuSelection.cleaned),
+          onSearchAllBooks: () =>
+              openGlobalSearch(menuContext, menuSelection.cleaned),
           copyEnabled: capturedText != null && capturedText.trim().isNotEmpty,
           onCopy: () => _copyFormattedText(capturedText),
           onAddNote: () => _createNoteForCurrentLine(index, capturedText),
@@ -2498,8 +2502,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
     entries.addAll([
-      // "הוסף הערה" ו"העתק" מוצגים כאייקונים בשורה העליונה (בטקסט הראשי
-      // ובמפרשים); רק בעמודת ההערות, שאין בה שורת אייקונים, "העתק" נשאר כאן.
+      // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
       if (reportTargetBook.isOfficialLibraryBook)
         AppContextMenuEntry(
           label: 'דווח על טעות בספר',
@@ -2524,7 +2527,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ),
     ]);
 
-    // העתק קישור ישיר במפרשים מוצג כאייקון "קישור" בשורה העליונה.
     entries.addAll(
       _commentaryPluginEntries(state, index, sourceText, menuContext),
     );

@@ -10,6 +10,7 @@ import 'package:otzaria/book_common/selection/selected_text_restore.dart'
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart'
     show CommentaryCopyGuard;
 import 'package:super_clipboard/super_clipboard.dart';
@@ -44,7 +45,6 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
-import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
@@ -163,40 +163,28 @@ class ContextMenuUtils {
     // קישור עומק דורש מזהה מסד; source=user מבחין בספרי משתמש בעלי ID חופף.
     final targetBookId = link.targetBookId;
     return [
-      AppContextMenuEntry.iconRow([
-        buildSearchAllBooksIconAction(
-          selection: selection,
-          onTap: () => openGlobalSearch(context, selection.cleaned),
+      buildReaderActionsRow(
+        selection: selection,
+        onSearchAllBooks: () => openGlobalSearch(context, selection.cleaned),
+        copyEnabled: selection.hasText,
+        onCopy: onCopySelected,
+        onAddNote: () => _createCommentaryNote(
+          context: context,
+          link: link,
+          savedSelectedText: savedSelectedText,
+          displayProfile: profile,
         ),
-        AppContextMenuIconAction(
-          label: 'העתקה',
-          icon: FluentIcons.copy_24_regular,
-          enabled: selection.hasText,
-          onTap: onCopySelected,
-        ),
-        AppContextMenuIconAction(
-          label: 'הערה',
-          icon: FluentIcons.note_add_24_regular,
-          onTap: () => _createCommentaryNote(
-            context: context,
-            link: link,
-            savedSelectedText: savedSelectedText,
-            displayProfile: profile,
-          ),
-        ),
-        if (targetBookId != null)
-          AppContextMenuIconAction(
-            label: 'קישור',
-            icon: OtzariaIcons.link_24_regular,
-            submenuBuilder: () => buildDirectLinkSubmenuActions(
-              bookId: targetBookId,
-              source: link.targetSource,
-              index: link.index2 - 1,
-              selectedText: savedSelectedText,
-              protection: () => BookProtectionRepository.instance.forLink(link),
-            ),
-          ),
-      ]),
+        linkAction: targetBookId == null
+            ? null
+            : buildReaderDirectLinkAction(
+                bookId: targetBookId,
+                source: link.targetSource,
+                index: link.index2 - 1,
+                selectedText: savedSelectedText,
+                protection: () =>
+                    BookProtectionRepository.instance.forLink(link),
+              ),
+      ),
       if (onCopySelectedWithoutNikud != null &&
           showCopyWithoutNikud(savedSelectedText))
         AppContextMenuEntry(
