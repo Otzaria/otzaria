@@ -4,43 +4,213 @@ import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/models/links.dart';
 
-// #4394 (העקרונות של Bshlomecha): ציון המפרש לפי קומתו בהיררכיה — ראשי גדול
-// בשורה, שני קטן יותר, שלישי בכתב עילי — ובתוך הקומה מרובע או כתב רש"י. בלי
-// סוגריים, בלי הדגשה ובלי נטייה, ובגוון בהיר יותר.
+// #4394 (העקרונות של Bshlomecha, סבב 2): ציון המפרש לפי קומתו בהיררכיה —
+// ראשי גדול בשורה, שני קטן יותר, שלישי בכתב עילי. בתוך הקומה ההבחנה היא
+// בסוגריים (עגולים/מרובעים, ובשעת הדחק מסולסלים) ובהדגשה — לא בכתב רש"י.
+// ציון בשורה מוקף רווח דק, והגופן דק וקבוע, בלי תלות בגופן הקריאה.
 
 LinkAnchorVariant _variantOf(String title) =>
     kLinkAnchorVariants[linkAnchorStyleIndexFor(title)];
 
+Link _link(String title, int anchorStart, String label) => Link(
+  heRef: '$title, א, $label',
+  index1: 1,
+  path2: title,
+  index2: 1,
+  connectionType: 'commentary',
+  anchorStart: anchorStart,
+  anchorLabel: label,
+);
+
+const _thin = ' ';
+
+/// המפרשים שיש להם עוגני-מילה בספרי השולחן ערוך (ספריה v42, טבלת
+/// link_anchor), לפי שם הספר כפי שהוא במסד.
+const _commentatorsOnBase = {
+  'שולחן ערוך, אורח חיים': [
+    'משנה ברורה',
+    'באר הגולה על שולחן ערוך אורח חיים',
+    'מגן אברהם',
+    'באר היטב אורח חיים',
+    'טורי זהב על שולחן ערוך אורח חיים',
+    'שערי תשובה על שולחן ערוך אורח חיים',
+    'עטרת זקנים על שולחן ערוך אורח חיים',
+    'חק יעקב על שולחן ערוך אורח חיים',
+    'אשל אברהם על שולחן ערוך אורח חיים',
+  ],
+  'שולחן ערוך, יורה דעה': [
+    'באר הגולה על שולחן ערוך יורה דעה',
+    'ביאור הגר"א על שולחן ערוך יורה דעה',
+    'שפתי כהן על שולחן ערוך יורה דעה',
+    'באר היטב יורה דעה',
+    'טורי זהב על שולחן ערוך יורה דעה',
+    'נקודות הכסף על שולחן ערוך יורה דעה',
+  ],
+  'שולחן ערוך, אבן העזר': [
+    'באר הגולה על שולחן ערוך אבן העזר',
+    'ביאור הגר"א על שולחן ערוך אבן העזר',
+    'בית שמואל',
+    'באר היטב אבן העזר',
+    'חלקת מחוקק',
+    'טורי זהב על שולחן ערוך אבן העזר',
+  ],
+  'שולחן ערוך, חושן משפט': [
+    'באר הגולה על שולחן ערוך חושן משפט',
+    'ביאור הגר"א על שולחן ערוך חושן משפט',
+    'מאירת עיניים על שולחן ערוך חושן משפט',
+    'באר היטב חשן משפט',
+    'שפתי כהן על שולחן ערוך חושן משפט',
+    'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט',
+    'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+    'קצות החושן על שולחן ערוך חושן משפט',
+  ],
+};
+
 void main() {
-  test('הקומה והכתב לפי שם המפרש, כפי שהוא במסד', () {
+  test('הקומה והסוגריים לפי שם המפרש, כפי שהוא במסד', () {
+    const p = LinkAnchorDelimiter.parentheses;
+    const b = LinkAnchorDelimiter.brackets;
+    const none = LinkAnchorDelimiter.none;
     const expected = {
-      'מגן אברהם': (LinkAnchorTier.primary, false),
-      'טורי זהב על שולחן ערוך אורח חיים': (LinkAnchorTier.primary, true),
-      'משנה ברורה': (LinkAnchorTier.primary, false),
-      'באר היטב אורח חיים': (LinkAnchorTier.secondary, false),
-      'שערי תשובה על שולחן ערוך אורח חיים': (LinkAnchorTier.secondary, true),
-      'שער הציון': (LinkAnchorTier.secondary, false),
-      'באר הגולה על שולחן ערוך אורח חיים': (LinkAnchorTier.tertiary, false),
-      'נקודות הכסף על שולחן ערוך יורה דעה': (LinkAnchorTier.tertiary, true),
-      'יכין ברכות': (LinkAnchorTier.tertiary, false),
+      'מגן אברהם': (LinkAnchorTier.primary, p),
+      'טורי זהב על שולחן ערוך אורח חיים': (LinkAnchorTier.primary, b),
+      'באר היטב אורח חיים': (LinkAnchorTier.secondary, p),
+      'שערי תשובה על שולחן ערוך אורח חיים': (LinkAnchorTier.secondary, b),
+      'שער הציון': (LinkAnchorTier.secondary, p),
+      'באר הגולה על שולחן ערוך אורח חיים': (LinkAnchorTier.tertiary, none),
+      'יכין ברכות': (LinkAnchorTier.tertiary, none),
+      // שני מפרשים בכתב עילי שנפגשים על אותו דף — השני בסוגריים.
+      'נקודות הכסף על שולחן ערוך יורה דעה': (LinkAnchorTier.tertiary, b),
+      'בועז על משנה ברכות': (LinkAnchorTier.tertiary, b),
     };
-    for (final MapEntry(key: title, value: (tier, rashi)) in expected.entries) {
+    for (final MapEntry(key: title, value: (tier, delimiter))
+        in expected.entries) {
       final variant = _variantOf(title);
       expect(variant.tier, tier, reason: title);
-      expect(variant.rashiScript, rashi, reason: title);
+      expect(variant.delimiter, delimiter, reason: title);
     }
   });
 
-  test('מפרש שאינו בטבלה — קומה שנייה', () {
-    expect(
-      _variantOf('קצות החושן על שולחן ערוך חושן משפט').tier,
-      LinkAnchorTier.secondary,
-    );
-    // תחילית בלי רווח אינה מתאימה: "יכיני" אינו "יכין".
-    expect(_variantOf('יכיני הכל').tier, LinkAnchorTier.secondary);
+  test('מפרש שאינו בטבלה — קומה שנייה, בסוגריים', () {
+    for (final title in [
+      'אורים ותומים, אורים',
+      'כרתי על שולחן ערוך יורה דעה',
+      // תחילית בלי רווח אינה מתאימה: "יכיני" אינו "יכין".
+      'יכיני הכל',
+    ]) {
+      final variant = _variantOf(title);
+      expect(variant.tier, LinkAnchorTier.secondary, reason: title);
+      expect(variant.delimiter, isNot(LinkAnchorDelimiter.none));
+    }
   });
 
-  test('ראשי גדול משני, שני גדול משלישי; רק השלישי מורם', () {
+  test('על כל דף בשולחן ערוך כל מפרש מסומן נבדל מחברו', () {
+    for (final MapEntry(key: base, value: titles)
+        in _commentatorsOnBase.entries) {
+      final shown = titles
+          .where((title) => !linkAnchorHiddenOnBase(base, title))
+          .toList();
+      final variants = {
+        for (final title in shown) linkAnchorStyleIndexFor(title): title,
+      };
+      expect(variants, hasLength(shown.length), reason: base);
+      // כתב עילי בלי סוגריים — רק למפרש אחד בדף.
+      expect(
+        shown.where((title) {
+          final variant = _variantOf(title);
+          return variant.delimiter == LinkAnchorDelimiter.none;
+        }),
+        hasLength(lessThanOrEqualTo(1)),
+        reason: base,
+      );
+    }
+  });
+
+  test('משנה ברורה וקצות החושן אינם מסומנים בתוך השולחן ערוך', () {
+    const oc = 'שולחן ערוך, אורח חיים';
+    const cm = 'שולחן ערוך, חושן משפט';
+    expect(linkAnchorHiddenOnBase(oc, 'משנה ברורה'), isTrue);
+    expect(
+      linkAnchorHiddenOnBase(oc, 'פרי מגדים אשל אברהם על אורח חיים'),
+      isTrue,
+    );
+    expect(
+      linkAnchorHiddenOnBase(cm, 'קצות החושן על שולחן ערוך חושן משפט'),
+      isTrue,
+    );
+    expect(
+      linkAnchorHiddenOnBase(
+        cm,
+        'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
+      ),
+      isTrue,
+    );
+    // שאר נושאי הכלים, ואותו מפרש בספר אחר — מסומנים כרגיל.
+    expect(linkAnchorHiddenOnBase(oc, 'מגן אברהם'), isFalse);
+    expect(
+      linkAnchorHiddenOnBase(oc, 'אשל אברהם על שולחן ערוך אורח חיים'),
+      isFalse,
+    );
+    expect(linkAnchorHiddenOnBase('משנה ברורה', 'שער הציון'), isFalse);
+    expect(linkAnchorHiddenOnBase(null, 'משנה ברורה'), isFalse);
+
+    final mb = _link('משנה ברורה', 3, 'א');
+    final ma = _link('מגן אברהם', 3, 'א');
+    final links = [mb, ma];
+    String inject(String? base) => injectLinkAnchorMarkers(
+      rawLine: 'המשכים לבית',
+      anchorLinks: links,
+      styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+      baseTitle: base,
+    );
+    expect('link-anchor '.allMatches(inject(oc)), hasLength(1));
+    expect('link-anchor '.allMatches(inject(null)), hasLength(2));
+  });
+
+  test('ציון בשורה בסוגריים ומוקף רווח דק; ציון עילי בלי רווח', () {
+    // סעיף ג באורח חיים א: ציונים צמודים יצרו "מילה חדשה" (היא).
+    final links = [
+      _link('טורי זהב על שולחן ערוך אורח חיים', 4, 'ה'),
+      _link('באר היטב אורח חיים', 4, 'י'),
+      _link('באר הגולה על שולחן ערוך אורח חיים', 4, 'א'),
+    ];
+    final html = injectLinkAnchorMarkers(
+      rawLine: 'ואם לא',
+      anchorLinks: links,
+      styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+    );
+    expect(html, contains('>$_thin[ה]$_thin</span>'));
+    expect(html, contains('>$_thin(י)$_thin</span>'));
+    expect(html, contains('>א</span>'));
+    // בחלוניות הציון מוצג בסוגריים שלו, בלי הרווחים.
+    expect(anchorMarkerText(links[0]), '[ה]');
+    expect(anchorMarkerText(links[2]), 'א');
+  });
+
+  test('גופן הציון דק וקבוע — לא כתב רש"י ולא גופן הקריאה', () {
+    const reading = TextStyle(
+      fontSize: 20,
+      fontFamily: 'FrankRuhlCLM',
+      fontWeight: FontWeight.bold,
+      fontStyle: FontStyle.italic,
+    );
+    for (final variant in kLinkAnchorVariants) {
+      final style = applyLinkAnchorVariant(variant, reading);
+      expect(style.fontFamily, kLinkAnchorMarkerFont);
+      expect(style.fontFamily, isNot('NotoRashiHebrew'));
+      expect(
+        style.fontWeight,
+        variant.bold ? FontWeight.bold : FontWeight.normal,
+      );
+      expect(style.fontStyle, FontStyle.normal);
+      expect(
+        linkAnchorVariantCss(variant)['font-family'],
+        kLinkAnchorMarkerFont,
+      );
+    }
+  });
+
+  test('ראשי גדול משני, שני גדול משלישי; רק השלישי מורם; גוון בהיר', () {
     final primary = LinkAnchorTier.primary;
     final secondary = LinkAnchorTier.secondary;
     final tertiary = LinkAnchorTier.tertiary;
@@ -56,42 +226,6 @@ void main() {
     );
     for (final tier in LinkAnchorTier.values) {
       expect(tier.opacity, lessThan(1), reason: '$tier: גוון בהיר יותר');
-    }
-  });
-
-  test('הציון בלי סוגריים, בלי הדגשה ובלי נטייה', () {
-    const title = 'יכין ברכות';
-    final link = Link(
-      heRef: '$title, א, א',
-      index1: 1,
-      path2: title,
-      index2: 1,
-      connectionType: 'commentary',
-      anchorStart: 3,
-      anchorEnd: null,
-      anchorLabel: 'א',
-    );
-    final html = injectLinkAnchorMarkers(
-      rawLine: 'מאימתי קורין',
-      anchorLinks: [link],
-      styleIndexByCommentator: anchorStyleIndexByCommentator([link]),
-    );
-    expect(html, contains('">א</span>'));
-    expect(anchorMarkerText(link), 'א');
-
-    const bold = TextStyle(
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      fontStyle: FontStyle.italic,
-    );
-    for (final variant in kLinkAnchorVariants) {
-      final style = applyLinkAnchorVariant(variant, bold);
-      expect(style.fontWeight, FontWeight.normal);
-      expect(style.fontStyle, FontStyle.normal);
-      expect(
-        linkAnchorVariantCss(variant).keys,
-        isNot(contains('font-weight')),
-      );
     }
   });
 }
