@@ -134,7 +134,11 @@ void main() {
       ..retireFailures.add(
         const SemanticFailure(SemanticFailureKind.vectorsBusy),
       );
-    final repo = buildRepository(root: root, backend: backend);
+    final repo = buildRepository(
+      root: root,
+      backend: backend,
+      busyRetryDelay: const Duration(minutes: 2),
+    );
 
     await repo.ensureOpen();
     await waitFor(() => backend.retireDirs.isNotEmpty);
@@ -144,6 +148,33 @@ void main() {
     expect(backend.retireDirs, hasLength(2));
     expect(backend.openRequests, hasLength(1));
     expect((await repo.refresh()).phase, SemanticAvailabilityPhase.ready);
+  });
+
+  test('סט תפוס מנסה לפנות שוב בלי רשת וכשההורדות מושהות', () async {
+    final backend = FakeBackend()
+      ..vectors = generation(7)
+      ..retireFailures.add(
+        const SemanticFailure(SemanticFailureKind.vectorsBusy),
+      );
+    final locator = FakeLocator(releaseV30());
+    final downloads = FakeDownloads();
+    final repo = buildRepository(
+      root: root,
+      backend: backend,
+      locator: locator,
+      download: downloads.call,
+      settings: FakeSettingsStore()
+        ..dataEnabled = true
+        ..isOfflineMode = true
+        ..downloadPaused = true,
+    );
+
+    await repo.ensureOpen();
+    await waitFor(() => backend.retiredDirs.isNotEmpty);
+    expect(backend.retireDirs, hasLength(2));
+    expect(backend.retiredDirs, hasLength(1));
+    expect(locator.candidates, isEmpty);
+    expect(downloads.urls, isEmpty);
   });
 
   test('התקנה עם סשן פעיל בודקת מחדש אם אפשר לפנות', () async {
