@@ -69,7 +69,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart'
-    show SkeletonLines;
+    show SkeletonLines, SkeletonLinesObserver;
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
@@ -437,6 +437,8 @@ class _CombinedViewState extends State<CombinedView> {
   int? _commentaryRevealSelectionLine;
   int _lastLinkSelectionRequestId = 0;
   int _commentaryRevealGeneration = 0;
+  int? _scheduledCommentaryGeneration;
+  bool _scheduledCommentaryResize = false;
   bool _commentaryRevealSelectionObserved = false;
   bool _commentaryRevealAtEnd = false;
   HeaderAnchorHandle? _commentaryCardAnchor;
@@ -3589,11 +3591,28 @@ class _CombinedViewState extends State<CombinedView> {
 
   void _scheduleCommentaryPosition(int line, {bool cardResized = false}) {
     final generation = _commentaryRevealGeneration;
+    if (_scheduledCommentaryGeneration == generation) {
+      _scheduledCommentaryResize |= cardResized;
+      return;
+    }
+    _scheduledCommentaryGeneration = generation;
+    _scheduledCommentaryResize = cardResized;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scheduledCommentaryGeneration != generation) return;
+      final resized = _scheduledCommentaryResize;
+      _scheduledCommentaryGeneration = null;
       unawaited(
-        _positionCommentaryCard(line, generation, cardResized: cardResized),
+        _positionCommentaryCard(line, generation, cardResized: resized),
       );
     });
+  }
+
+  void _onCommentaryCardGeometryChanged(int line) {
+    if (_commentaryRevealLine == line &&
+        _commentaryRevealPlace?.height == _viewportHeight &&
+        _commentaryCardAnchor?.isActive != false) {
+      _scheduleCommentaryPosition(line, cardResized: true);
+    }
   }
 
   Future<void> _positionCommentaryCard(
@@ -3714,8 +3733,10 @@ class _CombinedViewState extends State<CombinedView> {
           return;
         }
       }
-      _commentaryCardAnchor = lines.itemController.listController
-          ?.preserveHeader(card);
+      if (_commentaryCardAnchor?.isActive != true) {
+        _commentaryCardAnchor = lines.itemController.listController
+            ?.preserveHeader(card);
+      }
       return;
     }
     await lines.itemController.withoutNotifying(
@@ -3827,11 +3848,7 @@ class _CombinedViewState extends State<CombinedView> {
           // עוד המשתמש לא גלל בעצמו.
           child: NotificationListener<SizeChangedLayoutNotification>(
             onNotification: (_) {
-              if (_commentaryRevealLine == lineIndex &&
-                  _commentaryRevealPlace?.height == _viewportHeight &&
-                  _commentaryCardAnchor?.isActive != false) {
-                _scheduleCommentaryPosition(lineIndex, cardResized: true);
-              }
+              _onCommentaryCardGeometryChanged(lineIndex);
               return true;
             },
             child: SizeChangedLayoutNotifier(
@@ -3849,6 +3866,8 @@ class _CombinedViewState extends State<CombinedView> {
                     searchText: state.searchText,
                     scrollTargetListenable: _anchorScrollTargetNotifier,
                     onScrollTargetHandled: _onCommentaryScrollTargetHandled,
+                    onSkeletonFinished: () =>
+                        _onCommentaryCardGeometryChanged(lineIndex),
                     onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
                   ),
                 ),
@@ -4048,6 +4067,7 @@ class _CommentaryCard extends StatefulWidget {
   final String searchText;
   final ValueListenable<_CommentaryScrollTarget?> scrollTargetListenable;
   final ValueChanged<_CommentaryScrollTarget> onScrollTargetHandled;
+  final VoidCallback onSkeletonFinished;
   final void Function(Link link, int lineNumber)? onOpenPersonalNote;
 
   const _CommentaryCard({
@@ -4060,6 +4080,7 @@ class _CommentaryCard extends StatefulWidget {
     this.searchText = '',
     required this.scrollTargetListenable,
     required this.onScrollTargetHandled,
+    required this.onSkeletonFinished,
     this.onOpenPersonalNote,
   });
 
@@ -4196,7 +4217,10 @@ class _CommentaryCardState extends State<_CommentaryCard> {
           ),
         );
 
-        return content;
+        return SkeletonLinesObserver(
+          onRemoved: widget.onSkeletonFinished,
+          child: content,
+        );
       },
     );
   }

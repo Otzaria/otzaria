@@ -558,6 +558,33 @@ void main() {
       });
     }
 
+    testWidgets('טעינה בגובה קבוע חושפת את תחתית הכרטיס (issue #6989)', (
+      tester,
+    ) async {
+      const paragraph = 4;
+      const surface = Size(620, 300);
+      final content = Completer<String>();
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 0,
+        content: [
+          for (var i = 0; i < 20; i++) 'פסקה $i',
+        ],
+        surfaceSize: surface,
+        commentaryContent: content.future,
+        afterOpening: (tab) async {
+          final card = find.byKey(const ValueKey('commentary_card_4'));
+          expect(tester.getRect(card).bottom, greaterThan(surface.height));
+          expect(tester.getSize(card).height, surface.height * 0.75);
+          content.complete('מפרש ${'מילה ' * 800}');
+        },
+      );
+      expect(result.card.height, surface.height * 0.75);
+      expect(result.card.bottom, closeTo(surface.height, 0.5));
+      expect(result.after[paragraph]!.itemLeadingEdge, greaterThan(0));
+    });
+
     group('שינוי גובה התצוגה עם כרטיס מפרשים פתוח', () {
       const paragraph = 7;
       final content = [

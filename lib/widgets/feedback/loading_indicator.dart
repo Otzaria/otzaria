@@ -128,6 +128,42 @@ class LoadingIndicator extends StatelessWidget {
   }
 }
 
+/// מודיע לכרטיס כששלד הוסר, גם אם החלפתו לא שינתה את גובה הכרטיס.
+class SkeletonLinesObserver extends InheritedWidget {
+  final VoidCallback onRemoved;
+
+  const SkeletonLinesObserver({
+    super.key,
+    required this.onRemoved,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(SkeletonLinesObserver oldWidget) =>
+      onRemoved != oldWidget.onRemoved;
+}
+
+class _ObservedSkeletonLines extends StatefulWidget {
+  final VoidCallback onRemoved;
+  final Widget child;
+
+  const _ObservedSkeletonLines({required this.onRemoved, required this.child});
+
+  @override
+  State<_ObservedSkeletonLines> createState() => _ObservedSkeletonLinesState();
+}
+
+class _ObservedSkeletonLinesState extends State<_ObservedSkeletonLines> {
+  @override
+  void dispose() {
+    widget.onRemoved();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// שורות שלד לתוכן שנטען. [widths] הם חלקים מרוחב המקום שהשורות קיבלו
 /// (לא מרוחב החלון), מיושרים לתחילת השורה.
 class SkeletonLines extends StatelessWidget {
@@ -147,7 +183,7 @@ class SkeletonLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -167,6 +203,13 @@ class SkeletonLines extends StatelessWidget {
             ),
           ),
       ],
+    );
+    final observer = context
+        .dependOnInheritedWidgetOfExactType<SkeletonLinesObserver>();
+    if (observer == null) return content;
+    return _ObservedSkeletonLines(
+      onRemoved: observer.onRemoved,
+      child: content,
     );
   }
 }
