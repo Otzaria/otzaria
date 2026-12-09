@@ -2228,6 +2228,53 @@ void main() {
         )
         .position;
 
+    // ── issue #6939: חצים גוללים את הרשת אל הקובייה המסומנת ─────────────────
+
+    testWidgets('חץ למטה גולל את הרשת כך שהקובייה המסומנת נראית (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 20; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        expect(position.pixels, 0);
+        expect(position.maxScrollExtent, greaterThan(0));
+
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+
+        expect(position.pixels, greaterThan(0));
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        final grid = tester.getRect(find.byType(CustomScrollView));
+        final tile = tester.getRect(highlighted);
+        // הסרגל הצף שבתחתית הרשת אינו מסתיר את הקובייה המסומנת.
+        final toolbarTop = tester.getRect(find.byTooltip('התקן תוסף חדש')).top;
+        expect(tile.top, greaterThanOrEqualTo(grid.top));
+        expect(tile.bottom, lessThan(toolbarTop));
+
+        // וחזרה למעלה: הקובייה הראשונה חוזרת אל התצוגה.
+        final scrolledDown = position.pixels;
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+        }
+        expect(position.pixels, lessThan(scrolledDown));
+        final first = tester.getRect(highlighted);
+        expect(first.top, greaterThanOrEqualTo(grid.top));
+        expect(first.bottom, lessThanOrEqualTo(grid.bottom));
+      });
+    });
+
     /// גורר קובייה אל השטח הריק שמתחת לרשת, בלי לשחרר.
     Future<TestGesture> dragTileToEmptySpace(
       WidgetTester tester,
