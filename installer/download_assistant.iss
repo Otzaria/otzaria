@@ -1087,7 +1087,7 @@ end;
 function CacheProfileDir(): String;
 begin
 #ifdef DevVerifyDump
-  Result := DevParam('DevCacheProfile');
+  Result := ExpandConstant('{param:DevCacheProfile|}');
   if Result <> '' then
     exit;
 #endif
