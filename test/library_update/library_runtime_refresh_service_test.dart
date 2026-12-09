@@ -70,6 +70,7 @@ void main() {
     String path,
     String author, {
     List<String> contents = const [],
+    String bookTitle = 'ספר',
   }) async {
     final database = MyDatabase.withPath(path);
     await SeforimRepository(database).ensureInitialized();
@@ -77,7 +78,8 @@ void main() {
     db.execute('INSERT INTO category (id, title) VALUES (1, ?)', [author]);
     db.execute("INSERT INTO source (id, name) VALUES (1, 'מקור')");
     db.execute(
-      "INSERT INTO book (id, categoryId, sourceId, title) VALUES (5, 1, 1, 'ספר')",
+      'INSERT INTO book (id, categoryId, sourceId, title) VALUES (5, 1, 1, ?)',
+      [bookTitle],
     );
     db.execute('INSERT INTO author (id, name) VALUES (1, ?)', [author]);
     db.execute('INSERT INTO book_author (bookId, authorId) VALUES (5, 1)');
@@ -305,6 +307,10 @@ void main() {
       findRefWorker = await FindRefDbIsolate.instance();
       final searchScope = FindRefDbIsolate.allocateSearchScope();
       addTearDown(() => FindRefDbIsolate.releaseSearchScope(searchScope));
+      final newPath = '$dbPath.new';
+      await writeLibrary(newPath, 'מחבר ב', bookTitle: 'ספר מעודכן');
+
+      var searchCompleted = false;
       final search = findRefWorker!
           .getTocForBooks(
             [
@@ -320,36 +326,46 @@ void main() {
             searchScope: searchScope,
             searchEpoch: 1,
           )
-          .then<Object?>((value) => value, onError: (Object error) => error);
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+          .then<Object?>((value) => value, onError: (Object error) => error)
+          .whenComplete(() => searchCompleted = true);
 
-      final newPath = '$dbPath.new';
-      await writeLibrary(newPath, 'מחבר ב');
-      var wrote = false;
+      // הבקשות נשלחות באותו תור. הקטלוג נענה אחרי צעד האצווה הראשון.
+      final before = await findRefWorker!.getAllLocalBooksSlim().timeout(
+        timeout,
+      );
+      expect(before.single['title'], 'ספר');
+      expect(searchCompleted, isFalse);
+
       await LibraryAccessGate(renameProbe: true).runExclusive(
         dbPath: dbPath,
         body: (scope) async {
-          // ה-worker של FindRef אישר שחרור: אין לו חיבור פתוח בזמן הכתיבה.
           await expectLater(
             findRefWorker!.getAllLocalBooksSlim().timeout(timeout),
-            throwsA(anything),
+            throwsA(
+              isA<StateError>().having(
+                (error) => error.message,
+                'message',
+                contains('seforim.db unavailable for allLocalBooksSlim'),
+              ),
+            ),
           );
-          wrote = true;
+          // ההשהיה עצמה ביטלה את האצווה, לפני החלפת הקובץ והרענון.
+          expect(await search.timeout(timeout), isA<FindRefQueryCancelled>());
           await File(dbPath).delete();
           await File(newPath).rename(dbPath);
           scope.markDbReplaced();
         },
       );
-      expect(wrote, isTrue);
-      await refresh.refreshAfterDbUpdate();
 
-      // האצווה לא המשיכה על המסד שהוחלף.
-      expect(await search.timeout(timeout), isA<FindRefQueryCancelled>());
-      expect(
-        await findRefWorker!.getAllLocalBooksSlim().timeout(timeout),
-        hasLength(1),
+      final after = await findRefWorker!.getAllLocalBooksSlim().timeout(
+        timeout,
       );
-      expect((await FileSystemData.instance.titleToPath)['ספר'], 'מחבר ב');
+      expect(after.single['title'], 'ספר מעודכן');
+      await refresh.refreshAfterDbUpdate();
+      expect(
+        (await FileSystemData.instance.titleToPath)['ספר מעודכן'],
+        'מחבר ב',
+      );
     },
   );
 

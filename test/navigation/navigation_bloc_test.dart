@@ -134,7 +134,7 @@ void main() {
     testWidgets('רענון שנדחה מציג הודעה ברורה ומאפשר ניסיון חוזר', (
       tester,
     ) async {
-      final repository = _FakeNavigationRepository();
+      final repository = _FakeNavigationRepository(libraryIsEmpty: true);
       final bloc = NavigationBloc(
         repository: repository,
         tabsRepository: _FakeTabsRepository(),
@@ -147,18 +147,18 @@ void main() {
       repository.refreshError = LibraryDbNotReleased(
         LibraryMessages.libraryDbBusy,
       );
-      await tester.runAsync(bloc.refreshLibrary);
+      await bloc.refreshLibrary();
       await tester.pump();
       expect(find.text(LibraryMessages.libraryRefreshDbBusy), findsOneWidget);
       expect(repository.checks, 0, reason: 'no library check after a failure');
       expect(bloc.state.hasCheckedLibrary, isFalse);
 
       repository.refreshError = null;
-      await tester.runAsync(bloc.refreshLibrary);
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await bloc.refreshLibrary();
       await tester.pump();
       expect(repository.checks, 1);
       expect(bloc.state.hasCheckedLibrary, isTrue);
+      expect(bloc.state.isLibraryEmpty, isTrue);
       await tester.pumpAndSettle(const Duration(seconds: 4));
     });
   });
