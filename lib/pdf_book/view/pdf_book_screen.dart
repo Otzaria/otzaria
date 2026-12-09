@@ -1004,33 +1004,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final range = _getCurrentPdfLinesRange();
     if (range == null) return (commentators: const [], links: const []);
 
-    final commentators = <String>{};
-    final links = <otz_links.Link>[];
-
     final source = widget.tab.links;
     if (!identical(source, _contextLinkSource)) {
       _contextLinkSource = source;
       _contextLinkIndex = PdfLinkRangeIndex(source);
     }
-    for (final link in _contextLinkIndex!.overlapping(
-      range.startLine,
-      range.endLine,
-    )) {
-      if (LinkTypes.isDependentTextLink(link.connectionType)) {
-        commentators.add(utils.getTitleFromPath(link.path2));
-        continue;
-      }
-
-      if (link.start == null && link.end == null) {
-        links.add(link);
-      }
-    }
-
-    final sortedCommentators = commentators.toList()..sort();
-
-    return (
-      commentators: sortedCommentators,
-      links: CommentaryService.sortLinksByEraSync(links),
+    return pdfPageMenuContent(
+      _contextLinkIndex!.overlapping(range.startLine, range.endLine),
+      startLine: range.startLine,
+      endLine: range.endLine,
     );
   }
 
