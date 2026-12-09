@@ -639,6 +639,45 @@ void main() {
       expect(lineColor(tester), Colors.transparent);
     });
 
+    // #6922: בגוף שגולל, הריפוד התחתון גולל יחד עם התוכן. כשהתוכן נחתך,
+    // הכפתורים נצמדו לקו ולא עמדו באמצע שורת הפעולות.
+    testWidgets('גוף שנחתך: הכפתורים באמצע שורת הפעולות', (tester) async {
+      await pumpFrame(tester, scrollable: true);
+      final line = tester.getRect(
+        find.byKey(const ValueKey('app-dialog-more-below-line')),
+      );
+      final button = tester.getRect(find.text('סגור'));
+      final buttonBox = tester.getRect(
+        find.ancestor(of: find.text('סגור'), matching: find.byType(Wrap)),
+      );
+      final surface = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(button.top, greaterThan(line.bottom));
+      expect(buttonBox.top - line.bottom, AppTokens.dialogPadding.bottom);
+      expect(surface.bottom - buttonBox.bottom, AppTokens.dialogPadding.bottom);
+    });
+
+    testWidgets('גוף שנכנס כולו: אותו רווח בין התוכן לכפתורים', (tester) async {
+      await pumpFrame(tester, scrollable: true, lines: 3);
+      final last = tester.getRect(find.text('שורה 2'));
+      final lastRow = tester.getRect(
+        find
+            .ancestor(of: find.text('שורה 2'), matching: find.byType(SizedBox))
+            .first,
+      );
+      final buttonBox = tester.getRect(
+        find.ancestor(of: find.text('סגור'), matching: find.byType(Wrap)),
+      );
+      expect(last.bottom, lessThanOrEqualTo(lastRow.bottom));
+      expect(buttonBox.top - lastRow.bottom, AppTokens.dialogPadding.bottom);
+    });
+
     testWidgets('דיאלוג שלא גולל: אין קו', (tester) async {
       await pumpFrame(tester, scrollable: false, lines: 3);
       expect(
