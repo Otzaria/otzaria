@@ -2275,6 +2275,43 @@ void main() {
       });
     });
 
+    testWidgets('גלילה בעכבר אל קובייה מסומנת אינה מקפיצה את הרשת (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        final down = position.pixels;
+        expect(down, greaterThan(0));
+
+        // גלילה למעלה עד שהקובייה המסומנת יוצאת מהרשת ואינה בנויה עוד.
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        // גלילה חזרה למטה בצעדים קטנים: הקובייה נבנית מחדש לפני שהיא נראית,
+        // והרשת נשארת בדיוק במקום שאליו נגללה.
+        for (var y = 0.0; y < down; y += 20) {
+          position.jumpTo(y);
+          await tester.pumpAndSettle();
+          expect(position.pixels, moreOrLessEquals(y), reason: 'y=$y');
+        }
+      });
+    });
+
     /// גורר קובייה אל השטח הריק שמתחת לרשת, בלי לשחרר.
     Future<TestGesture> dragTileToEmptySpace(
       WidgetTester tester,
