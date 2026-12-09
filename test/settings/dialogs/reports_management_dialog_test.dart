@@ -7,6 +7,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/settings/panels/reports_card.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/tabs/system_settings_tab.dart';
@@ -21,6 +22,7 @@ import 'package:otzaria/settings/panels/plugin_reports_panel.dart';
 import 'package:otzaria/settings/panels/report_panel_widgets.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../../reports/reporting_test_pump.dart' show reportIo;
@@ -286,6 +288,48 @@ void main() {
       expect(tester.takeException(), isNull);
     },
     timeout: const Timeout(Duration(minutes: 1)),
+  );
+
+  _reportWidgets(
+    'editing a saved correction never points to a free report (issue #7003)',
+    (tester) async {
+      await addReport(
+        tester,
+        ReportsTab.books,
+        extra: {
+          'reportKind': 'text_correction',
+          'correction': {
+            'originalLine': 'בראשית ברא אלהים',
+            'originalSelection': 'ברא',
+            'selectionStart': 7,
+            'selectionEnd': 10,
+            'proposedText': 'בָּרָא',
+          },
+        },
+      );
+      await pumpDialog(tester, ReportsTab.books);
+      await tapVisible(tester, 'ניהול דיווחים שמורים');
+      await tapVisible(tester, 'ערוך');
+
+      // אין בפאנל דיווח חופשי: החזרת ההצעה למקור לא מפנה אליו.
+      final editor = find.descendant(
+        of: find.byType(TextCorrectionEditor),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(editor.first, 'ברא');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(ReportMessages.proposalIdenticalNoFreeText),
+        findsOneWidget,
+      );
+      expect(find.textContaining('דיווח חופשי'), findsNothing);
+
+      // גם ההודעה שבשמירה (snackbar) לא מפנה אליו.
+      await tester.tap(find.text('שמור').last);
+      await tester.pump();
+      expect(find.textContaining('דיווח חופשי'), findsNothing);
+    },
   );
 
   for (final tab in ReportsTab.values) {
