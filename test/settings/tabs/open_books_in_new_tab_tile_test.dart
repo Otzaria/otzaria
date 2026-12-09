@@ -160,9 +160,7 @@ void main() {
   for (final language in SettingsLanguage.values) {
     testWidgets(
       'התיאור במצב כבוי אומר מתי חוזרים לכרטיסייה קיימת ${language.code} (#6945)',
-      (
-        tester,
-      ) async {
+      (tester) async {
         await pump(
           tester,
           mode: 'light',
@@ -173,10 +171,12 @@ void main() {
         expect(
           find.text(
             language == SettingsLanguage.english
-                ? 'A book that is already open opens in its existing tab. '
+                ? 'For a normal open, a book that is already open opens in '
+                      'its existing tab. '
                       'From the library, reference lookup or search, only '
                       'when that tab is at the same place'
-                : 'ספר שכבר פתוח ייפתח בכרטיסייה הקיימת שלו. מהספרייה, '
+                : 'בפתיחה רגילה, ספר שכבר פתוח ייפתח בכרטיסייה הקיימת שלו. '
+                      'מהספרייה, '
                       'מאיתור או מחיפוש, רק כשהיא באותו מקום',
           ),
           findsOneWidget,
