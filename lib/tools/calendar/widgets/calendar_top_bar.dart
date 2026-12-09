@@ -66,6 +66,9 @@ class CalendarTopBar extends StatefulWidget {
   final DateTime? Function(String input) parseInputDate;
   final ValueChanged<DateTime> onJumpToDateSelected;
 
+  /// במצב מנותק סנכרון Google קפוא, כמו בהגדרות לוח השנה.
+  final bool isOfflineMode;
+
   const CalendarTopBar({
     super.key,
     required this.state,
@@ -85,6 +88,7 @@ class CalendarTopBar extends StatefulWidget {
     required this.onCloseJumpToDateSearch,
     required this.parseInputDate,
     required this.onJumpToDateSelected,
+    this.isOfflineMode = false,
   });
 
   @override
@@ -538,7 +542,7 @@ class _CalendarTopBarState extends State<CalendarTopBar>
 
   Widget _buildGoogleSyncStatus(BuildContext context) {
     final state = widget.state;
-    if (!state.googleCalendarEnabled) {
+    if (!state.googleCalendarEnabled || widget.isOfflineMode) {
       return const SizedBox.shrink();
     }
 
