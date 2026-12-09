@@ -20,13 +20,12 @@ import 'package:otzaria_icons/otzaria_icons.dart';
       if (LinkTypes.isDependentTextLink(link.connectionType))
         utils.getTitleFromPath(link.path2),
   };
-  // כמו בקטע של ספר טקסט: כתובת כפולה מאותה שורת מקור מוצגת פעם אחת.
+  // בעמוד PDF אין סימון לשורת המקור, ולכן כתובת זהה מאוחדת בכל העמוד.
   return (
     commentators: commentators.toList()..sort(),
     links: paragraphReferenceLinks(
       linksByLine: const {},
       paragraphIndex: startLine - 1,
-      endIndex: endLine - 1,
       queriedLinks: pageLinks,
     ),
   );

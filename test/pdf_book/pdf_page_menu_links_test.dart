@@ -35,16 +35,23 @@ void main() {
     expect(content.links, [same(first)]);
   });
 
-  test('שורות מקור שונות נשארות נפרדות, כמו בתפריט קטע בספר טקסט', () {
-    final onLine111 = _link(111, 500);
-    final onLine119 = _link(119, 500);
+  test('אותה כתובת משורות מקור שונות בעמוד מוצגת פעם אחת', () {
+    // ברכות דף ב. (v41): "עשין, יח, א" מגיע מהשורות 3, 4, 5, 7 ו-14.
+    final onLine3 = _link(3, 1471, heRef: 'ספר מצוות גדול, עשין, יח, א');
+    final onLine14 = _link(14, 1471, heRef: 'ספר מצוות גדול, עשין, יח, א');
+    final other = _link(4, 1904, heRef: 'ספר מצוות גדול, עשין, קפג, ג');
     final content = pdfPageMenuContent(
-      [onLine111, onLine119],
-      startLine: 105,
-      endLine: 120,
+      [onLine3, other, onLine14],
+      startLine: 1,
+      endLine: 16,
     );
 
-    expect(content.links, [same(onLine111), same(onLine119)]);
+    expect(content.links, hasLength(2));
+    expect(content.links, contains(same(other)));
+    expect(
+      content.links.where((l) => l.heRef == onLine3.heRef),
+      hasLength(1),
+    );
   });
 
   test('מפרשים עוברים לרשימת המפרשים וקישורי מילה אינם בתפריט', () {
