@@ -617,6 +617,11 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
   /// שכבת הידית בפריסה הרחבה. המיקום נגזר מהרוחב התפוס בפועל (כמו משבצת
   /// החלונית, כולל אנימציית הפתיחה והגרירה), כך שהידית נעה יחד עם החלונית.
   Widget _buildWideHandleLayer(BuildContext context, bool paneOnRight) {
+    final isTouch = BarButton.isTouch(context);
+    final maxOutreach = handleHitOutreach(context);
+    final outreach = isTouch && !paneOnRight
+        ? maxOutreach
+        : math.min(maxOutreach, _wideOuterSideGap);
     return ValueListenableBuilder<double>(
       valueListenable: _livePaneWidth,
       builder: (context, liveWidth, _) {
@@ -636,10 +641,6 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
             // משמאל, שם קצה התוכן פנוי, היתרה נכנסת לתוכן (הכרעה 12).
             final inset =
                 animatedOccupied - _wideOuterSideGap - kPaneHandleInnerReach;
-            final outreach = BarButton.isTouch(context) && !paneOnRight
-                ? handleHitOutreach(context)
-                // הרווח שבין דופן החלונית לתוכן.
-                : math.min(handleHitOutreach(context), _wideOuterSideGap);
             return Stack(
               children: [
                 // ui-lint: allow UIL-021 — צד פיזי בכוונה: alignment של החלונית מתורגם לשמאל או לימין קבוע (_isPaneOnRight), לא לפי הכיוון (q10 Q17 A)
