@@ -1486,6 +1486,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                 indexInGroup: index,
                 flatIndex: groupStartIndex + index,
                 openToolIds: openToolIds,
+                bottomInset: bottomInset,
               ),
               childCount: group.entries.length,
             ),
@@ -1521,6 +1522,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     required int indexInGroup,
     required int flatIndex,
     required Set<String> openToolIds,
+    required double bottomInset,
   }) {
     final entry = group[indexInGroup];
     final canReorder = _isReorderEnabled && reorderIndex >= 0;
@@ -1542,6 +1544,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       key: ValueKey(entry.toolId),
       entry: entry,
       canDrag: canReorder,
+      revealBottomInset: bottomInset,
       showEndIndicator: entry.toolId == _endDropIndicatorId,
       onDragOver: _updateDragAutoScroll,
       onDragEnded: _onDragEnded,
@@ -1746,6 +1749,9 @@ class _ReorderableToolTile extends StatefulWidget {
   final ToolTile tile;
   final bool canDrag;
 
+  /// גובה הסרגל הצף שבתחתית הרשת: קובייה מסומנת נחשפת מעליו.
+  final double revealBottomInset;
+
   /// קו "אחרי" כפוי — כשגרירה מרחפת בשטח הריק והקובייה היא סוף קבוצת היעד.
   final bool showEndIndicator;
   final void Function(ToolCatalogEntry source, {required bool placeAfter})
@@ -1767,6 +1773,7 @@ class _ReorderableToolTile extends StatefulWidget {
     required this.entry,
     required this.tile,
     required this.canDrag,
+    required this.revealBottomInset,
     required this.showEndIndicator,
     required this.onDragOver,
     required this.onDragEnded,
@@ -1784,6 +1791,30 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
   /// `true` = הקובייה הנגררת תיפול *אחרי* הקובייה הזאת בסדר.
   bool _placeAfter = false;
   bool _groupDrop = false;
+
+  /// קובייה שסומנה במקלדת נגללת אל התצוגה, כדי שהחצים יגללו את הרשת.
+  void _revealIfHighlighted({bool wasHighlighted = false}) {
+    if (!widget.tile.isHighlighted || wasHighlighted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = context.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      box.showOnScreen(
+        rect: Offset.zero & (box.size + Offset(0, widget.revealBottomInset)),
+      );
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _revealIfHighlighted();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReorderableToolTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _revealIfHighlighted(wasHighlighted: oldWidget.tile.isHighlighted);
+  }
 
   /// בכיוון RTL "לפני" הוא הצד הימני של הקובייה, ולכן סמן בחצי הימני מציב
   /// לפניה וסמן בחצי השמאלי מציב אחריה.
