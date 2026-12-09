@@ -2200,7 +2200,12 @@ class SemanticSearchRepository {
     }
     if (parts.length == 1) return parts.single;
 
-    // segment מפוצל: החלקים מחוברים לפי סדר המניפסט ונמחקים בדרך.
+    // segment מפוצל: החלקים מחוברים לפי סדר המניפסט ונמחקים בדרך. כל הבתים
+    // כבר נספרו, ולכן החיבור מוצג כהתקנה ולא כהורדה שעומדת על 100%.
+    _setJob(
+      SemanticAvailabilityPhase.installing,
+      _progressOf(SemanticDownloadItem.install, done),
+    );
     final segment = p.join(downloadDir, release.segmentFileName);
     final sink = File(segment).openWrite();
     try {
