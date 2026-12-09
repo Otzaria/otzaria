@@ -5026,6 +5026,30 @@ begin
   ShowFailure(FailureLoad);
 end;
 
+#ifdef DevVerifyDump
+procedure DevCacheProbe();
+var
+  Text, LeasePath: String;
+begin
+  Text := 'inside=' + DevWord(PathInsideCacheDir(DevParam('DevOut'))) + #10;
+  try
+    CacheBeginSession();
+    Text := Text + 'lease=' + DevWord(CacheSessionActive) + #10;
+    if CacheSessionActive then
+    begin
+      LeasePath := CachePath(CacheLeaseName);
+      Text := Text + 'locked=' + DevWord(CacheFileIsLocked(LeasePath)) + #10;
+    end;
+  finally
+    CacheEndSession();
+    CacheCloseMutex();
+  end;
+  if LeasePath <> '' then
+    Text := Text + 'released=' + DevWord(not FileExists(LeasePath)) + #10;
+  SaveStringToFile(DevParam('DevResult'), Utf8Encode(Text + 'done=1' + #10), False);
+end;
+#endif
+
 { לפני הצגת החלון אין כאן שום פנייה לרשת: המניפסט נטען ב"בואו נתחיל". }
 function InitializeSetup(): Boolean;
 begin
@@ -5036,7 +5060,10 @@ begin
   Result := False;
 #endif
 #ifdef DevVerifyDump
-  DevVerifyRun();
+  if DevParam('DevCacheProbe') = '1' then
+    DevCacheProbe()
+  else
+    DevVerifyRun();
   Result := False;
 #endif
 end;

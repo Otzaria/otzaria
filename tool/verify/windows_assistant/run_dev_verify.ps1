@@ -73,13 +73,14 @@ function New-Scenario {
 }
 
 function Invoke-Assistant {
-  param([string]$Exe, $S)
+  param([string]$Exe, $S, [switch]$CacheProbe)
   $result = Join-Path $S.Dir 'result.txt'
   $log = Join-Path $S.Dir 'setup.log'
   $argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log",
     "/DevDir=$($S.Rel)", "/DevManifest=$($S.Manifest)", "/DevTag=$($S.Tag)", "/DevCache=$($S.Cache)",
     "/DevOut=$($S.Out)", "/DevResult=$result")
   if ($S.Run) { $argList += "/DevRun=$($S.Run)" }
+  if ($CacheProbe) { $argList += '/DevCacheProbe=1' }
   $p = Start-Process -FilePath $Exe -ArgumentList $argList -PassThru
   if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "$($S.Name): the assistant did not finish in 180 s" }
   $values = @{}
@@ -244,6 +245,29 @@ $s = New-Scenario 'empty-tampered-manifest' -Manifest 'otzaria-release-manifest.
 $null = Assert-Outcome 'empty pin, tampered legacy manifest' $s $EmptyExe $emptyGood
 $s = New-Scenario 'empty-run'; $s.Run = Join-Path $s.Out 'evil.exe'
 $null = Assert-Outcome 'empty pin, run target is not checked' $s $EmptyExe (Merge $emptyGood @{ 'run' = 'ok' })
+
+$s = New-Scenario 'cache-lease'
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe
+Assert-That 'cache probe allowed separate output and acquired a real lease' (
+  $r['done'] -eq '1' -and $r['inside'] -eq 'fail' -and $r['lease'] -eq 'ok')
+Assert-That 'exclusive lease was detected and removed on close' (
+  $r['locked'] -eq 'ok' -and $r['released'] -eq 'ok')
+
+$s = New-Scenario 'cache-junction-and-busy'
+$s.Out = Join-Path $s.Dir 'cache-alias'
+New-Item -ItemType Junction -Path $s.Out -Target $s.Cache | Out-Null
+$leases = @()
+try {
+  foreach ($i in 1..32) {
+    $lease = Join-Path $s.Cache ".assistant-$i.lease"
+    $leases += [IO.File]::Open($lease, 'CreateNew', 'ReadWrite', 'None')
+  }
+  $r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe
+  Assert-That 'cache junction was identified and occupied leases were refused' (
+    $r['done'] -eq '1' -and $r['inside'] -eq 'ok' -and $r['lease'] -eq 'fail')
+} finally {
+  foreach ($lease in $leases) { $lease.Dispose() }
+}
 
 Write-Host ''
 Write-Host '=== summary ==='
