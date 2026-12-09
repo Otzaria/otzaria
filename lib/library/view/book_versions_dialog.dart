@@ -312,7 +312,13 @@ class BookVersionTile extends StatelessWidget {
                 handler(target, version.startLine);
                 return;
               }
-              openBook(context, target, version.startLine, '');
+              openBook(
+                context,
+                target,
+                0,
+                '',
+                fallbackIndex: version.startLine,
+              );
             }
           : null,
     );
