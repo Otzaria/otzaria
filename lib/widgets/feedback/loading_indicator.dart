@@ -128,26 +128,42 @@ class LoadingIndicator extends StatelessWidget {
   }
 }
 
-/// מודיע לכרטיס כששלד הוסר, גם אם החלפתו לא שינתה את גובה הכרטיס.
+/// עוקב אחרי השלדים שמותקנים בכרטיס ומודיע כשהאחרון הוסר.
+class SkeletonLinesTracker {
+  final VoidCallback onEmpty;
+  int _mountedCount = 0;
+
+  SkeletonLinesTracker({required this.onEmpty});
+
+  bool get hasSkeletons => _mountedCount > 0;
+
+  void _mount() => _mountedCount++;
+
+  void _unmount() {
+    _mountedCount--;
+    if (_mountedCount == 0) onEmpty();
+  }
+}
+
 class SkeletonLinesObserver extends InheritedWidget {
-  final VoidCallback onRemoved;
+  final SkeletonLinesTracker tracker;
 
   const SkeletonLinesObserver({
     super.key,
-    required this.onRemoved,
+    required this.tracker,
     required super.child,
   });
 
   @override
   bool updateShouldNotify(SkeletonLinesObserver oldWidget) =>
-      onRemoved != oldWidget.onRemoved;
+      tracker != oldWidget.tracker;
 }
 
 class _ObservedSkeletonLines extends StatefulWidget {
-  final VoidCallback onRemoved;
+  final SkeletonLinesTracker tracker;
   final Widget child;
 
-  const _ObservedSkeletonLines({required this.onRemoved, required this.child});
+  const _ObservedSkeletonLines({required this.tracker, required this.child});
 
   @override
   State<_ObservedSkeletonLines> createState() => _ObservedSkeletonLinesState();
@@ -155,8 +171,23 @@ class _ObservedSkeletonLines extends StatefulWidget {
 
 class _ObservedSkeletonLinesState extends State<_ObservedSkeletonLines> {
   @override
+  void initState() {
+    super.initState();
+    widget.tracker._mount();
+  }
+
+  @override
+  void didUpdateWidget(_ObservedSkeletonLines oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracker != widget.tracker) {
+      oldWidget.tracker._unmount();
+      widget.tracker._mount();
+    }
+  }
+
+  @override
   void dispose() {
-    widget.onRemoved();
+    widget.tracker._unmount();
     super.dispose();
   }
 
@@ -208,7 +239,7 @@ class SkeletonLines extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<SkeletonLinesObserver>();
     if (observer == null) return content;
     return _ObservedSkeletonLines(
-      onRemoved: observer.onRemoved,
+      tracker: observer.tracker,
       child: content,
     );
   }
