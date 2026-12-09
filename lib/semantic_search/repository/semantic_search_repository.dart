@@ -344,6 +344,7 @@ class SemanticSearchRepository {
   Timer? _busyRetry;
 
   Future<void>? _opening;
+  Future<void>? _warmingUp;
   Future<void>? _disablingSession;
   _PassageModelDownload? _passageModelDownload;
   String? _passageModelStagingDirectory;
@@ -1090,7 +1091,16 @@ class SemanticSearchRepository {
     }
     _openQuantization = quantization;
     _retiredGeneration = null;
-    unawaited(_warmUp().whenComplete(_compactIfNeeded));
+    final warmUp = _warmingUp = _warmUp();
+    unawaited(
+      warmUp.whenComplete(() {
+        if (_warmingUp != warmUp) return;
+        _warmingUp = null;
+        // אם התקנה התחילה, סיום העדכון יפעיל את התחזוקה.
+        if (_jobPhase != SemanticAvailabilityPhase.installing)
+          _compactIfNeeded();
+      }),
+    );
   }
 
   Future<void> _warmUp() async {
@@ -1128,6 +1138,7 @@ class SemanticSearchRepository {
     }
     final wasOpen = _openQuantization != null;
     _openQuantization = null;
+    _warmingUp = null;
     _passageModelVerification = null;
     await _stopPassageModelDownload();
     await _discardPassageModelStaging();
@@ -1858,6 +1869,7 @@ class SemanticSearchRepository {
 
   bool get _shouldRetirePrevious =>
       _openQuantization != null &&
+      _warmingUp == null &&
       _vectors?.present == true &&
       _vectors?.generation != _retiredGeneration;
 

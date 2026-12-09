@@ -60,6 +60,9 @@ void main() {
     expect(backend.searchRequests, hasLength(1));
     expect(backend.retireDirs, isEmpty);
 
+    await repo.enableAndDownload();
+    expect(backend.retireDirs, isEmpty);
+
     gate.complete();
     await waitFor(() => backend.retiredDirs.isNotEmpty);
     expect(backend.retiredDirs, hasLength(1));
