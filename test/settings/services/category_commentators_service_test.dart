@@ -48,7 +48,7 @@ void main() {
       bookTitle: 'משנה תורה',
     );
     await CategoryCommentatorsService.save(
-      'ספר מדע',
+      'משנה תורה, ספר מדע',
       ['לחם משנה'],
       bookTitle: 'משנה תורה',
     );

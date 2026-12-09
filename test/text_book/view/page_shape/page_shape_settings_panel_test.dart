@@ -363,16 +363,19 @@ void main() {
     // בדיקה ששדה בחירת הקטגוריה מופיע
     expect(find.text('בחר קטגוריה'), findsOneWidget);
 
-    // פתיחת התפריט ובחירת "מסכת שבת"
+    // פתיחת התפריט ובחירת "מסכת שבת" (מוצגת עם הנתיב שמעליה, issue #6986)
     final categoryField = find.widgetWithText(FilledButton, 'סדר מועד');
     await tester.tap(categoryField);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('מסכת שבת').last);
+    await tester.tap(find.text('סדר מועד, מסכת שבת').last);
     await tester.pumpAndSettle();
 
     expect(notified, greaterThan(0));
-    expect(find.widgetWithText(FilledButton, 'מסכת שבת'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'סדר מועד, מסכת שבת'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('הגדלת גודל הגופן נשמרת מיידית ומפעילה עדכון חי', (tester) async {

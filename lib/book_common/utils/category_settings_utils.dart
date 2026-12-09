@@ -30,8 +30,10 @@ String? bookCategoriesSource(Book book) {
   return book.categoryPath;
 }
 
-/// חילוץ רשימת קטגוריות מ-heCategories (מסנן קטגוריות כלליות מדי).
-/// למשל: "הלכה, משנה תורה, ספר מדע" → ["משנה תורה", "ספר מדע"].
+/// חילוץ רשימת קטגוריות מ-heCategories (מסנן קטגוריות כלליות מדי), כל אחת
+/// עם הנתיב שמעליה, כי אותו שם חוזר בענפים שונים ("סדר נשים" בבבלי ובמשנה,
+/// issue #6986). למשל: "הלכה, משנה תורה, ספר מדע" →
+/// ["משנה תורה", "משנה תורה, ספר מדע"].
 /// אם אין קטגוריות אחרי הסינון, מחזיר את כל הקטגוריות (כולל הכלליות).
 List<String> parseBookCategories(String? heCategories) {
   if (heCategories == null || heCategories.isEmpty) {
@@ -47,7 +49,10 @@ List<String> parseBookCategories(String? heCategories) {
       .where((c) => !tooGeneralCategories.contains(c))
       .toList();
 
-  return filtered.isNotEmpty ? filtered : allCategories;
+  final categories = filtered.isNotEmpty ? filtered : allCategories;
+  return [
+    for (var i = 1; i <= categories.length; i++) categories.take(i).join(', '),
+  ];
 }
 
 /// קבלת קטגוריית האב הראשית (למשל "משנה תורה" מתוך "הלכה, משנה תורה, ספר מדע").
