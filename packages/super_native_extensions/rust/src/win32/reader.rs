@@ -488,13 +488,13 @@ impl PlatformDataReader {
         let mut completer = Capsule::new(completer);
         let sender = RunLoop::current().new_sender();
 
-        thread::spawn(move || {
+        thread::Builder::new().spawn(move || {
             let res = work();
             sender.send(move || {
                 let completer = completer.take().unwrap();
                 completer.complete(res);
             });
-        });
+        })?;
         future.await
     }
 
