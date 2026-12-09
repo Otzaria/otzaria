@@ -1090,7 +1090,7 @@ begin
   if Result <> '' then
     exit;
 #endif
-  Result := ExpandConstant('{localappdata}\Otzaria\DownloadAssistant\managed-cache');
+  Result := ExpandConstant('{localappdata}\Otzaria\DownloadAssistant\managed-cache\downloads-v1');
 end;
 
 function CachePath(const Name: String): String;
@@ -3752,7 +3752,7 @@ begin
   end;
   if Length(Clean) > 160 then
     Clean := Copy(Clean, Length(Clean) - 159, 160);
-  Result := 'Local\OtzariaDownloadAssistantCache-' + Clean;
+  Result := 'Global\OtzariaDownloadAssistantCache-' + Clean;
 end;
 
 function CacheLockMutex(): Boolean;
@@ -3764,7 +3764,7 @@ begin
     CacheMutexHandle := CacheCreateMutex(0, False, CacheMutexName());
   if CacheMutexHandle = 0 then
     exit;
-  WaitRes := CacheWaitForSingleObject(CacheMutexHandle, 30000);
+  WaitRes := CacheWaitForSingleObject(CacheMutexHandle, 0);
   { WAIT_OBJECT_0 (0) או WAIT_ABANDONED ($80) מקנים בעלות על ה-Mutex. }
   Result := (WaitRes = 0) or (WaitRes = $00000080);
 end;
@@ -3851,10 +3851,9 @@ end;
 function CacheFileIsLocked(const Path: String): Boolean;
 var
   H: Longint;
+  Err: LongWord;
 begin
   Result := False;
-  if not FileExists(Path) then
-    exit;
   { OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, בלי שיתוף }
   H := CacheCreateFile(Path, $C0000000, 0, 0, 3, $80, 0);
   if H <> -1 then
@@ -3862,8 +3861,9 @@ begin
     UiCloseHandle(H);
     exit;
   end;
-  { ERROR_SHARING_VIOLATION (32) או ERROR_LOCK_VIOLATION (33) }
-  Result := (DLLGetLastError() = 32) or (DLLGetLastError() = 33);
+  Err := DLLGetLastError();
+  { רק שגיאה של נתיב חסר מוכיחה שאין נעילה: FILE_NOT_FOUND או PATH_NOT_FOUND. }
+  Result := (Err <> 2) and (Err <> 3);
 end;
 
 { בודק האם מסייע הורדה אחר פעיל על האזור שבבעלותנו, ומנקה קובצי lease יתומים. }
@@ -3918,6 +3918,39 @@ begin
   end;
 end;
 
+function CacheGetFinalPath(hFile: Longint; Path: String;
+  PathSize, Flags: LongWord): LongWord;
+  external 'GetFinalPathNameByHandleW@kernel32.dll stdcall';
+
+function ExistingDirectoryPath(const Dir: String): String;
+var
+  Current, Parent, Buffer: String;
+  H: Longint;
+  Count: LongWord;
+begin
+  Result := '';
+  Current := RemoveBackslashUnlessRoot(ExpandFileName(Dir));
+  while not DirExists(Current) do
+  begin
+    Parent := RemoveBackslashUnlessRoot(ExtractFileDir(Current));
+    if (Parent = '') or (Parent = Current) then
+      exit;
+    Current := Parent;
+  end;
+  { FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_FLAG_BACKUP_SEMANTICS }
+  H := CacheCreateFile(Current, 0, 7, 0, 3, $02000000, 0);
+  if H = -1 then
+    exit;
+  try
+    SetLength(Buffer, 32768);
+    Count := CacheGetFinalPath(H, Buffer, Length(Buffer), 0);
+    if (Count > 0) and (Count < Length(Buffer)) then
+      Result := Lowercase(RemoveBackslashUnlessRoot(Copy(Buffer, 1, Count)));
+  finally
+    UiCloseHandle(H);
+  end;
+end;
+
 function PathInsideCacheDir(const Dir: String): Boolean;
 var
   Target, Cache: String;
@@ -3925,9 +3958,32 @@ begin
   Result := False;
   if Dir = '' then
     exit;
-  Target := Lowercase(RemoveBackslashUnlessRoot(Dir));
-  Cache := Lowercase(RemoveBackslashUnlessRoot(CacheDir()));
-  Result := (Target = Cache) or (Pos(AddBackslash(Cache), Target) = 1);
+  Target := ExistingDirectoryPath(Dir);
+  Cache := ExistingDirectoryPath(CacheDir());
+  Result := (Target = '') or (Cache = '') or (Target = Cache) or
+    (Pos(AddBackslash(Cache), Target) = 1);
+end;
+
+function CacheOutputIsSeparate(): Boolean;
+var
+  A: Integer;
+  ZmanenuFolder: String;
+begin
+  Result := False;
+  if PathInsideCacheDir(OutputBaseDir()) or PathInsideCacheDir(OutputDir()) then
+    exit;
+  for A := 0 to GetArrayLength(AssetName) - 1 do
+    if CompSelected[AssetComp[A]] and PathInsideCacheDir(AssetOutputDir(A)) then
+      exit;
+  if ZmanenuSelected() then
+  begin
+    ZmanenuFolder := OutputDir();
+    if IsThisComputerMode() then
+      ZmanenuFolder := ZmanenuDropDir();
+    if PathInsideCacheDir(ZmanenuFolder) then
+      exit;
+  end;
+  Result := True;
 end;
 
 function CacheMatchesEntry(const FileName, Name, Sha: String): Boolean;
@@ -4129,7 +4185,7 @@ begin
     Log('DownloadAssistant: linked legacy cache file ' + Name);
     exit;
   end;
-  Staged := Dest + '.download';
+  Staged := Dest + '.legacy.download';
   DeleteFile(Staged);
   if CopyFile(Src, Staged, False) then
   begin
@@ -4158,19 +4214,19 @@ begin
      CacheFileIsLocked(LegacyCachePath(Name) + '.partial.lock') then
     exit;
   Prefix := Name + '.' + Copy(Lowercase(Sha), 1, 12) + '.';
-  if FindFirst(TargetDir + '\' + Prefix + '*.partial', Rec) then
+  if FindFirst(TargetDir + '\' + Prefix + '*partial', Rec) then
   begin
     FindClose(Rec);
     exit;
   end;
   SetArrayLength(Names, 0);
-  if FindFirst(LegacyDir + '\' + Prefix + '*.partial', Rec) then
+  if FindFirst(LegacyDir + '\' + Prefix + '*partial', Rec) then
   begin
     try
       repeat
         if ((Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
-           not EndsWithText(Rec.Name, '.probe.partial') and
-           not EndsWithText(Rec.Name, '.lock') then
+           EndsWithText(Rec.Name, '.partial') and
+           not EndsWithText(Rec.Name, '.probe.partial') then
           ListAdd(Names, Rec.Name);
       until not FindNext(Rec);
     finally
@@ -5136,9 +5192,14 @@ begin
   LoadErrorMsg := '';
   LoadErrorTech := '';
   StopRequested := False;
-  CacheBeginSession();
   try
-    if not BuildQueue() or not RunDownloads() or not PrepareOutput() then
+    CacheBeginSession();
+    if not CacheSessionActive then
+      LoadErrorTech := 'cannot acquire a download cache lease';
+    if CacheSessionActive and not CacheOutputIsSeparate() then
+      LoadErrorTech := 'the output directory overlaps the download cache or cannot be resolved';
+    if (LoadErrorTech <> '') or not BuildQueue() or not RunDownloads() or
+       not PrepareOutput() then
     begin
       if LoadErrorMsg = '' then
         LoadErrorMsg := CustomMessage('ErrorPrepare');

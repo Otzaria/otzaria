@@ -115,7 +115,7 @@ end;
 
 function CacheDir(): String;
 begin
-  Result := Root + '\managed-cache';
+  Result := Root + '\managed-cache\downloads-v1';
 end;
 
 function CachePath(const Name: String): String;
@@ -151,6 +151,11 @@ end;
 function ZmanenuSelected(): Boolean;
 begin
   Result := ZmanenuIsSelected;
+end;
+
+function ExistingDirectoryPath(const Dir: String): String;
+begin
+  Result := Lowercase(RemoveBackslashUnlessRoot(ExpandFileName(NativePath(Dir))));
 end;
 
 function CacheFileIsLocked(const Path: String): Boolean;
@@ -279,21 +284,11 @@ begin
   end;
 end;
 
-function PromoteToCache(const TempPath, Name: String; Size: Int64; const Sha: String): Boolean;
-var
-  Content: String;
+function FileSize64(const Path: String; var Size: Int64): Boolean;
 begin
-  Result := False;
-  if not FileExists(TempPath) then
-    exit;
-  Content := ReadText(TempPath);
-  if (Size <> 0) and (Length(Content) <> Size) then
-    exit;
-  DeleteFile(MarkerPath(Name));
-  DeleteFile(CachePath(Name));
-  Result := RenameFile(TempPath, CachePath(Name));
-  if Result and (Sha <> '') then
-    WriteMarker(Name, Sha);
+  Result := FileExists(Path);
+  if Result then
+    Size := Length(ReadText(Path));
 end;
 
 {EXTRACTED_ROUTINES}
@@ -380,11 +375,15 @@ begin
     PutFile(LegacyCachePath('user-chosen-file.txt'), 'user-output-in-legacy');
     PutFile(LegacyCachePath('otzaria_0.9.99_setup.exe'), 'legacy-setup');
     PutFile(CachePath('otzaria_0.9.98_setup.exe'), 'managed-old');
+    PutFile(ExtractFileDir(NativePath(CacheDir())) + '\otzaria_0.9.98_setup.exe',
+      'user-output-in-managed-parent');
     PutFile(CachePath('otzaria_0.9.99_setup.exe'), 'managed-setup');
     PruneManagedCache();
     CleanupManagedCache('');
     Check(not MutexHeld, 'mutex remained locked');
     Check(not FileExists(CachePath('otzaria_0.9.98_setup.exe')), 'stale managed file remained');
+    Check(ReadText(ExtractFileDir(NativePath(CacheDir())) + '\otzaria_0.9.98_setup.exe') =
+      'user-output-in-managed-parent', 'user output in managed parent was deleted');
     Check(not FileExists(CachePath('otzaria_0.9.99_setup.exe')), 'prepared managed file remained');
     Check(FileExists(LegacyCachePath('otzaria_0.9.98_setup.exe')), 'legacy old file deleted');
     Check(FileExists(LegacyCachePath('user-chosen-file.txt')), 'legacy user file deleted');

@@ -3062,7 +3062,10 @@ void main() {
           r'UiGetWindowLong\(\1, -20\) or \$02000000\);',
         ).allMatches(script).map((m) => m[1]).toList();
         expect(composited, ['WizardForm.OuterNotebook.Handle']);
-        expect(RegExp(r'\$02000000').allMatches(script), hasLength(1));
+        expect(
+          RegExp(r'UiSetWindowLong\([^;]*\$02000000').allMatches(script),
+          hasLength(1),
+        );
 
         // SetTimer מעוגל לפעימת המערכת (15.6ms): ב-20ms הפעימה היא 31ms
         // ופריים של 42ms מתחלף אחרי 31 או 63. רק בפתיחה הטיימר מהיר יותר.
@@ -4778,7 +4781,10 @@ void main() {
         final curlFetch = _routine(script, 'function CurlFetchLocked(');
 
         expect(legacyDir, contains(r'DownloadAssistant\cache'));
-        expect(cacheDir, contains(r'DownloadAssistant\managed-cache'));
+        expect(
+          cacheDir,
+          contains(r'DownloadAssistant\managed-cache\downloads-v1'),
+        );
         expect(
           _routine(script, 'function LegacyFileMatches('),
           isNot(contains('DeleteFile(')),
@@ -4789,7 +4795,14 @@ void main() {
         );
 
         expect(lockMutex, contains('CacheCreateMutex('));
-        expect(lockMutex, contains('CacheWaitForSingleObject('));
+        expect(
+          lockMutex,
+          contains('CacheWaitForSingleObject(CacheMutexHandle, 0)'),
+        );
+        expect(
+          _routine(script, 'function CacheMutexName('),
+          contains(r'Global\OtzariaDownloadAssistantCache-'),
+        );
         expect(beginSession, contains('CacheLockMutex()'));
         expect(beginSession, contains('CacheAcquireLease()'));
         expect(beginSession, contains('CacheUnlockMutex()'));
@@ -4797,6 +4810,21 @@ void main() {
         expect(endSession, contains('CacheReleaseLease()'));
 
         expect(next, contains('CacheBeginSession();'));
+        expect(next, contains('if not CacheSessionActive then'));
+        expect(
+          next.indexOf('not CacheOutputIsSeparate()'),
+          lessThan(next.indexOf('not BuildQueue()')),
+        );
+        final separateOutput = _routine(
+          script,
+          'function CacheOutputIsSeparate(',
+        );
+        expect(
+          separateOutput,
+          contains('PathInsideCacheDir(AssetOutputDir(A))'),
+        );
+        expect(separateOutput, contains('PathInsideCacheDir(ZmanenuFolder)'));
+        expect(inside, contains('ExistingDirectoryPath(Dir)'));
         expect(next, contains('CacheEndSession();'));
         expect(deinit, contains('CacheEndSession();'));
         expect(deinit, contains('CacheCloseMutex();'));
