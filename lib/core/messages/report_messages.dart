@@ -117,6 +117,10 @@ abstract class ReportMessages {
       'ההצעה זהה למקור. יש לשנות את הטקסט או לבחור "מחיקת הקטע". '
       'אם אין הצעה — יש לבחור "דיווח חופשי".';
 
+  /// [proposalIdentical] כשאין דיווח חופשי (ספריא, issue #7003).
+  static const String proposalIdenticalNoFreeText =
+      'ההצעה זהה למקור. יש לשנות את הטקסט או לבחור "מחיקת הקטע".';
+
   static const proposalTooLongTemplate =
       'ההצעה ארוכה מדי (מעל {max} תווים). יש לקצר אותה — היא לא תיחתך.';
   static String proposalTooLong(int maxLength) =>
@@ -131,6 +135,11 @@ abstract class ReportMessages {
   static const String invalidCharacters =
       'הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן '
       'לשלוח אותו כהצעה מדויקת. יש למחוק את התו או לשלוח דיווח חופשי.';
+
+  /// [invalidCharacters] כשאין דיווח חופשי (ספריא, issue #7003).
+  static const String invalidCharactersNoFreeText =
+      'הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן '
+      'לשלוח אותו כהצעה מדויקת. יש למחוק את התו.';
 
   static const String proposalNeedsDetailsOrChange =
       'בלי הצעה יש לפרט מהי הטעות.';

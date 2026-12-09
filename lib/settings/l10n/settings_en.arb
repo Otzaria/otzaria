@@ -1828,6 +1828,8 @@
   "ההצעה זהה למקור. יש לשנות את הטקסט או לבחור \"מחיקת הקטע\". אם אין הצעה — יש לבחור \"דיווח חופשי\".": "The proposal is identical to the original. Change the text or select Delete passage. If you have no correction, choose Free-text report.",
   "הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן לשלוח אותו כהצעה מדויקת. יש למחוק את התו או לשלוח דיווח חופשי.": "The text contains an incomplete character, such as part of an emoji, and cannot be sent as an exact correction. Remove the character or send a free-text report.",
   "בלי הצעה יש לפרט מהי הטעות.": "Describe the error when you do not propose a correction.",
+  "ההצעה זהה למקור. יש לשנות את הטקסט או לבחור \"מחיקת הקטע\".": "The proposal is identical to the original. Change the text or select Delete passage.",
+  "הטקסט מכיל תו פגום (חצי מתו מורכב, כמו אימוג׳י שנקטע), ולכן לא ניתן לשלוח אותו כהצעה מדויקת. יש למחוק את התו.": "The text contains an incomplete character, such as part of an emoji, and cannot be sent as an exact correction. Remove the character.",
   "הקטע שסומן לא אותר באופן חד-משמעי בטקסט המקור (למשל בגלל ניקוד מוסתר, עיצוב או מופע חוזר), ולכן ההצעה חלה על השורה כולה.": "The selected passage could not be matched uniquely to the original text (for example, because of hidden vowels, formatting or repeated text). The proposal therefore applies to the entire line.",
   "הדיווח סומן כנשלח.": "The report was marked as sent.",
   "הדיווח עודכן.": "The report was updated.",

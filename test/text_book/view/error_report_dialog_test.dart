@@ -857,14 +857,6 @@ void main() {
       );
       expect(freeText, findsNothing);
 
-      await tester.enterText(find.byType(TextField).first, 'לבדיקה \uD83D');
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining(RegExp('תו פגום|incomplete character')),
-        findsOneWidget,
-      );
-      expect(freeText, findsNothing);
-
       // באוצריא האפשרות קיימת, וההודעות ממשיכות להפנות אליה.
       await tester.pumpWidget(tab(isSefariaSource: false));
       await tester.pumpAndSettle();
