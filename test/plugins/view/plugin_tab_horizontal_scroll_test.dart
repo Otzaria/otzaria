@@ -75,6 +75,7 @@ void main() {
     Offset at, {
     int steps = 8,
     Duration step = const Duration(milliseconds: 20),
+    bool settle = true,
   }) async {
     if (kind == PointerDeviceKind.trackpad) {
       final gesture = await tester.createGesture(kind: kind);
@@ -96,7 +97,7 @@ void main() {
       }
       await gesture.up(timeStamp: step * steps);
     }
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   final desktop = TargetPlatformVariant({
@@ -150,17 +151,9 @@ void main() {
           tester,
           answerDelay: const Duration(milliseconds: 60),
         );
-        // תשובת ה"כן" של המחווה הזו מגיעה רק אחרי שהיא הסתיימה.
-        await swipe(
-          tester,
-          kind,
-          menu,
-          steps: 3,
-          step: const Duration(milliseconds: 10),
-        );
-        // ה-bloc בבדיקה אינו מחליף כרטיסייה; חוזרים לכרטיסייה האמצעית.
-        controller.jumpToPage(1);
-        await tester.pumpAndSettle();
+        // המצביע הראשון מורם לפני תשובת ה"כן", שמגיעה במהלך ההחלקה הבאה.
+        await swipe(tester, kind, menu, steps: 0, settle: false);
+        expect(controller.page, 1);
         await swipe(tester, kind, staticText);
         expect(controller.page, 2);
       },

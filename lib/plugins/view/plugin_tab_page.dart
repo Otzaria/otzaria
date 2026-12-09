@@ -1096,12 +1096,17 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   }
 
   /// שואל את הדף אם בנקודה יש אלמנט שנגלל לרוחב (issue #3640).
-  Future<bool> _scrollsHorizontallyAt(Offset position) async =>
-      await webViewController?.evaluateJavascript(
-        source:
-            'window.__otzariaScrollsXAt?.(${position.dx}, ${position.dy}) === true',
-      ) ==
-      true;
+  Future<bool> _scrollsHorizontallyAt(Offset position) async {
+    final controller = webViewController;
+    final generation = _loadGeneration.current;
+    final scrolls = await controller?.evaluateJavascript(
+      source:
+          'window.__otzariaScrollsXAt?.(${position.dx}, ${position.dy}) === true',
+    );
+    return scrolls == true &&
+        identical(controller, webViewController) &&
+        _loadGeneration.isCurrent(generation);
+  }
 
   static bool get _needsWebViewPrerequisites {
     if (kIsWeb) return false;
