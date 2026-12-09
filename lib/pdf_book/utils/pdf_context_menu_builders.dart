@@ -2,7 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show VoidCallback, setEquals;
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart' as otz_links;
-import 'package:otzaria/services/commentary_service.dart';
+import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -15,18 +15,20 @@ import 'package:otzaria_icons/otzaria_icons.dart';
   required int startLine,
   required int endLine,
 }) {
-  final commentators = <String>{};
-  final links = <otz_links.Link>[];
-  for (final link in pageLinks) {
-    if (LinkTypes.isDependentTextLink(link.connectionType)) {
-      commentators.add(utils.getTitleFromPath(link.path2));
-    } else if (link.start == null && link.end == null) {
-      links.add(link);
-    }
-  }
+  final commentators = {
+    for (final link in pageLinks)
+      if (LinkTypes.isDependentTextLink(link.connectionType))
+        utils.getTitleFromPath(link.path2),
+  };
+  // כמו בקטע של ספר טקסט: כתובת כפולה מאותה שורת מקור מוצגת פעם אחת.
   return (
     commentators: commentators.toList()..sort(),
-    links: CommentaryService.sortLinksByEraSync(links),
+    links: paragraphReferenceLinks(
+      linksByLine: const {},
+      paragraphIndex: startLine - 1,
+      endIndex: endLine - 1,
+      queriedLinks: pageLinks,
+    ),
   );
 }
 
