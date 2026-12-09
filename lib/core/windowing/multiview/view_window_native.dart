@@ -249,8 +249,8 @@ class Win32ViewWindowNative implements ViewWindowNative {
     StackTrace? stackTrace,
   ]) {
     if (problem == null) return;
-    debugPrint('$stage: $problem');
     if (!_reportedFrameProblems.add('$stage $problem')) return;
+    debugPrint('$stage: $problem');
     ErrorLogFile.appendInBackground(
       title: 'View window frame ($stage)',
       error: problem,
@@ -259,8 +259,7 @@ class Win32ViewWindowNative implements ViewWindowNative {
     );
   }
 
-  /// מה לא תקין במסגרת לפי תשובת ה-runner, או null. כותרת המערכת גלויה
-  /// כשאזור הלקוח מתחיל בגובה הכותרת או נמוך ממנו (#6970).
+  /// מזהה כשל בהתקנה או מרווח שמתאים לכותרת מערכת (#6970).
   @visibleForTesting
   static String? frameProblem(
     Object? state, {
@@ -273,7 +272,9 @@ class Win32ViewWindowNative implements ViewWindowNative {
     if (applying && state['applied'] != true) {
       return 'not applied: ${state['reason'] ?? 'unknown'}';
     }
-    // בלי מידות (חלון ממוזער): אין מה לבדוק.
+    if (state['measurementError'] case final String error) {
+      return 'measurement failed: $error';
+    }
     if (!state.containsKey('clientTop')) return null;
     if (requireHook && state['subclassed'] != true) {
       return 'frame hook missing';
@@ -281,7 +282,7 @@ class Win32ViewWindowNative implements ViewWindowNative {
     final clientTop = state['clientTop'];
     final caption = state['captionHeight'];
     if (clientTop is int && caption is int && caption > 0) {
-      if (clientTop >= caption) return 'system caption visible';
+      if (clientTop >= caption) return 'caption-sized top inset';
     }
     return null;
   }
@@ -312,6 +313,10 @@ class Win32ViewWindowNative implements ViewWindowNative {
   @override
   Future<void> reveal(int hwnd) async {
     if (!Platform.isWindows) return;
+    unawaited(_checkViewFrame(hwnd));
+  }
+
+  Future<void> _checkViewFrame(int hwnd) async {
     try {
       final state = await _channel.invokeMethod<Object?>('frameState', {
         'hwnd': hwnd,

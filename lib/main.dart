@@ -157,6 +157,7 @@ void _markCrashScanDone() {
 void _markMainWindowRevealed({required bool bootstrapFailed}) {
   if (!bootstrapFailed && !_mainWindowRevealedCompleter.isCompleted) {
     _mainWindowRevealedCompleter.complete();
+    _appWindowListener?.mainWindowRevealed();
   }
   StartupTimeline.instance.finishAtReveal();
   NativeIncidentContext.enable();

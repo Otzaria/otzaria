@@ -39,7 +39,7 @@ void main() {
     test('כותרת מערכת גלויה למרות ההתקנה', () {
       expect(
         Win32ViewWindowNative.frameProblem({...ok, 'clientTop': 31}),
-        'system caption visible',
+        'caption-sized top inset',
       );
     });
 
@@ -61,6 +61,15 @@ void main() {
       );
     });
 
+    test('כשל במדידה נרשם בלי להסיק ממנה על הכותרת', () {
+      expect(
+        Win32ViewWindowNative.frameProblem({
+          'measurementError': 'window coordinates',
+        }, requireHook: false),
+        'measurement failed: window coordinates',
+      );
+    });
+
     test('הראשי (#7011): בלי hook, רק הכותרת נבדקת', () {
       // מוגדל ב-150%: גבול של 12 מתחת לכותרת של 34 תקין; 46 — כותרת חזרה.
       const main = {'subclassed': false, 'captionHeight': 34};
@@ -76,7 +85,7 @@ void main() {
           ...main,
           'clientTop': 46,
         }, requireHook: false),
-        'system caption visible',
+        'caption-sized top inset',
       );
     });
   });

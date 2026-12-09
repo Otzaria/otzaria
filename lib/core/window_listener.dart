@@ -273,6 +273,7 @@ class AppWindowListener extends WindowListener {
     if (kDebugMode) {
       debugPrint('Window left fullscreen');
     }
+    _checkMainFrame();
     onFullscreenChanged?.call(false);
     onWindowStateChanged?.call();
   }
@@ -812,9 +813,16 @@ class AppWindowListener extends WindowListener {
     onWindowStateChanged?.call();
   }
 
+  bool _mainWindowRevealed = false;
+
+  void mainWindowRevealed() {
+    _mainWindowRevealed = true;
+    _checkMainFrame();
+  }
+
   /// פס עליון כפול בראשי (#7011): כותרת מערכת שחזרה נרשמת בדוח.
   void _checkMainFrame() {
-    if (windowId != AppWindowId.primary) return;
+    if (!_mainWindowRevealed || windowId != AppWindowId.primary) return;
     Win32ViewWindowNative.scheduleMainFrameCheck();
   }
 }

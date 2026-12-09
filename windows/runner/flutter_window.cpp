@@ -463,8 +463,11 @@ flutter::EncodableMap FrameState(HWND root) {
   const LONG_PTR style = ::GetWindowLongPtr(root, GWL_STYLE);
   RECT window = {};
   POINT client = {0, 0};
-  ::GetWindowRect(root, &window);
-  ::ClientToScreen(root, &client);
+  if (!::GetWindowRect(root, &window) || !::ClientToScreen(root, &client)) {
+    state[flutter::EncodableValue("measurementError")] =
+        flutter::EncodableValue("window coordinates");
+    return state;
+  }
   const UINT dpi = ::GetDpiForWindow(root);
   state[flutter::EncodableValue("subclassed")] = flutter::EncodableValue(
       ::GetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId,
@@ -823,7 +826,8 @@ bool FlutterWindow::OnCreate() {
           const HWND hwnd = HwndArgument(call.arguments());
           const char* failure =
               hwnd ? InstallFramelessViewFrame(hwnd) : "no_hwnd";
-          flutter::EncodableMap out = FrameState(hwnd);
+          flutter::EncodableMap out;
+          if (!failure) out = FrameState(hwnd);
           out[flutter::EncodableValue("applied")] =
               flutter::EncodableValue(failure == nullptr);
           if (failure) {
@@ -836,9 +840,21 @@ bool FlutterWindow::OnCreate() {
 
         // מצב המסגרת לדוח: של חלון Dart (#6970), ובלי hwnd של הראשי (#7011).
         if (call.method_name() == "frameState") {
-          const HWND hwnd = HwndArgument(call.arguments());
-          result->Success(
-              flutter::EncodableValue(FrameState(hwnd ? hwnd : GetHandle())));
+          HWND target = nullptr;
+          const auto* args =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (args &&
+              args->find(flutter::EncodableValue("hwnd")) != args->end()) {
+            const HWND hwnd = HwndArgument(call.arguments());
+            if (::GetWindowThreadProcessId(hwnd, nullptr) ==
+                    ::GetCurrentThreadId() &&
+                IsDartHostWindow(hwnd)) {
+              target = hwnd;
+            }
+          } else if (::IsWindowVisible(GetHandle())) {
+            target = GetHandle();
+          }
+          result->Success(flutter::EncodableValue(FrameState(target)));
           return;
         }
 
