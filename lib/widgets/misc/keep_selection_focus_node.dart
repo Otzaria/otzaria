@@ -17,6 +17,8 @@ class KeepSelectionOnWindowBlurFocusNode extends FocusNode {
   @override
   void notifyListeners() {
     if (_preserveSelectionWhileInactive && !hasFocus) return;
+    // עמוד שהוסתר מהפוקוס (מעבר להגדרות): הבחירה נשמרת עד שיחזרו אליו.
+    if (!hasFocus && !canRequestFocus) return;
     if (SchedulerBinding.instance.lifecycleState == AppLifecycleState.resumed &&
         FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
       return;
