@@ -93,6 +93,7 @@ class _FakeRepository implements FindRefRepository {
 
   int deathYearWarmUps = 0;
 
+  @override
   Future<void> prewarmDeathYears() async => deathYearWarmUps++;
 
   @override
@@ -139,6 +140,9 @@ class _GatedRepository implements FindRefRepository {
 
   @override
   Future<void> prewarmGlobalAltToc() async {}
+
+  @override
+  Future<void> prewarmDeathYears() async {}
 
   @override
   void dispose() {}

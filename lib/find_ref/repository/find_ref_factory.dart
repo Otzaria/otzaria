@@ -134,6 +134,7 @@ FindRefRepository buildFindRefRepository({bool respectHiddenLibrary = true}) {
         ? GenerationCache.instance.getOrderForBook(bookId, BookSource.official)
         : null,
     cachedDeathYear: BookChronologyRepository.instance.cachedDeathYearById,
+    warmUpDeathYears: BookChronologyRepository.instance.warmUpDeathYearsById,
     getBookEras: (bookTitles) async {
       final request = await searchWorker();
       repository.throwIfSearchGenerationCancelled(request.epoch);

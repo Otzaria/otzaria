@@ -83,6 +83,41 @@ class BiographiesRepository extends ChangeNotifier {
     };
   }
 
+  /// The death year that [yearOf] gives each mapped catalog author, by name.
+  ///
+  /// The years are taken in the isolate that decodes the bundle, so the bundle
+  /// is not kept in memory for them. A bundle that a view already loaded is
+  /// used as is. [yearOf] must be a static or top-level function.
+  Future<Map<String, int>> catalogAuthorYears(
+    int? Function(Biography biography) yearOf,
+  ) async {
+    final links = await _loadAuthorLinks();
+    if (links.isEmpty) return const {};
+    final years = switch (_loading) {
+      final loading? => _yearsOf(await loading, yearOf),
+      null => await _readBundle(_decodeYears(yearOf)),
+    };
+    return {
+      for (final MapEntry(:key, :value) in links.entries)
+        if (years[value] case final int year) key: year,
+    };
+  }
+
+  static Map<String, int> _yearsOf(
+    BiographiesBundle bundle,
+    int? Function(Biography biography) yearOf,
+  ) => {
+    for (final entry in bundle.entries)
+      if (yearOf(entry) case final int year) entry.id: year,
+  };
+
+  /// A closure of a static method captures only [yearOf], so it can be sent
+  /// to the isolate.
+  static Map<String, int> Function(Uint8List bytes) _decodeYears(
+    int? Function(Biography biography) yearOf,
+  ) =>
+      (bytes) => _yearsOf(BiographiesCodec.decode(bytes), yearOf);
+
   /// All books of the library, as given to the constructor.
   Future<List<Book>> libraryBooks() => _libraryBooks();
 
@@ -136,7 +171,7 @@ class BiographiesRepository extends ChangeNotifier {
 
   Future<BiographiesBundle> _load(int revision) async {
     try {
-      final bundle = await _readBundle();
+      final bundle = await _readBundle(BiographiesCodec.decode);
       if (revision == _revision) return bundle;
     } catch (_) {
       if (revision == _revision) {
@@ -149,14 +184,11 @@ class BiographiesRepository extends ChangeNotifier {
     return loadBundle();
   }
 
-  Future<BiographiesBundle> _readBundle() async {
+  Future<T> _readBundle<T>(T Function(Uint8List bytes) decode) async {
     final updated = File(await _updatedPathProvider());
     if (await updated.exists()) {
       try {
-        return await compute(
-          BiographiesCodec.decode,
-          await updated.readAsBytes(),
-        );
+        return await compute(decode, await updated.readAsBytes());
       } catch (e) {
         debugPrint('[Biographies] downloaded bundle unreadable: $e');
       }
@@ -168,7 +200,7 @@ class BiographiesRepository extends ChangeNotifier {
       throw StateError('נתוני הביוגרפיות אינם זמינים');
     }
     return await compute(
-      BiographiesCodec.decode,
+      decode,
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
   }
