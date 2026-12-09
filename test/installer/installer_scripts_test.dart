@@ -4872,7 +4872,7 @@ void main() {
           contains("CacheFileIsLocked(CachePath(Name) + '.partial.lock')"),
         );
 
-        expect(adopt, contains('CreateHardLink(Dest, Src, 0)'));
+        expect(adopt, contains('CreateHardLink(Staged, Src, 0)'));
         expect(adopt, contains('CopyFile(Src, Staged, True)'));
         expect(adopt, contains('HashFile(Staged)'));
         expect(adopt, contains('RenameFile(Staged, Dest)'));

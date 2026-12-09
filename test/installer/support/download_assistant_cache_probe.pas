@@ -423,6 +423,9 @@ begin
     PutFile(LegacyCachePath('otzaria_0.9.99_setup.exe'), 'wrong');
     AdoptLegacyCacheFile('otzaria_0.9.99_setup.exe', 5, AssetSha[0]);
     Check(not FileExists(CachePath('otzaria_0.9.99_setup.exe')), 'wrong copy was adopted');
+    FailHardLink := False;
+    AdoptLegacyCacheFile('otzaria_0.9.99_setup.exe', 5, AssetSha[0]);
+    Check(not FileExists(CachePath('otzaria_0.9.99_setup.exe')), 'wrong hardlink was adopted');
     PutFile(LegacyCachePath('otzaria_0.9.99_setup.exe'), 'setup');
     AdoptLegacyCacheFile('otzaria_0.9.99_setup.exe', 5, AssetSha[0]);
 

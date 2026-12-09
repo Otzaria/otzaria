@@ -3809,35 +3809,38 @@ function CachePinDirectory(const Dir: String; Slot: Integer): Boolean;
 var
   H: Longint;
   Info: TByHandleFileInformation;
+  TypeMask: LongWord;
 begin
   Result := False;
   { פותחים את התיקייה עצמה בלי לעקוב אחרי junction, ומונעים שינוי שם עד סוף ההרצה. }
   H := CacheCreateFile(Dir, $81, 3, 0, 3, $02200000, 0);
   if H = -1 then
     exit;
-  if not GetFileInformationByHandle(H, Info) or
-     ((Info.dwFileAttributes and $410) <> $10) then
-  begin
+  TypeMask := $410;
+  if GetFileInformationByHandle(H, Info) then
+    Result := (Info.dwFileAttributes and TypeMask) = FILE_ATTRIBUTE_DIRECTORY;
+  if Result then
+    CacheDirectoryHandles[Slot] := H
+  else
     UiCloseHandle(H);
-    exit;
-  end;
-  CacheDirectoryHandles[Slot] := H;
-  Result := True;
 end;
 
 function CacheHasOwner(): Boolean;
 var
   H: Longint;
   Info: TByHandleFileInformation;
+  TypeMask: LongWord;
   Rec: TFindRec;
   Empty: Boolean;
 begin
   H := CacheCreateFile(CachePath(CacheOwnerName), $80, 3, 0, 3, $00200080, 0);
   if H <> -1 then
   begin
-    Result := GetFileInformationByHandle(H, Info) and
-      ((Info.dwFileAttributes and $410) = 0) and
-      (Info.nNumberOfLinks = 1) and (Info.nFileSizeHigh = 0) and (Info.nFileSizeLow = 0);
+    Result := False;
+    TypeMask := $410;
+    if GetFileInformationByHandle(H, Info) then
+      Result := ((Info.dwFileAttributes and TypeMask) = 0) and
+        (Info.nNumberOfLinks = 1) and (Info.nFileSizeHigh = 0) and (Info.nFileSizeLow = 0);
     UiCloseHandle(H);
     exit;
   end;
@@ -4283,8 +4286,10 @@ end;
 procedure AdoptLegacyCacheFile(const Name: String; Size: Int64; const Sha: String);
 var
   Src, Dest, Staged: String;
+  Linked, StagedOk: Boolean;
 begin
-  if (Name = '') or (Sha = '') or CachedFileIsGood(Name, Size, Sha) then
+  if not CacheSessionActive or (Name = '') or (Sha = '') or
+     CachedFileIsGood(Name, Size, Sha) then
     exit;
   if LegacyCacheIsSameAsManaged() then
     exit;
@@ -4295,25 +4300,25 @@ begin
     exit;
   Src := LegacyCachePath(Name);
   Dest := CachePath(Name);
-  ForceDirectories(CacheDir());
-  if CreateHardLink(Dest, Src, 0) then
-  begin
-    WriteMarker(Name, Sha);
-    Log('DownloadAssistant: linked legacy cache file ' + Name);
-    exit;
-  end;
-  { המקור עשוי להתחלף אצל מסייע ישן. מאמתים את העותק עצמו, ומפרסמים רק
-    אם מסייע אחר עדיין לא יצר את היעד. לכל חכירה יש קובץ ביניים משלה. }
+  { המקור עלול להתחלף לאחר בדיקתו. מאמתים את הקישור או העותק בתיקיית
+    המטמון לפני פרסום, בלי להחליף יעד שמסייע מקביל כבר יצר. }
   Staged := Dest + CacheLeaseName + '.legacy.download';
   DeleteFile(Staged);
-  if CopyFile(Src, Staged, True) and (HashFile(Staged) = Lowercase(Sha)) and
-     RenameFile(Staged, Dest) then
-  begin
-    WriteMarker(Name, Sha);
-    Log('DownloadAssistant: copied legacy cache file ' + Name);
-  end
-  else
+  try
+    Linked := CreateHardLink(Staged, Src, 0);
+    StagedOk := Linked or CopyFile(Src, Staged, True);
+    if StagedOk and (HashFile(Staged) = Lowercase(Sha)) and
+       RenameFile(Staged, Dest) then
+    begin
+      WriteMarker(Name, Sha);
+      if Linked then
+        Log('DownloadAssistant: linked legacy cache file ' + Name)
+      else
+        Log('DownloadAssistant: copied legacy cache file ' + Name);
+    end;
+  finally
     DeleteFile(Staged);
+  end;
 end;
 
 { משמר המשך הורדה מהמטמון ההיסטורי: מעתיק קובצי .partial תואמי sha לאזור החדש. }
@@ -4324,7 +4329,8 @@ var
   Names: TArrayOfString;
   I: Integer;
 begin
-  if (Name = '') or (Length(Sha) < 12) or LegacyCacheIsSameAsManaged() then
+  if not CacheSessionActive or (Name = '') or (Length(Sha) < 12) or
+     LegacyCacheIsSameAsManaged() then
     exit;
   LegacyDir := LegacyCacheDir();
   TargetDir := CacheDir();
@@ -4353,7 +4359,6 @@ begin
   end;
   if GetArrayLength(Names) = 0 then
     exit;
-  ForceDirectories(TargetDir);
   for I := 0 to GetArrayLength(Names) - 1 do
   begin
     Src := LegacyDir + '\' + Names[I];
