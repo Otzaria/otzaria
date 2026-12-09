@@ -428,9 +428,10 @@ void main() {
         expect(frame.scrollable, isTrue);
         final body = find.byType(PanelScrollableContent);
         expect(body, findsOneWidget);
+        // הריפוד התחתון יושב בשורת הפעולות, כדי שלא יגלול החוצה (#6922).
         expect(
           tester.widget<PanelScrollableContent>(body).padding,
-          AppTokens.dialogPadding,
+          AppTokens.dialogPadding.copyWith(bottom: 0),
         );
         // ריפוד הדיאלוג בתוך הגלילה: הטקסט רחוק מקצות הגוף, שם יושב הפס.
         final bodyRect = tester.getRect(body);
