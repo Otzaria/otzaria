@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
@@ -72,6 +73,7 @@ class CalendarCubit extends Cubit<CalendarState> {
   final CalendarAlertsClient _alerts;
   StreamSubscription<CalendarAlertsUpdate>? _alertsUpdates;
   StreamSubscription<CalendarScheduleStatus>? _scheduleStatuses;
+  StreamSubscription<String>? _offlineModeChanges;
 
   /// הערכים האחרונים שהבעלים אישר; אליהם חוזרים כשפקודה נדחית.
   Map<String, Object?>? _confirmedValues;
@@ -149,7 +151,25 @@ class CalendarCubit extends Cubit<CalendarState> {
        super(CalendarState.initial()) {
     _alertsUpdates = _alerts.updates.listen(_onAlertsUpdate);
     _scheduleStatuses = _alerts.scheduleStatuses.listen(_onScheduleStatus);
+    // במעבר חזרה למצב מקוון משלימים את הסנכרון שהוקפא.
+    _offlineModeChanges = Settings.changes
+        .where((key) => key == SettingsRepository.keyOfflineMode)
+        .listen((_) => _resumeSyncIfOnline());
     _initializeCalendar();
+  }
+
+  /// מצב מנותק מקפיא את הסנכרון ברקע: משיכה מ-Google ורענון מנויי ICS.
+  static bool get _isOfflineMode =>
+      Settings.isInitialized &&
+      (Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false);
+
+  Future<void> _resumeSyncIfOnline() async {
+    if (isClosed || _isOfflineMode || !_initializationCompleter.isCompleted) {
+      return;
+    }
+    await syncGoogleCalendar(interactive: false);
+    if (isClosed) return;
+    await refreshIcsSubscriptions();
   }
 
   Future<void> _initializeCalendar() async {
@@ -732,6 +752,7 @@ class CalendarCubit extends Cubit<CalendarState> {
     _todayRefreshTimer?.cancel();
     unawaited(_alertsUpdates?.cancel());
     unawaited(_scheduleStatuses?.cancel());
+    unawaited(_offlineModeChanges?.cancel());
     if (!_initializationCompleter.isCompleted) {
       _initializationCompleter.complete();
     }
@@ -1086,7 +1107,7 @@ class CalendarCubit extends Cubit<CalendarState> {
   }
 
   Future<void> syncGoogleCalendar({required bool interactive}) async {
-    if (!state.googleCalendarEnabled) return;
+    if (!state.googleCalendarEnabled || _isOfflineMode) return;
 
     emit(
       state.copyWith(
@@ -1296,7 +1317,7 @@ class CalendarCubit extends Cubit<CalendarState> {
     final toRefresh = state.icsSubscriptions
         .where((s) => onlyId == null || s.id == onlyId)
         .toList();
-    if (toRefresh.isEmpty) return;
+    if (toRefresh.isEmpty || _isOfflineMode) return;
 
     emit(state.copyWith(icsRefreshInProgress: true, clearIcsSyncError: true));
     String? error;
