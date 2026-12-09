@@ -187,6 +187,20 @@ void main() {
           find.byTooltip('Google Calendar מופעל אך לא מחובר'),
           offline ? findsNothing : findsOneWidget,
         );
+
+        await tester.runAsync(() async {
+          final changed = settings.stream.firstWhere(
+            (state) => state.isOfflineMode != offline,
+          );
+          settings.add(UpdateOfflineMode(!offline));
+          await changed;
+        });
+        await tester.pumpAndSettle();
+        expect(settings.state.isOfflineMode, !offline);
+        expect(
+          find.byTooltip('Google Calendar מופעל אך לא מחובר'),
+          offline ? findsOneWidget : findsNothing,
+        );
       });
     }
   });

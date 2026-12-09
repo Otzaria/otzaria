@@ -91,6 +91,8 @@ class _Notifications implements NotificationService {
 /// כל קריאת רשת ל-Google עוברת דרך [getApiClient]; סופר אותן.
 class _Google extends GoogleCalendarService {
   int apiRequests = 0;
+  final requests = <Uri>[];
+  Future<void> Function()? waitForResponse;
 
   @override
   Future<bool> isSignedIn() async => true;
@@ -112,11 +114,15 @@ class _Google extends GoogleCalendarService {
     return GoogleCalendarApiClient(
       client: auth.authenticatedClient(
         MockClient(
-          (request) async => http.Response(
-            jsonEncode({'id': 'g1', 'items': []}),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          ),
+          (request) async {
+            requests.add(request.url);
+            await waitForResponse?.call();
+            return http.Response(
+              jsonEncode({'id': 'g1', 'items': []}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          },
         ),
         credentials,
       ),
@@ -131,6 +137,7 @@ void main() {
   late _ObservableSettings store;
   late _Google google;
   late List<Uri> icsFetches;
+  Future<void> Function()? waitForIcsResponse;
 
   setUp(() async {
     store = _ObservableSettings();
@@ -138,6 +145,7 @@ void main() {
     await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
     google = _Google();
     icsFetches = [];
+    waitForIcsResponse = null;
   });
 
   Future<CalendarCubit> build() async {
@@ -148,6 +156,7 @@ void main() {
       icsCalendarService: IcsCalendarService(
         httpFetcher: (uri) async {
           icsFetches.add(uri);
+          await waitForIcsResponse?.call();
           return 'BEGIN:VCALENDAR\nEND:VCALENDAR\n';
         },
       ),
@@ -175,5 +184,54 @@ void main() {
 
     expect(google.apiRequests, greaterThan(0));
     expect(icsFetches, hasLength(1));
+  });
+  test('מעבר למנותק עוצר בקשות נוספות מסנכרון שכבר התחיל', () async {
+    final cubit = await build();
+    final started = Completer<void>();
+    final response = Completer<void>();
+    google.waitForResponse = () {
+      if (!started.isCompleted) started.complete();
+      return response.future;
+    };
+
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false);
+    await started.future;
+    final stopped = cubit.stream.firstWhere(
+      (state) => !state.googleCalendarSyncInProgress,
+    );
+
+    // כתיבה נוספת של אותו ערך מקוון לא מפעילה סנכרון נוסף.
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false);
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+    response.complete();
+    await stopped;
+
+    expect(google.apiRequests, 1);
+    expect(google.requests, hasLength(1));
+    expect(icsFetches, isEmpty);
+    expect(cubit.state.googleCalendarLastSync, isNull);
+  });
+
+  test('תשובת ICS שמגיעה במצב מנותק אינה מעדכנת מנוי', () async {
+    final cubit = await build();
+    final started = Completer<void>();
+    final response = Completer<void>();
+    waitForIcsResponse = () {
+      started.complete();
+      return response.future;
+    };
+
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false);
+    await started.future;
+    final stopped = cubit.stream.firstWhere(
+      (state) => !state.icsRefreshInProgress,
+    );
+
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+    response.complete();
+    await stopped;
+
+    expect(icsFetches, hasLength(1));
+    expect(cubit.state.icsSubscriptions.single.lastRefresh, isNull);
   });
 }

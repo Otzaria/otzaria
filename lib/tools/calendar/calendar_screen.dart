@@ -288,10 +288,10 @@ class CalendarWidgetState extends State<CalendarWidget> {
   Widget build(BuildContext context) {
     return BlocBuilder<CalendarCubit, CalendarState>(
       builder: (context, state) {
-        final shortcuts = context.watch<SettingsBloc>().state.shortcuts;
-        final isOfflineMode = context.select<SettingsBloc, bool>(
-          (bloc) => bloc.state.isOfflineMode,
-        );
+        final (shortcuts, isOfflineMode) = context
+            .select<SettingsBloc, (Map<String, String>, bool)>(
+              (bloc) => (bloc.state.shortcuts, bloc.state.isOfflineMode),
+            );
         final bindings = <ShortcutActivator, VoidCallback>{};
 
         void registerShortcut(
