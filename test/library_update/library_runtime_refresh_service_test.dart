@@ -294,6 +294,65 @@ void main() {
     });
   }
 
+  test(
+    'חיפוש FindRef שרץ בזמן החלפת הספרייה משחרר את המסד לפני הכתיבה ומתבטל',
+    () async {
+      const timeout = Duration(seconds: 10);
+      FindRefDbIsolate.debugTocBatchBookDelay = const Duration(
+        milliseconds: 50,
+      );
+      addTearDown(() => FindRefDbIsolate.debugTocBatchBookDelay = null);
+      findRefWorker = await FindRefDbIsolate.instance();
+      final searchScope = FindRefDbIsolate.allocateSearchScope();
+      addTearDown(() => FindRefDbIsolate.releaseSearchScope(searchScope));
+      final search = findRefWorker!
+          .getTocForBooks(
+            [
+              for (var i = 0; i < 40; i++)
+                (
+                  bookId: 5,
+                  bookTitle: 'ספר',
+                  queryTokens: ['א'],
+                  fallbackTokens: null,
+                  altTocTokens: null,
+                ),
+            ],
+            searchScope: searchScope,
+            searchEpoch: 1,
+          )
+          .then<Object?>((value) => value, onError: (Object error) => error);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      final newPath = '$dbPath.new';
+      await writeLibrary(newPath, 'מחבר ב');
+      var wrote = false;
+      await LibraryAccessGate(renameProbe: true).runExclusive(
+        dbPath: dbPath,
+        body: (scope) async {
+          // ה-worker של FindRef אישר שחרור: אין לו חיבור פתוח בזמן הכתיבה.
+          await expectLater(
+            findRefWorker!.getAllLocalBooksSlim().timeout(timeout),
+            throwsA(anything),
+          );
+          wrote = true;
+          await File(dbPath).delete();
+          await File(newPath).rename(dbPath);
+          scope.markDbReplaced();
+        },
+      );
+      expect(wrote, isTrue);
+      await refresh.refreshAfterDbUpdate();
+
+      // האצווה לא המשיכה על המסד שהוחלף.
+      expect(await search.timeout(timeout), isA<FindRefQueryCancelled>());
+      expect(
+        await findRefWorker!.getAllLocalBooksSlim().timeout(timeout),
+        hasLength(1),
+      );
+      expect((await FileSystemData.instance.titleToPath)['ספר'], 'מחבר ב');
+    },
+  );
+
   test('תור בקרה מלא מכשיל רענון עם הודעת ניסיון חוזר', () async {
     final writer = sqlite3.open(dbPath);
     try {
