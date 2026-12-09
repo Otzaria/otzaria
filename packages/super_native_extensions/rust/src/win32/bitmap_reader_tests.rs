@@ -670,6 +670,106 @@ fn pump_messages() {
 }
 
 #[test]
+fn clipboard_reader_reads_native_delayed_rendering() {
+    use windows::{
+        core::w,
+        Win32::{
+            Foundation::{GlobalFree, HANDLE, HWND, LPARAM, LRESULT, WPARAM},
+            System::{
+                DataExchange::{
+                    CloseClipboard, EmptyClipboard, GetClipboardOwner, GetClipboardSequenceNumber,
+                    IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
+                },
+                Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE},
+            },
+            UI::WindowsAndMessaging::{
+                CreateWindowExW, DefWindowProcW, DestroyWindow, SetWindowLongPtrW, GWLP_WNDPROC,
+                WINDOW_EX_STYLE, WINDOW_STYLE, WM_RENDERFORMAT,
+            },
+        },
+    };
+
+    const TEXT: [u16; 5] = [b'l' as u16, b'a' as u16, b't' as u16, b'e' as u16, 0];
+    static RENDERS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn render(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if msg != WM_RENDERFORMAT || wparam.0 != CF_UNICODETEXT.0 as usize {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        if let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, size_of::<[u16; 5]>()) {
+            let data = GlobalLock(memory).cast::<u16>();
+            if !data.is_null() {
+                data.copy_from_nonoverlapping(TEXT.as_ptr(), TEXT.len());
+                let _ = GlobalUnlock(memory);
+                if SetClipboardData(CF_UNICODETEXT.0 as u32, HANDLE(memory.0 as isize)).is_ok() {
+                    RENDERS.fetch_add(1, Ordering::SeqCst);
+                    return LRESULT(0);
+                }
+            }
+            let _ = GlobalFree(memory);
+        }
+        LRESULT(0)
+    }
+
+    struct Owner(HWND);
+    impl Drop for Owner {
+        fn drop(&mut self) {
+            let _ = unsafe { DestroyWindow(self.0) };
+        }
+    }
+
+    with_test_clipboard(|| unsafe {
+        let owner = Owner(CreateWindowExW(
+            WINDOW_EX_STYLE::default(),
+            w!("STATIC"),
+            w!(""),
+            WINDOW_STYLE::default(),
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            None,
+            None,
+        ));
+        assert_ne!(owner.0, HWND::default());
+        assert_ne!(
+            SetWindowLongPtrW(owner.0, GWLP_WNDPROC, render as *const () as isize),
+            0
+        );
+        let format = CF_UNICODETEXT.0 as u32;
+        OpenClipboard(owner.0).unwrap();
+        let emptied = EmptyClipboard();
+        // The API can return NULL for a successful delayed registration.
+        let _ = SetClipboardData(format, HANDLE::default());
+        CloseClipboard().unwrap();
+        emptied.unwrap();
+        IsClipboardFormatAvailable(format).unwrap();
+
+        let reader = PlatformDataReader::new_clipboard_reader().unwrap();
+        assert_eq!(RENDERS.load(Ordering::SeqCst), 0);
+        let before = GetClipboardSequenceNumber();
+        let result = try_read(reader, format);
+        let after = GetClipboardSequenceNumber();
+        assert_eq!(RENDERS.load(Ordering::SeqCst), 1);
+        assert_eq!(GetClipboardOwner(), owner.0);
+        let value = result.unwrap_or_else(|error| {
+            panic!("Delayed rendering changed sequence {before} -> {after}: {error}")
+        });
+        let Value::U8List(bytes) = value else {
+            panic!("Expected rendered clipboard bytes, got {value:?}");
+        };
+        assert_eq!(bytes, as_u8_slice(&TEXT)[..size_of::<[u16; 4]>()]);
+    });
+}
+
+#[test]
 fn bitmap_snapshot_ignores_a_later_global_clipboard_value() {
     let _serial = CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner());
     let _ole = OleApartment::new();
