@@ -163,7 +163,7 @@ class TourSteps {
       const TourStep(
         id: 'settings',
         title: 'הגדרות',
-        body: 'כאן תוכל להתאים אישית מראה, כתב, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
+body: 'כאן תוכל להתאים אישית מראה, טקסט, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
         area: TourSpotlightArea.settings,
         action: TourStepAction.openSettings,
         shortcut: TourShortcutHint.settings,
