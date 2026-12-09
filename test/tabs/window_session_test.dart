@@ -58,7 +58,7 @@ void main() {
     });
   });
 
-  group('דחיסת סשנים ל"שחזר את כל החלונות"', () {
+  group('דחיסת סשנים לשחזור כל החלונות', () {
     test('מסדר את האחרים ברצף אחרי המארח ומחזיר את המשבצות', () async {
       const host = UserStateSlot.main;
       await TabsRepository().saveTabs([_tab('שלי')], 0);
