@@ -221,6 +221,33 @@ void main() {
       expect(await sessions.loadAll(), hasLength(1));
     });
 
+    // #5853: אין עוד הגדרה — בהפעלה כל חלון שמור נפתח שוב בחלון משלו.
+    test('בהפעלה כל החלונות השמורים נשמרים לשחזור, בלי הגדרה', () async {
+      MultiViewMode.debugOverride = true;
+      await modelASessions();
+
+      final slots = await TabsRepository.prepareStartupWindowSessions(
+        canOpenWindows: true,
+      );
+
+      expect(slots, [2, 3, 4]);
+      expect(await sessions.loadAll(), hasLength(4));
+      expect(TabsRepository().loadTabs().single.title, 'ראשי');
+    });
+
+    test('בהפעלה בלי אפשרות לחלונות נוספים: מאומצים לראשי', () async {
+      MultiViewMode.debugOverride = true;
+      await modelASessions();
+
+      final slots = await TabsRepository.prepareStartupWindowSessions(
+        canOpenWindows: false,
+      );
+
+      expect(slots, isEmpty);
+      expect(TabsRepository().loadTabs(), hasLength(4));
+      expect(await sessions.loadAll(), hasLength(1));
+    });
+
     test('הצירוף למארח שומר את הכרטיסיה הנוכחית והשולחן שלו', () async {
       const host = UserStateSlot.main;
       await TabsRepository().saveTabs([_tab('א'), _tab('ב')], 1);
