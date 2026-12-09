@@ -68,6 +68,8 @@ import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart'
+    show SkeletonLines;
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
@@ -3569,6 +3571,22 @@ class _CombinedViewState extends State<CombinedView> {
     }
   }
 
+  /// האם [card] עדיין מציג שלד טעינה במקום המפרשים.
+  static bool _showsLoadingSkeleton(BuildContext? card) {
+    var found = false;
+    void visit(Element element) {
+      if (found) return;
+      if (element.widget is SkeletonLines) {
+        found = true;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    card?.visitChildElements(visit);
+    return found;
+  }
+
   void _scheduleCommentaryPosition(int line, {bool cardResized = false}) {
     final generation = _commentaryRevealGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3627,8 +3645,6 @@ class _CombinedViewState extends State<CombinedView> {
         card.size.height + tail <= height + 0.5) {
       return;
     }
-    lines.itemController.listController?.stickTarget = null;
-    if (scroll.position.isScrollingNotifier.value) scroll.jumpTo(scroll.offset);
     final state = _textBookBloc.state;
     if (state is! TextBookLoaded) return;
     final index = readingLayoutOf(state).itemForLine(line);
@@ -3645,6 +3661,21 @@ class _CombinedViewState extends State<CombinedView> {
           sourceTop: leading == null ? -1.0 : leading * height,
           height: height,
         );
+    // גובה השלד זמני: גלילה בשבילו מקפיצה את הפסקה וחוזרת. ממתינים לשינוי
+    // הגובה בסוף הטעינה, אלא אם תחילת הכרטיס מחוץ למסך או בסוף הספר.
+    if (!_commentaryRevealAtEnd &&
+        place.height == height &&
+        place.sourceTop >= 0 &&
+        top >= 0 &&
+        top < height &&
+        _showsLoadingSkeleton(_commentaryCardKeys[line]?.currentContext)) {
+      _commentaryRevealPlace = place;
+      _commentaryCardAnchor ??= lines.itemController.listController
+          ?.preserveHeader(card);
+      return;
+    }
+    lines.itemController.listController?.stickTarget = null;
+    if (scroll.position.isScrollingNotifier.value) scroll.jumpTo(scroll.offset);
     // הגלילה שכבר נוספה מאז שנפתחו המפרשים, לפי מקום הפסקה עכשיו.
     final moved = place.sourceTop < 0 || leading == null
         ? 0.0
@@ -3659,7 +3690,7 @@ class _CombinedViewState extends State<CombinedView> {
     // שינוי גובה התצוגה נשאר במנגנון העוגן הקיים.
     if (place.height == height &&
         top - shift >= 0 &&
-        top - shift <= height * 0.75) {
+        bottom - shift <= height + 0.5) {
       _commentaryRevealPlace = place;
       if (shift.abs() > 0.5) {
         _commentaryCardAnchor?.cancel();
