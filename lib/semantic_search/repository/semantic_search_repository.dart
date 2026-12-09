@@ -1093,12 +1093,15 @@ class SemanticSearchRepository {
     _retiredGeneration = null;
     final warmUp = _warmingUp = _warmUp();
     unawaited(
-      warmUp.whenComplete(() {
+      warmUp.whenComplete(() async {
+        // ההתקנה יכולה להיכשל לפני שמסלול העדכון מפעיל תחזוקה.
+        if (_jobPhase == SemanticAvailabilityPhase.installing) {
+          await _job;
+          await _compaction;
+        }
         if (_warmingUp != warmUp) return;
         _warmingUp = null;
-        // אם התקנה התחילה, סיום העדכון יפעיל את התחזוקה.
-        if (_jobPhase != SemanticAvailabilityPhase.installing)
-          _compactIfNeeded();
+        _compactIfNeeded();
       }),
     );
   }

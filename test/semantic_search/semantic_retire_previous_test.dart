@@ -11,6 +11,21 @@ import 'package:path/path.dart' as p;
 
 import 'semantic_test_support.dart';
 
+class _GatedInstallBackend extends FakeBackend {
+  final installStarted = Completer<void>();
+  final finishInstall = Completer<void>();
+
+  @override
+  Future<SemanticInstallSummary> installVectors(
+    SemanticInstallRequest request, {
+    required SemanticCancelHandle cancel,
+  }) async {
+    installStarted.complete();
+    await finishInstall.future;
+    return super.installVectors(request, cancel: cancel);
+  }
+}
+
 void main() {
   late Directory root;
   String vectorsDirectory() =>
@@ -64,6 +79,39 @@ void main() {
     expect(backend.retireDirs, isEmpty);
 
     gate.complete();
+    await waitFor(() => backend.retiredDirs.isNotEmpty);
+    expect(backend.retiredDirs, hasLength(1));
+  });
+
+  test('חימום שהסתיים בזמן התקנה שנכשלה מפעיל פינוי אחריה', () async {
+    final warmUp = Completer<void>();
+    final backend = _GatedInstallBackend()
+      ..vectors = SemanticVectorsSummary(
+        present: true,
+        modelFamilyId: installedV30.modelFamilyId,
+        libraryVersion: 29,
+        libraryReleaseTag: 'v29',
+        generation: 7,
+      )
+      ..warmUpGate = warmUp
+      ..installFailures.add(
+        const SemanticFailure(SemanticFailureKind.internal),
+      );
+    final repo = buildRepository(
+      root: root,
+      backend: backend,
+      locator: FakeLocator(releaseV30()),
+    );
+
+    await repo.ensureOpen();
+    final update = repo.enableAndDownload();
+    await backend.installStarted.future;
+    warmUp.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(backend.retireDirs, isEmpty);
+    backend.finishInstall.complete();
+    await update;
+
     await waitFor(() => backend.retiredDirs.isNotEmpty);
     expect(backend.retiredDirs, hasLength(1));
   });
