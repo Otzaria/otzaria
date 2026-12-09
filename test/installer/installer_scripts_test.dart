@@ -3392,10 +3392,9 @@ void main() {
         contains("Lowercase(Sha) + '  ' + Name + #10"),
         reason: 'פורמט sha256sum, כמו במסייעי macOS ו-Linux',
       );
-      expect(
-        _routine(script, 'function AssembledIsReady('),
-        contains('FileMatchesMarker('),
-      );
+      final assembled = _routine(script, 'function AssembledIsReady(');
+      expect(assembled, contains('FileMatchesMarker('));
+      expect(assembled, isNot(contains('LegacyFileMatches(')));
 
       final queue = _routine(script, 'function BuildQueue(');
       expect(
@@ -4874,7 +4873,9 @@ void main() {
         );
 
         expect(adopt, contains('CreateHardLink(Dest, Src, 0)'));
-        expect(adopt, contains('CopyFile(Src, Staged, False)'));
+        expect(adopt, contains('CopyFile(Src, Staged, True)'));
+        expect(adopt, contains('HashFile(Staged)'));
+        expect(adopt, contains('RenameFile(Staged, Dest)'));
         expect(adopt, isNot(contains('DeleteFile(Src)')));
         expect(resume, contains('LegacyCacheDir()'));
         expect(resume, isNot(contains('DeleteFile(Src)')));

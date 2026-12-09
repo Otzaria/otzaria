@@ -508,6 +508,7 @@ const
   CopyChunkSize = 4194304;
   AppendSliceSize = 67108864;
   ManifestSchemaVersion = 1;
+  CacheOwnerName = '.assistant-cache-owner-v1';
   { הערכת הזמן: סכומים דועכים של בתים ושל זמן, e^(-dt/τ) דרך ExpNeg. }
   EtaTauSec = 8;
   SpeedTauSec = 3;
@@ -626,6 +627,7 @@ var
   CacheLeaseHandle, CacheMutexHandle: Longint;
   CacheLeaseName: String;
   CacheSessionActive: Boolean;
+  CacheDirectoryHandles: array[0..3] of Longint;
   ProgressCaption: String;
   ProgressDone, ProgressTotal: Int64;
   VerifyStartTick: Int64;
@@ -1082,6 +1084,16 @@ begin
   Result := LegacyCachePath(Name) + '.sha256';
 end;
 
+function CacheProfileDir(): String;
+begin
+#ifdef DevVerifyDump
+  Result := DevParam('DevCacheProfile');
+  if Result <> '' then
+    exit;
+#endif
+  Result := ExpandConstant('{localappdata}');
+end;
+
 function CacheDir(): String;
 begin
 #ifdef DevVerifyDump
@@ -1090,7 +1102,7 @@ begin
   if Result <> '' then
     exit;
 #endif
-  Result := ExpandConstant('{localappdata}\Otzaria\DownloadAssistant\managed-cache\downloads-v1');
+  Result := AddBackslash(CacheProfileDir()) + 'Otzaria\DownloadAssistant\managed-cache\downloads-v1';
 end;
 
 function CachePath(const Name: String): String;
@@ -3668,9 +3680,6 @@ function AssembledIsReady(AssetIndex: Integer): Boolean;
 begin
   Result := FileMatchesMarker(AssetOutputDir(AssetIndex) + '\' + AssetName[AssetIndex],
     AssetName[AssetIndex], AssetSize[AssetIndex], AssetSha[AssetIndex]);
-  if not Result then
-    Result := LegacyFileMatches(AssetOutputDir(AssetIndex) + '\' + AssetName[AssetIndex],
-      AssetName[AssetIndex], AssetSize[AssetIndex], AssetSha[AssetIndex]);
 end;
 
 function AssemblyTmpPath(AssetIndex: Integer): String;
@@ -3784,6 +3793,108 @@ begin
   end;
 end;
 
+procedure CacheUnpinDirectories();
+var
+  I: Integer;
+begin
+  for I := 3 downto 0 do
+    if CacheDirectoryHandles[I] <> 0 then
+    begin
+      UiCloseHandle(CacheDirectoryHandles[I]);
+      CacheDirectoryHandles[I] := 0;
+    end;
+end;
+
+function CachePinDirectory(const Dir: String; Slot: Integer): Boolean;
+var
+  H: Longint;
+  Info: TByHandleFileInformation;
+begin
+  Result := False;
+  { פותחים את התיקייה עצמה בלי לעקוב אחרי junction, ומונעים שינוי שם עד סוף ההרצה. }
+  H := CacheCreateFile(Dir, $81, 3, 0, 3, $02200000, 0);
+  if H = -1 then
+    exit;
+  if not GetFileInformationByHandle(H, Info) or
+     ((Info.dwFileAttributes and $410) <> $10) then
+  begin
+    UiCloseHandle(H);
+    exit;
+  end;
+  CacheDirectoryHandles[Slot] := H;
+  Result := True;
+end;
+
+function CacheHasOwner(): Boolean;
+var
+  H: Longint;
+  Info: TByHandleFileInformation;
+  Rec: TFindRec;
+  Empty: Boolean;
+begin
+  H := CacheCreateFile(CachePath(CacheOwnerName), $80, 3, 0, 3, $00200080, 0);
+  if H <> -1 then
+  begin
+    Result := GetFileInformationByHandle(H, Info) and
+      ((Info.dwFileAttributes and $410) = 0) and
+      (Info.nNumberOfLinks = 1) and (Info.nFileSizeHigh = 0) and (Info.nFileSizeLow = 0);
+    UiCloseHandle(H);
+    exit;
+  end;
+
+  Result := False;
+  if DLLGetLastError() <> 2 then
+    exit;
+  { חותם חדש נכתב רק בתיקייה ריקה, גם אחרי עצירה בין יצירת התיקייה לחותם. }
+  if not FindFirst(AddBackslash(CacheDir()) + '*', Rec) then
+    exit;
+  Empty := True;
+  try
+    repeat
+      if (Rec.Name <> '.') and (Rec.Name <> '..') then
+        Empty := False;
+    until not Empty or not FindNext(Rec);
+  finally
+    FindClose(Rec);
+  end;
+  if not Empty then
+    exit;
+  H := CacheCreateFile(CachePath(CacheOwnerName), $40000000, 0, 0, 1, $80, 0);
+  if H = -1 then
+    exit;
+  UiCloseHandle(H);
+  Result := True;
+end;
+
+function CachePinOwnedDirectory(): Boolean;
+var
+  Dir: String;
+begin
+#ifdef DevVerifyDump
+  if DevParam('DevCache') <> '' then
+  begin
+    Result := CachePinDirectory(CacheDir(), 3);
+    exit;
+  end;
+#endif
+  Result := False;
+  Dir := AddBackslash(CacheProfileDir()) + 'Otzaria';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 0) then
+    exit;
+  Dir := Dir + '\DownloadAssistant';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 1) then
+    exit;
+  Dir := Dir + '\managed-cache';
+  CreateDir(Dir);
+  if not CachePinDirectory(Dir, 2) then
+    exit;
+  CreateDir(CacheDir());
+  if CachePinDirectory(CacheDir(), 3) then
+    Result := CacheHasOwner();
+end;
+
 procedure CacheAcquireLease();
 var
   I: Integer;
@@ -3792,13 +3903,12 @@ var
 begin
   if CacheLeaseHandle <> 0 then
     exit;
-  ForceDirectories(CacheDir());
   for I := 1 to 32 do
   begin
     Name := '.assistant-' + IntToStr(I) + '.lease';
     Path := CachePath(Name);
     { GENERIC_READ | GENERIC_WRITE, בלי שיתוף, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE }
-    H := CacheCreateFile(Path, $C0000000, 0, 0, 4, $04000080, 0);
+    H := CacheCreateFile(Path, $C0000000, 0, 0, 4, $04200080, 0);
     if H <> -1 then
     begin
       CacheLeaseHandle := H;
@@ -3820,13 +3930,17 @@ end;
 procedure CacheBeginSession();
 begin
   CacheSessionActive := False;
-  ForceDirectories(CacheDir());
   if not CacheLockMutex() then
     exit;
   try
-    CacheAcquireLease();
-    CacheSessionActive := CacheLeaseHandle <> 0;
+    if CachePinOwnedDirectory() then
+    begin
+      CacheAcquireLease();
+      CacheSessionActive := CacheLeaseHandle <> 0;
+    end;
   finally
+    if not CacheSessionActive then
+      CacheUnpinDirectories();
     CacheUnlockMutex();
   end;
 end;
@@ -3846,6 +3960,7 @@ begin
   end
   else
     CacheReleaseLease();
+  CacheUnpinDirectories();
 end;
 
 function CacheFileIsLocked(const Path: String): Boolean;
@@ -4013,6 +4128,8 @@ var
   I: Integer;
 begin
   Result := True;
+  if CompareText(FileName, CacheOwnerName) = 0 then
+    exit;
   if (CacheLeaseName <> '') and (CompareText(FileName, CacheLeaseName) = 0) then
     exit;
   for I := 0 to GetArrayLength(AssetName) - 1 do
@@ -4185,14 +4302,15 @@ begin
     Log('DownloadAssistant: linked legacy cache file ' + Name);
     exit;
   end;
-  Staged := Dest + '.legacy.download';
+  { המקור עשוי להתחלף אצל מסייע ישן. מאמתים את העותק עצמו, ומפרסמים רק
+    אם מסייע אחר עדיין לא יצר את היעד. לכל חכירה יש קובץ ביניים משלה. }
+  Staged := Dest + CacheLeaseName + '.legacy.download';
   DeleteFile(Staged);
-  if CopyFile(Src, Staged, False) then
+  if CopyFile(Src, Staged, True) and (HashFile(Staged) = Lowercase(Sha)) and
+     RenameFile(Staged, Dest) then
   begin
-    if PromoteToCache(Staged, Name, Size, Sha) then
-      Log('DownloadAssistant: copied legacy cache file ' + Name)
-    else
-      DeleteFile(Staged);
+    WriteMarker(Name, Sha);
+    Log('DownloadAssistant: copied legacy cache file ' + Name);
   end
   else
     DeleteFile(Staged);

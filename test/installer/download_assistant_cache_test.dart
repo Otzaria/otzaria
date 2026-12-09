@@ -37,7 +37,6 @@ void main() {
               _routine(script, 'function EndsWithText('),
               _routine(script, 'function ListIndex('),
               _routine(script, 'procedure ListAdd('),
-              _routine(script, 'function PromoteToCache('),
               _routine(script, 'function OtherAssistantActive('),
               _routine(script, 'function PathInsideCacheDir('),
               _routine(script, 'function CacheMatchesEntry('),

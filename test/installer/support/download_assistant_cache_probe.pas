@@ -246,6 +246,13 @@ begin
       exit(True);
 end;
 
+function HashFile(const Path: String): String;
+begin
+  Result := '';
+  if FileExists(Path) and (ReadText(Path) = 'setup') then
+    Result := Lowercase(AssetSha[0]);
+end;
+
 function CreateHardLink(const Dest, Src: String; Reserved: Integer): Boolean;
 begin
   if FailHardLink then
@@ -290,6 +297,9 @@ begin
   if Result then
     Size := Length(ReadText(Path));
 end;
+
+const
+  CacheOwnerName = '.assistant-cache-owner-v1';
 
 {EXTRACTED_ROUTINES}
 
@@ -407,6 +417,14 @@ begin
     Check(CachedFileIsGood('otzaria_0.9.99_setup.exe', 5, AssetSha[0]), 'fallback copy adopt failed');
     Check(ReadText(CachePath('otzaria_0.9.99_setup.exe')) = 'setup', 'fallback adopted content corrupted');
     Check(FileExists(LegacyCachePath('otzaria_0.9.99_setup.exe')), 'legacy source removed on copy fallback');
+
+    DeleteFile(CachePath('otzaria_0.9.99_setup.exe'));
+    DeleteFile(MarkerPath('otzaria_0.9.99_setup.exe'));
+    PutFile(LegacyCachePath('otzaria_0.9.99_setup.exe'), 'wrong');
+    AdoptLegacyCacheFile('otzaria_0.9.99_setup.exe', 5, AssetSha[0]);
+    Check(not FileExists(CachePath('otzaria_0.9.99_setup.exe')), 'wrong copy was adopted');
+    PutFile(LegacyCachePath('otzaria_0.9.99_setup.exe'), 'setup');
+    AdoptLegacyCacheFile('otzaria_0.9.99_setup.exe', 5, AssetSha[0]);
 
     { Cleanup removes only managed-cache copy, legacy untouched }
     CleanupManagedCache('');
