@@ -4,9 +4,18 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 /// הגופנים של הדף והתפקידים שנפלו לגופן חלופי של האפליקציה.
 class TalmudDafFontSet {
-  const TalmudDafFontSet(this.fonts, {this.fallbackRoles = const {}});
+  const TalmudDafFontSet(
+    this.fonts, {
+    this.fallbackRoles = const {},
+    this.faces = const {},
+  });
 
   final DafFonts fonts;
+
+  /// הגופנים של אוצריא שעמוד רשאי לבקש בשמם במפתח `fonts` שלו
+  /// ([DafPage.fonts]). רק גופן שנטען בפועל מופיע כאן; תפקיד שהעמוד מבקש
+  /// בו גופן חסר נשאר בגופן של [fonts].
+  final Map<String, DafFace> faces;
 
   /// תפקידים שהגופן שלהם לא נטען והוצגו בגופן אחר של אוצריא. הדף עדיין
   /// מוצג, אבל המדידה שונה.
@@ -43,6 +52,11 @@ class TalmudDafFontLoader {
     'fonts/FrankRuehlCLM-Bold.ttf',
   ];
 
+  /// השמות שבהם עמוד מבקש את גופני אוצריא: שם הקובץ של משקל הטקסט.
+  static const vilnaFaceName = 'OTVilna-Regular';
+  static const frankRuehlFaceName = 'FrankRuehlCLM-Medium';
+  static const rashiFaceName = 'Mekorot-SemiBold';
+
   static const squareFamily = 'TzuratHadafSquare';
   static const frankRuehlFamily = 'TzuratHadafFrankRuehl';
   static const rashiFamily = 'TzuratHadafRashi';
@@ -68,7 +82,7 @@ class TalmudDafFontLoader {
       cache,
       face,
       () => _load(assets, face),
-      (set) => set.isComplete,
+      (set) => set.isComplete && set.faces.length == 3,
     );
   }
 
@@ -126,12 +140,16 @@ class TalmudDafFontLoader {
     const defaults = DafFonts();
     final vilna = face == DafSquareFace.vilna;
     final family = vilna ? squareFamily : frankRuehlFamily;
+    // שני הגופנים המרובעים נרשמים, כדי שעמוד יוכל לבקש כל אחד מהם.
     final fontData = await Future.wait([
-      _registerFamily(bundle, family, vilna ? squareAssets : frankRuehlAssets),
+      _registerFamily(bundle, squareFamily, squareAssets),
+      _registerFamily(bundle, frankRuehlFamily, frankRuehlAssets),
       _registerFamily(bundle, rashiFamily, rashiAssets),
     ]);
-    final squareData = fontData[0];
-    final rashiData = fontData[1];
+    final vilnaData = fontData[0];
+    final frankRuehlData = fontData[1];
+    final squareData = vilna ? vilnaData : frankRuehlData;
+    final rashiData = fontData[2];
     final square = squareData != null;
     final rashi = rashiData != null;
 
@@ -158,11 +176,33 @@ class TalmudDafFontLoader {
       titleBaseline: derived.squareBaseline,
       titleSizeAdjust: derived.squareSizeAdjust,
     );
+    final vilnaMetrics = metricsOf(vilnaData);
+    final frankRuehlMetrics = metricsOf(frankRuehlData);
     return TalmudDafFontSet(
       fonts,
       fallbackRoles: {
         if (!square) ...{DafFontRole.square, DafFontRole.title},
         if (!rashi) DafFontRole.rashi,
+      },
+      faces: {
+        if (vilnaData != null)
+          vilnaFaceName: DafFace(
+            squareFamily,
+            baseline:
+                vilnaMetrics?.baseline(sizeAdjust: defaults.squareSizeAdjust) ??
+                defaults.squareBaseline,
+            sizeAdjust: defaults.squareSizeAdjust,
+          ),
+        if (frankRuehlData != null)
+          frankRuehlFaceName: frankRuehlMetrics == null
+              ? const DafFace(frankRuehlFamily, baseline: appSquareBaseline)
+              : DafFace.fromMetrics(frankRuehlFamily, frankRuehlMetrics),
+        if (rashi)
+          rashiFaceName: DafFace(
+            rashiFamily,
+            baseline: fonts.rashiBaseline,
+            sizeAdjust: fonts.rashiSizeAdjust,
+          ),
       },
     );
   }

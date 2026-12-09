@@ -68,6 +68,54 @@ void main() {
       expect(identical(await TalmudDafFontLoader.load(), vilna), isTrue);
     });
 
+    test('a page draws the Otzaria fonts it names, and only them', () async {
+      final set = await TalmudDafFontLoader.load();
+      expect(set.faces.keys, {
+        TalmudDafFontLoader.vilnaFaceName,
+        TalmudDafFontLoader.frankRuehlFaceName,
+        TalmudDafFontLoader.rashiFaceName,
+      });
+      final frank = set.faces[TalmudDafFontLoader.frankRuehlFaceName]!;
+      expect(frank.family, TalmudDafFontLoader.frankRuehlFamily);
+      expect(frank.sizeAdjust, 1.0);
+      expect(frank.baseline, inInclusiveRange(0.6, 1.0));
+      final vilna = set.faces[TalmudDafFontLoader.vilnaFaceName]!;
+      expect(vilna.family, TalmudDafFontLoader.squareFamily);
+      expect(vilna.baseline, closeTo(set.fonts.squareBaseline, 1e-9));
+      expect(vilna.sizeAdjust, set.fonts.squareSizeAdjust);
+      final rashi = set.faces[TalmudDafFontLoader.rashiFaceName]!;
+      expect(rashi.family, TalmudDafFontLoader.rashiFamily);
+      expect(rashi.baseline, set.fonts.rashiBaseline);
+
+      final style = DafStyle(fonts: set.fonts, faces: set.faces);
+      DafPage page(Map<String, String> fonts) => DafPage.fromJson({
+        'v': 1,
+        'tract': 'T',
+        'page': 'P',
+        'w': 900,
+        'h': 1273,
+        'boldEm': 1.0,
+        'leadEm': 1.0,
+        'fonts': fonts,
+        'els': const [],
+      });
+      final named = page({
+        'square': TalmudDafFontLoader.frankRuehlFaceName,
+        'title': TalmudDafFontLoader.frankRuehlFaceName,
+      });
+      expect(
+        style.fontsFor(named).square,
+        TalmudDafFontLoader.frankRuehlFamily,
+      );
+      expect(style.fontsFor(named).title, TalmudDafFontLoader.frankRuehlFamily);
+      expect(style.fontsFor(named).rashi, TalmudDafFontLoader.rashiFamily);
+      expect(style.missingFaces(named), isEmpty);
+      // גופן שאינו באוצריא אינו נטען: התפקיד נשאר בגופן של המהדורה ומדווח.
+      final foreign = page({'square': 'Romm Vilna'});
+      expect(style.fontsFor(foreign).square, TalmudDafFontLoader.squareFamily);
+      expect(style.missingFaces(foreign), {'Romm Vilna'});
+    });
+
     test('concurrent square faces share the same Rashi registration', () async {
       final bundle = _TrackingFontBundle();
       final frank = TalmudDafFontLoader.load(
