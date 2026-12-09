@@ -1242,11 +1242,11 @@ packages:
     dependency: "direct main"
     description:
       path: package
-      ref: "v1.4.1"
-      resolved-ref: "8a68a6cf427a725bb289d4fb9475b328f103bc6b"
+      ref: "v1.4.2"
+      resolved-ref: "9a6e62ef3e66a152873955f54ce85a3bcfe4e0e6"
       url: "https://github.com/palmoni5/mekorot.git"
     source: git
-    version: "1.4.1"
+    version: "1.4.2"
   otzaria_report_contract:
     dependency: "direct main"
     description:
