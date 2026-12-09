@@ -9,6 +9,54 @@ import 'package:otzaria/core/windowing/multiview/view_window_native.dart';
 import 'package:win32/win32.dart';
 
 void main() {
+  group('frameProblem (#6970)', () {
+    const ok = {
+      'applied': true,
+      'subclassed': true,
+      'clientTop': 1,
+      'captionHeight': 23,
+    };
+
+    test('מסגרת בלי כותרת אינה בעיה', () {
+      expect(Win32ViewWindowNative.frameProblem(ok, applying: true), isNull);
+      expect(
+        Win32ViewWindowNative.frameProblem({...ok, 'clientTop': 8}),
+        isNull,
+      );
+    });
+
+    test('כשל בהתקנה מחזיר את הסיבה של ה-runner', () {
+      expect(
+        Win32ViewWindowNative.frameProblem({
+          ...ok,
+          'applied': false,
+          'reason': 'not_dart_window',
+        }, applying: true),
+        'not applied: not_dart_window',
+      );
+    });
+
+    test('כותרת מערכת גלויה למרות ההתקנה', () {
+      expect(
+        Win32ViewWindowNative.frameProblem({...ok, 'clientTop': 31}),
+        'system caption visible',
+      );
+    });
+
+    test('חלון בלי ה-hook, ותשובה ישנה או ריקה', () {
+      expect(
+        Win32ViewWindowNative.frameProblem({...ok, 'subclassed': false}),
+        'frame hook missing',
+      );
+      expect(
+        Win32ViewWindowNative.frameProblem(true, applying: true),
+        'unexpected reply: true',
+      );
+      // חלון שנסגר לפני הבדיקה אינו בעיה במסגרת.
+      expect(Win32ViewWindowNative.frameProblem(const {}), isNull);
+    });
+  });
+
   test(
     'startDragging שולח את SC_MOVE של window_manager ולא WM_NCLBUTTONDOWN',
     () {

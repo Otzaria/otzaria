@@ -430,18 +430,20 @@ LRESULT CALLBACK FramelessViewProc(HWND hwnd, UINT message, WPARAM wparam,
 }
 
 // חלון Dart בלי כותרת, כמו החלון הראשי. רק חלון Dart של ה-thread הזה.
-bool InstallFramelessViewFrame(HWND root) {
-  if (!::IsWindow(root) || !IsDartHostWindow(root) ||
-      ::GetWindowThreadProcessId(root, nullptr) != ::GetCurrentThreadId()) {
-    return false;
+// מחזיר את סיבת הכשל, או nullptr כשהמסגרת הותקנה (גם אם כבר הייתה).
+const char* InstallFramelessViewFrame(HWND root) {
+  if (!::IsWindow(root)) return "not_window";
+  if (!IsDartHostWindow(root)) return "not_dart_window";
+  if (::GetWindowThreadProcessId(root, nullptr) != ::GetCurrentThreadId()) {
+    return "other_thread";
   }
   DWORD_PTR existing = 0;
   if (::GetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId,
                           &existing)) {
-    return true;
+    return nullptr;
   }
   if (!::SetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId, 0)) {
-    return false;
+    return "subclass_failed";
   }
   // כמו `SetTitleBarStyle`: מאפס את הרחבת ה-DWM ומחשב מחדש את המסגרת.
   const MARGINS margins = {0, 0, 0, 0};
@@ -449,7 +451,34 @@ bool InstallFramelessViewFrame(HWND root) {
   ::SetWindowPos(root, nullptr, 0, 0, 0, 0,
                  SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE |
                      SWP_NOACTIVATE | SWP_FRAMECHANGED);
-  return true;
+  return nullptr;
+}
+
+// מצב המסגרת בפועל, לדוח: כותרת מערכת גלויה נראית כ-clientTop בגובה הכותרת.
+flutter::EncodableMap FrameState(HWND root) {
+  flutter::EncodableMap state;
+  if (!::IsWindow(root)) return state;
+  DWORD_PTR existing = 0;
+  const LONG_PTR style = ::GetWindowLongPtr(root, GWL_STYLE);
+  RECT window = {};
+  POINT client = {0, 0};
+  ::GetWindowRect(root, &window);
+  ::ClientToScreen(root, &client);
+  const UINT dpi = ::GetDpiForWindow(root);
+  state[flutter::EncodableValue("subclassed")] = flutter::EncodableValue(
+      ::GetWindowSubclass(root, FramelessViewProc, kFramelessSubclassId,
+                          &existing) != FALSE);
+  state[flutter::EncodableValue("style")] =
+      flutter::EncodableValue(static_cast<int64_t>(style));
+  state[flutter::EncodableValue("zoomed")] =
+      flutter::EncodableValue(::IsZoomed(root) != FALSE);
+  state[flutter::EncodableValue("clientTop")] =
+      flutter::EncodableValue(static_cast<int>(client.y - window.top));
+  state[flutter::EncodableValue("captionHeight")] = flutter::EncodableValue(
+      ::GetSystemMetricsForDpi(SM_CYCAPTION, dpi ? dpi : 96));
+  state[flutter::EncodableValue("dpi")] =
+      flutter::EncodableValue(static_cast<int>(dpi));
+  return state;
 }
 
 // ה-HWND מארגומנט `{hwnd}` של הערוץ; 0 כשחסר או אינו מספר.
@@ -791,8 +820,23 @@ bool FlutterWindow::OnCreate() {
         // חלון Dart בלי כותרת המערכת, כמו החלון הראשי (P1f).
         if (call.method_name() == "makeFrameless") {
           const HWND hwnd = HwndArgument(call.arguments());
-          result->Success(flutter::EncodableValue(
-              hwnd != nullptr && InstallFramelessViewFrame(hwnd)));
+          const char* failure =
+              hwnd ? InstallFramelessViewFrame(hwnd) : "no_hwnd";
+          flutter::EncodableMap out = FrameState(hwnd);
+          out[flutter::EncodableValue("applied")] =
+              flutter::EncodableValue(failure == nullptr);
+          if (failure) {
+            out[flutter::EncodableValue("reason")] =
+                flutter::EncodableValue(std::string(failure));
+          }
+          result->Success(flutter::EncodableValue(out));
+          return;
+        }
+
+        // מצב המסגרת של חלון Dart אחרי הפריים הראשון, לדוח (#6970).
+        if (call.method_name() == "frameState") {
+          result->Success(
+              flutter::EncodableValue(FrameState(HwndArgument(call.arguments()))));
           return;
         }
 

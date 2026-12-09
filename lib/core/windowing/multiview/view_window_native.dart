@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/windowing/multiview/cocoa_view_window_native.dart';
 import 'package:otzaria/core/windowing/multiview/gtk_view_window_native.dart';
 import 'package:win32/win32.dart';
@@ -227,16 +228,66 @@ class Win32ViewWindowNative implements ViewWindowNative {
   Future<void> makeFrameless(int hwnd) async {
     if (!Platform.isWindows) return;
     try {
-      final done = await _channel.invokeMethod<bool>('makeFrameless', {
+      final state = await _channel.invokeMethod<Object?>('makeFrameless', {
         'hwnd': hwnd,
       });
-      if (done != true) debugPrint('makeFrameless: not applied');
-    } catch (e) {
+      _reportFrame('makeFrameless', frameProblem(state, applying: true), state);
+    } catch (e, st) {
       // בלי זה החלון נשאר עם מסגרת מערכת וכפתורים כפולים, אבל עובד.
-      debugPrint('makeFrameless failed: $e');
+      _reportFrame('makeFrameless', 'channel error: $e', null, st);
     }
   }
 
+  /// פעם אחת לכל בעיה: כל חלון חדש היה מוסיף אותה רשומה.
+  static final Set<String> _reportedFrameProblems = {};
+
+  static void _reportFrame(
+    String stage,
+    String? problem,
+    Object? state, [
+    StackTrace? stackTrace,
+  ]) {
+    if (problem == null) return;
+    debugPrint('$stage: $problem');
+    if (!_reportedFrameProblems.add('$stage $problem')) return;
+    ErrorLogFile.appendInBackground(
+      title: 'View window frame ($stage)',
+      error: problem,
+      stackTrace: stackTrace,
+      details: {'State': state?.toString()},
+    );
+  }
+
+  /// מה לא תקין במסגרת לפי תשובת ה-runner, או null. כותרת המערכת גלויה
+  /// כשאזור הלקוח מתחיל בגובה הכותרת או נמוך ממנו (#6970).
+  @visibleForTesting
+  static String? frameProblem(Object? state, {bool applying = false}) {
+    if (state is! Map) return 'unexpected reply: $state';
+    // מפה ריקה: החלון כבר נהרס, ואין מה לבדוק.
+    if (state.isEmpty && !applying) return null;
+    if (applying && state['applied'] != true) {
+      return 'not applied: ${state['reason'] ?? 'unknown'}';
+    }
+    if (state['subclassed'] != true) return 'frame hook missing';
+    final clientTop = state['clientTop'];
+    final caption = state['captionHeight'];
+    if (clientTop is int && caption is int && caption > 0) {
+      if (clientTop >= caption) return 'system caption visible';
+    }
+    return null;
+  }
+
+  /// ב-Windows אין כאן מה לחשוף; רק בודקים שכותרת המערכת הוסרה בפועל.
   @override
-  Future<void> reveal(int hwnd) async {}
+  Future<void> reveal(int hwnd) async {
+    if (!Platform.isWindows) return;
+    try {
+      final state = await _channel.invokeMethod<Object?>('frameState', {
+        'hwnd': hwnd,
+      });
+      _reportFrame('reveal', frameProblem(state), state);
+    } catch (e, st) {
+      _reportFrame('reveal', 'channel error: $e', null, st);
+    }
+  }
 }
