@@ -56,16 +56,14 @@ void main() {
     bool link = false,
   }) async {
     if (link) {
-      final action =
-          ExternalUriRouter.parseUri(
-                Uri(
-                  scheme: 'otzaria',
-                  host: 'open',
-                  path: '/gematria',
-                  queryParameters: {'q': text},
-                ),
-              )
-              as OpenToolAction;
+      final action = ExternalUriRouter.parseUri(
+        Uri(
+          scheme: 'otzaria',
+          host: 'open',
+          path: '/gematria',
+          queryParameters: {'q': text},
+        ),
+      ) as OpenToolAction;
       inbox.post(action.query!);
     } else {
       await tester.enterText(find.byType(TextField), text);
@@ -151,5 +149,56 @@ void main() {
     await completeSearch(tester);
     expect(inbox.take()?.text, '3');
     expect(tester.takeException(), isNull);
+  });
+
+  group('ערך הגימטריה בזמן ההקלדה (#7013)', () {
+    const liveValue = ValueKey('gematria-live-value');
+
+    String? shownValue(WidgetTester tester) {
+      final found = find.byKey(liveValue);
+      if (found.evaluate().isEmpty) return null;
+      return tester.widget<Text>(found).data;
+    }
+
+    testWidgets('מוצג ומתעדכן בכל אות, לפני החיפוש', (tester) async {
+      await pumpScreen(tester);
+      await tester.enterText(find.byType(TextField), 'ש');
+      await tester.pump();
+      expect(shownValue(tester), '300');
+
+      await tester.enterText(find.byType(TextField), 'שלום');
+      await tester.pump();
+      expect(shownValue(tester), '376');
+      // לא בוצע חיפוש: אין שורת סיכום ואין ספינר.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('ערך גימטריה'), findsNothing);
+    });
+
+    testWidgets('לפי הגדרות החישוב של החיפוש (עם הכולל, גימטריה קטנה)', (
+      tester,
+    ) async {
+      await Settings.setValue<bool>('key-gematria-use-with-kolel', true);
+      await pumpScreen(tester);
+      await tester.enterText(find.byType(TextField), 'שלום עולם');
+      await tester.pump();
+      expect(shownValue(tester), '524');
+
+      await Settings.setValue<bool>('key-gematria-use-with-kolel', false);
+      await Settings.setValue<bool>('key-gematria-use-small', true);
+      await tester.enterText(find.byType(TextField), 'שלום');
+      await tester.pump();
+      expect(shownValue(tester), '16');
+    });
+
+    for (final text in ['', '26', 'abc', "׳״'"]) {
+      testWidgets('לא מוצג לקלט "$text"', (tester) async {
+        await pumpScreen(tester);
+        await tester.enterText(find.byType(TextField), 'שלום');
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump();
+        expect(shownValue(tester), isNull);
+      });
+    }
   });
 }
