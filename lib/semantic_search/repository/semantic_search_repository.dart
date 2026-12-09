@@ -1769,6 +1769,8 @@ class SemanticSearchRepository {
         _windowsIdentityFile(paths),
       ).writeAsString(release.identityDigest, flush: true);
     }
+    // איחוד או פינוי שהתחילו בזמן ההורדה (אחרי חימום) תופסים את הסט.
+    await _stopCompaction();
     try {
       await _backend.installVectors(
         SemanticInstallRequest(

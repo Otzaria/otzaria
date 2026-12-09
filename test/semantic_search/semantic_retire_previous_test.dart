@@ -159,6 +159,44 @@ void main() {
     expect(backend.installRequests, hasLength(2));
   });
 
+  test('פינוי שהתחיל בזמן ההורדה מבוטל לפני ההתקנה', () async {
+    final warmUp = Completer<void>();
+    final retire = Completer<void>();
+    final download = Completer<void>();
+    final backend = FakeBackend()
+      ..vectors = SemanticVectorsSummary(
+        present: true,
+        modelFamilyId: installedV30.modelFamilyId,
+        libraryVersion: 29,
+        libraryReleaseTag: 'v29',
+        generation: 7,
+      )
+      ..warmUpGate = warmUp
+      ..retireGate = retire;
+    final downloads = FakeDownloads()..gate = download;
+    final repo = buildRepository(
+      root: root,
+      backend: backend,
+      locator: FakeLocator(releaseV30()),
+      download: downloads.call,
+    );
+
+    await repo.ensureOpen();
+    final install = repo.enableAndDownload();
+    await waitFor(() => downloads.urls.isNotEmpty);
+    warmUp.complete();
+    await waitFor(() => backend.retireDirs.isNotEmpty);
+    download.complete();
+    await waitFor(() => backend.retireCancel!.isCancelled);
+    expect(backend.installRequests, isEmpty);
+    retire.complete();
+    await install;
+
+    expect(backend.installRequests, hasLength(1));
+    await waitFor(() => backend.retiredDirs.isNotEmpty);
+    expect(backend.retireDirs, hasLength(2));
+  });
+
   for (final move in [false, true]) {
     test('סגירת נתונים ממתינה לפינוי ומבטלת אותו (העברה: $move)', () async {
       final gate = Completer<void>();
