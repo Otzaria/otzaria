@@ -1,6 +1,8 @@
 #include "activation_gate.h"
 
+#include <initializer_list>
 #include <iostream>
+#include <vector>
 
 namespace {
 
@@ -82,6 +84,38 @@ void TestFocusPolicy() {
   Check(!veto(kMainView, kInactive), "active window cannot retain focus");
   Check(!veto(kDartView, kNone), "no active window");
   Check(!veto(kNone, kMain), "clearing focus");
+}
+
+// #6956: קישור שנשלח למופע פתוח מעלה את חלון אוצריא שהיה פעיל אחרון —
+// העליון בסדר Z — ולא את הראשי.
+void TestLinkRaiseWindow() {
+  const auto pick = [](std::initializer_list<Window> z_order,
+                       std::initializer_list<Window> hidden,
+                       std::initializer_list<Window> minimized) {
+    const std::vector<Window> windows(z_order);
+    const auto in = [](std::initializer_list<Window> list, Window w) {
+      for (const Window item : list) {
+        if (item == w) return true;
+      }
+      return false;
+    };
+    return otzaria::PickLinkRaiseWindow(
+        windows, ClassOf, [&](Window w) { return !in(hidden, w); },
+        [&](Window w) { return in(minimized, w); });
+  };
+  Check(pick({kDart, kMain}, {}, {}) == kDart,
+        "link raises the last active Dart window, not the main");
+  Check(pick({kMain, kDart}, {}, {}) == kMain, "link raises the active main");
+  Check(pick({kForeign, kOtherControl, kDart, kMain}, {}, {}) == kDart,
+        "non-Otzaria windows of the process are skipped");
+  Check(pick({kMain, kDart}, {kMain}, {}) == kDart,
+        "a hidden (closed) main is skipped");
+  Check(pick({kDart, kMain}, {}, {kDart}) == kMain,
+        "a minimized window yields to a restored one");
+  Check(pick({kDart, kMain}, {}, {kDart, kMain}) == kDart,
+        "all minimized: the topmost is restored");
+  Check(pick({kMain}, {kMain}, {}) == kNone,
+        "nothing visible: no window is raised");
 }
 
 #ifdef _WIN32
@@ -187,6 +221,7 @@ void TestNativeFocus() {
 
 int main() {
   TestFocusPolicy();
+  TestLinkRaiseWindow();
 #ifdef _WIN32
   TestNativeFocus();
 #endif
