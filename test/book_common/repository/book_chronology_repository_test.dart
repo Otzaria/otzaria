@@ -69,7 +69,10 @@ void main() {
   });
   tearDown(() async => temporary.delete(recursive: true));
 
-  BookChronologyRepository repository(List<Book> books) {
+  BiographiesRepository biographies(
+    List<Book> books, {
+    void Function()? onBundleRead,
+  }) {
     final payload = {
       'format': 'biographies-app',
       'version': 1,
@@ -90,19 +93,31 @@ void main() {
       'version': 1,
       'authors': {'א': 'a', 'alias': 'a', 'ב': 'b'},
     };
-    return BookChronologyRepository(
-      biographies: BiographiesRepository(
-        updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
-        libraryBooks: () async => books,
-        loadAsset: (key) async => ByteData.sublistView(
+    return BiographiesRepository(
+      updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
+      libraryBooks: () async => books,
+      loadAsset: (key) async {
+        if (key == BiographiesRepository.bundledAssetKey) onBundleRead?.call();
+        return ByteData.sublistView(
           Uint8List.fromList(
             key == AuthorBiographyLinks.assetKey
                 ? utf8.encode(jsonEncode(links))
                 : gzip.encode(utf8.encode(jsonEncode(payload))),
           ),
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  BookChronologyRepository repository(List<Book> books) =>
+      BookChronologyRepository(biographies: biographies(books));
+
+  Future<int?> loadedYear(BookChronologyRepository repo, int bookId) async {
+    // הטעינה קוראת קבצים (I/O אמיתי), ולכן ממתינים בזמן אמת ולא בתור האירועים.
+    for (var i = 0; i < 250 && repo.cachedDeathYearById(bookId) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    return repo.cachedDeathYearById(bookId);
   }
 
   test('resolves explicit author mappings without fuzzy matching', () async {
@@ -182,13 +197,40 @@ void main() {
     final repo = repository(books);
     // הקריאה הראשונה מתחילה טעינה ואינה ממתינה לה.
     expect(repo.cachedDeathYearById(7), isNull);
-    // הטעינה קוראת קבצים (I/O אמיתי), ולכן ממתינים בזמן אמת ולא בתור האירועים.
-    for (var i = 0; i < 250 && repo.cachedDeathYearById(7) == null; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    expect(repo.cachedDeathYearById(7), 1204);
+    expect(await loadedYear(repo, 7), 1204);
     expect(repo.cachedDeathYearById(8), 1500);
     expect(repo.cachedDeathYearById(9), isNull);
+  });
+
+  test(
+    'the years by book id do not keep the biographies bundle (#6877)',
+    () async {
+      var reads = 0;
+      final bios = biographies([
+        TextBook(title: 'ישן', author: 'א', id: 7),
+      ], onBundleRead: () => reads++);
+      expect(
+        await loadedYear(BookChronologyRepository(biographies: bios), 7),
+        1204,
+      );
+      expect(reads, 1);
+      // החבילה המפוענחת לא נשמרה: מסך הביוגרפיות קורא אותה מחדש.
+      expect(await bios.loadAll(), hasLength(2));
+      expect(reads, 2);
+    },
+  );
+
+  test('a bundle that a view already loaded is not decoded again', () async {
+    var reads = 0;
+    final bios = biographies([
+      TextBook(title: 'ישן', author: 'א', id: 7),
+    ], onBundleRead: () => reads++);
+    await bios.loadAll();
+    expect(
+      await loadedYear(BookChronologyRepository(biographies: bios), 7),
+      1204,
+    );
+    expect(reads, 1);
   });
 
   test('missing biographies preserve availability of the catalog', () async {
