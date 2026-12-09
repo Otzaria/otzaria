@@ -210,24 +210,17 @@ void main() {
       expect(brokenLine.error, ReportMessages.invalidCharacters);
     });
 
-    test('בלי דיווח חופשי ההודעות אינן מפנות אליו (issue #7003)', () {
+    test('ההודעות אינן מפנות לדיווח חופשי (issue #7003)', () {
       TextCorrectionDraft draft(String text) => evaluateCorrectionDraft(
         original: original,
         mode: ProposalMode.replace,
         editedText: text,
-        offersFreeText: false,
       );
-      expect(
-        draft(original.target).error,
-        ReportMessages.proposalIdenticalNoFreeText,
-      );
-      expect(
-        draft('ב\uD83D').error,
-        ReportMessages.invalidCharactersNoFreeText,
-      );
+      expect(draft(original.target).error, ReportMessages.proposalIdentical);
+      expect(draft('ב\uD83D').error, ReportMessages.invalidCharacters);
       for (final message in [
-        ReportMessages.proposalIdenticalNoFreeText,
-        ReportMessages.invalidCharactersNoFreeText,
+        ReportMessages.proposalIdentical,
+        ReportMessages.invalidCharacters,
       ]) {
         expect(message, isNot(contains('דיווח חופשי')));
       }
@@ -286,8 +279,8 @@ void main() {
     testWidgets('[T2] שדה העריכה טעון מראש, והמקור מוצג בנפרד', (tester) async {
       await pumpTab(tester);
 
-      expect(find.text('הצעת תיקון'), findsOneWidget);
-      expect(find.text('דיווח חופשי'), findsOneWidget);
+      // אין בחירה בין הצעת תיקון לדיווח חופשי (#7003).
+      expect(find.text('דיווח חופשי'), findsNothing);
       expect(
         tester.widget<TextField>(proposalField()).controller!.text,
         'אֱלֹהִ֑ים',
@@ -412,8 +405,7 @@ void main() {
       expect(
         find.text(
           'The proposal is identical to the original. Change the text or '
-          'select Delete passage. If you have no correction, choose '
-          'Free-text report.',
+          'select Delete passage.',
         ),
         findsOneWidget,
       );
@@ -452,26 +444,6 @@ void main() {
       final data = await saveForLater(tester, submissions);
       expect(data.correction!.originalSelection, isNull);
       expect(data.correction!.proposedText, '$_line.');
-    });
-
-    testWidgets('מעבר לדיווח חופשי שולח בלי הצעה', (tester) async {
-      final submissions = await pumpTab(tester);
-
-      await tester.tap(find.text('דיווח חופשי'));
-      await tester.pumpAndSettle();
-      expect(proposalField(), findsNothing);
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('report-details-field')),
-          matching: find.byType(TextField),
-        ),
-        'הסבר חופשי',
-      );
-      await tester.pumpAndSettle();
-
-      final data = await saveForLater(tester, submissions);
-      expect(data.correction, isNull);
-      expect(data.errorDetails, 'הסבר חופשי');
     });
 
     testWidgets('דיווח גדול מדי: הדיאלוג לא נסגר וההצעה נשארת בשדה', (

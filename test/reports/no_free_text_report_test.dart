@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/reports/view_scope.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -117,9 +118,7 @@ void main() {
 
     expect(sendButton(tester, 'אוצריא'), isNull);
     expect(
-      find.text(
-        'טיוטה זו נשמרה בלי הצעת תיקון, ולכן אי אפשר לשלוח אותה. אפשר להעתיק ממנה את הפירוט ולהשליך אותה.',
-      ),
+      find.text(ReportMessages.correctionUnavailableForDraft),
       findsOneWidget,
     );
   });
@@ -173,9 +172,7 @@ void main() {
 
     expect(find.byType(RegularReportTab), findsNothing);
     expect(
-      find.text(
-        'לא ניתן לדווח על קטע זה: אין לו שורת מקור מאומתת במאגר הספרייה, ודיווח על טעות נשלח רק כהצעת תיקון מדויקת.',
-      ),
+      find.text(reportText(context, ReportMessages.correctionUnavailable)),
       findsOneWidget,
     );
     UiSnack.hide();

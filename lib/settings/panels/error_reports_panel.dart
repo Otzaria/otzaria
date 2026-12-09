@@ -702,8 +702,6 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
             TextCorrectionEditor(
               original: correction,
               restoreProposal: true,
-              // אין בפאנל מעבר לדיווח חופשי, בשום מקור.
-              offersFreeText: false,
               fontSize: Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16,
               onChanged: (draft) {
                 _draft = draft;

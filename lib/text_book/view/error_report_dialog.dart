@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
-import 'package:otzaria/reports/book_report_selection.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/reports/view_scope.dart';
 
@@ -17,12 +16,12 @@ import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
-import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -42,8 +41,6 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
-import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart'
-    show rtlSelectionPriming;
 import 'package:otzaria/utils/text/ref_helper.dart';
 
 /// נתוני הדיווח שנאספו מתיבת סימון הטקסט + פירוט הטעות שהמשתמש הקליד.
@@ -52,11 +49,9 @@ class ReportedErrorData {
   final String errorDetails; // פירוט הטעות (שדה טקסט נוסף)
   final String? senderEmail;
 
-  /// הצעת תיקון מובנית; null בדיווח חופשי.
+  /// הצעת תיקון מובנית; null רק בהצעת יעד לקישור.
   final TextCorrection? correction;
   final LinkTargetReportData? linkTarget;
-  final BookReportSelection? selection;
-  final String? selectionContext;
 
   const ReportedErrorData({
     required this.selectedText,
@@ -64,8 +59,6 @@ class ReportedErrorData {
     this.senderEmail,
     this.correction,
     this.linkTarget,
-    this.selection,
-    this.selectionContext,
   });
 }
 
@@ -384,27 +377,6 @@ class ErrorReportHelper {
     return sanitizeReportText(content[preferredLineNumber]);
   }
 
-  /// Free reports from file-backed, user and version books also let the user
-  /// select an occurrence within the complete displayed line, without needing
-  /// an official structured-correction source.
-  static String resolveReportSelectionSource({
-    required List<String> content,
-    required int lineIndex,
-    required String selectedText,
-    String? originalLine,
-    String? reportNote,
-  }) {
-    if (reportNote != null) return reportNote;
-    final raw =
-        originalLine ??
-        (lineIndex >= 0 && lineIndex < content.length
-            ? content[lineIndex]
-            : null);
-    if (raw == null) return selectedText;
-    final displayed = sanitizeReportText(raw);
-    return displayed.contains(selectedText) ? displayed : selectedText;
-  }
-
   static bool isSefariaSourceFolder(String? sourceFolder) {
     final normalizedSource = sourceFolder?.trim().toLowerCase() ?? '';
     return normalizedSource.contains('sefariatootzaria') ||
@@ -700,22 +672,21 @@ class ErrorReportHelper {
     final normalizedLibraryVersion = libraryVersion.trim().isEmpty
         ? 'unknown'
         : libraryVersion.trim();
-    // הצעת תיקון בלי הצעה (null, מדיווח שמור מגרסה קודמת) נשלחת כדיווח חופשי.
-    final correction =
-        source == null || reportData.correction?.proposedText == null
-        ? null
-        : reportData.correction;
+    final correction = reportData.correction;
     final linkTarget = reportData.linkTarget;
     if (linkTarget != null && correction != null) {
       throw ArgumentError('A link proposal cannot contain a text correction');
+    }
+    // אין דיווח חופשי (#7003): דיווח על ספר הוא הצעת תיקון מלאה על שורת מקור.
+    if (linkTarget == null &&
+        (source == null || correction?.proposedText == null)) {
+      throw ArgumentError('A book report needs a text correction');
     }
     const fit = DirectErrorReport.fitDisplayField;
     return DirectErrorReport(
       schemaVersion: DirectErrorReport.currentSchemaVersion,
       reportKind: linkTarget != null
           ? DirectErrorReportKind.linkTarget
-          : correction == null
-          ? DirectErrorReportKind.freeText
           : DirectErrorReportKind.textCorrection,
       correction: correction,
       linkTarget: linkTarget,
@@ -754,12 +725,7 @@ class ErrorReportHelper {
       ),
       errorDetails: replaceLoneSurrogates(reportData.errorDetails),
       contextText: fit(
-        replaceLoneSurrogates(
-          reportData.selectionContext == null ||
-                  contextText.startsWith(reportData.selectionContext!)
-              ? contextText
-              : '${reportData.selectionContext}\n\n$contextText',
-        ),
+        replaceLoneSurrogates(contextText),
         DirectErrorReport.maxContextTextLength,
       ),
       filePath: bookDetails['נתיב הקובץ'] ?? '',
@@ -909,8 +875,8 @@ class ErrorReportHelper {
   /// - [reportBook]: Optional book override for reports that target a secondary text
   /// - [reportLine]: השורה הגולמית ב-[savedSelectedIndex] כש-[reportContent] אינו
   ///   הספר כולו (מפרש); בלעדיה אין מסלול הצעת תיקון.
-  /// - [reportNote]: טקסט תצוגה של הערת שוליים ומיקומה; מחייב דיווח חופשי
-  ///   כדי שהצעת תיקון לא תחול בטעות על שורת האב.
+  /// - [reportNote]: טקסט תצוגה של הערת שוליים ומיקומה. הצעת תיקון לא תחול
+  ///   בטעות על שורת האב, ולכן אין לה טופס דיווח.
   static Future<void> showErrorReportDialog({
     required BuildContext context,
     required String selectedText,
@@ -957,14 +923,6 @@ class ErrorReportHelper {
       preferredLineNumber: currentLineNumber,
       reportNote: reportNote,
     );
-    final bookDetails = await BookDetailsService().getBookDetails(
-      effectiveBook,
-    );
-    final directReportTargetLabel = resolveDirectReportTargetLabel(
-      bookDetails['תיקיית המקור'],
-    );
-    final isDictaSource = isDictaSourceFolder(bookDetails['תיקיית המקור']);
-    final isSefariaSource = isSefariaSourceFolder(bookDetails['תיקיית המקור']);
     // הצעת תיקון נבנית רק על השורה הגולמית מה-DB, לא על הטקסט המעובד שהוצג.
     final source = await resolveReportSource(
       book: effectiveBook,
@@ -977,6 +935,23 @@ class ErrorReportHelper {
       selectedText: selectedText,
       reportNote: reportNote,
     );
+    if (!context.mounted) return;
+    // אין דיווח חופשי (#7003): בלי שורת מקור להצעת תיקון אין מה לשלוח.
+    if (correctionTemplate == null) {
+      UiSnack.showError(
+        reportText(context, ReportMessages.correctionUnavailable),
+        window: AppWindowKeys.of(context),
+      );
+      return;
+    }
+    final bookDetails = await BookDetailsService().getBookDetails(
+      effectiveBook,
+    );
+    final directReportTargetLabel = resolveDirectReportTargetLabel(
+      bookDetails['תיקיית המקור'],
+    );
+    final isDictaSource = isDictaSourceFolder(bookDetails['תיקיית המקור']);
+    final isSefariaSource = isSefariaSourceFolder(bookDetails['תיקיית המקור']);
 
     if (!context.mounted) return;
     final lineIndex = currentLineNumber;
@@ -995,15 +970,7 @@ class ErrorReportHelper {
             wordsAfter: 4,
           ).contextText,
         );
-    final selectionSource = resolveReportSelectionSource(
-      content: effectiveContent,
-      lineIndex: lineIndex,
-      selectedText: displayedText,
-      originalLine: source?.originalLine ?? reportLine,
-      reportNote: reportNote,
-    );
     final target = <String, dynamic>{
-      'selectionSource': selectionSource,
       'bookTitle': bookTitle,
       'selectedText': displayedText,
       'reportNote': reportNote,
@@ -1012,7 +979,7 @@ class ErrorReportHelper {
       'directReportTargetLabel': directReportTargetLabel,
       'isDictaSource': isDictaSource,
       'isSefariaSource': isSefariaSource,
-      'correctionTemplate': correctionTemplate?.toJson(),
+      'correctionTemplate': correctionTemplate.toJson(),
       'contextText': contextText,
       'currentRef': await refFromIndex(
         lineIndex,
@@ -1110,7 +1077,6 @@ class ErrorReportHelper {
     ].join('\n');
     final target = <String, dynamic>{
       'capturedAt': capturedAt.toIso8601String(),
-      'selectionSource': linkContext.linkedText,
       'bookTitle': book.title,
       'selectedText': linkContext.linkedText,
       'fontSize': fontSize,
@@ -1222,26 +1188,14 @@ class ErrorReportHelper {
       UiSnack.showError(reportText(context, ReportMessages.linkDraftInvalid));
       return;
     }
+    // טיוטה ישנה בלי תבנית (דיווח חופשי מגרסה קודמת) נפתחת לעיון ולהשלכה בלבד.
     final template = TextCorrection.fromJson(target['correctionTemplate']);
-    final selectionSource =
-        target['selectionSource'] as String? ??
-        target['selectedText'] as String;
-    final selection = BookReportSelection.unique(
-      selectionSource,
-      target['selectedText'] as String,
-    );
     final initialForm = <String, dynamic>{
-      'mode': linkContext != null
-          ? 'linkTarget'
-          : template == null
-          ? 'freeText'
-          : 'correction',
+      'mode': linkContext != null ? 'linkTarget' : 'correction',
       if (linkContext != null) 'proposedTarget': '',
       'details': '',
       'proposedText': template?.target ?? '',
       'proposalMode': 'replace',
-      'selectionStart': selection?.start,
-      'selectionEnd': selection?.end,
     };
     final draft = BookReportDraftCubit(
       target: target,
@@ -1273,10 +1227,6 @@ class ErrorReportHelper {
         restored != null &&
         template != null &&
         !await draftSourceMatches(target);
-    String reportContext(ReportedErrorData data) => [
-      if (data.selectionContext != null) data.selectionContext!,
-      target['contextText'] as String,
-    ].join('\n\n');
     DirectErrorReport build(ReportedErrorData data) => buildDirectReport(
       senderEmail: data.senderEmail!,
       reportData: data,
@@ -1284,7 +1234,7 @@ class ErrorReportHelper {
       currentRef: target['currentRef'] as String,
       bookDetails: Map<String, String>.from(target['bookDetails'] as Map),
       lineNumber: target['lineNumber'] as int,
-      contextText: reportContext(data),
+      contextText: target['contextText'] as String,
       libraryVersion: target['libraryVersion'] as String,
       source: source,
       createdAt: createdAt,
@@ -1300,7 +1250,6 @@ class ErrorReportHelper {
           context,
           (_) => TabbedReportDialog(
             selectedText: target['selectedText'] as String,
-            selectionSource: selectionSource,
             fontSize: (target['fontSize'] as num).toDouble(),
             bookTitle: target['bookTitle'] as String,
             currentLineNumber: target['lineNumber'] as int,
@@ -1315,7 +1264,7 @@ class ErrorReportHelper {
             validateBeforeSubmit: (data) async {
               final unavailableMessage = reportText(
                 context,
-                'מקור הספר השתנה או אינו זמין. אפשר לשמור את הטיוטה או לעבור במפורש לדיווח חופשי.',
+                'מקור הספר השתנה או אינו זמין. אפשר לשמור את הטיוטה ולהתחיל דיווח חדש מהספר המעודכן.',
               );
               final tooLargeMessage = reportText(
                 context,
@@ -1348,7 +1297,7 @@ class ErrorReportHelper {
           target['currentRef'] as String,
           Map<String, String>.from(target['bookDetails'] as Map),
           target['lineNumber'] as int,
-          reportContext(data),
+          target['contextText'] as String,
           target['libraryVersion'] as String,
           source: source,
           reportId: draft.reportId,
@@ -1383,7 +1332,6 @@ String widgetHash(String bookTitle, String currentRef, String selectedText) {
 /// טופס דיווח על טעות בספר.
 class TabbedReportDialog extends StatefulWidget {
   final String selectedText;
-  final String? selectionSource;
   final double fontSize;
   final String bookTitle;
   final int currentLineNumber;
@@ -1399,7 +1347,6 @@ class TabbedReportDialog extends StatefulWidget {
   const TabbedReportDialog({
     super.key,
     required this.selectedText,
-    this.selectionSource,
     required this.fontSize,
     required this.bookTitle,
     required this.currentLineNumber,
@@ -1420,8 +1367,8 @@ class TabbedReportDialog extends StatefulWidget {
 /// הגובה שבו טופס הצעת התיקון נכנס כמעט בלי גלילה.
 const double _comfortableReportDialogHeight = 660;
 
-/// טופס בלי עורך תיקון קצר; הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
-const double _freeTextReportDialogHeight = 560;
+/// טופס בלי עורך תיקון (הצעת יעד לקישור) קצר; הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
+const double _compactReportDialogHeight = 560;
 
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
   bool _leaving = false;
@@ -1444,7 +1391,7 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
 
     // בחלון צר הדיאלוג במסך מלא (DD-16), והגובה כאן חל רק בחלון רחב.
     final height = widget.correctionTemplate == null
-        ? math.min(availableHeight, _freeTextReportDialogHeight)
+        ? math.min(availableHeight, _compactReportDialogHeight)
         // במסך נמוך 70% חותך את הטופס; המסגרת מגבילה לגובה החלון.
         : math.max(
             availableHeight * 0.7,
@@ -1480,7 +1427,6 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
   Widget _buildRegularReportTab() {
     return RegularReportTab(
       selectedText: widget.selectedText,
-      selectionSource: widget.selectionSource,
       fontSize: widget.fontSize,
       directReportTargetLabel: widget.directReportTargetLabel,
       bookTitle: widget.bookTitle,
@@ -1549,16 +1495,16 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
 /// Regular report tab widget
 class RegularReportTab extends StatefulWidget {
   final String selectedText;
-  final String? selectionSource;
   final double fontSize;
   final String directReportTargetLabel;
   final String bookTitle;
   final bool isDictaSource;
 
-  /// ספריא מבקשת טקסט שגוי ומתוקן בלבד, ולכן אין לה דיווח חופשי כשיש עורך תיקון.
+  /// ספריא מבקשת טקסט שגוי ומתוקן בלבד; הטופס מציג לה הנחיות דיווח.
   final bool isSefariaSource;
 
-  /// השורה הגולמית (ובחירה אם אותרה). null = אין מקור מוסמך — רק דיווח חופשי.
+  /// השורה הגולמית (ובחירה אם אותרה). null שלא בהצעת יעד לקישור = טיוטה ישנה
+  /// בלי הצעת תיקון, שאי אפשר לשלוח (#7003).
   final TextCorrection? correctionTemplate;
   final Map<String, dynamic>? linkContext;
 
@@ -1581,7 +1527,6 @@ class RegularReportTab extends StatefulWidget {
   const RegularReportTab({
     super.key,
     required this.selectedText,
-    this.selectionSource,
     required this.fontSize,
     required this.directReportTargetLabel,
     this.bookTitle = '',
@@ -1604,8 +1549,6 @@ class RegularReportTab extends StatefulWidget {
   State<RegularReportTab> createState() => _RegularReportTabState();
 }
 
-enum _ReportMode { correction, freeText, linkTarget }
-
 const String _sendShortcut = 'ctrl+enter';
 
 class _RegularReportTabState extends State<RegularReportTab> {
@@ -1616,40 +1559,20 @@ class _RegularReportTabState extends State<RegularReportTab> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _targetController = TextEditingController();
   final _emailKey = GlobalKey<ReportSenderEmailFieldState>();
-  final _quoteSelectionNotifier = SelectionListenerNotifier();
-  final _quoteSelectionKey = GlobalKey();
-  late _ReportMode _mode;
   late String _editorText;
   late ProposalMode _proposalMode;
   TextCorrectionDraft? _draft;
-  BookReportSelection? _selection;
   bool _validating = false;
-  bool _quoteSelectionReadScheduled = false;
-
-  String get _selectionSource => widget.selectionSource ?? widget.selectedText;
-  late final TextDirection _quoteDirection = reportContentDirection(
-    _selectionSource,
-  );
 
   bool get _isLinkTarget => widget.linkContext != null;
 
-  bool get _isCorrection => !_isLinkTarget && _mode == _ReportMode.correction;
+  bool get _isCorrection => !_isLinkTarget && widget.correctionTemplate != null;
 
   bool get _validTarget =>
       _targetController.text.trim().isNotEmpty &&
       _targetController.text.length <=
           LinkTargetReportData.maxProposedTargetLength &&
       !hasLoneSurrogate(_targetController.text);
-
-  /// לספריא אין דיווח חופשי, אלא אם השורה עצמה חוסמת הצעת תיקון.
-  bool get _offersFreeText {
-    final line = widget.correctionTemplate?.originalLine;
-    return widget.sourceChanged ||
-        !widget.isSefariaSource ||
-        line == null ||
-        hasLoneSurrogate(line) ||
-        line.length > TextCorrection.maxTextLength;
-  }
 
   bool get _hasDetails => _detailsController.text.trim().isNotEmpty;
 
@@ -1669,8 +1592,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   bool get _canSubmit {
     if (_validating) return false;
     if (_isLinkTarget) return _validTarget;
-    if (!_isCorrection) return _hasDetails;
-    if (widget.sourceChanged) return false;
+    if (!_isCorrection || widget.sourceChanged) return false;
     final draft = _draft;
     return draft != null && draft.isValid && draft.hasProposal;
   }
@@ -1678,13 +1600,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   @override
   void initState() {
     super.initState();
-    _quoteSelectionNotifier.addListener(_handleQuoteSelectionChanged);
     final form = widget.initialForm;
-    _mode = _isLinkTarget
-        ? _ReportMode.linkTarget
-        : widget.correctionTemplate == null || form?['mode'] == 'freeText'
-        ? _ReportMode.freeText
-        : _ReportMode.correction;
     _detailsController.text = form?['details'] as String? ?? '';
     _targetController.text = form?['proposedTarget'] as String? ?? '';
     // לא נשמרת בטיוטה: טיוטה ישנה לא תדרוס כתובת שהשתנתה מאז בהגדרות.
@@ -1696,25 +1612,17 @@ class _RegularReportTabState extends State<RegularReportTab> {
     _proposalMode = form?['proposalMode'] == 'delete'
         ? ProposalMode.delete
         : ProposalMode.replace;
-    final start = form?['selectionStart'];
-    final end = form?['selectionEnd'];
-    if (start is int && end is int) {
-      final selection = BookReportSelection(start, end);
-      if (selection.isValidFor(_selectionSource)) _selection = selection;
-    }
     if (widget.correctionTemplate case final original?) {
       _draft = evaluateCorrectionDraft(
         original: original,
         mode: _proposalMode,
         editedText: _editorText,
-        offersFreeText: _offersFreeText,
       );
     }
   }
 
   @override
   void dispose() {
-    _quoteSelectionNotifier.dispose();
     _detailsController.dispose();
     _targetController.dispose();
     _emailController.dispose();
@@ -1750,53 +1658,12 @@ class _RegularReportTabState extends State<RegularReportTab> {
   }
 
   Map<String, dynamic> get _form => {
-    'mode': _mode.name,
+    'mode': _isLinkTarget ? 'linkTarget' : 'correction',
     if (_isLinkTarget) 'proposedTarget': _targetController.text,
     'details': _detailsController.text,
     'proposedText': _editorText,
     'proposalMode': _proposalMode.name,
-    'selectionStart': _selection?.start,
-    'selectionEnd': _selection?.end,
   };
-
-  void _handleQuoteSelectionChanged() {
-    if (!mounted || rtlSelectionPriming || _quoteSelectionReadScheduled) return;
-    _quoteSelectionReadScheduled = true;
-    // Selection fragments notify before both edges finish updating. Read after
-    // that synchronous change, before the next input can clear the selection.
-    scheduleMicrotask(() {
-      _quoteSelectionReadScheduled = false;
-      if (!mounted ||
-          rtlSelectionPriming ||
-          !_quoteSelectionNotifier.registered) {
-        return;
-      }
-      _readQuoteSelection();
-    });
-  }
-
-  void _readQuoteSelection() {
-    final selected = _quoteSelectionNotifier.selection.range;
-    if (selected == null) return;
-    final range = BookReportSelection(
-      math.min(selected.startOffset, selected.endOffset),
-      math.max(selected.startOffset, selected.endOffset),
-    );
-    if (!range.isValidFor(_selectionSource) ||
-        (_selection?.start == range.start && _selection?.end == range.end)) {
-      return;
-    }
-    setState(() => _selection = range);
-    _draftChanged();
-  }
-
-  void _clearQuoteSelection() {
-    _quoteSelectionKey.currentContext
-        ?.findAncestorStateOfType<SelectableRegionState>()
-        ?.clearSelection();
-    setState(() => _selection = null);
-    _draftChanged();
-  }
 
   void _draftChanged() {
     widget.onDraftChanged?.call(_form);
@@ -1915,35 +1782,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  if (!_isLinkTarget &&
-                      widget.correctionTemplate != null &&
-                      _offersFreeText) ...[
-                    AppSegmentedControl<_ReportMode>(
-                      options: [
-                        SegmentOption(
-                          value: _ReportMode.correction,
-                          label: context.settingsText('הצעת תיקון'),
-                          icon: FluentIcons.text_edit_style_24_regular,
-                        ),
-                        SegmentOption(
-                          value: _ReportMode.freeText,
-                          label: context.settingsText('דיווח חופשי'),
-                          icon: FluentIcons.comment_24_regular,
-                        ),
-                      ],
-                      currentValue: _mode,
-                      onChanged: (mode) {
-                        setState(() => _mode = mode);
-                        _draftChanged();
-                      },
-                      expandToFillWidth: true,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
                   if (widget.sourceChanged) ...[
                     Text(
                       context.settingsText(
-                        'מקור הספר השתנה מאז שמירת הטיוטה. הצעת התיקון נשמרה לעיון בלבד; אפשר לשלוח דיווח חופשי או להתחיל דיווח חדש מהספר המעודכן.',
+                        'מקור הספר השתנה מאז שמירת הטיוטה. הצעת התיקון נשמרה לעיון בלבד; אפשר להתחיל דיווח חדש מהספר המעודכן.',
                       ),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
@@ -1959,7 +1801,6 @@ class _RegularReportTabState extends State<RegularReportTab> {
                       fontSize: widget.fontSize,
                       initialText: _editorText,
                       initialMode: _proposalMode,
-                      offersFreeText: _offersFreeText,
                       onChanged: (draft) {
                         setState(() {
                           _draft = draft;
@@ -1969,99 +1810,15 @@ class _RegularReportTabState extends State<RegularReportTab> {
                         _draftChanged();
                       },
                     )
-                  else ...[
-                    Text(
-                      context.settingsText('הטקסט שנבחר'),
-                      style: TextStyle(
-                        fontSize: AppTokens.fontMD,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: AppTokens.spaceXS),
+                  else
                     Text(
                       context.settingsText(
-                        'סמנו בציטוט את המילים שבהן נמצאת הטעות. המיקום וההקשר יצורפו לדיווח.',
+                        ReportMessages.correctionUnavailableForDraft,
+                      ),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                    ActionButton.ghost(
-                      text: context.settingsText('נקה סימון'),
-                      onPressed: _selection == null
-                          ? null
-                          : _clearQuoteSelection,
-                    ),
-                    Container(
-                      constraints: const BoxConstraints(
-                        maxHeight: 150,
-                      ),
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        // כהה מתיבת הקלט שמתחתיו: הטקסט המצוטט הוא מידע, והתיבה
-                        // הבהירה היא המקום להקליד בו.
-                        color: _isDark(context)
-                            ? Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerLowest
-                            : Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHigh,
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        borderRadius: AppTokens.borderRadiusAll,
-                      ),
-                      child: SingleChildScrollView(
-                        child: AppSelectionArea(
-                          child: SelectionListener(
-                            key: _quoteSelectionKey,
-                            selectionNotifier: _quoteSelectionNotifier,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  if (_selection == null)
-                                    TextSpan(text: _selectionSource)
-                                  else ...[
-                                    TextSpan(
-                                      text: _selectionSource.substring(
-                                        0,
-                                        _selection!.start,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: _selection!.selectedText(
-                                        _selectionSource,
-                                      ),
-                                      style: TextStyle(
-                                        backgroundColor: Theme.of(
-                                          context,
-                                        ).colorScheme.primaryContainer,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: _selectionSource.substring(
-                                        _selection!.end,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              key: const ValueKey('report-location-quote'),
-                              textDirection: _quoteDirection,
-                              style: TextStyle(
-                                fontSize: widget.fontSize,
-                                fontFamily: AppFonts.renderFontFamily(
-                                  Settings.getValue('key-font-family') ??
-                                      AppFonts.defaultFont,
-                                ),
-                              ),
-                              textAlign: TextAlign.start,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                   if (showDictaSelfEdit) ...[
                     const SizedBox(height: 12),
                     _buildDictaSelfEditBanner(),
@@ -2073,7 +1830,6 @@ class _RegularReportTabState extends State<RegularReportTab> {
                     onChanged: _handleDetailsChanged,
                     minLines: 2,
                     maxLines: 6,
-                    autofocus: !_isCorrection && !_isLinkTarget,
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
@@ -2085,16 +1841,12 @@ class _RegularReportTabState extends State<RegularReportTab> {
                       labelText: context.settingsText(
                         _isLinkTarget
                             ? 'הסבר להצעת היעד (רשות)'
-                            : _isCorrection
-                            ? 'הסבר לתיקון (רשות)'
-                            : 'פירוט הטעות (חובה)',
+                            : 'הסבר לתיקון (רשות)',
                       ),
                       hintText: context.settingsText(
                         _isLinkTarget
                             ? 'מה בקישור הנוכחי דורש שינוי?'
-                            : _isCorrection
-                            ? 'מה לא תקין כאן? בלא פירוט לא נוכל לטפל'
-                            : 'העתיקו כמה מילים כפי שהן בספר, ושוב כשהן מתוקנות',
+                            : 'מה לא תקין כאן? בלא פירוט לא נוכל לטפל',
                       ),
                     ),
                   ),
@@ -2171,9 +1923,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   }
 
   ReportedErrorData get _reportData => ReportedErrorData(
-    selectedText: !_isLinkTarget && !_isCorrection && _selection != null
-        ? _selection!.selectedText(_selectionSource)
-        : widget.selectedText,
+    selectedText: widget.selectedText,
     errorDetails: _isLinkTarget
         ? _detailsController.text
         : _detailsController.text.trim(),
@@ -2184,10 +1934,6 @@ class _RegularReportTabState extends State<RegularReportTab> {
             context: widget.linkContext!,
             proposedTarget: _targetController.text,
           )
-        : null,
-    selection: !_isLinkTarget && !_isCorrection ? _selection : null,
-    selectionContext: !_isLinkTarget && !_isCorrection
-        ? _selection?.contextText(_selectionSource)
         : null,
   );
 
@@ -2242,14 +1988,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
               'מצב מנותק: הדיווח יישמר בתור לשליחה או להעברה, לאחר השלמת השדות הנדרשים.',
             ),
           ),
-        if (!_canSubmit && !_validating)
+        if (!_canSubmit && !_validating && (_isLinkTarget || _isCorrection))
           Text(
             context.settingsText(
-              _isLinkTarget
-                  ? ReportMessages.linkTargetRequired
-                  : _isCorrection
-                  ? 'כדי לשלוח או לשמור בתור, נדרשת הצעת תיקון תקינה ששונה מהמקור.'
-                  : 'כדי לשלוח או לשמור בתור, יש למלא את פירוט הטעות. אפשר לשמור טיוטה חלקית בכל עת.',
+              _isLinkTarget ? ReportMessages.linkTargetRequired : 'כדי לשלוח או לשמור בתור, נדרשת הצעת תיקון תקינה ששונה מהמקור.',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),

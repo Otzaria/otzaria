@@ -4,6 +4,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -23,7 +26,6 @@ import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
-import 'reporting_test_pump.dart';
 import '../test_helpers/link_target_report_fixture.dart';
 
 // Independent QA probes. Exercise the public backup and dialog entry points;
@@ -318,13 +320,14 @@ void main() {
   );
 
   testWidgets(
-    'actual note report entry preserves literal markup in selection and durable target',
+    'note report entry does not open a form: a note has no structured correction (#7003)',
     (tester) async {
       const selected = 'כתיב <b> מילולי &amp; וגם < 7 > 3';
       const noteContext = 'הערת שוליים 2 (שורה 8):\nלפני $selected אחרי';
       late BuildContext openContext;
       await tester.pumpWidget(
         MaterialApp(
+          navigatorKey: navigatorKey,
           home: Scaffold(
             body: Builder(
               builder: (context) {
@@ -335,9 +338,8 @@ void main() {
           ),
         ),
       );
-      Future<void>? reporting;
-      await tester.runAsync(() async {
-        reporting = ErrorReportHelper.showErrorReportDialog(
+      await tester.runAsync(
+        () => ErrorReportHelper.showErrorReportDialog(
           context: openContext,
           selectedText: selected,
           state: null,
@@ -347,55 +349,22 @@ void main() {
           savedSelectedIndex: 7,
           reportContent: const ['שורת האב שאין לדווח עליה'],
           reportNote: noteContext,
-        );
-      });
-      await waitForReportDialog(
-        tester,
-        dialog: find.byType(TabbedReportDialog),
+        ),
       );
-      expect(find.byType(TabbedReportDialog), findsOneWidget);
-      final dialog = tester.widget<TabbedReportDialog>(
-        find.byType(TabbedReportDialog),
-      );
-      expect(dialog.selectedText, selected);
-      expect(dialog.selectionSource, noteContext);
+      await tester.pumpAndSettle();
       expect(
-        dialog.correctionTemplate,
-        isNull,
+        find.byType(TabbedReportDialog),
+        findsNothing,
         reason: 'A note must never produce a correction for its parent row.',
       );
-      final draft = dialog.draft!;
-      expect(draft.target['selectedText'], selected);
-      expect(draft.target['reportNote'], noteContext);
-      expect(draft.target['contextText'], noteContext);
-      expect(draft.target['lineNumber'], 8);
-      await tester.enterText(
-        find.byKey(const ValueKey('report-details-field')),
-        'פירוט טעות בהערה',
+      expect(
+        find.text(
+          reportText(openContext, ReportMessages.correctionUnavailable),
+        ),
+        findsOneWidget,
       );
-      await tester.pump();
-      await reportIo(tester, draft.flush);
-      final record = await reportIo(
-        tester,
-        () => ReportDraftStore.instance.read(draft.id),
-      );
-      expect(record!.payload['target'], draft.target);
-      expect((record.payload['target'] as Map)['selectedText'], selected);
-
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('book-report-save-draft')),
-      );
-      await tester.tap(find.byKey(const ValueKey('book-report-save-draft')));
-      await finishReportDialog(
-        tester,
-        dialog: find.byType(TabbedReportDialog),
-        reporting: reporting!,
-      );
-      final saved = await reportIo(
-        tester,
-        () => ReportDraftStore.instance.read(draft.id),
-      );
-      expect((saved!.payload['target'] as Map)['selectedText'], selected);
+      UiSnack.hide();
+      await tester.pumpAndSettle();
     },
     timeout: const Timeout(Duration(minutes: 1)),
   );

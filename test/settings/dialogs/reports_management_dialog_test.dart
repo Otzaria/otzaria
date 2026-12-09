@@ -320,7 +320,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text(ReportMessages.proposalIdenticalNoFreeText),
+        find.text(ReportMessages.proposalIdentical),
         findsOneWidget,
       );
       expect(find.textContaining('דיווח חופשי'), findsNothing);

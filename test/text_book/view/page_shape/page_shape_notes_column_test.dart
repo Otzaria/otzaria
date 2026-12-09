@@ -14,6 +14,7 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
@@ -288,17 +289,13 @@ void main() {
     await tester.pumpAndSettle();
     await openNoteMenu();
     await tester.tap(find.text('דווח על טעות בספר'));
-    await _pumpUntil(
-      tester,
-      () => find.byType(TabbedReportDialog).evaluate().isNotEmpty,
-    );
-    final dialog = tester.widget<TabbedReportDialog>(
-      find.byType(TabbedReportDialog),
-    );
-    expect(dialog.bookTitle, bookTitle);
-    expect(dialog.currentLineNumber, 8);
-    expect(dialog.selectedText, 'ב הערה על שורה ח');
-    Navigator.of(tester.element(find.byType(TabbedReportDialog))).pop();
+    // אין דיווח חופשי (#7003): להערה אין הצעת תיקון, ולכן אין טופס דיווח.
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.byType(TabbedReportDialog), findsNothing);
+    UiSnack.hide();
     await tester.pumpAndSettle();
 
     bloc.publish((bloc.state as TextBookLoaded).copyWith(selectedIndex: 0));

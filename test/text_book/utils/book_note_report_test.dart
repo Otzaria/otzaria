@@ -1,10 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
-import 'package:otzaria/text_book/view/text_correction_editor.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -229,35 +227,16 @@ void main() {
     );
   });
 
-  testWidgets(
-    'note form displays the selected note and offers free reporting',
-    (tester) async {
-      final template = ErrorReportHelper.correctionForReport(
-        source: source,
-        selectedText: 'טעות בהערה',
-        reportNote: 'הערת שוליים: טעות בהערה',
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TabbedReportDialog(
-              selectedText: 'טעות בהערה',
-              fontSize: 16,
-              bookTitle: 'ספר בדיקה',
-              currentLineNumber: 4,
-              directReportTargetLabel: 'אוצריא',
-              correctionTemplate: template,
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.byType(TextCorrectionEditor), findsNothing);
-      expect(find.text('טעות בהערה'), findsOneWidget);
-      expect(find.text('טקסט האב'), findsNothing);
+  test(
+    'a note gets no structured correction, so it has no report form (#7003)',
+    () {
       expect(
-        find.byKey(const ValueKey('report-details-field')),
-        findsOneWidget,
+        ErrorReportHelper.correctionForReport(
+          source: source,
+          selectedText: 'טעות בהערה',
+          reportNote: 'הערת שוליים: טעות בהערה',
+        ),
+        isNull,
       );
     },
   );
