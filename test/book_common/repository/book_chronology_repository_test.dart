@@ -202,6 +202,12 @@ void main() {
     expect(repo.cachedDeathYearById(9), isNull);
   });
 
+  test('a warm-up loads the years before the first lookup (#6877)', () async {
+    final repo = repository([TextBook(title: 'ישן', author: 'א', id: 7)]);
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1204);
+  });
+
   test(
     'the years by book id do not keep the biographies bundle (#6877)',
     () async {

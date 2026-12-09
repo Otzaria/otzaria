@@ -36,6 +36,7 @@ String? _pathOf(int id) => switch (id) {
 FindRefRepository _repo(
   int? Function(int bookId)? deathYear, {
   List<ReferenceBookHit>? hits,
+  Future<void> Function()? warmUp,
 }) => FindRefRepository(
   isReferenceBooksCacheLoaded: () => true,
   warmUpReferenceBooksCache: () async {},
@@ -45,6 +46,7 @@ FindRefRepository _repo(
   getAllAltTocFlatEntries: () async => const [],
   getCategoryPathSync: _pathOf,
   cachedDeathYear: deathYear,
+  warmUpDeathYears: warmUp,
 );
 
 Future<List<String>> _titles(FindRefRepository repo) async => [
@@ -59,6 +61,20 @@ void main() {
       'באר הגולה על שלחן ערוך',
       'כף החיים על שלחן ערוך',
       'ביאור חדש על שלחן ערוך',
+    ]);
+  });
+
+  test('החיפוש הראשון אחרי פתיחת החלון כבר ממוין לפי השנה', () async {
+    Map<int, int>? loaded;
+    final repo = _repo(
+      (id) => loaded?[id],
+      warmUp: () async => loaded = _years,
+    );
+    await repo.prewarmDeathYears();
+    expect((await _titles(repo)).take(3), [
+      'ראשון על שלחן ערוך',
+      'טורי זהב על שלחן ערוך',
+      'באר הגולה על שלחן ערוך',
     ]);
   });
 
