@@ -7,7 +7,6 @@ import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
-import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 
 /// המפרשים והקישורים של שורות העמוד [startLine]–[endLine] (1-based) לתפריט ההקשר.
 ({List<String> commentators, List<otz_links.Link> links}) pdfPageMenuContent(
@@ -31,37 +30,32 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
   );
 }
 
-/// בונה את תת־תפריט הקישורים בטעינה עצלה, כדי שפתיחת התפריט הראשי
-/// לא תמתין לפתרון ההפניות של הקישורים.
+/// הפריט "קישורים" של עמוד PDF. תת־התפריט נבנה בעצלתיים, כדי שפתיחת התפריט
+/// לא תמתין לפתרון ההפניות; בלי קישורים נשארים בו פריט החלונית והמפריד.
 AppContextMenuEntry buildPdfLinksContextMenuEntry({
   required List<otz_links.Link> relevantLinks,
   required bool showOpenLinksPaneEntry,
   required VoidCallback onOpenLinksPane,
   required void Function(otz_links.Link link) onOpenLink,
 }) {
-  List<AppContextMenuEntry> buildLinkChildren() {
-    return <AppContextMenuEntry>[
-      if (showOpenLinksPaneEntry) ...[
-        AppContextMenuEntry(
+  final openPaneEntry = showOpenLinksPaneEntry
+      ? AppContextMenuEntry(
           label: 'פתח קישורים בחלונית צד',
           onTap: onOpenLinksPane,
-        ),
-        const AppContextMenuEntry.divider(),
-      ],
-      ...relevantLinks.map(
-        (link) => buildLinkContextMenuEntry(
-          link: link,
-          onTap: () => onOpenLink(link),
-        ),
-      ),
-    ];
-  }
-
+        )
+      : null;
   return AppContextMenuEntry(
     label: kReaderLinksMenuLabel,
     icon: kReaderLinksMenuIcon,
     enabled: relevantLinks.isNotEmpty,
-    childrenBuilder: buildLinkChildren,
+    childrenBuilder: () => relevantLinks.isEmpty && openPaneEntry != null
+        ? [openPaneEntry, const AppContextMenuEntry.divider()]
+        : buildParagraphLinksMenuChildren(
+            links: relevantLinks,
+            isLoading: false,
+            openPaneEntry: openPaneEntry,
+            onOpenLink: onOpenLink,
+          ),
   );
 }
 

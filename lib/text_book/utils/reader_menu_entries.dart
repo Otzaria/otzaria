@@ -256,9 +256,9 @@ bool shouldOpenLinksPaneDirectly({
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
-  required bool removeNikud,
-  required bool removePunctuation,
-  required double maxFontSize,
+  bool? removeNikud,
+  bool? removePunctuation,
+  double? maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
