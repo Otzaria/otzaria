@@ -1787,6 +1787,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
   void _resetLoadedLinksWindow(TextBook book) {
     _linksLoadGeneration++;
+    _linksWorkspaceId = null;
     _loadedLinksBookTitle = book.title;
     _loadedLinksStart = null;
     _loadedLinksEnd = null;
