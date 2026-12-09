@@ -373,6 +373,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                           height: _topBarHeight,
                           child: Center(child: _buildActionButtons(context)),
                         ),
+                        const _ActiveWorkspaceName(),
 
                         // תוכן הכותרת (טאבים או כותרת רגילה)
                         Expanded(
@@ -2000,5 +2001,45 @@ class _HoverSelectorState extends State<_HoverSelector> {
   Widget build(BuildContext context) {
     _selected = widget.select(widget.hovered.value);
     return widget.builder(_contentKey);
+  }
+}
+
+/// שם שולחן העבודה הפעיל, ליד כפתור ההחלפה (issue #7033).
+///
+/// מוצג רק כשיש יותר משולחן עבודה אחד: עם שולחן יחיד השם אינו מבחין בין
+/// דבר לדבר. בחלון צר ([WindowClass.isCompact]) אין לו מקום בשורה, ובלי
+/// [WorkspaceBloc] (חלון משני, בדיקות) אין שם להציג. הלחיצה על השם גוררת את
+/// החלון כמו שאר הכותרת; ההחלפה נשארת בכפתור שלידו.
+class _ActiveWorkspaceName extends StatelessWidget {
+  const _ActiveWorkspaceName();
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.select<WorkspaceBloc?, String?>((bloc) {
+      final state = bloc?.state;
+      if (state == null || state.workspaces.length < 2) return null;
+      return state.activeWorkspace?.name;
+    });
+    if (name == null || WindowClass.of(context).isCompact) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      key: const ValueKey('title-bar-workspace-name'),
+      constraints: const BoxConstraints(maxWidth: 160),
+      child: AppDragToMoveArea(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
