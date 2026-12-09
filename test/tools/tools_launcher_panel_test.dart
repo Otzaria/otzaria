@@ -2312,6 +2312,100 @@ void main() {
       });
     });
 
+    testWidgets('חץ חושף את הסימון אחרי גלילה ידנית הרחק מהקובייה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final previous = tester.widget<ToolTile>(highlighted).entry;
+        expect(previous.isPlugin, isTrue);
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          previous.toolId,
+        );
+
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(highlighted, findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.widget<ToolTile>(highlighted).entry.toolId,
+          isNot(previous.toolId),
+        );
+        final tile = tester.getRect(highlighted);
+        expect(
+          tile.top,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+        expect(
+          tile.bottom,
+          lessThan(
+            tester.getTopLeft(find.byTooltip('התקן תוסף חדש')).dy,
+          ),
+        );
+      });
+    });
+
+    testWidgets('סינון אחרי גלילה חושף את התוצאה הראשונה (#6939)', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 60; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+        );
+        final position = gridPosition(tester);
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'תוסף מספר');
+        await tester.pumpAndSettle();
+
+        final highlighted = find.byWidgetPredicate(
+          (widget) => widget is ToolTile && widget.isHighlighted,
+        );
+        expect(highlighted, findsOneWidget);
+        expect(
+          tester.getTopLeft(highlighted).dy,
+          greaterThanOrEqualTo(
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+          ),
+        );
+      });
+    });
+
     /// גורר קובייה אל השטח הריק שמתחת לרשת, בלי לשחרר.
     Future<TestGesture> dragTileToEmptySpace(
       WidgetTester tester,
