@@ -92,6 +92,36 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
   static String linkQueryText(String text) =>
       utils.removeVolwels(text).replaceAll(RegExp(r'''["'׳״]'''), '').trim();
 
+  static String _gematriaMethodSetting() {
+    if (Settings.getValue<bool>('key-gematria-use-small') ?? false) {
+      return 'small';
+    }
+    if (Settings.getValue<bool>('key-gematria-use-final-letters') ?? false) {
+      return 'finalLetters';
+    }
+    return 'regular';
+  }
+
+  static bool _useWithKolelSetting() =>
+      Settings.getValue<bool>('key-gematria-use-with-kolel') ?? false;
+
+  /// הערך שהחיפוש מחפש עבור [text]: מספר כמו שהוא, או הגימטריה של הטקסט
+  /// לפי [method], ועם [withKolel] בתוספת מספר המילים. null = קלט לא תקין.
+  @visibleForTesting
+  static int? targetValue(
+    String text, {
+    required String method,
+    required bool withKolel,
+  }) {
+    final numericValue = int.tryParse(text);
+    if (numericValue != null) return numericValue;
+    // אותיות עבריות, סופיות, רווחים ומספרים
+    if (!RegExp(r'^[א-תםןךףץ\s0-9]+$').hasMatch(text)) return null;
+    final value = GimatriaSearch.gimatria(text, method: method);
+    if (!withKolel) return value;
+    return value + text.trim().split(RegExp(r'\s+')).length;
+  }
+
   /// מחזירה אם תוצאת החיפוש שייכת לבקשה העדכנית ביותר.
   @visibleForTesting
   static bool isLatestSearch(int searchId, int latestSearchId) =>
@@ -181,12 +211,8 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
     }
 
     // טעינת ההגדרות הבוקריות ישירות מה-Settings
-    final useSmallGematria =
-        Settings.getValue<bool>('key-gematria-use-small') ?? false;
-    final useFinalLetters =
-        Settings.getValue<bool>('key-gematria-use-final-letters') ?? false;
-    final useWithKolel =
-        Settings.getValue<bool>('key-gematria-use-with-kolel') ?? false;
+    final gematriaMethod = _gematriaMethodSetting();
+    final useWithKolel = _useWithKolelSetting();
     final maxResults =
         Settings.getValue<int>('key-gematria-max-results') ?? 100;
     final filterDuplicates =
@@ -196,41 +222,17 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
     final torahOnly =
         Settings.getValue<bool>('key-gematria-torah-only') ?? false;
 
-    int? targetGimatria;
-
-    // קביעת שיטת החישוב
-    String gematriaMethod = 'regular';
-    if (useSmallGematria) {
-      gematriaMethod = 'small';
-    } else if (useFinalLetters) {
-      gematriaMethod = 'finalLetters';
-    }
-
-    // Check if input is a number
-    final numericValue = int.tryParse(searchText);
-    if (numericValue != null) {
-      targetGimatria = numericValue;
-    } else {
-      // Check for invalid characters (allow Hebrew letters, final forms, spaces, and numbers)
-      final validChars = RegExp(r'^[א-תםןךףץ\s0-9]+$');
-      if (!validChars.hasMatch(searchText)) {
-        if (mounted) {
-          _clearResults();
-          UiSnack.showError(ToolsMessages.gematriaInvalidInput);
-        }
-        return;
+    final targetGimatria = targetValue(
+      searchText,
+      method: gematriaMethod,
+      withKolel: useWithKolel,
+    );
+    if (targetGimatria == null) {
+      if (mounted) {
+        _clearResults();
+        UiSnack.showError(ToolsMessages.gematriaInvalidInput);
       }
-
-      targetGimatria = GimatriaSearch.gimatria(
-        searchText,
-        method: gematriaMethod,
-      );
-
-      // הוספת הכולל - מספר המילים
-      if (useWithKolel) {
-        final wordCount = searchText.trim().split(RegExp(r'\s+')).length;
-        targetGimatria += wordCount;
-      }
+      return;
     }
 
     if (targetGimatria == 0) {
@@ -377,8 +379,11 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
             focusNode: _searchFocusNode,
             hintText: 'חפש גימטריה...',
             autofocus: true,
+            // ערך הגימטריה מוצג כבר בזמן ההקלדה (#7013).
+            onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _performSearch(),
             onClear: _clearResults,
+            trailingActions: _liveValueActions(context),
             icon: OtzariaIcons.search_in_numbered_list_24_regular,
             onIconPressed: _performSearch,
             iconTooltip: 'חפש',
@@ -403,6 +408,35 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
         ],
       ),
     );
+  }
+
+  /// ערך הגימטריה של הטקסט שבשדה, כפי שהחיפוש יחשב אותו. לא מוצג לשדה ריק,
+  /// למספר (הערך הוא המספר עצמו), לקלט לא תקין או לערך אפס.
+  List<Widget>? _liveValueActions(BuildContext context) {
+    final text = _searchController.text.trim();
+    if (text.isEmpty || int.tryParse(text) != null) return null;
+    final value = targetValue(
+      text,
+      method: _gematriaMethodSetting(),
+      withKolel: _useWithKolelSetting(),
+    );
+    if (value == null || value == 0) return null;
+    return [
+      Tooltip(
+        message: 'ערך גימטריה',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+          child: Text(
+            '$value',
+            key: const ValueKey('gematria-live-value'),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildStatusBar() {
