@@ -35,6 +35,24 @@ bool ShouldVetoViewFocus(Window target, Window active, ClassOf class_of,
          IsOtzariaTopLevel(class_of(active)) && can_keep_focus(active);
 }
 
+// קישור שנשלח למופע פתוח (#6956): המופע השני, שהופעל מהחלון הפעיל (וורד),
+// רשאי להעלות חלון; המנתב במופע הקיים בוחר את החלון שהיה פעיל אחרון. חלון
+// אוצריא הגלוי העליון בסדר Z הוא החלון הזה. [windows] — חלונות התהליך, מלמעלה.
+template <typename Windows, typename ClassOf, typename IsVisible,
+          typename IsIconic>
+typename Windows::value_type PickLinkRaiseWindow(const Windows& windows,
+                                                 ClassOf class_of,
+                                                 IsVisible is_visible,
+                                                 IsIconic is_iconic) {
+  typename Windows::value_type minimized{};
+  for (const auto& window : windows) {
+    if (!IsOtzariaTopLevel(class_of(window)) || !is_visible(window)) continue;
+    if (!is_iconic(window)) return window;
+    if (!minimized) minimized = window;
+  }
+  return minimized;
+}
+
 #ifdef _WIN32
 inline FocusWindowClass FocusWindowClassOnCurrentThread(HWND window) {
   if (::GetWindowThreadProcessId(window, nullptr) != ::GetCurrentThreadId()) {

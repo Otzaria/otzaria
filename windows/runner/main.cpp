@@ -174,6 +174,37 @@ HWND FindRunningMainWindow() {
              : nullptr;
 }
 
+struct ProcessWindows {
+  DWORD pid = 0;
+  std::vector<HWND> windows;
+};
+
+BOOL CALLBACK CollectProcessWindowsProc(HWND hwnd, LPARAM param) {
+  auto* search = reinterpret_cast<ProcessWindows*>(param);
+  DWORD pid = 0;
+  if (::GetWindowThreadProcessId(hwnd, &pid) && pid == search->pid) {
+    search->windows.push_back(hwnd);
+  }
+  return TRUE;
+}
+
+// חלון אוצריא שהיה פעיל אחרון במופע [pid] — ר' otzaria::PickLinkRaiseWindow.
+HWND FindLinkRaiseWindow(DWORD pid) {
+  if (pid == 0) return nullptr;
+  ProcessWindows search;
+  search.pid = pid;
+  ::EnumWindows(CollectProcessWindowsProc, reinterpret_cast<LPARAM>(&search));
+  return otzaria::PickLinkRaiseWindow(
+      search.windows,
+      [](HWND hwnd) {
+        wchar_t name[64] = {};
+        ::GetClassNameW(hwnd, name, ARRAYSIZE(name));
+        return otzaria::ClassifyFocusWindow(name);
+      },
+      [](HWND hwnd) { return ::IsWindowVisible(hwnd) != FALSE; },
+      [](HWND hwnd) { return ::IsIconic(hwnd) != FALSE; });
+}
+
 }  // namespace
 
 // Escapes a UTF-8 string for safe embedding inside a JSON string value.
@@ -390,8 +421,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                                  UrlEncodeQueryComponent(arg));
       }
     }
-    // המנתב מעלה את חלון היעד; העלאת הראשי כאן דורסת את החלון הפעיל האחרון.
-    if (!queued_uri) BringWindowToFront(running_window);
+    // ההרשאה לבדה לא מעלה את המופע הקיים מעל וורד (#6956). מופע זה הופעל
+    // מהחלון הפעיל ורשאי להעלות חלון: מעלים את החלון שהיה פעיל אחרון ולא את
+    // הראשי, והמנתב — שתהליכו כבר בחזית — מעלה משם את חלון היעד.
+    BringWindowToFront(queued_uri ? FindLinkRaiseWindow(running_pid)
+                                  : running_window);
     CloseHandle(mutex);
     return EXIT_SUCCESS;
   }
