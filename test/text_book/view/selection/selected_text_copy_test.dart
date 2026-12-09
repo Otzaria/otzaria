@@ -226,6 +226,10 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
+      // הציון שבשורה מוקף רווח דק בתצוגה (#4394). הרווחים בתחום הציון,
+      // ולכן אינם מועתקים לעולם.
+      final (markerStart, markerEnd) = shown.markers.single;
+      expect(shown.text.substring(markerStart, markerEnd), ' $marker ');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,

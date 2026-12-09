@@ -80,7 +80,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(_textBox(tester, 'רביב'), isNotNull);
+    expect(_textBox(tester, '(ב)'), isNotNull);
     last = _textBox(tester, 'יוחנן');
     await gesture.moveTo(Offset(last.left + 1, last.center.dy));
     await tester.pump();
@@ -248,7 +248,7 @@ void main() {
           2: [_anchorLink],
         },
       );
-      expect(_textBox(tester, 'רביב'), isNotNull);
+      expect(_textBox(tester, '(ב)'), isNotNull);
       await _selectText(tester, 'רבי', 'יוחנן');
       expect(fixture.selectedLine, 1);
       expect(fixture.selectedText?.trim(), 'רבי יוחנן');

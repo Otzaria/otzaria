@@ -960,7 +960,7 @@ void main() {
         .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
         .firstWhere((widget) => widget.onAnchorHover != null);
     expect(smartText.text, contains('otzaria://anchor?ref=0_0'));
-    expect(smartText.text, contains('">ה</a>'));
+    expect(smartText.text, contains('(ה)'));
 
     smartText.onAnchorHover!(
       'otzaria://anchor?ref=0_0',
@@ -3655,8 +3655,7 @@ Rect _wordBox(WidgetTester tester, String text) {
 }
 
 Future<void> _dragSelect(WidgetTester tester, String from, String to) async {
-  // הציון ב (בלי סוגריים, #4394) יושב בעוגן 7, צמוד ל"רבי".
-  expect(_wordBox(tester, 'רביב'), isNotNull);
+  expect(_wordBox(tester, '(ב)'), isNotNull);
   final first = _wordBox(tester, from);
   final last = _wordBox(tester, to);
   final gesture = await tester.startGesture(

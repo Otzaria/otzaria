@@ -153,7 +153,7 @@ TextStyle _continuousStyle(String raw, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    // אות ציון בודדת (#4394, בלי סוגריים) מזוהה רק כספאן שלם.
+    // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
     if (needle.length == 1
         ? span.text == needle
         : span.text?.contains(needle) ?? false) {
@@ -176,7 +176,7 @@ TextStyle _widgetStyle(WidgetTester tester, String needle) {
   void visit(InlineSpan span, TextStyle inherited) {
     if (found != null || span is! TextSpan) return;
     final style = span.style == null ? inherited : inherited.merge(span.style);
-    // אות ציון בודדת (#4394, בלי סוגריים) מזוהה רק כספאן שלם.
+    // ציון עילי בלי סוגריים (#4394) הוא אות בודדת — מזוהה רק כספאן שלם.
     if (needle.length == 1
         ? span.text == needle
         : span.text?.contains(needle) ?? false) {
@@ -305,7 +305,7 @@ void main() {
             styles: {'מפרש': index},
           );
           await _pumpSmart(tester, raw);
-          const letter = 'א';
+          final letter = linkAnchorMarkerText('א', index);
           final html = _widgetStyle(tester, letter);
           final continuous = _continuousStyle(raw, letter);
           final reason = 'וריאנט $index';
@@ -432,7 +432,12 @@ void main() {
         for (var i = 0; i < 40; i++) {
           final link = _point('מפרש $i', 3, label: i == 0 ? '♦' : 'יב');
           final body = markerContent.firstMatch(_inject(line, [link]))![1];
-          expect(body, anchorMarkerText(link), reason: link.path2);
+          // בגוף הטקסט הציון מוקף רווח דק (#4394); האות והסוגריים זהים.
+          expect(
+            body!.replaceAll(kLinkAnchorInlineGap, ''),
+            anchorMarkerText(link),
+            reason: link.path2,
+          );
           expect(body, isNot(contains('♦')));
         }
       },
@@ -458,7 +463,7 @@ void main() {
               final marker = RaisedMarkers.extract(processed).single;
               expect(
                 marker.text,
-                'א',
+                kLinkAnchorVariants[index].delimiter.wrap('א'),
                 reason: reason,
               );
               expect(marker.variantIndex, index, reason: reason);
@@ -579,7 +584,7 @@ void main() {
                 [
                   _point('מפרש', 20),
                 ],
-                // וריאנט 4: קומה שלישית, כתב עילי, בגופן הקריאה (#4394).
+                // וריאנט 4: קומה שלישית, כתב עילי (#4394).
                 styles: {'מפרש': 4},
               ),
               settings: RenderSettings(fontSize: 24, fontFamily: family),
@@ -589,7 +594,12 @@ void main() {
             final painter = TextPainter(
               text: TextSpan(
                 text: placement.text,
-                style: TextStyle(fontFamily: family, fontSize: size, height: 1),
+                // גופן הציונים, בלי תלות בגופן הקריאה (#4394).
+                style: TextStyle(
+                  fontFamily: kLinkAnchorMarkerFont,
+                  fontSize: size,
+                  height: 1,
+                ),
               ),
               textDirection: TextDirection.rtl,
             )..layout();
@@ -650,7 +660,12 @@ void main() {
         Future<RaisedMarkerPlacement> at(double size) async {
           await _pumpSmart(
             tester,
-            _inject('שורה ראשונה<br>$line', [_point('מפרש', 20)]),
+            // וריאנט 4: כתב עילי — ציון בשורה אינו מורם (#4394).
+            _inject(
+              'שורה ראשונה<br>$line',
+              [_point('מפרש', 20)],
+              styles: {'מפרש': 4},
+            ),
             settings: RenderSettings(fontSize: size, fontFamily: _font),
             width: 1600,
           );

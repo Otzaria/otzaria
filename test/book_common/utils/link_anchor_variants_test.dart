@@ -86,9 +86,14 @@ void main() {
         final style = applyLinkAnchorVariant(variant, base);
 
         expect(
-          css['font-family'] == kLinkAnchorRashiFont,
-          style.fontFamily == kLinkAnchorRashiFont,
+          css['font-family'],
+          style.fontFamily,
           reason: 'אינדקס $index — גופן',
+        );
+        expect(
+          css['font-weight'] == 'bold',
+          style.fontWeight == FontWeight.bold,
+          reason: 'אינדקס $index — הדגשה',
         );
         expect(
           css['font-size'],
@@ -98,23 +103,32 @@ void main() {
       }
     });
 
-    test('כל הווריאנטים נבדלים זה מזה: קומה × כתב (#4394)', () {
+    test('כל הווריאנטים נבדלים זה מזה: קומה × סוגריים × הדגשה (#4394)', () {
       final signatures = kLinkAnchorVariants
-          .map((variant) => (variant.tier, variant.rashiScript))
+          .map((variant) => (variant.tier, variant.delimiter, variant.bold))
           .toSet();
       expect(signatures.length, kLinkAnchorVariants.length);
-      expect(signatures.length, LinkAnchorTier.values.length * 2);
+      expect(
+        signatures.length,
+        LinkAnchorTier.values.length * LinkAnchorDelimiter.values.length * 2,
+      );
     });
 
-    test('linkAnchorVariantIndex מחזיר את הווריאנט של הקומה והכתב', () {
+    test('linkAnchorVariantIndex מחזיר את הווריאנט של הקומה והסוגריים', () {
       for (final tier in LinkAnchorTier.values) {
-        for (final rashi in [false, true]) {
-          final variant =
-              kLinkAnchorVariants[linkAnchorVariantIndex(
-                tier,
-                rashiScript: rashi,
-              )];
-          expect((variant.tier, variant.rashiScript), (tier, rashi));
+        for (final delimiter in LinkAnchorDelimiter.values) {
+          for (final bold in [false, true]) {
+            final variant =
+                kLinkAnchorVariants[linkAnchorVariantIndex(
+                  tier,
+                  delimiter: delimiter,
+                  bold: bold,
+                )];
+            expect(
+              (variant.tier, variant.delimiter, variant.bold),
+              (tier, delimiter, bold),
+            );
+          }
         }
       }
     });
@@ -152,21 +166,21 @@ void main() {
       expect(applyLinkAnchorVariant(null, base), same(base));
     });
 
-    test('כתב מרובע שומר על גופן הטקסט הסובב', () {
+    test('גופן הציונים מחליף את גופן הטקסט ושומר על הגודל', () {
       final style = applyLinkAnchorVariant(
         const LinkAnchorVariant(LinkAnchorTier.primary),
         base,
       );
-      expect(style.fontFamily, 'FrankRuhlCLM');
+      expect(style.fontFamily, kLinkAnchorMarkerFont);
+      expect(style.fontSize, 20);
     });
 
-    test('כתב רש"י מחליף גופן ושומר על הגודל', () {
+    test('הדגשה רק כשהווריאנט קובע אותה', () {
       final style = applyLinkAnchorVariant(
-        const LinkAnchorVariant(LinkAnchorTier.primary, rashiScript: true),
+        const LinkAnchorVariant(LinkAnchorTier.secondary, bold: true),
         base,
       );
-      expect(style.fontFamily, kLinkAnchorRashiFont);
-      expect(style.fontSize, 20);
+      expect(style.fontWeight, FontWeight.bold);
     });
 
     test('הדגשה ונטייה של הטקסט הסובב לא עוברות לציון (#4394)', () {

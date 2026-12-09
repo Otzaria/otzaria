@@ -133,14 +133,14 @@ void main() {
     });
 
     test('הווריאנט נשמר גם כשהסמן פעיל', () {
-      // וריאנט 3 = כתב רש"י; המצב הפעיל לא מחליף אותו.
+      // וריאנט 3 — גופן הציונים; המצב הפעיל לא מחליף אותו.
       expect(
         continuousStyleOf(
           activeMarker(3),
           '(א)',
           hideRaisedMarkers: false,
         ).fontFamily,
-        kLinkAnchorRashiFont,
+        kLinkAnchorMarkerFont,
       );
       // גודל הקומה — חייב לשרוד את המצב הפעיל.
       expect(
@@ -158,7 +158,7 @@ void main() {
       // הווריאנט נשאר גם על הגליף השקוף — רוחב המקום חייב להתאים לציור.
       expect(
         continuousStyleOf(activeMarker(3), '(א)').fontFamily,
-        kLinkAnchorRashiFont,
+        kLinkAnchorMarkerFont,
       );
     });
 
@@ -209,10 +209,11 @@ void main() {
           htmlStyle.fontFamily,
           reason: 'גופן זהה לרוחב מקום זהה, וריאנט $index',
         );
-        // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש.
+        // רוחב האות הפעילה זהה ללא-פעילה, אחרת השורה נשברת מחדש: המשקל
+        // הוא של הווריאנט בלבד.
         expect(
           htmlStyle.fontWeight ?? FontWeight.normal,
-          FontWeight.normal,
+          kLinkAnchorVariants[index].bold ? FontWeight.bold : FontWeight.normal,
           reason: 'וריאנט $index',
         );
 

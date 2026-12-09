@@ -793,6 +793,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       activeIndex: lineIndex == _activeAnchorLine ? _activeAnchorIndex : null,
       notes: state.bookNotes.notesAt(lineIndex),
       note: note,
+      baseTitle: state.book.title,
     );
   }
 

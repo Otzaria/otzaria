@@ -245,6 +245,8 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   if (hideNoteMarkers) {
     plainText = SourceSelection.forCopy(source, plainText);
     if (plainText.trim().isEmpty) return null;
+  } else {
+    plainText = SourceSelection.forCopyKeepingMarkers(source, plainText);
   }
 
   final showsSubstitutedNames =
