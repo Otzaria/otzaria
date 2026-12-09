@@ -106,10 +106,37 @@ void main() {
       });
     }
   }
+
+  test('הוספת מפרש בזמן בחירת כותרת מציגה מיד גם את אותיותיו', () async {
+    final bloc = await _blocAfterFullLoad(
+      const SelectHeadingSection(0),
+      pageShape: false,
+    );
+    addTearDown(bloc.close);
+    expect((bloc.state as TextBookLoaded).bodyAnchorLinksAt(1), hasLength(1));
+
+    bloc.add(const UpdateCommentators([_chosen, _other], isRestore: true));
+    await _waitFor(
+      () =>
+          (bloc.state as TextBookLoaded).shownCommentators?.contains(_other) ??
+          false,
+    );
+    expect((bloc.state as TextBookLoaded).bodyAnchorLinksAt(1), hasLength(2));
+  });
 }
 
 /// מצב אמיתי של ה-bloc: טעינה רגילה למפרש הנבחר, ואז טעינת כל המפרשים.
 Future<TextBookLoaded> _stateAfterFullLoad(
+  TextBookEvent trigger, {
+  required bool pageShape,
+}) async {
+  final bloc = await _blocAfterFullLoad(trigger, pageShape: pageShape);
+  final state = bloc.state as TextBookLoaded;
+  await bloc.close();
+  return state;
+}
+
+Future<TextBookBloc> _blocAfterFullLoad(
   TextBookEvent trigger, {
   required bool pageShape,
 }) async {
@@ -148,9 +175,7 @@ Future<TextBookLoaded> _stateAfterFullLoad(
   await _waitFor(
     () => (bloc.state as TextBookLoaded).links.any((l) => l.path2 == _other),
   );
-  final state = bloc.state as TextBookLoaded;
-  await bloc.close();
-  return state;
+  return bloc;
 }
 
 Future<void> _waitFor(bool Function() condition) async {

@@ -780,9 +780,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (!state.bodyDisplayProfile.showAnchorMarkers) return rawLine;
     // מהדורה חלופית: העוגנים ממופים לנוסח הראשי — במיקומים שגויים כאן.
     if (state.book.versionTitle != null) return rawLine;
-    final anchorLinks = (state.linksByLine[lineIndex + 1] ?? const <Link>[])
-        .where((link) => link.anchorStart != null)
-        .toList();
+    final anchorLinks = state.bodyAnchorLinksAt(lineIndex);
     if (anchorLinks.isEmpty) return rawLine;
     return injectLinkAnchorMarkers(
       rawLine: rawLine,
@@ -807,9 +805,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (line == null || index == null) return null;
     final anchorLinks = widget.anchorLinksByLine != null
         ? _ownAnchorLinksAt(line)
-        : (state.linksByLine[line + 1] ?? const <Link>[])
-              .where((link) => link.anchorStart != null)
-              .toList();
+        : state.bodyAnchorLinksAt(line);
     if (index < 0 || index >= anchorLinks.length) return null;
     return (link: anchorLinks[index], line: line, index: index);
   }

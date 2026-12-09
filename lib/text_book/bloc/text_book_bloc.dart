@@ -323,6 +323,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // אצווה מהירה שהגיעה אחריה, והקישורים שאבדו לא ייטענו שוב (issue #1095).
     on<UpdateLinks>(_onUpdateLinks, transformer: sequential());
     on<SetLinksLoading>(_onSetLinksLoading);
+    on<UpdateShownCommentators>(_onUpdateShownCommentators);
     on<UpdateAvailableCommentators>(_onUpdateAvailableCommentators);
     on<RefreshCommentatorVisibility>(_onRefreshCommentatorVisibility);
     on<RefreshLinksForCurrentWindow>(_onRefreshLinksForCurrentWindow);
@@ -3284,32 +3285,28 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     var targetBookTitlesSignature = _allTargetBookTitlesSignature;
 
     try {
-      List<String>? targetBookTitles;
-      if (forceLoadAll ||
-          (runtimeStateBeforeWindowCheck is TextBookLoaded &&
-              runtimeStateBeforeWindowCheck.selectedHeadingSectionEnd != null &&
-              runtimeStateBeforeWindowCheck.selectedIndices.length > 1)) {
-        // בחירת כותרת נשארת מלאה גם אחרי שינוי מפרשים או רענון החלון.
-        targetBookTitles = null;
-      } else if (targetBookTitlesOverride != null) {
-        targetBookTitles = _normalizeTargetBookTitles(targetBookTitlesOverride);
-        targetBookTitlesSignature = _targetBookTitlesSignature(
-          targetBookTitles,
-        );
-      } else {
-        final runtimeState = state;
-        if (runtimeState is TextBookLoaded) {
-          targetBookTitles = await _resolveTargetBookTitlesForLinks(
-            runtimeState,
-            workspaceId,
-          );
-          targetBookTitlesSignature = _targetBookTitlesSignature(
-            targetBookTitles,
-          );
-        }
-      }
-
+      final runtimeState = state;
+      final shownTargets = targetBookTitlesOverride != null
+          ? _normalizeTargetBookTitles(targetBookTitlesOverride)
+          : runtimeState is TextBookLoaded
+          ? await _resolveTargetBookTitlesForLinks(runtimeState, workspaceId)
+          : null;
       if (isClosed || loadGeneration != _linksLoadGeneration) return;
+      // גם כשנטען הקטע כולו: אותיות גוף הספר נשארות של המפרשים המוצגים.
+      if (shownTargets != null) {
+        add(UpdateShownCommentators(shownTargets.toSet()));
+      }
+      // בחירת כותרת נשארת מלאה גם אחרי שינוי מפרשים או רענון החלון.
+      final targetBookTitles =
+          forceLoadAll ||
+              (runtimeStateBeforeWindowCheck is TextBookLoaded &&
+                  runtimeStateBeforeWindowCheck.selectedHeadingSectionEnd !=
+                      null &&
+                  runtimeStateBeforeWindowCheck.selectedIndices.length > 1)
+          ? null
+          : shownTargets;
+      targetBookTitlesSignature = _targetBookTitlesSignature(targetBookTitles);
+
       if (!force &&
           _isLinksWindowSufficient(
             book.title,
@@ -3524,6 +3521,18 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     ];
     if (eraLinks.isEmpty) return;
     CommentaryService.preloadErasForLinks(eraLinks);
+  }
+
+  void _onUpdateShownCommentators(
+    UpdateShownCommentators event,
+    Emitter<TextBookState> emit,
+  ) {
+    final current = state;
+    if (current is! TextBookLoaded ||
+        setEquals(current.shownCommentators, event.titles)) {
+      return;
+    }
+    emit(current.copyWith(shownCommentators: event.titles));
   }
 
   void _onSetLinksLoading(
