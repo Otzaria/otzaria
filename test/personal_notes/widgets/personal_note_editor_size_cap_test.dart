@@ -295,6 +295,8 @@ void main() {
     final before = controller.document.toDelta();
     await tester.tap(find.byTooltip('הוסף קישור'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('קישור לספר'));
+    await tester.pumpAndSettle();
     final fields = find.byType(RtlTextField);
     await tester.enterText(fields.at(0), '1');
     await tester.enterText(fields.at(1), 'קישור');

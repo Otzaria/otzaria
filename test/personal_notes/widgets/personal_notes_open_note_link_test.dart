@@ -168,6 +168,8 @@ void main() {
       builder: (_) => PersonalNoteLinkDialog(bookId: bookId, notes: const []),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('קישור לספר'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'מספר שורה'), '7');
     await tester.tap(find.text('הוסף'));
     await tester.pumpAndSettle();
