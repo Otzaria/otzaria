@@ -228,6 +228,8 @@ bool _titleMatches(String title, String key) =>
 /// מנווטת ישירות ליעד (ולא רק מקפיצה תצוגה). בלעדיו הכול `<span>` לא-אינטראקטיבי.
 /// [rangesOnly] — רק ציטוטי הלינקר (עוגן-טווח); סמני-האות מדולגים. משמש
 /// בחלונית הקישורים, שאינה מציגה סמני מפרש-על.
+/// [baseTitle] — שם הספר שבו מוזרקים הסמנים: סמני-האות של מפרשים שאינם
+/// מסומנים בו ([kLinkAnchorHiddenOnBase]) מדולגים.
 /// [notes] — הערות השורה מ-`line_note`: [rawLine] היא השורה השמורה, או גוף
 /// ההערה [note] (מיקום ב-[notes]), ומוזרק רק חלק העוגן שבה.
 /// [decorateBeforePointMarkers] מוסיף תגיות בלבד, לפני הוספת טקסט הציונים.
@@ -235,8 +237,6 @@ bool _titleMatches(String title, String key) =>
 /// [sourceRawLine] מאפשר למדוד עוגן גולמי לפני הוספת תגיות ששמרו על הטקסט הגלוי.
 /// [rangeHref] — להעתקה: עוגן-טווח נעטף ב-`<a href>` ליעד שהוא מחזיר, וטווח
 /// שאין לו יעד (null) אינו נעטף.
-/// [baseTitle] — שם הספר שבו מוזרקים הסמנים: סמני-האות של מפרשים שאינם
-/// מסומנים בו ([kLinkAnchorHiddenOnBase]) מדולגים.
 String injectLinkAnchorMarkers({
   required String rawLine,
   String? sourceRawLine,
@@ -244,13 +244,13 @@ String injectLinkAnchorMarkers({
   required Map<String, int> styleIndexByCommentator,
   int? lineIndex,
   int? activeIndex,
+  String? baseTitle,
   bool rangesOnly = false,
   String Function(String html)? decorateBeforePointMarkers,
   bool splitRangesAtPointMarkers = false,
   List<BookNote> notes = const [],
   int? note,
   String? Function(Link link)? rangeHref,
-  String? baseTitle,
 }) {
   final points = <({int at, int order, String html})>[];
   final ranges = <HtmlWrapRange>[];
