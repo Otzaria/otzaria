@@ -255,7 +255,7 @@ class ShowInfoAction extends ExternalUriAction {
 ///     ערך לא מוכר או חסר — מצב ברירת המחדל (מתקדם)
 /// * `otzaria://open/settings`              – הגדרות (הלשונית הנוכחית)
 /// * `otzaria://open/settings/design`       – הגדרות › מראה
-/// * `otzaria://open/settings/text`         – הגדרות › כתב
+/// * `otzaria://open/settings/text`         – הגדרות › טקסט
 /// * `otzaria://open/settings/library`      – הגדרות › ספרייה
 /// * `otzaria://open/settings/library/attached-databases` – מסדי ספרים אישיים
 /// * `otzaria://open/settings/tools`        – הגדרות › כלים
