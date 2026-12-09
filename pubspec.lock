@@ -1968,7 +1968,7 @@ packages:
     dependency: "direct main"
     description:
       name: tzurat_hadaf
-      sha256: "cb6f1e1bf1b37cdeb2b91c196a391e6ce273695a3ee438e08f1fb1bd22949dcf"
+      sha256: cb6f1e1bf1b37cdeb2b91c196a391e6ce273695a3ee438e08f1fb1bd22949dcf
       url: "https://pub.dev"
     source: hosted
     version: "0.3.0"
