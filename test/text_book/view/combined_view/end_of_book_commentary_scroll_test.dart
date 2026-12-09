@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -511,6 +514,49 @@ void main() {
       expect(result.card.bottom, moreOrLessEquals(880, epsilon: 1));
       expect(result.card.top, greaterThanOrEqualTo(0));
     });
+
+    // issue #6989: הכרטיס נבנה קודם בגובה השלד ומתכווץ כשהמפרשים נטענים.
+    // הפסקה לא עולה מעל מקומה הסופי בדרך, והמקום הסופי מחושב לפי הגובה
+    // הסופי של הכרטיס.
+    for (final words in [2, 20, 60]) {
+      testWidgets('טעינה מאוחרת: הפסקה לא קופצת ($words מילים, issue #6989)', (
+        tester,
+      ) async {
+        const paragraph = 8;
+        final tops = <double>[];
+        final content = Completer<String>();
+        final result = await tapParagraph(
+          tester,
+          paragraph,
+          jumpIndex: 5,
+          content: [
+            for (var i = 0; i < 20; i++)
+              'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+          ],
+          commentaryContent: content.future,
+          afterOpening: (tab) async {
+            for (var frame = 0; frame < 60; frame++) {
+              if (frame == 10) content.complete('מפרש ${'מילה ' * words}');
+              await tester.pump(const Duration(milliseconds: 16));
+              final item = tab.lines.positionsListener.itemPositions.value
+                  .where((p) => p.index == paragraph)
+                  .firstOrNull;
+              if (item != null) tops.add(item.itemLeadingEdge * 880);
+            }
+          },
+        );
+        final before = result.before[paragraph]!.itemLeadingEdge * 880;
+        final last = result.after[paragraph]!.itemLeadingEdge * 880;
+        expect(tops.reduce(math.min), greaterThanOrEqualTo(last - 1));
+        expect(result.card.bottom, lessThanOrEqualTo(880.5));
+        // המיקום הסופי מינימלי: או שהפסקה לא זזה, או שהכרטיס צמוד לתחתית.
+        expect(
+          (last - before).abs() < 1 || (result.card.bottom - 880).abs() < 1,
+          isTrue,
+          reason: 'before=$before final=$last card=${result.card}',
+        );
+      });
+    }
 
     group('שינוי גובה התצוגה עם כרטיס מפרשים פתוח', () {
       const paragraph = 7;
