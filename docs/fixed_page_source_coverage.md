@@ -33,6 +33,9 @@
 | `OTVilna-Regular` | OT Vilna Regular/Bold, מרובע הש״ס |
 | `FrankRuehlCLM-Medium` | Frank Ruehl CLM Medium/Bold |
 | `Mekorot-SemiBold` | Mekorot SemiBold/Bold, כתב רש״י |
+| `RommVilna-Regular` | Romm Vilna Regular (OFL), מרובע מהדורת הרמב״ם |
+| `Mekorot-Regular` | Mekorot Regular/Bold, מפרשי הצד ברמב״ם |
+| `Mekorot-Light` | Mekorot Light/Bold, מפרשי התחתית ברמב״ם |
 
 גופן שאינו ברשימה אינו נטען מהמסד. התפקיד שלו מוצג בגופן הרגיל של המהדורה, והשורות עלולות
 לא לשמור על הרוחב שנמדד. מהדורה שצריכה גופן חדש דורשת קודם הוספה שלו לאוצריא ולרשימה הזאת.

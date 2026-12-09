@@ -74,7 +74,11 @@ void main() {
         TalmudDafFontLoader.vilnaFaceName,
         TalmudDafFontLoader.frankRuehlFaceName,
         TalmudDafFontLoader.rashiFaceName,
+        'RommVilna-Regular',
+        'Mekorot-Regular',
+        'Mekorot-Light',
       });
+      expect(set.faces.keys.toSet(), TalmudDafFontLoader.faceNames);
       final frank = set.faces[TalmudDafFontLoader.frankRuehlFaceName]!;
       expect(frank.family, TalmudDafFontLoader.frankRuehlFamily);
       expect(frank.sizeAdjust, 1.0);
@@ -111,9 +115,51 @@ void main() {
       expect(style.fontsFor(named).rashi, TalmudDafFontLoader.rashiFamily);
       expect(style.missingFaces(named), isEmpty);
       // גופן שאינו באוצריא אינו נטען: התפקיד נשאר בגופן של המהדורה ומדווח.
-      final foreign = page({'square': 'Romm Vilna'});
+      final foreign = page({'square': 'Romm Vilna Title'});
       expect(style.fontsFor(foreign).square, TalmudDafFontLoader.squareFamily);
-      expect(style.missingFaces(foreign), {'Romm Vilna'});
+      expect(style.missingFaces(foreign), {'Romm Vilna Title'});
+    });
+
+    test('the Rambam fonts load by name, each with its own baseline', () async {
+      final set = await TalmudDafFontLoader.load();
+      final families = <String>{};
+      for (final MapEntry(key: name, value: (family, assets))
+          in TalmudDafFontLoader.extraFaces.entries) {
+        final face = set.faces[name]!;
+        expect(face.family, family, reason: name);
+        expect(face.sizeAdjust, 1.0, reason: name);
+        expect(face.baseline, inInclusiveRange(0.6, 1.0), reason: name);
+        // הקו נגזר מהקובץ עצמו, כמו בגופני הש"ס.
+        final data = await rootBundle.load(assets.first);
+        final metrics = TalmudDafFontLoader.metricsOf(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        )!;
+        expect(face.baseline, closeTo(metrics.baseline(), 1e-9), reason: name);
+        families.add(face.family);
+      }
+      expect(families, hasLength(TalmudDafFontLoader.extraFaces.length));
+      // עמוד רמב"ם: הטקסט והכותרות ב-Romm Vilna, המפרשים ב-Mekorot.
+      final style = DafStyle(fonts: set.fonts, faces: set.faces);
+      final page = DafPage.fromJson({
+        'v': 1,
+        'tract': 'T',
+        'page': 'P',
+        'w': 900,
+        'h': 1273,
+        'boldEm': 1.0,
+        'leadEm': 1.0,
+        'fonts': {
+          'square': 'RommVilna-Regular',
+          'title': 'RommVilna-Regular',
+          'rashi': 'Mekorot-Regular',
+        },
+        'els': const [],
+      });
+      final fonts = style.fontsFor(page);
+      expect(fonts.square, 'TzuratHadafRommVilna');
+      expect(fonts.title, 'TzuratHadafRommVilna');
+      expect(fonts.rashi, 'TzuratHadafMekorotRegular');
+      expect(style.missingFaces(page), isEmpty);
     });
 
     test('concurrent square faces share the same Rashi registration', () async {
