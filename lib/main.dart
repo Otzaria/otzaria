@@ -713,6 +713,8 @@ Future<void> _initializeProcessSingletons() async {
       );
       await Settings.init(cacheProvider: SharePreferenceCache());
     }
+    // לפני כל קורא של מצב מנותק (עדכונים, תוספים, דיווחים).
+    await AppPaths.applyInstallerOfflineMode();
 
     _clearErrorLogOnVersionChange();
     await AppInstallTimelineStore.recordLaunch(ErrorLogFile.appVersion);
