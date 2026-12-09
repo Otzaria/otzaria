@@ -225,6 +225,30 @@ void main() {
     });
   });
 
+  // issue #6993 — בכניסה לשינוי שם השדה מקבל פוקוס והשם הקיים כולו מסומן,
+  // כך שהקלדה מחליפה אותו מיד, בלי למחוק ידנית.
+  testWidgets('שינוי שם: פוקוס בשדה והשם הקיים מסומן כולו (#6993)', (
+    tester,
+  ) async {
+    await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == FluentIcons.edit_24_regular,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: _renameField, matching: find.byType(EditableText)),
+    );
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(
+      editable.controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 'שולחן לימוד'.length),
+    );
+  });
+
   // issue #2728 — אחרי שמירת השם הפוקוס נזרק, ו-Enter נוסף לא פתח את השולחן.
   for (final saveWithButton in [false, true]) {
     testWidgets(
