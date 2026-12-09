@@ -1,11 +1,12 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// שומר בחירה כשהחלון מאבד פוקוס או כשהכרטיסייה אינה מוצגת.
+/// שומר בחירה כשהחלון מאבד פוקוס או כאשר הקורא מוסתר.
 class KeepSelectionOnWindowBlurFocusNode extends FocusNode {
   KeepSelectionOnWindowBlurFocusNode({super.debugLabel});
 
   bool _preserveSelectionWhileInactive = false;
+  bool _preserveSelectionWhilePageHidden = false;
 
   /// יש לשחרר רק אחרי החלת הפוקוס בכרטיסייה שחזרה לתצוגה.
   set preserveSelectionWhileInactive(bool value) {
@@ -14,9 +15,19 @@ class KeepSelectionOnWindowBlurFocusNode extends FocusNode {
     if (!value && parent != null) notifyListeners();
   }
 
+  set preserveSelectionWhilePageHidden(bool value) {
+    if (_preserveSelectionWhilePageHidden == value) return;
+    _preserveSelectionWhilePageHidden = value;
+    if (!value && parent != null) notifyListeners();
+  }
+
   @override
   void notifyListeners() {
-    if (_preserveSelectionWhileInactive && !hasFocus) return;
+    if ((_preserveSelectionWhileInactive ||
+            _preserveSelectionWhilePageHidden) &&
+        !hasFocus) {
+      return;
+    }
     if (SchedulerBinding.instance.lifecycleState == AppLifecycleState.resumed &&
         FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
       return;
