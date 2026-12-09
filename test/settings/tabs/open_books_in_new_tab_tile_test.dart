@@ -156,4 +156,33 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final language in SettingsLanguage.values) {
+    testWidgets(
+      'התיאור במצב כבוי אומר מתי חוזרים לכרטיסייה קיימת ${language.code} (#6945)',
+      (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          mode: 'light',
+          width: 1000,
+          scale: 1,
+          language: language,
+        );
+        expect(
+          find.text(
+            language == SettingsLanguage.english
+                ? 'A book already open at the same place is shown in its '
+                      'existing tab; elsewhere it opens in a new tab'
+                : 'ספר שכבר פתוח באותו מקום יוצג בכרטיסייה הקיימת שלו, '
+                      'ובמקום אחר ייפתח בכרטיסייה חדשה',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('עשויה'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 }
