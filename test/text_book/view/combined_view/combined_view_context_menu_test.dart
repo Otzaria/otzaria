@@ -196,9 +196,7 @@ void main() {
     ]);
   });
 
-  // Icons (code points in angle brackets) and tooltips (in quotes) too, so
-  // that building this menu from the same source as the PDF menu cannot
-  // change them unnoticed (issue #7004).
+  // Icons (code point and font in angle brackets) and tooltips (in quotes).
   testWidgets('icons of the main text menu', (tester) async {
     expect(
       await menuFor(
@@ -208,20 +206,20 @@ void main() {
         withIcons: true,
       ),
       [
-        '[חיפוש "חיפוש בכל הספרים" <f4d3> (disabled) | העתקה "null" <f32c> (disabled) | הערה "null" <f56f> | קישור "null" <e0b1> >]',
-        'העתק כ... <e0cb> (disabled)',
+        '[חיפוש "חיפוש בכל הספרים" <f4d3 FluentSystemIcons-Regular fluentui_system_icons> (disabled) | העתקה "null" <f32c FluentSystemIcons-Regular fluentui_system_icons> (disabled) | הערה "null" <f56f FluentSystemIcons-Regular fluentui_system_icons> | קישור "null" <e0b1 OtzariaIcons otzaria_icons> >]',
+        'העתק כ... <e0cb OtzariaIcons otzaria_icons> (disabled)',
         '  ניקוד (disabled) [x]',
         '  טעמים (disabled) [x]',
         '  פיסוק (disabled) [x]',
         '  שם הוי"ה ככתבו (disabled)',
         '  ציוני המפרשים (disabled) [x]',
         '  ---',
-        '  העתק <e0cb> (disabled)',
-        '  כמו בתצוגה <e0ce> (disabled)',
+        '  העתק <e0cb OtzariaIcons otzaria_icons> (disabled)',
+        '  כמו בתצוגה <e0ce OtzariaIcons otzaria_icons> (disabled)',
         '---',
-        'חיפוש <f690>',
-        'מפרשים על פסקה זו <e001>',
-        '  בחר מפרשים מרובים <f407>',
+        'חיפוש <f690 FluentSystemIcons-Regular fluentui_system_icons>',
+        'מפרשים על פסקה זו <e001 OtzariaIcons otzaria_icons>',
+        '  בחר מפרשים מרובים <f407 FluentSystemIcons-Regular fluentui_system_icons>',
         '  ---',
         '  הצג את כל המפרשים על פסקה זו',
         '  הצג רק מפרש אחד (נשמר לספר)',
@@ -229,12 +227,12 @@ void main() {
         '  ---',
         '  הצג את כל ראשונים',
         '  רש"י',
-        'קישורים <e027> (disabled)',
+        'קישורים <e027 OtzariaIcons otzaria_icons> (disabled)',
         '---',
-        'הוסף סימניה לקטע זה <f1e9>',
-        'דווח על טעות בספר <f3f2>',
+        'הוסף סימניה לקטע זה <f1e9 FluentSystemIcons-Regular fluentui_system_icons>',
+        'דווח על טעות בספר <f3f2 FluentSystemIcons-Regular fluentui_system_icons>',
         '---',
-        'העתק את כל הפסקה <f381>',
+        'העתק את כל הפסקה <f381 FluentSystemIcons-Regular fluentui_system_icons>',
       ],
     );
   });

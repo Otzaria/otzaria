@@ -5,14 +5,16 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 /// tests. Disabled entries end with " (disabled)", selected ones with " [x]",
 /// dividers are "---", and submenu entries are indented under their parent.
 /// With [withIcons], each entry and icon action also shows its icon's code
-/// point, and each icon action its tooltip.
+/// point and font, and each icon action its tooltip.
 List<String> describeContextMenu(
   List<AppContextMenuEntry> entries, {
   int depth = 0,
   bool withIcons = false,
 }) {
-  String iconOf(IconData? icon) =>
-      withIcons && icon != null ? ' <${icon.codePoint.toRadixString(16)}>' : '';
+  String iconOf(IconData? icon) => withIcons && icon != null
+      ? ' <${icon.codePoint.toRadixString(16)} ${icon.fontFamily}'
+            '${icon.fontPackage == null ? '' : ' ${icon.fontPackage}'}>'
+      : '';
   final indent = '  ' * depth;
   final lines = <String>[];
   for (final entry in entries) {
