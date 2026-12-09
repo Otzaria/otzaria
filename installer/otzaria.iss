@@ -121,6 +121,8 @@ Type: filesandordirs; Name: "{app}\default.isar";
 ; המסמן נכתב רק בהתקנת מנהל (ראה [INI]) והאפליקציה גוזרת ממנו את מיקום
 ; ברירת המחדל של הספרייה — מסמן ששרד מעבר להתקנת משתמש מפנה אותה ל-ProgramData.
 Type: files; Name: "{app}\system_install.marker"; Check: (not IsAdminInstallMode) or IsPortableInstall
+; תוצאת בדיקת הרשת של ההתקנה הקודמת — נכתבת מחדש רק אם שוב אין רשת (ראה [INI]).
+Type: files; Name: "{app}\offline_install.marker"
 ; המסמן מפעיל את המצב הנייד ומפנה את כל הנתונים ל-otzaria_data ליד ה-EXE — מסמן ששרד
 ; מעבר להתקנה רגילה משאיר את הנתונים תחת Program Files, שאינה כתיבה (issue #1031).
 Type: files; Name: "{app}\portable.marker"; Check: not IsPortableInstall
@@ -226,6 +228,8 @@ Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; 
 
 [INI]
 Filename: "{app}\system_install.marker"; Section: "Install"; Key: "Mode"; String: "Admin"; Check: IsAdminInstallMode and not IsPortableInstall
+; בלי רשת בזמן ההתקנה האפליקציה נפתחת במצב מנותק (AppPaths.applyInstallerOfflineMode, issue #6996).
+Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: not OtzariaSiteReachable
 
 ; הליבה של שכבת התצוגה לפני כל הקוד: היא מגדירה את EnglishUi ואת UiTell/UiAsk.
 #include "otzaria_ui_core.iss"

@@ -281,6 +281,39 @@ void main() {
     }
   });
 
+  group('offline_install.marker — המתקין קובע מצב מנותק (issue #6996)', () {
+    for (final name in _scripts) {
+      test('$name: המסמן נכתב לפי אותה בדיקת רשת של חנות התוספים', () {
+        final script = _script(name);
+        expect(
+          _section(script, 'Files'),
+          contains('Check: OtzariaSiteReachable'),
+          reason: 'חנות התוספים מועתקת רק כשיש רשת — זו הבדיקה הקיימת',
+        );
+        final match = RegExp(
+          r'offline_install\.marker.*?Check:\s*(.+)$',
+          multiLine: true,
+        ).firstMatch(_section(script, 'INI'));
+        expect(match, isNotNull, reason: 'אין רשומת [INI] למסמן');
+        expect(_squeeze(match!.group(1)!), 'not OtzariaSiteReachable');
+      });
+
+      test('$name: מסמן מהתקנה קודמת נמחק בכל התקנה', () {
+        expect(
+          _section(_script(name), 'InstallDelete'),
+          contains(r'Type: files; Name: "{app}\offline_install.marker"'),
+          reason: 'התקנה מחדש עם רשת לא תשאיר את תוצאת הבדיקה הקודמת',
+        );
+      });
+
+      test('$name: שם המסמן זהה לשם שהאפליקציה מחפשת', () {
+        final appPaths = File('lib/core/app_paths.dart').readAsStringSync();
+        expect(appPaths, contains("'offline_install.marker'"));
+        expect(_script(name), contains(r'{app}\offline_install.marker'));
+      });
+    }
+  });
+
   group('portable.marker — התקנה רגילה מנקה מצב נייד קודם (issue #1031)', () {
     for (final name in _scripts) {
       test('$name: המסמן נמחק בכל התקנה שאינה ניידת', () {

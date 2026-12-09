@@ -38,6 +38,22 @@ class AppPaths {
   /// בלבד.
   static const String portableMarkerFileName = 'portable.marker';
 
+  /// נכתב ליד ה-executable ע"י מתקין Windows כשבזמן ההתקנה otzaria.org לא
+  /// ענה — אותה בדיקה שקובעת אם להתקין את חנות התוספים (issue #6996).
+  static const String offlineInstallMarkerFileName = 'offline_install.marker';
+
+  /// מצב מנותק לפי המתקין, רק כשהמשתמש עוד לא בחר בעצמו: בחירה קיימת (גם
+  /// "מקוון") אינה נדרסת בעדכון.
+  static Future<void> applyInstallerOfflineMode() async {
+    if (Settings.containsKey(SettingsRepository.keyOfflineMode)) return;
+    final marker = p.join(
+      p.dirname(_resolvedExecutable),
+      offlineInstallMarkerFileName,
+    );
+    if (!File(marker).existsSync()) return;
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+  }
+
   /// שם תיקיית הנתונים במצב נייד. לא 'data' — תיקייה בשם זה כבר קיימת
   /// ליד ה-executable בחבילות Flutter ל-Windows ול-Linux (flutter_assets).
   static const String _portableDataFolderName = 'otzaria_data';
