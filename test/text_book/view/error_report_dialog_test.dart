@@ -823,6 +823,46 @@ void main() {
       expect(find.text('דיווח חופשי'), findsOneWidget);
     });
 
+    testWidgets('ספריא: הודעות העורך אינן מפנות לדיווח חופשי שאינו קיים '
+        '(issue #7003)', (tester) async {
+      Widget tab({required bool isSefariaSource}) => MaterialApp(
+        home: Scaffold(
+          body: RegularReportTab(
+            selectedText: 'לבדיקה',
+            fontSize: 18,
+            directReportTargetLabel: isSefariaSource ? 'ספריא' : 'אוצריא',
+            isSefariaSource: isSefariaSource,
+            correctionTemplate: buildCorrectionTemplate(
+              'שורה לבדיקה',
+              'לבדיקה',
+            ),
+            onActionSelected: (_, _) {},
+            onCancel: () {},
+          ),
+        ),
+      );
+
+      // ההודעות מוצגות בשפת הממשק (בבדיקה — אנגלית); בודקים את שתיהן.
+      final freeText = find.textContaining(
+        RegExp('דיווח חופשי|free-text report', caseSensitive: false),
+      );
+
+      await tester.pumpWidget(tab(isSefariaSource: true));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          RegExp('ההצעה זהה למקור|identical to the original'),
+        ),
+        findsOneWidget,
+      );
+      expect(freeText, findsNothing);
+
+      // באוצריא האפשרות קיימת, וההודעות ממשיכות להפנות אליה.
+      await tester.pumpWidget(tab(isSefariaSource: false));
+      await tester.pumpAndSettle();
+      expect(freeText, findsWidgets);
+    });
+
     testWidgets('details field receives focus automatically on open', (
       tester,
     ) async {

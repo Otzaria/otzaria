@@ -1707,6 +1707,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
         original: original,
         mode: _proposalMode,
         editedText: _editorText,
+        offersFreeText: _offersFreeText,
       );
     }
   }
@@ -1958,6 +1959,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
                       fontSize: widget.fontSize,
                       initialText: _editorText,
                       initialMode: _proposalMode,
+                      offersFreeText: _offersFreeText,
                       onChanged: (draft) {
                         setState(() {
                           _draft = draft;

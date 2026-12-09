@@ -209,6 +209,29 @@ void main() {
       );
       expect(brokenLine.error, ReportMessages.invalidCharacters);
     });
+
+    test('בלי דיווח חופשי ההודעות אינן מפנות אליו (issue #7003)', () {
+      TextCorrectionDraft draft(String text) => evaluateCorrectionDraft(
+        original: original,
+        mode: ProposalMode.replace,
+        editedText: text,
+        offersFreeText: false,
+      );
+      expect(
+        draft(original.target).error,
+        ReportMessages.proposalIdenticalNoFreeText,
+      );
+      expect(
+        draft('ב\uD83D').error,
+        ReportMessages.invalidCharactersNoFreeText,
+      );
+      for (final message in [
+        ReportMessages.proposalIdenticalNoFreeText,
+        ReportMessages.invalidCharactersNoFreeText,
+      ]) {
+        expect(message, isNot(contains('דיווח חופשי')));
+      }
+    });
   });
 
   group('RegularReportTab — מסלול הצעת תיקון', () {

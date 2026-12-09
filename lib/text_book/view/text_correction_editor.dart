@@ -354,10 +354,12 @@ class TextCorrectionDraft {
 }
 
 /// מחשב את ההצעה ואת שגיאת החסימה עבור [mode] ו-[editedText].
+/// [offersFreeText] — האם יש לצד העורך "דיווח חופשי" שההודעות מפנות אליו.
 TextCorrectionDraft evaluateCorrectionDraft({
   required TextCorrection original,
   required ProposalMode mode,
   required String editedText,
+  bool offersFreeText = true,
 }) {
   const max = TextCorrection.maxTextLength;
   final proposed = switch (mode) {
@@ -367,13 +369,17 @@ TextCorrectionDraft evaluateCorrectionDraft({
   final correction = original.withProposedText(proposed);
   String? error;
   if (hasLoneSurrogate(original.originalLine) || hasLoneSurrogate(proposed)) {
-    error = ReportMessages.invalidCharacters;
+    error = offersFreeText
+        ? ReportMessages.invalidCharacters
+        : ReportMessages.invalidCharactersNoFreeText;
   } else if (original.originalLine.length > max) {
     error = ReportMessages.originalTooLong(max);
   } else if (proposed.length > max) {
     error = ReportMessages.proposalTooLong(max);
   } else if (proposed == original.target) {
-    error = ReportMessages.proposalIdentical;
+    error = offersFreeText
+        ? ReportMessages.proposalIdentical
+        : ReportMessages.proposalIdenticalNoFreeText;
   }
   return TextCorrectionDraft(
     correction: correction,
@@ -397,6 +403,9 @@ class TextCorrectionEditor extends StatefulWidget {
   final String? initialText;
   final ProposalMode? initialMode;
 
+  /// ראו [evaluateCorrectionDraft].
+  final bool offersFreeText;
+
   const TextCorrectionEditor({
     super.key,
     required this.original,
@@ -405,6 +414,7 @@ class TextCorrectionEditor extends StatefulWidget {
     this.restoreProposal = false,
     this.initialText,
     this.initialMode,
+    this.offersFreeText = true,
   });
 
   @override
@@ -434,6 +444,7 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
     original: widget.original,
     mode: _mode,
     editedText: _controller.text,
+    offersFreeText: widget.offersFreeText,
   );
 
   @override
