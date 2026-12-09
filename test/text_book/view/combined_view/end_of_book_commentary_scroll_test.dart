@@ -467,6 +467,51 @@ void main() {
       expect(result.card.bottom, lessThanOrEqualTo(880));
     });
 
+    // issue #6989: הפסקה שעליה נפתחים המפרשים נשארת במקומה, והכרטיס נפתח
+    // מתחתיה כשיש לו מקום במסך.
+    testWidgets('פסקה באמצע המסך נשארת במקומה (issue #6989)', (tester) async {
+      const paragraph = 7;
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 5,
+        content: [
+          for (var i = 0; i < 20; i++)
+            'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+        ],
+        commentaryContent: Future.value('מפרש קצר'),
+      );
+      final before = result.before[paragraph]!.itemLeadingEdge;
+      expect(before, greaterThan(0.15));
+      expect(
+        result.after[paragraph]!.itemLeadingEdge * 880,
+        moreOrLessEquals(before * 880, epsilon: 1),
+      );
+      expect(result.card.top, greaterThanOrEqualTo(0));
+      expect(result.card.bottom, lessThanOrEqualTo(880));
+    });
+
+    // issue #6989: כרטיס שאין לו מקום מתחת לפסקה מעלה אותה רק כמה שהוא צריך.
+    testWidgets('כרטיס גבוה מעלה את הפסקה רק כמה שצריך (issue #6989)', (
+      tester,
+    ) async {
+      const paragraph = 7;
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 5,
+        content: [
+          for (var i = 0; i < 20; i++)
+            'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+        ],
+        commentaryContent: Future.value('מפרש גבוה ${'מילה ' * 800}'),
+      );
+      final source = result.after[paragraph]!;
+      expect(source.itemLeadingEdge, greaterThan(0.01));
+      expect(result.card.bottom, moreOrLessEquals(880, epsilon: 1));
+      expect(result.card.top, greaterThanOrEqualTo(0));
+    });
+
     group('שינוי גובה התצוגה עם כרטיס מפרשים פתוח', () {
       const paragraph = 7;
       final content = [
