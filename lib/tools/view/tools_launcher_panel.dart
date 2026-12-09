@@ -1792,28 +1792,21 @@ class _ReorderableToolTileState extends State<_ReorderableToolTile> {
   bool _placeAfter = false;
   bool _groupDrop = false;
 
-  /// קובייה שסומנה במקלדת נגללת אל התצוגה, כדי שהחצים יגללו את הרשת.
-  void _revealIfHighlighted({bool wasHighlighted = false}) {
-    if (!widget.tile.isHighlighted || wasHighlighted) return;
+  /// קובייה שהסימון עבר אליה נגללת אל התצוגה, כדי שהחצים יגללו את הרשת.
+  /// רק במעבר הסימון: קובייה מסומנת שנבנית מחדש בגלילה בעכבר אינה מקפיצה
+  /// את הרשת אליה.
+  @override
+  void didUpdateWidget(covariant _ReorderableToolTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.tile.isHighlighted || oldWidget.tile.isHighlighted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
-      if (!mounted || box == null || !box.hasSize) return;
+      if (box == null || !box.hasSize) return;
       box.showOnScreen(
         rect: Offset.zero & (box.size + Offset(0, widget.revealBottomInset)),
       );
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _revealIfHighlighted();
-  }
-
-  @override
-  void didUpdateWidget(covariant _ReorderableToolTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _revealIfHighlighted(wasHighlighted: oldWidget.tile.isHighlighted);
   }
 
   /// בכיוון RTL "לפני" הוא הצד הימני של הקובייה, ולכן סמן בחצי הימני מציב
