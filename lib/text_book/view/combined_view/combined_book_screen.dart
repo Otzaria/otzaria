@@ -15,6 +15,7 @@ import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
@@ -427,6 +428,10 @@ class _CombinedViewState extends State<CombinedView> {
   bool _disposed = false;
   final Map<int, GlobalKey> _commentaryCardKeys = {};
   int? _commentaryRevealLine;
+
+  /// מיקום הפסקה במסך (פיקסלים) וגובה התצוגה כשנפתחו עליה המפרשים: הכרטיס
+  /// נכנס מתחתיה בגלילה הקטנה ביותר מהמקום הזה (issue #6989).
+  ({double sourceTop, double height})? _commentaryRevealPlace;
   int? _commentaryRevealSelectionLine;
   int _lastLinkSelectionRequestId = 0;
   int _commentaryRevealGeneration = 0;
@@ -3501,6 +3506,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (_commentaryRevealLine == null) return;
     _commentaryRevealGeneration++;
     _commentaryRevealLine = null;
+    _commentaryRevealPlace = null;
     _commentaryRevealSelectionLine = null;
     _commentaryRevealSelectionObserved = false;
     _commentaryCardAnchor?.cancel();
@@ -3563,14 +3569,20 @@ class _CombinedViewState extends State<CombinedView> {
     }
   }
 
-  void _scheduleCommentaryPosition(int line) {
+  void _scheduleCommentaryPosition(int line, {bool cardResized = false}) {
     final generation = _commentaryRevealGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_positionCommentaryCard(line, generation));
+      unawaited(
+        _positionCommentaryCard(line, generation, cardResized: cardResized),
+      );
     });
   }
 
-  Future<void> _positionCommentaryCard(int line, int generation) async {
+  Future<void> _positionCommentaryCard(
+    int line,
+    int generation, {
+    bool cardResized = false,
+  }) async {
     if (!mounted || generation != _commentaryRevealGeneration) return;
     final lines = widget.tab.lines;
     final scroll = lines.itemController.scrollController;
@@ -3601,8 +3613,11 @@ class _CombinedViewState extends State<CombinedView> {
     final viewportBox = viewport as RenderBox;
     final top = card.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
     final height = scroll.position.viewportDimension;
+    final bottom = top + card.size.height;
     // עוגן קיים נשמר כל עוד יש לכרטיס מקום גם אחרי צמצום התצוגה.
-    if (_commentaryCardAnchor?.isActive == true && top <= height * 0.25) {
+    if (!cardResized &&
+        _commentaryCardAnchor?.isActive == true &&
+        (top <= height * 0.25 || (top >= 0 && bottom <= height + 0.5))) {
       return;
     }
     final tail = scroll.position.extentAfter + height - top - card.size.height;
@@ -3614,14 +3629,64 @@ class _CombinedViewState extends State<CombinedView> {
     }
     lines.itemController.listController?.stickTarget = null;
     if (scroll.position.isScrollingNotifier.value) scroll.jumpTo(scroll.offset);
-    if (top >= 0 && top <= height * 0.15) {
+    final state = _textBookBloc.state;
+    if (state is! TextBookLoaded) return;
+    final index = readingLayoutOf(state).itemForLine(line);
+    // הפסקה נשארת במקומה (issue #6989): גוללים רק כמה שהכרטיס צריך כדי
+    // להיכנס למסך, ולא מעבר לתחילת הפסקה. הגלילה נמדדת מהמקום שבו נפתחו
+    // המפרשים, כך שכרטיס שהתכווץ אחרי הטעינה מחזיר את הפסקה למקומה.
+    final leading = lines.positionsListener.itemPositions.value
+        .where((position) => position.index == index)
+        .firstOrNull
+        ?.itemLeadingEdge;
+    final place =
+        _commentaryRevealPlace ??
+        (
+          sourceTop: leading == null ? -1.0 : leading * height,
+          height: height,
+        );
+    // הגלילה שכבר נוספה מאז שנפתחו המפרשים, לפי מקום הפסקה עכשיו.
+    final moved = place.sourceTop < 0 || leading == null
+        ? 0.0
+        : place.sourceTop - leading * height;
+    final overflow = math.max(0.0, bottom + moved - height);
+    // כרטיס שאין לו מקום גם כשהפסקה בראש המסך עולה עד רבע המסך, כמו קודם:
+    // שם יש מקום לכל גובהו (עד 75% מהמסך) גם אחרי שהמפרשים נטענו.
+    final wanted = place.sourceTop >= 0 && overflow <= place.sourceTop
+        ? overflow
+        : math.max(overflow, top + moved - height * 0.25);
+    final shift = wanted - moved;
+    // שינוי גובה התצוגה נשאר במנגנון העוגן הקיים.
+    if (place.height == height &&
+        top - shift >= 0 &&
+        top - shift <= height * 0.75) {
+      _commentaryRevealPlace = place;
+      if (shift.abs() > 0.5) {
+        _commentaryCardAnchor?.cancel();
+        _commentaryCardAnchor = null;
+        await lines.itemController.withoutNotifying(
+          () => lines.itemController.jumpToAsync(
+            index: index,
+            alignment: (top - shift) / height,
+            targetRectResolver: (_, item) {
+              final target = _commentaryCardKeys[line]?.currentContext
+                  ?.findRenderObject();
+              if (target is! RenderBox || !target.hasSize) return null;
+              return target.localToGlobal(Offset.zero, ancestor: item) &
+                  target.size;
+            },
+          ),
+        );
+        if (!mounted ||
+            generation != _commentaryRevealGeneration ||
+            !card.attached) {
+          return;
+        }
+      }
       _commentaryCardAnchor = lines.itemController.listController
           ?.preserveHeader(card);
       return;
     }
-    final state = _textBookBloc.state;
-    if (state is! TextBookLoaded) return;
-    final index = readingLayoutOf(state).itemForLine(line);
     await lines.itemController.withoutNotifying(
       () => lines.itemController.jumpToAsync(
         index: index,
@@ -3727,21 +3792,35 @@ class _CombinedViewState extends State<CombinedView> {
             state.book.versionTitle,
             lineIndex,
           )),
-          // לכרטיס אזור בחירה משלו; מיקוד הקורא בשחרור העכבר היה מנקה אותו.
-          child: Listener(
-            onPointerDown: (_) => _pointerDownInCommentaryCard = true,
-            child: SelectionContainer.disabled(
-              child: _CommentaryCard(
-                key: ValueKey('commentary_card_$lineIndex'),
-                index: lineIndex,
-                textSize: widget.textSize,
-                openBookCallback: widget.openBookCallback,
-                viewportHeight: _viewportHeight,
-                selectionSyncController: widget.selectionSyncController,
-                searchText: state.searchText,
-                scrollTargetListenable: _anchorScrollTargetNotifier,
-                onScrollTargetHandled: _onCommentaryScrollTargetHandled,
-                onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
+          // כרטיס שגדל אחרי שנפתח (המפרשים נטענו) נכנס למסך מתחת לפסקה, כל
+          // עוד המשתמש לא גלל בעצמו.
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              if (_commentaryRevealLine == lineIndex &&
+                  _commentaryRevealPlace?.height == _viewportHeight &&
+                  _commentaryCardAnchor?.isActive != false) {
+                _scheduleCommentaryPosition(lineIndex, cardResized: true);
+              }
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(
+              // לכרטיס אזור בחירה משלו; מיקוד הקורא בשחרור העכבר היה מנקה אותו.
+              child: Listener(
+                onPointerDown: (_) => _pointerDownInCommentaryCard = true,
+                child: SelectionContainer.disabled(
+                  child: _CommentaryCard(
+                    key: ValueKey('commentary_card_$lineIndex'),
+                    index: lineIndex,
+                    textSize: widget.textSize,
+                    openBookCallback: widget.openBookCallback,
+                    viewportHeight: _viewportHeight,
+                    selectionSyncController: widget.selectionSyncController,
+                    searchText: state.searchText,
+                    scrollTargetListenable: _anchorScrollTargetNotifier,
+                    onScrollTargetHandled: _onCommentaryScrollTargetHandled,
+                    onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
+                  ),
+                ),
               ),
             ),
           ),
