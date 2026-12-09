@@ -3,6 +3,7 @@
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -131,6 +132,25 @@ void main() {
       CategoryCommentatorsService.loadBaseNames(
         'אוצריא, תנ"ך, נביאים, ישעיהו',
       ),
+      isNull,
+    );
+  });
+
+  test('issue #6986: קטגוריה בשם משותף בבבלי לא חלה על המשנה', () async {
+    const bavli = 'תלמוד בבלי, סדר נשים';
+    final categories = parseBookCategories(bavli);
+    await CategoryCommentatorsService.save(
+      categories.last,
+      ['רש"י על נזיר', 'תוספות על נזיר'],
+      bookTitle: 'נזיר',
+    );
+
+    expect(CategoryCommentatorsService.loadBaseNames(bavli), [
+      'רש"י',
+      'תוספות',
+    ]);
+    expect(
+      CategoryCommentatorsService.loadBaseNames('משנה, סדר נשים'),
       isNull,
     );
   });

@@ -190,4 +190,46 @@ void main() {
       expect(yeshayahuConfig, isNull);
     },
   );
+
+  test(
+    'issue #6986: קטגוריה בשם משותף ("סדר נשים") שנשמרה מהבבלי לא חלה על המשנה',
+    () async {
+      // ערכי heCategories האמיתיים בספרייה (v42): "סדר נשים" קיימת בבבלי,
+      // במשנה ועוד — 67 קטגוריות באותו שם.
+      const bavliNazir = 'תלמוד בבלי, סדר נשים';
+      const mishnaNazir = 'משנה, סדר נשים';
+
+      // בפאנל: "קטגוריה" ← הקטגוריה הספציפית של הבבלי ("סדר נשים").
+      await PageShapeSettingsManager.saveConfiguration(
+        'נזיר',
+        const {
+          'left': 'תוספות על נזיר',
+          'right': 'רש"י על נזיר',
+          'bottom': null,
+          'bottomRight': null,
+        },
+        saveToCategory: PageShapeSettingsManager.parseCategories(
+          bavliNazir,
+        ).last,
+      );
+
+      // חלה על מסכת בבלי אחרת באותו סדר...
+      expect(
+        PageShapeSettingsManager.loadConfiguration(
+          'כתובות',
+          heCategories: bavliNazir,
+        )?['right'],
+        'רש"י',
+      );
+      // ...ולא על משנה נזיר, שבה אין רש"י ותוספות.
+      expect(
+        PageShapeSettingsManager.loadConfiguration(
+          'משנה נזיר',
+          heCategories: mishnaNazir,
+        ),
+        isNull,
+      );
+      expect(PageShapeSettingsManager.getActiveCategory(mishnaNazir), isNull);
+    },
+  );
 }
