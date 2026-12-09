@@ -53,6 +53,7 @@ void main() {
     int? selectLine,
     PluginMenuClickRecorder? recorder,
     void Function(List<AppContextMenuEntry> entries)? onMenu,
+    bool withIcons = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -121,7 +122,7 @@ void main() {
         tester.getCenter(regionFinder),
       );
       onMenu?.call(entries);
-      return describeContextMenu(entries);
+      return describeContextMenu(entries, withIcons: withIcons);
     }
 
     // The first build starts loading the paragraph's commentators and links.
@@ -153,6 +154,49 @@ void main() {
       '---',
       'העתק את כל הפסקה',
     ]);
+  });
+
+  // Icons (code points in angle brackets) and tooltips (in quotes) too, so
+  // that building this menu from the same source as the PDF menu cannot
+  // change them unnoticed (issue #7004).
+  testWidgets('icons of the main text menu', (tester) async {
+    expect(
+      await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        withIcons: true,
+      ),
+      [
+        '[חיפוש "חיפוש בכל הספרים" <f4d3> (disabled) | העתקה "null" <f32c> (disabled) | הערה "null" <f56f> | קישור "null" <e0b1> >]',
+        'העתק כ... <e0cb> (disabled)',
+        '  ניקוד (disabled) [x]',
+        '  טעמים (disabled) [x]',
+        '  פיסוק (disabled) [x]',
+        '  שם הוי"ה ככתבו (disabled)',
+        '  ציוני המפרשים (disabled) [x]',
+        '  ---',
+        '  העתק <e0cb> (disabled)',
+        '  כמו בתצוגה <e0ce> (disabled)',
+        '---',
+        'חיפוש <e018>',
+        'מפרשים על פסקה זו <e001>',
+        '  בחר מפרשים מרובים <f407>',
+        '  ---',
+        '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '  ---',
+        '  הצג את כל ראשונים',
+        '  רש"י',
+        'קישורים <e027> (disabled)',
+        '---',
+        'הוסף סימניה לקטע זה <f1e9>',
+        'דווח על טעות בספר <f3f2>',
+        '---',
+        'העתק את כל הפסקה <f381>',
+      ],
+    );
   });
 
   testWidgets('main text of an official book with commentators', (

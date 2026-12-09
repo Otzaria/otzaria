@@ -46,6 +46,7 @@ void main() {
     Future<void> Function()? beforeMenuBuild,
     void Function(String?, int?, int?)? onSelectedTextChanged,
     String? selection,
+    bool withIcons = false,
   }) async {
     final bloc = _TextBookBloc(
       _loadedState(
@@ -111,6 +112,7 @@ void main() {
           tester.element(regionFinder),
           tester.getCenter(regionFinder),
         ),
+        withIcons: withIcons,
       );
     }
 
@@ -192,6 +194,49 @@ void main() {
       '---',
       'העתק את כל הפסקה',
     ]);
+  });
+
+  // Icons (code points in angle brackets) and tooltips (in quotes) too, so
+  // that building this menu from the same source as the PDF menu cannot
+  // change them unnoticed (issue #7004).
+  testWidgets('icons of the main text menu', (tester) async {
+    expect(
+      await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        withIcons: true,
+      ),
+      [
+        '[חיפוש "חיפוש בכל הספרים" <f4d3> (disabled) | העתקה "null" <f32c> (disabled) | הערה "null" <f56f> | קישור "null" <e0b1> >]',
+        'העתק כ... <e0cb> (disabled)',
+        '  ניקוד (disabled) [x]',
+        '  טעמים (disabled) [x]',
+        '  פיסוק (disabled) [x]',
+        '  שם הוי"ה ככתבו (disabled)',
+        '  ציוני המפרשים (disabled) [x]',
+        '  ---',
+        '  העתק <e0cb> (disabled)',
+        '  כמו בתצוגה <e0ce> (disabled)',
+        '---',
+        'חיפוש <f690>',
+        'מפרשים על פסקה זו <e001>',
+        '  בחר מפרשים מרובים <f407>',
+        '  ---',
+        '  הצג את כל המפרשים על פסקה זו',
+        '  הצג רק מפרש אחד (נשמר לספר)',
+        '    רש"י',
+        '  ---',
+        '  הצג את כל ראשונים',
+        '  רש"י',
+        'קישורים <e027> (disabled)',
+        '---',
+        'הוסף סימניה לקטע זה <f1e9>',
+        'דווח על טעות בספר <f3f2>',
+        '---',
+        'העתק את כל הפסקה <f381>',
+      ],
+    );
   });
 
   testWidgets('an official book with commentators', (tester) async {
