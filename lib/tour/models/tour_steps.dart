@@ -37,8 +37,7 @@ class TourSteps {
       const TourStep(
         id: 'navigation',
         title: 'הניווט הראשי',
-        body:
-            'בחלק המואר תמצא את כל חלקי האפליקציה: ספרייה, איתור, עיון, חיפוש, כלים והגדרות.\n\nקיצורים: {shortcut}',
+        body: 'בחלק המואר תמצא את כל חלקי האפליקציה: ספרייה, איתור, עיון, חיפוש, כלים והגדרות.\n\nקיצורים: {shortcut}',
         area: TourSpotlightArea.navigation,
         shortcut: TourShortcutHint.mainNavigation,
       ),
@@ -49,8 +48,7 @@ class TourSteps {
         const TourStep(
           id: 'library',
           title: 'הספרייה',
-          body:
-              'כאן מוצגים כל הספרים הזמינים. תוכל לדפדף לפי קטגוריות, לחפש לפי שם, או לפתוח ספר בלחיצה.',
+          body: 'כאן מוצגים כל הספרים הזמינים. תוכל לדפדף לפי קטגוריות, לחפש לפי שם, או לפתוח ספר בלחיצה.',
           area: TourSpotlightArea.fullScreen,
           action: TourStepAction.openLibrary,
         ),
@@ -64,24 +62,21 @@ class TourSteps {
         const TourStep(
           id: 'categories',
           title: 'קטגוריות',
-          body:
-              'לחץ על קטגוריה כדי לעבור אליה: תנ״ך, משנה, תלמוד, הלכה, קבלה, מחשבה ועוד.',
+          body: 'לחץ על קטגוריה כדי לעבור אליה: תנ״ך, משנה, תלמוד, הלכה, קבלה, מחשבה ועוד.',
           area: TourSpotlightArea.libraryCategories,
           action: TourStepAction.openLibraryHome,
         ),
         const TourStep(
           id: 'open_book',
           title: 'פתיחת ספר',
-          body:
-              'לחץ פעמיים על ספר כדי לפתוח אותו לקריאה. לחיצה אחת מציגה תצוגה מקדימה עם פרטי הספר בצד.',
+          body: 'לחץ פעמיים על ספר כדי לפתוח אותו לקריאה. לחיצה אחת מציגה תצוגה מקדימה עם פרטי הספר בצד.',
           area: TourSpotlightArea.bookCard,
           action: TourStepAction.openLibraryBookPreview,
         ),
         const TourStep(
           id: 'find_ref',
           title: 'איתור מהיר',
-          body:
-              'כשאתה יודע לאן להגיע, הקלד שם ספר, פרק או פסוק. איתור = נווט, חיפוש = גלה.\n\nקיצור: {shortcut}',
+          body: 'כשאתה יודע לאן להגיע, הקלד שם ספר, פרק או פסוק. איתור = נווט, חיפוש = גלה.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.findRef,
           action: TourStepAction.openFindRef,
           shortcut: TourShortcutHint.findRef,
@@ -89,8 +84,7 @@ class TourSteps {
         const TourStep(
           id: 'reading',
           title: 'מסך הקריאה',
-          body:
-              'כאן קוראים את הספרים שפתחת. ניתן לפתוח מספר ספרים בטאבים שונים ולעבור ביניהם.\n\nקיצור: {shortcut}',
+          body: 'כאן קוראים את הספרים שפתחת. ניתן לפתוח מספר ספרים בטאבים שונים ולעבור ביניהם.\n\nקיצור: {shortcut}',
           area: TourSpotlightArea.reading,
           action: TourStepAction.openReading,
           shortcut: TourShortcutHint.reading,
@@ -98,16 +92,14 @@ class TourSteps {
         const TourStep(
           id: 'tabs',
           title: 'טאבים — ספרים מרובים',
-          body:
-              'כל ספר שתפתח יופיע כטאב נפרד. Ctrl+Tab עובר בין טאבים, ושולחנות עבודה שומרים אוספי טאבים.',
+          body: 'כל ספר שתפתח יופיע כטאב נפרד. Ctrl+Tab עובר בין טאבים, ושולחנות עבודה שומרים אוספי טאבים.',
           area: TourSpotlightArea.tabs,
           action: TourStepAction.openReading,
         ),
         const TourStep(
           id: 'toc',
           title: 'תוכן עניינים',
-          body:
-              'לחץ כדי לנווט ישירות לפרק או לסעיף בספר. פאנל ניווט נפתח בצד עם כל הפרקים.',
+          body: 'לחץ כדי לנווט ישירות לפרק או לסעיף בספר. פאנל ניווט נפתח בצד עם כל הפרקים.',
           area: TourSpotlightArea.tableOfContents,
           action: TourStepAction.openReading,
         ),
@@ -121,8 +113,7 @@ class TourSteps {
         const TourStep(
           id: 'bookmark',
           title: 'סימניות והיסטוריה',
-          body:
-              'כדי לסמן מקום, לחץ לחיצה ימנית על הטקסט ובחר "הוסף סימניה לקטע זה". כאן תמצא את הסימניות של הספר הנוכחי. ההיסטוריה הכללית נשמרת אוטומטית, ובקצה המסך העליון תמצא סימניות והיסטוריה.',
+          body: 'כדי לסמן מקום, לחץ לחיצה ימנית על הטקסט ובחר "הוסף סימניה לקטע זה". כאן תמצא את הסימניות של הספר הנוכחי. ההיסטוריה הכללית נשמרת אוטומטית, ובקצה המסך העליון תמצא סימניות והיסטוריה.',
           area: TourSpotlightArea.bookmark,
           action: TourStepAction.openReading,
         ),
@@ -137,8 +128,7 @@ class TourSteps {
         const TourStep(
           id: 'reading_settings',
           title: 'הגדרות קריאה',
-          body:
-              'פתח את פאנל הגדרות הקריאה: גודל גופן, סוג גופן, ניקוד, ריווח שורות ומצב תצוגה.',
+          body: 'פתח את פאנל הגדרות הקריאה: גודל גופן, סוג גופן, ניקוד, ריווח שורות ומצב תצוגה.',
           area: TourSpotlightArea.readingSettings,
           action: TourStepAction.openReading,
         ),
@@ -161,8 +151,7 @@ class TourSteps {
       const TourStep(
         id: 'tools',
         title: 'כלים נוספים',
-        body:
-            'כאן תמצא לוח שנה יהודי, גימטריות, מילון ארמי, ראשי תיבות, ממיר מידות, תוכנית לימוד והערות אישיות.\n\nקיצור: {shortcut}',
+        body: 'כאן תמצא לוח שנה יהודי, גימטריות, מילון ארמי, ראשי תיבות, ממיר מידות, תוכנית לימוד והערות אישיות.\n\nקיצור: {shortcut}',
         area: TourSpotlightArea.tools,
         action: TourStepAction.openTools,
         shortcut: TourShortcutHint.tools,
@@ -170,8 +159,7 @@ class TourSteps {
       const TourStep(
         id: 'settings',
         title: 'הגדרות',
-        body:
-            'כאן תוכל להתאים אישית מראה, טקסט, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
+        body: 'כאן תוכל להתאים אישית מראה, טקסט, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
         area: TourSpotlightArea.settings,
         action: TourStepAction.openSettings,
         shortcut: TourShortcutHint.settings,
@@ -201,8 +189,7 @@ class TourSteps {
         const TourStep(
           id: 'empty_library',
           title: 'נתחיל בהגדרת הספרייה',
-          body:
-              'כדי להשתמש באוצריא, צריך ספרייה של ספרים. אפשר להוריד את הספרייה, לבחור תיקייה קיימת או לחלץ מקובץ ZIP.',
+          body: 'כדי להשתמש באוצריא, צריך ספרייה של ספרים. אפשר להוריד את הספרייה, לבחור תיקייה קיימת או לחלץ מקובץ ZIP.',
           area: TourSpotlightArea.emptyLibrary,
           action: TourStepAction.openLibrary,
         ),

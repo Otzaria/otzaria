@@ -46,7 +46,7 @@
 | `otzaria://open/search?q=<text>&mode=<mode>` | כנ"ל, עם קביעת מצב החיפוש ללשונית: `advanced` (מתקדם), `exact` (מדויק), `fuzzy` (מקורב) או `smart` (חיפוש חכם, בכרטיסייה חכמה). ערך לא מוכר מתעלם — מצב מתקדם |
 | `otzaria://open/settings` | פותח את ההגדרות (הלשונית הנוכחית) |
 | `otzaria://open/settings/design` | פותח הגדרות › מראה |
-| `otzaria://open/settings/text` | פותח הגדרות › כתב |
+| `otzaria://open/settings/text` | פותח הגדרות › טקסט |
 | `otzaria://open/settings/library` | פותח הגדרות › ספרייה |
 | `otzaria://open/settings/library/attached-databases` | פותח את לשונית הספרייה וגולל לכרטיס מסדי ספרים אישיים |
 | `otzaria://open/settings/tools` | פותח הגדרות › כלים |
