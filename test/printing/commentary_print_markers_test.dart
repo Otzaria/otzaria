@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/printing/commentary_print_markers.dart';
@@ -35,8 +36,8 @@ void main() {
     final first = _link('א', 0);
     final second = _link('ב', 5, title: 'מפרש אחר');
     final result = _prepare('ראשון שני', [first, second]);
-    expect(result, contains('${anchorMarkerText(first)}</span>ראשון'));
-    expect(result, contains('${anchorMarkerText(second)}</span> שני'));
+    expect(result, contains('${anchorMarkerText(first)}\u2009</span>ראשון'));
+    expect(result, contains('${anchorMarkerText(second)}\u2009</span> שני'));
     expect(result, isNot(contains('href=')));
   });
 
@@ -59,7 +60,7 @@ void main() {
         .build();
     final link = _link('א', 5);
     final result = _prepare('יהוה שני', [link], names: names);
-    expect(result, contains('${anchorMarkerText(link)}</span>שני'));
+    expect(result, contains('${anchorMarkerText(link)}\u2009</span>שני'));
     expect(result, contains('class="divine-name"'));
   });
 
@@ -94,5 +95,8 @@ void main() {
   });
 }
 
-String _marker(Link link) =>
-    '<span class="link-anchor link-anchor-${anchorStyleIndexByCommentator([link])[link.path2]}">${anchorMarkerText(link)}</span>';
+String _marker(Link link) {
+  final index = anchorStyleIndexByCommentator([link])[link.path2]!;
+  return '<span class="link-anchor link-anchor-$index">'
+      '${linkAnchorMarkerText(anchorMarkerLetter(link)!, index)}</span>';
+}

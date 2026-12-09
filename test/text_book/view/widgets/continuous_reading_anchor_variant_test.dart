@@ -39,17 +39,17 @@ void main() {
   }
 
   group('קריאה רציפה — הווריאנט מיושם', () {
-    test('כתב רש"י (וריאנט 3) מוחל על סמן-האות', () {
+    test('גופן הציונים (וריאנט 3) מוחל על סמן-האות', () {
       final style = continuousStyleOf(marker(3, 'א'), 'א');
-      expect(style.fontFamily, kLinkAnchorRashiFont);
+      expect(style.fontFamily, kLinkAnchorMarkerFont);
     });
 
-    test('אף וריאנט אינו מודגש או נטוי (#4394)', () {
+    test('מודגש רק בווריאנט מודגש, ואף וריאנט אינו נטוי (#4394)', () {
       for (var index = 0; index < kLinkAnchorVariants.length; index++) {
         final style = continuousStyleOf(marker(index, 'ב'), 'ב');
         expect(
           style.fontWeight ?? FontWeight.normal,
-          FontWeight.normal,
+          kLinkAnchorVariants[index].bold ? FontWeight.bold : FontWeight.normal,
           reason: 'וריאנט $index',
         );
         expect(
@@ -60,13 +60,13 @@ void main() {
       }
     });
 
-    test('כל הווריאנטים נבדלים זה מזה בפועל: גודל וגופן', () {
-      final signatures = <(String?, double?)>{};
+    test('הסגנון נבדל בפועל לפי הקומה וההדגשה (הסוגריים בתוכן)', () {
+      final signatures = <(double?, FontWeight?)>{};
       for (var index = 0; index < kLinkAnchorVariants.length; index++) {
         final style = continuousStyleOf(marker(index, 'א'), 'א');
-        signatures.add((style.fontFamily, style.fontSize));
+        signatures.add((style.fontSize, style.fontWeight));
       }
-      expect(signatures.length, kLinkAnchorVariants.length);
+      expect(signatures.length, LinkAnchorTier.values.length * 2);
     });
 
     test('הסמן מוקטן ביחס לטקסט הסובב לפי הקומה', () {
