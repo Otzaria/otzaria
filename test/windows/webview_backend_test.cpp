@@ -17,8 +17,14 @@ int main() {
   assert(ShouldForceHwndWebView(false, 17134));
   assert(ShouldForceHwndWebView(false, 18361));
 
-  // מ-1903 (18362) Close רק מאותת ל-thread וחוזר, בלי המתנה ובלי fail-fast.
-  assert(!ShouldForceHwndWebView(false, 18362));
+  // 1903/1909: Close לא ממתין ל-thread הלכידה, וה-thread נכנס בסיומו ל-lock
+  // של frame pool שכבר נהרס (0xc0000005 ב-CloseInternal, #6999).
+  assert(ShouldForceHwndWebView(false, 18362));
+  assert(ShouldForceHwndWebView(false, 18363));
+  assert(ShouldForceHwndWebView(false, 19040));
+
+  // מ-2004 (19041) אין קריסה ידועה ב-Close.
+  assert(!ShouldForceHwndWebView(false, 19041));
   assert(!ShouldForceHwndWebView(false, 19045));
   assert(!ShouldForceHwndWebView(false, 26100));
 
