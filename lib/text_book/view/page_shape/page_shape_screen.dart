@@ -1,9 +1,9 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
-import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
