@@ -199,10 +199,10 @@ class SearchNavigationTree extends StatelessWidget {
   }
 
   /// כותרת השורש: כשיש סינון ממד פעיל (ספרי יסוד/תקופה/מחבר) מוצג שמו במקום
-  /// 'ספריית אוצריא'.
+  /// 'כל התוצאות'.
   String _rootTitle() {
     final dims = FacetHelper.dimensionFacetsOf(selectedFacets).toList();
-    if (dims.isEmpty) return 'ספריית אוצריא';
+    if (dims.isEmpty) return 'כל התוצאות';
     return dims.map(_dimensionLabel).join(', ');
   }
 
@@ -288,7 +288,7 @@ class SearchNavigationTree extends StatelessWidget {
     switch (row.kind) {
       case _FlatRowKind.rootHeader:
         // השורש — כותרת על רקע החלונית (בלי כרטיס/קופסת-אייקון). כשיש סינון
-        // ממד מוצג שמו במקום 'ספריית אוצריא', וכפתור "נקה סינון" מנקה הכל.
+        // ממד מוצג שמו במקום 'כל התוצאות', וכפתור "נקה סינון" מנקה הכל.
         return NavTreeHeader(
           title: _rootTitle(),
           isSelected: !_anyFilterActive,

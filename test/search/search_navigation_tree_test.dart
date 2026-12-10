@@ -266,18 +266,18 @@ void main() {
   });
 
   group('עץ הניווט — התנהגות בסיסית', () {
-    testWidgets('ללא סינון: כותרת השורש היא "ספריית אוצריא" והקטגוריה מוצגת', (
+    testWidgets('ללא סינון: כותרת השורש היא "כל התוצאות" והקטגוריה מוצגת', (
       tester,
     ) async {
       await pumpTree(tester, library: makeLibrary());
 
-      expect(find.text('ספריית אוצריא'), findsOneWidget);
+      expect(find.text('כל התוצאות'), findsOneWidget);
       expect(find.text('תנ"ך'), findsOneWidget);
       expect(find.text('נקה סינון'), findsNothing);
     });
 
     testWidgets(
-      'סינון ממד: כותרת השורש מציגה את שם הממד במקום "ספריית אוצריא"',
+      'סינון ממד: כותרת השורש מציגה את שם הממד במקום "כל התוצאות"',
       (tester) async {
         await pumpTree(
           tester,
@@ -286,7 +286,7 @@ void main() {
         );
 
         expect(find.text('ראשונים'), findsOneWidget);
-        expect(find.text('ספריית אוצריא'), findsNothing);
+        expect(find.text('כל התוצאות'), findsNothing);
         expect(find.text('נקה סינון'), findsOneWidget);
       },
     );
