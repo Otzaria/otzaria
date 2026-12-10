@@ -14,6 +14,7 @@ import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -136,6 +137,8 @@ void main() {
   testWidgets(
     'ה-tooltip של הכפתור מציג את קיצור המקלדת הנוכחי (issue #7067)',
     (tester) async {
+      ShortcutHelper.isMacForTesting = false;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
       final settingsBloc = _TestSettingsBloc(SettingsState.initial());
       addTearDown(settingsBloc.close);
       await tester.pumpWidget(
