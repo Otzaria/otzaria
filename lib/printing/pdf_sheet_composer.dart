@@ -62,7 +62,7 @@ Future<Uint8List> composePdfSheets(
     sheetHeight: sheetHeight,
     rightToLeft: rightToLeft,
   );
-  final result = await _runCompose(document, request);
+  final result = await _runCompose(request);
   return result.bytes!;
 }
 
@@ -94,7 +94,7 @@ Future<int> composePdfSheetsToFile(
       outputPath: outputPath,
       cancellationAddress: lease?.address ?? 0,
     );
-    final result = await _runCompose(document, request);
+    final result = await _runCompose(request);
     PdfExportCancellationToken.throwIfCancelledAt(lease?.address ?? 0);
     return result.length;
   } finally {
@@ -167,16 +167,12 @@ class _FileComposeFailure {
   final String stack;
 }
 
-Future<_ComposeResult> _runCompose(
-  PdfDocument document,
-  _ComposeRequest request,
-) async {
+Future<_ComposeResult> _runCompose(_ComposeRequest request) async {
   final backend = PdfrxEntryFunctions.instance;
   final result = backend is PdfrxCooperativeTaskRunner
       ? await (backend as PdfrxCooperativeTaskRunner).computeCooperativeTask(
           _ComposeTask.new,
           request,
-          document: document,
         )
       : await backend.compute(_composeSynchronously, request);
   if (result is _FileComposeFailure) {
