@@ -255,7 +255,8 @@ void main() {
     );
 
     expect(find.text('קישור לספר'), findsNothing);
-    expect(find.text('קישור להערה'), findsOneWidget);
+    await tester.tap(find.text('קישור להערה'));
+    await tester.pump();
     expect(find.text('חיפוש הערה'), findsOneWidget);
   });
 }
