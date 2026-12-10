@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
-import 'package:otzaria/plugins/view/plugin_correction_session_banner.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
@@ -31,8 +29,8 @@ class TextBookScaffold extends StatelessWidget {
   final ValueChanged<int>? onSidebarTabChanged;
   final VoidCallback? onSidebarPaneClosed;
 
-  /// עוטף את עמודת הטקסט בסרגל הקורא בתצוגה הרגילה.
-  final Widget Function(Widget body)? withTopBar;
+  /// הסרגל, הניווט ועוטפי הקורא בתצוגה הרגילה.
+  final ReaderColumnChrome? readerChrome;
 
   const TextBookScaffold({
     super.key,
@@ -52,7 +50,7 @@ class TextBookScaffold extends StatelessWidget {
     this.openSearch,
     this.onSidebarTabChanged,
     this.onSidebarPaneClosed,
-    this.withTopBar,
+    this.readerChrome,
   });
 
   @override
@@ -81,29 +79,11 @@ class TextBookScaffold extends StatelessWidget {
           openSearch: openSearch,
           onSidebarTabChanged: onSidebarTabChanged,
           onSidebarPaneClosed: onSidebarPaneClosed,
-          withTopBar: withTopBar,
+          readerChrome: readerChrome,
         );
 
-        return _withCorrectionBanner(
-          strategy.buildView(context, config),
-          pageShape: state.isPagedView,
-        );
+        return strategy.buildView(context, config);
       },
-    );
-  }
-
-  /// מבנה קבוע מהבנייה הראשונה: שינוי המבנה בתחילת סשן היה בונה את הקורא
-  /// מחדש ומאבד בחירה ומצב. הבאנר עצמו ריק כשאין סשן.
-  Widget _withCorrectionBanner(Widget view, {required bool pageShape}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PluginCorrectionSessionBanner(
-          tabId: PluginCorrectionSessionService.tabIdFor(tab),
-          pageShape: pageShape,
-        ),
-        Expanded(child: view),
-      ],
     );
   }
 

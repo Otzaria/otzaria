@@ -23,7 +23,7 @@ class TextBookViewConfig {
   final ValueChanged<String?>? openSearch;
   final ValueChanged<int>? onSidebarTabChanged;
   final VoidCallback? onSidebarPaneClosed;
-  final Widget Function(Widget body)? withTopBar;
+  final ReaderColumnChrome? readerChrome;
 
   const TextBookViewConfig({
     required this.content,
@@ -42,7 +42,30 @@ class TextBookViewConfig {
     this.openSearch,
     this.onSidebarTabChanged,
     this.onSidebarPaneClosed,
-    this.withTopBar,
+    this.readerChrome,
+  });
+}
+
+/// מה שהקורא בונה סביב עמודת הטקסט בתצוגה הרגילה, כשחלונית המפרשים בצד תופסת
+/// את כל הגובה.
+class ReaderColumnChrome {
+  /// הסרגל וחלונית הניווט סביב עמודת הטקסט. הפרמטר השני הוא רוחב התצוגה כולה.
+  final Widget Function(Widget body, double totalWidth) withTopBar;
+
+  /// זום, צביטה וקיצורי הקורא — סביב הטקסט וסביב חלונית המפרשים, לא סביב הסרגל.
+  final Widget Function(Widget child) wrapReader;
+
+  /// הרוחב שחלונית הניווט דוחקת מתוך רוחב התצוגה (0 כשאינה דוחקת).
+  final double Function(double totalWidth) navPushWidthFor;
+
+  /// משתנה כשגוררים את רוחב חלונית הניווט.
+  final Listenable navWidth;
+
+  const ReaderColumnChrome({
+    required this.withTopBar,
+    required this.wrapReader,
+    required this.navPushWidthFor,
+    required this.navWidth,
   });
 }
 
