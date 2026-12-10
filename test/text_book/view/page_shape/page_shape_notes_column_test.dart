@@ -293,20 +293,20 @@ void main() {
     await openNoteMenu();
     await tester.tap(find.text('דווח על טעות בספר'));
     // להערה אין הצעת תיקון, ולכן אין טופס דיווח אלא הודעה.
-    for (var i = 0; i < 20; i++) {
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    final unavailable = find.text(
+      reportText(
+        tester.element(notesViewer()),
+        ReportMessages.correctionUnavailable,
+      ),
+    );
+    for (var i = 0; i < 100 && unavailable.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
       await tester.pump(const Duration(milliseconds: 20));
     }
     expect(find.byType(TabbedReportDialog), findsNothing);
-    expect(
-      find.text(
-        reportText(
-          tester.element(notesViewer()),
-          ReportMessages.correctionUnavailable,
-        ),
-      ),
-      findsOneWidget,
-    );
+    expect(unavailable, findsOneWidget);
     UiSnack.hide();
     await tester.pumpAndSettle();
 
