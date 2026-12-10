@@ -330,8 +330,7 @@ String? _renderCorrectionDiffHtml(
 
 /// אופן ההצעה: טקסט חלופי או מחיקה מכוונת ("").
 ///
-/// אין מצב "ללא הצעה": הצעת תיקון בלי הצעה היא בעצם דיווח חופשי, ולכן מי שאין לו
-/// הצעה בוחר "דיווח חופשי".
+/// אין מצב "ללא הצעה": דיווח על טעות נשלח רק כהצעת תיקון מובנית.
 enum ProposalMode { replace, delete }
 
 /// מצב העורך: ההצעה הנוכחית ושגיאה שחוסמת שליחה (null = תקין).
@@ -354,12 +353,10 @@ class TextCorrectionDraft {
 }
 
 /// מחשב את ההצעה ואת שגיאת החסימה עבור [mode] ו-[editedText].
-/// [offersFreeText] — האם יש לצד העורך "דיווח חופשי" שההודעות מפנות אליו.
 TextCorrectionDraft evaluateCorrectionDraft({
   required TextCorrection original,
   required ProposalMode mode,
   required String editedText,
-  bool offersFreeText = true,
 }) {
   const max = TextCorrection.maxTextLength;
   final proposed = switch (mode) {
@@ -369,17 +366,13 @@ TextCorrectionDraft evaluateCorrectionDraft({
   final correction = original.withProposedText(proposed);
   String? error;
   if (hasLoneSurrogate(original.originalLine) || hasLoneSurrogate(proposed)) {
-    error = offersFreeText
-        ? ReportMessages.invalidCharacters
-        : ReportMessages.invalidCharactersNoFreeText;
+    error = ReportMessages.invalidCharacters;
   } else if (original.originalLine.length > max) {
     error = ReportMessages.originalTooLong(max);
   } else if (proposed.length > max) {
     error = ReportMessages.proposalTooLong(max);
   } else if (proposed == original.target) {
-    error = offersFreeText
-        ? ReportMessages.proposalIdentical
-        : ReportMessages.proposalIdenticalNoFreeText;
+    error = ReportMessages.proposalIdentical;
   }
   return TextCorrectionDraft(
     correction: correction,
@@ -403,9 +396,6 @@ class TextCorrectionEditor extends StatefulWidget {
   final String? initialText;
   final ProposalMode? initialMode;
 
-  /// ראו [evaluateCorrectionDraft].
-  final bool offersFreeText;
-
   const TextCorrectionEditor({
     super.key,
     required this.original,
@@ -414,7 +404,6 @@ class TextCorrectionEditor extends StatefulWidget {
     this.restoreProposal = false,
     this.initialText,
     this.initialMode,
-    this.offersFreeText = true,
   });
 
   @override
@@ -444,7 +433,6 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
     original: widget.original,
     mode: _mode,
     editedText: _controller.text,
-    offersFreeText: widget.offersFreeText,
   );
 
   @override

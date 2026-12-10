@@ -188,7 +188,7 @@ void main() {
 
     final book = TextBook(
       title: 'ברכות',
-      heCategories: 'אוצריא, תלמוד, תלמוד בבלי, סדר זרעים',
+      heCategories: 'אוצריא, תלמוד בבלי, סדר זרעים',
     );
 
     setUp(() async {
@@ -268,7 +268,7 @@ void main() {
 
       final pdfLikeBook = TextBook(
         title: 'ברכות',
-        categoryPath: 'אוצריא, תלמוד, תלמוד בבלי, סדר זרעים',
+        categoryPath: 'אוצריא, תלמוד בבלי, סדר זרעים',
       );
       final result = await DefaultCommentators.getInitialSelection(
         pdfLikeBook,
@@ -288,7 +288,7 @@ void main() {
 
       final shabbat = TextBook(
         title: 'שבת',
-        heCategories: 'אוצריא, תלמוד, תלמוד בבלי, סדר מועד',
+        heCategories: 'אוצריא, תלמוד בבלי, סדר מועד',
       );
       final result = await DefaultCommentators.getInitialSelection(
         shabbat,

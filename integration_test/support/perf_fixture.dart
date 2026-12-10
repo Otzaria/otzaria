@@ -224,7 +224,6 @@ class PerfFixture {
         SettingsRepository.keyIndexUpdateMode: 'off',
         SettingsRepository.keySoftwareAndBookUpdatesEnabled: false,
         SettingsRepository.keyAutoSync: false,
-        SettingsRepository.keyRestoreAllWindows: false,
         SettingsRepository.keyIsFullscreen: false,
         SettingsRepository.keyAppCrashReportMode: 'never',
         SettingsRepository.keyShowExternalBooks: false,

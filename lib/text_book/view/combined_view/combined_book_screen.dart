@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
@@ -28,7 +29,6 @@ import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/lists/scroll_position_reanchor.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
@@ -766,14 +766,11 @@ class _CombinedViewState extends State<CombinedView> {
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        additionalSelectionActions: (previewContext, selectedText) =>
-            ContextMenuUtils.bookNotePreviewReportActions(
-              context: previewContext,
-              book: state.book,
-              target: reportTarget,
-              selectedText: selectedText,
-              fontSize: reportFontSize,
-            ),
+        deferredSelectionAction: ContextMenuUtils.bookNotePreviewReportAction(
+          book: state.book,
+          target: () => reportTarget,
+          fontSize: reportFontSize,
+        ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,
@@ -1788,9 +1785,9 @@ class _CombinedViewState extends State<CombinedView> {
       text: selectedText ?? '',
     );
 
-    return [
+    return buildReaderContextMenu(
       // שורת אייקונים עליונה בסגנון Windows 11 — הרשימה המלאה נשארת מתחת.
-      buildReaderIconRow(
+      actionsRow: buildTextBookActionsRow(
         context: context,
         selection: menuSelection,
         book: state.book,
@@ -1824,29 +1821,21 @@ class _CombinedViewState extends State<CombinedView> {
               )
             : null,
       ),
-      _copyAsEntry(state, selectedText),
-      const AppContextMenuEntry.divider(),
-      AppContextMenuEntry(
-        label: menuSelection.hasText
-            ? 'חפש "${menuSelection.quote(10)}" בספר זה'
-            : 'חיפוש',
-        icon: FluentIcons.search_24_regular,
-        onTap: menuSelection.hasText
-            ? () => widget.openLeftPaneTab(1, searchText: menuSelection.cleaned)
-            : () => widget.openLeftPaneTab(1),
-      ),
-      AppContextMenuEntry(
-        label: section == null
-            ? kParagraphCommentatorsMenuLabel
-            : kSectionCommentatorsMenuLabel,
-        icon: OtzariaIcons.book_24_regular,
-        enabled: state.availableCommentators.isNotEmpty,
-        childrenBuilder: buildCommentatorChildren,
-        childrenRefreshStream: _paragraphCommentatorsCache.changes,
-      ),
-      AppContextMenuEntry(
-        label: 'קישורים',
-        icon: OtzariaIcons.links_24_regular,
+      copyAsEntry: _copyAsEntry(state, selectedText),
+      searchLabel: readerSearchInBookLabel(menuSelection),
+      searchIcon: FluentIcons.search_24_regular,
+      onSearchInBook: menuSelection.hasText
+          ? () => widget.openLeftPaneTab(1, searchText: menuSelection.cleaned)
+          : () => widget.openLeftPaneTab(1),
+      commentatorsLabel: section == null
+          ? kParagraphCommentatorsMenuLabel
+          : kSectionCommentatorsMenuLabel,
+      commentatorsEnabled: state.availableCommentators.isNotEmpty,
+      commentatorChildrenBuilder: buildCommentatorChildren,
+      commentatorsRefreshStream: _paragraphCommentatorsCache.changes,
+      linksEntry: AppContextMenuEntry(
+        label: kReaderLinksMenuLabel,
+        icon: kReaderLinksMenuIcon,
         enabled: hasParagraphLinks,
         childrenBuilder: buildLinkChildren,
         childrenRefreshStream: _paragraphCommentatorsCache.changes,
@@ -1862,8 +1851,9 @@ class _CombinedViewState extends State<CombinedView> {
           canOpenLinksPane: canOpenLinksPane,
         ),
       ),
-      ...() {
-        final entry = _siblingController.buildEntry(
+      sourceEntries: [
+        ?sourceEntry,
+        ?_siblingController.buildEntry(
           lineIndex: paragraphIndex,
           sourceLink: sourceLink,
           removeNikud: state.commentaryRemoveNikud,
@@ -1875,38 +1865,28 @@ class _CombinedViewState extends State<CombinedView> {
             _openTab,
             commentators: [state.book.title, ...commentators],
           ),
-        );
-        return <AppContextMenuEntry>[?sourceEntry, ?entry];
-      }(),
-      ...buildReaderDictionaryEntries(
+        ),
+      ],
+      dictionaryEntries: buildReaderDictionaryEntries(
         context: context,
         selectedText: sourceText,
         tapPosition: tapPosition,
         repository: _dictionaryLookupRepository,
       ),
-      const AppContextMenuEntry.divider(),
-      AppContextMenuEntry(
-        label: 'הוסף סימניה לקטע זה',
-        icon: FluentIcons.bookmark_add_24_regular,
-        onTap: () => addTextSectionBookmark(context, state, paragraphIndex),
-      ),
-      if (state.book.isOfficialLibraryBook)
-        AppContextMenuEntry(
-          label: 'דווח על טעות בספר',
-          icon: FluentIcons.error_circle_24_regular,
-          onTap: () => _openErrorReportDialog(
-            selectedText ?? '',
-            fallbackLineIndex: paragraphIndex,
-          ),
-        ),
-      const AppContextMenuEntry.divider(),
-      AppContextMenuEntry(
-        label: 'העתק את כל הפסקה',
-        icon: FluentIcons.document_copy_24_regular,
+      bookmarkLabel: 'הוסף סימניה לקטע זה',
+      onAddBookmark: () =>
+          addTextSectionBookmark(context, state, paragraphIndex),
+      onReportError: state.book.isOfficialLibraryBook
+          ? () => _openErrorReportDialog(
+              selectedText ?? '',
+              fallbackLineIndex: paragraphIndex,
+            )
+          : null,
+      copyParagraph: (
         enabled: paragraphIndex >= 0 && paragraphIndex < widget.data.length,
         onTap: () => _copyParagraphByIndex(paragraphIndex),
       ),
-      ...buildReaderPluginMenuEntries(
+      pluginEntries: buildReaderPluginMenuEntries(
         root: context.findRenderObject(),
         state: state,
         tabId: readerBookTabId(widget.tab, state),
@@ -1934,7 +1914,7 @@ class _CombinedViewState extends State<CombinedView> {
         menuContext: menuContext,
         lineRange: lineRange,
       ),
-    ];
+    );
   }
 
   void _prefetchParagraphCommentators(

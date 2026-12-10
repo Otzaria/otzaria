@@ -58,7 +58,7 @@ void main() {
     });
   });
 
-  group('דחיסת סשנים ל"שחזר את כל החלונות"', () {
+  group('דחיסת סשנים לשחזור כל החלונות', () {
     test('מסדר את האחרים ברצף אחרי המארח ומחזיר את המשבצות', () async {
       const host = UserStateSlot.main;
       await TabsRepository().saveTabs([_tab('שלי')], 0);
@@ -218,6 +218,33 @@ void main() {
         'חלון 3',
         'חלון 4',
       ]);
+      expect(await sessions.loadAll(), hasLength(1));
+    });
+
+    // #5853: אין עוד הגדרה — בהפעלה כל חלון שמור נפתח שוב בחלון משלו.
+    test('בהפעלה כל החלונות השמורים נשמרים לשחזור, בלי הגדרה', () async {
+      MultiViewMode.debugOverride = true;
+      await modelASessions();
+
+      final slots = await TabsRepository.prepareStartupWindowSessions(
+        canOpenWindows: true,
+      );
+
+      expect(slots, [2, 3, 4]);
+      expect(await sessions.loadAll(), hasLength(4));
+      expect(TabsRepository().loadTabs().single.title, 'ראשי');
+    });
+
+    test('בהפעלה בלי אפשרות לחלונות נוספים: מאומצים לראשי', () async {
+      MultiViewMode.debugOverride = true;
+      await modelASessions();
+
+      final slots = await TabsRepository.prepareStartupWindowSessions(
+        canOpenWindows: false,
+      );
+
+      expect(slots, isEmpty);
+      expect(TabsRepository().loadTabs(), hasLength(4));
       expect(await sessions.loadAll(), hasLength(1));
     });
 

@@ -108,6 +108,17 @@ void main() {
     expect(readSaved()['accessibility'], {'semanticsEnabled': true});
   });
 
+  test(
+    'הצילום המלא כולל חיפושים שהסתיימו, פתיחות ספרים וחיפוש כותרות',
+    () async {
+      await SessionContextSnapshot(path: path).record();
+      final saved = readSaved();
+      expect((saved['searches'] as Map).containsKey('recent'), isTrue);
+      expect((saved['recentBookOpens'] as Map)['attempts'], isA<List>());
+      expect((saved['bookTitleSearch'] as Map)['activeCount'], isA<int>());
+    },
+  );
+
   test('נכתב מחדש רק כשהתוכן השתנה', () async {
     var screen = 'reading';
     var tick = 0;

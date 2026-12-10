@@ -222,10 +222,9 @@ void main() {
 
     // ספר בקטגוריה בלי הגדרה שמורה (issue #5232): ההחלפה ב"חברותא על
     // שבועות" נשמרת לספר, ולא לקטגוריית "תלמוד בבלי" שחלה גם על "שבועות".
-    const chavrutaCategories =
-        'אוצריא, תלמוד, תלמוד בבלי, ספרות עזר, ביאור חברותא';
+    const chavrutaCategories = 'אוצריא, תלמוד בבלי, ספרות עזר, ביאור חברותא';
     const chavrutaTitle = 'חברותא על שבועות';
-    const shevuotCategories = 'אוצריא, תלמוד, תלמוד בבלי, סדר נזיקין';
+    const shevuotCategories = 'אוצריא, תלמוד בבלי, סדר נזיקין';
     const shevuotTitle = 'שבועות';
     final chavrutaBook = TextBook(
       title: chavrutaTitle,

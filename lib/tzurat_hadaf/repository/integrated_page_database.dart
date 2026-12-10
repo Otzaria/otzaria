@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -12,6 +14,17 @@ typedef IntegratedPageIndex = ({
   DafSourceCoverage coverage,
   Map<String, String> hashes,
   Map<String, DafSquareFace> squareFaces,
+  Map<String, Map<String, IntegratedFontFace>> fonts,
+});
+
+/// גופן שהמהדורה נושאת במסד, בשם שעמודיה מבקשים ב-`fonts`, עם קובץ ההדגשה שלו.
+/// [boldSha256] הוא null כשקובץ ההדגשה שהוגדר חסר במהדורה או אינו מוצמד במתכון.
+typedef IntegratedFontFace = ({
+  String editionId,
+  String name,
+  String sha256,
+  String? boldName,
+  String? boldSha256,
 });
 
 const _readyEdition = r'''
@@ -27,10 +40,19 @@ const _readyEdition = r'''
       OR CAST(b.contentHash AS TEXT)<>d.contentHash))
 ''';
 
+/// קובץ גופן ש-`recipe.fonts` של המהדורה מצמיד, בשם הקובץ וב-SHA של השורה [row].
+String _pinnedFont(String row) =>
+    '''
+  EXISTS(SELECT 1 FROM json_each(e.recipeJson,'\$.recipe.fonts') p
+    WHERE p.value=$row.sha256 AND p.key IN ($row.name||'.ttf',$row.name||'.otf'))
+''';
+
 /// קובץ הספרייה נפתח לזמן השאילתה בלבד, כדי לא לחסום החלפת ספרייה ב-Windows.
 IntegratedPageIndex? readIntegratedPageIndex(String path) {
   final db = sqlite3.open(path, mode: OpenMode.readOnly);
   try {
+    // העמודים והגופנים נקראים מאותה תמונת מצב.
+    db.execute('BEGIN');
     if (db
         .select(
           "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_edition'",
@@ -74,6 +96,7 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       hashes[key] = row['payloadSha256'] as String;
       (pages[tract] ??= []).add(DafPageRef(tract, page, row['ordinal'] as int));
     }
+    final editionFonts = _editionFonts(db);
     return (
       tracts: [
         for (final entry in pages.entries.indexed)
@@ -83,7 +106,75 @@ IntegratedPageIndex? readIntegratedPageIndex(String path) {
       coverage: DafSourceCoverage(records),
       hashes: hashes,
       squareFaces: squareFaces,
+      fonts: {
+        for (final tract in pages.keys)
+          tract: ?editionFonts[(jsonDecode(tract) as List).first],
+      },
     );
+  } finally {
+    // הסגירה מבטלת את טרנזקציית הקריאה; אין מה לאשר.
+    db.dispose();
+  }
+}
+
+/// הגופנים של המהדורות המוכנות, בלי הקבצים עצמם; ספרייה בלי הטבלה: אין גופנים.
+/// שורה שה-SHA שלה אינו מוצמד במתכון אינה נמסרת, גם לא כקובץ הדגשה.
+Map<String, Map<String, IntegratedFontFace>> _editionFonts(Database db) {
+  if (db
+      .select(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_font'",
+      )
+      .isEmpty) {
+    return const {};
+  }
+  final result = <String, Map<String, IntegratedFontFace>>{};
+  for (final row in db.select('''
+    SELECT f.editionId,f.name,f.sha256,f.boldName,b.sha256 AS boldSha256
+    FROM fixed_page_font f
+    JOIN fixed_page_edition e ON e.id=f.editionId
+    LEFT JOIN fixed_page_font b
+      ON b.editionId=f.editionId AND b.name=f.boldName AND ${_pinnedFont('b')}
+    WHERE $_readyEdition AND ${_pinnedFont('f')}
+  ''')) {
+    final edition = row['editionId'] as String;
+    final name = row['name'] as String;
+    (result[edition] ??= {})[name] = (
+      editionId: edition,
+      name: name,
+      sha256: row['sha256'] as String,
+      boldName: row['boldName'] as String?,
+      boldSha256: row['boldSha256'] as String?,
+    );
+  }
+  return result;
+}
+
+/// קובץ גופן של מהדורה, אחרי אימות ה-SHA-256 מול [expectedSha256].
+Uint8List loadIntegratedFont(
+  String path,
+  String editionId,
+  String name,
+  String expectedSha256,
+) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final rows = db.select(
+      '''
+      SELECT f.data FROM fixed_page_font f
+      JOIN fixed_page_edition e ON e.id=f.editionId
+      WHERE f.editionId=? AND f.name=? AND f.sha256=? AND $_readyEdition
+        AND ${_pinnedFont('f')}
+    ''',
+      [editionId, name, expectedSha256],
+    );
+    if (rows.length != 1) {
+      throw StateError('Fixed-page font changed during reading');
+    }
+    final data = rows.single['data'] as Uint8List;
+    if (sha256.convert(data).toString() != expectedSha256) {
+      throw StateError('Fixed-page font hash mismatch');
+    }
+    return data;
   } finally {
     db.dispose();
   }

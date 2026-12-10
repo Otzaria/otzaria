@@ -42,6 +42,24 @@ class _SucceedingUrlLauncher extends UrlLauncherPlatform
   LinkDelegate? get linkDelegate => null;
 }
 
+/// דיווח על ספר הוא הצעת תיקון על שורת מקור.
+const _reportLine = 'שורה לבדיקה';
+final _reportSource = ReportSourceSnapshot(
+  bookId: 1,
+  lineIndex: 0,
+  heRef: null,
+  originalLine: _reportLine,
+);
+final _reportFix = TextCorrection.wholeLine(
+  originalLine: _reportLine,
+  proposedText: 'שורה מתוקנת',
+);
+final _template = buildCorrectionTemplate(_reportLine, 'לבדיקה');
+final Finder _proposalField = find.descendant(
+  of: find.byKey(const ValueKey('correction-proposal-field')),
+  matching: find.byType(TextField),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -122,6 +140,25 @@ void main() {
       );
 
       expect(result, equals('טקסט מסומן'));
+    });
+
+    test('footnote visible literal markup is never parsed as HTML again', () {
+      expect(
+        ErrorReportHelper.resolveReportTargetText(
+          content: ['parent'],
+          selectedText: '<b> &amp; literal',
+          reportNote: 'note <b> &amp; literal',
+        ),
+        '<b> &amp; literal',
+      );
+      expect(
+        ErrorReportHelper.resolveReportTargetText(
+          content: ['parent'],
+          selectedText: '',
+          reportNote: 'note <b> &amp; literal',
+        ),
+        'note <b> &amp; literal',
+      );
     });
 
     test('falls back to current paragraph when selection is empty', () {
@@ -704,6 +741,7 @@ void main() {
               selectedText: '',
               fontSize: 18,
               directReportTargetLabel: 'אוצריא',
+              correctionTemplate: _template,
               onActionSelected: (action, data) {
                 submittedAction = action;
                 submittedData = data;
@@ -723,10 +761,7 @@ void main() {
         isNull,
       );
 
-      await tester.enterText(
-        find.byType(TextField).first,
-        'זו טעות בפסקה הנוכחית',
-      );
+      await tester.enterText(_proposalField, 'שורה מתוקנת');
       await tester.pumpAndSettle();
 
       expect(find.text('שלח ישירות לאוצריא'), findsOneWidget);
@@ -740,7 +775,7 @@ void main() {
       expect(submittedAction, equals(ErrorReportAction.sendDirect));
       expect(submittedData, isNotNull);
       expect(submittedData!.selectedText, isEmpty);
-      expect(submittedData!.errorDetails, equals('זו טעות בפסקה הנוכחית'));
+      expect(submittedData!.correction!.proposedText, 'שורה מתוקנת');
     });
 
     testWidgets('shows sefaria label for sefaria sourced books', (
@@ -753,6 +788,7 @@ void main() {
               selectedText: '',
               fontSize: 18,
               directReportTargetLabel: 'ספריא',
+              correctionTemplate: _template,
               onActionSelected: (_, _) {},
               onCancel: () {},
             ),
@@ -760,10 +796,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(
-        find.byType(TextField).first,
-        'זו טעות שמקורה בספריא',
-      );
+      await tester.enterText(_proposalField, 'שורה מתוקנת');
       await tester.pumpAndSettle();
 
       expect(find.text('שלח ישירות לספריא'), findsOneWidget);
@@ -779,7 +812,7 @@ void main() {
       );
     });
 
-    testWidgets('ספריא: הנחיות דיווח ובלי דיווח חופשי כשיש עורך תיקון', (
+    testWidgets('ספריא: הנחיות דיווח, ובלי דיווח חופשי', (
       tester,
     ) async {
       Widget tab({
@@ -807,84 +840,45 @@ void main() {
       await tester.pumpWidget(tab(isSefariaSource: false));
       await tester.pumpAndSettle();
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
-      expect(find.text('דיווח חופשי'), findsOneWidget);
-
-      await tester.tap(find.text('דיווח חופשי'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('העתיקו כמה מילים כפי שהן בספר, ושוב כשהן מתוקנות'),
-        findsOneWidget,
-      );
-
-      // שורה ארוכה מהתקרה חוסמת הצעת תיקון; בלי דיווח חופשי לא היה מסלול שליחה.
-      final longLine = '${'א' * TextCorrection.maxTextLength} לבדיקה';
-      await tester.pumpWidget(tab(isSefariaSource: true, line: longLine));
-      await tester.pumpAndSettle();
-      expect(find.text('דיווח חופשי'), findsOneWidget);
+      expect(find.text('דיווח חופשי'), findsNothing);
     });
 
-    testWidgets('ספריא: הודעות העורך אינן מפנות לדיווח חופשי שאינו קיים '
-        '(issue #7003)', (tester) async {
-      Widget tab({required bool isSefariaSource}) => MaterialApp(
-        home: Scaffold(
-          body: RegularReportTab(
-            selectedText: 'לבדיקה',
-            fontSize: 18,
-            directReportTargetLabel: isSefariaSource ? 'ספריא' : 'אוצריא',
-            isSefariaSource: isSefariaSource,
-            correctionTemplate: buildCorrectionTemplate(
-              'שורה לבדיקה',
-              'לבדיקה',
-            ),
-            onActionSelected: (_, _) {},
-            onCancel: () {},
-          ),
-        ),
-      );
-
-      // ההודעות מוצגות בשפת הממשק (בבדיקה — אנגלית); בודקים את שתיהן.
-      final freeText = find.textContaining(
-        RegExp('דיווח חופשי|free-text report', caseSensitive: false),
-      );
-
-      await tester.pumpWidget(tab(isSefariaSource: true));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining(
-          RegExp('ההצעה זהה למקור|identical to the original'),
-        ),
-        findsOneWidget,
-      );
-      expect(freeText, findsNothing);
-
-      // באוצריא האפשרות קיימת, וההודעות ממשיכות להפנות אליה.
-      await tester.pumpWidget(tab(isSefariaSource: false));
-      await tester.pumpAndSettle();
-      expect(freeText, findsWidgets);
-    });
-
-    testWidgets('details field receives focus automatically on open', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
+    testWidgets(
+      'הודעות העורך אינן מפנות לדיווח חופשי, בשום ספר (issue #7003)',
+      (
+        tester,
+      ) async {
+        Widget tab({required bool isSefariaSource}) => MaterialApp(
           home: Scaffold(
             body: RegularReportTab(
-              selectedText: 'טקסט לבדיקה',
+              selectedText: 'לבדיקה',
               fontSize: 18,
-              directReportTargetLabel: 'אוצריא',
+              directReportTargetLabel: isSefariaSource ? 'ספריא' : 'אוצריא',
+              isSefariaSource: isSefariaSource,
+              correctionTemplate: _template,
               onActionSelected: (_, _) {},
               onCancel: () {},
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
-
-      final textField = tester.widget<TextField>(find.byType(TextField).first);
-      expect(textField.focusNode?.hasFocus ?? textField.autofocus, isTrue);
-    });
+        // ההודעות מוצגות בשפת הממשק (בבדיקה — אנגלית); בודקים את שתיהן.
+        final freeText = find.textContaining(
+          RegExp('דיווח חופשי|free-text report', caseSensitive: false),
+        );
+        for (final isSefariaSource in [true, false]) {
+          await tester.pumpWidget(tab(isSefariaSource: isSefariaSource));
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining(
+              RegExp('ההצעה זהה למקור|identical to the original'),
+            ),
+            findsOneWidget,
+          );
+          expect(freeText, findsNothing);
+        }
+      },
+    );
   });
 
   group('RegularReportTab — Ctrl+Enter שולח (#1537)', () {
@@ -899,6 +893,7 @@ void main() {
               selectedText: 'טקסט לבדיקה',
               fontSize: 18,
               directReportTargetLabel: 'אוצריא',
+              correctionTemplate: _template,
               onActionSelected: (action, _) => actions.add(action),
               onCancel: () {},
             ),
@@ -924,7 +919,7 @@ void main() {
       addTearDown(() => ShortcutHelper.isMacForTesting = null);
       final actions = await pumpTab(tester);
 
-      await tester.enterText(find.byType(TextField).first, 'פירוט הטעות');
+      await tester.enterText(_proposalField, 'שורה מתוקנת');
       await tester.pumpAndSettle();
       await pressWith(tester, LogicalKeyboardKey.controlLeft);
 
@@ -939,14 +934,14 @@ void main() {
       addTearDown(() => ShortcutHelper.isMacForTesting = null);
       await pumpTab(tester);
 
-      await tester.enterText(find.byType(TextField).first, 'פירוט הטעות');
+      await tester.enterText(_proposalField, 'שורה מתוקנת');
       await tester.pumpAndSettle();
       await pressWith(tester, LogicalKeyboardKey.metaLeft);
 
       expect(find.text(confirmTitle), findsOneWidget);
     });
 
-    testWidgets('בלי פירוט חובה Ctrl+Enter לא עושה כלום', (tester) async {
+    testWidgets('בלי הצעה ששונתה Ctrl+Enter לא עושה כלום', (tester) async {
       ShortcutHelper.isMacForTesting = false;
       addTearDown(() => ShortcutHelper.isMacForTesting = null);
       final actions = await pumpTab(tester);
@@ -1223,9 +1218,10 @@ void main() {
   test('surrogate בודד בשדות החופשיים מוחלף ב-U+FFFD, וה-digest מחושב', () {
     final report = ErrorReportHelper.buildDirectReport(
       senderEmail: 'user@example.com',
-      reportData: const ReportedErrorData(
+      reportData: ReportedErrorData(
         selectedText: 'א\uD83D',
         errorDetails: 'פירוט \uDE00',
+        correction: _reportFix,
       ),
       bookTitle: 'ספר',
       currentRef: 'א',
@@ -1233,6 +1229,7 @@ void main() {
       lineNumber: 1,
       contextText: 'הקשר\uD83D',
       libraryVersion: '27',
+      source: _reportSource,
     );
 
     expect(report.selectedText, 'א�');
@@ -1241,47 +1238,55 @@ void main() {
     expect(report.contentDigest, hasLength(64));
   });
 
-  test('הצעת תיקון בלי הצעה (null) נשלחת כדיווח חופשי', () {
+  test('אין דיווח חופשי (#7003): הצעת תיקון בלי הצעה (null) נדחית', () {
     const line = 'א ב ג';
-    final report = ErrorReportHelper.buildDirectReport(
-      senderEmail: 'user@example.com',
-      reportData: ReportedErrorData(
-        selectedText: 'ב',
-        errorDetails: 'יש כאן טעות',
-        correction: TextCorrection.wholeLine(
-          originalLine: line,
-          proposedText: null,
-        ),
-      ),
-      bookTitle: 'ספר',
-      currentRef: 'א',
-      bookDetails: const {},
-      lineNumber: 1,
-      contextText: line,
-      libraryVersion: '27',
-      source: ReportSourceSnapshot(
-        bookId: 1,
-        lineIndex: 0,
-        heRef: null,
-        originalLine: line,
-      ),
+    ReportedErrorData data(TextCorrection? correction) => ReportedErrorData(
+      selectedText: 'ב',
+      errorDetails: 'יש כאן טעות',
+      correction: correction,
     );
+    DirectErrorReport build(ReportedErrorData reportData) =>
+        ErrorReportHelper.buildDirectReport(
+          senderEmail: 'user@example.com',
+          reportData: reportData,
+          bookTitle: 'ספר',
+          currentRef: 'א',
+          bookDetails: const {},
+          lineNumber: 1,
+          contextText: line,
+          libraryVersion: '27',
+          source: ReportSourceSnapshot(
+            bookId: 1,
+            lineIndex: 0,
+            heRef: null,
+            originalLine: line,
+          ),
+        );
 
-    expect(report.reportKind, DirectErrorReportKind.freeText);
-    expect(report.correction, isNull);
-    expect(report.toApiPayload()['report_kind'], 'free_text');
+    expect(
+      () => build(
+        data(TextCorrection.wholeLine(originalLine: line, proposedText: null)),
+      ),
+      throwsArgumentError,
+    );
+    expect(() => build(data(null)), throwsArgumentError);
   });
 
   test('created_at של דיווח חדש נשלח ב-UTC עם Z', () {
     final report = ErrorReportHelper.buildDirectReport(
       senderEmail: 'user@example.com',
-      reportData: const ReportedErrorData(selectedText: 'א', errorDetails: 'ב'),
+      reportData: ReportedErrorData(
+        selectedText: 'א',
+        errorDetails: 'ב',
+        correction: _reportFix,
+      ),
       bookTitle: 'ספר',
       currentRef: 'א',
       bookDetails: const {},
       lineNumber: 1,
       contextText: '',
       libraryVersion: '27',
+      source: _reportSource,
     );
 
     final createdAt = report.toApiPayload()['created_at'] as String;
@@ -1337,6 +1342,7 @@ void main() {
         reportData: ReportedErrorData(
           selectedText: '${'א' * 9998}😀😀',
           errorDetails: '',
+          correction: _reportFix,
         ),
         bookTitle: 'ספר',
         currentRef: 'א',
@@ -1344,6 +1350,7 @@ void main() {
         lineNumber: 1,
         contextText: '',
         libraryVersion: '27',
+        source: _reportSource,
       );
 
       expect(report.selectedText, '${'א' * 9998}…');
@@ -1354,13 +1361,18 @@ void main() {
       final text = 'א' * 10000;
       final report = ErrorReportHelper.buildDirectReport(
         senderEmail: 'user@example.com',
-        reportData: ReportedErrorData(selectedText: text, errorDetails: ''),
+        reportData: ReportedErrorData(
+          selectedText: text,
+          errorDetails: '',
+          correction: _reportFix,
+        ),
         bookTitle: 'ספר',
         currentRef: 'א',
         bookDetails: const {},
         lineNumber: 1,
         contextText: '',
         libraryVersion: '27',
+        source: _reportSource,
       );
       expect(report.selectedText, text);
     });
@@ -1403,63 +1415,12 @@ void main() {
       return tester.getSize(find.byType(RegularReportTab)).height;
     }
 
-    ScrollPosition formScroll(WidgetTester tester) => tester
-        .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byType(RegularReportTab),
-                matching: find.byWidgetPredicate(
-                  (w) =>
-                      w is Scrollable && w.axisDirection == AxisDirection.down,
-                ),
-              )
-              .first,
-        )
-        .position;
-
     testWidgets('אין לשונית דיווח דרך קו אוצריא (issue #3615)', (tester) async {
       await dialogHeight(tester);
 
       expect(find.byType(TabBar), findsNothing);
       expect(find.textContaining('קו אוצריא'), findsNothing);
       expect(find.byType(RegularReportTab), findsOneWidget);
-    });
-
-    testWidgets('טופס חופשי נשאר קצר ויציב, והשדות והפעולות נגישים בגלילה', (
-      tester,
-    ) async {
-      final initial = await dialogHeight(tester);
-
-      expect(initial, lessThan(500), reason: 'לא בגובה של טופס עם עורך');
-      expect(
-        tester.getSize(find.byType(RegularReportTab)).width,
-        closeTo(720, 1),
-        reason: 'הטופס משתמש ברוחב large גם בחלון רחב',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('report-details-field')),
-        List.filled(12, 'שורה').join('\n'),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.getSize(find.byType(RegularReportTab)).height,
-        initial,
-        reason: 'הגובה אינו משתנה בזמן ההקלדה',
-      );
-      // ההוראות וסימון המיקום נגללים בטופס הקצר; הפעולות נשארות מחוץ לגלילה.
-      final scroll = formScroll(tester);
-      expect(scroll.maxScrollExtent, greaterThan(0));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('report-details-field')),
-      );
-      await tester.pumpAndSettle();
-      expect(scroll.pixels, greaterThan(0));
-      expect(find.text('שמור לשליחה מאוחרת').hitTestable(), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('book-report-save-draft')).hitTestable(),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('טופס עם עורך תיקון נשאר בגובה הנוח', (tester) async {

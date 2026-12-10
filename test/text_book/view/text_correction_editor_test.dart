@@ -99,6 +99,38 @@ void main() {
         isFalse,
       );
     });
+
+    for (final original in [
+      '<span title="a > מילה">&#1502;ילה</span>',
+      '<!-- a > מילה -->&#1502;ילה',
+      "<span title='a > מילה'>&#1502;ילה</span>",
+    ]) {
+      test('מופע בתוך סימון אינו נבחר לתיקון: $original', () {
+        final correction = buildCorrectionTemplate(original, 'מילה');
+        expect(correction.hasSelection, isFalse);
+        expect(correction.originalLine, original);
+      });
+    }
+
+    for (final (original, selected) in const [
+      ('&amp;amp;', '&amp;'),
+      ('&#1488; &#35;1488;', '#1488;'),
+      ('&#x05D0; &#35;x05D0;', '#x05D0;'),
+      ('<b>&amp;amp;</b>', '&amp;'),
+    ]) {
+      test('לעולם לא נבחר חלק מישות מקודדת: $original', () {
+        final correction = buildCorrectionTemplate(original, selected);
+        expect(correction.hasSelection, isFalse);
+        expect(correction.originalLine, original);
+        expect(correction.target, original);
+        final proposal = correction.withProposedText('תקין');
+        final restored = TextCorrection.fromJson(proposal.toJson())!;
+        expect(restored.originalLine, original);
+        expect(restored.target, original);
+        expect(restored.hasSelection, isFalse);
+        expect(restored.proposedText, 'תקין');
+      });
+    }
   });
 
   group('computeTextDiff', () {
@@ -210,24 +242,17 @@ void main() {
       expect(brokenLine.error, ReportMessages.invalidCharacters);
     });
 
-    test('בלי דיווח חופשי ההודעות אינן מפנות אליו (issue #7003)', () {
+    test('ההודעות אינן מפנות לדיווח חופשי (issue #7003)', () {
       TextCorrectionDraft draft(String text) => evaluateCorrectionDraft(
         original: original,
         mode: ProposalMode.replace,
         editedText: text,
-        offersFreeText: false,
       );
-      expect(
-        draft(original.target).error,
-        ReportMessages.proposalIdenticalNoFreeText,
-      );
-      expect(
-        draft('ב\uD83D').error,
-        ReportMessages.invalidCharactersNoFreeText,
-      );
+      expect(draft(original.target).error, ReportMessages.proposalIdentical);
+      expect(draft('ב\uD83D').error, ReportMessages.invalidCharacters);
       for (final message in [
-        ReportMessages.proposalIdenticalNoFreeText,
-        ReportMessages.invalidCharactersNoFreeText,
+        ReportMessages.proposalIdentical,
+        ReportMessages.invalidCharacters,
       ]) {
         expect(message, isNot(contains('דיווח חופשי')));
       }
@@ -286,8 +311,7 @@ void main() {
     testWidgets('[T2] שדה העריכה טעון מראש, והמקור מוצג בנפרד', (tester) async {
       await pumpTab(tester);
 
-      expect(find.text('הצעת תיקון'), findsOneWidget);
-      expect(find.text('דיווח חופשי'), findsOneWidget);
+      expect(find.text('דיווח חופשי'), findsNothing);
       expect(
         tester.widget<TextField>(proposalField()).controller!.text,
         'אֱלֹהִ֑ים',
@@ -412,8 +436,7 @@ void main() {
       expect(
         find.text(
           'The proposal is identical to the original. Change the text or '
-          'select Delete passage. If you have no correction, choose '
-          'Free-text report.',
+          'select Delete passage.',
         ),
         findsOneWidget,
       );
@@ -452,26 +475,6 @@ void main() {
       final data = await saveForLater(tester, submissions);
       expect(data.correction!.originalSelection, isNull);
       expect(data.correction!.proposedText, '$_line.');
-    });
-
-    testWidgets('מעבר לדיווח חופשי שולח בלי הצעה', (tester) async {
-      final submissions = await pumpTab(tester);
-
-      await tester.tap(find.text('דיווח חופשי'));
-      await tester.pumpAndSettle();
-      expect(proposalField(), findsNothing);
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('report-details-field')),
-          matching: find.byType(TextField),
-        ),
-        'הסבר חופשי',
-      );
-      await tester.pumpAndSettle();
-
-      final data = await saveForLater(tester, submissions);
-      expect(data.correction, isNull);
-      expect(data.errorDetails, 'הסבר חופשי');
     });
 
     testWidgets('דיווח גדול מדי: הדיאלוג לא נסגר וההצעה נשארת בשדה', (

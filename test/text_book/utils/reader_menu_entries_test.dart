@@ -306,7 +306,7 @@ void main() {
         ),
       );
       String? copied;
-      final row = buildReaderIconRow(
+      final row = buildTextBookActionsRow(
         context: context,
         selection: selection,
         book: TextBook(title: 'ספר בדיקה'),
@@ -328,7 +328,7 @@ void main() {
     });
   });
 
-  group('buildReaderIconRow', () {
+  group('buildTextBookActionsRow', () {
     testWidgets('העתקה שומרת תצוגה; קישור מדגיש מקור מנוקד או מקטע בלבד', (
       tester,
     ) async {
@@ -356,7 +356,7 @@ void main() {
       for (final source in ['גּוּף', '']) {
         final shown = source.isEmpty ? '[סעיף א]' : 'כותרת\n[סעיף א] $source';
         String? copiedText;
-        final row = buildReaderIconRow(
+        final row = buildTextBookActionsRow(
           context: context,
           selection: ReaderMenuSelection(source),
           book: TextBook(id: 7, title: 'ספר'),
@@ -401,7 +401,7 @@ void main() {
           },
         ),
       );
-      final row = buildReaderIconRow(
+      final row = buildTextBookActionsRow(
         context: context,
         selection: ReaderMenuSelection(selectedText),
         book: TextBook(title: 'ספר בדיקה', id: bookId),
