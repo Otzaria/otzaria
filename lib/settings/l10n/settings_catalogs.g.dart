@@ -1195,7 +1195,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'לא ניתן היה להעתיק את הגופן': 'Could not copy the font',
     'לא ניתן היה לקרוא את התמונה.': 'The image could not be read.',
     'לא ניתן היה לשמור את הסימון על התמונה.': 'The marking could not be saved to the image.',
-    'לא ניתן לדווח על קטע זה: אין לו שורת מקור מאומתת במאגר הספרייה, ודיווח על טעות נשלח רק כהצעת תיקון מדויקת.': 'This passage cannot be reported: it has no verified source line in the library database, and error reports are sent only as exact corrections.',
+    'לא ניתן לדווח על קטע זה: דיווח על טעות נשלח רק כהצעת תיקון לשורה מזוהה במאגר הספרייה.': 'This passage cannot be reported: error reports are sent only as a correction to an identified line in the library database.',
     'לא ניתן להוריד את העדכון. בדוק את החיבור ונסה שוב.': 'The update could not be downloaded. Check the connection and try again.',
     'לא ניתן להכין דיווח לקישור הזה: פרטי המקור חורגים ממגבלות הדיווח או אינם תקינים.': 'This link report cannot be prepared: its source details exceed the report limits or are invalid.',
     'לא ניתן להתחבר למקור העדכונים': 'Could not reach the update source',

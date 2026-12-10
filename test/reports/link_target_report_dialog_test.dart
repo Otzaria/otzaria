@@ -29,6 +29,7 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -720,6 +721,80 @@ void main() {
       );
       expect(input.controller.text, '');
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
+    },
+  );
+
+  reportTest(
+    'an old free-text book draft opens for viewing and discard only',
+    (tester, harness) async {
+      const passage = 'הקטע שעליו נכתבה הטיוטה';
+      final legacy = BookReportDraftCubit(
+        target: const {
+          'bookTitle': 'ספר לדוגמה',
+          'selectedText': passage,
+          'fontSize': 20.0,
+          'lineNumber': 1,
+          'directReportTargetLabel': 'אוצריא',
+          'isDictaSource': false,
+          'isSefariaSource': false,
+          'contextText': passage,
+          'currentRef': 'ספר לדוגמה א',
+          'libraryVersion': 'unknown',
+          'bookDetails': <String, String>{},
+          'source': null,
+        },
+        initialForm: const {'mode': 'freeText', 'details': ''},
+      );
+      legacy.updateForm({'mode': 'freeText', 'details': 'פירוט ישן'});
+      await reportIo(tester, legacy.close);
+      final saved = (await reportIo(
+        tester,
+        () => ReportDraftStore.instance.read(legacy.id),
+      ))!;
+
+      final restored = await harness.resume(saved);
+      expect(restored.correctionTemplate, isNull);
+      expect(
+        find.text(ReportMessages.correctionUnavailableForDraft),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-draft-passage')),
+          matching: find.text(passage),
+        ),
+        findsOneWidget,
+      );
+      final details = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('report-details-field')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(details.controller.text, 'פירוט ישן');
+      expect(
+        tester
+            .widget<ActionButton>(
+              find.widgetWithText(ActionButton, 'שלח ישירות לאוצריא'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      final discard = find.byKey(const ValueKey('book-report-discard-draft'));
+      await tester.ensureVisible(discard);
+      await tester.tap(discard);
+      await finishReportDialog(
+        tester,
+        dialog: find.byType(TabbedReportDialog),
+        reporting: harness.pendingReports.last,
+      );
+      expect(find.byType(TabbedReportDialog), findsNothing);
+      expect(
+        await reportIo(tester, () => ReportDraftStore.instance.read(saved.id)),
+        isNull,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 

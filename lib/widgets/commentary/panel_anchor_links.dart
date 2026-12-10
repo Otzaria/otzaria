@@ -235,6 +235,7 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
       bookNotes: bookNotes,
     );
     late final reportBook = ContextMenuUtils.bookNoteReportBookForLink(link);
+    ContextMenuUtils.prepareBookNotePreviewReport(reportBook);
     LinkPreviewOverlay.showContent(
       context,
       globalPosition: globalPosition,

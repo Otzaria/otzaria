@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
-import 'package:otzaria/text_book/view/error_report_dialog.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -198,45 +197,6 @@ void main() {
       expect(
         bookNoteReportText('<b>מקור</b><br>&lt;b&gt; &amp;amp;'),
         'מקור\n<b> &amp;',
-      );
-    },
-  );
-
-  const source = ReportSourceSnapshot(
-    bookId: 7,
-    lineIndex: 3,
-    heRef: 'מיקום הבדיקה',
-    originalLine: 'טקסט האב',
-  );
-
-  test('a note cannot create a correction against its parent', () {
-    expect(
-      ErrorReportHelper.correctionForReport(
-        source: source,
-        selectedText: 'טעות בהערה',
-        reportNote: 'הערת שוליים: טעות בהערה',
-      ),
-      isNull,
-    );
-    expect(
-      ErrorReportHelper.correctionForReport(
-        source: source,
-        selectedText: 'טקסט האב',
-      )!.originalLine,
-      source.originalLine,
-    );
-  });
-
-  test(
-    'a note gets no structured correction, so it has no report form (#7003)',
-    () {
-      expect(
-        ErrorReportHelper.correctionForReport(
-          source: source,
-          selectedText: 'טעות בהערה',
-          reportNote: 'הערת שוליים: טעות בהערה',
-        ),
-        isNull,
       );
     },
   );

@@ -937,6 +937,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         url,
         bookNotes: state.bookNotes,
       );
+      ContextMenuUtils.prepareBookNotePreviewReport(state.book);
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,

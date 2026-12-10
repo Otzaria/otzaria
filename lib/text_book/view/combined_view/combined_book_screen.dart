@@ -762,6 +762,7 @@ class _CombinedViewState extends State<CombinedView> {
         url,
         bookNotes: state.bookNotes,
       );
+      ContextMenuUtils.prepareBookNotePreviewReport(state.book);
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,

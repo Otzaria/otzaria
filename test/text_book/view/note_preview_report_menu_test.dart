@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
+import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -28,8 +30,13 @@ Future<void> _openMenu(
   required double scale,
   required String mode,
   bool touch = false,
+  bool dicta = true,
   void Function(String?)? onReportSelection,
 }) async {
+  // להערה אין הצעת תיקון; הפריט מוצג רק כשיש תיקון עצמי (ספר מדיקטה).
+  final book = TextBook(title: 'חברותא על סוכה', categoryId: 7);
+  ErrorReportHelper.debugIsDictaBook = dicta;
+  addTearDown(() => ErrorReportHelper.debugIsDictaBook = null);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 640);
   addTearDown(tester.view.reset);
@@ -101,7 +108,7 @@ Future<void> _openMenu(
       onReportSelection?.call(selection);
       return ContextMenuUtils.bookNotePreviewReportActions(
         context: previewContext,
-        book: TextBook(title: 'חברותא על סוכה', categoryId: 7),
+        book: book,
         target: target,
         selectedText: selection,
       );
@@ -154,6 +161,36 @@ void main() {
       expect(find.text('דווח על טעות בספר'), findsOneWidget);
       expect(selections, isNotEmpty);
       expect(selections, everyElement(isNull));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'ספר שאינו מדיקטה: אין בתפריט ההערה פריט דיווח שלעולם לא יצליח',
+    (tester) async {
+      await _openMenu(
+        tester,
+        width: 1100,
+        scale: 1,
+        mode: 'light',
+        dicta: false,
+      );
+      expect(find.text('העתק'), findsOneWidget);
+      expect(find.text('דווח על טעות בספר'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'ספר מדיקטה במצב לא מקוון: אין תיקון עצמי, ולכן אין פריט דיווח',
+    (tester) async {
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      addTearDown(
+        () => Settings.setValue<bool>(SettingsRepository.keyOfflineMode, false),
+      );
+      await _openMenu(tester, width: 1100, scale: 1, mode: 'light');
+      expect(find.text('העתק'), findsOneWidget);
+      expect(find.text('דווח על טעות בספר'), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

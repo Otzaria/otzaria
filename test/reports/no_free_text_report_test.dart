@@ -12,11 +12,13 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../helpers/report_source_library.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
-/// issue #7003 — בקשת המתחזק: אין יותר "דיווח חופשי" בדיווח טעויות, בשום ספר.
+/// דיווח על טעות בספר נשלח רק כהצעת תיקון מובנית, בכל ספר.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -61,6 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextCorrectionEditor), findsOneWidget);
+    expect(find.byType(AppSegmentedControl<Object?>), findsNothing);
     expect(find.textContaining('דיווח חופשי'), findsNothing);
   });
 
@@ -131,6 +134,87 @@ void main() {
     ]) {
       expect(message, isNot(contains('דיווח חופשי')), reason: message);
     }
+  });
+
+  /// פותח דיווח כמו מהתפריט וממתין ל-I/O; מחזיר את ה-context של המסך.
+  Future<BuildContext> report(
+    WidgetTester tester, {
+    required TextBook book,
+    String? reportNote,
+  }) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) {
+              context = ctx;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    // בלי await: כשהטופס נפתח, ה-Future מסתיים רק בסגירתו.
+    unawaited(
+      ErrorReportHelper.showErrorReportDialog(
+        context: context,
+        selectedText: 'לבדיקה',
+        state: null,
+        fontSize: 18,
+        bookTitle: book.title,
+        savedSelectedIndex: 0,
+        reportContent: const ['שורה לבדיקה'],
+        reportBook: book,
+        reportNote: reportNote,
+      ),
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return context;
+  }
+
+  const selfEdit = 'לחץ כאן על מנת לתקן את הספר בעצמך';
+
+  testWidgets('הערת שוליים בספר מדיקטה: מוצע תיקון עצמי באתר', (tester) async {
+    final book = await useReportSourceLibrary(tester, const [
+      'שורה לבדיקה',
+    ], sourceName: 'Dicta');
+    final context = await report(
+      tester,
+      book: book,
+      reportNote: 'הערה: לבדיקה',
+    );
+
+    expect(find.byType(RegularReportTab), findsNothing);
+    expect(find.text(reportText(context, selfEdit)), findsOneWidget);
+    UiSnack.hide();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('הערת שוליים בספר שאינו מדיקטה: הודעה בלבד, בלי טופס', (
+    tester,
+  ) async {
+    final book = await useReportSourceLibrary(tester, const ['שורה לבדיקה']);
+    final context = await report(
+      tester,
+      book: book,
+      reportNote: 'הערה: לבדיקה',
+    );
+
+    expect(find.byType(RegularReportTab), findsNothing);
+    expect(find.text(reportText(context, selfEdit)), findsNothing);
+    expect(
+      find.text(reportText(context, ReportMessages.correctionUnavailable)),
+      findsOneWidget,
+    );
+    UiSnack.hide();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('ספר אישי (אין מקור רשמי להצעת תיקון): טופס הדיווח לא נפתח', (

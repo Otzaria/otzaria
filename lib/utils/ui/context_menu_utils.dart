@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart' show AsyncCallback;
@@ -352,7 +353,16 @@ class ContextMenuUtils {
   static TextBook bookNoteReportBookForLink(Link link) =>
       _targetBookFromLink(link).copyWith(id: link.targetBookId);
 
+  /// להפעיל כשנפתחת חלונית הערה: מכין את [bookNotePreviewReportActions].
+  static void prepareBookNotePreviewReport(TextBook book) {
+    if (book.isOfficialLibraryBook) {
+      unawaited(ErrorReportHelper.prefetchDictaBook(book));
+    }
+  }
+
   /// דיווח מהחלונית על הערה מזוהה, בלי להפוך את גופה לתיקון שורת האב.
+  /// הערה אינה שורה במאגר ואין לה הצעת תיקון, ולכן הפריט מוצג רק כשיש
+  /// חלופה — תיקון עצמי באתר בספרי דיקטה (מצב מחובר).
   static List<AppSelectionAction> bookNotePreviewReportActions({
     required BuildContext context,
     required TextBook book,
@@ -360,7 +370,10 @@ class ContextMenuUtils {
     String? selectedText,
     double? fontSize,
   }) {
-    if (target == null || !book.isOfficialLibraryBook || !context.mounted) {
+    if (target == null ||
+        !book.isOfficialLibraryBook ||
+        !ErrorReportHelper.offersDictaSelfEditForBook(book) ||
+        !context.mounted) {
       return const [];
     }
     final noteHtml = target.singleNoteHtml;

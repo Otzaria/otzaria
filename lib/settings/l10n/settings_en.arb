@@ -2075,6 +2075,6 @@
   "פסקה {number}": "Paragraph {number}",
   "ניתן לייבא קובצי PDF קיימים מתיקייה מקומית": "You can import existing PDF files from a local folder",
   "מקור הספר השתנה או אינו זמין. אפשר לשמור את הטיוטה ולהתחיל דיווח חדש מהספר המעודכן.": "The book source has changed or is unavailable. You can save the draft and start a new report from the updated book.",
-  "לא ניתן לדווח על קטע זה: אין לו שורת מקור מאומתת במאגר הספרייה, ודיווח על טעות נשלח רק כהצעת תיקון מדויקת.": "This passage cannot be reported: it has no verified source line in the library database, and error reports are sent only as exact corrections.",
+  "לא ניתן לדווח על קטע זה: דיווח על טעות נשלח רק כהצעת תיקון לשורה מזוהה במאגר הספרייה.": "This passage cannot be reported: error reports are sent only as a correction to an identified line in the library database.",
   "טיוטה זו נשמרה בלי הצעת תיקון, ולכן אי אפשר לשלוח אותה. אפשר להעתיק ממנה את הפירוט ולהשליך אותה.": "This draft was saved without a proposed correction, so it cannot be sent. You can copy its details and discard it."
 }

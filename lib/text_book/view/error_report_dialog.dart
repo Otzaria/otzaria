@@ -343,14 +343,6 @@ class ErrorReportHelper {
         content[index] == snapshot.originalLine;
   }
 
-  static TextCorrection? correctionForReport({
-    required ReportSourceSnapshot? source,
-    required String selectedText,
-    String? reportNote,
-  }) => source == null || reportNote != null
-      ? null
-      : buildCorrectionTemplate(source.originalLine, selectedText);
-
   static String resolveReportTargetText({
     required List<String> content,
     required String selectedText,
@@ -387,6 +379,38 @@ class ErrorReportHelper {
     final normalizedSource = sourceFolder?.trim().toLowerCase() ?? '';
     return normalizedSource.contains('dicta');
   }
+
+  /// תיקון עצמי באתר זמין לספרי דיקטה, ורק במצב מחובר.
+  static bool offersDictaSelfEdit(String? sourceFolder) =>
+      isDictaSourceFolder(sourceFolder) &&
+      !(Settings.getValue<bool>(SettingsRepository.keyOfflineMode) ?? false);
+
+  /// ספרים שכבר נבדק אם הם מדיקטה — לתפריטים שנבנים בלי המתנה.
+  static final Map<String, bool> _dictaBooks = {};
+
+  static String _dictaBookKey(Book book) =>
+      '${book.sourceIdentitySuffix}|${book.categoryId}|${book.id}|${book.title}';
+
+  /// בודק מראש אם [book] מדיקטה, כדי ש-[offersDictaSelfEditForBook] יענה מיד.
+  static Future<void> prefetchDictaBook(Book book) async {
+    final key = _dictaBookKey(book);
+    if (_dictaBooks.containsKey(key)) return;
+    try {
+      final details = await BookDetailsService().getBookDetails(book);
+      _dictaBooks[key] = isDictaSourceFolder(details['תיקיית המקור']);
+    } catch (e) {
+      debugPrint('בדיקת מקור הספר לתיקון עצמי נכשלה: $e');
+    }
+  }
+
+  /// בבדיקות: כל ספר נחשב מדיקטה (true) או לא (false), בלי לקרוא את המסד.
+  @visibleForTesting
+  static bool? debugIsDictaBook;
+
+  /// תשובה מיידית: false כל עוד [prefetchDictaBook] לא סיים.
+  static bool offersDictaSelfEditForBook(Book book) =>
+      (debugIsDictaBook ?? _dictaBooks[_dictaBookKey(book)] == true) &&
+      offersDictaSelfEdit('dicta');
 
   static String resolveDirectReportTargetLabel(String? sourceFolder) {
     return isSefariaSourceFolder(sourceFolder)
@@ -677,7 +701,7 @@ class ErrorReportHelper {
     if (linkTarget != null && correction != null) {
       throw ArgumentError('A link proposal cannot contain a text correction');
     }
-    // אין דיווח חופשי (#7003): דיווח על ספר הוא הצעת תיקון מלאה על שורת מקור.
+    // דיווח על ספר הוא הצעת תיקון מלאה על שורת מקור.
     if (linkTarget == null &&
         (source == null || correction?.proposedText == null)) {
       throw ArgumentError('A book report needs a text correction');
@@ -924,28 +948,58 @@ class ErrorReportHelper {
       reportNote: reportNote,
     );
     // הצעת תיקון נבנית רק על השורה הגולמית מה-DB, לא על הטקסט המעובד שהוצג.
-    final source = await resolveReportSource(
-      book: effectiveBook,
-      lineIndex: currentLineNumber,
-      content: effectiveContent,
-      reportLine: reportLine,
-    );
-    final correctionTemplate = correctionForReport(
-      source: source,
-      selectedText: selectedText,
-      reportNote: reportNote,
-    );
-    if (!context.mounted) return;
-    // אין דיווח חופשי (#7003): בלי שורת מקור להצעת תיקון אין מה לשלוח.
-    if (correctionTemplate == null) {
-      UiSnack.showError(
-        reportText(context, ReportMessages.correctionUnavailable),
-        window: AppWindowKeys.of(context),
-      );
-      return;
-    }
+    // הערת שוליים אינה שורה במאגר, ואסור שתהפוך לתיקון של שורת האב.
+    final source = reportNote != null
+        ? null
+        : await resolveReportSource(
+            book: effectiveBook,
+            lineIndex: currentLineNumber,
+            content: effectiveContent,
+            reportLine: reportLine,
+          );
     final bookDetails = await BookDetailsService().getBookDetails(
       effectiveBook,
+    );
+    if (!context.mounted) return;
+    // דיווח נשלח רק כהצעת תיקון; בלי שורת מקור אין טופס. בספרי דיקטה עדיין
+    // אפשר לתקן בעצמך באתר, שצריך רק את שם הספר ואת הקטע.
+    if (source == null) {
+      final message = reportText(
+        context,
+        ReportMessages.correctionUnavailable,
+      );
+      final window = AppWindowKeys.of(context);
+      if (offersDictaSelfEdit(bookDetails['תיקיית המקור'])) {
+        final cannotOpen = reportText(
+          context,
+          ReportMessages.cannotOpenEditPage,
+        );
+        UiSnack.showWithAction(
+          message: message,
+          actionLabel: reportText(
+            context,
+            'לחץ כאן על מנת לתקן את הספר בעצמך',
+          ),
+          onAction: () async {
+            final opened = await launchDictaEditPage(
+              bookTitle,
+              selectedText: resolvedSelectedText,
+            );
+            if (!opened) UiSnack.showError(cannotOpen, window: window);
+          },
+          window: window,
+          actionPlacement: UiSnackActionPlacement.belowMessage,
+          duration: const Duration(seconds: 10),
+          icon: FluentIcons.edit_24_regular,
+        );
+      } else {
+        UiSnack.showError(message, window: window);
+      }
+      return;
+    }
+    final correctionTemplate = buildCorrectionTemplate(
+      source.originalLine,
+      selectedText,
     );
     final directReportTargetLabel = resolveDirectReportTargetLabel(
       bookDetails['תיקיית המקור'],
@@ -959,21 +1013,18 @@ class ErrorReportHelper {
     // Freeze all routing and source data before opening the form. A draft must
     // not pick up a different open book or a new library build on restoration.
     final displayedText = resolvedSelectedText;
-    final contextText =
-        reportNote?.trim() ??
-        sanitizeReportText(
-          resolveSelectionContext(
-            content: effectiveContent,
-            selectedText: displayedText,
-            preferredLineNumber: lineIndex,
-            wordsBefore: 4,
-            wordsAfter: 4,
-          ).contextText,
-        );
+    final contextText = sanitizeReportText(
+      resolveSelectionContext(
+        content: effectiveContent,
+        selectedText: displayedText,
+        preferredLineNumber: lineIndex,
+        wordsBefore: 4,
+        wordsAfter: 4,
+      ).contextText,
+    );
     final target = <String, dynamic>{
       'bookTitle': bookTitle,
       'selectedText': displayedText,
-      'reportNote': reportNote,
       'fontSize': fontSize,
       'lineNumber': lineIndex + 1,
       'directReportTargetLabel': directReportTargetLabel,
@@ -987,14 +1038,12 @@ class ErrorReportHelper {
       ),
       'libraryVersion': await DataCollectionService().readLibraryVersion(),
       'bookDetails': bookDetails,
-      'source': source == null
-          ? null
-          : {
-              'bookId': source.bookId,
-              'lineIndex': source.lineIndex,
-              'heRef': source.heRef,
-              'originalLine': source.originalLine,
-            },
+      'source': {
+        'bookId': source.bookId,
+        'lineIndex': source.lineIndex,
+        'heRef': source.heRef,
+        'originalLine': source.originalLine,
+      },
     };
     if (context.mounted) await _showFrozenReportDialog(context, target);
   }
@@ -1367,7 +1416,8 @@ class TabbedReportDialog extends StatefulWidget {
 /// הגובה שבו טופס הצעת התיקון נכנס כמעט בלי גלילה.
 const double _comfortableReportDialogHeight = 660;
 
-/// טופס בלי עורך תיקון (הצעת יעד לקישור) קצר; הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
+/// טופס בלי עורך תיקון (הצעת יעד לקישור, או טיוטה ישנה בלי הצעת תיקון) קצר;
+/// הגובה קבוע כדי שלא ישתנה בזמן הקלדה.
 const double _compactReportDialogHeight = 560;
 
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
@@ -1504,7 +1554,7 @@ class RegularReportTab extends StatefulWidget {
   final bool isSefariaSource;
 
   /// השורה הגולמית (ובחירה אם אותרה). null שלא בהצעת יעד לקישור = טיוטה ישנה
-  /// בלי הצעת תיקון, שאי אפשר לשלוח (#7003).
+  /// בלי הצעת תיקון, שאי אפשר לשלוח.
   final TextCorrection? correctionTemplate;
   final Map<String, dynamic>? linkContext;
 
@@ -1810,7 +1860,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
                         _draftChanged();
                       },
                     )
-                  else
+                  else ...[
                     Text(
                       context.settingsText(
                         ReportMessages.correctionUnavailableForDraft,
@@ -1819,6 +1869,18 @@ class _RegularReportTabState extends State<RegularReportTab> {
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
+                    // הקטע שעליו נכתבה הטיוטה, כדי שאפשר יהיה לאתר אותו ולדווח שוב.
+                    if (widget.selectedText.trim().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      AppSelectionArea(
+                        key: const ValueKey('report-draft-passage'),
+                        child: Text(
+                          widget.selectedText,
+                          style: TextStyle(fontSize: widget.fontSize),
+                        ),
+                      ),
+                    ],
+                  ],
                   if (showDictaSelfEdit) ...[
                     const SizedBox(height: 12),
                     _buildDictaSelfEditBanner(),

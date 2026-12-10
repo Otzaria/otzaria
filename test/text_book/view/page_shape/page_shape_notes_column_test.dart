@@ -14,6 +14,8 @@ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/reports/view_scope.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -183,6 +185,7 @@ void main() {
           BlocProvider<NavigationBloc>.value(value: navigation),
         ],
         child: MaterialApp(
+          navigatorKey: navigatorKey,
           home: Scaffold(
             body: PageShapeScreen(
               openBookCallback: (_) {},
@@ -289,12 +292,21 @@ void main() {
     await tester.pumpAndSettle();
     await openNoteMenu();
     await tester.tap(find.text('דווח על טעות בספר'));
-    // אין דיווח חופשי (#7003): להערה אין הצעת תיקון, ולכן אין טופס דיווח.
+    // להערה אין הצעת תיקון, ולכן אין טופס דיווח אלא הודעה.
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump(const Duration(milliseconds: 20));
     }
     expect(find.byType(TabbedReportDialog), findsNothing);
+    expect(
+      find.text(
+        reportText(
+          tester.element(notesViewer()),
+          ReportMessages.correctionUnavailable,
+        ),
+      ),
+      findsOneWidget,
+    );
     UiSnack.hide();
     await tester.pumpAndSettle();
 

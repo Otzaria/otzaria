@@ -157,8 +157,7 @@ void main() {
     return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
   }
 
-  /// אין דיווח חופשי (#7003): להערה אין שורת מקור להצעת תיקון, ולכן הטופס לא
-  /// נפתח ומוצגת הודעה במקומו.
+  /// להערה אין שורת מקור להצעת תיקון, ולכן הטופס לא נפתח ומוצגת הודעה במקומו.
   Future<void> expectNoNoteReportForm(WidgetTester tester) async {
     final message = reportText(
       tester.element(find.byType(Scaffold).first),
@@ -201,6 +200,9 @@ void main() {
 
   void noteTest(String description, WidgetTesterCallback body) {
     testWidgets(description, (tester) async {
+      // פריט הדיווח בחלונית ההערה מוצג רק בספר שיש בו תיקון עצמי (דיקטה).
+      ErrorReportHelper.debugIsDictaBook = true;
+      addTearDown(() => ErrorReportHelper.debugIsDictaBook = null);
       try {
         await body(tester);
       } finally {
@@ -331,7 +333,6 @@ void main() {
     ) async {
       _stubPanelNotes(_popupNotes);
       await tester.runAsync(() async {
-        await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
         await Settings.setValue<String>(
           SettingsRepository.keyErrorReportSenderEmail,
           'qa@example.com',
