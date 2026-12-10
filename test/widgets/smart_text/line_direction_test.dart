@@ -14,6 +14,13 @@ void main() {
         'Regarding Jewish software, there may be additional בין אדם לחבירו reasons.',
       ),
       ('אנגלית בתוך תגים', '<b>Life</b> <u>Insurance</u>'),
+      (
+        'כתובת קישור ומרכאות אינן הוראת כיוון',
+        '<a href="https://example.com/directions" title="1 > 0">English.</a>',
+      ),
+      ('הערת HTML אינה טקסט גלוי', '<!-- >עברית --> English.'),
+      ('אמפרסנד ופיסוק מילוליים', 'AT&T?;'),
+      ('אות לועזית בישות בשם', '&Eacute;té.'),
       ('אות לועזית בישות מספרית', '&#73;s it &#x6F;k?'),
       (
         'גוף הערה עברי אינו נספר',
@@ -38,6 +45,11 @@ void main() {
         '<div style="direction:ltr; text-align:left;">English text</div>',
       ),
       ('dir מפורש על span', 'English <span dir="rtl">ועברית</span> text'),
+      (
+        'dir עם רווח וביטוי מצוטט לפניו',
+        'English <span title="1 > 0" dir = "rtl">ועברית</span> text',
+      ),
+      ('תוכן לא גלוי אינו קובע כיוון', '<style>English</style> ב.'),
       ('ריק', ''),
     ];
     for (final (name, html) in ltr) {

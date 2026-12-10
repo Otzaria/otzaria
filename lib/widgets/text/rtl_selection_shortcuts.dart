@@ -33,6 +33,30 @@ List<TextSelectionPoint>? _selectionEndpoints(SelectableRegionState state) {
   }
 }
 
+({RenderParagraph paragraph, Offset local})? _hitSelectionEdge(
+  SelectableRegionState state,
+  RenderBox root,
+  List<TextSelectionPoint> points,
+  int index,
+) {
+  final point = points[index].point;
+  final other = points[1 - index].point;
+  final height = index == 0 ? state.startGlyphHeight : state.endGlyphHeight;
+  final inside = point + Offset((other.dx - point.dx).sign, -height / 2);
+  final hit = BoxHitTestResult();
+  root.hitTest(hit, position: inside);
+  for (final entry in hit.path) {
+    final paragraph = entry.target;
+    if (paragraph is RenderParagraph) {
+      return (
+        paragraph: paragraph,
+        local: paragraph.globalToLocal(root.localToGlobal(inside)),
+      );
+    }
+  }
+  return null;
+}
+
 // --- מעקב כיוון גרירת הבחירה (לזיהוי קצה ה-focus) ---
 // `selectionEndpoints` הציבורי ממיין לפי Y, ולכן בבחירה רב-שורתית אי אפשר
 // לדעת מתוכו מי ה-base ומי ה-extent (כיוון הגרירה). לכן עוקבים אחר היסטוריית
@@ -275,7 +299,21 @@ class _PhysicalExtendSelectionAction
     // מאזור קודם לא יזהם בחירה רב-שורתית באזור הנוכחי.
     _resetRtlTrackerIfRegionChanged(state);
 
-    final geo = _selectionGeometry(state);
+    final points = _selectionEndpoints(state);
+    if (points != null && points.length >= 2) {
+      final root = state.context.findRenderObject();
+      if (root is RenderBox) {
+        final start = _hitSelectionEdge(state, root, points, 0)?.paragraph;
+        if (start?.textDirection == TextDirection.ltr &&
+            identical(
+              start,
+              _hitSelectionEdge(state, root, points, 1)?.paragraph,
+            )) {
+          return null;
+        }
+      }
+    }
+    final geo = _selectionGeometry(points);
     if (geo == null) {
       // בלי בחירה Ctrl/Alt+חץ לא עושה דבר ב-SelectableRegion.
       if (intent.collapse) return null;
@@ -284,33 +322,21 @@ class _PhysicalExtendSelectionAction
       return _handled;
     }
 
-    // --- SelectableRegion: priming ---
-    // צריך "לנעול" קודם את קצה ה-focus (extent), ואז להזיז אותו בכיוון הויזואלי.
-    // הפריימוורק קובע isEnd = forward != isReversed, כאשר isReversed גאומטרי:
-    // בשורה-אחת לפי X, ברב-שורתי לפי Y. כדי לנעול את ה-extent צריך
-    // forward = !isReversed.
-    //
-    // [myReversed] = האם ה-focus בקצה הסוף של המחרוזת (offset גבוה).
-    // הקשר ל-isReversed הגאומטרי: בשורה-אחת isReversed==myReversed; ברב-שורתי
-    // isReversed==!myReversed (כי שם ההכרעה לפי Y).
-    //
-    // בשורה-אחת מעדיפים את הגאומטריה ה**מקומית** של האזור הנוכחי
-    // (`geo.reversed`) — אמינה ולא מושפעת ממצב גלובלי של אזור אחר. רק
-    // ברב-שורתי, שם `selectionEndpoints` ממיין לפי Y ומאבד את כיוון הגרירה,
-    // נופלים ל-tracker הגלובלי (שאופס לעיל אם האזור התחלף).
+    // בחציית שורות, selectionEndpoints ממיין לפי Y ומאבד את כיוון הגרירה.
+    // המעקב אחר שינויי הטקסט שומר איזה קצה זז במהלך הגרירה.
     final bool myReversed;
     if (geo.multiLine) {
       myReversed = rtlInferredReversed ?? true;
     } else {
       myReversed = geo.reversed;
     }
+    // Flutter מסיק היפוך לפי X בשורה אחת ולפי Y בחציית שורות.
     final frameworkReversed = geo.multiLine ? !myReversed : myReversed;
     final lockForward = !frameworkReversed;
 
     rtlSelectionPriming = true;
-    // חריגה כאן (flutter/flutter#196478) לא תשאיר את הדגל דולק עד הפעלה מחדש.
     try {
-      // נעילת extent ואז שחזור.
+      // שתי הפעולות נועלות את קצה הבחירה הפעיל ומשחזרות את הטווח.
       _dispatch(focusContext, word: false, forward: lockForward);
       _dispatch(focusContext, word: false, forward: !lockForward);
     } finally {
@@ -361,9 +387,8 @@ class _PhysicalExtendSelectionAction
   ///
   /// מחזיר null כשאין בחירה פעילה או שאי אפשר לקבוע.
   ({bool multiLine, bool reversed})? _selectionGeometry(
-    SelectableRegionState state,
+    List<TextSelectionPoint>? points,
   ) {
-    final points = _selectionEndpoints(state);
     if (points == null || points.length < 2) return null;
     final base = points.first.point;
     final extent = points.last.point;
@@ -427,23 +452,14 @@ class _LockSelectionEdgeAction extends Action<_LockSelectionEdgeIntent> {
     if (root is! RenderBox) return false;
     RenderParagraph? selectedParagraph;
     for (var i = 0; i < 2; i++) {
-      final point = points[i].point;
-      final other = points[1 - i].point;
-      final height = i == 0 ? state.startGlyphHeight : state.endGlyphHeight;
-      final inside = point + Offset((other.dx - point.dx).sign, -height / 2);
-      final hit = BoxHitTestResult();
-      root.hitTest(hit, position: inside);
-      final paragraphs = hit.path
-          .map((entry) => entry.target)
-          .whereType<RenderParagraph>();
-      if (paragraphs.isEmpty) return false;
-      final paragraph = paragraphs.first;
+      final hit = _hitSelectionEdge(state, root, points, i);
+      if (hit == null) return false;
+      final (paragraph: paragraph, local: local) = hit;
       if (selectedParagraph != null &&
           !identical(selectedParagraph, paragraph)) {
         return false;
       }
       selectedParagraph = paragraph;
-      final local = paragraph.globalToLocal(root.localToGlobal(inside));
       final word = paragraph.getWordBoundary(
         paragraph.getPositionForOffset(local),
       );

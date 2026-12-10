@@ -254,8 +254,7 @@ class SmartTextWidget extends StatelessWidget {
         }
         final lineStyle = line.style;
         final staticSpan = document.staticSpan;
-        // שורה שעיקרה לועזית — LTR ומיושרת לשמאל (ר' lineBaseDirection).
-        final ltr = isLtrDominantLine(processedHtml);
+        final ltr = line.isLtr;
         final textAlign = settings.justifyText
             ? TextAlign.justify
             : (ltr ? TextAlign.left : TextAlign.right);
@@ -328,7 +327,7 @@ class SmartTextWidget extends StatelessWidget {
           onAnchorHoverExit: onAnchorHoverExit,
           onMiddleClickUrl: onMiddleClickUrl,
           child: HtmlWidget(
-            _wrapWithRtlDivCached(processedHtml, settings.justifyText),
+            _wrapReaderLineCached(processedHtml),
             key: widgetKey,
             // מעל 10K תווים fwfh בונה ב-isolate ומציג קודם גובה 0 — שורת רשימה
             // קופצת אחרי פריים ו-jumpTo מחטיא.
@@ -344,9 +343,36 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.onSurfaceVariant,
               onAnchorHover != null,
               onOpenBook != null,
+              settings.justifyText,
             ],
             factoryBuilder: _SmartTextWidgetFactory.new,
             customStylesBuilder: (dom.Element element) {
+              // משתמשים בעץ ש-HtmlWidget כבר פרסר עבור עטיפת השורה.
+              if (element.parentNode is dom.DocumentFragment &&
+                  element.attributes.containsKey(_readerLineAttribute)) {
+                final ltr = isLtrDominantLine(
+                  processedHtml,
+                  nodes: element.nodes,
+                );
+                return switch ((ltr, settings.justifyText)) {
+                  (false, false) => const {
+                    'direction': 'rtl',
+                    'text-align': 'right',
+                  },
+                  (false, true) => const {
+                    'direction': 'rtl',
+                    'text-align': 'justify',
+                  },
+                  (true, false) => const {
+                    'direction': 'ltr',
+                    'text-align': 'left',
+                  },
+                  (true, true) => const {
+                    'direction': 'ltr',
+                    'text-align': 'justify',
+                  },
+                };
+              }
               final elementCss = smartTextElementCss(
                 element.localName,
                 element.classes,
@@ -462,27 +488,24 @@ class SmartTextWidget extends StatelessWidget {
 
 /// ה-HTML העטוף נשמר לפי ה-HTML המעובד (שמוחזר ממטמון processText), כדי
 /// ש-HtmlWidget יקבל בכל build את אותו מופע ולא ישווה מחרוזת חדשה תו אחר תו.
-final LinkedHashMap<(String, bool), String> _rtlDivCache = LinkedHashMap();
-int _rtlDivCacheChars = 0;
-const int _rtlDivCacheMaxChars = 2 * 1024 * 1024;
+final LinkedHashMap<String, String> _readerLineCache = LinkedHashMap();
+int _readerLineCacheChars = 0;
+const int _readerLineCacheMaxChars = 2 * 1024 * 1024;
+const _readerLineAttribute = 'data-otzaria-reader-line';
 
-String _wrapWithRtlDivCached(String html, bool justifyText) {
-  final key = (html, justifyText);
-  final cached = _rtlDivCache.remove(key);
+String _wrapReaderLineCached(String html) {
+  final cached = _readerLineCache.remove(html);
   if (cached != null) {
-    _rtlDivCache[key] = cached;
+    _readerLineCache[html] = cached;
     return cached;
   }
-  final wrapped = TextRendererService.wrapWithRtlDiv(
-    html,
-    justifyText: justifyText,
-  );
-  if (html.length > _rtlDivCacheMaxChars ~/ 4) return wrapped;
-  _rtlDivCache[key] = wrapped;
-  _rtlDivCacheChars += wrapped.length;
-  while (_rtlDivCacheChars > _rtlDivCacheMaxChars) {
-    final oldest = _rtlDivCache.keys.first;
-    _rtlDivCacheChars -= _rtlDivCache.remove(oldest)!.length;
+  final wrapped = '<div $_readerLineAttribute="">$html</div>';
+  if (html.length > _readerLineCacheMaxChars ~/ 4) return wrapped;
+  _readerLineCache[html] = wrapped;
+  _readerLineCacheChars += wrapped.length;
+  while (_readerLineCacheChars > _readerLineCacheMaxChars) {
+    final oldest = _readerLineCache.keys.first;
+    _readerLineCacheChars -= _readerLineCache.remove(oldest)!.length;
   }
   return wrapped;
 }
