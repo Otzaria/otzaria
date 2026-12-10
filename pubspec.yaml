@@ -37,7 +37,7 @@ dependencies:
     path: packages/otzaria_context_menu
   flutter_bloc: ^9.1.2
   bloc: ^9.2.2
-  bloc_concurrency: ^0.3.1
+  bloc_concurrency: ^0.3.2
   equatable: ^3.0.0
   flutter_localizations:
     sdk: flutter
@@ -85,7 +85,7 @@ dependencies:
   # The Unicode bidi algorithm, used to order the runs of a mixed line before
   # they are placed. Already in the graph through `pdf`; declared for direct use.
   bidi: ^2.0.13
-  kosher_dart: ^2.1.0
+  kosher_dart: ^2.2.0
   archive: ^4.7.1
   posix: ^6.5.4
   package_info_plus: ^10.2.2
@@ -149,14 +149,14 @@ dependencies:
       url: https://github.com/Otzaria/flutter_spinbox
       ref: 3b7813842c7c4f1b7d019dcfe344fc8ddfdf6f7e
   logging: ^1.3.0
-  sqlite3: ^3.9.2
+  sqlite3: ^3.9.3
   super_clipboard: ^0.10.0-dev.2
   # Dragging selected reader text via the already bundled native extension.
   super_native_extensions: ^0.10.0-dev.2
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
-  xml: ^7.1.0
-  markdown: ^7.3.1
+  xml: ^7.2.0
+  markdown: ^7.4.0
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
   flutter_markdown_plus: ^1.0.12
   # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 (רוחב סמן)
@@ -208,11 +208,6 @@ dependency_overrides:
       url: https://github.com/Otzaria/labs.git
       ref: ce13b740535193182422f29013a5a8463be3db49
       path: pkgs/timezone
-  # TODO: לחזור לגרסה הרשמית אחרי מיזוג ושחרור brendan-duncan/archive#438.
-  archive:
-    git:
-      url: https://github.com/Otzaria/archive
-      ref: 92343094ec6aa6279312877965c4b79e6d65c92f
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1043, #1044.
   # בסיס upstream עם שני תיקונים שטרם התקבלו: גבולות characterAt וקיצורי טווחים.
   characters:
@@ -284,12 +279,6 @@ dependency_overrides:
       url: https://github.com/Otzaria/tools
       ref: 3ee1ef902470728b9972233edb874d9a60babe6c
       path: pkgs/html
-  # markdown: מעל upstream נשמרים חילוץ טקסט עמוק, האצת עברית והפחתת הקצאות.
-  markdown:
-    git:
-      url: https://github.com/Otzaria/tools
-      ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
-      path: pkgs/markdown
   matcher: ^0.12.20
   # TODO: לחזור לגרסה הרשמית לאחר מיזוג ושחרור תיקוני provider באפסטרים.
   provider:
@@ -360,17 +349,9 @@ dependency_overrides:
       ref: 180ab56efeb18a171acad58790290135566a950b
       path: packages/file_picker_web
 
-  # מבוסס על renggli/dart-xml@07f5ea6 עם תאימות Dart 3.13 ושיפור הסריקה #219.
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 והתאמת גרסת ה-SDK.
-  xml:
-    git:
-      url: https://github.com/Otzaria/dart-xml.git
-      ref: 1a9c72b8043e84f0da1f8372b4c79009e659c3b0
-  # TODO: להסיר לאחר שחרור petitparser שתומך ב-ParseIterator וב-ParseDecoderSink.
-  petitparser:
-    git:
-      url: https://github.com/petitparser/dart-petitparser.git
-      ref: c5eb8c0349a02142fc7577f784ebdf01a1d1daf8
+  # vector_graphics_compiler (דרך flutter_svg) מגביל את xml ל-<=7.0.1.
+  # TODO: להסיר כשהאילוץ שם יורחב.
+  xml: ^7.2.0
 
 flutter_launcher_icons:
   android: true
