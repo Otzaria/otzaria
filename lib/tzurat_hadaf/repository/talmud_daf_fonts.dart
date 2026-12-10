@@ -1,21 +1,34 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
-/// הגופנים של הדף והתפקידים שנפלו לגופן חלופי של האפליקציה.
+import 'integrated_page_database.dart';
+
+/// קורא קובץ גופן של מהדורה ומאמת את ה-SHA-256 שלו.
+typedef EditionFontReader = Future<Uint8List> Function(
+  String editionId,
+  String name,
+  String sha256,
+);
+
+/// הגופנים של הדף, גופני המהדורה שנטענו במקום המובנים, ומה שנפל לגופן חלופי.
 class TalmudDafFontSet {
   const TalmudDafFontSet(
     this.fonts, {
     this.fallbackRoles = const {},
     this.faces = const {},
+    this.fallbackFaces = const {},
   });
 
   final DafFonts fonts;
 
-  /// הגופנים של אוצריא שעמוד רשאי לבקש בשמם במפתח `fonts` שלו
-  /// ([DafPage.fonts]). רק גופן שנטען בפועל מופיע כאן; תפקיד שהעמוד מבקש
-  /// בו גופן חסר נשאר בגופן של [fonts].
+  /// הגופנים שעמוד רשאי לבקש בשמם ([DafPage.fonts]): של המהדורה, ובלעדיהם המובנים
+  /// באותו שם. רק גופן שנטען מופיע; תפקיד שמבקש גופן חסר נשאר בגופן של [fonts].
   final Map<String, DafFace> faces;
+
+  /// גופני מהדורה שלא נטענו ומוצגים בגופן המובנה באותו שם, שהשורות לא נמדדו בו.
+  final Set<String> fallbackFaces;
 
   /// תפקידים שהגופן שלהם לא נטען והוצגו בגופן אחר של אוצריא. הדף עדיין
   /// מוצג, אבל המדידה שונה.
@@ -103,6 +116,7 @@ class TalmudDafFontLoader {
 
   static var _loaded = Expando<Map<DafSquareFace, Future<TalmudDafFontSet>>>();
   static var _families = Expando<Map<String, Future<Uint8List?>>>();
+  static var _editionFamilies = <String, Future<DafFace?>>{};
 
   /// טוען סט לכל גופן מרובע. תפקיד עם גופן חלופי אינו נשמר במטמון הסטים.
   static Future<TalmudDafFontSet> load({
@@ -250,6 +264,86 @@ class TalmudDafFontLoader {
     );
   }
 
+  /// [set] שבו גופני המהדורה מהמסד גוברים על גופן מובנה באותו שם: העמודים נמדדו
+  /// בקבצים שהמהדורה נושאת. גופן שלא נטען נשאר מובנה ונרשם ביומן, ובלעדיו חסר.
+  static Future<TalmudDafFontSet> withEditionFaces(
+    TalmudDafFontSet set,
+    Map<String, IntegratedFontFace> fonts,
+    EditionFontReader read,
+  ) async {
+    final bolds = {for (final font in fonts.values) ?font.boldName};
+    final wanted = [
+      for (final font in fonts.values)
+        if (!bolds.contains(font.name)) font,
+    ];
+    if (wanted.isEmpty) return set;
+    final loaded = await Future.wait([
+      for (final font in wanted) _editionFace(font, read),
+    ]);
+    final fallbackFaces = {
+      for (final (i, font) in wanted.indexed)
+        if (loaded[i] == null && set.faces.containsKey(font.name)) font.name,
+    };
+    if (fallbackFaces.isNotEmpty) {
+      ErrorLogFile.appendInBackground(
+        title: '[TalmudDaf] edition fonts shown in built-in faces',
+        error: StateError(
+          'Edition fonts not loaded: ${fallbackFaces.join(', ')}',
+        ),
+        details: {'Edition': wanted.first.editionId},
+      );
+    }
+    return TalmudDafFontSet(
+      set.fonts,
+      fallbackRoles: set.fallbackRoles,
+      fallbackFaces: fallbackFaces,
+      faces: {
+        ...set.faces,
+        for (final (i, font) in wanted.indexed) font.name: ?loaded[i],
+      },
+    );
+  }
+
+  static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+  /// המשפחה נגזרת מה-SHA של הקבצים, כך ששתי מהדורות עם אותו שם וקבצים
+  /// שונים לא דורסות זו את זו, ואותם קבצים נרשמים פעם אחת לתהליך.
+  static Future<DafFace?> _editionFace(
+    IntegratedFontFace font,
+    EditionFontReader read,
+  ) {
+    final bold = font.boldName;
+    final boldSha = font.boldSha256;
+    if (!_sha256.hasMatch(font.sha256) ||
+        (bold != null && (boldSha == null || !_sha256.hasMatch(boldSha)))) {
+      debugPrint('[TalmudDaf] edition font ${font.name} is incomplete');
+      return Future.value();
+    }
+    final family = ['TzuratHadafEdition', font.sha256, ?boldSha].join('-');
+    return _loadCached(_editionFamilies, family, () async {
+      try {
+        final files = [
+          await read(font.editionId, font.name, font.sha256),
+          if (bold != null) await read(font.editionId, bold, boldSha!),
+        ];
+        final metrics = metricsOf(files.first);
+        if (metrics == null || files.any((f) => metricsOf(f) == null)) {
+          debugPrint('[TalmudDaf] edition font ${font.name} is not readable');
+          return null;
+        }
+        final loader = FontLoader(family);
+        for (final data in files) {
+          loader.addFont(Future.value(ByteData.sublistView(data)));
+        }
+        await loader.load();
+        return DafFace.fromMetrics(family, metrics);
+      } catch (error) {
+        debugPrint('[TalmudDaf] edition font ${font.name} not loaded: $error');
+        return null;
+      }
+    }, (face) => face != null);
+  }
+
   /// גופן נוסף עם קו הבסיס מהקובץ שנטען. קובץ לא קריא: קו הבסיס של כתב
   /// רש"י, כמו בגופן החלופי של האפליקציה.
   static DafFace _faceOf(String family, Uint8List data) {
@@ -277,5 +371,6 @@ class TalmudDafFontLoader {
   static void debugReset() {
     _loaded = Expando();
     _families = Expando();
+    _editionFamilies = {};
   }
 }

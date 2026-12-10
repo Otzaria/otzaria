@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
@@ -29,6 +32,9 @@ class IntegratedPageFixture {
     );
     db.execute(
       'CREATE TABLE fixed_page_page(editionId TEXT NOT NULL REFERENCES fixed_page_edition(id) ON DELETE CASCADE,volume TEXT NOT NULL,page TEXT NOT NULL,ordinal INTEGER NOT NULL,payload TEXT NOT NULL,payloadSha256 TEXT NOT NULL,coverageJson TEXT NOT NULL,PRIMARY KEY(editionId,volume,page))',
+    );
+    db.execute(
+      'CREATE TABLE fixed_page_font(editionId TEXT NOT NULL,name TEXT NOT NULL,sha256 TEXT NOT NULL CHECK(length(sha256)=64),boldName TEXT CHECK(boldName IS NULL OR boldName<>name),data BLOB NOT NULL,PRIMARY KEY(editionId,name))',
     );
     for (final source in integratedTestSources) {
       db.execute('INSERT INTO book VALUES(?,?,?)', [
@@ -62,6 +68,38 @@ class IntegratedPageFixture {
       ]);
     }
     page(edition: id);
+  }
+
+  /// קובץ גופן של מהדורה, מוצמד ב-`recipe.fonts` כ-`<name>.<extension>`. [sha] מחליף
+  /// את ה-SHA-256 האמיתי של [data], ו-[pin] את ההצמדה (ברירת המחדל: ה-SHA של השורה).
+  void font(
+    String name,
+    Uint8List data, {
+    String edition = 'rambam',
+    String? boldName,
+    String? sha,
+    String? pin,
+    String extension = 'ttf',
+  }) {
+    final hash = sha ?? sha256.convert(data).toString();
+    db.execute('INSERT INTO fixed_page_font VALUES(?,?,?,?,?)', [
+      edition,
+      name,
+      hash,
+      boldName,
+      data,
+    ]);
+    final row = db.select(
+      'SELECT recipeJson FROM fixed_page_edition WHERE id=?',
+      [edition],
+    ).single;
+    final recipe = jsonDecode(row['recipeJson'] as String) as Map;
+    ((recipe['recipe'] as Map)['fonts'] ??= {})['$name.$extension'] =
+        pin ?? hash;
+    db.execute('UPDATE fixed_page_edition SET recipeJson=? WHERE id=?', [
+      jsonEncode(recipe),
+      edition,
+    ]);
   }
 
   Map<String, Object?> payload({

@@ -56,8 +56,14 @@ class TalmudDafBloc extends Bloc<TalmudDafEvent, TalmudDafState> {
       },
       loadFonts: () async {
         final repository = await opening;
-        return TalmudDafFontLoader.load(
+        final set = await TalmudDafFontLoader.load(
           face: repository?.squareFace(tract) ?? DafSquareFace.vilna,
+        );
+        if (repository == null) return set;
+        return TalmudDafFontLoader.withEditionFaces(
+          set,
+          repository.editionFonts(tract),
+          repository.readEditionFont,
         );
       },
     );
