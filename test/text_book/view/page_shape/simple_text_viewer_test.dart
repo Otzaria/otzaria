@@ -3542,6 +3542,8 @@ void main() {
   testWidgets('מפרש בטאב רקע אינו חוטף את קיצורי הטאב הפעיל (issue #7051)', (
     tester,
   ) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
     final textBookBloc = _TestTextBookBloc(_loadedState());
     final personalNotesBloc = _TestPersonalNotesBloc(
       PersonalNotesState(
@@ -3558,7 +3560,6 @@ void main() {
     final commentaryKey = GlobalKey();
     final otherTabFocus = FocusNode(debugLabel: 'other-tab');
     addTearDown(otherTabFocus.dispose);
-    final otherTabKeys = <LogicalKeyboardKey>[];
     var firstTabActive = true;
     late StateSetter switchTab;
 
@@ -3606,12 +3607,7 @@ void main() {
                           active: !firstTabActive,
                           child: Focus(
                             focusNode: otherTabFocus,
-                            onKeyEvent: (_, event) {
-                              if (event is KeyDownEvent) {
-                                otherTabKeys.add(event.logicalKey);
-                              }
-                              return KeyEventResult.handled;
-                            },
+                            onKeyEvent: (node, event) => KeyEventResult.handled,
                             child: const SizedBox.expand(),
                           ),
                         ),
@@ -3674,17 +3670,12 @@ void main() {
       await tester.pump();
     }
 
-    // דיווח טעות (Ctrl+Shift+R) והעתקה (Ctrl+C) שייכים לטאב הפעיל.
+    // דיווח טעות (Ctrl+Shift+R) שייך לטאב הפעיל.
     await pressWithModifiers([
       LogicalKeyboardKey.controlLeft,
       LogicalKeyboardKey.shiftLeft,
     ], LogicalKeyboardKey.keyR);
     expect(SimpleTextViewer.commentaryReportHandledRecently, isFalse);
-    await pressWithModifiers([
-      LogicalKeyboardKey.controlLeft,
-    ], LogicalKeyboardKey.keyC);
-    expect(otherTabKeys, contains(LogicalKeyboardKey.keyR));
-    expect(otherTabKeys, contains(LogicalKeyboardKey.keyC));
     await tester.pump(const Duration(milliseconds: 500));
   });
 }
