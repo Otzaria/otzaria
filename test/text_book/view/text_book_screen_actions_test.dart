@@ -82,6 +82,7 @@ import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart'
     show isTextInputFocusNode;
@@ -233,6 +234,77 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'חלונית המפרשים בצד באותה שורה של סרגל הטקסט, וסגורה — הסרגל ברוחב מלא (#6996)',
+    (tester) async {
+      final book = TextBook(title: 'ספר בדיקה');
+      final bloc = _TestTextBookBloc(_loadedState(book, showSplitView: true));
+      final tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: bloc,
+        commentaryPaneOpen: true,
+      );
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      final notesBloc = StubPersonalNotesBloc();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+        await notesBloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: notesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+      );
+      await tester.pumpAndSettle();
+
+      final bar = tester.getRect(find.byType(AppTopBar));
+      final header = tester.getRect(
+        find.descendant(
+          of: find.byType(TabbedCommentaryPanel),
+          matching: find.byType(PanelTabHeader),
+        ),
+      );
+      // שורה אחת: כותרת החלונית בגובה הסרגל, והסרגל רק מעל עמודת הטקסט.
+      // החלונית כרטיס עם מרווח עליון קבוע; כותרתה מתחילה בתוך שורת הסרגל.
+      expect(header.top, lessThan(bar.bottom));
+      expect(bar.top, 0);
+      // הסרגל רק מעל עמודת הטקסט: החלונית דוחקת אותו ואינה מתחתיו.
+      expect(
+        bar.right <= header.left || bar.left >= header.right,
+        isTrue,
+        reason: 'bar $bar header $header',
+      );
+      expect(bar.width, lessThan(1200 - header.width));
+
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelOpenHandle), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(AppTopBar)),
+        Rect.fromLTWH(0, 0, 1200, bar.height),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final (size, seed, brightness) in [
     (const Size(300, 800), AppSeedColors.defaultLight, Brightness.light),
