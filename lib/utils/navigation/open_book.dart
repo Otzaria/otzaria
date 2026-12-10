@@ -29,6 +29,7 @@ void openBook(
   String searchQuery, {
   bool ignoreHistory = false,
   bool explicitIndex = false,
+  int? fallbackIndex,
   bool requiresStableLayout = false,
   String? pinpointHighlight,
   bool markSection = false,
@@ -47,6 +48,7 @@ void openBook(
     searchQuery,
     ignoreHistory: ignoreHistory,
     explicitIndex: explicitIndex,
+    fallbackIndex: fallbackIndex,
     requiresStableLayout: requiresStableLayout,
     pinpointHighlight: pinpointHighlight,
     markSection: markSection,

@@ -1,9 +1,14 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
+import 'package:otzaria/library/view/book_versions_dialog.dart';
+import 'package:otzaria/models/book_version.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -18,6 +23,7 @@ import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -118,6 +124,75 @@ void main() {
   }
 
   TextBook book() => TextBook(title: 'בראשית', categoryId: 1, fileType: 'txt');
+
+  for (final savedIndex in [null, 0, 2450]) {
+    testWidgets('מהדורה חלקית נפתחת במיקום הקריאה השמור ($savedIndex)', (
+      tester,
+    ) async {
+      const version = BookVersionInfo(
+        versionTitle: 'Amsterdam 1768',
+        hasContent: true,
+        startLine: 2432,
+      );
+      final base = book();
+      final anchor = savedIndex == null
+          ? null
+          : ReadingAnchor(line: savedIndex, intraLineFraction: 0.4);
+      if (savedIndex != null) {
+        when(() => history.state).thenReturn(
+          HistoryLoaded([
+            Bookmark(
+              ref: '',
+              book: base.copyWith(versionTitle: version.versionTitle),
+              index: savedIndex,
+              readingAnchor: anchor,
+            ),
+          ]),
+        );
+      }
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<TabsBloc>.value(value: tabs),
+            BlocProvider<HistoryBloc>.value(value: history),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      child: BookVersionTile(
+                        book: base,
+                        version: version,
+                        isOnlyVersion: false,
+                      ),
+                    ),
+                  ),
+                  child: const Text('פתח'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('פתח'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(version.displayTitle));
+      await tester.pumpAndSettle();
+
+      final request = tabs.requests.last;
+      final tab = switch (request) {
+        OpenOrFocusTab(:final tab) => tab,
+        AddTab(:final tab) => tab,
+        _ => fail('Expected an open-book request, got ${request.runtimeType}'),
+      } as TextBookTab;
+      expect(tab.index, savedIndex ?? version.startLine);
+      if (anchor != null) expect(tab.readingAnchor, anchor);
+    });
+  }
 
   test('שני מקומות בטקסט נשמרים ומשתחזרים כמופעים עצמאיים (#6182)', () async {
     await preferNew(true);

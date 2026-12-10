@@ -2119,14 +2119,25 @@ List<Map<String, dynamic>> _loadBookVersionsRowsInIsolate({
     );
     if (bookId == null) return const [];
 
+    // startLine: מהדורה חלקית (למשל רק ההוספות שבסוף הספר) מתחילה בשורות
+    // המבנה שמיד לפני השורה הראשונה שיש בה, ולא בשורה 0 שאין בה נוסח (#6976).
+    final startLine =
+        capabilities.hasLines && capabilities.hasColumn('line', 'heRef')
+        ? '''(SELECT COALESCE(MAX(p.lineIndex) + 1, 0) FROM line p
+              WHERE p.bookId = bv.bookId AND p.heRef IS NOT NULL
+                AND p.lineIndex < (SELECT MIN(l.lineIndex) FROM version_line vl
+                                   JOIN line l ON l.id = vl.lineId
+                                   WHERE vl.versionId = bv.id))'''
+        : '0';
     return db
         .select(
           '''
-      SELECT versionTitle, heVersionTitle, versionSource, priority, license,
-             versionNotes, heVersionNotes, hasContent
-      FROM book_version
-      WHERE bookId = ?
-      ORDER BY hasContent DESC, priority DESC, versionTitle
+      SELECT bv.versionTitle, bv.heVersionTitle, bv.versionSource, bv.priority,
+             bv.license, bv.versionNotes, bv.heVersionNotes, bv.hasContent,
+             $startLine AS startLine
+      FROM book_version bv
+      WHERE bv.bookId = ?
+      ORDER BY bv.hasContent DESC, bv.priority DESC, bv.versionTitle
     ''',
           [bookId],
         )
