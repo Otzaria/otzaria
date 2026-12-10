@@ -271,7 +271,7 @@ void main() {
   });
 }
 
-/// אין דיווח חופשי (#7003): כל דיווח על ספר הוא הצעת תיקון על שורת מקור.
+/// כל דיווח על ספר הוא הצעת תיקון על שורת מקור.
 final _correction = TextCorrection.wholeLine(
   originalLine: 'quoted text',
   proposedText: 'quoted text.',

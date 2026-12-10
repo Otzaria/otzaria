@@ -6,6 +6,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -41,13 +42,12 @@ void main() {
   testWidgets('focus and caret changes do not autosave a book report', (
     tester,
   ) async {
-    const initialForm = <String, dynamic>{
-      'mode': 'freeText',
+    final template = buildCorrectionTemplate('קטע לבדיקה.', 'קטע');
+    final initialForm = <String, dynamic>{
+      'mode': 'correction',
       'details': '',
-      'proposedText': '',
+      'proposedText': template.target,
       'proposalMode': 'replace',
-      'selectionStart': 0,
-      'selectionEnd': 4,
     };
     final store = _RecordingDraftStore();
     final draft = BookReportDraftCubit(
@@ -63,9 +63,10 @@ void main() {
             language: SettingsLanguage.hebrew,
             child: Scaffold(
               body: RegularReportTab(
-                selectedText: 'קטע.',
+                selectedText: 'קטע',
                 fontSize: 18,
                 directReportTargetLabel: 'אוצריא',
+                correctionTemplate: template,
                 initialForm: initialForm,
                 onDraftChanged: (form) {
                   changes.add(form);
@@ -79,6 +80,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // העורך מדווח את מצבו ההתחלתי; זה אינו שינוי ואינו נשמר.
+      expect(changes, everyElement(equals(initialForm)));
+      final initialChanges = changes.length;
       final details = find.descendant(
         of: find.byKey(const ValueKey('report-details-field')),
         matching: find.byType(TextField),
@@ -90,7 +94,7 @@ void main() {
       field.controller!.selection = const TextSelection.collapsed(offset: 0);
       await tester.pump(const Duration(milliseconds: 700));
 
-      expect(changes, isEmpty);
+      expect(changes, hasLength(initialChanges));
       expect(draft.hasContent, isFalse);
       expect(store.writes, 0);
       await draft.flush();
@@ -98,14 +102,14 @@ void main() {
 
       await tester.enterText(details, 'פירוט חדש');
       await tester.pump(const Duration(milliseconds: 700));
-      expect(changes, hasLength(1));
-      expect(changes.single['proposedText'], '');
+      expect(changes, hasLength(initialChanges + 1));
+      expect(changes.last, {...initialForm, 'details': 'פירוט חדש'});
       expect(store.writes, 1);
       field.controller!.selection = const TextSelection.collapsed(offset: 1);
       await tester.pump();
       field.controller!.selection = const TextSelection.collapsed(offset: 2);
       await tester.pump(const Duration(milliseconds: 700));
-      expect(changes, hasLength(1));
+      expect(changes, hasLength(initialChanges + 1));
       expect(store.writes, 1);
     } finally {
       // Session futures were created in this fake-clock zone. Close the Cubit

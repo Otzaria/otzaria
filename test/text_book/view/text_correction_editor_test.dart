@@ -99,6 +99,38 @@ void main() {
         isFalse,
       );
     });
+
+    for (final original in [
+      '<span title="a > מילה">&#1502;ילה</span>',
+      '<!-- a > מילה -->&#1502;ילה',
+      "<span title='a > מילה'>&#1502;ילה</span>",
+    ]) {
+      test('מופע בתוך סימון אינו נבחר לתיקון: $original', () {
+        final correction = buildCorrectionTemplate(original, 'מילה');
+        expect(correction.hasSelection, isFalse);
+        expect(correction.originalLine, original);
+      });
+    }
+
+    for (final (original, selected) in const [
+      ('&amp;amp;', '&amp;'),
+      ('&#1488; &#35;1488;', '#1488;'),
+      ('&#x05D0; &#35;x05D0;', '#x05D0;'),
+      ('<b>&amp;amp;</b>', '&amp;'),
+    ]) {
+      test('לעולם לא נבחר חלק מישות מקודדת: $original', () {
+        final correction = buildCorrectionTemplate(original, selected);
+        expect(correction.hasSelection, isFalse);
+        expect(correction.originalLine, original);
+        expect(correction.target, original);
+        final proposal = correction.withProposedText('תקין');
+        final restored = TextCorrection.fromJson(proposal.toJson())!;
+        expect(restored.originalLine, original);
+        expect(restored.target, original);
+        expect(restored.hasSelection, isFalse);
+        expect(restored.proposedText, 'תקין');
+      });
+    }
   });
 
   group('computeTextDiff', () {
@@ -279,7 +311,6 @@ void main() {
     testWidgets('[T2] שדה העריכה טעון מראש, והמקור מוצג בנפרד', (tester) async {
       await pumpTab(tester);
 
-      // אין בחירה בין הצעת תיקון לדיווח חופשי (#7003).
       expect(find.text('דיווח חופשי'), findsNothing);
       expect(
         tester.widget<TextField>(proposalField()).controller!.text,

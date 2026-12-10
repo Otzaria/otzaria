@@ -42,7 +42,7 @@ class _SucceedingUrlLauncher extends UrlLauncherPlatform
   LinkDelegate? get linkDelegate => null;
 }
 
-/// אין דיווח חופשי (#7003): דיווח על ספר הוא הצעת תיקון על שורת מקור.
+/// דיווח על ספר הוא הצעת תיקון על שורת מקור.
 const _reportLine = 'שורה לבדיקה';
 final _reportSource = ReportSourceSnapshot(
   bookId: 1,
@@ -140,6 +140,25 @@ void main() {
       );
 
       expect(result, equals('טקסט מסומן'));
+    });
+
+    test('footnote visible literal markup is never parsed as HTML again', () {
+      expect(
+        ErrorReportHelper.resolveReportTargetText(
+          content: ['parent'],
+          selectedText: '<b> &amp; literal',
+          reportNote: 'note <b> &amp; literal',
+        ),
+        '<b> &amp; literal',
+      );
+      expect(
+        ErrorReportHelper.resolveReportTargetText(
+          content: ['parent'],
+          selectedText: '',
+          reportNote: 'note <b> &amp; literal',
+        ),
+        'note <b> &amp; literal',
+      );
     });
 
     test('falls back to current paragraph when selection is empty', () {
@@ -821,7 +840,6 @@ void main() {
       await tester.pumpWidget(tab(isSefariaSource: false));
       await tester.pumpAndSettle();
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
-      // אין דיווח חופשי בשום ספר (#7003).
       expect(find.text('דיווח חופשי'), findsNothing);
     });
 
