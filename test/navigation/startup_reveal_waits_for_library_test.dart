@@ -57,6 +57,7 @@ import 'package:provider/provider.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
+import '../test_helpers/fake_native_window.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// עלייה למסך הספרייה: החלון נחשף פעם אחת, כשהקטלוג זמין — לא חלון ריק ואחריו
@@ -198,14 +199,7 @@ Future<_Harness> _pumpMainWindow(
   }
   final calls = <String>[];
   final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(const MethodChannel('window_manager'), (
-    call,
-  ) async {
-    calls.add(call.method);
-    if (call.method == 'isVisible') return true;
-    if (call.method.startsWith('is')) return false;
-    return null;
-  });
+  bindFakeNativeWindow(FakeNativeWindow(calls: calls)..visible = true);
   messenger.setMockMethodCallHandler(const MethodChannel('otzaria/splash'), (
     call,
   ) async {
@@ -292,10 +286,6 @@ Future<_Harness> _pumpMainWindow(
     ]) {
       await bloc.close();
     }
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('window_manager'),
-      null,
-    );
     messenger.setMockMethodCallHandler(
       const MethodChannel('otzaria/splash'),
       null,

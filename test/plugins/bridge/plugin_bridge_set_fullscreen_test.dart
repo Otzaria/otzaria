@@ -35,6 +35,7 @@ import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:provider/provider.dart';
 
+import '../../test_helpers/fake_native_window.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _MockCalendarCubit extends Mock implements CalendarCubit {}
@@ -129,10 +130,7 @@ void main() {
   setUp(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('window_manager'),
-      (call) async => null,
-    );
+    bindFakeNativeWindow();
     messenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async => null,
@@ -142,10 +140,6 @@ void main() {
   tearDown(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('window_manager'),
-      null,
-    );
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
@@ -177,8 +171,11 @@ void main() {
       bookOpenCoordinator: _MockBookOpenCoordinator(),
       themePayloadBuilder: () => <String, dynamic>{},
       showConfirmDialog: ({required title, required content}) async => true,
-      showWarningDialog:
-          ({required title, required content, required subtitle}) async => true,
+      showWarningDialog: ({
+        required title,
+        required content,
+        required subtitle,
+      }) async => true,
       hasUserActivation: (_, _) => gesture(),
       setAppFullscreen: setAppFullscreen,
     ),

@@ -69,6 +69,7 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:window_manager/window_manager.dart' show WindowCaptionButton;
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/fake_native_window.dart';
 import '../test_helpers/fake_view_window.dart';
 import '../test_helpers/second_test_view.dart';
 
@@ -3683,32 +3684,17 @@ void main() {
 
   group('לחיצה כפולה: על טאב נבלעת, על האזור הריק עושה maximize', () {
     // AppDragToMoveArea עושה maximize/restore ב-onDoubleTap, וכברירת מחדל דרך
-    // ה-MethodChannel 'window_manager' (isMaximized → maximize/unmaximize).
-    // תופסים את הקריאות כדי לוודא שלחיצה כפולה על טאב אינה מגיעה לשם.
-    // אוספים רק את פעולות שינוי-הגודל (maximize/unmaximize). את isMaximized
-    // מתעלמים: AppWindowCaption (כפתורי החלון) קורא לו בכל build לבחירת האייקון,
-    // והוא אינו מעיד על לחיצה כפולה.
-    late List<String> resizeCalls;
+    // windowManager (isMaximized → maximize/unmaximize). החלון הנייטיבי מדומה
+    // כדי לוודא שלחיצה כפולה על טאב אינה מגיעה לשם. נאספות רק פעולות שינוי
+    // הגודל: את isMaximized AppWindowCaption קורא בכל build לבחירת האייקון.
+    late FakeNativeWindow nativeWindow;
+
+    List<String> resizeCalls() => nativeWindow.calls
+        .where((c) => c == 'maximize' || c == 'unmaximize')
+        .toList();
 
     void installWindowChannelSpy(WidgetTester tester) {
-      resizeCalls = [];
-      const channel = MethodChannel('window_manager');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (call) async {
-          if (call.method == 'maximize' || call.method == 'unmaximize') {
-            resizeCalls.add(call.method);
-          }
-          if (call.method == 'isMaximized') return false;
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          null,
-        ),
-      );
+      nativeWindow = bindFakeNativeWindow();
     }
 
     testWidgets('לחיצה כפולה על טאב אינה משנה את גודל החלון', (tester) async {
@@ -3745,7 +3731,7 @@ void main() {
       await _doubleTapAt(tester, tester.getCenter(find.text('ספר ב')));
 
       expect(
-        resizeCalls,
+        resizeCalls(),
         isEmpty,
         reason: 'לחיצה כפולה על טאב לא צריכה לשנות את גודל החלון',
       );
@@ -3790,7 +3776,7 @@ void main() {
       await _doubleTapAt(tester, Offset(emptyX, listRect.center.dy));
 
       expect(
-        resizeCalls,
+        resizeCalls(),
         contains('maximize'),
         reason: 'לחיצה כפולה על אזור ריק צריכה לשנות את גודל החלון',
       );

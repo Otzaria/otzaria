@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart'
     show Listenable, debugDefaultTargetPlatformOverride, TargetPlatform;
-import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
@@ -225,6 +224,8 @@ void main() {
             slot: () => 1,
             sessions: sessions,
             devicePixelRatio: () => currentDpr,
+            // בלי מסכים ידועים הגבולות מוחלים כמו שהם.
+            displayAreas: () async => const [],
           );
           bindings.add(persistence);
           await persistence.restoreIfAny();
@@ -241,19 +242,15 @@ void main() {
       const screen = Size(1920, 1080);
       const workArea = Rect.fromLTWH(0, 0, 1920, 1040);
       const rightWorkArea = Rect.fromLTWH(1920, 0, 1920, 1080);
-      const channel = MethodChannel('dev.leanflutter.plugins/screen_retriever');
-
       setUp(() {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       });
 
       tearDown(() {
         debugDefaultTargetPlatformOverride = null;
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
       });
 
-      Future<Rect?> restore(
+      Future<_RecordingWindow> restoreWindow(
         Rect saved, {
         List<Rect> workAreas = const [workArea],
         double displayScale = 1,
@@ -261,34 +258,19 @@ void main() {
         double currentDpr = 1,
         bool maximized = false,
         bool fullscreen = false,
+        List<DisplayArea>? displays,
       }) async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, (call) async {
-              if (call.method != 'getAllDisplays') return null;
-              return {
-                'displays': [
-                  for (final (i, area) in workAreas.indexed)
-                    {
-                      'id': '$i',
-                      'size': {
-                        'width':
-                            (screen.width - (i == 0 ? area.left : 0)) /
-                            displayScale,
-                        'height': (screen.height - area.top) / displayScale,
-                      },
-                      'visiblePosition': {
-                        'dx': area.left / displayScale,
-                        'dy': area.top / displayScale,
-                      },
-                      'visibleSize': {
-                        'width': area.width / displayScale,
-                        'height': area.height / displayScale,
-                      },
-                      'scaleFactor': displayScale,
-                    },
-                ],
-              };
-            });
+        // המסכים בפיקסלים פיזיים, כמו ש-Windows מחזיר אותם.
+        Future<List<DisplayArea>> displayAreas() async =>
+            displays ??
+            [
+              for (final (i, area) in workAreas.indexed)
+                (
+                  workArea: area,
+                  screen: i == 0 ? Offset.zero & screen : area,
+                  scale: displayScale,
+                ),
+            ];
         await Settings.init(cacheProvider: MemoryCacheProvider());
         await Settings.setValue(SettingsRepository.keyLibraryPath, tmp.path);
         await Settings.setValue(SettingsRepository.keyIsFullscreen, fullscreen);
@@ -310,12 +292,33 @@ void main() {
           slot: () => 1,
           sessions: sessions,
           devicePixelRatio: () => currentDpr,
+          displayAreas: displayAreas,
         );
         bindings.add(persistence);
         await persistence.restoreIfAny();
         await persistence.applyRestoredBounds();
-        return window.appliedBounds;
+        return window;
       }
+
+      Future<Rect?> restore(
+        Rect saved, {
+        List<Rect> workAreas = const [workArea],
+        double displayScale = 1,
+        double savedDpr = 1,
+        double currentDpr = 1,
+        bool maximized = false,
+        bool fullscreen = false,
+        List<DisplayArea>? displays,
+      }) async => (await restoreWindow(
+        saved,
+        workAreas: workAreas,
+        displayScale: displayScale,
+        savedDpr: savedDpr,
+        currentDpr: currentDpr,
+        maximized: maximized,
+        fullscreen: fullscreen,
+        displays: displays,
+      )).appliedBounds;
 
       test('חלון בגודל המסך כולו לא מכסה את שורת המשימות', () async {
         expect(await restore(const Rect.fromLTWH(0, 0, 1920, 1080)), workArea);
@@ -380,6 +383,89 @@ void main() {
         final bounds = Offset.zero & screen;
         expect(await restore(bounds, maximized: true), bounds);
         expect(await restore(bounds, fullscreen: true), bounds);
+      });
+
+      group('מסכים ב-DPI שונה', () {
+        // ראשי 100% ומשני 150% מימינו, בפיקסלים פיזיים. במרחב הלוגי של
+        // nativeapi המשני מתחיל ב-1920 ולא ב-1920×1.5: אסור לערבב בין השניים.
+        const List<DisplayArea> rightSecondary = [
+          (
+            workArea: Rect.fromLTWH(0, 0, 1920, 1040),
+            screen: Rect.fromLTWH(0, 0, 1920, 1080),
+            scale: 1,
+          ),
+          (
+            workArea: Rect.fromLTWH(1920, 0, 2560, 1400),
+            screen: Rect.fromLTWH(1920, 0, 2560, 1440),
+            scale: 1.5,
+          ),
+        ];
+        // חלון שנשמר על המשני בגרסה הקודמת: פיזי חלקי ה-DPR של רגע השמירה.
+        const physical = Rect.fromLTWH(2200, 100, 1200, 900);
+        final saved = Rect.fromLTWH(
+          physical.left / 1.5,
+          physical.top / 1.5,
+          physical.width / 1.5,
+          physical.height / 1.5,
+        );
+
+        Rect physicalOf(Rect? applied, double dpr) => Rect.fromLTWH(
+          applied!.left * dpr,
+          applied.top * dpr,
+          applied.width * dpr,
+          applied.height * dpr,
+        );
+
+        for (final currentDpr in [1.0, 1.5, 2.0]) {
+          test(
+            'גבולות שמורים על המשני חוזרים לאותם פיקסלים (DPR נוכחי $currentDpr)',
+            () async {
+              final applied = await restore(
+                saved,
+                savedDpr: 1.5,
+                currentDpr: currentDpr,
+                displays: rightSecondary,
+              );
+              final restored = physicalOf(applied, currentDpr);
+              expect(restored.left, closeTo(physical.left, 0.01));
+              expect(restored.top, closeTo(physical.top, 0.01));
+              expect(restored.width, closeTo(physical.width, 0.01));
+              expect(restored.height, closeTo(physical.height, 0.01));
+            },
+          );
+        }
+
+        test('משני 150% משמאל לראשי, בקואורדינטות שליליות', () async {
+          const List<DisplayArea> leftSecondary = [
+            (
+              workArea: Rect.fromLTWH(0, 0, 1920, 1040),
+              screen: Rect.fromLTWH(0, 0, 1920, 1080),
+              scale: 1,
+            ),
+            (
+              workArea: Rect.fromLTWH(-2560, -200, 2560, 1400),
+              screen: Rect.fromLTWH(-2560, -200, 2560, 1440),
+              scale: 1.5,
+            ),
+          ];
+          const onLeft = Rect.fromLTWH(-2400, -150, 1500, 900);
+          final applied = await restore(
+            Rect.fromLTWH(-1600, -100, 1000, 600),
+            savedDpr: 1.5,
+            displays: leftSecondary,
+          );
+          expect(physicalOf(applied, 1), onLeft);
+        });
+
+        test('מסך משני שנותק: הגודל נשמר והחלון ממורכז על הראשי', () async {
+          final window = await restoreWindow(
+            saved,
+            savedDpr: 1.5,
+            displays: [rightSecondary.first],
+          );
+          expect(window.appliedBounds, isNull);
+          expect(window.calls, contains('center'));
+        });
       });
 
       for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {

@@ -73,6 +73,8 @@ import 'package:provider/provider.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
+import '../../test_helpers/fake_native_window.dart';
+
 /// הגדלים שנבדקים: מחשב 10" (כולל חצי מסך), טלפון לאורך ולרוחב.
 const kSmallScreenSizes = <String, Size>{
   '1280x800': Size(1280, 800),
@@ -386,17 +388,15 @@ Widget Function(Widget app) smallScreenProviders(
   final dataRoot = Directory.systemTemp.createTempSync('otzaria-small-screen-');
   AppPaths.debugOverrideDataRootPath(dataRoot.path);
   final messenger = tester.binding.defaultBinaryMessenger;
-  for (final name in ['window_manager', 'otzaria/splash']) {
-    messenger.setMockMethodCallHandler(MethodChannel(name), (call) async {
-      if (call.method == 'isVisible') return true;
-      if (call.method.startsWith('is')) return false;
-      return null;
-    });
-  }
+  bindFakeNativeWindow().visible = true;
+  const splash = MethodChannel('otzaria/splash');
+  messenger.setMockMethodCallHandler(splash, (call) async {
+    if (call.method == 'isVisible') return true;
+    if (call.method.startsWith('is')) return false;
+    return null;
+  });
   addTearDown(() {
-    for (final name in ['window_manager', 'otzaria/splash']) {
-      messenger.setMockMethodCallHandler(MethodChannel(name), null);
-    }
+    messenger.setMockMethodCallHandler(splash, null);
     AppPaths.debugOverrideDataRootPath(null);
     try {
       dataRoot.deleteSync(recursive: true);

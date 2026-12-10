@@ -69,6 +69,7 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
+import '../test_helpers/fake_native_window.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -189,15 +190,7 @@ void main() {
         );
         final calls = <String>[];
         final messenger = tester.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(
-          const MethodChannel('window_manager'),
-          (call) async {
-            calls.add(call.method);
-            if (call.method == 'isVisible') return true;
-            if (call.method.startsWith('is')) return false;
-            return null;
-          },
-        );
+        bindFakeNativeWindow(FakeNativeWindow(calls: calls)..visible = true);
         messenger.setMockMethodCallHandler(
           const MethodChannel('otzaria/splash'),
           (call) async {
@@ -328,10 +321,6 @@ void main() {
             AttachedLibrariesRepository.portableMigrationGate =
                 previousMigrationGate;
             AttachedLibraryPortability.instance = previousPortability;
-            messenger.setMockMethodCallHandler(
-              const MethodChannel('window_manager'),
-              null,
-            );
             messenger.setMockMethodCallHandler(
               const MethodChannel('otzaria/splash'),
               null,

@@ -1,24 +1,47 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:otzaria/core/windowing/main_window_binding.dart';
+import 'package:window_manager/legacy.dart';
 
 const _desktopPlatforms = {'windows', 'linux', 'macos'};
 const _windowSize = Size(1000, 700);
 const _splashChannel = MethodChannel('otzaria/splash');
 
+/// מה שהבדיקה צריכה מחלון המארח; בבדיקות היחידה מוחלף במדומה אסינכרוני.
+class WebViewProbeWindowOps {
+  const WebViewProbeWindowOps();
+
+  Future<void> ensureInitialized() async {
+    // כמו באפליקציה: קישור מפורש לחלון של ה-runner, לפני כל קריאה אחרת.
+    if (MainWindowBinding.window == null) await MainWindowBinding.bind();
+    await windowManager.ensureInitialized();
+  }
+
+  Future<void> setSize(Size size) => windowManager.setSize(size);
+  Future<void> show() => windowManager.show();
+  Future<void> focus() => windowManager.focus();
+  Future<bool> isVisible() => windowManager.isVisible();
+  Future<bool> isMinimized() => windowManager.isMinimized();
+  Future<double> getOpacity() => windowManager.getOpacity();
+  Future<Rect> getBounds() => windowManager.getBounds();
+}
+
 /// בודק את חלון המארח, בנפרד מ-document.visibility של ה-WebView.
-Future<Map<String, Object?>> readWebViewProbeWindow(String platform) async {
+Future<Map<String, Object?>> readWebViewProbeWindow(
+  String platform, {
+  WebViewProbeWindowOps window = const WebViewProbeWindowOps(),
+}) async {
   if (!_desktopPlatforms.contains(platform)) {
     return {
       'availability': 'unsupported',
       'reason': 'Native desktop window checks do not apply on this platform.',
     };
   }
-  final visible = await windowManager.isVisible();
-  final minimized = await windowManager.isMinimized();
-  final opacity = platform == 'macos' ? await windowManager.getOpacity() : null;
-  final bounds = await windowManager.getBounds();
+  final visible = await window.isVisible();
+  final minimized = await window.isMinimized();
+  final opacity = platform == 'macos' ? await window.getOpacity() : null;
+  final bounds = await window.getBounds();
   return {
     'availability': 'collected',
     'source': 'window_manager native window queries',
@@ -48,9 +71,10 @@ Future<Map<String, Object?>> prepareWebViewProbeWindow({
   required Future<void> Function() pumpFrame,
   bool closeNativeSplash = true,
   Duration timeout = const Duration(seconds: 10),
+  WebViewProbeWindowOps window = const WebViewProbeWindowOps(),
 }) async {
   if (!_desktopPlatforms.contains(platform)) {
-    return readWebViewProbeWindow(platform);
+    return readWebViewProbeWindow(platform, window: window);
   }
   final clock = Stopwatch()..start();
   Future<T> bounded<T>(Future<T> Function() operation) {
@@ -61,17 +85,19 @@ Future<Map<String, Object?>> prepareWebViewProbeWindow({
 
   Map<String, Object?>? observed;
   try {
-    await bounded(windowManager.ensureInitialized);
-    await bounded(() => windowManager.setSize(_windowSize));
-    await bounded(windowManager.show);
-    await bounded(windowManager.focus);
+    await bounded(window.ensureInitialized);
+    await bounded(() => window.setSize(_windowSize));
+    await bounded(window.show);
+    await bounded(window.focus);
     await bounded(pumpFrame);
     if (closeNativeSplash) {
       await bounded(() => _splashChannel.invokeMethod<void>('close'));
     }
     while (true) {
       await bounded(pumpFrame);
-      final state = await bounded(() => readWebViewProbeWindow(platform));
+      final state = await bounded(
+        () => readWebViewProbeWindow(platform, window: window),
+      );
       observed = state;
       if (state['ready'] == true) {
         return {

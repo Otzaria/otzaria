@@ -8,22 +8,17 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 
+import '../../test_helpers/fake_native_window.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late List<MethodCall> windowManagerCalls;
+  late List<String> windowManagerCalls;
   late List<MethodCall> platformCalls;
 
   setUp(() {
-    windowManagerCalls = [];
+    windowManagerCalls = bindFakeNativeWindow().calls;
     platformCalls = [];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('window_manager'), (
-          call,
-        ) async {
-          windowManagerCalls.add(call);
-          return null;
-        });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           platformCalls.add(call);
@@ -32,8 +27,6 @@ void main() {
   });
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('window_manager'), null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
@@ -134,9 +127,7 @@ void main() {
 
       await toggleAsDesktop(context, true);
 
-      final methodsWhenEntering = windowManagerCalls
-          .map((c) => c.method)
-          .toList();
+      final methodsWhenEntering = windowManagerCalls.toList();
       expect(
         methodsWhenEntering.indexOf('setTitleBarStyle'),
         lessThan(methodsWhenEntering.indexOf('setFullScreen')),
@@ -147,7 +138,7 @@ void main() {
       await toggleAsDesktop(context, false);
 
       expect(
-        windowManagerCalls.map((c) => c.method),
+        windowManagerCalls,
         containsAll(['setFullScreen', 'setTitleBarStyle']),
         reason: 'גם ביציאה ממסך מלא ה-titlebar המותאם-אישית נשאר מוסתר',
       );
@@ -228,9 +219,8 @@ void main() {
 }
 
 /// `FullscreenHelper.toggleFullscreen` שולף את החלון מ-[AppWindowScope],
-/// ולכן כל עץ שנבדק חייב אותו מעליו. הבקר האמיתי מנתב לאותו
-/// MethodChannel שכבר ממוקם כאן, ולכן ההנחות על `windowManagerCalls`
-/// נשארות בתוקף.
+/// ולכן כל עץ שנבדק חייב אותו מעליו. הבקר האמיתי מנתב לחלון המדומה שכבר
+/// נקשר כאן, ולכן ההנחות על `windowManagerCalls` נשארות בתוקף.
 Future<void> pumpWithAppWindow(WidgetTester tester, Widget child) =>
     tester.pumpWidget(
       AppWindowScope(

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
 import 'package:otzaria/core/windowing/app_window_caption.dart';
@@ -10,8 +9,11 @@ import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/windowing/snap_layouts.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
+
+import '../../test_helpers/fake_native_window.dart';
 
 void main() {
   Future<_RecordingWindow> pump(WidgetTester tester, Widget child) async {
@@ -238,18 +240,12 @@ void main() {
     tester,
   ) async {
     const controller = WindowManagerAppWindowController();
-    const channel = MethodChannel('window_manager');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    var nativeMaximized = true;
-    var nativeReads = 0;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'isMaximized') {
-        nativeReads++;
-        return nativeMaximized;
-      }
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final window = bindFakeNativeWindow()..maximized = true;
+    // החיבור לאירועי החלון קורא את מצבו פעם אחת; קודם לספירה.
+    final wiring = _NoopWindowListener();
+    windowManager.addListener(wiring);
+    addTearDown(() => windowManager.removeListener(wiring));
+    window.maximizedReads = 0;
 
     Future<void> show({required bool fullscreen}) async {
       await tester.pumpWidget(
@@ -264,33 +260,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> nativeEvent(String name) async {
-      await messenger.handlePlatformMessage(
-        channel.name,
-        const StandardMethodCodec().encodeMethodCall(
-          MethodCall('onEvent', {'eventName': name}),
-        ),
-        (_) {},
-      );
+    Future<void> nativeEvent(nativeapi.WindowEvent event) async {
+      await window.fire(event);
       await tester.pumpAndSettle();
     }
 
     await show(fullscreen: false);
     expect(find.byTooltip('שחזר'), findsOneWidget);
-    expect(nativeReads, 1);
+    expect(window.maximizedReads, 1);
     await show(fullscreen: true);
-    await nativeEvent('enter-full-screen');
-    expect(nativeReads, 2);
+    await nativeEvent(
+      const nativeapi.WindowEnteredFullScreenEvent(windowId: 0),
+    );
+    expect(window.maximizedReads, 2);
     await show(fullscreen: false);
 
     // במסלול Windows זה מתקבל leave-full-screen בלבד, בלי unmaximize.
-    nativeMaximized = false;
-    await nativeEvent('leave-full-screen');
+    window.maximized = false;
+    await nativeEvent(
+      const nativeapi.WindowExitedFullScreenEvent(windowId: 0),
+    );
     expect(find.byTooltip('הגדל'), findsOneWidget);
     expect(find.byTooltip('שחזר'), findsNothing);
-    expect(nativeReads, 3);
+    expect(window.maximizedReads, 3);
     await show(fullscreen: false);
-    expect(nativeReads, 3);
+    expect(window.maximizedReads, 3);
   });
 
   testWidgets('אירועי מצב רצופים מבצעים שאילתת caption אחת בפריים', (
@@ -433,6 +427,8 @@ void main() {
     expect(windowManager.listeners.length, before);
   });
 }
+
+class _NoopWindowListener with WindowListener {}
 
 class _RecordingWindow extends Fake implements AppWindowController {
   final calls = <String>[];
