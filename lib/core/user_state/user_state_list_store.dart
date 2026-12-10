@@ -46,7 +46,7 @@ class UserStateListStore {
     if (bytes == null || bytes < inlineDecodeMaxBytes) {
       return decode(_payloadIn(db, box, key));
     }
-    return _database.runOnWriteConnection(_reader(box, key, decode));
+    return _database.runOnReadConnection(_reader(box, key, decode));
   }
 
   static R Function(Database db) _reader<R>(
@@ -98,14 +98,12 @@ class UserStateListStore {
         );
         SendPort? response;
         try {
-          final (port, current) =
-              await Future.any([
-                    requests.first,
-                    written.then(
-                      (_) => throw StateError('Missing mutation request'),
-                    ),
-                  ])
-                  as (SendPort, List<dynamic>);
+          final (port, current) = await Future.any([
+            requests.first,
+            written.then(
+              (_) => throw StateError('Missing mutation request'),
+            ),
+          ]) as (SendPort, List<dynamic>);
           response = port;
           response.send(replace(current));
           await written;

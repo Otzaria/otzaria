@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:path/path.dart' as p;
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/user_state/user_state_slot.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
@@ -393,10 +394,18 @@ class TabsRepository {
     );
     window._pendingIndexSlot = slot;
     window._indexTimer?.cancel();
-    window._indexTimer = Timer(
-      _indexDebounce,
-      () => unawaited(flushPendingWrites()),
-    );
+    window._indexTimer = Timer(_indexDebounce, _flushFromTimer);
+  }
+
+  /// לטיימר אין מי שימתין לכתיבה, ושגיאה שלה הייתה עולה כשגיאה לא מטופלת.
+  void _flushFromTimer() {
+    flushPendingWrites().catchError((Object error, StackTrace stackTrace) {
+      ErrorLogFile.appendInBackground(
+        title: 'שמירת הכרטיסייה הפעילה נכשלה',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    });
   }
 
   /// מוציא כתיבה מושהית של האינדקס הפעיל מיד. נקרא לפני סגירת החלון.

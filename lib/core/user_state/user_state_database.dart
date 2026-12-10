@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
+import 'package:path/path.dart' as p;
 
 /// מסד מצב המשתמש המשותף לכל החלונות: היסטוריה, סימניות, שולחנות, סשני
 /// חלונות ותורי דיווח.
@@ -28,6 +31,10 @@ class UserStateDatabase {
   String? _path;
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
+  Future<Database>? _opening;
+  Future<bool>? _recovery;
+  final Set<String> _recoveredPaths = {};
+  int _recoveryAttempts = 0;
 
   /// הפתיחה האחרונה יצרה את הקובץ — אין בו עדיין גרסת סכמה.
   bool get createdOnOpen => _createdOnOpen;
@@ -52,13 +59,28 @@ class UserStateDatabase {
     return _connection();
   }
 
-  /// הפתיחה עצלה וסינכרונית.
   Future<Database> _connection() async {
-    final open = _database;
-    if (open != null) return open;
+    if (_database case final open?) return open;
+    return _opening ??= _openConnection().whenComplete(() => _opening = null);
+  }
+
+  Future<Database> _openConnection() async {
     final path =
         _pathOverride ?? await AppPaths.resolveNotesDbPath('user_state.db');
-    return _database ??= _open(path);
+    if (_recovery case final running?) await running;
+    if (_database case final db?) return db;
+    final pending = _pendingRecovery(path);
+    if (debugWriteInline ? pending.existsSync() : await pending.exists()) {
+      await _runRecoveryJob(path, _finishPendingRecovery);
+    }
+    try {
+      return _database = _open(path);
+    } catch (error) {
+      if (!isCorruptionError(error) || !await _recover(path, error)) rethrow;
+      final db = _database;
+      if (db == null) rethrow;
+      return db;
+    }
   }
 
   /// המסד הפתוח, כשכבר נפתח; לקוראים סינכרוניים שרצים אחרי האתחול.
@@ -73,12 +95,18 @@ class UserStateDatabase {
       'UserStateDatabase',
       busyTimeoutMs: 1000,
     );
-    _createSchema(db);
-    _migrateSchema(db);
+    try {
+      _createSchema(db);
+      _migrateSchema(db);
+    } catch (_) {
+      // קובץ שנשאר פתוח לא היה זז הצידה ב-[_recover].
+      db.close();
+      rethrow;
+    }
     return db;
   }
 
-  void _createSchema(Database db) {
+  static void _createSchema(Database db) {
     db.execute('''
       CREATE TABLE IF NOT EXISTS lists (
         box TEXT NOT NULL,
@@ -176,13 +204,32 @@ class UserStateDatabase {
     Future<R> Function(Database db) body,
   ) async {
     if (previous != null) await _settled(previous);
-    return body(await _connection());
+    await _connection();
+    return _retryAfterRecovery(() async => body(await _connection()));
   }
 
-  /// מריץ את [body] על חיבור משני ב-isolate. כתיבה — רק מתוך [runInWriteQueue];
-  /// קריאה בלבד מותרת גם מחוצה לו. [body] נשלח ל-isolate, ולכן נוצר בפונקציה סטטית.
+  /// מריץ את [body] על חיבור משני ב-isolate מתוך [runInWriteQueue].
   Future<R> runOnWriteConnection<R>(FutureOr<R> Function(Database db) body) =>
       _onWriteConnection(_path!, body, inline: debugWriteInline);
+
+  /// קריאה מקבילית בחיבור שאינו יוצר קובץ אם שחזור מתבצע בזמן הפתיחה שלו.
+  Future<R> runOnReadConnection<R>(R Function(Database db) read) {
+    final job = _readJob(_path!, read);
+    return debugWriteInline
+        ? Future.sync(job)
+        : Isolate.run(job, debugName: 'UserStateRead');
+  }
+
+  static R Function() _readJob<R>(String path, R Function(Database db) read) =>
+      () {
+        final db = sqlite3.open(path, mode: OpenMode.readOnly);
+        try {
+          db.execute('PRAGMA busy_timeout=5000');
+          return read(db);
+        } finally {
+          db.close();
+        }
+      };
 
   Future<void> _runWriteBatch(
     Future<void>? previous,
@@ -191,7 +238,17 @@ class UserStateDatabase {
     if (previous != null) await _settled(previous);
     _openWriteBatch = null;
     await _connection();
-    await runOnWriteConnection(_batchWriter(batch));
+    await _retryAfterRecovery(() => runOnWriteConnection(_batchWriter(batch)));
+  }
+
+  /// מריץ את [run]; כשהמסד פגום — מעביר אותו הצידה ומנסה פעם אחת שוב.
+  Future<R> _retryAfterRecovery<R>(Future<R> Function() run) async {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isCorruptionError(error) || !await _recover(_path!, error)) rethrow;
+      return run();
+    }
   }
 
   // static: closure בתוך מתודת מופע הייתה לוכדת את this ונכשלת בשליחה.
@@ -225,6 +282,247 @@ class UserStateDatabase {
       return await write(db);
     } finally {
       db.close();
+    }
+  }
+
+  /// SQLITE_CORRUPT או SQLITE_NOTADB (#7017). שגיאה שחצתה isolate כטקסט
+  /// מזוהה לפי "SqliteException(N)".
+  @visibleForTesting
+  static bool isCorruptionError(Object error) {
+    final int? code;
+    if (error is SqliteException) {
+      code = error.resultCode;
+    } else {
+      final match = RegExp(r'^SqliteException\((\d+)\)').firstMatch('$error');
+      code = int.tryParse(match?.group(1) ?? '');
+    }
+    return code != null &&
+        const {
+          SqlError.SQLITE_CORRUPT,
+          SqlError.SQLITE_NOTADB,
+        }.contains(code & 0xFF);
+  }
+
+  /// פעם אחת לכל נתיב: מעביר את הקובץ הפגום הצידה, מעתיק ממנו למסד חדש את
+  /// השורות שעוד נקראות, ופותח את החדש.
+  Future<bool> _recover(String path, Object error) {
+    if (_recovery case final running?) return running;
+    if (_recoveredPaths.contains(path) || _recoveryAttempts >= 3) {
+      return Future.value(false);
+    }
+    _recoveryAttempts++;
+    final run = _recovery = _recoverOnce(path, error).then((recovered) {
+      if (recovered) _recoveredPaths.add(path);
+      return recovered;
+    });
+    run.whenComplete(() => _recovery = null).ignore();
+    return run;
+  }
+
+  Future<bool> _recoverOnce(String path, Object error) async {
+    final db = _database;
+    _database = null;
+    try {
+      db?.close();
+      final (aside, salvaged) = await _runRecoveryJob(path, _recoverOnDisk);
+      _database = _open(path);
+      ErrorLogFile.appendInBackground(
+        title: 'מסד מצב המשתמש היה פגום ונוצר מחדש',
+        error: error,
+        details: {
+          'הקובץ הפגום': aside,
+          for (final MapEntry(:key, :value) in salvaged.entries)
+            'שורות ב-$key': '$value',
+        },
+      );
+      return true;
+    } catch (recoveryError, stackTrace) {
+      ErrorLogFile.appendInBackground(
+        title: 'שחזור מסד מצב המשתמש נכשל',
+        error: recoveryError,
+        stackTrace: stackTrace,
+        details: {'שגיאת המקור': '$error', 'המסד': path},
+      );
+      return false;
+    }
+  }
+
+  static Future<R> _runRecoveryJob<R>(String path, R Function(String) work) =>
+      debugWriteInline
+      ? Future.sync(() => work(path))
+      : Isolate.run(() => work(path), debugName: 'UserStateSalvage');
+
+  static Directory _pendingRecovery(String path) =>
+      Directory('$path.corrupt-pending');
+
+  static const _replacementName = 'replacement.db';
+
+  static (String, Map<String, int>) _recoverOnDisk(String path) {
+    final pending = _pendingRecovery(path);
+    if (pending.existsSync()) {
+      throw FileSystemException('Recovery is already pending', pending.path);
+    }
+    pending.createSync();
+    final original = p.join(pending.path, 'original.db');
+    final replacement = p.join(pending.path, _replacementName);
+    final Map<String, int> counts;
+    try {
+      counts = _salvage(path, replacement);
+      File(path).renameSync(original);
+      _moveSidecars(path, original);
+      if (File(path).existsSync()) throw _unexpectedDatabase(path);
+      File(replacement).renameSync(path);
+    } catch (_) {
+      _finishPendingRecovery(path);
+      rethrow;
+    }
+    return (_finishPendingRecovery(path)!, counts);
+  }
+
+  static String? _finishPendingRecovery(String path) {
+    final pending = _pendingRecovery(path);
+    if (!pending.existsSync()) return null;
+    final original = File(p.join(pending.path, 'original.db'));
+    if (original.existsSync()) {
+      // אם ההחלפה נקטעה, מחזירים את המסד רק אחרי שכל קובצי הליווי במקומם.
+      if (!File(path).existsSync()) {
+        _moveSidecars(original.path, path);
+        original.renameSync(path);
+      } else {
+        if (File(p.join(pending.path, _replacementName)).existsSync()) {
+          throw _unexpectedDatabase(path);
+        }
+        final archive =
+            '$path.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+        try {
+          return p.join(pending.renameSync(archive).path, 'original.db');
+        } on FileSystemException catch (error) {
+          debugPrint('[UserStateDatabase] archive rename failed: $error');
+          return original.path;
+        }
+      }
+    }
+    pending.deleteSync(recursive: true);
+    return null;
+  }
+
+  static FileSystemException _unexpectedDatabase(
+    String path,
+  ) => FileSystemException(
+    'Active database appeared before recovery could publish its replacement',
+    path,
+  );
+
+  static void _moveSidecars(String from, String to) {
+    for (final suffix in ['-wal', '-shm', '-journal']) {
+      final sidecar = File('$from$suffix');
+      if (sidecar.existsSync()) sidecar.renameSync('$to$suffix');
+    }
+  }
+
+  static const _tables = [
+    'lists',
+    'window_sessions',
+    'pending_reports',
+    'report_drafts',
+    'report_draft_attachments',
+  ];
+
+  /// מעתיק שורה אחר שורה עד העמוד הפגום הראשון בכל טבלה; מחזיר כמה שורות
+  /// הועתקו מכל טבלה.
+  static Map<String, int> _salvage(String from, String to) {
+    // מסד ב-DELETE מועבר למקומו כקובץ אחד, לאחר ה-COMMIT והסגירה.
+    final target = sqlite3.open(to);
+    final counts = <String, int>{};
+    try {
+      target.execute('PRAGMA journal_mode=DELETE');
+      withTransaction(target, () {
+        _createSchema(target);
+        final source = sqlite3.open(from, mode: OpenMode.readOnly);
+        try {
+          source.execute('BEGIN');
+          for (final table in _tables) {
+            counts[table] = _copyTable(source, target, table);
+          }
+          _restoreReportSequence(source, target);
+        } finally {
+          source.close();
+        }
+        target.execute('PRAGMA user_version = $_schemaVersion');
+      });
+    } finally {
+      target.close();
+    }
+    return counts;
+  }
+
+  static int _copyTable(Database source, Database target, String table) {
+    final PreparedStatement query;
+    try {
+      query = source.prepare('SELECT * FROM $table');
+    } on SqliteException catch (error) {
+      if (_unreadableTable(error, table)) return 0;
+      rethrow;
+    }
+    var copied = 0;
+    try {
+      final rows = query.selectCursor();
+      while (_nextRow(rows)) {
+        final row = rows.current;
+        final columns = row.keys.join(', ');
+        final marks = List.filled(row.length, '?').join(', ');
+        target.execute(
+          'INSERT OR IGNORE INTO $table ($columns) VALUES ($marks)',
+          row.values.toList(),
+        );
+        copied += target.updatedRows;
+      }
+    } finally {
+      query.close();
+    }
+    return copied;
+  }
+
+  static void _restoreReportSequence(Database source, Database target) {
+    final int? sequence;
+    try {
+      sequence = firstIntValue(
+        source.select('''
+        SELECT max(seq) FROM sqlite_sequence
+        WHERE name = 'pending_reports' AND typeof(seq) = 'integer'
+      '''),
+      );
+    } on SqliteException catch (error) {
+      if (_unreadableTable(error, 'sqlite_sequence')) return;
+      rethrow;
+    }
+    if (sequence == null) return;
+
+    // שליחה שכבר החלה עשויה למחוק לפי rowid אחרי שהשחזור מסתיים.
+    target.execute(
+      "DELETE FROM sqlite_sequence WHERE name = 'pending_reports'",
+    );
+    target.execute(
+      '''
+      INSERT INTO sqlite_sequence (name, seq)
+      SELECT 'pending_reports', max(?, coalesce(max(id), 0)) FROM pending_reports
+    ''',
+      [sequence],
+    );
+  }
+
+  static bool _unreadableTable(SqliteException error, String table) =>
+      isCorruptionError(error) ||
+      (error.resultCode == SqlError.SQLITE_ERROR &&
+          error.message == 'no such table: $table');
+
+  /// שגיאה באמצע הסריקה עוצרת אותה, ומה שכבר הועתק נשמר.
+  static bool _nextRow(IteratingCursor rows) {
+    try {
+      return rows.moveNext();
+    } on SqliteException catch (error) {
+      if (isCorruptionError(error)) return false;
+      rethrow;
     }
   }
 
