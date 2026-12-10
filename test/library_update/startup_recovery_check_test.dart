@@ -131,6 +131,41 @@ void main() {
     expect(loggedTitles, hasLength(1));
   });
 
+  // issue #7057: גלגול journal חם בשלב "sqlite" מחזיק נעילה בלעדית. quick_check
+  // שרץ באותו זמן נכשל ב-"database is locked" — וזה אינו DB פגום.
+  test('DB נעול (BUSY) אינו נרשם כפגום, והאימות חוזר בעלייה הבאה', () async {
+    File(dbPath).deleteSync();
+    final setup = sqlite3.open(dbPath);
+    setup.execute('CREATE TABLE books (id INTEGER PRIMARY KEY)');
+    setup.execute('INSERT INTO books VALUES (1)');
+    setup.close();
+    writeMarker();
+
+    StartupRecoveryCheck realCheck() => StartupRecoveryCheck(
+      readPref: (key) => prefs[key],
+      writePref: (key, value) async => prefs[key] = value,
+      logError: (title, message) => loggedTitles.add(title),
+    );
+
+    final locker = sqlite3.open(dbPath);
+    locker.execute('BEGIN EXCLUSIVE');
+    try {
+      await runAndVerify(realCheck());
+    } finally {
+      locker.execute('ROLLBACK');
+      locker.close();
+    }
+    expect(prefs, isEmpty);
+    expect(loggedTitles, isEmpty);
+    expect(File('$dbPath.applying').existsSync(), isTrue);
+
+    // אחרי שהנעילה שוחררה — האימות רץ ומנקה את הסימון.
+    await runAndVerify(realCheck());
+    expect(File('$dbPath.applying').existsSync(), isFalse);
+    expect(prefs, isEmpty);
+    expect(loggedTitles, isEmpty);
+  });
+
   test('סימון חדש (עדכון אחר) מפקיע תוצאה שמורה — הסריקה רצה שוב', () async {
     writeMarker();
     const recovery = _UndeletableMarkerRecovery();
