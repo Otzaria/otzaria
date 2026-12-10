@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
@@ -108,6 +109,35 @@ void main() {
     expect(diagnostics['context'], {'screen': 'reading', 'tabs': 3});
     expect(diagnostics['startupTimeline'], contains('lines'));
     expect(() => jsonEncode(diagnostics), returnsNormally);
+  });
+
+  test('אבחון: קריאת DLL שלא חוזרת אינה מעכבת את שאר הדוח', () async {
+    final pending = Completer<Map<String, dynamic>?>();
+    final diagnostics = await AppReportCollector(
+      redactor: redactor,
+      appInfoLoader: () async => {},
+      flutterEngineLoader: () => pending.future,
+    ).collectDiagnostics().timeout(const Duration(seconds: 5));
+    expect(
+      diagnostics['reportingRunFlutterEngine'],
+      containsPair('error', contains('TimeoutException')),
+    );
+    expect(diagnostics['system'], containsPair('arch', isA<String>()));
+  });
+
+  test('אבחון: זהות המנוע מציינת את ההפעלה שמפיקה את הדוח', () async {
+    const engine = {'verdict': 'patched', 'sha256': 'a4a7'};
+    const previousRun = {'pid': 42};
+    final diagnostics = await AppReportCollector(
+      redactor: redactor,
+      appInfoLoader: () async => {},
+      includeCurrentContext: false,
+      previousRunContext: () async => previousRun,
+      flutterEngineLoader: () async => engine,
+    ).collectDiagnostics();
+    expect(diagnostics['reportingRunFlutterEngine'], engine);
+    expect(diagnostics['previousRun'], previousRun);
+    expect(diagnostics, isNot(contains('flutterEngine')));
   });
 
   test('אבחון: החיפושים המילוליים הפעילים נכללים', () async {

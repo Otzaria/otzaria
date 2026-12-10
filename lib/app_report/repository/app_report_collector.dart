@@ -57,6 +57,8 @@ class AppReportCollector {
     this._includeCurrentContext = true,
     this._errorLogPath,
     this._shutdownLogPath,
+    @visibleForTesting
+    this._flutterEngineLoader = FlutterEngineIdentity.collect,
     Future<Map<String, dynamic>?> Function()? previousRunContext,
     DateTime Function()? clock,
   }) : _previousRunContext = previousRunContext ?? _noPreviousRunContext,
@@ -73,6 +75,7 @@ class AppReportCollector {
 
   final AppReportRedactor _redactor;
   final Future<Map<String, dynamic>> Function()? _appInfoLoader;
+  final Future<Map<String, dynamic>?> Function() _flutterEngineLoader;
   final Map<String, Object?> Function()? _currentContext;
   final Map<String, Object?>? Function()? _searchResults;
   final Map<String, Object?>? _readingSync;
@@ -121,9 +124,11 @@ class AppReportCollector {
     final searchResults = _includeCurrentContext
         ? _searchResultsOrError()
         : null;
-    final flutterEngine = await _guard(
-      'flutterEngine',
-      () async => await FlutterEngineIdentity.collect() ?? const {},
+    final reportingRunFlutterEngine = await _guard(
+      'reportingRunFlutterEngine',
+      () async =>
+          await _flutterEngineLoader().timeout(const Duration(seconds: 2)) ??
+          const {},
     );
     final diagnostics = <String, dynamic>{
       'collectedAt': _clock().toUtc().toIso8601String(),
@@ -172,7 +177,8 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
-      if (flutterEngine.isNotEmpty) 'flutterEngine': flutterEngine,
+      if (reportingRunFlutterEngine.isNotEmpty)
+        'reportingRunFlutterEngine': reportingRunFlutterEngine,
       'searchEngineBuild': ?SearchEngineLibrary.loadedBuildInfo,
       'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
