@@ -65,10 +65,13 @@ void main() {
     // מחוץ ל-macOS `destroy` של 0.7 סוגר את החלון גם כשהסגירה מוגנת.
     await expectReaches(controller.quitApplication, 'close');
     // ב-Windows ה-runner ממרכז בפיקסלים פיזיים; בשאר המערכות הספרייה מטפלת בכך.
-    await expectReaches(
-      controller.center,
-      Platform.isWindows ? 'centerMainWindow' : 'setPosition',
-    );
+    // ב-Linux המרכוז שואל את DisplayManager הנייטיבי, שקורא ל-gtk_init ויוצא בלי display.
+    if (!Platform.isLinux) {
+      await expectReaches(
+        controller.center,
+        Platform.isWindows ? 'centerMainWindow' : 'setPosition',
+      );
+    }
   });
 
   test('quitApplication ב-macOS מסיים את האפליקציה ולא רק סוגר חלון', () async {
