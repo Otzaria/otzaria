@@ -534,6 +534,22 @@ mark{background:none;color:#b3171b;font-weight:700}
 .tlfoot{border-top:1px solid var(--ov);margin-top:8px;padding-top:6px}
 .menu.tlist .tlfoot button{font-size:13px}
 .tlbtn{margin-inline:4px 2px;align-self:center}
+
+/* ─── עוד שלושה תיקונים (10.12) ─── */
+.isrch{padding-inline:2px 12px}
+.isrch .lbl{white-space:nowrap}
+#rail .rgrp .chev{display:inline-flex;vertical-align:middle;color:var(--gold-d)}
+#rail button.redit{margin-top:4px;padding-top:6px;border-top:1px solid var(--ov);border-radius:0}
+.menu.rflym{display:flex;flex-direction:column;gap:6px;padding:8px 6px;width:88px;min-width:0;border-radius:12px}
+.menu.rflym button{flex-direction:column;align-items:center;gap:3px;padding:4px 2px;font-size:11.5px;text-align:center;line-height:1.25}
+.menu.rflym button span{display:flex;align-items:center;justify-content:center;width:52px;height:36px;border-radius:8px;background:var(--highest)}
+.menu.rflym button:hover span{background:var(--pc)}
+.menu.redit{width:380px}
+.redit .rehint{margin:8px 6px 2px;font-size:11.5px;font-weight:300;color:var(--onv);line-height:1.45}
+.redit .tlrow .tlname{font-family:var(--ui);font-size:13.5px;display:flex;align-items:center;gap:7px}
+.redit .tlg .ib{color:var(--onv)}
+/* חץ הנתיב מצביע שמאלה, מן המדף אל תת־המדף (סמל החץ בגופן מצביע ימינה, ולכן הוא מוחזר כראי) */
+.crumbs .csep .i{transform:scaleX(-1)}
 </style>
 </head>
 <body>
@@ -649,10 +665,54 @@ function plugBox(cat){
 }
 function openBox(el,html){menu(el,html);document.querySelector('.menu').classList.add('box');placeMenu(el)}
 
+
+/* ───── סרגל התוספים: קבוצות ועריכה ───── */
+const RAIL0=()=>[{n:'כתובה ומסורה'},{n:'השמועה ממקורה'},{g:'מסורה',items:[{n:'המקרא כמסורה'},{n:'המשנה המסורה'}]},{n:'חלקי בתורה'},{n:'וורד מותאם'}];
+const plugIcon=n=>(PLUGS.find(p=>p[0]===n)||[0,'puzzle'])[1];
+function railHTML(r){
+  return st.railItems.map((x,i)=>x.items
+    ?`<button class="rgrp" data-act="menu-railgrp" data-v="${i}" title="${esc(x.g)}: ${x.items.map(y=>esc(y.n)).join(', ')}"><span>${ic('group')}</span>${esc(x.g)}<i class="chev">${ic('prev','s')}</i></button>`
+    :r('tool',x.n,x.n,plugIcon(x.n),false)).join('')
+    +'<span class="grow"></span>'+`<button class="redit" data-act="menu-railedit" title="עריכת סרגל התוספים: סידור, קיבוץ והסרה"><span>${ic('edit')}</span>עריכה</button>`;
+}
+function railEdit(){
+  const btns=(p,first,last,extra)=>`${first?'':`<button class="ib" data-act="re-up" data-v="${p}" title="הזזה למעלה">${ic('up','s')}</button>`}${last?'':`<button class="ib" data-act="re-down" data-v="${p}" title="הזזה למטה">${ic('down','s')}</button>`}${extra}<button class="ib" data-act="re-del" data-v="${p}" title="הסרה מן הסרגל">${ic('x','s')}</button>`;
+  const L=st.railItems;let h=`<h6>${ic('edit','s')}עריכת סרגל התוספים</h6>`;
+  L.forEach((x,i)=>{
+    if(x.items){
+      h+=`<div class="tlg" style="--g:var(--gold-d)"><span>${esc(x.g)}</span><button class="ib" data-act="re-ungroup" data-v="${i}" title="פירוק הקבוצה">${ic('ext','s')}</button>${btns(i,i===0,i===L.length-1,'')}</div>`;
+      x.items.forEach((y,j)=>{h+=`<div class="tlrow grp" style="--g:var(--gold-d)"><span class="tlname">${ic(plugIcon(y.n),'s')}${esc(y.n)}</span>${btns(i+'.'+j,j===0,j===x.items.length-1,`<button class="ib" data-act="re-out" data-v="${i}.${j}" title="הוצאה מן הקבוצה">${ic('ext','s')}</button>`)}</div>`});
+    }else h+=`<div class="tlrow"><span class="tlname">${ic(plugIcon(x.n),'s')}${esc(x.n)}</span>${btns(i,i===0,i===L.length-1,L.length>1?`<button class="ib" data-act="re-grp" data-v="${i}" title="קיבוץ עם התוסף שאחריו">${ic('group','s')}</button>`:'')}</div>`;
+  });
+  const used=new Set(L.flatMap(x=>x.items?x.items.map(y=>y.n):[x.n]));
+  const off=PLUGS.filter(p=>!used.has(p[0]));
+  if(off.length)h+=`<div class="tlfoot"><h6 style="font-size:12px;color:var(--onv)">הוסרו מן הסרגל</h6>${off.map(p=>`<button data-act="re-add" data-v="${esc(p[0])}">${ic('plus','s')}${esc(p[0])}</button>`).join('')}</div>`;
+  return h+'<div class="rehint">קיבוץ מצרף את התוסף לזה שאחריו. קבוצה בסרגל נושאת חץ, ולחיצה עליה פותחת לימינה טור של תוספיה.</div>';
+}
+function reAct(act,v){
+  const L=st.railItems,[i,j]=String(v).split('.').map(Number),sw=(a,x,y)=>{if(y>=0&&y<a.length)[a[x],a[y]]=[a[y],a[x]]};
+  const grp=Number.isNaN(j)?null:L[i];
+  if(act==='re-up'||act==='re-down'){const d=act==='re-up'?-1:1;grp?sw(grp.items,j,j+d):sw(L,i,i+d)}
+  if(act==='re-del'){if(grp){grp.items.splice(j,1);if(!grp.items.length)L.splice(i,1);else if(grp.items.length===1)L[i]=grp.items[0]}else L.splice(i,1)}
+  if(act==='re-out'){const [y]=grp.items.splice(j,1);L.splice(i+1,0,y);if(grp.items.length===1)L[i]=grp.items[0]}
+  if(act==='re-ungroup'){L.splice(i,1,...L[i].items)}
+  if(act==='re-grp'){const k=i+1<L.length?i+1:i-1,a=L[Math.min(i,k)],b=L[Math.max(i,k)];
+    const items=[...(a.items||[a]),...(b.items||[b])],name=a.items?a.g:b.items?b.g:'קבוצה '+(L.filter(x=>x.items).length+1);
+    L.splice(Math.min(i,k),2,{g:name,items})}
+  if(act==='re-add')L.push({n:v});
+  render();
+  const m=document.querySelector('.menu.redit');if(m){m.innerHTML=railEdit();placeBeside(m,$('#rail [data-act=menu-railedit]'),true)}
+}
+function placeBeside(m,anchor,bottom){
+  if(!anchor)return;const a=anchor.getBoundingClientRect(),o=app.getBoundingClientRect();
+  m.style.left=(a.right-o.left+6)+'px';
+  m.style.top=Math.max(4,Math.min((bottom?a.bottom-o.top-m.offsetHeight:a.top-o.top),o.height-m.offsetHeight-8))+'px';
+}
+
 /* ───── מצב ───── */
 const GROUP_COLORS=['#805610','#6f7556','#7a5a76'];
 const fresh=()=>({
-  variant:'new',plugbar:false,infomode:1,full:'lib',parts:new Set(),
+  variant:'new',plugbar:false,railItems:RAIL0(),infomode:1,full:'lib',parts:new Set(),
   path:[],openSeries:null,eye:true,preview:null,bq:'',what:{book:true,author:true},match:0,
   tabs:[{n:1,t:'ברכות',g:1},{n:2,t:'רש"י על ברכות',g:1},{n:3,t:'שולחן ערוך אורח חיים',g:0}],tab:1,groups:{1:{name:'ברכות',closed:false}},nextTab:4,
   nav:true,comm:true,zoom:20,
@@ -696,7 +756,7 @@ function renderFrame(){
   if(merged){const g=strip.querySelectorAll('.sal');$('#title .start').prepend(g[0]);$('#title .end').prepend(g[1])}
   const rail=$('#rail');rail.style.display=old||st.plugbar?'':'none';
   const r=(act,v,label,icon,on)=>`<button data-act="${act}" data-v="${v}" class="${on?'on':''}"><span>${ic(icon)}</span>${label}</button>`;
-  const plugs=st.plugbar?PLUGS.map(x=>r('tool',x[0],x[0],x[1],false)).join(''):'';
+  const plugs=st.plugbar?railHTML(r):'';
   rail.innerHTML=old?r('full','limud','לימוד','limud',shown('limud'))+r('sdef','','חיפוש','srch',st.sdef)+r('full','iyun','עיון','iyun',shown('iyun'))
     +plugs+'<span class="grow"></span>'+r('menu-tools','','כלים','tools')+r('menu-plugs','','תוספים','puzzle')+r('settings','','הגדרות','gear'):plugs;
   document.querySelectorAll('#d-plug button').forEach(b=>b.classList.toggle('on',!!+b.dataset.v===st.plugbar));
@@ -816,14 +876,14 @@ function iyunHTML(compact,floating){
       +Object.entries(bs).map(([b,n])=>`<button class="sub"><b>${esc(b)}</b><span class="fc">${n}</span></button>`).join('')).join('')}</div></div>`;
   const peek=compact||!st.peek||!sel?'':`<div class="peek"><div class="ptools">${btn('noop','zin','הגדלה')}${btn('noop','zout','הקטנה')}<button class="ib" data-act="toLimud" data-v="${esc(sel.b)}" title="פתיחה בלימוד, לצד העיון">${ic('ext')}</button>${btn('peek','x','סגירה')}</div>
     <div class="pbody"><div style="font-weight:700">${esc(sel.b)} — ${esc(sel.w)}</div><p>${hl(esc(sel.x))}</p></div></div>`;
-  return `<section class="iyun ${compact?'compact':'full'} ${floating?'floating-side':''}" data-win="iyun"><div class="tabs"><button class="isrch" data-act="sdef" title="חיפוש חדש בתוכן הספרים"><span class="circ">${ic('srch','s')}</span></button>${tabs}<button class="ib tlbtn" data-act="menu-tabs" data-v="iyun" title="רשימת הלשוניות — סידור וקיבוץ">${ic('heads','s')}</button><span class="grow"></span>${wctl('iyun')}</div><div class="ibody">${facet}${compact?list:`<div class="rcol">${bar}${list}</div>`}${peek}</div></section>`;
+  return `<section class="iyun ${compact?'compact':'full'} ${floating?'floating-side':''}" data-win="iyun"><div class="tabs"><button class="isrch" data-act="sdef" title="חיפוש חדש בתוכן הספרים"><span class="circ">${ic('srch','s')}</span><span class="lbl">חיפוש בתוכן הספרים</span></button>${tabs}<button class="ib tlbtn" data-act="menu-tabs" data-v="iyun" title="רשימת הלשוניות — סידור וקיבוץ">${ic('heads','s')}</button><span class="grow"></span>${wctl('iyun')}</div><div class="ibody">${facet}${compact?list:`<div class="rcol">${bar}${list}</div>`}${peek}</div></section>`;
 }
 function sideLibHTML(){
   const rows=[];
   ROOT.shelves.forEach((s,i)=>{rows.push(`<button data-act="treeshelf" data-v="${i}">${ic('lib','s')}${esc(s.t)}</button>`);
     if(st.path[0]===i){s.shelves.forEach(x=>rows.push(`<button style="padding-inline-start:30px">${esc(x.t)}</button>`));
       s.books.forEach(b=>rows.push(`<button style="padding-inline-start:30px" data-act="open" data-v="${ALL.indexOf(b)}">${ic('limud','s')}${esc(b.t)}</button>`))}});
-  return `<aside class="sidelib" data-win="lib"><div class="phead">${ic('lib')}ספרייה<span class="grow"></span><button class="ib" data-act="full" data-v="lib" title="הגדלה — על כל השטח">${ic('max','s')}</button><button class="ib" data-act="close" data-v="lib" title="סגירה">${ic('x','s')}</button></div><div class="tree">${rows.join('')}</div></aside>`;
+  return `<aside class="sidelib" data-win="lib"><div class="phead">${ic('lib')}ספרייה<span class="grow"></span><button class="ib" data-act="close" data-v="lib" title="סגירה">${ic('x','s')}</button></div><div class="tree">${rows.join('')}</div></aside>`;
 }
 function renderWins(){
   const w=$('#wins'),p=st.parts;let h='';
@@ -1022,6 +1082,9 @@ document.addEventListener('click',e=>{
     case 'tab':st.tab=+v;break;
     case 'closetab':st.tabs=st.tabs.filter(t=>t.n!==+v);if(st.tab===+v)st.tab=(st.tabs[0]||{}).n;break;
     case 'fold':st.groups[v].closed=!st.groups[v].closed;break;
+    case 'menu-railgrp':{const g=st.railItems[+v];menu(el,g.items.map(x=>`<button data-act="tool" data-v="${esc(x.n)}"><span>${ic(plugIcon(x.n))}</span>${esc(x.n)}</button>`).join(''));const m=document.querySelector('.menu');m.classList.add('rflym');placeBeside(m,el,false);return}
+    case 'menu-railedit':{menu(el,railEdit());const m=document.querySelector('.menu');m.classList.add('tlist','redit');placeBeside(m,el,true);return}
+    case 're-up':case 're-down':case 're-del':case 're-out':case 're-ungroup':case 're-grp':case 're-add':reAct(act,v);return;
     case 'sfold':st.sgroups[v].closed=!st.sgroups[v].closed;break;
     case 'menu-tabs':menu(el,tabList(v));document.querySelector('.menu').classList.add('tlist');placeMenu(el);return;
     case 'tl-go':case 'tl-close':case 'tl-up':case 'tl-down':case 'tl-sort':case 'tl-newgroup':case 'tl-togroup':case 'tl-ungroup':tlAct(act,v);return;
