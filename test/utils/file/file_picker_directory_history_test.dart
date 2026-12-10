@@ -336,6 +336,8 @@ void main() {
         parentWindowHandle: 702,
       );
       const linux = LinuxOptions(lockParentWindow: true);
+      const darwin = DarwinOptions(saveExtensions: ['txt']);
+      final extensions = ['txt'];
       final bytes = Uint8List.fromList([1, 2, 3]);
       void saving(FilePickerStatus _) {}
       picker.saveUri = Uri.file(p.join(second.path, 'saved.txt'));
@@ -345,7 +347,9 @@ void main() {
           fileName: 'saved.txt',
           bytes: bytes,
           mimeType: 'text/plain',
+          allowedExtensions: extensions,
           onFileSaving: saving,
+          darwinOptions: darwin,
           windowsOptions: windows,
           linuxOptions: linux,
         ),
@@ -356,7 +360,9 @@ void main() {
       expect(call['fileName'], 'saved.txt');
       expect(call['bytes'], same(bytes));
       expect(call['mimeType'], 'text/plain');
+      expect(call['allowedExtensions'], same(extensions));
       expect(call['onFileSaving'], same(saving));
+      expect(call['darwinOptions'], same(darwin));
       expect(call['windowsOptions'], same(windows));
       expect(call['linuxOptions'], same(linux));
       expect(await FilePickerDirectoryHistory.read('save'), second.path);
@@ -661,7 +667,9 @@ class _Picker extends FilePickerPlatform {
     required String mimeType,
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
@@ -672,7 +680,9 @@ class _Picker extends FilePickerPlatform {
       'mimeType': mimeType,
       'dialogTitle': dialogTitle,
       'initialDirectory': initialDirectory,
+      'allowedExtensions': allowedExtensions,
       'onFileSaving': onFileSaving,
+      'darwinOptions': darwinOptions,
       'windowsOptions': windowsOptions,
       'linuxOptions': linuxOptions,
     });
