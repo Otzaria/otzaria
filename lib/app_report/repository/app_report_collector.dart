@@ -7,6 +7,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/repository/error_log_blocks.dart';
+import 'package:otzaria/app_report/services/flutter_engine_identity.dart';
 import 'package:otzaria/app_report/services/input_focus_diagnostics.dart';
 import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
@@ -120,6 +121,10 @@ class AppReportCollector {
     final searchResults = _includeCurrentContext
         ? _searchResultsOrError()
         : null;
+    final flutterEngine = await _guard(
+      'flutterEngine',
+      () async => await FlutterEngineIdentity.collect() ?? const {},
+    );
     final diagnostics = <String, dynamic>{
       'collectedAt': _clock().toUtc().toIso8601String(),
       'appInfo': await _guard('appInfo', _loadAppInfo),
@@ -167,6 +172,7 @@ class AppReportCollector {
           'bookTitleSearch',
           () async => BookTitleSearchDiagnostics.instance.collect(),
         ),
+      if (flutterEngine.isNotEmpty) 'flutterEngine': flutterEngine,
       'searchEngineBuild': ?SearchEngineLibrary.loadedBuildInfo,
       'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
