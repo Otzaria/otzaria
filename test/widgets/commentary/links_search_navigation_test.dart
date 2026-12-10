@@ -74,7 +74,11 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpLinks(WidgetTester tester, List<Link> links) async {
+Future<void> _pumpLinks(
+  WidgetTester tester,
+  List<Link> links, {
+  bool reducedMotion = false,
+}) async {
   // בלי דורות במטמון, המיון לפי דורות פונה למסד שאינו קיים בבדיקה.
   CommentaryService.seedEraCache({
     for (final link in links) link.path2: CommentaryEra.acharonim,
@@ -84,6 +88,12 @@ Future<void> _pumpLinks(WidgetTester tester, List<Link> links) async {
   addTearDown(settings.close);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: reducedMotion),
+        child: child!,
+      ),
       home: BlocProvider<SettingsBloc>.value(
         value: settings,
         child: Scaffold(
@@ -111,6 +121,31 @@ List<int> _openLinks(WidgetTester tester) => [
   ))
     int.parse(RegExp(r'מספר (\d)').firstMatch(widget.text)!.group(1)!),
 ];
+
+/// מיקום המילה [word] על המסך, לפי הפסקה המרונדרת שמכילה אותה.
+Rect? _wordRect(WidgetTester tester, String word) {
+  final paragraphs = <RenderParagraph>[];
+  void collect(RenderObject child) {
+    if (child is RenderParagraph) paragraphs.add(child);
+    child.visitChildren(collect);
+  }
+
+  collect(tester.renderObject(find.byType(Scaffold)));
+  for (final paragraph in paragraphs) {
+    final text = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    final start = text.indexOf(word);
+    if (start < 0) continue;
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: start + word.length),
+    );
+    if (boxes.isEmpty) continue;
+    return MatrixUtils.transformRect(
+      paragraph.getTransformTo(null),
+      boxes.first.toRect(),
+    );
+  }
+  return null;
+}
 
 void main() {
   setUpAll(() async {
@@ -350,36 +385,6 @@ void main() {
     expect(find.byType(SearchResultNavigator), findsNothing);
   });
 
-  issue7035Tests();
-}
-
-/// מיקום המילה [word] על המסך, לפי הפסקה המרונדרת שמכילה אותה.
-Rect? _wordRect(WidgetTester tester, String word) {
-  final paragraphs = <RenderParagraph>[];
-  void collect(RenderObject child) {
-    if (child is RenderParagraph) paragraphs.add(child);
-    child.visitChildren(collect);
-  }
-
-  collect(tester.renderObject(find.byType(Scaffold)));
-  for (final paragraph in paragraphs) {
-    final text = paragraph.text.toPlainText(includeSemanticsLabels: false);
-    final start = text.indexOf(word);
-    if (start < 0) continue;
-    final boxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: start, extentOffset: start + word.length),
-    );
-    if (boxes.isEmpty) continue;
-    return MatrixUtils.transformRect(
-      paragraph.getTransformTo(null),
-      boxes.first.toRect(),
-    );
-  }
-  return null;
-}
-
-void issue7035Tests() {
-  // issue #7035: מעבר תוצאות עבר בין הספרים, ולא הגיע להתאמה שבתוך הקישור.
   testWidgets('הבא מגיע להתאמה השנייה בתוך אותו קישור ומביא אותה לתצוגה', (
     tester,
   ) async {
@@ -445,7 +450,7 @@ void issue7035Tests() {
     expect(back.bottom, lessThanOrEqualTo(viewport.bottom));
   });
 
-  testWidgets('מעבר מקישור שהוא שורה ארוכה מאוד לקישור הבא מסתיים', (
+  testWidgets('בשורה ארוכה מאוד הבא מגיע להתאמה השנייה, ואחריה לקישור הבא', (
     tester,
   ) async {
     await _pumpLinks(tester, [
@@ -455,7 +460,7 @@ void issue7035Tests() {
         path2: 'ספר0',
         index2: 1,
         // מעל kLongLineMinChars: השורה נבנית במקטעים, פריים אחר פריים.
-        content: 'שלום ${'מילוי ' * 60000}שלום ${'מילוי ' * 20000}',
+        content: 'שלום ${'מילוי ' * 60000}שלום שנייהבשורה ${'מילוי ' * 20000}',
       ),
       _ContentLink(
         heRef: 'הפניה 1',
@@ -469,7 +474,8 @@ void issue7035Tests() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 2; i++) {
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    Future<void> next() async {
       await tester.tap(find.byTooltip('תוצאה הבאה'));
       await tester.pumpAndSettle(
         const Duration(milliseconds: 16),
@@ -477,6 +483,55 @@ void issue7035Tests() {
         const Duration(seconds: 30),
       );
     }
-    expect(_wordRect(tester, 'מספר'), isNotNull);
+
+    await next();
+    final hit = _wordRect(tester, 'שנייהבשורה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
+
+    await next();
+    final last = _wordRect(tester, 'מספר');
+    expect(last, isNotNull);
+    expect(last!.top, greaterThanOrEqualTo(viewport.top));
+    expect(last.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('בלי אנימציה, התאמה עמוק בקישור ארוך שנפתח עכשיו מגיעה לתצוגה', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, reducedMotion: true, [
+      _ContentLink(
+        heRef: 'הפניה 0',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        content: 'תוכן עם המילה שלום מספר 0',
+      ),
+      _ContentLink(
+        heRef: 'הפניה 1',
+        index1: 2,
+        path2: 'ספר1',
+        index2: 1,
+        // מעל kLongLineMinChars, וההתאמה במקטע מאוחר.
+        content: '${'מילוי ' * 60000}שלום רחוקבשורה ${'מילוי ' * 2000}',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+
+    await tester.tap(find.byTooltip('תוצאה הבאה'));
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 16),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 30),
+    );
+    final hit = _wordRect(tester, 'רחוקבשורה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
   });
 }
