@@ -214,7 +214,7 @@ void main() {
     Finder regionOf(TextBookTab tab) => find
         .ancestor(
           of: lineOf(tab),
-          matching: find.byType(SelectableRegion, skipOffstage: false),
+          matching: find.bySubtype<SelectableRegion>(skipOffstage: false),
         )
         .first;
 

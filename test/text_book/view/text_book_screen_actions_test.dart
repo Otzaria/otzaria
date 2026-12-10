@@ -2836,7 +2836,7 @@ void main() {
       await tester.pump();
       expect(
         FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<SelectionArea>(),
+            ?.findAncestorStateOfType<SelectionAreaState>(),
         isNotNull,
         reason: 'הפוקוס צריך להיות באזור הקריאה, כמו אצל המדווח',
       );
