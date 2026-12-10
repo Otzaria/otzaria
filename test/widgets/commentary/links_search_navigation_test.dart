@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -14,6 +15,7 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
+import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -72,7 +74,11 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpLinks(WidgetTester tester, List<Link> links) async {
+Future<void> _pumpLinks(
+  WidgetTester tester,
+  List<Link> links, {
+  bool reducedMotion = false,
+}) async {
   // בלי דורות במטמון, המיון לפי דורות פונה למסד שאינו קיים בבדיקה.
   CommentaryService.seedEraCache({
     for (final link in links) link.path2: CommentaryEra.acharonim,
@@ -82,6 +88,12 @@ Future<void> _pumpLinks(WidgetTester tester, List<Link> links) async {
   addTearDown(settings.close);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: reducedMotion),
+        child: child!,
+      ),
       home: BlocProvider<SettingsBloc>.value(
         value: settings,
         child: Scaffold(
@@ -109,6 +121,31 @@ List<int> _openLinks(WidgetTester tester) => [
   ))
     int.parse(RegExp(r'מספר (\d)').firstMatch(widget.text)!.group(1)!),
 ];
+
+/// מיקום המילה [word] על המסך, לפי הפסקה המרונדרת שמכילה אותה.
+Rect? _wordRect(WidgetTester tester, String word) {
+  final paragraphs = <RenderParagraph>[];
+  void collect(RenderObject child) {
+    if (child is RenderParagraph) paragraphs.add(child);
+    child.visitChildren(collect);
+  }
+
+  collect(tester.renderObject(find.byType(Scaffold)));
+  for (final paragraph in paragraphs) {
+    final text = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    final start = text.indexOf(word);
+    if (start < 0) continue;
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: start + word.length),
+    );
+    if (boxes.isEmpty) continue;
+    return MatrixUtils.transformRect(
+      paragraph.getTransformTo(null),
+      boxes.first.toRect(),
+    );
+  }
+  return null;
+}
 
 void main() {
   setUpAll(() async {
@@ -346,5 +383,206 @@ void main() {
     expect(find.byType(SearchResultNavigator), findsOneWidget);
     await _pumpLinks(tester, const []);
     expect(find.byType(SearchResultNavigator), findsNothing);
+  });
+
+  testWidgets('התאמה יחידה בעומק קישור נגללת לתצוגה עם השלמת החיפוש', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, reducedMotion: true, [
+      _ContentLink(
+        heRef: 'הפניה',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        content: '${'מילוי ' * 9000}התאמהיחידה ${'מילוי ' * 1000}',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'התאמהיחידה');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), '1/1');
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final hit = _wordRect(tester, 'התאמהיחידה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('התאמת כותרת נשארת תוצאה אחת גם כשהתוכן תואם', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, [
+      _ContentLink(
+        heRef: 'הפניה',
+        index1: 1,
+        path2: 'שלום',
+        index2: 1,
+        content: 'שלום ראשון שלום שני',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), 'נמצאו 1 תוצאות');
+    expect(find.byType(SmartTextWidget), findsNothing);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(navigatorText(tester), '1/1');
+    expect(find.byType(SmartTextWidget), findsOneWidget);
+  });
+
+  testWidgets('הבא מגיע להתאמה השנייה בתוך אותו קישור ומביא אותה לתצוגה', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, [
+      _ContentLink(
+        heRef: 'הפניה 0',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        content: 'שלום בהתחלה ${'מילוי ' * 3000}שלום סוףהתוכן',
+      ),
+      _ContentLink(
+        heRef: 'הפניה 1',
+        index1: 2,
+        path2: 'ספר1',
+        index2: 1,
+        content: 'תוכן ${'מילוי ' * 3000}עם המילה שלום מספר 1',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final before = _wordRect(tester, 'סוףהתוכן');
+    expect(before == null || before.top > viewport.bottom, isTrue);
+
+    await tester.tap(find.byTooltip('תוצאה הבאה'));
+    await tester.pumpAndSettle();
+
+    final hit = _wordRect(tester, 'סוףהתוכן');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(
+      tester
+          .widget<SearchResultNavigator>(find.byType(SearchResultNavigator))
+          .total,
+      3,
+    );
+    // הקישור השני לא נפתח: הניווט נשאר בתוך הראשון.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is SmartTextWidget && widget.text.contains('מספר 1'),
+      ),
+      findsNothing,
+    );
+
+    // קישור שנפתח רק עכשיו: גם בו מגיעים להתאמה ולא לראשו.
+    await tester.tap(find.byTooltip('תוצאה הבאה'));
+    await tester.pumpAndSettle();
+    final second = _wordRect(tester, 'מספר');
+    expect(second, isNotNull);
+    expect(second!.top, greaterThanOrEqualTo(viewport.top));
+    expect(second.bottom, lessThanOrEqualTo(viewport.bottom));
+
+    await tester.tap(find.byTooltip('תוצאה קודמת'));
+    await tester.pumpAndSettle();
+    final back = _wordRect(tester, 'סוףהתוכן');
+    expect(back, isNotNull);
+    expect(back!.top, greaterThanOrEqualTo(viewport.top));
+    expect(back.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('בשורה ארוכה מאוד הבא מגיע להתאמה השנייה, ואחריה לקישור הבא', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, [
+      _ContentLink(
+        heRef: 'הפניה 0',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        // מעל kLongLineMinChars: השורה נבנית במקטעים, פריים אחר פריים.
+        content: 'שלום ${'מילוי ' * 60000}שלום שנייהבשורה ${'מילוי ' * 20000}',
+      ),
+      _ContentLink(
+        heRef: 'הפניה 1',
+        index1: 2,
+        path2: 'ספר1',
+        index2: 1,
+        content: 'תוכן עם המילה שלום מספר 1',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    Future<void> next() async {
+      await tester.tap(find.byTooltip('תוצאה הבאה'));
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 16),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 30),
+      );
+    }
+
+    await next();
+    final hit = _wordRect(tester, 'שנייהבשורה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
+
+    await next();
+    final last = _wordRect(tester, 'מספר');
+    expect(last, isNotNull);
+    expect(last!.top, greaterThanOrEqualTo(viewport.top));
+    expect(last.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('בלי אנימציה, התאמה עמוק בקישור ארוך שנפתח עכשיו מגיעה לתצוגה', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, reducedMotion: true, [
+      _ContentLink(
+        heRef: 'הפניה 0',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        content: 'תוכן עם המילה שלום מספר 0',
+      ),
+      _ContentLink(
+        heRef: 'הפניה 1',
+        index1: 2,
+        path2: 'ספר1',
+        index2: 1,
+        // מעל kLongLineMinChars, וההתאמה במקטע מאוחר.
+        content: '${'מילוי ' * 60000}שלום רחוקבשורה ${'מילוי ' * 2000}',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+
+    await tester.tap(find.byTooltip('תוצאה הבאה'));
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 16),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 30),
+    );
+    final hit = _wordRect(tester, 'רחוקבשורה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
   });
 }
