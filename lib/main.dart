@@ -845,7 +845,7 @@ Future<void> _runDeferredSqliteMemoryObserver() async {
 
 /// משחזר עדכון ספרייה שנקטע (marker+backup) לפני פתיחת ה-DB. אימות
 /// `quick_check` אחרי דלתא שנקטע (דקות על ספרייה מלאה) נדחה לאחרי החשיפה,
-/// ומתחיל רק אחרי שלב "sqlite" — ראו [_startDeferredRecoveryVerification].
+/// ומתחיל רק אחרי שלב "sqlite" — ראו [_runDeferredRecoveryVerification].
 Future<StartupRecoveryCheck> _recoverInterruptedLibraryUpdate() async {
   final check = StartupRecoveryCheck(
     readPref: Settings.getValue<String>,
@@ -860,15 +860,6 @@ Future<StartupRecoveryCheck> _recoverInterruptedLibraryUpdate() async {
   return check;
 }
 
-/// נקרא אחרי שלב "sqlite": שם מגולגל ה-journal החם שהדלתא שנקטע השאיר, תחת
-/// נעילה בלעדית שעלולה להימשך דקות. quick_check שמתחיל לפני כן נכשל
-/// ב-"database is locked" (issue #7057).
-void _startDeferredRecoveryVerification(StartupRecoveryCheck check) {
-  if (!check.hasPendingVerification) return;
-  final completer = _startupRecoveryVerification = Completer<void>();
-  unawaited(_runDeferredRecoveryVerification(check, completer));
-}
-
 Completer<void>? _startupRecoveryVerification;
 
 /// מסתיים כשה-DB אומת אחרי עדכון דלתא שנקטע (או מיד, כשלא נדרש אימות).
@@ -878,10 +869,14 @@ Completer<void>? _startupRecoveryVerification;
 Future<void> get startupRecoveryVerified =>
     _startupRecoveryVerification?.future ?? Future.value();
 
+/// נקרא אחרי שלב "sqlite": שם מגולגל ה-journal החם שהדלתא שנקטע השאיר, תחת
+/// נעילה בלעדית שעלולה להימשך דקות. quick_check שמתחיל לפני כן נכשל
+/// ב-"database is locked".
 Future<void> _runDeferredRecoveryVerification(
   StartupRecoveryCheck check,
-  Completer<void> completer,
 ) async {
+  if (!check.hasPendingVerification) return;
+  final completer = _startupRecoveryVerification = Completer<void>();
   try {
     await _mainWindowRevealedCompleter.future.timeout(
       const Duration(seconds: 15),
@@ -938,7 +933,7 @@ Future<void> _initializeRestartableRuntime() async {
     await _timedPhase('sqlite', SqliteDataProvider.instance.initialize);
   } finally {
     // גם כשהפתיחה נכשלה — DB פגום באמת חייב להירשם ככזה.
-    _startDeferredRecoveryVerification(recoveryCheck);
+    unawaited(_runDeferredRecoveryVerification(recoveryCheck));
   }
 
   // הגדרת cache של pdfrx — לא חיונית להצגת המסך הראשי. PDF הראשון יקבל
