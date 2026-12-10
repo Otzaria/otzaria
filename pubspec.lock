@@ -53,11 +53,10 @@ packages:
   archive:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "92343094ec6aa6279312877965c4b79e6d65c92f"
-      resolved-ref: "92343094ec6aa6279312877965c4b79e6d65c92f"
-      url: "https://github.com/Otzaria/archive"
-    source: git
+      name: archive
+      sha256: "2fda90592c0afd219c5e285618a98da835cd10df38372666093d25dfe457a2d0"
+      url: "https://pub.dev"
+    source: hosted
     version: "4.7.1"
   args:
     dependency: transitive
@@ -104,10 +103,10 @@ packages:
     dependency: "direct main"
     description:
       name: bloc_concurrency
-      sha256: "31bec79fb7fb1231dd78bb2aa7b482a7567968c1d10015d7b11537c4e63160f2"
+      sha256: "70ac974c1a609866c3647fb7910d0546e4a76fb9f3cedea4caf66290387a09de"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.1"
+    version: "0.3.2"
   bloc_test:
     dependency: "direct dev"
     description:
@@ -1040,10 +1039,10 @@ packages:
     dependency: "direct main"
     description:
       name: kosher_dart
-      sha256: "538d7e152d1b8d2700320848f0163a4b6459862324e8bdadf353958706378b8e"
+      sha256: "6d0ad38a4a14ea4f0520e57a150b1cb2266678a5dec890bf1148304cae045ff2"
       url: "https://pub.dev"
     source: hosted
-    version: "2.1.0"
+    version: "2.2.0"
   leak_tracker:
     dependency: transitive
     description:
@@ -1832,10 +1831,10 @@ packages:
     dependency: "direct main"
     description:
       name: sqlite3
-      sha256: "1ae2e821614e7b69628ecb64273e8bc5401b14ab166ee7ea0035c35bb136cbd7"
+      sha256: "8efa54b108f59226dbbadde218c7949e87ebccbe29eb9fa69d3dede486cb1e7d"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.2"
+    version: "3.9.3"
   stack_trace:
     dependency: transitive
     description:
