@@ -385,6 +385,57 @@ void main() {
     expect(find.byType(SearchResultNavigator), findsNothing);
   });
 
+  testWidgets('התאמה יחידה בעומק קישור נגללת לתצוגה עם השלמת החיפוש', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, reducedMotion: true, [
+      _ContentLink(
+        heRef: 'הפניה',
+        index1: 1,
+        path2: 'ספר0',
+        index2: 1,
+        content: '${'מילוי ' * 9000}התאמהיחידה ${'מילוי ' * 1000}',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'התאמהיחידה');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), '1/1');
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final hit = _wordRect(tester, 'התאמהיחידה');
+    expect(hit, isNotNull);
+    expect(hit!.top, greaterThanOrEqualTo(viewport.top));
+    expect(hit.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('התאמת כותרת נשארת תוצאה אחת גם כשהתוכן תואם', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, [
+      _ContentLink(
+        heRef: 'הפניה',
+        index1: 1,
+        path2: 'שלום',
+        index2: 1,
+        content: 'שלום ראשון שלום שני',
+      ),
+    ]);
+    await tester.enterText(find.byType(RtlTextField), 'שלום');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    expect(navigatorText(tester), 'נמצאו 1 תוצאות');
+    expect(find.byType(SmartTextWidget), findsNothing);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(navigatorText(tester), '1/1');
+    expect(find.byType(SmartTextWidget), findsOneWidget);
+  });
+
   testWidgets('הבא מגיע להתאמה השנייה בתוך אותו קישור ומביא אותה לתצוגה', (
     tester,
   ) async {
