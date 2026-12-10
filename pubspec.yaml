@@ -159,12 +159,12 @@ dependencies:
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
   flutter_markdown_plus: ^1.0.12
-  # TODO: לחזור ל-pub.dev כשיתפרסמו תיקוני רוחב הסמן וקיצורי הקריאה בלבד.
-  # singerdmx/flutter-quill#2787 (#2531), Otzaria/flutter-quill#1 (#6108).
+  # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 (רוחב סמן)
+  # ו-#2797 (קיצורי מקלדת במצב קריאה-בלבד, singerdmx/flutter-quill#1533).
   flutter_quill:
     git:
       url: https://github.com/Otzaria/flutter-quill.git
-      ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      ref: b7e9e7aa5ae6dc81f0e545a910dcd30fb324492c
   # הפורק Otzaria/flutter_inappwebview מתוחזק אצלנו (upstream אינו פעיל).
   # כל ה-overrides מוצמדים לאותו קומיט.
   flutter_inappwebview:
@@ -218,14 +218,14 @@ dependency_overrides:
   characters:
     git:
       url: https://github.com/Otzaria/core
-      ref: 599b39a57b80cd6ff096a041ebffd7b9a4b00155
+      ref: 47e8fc964a2deac039b32890462495fed3dd33de
       path: pkgs/characters
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1046–#1062.
   # בסיס upstream עם שאריות תיקוני collection; המימוש והבדיקות נשמרים ללא שינוי.
   collection:
     git:
       url: https://github.com/Otzaria/core
-      ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
+      ref: 47e8fc964a2deac039b32890462495fed3dd33de
       path: pkgs/collection
   # irondash native assets: בסיס upstream עם התאמת אילוצים ל-code_assets 2.2.
   # TODO: להסיר את ה-override לאחר פרסום התאמה זו במקור.
