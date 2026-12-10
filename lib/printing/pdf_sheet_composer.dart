@@ -10,7 +10,6 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium_bindings;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
 
 import 'pdf_export_cancellation.dart';
 
@@ -63,7 +62,7 @@ Future<Uint8List> composePdfSheets(
     sheetHeight: sheetHeight,
     rightToLeft: rightToLeft,
   );
-  final result = await _runCompose(request);
+  final result = await _runCompose(document, request);
   return result.bytes!;
 }
 
@@ -95,7 +94,7 @@ Future<int> composePdfSheetsToFile(
       outputPath: outputPath,
       cancellationAddress: lease?.address ?? 0,
     );
-    final result = await _runCompose(request);
+    final result = await _runCompose(document, request);
     PdfExportCancellationToken.throwIfCancelledAt(lease?.address ?? 0);
     return result.length;
   } finally {
@@ -168,12 +167,16 @@ class _FileComposeFailure {
   final String stack;
 }
 
-Future<_ComposeResult> _runCompose(_ComposeRequest request) async {
+Future<_ComposeResult> _runCompose(
+  PdfDocument document,
+  _ComposeRequest request,
+) async {
   final backend = PdfrxEntryFunctions.instance;
   final result = backend is PdfrxCooperativeTaskRunner
       ? await (backend as PdfrxCooperativeTaskRunner).computeCooperativeTask(
           _ComposeTask.new,
           request,
+          document: document,
         )
       : await backend.compute(_composeSynchronously, request);
   if (result is _FileComposeFailure) {
@@ -196,7 +199,7 @@ Object _composeSynchronously(_ComposeRequest request) {
 }
 
 class _ComposeTask extends BackgroundWorkerTask<Object> {
-  _ComposeTask(this.request);
+  _ComposeTask(this.request, [int? _]);
   final _ComposeRequest request;
   pdfium_bindings.FPDF_DOCUMENT? _arranged;
   pdfium_bindings.FPDF_DOCUMENT? _sheets;

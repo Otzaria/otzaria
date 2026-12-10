@@ -12,7 +12,6 @@ import 'package:otzaria/printing/pdf_sheet_composer.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:pdfrx_engine/native_worker.dart';
 
 Future<Uint8List> _sourcePdf() async {
   final fontBytes = await File('fonts/Tinos-Regular.ttf').readAsBytes();
@@ -489,11 +488,16 @@ class _CancelAfterImportBackend
 
   @override
   Future<R> computeCooperativeTask<M, R>(
-    BackgroundWorkerTask<R> Function(M) createTask,
-    M message,
-  ) => (original as PdfrxCooperativeTaskRunner).computeCooperativeTask(
+    BackgroundWorkerTask<R> Function(M message, int? nativeDocumentHandle)
+    createTask,
+    M message, {
+    PdfDocument? document,
+    BackgroundWorkerPriority? priority,
+  }) => (original as PdfrxCooperativeTaskRunner).computeCooperativeTask(
     _CancelAfterYield<M, R>.new,
     (createTask: createTask, message: message, address: cancellationAddress),
+    document: document,
+    priority: priority,
   );
 
   @override
@@ -503,13 +507,14 @@ class _CancelAfterImportBackend
 class _CancelAfterYield<M, R> extends BackgroundWorkerTask<R> {
   _CancelAfterYield(
     ({
-      BackgroundWorkerTask<R> Function(M) createTask,
+      BackgroundWorkerTask<R> Function(M, int?) createTask,
       M message,
       int address,
     })
-    args,
-  ) : _task = args.createTask(args.message),
-      _address = args.address;
+    args, [
+    int? nativeDocumentHandle,
+  ]) : _task = args.createTask(args.message, nativeDocumentHandle),
+       _address = args.address;
 
   final BackgroundWorkerTask<R> _task;
   final int _address;
