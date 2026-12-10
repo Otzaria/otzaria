@@ -560,16 +560,20 @@ void main() {
       expect(face.family, contains(sha(light)));
     });
 
+    void useTemporaryLog() {
+      final root = Directory.systemTemp.createTempSync('daf-font-log-');
+      AppPaths.debugOverrideDataRootPath(root.path);
+      addTearDown(() async {
+        await ErrorLogFile.flushPending();
+        AppPaths.debugOverrideDataRootPath(null);
+        root.deleteSync(recursive: true);
+      });
+    }
+
     test(
       'a failed edition font shows the built-in face and is logged',
       () async {
-        final root = Directory.systemTemp.createTempSync('daf-font-log-');
-        AppPaths.debugOverrideDataRootPath(root.path);
-        addTearDown(() async {
-          await ErrorLogFile.flushPending();
-          AppPaths.debugOverrideDataRootPath(null);
-          root.deleteSync(recursive: true);
-        });
+        useTemporaryLog();
         fixture.font(
           'Mekorot-Regular',
           await asset('Mekorot-Light.ttf'),
@@ -595,6 +599,57 @@ void main() {
             contains('Mekorot-Regular'),
           ),
         );
+      },
+    );
+
+    test(
+      'Vilna keeps its size and baseline when shared under two names',
+      () async {
+        const vilna = TalmudDafFontLoader.vilnaFaceName;
+        final bytes = (await rootBundle.load(
+          TalmudDafFontLoader.squareAssets.first,
+        )).buffer.asUint8List();
+        fixture.font('Alias', bytes, extension: 'otf');
+        fixture.font(vilna, bytes, extension: 'otf');
+        final base = await TalmudDafFontLoader.load();
+        var reads = 0;
+        final set = await TalmudDafFontLoader.withEditionFaces(
+          base,
+          fixture.index.fonts[tract]!,
+          (e, n, h) {
+            reads++;
+            return read(e, n, h);
+          },
+        );
+        final face = set.faces[vilna]!;
+        expect(reads, 1);
+        expect(face.family, set.faces['Alias']!.family);
+        expect(face.family, isNot(base.faces[vilna]!.family));
+        expect(face.sizeAdjust, base.faces[vilna]!.sizeAdjust);
+        expect(face.baseline, base.faces[vilna]!.baseline);
+        expect(set.faces['Alias']!.sizeAdjust, 1.0);
+      },
+    );
+
+    test(
+      'a truncated pinned font with metrics keeps the built-in face',
+      () async {
+        final bytes = await asset('Mekorot-Light.ttf');
+        useTemporaryLog();
+        final partial = Uint8List.sublistView(bytes, 0, 1024);
+        expect(TalmudDafFontLoader.metricsOf(partial), isNotNull);
+        fixture.font('Mekorot-Regular', partial);
+        final base = await TalmudDafFontLoader.load();
+        final set = await TalmudDafFontLoader.withEditionFaces(
+          base,
+          fixture.index.fonts[tract]!,
+          read,
+        );
+        expect(
+          set.faces['Mekorot-Regular'],
+          same(base.faces['Mekorot-Regular']),
+        );
+        expect(set.fallbackFaces, {'Mekorot-Regular'});
       },
     );
 

@@ -95,7 +95,7 @@ class TalmudDafFontLoader {
     ),
   };
 
-  /// כל השמות שעמוד רשאי לבקש.
+  /// שמות הגופנים המובנים שעמוד רשאי לבקש.
   static final faceNames = {
     vilnaFaceName,
     frankRuehlFaceName,
@@ -116,7 +116,7 @@ class TalmudDafFontLoader {
 
   static var _loaded = Expando<Map<DafSquareFace, Future<TalmudDafFontSet>>>();
   static var _families = Expando<Map<String, Future<Uint8List?>>>();
-  static var _editionFamilies = <String, Future<DafFace?>>{};
+  static var _editionFamilies = <String, Future<DafFontMetrics?>>{};
 
   /// טוען סט לכל גופן מרובע. תפקיד עם גופן חלופי אינו נשמר במטמון הסטים.
   static Future<TalmudDafFontSet> load({
@@ -311,23 +311,24 @@ class TalmudDafFontLoader {
   static Future<DafFace?> _editionFace(
     IntegratedFontFace font,
     EditionFontReader read,
-  ) {
+  ) async {
     final bold = font.boldName;
     final boldSha = font.boldSha256;
     if (!_sha256.hasMatch(font.sha256) ||
         (bold != null && (boldSha == null || !_sha256.hasMatch(boldSha)))) {
       debugPrint('[TalmudDaf] edition font ${font.name} is incomplete');
-      return Future.value();
+      return null;
     }
     final family = ['TzuratHadafEdition', font.sha256, ?boldSha].join('-');
-    return _loadCached(_editionFamilies, family, () async {
+    final registered = await _loadCached(_editionFamilies, family, () async {
       try {
         final files = [
           await read(font.editionId, font.name, font.sha256),
           if (bold != null) await read(font.editionId, bold, boldSha!),
         ];
-        final metrics = metricsOf(files.first);
-        if (metrics == null || files.any((f) => metricsOf(f) == null)) {
+        final metrics = _editionMetrics(files.first);
+        if (metrics == null ||
+            (bold != null && _editionMetrics(files.last) == null)) {
           debugPrint('[TalmudDaf] edition font ${font.name} is not readable');
           return null;
         }
@@ -336,12 +337,37 @@ class TalmudDafFontLoader {
           loader.addFont(Future.value(ByteData.sublistView(data)));
         }
         await loader.load();
-        return DafFace.fromMetrics(family, metrics);
+        return metrics;
       } catch (error) {
         debugPrint('[TalmudDaf] edition font ${font.name} not loaded: $error');
         return null;
       }
-    }, (face) => face != null);
+    }, (metrics) => metrics != null);
+    if (registered == null) return null;
+    // קנה המידה שייך לשם בעמוד, גם אם אותם בתים רשומים בשם נוסף.
+    return DafFace.fromMetrics(
+      family,
+      registered,
+      sizeAdjust: font.name == vilnaFaceName
+          ? const DafFonts().squareSizeAdjust
+          : 1.0,
+    );
+  }
+
+  /// גם בקובץ קטוע ייתכנו מדדים תקינים, ו־FontLoader לא תמיד מדווח על דחייה.
+  static DafFontMetrics? _editionMetrics(Uint8List data) {
+    final metrics = metricsOf(data);
+    if (metrics == null) return null;
+    final bytes = ByteData.sublistView(data);
+    // כמו קורא המדדים, באוסף גופנים בודקים את הגופן הראשון.
+    final base = bytes.getUint32(0) == 0x74746366 ? bytes.getUint32(12) : 0;
+    final count = bytes.getUint16(base + 4);
+    for (var i = 0; i < count; i++) {
+      final entry = base + 12 + 16 * i;
+      final end = bytes.getUint32(entry + 8) + bytes.getUint32(entry + 12);
+      if (end > data.length) return null;
+    }
+    return metrics;
   }
 
   /// גופן נוסף עם קו הבסיס מהקובץ שנטען. קובץ לא קריא: קו הבסיס של כתב
