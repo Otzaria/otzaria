@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
 
@@ -28,6 +30,7 @@ class UserStateDatabase {
   String? _path;
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
+  Future<bool>? _recovery;
 
   /// הפתיחה האחרונה יצרה את הקובץ — אין בו עדיין גרסת סכמה.
   bool get createdOnOpen => _createdOnOpen;
@@ -58,7 +61,13 @@ class UserStateDatabase {
     if (open != null) return open;
     final path =
         _pathOverride ?? await AppPaths.resolveNotesDbPath('user_state.db');
-    return _database ??= _open(path);
+    if (_database case final db?) return db;
+    try {
+      return _database = _open(path);
+    } catch (error) {
+      if (!isCorruptionError(error) || !await _recover(path, error)) rethrow;
+      return _database!;
+    }
   }
 
   /// המסד הפתוח, כשכבר נפתח; לקוראים סינכרוניים שרצים אחרי האתחול.
@@ -73,12 +82,18 @@ class UserStateDatabase {
       'UserStateDatabase',
       busyTimeoutMs: 1000,
     );
-    _createSchema(db);
-    _migrateSchema(db);
+    try {
+      _createSchema(db);
+      _migrateSchema(db);
+    } catch (_) {
+      // קובץ שנשאר פתוח לא היה זז הצידה ב-[_recover].
+      db.close();
+      rethrow;
+    }
     return db;
   }
 
-  void _createSchema(Database db) {
+  static void _createSchema(Database db) {
     db.execute('''
       CREATE TABLE IF NOT EXISTS lists (
         box TEXT NOT NULL,
@@ -176,7 +191,8 @@ class UserStateDatabase {
     Future<R> Function(Database db) body,
   ) async {
     if (previous != null) await _settled(previous);
-    return body(await _connection());
+    await _connection();
+    return _retryAfterRecovery(() async => body(await _connection()));
   }
 
   /// מריץ את [body] על חיבור משני ב-isolate. כתיבה — רק מתוך [runInWriteQueue];
@@ -191,7 +207,17 @@ class UserStateDatabase {
     if (previous != null) await _settled(previous);
     _openWriteBatch = null;
     await _connection();
-    await runOnWriteConnection(_batchWriter(batch));
+    await _retryAfterRecovery(() => runOnWriteConnection(_batchWriter(batch)));
+  }
+
+  /// מריץ את [run]; כשהמסד פגום — מעביר אותו הצידה ומנסה פעם אחת שוב.
+  Future<R> _retryAfterRecovery<R>(Future<R> Function() run) async {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isCorruptionError(error) || !await _recover(_path!, error)) rethrow;
+      return run();
+    }
   }
 
   // static: closure בתוך מתודת מופע הייתה לוכדת את this ונכשלת בשליחה.
@@ -225,6 +251,152 @@ class UserStateDatabase {
       return await write(db);
     } finally {
       db.close();
+    }
+  }
+
+  /// SQLITE_CORRUPT או SQLITE_NOTADB (#7017). שגיאה שחצתה isolate כטקסט
+  /// מזוהה לפי "SqliteException(N)".
+  @visibleForTesting
+  static bool isCorruptionError(Object error) {
+    final int? code;
+    if (error is SqliteException) {
+      code = error.resultCode;
+    } else {
+      final match = RegExp(r'SqliteException\((\d+)\)').firstMatch('$error');
+      code = match == null ? null : int.parse(match.group(1)!);
+    }
+    return code != null &&
+        const {
+          SqlError.SQLITE_CORRUPT,
+          SqlError.SQLITE_NOTADB,
+        }.contains(code & 0xFF);
+  }
+
+  /// פעם אחת בהפעלה: מעביר את הקובץ הפגום הצידה, מעתיק ממנו למסד חדש את
+  /// השורות שעוד נקראות, ופותח את החדש. `false` — המסד נשאר כמו שהיה.
+  Future<bool> _recover(String path, Object error) =>
+      _recovery ??= _recoverOnce(path, error);
+
+  Future<bool> _recoverOnce(String path, Object error) async {
+    final db = _database;
+    _database = null;
+    try {
+      db?.close();
+    } catch (_) {}
+    final aside = '$path.corrupt-${DateTime.now().millisecondsSinceEpoch}';
+    try {
+      File(path).renameSync(aside);
+    } catch (renameError) {
+      _logRecovery(error, {'העברה הצידה נכשלה': '$renameError'});
+      if (db != null) _reopenBestEffort(path);
+      return false;
+    }
+    for (final suffix in const ['-wal', '-shm']) {
+      try {
+        File('$path$suffix').renameSync('$aside$suffix');
+      } catch (_) {}
+    }
+    Map<String, int> salvaged = const {};
+    try {
+      salvaged = debugWriteInline
+          ? _salvage(aside, path)
+          : await Isolate.run(
+              _salvageJob(aside, path),
+              debugName: 'UserStateSalvage',
+            );
+    } catch (salvageError) {
+      _logRecovery(error, {'העתקה נכשלה': '$salvageError'});
+    }
+    _reopenBestEffort(path);
+    _logRecovery(error, {
+      'הקובץ הפגום': aside,
+      for (final MapEntry(:key, :value) in salvaged.entries)
+        'שורות ב-$key': '$value',
+    });
+    return _database != null;
+  }
+
+  void _reopenBestEffort(String path) {
+    try {
+      _database = _open(path);
+    } catch (reopenError) {
+      debugPrint('[UserStateDatabase] reopen failed: $reopenError');
+    }
+  }
+
+  // static: closure בתוך מתודת מופע הייתה לוכדת את this ונכשלת בשליחה.
+  static Map<String, int> Function() _salvageJob(String from, String to) =>
+      () => _salvage(from, to);
+
+  static void _logRecovery(Object error, Map<String, String?> details) {
+    ErrorLogFile.appendInBackground(
+      title: 'מסד מצב המשתמש היה פגום ונוצר מחדש',
+      error: error,
+      details: details,
+    );
+  }
+
+  static const _tables = [
+    'lists',
+    'window_sessions',
+    'pending_reports',
+    'report_drafts',
+    'report_draft_attachments',
+  ];
+
+  /// מעתיק שורה אחר שורה עד העמוד הפגום הראשון בכל טבלה; מחזיר כמה שורות
+  /// הועתקו מכל טבלה.
+  static Map<String, int> _salvage(String from, String to) {
+    final target = openWritableDatabase(to, 'UserStateSalvage');
+    final counts = <String, int>{};
+    try {
+      _createSchema(target);
+      final Database source;
+      try {
+        source = sqlite3.open(from, mode: OpenMode.readOnly);
+      } catch (_) {
+        return counts;
+      }
+      try {
+        for (final table in _tables) {
+          counts[table] = _copyTable(source, target, table);
+        }
+        target.execute('PRAGMA user_version = $_schemaVersion');
+      } finally {
+        source.close();
+      }
+    } finally {
+      closeWithCheckpoint(target);
+    }
+    return counts;
+  }
+
+  static int _copyTable(Database source, Database target, String table) {
+    var copied = 0;
+    try {
+      final rows = source.prepare('SELECT * FROM $table').selectCursor();
+      withTransaction(target, () {
+        while (_nextRow(rows)) {
+          final row = rows.current;
+          final columns = row.keys.join(', ');
+          final marks = List.filled(row.length, '?').join(', ');
+          target.execute(
+            'INSERT OR IGNORE INTO $table ($columns) VALUES ($marks)',
+            row.values.toList(),
+          );
+          copied++;
+        }
+      });
+    } catch (_) {}
+    return copied;
+  }
+
+  /// שגיאה באמצע הסריקה עוצרת אותה, ומה שכבר הועתק נשמר.
+  static bool _nextRow(IteratingCursor rows) {
+    try {
+      return rows.moveNext();
+    } catch (_) {
+      return false;
     }
   }
 
