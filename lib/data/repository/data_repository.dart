@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:otzaria/book_aliases/book_aliases.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -63,6 +64,7 @@ class DataRepository {
       (library) {
         if (identical(_libraryFuture, tracked)) {
           _lastSuccessfulLibrary = library;
+          unawaited(migrateNameOnlyCategorySettings(library));
         }
         return library;
       },

@@ -4,9 +4,9 @@
 /// ספר מדע"), והסריקה תמיד מהקטגוריה הספציפית ביותר לכללית ביותר.
 library;
 
-import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 /// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות.
 const List<String> tooGeneralCategories = [
@@ -32,12 +32,8 @@ String? bookCategoriesSource(Book book) {
   return book.categoryPath;
 }
 
-/// מפתחות הקטגוריות של [heCategories], מהכללית לספציפית, בלי הקטגוריות
-/// הכלליות מדי. כל מפתח הוא הנתיב המלא מהשורש, כולל קטגוריות־האב שסוננו,
-/// כי אותו שם חוזר בענפים שונים ("אחרונים" תחת "הלכה" ותחת "קבלה",
-/// issue #6986). למשל: "הלכה, משנה תורה, ספר מדע" →
-/// ["הלכה, משנה תורה", "הלכה, משנה תורה, ספר מדע"].
-/// אם אין קטגוריות אחרי הסינון, מחזיר את כל הקטגוריות (כולל הכלליות).
+/// מפתחות הקטגוריות של [heCategories], מהכללית לספציפית, בלי הכלליות מדי.
+/// כל מפתח הוא הנתיב המלא מהשורש, כי אותו שם חוזר בענפים שונים.
 List<String> parseBookCategories(String? heCategories) {
   if (heCategories == null || heCategories.isEmpty) {
     return [];
@@ -65,32 +61,51 @@ List<String> parseBookCategories(String? heCategories) {
 /// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
 String categoryDisplayName(String category) => category.split(',').last.trim();
 
-/// המפתחות שמהם נקראת הגדרה של [category]: הנתיב המלא, ואחריו המפתח שגרסאות
-/// קודמות שמרו — השם בלבד — רק כשהשם מזהה בקטלוג קטגוריה אחת (issue #6986).
-List<String> categoryStorageKeys(String category) {
-  final name = categoryDisplayName(category);
-  return [
-    category,
-    if (name != category && _catalogNameCount(name) == 1) name,
-  ];
-}
+/// הקידומות של הגדרות הקטגוריה בצורת הדף ובמפרשים הקבועים.
+const _categorySettingsPrefixes = [
+  'page_shape_category_',
+  'commentators_category_',
+];
 
-final _nameCounts = Expando<Map<String, int>>();
+/// הסיומות שנשמרות לצד הגדרת קטגוריה (הטורים המוסתרים של צורת הדף).
+const _categorySettingsSuffixes = ['', '_hidden_columns'];
 
-/// כמה קטגוריות בקטלוג הטעון נקראות [name]; 0 כשהקטלוג עוד לא נטען.
-int _catalogNameCount(String name) {
-  final library = DataRepository.instance.lastSuccessfulLibrary;
-  if (library == null) return 0;
-  final counts = _nameCounts[library] ??= _countCategoryNames(library);
-  return counts[name] ?? 0;
-}
-
-Map<String, int> _countCategoryNames(Library library) {
-  final counts = <String, int>{};
+/// מעביר הגדרות קטגוריה שגרסאות קודמות שמרו לפי השם בלבד אל הנתיב המלא,
+/// כשהשם מזהה ב-[library] קטגוריה אחת. המפתח הישן נמחק.
+Future<void> migrateNameOnlyCategorySettings(Library library) async {
+  if (!Settings.isInitialized) return;
+  final byName = <String, List<Category>>{};
   for (final category in library.getAllCategories()) {
-    counts.update(category.title, (n) => n + 1, ifAbsent: () => 1);
+    (byName[category.title] ??= []).add(category);
   }
-  return counts;
+  final writes = <Future<void>>[];
+  for (final MapEntry(key: name, value: categories) in byName.entries) {
+    if (categories.length != 1) continue;
+    final path = _categoryKey(categories.single);
+    if (path == name) continue;
+    for (final prefix in _categorySettingsPrefixes) {
+      if (Settings.getValue<String>('$prefix$name') == null) continue;
+      // שמירה בנתיב המלא שקדמה לטעינת הקטלוג גוברת על ההגדרה הישנה.
+      final keepNew = Settings.getValue<String>('$prefix$path') != null;
+      for (final suffix in _categorySettingsSuffixes) {
+        final value = Settings.getValue<String>('$prefix$name$suffix');
+        if (!keepNew && value != null) {
+          writes.add(Settings.setValue<String>('$prefix$path$suffix', value));
+        }
+        writes.add(Settings.setValue<String?>('$prefix$name$suffix', null));
+      }
+    }
+  }
+  await Future.wait(writes);
+}
+
+/// מפתח ההגדרות של [category]: הנתיב שלה בקטלוג, כמו ב-[parseBookCategories].
+String _categoryKey(Category category) {
+  final titles = <String>[];
+  for (Category? c = category; c != null && c is! Library; c = c.parent) {
+    titles.add(c.title);
+  }
+  return titles.reversed.where((t) => t != 'אוצריא').join(', ');
 }
 
 /// קבלת קטגוריית האב הראשית (למשל "משנה תורה" מתוך "הלכה, משנה תורה, ספר מדע").

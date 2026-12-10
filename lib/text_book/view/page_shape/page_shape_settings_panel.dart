@@ -194,14 +194,6 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       widget.heCategories,
     );
 
-    // אם אין קטגוריות, נסה לחלץ מהכותרת
-    if (_availableCategories.isEmpty && widget.bookTitle.contains(',')) {
-      final firstPart = widget.bookTitle.split(',').first.trim();
-      if (firstPart.isNotEmpty) {
-        _availableCategories = [firstPart];
-      }
-    }
-
     // בדיקה מאיפה נטענו הגדרות המפרשים
     final activeCategory = PageShapeSettingsManager.getActiveCategory(
       widget.heCategories,

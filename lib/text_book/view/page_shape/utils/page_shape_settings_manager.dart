@@ -254,9 +254,9 @@ class PageShapeSettingsManager {
         _workspaceConfigKey(workspaceId, bookTitle),
       '$_bookConfigPrefix$bookTitle',
       // מהקטגוריה הספציפית ביותר לכללית ביותר
-      for (final category in parseCategories(heCategories).reversed)
-        for (final key in category_utils.categoryStorageKeys(category))
-          '$_categoryConfigPrefix$key',
+      ...parseCategories(
+        heCategories,
+      ).reversed.map((category) => '$_categoryConfigPrefix$category'),
     ];
     for (final key in candidates) {
       if (Settings.getValue<String>(key) != null) return key;
@@ -295,13 +295,12 @@ class PageShapeSettingsManager {
   }
 
   /// בדיקה אם יש הגדרות לקטגוריה מסוימת
-  static bool hasCategorySettings(String category) =>
-      category_utils.categoryStorageKeys(category).any((key) {
-        final savedConfig = Settings.getValue<String>(
-          '$_categoryConfigPrefix$key',
-        );
-        return savedConfig != null && savedConfig.isNotEmpty;
-      });
+  static bool hasCategorySettings(String category) {
+    final savedConfig = Settings.getValue<String>(
+      '$_categoryConfigPrefix$category',
+    );
+    return savedConfig != null && savedConfig.isNotEmpty;
+  }
 
   /// קבלת הקטגוריה שממנה נטענו ההגדרות (אם יש)
   static String? getActiveCategory(String? heCategories) =>
