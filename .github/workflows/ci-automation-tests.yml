@@ -7,6 +7,7 @@ on:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
       - '.github/otzaria-sdk.json'
+      - 'windows/CMakeLists.txt'
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
@@ -29,6 +30,7 @@ on:
       - '.github/scripts/**'
       - '.github/otzaria-engine/**'
       - '.github/otzaria-sdk.json'
+      - 'windows/CMakeLists.txt'
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
@@ -70,6 +72,6 @@ jobs:
         run: >-
           python3 -m unittest tool.ci.test_setup_flutter_sdk tool.ci.test_flutter_sdk_identity
           tool.ci.test_windows_sdk tool.ci.test_checkout_flutter_sdk
-          tool.ci.test_measure_db_read_admission -v
+          tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
       - name: Test the library index dispatch for a published release
         run: python3 -m unittest tool.release.test_dispatch_library_index tool.release.test_library_release_sync -v
