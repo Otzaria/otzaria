@@ -184,8 +184,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/characters"
-      ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
-      resolved-ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
+      ref: "47e8fc964a2deac039b32890462495fed3dd33de"
+      resolved-ref: "47e8fc964a2deac039b32890462495fed3dd33de"
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.4.2-wip"
@@ -249,8 +249,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/collection"
-      ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
-      resolved-ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
+      ref: "47e8fc964a2deac039b32890462495fed3dd33de"
+      resolved-ref: "47e8fc964a2deac039b32890462495fed3dd33de"
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.20.0-wip"
@@ -719,8 +719,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
-      resolved-ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      ref: b7e9e7aa5ae6dc81f0e545a910dcd30fb324492c
+      resolved-ref: b7e9e7aa5ae6dc81f0e545a910dcd30fb324492c
       url: "https://github.com/Otzaria/flutter-quill.git"
     source: git
     version: "11.6.0"
@@ -1943,8 +1943,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/timezone"
-      ref: ce13b740535193182422f29013a5a8463be3db49
-      resolved-ref: ce13b740535193182422f29013a5a8463be3db49
+      ref: da2fd8a52e7a0dcc040c788b1baab77df4901025
+      resolved-ref: da2fd8a52e7a0dcc040c788b1baab77df4901025
       url: "https://github.com/Otzaria/labs.git"
     source: git
     version: "0.11.3-wip"
