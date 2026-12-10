@@ -86,10 +86,17 @@ class CustomTitleBar extends StatefulWidget {
   final VoidCallback? onReadingSettingsPressed;
   final bool isReadingSettingsPanelOpen;
 
+  /// כפתור הפסים שמעל סרגל הניווט הצדי מסתיר ומציג אותו (#6996). בלי
+  /// callback, ובחלון שאין בו סרגל צדי, הכפתור אינו מוצג.
+  final VoidCallback? onNavRailTogglePressed;
+  final bool isNavRailHidden;
+
   const CustomTitleBar({
     super.key,
     this.onReadingSettingsPressed,
     this.isReadingSettingsPanelOpen = false,
+    this.onNavRailTogglePressed,
+    this.isNavRailHidden = false,
   });
 
   @override
@@ -105,6 +112,7 @@ const String _kTabHitMarker = 'custom-title-bar-tab';
 const String _kTabCloseButtonHitMarker = 'custom-title-bar-tab-close';
 
 const double _kAppBarControlsWidth = 105.0;
+const double _kAppBarButtonWidth = _kAppBarControlsWidth / 3;
 const double _kWindowCaptionButtonsWidth = 138.0;
 
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
@@ -467,9 +475,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final historyShortcut = _shortcutOf('key-shortcut-open-history');
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
+    final onNavRailToggle = WindowClass.usesSideNavigationOf(context)
+        ? widget.onNavRailTogglePressed
+        : null;
 
     return SizedBox(
-      width: _kAppBarControlsWidth,
+      width:
+          _kAppBarControlsWidth +
+          (onNavRailToggle == null ? 0 : _kAppBarButtonWidth),
       child: Stack(
         children: [
           const AppDragToMoveArea(child: SizedBox.expand()),
@@ -477,6 +490,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (onNavRailToggle != null)
+                  AppIconButton(
+                    size: AppIconButtonSize.small,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    icon: const Icon(FluentIcons.line_horizontal_3_24_regular),
+                    tooltip: context.settingsText(
+                      widget.isNavRailHidden
+                          ? 'הצג את סרגל הניווט'
+                          : 'הסתר את סרגל הניווט',
+                    ),
+                    onPressed: onNavRailToggle,
+                  ),
                 AppIconButton(
                   key: TourTargetKeys.of(context).titleBarHistoryButton,
                   size: AppIconButtonSize.small,

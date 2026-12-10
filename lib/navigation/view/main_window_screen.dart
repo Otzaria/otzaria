@@ -422,6 +422,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool _isSearchOpen = false;
   bool _isFindRefOpen = false;
   bool _isReadingSettingsPanelOpen = false;
+  // לזמן ההפעלה בלבד, בלי הגדרה (#6996).
+  bool _isNavRailHidden = false;
   bool _isToolsLauncherOpen = false;
   bool _openGenesisForTour = false;
   bool _tourStartedAutomaticallyThisLaunch = false;
@@ -2180,6 +2182,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (!_isToolsLauncherOpen) return;
     setState(() => _isToolsLauncherOpen = false);
   }
+
+  void _toggleNavRail() => setState(() => _isNavRailHidden = !_isNavRailHidden);
 
   void _toggleReadingSettingsPanel() {
     setState(() {
@@ -4039,6 +4043,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                           _toggleReadingSettingsPanel,
                                       isReadingSettingsPanelOpen:
                                           _isReadingSettingsPanelOpen,
+                                      onNavRailTogglePressed: _toggleNavRail,
+                                      isNavRailHidden: _isNavRailHidden,
                                     ),
                                   ),
                                 ),
@@ -4099,8 +4105,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     final railWidth = isCompactRail
                                         ? NavRailItem.compactWidth
                                         : NavRailItem.width;
+                                    // הסיור מצביע על פריטי הסרגל, ולכן מציג אותו.
                                     final showRail =
-                                        isLandscape && !isImmersive;
+                                        isLandscape &&
+                                        !isImmersive &&
+                                        (!_isNavRailHidden ||
+                                            context.select(
+                                              (TourCubit c) => c.state.isActive,
+                                            ));
                                     // צורת העץ קבועה בשני הכיוונים: הסתרה היא
                                     // מידה 0 ולא הוצאה מהעץ — החלפת Row/Column
                                     // הורסת את ה-PageView וכל מסך (כולל WebView
