@@ -388,9 +388,8 @@ int compareFindRefRank(
 ) {
   final rel = compareFindRefRelevance(a, b, query);
   if (rel != 0) return rel;
-  // שקולים ברלוונטיות (אותה מחלקה, דור ומקום במדף — למשל מפרשי אותו חלק של
-  // השו"ע): לפי שנת פטירת המחבר, ושנה חסרה בסוף, כמו במיון הספרייה (#6877).
-  // אינו מפתח רלוונטיות, ולכן ה-cap אינו משתנה. ספרי יסוד נשארים בסדרם.
+  // שנת פטירה מסדרת רק תוצאות שקולות של מפרשים, אחרי המדף והספציפיות.
+  // קבוצת השקולים בחיתוך נקבעת לפי compareFindRefRelevance.
   if (a.bookRank.foundationalTier == null && a.deathYear != b.deathYear) {
     final aYear = a.deathYear;
     final bYear = b.deathYear;

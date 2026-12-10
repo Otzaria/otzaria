@@ -6,6 +6,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 
+typedef _YearsVersion = ({int authorsRevision, Object? libraryIdentity});
+
 /// מסתמך רק על מיפוי המחברים המפורש של הקטלוג הרשמי;
 /// אינו מסיק תאריכים מתקופה, משם דומה או מטקסט הביוגרפיה.
 class BookChronologyRepository {
@@ -45,34 +47,56 @@ class BookChronologyRepository {
     return commonYear;
   }
 
-  Map<int, int>? _yearsById;
-  int? _yearsRevision;
-  Future<void>? _loadingYearsById;
+  ({_YearsVersion version, Map<int, int> years})? _cachedYears;
+  ({_YearsVersion version, Future<void> request})? _loadingYears;
 
-  /// שנת הפטירה של ספר רשמי לפי מזההו, לשימוש סינכרוני (דירוג באיתור,
-  /// #6877). מחזירה null עד שהטעינה תסתיים; עדכון הביוגרפיות טוען מחדש.
+  _YearsVersion get _yearsVersion => (
+    authorsRevision: _biographies.catalogAuthorRevision,
+    libraryIdentity: _biographies.libraryCacheIdentity,
+  );
+
+  /// שנת פטירה לפי מזהה ספר רשמי. בזמן טעינה מחזירה null.
   int? cachedDeathYearById(int bookId) {
+    final cached = _cachedYears;
+    if (cached != null && cached.version == _yearsVersion) {
+      return cached.years[bookId];
+    }
     unawaited(warmUpDeathYearsById());
-    return _yearsById?[bookId];
+    return null;
   }
 
-  /// טוען ברקע את השנים של [cachedDeathYearById]. חלון האיתור קורא לזה
-  /// כשהוא נפתח, כדי שגם החיפוש הראשון ימוין לפיהן.
+  /// טוען את שנות הפטירה ברקע עם פתיחת חלון האיתור.
   Future<void> warmUpDeathYearsById() {
-    if (_yearsRevision == _biographies.revision) return Future.value();
-    return _loadingYearsById ??= _loadYearsById().whenComplete(
-      () => _loadingYearsById = null,
-    );
+    final current = _yearsVersion;
+    if (_cachedYears?.version == current) return Future.value();
+    if (_loadingYears case (:final version, :final request)
+        when version == current) {
+      return request;
+    }
+    _cachedYears = null;
+    final books = _biographies.libraryBooks();
+    // בקשת הספרים יכולה להתחיל לטעון קטלוג שעדיין אין לו מזהה.
+    final version = _yearsVersion;
+    final request = _loadYearsById(version, books).whenComplete(() {
+      if (_loadingYears?.version == version) _loadingYears = null;
+    });
+    _loadingYears = (version: version, request: request);
+    return request;
   }
 
-  /// החבילה מפוענחת ב-isolate ואינה נשמרת; נשמרים רק זוגות מזהה–שנה.
-  Future<void> _loadYearsById() async {
-    final revision = _biographies.revision;
+  Future<void> _loadYearsById(
+    _YearsVersion version,
+    Future<List<Book>> books,
+  ) async {
     Map<int, int> years;
     try {
-      final byAuthor = await _biographies.catalogAuthorYears(knownDeathYear);
+      final (byAuthor, catalog) = await (
+        _biographies.catalogAuthorYears(knownDeathYear),
+        books,
+      ).wait;
+      if (version != _yearsVersion) return;
       years = {
-        for (final book in await _biographies.libraryBooks())
+        for (final book in catalog)
           if (book.id case final int id)
             if (_commonDeathYear(book, (name) => byAuthor[name])
                 case final int year)
@@ -82,8 +106,9 @@ class BookChronologyRepository {
       debugPrint('Book chronology by id unavailable: $error');
       years = const {};
     }
-    _yearsById = years;
-    _yearsRevision = revision;
+    if (version == _yearsVersion) {
+      _cachedYears = (version: version, years: years);
+    }
   }
 
   Future<Map<Book, int>> forBooks(Iterable<Book> books) async {

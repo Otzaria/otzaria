@@ -28,23 +28,25 @@ class BiographiesRepository extends ChangeNotifier {
 
   final Future<String> Function() _updatedPathProvider;
   final Future<ByteData> Function(String key) _loadAsset;
-  final Future<List<Book>> Function() _libraryBooks;
+  final Future<List<Book>> Function()? _libraryBooks;
 
   Future<BiographiesBundle>? _loading;
   int _revision = 0;
   int get revision => _revision;
+  int _catalogAuthorRevision = 0;
+
+  /// משתנה בהתקנת חבילת ביוגרפיות או מיפוי מחברים.
+  int get catalogAuthorRevision => _catalogAuthorRevision;
+
   Future<Map<String, String>>? _bundledAuthorLinks;
 
   BiographiesRepository({
     Future<String> Function()? updatedPathProvider,
     Future<ByteData> Function(String key)? loadAsset,
-    Future<List<Book>> Function()? libraryBooks,
+    this._libraryBooks,
   }) : _updatedPathProvider =
            updatedPathProvider ?? AppPaths.getBiographiesPath,
-       _loadAsset = loadAsset ?? rootBundle.load,
-       _libraryBooks =
-           libraryBooks ??
-           (() async => (await DataRepository.instance.library).getAllBooks());
+       _loadAsset = loadAsset ?? rootBundle.load;
 
   /// Loads the bundle once; repeated (also concurrent) calls share the Future.
   ///
@@ -55,8 +57,12 @@ class BiographiesRepository extends ChangeNotifier {
   void invalidateBundle() {
     _loading = null;
     _revision++;
+    _catalogAuthorRevision++;
     notifyListeners();
   }
+
+  /// מסמן שמיפוי המחברים של הקטלוג הוחלף.
+  void invalidateAuthorLinks() => _catalogAuthorRevision++;
 
   /// All entries, in the bundle's order (by era, then by year).
   Future<List<Biography>> loadAll() async => (await loadBundle()).entries;
@@ -83,11 +89,8 @@ class BiographiesRepository extends ChangeNotifier {
     };
   }
 
-  /// The death year that [yearOf] gives each mapped catalog author, by name.
-  ///
-  /// The years are taken in the isolate that decodes the bundle, so the bundle
-  /// is not kept in memory for them. A bundle that a view already loaded is
-  /// used as is. [yearOf] must be a static or top-level function.
+  /// שנת פטירה לכל מחבר ממופה, בלי לשמור את החבילה שלא לצורך.
+  /// [yearOf] חייבת להיות פונקציה סטטית או עליונה כדי להעבירה ל-isolate.
   Future<Map<String, int>> catalogAuthorYears(
     int? Function(Biography biography) yearOf,
   ) async {
@@ -111,21 +114,27 @@ class BiographiesRepository extends ChangeNotifier {
       if (yearOf(entry) case final int year) entry.id: year,
   };
 
-  /// A closure of a static method captures only [yearOf], so it can be sent
-  /// to the isolate.
+  // הלכידה מוגבלת ל-[yearOf] כדי לא להעביר את המאגר ל-isolate.
   static Map<String, int> Function(Uint8List bytes) _decodeYears(
     int? Function(Biography biography) yearOf,
   ) =>
       (bytes) => _yearsOf(BiographiesCodec.decode(bytes), yearOf);
 
-  /// All books of the library, as given to the constructor.
-  Future<List<Book>> libraryBooks() => _libraryBooks();
+  /// מזהה טעינת הקטלוג שמשמשת את [libraryBooks].
+  Object? get libraryCacheIdentity => _libraryBooks == null
+      ? DataRepository.instance.libraryCacheIdentity
+      : null;
+
+  /// כל הספרים בעץ הספרייה.
+  Future<List<Book>> libraryBooks() async =>
+      _libraryBooks?.call() ??
+      DataRepository.instance.library.then((library) => library.getAllBooks());
 
   /// Books of the official library by title, leaving out a title that
   /// several of them share.
   Future<Map<String, Book>> libraryBooksByTitle() async {
     final byTitle = <String, Book?>{};
-    for (final book in await _libraryBooks()) {
+    for (final book in await libraryBooks()) {
       if (!book.isOfficialLibraryBook) continue;
       byTitle[book.title] = byTitle.containsKey(book.title) ? null : book;
     }

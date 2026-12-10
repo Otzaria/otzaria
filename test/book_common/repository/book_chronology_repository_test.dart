@@ -1,14 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
+
+import '../../helpers/memory_settings_cache.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +78,7 @@ void main() {
   BiographiesRepository biographies(
     List<Book> books, {
     void Function()? onBundleRead,
+    bool useApplicationCatalog = false,
   }) {
     final payload = {
       'format': 'biographies-app',
@@ -95,7 +102,7 @@ void main() {
     };
     return BiographiesRepository(
       updatedPathProvider: () async => '${temporary.path}/absent.json.gz',
-      libraryBooks: () async => books,
+      libraryBooks: useApplicationCatalog ? null : () async => books,
       loadAsset: (key) async {
         if (key == BiographiesRepository.bundledAssetKey) onBundleRead?.call();
         return ByteData.sublistView(
@@ -206,6 +213,37 @@ void main() {
     final repo = repository([TextBook(title: 'ישן', author: 'א', id: 7)]);
     await repo.warmUpDeathYearsById();
     expect(repo.cachedDeathYearById(7), 1204);
+  });
+
+  test('reused book ids follow the current library while warming', () async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    final data = DataRepository.instance;
+    addTearDown(data.invalidateLibraryCache);
+    Library catalog(String author) =>
+        Library(categories: [])
+          ..books.add(TextBook(title: 'ספר', author: author, id: 7));
+    final repo = BookChronologyRepository(
+      biographies: biographies([], useApplicationCatalog: true),
+    );
+
+    data.library = Future.value(catalog('א'));
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1204);
+
+    final oldCatalog = Completer<Library>();
+    data.library = oldCatalog.future;
+    expect(repo.cachedDeathYearById(7), isNull);
+    final oldWarmUp = repo.warmUpDeathYearsById();
+    addTearDown(() {
+      if (!oldCatalog.isCompleted) oldCatalog.complete(catalog('א'));
+    });
+
+    data.library = Future.value(catalog('ב'));
+    await repo.warmUpDeathYearsById();
+    expect(repo.cachedDeathYearById(7), 1500);
+    oldCatalog.complete(catalog('א'));
+    await oldWarmUp;
+    expect(repo.cachedDeathYearById(7), 1500);
   });
 
   test(
