@@ -510,7 +510,7 @@ void main() {
       () async {
         // השמות כפי שהם במסד, בסדר הממוין שבו הרשימה מגיעה לצורת הדף.
         final resolved = await _reresolveInOtherBook(
-          category: 'בבלי',
+          category: 'תלמוד, בבלי',
           savedFromBookTitle: 'ברכות',
           savedCommentator: 'תוספות על ברכות',
           otherBookTitle: 'ברכות',
@@ -528,7 +528,7 @@ void main() {
 
     test('רי"ף — תלמוד', () async {
       final resolved = await _reresolveInOtherBook(
-        category: 'בבלי',
+        category: 'תלמוד, בבלי',
         savedFromBookTitle: 'בבא מציעא',
         savedCommentator: 'ריף בבא מציעא',
         otherBookTitle: 'שבת',
@@ -540,7 +540,7 @@ void main() {
 
     test('רלב"ג — תנ"ך', () async {
       final resolved = await _reresolveInOtherBook(
-        category: 'כתובים',
+        category: 'תנ"ך, כתובים',
         savedFromBookTitle: 'שיר השירים',
         savedCommentator: 'רלבג שיר השירים',
         otherBookTitle: 'אסתר',
@@ -552,7 +552,7 @@ void main() {
 
     test('באר היטב — שולחן ערוך', () async {
       final resolved = await _reresolveInOtherBook(
-        category: 'שולחן ערוך',
+        category: 'הלכה, שולחן ערוך',
         savedFromBookTitle: 'שולחן ערוך אורח חיים',
         savedCommentator: 'באר היטב אורח חיים',
         otherBookTitle: 'שולחן ערוך יורה דעה',

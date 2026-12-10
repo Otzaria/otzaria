@@ -547,7 +547,7 @@ void main() {
         'bottom': 'רש"י על בראשית',
         'bottomRight': 'רמב"ן על בראשית',
       },
-      saveToCategory: 'תורה',
+      saveToCategory: 'תנ"ך, תורה',
     );
 
     const commentators = [

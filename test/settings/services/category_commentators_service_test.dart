@@ -22,7 +22,7 @@ void main() {
     );
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       ['רש"י', 'תוספות', 'יכין מקואות'],
     );
   });
@@ -35,19 +35,19 @@ void main() {
     );
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       ['רש"י'],
     );
   });
 
   test('הסריקה מעדיפה את הקטגוריה הספציפית ביותר', () async {
     await CategoryCommentatorsService.save(
-      'משנה תורה',
+      'הלכה, משנה תורה',
       ['כסף משנה'],
       bookTitle: 'משנה תורה',
     );
     await CategoryCommentatorsService.save(
-      'ספר מדע',
+      'הלכה, משנה תורה, ספר מדע',
       ['לחם משנה'],
       bookTitle: 'משנה תורה',
     );
@@ -60,7 +60,7 @@ void main() {
 
   test('בלי קביעה — מוחזר null (נופלים לברירת המחדל מה-DB)', () {
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       isNull,
     );
     expect(CategoryCommentatorsService.loadBaseNames(null), isNull);
@@ -74,7 +74,7 @@ void main() {
     );
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       isEmpty,
     );
   });
@@ -88,7 +88,7 @@ void main() {
     await CategoryCommentatorsService.reset('תלמוד בבלי');
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       isNull,
     );
     expect(
@@ -99,7 +99,7 @@ void main() {
 
   test('getActiveCategory מחזיר את הקטגוריה שממנה תיטען הקביעה', () async {
     await CategoryCommentatorsService.save(
-      'משנה תורה',
+      'הלכה, משנה תורה',
       ['כסף משנה'],
       bookTitle: 'משנה תורה',
     );
@@ -108,7 +108,7 @@ void main() {
       CategoryCommentatorsService.getActiveCategory(
         'הלכה, משנה תורה, ספר מדע',
       ),
-      'משנה תורה',
+      'הלכה, משנה תורה',
     );
     expect(
       CategoryCommentatorsService.getActiveCategory('אוצריא, תנ"ך, תורה'),
@@ -118,7 +118,7 @@ void main() {
 
   test('קביעה לקטגוריה של ספר אחד לא דולפת לספר מענף אחר', () async {
     await CategoryCommentatorsService.save(
-      'תורה',
+      'תנ"ך, תורה',
       ['רש"י על בראשית'],
       bookTitle: 'בראשית',
     );

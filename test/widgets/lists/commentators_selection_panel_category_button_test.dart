@@ -58,7 +58,7 @@ void main() {
   });
 
   testWidgets('עם קטגוריות הכפתור מוצג בכותרת הרשימה', (tester) async {
-    await pump(tester, heCategories: 'אוצריא, תלמוד, תלמוד בבלי');
+    await pump(tester, heCategories: 'אוצריא, תלמוד בבלי');
 
     expect(find.byTooltip(tooltip), findsOneWidget);
   });
@@ -69,7 +69,7 @@ void main() {
     var clearedPerBook = false;
     await pump(
       tester,
-      heCategories: 'אוצריא, תלמוד, תלמוד בבלי',
+      heCategories: 'אוצריא, תלמוד בבלי',
       onCategoryDefaultsSaved: () => clearedPerBook = true,
     );
 
@@ -81,14 +81,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       ['רש"י'],
     );
     expect(clearedPerBook, isTrue);
   });
 
   testWidgets('ביטול הדיאלוג לא שומר דבר', (tester) async {
-    await pump(tester, heCategories: 'אוצריא, תלמוד, תלמוד בבלי');
+    await pump(tester, heCategories: 'אוצריא, תלמוד בבלי');
 
     await tester.tap(find.byTooltip(tooltip));
     await tester.pumpAndSettle();
@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       isNull,
     );
   });
@@ -109,7 +109,7 @@ void main() {
       ['רש"י על ברכות'],
       bookTitle: 'ברכות',
     );
-    await pump(tester, heCategories: 'אוצריא, תלמוד, תלמוד בבלי');
+    await pump(tester, heCategories: 'אוצריא, תלמוד בבלי');
 
     await tester.tap(find.byTooltip(tooltip));
     await tester.pumpAndSettle();
@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד, תלמוד בבלי'),
+      CategoryCommentatorsService.loadBaseNames('אוצריא, תלמוד בבלי'),
       isNull,
     );
   });
