@@ -139,7 +139,7 @@ void main() {
       await rightClick(
         tester,
         (context) => [
-          buildReaderIconRow(
+          buildTextBookActionsRow(
             context: context,
             selection: ReaderMenuSelection('שלום'),
             book: TextBook(title: 'ספר בדיקה', id: 7),
