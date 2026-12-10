@@ -15,6 +15,7 @@ import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
@@ -67,6 +68,8 @@ import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart'
+    show SkeletonLinesObserver, SkeletonLinesTracker;
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
@@ -425,11 +428,18 @@ class _CombinedViewState extends State<CombinedView> {
   Map<String, int> _anchorStyleCache = const {};
 
   bool _disposed = false;
-  final Map<int, GlobalKey> _commentaryCardKeys = {};
+  final Map<int, ({GlobalKey key, SkeletonLinesTracker skeletons})>
+  _commentaryCards = {};
   int? _commentaryRevealLine;
+
+  /// מיקום הפסקה במסך (פיקסלים) וגובה התצוגה כשנפתחו עליה המפרשים: הכרטיס
+  /// נכנס מתחתיה בגלילה הקטנה ביותר מהמקום הזה (issue #6989).
+  ({double sourceTop, double height})? _commentaryRevealPlace;
   int? _commentaryRevealSelectionLine;
   int _lastLinkSelectionRequestId = 0;
   int _commentaryRevealGeneration = 0;
+  int? _scheduledCommentaryGeneration;
+  bool _scheduledCommentaryResize = false;
   bool _commentaryRevealSelectionObserved = false;
   bool _commentaryRevealAtEnd = false;
   HeaderAnchorHandle? _commentaryCardAnchor;
@@ -1169,7 +1179,7 @@ class _CombinedViewState extends State<CombinedView> {
     _anchorHandledCurrentTap = false;
     _localCorrectionActive = _hasLocalCorrections;
     _hasScrolledToInitialPosition = false;
-    _commentaryCardKeys.clear();
+    _commentaryCards.clear();
     _commentaryStorage = PageStorageBucket();
     _anchorStyleSourceLinks = null;
     _anchorStyleCache = const {};
@@ -2914,7 +2924,7 @@ class _CombinedViewState extends State<CombinedView> {
       if (line < 0 || line >= layout.lineCount) continue;
       (selectedLinesByItem[layout.itemForLine(line)] ??= []).add(line);
     }
-    _commentaryCardKeys.removeWhere(
+    _commentaryCards.removeWhere(
       (line, _) => !state.selectedIndices.contains(line),
     );
     final anchor = widget.tab.openingReadingAnchor(state);
@@ -3501,6 +3511,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (_commentaryRevealLine == null) return;
     _commentaryRevealGeneration++;
     _commentaryRevealLine = null;
+    _commentaryRevealPlace = null;
     _commentaryRevealSelectionLine = null;
     _commentaryRevealSelectionObserved = false;
     _commentaryCardAnchor?.cancel();
@@ -3563,18 +3574,42 @@ class _CombinedViewState extends State<CombinedView> {
     }
   }
 
-  void _scheduleCommentaryPosition(int line) {
+  void _scheduleCommentaryPosition(int line, {bool cardResized = false}) {
     final generation = _commentaryRevealGeneration;
+    if (_scheduledCommentaryGeneration == generation) {
+      _scheduledCommentaryResize |= cardResized;
+      return;
+    }
+    _scheduledCommentaryGeneration = generation;
+    _scheduledCommentaryResize = cardResized;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_positionCommentaryCard(line, generation));
+      if (_scheduledCommentaryGeneration != generation) return;
+      final resized = _scheduledCommentaryResize;
+      _scheduledCommentaryGeneration = null;
+      unawaited(
+        _positionCommentaryCard(line, generation, cardResized: resized),
+      );
     });
   }
 
-  Future<void> _positionCommentaryCard(int line, int generation) async {
+  void _onCommentaryCardGeometryChanged(int line) {
+    if (_commentaryRevealLine == line &&
+        _commentaryRevealPlace?.height == _viewportHeight &&
+        _commentaryCardAnchor?.isActive != false) {
+      _scheduleCommentaryPosition(line, cardResized: true);
+    }
+  }
+
+  Future<void> _positionCommentaryCard(
+    int line,
+    int generation, {
+    bool cardResized = false,
+  }) async {
     if (!mounted || generation != _commentaryRevealGeneration) return;
     final lines = widget.tab.lines;
     final scroll = lines.itemController.scrollController;
-    final card = _commentaryCardKeys[line]?.currentContext?.findRenderObject();
+    final registration = _commentaryCards[line];
+    final card = registration?.key.currentContext?.findRenderObject();
     final target = _anchorScrollTargetNotifier.value;
     if (target != null && target.linkKey == null && target.lineIndex == line) {
       // בכותרת היעד יכול להיות פסקה שטרם נבנתה. מגיעים אליה בלי לשנות
@@ -3601,8 +3636,11 @@ class _CombinedViewState extends State<CombinedView> {
     final viewportBox = viewport as RenderBox;
     final top = card.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
     final height = scroll.position.viewportDimension;
+    final bottom = top + card.size.height;
     // עוגן קיים נשמר כל עוד יש לכרטיס מקום גם אחרי צמצום התצוגה.
-    if (_commentaryCardAnchor?.isActive == true && top <= height * 0.25) {
+    if (!cardResized &&
+        _commentaryCardAnchor?.isActive == true &&
+        (top <= height * 0.25 || (top >= 0 && bottom <= height + 0.5))) {
       return;
     }
     final tail = scroll.position.extentAfter + height - top - card.size.height;
@@ -3612,22 +3650,87 @@ class _CombinedViewState extends State<CombinedView> {
         card.size.height + tail <= height + 0.5) {
       return;
     }
-    lines.itemController.listController?.stickTarget = null;
-    if (scroll.position.isScrollingNotifier.value) scroll.jumpTo(scroll.offset);
-    if (top >= 0 && top <= height * 0.15) {
-      _commentaryCardAnchor = lines.itemController.listController
-          ?.preserveHeader(card);
-      return;
-    }
     final state = _textBookBloc.state;
     if (state is! TextBookLoaded) return;
     final index = readingLayoutOf(state).itemForLine(line);
+    // הפסקה נשארת במקומה (issue #6989): גוללים רק כמה שהכרטיס צריך כדי
+    // להיכנס למסך, ולא מעבר לתחילת הפסקה. הגלילה נמדדת מהמקום שבו נפתחו
+    // המפרשים, כך שכרטיס שהתכווץ אחרי הטעינה מחזיר את הפסקה למקומה.
+    final leading = lines.positionsListener.itemPositions.value
+        .where((position) => position.index == index)
+        .firstOrNull
+        ?.itemLeadingEdge;
+    final place =
+        _commentaryRevealPlace ??
+        (
+          sourceTop: leading == null ? -1.0 : leading * height,
+          height: height,
+        );
+    // גובה השלד זמני: גלילה בשבילו מקפיצה את הפסקה וחוזרת. ממתינים לשינוי
+    // הגובה בסוף הטעינה, אלא אם תחילת הכרטיס מחוץ למסך או בסוף הספר.
+    if (!_commentaryRevealAtEnd &&
+        place.height == height &&
+        place.sourceTop >= 0 &&
+        top >= 0 &&
+        top < height &&
+        registration?.skeletons.hasSkeletons == true) {
+      _commentaryRevealPlace = place;
+      _commentaryCardAnchor ??= lines.itemController.listController
+          ?.preserveHeader(card);
+      return;
+    }
+    lines.itemController.listController?.stickTarget = null;
+    if (scroll.position.isScrollingNotifier.value) scroll.jumpTo(scroll.offset);
+    // הגלילה שכבר נוספה מאז שנפתחו המפרשים, לפי מקום הפסקה עכשיו.
+    final moved = place.sourceTop < 0 || leading == null
+        ? 0.0
+        : place.sourceTop - leading * height;
+    final overflow = math.max(0.0, bottom + moved - height);
+    // כרטיס שאין לו מקום גם כשהפסקה בראש המסך עולה עד רבע המסך, כמו קודם:
+    // שם יש מקום לכל גובהו (עד 75% מהמסך) גם אחרי שהמפרשים נטענו.
+    final wanted = place.sourceTop >= 0 && overflow <= place.sourceTop
+        ? overflow
+        : math.max(overflow, top + moved - height * 0.25);
+    final shift = wanted - moved;
+    // שינוי גובה התצוגה נשאר במנגנון העוגן הקיים.
+    if (place.height == height &&
+        top - shift >= 0 &&
+        bottom - shift <= height + 0.5) {
+      _commentaryRevealPlace = place;
+      if (shift.abs() > 0.5) {
+        _commentaryCardAnchor?.cancel();
+        _commentaryCardAnchor = null;
+        await lines.itemController.withoutNotifying(
+          () => lines.itemController.jumpToAsync(
+            index: index,
+            alignment: (top - shift) / height,
+            targetRectResolver: (_, item) {
+              final target = _commentaryCards[line]?.key.currentContext
+                  ?.findRenderObject();
+              if (target is! RenderBox || !target.hasSize) return null;
+              return target.localToGlobal(Offset.zero, ancestor: item) &
+                  target.size;
+            },
+          ),
+        );
+        if (!mounted ||
+            generation != _commentaryRevealGeneration ||
+            !card.attached) {
+          return;
+        }
+      }
+      if (_commentaryCardAnchor?.isActive != true) {
+        _commentaryCardAnchor = lines.itemController.listController
+            ?.preserveHeader(card);
+      }
+      return;
+    }
     await lines.itemController.withoutNotifying(
       () => lines.itemController.jumpToAsync(
         index: index,
         alignment: 0.15,
         targetRectResolver: (_, item) {
-          final target = _commentaryCardKeys[line]?.currentContext
+          final target = _commentaryCards[line]?.key.currentContext
               ?.findRenderObject();
           if (target is! RenderBox || !target.hasSize) return null;
           final offset = target.localToGlobal(Offset.zero, ancestor: item);
@@ -3716,9 +3819,18 @@ class _CombinedViewState extends State<CombinedView> {
   /// קינון SelectionArea שובר את ההעתקה (issue #530).
   Widget _buildCommentaryCard(TextBookLoaded state, int lineIndex) {
     // LayoutBuilder mounts these children after sibling items have been built.
-    // Keep their keys until buildOuterList prunes the deselected source lines.
+    // Keep their registrations until buildOuterList prunes the deselected lines.
+    final registration = _commentaryCards.putIfAbsent(
+      lineIndex,
+      () => (
+        key: GlobalKey(),
+        skeletons: SkeletonLinesTracker(
+          onEmpty: () => _onCommentaryCardGeometryChanged(lineIndex),
+        ),
+      ),
+    );
     return KeyedSubtree(
-      key: _commentaryCardKeys.putIfAbsent(lineIndex, GlobalKey.new),
+      key: registration.key,
       child: PageStorage(
         bucket: _commentaryStorage,
         child: KeyedSubtree(
@@ -3727,21 +3839,34 @@ class _CombinedViewState extends State<CombinedView> {
             state.book.versionTitle,
             lineIndex,
           )),
-          // לכרטיס אזור בחירה משלו; מיקוד הקורא בשחרור העכבר היה מנקה אותו.
-          child: Listener(
-            onPointerDown: (_) => _pointerDownInCommentaryCard = true,
-            child: SelectionContainer.disabled(
-              child: _CommentaryCard(
-                key: ValueKey('commentary_card_$lineIndex'),
-                index: lineIndex,
-                textSize: widget.textSize,
-                openBookCallback: widget.openBookCallback,
-                viewportHeight: _viewportHeight,
-                selectionSyncController: widget.selectionSyncController,
-                searchText: state.searchText,
-                scrollTargetListenable: _anchorScrollTargetNotifier,
-                onScrollTargetHandled: _onCommentaryScrollTargetHandled,
-                onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
+          // כרטיס שגדל אחרי שנפתח (המפרשים נטענו) נכנס למסך מתחת לפסקה, כל
+          // עוד המשתמש לא גלל בעצמו.
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _onCommentaryCardGeometryChanged(lineIndex);
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(
+              // לכרטיס אזור בחירה משלו; מיקוד הקורא בשחרור העכבר היה מנקה אותו.
+              child: Listener(
+                onPointerDown: (_) => _pointerDownInCommentaryCard = true,
+                child: SelectionContainer.disabled(
+                  child: SkeletonLinesObserver(
+                    tracker: registration.skeletons,
+                    child: _CommentaryCard(
+                      key: ValueKey('commentary_card_$lineIndex'),
+                      index: lineIndex,
+                      textSize: widget.textSize,
+                      openBookCallback: widget.openBookCallback,
+                      viewportHeight: _viewportHeight,
+                      selectionSyncController: widget.selectionSyncController,
+                      searchText: state.searchText,
+                      scrollTargetListenable: _anchorScrollTargetNotifier,
+                      onScrollTargetHandled: _onCommentaryScrollTargetHandled,
+                      onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

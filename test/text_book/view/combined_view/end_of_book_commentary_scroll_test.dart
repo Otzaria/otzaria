@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -465,6 +468,121 @@ void main() {
       expect(source.itemLeadingEdge, greaterThanOrEqualTo(-1e-3));
       expect(source.itemLeadingEdge, lessThan(0.15));
       expect(result.card.bottom, lessThanOrEqualTo(880));
+    });
+
+    // issue #6989: הפסקה שעליה נפתחים המפרשים נשארת במקומה, והכרטיס נפתח
+    // מתחתיה כשיש לו מקום במסך.
+    testWidgets('פסקה באמצע המסך נשארת במקומה (issue #6989)', (tester) async {
+      const paragraph = 7;
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 5,
+        content: [
+          for (var i = 0; i < 20; i++)
+            'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+        ],
+        commentaryContent: Future.value('מפרש קצר'),
+      );
+      final before = result.before[paragraph]!.itemLeadingEdge;
+      expect(before, greaterThan(0.15));
+      expect(
+        result.after[paragraph]!.itemLeadingEdge * 880,
+        moreOrLessEquals(before * 880, epsilon: 1),
+      );
+      expect(result.card.top, greaterThanOrEqualTo(0));
+      expect(result.card.bottom, lessThanOrEqualTo(880));
+    });
+
+    // issue #6989: כרטיס שאין לו מקום מתחת לפסקה מעלה אותה רק כמה שהוא צריך.
+    testWidgets('כרטיס גבוה מעלה את הפסקה רק כמה שצריך (issue #6989)', (
+      tester,
+    ) async {
+      const paragraph = 7;
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 5,
+        content: [
+          for (var i = 0; i < 20; i++)
+            'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+        ],
+        commentaryContent: Future.value('מפרש גבוה ${'מילה ' * 800}'),
+      );
+      final source = result.after[paragraph]!;
+      expect(source.itemLeadingEdge, greaterThan(0.01));
+      expect(result.card.bottom, moreOrLessEquals(880, epsilon: 1));
+      expect(result.card.top, greaterThanOrEqualTo(0));
+    });
+
+    // issue #6989: הכרטיס נבנה קודם בגובה השלד ומתכווץ כשהמפרשים נטענים.
+    // הפסקה לא עולה מעל מקומה הסופי בדרך, והמקום הסופי מחושב לפי הגובה
+    // הסופי של הכרטיס.
+    for (final words in [2, 20, 60]) {
+      testWidgets('טעינה מאוחרת: הפסקה לא קופצת ($words מילים, issue #6989)', (
+        tester,
+      ) async {
+        const paragraph = 8;
+        final tops = <double>[];
+        final content = Completer<String>();
+        final result = await tapParagraph(
+          tester,
+          paragraph,
+          jumpIndex: 5,
+          content: [
+            for (var i = 0; i < 20; i++)
+              'פסקה$i ${List.filled(12, 'מילה$i').join(' ')}',
+          ],
+          commentaryContent: content.future,
+          afterOpening: (tab) async {
+            for (var frame = 0; frame < 60; frame++) {
+              if (frame == 10) content.complete('מפרש ${'מילה ' * words}');
+              await tester.pump(const Duration(milliseconds: 16));
+              final item = tab.lines.positionsListener.itemPositions.value
+                  .where((p) => p.index == paragraph)
+                  .firstOrNull;
+              if (item != null) tops.add(item.itemLeadingEdge * 880);
+            }
+          },
+        );
+        final before = result.before[paragraph]!.itemLeadingEdge * 880;
+        final last = result.after[paragraph]!.itemLeadingEdge * 880;
+        expect(tops.reduce(math.min), greaterThanOrEqualTo(last - 1));
+        expect(result.card.bottom, lessThanOrEqualTo(880.5));
+        // המיקום הסופי מינימלי: או שהפסקה לא זזה, או שהכרטיס צמוד לתחתית.
+        expect(
+          (last - before).abs() < 1 || (result.card.bottom - 880).abs() < 1,
+          isTrue,
+          reason: 'before=$before final=$last card=${result.card}',
+        );
+      });
+    }
+
+    testWidgets('טעינה בגובה קבוע חושפת את תחתית הכרטיס (issue #6989)', (
+      tester,
+    ) async {
+      const paragraph = 4;
+      const surface = Size(620, 300);
+      final content = Completer<String>();
+      final result = await tapParagraph(
+        tester,
+        paragraph,
+        jumpIndex: 0,
+        content: [
+          for (var i = 0; i < 20; i++) 'פסקה $i',
+        ],
+        surfaceSize: surface,
+        commentaryContent: content.future,
+        afterOpening: (tab) async {
+          final card = find.byKey(const ValueKey('commentary_card_4'));
+          expect(tester.getRect(card).bottom, greaterThan(surface.height));
+          expect(tester.getSize(card).height, surface.height * 0.75);
+          content.complete('מפרש ${'מילה ' * 800}');
+        },
+      );
+      expect(result.card.height, surface.height * 0.75);
+      expect(result.card.bottom, closeTo(surface.height, 0.5));
+      expect(result.after[paragraph]!.itemLeadingEdge, greaterThan(0));
     });
 
     group('שינוי גובה התצוגה עם כרטיס מפרשים פתוח', () {
