@@ -73,13 +73,17 @@ function New-Scenario {
 }
 
 function Invoke-Assistant {
-  param([string]$Exe, $S)
+  param([string]$Exe, $S, [switch]$CacheProbe, [string]$CacheProfile)
   $result = Join-Path $S.Dir 'result.txt'
+  if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result }
   $log = Join-Path $S.Dir 'setup.log'
   $argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log",
-    "/DevDir=$($S.Rel)", "/DevManifest=$($S.Manifest)", "/DevTag=$($S.Tag)", "/DevCache=$($S.Cache)",
+    "/DevDir=$($S.Rel)", "/DevManifest=$($S.Manifest)", "/DevTag=$($S.Tag)",
     "/DevOut=$($S.Out)", "/DevResult=$result")
+  if ($CacheProfile) { $argList += "/DevCacheProfile=$CacheProfile" }
+  else { $argList += "/DevCache=$($S.Cache)" }
   if ($S.Run) { $argList += "/DevRun=$($S.Run)" }
+  if ($CacheProbe) { $argList += '/DevCacheProbe=1' }
   $p = Start-Process -FilePath $Exe -ArgumentList $argList -PassThru
   if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "$($S.Name): the assistant did not finish in 180 s" }
   $values = @{}
@@ -244,6 +248,67 @@ $s = New-Scenario 'empty-tampered-manifest' -Manifest 'otzaria-release-manifest.
 $null = Assert-Outcome 'empty pin, tampered legacy manifest' $s $EmptyExe $emptyGood
 $s = New-Scenario 'empty-run'; $s.Run = Join-Path $s.Out 'evil.exe'
 $null = Assert-Outcome 'empty pin, run target is not checked' $s $EmptyExe (Merge $emptyGood @{ 'run' = 'ok' })
+
+$s = New-Scenario 'cache-lease'
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe
+Assert-That 'cache probe allowed separate output and acquired a real lease' (
+  $r['done'] -eq '1' -and $r['inside'] -eq 'fail' -and $r['lease'] -eq 'ok')
+Assert-That 'exclusive lease was detected and removed on close' (
+  $r['locked'] -eq 'ok' -and $r['released'] -eq 'ok')
+
+$s = New-Scenario 'cache-junction-and-busy'
+$s.Out = Join-Path $s.Dir 'cache-alias'
+New-Item -ItemType Junction -Path $s.Out -Target $s.Cache | Out-Null
+$leases = @()
+try {
+  foreach ($i in 1..32) {
+    $lease = Join-Path $s.Cache ".assistant-$i.lease"
+    $leases += [IO.File]::Open($lease, 'CreateNew', 'ReadWrite', 'None')
+  }
+  $r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe
+  Assert-That 'cache junction was identified and occupied leases were refused' (
+    $r['done'] -eq '1' -and $r['inside'] -eq 'ok' -and $r['lease'] -eq 'fail')
+} finally {
+  foreach ($lease in $leases) { $lease.Dispose() }
+}
+
+$s = New-Scenario 'cache-root-ownership'
+$profile = Join-Path $s.Dir 'profile'
+$base = Join-Path $profile 'Otzaria\DownloadAssistant'
+$managed = Join-Path $base 'managed-cache'
+$downloads = Join-Path $managed 'downloads-v1'
+$legacy = Join-Path $base 'cache'
+$null = New-Item -ItemType Directory -Path (Join-Path $legacy 'downloads-v1')
+$userFile = Join-Path $legacy 'downloads-v1\user-file.txt'
+[IO.File]::WriteAllText($userFile, 'user data')
+$leaseFile = Join-Path $legacy 'downloads-v1\.assistant-1.lease'
+[IO.File]::WriteAllText($leaseFile, 'user data')
+$null = New-Item -ItemType Junction -Path $managed -Target $legacy
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
+Assert-That 'a redirected managed-cache ancestor never opens a lease in legacy' (
+  $r['done'] -eq '1' -and $r['lease'] -eq 'fail' -and [IO.File]::ReadAllText($leaseFile) -eq 'user data')
+[IO.Directory]::Delete($managed)
+$null = New-Item -ItemType Directory -Path $managed
+$null = New-Item -ItemType Junction -Path $downloads -Target (Split-Path $userFile)
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
+Assert-That 'a redirected downloads-v1 root never opens a lease in legacy' (
+  $r['done'] -eq '1' -and $r['lease'] -eq 'fail' -and [IO.File]::ReadAllText($leaseFile) -eq 'user data')
+[IO.Directory]::Delete($downloads)
+$null = New-Item -ItemType Directory -Path $downloads
+$unownedFile = Join-Path $downloads 'user-file.txt'
+[IO.File]::WriteAllText($unownedFile, 'user data')
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
+Assert-That 'a pre-existing nonempty directory without an ownership marker is preserved' (
+  $r['done'] -eq '1' -and $r['lease'] -eq 'fail' -and [IO.File]::ReadAllText($unownedFile) -eq 'user data')
+
+[IO.File]::Delete($unownedFile)
+[IO.Directory]::Delete($downloads)
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
+Assert-That 'a new cache is marked and accepts a lease' (
+  $r['done'] -eq '1' -and $r['lease'] -eq 'ok' -and $r['released'] -eq 'ok')
+$r = Invoke-Assistant -Exe $EmptyExe -S $s -CacheProbe -CacheProfile $profile
+Assert-That 'a previously marked cache is reopened' (
+  $r['done'] -eq '1' -and $r['lease'] -eq 'ok' -and $r['released'] -eq 'ok')
 
 Write-Host ''
 Write-Host '=== summary ==='
