@@ -63,6 +63,17 @@ void main() {
     expect(find.byTooltip(tooltip), findsOneWidget);
   });
 
+  testWidgets('הדיאלוג מציג את שם הקטגוריה בלבד, בלי הנתיב שמעליה (#6986)', (
+    tester,
+  ) async {
+    await pump(tester, heCategories: 'הלכה, שולחן ערוך');
+
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+
+    expect(find.text('קטגוריה: שולחן ערוך'), findsOneWidget);
+  });
+
   testWidgets('אישור הדיאלוג שומר לקטגוריה ומפעיל את ניקוי הפר-ספרי', (
     tester,
   ) async {
