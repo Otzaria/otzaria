@@ -1943,8 +1943,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/timezone"
-      ref: da2fd8a52e7a0dcc040c788b1baab77df4901025
-      resolved-ref: da2fd8a52e7a0dcc040c788b1baab77df4901025
+      ref: ce13b740535193182422f29013a5a8463be3db49
+      resolved-ref: ce13b740535193182422f29013a5a8463be3db49
       url: "https://github.com/Otzaria/labs.git"
     source: git
     version: "0.11.3-wip"

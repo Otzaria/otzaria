@@ -206,7 +206,7 @@ dependency_overrides:
   timezone:
     git:
       url: https://github.com/Otzaria/labs.git
-      ref: da2fd8a52e7a0dcc040c788b1baab77df4901025
+      ref: ce13b740535193182422f29013a5a8463be3db49
       path: pkgs/timezone
   # TODO: לחזור לגרסה הרשמית אחרי מיזוג ושחרור brendan-duncan/archive#438.
   archive:
