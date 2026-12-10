@@ -147,6 +147,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/plugins/services/reader_location_tracker.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_step.dart';
 import 'package:otzaria/tour/view/tour_overlay_screen.dart';
@@ -422,7 +423,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool _isSearchOpen = false;
   bool _isFindRefOpen = false;
   bool _isReadingSettingsPanelOpen = false;
-  // לזמן ההפעלה בלבד, בלי הגדרה (#6996).
+  // לזמן ההפעלה בלבד, בלי הגדרה.
   bool _isNavRailHidden = false;
   bool _isToolsLauncherOpen = false;
   bool _openGenesisForTour = false;
@@ -3248,6 +3249,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
       ],
       child: MultiBlocListener(
         listeners: [
+          // הסיור מצביע על פריטי סרגל הניווט, ולכן מציג אותו אם הוסתר.
+          BlocListener<TourCubit, TourState>(
+            bloc: _tourCubit,
+            listenWhen: (previous, current) =>
+                !previous.isActive && current.isActive,
+            listener: (context, state) {
+              if (_isNavRailHidden) setState(() => _isNavRailHidden = false);
+            },
+          ),
           BlocListener<NavigationBloc, NavigationState>(
             listenWhen: (previous, current) =>
                 previous.currentScreen != current.currentScreen ||
@@ -4105,14 +4115,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     final railWidth = isCompactRail
                                         ? NavRailItem.compactWidth
                                         : NavRailItem.width;
-                                    // הסיור מצביע על פריטי הסרגל, ולכן מציג אותו.
                                     final showRail =
                                         isLandscape &&
                                         !isImmersive &&
-                                        (!_isNavRailHidden ||
-                                            context.select(
-                                              (TourCubit c) => c.state.isActive,
-                                            ));
+                                        !_isNavRailHidden;
                                     // צורת העץ קבועה בשני הכיוונים: הסתרה היא
                                     // מידה 0 ולא הוצאה מהעץ — החלפת Row/Column
                                     // הורסת את ה-PageView וכל מסך (כולל WebView
