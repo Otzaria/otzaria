@@ -170,7 +170,7 @@ void main() {
         _payloadAndIsolate,
       );
       // decode נקרא באותו closure שמריץ את ה-SELECT על החיבור המשני.
-      expect(readIn.$2, 'UserStateWrite');
+      expect(readIn.$2, 'UserStateRead');
       expect(readIn.$1, large);
       expect(await store.read('history', 'history'), large);
 

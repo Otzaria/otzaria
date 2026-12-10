@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/user_state/pending_report_store.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/core/user_state/user_state_list_store.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory tmp;
@@ -25,7 +29,7 @@ void main() {
 
   List<String> asideFiles() => tmp
       .listSync()
-      .map((e) => e.uri.pathSegments.last)
+      .map((entry) => p.basename(entry.path))
       .where((name) => name.startsWith('user_state.db.corrupt-'))
       .where((name) => !name.endsWith('-wal') && !name.endsWith('-shm'))
       .toList();
@@ -60,6 +64,28 @@ void main() {
       );
       expect(UserStateDatabase.isCorruptionError(StateError('x')), isFalse);
     });
+
+    test('שגיאת פענוח שמכילה טקסט של SQLite נשארת שגיאת פענוח', () {
+      expect(
+        UserStateDatabase.isCorruptionError(
+          const FormatException('Unexpected character', 'SqliteException(11)'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('מזהה שגיאת SQLite שהגיעה כ-RemoteError מ-isolate', () {
+      return expectLater(
+        Isolate.run(_uncaughtSqliteCorruption),
+        throwsA(
+          isA<RemoteError>().having(
+            UserStateDatabase.isCorruptionError,
+            'isCorruptionError',
+            isTrue,
+          ),
+        ),
+      );
+    });
   });
 
   test('קובץ שאינו מסד מועבר הצידה ונפתח מסד חדש', () async {
@@ -71,6 +97,54 @@ void main() {
 
     expect((await store.load(1))!.currentIndex, 0);
     expect(asideFiles(), hasLength(1));
+  });
+
+  test('פתיחה אחרי שחזור שנקטע מחזירה גם טרנזקציה שנשארה ב-WAL', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await seed.database;
+    seed.close();
+
+    final raw = openWritableDatabase(path, 'test');
+    raw.config.setIntConfig(1006, 1); // SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE
+    raw.execute(
+      'INSERT INTO window_sessions '
+      '(slot, tabs_json, current_index, updated_at) VALUES (1, ?, 3, 0)',
+      ['[{"a":1}]'],
+    );
+    raw.close();
+
+    final staging = Directory('$path.corrupt-pending')..createSync();
+    File('${staging.path}/replacement.db').writeAsStringSync('partial');
+    final original = '${staging.path}/original.db';
+    File(path).renameSync(original);
+    File('$path-wal').renameSync('$original-wal');
+
+    db = UserStateDatabase.openAt(path);
+    final session = await WindowSessionStore(database: db).load(1);
+    expect(session?.tabsJson, '[{"a":1}]');
+    expect(session?.currentIndex, 3);
+    expect(staging.existsSync(), isFalse);
+  });
+
+  test('קובץ שהופיע בזמן החלפה משאיר את שני המסדים ואת ההעתק', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await WindowSessionStore(
+      database: seed,
+    ).save(1, tabsJson: '[]', currentIndex: 3);
+    seed.close();
+
+    final staging = Directory('$path.corrupt-pending')..createSync();
+    final original = File(path).renameSync(p.join(staging.path, 'original.db'));
+    final replacement = original.copySync(
+      p.join(staging.path, 'replacement.db'),
+    );
+    final unexpected = File(path)..writeAsStringSync('another process');
+
+    db = UserStateDatabase.openAt(path);
+    await expectLater(db!.database, throwsA(isA<FileSystemException>()));
+    expect(original.existsSync(), isTrue);
+    expect(replacement.existsSync(), isTrue);
+    expect(unexpected.readAsStringSync(), 'another process');
   });
 
   test('טבלה פגומה: הכתיבה מצליחה, ושאר הטבלאות מועתקות', () async {
@@ -93,6 +167,41 @@ void main() {
     expect(session!.tabsJson, '[{"a":1}]');
     expect(session.currentIndex, 2);
     expect(asideFiles(), isNotEmpty);
+  });
+
+  test('כשל כתיבה למסד החלופי משאיר את המקור במקומו', () async {
+    final seed = UserStateDatabase.openAt(path);
+    await UserStateListStore(database: seed)
+        .write('history', 'items', ['saved']);
+    (await seed.database).execute(
+      'ALTER TABLE lists ADD COLUMN unknown_to_this_version TEXT',
+    );
+    seed.close();
+    _corruptRootPage(path, 'window_sessions');
+
+    db = UserStateDatabase.openAt(path);
+    await expectLater(
+      WindowSessionStore(database: db).save(1, tabsJson: '[]', currentIndex: 0),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(await UserStateListStore(database: db).read('history', 'items'), [
+      'saved',
+    ]);
+    expect(asideFiles(), isEmpty);
+  });
+
+  test('שחזור שומר את מזהי הדיווחים שכבר הוקצו', () async {
+    final seed = UserStateDatabase.openAt(path);
+    final reports = PendingReportStore(database: seed);
+    final previousId = await reports.add('test', {});
+    await reports.deleteIds([previousId]);
+    seed.close();
+    _corruptRootPage(path, 'lists');
+
+    db = UserStateDatabase.openAt(path);
+    await UserStateListStore(database: db).write('history', 'items', ['new']);
+    final nextId = await PendingReportStore(database: db).add('test', {});
+    expect(nextId, greaterThan(previousId));
   });
 
   test('פגם שני באותו נתיב זורק את שגיאת SQLite ולא מנסה שוב', () async {
@@ -123,6 +232,14 @@ void main() {
     await store.save(1, tabsJson: '[]', currentIndex: 4);
 
     expect((await store.load(1))!.currentIndex, 4);
+
+    db!.overridePath(path);
+    File(path).writeAsBytesSync(List.filled(8192, 0x42));
+    await expectLater(
+      store.save(1, tabsJson: '[]', currentIndex: 0),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(asideFiles(), hasLength(1));
   });
 
   test('mutate על טבלה פגומה רץ שוב על המסד החדש', () async {
@@ -138,6 +255,16 @@ void main() {
     expect(await lists.read('history', 'items'), ['b']);
     expect(asideFiles(), hasLength(1));
   });
+}
+
+Future<void> _uncaughtSqliteCorruption() {
+  scheduleMicrotask(() {
+    throw SqliteException(
+      extendedResultCode: SqlError.SQLITE_CORRUPT,
+      message: 'database disk image is malformed',
+    );
+  });
+  return Completer<void>().future;
 }
 
 /// ממלא את עמוד השורש של [table] בזבל, כך שכל גישה אליו זורקת CORRUPT.

@@ -7,6 +7,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
+import 'package:path/path.dart' as p;
 
 /// מסד מצב המשתמש המשותף לכל החלונות: היסטוריה, סימניות, שולחנות, סשני
 /// חלונות ותורי דיווח.
@@ -30,8 +31,9 @@ class UserStateDatabase {
   String? _path;
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
+  Future<Database>? _opening;
   Future<bool>? _recovery;
-  String? _recoveredPath;
+  final Set<String> _recoveredPaths = {};
   int _recoveryAttempts = 0;
 
   /// הפתיחה האחרונה יצרה את הקובץ — אין בו עדיין גרסת סכמה.
@@ -57,15 +59,20 @@ class UserStateDatabase {
     return _connection();
   }
 
-  /// הפתיחה עצלה וסינכרונית.
   Future<Database> _connection() async {
-    final open = _database;
-    if (open != null) return open;
+    if (_database case final open?) return open;
+    return _opening ??= _openConnection().whenComplete(() => _opening = null);
+  }
+
+  Future<Database> _openConnection() async {
     final path =
         _pathOverride ?? await AppPaths.resolveNotesDbPath('user_state.db');
-    // בזמן השחזור הקובץ החדש עוד נכתב; פתיחה מקבילה הייתה דורסת חיבור.
     if (_recovery case final running?) await running;
     if (_database case final db?) return db;
+    final pending = _pendingRecovery(path);
+    if (debugWriteInline ? pending.existsSync() : await pending.exists()) {
+      await _runRecoveryJob(path, _finishPendingRecovery);
+    }
     try {
       return _database = _open(path);
     } catch (error) {
@@ -201,10 +208,28 @@ class UserStateDatabase {
     return _retryAfterRecovery(() async => body(await _connection()));
   }
 
-  /// מריץ את [body] על חיבור משני ב-isolate. כתיבה — רק מתוך [runInWriteQueue];
-  /// קריאה בלבד מותרת גם מחוצה לו. [body] נשלח ל-isolate, ולכן נוצר בפונקציה סטטית.
+  /// מריץ את [body] על חיבור משני ב-isolate מתוך [runInWriteQueue].
   Future<R> runOnWriteConnection<R>(FutureOr<R> Function(Database db) body) =>
       _onWriteConnection(_path!, body, inline: debugWriteInline);
+
+  /// קריאה מקבילית בחיבור שאינו יוצר קובץ אם שחזור מתבצע בזמן הפתיחה שלו.
+  Future<R> runOnReadConnection<R>(R Function(Database db) read) {
+    final job = _readJob(_path!, read);
+    return debugWriteInline
+        ? Future.sync(job)
+        : Isolate.run(job, debugName: 'UserStateRead');
+  }
+
+  static R Function() _readJob<R>(String path, R Function(Database db) read) =>
+      () {
+        final db = sqlite3.open(path, mode: OpenMode.readOnly);
+        try {
+          db.execute('PRAGMA busy_timeout=5000');
+          return read(db);
+        } finally {
+          db.close();
+        }
+      };
 
   Future<void> _runWriteBatch(
     Future<void>? previous,
@@ -268,8 +293,8 @@ class UserStateDatabase {
     if (error is SqliteException) {
       code = error.resultCode;
     } else {
-      final match = RegExp(r'SqliteException\((\d+)\)').firstMatch('$error');
-      code = match == null ? null : int.parse(match.group(1)!);
+      final match = RegExp(r'^SqliteException\((\d+)\)').firstMatch('$error');
+      code = int.tryParse(match?.group(1) ?? '');
     }
     return code != null &&
         const {
@@ -279,15 +304,15 @@ class UserStateDatabase {
   }
 
   /// פעם אחת לכל נתיב: מעביר את הקובץ הפגום הצידה, מעתיק ממנו למסד חדש את
-  /// השורות שעוד נקראות, ופותח את החדש. `false` — המסד נשאר כמו שהיה.
+  /// השורות שעוד נקראות, ופותח את החדש.
   Future<bool> _recover(String path, Object error) {
     if (_recovery case final running?) return running;
-    if (_recoveredPath == path || _recoveryAttempts >= 3) {
+    if (_recoveredPaths.contains(path) || _recoveryAttempts >= 3) {
       return Future.value(false);
     }
     _recoveryAttempts++;
     final run = _recovery = _recoverOnce(path, error).then((recovered) {
-      if (recovered) _recoveredPath = path;
+      if (recovered) _recoveredPaths.add(path);
       return recovered;
     });
     run.whenComplete(() => _recovery = null).ignore();
@@ -299,68 +324,100 @@ class UserStateDatabase {
     _database = null;
     try {
       db?.close();
-    } catch (_) {}
-    final aside = '$path.corrupt-${DateTime.now().millisecondsSinceEpoch}';
-    try {
-      File(path).renameSync(aside);
-    } catch (renameError) {
-      _logRecovery(error, {'העברה הצידה נכשלה': '$renameError'});
-      if (db != null) _reopenBestEffort(path);
-      return false;
-    }
-    // WAL ישן ליד המסד החדש היה מוחל עליו; אם אינו זז — מחזירים הכול.
-    final wal = File('$path-wal');
-    try {
-      if (wal.existsSync()) wal.renameSync('$aside-wal');
-    } catch (walError) {
-      _logRecovery(error, {'העברת ה-WAL נכשלה': '$walError'});
-      try {
-        File(aside).renameSync(path);
-      } catch (_) {}
-      _reopenBestEffort(path);
-      return false;
-    }
-    try {
-      File('$path-shm').renameSync('$aside-shm');
-    } catch (_) {}
-    Map<String, int> salvaged = const {};
-    try {
-      salvaged = debugWriteInline
-          ? _salvage(aside, path)
-          : await Isolate.run(
-              _salvageJob(aside, path),
-              debugName: 'UserStateSalvage',
-            );
-    } catch (salvageError) {
-      _logRecovery(error, {'העתקה נכשלה': '$salvageError'});
-    }
-    _reopenBestEffort(path);
-    _logRecovery(error, {
-      'הקובץ הפגום': aside,
-      for (final MapEntry(:key, :value) in salvaged.entries)
-        'שורות ב-$key': '$value',
-    });
-    return _database != null;
-  }
-
-  void _reopenBestEffort(String path) {
-    try {
+      final (aside, salvaged) = await _runRecoveryJob(path, _recoverOnDisk);
       _database = _open(path);
-    } catch (reopenError) {
-      debugPrint('[UserStateDatabase] reopen failed: $reopenError');
+      ErrorLogFile.appendInBackground(
+        title: 'מסד מצב המשתמש היה פגום ונוצר מחדש',
+        error: error,
+        details: {
+          'הקובץ הפגום': aside,
+          for (final MapEntry(:key, :value) in salvaged.entries)
+            'שורות ב-$key': '$value',
+        },
+      );
+      return true;
+    } catch (recoveryError, stackTrace) {
+      ErrorLogFile.appendInBackground(
+        title: 'שחזור מסד מצב המשתמש נכשל',
+        error: recoveryError,
+        stackTrace: stackTrace,
+        details: {'שגיאת המקור': '$error', 'המסד': path},
+      );
+      return false;
     }
   }
 
-  // static: closure בתוך מתודת מופע הייתה לוכדת את this ונכשלת בשליחה.
-  static Map<String, int> Function() _salvageJob(String from, String to) =>
-      () => _salvage(from, to);
+  static Future<R> _runRecoveryJob<R>(String path, R Function(String) work) =>
+      debugWriteInline
+      ? Future.sync(() => work(path))
+      : Isolate.run(() => work(path), debugName: 'UserStateSalvage');
 
-  static void _logRecovery(Object error, Map<String, String?> details) {
-    ErrorLogFile.appendInBackground(
-      title: 'מסד מצב המשתמש היה פגום ונוצר מחדש',
-      error: error,
-      details: details,
-    );
+  static Directory _pendingRecovery(String path) =>
+      Directory('$path.corrupt-pending');
+
+  static const _replacementName = 'replacement.db';
+
+  static (String, Map<String, int>) _recoverOnDisk(String path) {
+    final pending = _pendingRecovery(path);
+    if (pending.existsSync()) {
+      throw FileSystemException('Recovery is already pending', pending.path);
+    }
+    pending.createSync();
+    final original = p.join(pending.path, 'original.db');
+    final replacement = p.join(pending.path, _replacementName);
+    final Map<String, int> counts;
+    try {
+      counts = _salvage(path, replacement);
+      File(path).renameSync(original);
+      _moveSidecars(path, original);
+      if (File(path).existsSync()) throw _unexpectedDatabase(path);
+      File(replacement).renameSync(path);
+    } catch (_) {
+      _finishPendingRecovery(path);
+      rethrow;
+    }
+    return (_finishPendingRecovery(path)!, counts);
+  }
+
+  static String? _finishPendingRecovery(String path) {
+    final pending = _pendingRecovery(path);
+    if (!pending.existsSync()) return null;
+    final original = File(p.join(pending.path, 'original.db'));
+    if (original.existsSync()) {
+      // אם ההחלפה נקטעה, מחזירים את המסד רק אחרי שכל קובצי הליווי במקומם.
+      if (!File(path).existsSync()) {
+        _moveSidecars(original.path, path);
+        original.renameSync(path);
+      } else {
+        if (File(p.join(pending.path, _replacementName)).existsSync()) {
+          throw _unexpectedDatabase(path);
+        }
+        final archive =
+            '$path.corrupt-${DateTime.now().microsecondsSinceEpoch}';
+        try {
+          return p.join(pending.renameSync(archive).path, 'original.db');
+        } on FileSystemException catch (error) {
+          debugPrint('[UserStateDatabase] archive rename failed: $error');
+          return original.path;
+        }
+      }
+    }
+    pending.deleteSync(recursive: true);
+    return null;
+  }
+
+  static FileSystemException _unexpectedDatabase(
+    String path,
+  ) => FileSystemException(
+    'Active database appeared before recovery could publish its replacement',
+    path,
+  );
+
+  static void _moveSidecars(String from, String to) {
+    for (final suffix in ['-wal', '-shm', '-journal']) {
+      final sidecar = File('$from$suffix');
+      if (sidecar.existsSync()) sidecar.renameSync('$to$suffix');
+    }
   }
 
   static const _tables = [
@@ -374,56 +431,98 @@ class UserStateDatabase {
   /// מעתיק שורה אחר שורה עד העמוד הפגום הראשון בכל טבלה; מחזיר כמה שורות
   /// הועתקו מכל טבלה.
   static Map<String, int> _salvage(String from, String to) {
-    final target = openWritableDatabase(to, 'UserStateSalvage');
+    // מסד ב-DELETE מועבר למקומו כקובץ אחד, לאחר ה-COMMIT והסגירה.
+    final target = sqlite3.open(to);
     final counts = <String, int>{};
     try {
-      _createSchema(target);
-      final Database source;
-      try {
-        source = sqlite3.open(from, mode: OpenMode.readOnly);
-      } catch (_) {
-        return counts;
-      }
-      try {
-        for (final table in _tables) {
-          counts[table] = _copyTable(source, target, table);
+      target.execute('PRAGMA journal_mode=DELETE');
+      withTransaction(target, () {
+        _createSchema(target);
+        final source = sqlite3.open(from, mode: OpenMode.readOnly);
+        try {
+          source.execute('BEGIN');
+          for (final table in _tables) {
+            counts[table] = _copyTable(source, target, table);
+          }
+          _restoreReportSequence(source, target);
+        } finally {
+          source.close();
         }
         target.execute('PRAGMA user_version = $_schemaVersion');
-      } finally {
-        source.close();
-      }
+      });
     } finally {
-      closeWithCheckpoint(target);
+      target.close();
     }
     return counts;
   }
 
   static int _copyTable(Database source, Database target, String table) {
+    final PreparedStatement query;
+    try {
+      query = source.prepare('SELECT * FROM $table');
+    } on SqliteException catch (error) {
+      if (_unreadableTable(error, table)) return 0;
+      rethrow;
+    }
     var copied = 0;
     try {
-      final rows = source.prepare('SELECT * FROM $table').selectCursor();
-      withTransaction(target, () {
-        while (_nextRow(rows)) {
-          final row = rows.current;
-          final columns = row.keys.join(', ');
-          final marks = List.filled(row.length, '?').join(', ');
-          target.execute(
-            'INSERT OR IGNORE INTO $table ($columns) VALUES ($marks)',
-            row.values.toList(),
-          );
-          copied++;
-        }
-      });
-    } catch (_) {}
+      final rows = query.selectCursor();
+      while (_nextRow(rows)) {
+        final row = rows.current;
+        final columns = row.keys.join(', ');
+        final marks = List.filled(row.length, '?').join(', ');
+        target.execute(
+          'INSERT OR IGNORE INTO $table ($columns) VALUES ($marks)',
+          row.values.toList(),
+        );
+        copied += target.updatedRows;
+      }
+    } finally {
+      query.close();
+    }
     return copied;
   }
+
+  static void _restoreReportSequence(Database source, Database target) {
+    final int? sequence;
+    try {
+      sequence = firstIntValue(
+        source.select('''
+        SELECT max(seq) FROM sqlite_sequence
+        WHERE name = 'pending_reports' AND typeof(seq) = 'integer'
+      '''),
+      );
+    } on SqliteException catch (error) {
+      if (_unreadableTable(error, 'sqlite_sequence')) return;
+      rethrow;
+    }
+    if (sequence == null) return;
+
+    // שליחה שכבר החלה עשויה למחוק לפי rowid אחרי שהשחזור מסתיים.
+    target.execute(
+      "DELETE FROM sqlite_sequence WHERE name = 'pending_reports'",
+    );
+    target.execute(
+      '''
+      INSERT INTO sqlite_sequence (name, seq)
+      SELECT 'pending_reports', max(?, coalesce(max(id), 0)) FROM pending_reports
+    ''',
+      [sequence],
+    );
+  }
+
+  static bool _unreadableTable(SqliteException error, String table) =>
+      isCorruptionError(error) ||
+      (error.resultCode == SqlError.SQLITE_ERROR &&
+          error.message == 'no such table: $table');
 
   /// שגיאה באמצע הסריקה עוצרת אותה, ומה שכבר הועתק נשמר.
   static bool _nextRow(IteratingCursor rows) {
     try {
       return rows.moveNext();
-    } catch (_) {
-      return false;
+    } on SqliteException catch (error) {
+      if (isCorruptionError(error)) return false;
+      rethrow;
     }
   }
 
