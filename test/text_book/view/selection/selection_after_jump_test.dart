@@ -166,8 +166,8 @@ void main() {
     final dynamic state = tester.state(find.byType(CombinedView));
     final region = tester.state<SelectableRegionState>(
       find.descendant(
-        of: find.byType(SelectionArea),
-        matching: find.byType(SelectableRegion),
+        of: find.bySubtype<SelectionArea>(),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
     region.selectAll();

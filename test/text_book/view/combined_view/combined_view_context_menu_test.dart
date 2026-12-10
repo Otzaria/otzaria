@@ -97,7 +97,7 @@ void main() {
 
     if (selection != null) {
       final area = tester.widget<SelectionArea>(
-        find.byType(SelectionArea).first,
+        find.bySubtype<SelectionArea>().first,
       );
       area.onSelectionChanged!(SelectedContent(plainText: selection));
       await tester.pump();
