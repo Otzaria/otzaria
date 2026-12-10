@@ -8,8 +8,13 @@ import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 /// ("רמב"ן" ולא "רמב"ן על ברכות"), והטעינה סורקת את שרשרת הקטגוריות של
 /// הספר מהספציפית לכללית — באותה סמנטיקה של הגדרות הקטגוריה בצורת הדף.
 class CategoryCommentatorsService {
-  static const String _keyPrefix = 'commentators_category_';
   static const String _separator = '||';
+
+  static String _key(String category) =>
+      categorySettingsStorageKey(commentatorsCategorySettingsPrefix, category);
+
+  static String _legacyKey(String category) =>
+      '$commentatorsCategorySettingsPrefix${categoryDisplayName(category)}';
 
   /// בחירה ריקה שנשמרה במפורש (להבדיל מהיעדר קביעה).
   static const String _emptyMarker = '__EMPTY__';
@@ -30,8 +35,8 @@ class CategoryCommentatorsService {
         baseNames.add(base);
       }
     }
-    await Settings.setValue<String>(
-      '$_keyPrefix$category',
+    await _save(
+      category,
       baseNames.isEmpty ? _emptyMarker : baseNames.join(_separator),
     );
   }
@@ -41,7 +46,7 @@ class CategoryCommentatorsService {
   static List<String>? loadBaseNames(String? heCategories) {
     final category = getActiveCategory(heCategories);
     if (category == null) return null;
-    final raw = Settings.getValue<String>('$_keyPrefix$category');
+    final raw = Settings.getValue<String>(_key(category));
     if (raw == null || raw.isEmpty) return null;
     if (raw == _emptyMarker) return const [];
     return raw.split(_separator).where((name) => name.isNotEmpty).toList();
@@ -50,17 +55,49 @@ class CategoryCommentatorsService {
   /// האם קיימת קביעה לקטגוריה [category].
   static bool hasCategorySettings(String category) {
     if (!Settings.isInitialized) return false;
-    final raw = Settings.getValue<String>('$_keyPrefix$category');
-    return raw != null && raw.isNotEmpty;
+    final raw = Settings.getValue<String>(_key(category));
+    return raw != null &&
+        raw.isNotEmpty &&
+        raw != categoryCommentatorsResetMarker;
   }
 
   /// הקטגוריה שממנה תיטען הקביעה עבור [heCategories], או null.
   static String? getActiveCategory(String? heCategories) =>
       findActiveCategory(heCategories, hasCategorySettings);
 
-  /// הסרת הקביעה של [category].
+  /// ייתכן שהעברה מהשם תשנה את הבחירה שתיטען לספר.
+  static bool hasLegacySettingsFor(String? heCategories) {
+    if (!Settings.isInitialized) return false;
+    for (final category in parseBookCategories(heCategories).reversed) {
+      final key = _key(category);
+      final saved = Settings.getValue<String>(key);
+      if (saved != null) {
+        if (saved.isNotEmpty && saved != categoryCommentatorsResetMarker) {
+          return false;
+        }
+        continue;
+      }
+      final oldKey = _legacyKey(category);
+      if (key != oldKey &&
+          Settings.getValue<String>(oldKey)?.isNotEmpty == true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// מסמן איפוס גם לפני הטעינה, כשההגדרה לפי השם עדיין יכולה לעבור לנתיב.
   static Future<void> reset(String category) async {
-    await Settings.setValue<String?>('$_keyPrefix$category', null);
+    final key = _key(category);
+    final pending = pendingCategorySettingsMigration(key);
+    if (pending != null) await pending;
+    final oldKey = _legacyKey(category);
+    final hasLegacySetting =
+        oldKey != key && Settings.getValue<String>(oldKey) != null;
+    await Settings.setValue<String?>(
+      key,
+      hasLegacySetting ? categoryCommentatorsResetMarker : null,
+    );
   }
 
   /// "כל המפרשים" — נפתר בכל ספר לכל המפרשים הזמינים בו, ולא לשמות מפרשי
@@ -68,13 +105,19 @@ class CategoryCommentatorsService {
   static const String _allMarker = '__ALL__';
 
   /// קובע את "כל המפרשים" כמפרשים הקבועים של [category].
-  static Future<void> saveAll(String category) =>
-      Settings.setValue<String>('$_keyPrefix$category', _allMarker);
+  static Future<void> saveAll(String category) => _save(category, _allMarker);
+
+  static Future<void> _save(String category, String value) async {
+    final key = _key(category);
+    final pending = pendingCategorySettingsMigration(key);
+    if (pending != null) await pending;
+    await Settings.setValue<String>(key, value);
+  }
 
   /// האם נקבעו "כל המפרשים" לקטגוריה הרלוונטית ביותר של הספר.
   static bool loadsAll(String? heCategories) {
     final category = getActiveCategory(heCategories);
     return category != null &&
-        Settings.getValue<String>('$_keyPrefix$category') == _allMarker;
+        Settings.getValue<String>(_key(category)) == _allMarker;
   }
 }
