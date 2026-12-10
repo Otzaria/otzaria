@@ -14,7 +14,7 @@ Future<void> showCategoryDetailsDialog(
 ) async {
   await showSingleActionDialog(
     context: context,
-    title: 'תיאור המדף',
+    title: 'תוכן המדף',
     icon: FluentIcons.folder_24_regular,
     size: AppDialogSize.medium,
     confirmText: 'סגור',
