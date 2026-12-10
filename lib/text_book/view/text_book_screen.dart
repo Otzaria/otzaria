@@ -7,6 +7,7 @@ import 'package:otzaria/text_book/view/reader_shamor_zachor_actions.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
@@ -2771,7 +2772,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       child: Padding(
         // ללא שוליים אופקיים: רוחב הטקסט נקבע ב-textMaxWidth, ושוליים כאן הרחיקו
         // את פס הגלילה מדופן החלון בשונה משאר החלוניות.
-        padding: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
         child: RawGestureDetector(
           gestures: {
             TouchPinchScaleRecognizer:

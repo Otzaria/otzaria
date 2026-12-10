@@ -670,9 +670,6 @@
       "lib/text_book/view/text_book_export_dialog.dart": [
         {"scope":"showTextBookExportDialog","fp":"06da8626","n":1}
       ],
-      "lib/text_book/view/text_book_screen.dart": [
-        {"scope":"_TextBookViewerBlocState._wrapReader","fp":"0fc7d51c","n":1}
-      ],
       "lib/text_book/view/widgets/book_source_banner.dart": [
         {"scope":"_BookSourceBannerState.build","fp":"bddffc96","n":1}
       ],
