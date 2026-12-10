@@ -23,6 +23,7 @@ class TextBookViewConfig {
   final ValueChanged<String?>? openSearch;
   final ValueChanged<int>? onSidebarTabChanged;
   final VoidCallback? onSidebarPaneClosed;
+  final Widget Function(Widget body)? withTopBar;
 
   const TextBookViewConfig({
     required this.content,
@@ -41,6 +42,7 @@ class TextBookViewConfig {
     this.openSearch,
     this.onSidebarTabChanged,
     this.onSidebarPaneClosed,
+    this.withTopBar,
   });
 }
 

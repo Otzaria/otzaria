@@ -31,6 +31,9 @@ class TextBookScaffold extends StatelessWidget {
   final ValueChanged<int>? onSidebarTabChanged;
   final VoidCallback? onSidebarPaneClosed;
 
+  /// עוטף את עמודת הטקסט בסרגל הקורא בתצוגה הרגילה.
+  final Widget Function(Widget body)? withTopBar;
+
   const TextBookScaffold({
     super.key,
     required this.content,
@@ -49,6 +52,7 @@ class TextBookScaffold extends StatelessWidget {
     this.openSearch,
     this.onSidebarTabChanged,
     this.onSidebarPaneClosed,
+    this.withTopBar,
   });
 
   @override
@@ -77,6 +81,7 @@ class TextBookScaffold extends StatelessWidget {
           openSearch: openSearch,
           onSidebarTabChanged: onSidebarTabChanged,
           onSidebarPaneClosed: onSidebarPaneClosed,
+          withTopBar: withTopBar,
         );
 
         return _withCorrectionBanner(

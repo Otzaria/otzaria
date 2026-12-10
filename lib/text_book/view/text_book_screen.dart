@@ -56,6 +56,7 @@ import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
@@ -1104,18 +1105,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                       : KeyEventResult.ignored;
                 },
                 child: Scaffold(
-                  body: AppTopBarLayout(
-                    children: [
-                      // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
-                      // או בהקשה (ChromeAutoHideScope בחלון הראשי).
-                      ChromeAutoHide(child: _buildAppBar(context, state)),
-                      Expanded(
-                        child: ChromeAutoHideScrollListener(
-                          child: _buildBody(context, state),
-                        ),
-                      ),
-                    ],
-                  ),
+                  // בתצוגה הרגילה הסרגל וחלונית הניווט נבנים בעמודת הטקסט
+                  // (ראו [_withTopBar]), כדי שחלונית המפרשים תתפוס את כל הגובה.
+                  body: state.isPagedView
+                      ? _withTopBar(_buildZoomableViewer(state))
+                      : _buildZoomableViewer(state),
                 ),
               );
             }
@@ -1129,6 +1123,25 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       },
     );
   }
+
+  /// סרגל הקורא וחלונית הניווט סביב [body]. בתצוגה הרגילה הם עוטפים רק את
+  /// עמודת הטקסט, כך שחלונית המפרשים הפתוחה בצד דוחקת את הסרגל וכותרתה
+  /// באותה שורה של פקדי הטקסט (#6996).
+  Widget _withTopBar(Widget body) => TextBookStateBuilder(
+    buildWhen: shouldRebuildReader,
+    builder: (context, state) => AppTopBarLayout(
+      children: [
+        // בטלפון הסרגל נעלם בגלילה למטה וחוזר בגלילה למעלה
+        // או בהקשה (ChromeAutoHideScope בחלון הראשי).
+        ChromeAutoHide(child: _buildAppBar(context, state)),
+        Expanded(
+          child: ChromeAutoHideScrollListener(
+            child: _buildBody(context, state, body),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildAppBar(BuildContext context, TextBookLoaded state) =>
       ListenableBuilder(
@@ -2625,7 +2638,21 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  Widget _buildBody(BuildContext context, TextBookLoaded state) {
+  Widget _buildZoomableViewer(TextBookLoaded state) => CtrlWheelZoom(
+    onZoom: _zoomFromWheel,
+    child: TrackpadPinchListener(
+      onStart: _onPinchStart,
+      onUpdate: _onPinchScale,
+      onEnd: _onPinchEnd,
+      child: _buildHTMLViewer(state),
+    ),
+  );
+
+  Widget _buildBody(
+    BuildContext context,
+    TextBookLoaded state,
+    Widget mainContent,
+  ) {
     return NavSidePanel(
       isOpen: state.showLeftPane,
       peek: _navPeek,
@@ -2638,15 +2665,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         host: _searchHost,
         child: _NavPanelTourTargetBuilder(child: _buildLeftPaneContent(state)),
       ),
-      mainContent: CtrlWheelZoom(
-        onZoom: _zoomFromWheel,
-        child: TrackpadPinchListener(
-          onStart: _onPinchStart,
-          onUpdate: _onPinchScale,
-          onEnd: _onPinchEnd,
-          child: _buildHTMLViewer(state),
-        ),
-      ),
+      mainContent: mainContent,
       isResizable: true,
       minPaneWidth: SidePaneSpecs.textReaderNav.minPaneWidth,
       maxPaneWidth: SidePaneSpecs.textReaderNav.maxPaneWidth,
@@ -2758,6 +2777,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
               pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
               openSearch: _openSearchWithText,
+              withTopBar: _withTopBar,
             ),
           ),
         ),

@@ -46,6 +46,7 @@ class SplitedViewScreen extends StatefulWidget {
     required this.showSplitView,
     this.onSidebarTabChanged,
     this.onPaneClosed,
+    this.withTopBar,
   });
 
   final List<String> content;
@@ -61,6 +62,10 @@ class SplitedViewScreen extends StatefulWidget {
   final bool showSplitView;
   final ValueChanged<int>? onSidebarTabChanged;
   final VoidCallback? onPaneClosed;
+
+  /// סרגל הקורא מעל עמודת הטקסט בלבד: חלונית המפרשים לצדו בכל הגובה,
+  /// וכותרתה באותה שורה של פקדי הטקסט (#6996).
+  final Widget Function(Widget body)? withTopBar;
 
   @override
   State<SplitedViewScreen> createState() => _SplitedViewScreenState();
@@ -605,96 +610,103 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                   ),
                   builder: (context, selectedText, child) => child!,
                 ),
-                mainContent: Stack(
-                  children: [
-                    _memoReader(
-                      [
-                        widget.tab,
-                        widget.content,
-                        state.fontSize,
-                        widget.showSplitView,
-                        widget.openBookCallback,
-                        widget.openLeftPaneTab,
-                        widget.onSelectedTextChanged,
-                      ],
-                      () => Listener(
-                        onPointerDown: (_) => _focusMainBookNotes(),
-                        child: PluginTextReader(
-                          key: ValueKey(widget.tab),
-                          tab: widget.tab,
-                          nativeReader: CombinedView(
-                            data: widget.content,
-                            textSize: state.fontSize,
-                            openBookCallback: widget.openBookCallback,
-                            openLeftPaneTab: widget.openLeftPaneTab,
-                            onSelectedTextChanged: widget.onSelectedTextChanged,
-                            selectionSyncController: _selectionSyncController,
-                            showCommentaryAsExpansionTiles:
-                                !widget.showSplitView,
+                mainContent: (widget.withTopBar ?? _noTopBar)(
+                  Stack(
+                    children: [
+                      _memoReader(
+                        [
+                          widget.tab,
+                          widget.content,
+                          state.fontSize,
+                          widget.showSplitView,
+                          widget.openBookCallback,
+                          widget.openLeftPaneTab,
+                          widget.onSelectedTextChanged,
+                        ],
+                        () => Listener(
+                          onPointerDown: (_) => _focusMainBookNotes(),
+                          child: PluginTextReader(
+                            key: ValueKey(widget.tab),
                             tab: widget.tab,
-                            onOpenPersonalNotes: () {
-                              setState(() {
-                                _notesBookIdOverride = null;
-                                _notesCategoryIdOverride = null;
-                                _notesFocusLineNumber = null;
-                                _setPaneOpen(true);
-                                _currentTabIndex = kNotesTabIndex;
-                              });
-                            },
-                            onOpenCommentaryPersonalNote:
-                                _openCommentaryPersonalNote,
-                            onOpenCommentatorsPane: () {
-                              setState(() {
-                                _setPaneOpen(true);
-                              });
-                              // אחרי שהחלונית סיימה להיפתח.
-                              Future.delayed(
-                                AppMotion.duration(
-                                  context,
-                                  AppTokens.animPanelSlide,
-                                ),
-                                () {
+                            nativeReader: CombinedView(
+                              data: widget.content,
+                              textSize: state.fontSize,
+                              openBookCallback: widget.openBookCallback,
+                              openLeftPaneTab: widget.openLeftPaneTab,
+                              onSelectedTextChanged:
+                                  widget.onSelectedTextChanged,
+                              selectionSyncController: _selectionSyncController,
+                              showCommentaryAsExpansionTiles:
+                                  !widget.showSplitView,
+                              tab: widget.tab,
+                              onOpenPersonalNotes: () {
+                                setState(() {
+                                  _notesBookIdOverride = null;
+                                  _notesCategoryIdOverride = null;
+                                  _notesFocusLineNumber = null;
+                                  _setPaneOpen(true);
+                                  _currentTabIndex = kNotesTabIndex;
+                                });
+                              },
+                              onOpenCommentaryPersonalNote:
+                                  _openCommentaryPersonalNote,
+                              onOpenCommentatorsPane: () {
+                                setState(() {
+                                  _setPaneOpen(true);
+                                });
+                                // אחרי שהחלונית סיימה להיפתח.
+                                Future.delayed(
+                                  AppMotion.duration(
+                                    context,
+                                    AppTokens.animPanelSlide,
+                                  ),
+                                  () {
+                                    if (!mounted) return;
+                                    _closeCommentatorsFilterNotifier.value++;
+                                    setState(() {
+                                      _currentTabIndex = kCommentaryTabIndex;
+                                    });
+                                  },
+                                );
+                              },
+                              onCommentaryPaneScrollRequested:
+                                  _requestCommentaryScroll,
+                              onOpenCommentatorsPaneWithFilter: () {
+                                setState(() {
+                                  _setPaneOpen(true);
+                                  _currentTabIndex = kCommentaryTabIndex;
+                                });
+                                _openCommentatorsFilterNotifier.value++;
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
                                   if (!mounted) return;
-                                  _closeCommentatorsFilterNotifier.value++;
-                                  setState(() {
-                                    _currentTabIndex = kCommentaryTabIndex;
-                                  });
-                                },
-                              );
-                            },
-                            onCommentaryPaneScrollRequested:
-                                _requestCommentaryScroll,
-                            onOpenCommentatorsPaneWithFilter: () {
-                              setState(() {
-                                _setPaneOpen(true);
-                                _currentTabIndex = kCommentaryTabIndex;
-                              });
-                              _openCommentatorsFilterNotifier.value++;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted) return;
-                                _openFilterRequest.value++;
-                              });
-                            },
-                            onOpenLinksPane: () {
-                              setState(() {
-                                _setPaneOpen(true);
-                                _currentTabIndex = kLinksTabIndex;
-                              });
-                            },
-                            isCommentatorsTabActive: () =>
-                                _paneOpen &&
-                                _currentTabIndex == kCommentaryTabIndex,
-                            isLinksTabActive: () =>
-                                _paneOpen && _currentTabIndex == kLinksTabIndex,
-                            isPersonalNotesTabActive: () =>
-                                _paneOpen && _currentTabIndex == kNotesTabIndex,
+                                  _openFilterRequest.value++;
+                                });
+                              },
+                              onOpenLinksPane: () {
+                                setState(() {
+                                  _setPaneOpen(true);
+                                  _currentTabIndex = kLinksTabIndex;
+                                });
+                              },
+                              isCommentatorsTabActive: () =>
+                                  _paneOpen &&
+                                  _currentTabIndex == kCommentaryTabIndex,
+                              isLinksTabActive: () =>
+                                  _paneOpen &&
+                                  _currentTabIndex == kLinksTabIndex,
+                              isPersonalNotesTabActive: () =>
+                                  _paneOpen &&
+                                  _currentTabIndex == kNotesTabIndex,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (!_paneOpen)
-                      PositionedPanelOpenHandle(onTap: _togglePane),
-                  ],
+                      if (!_paneOpen)
+                        PositionedPanelOpenHandle(onTap: _togglePane),
+                    ],
+                  ),
                 ),
                 isResizable: true,
                 minPaneWidth: paneWidths.minPaneWidth,
@@ -717,3 +729,5 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     );
   }
 }
+
+Widget _noTopBar(Widget body) => body;
