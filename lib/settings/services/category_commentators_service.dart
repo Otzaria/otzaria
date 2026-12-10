@@ -41,27 +41,34 @@ class CategoryCommentatorsService {
   static List<String>? loadBaseNames(String? heCategories) {
     final category = getActiveCategory(heCategories);
     if (category == null) return null;
-    final raw = Settings.getValue<String>('$_keyPrefix$category');
-    if (raw == null || raw.isEmpty) return null;
+    final raw = _stored(category);
+    if (raw == null) return null;
     if (raw == _emptyMarker) return const [];
     return raw.split(_separator).where((name) => name.isNotEmpty).toList();
   }
 
   /// האם קיימת קביעה לקטגוריה [category].
-  static bool hasCategorySettings(String category) {
-    if (!Settings.isInitialized) return false;
-    final raw = Settings.getValue<String>('$_keyPrefix$category');
-    return raw != null && raw.isNotEmpty;
+  static bool hasCategorySettings(String category) =>
+      Settings.isInitialized && _stored(category) != null;
+
+  /// הקביעה השמורה של [category], גם ממפתח של גרסה קודמת.
+  static String? _stored(String category) {
+    for (final key in categoryStorageKeys(category)) {
+      final raw = Settings.getValue<String>('$_keyPrefix$key');
+      if (raw != null && raw.isNotEmpty) return raw;
+    }
+    return null;
   }
 
   /// הקטגוריה שממנה תיטען הקביעה עבור [heCategories], או null.
   static String? getActiveCategory(String? heCategories) =>
       findActiveCategory(heCategories, hasCategorySettings);
 
-  /// הסרת הקביעה של [category].
-  static Future<void> reset(String category) async {
-    await Settings.setValue<String?>('$_keyPrefix$category', null);
-  }
+  /// הסרת הקביעה של [category], גם ממפתח של גרסה קודמת — אחרת היא חוזרת.
+  static Future<void> reset(String category) => Future.wait([
+    for (final key in categoryStorageKeys(category))
+      Settings.setValue<String?>('$_keyPrefix$key', null),
+  ]);
 
   /// "כל המפרשים" — נפתר בכל ספר לכל המפרשים הזמינים בו, ולא לשמות מפרשי
   /// הספר שממנו נקבע (issue #6583).
@@ -74,7 +81,6 @@ class CategoryCommentatorsService {
   /// האם נקבעו "כל המפרשים" לקטגוריה הרלוונטית ביותר של הספר.
   static bool loadsAll(String? heCategories) {
     final category = getActiveCategory(heCategories);
-    return category != null &&
-        Settings.getValue<String>('$_keyPrefix$category') == _allMarker;
+    return category != null && _stored(category) == _allMarker;
   }
 }

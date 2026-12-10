@@ -1,4 +1,5 @@
 import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 
 import 'dart:async';
 
@@ -519,7 +520,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     }
     if (_commentatorSaveScope == CommentatorSaveScope.category &&
         _selectedCategory != null) {
-      return 'המפרשים והטורים המוסתרים יחולו על כל ספרי "$_selectedCategory"';
+      return 'המפרשים והטורים המוסתרים יחולו על כל ספרי "${categoryDisplayName(_selectedCategory!)}"';
     }
     return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בכל שולחנות העבודה';
   }
@@ -686,8 +687,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
             value: _selectedCategory,
             entries: _availableCategories
                 .map(
-                  (category) =>
-                      AppMenuEntry<String>(value: category, label: category),
+                  (category) => AppMenuEntry<String>(
+                    value: category,
+                    label: categoryDisplayName(category),
+                  ),
                 )
                 .toList(),
             onSelected: (value) {

@@ -62,7 +62,7 @@ Future<void> showCategoryCommentatorsDialog({
                     .map(
                       (category) => AppMenuEntry<String>(
                         value: category,
-                        label: category,
+                        label: categoryDisplayName(category),
                       ),
                     )
                     .toList(),
@@ -74,7 +74,7 @@ Future<void> showCategoryCommentatorsDialog({
               )
             else
               Text(
-                'קטגוריה: $selectedCategory',
+                'קטגוריה: ${categoryDisplayName(selectedCategory)}',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             if (CategoryCommentatorsService.hasCategorySettings(
@@ -91,7 +91,9 @@ Future<void> showCategoryCommentatorsDialog({
                     Navigator.of(context).pop(false);
                     await CategoryCommentatorsService.reset(category);
                     UiSnack.show(
-                      TextBookMessages.categoryCommentatorsCleared(category),
+                      TextBookMessages.categoryCommentatorsCleared(
+                        categoryDisplayName(category),
+                      ),
                     );
                   },
                 ),
@@ -114,6 +116,10 @@ Future<void> showCategoryCommentatorsDialog({
       bookTitle: bookTitle,
     );
   }
-  UiSnack.show(TextBookMessages.categoryCommentatorsSaved(selectedCategory));
+  UiSnack.show(
+    TextBookMessages.categoryCommentatorsSaved(
+      categoryDisplayName(selectedCategory),
+    ),
+  );
   onSaved?.call();
 }
