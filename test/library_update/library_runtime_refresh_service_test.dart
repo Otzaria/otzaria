@@ -70,6 +70,7 @@ void main() {
     String path,
     String author, {
     List<String> contents = const [],
+    String bookTitle = 'ספר',
   }) async {
     final database = MyDatabase.withPath(path);
     await SeforimRepository(database).ensureInitialized();
@@ -77,7 +78,8 @@ void main() {
     db.execute('INSERT INTO category (id, title) VALUES (1, ?)', [author]);
     db.execute("INSERT INTO source (id, name) VALUES (1, 'מקור')");
     db.execute(
-      "INSERT INTO book (id, categoryId, sourceId, title) VALUES (5, 1, 1, 'ספר')",
+      'INSERT INTO book (id, categoryId, sourceId, title) VALUES (5, 1, 1, ?)',
+      [bookTitle],
     );
     db.execute('INSERT INTO author (id, name) VALUES (1, ?)', [author]);
     db.execute('INSERT INTO book_author (bookId, authorId) VALUES (5, 1)');
@@ -293,6 +295,79 @@ void main() {
       expect(DataRepository.instance.cachedLibraryFutureForTesting, isNull);
     });
   }
+
+  test(
+    'חיפוש FindRef שרץ בזמן החלפת הספרייה משחרר את המסד לפני הכתיבה ומתבטל',
+    () async {
+      const timeout = Duration(seconds: 10);
+      FindRefDbIsolate.debugTocBatchBookDelay = const Duration(
+        milliseconds: 50,
+      );
+      addTearDown(() => FindRefDbIsolate.debugTocBatchBookDelay = null);
+      findRefWorker = await FindRefDbIsolate.instance();
+      final searchScope = FindRefDbIsolate.allocateSearchScope();
+      addTearDown(() => FindRefDbIsolate.releaseSearchScope(searchScope));
+      final newPath = '$dbPath.new';
+      await writeLibrary(newPath, 'מחבר ב', bookTitle: 'ספר מעודכן');
+
+      var searchCompleted = false;
+      final search = findRefWorker!
+          .getTocForBooks(
+            [
+              for (var i = 0; i < 40; i++)
+                (
+                  bookId: 5,
+                  bookTitle: 'ספר',
+                  queryTokens: ['א'],
+                  fallbackTokens: null,
+                  altTocTokens: null,
+                ),
+            ],
+            searchScope: searchScope,
+            searchEpoch: 1,
+          )
+          .then<Object?>((value) => value, onError: (Object error) => error)
+          .whenComplete(() => searchCompleted = true);
+
+      // הבקשות נשלחות באותו תור. הקטלוג נענה אחרי צעד האצווה הראשון.
+      final before = await findRefWorker!.getAllLocalBooksSlim().timeout(
+        timeout,
+      );
+      expect(before.single['title'], 'ספר');
+      expect(searchCompleted, isFalse);
+
+      await LibraryAccessGate(renameProbe: true).runExclusive(
+        dbPath: dbPath,
+        body: (scope) async {
+          await expectLater(
+            findRefWorker!.getAllLocalBooksSlim().timeout(timeout),
+            throwsA(
+              isA<StateError>().having(
+                (error) => error.message,
+                'message',
+                contains('seforim.db unavailable for allLocalBooksSlim'),
+              ),
+            ),
+          );
+          // ההשהיה עצמה ביטלה את האצווה, לפני החלפת הקובץ והרענון.
+          expect(await search.timeout(timeout), isA<FindRefQueryCancelled>());
+          await File(dbPath).delete();
+          await File(newPath).rename(dbPath);
+          scope.markDbReplaced();
+        },
+      );
+
+      final after = await findRefWorker!.getAllLocalBooksSlim().timeout(
+        timeout,
+      );
+      expect(after.single['title'], 'ספר מעודכן');
+      await refresh.refreshAfterDbUpdate();
+      expect(
+        (await FileSystemData.instance.titleToPath)['ספר מעודכן'],
+        'מחבר ב',
+      );
+    },
+  );
 
   test('תור בקרה מלא מכשיל רענון עם הודעת ניסיון חוזר', () async {
     final writer = sqlite3.open(dbPath);
