@@ -95,6 +95,22 @@ class CommentarySyncIndex {
 
   final List<({int sourceLine, int targetLine})> _targets;
 
+  /// האם יש קישור ששורת המקור שלו (מבוססת אפס) בין [first] ל-[last].
+  bool hasSourceBetween(int first, int last) {
+    final firstLine = first + 1;
+    var low = 0;
+    var high = _targets.length;
+    while (low < high) {
+      final mid = low + (high - low) ~/ 2;
+      if (_targets[mid].sourceLine < firstLine) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < _targets.length && _targets[low].sourceLine <= last + 1;
+  }
+
   /// מחזיר יעד מבוסס אפס לפי הקישור הקודם הקרוב או לפי הראשון כשאין קודם.
   int? targetIndexFor(int logicalMainIndex) {
     if (_targets.isEmpty) return null;

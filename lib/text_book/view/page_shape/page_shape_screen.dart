@@ -3024,10 +3024,15 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
   /// סנכרון המפרש עם הטקסט הראשי
   void _syncWithMainText(TextBookLoaded state) {
-    // אם אין תוכן או אין קישורים - אין מה לסנכרן
-    if (_content == null || _content!.isEmpty || _relevantLinks.isEmpty) {
-      return;
+    // אם אין תוכן - אין מה לסנכרן
+    if (_content == null || _content!.isEmpty) return;
+
+    // הטור עובר בין הטקסט ל"אין פירוש כאן" גם בגלילה, שאינה בונה אותו מחדש.
+    final noCommentary = _noCommentaryHere(state);
+    if (noCommentary != _showsNoCommentary) {
+      setState(() => _setNoCommentaryHere(noCommentary));
     }
+    if (noCommentary || _relevantLinks.isEmpty) return;
 
     // אם ה-ScrollController עדיין לא מחובר, נדחה את הסנכרון
     if (!_scrollController.isAttached) {
@@ -3165,7 +3170,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       buildWhen: shouldRebuildIgnoringSelection,
       loadingWidget: const SizedBox(),
       builder: (context, state) {
-        if (_noCommentaryHere(state)) {
+        _setNoCommentaryHere(_noCommentaryHere(state));
+        if (_showsNoCommentary) {
           return Container(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             child: OtzariaEmptyState(
@@ -3224,23 +3230,30 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     );
   }
 
-  /// הקישורים נטענים לחלון שורות סביב המיקום. כשנטענו קישורים לחלון ואין
-  /// ביניהם אף אחד של המפרש — אין לו פירוש בקטע זה, ובלי זה הטור הציג את
-  /// תחילת המפרש או את המקום האחרון שסונכרן, כלומר טקסט ממקום אחר (issue #7071).
+  /// הקישורים נטענים לחלון שורות סביב המיקום. כשנטענו קישורים ואין בחלון
+  /// הזה אף קישור של המפרש — אין לו פירוש בקטע זה. בלי זה הטור הציג את תחילת
+  /// המפרש, או קישור רחוק שנשאר מחלון קודם, כלומר טקסט ממקום אחר (issue #7071).
   bool _noCommentaryHere(TextBookLoaded state) {
     if (_isNotesColumn || _superLinks != null) return false;
+    if (state.links.isEmpty || state.linksLoading) return false;
     if (!identical(_lastLinks, state.links)) _refreshRelevantLinks(state);
-    final noCommentary =
-        _relevantLinks.isEmpty && state.links.isNotEmpty && !state.linksLoading;
-    if (noCommentary) {
-      // הרשימה תיבנה מחדש מאינדקס 0, והסנכרון הבא חייב לקפוץ ליעד.
-      _lastSyncedIndex = null;
-      _lastSyncedMainIndex = null;
-    } else if (_showsNoCommentary) {
-      _scheduleInitialSync();
-    }
-    _showsNoCommentary = noCommentary;
-    return noCommentary;
+    final current = CommentarySyncHelper.getLogicalIndex(
+      _resolveCurrentMainIndex(state),
+      state.content,
+    );
+    return !_syncIndex.hasSourceBetween(
+      current - TextBookBloc.linkLookBehindLines,
+      current + TextBookBloc.linkLookAheadLines,
+    );
+  }
+
+  void _setNoCommentaryHere(bool value) {
+    if (value == _showsNoCommentary) return;
+    _showsNoCommentary = value;
+    // הרשימה נבנית מחדש מאינדקס 0, והסנכרון הבא חייב לקפוץ ליעד.
+    _lastSyncedIndex = null;
+    _lastSyncedMainIndex = null;
+    if (!value) _scheduleInitialSync();
   }
 
   void _switchCommentator(String replacement) {
