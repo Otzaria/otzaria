@@ -129,6 +129,9 @@ Type: files; Name: "{app}\portable.marker"; Check: not IsPortableInstall
 ; ניקוי ארכיוני תוספים של הגרסה הקודמת — הרשימה יכולה להשתנות בין גרסאות,
 ; והארכיונים כבר נרשמו ואינם נדרשים.
 Type: filesandordirs; Name: "{app}\{#BundledPluginsDirName}"
+; window_manager 0.7 ו-screen_retriever 0.4 עברו ל-cnativeapi.dll; ה-DLL-ים הישנים אינם נטענים עוד.
+Type: files; Name: "{app}\window_manager_plugin.dll"
+Type: files; Name: "{app}\screen_retriever_windows_plugin.dll"
 
 [Dirs]
 ; במצב נייד הנתונים יושבים ב-otzaria_data ליד ה-EXE — האפליקציה יוצרת אותה בעצמה.

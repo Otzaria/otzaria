@@ -26,7 +26,7 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 final _env = Platform.environment;
 final _dbPath = _env['TZURAT_HADAF_DB'] ?? '';

@@ -131,17 +131,11 @@ dependencies:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
       ref: 3c8460fbd8f640e5a37823c73ac69b2ef7ccd72d
-  # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
-  # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187). ב-master של
-  # upstream הקוד הזה הוסר (שכתוב לקראת 0.6.0, שטרם שוחרר).
-  # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
-  # TODO: לחזור לגרסה הרשמית מ-pub.dev אחרי שחרור 0.6.0 (תמיכה בריבוי חלונות).
-  window_manager:
-    git:
-      url: https://github.com/Otzaria/window_manager
-      ref: 181407ed09f1ec98dc6cd47086a4a34b8a38da5a
-      path: packages/window_manager
-  screen_retriever: ^0.2.2
+  # 0.7 מבוסס על nativeapi: ה-API של 0.5 עבר ל-legacy.dart, והחלון הראשי נקשר
+  # במפורש ל-HWND/GtkWindow/NSWindow של ה-runner (main_window_binding.dart).
+  window_manager: ^0.7.2
+  nativeapi: ^0.6.3
+  screen_retriever: ^0.4.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114.
   # תיקוני סקירה חייבים להישמר גם בענף המשולב (main של הפורק) וגם בענפי ה-PRים באפסטרים.
   flutter_spinbox:
@@ -515,6 +509,13 @@ flutter:
     - family: SefardiStam
       fonts:
         - asset: fonts/tikkun_korim/Sefardi-Stam.ttf
+
+# בנייד אין קריאה ל-nativeapi (window_manager/screen_retriever בדסקטופ בלבד):
+# בלי זה ה-hook היה בונה את cnativeapi גם ל-Android ול-iOS.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms: [android, ios]
 
 sentry:
   upload_debug_symbols: true

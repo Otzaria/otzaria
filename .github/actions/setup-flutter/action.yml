@@ -23,7 +23,8 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: |
-        if pkg-config --exists gtk+-3.0 && command -v python3 >/dev/null && command -v git >/dev/null; then
+        # x11 ו-xi: ה-hook של cnativeapi (window_manager 0.7) בונה מול GTK 3, X11 ו-Xi.
+        if pkg-config --exists gtk+-3.0 x11 xi && command -v python3 >/dev/null && command -v git >/dev/null; then
           exit 0
         fi
         apt_command=(apt-get)
@@ -31,7 +32,7 @@ runs:
           apt_command=(sudo apt-get)
         fi
         "${apt_command[@]}" update
-        "${apt_command[@]}" install -y libgtk-3-dev pkg-config python3 git curl unzip xz-utils
+        "${apt_command[@]}" install -y libgtk-3-dev libx11-dev libxi-dev pkg-config python3 git curl unzip xz-utils
 
     - name: Resolve the pinned SDK and cache paths
       id: sdk

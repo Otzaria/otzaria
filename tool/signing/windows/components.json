@@ -16,22 +16,25 @@
     { "path": "flutter_local_notifications_windows.dll", "kind": "plugin" },
     { "path": "irondash_engine_context_plugin.dll", "kind": "plugin" },
     { "path": "printing_plugin.dll", "kind": "plugin" },
-    { "path": "screen_retriever_windows_plugin.dll", "kind": "plugin" },
     { "path": "share_plus_plugin.dll", "kind": "plugin", "addedAfterPublished": true, "note": "added by a dependency update after 0.9.98.3 (found by the signing validation run)" },
     { "path": "super_native_extensions_plugin.dll", "kind": "plugin" },
     { "path": "super_native_extensions.dll", "kind": "native" },
     { "path": "super_native_extensions_native.dll", "kind": "native", "addedAfterPublished": true, "note": "added by a dependency update after 0.9.98.3 (found by the signing validation run)" },
     { "path": "url_launcher_windows_plugin.dll", "kind": "plugin" },
-    { "path": "window_manager_plugin.dll", "kind": "plugin" },
     { "path": "zstandard_windows_plugin.dll", "kind": "plugin" },
     { "path": "zstandard_windows.dll", "kind": "native" },
     { "path": "search_engine.dll", "kind": "native" },
+    { "path": "cnativeapi.dll", "kind": "native", "addedAfterPublished": true, "note": "native library of window_manager 0.7 / screen_retriever 0.4 (nativeapi), built from source by the cnativeapi build hook" },
     { "path": "opentype_shaper.dll", "kind": "native" },
     { "path": "pdfrx_pdfium_gate.dll", "kind": "native" },
     { "path": "pdfium_printing.dll", "kind": "native" },
     { "path": "pdfium.dll", "kind": "native", "note": "upstream binary that ships unsigned; shipped under the Otzaria signature so any change to it is detectable" },
     { "path": "sqlite3.dll", "kind": "native", "note": "upstream binary that ships unsigned; shipped under the Otzaria signature" },
     { "path": "unins000.exe", "kind": "uninstaller", "installedOnly": true, "note": "written by Inno Setup (SignedUninstaller); only exists in an installed tree" }
+  ],
+  "removedAfterPublished": [
+    { "path": "window_manager_plugin.dll", "note": "window_manager 0.7 has no plugin DLL; its native code is cnativeapi.dll" },
+    { "path": "screen_retriever_windows_plugin.dll", "note": "screen_retriever 0.4 has no plugin DLL; its native code is cnativeapi.dll" }
   ],
   "thirdParty": {
     "vendorSigned": [

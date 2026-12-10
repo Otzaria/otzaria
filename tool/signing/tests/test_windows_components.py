@@ -96,9 +96,13 @@ class PolicyFileTest(unittest.TestCase):
 
     def test_every_pe_of_the_real_0_9_98_3_trees_is_classified(self):
         published = json.loads(PUBLISHED.read_text(encoding="utf-8"))
-        classes = {e["path"].lower(): cls for cls, e in all_entries(load_policy())}
+        policy = load_policy()
+        classes = {e["path"].lower(): cls for cls, e in all_entries(policy)}
+        removed = {e["path"].lower() for e in policy.get("removedAfterPublished", [])}
         for arch in ("x64", "arm64"):
             for name, info in published[arch].items():
+                if name.lower() in removed:
+                    continue
                 self.assertIn(name.lower(), classes, f"{arch}: published PE file {name} is in no list")
                 if info["status"] == "Valid":
                     self.assertEqual(classes[name.lower()], "vendor", f"{arch}: {name} is vendor-signed upstream")
@@ -130,7 +134,23 @@ class PolicyFileTest(unittest.TestCase):
                 self.assertNotIn(entry["path"], published[arch], f"{entry['path']} is in the published tree: drop the flag")
         self.assertEqual(
             sorted(flagged),
-            ["otzaria_crash_wer.dll", "share_plus_plugin.dll", "super_native_extensions_native.dll"],
+            ["cnativeapi.dll", "otzaria_crash_wer.dll", "share_plus_plugin.dll", "super_native_extensions_native.dll"],
+        )
+
+    def test_files_removed_after_the_published_release_were_published_and_are_no_longer_listed(self):
+        # A file the build no longer ships stays out of every list, so the verifier rejects it if it comes back.
+        published = json.loads(PUBLISHED.read_text(encoding="utf-8"))
+        policy = load_policy()
+        listed = {e["path"].lower() for _, e in all_entries(policy)}
+        removed = policy.get("removedAfterPublished", [])
+        for entry in removed:
+            self.assertTrue(entry.get("note"), entry["path"])
+            self.assertNotIn(entry["path"].lower(), listed, entry["path"])
+            for arch in ("x64", "arm64"):
+                self.assertIn(entry["path"], published[arch], f"{entry['path']} was never in the published {arch} tree")
+        self.assertEqual(
+            sorted(e["path"] for e in removed),
+            ["screen_retriever_windows_plugin.dll", "window_manager_plugin.dll"],
         )
 
 

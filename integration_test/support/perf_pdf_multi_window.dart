@@ -34,7 +34,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:printing/printing.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../tool/perf_probe/src/pdf_multi_window.dart';
 import '../../tool/perf_probe/src/pdf_reader_case.dart';
@@ -42,13 +42,12 @@ import 'installed_plugin_pdf_readiness.dart';
 import 'perf_fixture.dart';
 import 'perf_probe_wait.dart';
 
-typedef PerfPdfMultiWindowPhase =
-    Future<void> Function(
-      String name,
-      Future<void> Function() action, {
-      Map<String, Object?>? details,
-      Duration? observationWindow,
-    });
+typedef PerfPdfMultiWindowPhase = Future<void> Function(
+  String name,
+  Future<void> Function() action, {
+  Map<String, Object?>? details,
+  Duration? observationWindow,
+});
 
 /// מפעיל חלונות וקוראים דרך מסלולי האפליקציה ובודק רק משאבים שבבעלות התרחיש.
 Future<Map<String, Object?>> runPerfPdfMultiWindow({
@@ -112,9 +111,9 @@ class _MultiWindowProbe {
     'platform': Platform.operatingSystem,
     'bindingMode': 'framework',
     'scope': 'Actual app readers in native windows, indexing and PDF output.',
-    'overlapMeaning':
-        'Intervals of submitted and awaited work; not proof of native parallelism.',
-    'readiness': 'Final visible image in the layer tree; no GPU presentation claim.',
+    'overlapMeaning': 'Intervals of submitted and awaited work; not proof of native parallelism.',
+    'readiness':
+        'Final visible image in the layer tree; no GPU presentation claim.',
     'physicalSleep': 'notRun',
     'physicalPrinter': 'notRun',
     'steps': <String, Object?>{},
@@ -201,11 +200,16 @@ class _MultiWindowProbe {
   Future<T> _tracked<T>(Future<T> operation, String description) {
     // A timeout does not cancel native work. Keep it joinable before disposal.
     late final Future<void> settled;
-    settled = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    settled = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     _pendingOperations.add(settled);
-    unawaited(settled.then((_) {
-      _pendingOperations.remove(settled);
-    }));
+    unawaited(
+      settled.then((_) {
+        _pendingOperations.remove(settled);
+      }),
+    );
     return operation.timeout(
       _deadline,
       onTimeout: () => throw TimeoutException(description, _deadline),
@@ -233,7 +237,10 @@ class _MultiWindowProbe {
             'otzaria/multiwindow',
           ).invokeMethod<int>('mainWindowHandle')
         : await windowManager.getId();
-    _require(value != null && value > 0, 'Missing primary native window handle.');
+    _require(
+      value != null && value > 0,
+      'Missing primary native window handle.',
+    );
     return value!;
   }
 
@@ -256,14 +263,23 @@ class _MultiWindowProbe {
             MultiViewMode.ownerInstalled,
         'This scenario requires the real desktop dispatcher and windowing owner.',
       );
-      _require(_initialWindows.isEmpty, 'Unrelated secondary windows are open.');
-      _require(primaryTabs.state.tabs.isEmpty, 'Unrelated primary tabs are open.');
+      _require(
+        _initialWindows.isEmpty,
+        'Unrelated secondary windows are open.',
+      );
+      _require(
+        primaryTabs.state.tabs.isEmpty,
+        'Unrelated primary tabs are open.',
+      );
       _require(
         fixture.pdfReaderCase.sourceKind == PerfPdfSourceKind.generated &&
             fixture.pdfReaderCase.pageCount >= 4,
         'Multi-window QA requires a generated PDF case with at least four pages.',
       );
-      _require(!provider.isIndexing.value, 'Unrelated indexing is already active.');
+      _require(
+        !provider.isIndexing.value,
+        'Unrelated indexing is already active.',
+      );
       await _prepare();
       late _Reader secondary;
       await _step('open', () async {
@@ -274,7 +290,8 @@ class _MultiWindowProbe {
           const NavigateToScreen(Screen.reading),
         );
         await _wait(
-          () => primaryTabs.state.tabs.contains(tab) &&
+          () =>
+              primaryTabs.state.tabs.contains(tab) &&
               tab.pdfViewerController.isReady,
           'Primary PDF controller',
         );
@@ -324,8 +341,10 @@ class _MultiWindowProbe {
           () async => !await secondary.window.isMinimized(),
           'Secondary native window restored',
         );
-        _record('minimizeRestore')['secondaryAfter'] =
-            await _snapshot(secondary, 4);
+        _record('minimizeRestore')['secondaryAfter'] = await _snapshot(
+          secondary,
+          4,
+        );
       });
       await _duringRaster('closeSecondary', () async {
         _record('closeSecondary')['closed'] = await _close(secondary);
@@ -378,7 +397,10 @@ class _MultiWindowProbe {
     final copy = await source.copy(p.join(output.path, 'secondary.pdf'));
     final after = (await sha256.bind(source.openRead()).first).toString();
     final copied = (await sha256.bind(copy.openRead()).first).toString();
-    _require(before == after && copied == before, 'PDF copy identity mismatch.');
+    _require(
+      before == after && copied == before,
+      'PDF copy identity mismatch.',
+    );
     _primaryBook = PdfBook(
       title: 'בדיקת PDF בחלון ראשי',
       path: source.path,
@@ -424,17 +446,25 @@ class _MultiWindowProbe {
       );
       final tabs = secondaryContext!.read<TabsBloc>();
       await _wait(
-        () => tabs.state.currentTab is PdfBookTab &&
-            (tabs.state.currentTab as PdfBookTab).book.path == _secondaryBook.path,
+        () =>
+            tabs.state.currentTab is PdfBookTab &&
+            (tabs.state.currentTab as PdfBookTab).book.path ==
+                _secondaryBook.path,
         'Transferred PDF tab in the secondary window',
       );
       final tab = tabs.state.currentTab! as PdfBookTab;
       _require(!identical(tab, seed), 'Window transfer did not clone the tab.');
       _unreadyTabs[tab] = tabs;
       _require(!_cleaningUp, 'Secondary window opened after cleanup started.');
-      await _wait(() => tab.pdfViewerController.isReady, 'Secondary PDF controller');
+      await _wait(
+        () => tab.pdfViewerController.isReady,
+        'Secondary PDF controller',
+      );
       final handle = entry.handle.nativeHandle;
-      _require(handle != null && handle > 0, 'Secondary native handle is missing.');
+      _require(
+        handle != null && handle > 0,
+        'Secondary native handle is missing.',
+      );
       final reader = _Reader(
         tab: tab,
         tabs: tabs,
@@ -472,13 +502,20 @@ class _MultiWindowProbe {
       identical(reader.document, reader.tab.pdfViewerController.document),
       'Reader document identity changed.',
     );
-    final screens = find.byWidgetPredicate(
-      (widget) => widget is PdfBookScreen && identical(widget.tab, reader.tab),
-      skipOffstage: false,
-    ).evaluate().toList();
+    final screens = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is PdfBookScreen && identical(widget.tab, reader.tab),
+          skipOffstage: false,
+        )
+        .evaluate()
+        .toList();
     _require(screens.length == 1, 'Reader screen ownership is ambiguous.');
     final screenView = View.of(screens.single).viewId;
-    _require(screenView == reader.viewId, 'Reader is attached to another view.');
+    _require(
+      screenView == reader.viewId,
+      'Reader is attached to another view.',
+    );
     await _nativeWait(reader.window.isVisible, 'Reader native window visible');
     _require(
       !await reader.window.isMinimized() && _viewIds.contains(reader.viewId),
@@ -599,7 +636,10 @@ class _MultiWindowProbe {
   }
 
   Future<Map<String, Object?>> _printAndExport() async {
-    _require((await Printing.info()).canRaster, 'Printing raster is unavailable.');
+    _require(
+      (await Printing.info()).canRaster,
+      'Printing raster is unavailable.',
+    );
     final bytes = await composePdfSheets(
       _rasterDocument,
       firstIndex: 1,
@@ -609,16 +649,23 @@ class _MultiWindowProbe {
       sheetWidth: 480,
       sheetHeight: 320,
     );
-    await File(p.join(output.path, 'two-up.pdf')).writeAsBytes(bytes, flush: true);
+    await File(p.join(output.path, 'two-up.pdf'))
+        .writeAsBytes(bytes, flush: true);
     final export = await _openDocument(PrintPdfSource.data(bytes));
     try {
       _require(export.pages.length == 1, 'Expected one vector output sheet.');
       final page = export.pages.single;
-      _require(page.width == 480 && page.height == 320, 'Wrong output sheet size.');
+      _require(
+        page.width == 480 && page.height == 320,
+        'Wrong output sheet size.',
+      );
       final text = await page.loadStructuredText();
       final right = text.fullText.indexOf('PDF preview fixture - page 2');
       final left = text.fullText.indexOf('PDF preview fixture - page 3');
-      _require(right >= 0 && left >= 0, 'Selected text was lost during export.');
+      _require(
+        right >= 0 && left >= 0,
+        'Selected text was lost during export.',
+      );
       _require(
         !text.fullText.contains('PDF preview fixture - page 1') &&
             !text.fullText.contains('PDF preview fixture - page 4'),
@@ -743,12 +790,16 @@ class _MultiWindowProbe {
         reader.tabs.add(RemoveTabs([reader.tab]));
       }
       await _wait(
-        () => !reader.tabs.state.tabs.contains(reader.tab) &&
+        () =>
+            !reader.tabs.state.tabs.contains(reader.tab) &&
             !reader.tab.pdfViewerController.isReady,
         'Primary PDF tab detached',
       );
     } else {
-      _require(_windows.containsKey(entry), 'Refusing to close an unowned window.');
+      _require(
+        _windows.containsKey(entry),
+        'Refusing to close an unowned window.',
+      );
       if (registry.windows.contains(entry)) {
         await entry.controller.close().timeout(_deadline);
       }
@@ -776,7 +827,8 @@ class _MultiWindowProbe {
       'nativeHandle': reader.nativeHandle,
       'documentEventsClosed': reader.closed.isCompleted,
       'nativeDisposeAwaited': reader.nativeClosed,
-      'registryEntryRemoved': entry == null || !registry.windows.contains(entry),
+      'registryEntryRemoved':
+          entry == null || !registry.windows.contains(entry),
       'liveViewIdsAfter': _viewIds,
     };
   }
@@ -837,7 +889,8 @@ class _MultiWindowProbe {
             await entry.controller.close().timeout(_deadline);
           }
           await _wait(
-            () => !registry.windows.contains(entry) && !_viewIds.contains(viewId),
+            () =>
+                !registry.windows.contains(entry) && !_viewIds.contains(viewId),
             'Partially opened owned native window removed',
           );
           _windows.remove(entry);
@@ -853,12 +906,15 @@ class _MultiWindowProbe {
         }
       } else {
         await attempt(() async {
-          throw StateError('Native work remains pending; source ownership retained.');
+          throw StateError(
+            'Native work remains pending; source ownership retained.',
+          );
         });
       }
       await attempt(() async {
         await _wait(
-          () => _viewIds.length == _initialViews.length &&
+          () =>
+              _viewIds.length == _initialViews.length &&
               _viewIds.toSet().containsAll(_initialViews),
           'Initial native view set restored',
         );
